@@ -31,12 +31,7 @@
 //! contract itself (including `--receipt-mode verify` and `--packet-type
 //! worker`) rather than reimplementing `validate-dispatch.py`'s own
 //! decision logic — the latter is what remains partially ported below.
-//! [`tasklist::validate_and_write_receipt`] additionally ports the
-//! *decision* surface for the default `--packet-type authority
-//! --receipt-mode write` path (delegate structural validation to the
-//! authority packet checks; on success write a `<stem>.receipt.json`
-//! sidecar; on failure return a non-zero code and leave no receipt), which
-//! is what `test_validate_tasklist.py`'s fixture exercises. The full
+//! The full
 //! `validate()` CLI (line ~3098 of `validate-dispatch.py`) that the real
 //! `validate-dispatch.py` subprocess runs also covers Markdown dispatch
 //! documents (`storage_errors`, heading/table/goal-route/topology checks);

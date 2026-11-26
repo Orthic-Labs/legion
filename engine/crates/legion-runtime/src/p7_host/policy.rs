@@ -6,33 +6,6 @@ use serde_json::{json, Value};
 
 // ---- accepted-risk.mjs ----
 
-#[allow(clippy::too_many_arguments)]
-pub fn accepted_risk(
-    subject_kind: &str,
-    subject_id: &str,
-    accepted_by: &str,
-    reason: &str,
-    accepted_at: &str,
-    expires_at: Option<&str>,
-    binding_digest: Option<&str>,
-) -> Value {
-    let body = json!({
-        "schemaVersion": 1,
-        "kind": "legion-accepted-risk",
-        "subjectKind": subject_kind,
-        "subjectId": subject_id,
-        "acceptedBy": accepted_by,
-        "reason": reason,
-        "acceptedAt": accepted_at,
-        "expiresAt": expires_at,
-        "bindingDigest": binding_digest,
-    });
-    let id = sha256_prefixed("accepted-risk", &body);
-    let mut out = body;
-    out["id"] = json!(id);
-    out
-}
-
 pub fn is_expired(record: &Value, now: &str) -> bool {
     let Some(expires_at) = record.get("expiresAt").and_then(Value::as_str) else {
         return false;
@@ -269,37 +242,6 @@ pub fn classify_lineage(input: &LineageInput) -> &'static str {
 }
 
 // ---- org/index.mjs ----
-
-#[allow(clippy::too_many_arguments)]
-pub fn organization_policy(
-    id: &str,
-    version: &Value,
-    digest: &Value,
-    signature: &Value,
-    rollout: &str,
-    required_providers: &[String],
-    thresholds: &Value,
-    suppression_policy: &Value,
-    compliance_mappings: &[String],
-) -> Value {
-    let mut providers = required_providers.to_vec();
-    providers.sort();
-    let mut mappings = compliance_mappings.to_vec();
-    mappings.sort();
-    json!({
-        "schemaVersion": 1,
-        "kind": "legion-organization-policy",
-        "id": id,
-        "version": version,
-        "digest": digest,
-        "signature": signature,
-        "rollout": rollout,
-        "requiredProviders": providers,
-        "thresholds": thresholds,
-        "suppressionPolicy": suppression_policy,
-        "complianceMappings": mappings,
-    })
-}
 
 pub fn apply_policy(policy: &Value, plan: &Value, host_policy: &Value) -> Value {
     let empty = Vec::new();

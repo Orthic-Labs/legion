@@ -381,53 +381,6 @@ pub fn journey_candidates(
     Ok(out)
 }
 
-/// Frozen A03 expectations for one journey. `workload_digest` is required
-/// for the load axis and forbidden elsewhere by construction.
-#[allow(clippy::too_many_arguments)]
-pub fn journey_expected_evidence(
-    declaration: &JourneyDeclaration,
-    subject: &SubjectIdentity,
-    repositories: Vec<RepositoryBinding>,
-    toolchain: String,
-    dependency_graph_digest: String,
-    command: CommandBinding,
-    replay_policy: ReplayPolicy,
-    workload_digest: Option<String>,
-) -> Result<ExpectedEvidence, AuditError> {
-    declaration.validate()?;
-    subject.validate()?;
-    let kind = declaration
-        .axis
-        .import_kind()
-        .ok_or_else(|| AuditError::Invalid("source axis has no import kind".into()))?;
-    if declaration.axis == OutcomeAxis::Load && workload_digest.is_none() {
-        return Err(AuditError::Invalid(format!(
-            "load journey {} requires a workload digest",
-            declaration.id
-        )));
-    }
-    Ok(ExpectedEvidence {
-        kind,
-        repositories,
-        target: subject.target.clone(),
-        variant: subject.variant.clone(),
-        toolchain,
-        config_digest: subject.build_config_digest.clone(),
-        test_selection_digest: None,
-        dependency_graph_digest,
-        workload_digest: if declaration.axis == OutcomeAxis::Load {
-            workload_digest
-        } else {
-            None
-        },
-        command,
-        required_scope: declaration.scope_items(),
-        required_artifacts: Vec::new(),
-        replay_policy,
-        upstream_runtime: None,
-    })
-}
-
 // ---------------------------------------------------------------------------
 // Journey evaluation
 // ---------------------------------------------------------------------------

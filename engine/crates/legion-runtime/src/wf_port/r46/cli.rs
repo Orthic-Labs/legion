@@ -449,17 +449,6 @@ pub fn validate_full_errors(
     unique.into_iter().collect()
 }
 
-/// Port of the fully-available subset of `validate()` (kept for existing
-/// callers that predate this file's completion — see the module history
-/// in `mod.rs`). New callers should use [`validate_full_errors`].
-pub fn validate_ported_errors(
-    text: &str,
-    allow_template: bool,
-    artifact_path: Option<&Path>,
-) -> Vec<String> {
-    validate_full_errors(text, allow_template, artifact_path)
-}
-
 /// Adapter trait standing in for `main()`'s dynamic load of
 /// `minimize/minimize_gate.py`'s `verify_decision()`. A real CLI binary
 /// supplies an implementation backed by `legion-minimize`'s decision

@@ -42,7 +42,7 @@ pub use install::{
     rollback, FileEffects, Mutation, MutationKind, MutationPlan, TransactionPreimage,
 };
 pub use legacy_claude::{
-    inspect_claude_legacy, quarantine_legacy_legion_copies, repair_claude_legacy,
+    inspect_claude_legacy, repair_claude_legacy,
     ClaudeLegacyInput, ClaudeLegacyInspection, ClaudeLegacyRepair, ClaudePluginCacheGeneration,
     ClaudeProjectionOwnership, ClaudeSkillsRootKind, ClaudeStandaloneProjection,
     LegacyQuarantineReport, QuarantinedLegacyCopy, RETIRED_SKILL_IDS,

@@ -18,7 +18,6 @@ pub mod r32;
 pub mod r37;
 pub mod r46;
 pub mod r54;
-pub mod u03;
 pub mod w2_005;
 pub mod w2_006;
 pub mod w2_007;

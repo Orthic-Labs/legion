@@ -180,37 +180,6 @@ pub fn create_voice_context(terms: &Value, prohibited: &Value, source: Option<&V
 #[error("contentId, text, approver, reason, and approvedAt are required")]
 pub struct TextLockError;
 
-#[allow(clippy::too_many_arguments)]
-pub fn create_text_lock(
-    content_id: &str,
-    text: &str,
-    approver: &str,
-    reason: &str,
-    approved_at: &str,
-    scope: Option<&str>,
-    supersedes: Option<&str>,
-) -> Result<Value, TextLockError> {
-    if content_id.is_empty()
-        || text.is_empty()
-        || approver.is_empty()
-        || reason.is_empty()
-        || approved_at.is_empty()
-    {
-        return Err(TextLockError);
-    }
-    Ok(json!({
-        "schemaVersion": 1,
-        "kind": "legion-text-lock",
-        "contentId": content_id,
-        "textDigest": text_digest(text),
-        "approver": approver,
-        "reason": reason,
-        "approvedAt": approved_at,
-        "scope": scope,
-        "supersedes": supersedes,
-    }))
-}
-
 pub fn verify_text_lock(lock: &Value, text: &str) -> Value {
     let matches =
         lock.get("textDigest").and_then(Value::as_str) == Some(text_digest(text).as_str());

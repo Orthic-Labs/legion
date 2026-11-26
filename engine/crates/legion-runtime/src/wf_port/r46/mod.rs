@@ -26,9 +26,7 @@
 //! `execution_control_errors` (`execution_control.rs`),
 //! `decision_scope_errors` (`decision_scope.rs`),
 //! `authority_correction_errors` (`authority_correction.rs`),
-//! `topology_errors` (`topology.rs`), and [`cli::validate_ported_errors`], a
-//! partial port of `validate()` composing every check that is fully ported
-//! across r46/r46b/r46c1/r46c2.
+//! and `topology_errors` (`topology.rs`).
 //!
 //! Packet r46d completes the CLI dispatcher: `REQUIRED_LABELS`
 //! (`required_labels.rs`), `BYPASS_PATTERNS`/`SECRET_PATTERNS`
@@ -61,7 +59,7 @@ pub mod topology;
 
 pub use authority_correction::authority_correction_errors;
 pub use cli::{
-    validate_full_errors, validate_ported_errors, MinimizeGate, NoMinimizeGate, RunOptions,
+    validate_full_errors, MinimizeGate, NoMinimizeGate, RunOptions,
     RunOutcome,
 };
 pub use decision_scope::decision_scope_errors;
