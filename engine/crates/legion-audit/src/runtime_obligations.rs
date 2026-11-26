@@ -27,8 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::artifact_evidence::{
-    is_rfc3339_utc_second, CommandBinding, EvidenceOutcome, ExpectedEvidence, ImportKind,
-    ImportedEvidenceRecord, ReplayPolicy, RepositoryBinding,
+    is_rfc3339_utc_second, EvidenceOutcome, ImportKind, ImportedEvidenceRecord,
 };
 use crate::assurance::{EvidenceKind, ObligationCandidate, ObligationStatus};
 use crate::error::AuditError;

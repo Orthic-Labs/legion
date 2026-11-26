@@ -57,7 +57,6 @@ pub const EXIT_ISSUES_FOUND: i32 = 2;
 /// Findings kept per outcome; the rest is a counted truncation gap
 /// (mirrors `tools::MAX_TOOL_FINDINGS`).
 pub const MAX_DETEKT_FINDINGS: usize = 200;
-const MAX_MESSAGE_CHARS: usize = 300;
 
 /// Audit-owned detekt config, frozen by digest into every plan. Source mode
 /// loads only this file (staged by root into scratch); a repository
@@ -626,27 +625,6 @@ fn plugin_qualification_gaps(plugins: &[PluginQualification], provider_id: &str)
     gaps
 }
 
-/// Rule-id namespaces that are plugin claims, not default-ruleset claims.
-fn plugin_namespace(rule_id: &str) -> Option<&'static str> {
-    let normalized = rule_id.to_ascii_lowercase();
-    if normalized.contains("coroutine") {
-        Some("coroutines")
-    } else if normalized.contains("compose") {
-        Some("compose")
-    } else {
-        None
-    }
-}
-
-fn rule_qualified(rule_id: &str, plugins: &[PluginQualification]) -> bool {
-    if plugin_namespace(rule_id).is_none() {
-        return true;
-    }
-    plugins
-        .iter()
-        .any(|plugin| plugin.rules.iter().any(|rule| rule == rule_id))
-}
-
 // ---------------------------------------------------------------------------
 // Planning
 // ---------------------------------------------------------------------------
@@ -1029,28 +1007,6 @@ pub struct DetektOutcome {
 }
 
 impl DetektOutcome {
-    fn refused(
-        scope: &FrozenDetektScope,
-        status: DetektStatus,
-        gaps: Vec<String>,
-        report_digest: String,
-        receipt: ReceiptLink,
-    ) -> Self {
-        Self {
-            provider_id: scope.provider_id.clone(),
-            status,
-            complete: false,
-            candidates: Vec::new(),
-            per_file: BTreeMap::new(),
-            reported_scanned: Vec::new(),
-            findings_truncated: 0,
-            gaps,
-            report_digest,
-            receipt,
-            scope_digest: scope.scope_digest.clone(),
-        }
-    }
-
     /// Native findings for `code.*` evidence plumbing. Only qualified rule
     /// candidates convert; unqualified plugin candidates stay gaps.
     pub fn native_findings(&self) -> Vec<NativeFinding> {
@@ -1125,25 +1081,6 @@ pub fn normalize_report_path(uri: &str, base_prefix: Option<&str>) -> Option<Str
         return None;
     }
     Some(path.to_string())
-}
-
-fn candidate_identity(
-    provider_id: &str,
-    rule_id: &str,
-    path: &str,
-    line: usize,
-    column: usize,
-) -> String {
-    sha256_hex(format!("{provider_id}\0{rule_id}\0{path}\0{line}\0{column}").as_bytes())
-}
-
-fn truncated_message(message: &str) -> String {
-    let message = message.split_whitespace().collect::<Vec<_>>().join(" ");
-    if message.chars().count() <= MAX_MESSAGE_CHARS {
-        message
-    } else {
-        message.chars().take(MAX_MESSAGE_CHARS).collect()
-    }
 }
 
 /// Combine a parsed report with the sealed process exit. A nonzero
