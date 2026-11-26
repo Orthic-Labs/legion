@@ -665,7 +665,6 @@ pub struct FollowupPlanned {
 
 /// State of the follow-up as seen from the parent run.
 #[derive(Clone, Debug)]
-#[allow(clippy::large_enum_variant)]
 pub enum FollowupState {
     /// No follow-up has been compiled.
     Absent,

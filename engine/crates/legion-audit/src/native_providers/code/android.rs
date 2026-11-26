@@ -1536,7 +1536,6 @@ pub enum ReportFormat {
 }
 
 #[derive(Clone, Debug)]
-#[allow(clippy::large_enum_variant)]
 pub enum LintEvidenceSource {
     /// Admitted local run, linked to its sealed execution receipt.
     LocalRun {
