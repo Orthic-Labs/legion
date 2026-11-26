@@ -15,8 +15,8 @@ pub struct DirEntry {
 /// Abstracts `readdirSync`/`statSync`/`rmSync` on `.cache` so the sweep is testable without disk
 /// I/O. `remove` is only called for entries this function decides to delete.
 pub trait ProfileDir {
-    #[allow(clippy::result_unit_err)]
-    fn list(&self) -> Result<Vec<DirEntry>, ()>;
+    /// `None` when the cache directory cannot be read.
+    fn list(&self) -> Option<Vec<DirEntry>>;
     fn remove(&mut self, name: &str);
 }
 
@@ -30,9 +30,8 @@ pub fn sweep_stale_profiles(
     now: f64,
     active: &[String],
 ) -> u32 {
-    let entries = match dir.list() {
-        Ok(e) => e,
-        Err(()) => return 0,
+    let Some(entries) = dir.list() else {
+        return 0;
     };
     let mut removed = 0u32;
     for entry in entries {

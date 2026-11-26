@@ -1755,8 +1755,8 @@ fn designer_render_video_seek(args: &[String]) -> i32 {
     let mut argv = vec!["legion".to_string(), "render-video-seek".to_string()];
     argv.extend_from_slice(args);
     let parsed = match r02::render_video_seek::parse_args(&argv) {
-        Ok(a) => a,
-        Err(_) => {
+        Some(a) => a,
+        None => {
             eprintln!("Usage: legion script designer/render-video-seek <html-file> [--duration=N] [--fps=N] [--width=N] [--height=N] [--concurrency=N]");
             return 1;
         }

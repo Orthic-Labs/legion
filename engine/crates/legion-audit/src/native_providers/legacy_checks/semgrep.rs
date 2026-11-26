@@ -153,14 +153,14 @@ fn prepared_args(
     args.extend(targets.into_iter().map(|p| format!("./{p}")));
     Ok(args)
 }
-#[allow(clippy::result_large_err)]
 pub(super) fn prepare(
     input: &LegacyCheckInput,
     provider: &AuditProvider,
     scratch: &AuditScratch,
     args: &[String],
-) -> Result<Vec<String>, LegacyCheckExecution> {
-    prepared_args(input, provider, scratch, args).map_err(|reason| refusal(input, &reason))
+) -> Result<Vec<String>, Box<LegacyCheckExecution>> {
+    prepared_args(input, provider, scratch, args)
+        .map_err(|reason| Box::new(refusal(input, &reason)))
 }
 fn path(value: &Value) -> Option<&str> {
     let value = value.as_str()?;

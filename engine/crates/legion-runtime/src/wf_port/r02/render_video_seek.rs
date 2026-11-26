@@ -83,18 +83,15 @@ fn has_flag(argv: &[String], name: &str) -> bool {
     argv.iter().any(|a| a == &flag)
 }
 
-/// Result of parsing argv. `Err(())` mirrors the usage-error path (`html`
-/// missing, or `argv[2]` starts with `--`): the caller prints the usage
-/// message and exits 1.
-#[allow(clippy::result_unit_err)]
-pub fn parse_args(argv: &[String]) -> Result<SeekArgs, ()> {
+/// Parsed argv. `None` mirrors the usage-error path (`html` missing, or
+/// `argv[2]` starts with `--`): the caller prints the usage message and
+/// exits 1.
+pub fn parse_args(argv: &[String]) -> Option<SeekArgs> {
     // Mirrors `const HTML_FILE = process.argv[2];`
     let html_file = argv.get(2).cloned();
-    let Some(html_file) = html_file else {
-        return Err(());
-    };
+    let html_file = html_file?;
     if html_file.starts_with("--") {
-        return Err(());
+        return None;
     }
 
     let duration = js_parse_float(&arg(argv, "duration", "30")).unwrap_or(f64::NAN);
@@ -108,7 +105,7 @@ pub fn parse_args(argv: &[String]) -> Result<SeekArgs, ()> {
     let ready_timeout = js_parse_float(&arg(argv, "readytimeout", "8")).unwrap_or(f64::NAN);
     let keep_chrome = has_flag(argv, "keep-chrome");
 
-    Ok(SeekArgs {
+    Some(SeekArgs {
         html_file,
         duration,
         fps,

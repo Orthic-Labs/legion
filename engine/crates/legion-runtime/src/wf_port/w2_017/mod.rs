@@ -24,10 +24,6 @@
 //! - [`browser_dom`] — the deterministic string/geometry helpers from
 //!   `live-browser-dom.js` (`desc`, `rectIsUsableAnchor`, `cssId`) that do not
 //!   require a live `Element`.
-//! - [`session`] — `live-browser-session.js`'s
-//!   `createLiveBrowserSessionState`, ported against an injectable
-//!   key/value store trait in place of `localStorage` (same read/write/JSON
-//!   semantics, same key derivation, same checkpoint-revision bump behavior).
 //! - [`commit_edits`] — the pure verification/matching helpers from
 //!   `live-commit-manual-edits.mjs` (arg parsing, entry/candidate
 //!   summarization, locator/text-window verification). The surrounding CLI
@@ -46,4 +42,3 @@
 pub mod browser_dom;
 pub mod commit_edits;
 pub mod complete;
-pub mod session;

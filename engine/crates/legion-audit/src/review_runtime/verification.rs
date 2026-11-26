@@ -533,8 +533,10 @@ pub(super) fn verify_pending(
             controller.call_once(
                 seat.as_ref().unwrap(),
                 prompt,
-                SYSTEM,
-                &schema,
+                super::OutputContract {
+                    system: SYSTEM,
+                    schema: &schema,
+                },
                 None,
                 &execution,
                 None,

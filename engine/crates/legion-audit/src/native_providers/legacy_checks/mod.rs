@@ -1252,7 +1252,7 @@ impl NativeLegacyCheckExecutor {
                 Ok(prepared) => args = prepared,
                 Err(execution) => {
                     return dispatcher
-                        .project_result(provider, &input, execution)
+                        .project_result(provider, &input, *execution)
                         .map_err(|error| AuditError::Provider(error.to_string()))
                 }
             }

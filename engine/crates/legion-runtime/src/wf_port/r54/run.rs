@@ -185,8 +185,8 @@ struct CacheDirProbe {
     cache_dir: PathBuf,
 }
 impl ProfileDir for CacheDirProbe {
-    fn list(&self) -> Result<Vec<DirEntry>, ()> {
-        let rd = std::fs::read_dir(&self.cache_dir).map_err(|_| ())?;
+    fn list(&self) -> Option<Vec<DirEntry>> {
+        let rd = std::fs::read_dir(&self.cache_dir).ok()?;
         let mut out = Vec::new();
         for entry in rd.flatten() {
             let meta = match entry.metadata() {
@@ -206,7 +206,7 @@ impl ProfileDir for CacheDirProbe {
                 mtime_ms,
             });
         }
-        Ok(out)
+        Some(out)
     }
     fn remove(&mut self, name: &str) {
         let _ = std::fs::remove_dir_all(self.cache_dir.join(name));

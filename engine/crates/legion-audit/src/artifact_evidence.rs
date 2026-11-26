@@ -992,6 +992,32 @@ pub fn authenticate_sarif(sarif: ImportedSarif, verdict: &ImportVerdict) -> Impo
 // authentication or compatibility correctness.
 // ---------------------------------------------------------------------------
 
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ObservationKind {
+    BackendAuthProbe,
+    CompatibilityRun,
+}
+
+impl ObservationKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::BackendAuthProbe => "backend-auth-probe",
+            Self::CompatibilityRun => "compatibility-run",
+        }
+    }
+}
+
+/// Producer/consumer identity of a compatibility run.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CompatibilityRun {
+    pub producer_version: String,
+    pub consumer_version: String,
+    pub platform: String,
+    pub contract: String,
+}
+
 /// A fully verified observation. Fields are private and the only constructor
 /// has no public constructor, so a JSON input can never mint one.
 #[derive(Clone, Debug, Eq, PartialEq)]
