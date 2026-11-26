@@ -1287,19 +1287,28 @@ struct AuditObservation {
     completed: bool,
 }
 
+struct AuditRunSettings<'a> {
+    legion: &'a Path,
+    with_lenses: bool,
+    claude: Option<&'a Path>,
+    model: Option<&'a str>,
+}
+
 /// Run `legion audit` for one case inside `clone`; returns findings and source metrics.
-#[allow(clippy::too_many_arguments)]
 fn audit_case(
-    legion: &Path,
+    settings: &AuditRunSettings<'_>,
     clone: &Path,
     case: &Case,
     out: &Path,
-    with_lenses: bool,
     deterministic_providers: Option<&[&str]>,
     token_budget: Option<u64>,
-    claude: Option<&Path>,
-    model: Option<&str>,
 ) -> Result<AuditObservation, String> {
+    let AuditRunSettings {
+        legion,
+        with_lenses,
+        claude,
+        model,
+    } = *settings;
     let scope = parse_scope(&case.scope)?;
     git(clone, &["clean", "-fdxq"])?;
     git(clone, &["checkout", "-fq", "--detach", scope.head_ref()])?;
@@ -1695,15 +1704,17 @@ fn run_fixture(
             continue;
         }
         match audit_case(
-            &opts.legion,
+            &AuditRunSettings {
+                legion: &opts.legion,
+                with_lenses: opts.with_lenses,
+                claude: opts.claude.as_deref(),
+                model: opts.model.as_deref(),
+            },
             &clone,
             case,
             &out,
-            opts.with_lenses,
             deterministic_providers,
             allocation,
-            opts.claude.as_deref(),
-            opts.model.as_deref(),
         ) {
             Ok(result) => {
                 let actual_tokens = if opts.with_lenses {

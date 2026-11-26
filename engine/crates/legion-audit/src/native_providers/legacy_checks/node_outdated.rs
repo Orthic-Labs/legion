@@ -201,19 +201,28 @@ struct Probe {
     gaps: Vec<String>,
 }
 
-#[allow(clippy::too_many_arguments)]
+struct ProbeSpec<'a> {
+    ordinal: usize,
+    label: &'a str,
+    args: Vec<String>,
+    exits: &'a [i32],
+}
+
 async fn probe(
     executor: &NativeLegacyCheckExecutor,
     plan: &crate::FrozenPlan,
     provider: &AuditProvider,
     scratch: &AuditScratch,
     deadline: std::time::Instant,
-    ordinal: usize,
-    label: &str,
-    mut args: Vec<String>,
-    exits: &[i32],
+    spec: ProbeSpec<'_>,
     cancellation: CancellationToken,
 ) -> Result<Probe, AuditError> {
+    let ProbeSpec {
+        ordinal,
+        label,
+        mut args,
+        exits,
+    } = spec;
     let cache = scratch.cache_dir().join(format!("npm-outdated-{ordinal}"));
     std::fs::create_dir(&cache)
         .map_err(|e| AuditError::Provider(format!("npm-outdated-fresh-cache:{e}")))?;
@@ -548,10 +557,12 @@ pub(super) async fn execute(
             provider,
             &scratch,
             deadline,
-            0,
-            "outdated",
-            vec!["outdated".into(), "--json".into()],
-            &[0, 1],
+            ProbeSpec {
+                ordinal: 0,
+                label: "outdated",
+                args: vec!["outdated".into(), "--json".into()],
+                exits: &[0, 1],
+            },
             cancellation.clone(),
         )
         .await?;
@@ -573,17 +584,19 @@ pub(super) async fn execute(
                 provider,
                 &scratch,
                 deadline,
-                1,
-                "installed",
-                vec![
-                    "ls".into(),
-                    "--depth=0".into(),
-                    "--json".into(),
-                    "--include=dev".into(),
-                    "--include=optional".into(),
-                    "--include=peer".into(),
-                ],
-                &[0],
+                ProbeSpec {
+                    ordinal: 1,
+                    label: "installed",
+                    args: vec![
+                        "ls".into(),
+                        "--depth=0".into(),
+                        "--json".into(),
+                        "--include=dev".into(),
+                        "--include=optional".into(),
+                        "--include=peer".into(),
+                    ],
+                    exits: &[0],
+                },
                 cancellation.clone(),
             )
             .await?;
@@ -601,10 +614,12 @@ pub(super) async fn execute(
                     provider,
                     &scratch,
                     deadline,
-                    2 + index * 2,
-                    &format!("exact:{name}"),
-                    vec!["view".into(), format!("{name}@{declared}"), "--json".into()],
-                    &[0],
+                    ProbeSpec {
+                        ordinal: 2 + index * 2,
+                        label: &format!("exact:{name}"),
+                        args: vec!["view".into(), format!("{name}@{declared}"), "--json".into()],
+                        exits: &[0],
+                    },
                     cancellation.clone(),
                 )
                 .await?;
@@ -614,10 +629,12 @@ pub(super) async fn execute(
                     provider,
                     &scratch,
                     deadline,
-                    3 + index * 2,
-                    &format!("latest:{name}"),
-                    vec!["view".into(), format!("{name}@latest"), "--json".into()],
-                    &[0],
+                    ProbeSpec {
+                        ordinal: 3 + index * 2,
+                        label: &format!("latest:{name}"),
+                        args: vec!["view".into(), format!("{name}@latest"), "--json".into()],
+                        exits: &[0],
+                    },
                     cancellation.clone(),
                 )
                 .await?;

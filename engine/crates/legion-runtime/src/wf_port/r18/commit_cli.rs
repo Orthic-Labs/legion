@@ -106,17 +106,29 @@ fn count_by_page_json(cwd: &Path) -> Value {
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[derive(Clone, Copy)]
+struct AgentContext<'a, 'b> {
+    cwd: &'a Path,
+    env: &'a HashMap<String, String>,
+    runner: &'a dyn ProcessRunner,
+    timeout_ms: Option<u64>,
+    page_url: Option<&'a str>,
+    native_chat_apply: Option<&'a NativeChatApply<'b>>,
+}
+
 fn run_agent(
     batch: &Value,
-    cwd: &Path,
-    env: &HashMap<String, String>,
+    ctx: AgentContext<'_, '_>,
     provider: Option<Provider>,
-    runner: &dyn ProcessRunner,
-    timeout_ms: Option<u64>,
-    page_url: Option<&str>,
-    native_chat_apply: Option<&NativeChatApply<'_>>,
 ) -> Result<Value, String> {
+    let AgentContext {
+        cwd,
+        env,
+        runner,
+        timeout_ms,
+        page_url,
+        native_chat_apply,
+    } = ctx;
     let provider = provider.ok_or_else(|| {
         describe_no_provider_error(
             command_exists,
@@ -163,27 +175,41 @@ fn verify_entries_after_repair_fs(
     verify_entries_after_repair(&store, batch, applied_entry_ids, &reported_files)
 }
 
+struct RepairInput<'a> {
+    applied_entry_ids: &'a [String],
+    files: &'a [String],
+    failed: &'a [Value],
+    notes: &'a [Value],
+    warnings: &'a [Value],
+    repair_reason: &'a str,
+    repair_failures: &'a [Value],
+}
+
 /// Port of `repairPostApplyValidation`.
-#[allow(clippy::too_many_arguments)]
 fn repair_post_apply_validation(
     batch: &Value,
-    cwd: &Path,
-    page_url: Option<&str>,
-    count: usize,
+    ctx: AgentContext<'_, '_>,
     provider: Option<&str>,
-    env: &HashMap<String, String>,
-    timeout_ms: Option<u64>,
-    runner: &dyn ProcessRunner,
-    native_chat_apply: Option<&NativeChatApply<'_>>,
+    count: usize,
     transaction_id: Option<&str>,
-    applied_entry_ids: &[String],
-    files: &[String],
-    failed: &[Value],
-    notes: &[Value],
-    warnings: &[Value],
-    repair_reason: &str,
-    repair_failures: &[Value],
+    input: RepairInput<'_>,
 ) -> Value {
+    let AgentContext {
+        cwd,
+        env,
+        runner,
+        page_url,
+        ..
+    } = ctx;
+    let RepairInput {
+        applied_entry_ids,
+        files,
+        failed,
+        notes,
+        warnings,
+        repair_reason,
+        repair_failures,
+    } = input;
     let max_attempts = repair_attempt_limit(
         env.get("IMPECCABLE_LIVE_MANUAL_EDIT_REPAIR_ATTEMPTS")
             .map(String::as_str),
@@ -216,16 +242,7 @@ fn repair_post_apply_validation(
         });
         let repair_batch = build_repair_batch(batch, repair);
 
-        let repair_result = match run_agent(
-            &repair_batch,
-            cwd,
-            env,
-            resolved_provider,
-            runner,
-            timeout_ms,
-            page_url,
-            native_chat_apply,
-        ) {
+        let repair_result = match run_agent(&repair_batch, ctx, resolved_provider) {
             Ok(r) => r,
             Err(err) => {
                 current_failures = vec![json!({
@@ -464,13 +481,15 @@ pub(crate) fn commit_manual_edits_with_chat_apply(
     } else {
         run_agent(
             &batch,
-            cwd,
-            opts.env,
+            AgentContext {
+                cwd,
+                env: opts.env,
+                runner,
+                timeout_ms: opts.timeout_ms,
+                page_url,
+                native_chat_apply,
+            },
             resolve_provider(opts.provider.as_deref(), opts.env),
-            runner,
-            opts.timeout_ms,
-            page_url,
-            native_chat_apply,
         )
     };
 
@@ -679,32 +698,36 @@ pub(crate) fn commit_manual_edits_with_chat_apply(
             verification_failures_for_entries(&reported_applied_entries, "missing_touched_files");
         return repair_post_apply_validation(
             &batch,
-            cwd,
-            page_url,
-            count,
+            AgentContext {
+                cwd,
+                env: opts.env,
+                runner,
+                timeout_ms: opts.timeout_ms,
+                page_url,
+                native_chat_apply,
+            },
             opts.provider.as_deref(),
-            opts.env,
-            opts.timeout_ms,
-            runner,
-            native_chat_apply,
+            count,
             opts.transaction_id.as_deref(),
-            &reported_applied_ids,
-            &result_files,
-            &ai_failed,
-            result
-                .get("notes")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default()
-                .as_slice(),
-            result
-                .get("warnings")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default()
-                .as_slice(),
-            "missing_touched_files",
-            &repair_failures,
+            RepairInput {
+                applied_entry_ids: &reported_applied_ids,
+                files: &result_files,
+                failed: &ai_failed,
+                notes: result
+                    .get("notes")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default()
+                    .as_slice(),
+                warnings: result
+                    .get("warnings")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default()
+                    .as_slice(),
+                repair_reason: "missing_touched_files",
+                repair_failures: &repair_failures,
+            },
         );
     }
 
@@ -824,32 +847,36 @@ pub(crate) fn commit_manual_edits_with_chat_apply(
     if !verification_failed.is_empty() {
         return repair_post_apply_validation(
             &batch,
-            cwd,
-            page_url,
-            count,
+            AgentContext {
+                cwd,
+                env: opts.env,
+                runner,
+                timeout_ms: opts.timeout_ms,
+                page_url,
+                native_chat_apply,
+            },
             opts.provider.as_deref(),
-            opts.env,
-            opts.timeout_ms,
-            runner,
-            native_chat_apply,
+            count,
             opts.transaction_id.as_deref(),
-            &reported_applied_ids,
-            &result_files,
-            &non_repair_failed,
-            result
-                .get("notes")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default()
-                .as_slice(),
-            result
-                .get("warnings")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default()
-                .as_slice(),
-            "source_verification_failed",
-            &verification_failed,
+            RepairInput {
+                applied_entry_ids: &reported_applied_ids,
+                files: &result_files,
+                failed: &non_repair_failed,
+                notes: result
+                    .get("notes")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default()
+                    .as_slice(),
+                warnings: result
+                    .get("warnings")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default()
+                    .as_slice(),
+                repair_reason: "source_verification_failed",
+                repair_failures: &verification_failed,
+            },
         );
     }
 
@@ -887,27 +914,31 @@ pub(crate) fn commit_manual_edits_with_chat_apply(
         warnings.extend(post_checks.warnings.iter().cloned());
         return repair_post_apply_validation(
             &batch,
-            cwd,
-            page_url,
-            count,
+            AgentContext {
+                cwd,
+                env: opts.env,
+                runner,
+                timeout_ms: opts.timeout_ms,
+                page_url,
+                native_chat_apply,
+            },
             opts.provider.as_deref(),
-            opts.env,
-            opts.timeout_ms,
-            runner,
-            native_chat_apply,
+            count,
             opts.transaction_id.as_deref(),
-            &applied_ids_for_repair,
-            &result_files,
-            &failed,
-            result
-                .get("notes")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default()
-                .as_slice(),
-            &warnings,
-            "post_apply_validation_failed",
-            &post_checks.failures,
+            RepairInput {
+                applied_entry_ids: &applied_ids_for_repair,
+                files: &result_files,
+                failed: &failed,
+                notes: result
+                    .get("notes")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default()
+                    .as_slice(),
+                warnings: &warnings,
+                repair_reason: "post_apply_validation_failed",
+                repair_failures: &post_checks.failures,
+            },
         );
     }
 

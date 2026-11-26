@@ -377,12 +377,14 @@ fn redact_authentication(mut record: Value) -> Value {
 }
 
 fn decode_hex(value: &str) -> Option<Vec<u8>> {
-    if value.is_empty() || value.len() % 2 != 0 {
+    if value.is_empty() || !value.len().is_multiple_of(2) {
         return None;
     }
     value
         .as_bytes()
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| {
             Some(
                 (char::from(pair[0]).to_digit(16)? as u8) << 4

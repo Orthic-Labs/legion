@@ -505,10 +505,12 @@ async fn run_async(
                 Box::pin(run_unit_async(
                     executor,
                     plan,
-                    &plan.providers()[*index],
                     inventory,
-                    context,
-                    *attempts,
+                    UnitRequest {
+                        provider: &plan.providers()[*index],
+                        prior: context,
+                        max_attempts: *attempts,
+                    },
                     cancellation.clone(),
                     sink,
                 )) as Pin<Box<dyn Future<Output = UnitOutcome> + Send + '_>>
@@ -581,17 +583,25 @@ fn run_unit_sync(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+struct UnitRequest<'a> {
+    provider: &'a AuditProvider,
+    prior: &'a [ProviderExecution],
+    max_attempts: u32,
+}
+
 async fn run_unit_async(
     executor: &dyn ProviderExecutor,
     plan: &FrozenPlan,
-    provider: &AuditProvider,
     inventory: &InventoryEnvelope,
-    prior: &[ProviderExecution],
-    max_attempts: u32,
+    unit: UnitRequest<'_>,
     cancellation: CancellationToken,
     recorder: Option<&RunRecorder>,
 ) -> UnitOutcome {
+    let UnitRequest {
+        provider,
+        prior,
+        max_attempts,
+    } = unit;
     let context = ExecutionContext {
         plan_digest: plan.digest(),
         prior_results: prior,

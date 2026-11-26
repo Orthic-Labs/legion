@@ -46,7 +46,7 @@ use sha2::{Digest, Sha256};
 pub use crate::native_providers::code::gradle_model::GradlePins;
 use crate::owner_admission::{
     OwnerGrant, OwnerIdentity, OwnerPolicyConfig, OwnerProvenance, OwnerQuery, OwnerVerdict,
-    PlanBinding, TrustedOwner,
+    PlanBinding, PolicyLimits, PolicyRoots, TrustedOwner,
 };
 use crate::profiles::RuntimeConstraint;
 use rightkit_evidence_effects::SandboxReceipt;
@@ -341,12 +341,16 @@ impl HostPolicyOwner {
             self.revision.clone(),
             plan,
             format!("rightkit-sandbox-0.6.1:{}", self.revision),
-            &[frozen_root.to_path_buf()],
-            output_root,
+            PolicyRoots {
+                frozen_roots: &[frozen_root.to_path_buf()],
+                output_root,
+            },
             classes,
             environment,
-            MAX_TIMEOUT_MS,
-            MAX_OUTPUT_BYTES,
+            PolicyLimits {
+                max_timeout_ms: MAX_TIMEOUT_MS,
+                max_output_bytes: MAX_OUTPUT_BYTES,
+            },
         )
     }
 

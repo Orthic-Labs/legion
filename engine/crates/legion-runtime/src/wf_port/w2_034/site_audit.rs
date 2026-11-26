@@ -307,7 +307,6 @@ const WARNING_KEYS: &[&str] = &[
 
 /// Port of the `ok`/`issues` reduction loop plus the sitemap-status and
 /// `broken_internal_links` steps at the end of `audit()`.
-#[allow(clippy::too_many_arguments)]
 pub fn build_report(
     pages: &HashMap<String, FetchedPage>,
     sitemap: &HashSet<String>,

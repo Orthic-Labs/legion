@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use crate::error::AuditError;
 
-use super::common::{denominator, finding, ProviderInput};
+use super::common::{denominator, finding, ProviderInput, ResultParts};
 use rightkit_evidence_contracts::{FindingRef, ProviderStatus};
 
 /// Normalize one policy record while retaining every source field.
@@ -204,17 +204,19 @@ pub fn execute(
     let complete = gaps.is_empty();
     super::common::result(
         input,
-        if complete {
-            ProviderStatus::Complete
-        } else {
-            ProviderStatus::Partial
-        },
-        complete,
         &denominator,
-        denominator.entries.len(),
-        findings,
-        gaps.clone(),
-        gaps,
-        details,
+        ResultParts {
+            status: if complete {
+                ProviderStatus::Complete
+            } else {
+                ProviderStatus::Partial
+            },
+            complete,
+            examined: denominator.entries.len(),
+            findings,
+            gaps: gaps.clone(),
+            degradation: gaps,
+            details,
+        },
     )
 }

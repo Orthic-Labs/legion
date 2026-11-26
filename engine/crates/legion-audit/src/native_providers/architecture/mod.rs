@@ -71,7 +71,7 @@ impl ProviderExecutorAdapter {
         self
     }
 
-    /// Verdicts from `verify_runtime_observation`. Only a verified observation
+    /// Observation verdicts from the artifact evidence boundary. Only a verified observation
     /// can satisfy a named probe; rejected ones keep the obligation unknown.
     pub fn with_observation_verdicts(
         mut self,
@@ -130,21 +130,23 @@ impl ProviderExecutorAdapter {
                 return common::provider_result(
                     &provider.id,
                     provider.required,
-                    provider
-                        .configuration
-                        .get("denominatorDigest")
-                        .and_then(Value::as_str)
-                        .unwrap_or(&denominator.digest)
-                        .to_owned(),
-                    provider
-                        .configuration
-                        .get("denominatorCount")
-                        .and_then(Value::as_u64)
-                        .map_or(denominator.entries.len(), |v| v as usize),
+                    common::DenominatorBinding {
+                        digest: provider
+                            .configuration
+                            .get("denominatorDigest")
+                            .and_then(Value::as_str)
+                            .unwrap_or(&denominator.digest)
+                            .to_owned(),
+                        expected: provider
+                            .configuration
+                            .get("denominatorCount")
+                            .and_then(Value::as_u64)
+                            .map_or(denominator.entries.len(), |v| v as usize),
+                        paths: &paths,
+                    },
                     &analysis,
                     serde_json::json!({}),
                     vec![],
-                    &paths,
                 )
                 .map_err(AuditError::Provider);
             }
@@ -297,12 +299,14 @@ impl ProviderExecutorAdapter {
         let mut result = common::provider_result(
             &provider.id,
             provider.required,
-            frozen_digest,
-            frozen_count,
+            common::DenominatorBinding {
+                digest: frozen_digest,
+                expected: frozen_count,
+                paths: &paths,
+            },
             &analysis,
             original_input,
             Vec::new(),
-            &paths,
         )
         .map_err(AuditError::Provider)?;
         if let Some(source) = native_source {
@@ -371,12 +375,14 @@ impl ProviderExecutorAdapter {
         common::provider_result(
             &provider.id,
             provider.required,
-            frozen_digest,
-            frozen_count,
+            common::DenominatorBinding {
+                digest: frozen_digest,
+                expected: frozen_count,
+                paths: &paths,
+            },
             &analysis,
             serde_json::json!({"producer": {"kind": "self-sourced", "mode": "frozen-denominator"}}),
             Vec::new(),
-            &paths,
         )
         .map_err(AuditError::Provider)
     }

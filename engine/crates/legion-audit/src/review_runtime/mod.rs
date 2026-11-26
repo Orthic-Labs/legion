@@ -1006,6 +1006,12 @@ fn repair_prompt(mut prompt: Value, diagnostic: &native::SchemaRejection) -> Val
     prompt["schemaRepair"] = json!({"instruction":"Produce one fresh response matching the original schema. Prior attempt was rejected; no rejected action was executed or retained as a result.","validation":diagnostic});
     prompt
 }
+#[derive(Clone, Copy)]
+struct OutputContract<'a> {
+    system: &'a str,
+    schema: &'a Value,
+}
+
 impl Controller<'_> {
     pub(super) fn call(
         &mut self,
@@ -1016,15 +1022,9 @@ impl Controller<'_> {
         initial: Option<String>,
         execution: &model::ExecutionSelection,
     ) -> Result<Observation, AuditError> {
-        let (observation, failed_call_id) = self.call_once(
-            seat,
-            prompt.clone(),
-            system,
-            schema,
-            initial,
-            execution,
-            None,
-        )?;
+        let contract = OutputContract { system, schema };
+        let (observation, failed_call_id) =
+            self.call_once(seat, prompt.clone(), contract, initial, execution, None)?;
         if let Some(diagnostic) =
             native::repair_diagnostic(&observation).filter(|_| !self.options.strict_no_retry)
         {
@@ -1038,8 +1038,7 @@ impl Controller<'_> {
                     .call_once(
                         seat,
                         repair_prompt(prompt, diagnostic),
-                        system,
-                        schema,
+                        contract,
                         None,
                         execution,
                         Some(&failed_call_id),
@@ -1050,17 +1049,16 @@ impl Controller<'_> {
         Ok(observation)
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn call_once(
         &mut self,
         seat: &Value,
         prompt: Value,
-        system: &str,
-        schema: &Value,
+        contract: OutputContract<'_>,
         initial: Option<String>,
         execution: &model::ExecutionSelection,
         repair_of: Option<&str>,
     ) -> Result<(Observation, String), AuditError> {
+        let OutputContract { system, schema } = contract;
         if let Some(error) = &self.fatal_error {
             return Err(invalid(error.clone()));
         }
@@ -1182,12 +1180,16 @@ impl Controller<'_> {
             &self.cwd,
             self.options,
             execution,
-            &call_id,
-            reservation,
-            call.output_token_limit,
-            system,
-            schema,
-            frame,
+            native::NativeCall {
+                call_id: &call_id,
+                reservation_id: reservation,
+                output_limit: call.output_token_limit,
+            },
+            native::NativePrompt {
+                system,
+                schema,
+                frame,
+            },
         );
         if observation.model_policy_violation.is_some() {
             self.fatal_error = Some("incomplete:model-policy:native model authorization failed; further generation prohibited".into());

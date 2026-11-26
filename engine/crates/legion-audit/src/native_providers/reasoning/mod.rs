@@ -352,14 +352,16 @@ impl ReasoningProviderExecutor {
                 sizer.use_admission(admission)?;
             }
             build_invocations(
-                plan,
-                provider,
-                inventory,
-                &denominator,
-                &self.invocation_epoch,
-                &source,
+                InvocationScope {
+                    plan,
+                    provider,
+                    inventory,
+                    denominator: &denominator,
+                    invocation_epoch: &self.invocation_epoch,
+                    source: &source,
+                    scanner_candidates: None,
+                },
                 sizer,
-                None,
                 false,
             )
         });
@@ -1028,6 +1030,17 @@ pub fn validate_delivery_evidence(
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+struct InvocationScope<'a, 's> {
+    plan: &'a FrozenPlan,
+    provider: &'a AuditProvider,
+    inventory: &'a InventoryEnvelope,
+    denominator: &'a InventoryDenominator,
+    invocation_epoch: &'a str,
+    source: &'a excerpts::SourceReader<'s>,
+    scanner_candidates: Option<&'a [ScannerCandidate]>,
+}
+
 /// Builds every packet part for one provider. The frozen denominator is
 /// partitioned deterministically (stable path order) so each denominator path
 /// is homed in exactly one part; a provider whose denominator fits one part
@@ -1035,18 +1048,18 @@ pub fn validate_delivery_evidence(
 /// `part` key). Every part carries the full frozen denominator in its
 /// envelope, so the plan digest binding and receipt denominator checks are
 /// identical for every part.
-#[allow(clippy::too_many_arguments)]
 fn build_invocations(
-    plan: &FrozenPlan,
-    provider: &AuditProvider,
-    inventory: &InventoryEnvelope,
-    denominator: &InventoryDenominator,
-    invocation_epoch: &str,
-    source: &excerpts::SourceReader<'_>,
+    scope: InvocationScope<'_, '_>,
     sizer: &mut crate::review_runtime::InitialRequestSizer,
-    scanner_candidates: Option<&[ScannerCandidate]>,
     allow_deferred: bool,
 ) -> Result<(Vec<ReasoningInvocation>, Option<Value>), AuditError> {
+    let InvocationScope {
+        plan,
+        provider,
+        invocation_epoch,
+        scanner_candidates,
+        ..
+    } = scope;
     if let Some(candidates) = scanner_candidates {
         candidate_routing::validate_identities(candidates).map_err(AuditError::Invalid)?;
     }
@@ -1067,29 +1080,10 @@ fn build_invocations(
         .and_then(Value::as_u64)
         .map(ingest::physical_planning_input_bytes);
     let (Some(target), Some(budget)) = (target, budget) else {
-        return build_invocations_with_budget(
-            plan,
-            provider,
-            inventory,
-            denominator,
-            invocation_epoch,
-            source,
-            scanner_candidates,
-            budget,
-        );
+        return build_invocations_with_budget(scope, budget);
     };
     let mut build_uncached = |budget, source_only, docs| {
-        let mut built = build_invocations_with_docs(
-            plan,
-            provider,
-            inventory,
-            denominator,
-            invocation_epoch,
-            source,
-            scanner_candidates,
-            budget,
-            docs,
-        )?;
+        let mut built = build_invocations_with_docs(scope, budget, docs)?;
         if source_only {
             for (index, request) in built.0.iter_mut().enumerate() {
                 request.packet["candidateContext"] = json!([]);
@@ -1565,18 +1559,21 @@ fn provider_card_budget(provider: &AuditProvider) -> Option<u64> {
         })
 }
 
-#[allow(clippy::too_many_arguments)]
 fn build_invocations_with_budget(
-    plan: &FrozenPlan,
-    provider: &AuditProvider,
-    inventory: &InventoryEnvelope,
-    denominator: &InventoryDenominator,
-    invocation_epoch: &str,
-    source: &excerpts::SourceReader<'_>,
-    scanner_candidates: Option<&[ScannerCandidate]>,
+    scope: InvocationScope<'_, '_>,
     part_budget: Option<excerpts::PartBudget>,
 ) -> Result<(Vec<ReasoningInvocation>, Option<Value>), AuditError> {
-    build_invocations_with_docs(
+    build_invocations_with_docs(scope, part_budget, packet_context::DocBudget::Full)
+}
+
+/// Same as `build_invocations_with_budget`, with the lens documentation budget
+/// chosen by the caller so documentation shrinks before source excerpts do.
+fn build_invocations_with_docs(
+    scope: InvocationScope<'_, '_>,
+    part_budget: Option<excerpts::PartBudget>,
+    doc_budget: packet_context::DocBudget,
+) -> Result<(Vec<ReasoningInvocation>, Option<Value>), AuditError> {
+    let InvocationScope {
         plan,
         provider,
         inventory,
@@ -1584,25 +1581,7 @@ fn build_invocations_with_budget(
         invocation_epoch,
         source,
         scanner_candidates,
-        part_budget,
-        packet_context::DocBudget::Full,
-    )
-}
-
-/// Same as `build_invocations_with_budget`, with the lens documentation budget
-/// chosen by the caller so documentation shrinks before source excerpts do.
-#[allow(clippy::too_many_arguments)]
-fn build_invocations_with_docs(
-    plan: &FrozenPlan,
-    provider: &AuditProvider,
-    inventory: &InventoryEnvelope,
-    denominator: &InventoryDenominator,
-    invocation_epoch: &str,
-    source: &excerpts::SourceReader<'_>,
-    scanner_candidates: Option<&[ScannerCandidate]>,
-    part_budget: Option<excerpts::PartBudget>,
-    doc_budget: packet_context::DocBudget,
-) -> Result<(Vec<ReasoningInvocation>, Option<Value>), AuditError> {
+    } = scope;
     if let Some(candidates) = scanner_candidates {
         candidate_routing::validate_identities(candidates).map_err(AuditError::Invalid)?;
     }
@@ -2953,14 +2932,16 @@ fn pending_lens_work_from_source(
         // One work item per packet part (a single item, with the unnumbered
         // packet shape, when the denominator fits one part).
         let (requests, promotion) = build_invocations(
-            plan,
-            provider,
-            inventory,
-            &denominator,
-            "pending-host",
-            source,
+            InvocationScope {
+                plan,
+                provider,
+                inventory,
+                denominator: &denominator,
+                invocation_epoch: "pending-host",
+                source,
+                scanner_candidates,
+            },
             sizer,
-            scanner_candidates,
             true,
         )?;
         for request in requests {

@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use super::macos_build_installer::AppleSigningCredentials;
 use super::macos_finalize::{finalize_macos as run_finalize_macos, FinalizeMacosInput};
 use super::paths::{
     inside, is_revision_hex, is_stable_semver, read_json, sha256_file, write_json_pretty,
@@ -527,10 +528,12 @@ pub fn finalization_manifest(
                 version: version.clone(),
                 architecture: mapped.architecture.clone(),
             },
-            options.developer_id,
-            options.api_key_path,
-            options.api_key,
-            options.api_issuer,
+            &AppleSigningCredentials {
+                developer_id: options.developer_id,
+                api_key_path: options.api_key_path,
+                api_key: options.api_key,
+                api_issuer: options.api_issuer,
+            },
             options.now,
         )
         .map(|r| {

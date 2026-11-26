@@ -238,7 +238,6 @@ pub fn resolve_hostname(hostname: &str) -> Option<IpAddr> {
 /// End-to-end port of `fetch_page()`: validates the URL, runs the SSRF
 /// check, builds headers, and calls the fetcher. `output` is written when
 /// `Some`, mirroring `--output`; both cases return the process exit code.
-#[allow(clippy::too_many_arguments)]
 pub fn fetch_page(
     fetcher: &dyn PageFetcher,
     url: &str,

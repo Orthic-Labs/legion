@@ -49,6 +49,13 @@ const GUARD_WINDOW: usize = 3;
 const POSSIBLE: &str = "possible";
 const STRONG: &str = "strong-inference";
 
+#[derive(Clone, Copy)]
+struct EvidenceBasis<'a> {
+    assertion: &'a str,
+    strength: &'a str,
+    refs: &'a [String],
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EvidenceRef {
@@ -470,18 +477,20 @@ impl Builder {
         id
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn entity(
         &mut self,
         kind: &str,
         subkind: &str,
         name: &str,
         scope: &str,
-        assertion: &str,
-        strength: &str,
-        refs: &[String],
+        basis: EvidenceBasis<'_>,
         attrs: &[(&str, String)],
     ) -> Option<String> {
+        let EvidenceBasis {
+            assertion,
+            strength,
+            refs,
+        } = basis;
         let id = format!(
             "ent:{}",
             &bytes_digest(format!("{kind}\0{subkind}\0{name}\0{scope}").as_bytes())[..20]
@@ -531,17 +540,19 @@ impl Builder {
         Some(id)
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn relation(
         &mut self,
         kind: &str,
         from: &str,
         to: &str,
-        assertion: &str,
-        strength: &str,
-        refs: &[String],
+        basis: EvidenceBasis<'_>,
         origin: &str,
     ) {
+        let EvidenceBasis {
+            assertion,
+            strength,
+            refs,
+        } = basis;
         let id = format!(
             "rel:{}",
             &bytes_digest(format!("{kind}\0{from}\0{to}\0{origin}").as_bytes())[..20]
@@ -603,65 +614,46 @@ impl Builder {
             "file",
             path,
             path,
-            "observed",
-            STRONG,
-            &[ev],
+            EvidenceBasis {
+                assertion: "observed",
+                strength: STRONG,
+                refs: &[ev],
+            },
             &[("path", path.to_string())],
         )
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn add_entrypoint(
         &mut self,
         subkind: &str,
         name: &str,
         path: &str,
-        refs: &[String],
-        strength: &str,
+        basis: EvidenceBasis<'_>,
         attrs: &[(&str, String)],
         artifact: Option<&str>,
     ) -> Option<String> {
-        let id = self.entity(
-            "entrypoint",
-            subkind,
-            name,
-            path,
-            "observed",
-            strength,
-            refs,
-            attrs,
-        )?;
+        let id = self.entity("entrypoint", subkind, name, path, basis, attrs)?;
         self.entrypoints.insert(id.clone(), path.to_string());
         self.entrypoint_subkinds
             .entry(subkind.to_string())
             .or_default()
             .insert(id.clone());
         if let Some(a) = artifact {
-            self.relation(
-                "contains",
-                a,
-                &id,
-                "observed",
-                strength,
-                refs,
-                "inventory-bytes",
-            );
+            self.relation("contains", a, &id, basis, "inventory-bytes");
         }
         Some(id)
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn add_asset(
         &mut self,
         kind: &str,
         subkind: &str,
         name: &str,
         path: &str,
-        refs: &[String],
-        strength: &str,
+        basis: EvidenceBasis<'_>,
         attrs: &[(&str, String)],
     ) -> Option<String> {
-        let id = self.entity(kind, subkind, name, path, "observed", strength, refs, attrs)?;
+        let id = self.entity(kind, subkind, name, path, basis, attrs)?;
         self.asset_files
             .entry(path.to_string())
             .or_default()
@@ -903,8 +895,11 @@ impl Builder {
                 "http-route",
                 &format!("ANY {route}"),
                 path,
-                std::slice::from_ref(&ev),
-                POSSIBLE,
+                EvidenceBasis {
+                    assertion: "observed",
+                    strength: POSSIBLE,
+                    refs: std::slice::from_ref(&ev),
+                },
                 &[
                     ("method", "ANY".into()),
                     ("route", route.clone()),
@@ -926,8 +921,11 @@ impl Builder {
                 "secret-file",
                 path,
                 path,
-                &[ev],
-                POSSIBLE,
+                EvidenceBasis {
+                    assertion: "observed",
+                    strength: POSSIBLE,
+                    refs: &[ev],
+                },
                 &[
                     ("valueRecorded", "false".into()),
                     ("derivation", "file-name".into()),
@@ -944,9 +942,11 @@ impl Builder {
                 "tauri-app",
                 path,
                 path,
-                "observed",
-                STRONG,
-                std::slice::from_ref(&ev),
+                EvidenceBasis {
+                    assertion: "observed",
+                    strength: STRONG,
+                    refs: std::slice::from_ref(&ev),
+                },
                 &[],
             );
             if let (Some(a), Some(dc)) = (a, dc) {
@@ -954,9 +954,11 @@ impl Builder {
                     "contains",
                     &a,
                     &dc,
-                    "observed",
-                    STRONG,
-                    std::slice::from_ref(&ev),
+                    EvidenceBasis {
+                        assertion: "observed",
+                        strength: STRONG,
+                        refs: std::slice::from_ref(&ev),
+                    },
                     "inventory-bytes",
                 );
             }
@@ -982,8 +984,11 @@ impl Builder {
                         "cli",
                         path,
                         path,
-                        std::slice::from_ref(&ev),
-                        POSSIBLE,
+                        EvidenceBasis {
+                            assertion: "observed",
+                            strength: POSSIBLE,
+                            refs: std::slice::from_ref(&ev),
+                        },
                         &[("derivation", "package-bin-field".into())],
                         a.as_deref(),
                     );
@@ -1114,8 +1119,11 @@ impl Builder {
                     subkind,
                     &format!("{method} {route}"),
                     path,
-                    std::slice::from_ref(&ev),
-                    strength,
+                    EvidenceBasis {
+                        assertion: "observed",
+                        strength,
+                        refs: std::slice::from_ref(&ev),
+                    },
                     &[
                         ("method", method.clone()),
                         ("route", route.clone()),
@@ -1133,18 +1141,22 @@ impl Builder {
                             "auth-guard-token",
                             &tok,
                             path,
-                            "inferred",
-                            POSSIBLE,
-                            std::slice::from_ref(&gev),
+                            EvidenceBasis {
+                                assertion: "inferred",
+                                strength: POSSIBLE,
+                                refs: std::slice::from_ref(&gev),
+                            },
                             &[("controlState", "unknown".into())],
                         ) {
                             self.relation(
                                 "protects",
                                 &c,
                                 &id,
-                                "inferred",
-                                POSSIBLE,
-                                &[gev],
+                                EvidenceBasis {
+                                    assertion: "inferred",
+                                    strength: POSSIBLE,
+                                    refs: &[gev],
+                                },
                                 "inventory-bytes",
                             );
                         }
@@ -1179,8 +1191,11 @@ impl Builder {
                         "cli",
                         path,
                         path,
-                        std::slice::from_ref(&ev),
-                        strength,
+                        EvidenceBasis {
+                            assertion: "observed",
+                            strength,
+                            refs: std::slice::from_ref(&ev),
+                        },
                         &[("derivation", "argument-parser".into())],
                         a.as_deref(),
                     );
@@ -1202,8 +1217,11 @@ impl Builder {
                         "ipc-command",
                         &name,
                         path,
-                        std::slice::from_ref(&ev),
-                        STRONG,
+                        EvidenceBasis {
+                            assertion: "observed",
+                            strength: STRONG,
+                            refs: std::slice::from_ref(&ev),
+                        },
                         &[("framework", "tauri".into())],
                         a.as_deref(),
                     );
@@ -1218,8 +1236,11 @@ impl Builder {
                         "ipc-command",
                         &c[1],
                         path,
-                        std::slice::from_ref(&ev),
-                        STRONG,
+                        EvidenceBasis {
+                            assertion: "observed",
+                            strength: STRONG,
+                            refs: std::slice::from_ref(&ev),
+                        },
                         &[("framework", "electron".into())],
                         a.as_deref(),
                     );
@@ -1233,8 +1254,11 @@ impl Builder {
                         "ipc-command",
                         &format!("preload-bridge:{path}"),
                         path,
-                        std::slice::from_ref(&ev),
-                        STRONG,
+                        EvidenceBasis {
+                            assertion: "observed",
+                            strength: STRONG,
+                            refs: std::slice::from_ref(&ev),
+                        },
                         &[("framework", "electron-preload-bridge".into())],
                         a.as_deref(),
                     );
@@ -1272,8 +1296,11 @@ impl Builder {
                     "queue-consumer",
                     &name,
                     path,
-                    std::slice::from_ref(&ev),
-                    if lang == Lang::Rs { POSSIBLE } else { STRONG },
+                    EvidenceBasis {
+                        assertion: "observed",
+                        strength: if lang == Lang::Rs { POSSIBLE } else { STRONG },
+                        refs: std::slice::from_ref(&ev),
+                    },
                     &[],
                     a.as_deref(),
                 );
@@ -1313,8 +1340,11 @@ impl Builder {
                         "mcp-tool",
                         &name,
                         path,
-                        std::slice::from_ref(&ev),
-                        STRONG,
+                        EvidenceBasis {
+                            assertion: "observed",
+                            strength: STRONG,
+                            refs: std::slice::from_ref(&ev),
+                        },
                         &[],
                         a.as_deref(),
                     );
@@ -1354,8 +1384,11 @@ impl Builder {
                     "scheduled-job",
                     &name,
                     path,
-                    std::slice::from_ref(&ev),
-                    if is_workflow { STRONG } else { POSSIBLE },
+                    EvidenceBasis {
+                        assertion: "observed",
+                        strength: if is_workflow { STRONG } else { POSSIBLE },
+                        refs: std::slice::from_ref(&ev),
+                    },
                     &[],
                     a.as_deref(),
                 );
@@ -1371,8 +1404,11 @@ impl Builder {
                             "ci-trigger",
                             &trig,
                             path,
-                            std::slice::from_ref(&ev),
-                            STRONG,
+                            EvidenceBasis {
+                                assertion: "observed",
+                                strength: STRONG,
+                                refs: std::slice::from_ref(&ev),
+                            },
                             &[],
                             a.as_deref(),
                         );
@@ -1393,9 +1429,11 @@ impl Builder {
                             "secret",
                             &name,
                             "env",
-                            "observed",
-                            POSSIBLE,
-                            std::slice::from_ref(&ev),
+                            EvidenceBasis {
+                                assertion: "observed",
+                                strength: POSSIBLE,
+                                refs: std::slice::from_ref(&ev),
+                            },
                             &[
                                 ("valueRecorded", "false".into()),
                                 ("derivation", "env-var-name".into()),
@@ -1411,9 +1449,11 @@ impl Builder {
                                     "reads",
                                     &a,
                                     &id,
-                                    "observed",
-                                    POSSIBLE,
-                                    &[ev],
+                                    EvidenceBasis {
+                                        assertion: "observed",
+                                        strength: POSSIBLE,
+                                        refs: &[ev],
+                                    },
                                     "inventory-bytes",
                                 );
                             }
@@ -1430,8 +1470,11 @@ impl Builder {
                             "credential-store",
                             &tok,
                             path,
-                            std::slice::from_ref(&ev),
-                            POSSIBLE,
+                            EvidenceBasis {
+                                assertion: "observed",
+                                strength: POSSIBLE,
+                                refs: std::slice::from_ref(&ev),
+                            },
                             &[("derivation", "library-token".into())],
                         ) {
                             if let Some(a) = a {
@@ -1439,9 +1482,11 @@ impl Builder {
                                     "stores",
                                     &a,
                                     &id,
-                                    "inferred",
-                                    POSSIBLE,
-                                    &[ev],
+                                    EvidenceBasis {
+                                        assertion: "inferred",
+                                        strength: POSSIBLE,
+                                        refs: &[ev],
+                                    },
                                     "inventory-bytes",
                                 );
                             }
@@ -1458,9 +1503,11 @@ impl Builder {
                             "auth-library",
                             &lib,
                             "repository",
-                            "observed",
-                            POSSIBLE,
-                            std::slice::from_ref(&ev),
+                            EvidenceBasis {
+                                assertion: "observed",
+                                strength: POSSIBLE,
+                                refs: std::slice::from_ref(&ev),
+                            },
                             &[],
                         ) {
                             if let Some(a) = a {
@@ -1468,9 +1515,11 @@ impl Builder {
                                     "authenticates-as",
                                     &a,
                                     &id,
-                                    "inferred",
-                                    POSSIBLE,
-                                    &[ev],
+                                    EvidenceBasis {
+                                        assertion: "inferred",
+                                        strength: POSSIBLE,
+                                        refs: &[ev],
+                                    },
                                     "inventory-bytes",
                                 );
                             }
@@ -1499,8 +1548,11 @@ impl Builder {
                             "money",
                             &format!("payment-provider:{prov}"),
                             path,
-                            std::slice::from_ref(&ev),
-                            POSSIBLE,
+                            EvidenceBasis {
+                                assertion: "observed",
+                                strength: POSSIBLE,
+                                refs: std::slice::from_ref(&ev),
+                            },
                             &[("derivation", "payment-dependency".into())],
                         ) {
                             if let Some(a) = a {
@@ -1508,9 +1560,11 @@ impl Builder {
                                     "reads",
                                     &a,
                                     &id,
-                                    "inferred",
-                                    POSSIBLE,
-                                    &[ev],
+                                    EvidenceBasis {
+                                        assertion: "inferred",
+                                        strength: POSSIBLE,
+                                        refs: &[ev],
+                                    },
                                     "inventory-bytes",
                                 );
                             }
@@ -1529,8 +1583,11 @@ impl Builder {
                 "pii-store",
                 path,
                 path,
-                std::slice::from_ref(&ev),
-                POSSIBLE,
+                EvidenceBasis {
+                    assertion: "observed",
+                    strength: POSSIBLE,
+                    refs: std::slice::from_ref(&ev),
+                },
                 &[
                     ("fieldNames", fields),
                     ("derivation", "schema-field-names".into()),
@@ -1541,9 +1598,11 @@ impl Builder {
                         "stores",
                         &a,
                         &id,
-                        "inferred",
-                        POSSIBLE,
-                        &[ev],
+                        EvidenceBasis {
+                            assertion: "inferred",
+                            strength: POSSIBLE,
+                            refs: &[ev],
+                        },
                         "inventory-bytes",
                     );
                 }
@@ -1566,17 +1625,22 @@ impl Builder {
             "admin-capability",
             route,
             path,
-            &[ev.to_string()],
-            POSSIBLE,
+            EvidenceBasis {
+                assertion: "observed",
+                strength: POSSIBLE,
+                refs: &[ev.to_string()],
+            },
             &[("derivation", "route-segment".into())],
         ) {
             self.relation(
                 "exposes",
                 entrypoint,
                 &id,
-                "inferred",
-                POSSIBLE,
-                &[ev.to_string()],
+                EvidenceBasis {
+                    assertion: "inferred",
+                    strength: POSSIBLE,
+                    refs: &[ev.to_string()],
+                },
                 "inventory-bytes",
             );
         }
@@ -1622,9 +1686,11 @@ impl Builder {
                 "tauri-permission",
                 &id,
                 path,
-                "observed",
-                STRONG,
-                std::slice::from_ref(&ev),
+                EvidenceBasis {
+                    assertion: "observed",
+                    strength: STRONG,
+                    refs: std::slice::from_ref(&ev),
+                },
                 &[],
             ) {
                 if let Some(a) = &artifact {
@@ -1632,9 +1698,11 @@ impl Builder {
                         "grants",
                         a,
                         &scope,
-                        "observed",
-                        STRONG,
-                        std::slice::from_ref(&ev),
+                        EvidenceBasis {
+                            assertion: "observed",
+                            strength: STRONG,
+                            refs: std::slice::from_ref(&ev),
+                        },
                         "inventory-bytes",
                     );
                 }
@@ -1682,9 +1750,11 @@ impl Builder {
                 "mcp-server-config",
                 &name,
                 path,
-                "observed",
-                STRONG,
-                std::slice::from_ref(&ev),
+                EvidenceBasis {
+                    assertion: "observed",
+                    strength: STRONG,
+                    refs: std::slice::from_ref(&ev),
+                },
                 &[("command", command), ("transport", transport.into())],
             ) {
                 if let Some(a) = &artifact {
@@ -1692,9 +1762,11 @@ impl Builder {
                         "loads",
                         a,
                         &id,
-                        "observed",
-                        STRONG,
-                        std::slice::from_ref(&ev),
+                        EvidenceBasis {
+                            assertion: "observed",
+                            strength: STRONG,
+                            refs: std::slice::from_ref(&ev),
+                        },
                         "inventory-bytes",
                     );
                 }
@@ -1753,9 +1825,11 @@ impl Builder {
                 sub,
                 actor,
                 "repository",
-                "assumed",
-                POSSIBLE,
-                &refs,
+                EvidenceBasis {
+                    assertion: "assumed",
+                    strength: POSSIBLE,
+                    refs: &refs,
+                },
                 &[("impliedBy", format!("{sub} entrypoints"))],
             ) else {
                 continue;
@@ -1765,9 +1839,11 @@ impl Builder {
                 sub,
                 boundary,
                 "repository",
-                "assumed",
-                POSSIBLE,
-                &refs,
+                EvidenceBasis {
+                    assertion: "assumed",
+                    strength: POSSIBLE,
+                    refs: &refs,
+                },
                 &[("impliedBy", format!("{sub} entrypoints"))],
             ) else {
                 continue;
@@ -1782,18 +1858,22 @@ impl Builder {
                     "reaches",
                     &a,
                     &id,
-                    "assumed",
-                    POSSIBLE,
-                    &ev,
+                    EvidenceBasis {
+                        assertion: "assumed",
+                        strength: POSSIBLE,
+                        refs: &ev,
+                    },
                     "inventory-bytes",
                 );
                 self.relation(
                     "crosses",
                     &id,
                     &tb,
-                    "assumed",
-                    POSSIBLE,
-                    &ev,
+                    EvidenceBasis {
+                        assertion: "assumed",
+                        strength: POSSIBLE,
+                        refs: &ev,
+                    },
                     "inventory-bytes",
                 );
             }
@@ -1891,9 +1971,11 @@ impl Builder {
                                 "reaches",
                                 &ep_id,
                                 &asset,
-                                "inferred",
-                                POSSIBLE,
-                                &refs,
+                                EvidenceBasis {
+                                    assertion: "inferred",
+                                    strength: POSSIBLE,
+                                    refs: &refs,
+                                },
                                 "inventory-bytes",
                             );
                         } else {
@@ -1902,9 +1984,11 @@ impl Builder {
                                 "reaches",
                                 &ep_id,
                                 &asset,
-                                "inferred",
-                                s,
-                                &refs,
+                                EvidenceBasis {
+                                    assertion: "inferred",
+                                    strength: s,
+                                    refs: &refs,
+                                },
                                 "graph-context",
                             );
                         }

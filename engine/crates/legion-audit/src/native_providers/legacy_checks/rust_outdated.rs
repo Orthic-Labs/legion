@@ -261,15 +261,19 @@ pub(super) fn refusal(
     super::terminal_execution(
         input,
         command,
-        LegacyCheckProcessState::Failed,
-        None,
-        vec![],
-        vec![],
+        super::ProcessRun {
+            state: LegacyCheckProcessState::Failed,
+            exit_code: None,
+            stdout: vec![],
+            stderr: vec![],
+        },
         output,
         vec![gap],
         super::now_ms(),
-        false,
-        Some(&reason),
+        super::Assessment {
+            parser_ok: false,
+            error: Some(&reason),
+        },
     )
 }
 
@@ -403,7 +407,12 @@ pub(super) fn prepare(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[derive(Clone, Copy)]
+struct PostimageLimits<'a> {
+    deadline: Instant,
+    cancellation: &'a CancellationToken,
+}
+
 fn copied_files(
     root: &Path,
     deadline: Instant,
@@ -416,10 +425,9 @@ fn copied_files(
         visited: &mut usize,
         total: &mut u64,
         depth: usize,
-        deadline: Instant,
-        cancellation: &CancellationToken,
+        limits: PostimageLimits<'_>,
     ) -> Result<(), String> {
-        if cancellation.is_cancelled() || Instant::now() >= deadline {
+        if limits.cancellation.is_cancelled() || Instant::now() >= limits.deadline {
             return Err("copy-postimage-cancelled-or-deadline".into());
         }
         *visited += 1;
@@ -446,8 +454,7 @@ fn copied_files(
                     visited,
                     total,
                     depth + 1,
-                    deadline,
-                    cancellation,
+                    limits,
                 )?;
             }
         } else if metadata.is_file() && files.len() < MAX_FILES {
@@ -465,7 +472,7 @@ fn copied_files(
         } else {
             return Err("copy-postimage-size-or-type".into());
         }
-        if cancellation.is_cancelled() || Instant::now() >= deadline {
+        if limits.cancellation.is_cancelled() || Instant::now() >= limits.deadline {
             return Err("copy-postimage-cancelled-or-deadline".into());
         }
         Ok(())
@@ -478,8 +485,10 @@ fn copied_files(
         &mut 0,
         &mut 0,
         0,
-        deadline,
-        cancellation,
+        PostimageLimits {
+            deadline,
+            cancellation,
+        },
     )?;
     Ok(files)
 }

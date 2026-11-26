@@ -255,7 +255,6 @@ pub trait UrlsFileReader {
 /// `os.environ.get("INDEXNOW_KEY")`; `out_writer`, when `Some`, is called
 /// with the path and contents Python would write to `--json OUT` (I/O is
 /// left to the caller so this stays a pure function of its inputs).
-#[allow(clippy::too_many_arguments)]
 pub fn run<T: Transport, F: UrlsFileReader>(
     args: &[String],
     transport: &T,

@@ -472,19 +472,36 @@ pub fn rendered_input(prompt: &Value) -> Result<String, AuditError> {
     ))
 }
 
-#[allow(clippy::too_many_arguments)]
+pub struct NativeCall<'a> {
+    pub call_id: &'a str,
+    pub reservation_id: &'a str,
+    pub output_limit: u64,
+}
+
+pub struct NativePrompt<'a> {
+    pub system: &'a str,
+    pub schema: &'a Value,
+    pub frame: String,
+}
+
 pub fn invoke(
     binary: &Path,
     cwd: &Path,
     options: &RuntimeOptions,
     execution: &super::model::ExecutionSelection,
-    call_id: &str,
-    reservation_id: &str,
-    output_limit: u64,
-    system: &str,
-    schema: &Value,
-    frame: String,
+    call: NativeCall<'_>,
+    prompt: NativePrompt<'_>,
 ) -> Observation {
+    let NativeCall {
+        call_id,
+        reservation_id,
+        output_limit,
+    } = call;
+    let NativePrompt {
+        system,
+        schema,
+        frame,
+    } = prompt;
     // Claude Code counts thinking tokens against CLAUDE_CODE_MAX_OUTPUT_TOKENS: the native cap is
     // the frozen text allowance plus an effort-sized thinking allowance (see thinking_allowance).
     let native_output_cap =

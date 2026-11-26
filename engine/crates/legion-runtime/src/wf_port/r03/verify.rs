@@ -275,17 +275,26 @@ fn capture_to_file(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+pub struct VerifyOptions<'a> {
+    pub viewports: &'a [Viewport],
+    pub slides: i64,
+    pub output_dir: Option<PathBuf>,
+    pub wait_ms: u64,
+}
+
 pub fn verify_html(
     html_path: &Path,
-    viewports: &[Viewport],
-    slides: i64,
-    output_dir: Option<PathBuf>,
-    wait_ms: u64,
+    options: VerifyOptions<'_>,
     fs: &dyn FileSystem,
     driver: &mut dyn BrowserDriver,
     stdout: &mut dyn std::io::Write,
 ) -> Result<VerifyReport, VerifyError> {
+    let VerifyOptions {
+        viewports,
+        slides,
+        output_dir,
+        wait_ms,
+    } = options;
     if !fs.exists(html_path) {
         let _ = writeln!(stdout, "ERROR: 文件不存在: {}", html_path.to_string_lossy());
         return Err(VerifyError::FileNotFound(
@@ -447,16 +456,13 @@ pub fn run(
             return 2;
         }
     };
-    match verify_html(
-        Path::new(&args.html_path),
-        &viewports,
-        args.slides,
-        args.output.map(PathBuf::from),
-        args.wait,
-        fs,
-        driver,
-        stdout,
-    ) {
+    let options = VerifyOptions {
+        viewports: &viewports,
+        slides: args.slides,
+        output_dir: args.output.map(PathBuf::from),
+        wait_ms: args.wait,
+    };
+    match verify_html(Path::new(&args.html_path), options, fs, driver, stdout) {
         Ok(report) => report.exit_code,
         Err(_) => 1,
     }

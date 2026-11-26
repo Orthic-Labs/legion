@@ -960,17 +960,21 @@ pub fn synthesize(
         let mut members = vec![s];
         let mut edges = Vec::new();
         dfs(
-            &cands,
-            &adjacency,
-            registry,
-            &model,
-            bounds,
+            Graph {
+                cands: &cands,
+                adjacency: &adjacency,
+                registry,
+                model: &model,
+                bounds,
+            },
             &mut members,
             &mut edges,
-            &mut raws,
-            &mut visited,
-            &mut budget_hit,
-            &mut hop_capped,
+            &mut Sink {
+                out: &mut raws,
+                visited: &mut visited,
+                budget_hit: &mut budget_hit,
+                hop_capped: &mut hop_capped,
+            },
         );
     }
     if budget_hit {
@@ -1061,24 +1065,34 @@ pub fn synthesize(
     document(bounds, inputs, coverage, kept, gaps, visited)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn dfs(
-    cands: &[Candidate],
-    adjacency: &[Vec<Edge>],
-    registry: &Registry,
-    model: &Model,
-    bounds: &Bounds,
-    members: &mut Vec<usize>,
-    edges: &mut Vec<Edge>,
-    out: &mut Vec<Raw>,
-    visited: &mut usize,
-    budget_hit: &mut bool,
-    hop_capped: &mut BTreeSet<String>,
-) {
+#[derive(Clone, Copy)]
+struct Graph<'a> {
+    cands: &'a [Candidate],
+    adjacency: &'a [Vec<Edge>],
+    registry: &'a Registry,
+    model: &'a Model,
+    bounds: &'a Bounds,
+}
+
+struct Sink<'s> {
+    out: &'s mut Vec<Raw>,
+    visited: &'s mut usize,
+    budget_hit: &'s mut bool,
+    hop_capped: &'s mut BTreeSet<String>,
+}
+
+fn dfs(graph: Graph<'_>, members: &mut Vec<usize>, edges: &mut Vec<Edge>, sink: &mut Sink<'_>) {
+    let Graph {
+        cands,
+        adjacency,
+        registry,
+        model,
+        bounds,
+    } = graph;
     let last = *members.last().expect("non-empty path");
     if members.len() >= 2 {
         if let Some((obj, effect)) = objective_hit(registry, model, &cands[last]) {
-            out.push(Raw {
+            sink.out.push(Raw {
                 members: members.clone(),
                 edges: edges.clone(),
                 objective: (obj.id.clone(), obj.priority.clone()),
@@ -1091,23 +1105,20 @@ fn dfs(
             continue;
         }
         if edges.len() >= bounds.max_hops {
-            hop_capped.insert(cands[last].id.clone());
+            sink.hop_capped.insert(cands[last].id.clone());
             break;
         }
-        if *visited >= bounds.max_visited_paths {
-            *budget_hit = true;
+        if *sink.visited >= bounds.max_visited_paths {
+            *sink.budget_hit = true;
             return;
         }
-        *visited += 1;
+        *sink.visited += 1;
         members.push(edge.to);
         edges.push(edge.clone());
-        dfs(
-            cands, adjacency, registry, model, bounds, members, edges, out, visited, budget_hit,
-            hop_capped,
-        );
+        dfs(graph, members, edges, sink);
         members.pop();
         edges.pop();
-        if *budget_hit {
+        if *sink.budget_hit {
             return;
         }
     }

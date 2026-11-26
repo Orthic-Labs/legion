@@ -20,7 +20,7 @@ use rightkit_evidence_contracts::ProviderStatus;
 use serde_json::{json, Value};
 
 use super::{
-    common::{denominator, digest_bytes, digest_text, finding, ProviderInput},
+    common::{denominator, digest_bytes, digest_text, finding, ProviderInput, ResultParts},
     visual_png::{self, MAX_ENCODED_PNG_BYTES},
 };
 use crate::execution::ProviderExecution;
@@ -1020,14 +1020,16 @@ fn unavailable(
 ) -> Result<rightkit_evidence_contracts::ProviderResult, crate::error::AuditError> {
     let mut result = super::common::result(
         input,
-        ProviderStatus::Partial,
-        false,
         selected,
-        0,
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        BTreeMap::new(),
+        ResultParts {
+            status: ProviderStatus::Partial,
+            complete: false,
+            examined: 0,
+            findings: Vec::new(),
+            gaps: Vec::new(),
+            degradation: Vec::new(),
+            details: BTreeMap::new(),
+        },
     )?;
     crate::native_providers::availability::mark_unavailable(&mut result, reason);
     Ok(result)
@@ -1061,14 +1063,16 @@ pub fn execute(
             details.insert("analysis".into(), analysis);
             return super::common::result(
                 input,
-                ProviderStatus::Partial,
-                false,
                 &selected,
-                selected.entries.len(),
-                Vec::new(),
-                gaps.clone(),
-                gaps,
-                details,
+                ResultParts {
+                    status: ProviderStatus::Partial,
+                    complete: false,
+                    examined: selected.entries.len(),
+                    findings: Vec::new(),
+                    gaps: gaps.clone(),
+                    degradation: gaps,
+                    details,
+                },
             );
         }
         return unavailable(input, &selected, SPEC_NOT_SUPPLIED);
@@ -1076,14 +1080,16 @@ pub fn execute(
     if !spec.is_object() {
         return super::common::result(
             input,
-            ProviderStatus::Partial,
-            false,
             &selected,
-            0,
-            Vec::new(),
-            vec!["visual-spec-invalid".into()],
-            vec!["visual-spec-invalid".into()],
-            BTreeMap::new(),
+            ResultParts {
+                status: ProviderStatus::Partial,
+                complete: false,
+                examined: 0,
+                findings: Vec::new(),
+                gaps: vec!["visual-spec-invalid".into()],
+                degradation: vec!["visual-spec-invalid".into()],
+                details: BTreeMap::new(),
+            },
         );
     }
     if !has_captures(spec) {
@@ -1131,13 +1137,15 @@ pub fn execute(
     };
     super::common::result(
         input,
-        status,
-        complete,
         &selected,
-        selected.entries.len(),
-        findings,
-        gaps.clone(),
-        gaps,
-        details,
+        ResultParts {
+            status,
+            complete,
+            examined: selected.entries.len(),
+            findings,
+            gaps: gaps.clone(),
+            degradation: gaps,
+            details,
+        },
     )
 }

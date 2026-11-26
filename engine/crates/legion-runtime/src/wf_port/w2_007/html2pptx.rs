@@ -1035,6 +1035,30 @@ struct SlideBuilder<'a> {
     image_source: &'a mut dyn ImageSource,
 }
 
+struct Frame {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+struct ShapeStyle<'a> {
+    fill: Option<&'a str>,
+    fill_transparency: Option<i64>,
+    line_color: Option<&'a str>,
+    line_width_pt: Option<f64>,
+    rect_radius_in: f64,
+    shadow: Option<&'a ShadowSpec>,
+}
+
+struct TextBoxStyle<'a> {
+    align: Option<&'a str>,
+    base_font_pt: Option<f64>,
+    base_color: Option<&'a str>,
+    rotate_deg: Option<f64>,
+    inset0: bool,
+}
+
 impl<'a> SlideBuilder<'a> {
     fn next_shape_id(&mut self) -> u32 {
         self.next_id += 1;
@@ -1093,21 +1117,16 @@ impl<'a> SlideBuilder<'a> {
 
     /// Port of the `shape` branch in `addElements`: a rect/roundRect with
     /// optional fill, line, rectRadius and shadow.
-    #[allow(clippy::too_many_arguments)]
-    fn add_shape(
-        &mut self,
-        x: f64,
-        y: f64,
-        w: f64,
-        h: f64,
-        fill: Option<&str>,
-        fill_transparency: Option<i64>,
-        line_color: Option<&str>,
-        line_width_pt: Option<f64>,
-        rect_radius_in: f64,
-        shadow: Option<&ShadowSpec>,
-        text_paragraphs: &[Vec<Run>],
-    ) {
+    fn add_shape(&mut self, frame: Frame, style: ShapeStyle<'_>, text_paragraphs: &[Vec<Run>]) {
+        let Frame { x, y, w, h } = frame;
+        let ShapeStyle {
+            fill,
+            fill_transparency,
+            line_color,
+            line_width_pt,
+            rect_radius_in,
+            shadow,
+        } = style;
         let id = self.next_shape_id();
         let prst = if rect_radius_in > 0.0 {
             "roundRect"
@@ -1167,20 +1186,15 @@ impl<'a> SlideBuilder<'a> {
 
     /// Port of the plain-text / list / merged-text branches of
     /// `addElements`: a text-only `<p:sp>` with no visible outline/fill.
-    #[allow(clippy::too_many_arguments)]
-    fn add_text_box(
-        &mut self,
-        x: f64,
-        y: f64,
-        w: f64,
-        h: f64,
-        paragraphs: &[Vec<Run>],
-        align: Option<&str>,
-        base_font_pt: Option<f64>,
-        base_color: Option<&str>,
-        rotate_deg: Option<f64>,
-        inset0: bool,
-    ) {
+    fn add_text_box(&mut self, frame: Frame, paragraphs: &[Vec<Run>], style: TextBoxStyle<'_>) {
+        let Frame { x, y, w, h } = frame;
+        let TextBoxStyle {
+            align,
+            base_font_pt,
+            base_color,
+            rotate_deg,
+            inset0,
+        } = style;
         let id = self.next_shape_id();
         let rot = rotate_deg
             .map(|d| {
@@ -1272,16 +1286,15 @@ fn add_element(builder: &mut SlideBuilder<'_>, el: &serde_json::Value) -> Result
             let text = el.get("text").map(runs_from_value).unwrap_or_default();
             let paragraphs = runs_to_paragraphs(&text);
             builder.add_shape(
-                x,
-                y,
-                w,
-                h,
-                fill,
-                fill_transparency,
-                line_color,
-                line_width,
-                rect_radius,
-                shadow.as_ref(),
+                Frame { x, y, w, h },
+                ShapeStyle {
+                    fill,
+                    fill_transparency,
+                    line_color,
+                    line_width_pt: line_width,
+                    rect_radius_in: rect_radius,
+                    shadow: shadow.as_ref(),
+                },
                 &paragraphs,
             );
         }
@@ -1294,16 +1307,15 @@ fn add_element(builder: &mut SlideBuilder<'_>, el: &serde_json::Value) -> Result
             let items = el.get("items").map(runs_from_value).unwrap_or_default();
             let paragraphs = runs_to_paragraphs(&items);
             builder.add_text_box(
-                x,
-                y,
-                w,
-                h,
+                Frame { x, y, w, h },
                 &paragraphs,
-                align,
-                font_pt,
-                color,
-                None,
-                kind == "merged-text",
+                TextBoxStyle {
+                    align,
+                    base_font_pt: font_pt,
+                    base_color: color,
+                    rotate_deg: None,
+                    inset0: kind == "merged-text",
+                },
             );
         }
         "" => {}
@@ -1318,7 +1330,17 @@ fn add_element(builder: &mut SlideBuilder<'_>, el: &serde_json::Value) -> Result
             let rotate = style.and_then(|s| get_f64(s, "rotate"));
             let text = el.get("text").map(runs_from_value).unwrap_or_default();
             let paragraphs = runs_to_paragraphs(&text);
-            builder.add_text_box(x, y, w, h, &paragraphs, align, font_pt, color, rotate, true);
+            builder.add_text_box(
+                Frame { x, y, w, h },
+                &paragraphs,
+                TextBoxStyle {
+                    align,
+                    base_font_pt: font_pt,
+                    base_color: color,
+                    rotate_deg: rotate,
+                    inset0: true,
+                },
+            );
         }
     }
     Ok(())

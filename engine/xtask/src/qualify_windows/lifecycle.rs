@@ -591,6 +591,7 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
     let current_release = CurrentRelease {
         release_version: &current.release_version,
         runtime_sha256: &current.runtime_sha256,
+        generation: &current.generation,
     };
     let current_health = setup_health(
         &run_command,
@@ -598,7 +599,6 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
         &installed_launcher,
         codex_executable.as_deref(),
         &current_release,
-        &current.generation,
         &normalized_architecture,
         Some(&current_version_root),
     );
@@ -767,7 +767,10 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
         );
     }
 
-    let prior_tree_sha256: Option<String>;
+    let prior_tree_sha256 = match &prior {
+        Some(_) => Some(tree_digest(&prior_root)?),
+        None => None,
+    };
     let mut prior_health: Option<Value> = None;
     let mut rollback_health: Option<Value> = None;
     let mut final_health: Option<Value> = None;
@@ -788,11 +791,9 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
                     "prior archive was not supplied; rollback cannot be proven",
                 ),
             );
-            prior_tree_sha256 = None;
         }
         Some(prior_info) => {
             let prior_root_path = prior_version_root.clone().unwrap();
-            prior_tree_sha256 = Some(tree_digest(&prior_root)?);
             let archives_differ =
                 !digest_matches(prior_archive_sha256.as_deref(), Some(&archive_sha256));
             let runtimes_differ = !digest_matches(
@@ -823,6 +824,7 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
                 let seeded_prior_release = CurrentRelease {
                     release_version: &prior_info.release_version,
                     runtime_sha256: &prior_info.runtime_sha256,
+                    generation: &prior_info.generation,
                 };
                 let computed_prior_health = if seed_prior.success {
                     Some(setup_health(
@@ -831,7 +833,6 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
                         &installed_launcher,
                         codex_executable.as_deref(),
                         &seeded_prior_release,
-                        &prior_info.generation,
                         &normalized_architecture,
                         Some(&prior_root_path),
                     ))
@@ -869,7 +870,6 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
                         &installed_launcher,
                         codex_executable.as_deref(),
                         &current_release,
-                        &current.generation,
                         &normalized_architecture,
                         Some(&current_version_root),
                     ))
@@ -1005,7 +1005,6 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
                         &installed_launcher,
                         codex_executable.as_deref(),
                         &seeded_prior_release,
-                        &prior_info.generation,
                         &normalized_architecture,
                         Some(&prior_root_path),
                     ));
@@ -1103,7 +1102,6 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
                         &installed_launcher,
                         codex_executable.as_deref(),
                         &current_release,
-                        &current.generation,
                         &normalized_architecture,
                         Some(&current_version_root),
                     ));

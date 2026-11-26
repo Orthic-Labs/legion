@@ -1423,8 +1423,7 @@ pub fn inline_svelte_component_accept(
     if manifest.get("mode").and_then(Value::as_str) == Some("insert") {
         return inline_svelte_component_insert_accept(
             manifest,
-            &parsed.markup,
-            &parsed.css_lines,
+            &parsed,
             variant_num,
             param_values,
             &source_file,
@@ -1526,17 +1525,17 @@ pub fn inline_svelte_component_accept(
 }
 
 /// Port of `inlineSvelteComponentInsertAccept`.
-#[allow(clippy::too_many_arguments)]
 fn inline_svelte_component_insert_accept(
     manifest: &Value,
-    markup: &str,
-    css_lines: &[String],
+    parsed: &ParsedSvelteFile,
     variant_num: i64,
     param_values: Option<&std::collections::HashMap<String, ParamValue>>,
     source_file: &Path,
     cwd: &Path,
     mut base: InlineAcceptResult,
 ) -> InlineAcceptResult {
+    let markup: &str = &parsed.markup;
+    let css_lines: &[String] = &parsed.css_lines;
     if !svelte_markup_has_visible_content(markup) {
         base.handled = false;
         base.error = Some("Accepted Svelte insert variant is empty".to_string());

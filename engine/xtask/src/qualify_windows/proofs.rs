@@ -177,17 +177,19 @@ pub fn codex_projection_current(payload: &Value) -> bool {
 }
 
 /// Mirrors `liveExecutableMatches`.
-#[allow(clippy::too_many_arguments)]
 pub fn live_executable_matches(
     payload: &Value,
     installed_launcher: &Path,
-    release_version: &str,
-    runtime_sha256: &str,
-    generation_expected: &str,
+    current: &CurrentRelease<'_>,
     architecture: &str,
     install_root: &Path,
     active_version_root: Option<&Path>,
 ) -> bool {
+    let CurrentRelease {
+        release_version,
+        runtime_sha256,
+        generation: generation_expected,
+    } = *current;
     let executable = match payload.pointer("/liveIdentity/executable") {
         Some(v) if v.is_object() => v,
         _ => return false,
@@ -351,6 +353,7 @@ pub fn proof_refs_match(
 pub struct CurrentRelease<'a> {
     pub release_version: &'a str,
     pub runtime_sha256: &'a str,
+    pub generation: &'a str,
 }
 
 /// Mirrors `validateLiveCodexProofs`.
@@ -574,14 +577,12 @@ pub fn exact_complete_json(invocation: &Value, kind: &str) -> Option<Value> {
 /// Live command seam used by `setup_health`.
 type RunCommand<'a> = dyn Fn(&str, &[String], Option<&CommandOptions>) -> Value + 'a;
 
-#[allow(clippy::too_many_arguments)]
 pub fn setup_health(
     run_command: &RunCommand<'_>,
     state: &Path,
     installed_launcher: &Path,
     codex_executable: Option<&Path>,
     current: &CurrentRelease,
-    current_generation: &str,
     architecture: &str,
     active_version_root: Option<&Path>,
 ) -> Value {
@@ -632,9 +633,7 @@ pub fn setup_health(
                 live_executable_matches(
                     p,
                     installed_launcher,
-                    current.release_version,
-                    current.runtime_sha256,
-                    current_generation,
+                    current,
                     architecture,
                     install_root,
                     active_version_root,
@@ -647,9 +646,7 @@ pub fn setup_health(
                 live_executable_matches(
                     p,
                     installed_launcher,
-                    current.release_version,
-                    current.runtime_sha256,
-                    current_generation,
+                    current,
                     architecture,
                     install_root,
                     active_version_root,
@@ -697,7 +694,7 @@ pub fn setup_health(
         "origin": WindowsInstallContract::ORIGIN,
         "installRoot": install_root,
         "executable": installed_launcher,
-        "generation": current_generation,
+        "generation": current.generation,
         "resolvedVersionRoot": active_version_root,
         "repairArgs": repair_args,
         "repairInvocation": repair_invocation,

@@ -641,7 +641,6 @@ pub struct ReportResult {
 /// format wants a PDF; `timestamp`/`timestamp_short` are supplied by the
 /// caller (Python calls `datetime.now()` inline -- pushed to the boundary so
 /// this function is deterministic and testable).
-#[allow(clippy::too_many_arguments)]
 pub fn generate_report(
     report_type: ReportType,
     data: &Value,

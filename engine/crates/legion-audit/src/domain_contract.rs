@@ -1150,7 +1150,6 @@ fn severity_for(rule: &str) -> &'static str {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn push_candidate(
     set: &DomainContractSet,
     term: &DomainTerm,

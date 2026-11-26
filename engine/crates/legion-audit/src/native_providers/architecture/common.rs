@@ -88,17 +88,25 @@ pub fn string_gap(value: &Value) -> String {
         .unwrap_or_else(|| value.to_string())
 }
 
-#[allow(clippy::too_many_arguments)]
+pub struct DenominatorBinding<'a> {
+    pub digest: String,
+    pub expected: usize,
+    pub paths: &'a [String],
+}
+
 pub fn provider_result(
     provider: &str,
     required: bool,
-    denominator_digest: String,
-    expected: usize,
+    denominator: DenominatorBinding<'_>,
     analysis: &Analysis,
     input: Value,
     errors: Vec<Value>,
-    denominator_paths: &[String],
 ) -> Result<ProviderResult, String> {
+    let DenominatorBinding {
+        digest: denominator_digest,
+        expected,
+        paths: denominator_paths,
+    } = denominator;
     let provider_id = ProviderId::new(provider).map_err(|error| error.to_string())?;
     let mut details = BTreeMap::new();
     details.insert("nativeInput".into(), input);

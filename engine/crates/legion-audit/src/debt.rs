@@ -144,9 +144,11 @@ pub fn harvest(path: &str, content: &str) -> Vec<DebtRecord> {
                 DebtKind::Marker,
                 token,
                 trimmed,
-                owner,
-                (!reason.is_empty()).then_some(reason),
-                None,
+                Attribution {
+                    owner,
+                    reason: (!reason.is_empty()).then_some(reason),
+                    expiry: None,
+                },
             ));
         }
         if let Some(token) = SUPPRESSIONS.iter().find(|s| trimmed.contains(**s)) {
@@ -165,9 +167,11 @@ pub fn harvest(path: &str, content: &str) -> Vec<DebtRecord> {
                 DebtKind::Suppression,
                 token,
                 trimmed,
-                owner,
-                reason,
-                expiry,
+                Attribution {
+                    owner,
+                    reason,
+                    expiry,
+                },
             ));
         }
     }
@@ -190,17 +194,25 @@ fn marker_at(line: &str, marker: &str) -> Option<usize> {
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+struct Attribution {
+    owner: Option<String>,
+    reason: Option<String>,
+    expiry: Option<String>,
+}
+
 fn record(
     path: &str,
     line: u32,
     kind: DebtKind,
     token: &str,
     text: &str,
-    owner: Option<String>,
-    reason: Option<String>,
-    expiry: Option<String>,
+    attribution: Attribution,
 ) -> DebtRecord {
+    let Attribution {
+        owner,
+        reason,
+        expiry,
+    } = attribution;
     let kind_label = match kind {
         DebtKind::Marker => "marker",
         DebtKind::Suppression => "suppression",

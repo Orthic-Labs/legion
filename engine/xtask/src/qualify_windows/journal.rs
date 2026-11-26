@@ -9,7 +9,6 @@ use serde_json::{json, Value};
 use crate::windows_release_config::WindowsInstallContract;
 use crate::windows_release_support::{has_forbidden_binding_segment, read_json};
 
-#[allow(clippy::too_many_arguments)]
 pub struct IntegrationJournalInput<'a> {
     pub state_root: &'a Path,
     pub current_path: &'a Path,

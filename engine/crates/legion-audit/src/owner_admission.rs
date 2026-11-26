@@ -212,55 +212,39 @@ pub struct OwnerPolicyConfig {
     runtime_constraint: RuntimeConstraint,
 }
 
-impl OwnerPolicyConfig {
-    /// `classes` maps provider id -> class; unlisted providers are denied.
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        policy_revision: impl Into<String>,
-        plan_id: impl Into<String>,
-        containment_id: impl Into<String>,
-        frozen_roots: &[PathBuf],
-        output_root: &Path,
-        classes: BTreeMap<String, InvocationClass>,
-        environment_names: BTreeSet<String>,
-        max_timeout_ms: u64,
-        max_output_bytes: usize,
-    ) -> Result<Self, String> {
-        let (policy_revision, plan_id, containment_id) = (
-            policy_revision.into(),
-            plan_id.into(),
-            containment_id.into(),
-        );
-        if plan_id.trim().is_empty() {
-            return Err("policy revision, plan id and containment id are required".into());
-        }
-        Self::with_plan_binding(
-            policy_revision,
-            PlanBinding::bound(plan_id),
-            containment_id,
-            frozen_roots,
-            output_root,
-            classes,
-            environment_names,
-            max_timeout_ms,
-            max_output_bytes,
-        )
-    }
+/// Frozen input roots and the output root of one admission policy.
+pub struct PolicyRoots<'a> {
+    pub frozen_roots: &'a [PathBuf],
+    pub output_root: &'a Path,
+}
 
-    /// Same as `new`, but the frozen plan digest is bound later through the
-    /// shared `PlanBinding` (the plan is frozen after the executor is built).
-    #[allow(clippy::too_many_arguments)]
+/// Execution ceilings applied to every admitted invocation.
+pub struct PolicyLimits {
+    pub max_timeout_ms: u64,
+    pub max_output_bytes: usize,
+}
+
+impl OwnerPolicyConfig {
+    /// The frozen plan digest is bound later through the shared `PlanBinding`
+    /// (the plan is frozen after the executor is built). `classes` maps provider
+    /// id -> class; unlisted providers are denied.
     pub fn with_plan_binding(
         policy_revision: impl Into<String>,
         plan: PlanBinding,
         containment_id: impl Into<String>,
-        frozen_roots: &[PathBuf],
-        output_root: &Path,
+        roots: PolicyRoots<'_>,
         classes: BTreeMap<String, InvocationClass>,
         environment_names: BTreeSet<String>,
-        max_timeout_ms: u64,
-        max_output_bytes: usize,
+        limits: PolicyLimits,
     ) -> Result<Self, String> {
+        let PolicyRoots {
+            frozen_roots,
+            output_root,
+        } = roots;
+        let PolicyLimits {
+            max_timeout_ms,
+            max_output_bytes,
+        } = limits;
         let (policy_revision, containment_id) = (policy_revision.into(), containment_id.into());
         if [&policy_revision, &containment_id]
             .iter()

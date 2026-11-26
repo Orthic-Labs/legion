@@ -589,22 +589,48 @@ fn valid_hex_digest(value: Option<&Value>) -> bool {
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+struct JobIdentity<'a> {
+    id: &'a str,
+    nonce: &'a str,
+    request_digest: &'a str,
+}
+
+struct RunnerIdentity<'a> {
+    family: &'a str,
+    runner: &'a str,
+    adapter: Option<&'a super::attested_runs::AdapterEnrollment>,
+}
+
+struct Submission<'a> {
+    requested_argv: &'a [String],
+    outputs: &'a [PathBuf],
+    submitted_exit: i32,
+}
+
 fn validate_attested_payload(
     payload: &Value,
     status: &Value,
-    id: &str,
-    nonce: &str,
-    request_digest: &str,
+    job: JobIdentity<'_>,
     copy: &PreparedCopy,
     enrollment: &AttestedRunsEnrollment,
-    family: &str,
-    runner: &str,
-    adapter: Option<&super::attested_runs::AdapterEnrollment>,
-    requested_argv: &[String],
-    outputs: &[PathBuf],
-    submitted_exit: i32,
+    runner_id: RunnerIdentity<'_>,
+    submission: Submission<'_>,
 ) -> Result<i32, String> {
+    let JobIdentity {
+        id,
+        nonce,
+        request_digest,
+    } = job;
+    let RunnerIdentity {
+        family,
+        runner,
+        adapter,
+    } = runner_id;
+    let Submission {
+        requested_argv,
+        outputs,
+        submitted_exit,
+    } = submission;
     let request = payload
         .get("request")
         .filter(|value| value.is_object())
@@ -817,15 +843,19 @@ pub(super) fn incomplete(
             tool: "cargo",
             args: &[],
         },
-        LegacyCheckProcessState::CleanupUnconfirmed,
-        None,
-        Vec::new(),
-        Vec::new(),
+        super::ProcessRun {
+            state: LegacyCheckProcessState::CleanupUnconfirmed,
+            exit_code: None,
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+        },
         output,
         vec![format!("preflight-incomplete:{message}")],
         super::now_ms(),
-        false,
-        None,
+        super::Assessment {
+            parser_ok: false,
+            error: None,
+        },
     );
     // Keep legacy cleanup state separate from canonical terminal state. With
     // no observation, the full receipt records internal/unknown plus explicit
@@ -1158,22 +1188,48 @@ fn copied_request(
 
 /// Run a frozen Rust test declaration on a materialized copy. Only terminal,
 /// source-unchanged broker receipts produce a pass or failing-test finding.
-#[allow(clippy::too_many_arguments)]
+pub(super) struct CopyRequest<'a> {
+    pub command: &'a ResolvedCommand,
+    pub source: &'a Value,
+    pub provider: &'a AuditProvider,
+    pub inventory: &'a InventoryEnvelope,
+    pub input: &'a LegacyCheckInput,
+}
+
+pub(super) struct CopyTrust<'a> {
+    pub preparation_authorizer: Option<&'a dyn rightkit_evidence_effects::PolicyAuthorizer>,
+    pub enrollment: Option<&'a AttestedRunsEnrollment>,
+}
+
+pub(super) struct CopyBudget {
+    pub cancellation: CancellationToken,
+    pub timeout_ms: u64,
+}
+
 pub(super) async fn execute(
     tool: &dyn ExternalProjectTool,
     plan_digest: &str,
-    preparation_authorizer: Option<&dyn rightkit_evidence_effects::PolicyAuthorizer>,
     root: &Path,
-    command: &ResolvedCommand,
-    source: &Value,
-    provider: &AuditProvider,
-    inventory: &InventoryEnvelope,
-    input: &LegacyCheckInput,
     scratch: &AuditScratch,
-    cancellation: CancellationToken,
-    timeout_ms: u64,
-    enrollment: Option<&AttestedRunsEnrollment>,
+    request: CopyRequest<'_>,
+    trust: CopyTrust<'_>,
+    budget: CopyBudget,
 ) -> LegacyCheckExecution {
+    let CopyRequest {
+        command,
+        source,
+        provider,
+        inventory,
+        input,
+    } = request;
+    let CopyTrust {
+        preparation_authorizer,
+        enrollment,
+    } = trust;
+    let CopyBudget {
+        cancellation,
+        timeout_ms,
+    } = budget;
     if let Some(enrollment) = enrollment {
         if let Err(error) = enrollment.validate() {
             let command_shape = super::spec(&input.provider_id)
@@ -1778,17 +1834,23 @@ pub(super) async fn execute(
     let exit = match validate_attested_payload(
         payload,
         &status_json,
-        &id,
-        &nonce,
-        request_digest,
+        JobIdentity {
+            id: &id,
+            nonce: &nonce,
+            request_digest,
+        },
         &copy,
         enrollment,
-        family,
-        runner_label,
-        expected_adapter,
-        &requested_argv,
-        &outputs,
-        submitted_exit,
+        RunnerIdentity {
+            family,
+            runner: runner_label,
+            adapter: expected_adapter,
+        },
+        Submission {
+            requested_argv: &requested_argv,
+            outputs: &outputs,
+            submitted_exit,
+        },
     ) {
         Ok(exit) => exit,
         Err(message) => {

@@ -232,19 +232,21 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
             super::gsc_query_v2::query_with(
                 &super::gsc_query_v2::ReqwestSearchAnalyticsTransport,
                 &bearer,
-                prop.as_deref().unwrap_or_default(),
-                &start,
-                &end,
-                &dims,
-                &search_type,
-                page_size,
-                limit,
-                if filters.is_empty() {
-                    None
-                } else {
-                    Some(filters.as_slice())
+                super::gsc_query_v2::SearchQuery {
+                    site_url: prop.as_deref().unwrap_or_default(),
+                    start_date: &start,
+                    end_date: &end,
+                    dimensions: &dims,
+                    search_type: &search_type,
+                    page_size,
+                    max_rows: limit,
+                    filters: if filters.is_empty() {
+                        None
+                    } else {
+                        Some(filters.as_slice())
+                    },
+                    data_state: "final",
                 },
-                "final",
             )
         }
     };

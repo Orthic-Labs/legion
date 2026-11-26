@@ -196,7 +196,6 @@ impl OwnedXcodeBridge {
         (environment, allowlist)
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn owner_request(
         &self,
         pin: &crate::host_owner::ToolPin,

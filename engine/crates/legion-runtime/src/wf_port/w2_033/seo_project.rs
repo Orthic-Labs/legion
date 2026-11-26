@@ -271,18 +271,28 @@ pub fn save_site(data: &Map<String, Value>, root: &Path) -> std::io::Result<Path
 /// Port of `setup_project(root, *, domain, market, language, gsc_property, ga4_property,
 /// bing_site, currency, devices)`. Creates the state directory tree, merges the new
 /// fields over any existing `site.yaml`, and writes the result back.
-#[allow(clippy::too_many_arguments)]
-pub fn setup_project(
-    root: &Path,
-    domain: &str,
-    market: &str,
-    language: &str,
-    gsc_property: Option<&str>,
-    ga4_property: Option<&str>,
-    bing_site: Option<&str>,
-    currency: Option<&str>,
-    devices: Option<Vec<String>>,
-) -> Result<Map<String, Value>, String> {
+pub struct ProjectSetup<'a> {
+    pub domain: &'a str,
+    pub market: &'a str,
+    pub language: &'a str,
+    pub gsc_property: Option<&'a str>,
+    pub ga4_property: Option<&'a str>,
+    pub bing_site: Option<&'a str>,
+    pub currency: Option<&'a str>,
+    pub devices: Option<Vec<String>>,
+}
+
+pub fn setup_project(root: &Path, setup: ProjectSetup<'_>) -> Result<Map<String, Value>, String> {
+    let ProjectSetup {
+        domain,
+        market,
+        language,
+        gsc_property,
+        ga4_property,
+        bing_site,
+        currency,
+        devices,
+    } = setup;
     let base = state_path(root);
     std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
     for name in REQUIRED_STATE_DIRS {
@@ -533,14 +543,16 @@ pub fn run(args: &[String]) -> i32 {
                 .collect();
             match setup_project(
                 &root_path,
-                &domain,
-                &market,
-                &language,
-                opts.get("gsc-property").map(|s| s.as_str()),
-                opts.get("ga4-property").map(|s| s.as_str()),
-                opts.get("bing-site").map(|s| s.as_str()),
-                opts.get("currency").map(|s| s.as_str()),
-                Some(devices),
+                ProjectSetup {
+                    domain: &domain,
+                    market: &market,
+                    language: &language,
+                    gsc_property: opts.get("gsc-property").map(|s| s.as_str()),
+                    ga4_property: opts.get("ga4-property").map(|s| s.as_str()),
+                    bing_site: opts.get("bing-site").map(|s| s.as_str()),
+                    currency: opts.get("currency").map(|s| s.as_str()),
+                    devices: Some(devices),
+                },
             ) {
                 Ok(project) => Value::Object(project),
                 Err(e) => {

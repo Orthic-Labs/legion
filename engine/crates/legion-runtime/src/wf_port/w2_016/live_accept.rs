@@ -461,17 +461,26 @@ pub fn handle_discard(id: &str, lines: &[String], file_path: &Path) -> AcceptRes
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+struct CarbonizeBlock<'a> {
+    id: &'a str,
+    variant_num: &'a str,
+    css_content: Option<&'a [String]>,
+    param_values: Option<&'a serde_json::Map<String, serde_json::Value>>,
+}
+
 fn build_carbonize_replacement(
     indent: &str,
     comment_syntax: CommentSyntax,
     is_jsx: bool,
-    id: &str,
-    variant_num: &str,
-    css_content: Option<&[String]>,
-    param_values: Option<&serde_json::Map<String, serde_json::Value>>,
+    block: CarbonizeBlock<'_>,
     restored: &[String],
 ) -> Vec<String> {
+    let CarbonizeBlock {
+        id,
+        variant_num,
+        css_content,
+        param_values,
+    } = block;
     let mut lines: Vec<String> = Vec::new();
     let Some(css_content) = css_content else {
         lines.extend_from_slice(restored);
@@ -576,10 +585,12 @@ pub fn handle_accept(
         &indent,
         comment_syntax,
         is_jsx,
-        id,
-        variant_num,
-        css_content.as_deref(),
-        param_values,
+        CarbonizeBlock {
+            id,
+            variant_num,
+            css_content: css_content.as_deref(),
+            param_values,
+        },
         &restored,
     );
 

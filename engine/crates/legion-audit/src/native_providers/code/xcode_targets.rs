@@ -2507,7 +2507,6 @@ fn unmet(obligation: &XcodeObligation, gaps: Vec<Gap>) -> ObligationOutcome {
 
 /// Resolve one obligation through the bridge. Execution failure, verifier
 /// absence, mismatch or any static gap leaves it `unmet`.
-#[allow(clippy::too_many_arguments)]
 pub fn discharge_via_bridge(
     bridge: &dyn AppleTargetBridge,
     obligation: &XcodeObligation,

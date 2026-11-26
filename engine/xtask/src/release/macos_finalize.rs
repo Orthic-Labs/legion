@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use super::macos_build_installer::{macos_installer_plan, materialize_macos_installer};
+use super::macos_build_installer::{
+    macos_installer_plan, materialize_macos_installer, AppleSigningCredentials,
+};
 use super::paths::{
     is_revision_hex, is_stable_semver, sha256_file, CommandOptions, CommandRunner, ReleaseResult,
 };
@@ -148,15 +150,11 @@ pub struct FinalizeMacosResult {
     pub evidence: Vec<FinalizeRecord>,
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn finalize_macos(
     runner: CommandRunner,
     swift_source: &Path,
     input: FinalizeMacosInput,
-    developer_id: Option<&str>,
-    api_key_path: Option<&str>,
-    api_key: Option<&str>,
-    api_issuer: Option<&str>,
+    credentials: &AppleSigningCredentials<'_>,
     now: impl Fn() -> String,
 ) -> ReleaseResult<FinalizeMacosResult> {
     if !is_stable_semver(&input.version) {
@@ -198,10 +196,7 @@ pub fn finalize_macos(
         Some(&payload),
         Some(&installer_output),
         &input.version,
-        developer_id,
-        api_key_path,
-        api_key,
-        api_issuer,
+        credentials,
     )
     .map_err(|e| fail(format!("macOS installer worker failed: {e}")))?;
     let response = materialize_macos_installer(runner, &plan, now)

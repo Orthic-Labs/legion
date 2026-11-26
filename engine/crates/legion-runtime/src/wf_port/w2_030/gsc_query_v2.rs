@@ -332,20 +332,34 @@ pub fn build_filters(device: Option<&str>, country: Option<&str>) -> Vec<Value> 
 /// page returns fewer rows than requested or `max_rows` is reached), fed into
 /// [`normalize_result`]. Matches python's `min(max(1, page_size), 25000)` page-size clamp and its
 /// `hit_cap` bookkeeping.
-#[allow(clippy::too_many_arguments)]
+pub struct SearchQuery<'a> {
+    pub site_url: &'a str,
+    pub start_date: &'a str,
+    pub end_date: &'a str,
+    pub dimensions: &'a [String],
+    pub search_type: &'a str,
+    pub page_size: i64,
+    pub max_rows: i64,
+    pub filters: Option<&'a [Value]>,
+    pub data_state: &'a str,
+}
+
 pub fn query_with<T: SearchAnalyticsTransport>(
     transport: &T,
     bearer: &str,
-    site_url: &str,
-    start_date: &str,
-    end_date: &str,
-    dimensions: &[String],
-    search_type: &str,
-    page_size: i64,
-    max_rows: i64,
-    filters: Option<&[Value]>,
-    data_state: &str,
+    query: SearchQuery<'_>,
 ) -> Value {
+    let SearchQuery {
+        site_url,
+        start_date,
+        end_date,
+        dimensions,
+        search_type,
+        page_size,
+        max_rows,
+        filters,
+        data_state,
+    } = query;
     let url = format!(
         "{SEARCH_ANALYTICS_ENDPOINT}/{}/searchAnalytics/query",
         encode_path_segment(site_url)
@@ -534,19 +548,21 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
     let result = query_with(
         &ReqwestSearchAnalyticsTransport,
         &bearer,
-        &prop,
-        &start,
-        &end,
-        &dims,
-        &search_type,
-        page_size,
-        max_rows,
-        if filters.is_empty() {
-            None
-        } else {
-            Some(filters.as_slice())
+        SearchQuery {
+            site_url: &prop,
+            start_date: &start,
+            end_date: &end,
+            dimensions: &dims,
+            search_type: &search_type,
+            page_size,
+            max_rows,
+            filters: if filters.is_empty() {
+                None
+            } else {
+                Some(filters.as_slice())
+            },
+            data_state: &data_state,
         },
-        &data_state,
     );
 
     let text = serde_json::to_string_pretty(&result).unwrap_or_default();

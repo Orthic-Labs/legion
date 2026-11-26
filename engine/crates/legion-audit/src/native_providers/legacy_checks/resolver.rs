@@ -201,8 +201,10 @@ pub fn resolve_test_command_with_enrollment(
                 inventory,
                 &manager,
                 frozen_package_test_argv(&manager),
-                "package.json",
-                &[],
+                RunnerDeclaration {
+                    declaration: "package.json",
+                    companions: &[],
+                },
                 enrollment,
                 required_version.as_deref(),
             )?;
@@ -276,8 +278,10 @@ pub fn resolve_test_command_with_enrollment(
             inventory,
             &runner,
             args,
-            &manifest,
-            &companion_paths,
+            RunnerDeclaration {
+                declaration: &manifest,
+                companions: &companion_paths,
+            },
             enrollment,
             None,
         );
@@ -478,17 +482,24 @@ fn is_exact_semver_pin(value: &str) -> bool {
         && build.is_none_or(|value| valid_identifiers(value, false))
 }
 
-#[allow(clippy::too_many_arguments)]
+struct RunnerDeclaration<'a> {
+    declaration: &'a str,
+    companions: &'a [String],
+}
+
 fn resolve_frozen_test_runner(
     root: &Path,
     inventory: &InventoryEnvelope,
     runner: &str,
     args: Vec<String>,
-    declaration: &str,
-    companions: &[String],
+    declared: RunnerDeclaration<'_>,
     enrollment: Option<&AttestedRunsEnrollment>,
     required_version: Option<&str>,
 ) -> Result<(ResolvedCommand, Value), ResolveError> {
+    let RunnerDeclaration {
+        declaration,
+        companions,
+    } = declared;
     let executable = resolve_attestation_cli(root, enrollment)?;
     let client_digest = enrollment
         .map(|enrollment| enrollment.client_digest.as_str())

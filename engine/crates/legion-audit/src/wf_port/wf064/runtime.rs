@@ -397,22 +397,40 @@ pub fn testing_honesty(
     (incomplete, shallow)
 }
 
+pub struct ReportInputs<'a> {
+    pub url: Option<&'a str>,
+    pub findings: &'a [Value],
+    pub degradation: &'a [Value],
+    pub denominator: &'a Value,
+}
+
+pub struct SurfaceCoverage {
+    pub surfaces_found: i64,
+    pub surfaces_tested: i64,
+    pub keys: i64,
+}
+
 /// Port of the final `report` object assembly in `main`.
-#[allow(clippy::too_many_arguments)]
 pub fn assemble_report(
-    url: Option<&str>,
-    findings: &[Value],
-    degradation: &[Value],
-    denominator: &Value,
-    surfaces_found: i64,
-    surfaces_tested: i64,
-    keys: i64,
+    inputs: ReportInputs<'_>,
+    coverage: SurfaceCoverage,
     console_total: i64,
     incomplete: bool,
     shallow: bool,
     a11y_ran: bool,
     a11y_violations_total: i64,
 ) -> Value {
+    let ReportInputs {
+        url,
+        findings,
+        degradation,
+        denominator,
+    } = inputs;
+    let SurfaceCoverage {
+        surfaces_found,
+        surfaces_tested,
+        keys,
+    } = coverage;
     let flagged_count = findings
         .iter()
         .filter(|f| {
@@ -702,13 +720,17 @@ pub fn run_with_driver(args: &RuntimeArgs, driver: &mut dyn RuntimeDriver) -> (i
     }
 
     let report = assemble_report(
-        Some(url),
-        &findings,
-        &degradation,
-        &surfaces_denominator,
-        reachable + 1,
-        tested,
-        args.keys,
+        ReportInputs {
+            url: Some(url),
+            findings: &findings,
+            degradation: &degradation,
+            denominator: &surfaces_denominator,
+        },
+        SurfaceCoverage {
+            surfaces_found: reachable + 1,
+            surfaces_tested: tested,
+            keys: args.keys,
+        },
         console_total,
         incomplete,
         shallow,

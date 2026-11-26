@@ -203,9 +203,11 @@ pub fn qualify_installed_windows(
         runner,
         &installer,
         &output,
-        &input.version,
-        &revision,
-        &finalization_sha256,
+        QualificationTarget {
+            version: &input.version,
+            revision: &revision,
+            finalization_sha256: &finalization_sha256,
+        },
         &workspace,
         development_install,
     );
@@ -1083,17 +1085,25 @@ fn assert_no_new_runtime_events(events_path: &Path, before: &str) -> ReleaseResu
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
+struct QualificationTarget<'a> {
+    version: &'a str,
+    revision: &'a str,
+    finalization_sha256: &'a str,
+}
+
 fn qualify_inner(
     runner: CommandRunner,
     installer: &Path,
     output: &Path,
-    version: &str,
-    revision: &str,
-    finalization_sha256: &str,
+    target: QualificationTarget<'_>,
     workspace: &Path,
     development_install: bool,
 ) -> ReleaseResult<Value> {
+    let QualificationTarget {
+        version,
+        revision,
+        finalization_sha256,
+    } = target;
     let local_app_data = workspace.join("local-app-data");
     let install_root = local_app_data.join("Orthic Labs").join("Legion");
     let mirror_current = local_app_data

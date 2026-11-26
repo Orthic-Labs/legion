@@ -1217,17 +1217,33 @@ fn kicker_skip(e: &ElementRef) -> bool {
         || attr(e, "data-impeccable-allow-kickers").is_some()
 }
 
-#[allow(clippy::too_many_arguments)]
-fn is_repeated_kicker_candidate(
-    heading_tag: &str,
-    heading_text: &str,
-    heading_font_size: f64,
-    kicker_tag: &str,
-    kicker_text: &str,
-    kicker_text_transform: &str,
-    kicker_font_size: f64,
-    kicker_letter_spacing: f64,
-) -> bool {
+struct KickerHeading<'a> {
+    tag: &'a str,
+    text: &'a str,
+    font_size: f64,
+}
+
+struct KickerLabel<'a> {
+    tag: &'a str,
+    text: &'a str,
+    text_transform: &'a str,
+    font_size: f64,
+    letter_spacing: f64,
+}
+
+fn is_repeated_kicker_candidate(heading: KickerHeading<'_>, kicker: KickerLabel<'_>) -> bool {
+    let KickerHeading {
+        tag: heading_tag,
+        text: heading_text,
+        font_size: heading_font_size,
+    } = heading;
+    let KickerLabel {
+        tag: kicker_tag,
+        text: kicker_text,
+        text_transform: kicker_text_transform,
+        font_size: kicker_font_size,
+        letter_spacing: kicker_letter_spacing,
+    } = kicker;
     if !matches!(heading_tag, "h2" | "h3" | "h4") {
         return false;
     }
@@ -1328,14 +1344,18 @@ pub fn check_repeated_section_kickers_from_doc(doc: &StaticDocument) -> Vec<Find
         let heading_tag = tag_lower(heading);
         let kicker_tag = tag_lower(kicker);
         if !is_repeated_kicker_candidate(
-            &heading_tag,
-            &heading_text,
-            heading_font_size,
-            &kicker_tag,
-            &kicker_text,
-            &kicker_style.get_property_value("text-transform"),
-            kicker_font_size,
-            kicker_letter_spacing,
+            KickerHeading {
+                tag: &heading_tag,
+                text: &heading_text,
+                font_size: heading_font_size,
+            },
+            KickerLabel {
+                tag: &kicker_tag,
+                text: &kicker_text,
+                text_transform: &kicker_style.get_property_value("text-transform"),
+                font_size: kicker_font_size,
+                letter_spacing: kicker_letter_spacing,
+            },
         ) {
             continue;
         }

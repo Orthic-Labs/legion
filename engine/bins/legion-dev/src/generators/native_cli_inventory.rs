@@ -776,7 +776,6 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (y, m, d)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn build_markdown(
     counts: &Map<String, Value>,
     nested_node: &[Value],

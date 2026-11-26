@@ -949,7 +949,6 @@ fn leading_ws(line: &str) -> String {
 }
 
 /// Mirrors `inlineSvelteComponentInsertAccept`.
-#[allow(clippy::too_many_arguments)]
 fn inline_svelte_component_insert_accept(
     manifest: &SvelteComponentManifest,
     markup: &str,

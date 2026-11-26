@@ -237,6 +237,12 @@ pub struct RecordCapture {
     pub frames: Vec<Vec<u8>>,
 }
 
+pub struct RecordTiming {
+    pub ready_timeout_secs: f64,
+    pub duration_secs: f64,
+    pub fps: u32,
+}
+
 /// The browser-automation boundary. Mirrors, in order: the warmup context
 /// (`goto` + wait `font_wait_secs`), then the record phase (fresh context,
 /// optional chrome-hide injection, `goto`, ready-signal wait, optional
@@ -249,16 +255,13 @@ pub trait Recorder {
         height: u32,
         font_wait_secs: f64,
     ) -> Result<(), String>;
-    #[allow(clippy::too_many_arguments)]
     fn record(
         &mut self,
         file_url: &str,
         width: u32,
         height: u32,
         hide_chrome: bool,
-        ready_timeout_secs: f64,
-        duration_secs: f64,
-        fps: u32,
+        timing: RecordTiming,
     ) -> Result<RecordCapture, String>;
 }
 
@@ -305,7 +308,6 @@ pub enum RunError {
     Io(String),
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn run(
     argv: &[String],
     cwd: &Path,
@@ -343,9 +345,11 @@ pub fn run(
             args.width,
             args.height,
             !args.keep_chrome,
-            args.ready_timeout,
-            args.duration,
-            DEFAULT_FPS,
+            RecordTiming {
+                ready_timeout_secs: args.ready_timeout,
+                duration_secs: args.duration,
+                fps: DEFAULT_FPS,
+            },
         )
         .map_err(RunError::Recorder)?;
 
@@ -482,10 +486,13 @@ impl Recorder for ChromeRecorder {
         width: u32,
         height: u32,
         hide_chrome: bool,
-        ready_timeout_secs: f64,
-        duration_secs: f64,
-        fps: u32,
+        timing: RecordTiming,
     ) -> Result<RecordCapture, String> {
+        let RecordTiming {
+            ready_timeout_secs,
+            duration_secs,
+            fps,
+        } = timing;
         let tab = self.browser.new_tab().map_err(|e| e.to_string())?;
         Self::set_bounds(&tab, width, height);
         if hide_chrome {

@@ -92,16 +92,19 @@ pub struct MacosInstallerPlan {
     pub commands: Vec<MacosCommand>,
 }
 
-#[allow(clippy::too_many_arguments)]
+pub struct AppleSigningCredentials<'a> {
+    pub developer_id: Option<&'a str>,
+    pub api_key_path: Option<&'a str>,
+    pub api_key: Option<&'a str>,
+    pub api_issuer: Option<&'a str>,
+}
+
 pub fn macos_installer_plan(
     swift_source: &Path,
     input_root: Option<&Path>,
     output_root: Option<&Path>,
     version: &str,
-    developer_id: Option<&str>,
-    api_key_path: Option<&str>,
-    api_key: Option<&str>,
-    api_issuer: Option<&str>,
+    credentials: &AppleSigningCredentials<'_>,
 ) -> ReleaseResult<MacosInstallerPlan> {
     let input = assert_finalized_portable_release(input_root, version)?;
     let output = output_root
@@ -112,12 +115,13 @@ pub fn macos_installer_plan(
     let receipt = output.join(format!(
         "legion-{version}-macos-installer-finalization.json"
     ));
-    let developer_id = developer_id
+    let developer_id = credentials
+        .developer_id
         .filter(|s| !s.is_empty())
         .ok_or_else(|| fail("APPLE_DEVELOPER_ID is required"))?;
-    if api_key_path.unwrap_or("").is_empty()
-        || api_key.unwrap_or("").is_empty()
-        || api_issuer.unwrap_or("").is_empty()
+    if credentials.api_key_path.unwrap_or("").is_empty()
+        || credentials.api_key.unwrap_or("").is_empty()
+        || credentials.api_issuer.unwrap_or("").is_empty()
     {
         return Err(fail(
             "APPLE_API_KEY_PATH, APPLE_API_KEY, & APPLE_API_ISSUER are required",
@@ -181,11 +185,11 @@ pub fn macos_installer_plan(
                 "submit".into(),
                 dmg.to_string_lossy().into(),
                 "--key".into(),
-                api_key_path.unwrap().into(),
+                credentials.api_key_path.unwrap().into(),
                 "--key-id".into(),
-                api_key.unwrap().into(),
+                credentials.api_key.unwrap().into(),
                 "--issuer".into(),
-                api_issuer.unwrap().into(),
+                credentials.api_issuer.unwrap().into(),
                 "--wait".into(),
                 "--output-format".into(),
                 "json".into(),

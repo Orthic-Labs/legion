@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::common::{
     denominator, finding, has_ascii_case_insensitive, line_at, occurrences_ascii_case_insensitive,
-    source_files, ProviderInput,
+    source_files, ProviderInput, ResultParts,
 };
 
 const EXTENSIONS: &[&str] = &[
@@ -346,18 +346,12 @@ pub fn execute(
     let complete = gaps.is_empty() && files.len() == selected.entries.len();
     super::common::result(
         input,
-        // Findings do not make a run partial; unproven coverage does.
+        &selected,
+        ResultParts { status: // Findings do not make a run partial; unproven coverage does.
         if complete {
             ProviderStatus::Complete
         } else {
             ProviderStatus::Partial
-        },
-        complete,
-        &selected,
-        files.len(),
-        findings,
-        gaps.clone(),
-        gaps,
-        details,
+        }, complete, examined: files.len(), findings, gaps: gaps.clone(), degradation: gaps, details },
     )
 }

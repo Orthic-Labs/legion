@@ -211,6 +211,17 @@ pub struct InstalledExecutable {
     pub executable: PathBuf,
 }
 
+/// The installer-owned stable executable. Only Windows has that layout.
+#[cfg(windows)]
+fn stable_installed_executable(local_app_data: Option<&str>) -> Result<Option<PathBuf>, String> {
+    installed_executable_path(local_app_data).map(|stable| Some(stable.executable))
+}
+
+#[cfg(not(windows))]
+fn stable_installed_executable(_: Option<&str>) -> Result<Option<PathBuf>, String> {
+    Ok(None)
+}
+
 #[cfg(windows)]
 pub fn installed_executable_path(
     local_app_data: Option<&str>,
@@ -329,7 +340,6 @@ fn is_revision(value: &str) -> bool {
     value.len() >= 40 && value.len() <= 64 && value.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn validate_executable_provenance(
     executable: &Path,
     evidence_path: Option<&Path>,
@@ -409,11 +419,13 @@ pub fn validate_executable_provenance(
     let normalized_executable =
         fs::canonicalize(executable).unwrap_or_else(|_| executable.to_path_buf());
 
-    // The path checks below apply on Windows only.
-    if cfg!(windows) && mode == "installed" {
-        let stable = installed_executable_path(local_app_data)?;
-        let stable_executable =
-            fs::canonicalize(&stable.executable).unwrap_or(stable.executable.clone());
+    let stable = if mode == "installed" {
+        stable_installed_executable(local_app_data)?
+    } else {
+        None
+    };
+    if let Some(stable) = stable {
+        let stable_executable = fs::canonicalize(&stable).unwrap_or(stable.clone());
         if normalized_executable != stable_executable {
             return Err("installed qualification executable is not the installer-owned stable current executable".to_string());
         }
@@ -1253,34 +1265,37 @@ pub fn snapshot_root(root: &Path, label: &str) -> Result<Value, String> {
             "filesystem snapshot root is not a directory at {label}"
         ));
     }
+    let limits = SnapshotLimits {
+        max_depth: MAX_DEPTH,
+        max_files: MAX_FILES,
+        max_bytes: MAX_BYTES,
+    };
     let mut records = Vec::new();
     let mut bytes: u64 = 0;
-    walk_snapshot(
-        root,
-        root,
-        0,
-        MAX_DEPTH,
-        MAX_FILES,
-        MAX_BYTES,
-        label,
-        &mut records,
-        &mut bytes,
-    )?;
+    walk_snapshot(root, root, 0, &limits, label, &mut records, &mut bytes)?;
     Ok(Value::Array(records))
 }
 
-#[allow(clippy::too_many_arguments)]
+struct SnapshotLimits {
+    max_depth: u32,
+    max_files: usize,
+    max_bytes: u64,
+}
+
 fn walk_snapshot(
     root: &Path,
     current: &Path,
     depth: u32,
-    max_depth: u32,
-    max_files: usize,
-    max_bytes: u64,
+    limits: &SnapshotLimits,
     label: &str,
     records: &mut Vec<Value>,
     bytes: &mut u64,
 ) -> Result<(), String> {
+    let SnapshotLimits {
+        max_depth,
+        max_files,
+        max_bytes,
+    } = *limits;
     if depth > max_depth {
         return Err(format!(
             "filesystem snapshot depth limit exceeded at {label}/{}",
@@ -1323,17 +1338,7 @@ fn walk_snapshot(
         match actual_type {
             "directory" => {
                 records.push(json!({ "path": rel, "type": "directory" }));
-                walk_snapshot(
-                    root,
-                    &path,
-                    depth + 1,
-                    max_depth,
-                    max_files,
-                    max_bytes,
-                    label,
-                    records,
-                    bytes,
-                )?;
+                walk_snapshot(root, &path, depth + 1, limits, label, records, bytes)?;
             }
             "symlink" => {
                 let target = fs::read_link(&path)

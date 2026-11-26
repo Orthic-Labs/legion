@@ -1114,15 +1114,19 @@ impl NativeLegacyCheckExecutor {
                     let execution = terminal_execution(
                         &input,
                         contract.command,
-                        state,
-                        None,
-                        Vec::new(),
-                        Vec::new(),
+                        ProcessRun {
+                            state,
+                            exit_code: None,
+                            stdout: Vec::new(),
+                            stderr: Vec::new(),
+                        },
                         output,
                         vec![gap],
                         now_ms(),
-                        false,
-                        Some(&message),
+                        Assessment {
+                            parser_ok: false,
+                            error: Some(&message),
+                        },
                     );
                     return dispatcher
                         .project_result(provider, &input, execution)
@@ -1158,17 +1162,23 @@ impl NativeLegacyCheckExecutor {
             let execution = disposable_copy::execute(
                 effective_tool,
                 plan.digest(),
-                self.fixture_policy_authorizer.as_deref(),
                 &self.root,
-                resolved,
-                test_source,
-                provider,
-                inventory,
-                &input,
                 &scratch,
-                cancellation,
-                timeout,
-                self.attested_runs.as_deref(),
+                disposable_copy::CopyRequest {
+                    command: resolved,
+                    source: test_source,
+                    provider,
+                    inventory,
+                    input: &input,
+                },
+                disposable_copy::CopyTrust {
+                    preparation_authorizer: self.fixture_policy_authorizer.as_deref(),
+                    enrollment: self.attested_runs.as_deref(),
+                },
+                disposable_copy::CopyBudget {
+                    cancellation,
+                    timeout_ms: timeout,
+                },
             )
             .await;
             return dispatcher
@@ -1477,15 +1487,19 @@ impl NativeLegacyCheckExecutor {
                 let execution = terminal_execution(
                     &input,
                     contract.command,
-                    state,
-                    None,
-                    Vec::new(),
-                    Vec::new(),
+                    ProcessRun {
+                        state,
+                        exit_code: None,
+                        stdout: Vec::new(),
+                        stderr: Vec::new(),
+                    },
                     output,
                     vec![gap.clone()],
                     now_ms(),
-                    false,
-                    Some(&gap),
+                    Assessment {
+                        parser_ok: false,
+                        error: Some(&gap),
+                    },
                 );
                 dispatcher
                     .project_result(provider, &input, execution)
@@ -1771,15 +1785,19 @@ fn python_input_refusal(
     let mut execution = terminal_execution(
         input,
         command,
-        LegacyCheckProcessState::Failed,
-        None,
-        vec![],
-        vec![],
+        ProcessRun {
+            state: LegacyCheckProcessState::Failed,
+            exit_code: None,
+            stdout: vec![],
+            stderr: vec![],
+        },
         output,
         vec![gap],
         now_ms(),
-        false,
-        Some(&reason),
+        Assessment {
+            parser_ok: false,
+            error: Some(&reason),
+        },
     );
     if let Some(output) = execution.output.as_mut() {
         if let Some(receipt) = output.details.get_mut("executionReceipt") {
@@ -2369,15 +2387,19 @@ fn execute_input(input: &LegacyCheckInput, contract: &LegacyCheckSpec) -> Legacy
         return terminal_execution(
             input,
             contract.command,
-            LegacyCheckProcessState::Failed,
-            None,
-            Vec::new(),
-            Vec::new(),
+            ProcessRun {
+                state: LegacyCheckProcessState::Failed,
+                exit_code: None,
+                stdout: Vec::new(),
+                stderr: Vec::new(),
+            },
             empty_output(gaps.clone()),
             gaps,
             started,
-            false,
-            Some(message),
+            Assessment {
+                parser_ok: false,
+                error: Some(message),
+            },
         );
     }
     match contract.command {
@@ -2401,15 +2423,19 @@ fn execute_input(input: &LegacyCheckInput, contract: &LegacyCheckSpec) -> Legacy
             terminal_execution(
                 input,
                 contract.command,
-                state,
-                Some(0),
-                Vec::new(),
-                Vec::new(),
+                ProcessRun {
+                    state,
+                    exit_code: Some(0),
+                    stdout: Vec::new(),
+                    stderr: Vec::new(),
+                },
                 output,
                 gaps,
                 started,
-                true,
-                error,
+                Assessment {
+                    parser_ok: true,
+                    error,
+                },
             )
         }
         command => execute_external(input, command, started),
@@ -2484,15 +2510,19 @@ fn execute_external(
     let mut execution = terminal_execution(
         input,
         command,
-        LegacyCheckProcessState::Unauthorized,
-        None,
-        Vec::new(),
-        Vec::new(),
+        ProcessRun {
+            state: LegacyCheckProcessState::Unauthorized,
+            exit_code: None,
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+        },
         output,
         vec![gap],
         started,
-        false,
-        Some(message),
+        Assessment {
+            parser_ok: false,
+            error: Some(message),
+        },
     );
     // This is refusal evidence, not a policy grant or a process receipt from a
     // tool we did not run. Preserve explicit not-started/not-attempted facts.
@@ -2546,15 +2576,19 @@ pub(super) fn unavailable_test_refusal(
     let mut execution = terminal_execution(
         input,
         command,
-        LegacyCheckProcessState::MissingExecutable,
-        None,
-        Vec::new(),
-        Vec::new(),
+        ProcessRun {
+            state: LegacyCheckProcessState::MissingExecutable,
+            exit_code: None,
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+        },
         output,
         vec![gap],
         now_ms(),
-        false,
-        None,
+        Assessment {
+            parser_ok: false,
+            error: None,
+        },
     );
     if let Some(receipt) = execution
         .output
@@ -2599,15 +2633,19 @@ pub(super) fn invalid_test_enrollment(
     let mut execution = terminal_execution(
         input,
         command,
-        LegacyCheckProcessState::Failed,
-        None,
-        Vec::new(),
-        Vec::new(),
+        ProcessRun {
+            state: LegacyCheckProcessState::Failed,
+            exit_code: None,
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+        },
         output,
         vec![gap],
         now_ms(),
-        false,
-        Some(&message),
+        Assessment {
+            parser_ok: false,
+            error: Some(&message),
+        },
     );
     if let Some(receipt) = execution
         .output
@@ -2709,20 +2747,29 @@ fn managed_test_refusal(
             .is_some_and(Value::is_null)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn terminal_execution(
-    input: &LegacyCheckInput,
-    command: CommandShape,
+struct ProcessRun {
     state: LegacyCheckProcessState,
     exit_code: Option<i32>,
     stdout: Vec<u8>,
     stderr: Vec<u8>,
+}
+
+#[derive(Clone, Copy)]
+struct Assessment<'a> {
+    parser_ok: bool,
+    error: Option<&'a str>,
+}
+
+fn terminal_execution(
+    input: &LegacyCheckInput,
+    command: CommandShape,
+    run: ProcessRun,
     mut output: LegacyCheckOutput,
     gaps: Vec<String>,
     started: u64,
-    parser_ok: bool,
-    error: Option<&str>,
+    assessment: Assessment<'_>,
 ) -> LegacyCheckExecution {
+    let Assessment { parser_ok, error } = assessment;
     let completed = now_ms().max(started);
     let receipt_id = format!(
         "sha256:{}",
@@ -2737,16 +2784,21 @@ fn terminal_execution(
     let receipt = execution_receipt(
         input,
         command,
-        state,
-        exit_code,
-        &stdout,
-        &stderr,
+        &run,
         started,
         completed,
         &gaps,
-        parser_ok && error.is_none(),
-        error,
+        Assessment {
+            parser_ok: parser_ok && error.is_none(),
+            error,
+        },
     );
+    let ProcessRun {
+        state,
+        exit_code,
+        stdout,
+        stderr,
+    } = run;
     output.details.insert("executionReceipt".into(), receipt);
     LegacyCheckExecution {
         state,
@@ -2764,20 +2816,21 @@ fn terminal_execution(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn execution_receipt(
     input: &LegacyCheckInput,
     command: CommandShape,
-    state: LegacyCheckProcessState,
-    exit_code: Option<i32>,
-    stdout: &[u8],
-    stderr: &[u8],
+    run: &ProcessRun,
     started: u64,
     completed: u64,
     gaps: &[String],
-    parser_ok: bool,
-    error: Option<&str>,
+    assessment: Assessment<'_>,
 ) -> Value {
+    let ProcessRun {
+        state, exit_code, ..
+    } = *run;
+    let stdout = run.stdout.as_slice();
+    let stderr = run.stderr.as_slice();
+    let Assessment { parser_ok, error } = assessment;
     let (executable, args) = command_parts(command);
     let executable_path = format!("native://legion-audit/{}", input.check);
     let requested = if executable == "native" {

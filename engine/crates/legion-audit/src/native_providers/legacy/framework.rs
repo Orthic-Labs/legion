@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rightkit_evidence_contracts::ProviderStatus;
 use serde_json::{json, Value};
 
-use super::common::{denominator, digest_text, line_at, source_files, ProviderInput};
+use super::common::{denominator, digest_text, line_at, source_files, ProviderInput, ResultParts};
 
 #[derive(Clone, Copy)]
 struct Rule {
@@ -590,17 +590,19 @@ pub fn execute(
     );
     super::common::result(
         input,
-        if complete {
-            ProviderStatus::Complete
-        } else {
-            ProviderStatus::Partial
-        },
-        complete,
         &selected,
-        files.len(),
-        Vec::new(),
-        gaps.clone(),
-        gaps,
-        details,
+        ResultParts {
+            status: if complete {
+                ProviderStatus::Complete
+            } else {
+                ProviderStatus::Partial
+            },
+            complete,
+            examined: files.len(),
+            findings: Vec::new(),
+            gaps: gaps.clone(),
+            degradation: gaps,
+            details,
+        },
     )
 }

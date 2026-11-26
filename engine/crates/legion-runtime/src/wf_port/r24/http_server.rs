@@ -594,17 +594,27 @@ fn is_valid_event_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-#[allow(clippy::too_many_arguments)]
+struct ServerEnv<'a, 'b> {
+    token: &'a str,
+    port: u16,
+    project_root: &'a Path,
+    session_dir: &'a Path,
+    manual_apply_controller: &'a ManualApplyController<QueueCallbacks<'b>>,
+}
+
 fn handle_request<'a>(
     req: Request,
     mut stream: impl Write,
-    token: &str,
     queue: &QueueState,
-    project_root: &Path,
-    port: u16,
-    manual_apply_controller: &ManualApplyController<QueueCallbacks<'a>>,
-    session_dir: &Path,
+    env: ServerEnv<'_, 'a>,
 ) -> bool {
+    let ServerEnv {
+        token,
+        port,
+        project_root,
+        session_dir,
+        manual_apply_controller,
+    } = env;
     if req.method == "OPTIONS" {
         write_response(&mut stream, 204, "No Content", "text/plain", b"");
         return true;
@@ -1215,12 +1225,14 @@ pub fn serve<'a>(
                 let keep_running = handle_request(
                     req,
                     &stream,
-                    token,
                     queue,
-                    project_root,
-                    port,
-                    manual_apply_controller,
-                    session_dir,
+                    ServerEnv {
+                        token,
+                        port,
+                        project_root,
+                        session_dir,
+                        manual_apply_controller,
+                    },
                 );
                 let _ = stream.flush();
                 if sse_stream {
