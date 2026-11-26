@@ -1,11 +1,10 @@
 //! Port of the `skills/designer/engine/huashu` deck-authoring surface
 //! (chunk w2_006):
-//! - `assets/deck_stage.js` — the `<deck-stage>` web component
 //! - `scripts/convert-formats.sh` — 60fps MP4 + palette GIF via ffmpeg
 //! - `scripts/export_deck_pdf.mjs` — deck → merged vector PDF (Playwright + pdf-lib)
 //! - `scripts/export_deck_pptx.mjs` — deck → editable PPTX (via `html2pptx.js`)
 //!
-//! All four sources are host-effect-heavy (DOM, shell processes, a headless
+//! All three sources are host-effect-heavy (DOM, shell processes, a headless
 //! browser, file I/O). None of this chunk's ports spawn a process, touch the
 //! filesystem, or drive a browser themselves — each module ports every
 //! deterministic decision the original makes (argument parsing, path/URL
@@ -16,6 +15,5 @@
 //! specific boundary.
 
 pub mod convert_formats;
-pub mod deck_stage;
 pub mod export_deck_pdf;
 pub mod export_deck_pptx;

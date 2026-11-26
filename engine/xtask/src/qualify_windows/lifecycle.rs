@@ -767,8 +767,7 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
         );
     }
 
-    #[allow(unused_assignments)]
-    let mut prior_tree_sha256: Option<String> = None;
+    let prior_tree_sha256: Option<String>;
     let mut prior_health: Option<Value> = None;
     let mut rollback_health: Option<Value> = None;
     let mut final_health: Option<Value> = None;
@@ -789,6 +788,7 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
                     "prior archive was not supplied; rollback cannot be proven",
                 ),
             );
+            prior_tree_sha256 = None;
         }
         Some(prior_info) => {
             let prior_root_path = prior_version_root.clone().unwrap();

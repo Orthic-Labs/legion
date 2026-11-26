@@ -336,10 +336,7 @@ pub fn validate_executable_provenance(
     manifest_sha256: &str,
     source: &SourceIdentity,
     mode: &str,
-    // Only consulted on Windows (`mode == "installed"` is otherwise a no-op
-    // below); kept as a plain parameter rather than `#[cfg(windows)]` since
-    // `cfg` on function parameters isn't available on stable Rust.
-    #[allow(unused_variables)] local_app_data: Option<&str>,
+    local_app_data: Option<&str>,
 ) -> Result<Provenance, String> {
     let evidence = read_evidence(evidence_path)?;
     let value = &evidence.value;
@@ -412,8 +409,8 @@ pub fn validate_executable_provenance(
     let normalized_executable =
         fs::canonicalize(executable).unwrap_or_else(|_| executable.to_path_buf());
 
-    #[cfg(windows)]
-    if mode == "installed" {
+    // The path checks below apply on Windows only.
+    if cfg!(windows) && mode == "installed" {
         let stable = installed_executable_path(local_app_data)?;
         let stable_executable =
             fs::canonicalize(&stable.executable).unwrap_or(stable.executable.clone());
@@ -440,7 +437,7 @@ pub fn validate_executable_provenance(
         if !origin_ok {
             return Err("qualification evidence does not prove installed origin".to_string());
         }
-    } else if let Some(p) = recorded_path {
+    } else if let Some(p) = recorded_path.filter(|_| cfg!(windows)) {
         let recorded_norm = fs::canonicalize(p).unwrap_or_else(|_| PathBuf::from(p));
         if recorded_norm != normalized_executable {
             return Err(
