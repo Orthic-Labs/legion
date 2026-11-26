@@ -10,3 +10,6 @@ rightkit-agent-orchestration-handoff = "=0.1.2"
 rightkit-evidence-contracts = "=0.1.1"
 rightkit-evidence-governance = "=0.1.1"
 rightkit-evidence-report = "=0.1.1"
+
+[lints]
+workspace = true

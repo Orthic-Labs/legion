@@ -65,5 +65,8 @@ lopdf = "0.46.0"
 image = "0.25"
 scraper = "0.29.0"
 
+[workspace.lints.clippy]
+allow_attributes = "deny"
+
 [profile.release]
 panic = "unwind"

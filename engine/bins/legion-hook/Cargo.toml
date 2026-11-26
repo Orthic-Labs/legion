@@ -15,3 +15,6 @@ legion-identity = { path = "../../crates/legion-identity" }
 rightkit-http = "=0.4.0"
 serde_json.workspace = true
 tokio.workspace = true
+
+[lints]
+workspace = true

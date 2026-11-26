@@ -41,3 +41,6 @@ rightkit-agent-tools = { version = "=0.4.4", default-features = false }
 [dev-dependencies]
 legion-identity = { path = "../legion-identity" }
 
+
+[lints]
+workspace = true

@@ -26,3 +26,6 @@ rightkit-evidence-contracts = "=0.1.1"
 legion-identity = { path = "../../crates/legion-identity" }
 legion-audit = { path = "../../crates/legion-audit" }
 rightkit-child-process = "=0.5.17"
+
+[lints]
+workspace = true

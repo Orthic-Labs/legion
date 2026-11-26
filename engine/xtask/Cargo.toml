@@ -17,3 +17,6 @@ hex = { workspace = true }
 clap = { workspace = true }
 regex = { workspace = true }
 rightkit-child-process = "=0.5.17"
+
+[lints]
+workspace = true

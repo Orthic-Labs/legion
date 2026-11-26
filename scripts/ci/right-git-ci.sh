@@ -132,13 +132,13 @@ if [[ "${RUNNER_OS:-}" == "Windows" ]]; then
   export RIGHTKIT_CHROME_HEADLESS_SHELL
 fi
 
-# Lint gate (formerly the ci.yml lint job): clippy::correctness findings fail
-# the build; other warnings are allowed. rustfmt drift is checked at the top.
+# Lint gate (formerly the ci.yml lint job): every clippy and compiler warning
+# fails the build. rustfmt drift is checked at the top.
 
 # Every command records its own status before the installer delivery barrier.
 workspace_failures=0
 if [[ "${RIGHT_GIT_RUST_CHANGED:-true}" == "true" ]]; then
-  if (cd engine && cargo clippy --workspace --all-targets --locked --keep-going -- -A warnings -D clippy::correctness); then
+  if (cd engine && cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings); then
     :
   else
     workspace_status=$?
