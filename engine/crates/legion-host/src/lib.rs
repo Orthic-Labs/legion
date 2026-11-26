@@ -42,10 +42,10 @@ pub use install::{
     rollback, FileEffects, Mutation, MutationKind, MutationPlan, TransactionPreimage,
 };
 pub use legacy_claude::{
-    inspect_claude_legacy, repair_claude_legacy,
-    ClaudeLegacyInput, ClaudeLegacyInspection, ClaudeLegacyRepair, ClaudePluginCacheGeneration,
-    ClaudeProjectionOwnership, ClaudeSkillsRootKind, ClaudeStandaloneProjection,
-    LegacyQuarantineReport, QuarantinedLegacyCopy, RETIRED_SKILL_IDS,
+    inspect_claude_legacy, repair_claude_legacy, ClaudeLegacyInput, ClaudeLegacyInspection,
+    ClaudeLegacyRepair, ClaudePluginCacheGeneration, ClaudeProjectionOwnership,
+    ClaudeSkillsRootKind, ClaudeStandaloneProjection, LegacyQuarantineReport,
+    QuarantinedLegacyCopy, RETIRED_SKILL_IDS,
 };
 pub use marketplace::{
     find_codex_plugin_cache, native_plugin_entry, native_plugin_entry_scoped, plugin_tree_sha256,
