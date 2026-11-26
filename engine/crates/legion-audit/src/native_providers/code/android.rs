@@ -1544,7 +1544,7 @@ pub enum LintEvidenceSource {
     },
     /// A03-verified import. Only `record.authenticated` (set solely by
     /// `verify_artifact_evidence`) can satisfy an obligation.
-    Import { record: ImportedEvidenceRecord },
+    Import { record: Box<ImportedEvidenceRecord> },
     /// A report file with no receipt or attestation. Never satisfies.
     UnsignedFile,
 }

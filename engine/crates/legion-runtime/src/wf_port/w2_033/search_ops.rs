@@ -167,7 +167,7 @@ pub fn save_state(path: &Path, state: &SearchOpsState) -> Result<(), SearchOpsEr
 
 /// A parsed CLI invocation, mirroring `search_ops.py`'s `argparse` subcommands.
 pub enum Command {
-    Start(Intervention),
+    Start(Box<Intervention>),
     Deploy {
         id: String,
         deployment: Deployment,
@@ -210,7 +210,7 @@ pub fn run_cli(path: &Path, command: Command) -> Result<(i32, String), SearchOps
         Command::Start(mut intervention) => {
             intervention.created_at = now;
             let id = intervention.id.clone();
-            start(&mut state, intervention)?;
+            start(&mut state, *intervention)?;
             let row = state.interventions.iter().find(|x| x.id == id).unwrap();
             serde_json::to_value(row).map_err(|e| SearchOpsError::Io(e.to_string()))?
         }
@@ -519,7 +519,7 @@ pub fn run_argv(args: &[String]) -> i32 {
                     "start requires --id --target --hypothesis --action --metric --evaluate-after"
                 );
             };
-            Command::Start(Intervention {
+            Command::Start(Box::new(Intervention {
                 id,
                 target,
                 query_or_topic,
@@ -534,7 +534,7 @@ pub fn run_argv(args: &[String]) -> i32 {
                 baseline,
                 status: "proposed".to_string(),
                 ..Default::default()
-            })
+            }))
         }
         "deploy" => {
             let mut id = None;

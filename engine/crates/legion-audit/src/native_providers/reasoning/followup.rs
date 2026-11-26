@@ -673,7 +673,7 @@ pub enum FollowupState {
     /// The follow-up exists but its chain does not verify against the parent.
     Invalid(String),
     /// Ingested, complete, and verified.
-    Complete(FollowupDone),
+    Complete(Box<FollowupDone>),
 }
 
 #[derive(Clone, Debug)]
@@ -1674,14 +1674,14 @@ fn check(
         }
         Err(error) => return Err(io(error, "could not read the variant ledger")),
     };
-    Ok(FollowupState::Complete(FollowupDone {
+    Ok(FollowupState::Complete(Box::new(FollowupDone {
         variant_ledger,
         plan_digest: digest,
         parent_plan_digest: parent_digest,
         confirmed_paths: paths,
         analysis_paths: expected_analysis_paths,
         findings: recomputed.report.findings,
-    }))
+    })))
 }
 
 /// True when `<run>/followup` exists (compiled or not yet verified).

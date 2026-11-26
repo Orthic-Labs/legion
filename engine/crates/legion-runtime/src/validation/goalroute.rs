@@ -158,13 +158,6 @@ pub struct GoalRoute {
     pub alchemist: Alchemist,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum RouteSelection {
-    Exact(RouteCandidate),
-    Invalid(ValidationReport),
-    Ambiguous(Vec<String>),
-}
-
 pub fn validate_route(route: &GoalRoute) -> ValidationReport {
     let mut errors = Vec::new();
     let source = route.route_id.as_str();
@@ -398,53 +391,6 @@ pub fn validate_route(route: &GoalRoute) -> ValidationReport {
         ));
     }
     ValidationReport::from_diagnostics(errors)
-}
-
-pub fn select_route(route: &GoalRoute) -> RouteSelection {
-    let report = validate_route(route);
-    if !report.is_valid() {
-        return RouteSelection::Invalid(report);
-    }
-    let mut eligible: Vec<_> = route
-        .candidates
-        .iter()
-        .filter(|item| item.constraint_status == "PASS")
-        .collect();
-    eligible.sort_by_key(|item| {
-        (
-            item.expected_time_to_verified_b_ms,
-            item.cost_units,
-            item.risk_units,
-            item.rework_units,
-            item.id.clone(),
-        )
-    });
-    if eligible.is_empty() {
-        return RouteSelection::Invalid(ValidationReport::from_diagnostics(vec![
-            Diagnostic::error(
-                route.route_id.clone(),
-                0,
-                "candidates",
-                "SEMANTIC_BOUNDS_FAILED",
-                "no feasible route candidate",
-            ),
-        ]));
-    }
-    let best = eligible[0];
-    let ties: Vec<_> = eligible
-        .iter()
-        .filter(|item| {
-            item.expected_time_to_verified_b_ms == best.expected_time_to_verified_b_ms
-                && item.cost_units == best.cost_units
-                && item.risk_units == best.risk_units
-                && item.rework_units == best.rework_units
-        })
-        .map(|item| item.id.clone())
-        .collect();
-    if ties.len() > 1 {
-        return RouteSelection::Ambiguous(ties);
-    }
-    RouteSelection::Exact(best.clone())
 }
 
 fn validate_candidate(candidate: &RouteCandidate, source: &str, errors: &mut Vec<Diagnostic>) {

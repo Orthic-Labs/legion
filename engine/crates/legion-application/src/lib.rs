@@ -72,7 +72,7 @@ pub enum ReportFormat {
 /// Bounded work exposed by the native application seam.
 pub enum NativeOperation {
     /// Execute one already-authorized runtime invocation.
-    Invoke(Invocation),
+    Invoke(Box<Invocation>),
     /// Obtain one invocation from the injected run source, then execute it.
     Run,
     /// Obtain one invocation from the injected run source using parsed CLI
@@ -2131,7 +2131,7 @@ impl NativeApplication {
         match operation {
             NativeOperation::Invoke(invocation) => Ok(NativeOperationResult::Invocation(
                 self.engine
-                    .execute(self.bind_external_project_tool(invocation))
+                    .execute(self.bind_external_project_tool(*invocation))
                     .await?,
             )),
             NativeOperation::Run => {
@@ -2291,7 +2291,7 @@ impl NativeApplication {
                     })?
                     .invocation()?;
                 invocation.context.cancellation = cancellation.clone();
-                NativeOperation::Invoke(invocation)
+                NativeOperation::Invoke(Box::new(invocation))
             }
             NativeOperation::RunRequest { request } => {
                 let mut invocation = self
@@ -2302,7 +2302,7 @@ impl NativeApplication {
                     })?
                     .invocation_for(&request)?;
                 invocation.context.cancellation = cancellation.clone();
-                NativeOperation::Invoke(invocation)
+                NativeOperation::Invoke(Box::new(invocation))
             }
             operation => operation,
         };

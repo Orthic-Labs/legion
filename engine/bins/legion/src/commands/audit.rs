@@ -5216,7 +5216,7 @@ fn begin_journal(
                     )));
                 }
                 ProviderSeed::Reuse {
-                    execution: stored.body.execution,
+                    execution: Box::new(stored.body.execution),
                     attempts: stored.body.attempts,
                 }
             }
