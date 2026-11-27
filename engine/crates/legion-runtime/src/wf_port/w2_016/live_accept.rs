@@ -95,22 +95,20 @@ fn escape_regex(value: &str) -> String {
     regex::escape(value)
 }
 
-fn is_variant_end_marker_line(line: &str, id: &str) -> bool {
+fn is_variant_end_marker_line(line: &str, id: &str) -> Result<bool, regex::Error> {
     let re = Regex::new(&format!(
         r"impeccable-variants-end\s+{}(?:\s|--|\*/|$)",
         escape_regex(id)
-    ))
-    .unwrap();
-    re.is_match(line)
+    ))?;
+    Ok(re.is_match(line))
 }
 
-fn has_variant_wrapper_attr(line: &str, id: &str) -> bool {
+fn has_variant_wrapper_attr(line: &str, id: &str) -> Result<bool, regex::Error> {
     let escaped = escape_regex(id);
     let re = Regex::new(&format!(
         r#"data-impeccable-variants\s*=\s*(?:"{escaped}"|'{escaped}'|\{{["']{escaped}["']\}})"#
-    ))
-    .unwrap();
-    re.is_match(line)
+    ))?;
+    Ok(re.is_match(line))
 }
 
 /// Mirrors `expandReplaceRange(block, lines, isJsx)`.
@@ -119,9 +117,9 @@ pub fn expand_replace_range(
     lines: &[String],
     id: &str,
     is_jsx: bool,
-) -> MarkerBlock {
+) -> Result<MarkerBlock, regex::Error> {
     if !is_jsx {
-        return block;
+        return Ok(block);
     }
     static DIV_OPEN_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"<div\b"));
     let mut start = block.start;
@@ -130,14 +128,14 @@ pub fn expand_replace_range(
     let mut i = start as isize - 1;
     while i >= 0 {
         let idx = i as usize;
-        if is_variant_end_marker_line(&lines[idx], id) {
+        if is_variant_end_marker_line(&lines[idx], id)? {
             break;
         }
-        if has_variant_wrapper_attr(&lines[idx], id) {
+        if has_variant_wrapper_attr(&lines[idx], id)? {
             let mut opener = idx;
             while opener > 0
                 && !DIV_OPEN_RE.is_match(&lines[opener])
-                && !is_variant_end_marker_line(&lines[opener], id)
+                && !is_variant_end_marker_line(&lines[opener], id)?
             {
                 opener -= 1;
             }
@@ -153,7 +151,9 @@ pub fn expand_replace_range(
     let tag_re = legion_pattern::regex(r"<div\b[^>]*?(/?)>|</div\s*>");
     let mut depth: i64 = 0;
     for m in tag_re.captures_iter(&joined) {
-        let whole = m.get(0).unwrap();
+        let Some(whole) = m.get(0) else {
+            continue;
+        };
         let is_close = whole.as_str().starts_with("</");
         let is_self_close = !is_close && m.get(1).map(|g| g.as_str()) == Some("/");
         if is_close {
@@ -172,7 +172,7 @@ pub fn expand_replace_range(
         }
     }
 
-    MarkerBlock { start, end }
+    Ok(MarkerBlock { start, end })
 }
 
 /// Join wrapper lines with `<style>` elements stripped, mirroring
@@ -444,7 +444,16 @@ pub fn handle_discard(id: &str, lines: &[String], file_path: &Path) -> AcceptRes
 
     let original = extract_original(lines, block);
     let is_jsx = detect_comment_syntax(file_path).open == "{/*";
-    let replace_range = expand_replace_range(block, lines, id, is_jsx);
+    let replace_range = match expand_replace_range(block, lines, id, is_jsx) {
+        Ok(range) => range,
+        Err(error) => {
+            return AcceptResult {
+                handled: false,
+                error: Some(format!("Could not locate the variant wrapper: {error}")),
+                ..Default::default()
+            };
+        }
+    };
 
     let indent = leading_indent(&lines[replace_range.start]);
     let restored = deindent_content(&original, &indent);
@@ -515,7 +524,7 @@ fn build_carbonize_replacement(
                 lines.push(format!(
                     "{body_indent}{} impeccable-param-values {id}: {} {}",
                     comment_syntax.open,
-                    serde_json::to_string(&serde_json::Value::Object(pv.clone())).unwrap(),
+                    serde_json::Value::Object(pv.clone()),
                     comment_syntax.close
                 ));
             }
@@ -563,7 +572,16 @@ pub fn handle_accept(
 
     let comment_syntax = detect_comment_syntax(file_path);
     let is_jsx = comment_syntax.open == "{/*";
-    let replace_range = expand_replace_range(block, lines, id, is_jsx);
+    let replace_range = match expand_replace_range(block, lines, id, is_jsx) {
+        Ok(range) => range,
+        Err(error) => {
+            return AcceptResult {
+                handled: false,
+                error: Some(format!("Could not locate the variant wrapper: {error}")),
+                ..Default::default()
+            };
+        }
+    };
     let indent = leading_indent(&lines[replace_range.start]);
 
     let Some(variant_content) = extract_variant(lines, block, variant_num) else {
@@ -819,7 +837,7 @@ fn write_manual_edits_buffer(root: &Path, buffer: &serde_json::Value) -> std::io
         .cloned()
         .unwrap_or_else(|| serde_json::json!([]));
     let out = serde_json::json!({ "version": 1, "entries": entries });
-    fs::write(path, serde_json::to_string_pretty(&out).unwrap())
+    fs::write(path, serde_json::to_string_pretty(&out)?)
 }
 
 /// Mirrors `scrubManualEditsAgainstOriginalBlock`, with the on-disk buffer
@@ -1038,9 +1056,9 @@ pub fn run(args: &[String], cwd: &Path) -> (i32, String) {
             return (0, out.to_string());
         }
 
-        // `variant_num` is required here: the earlier `!is_discard &&
-        // variant_num.is_none()` guard already returned when absent.
-        let variant_num = variant_num.unwrap();
+        let Some(variant_num) = variant_num else {
+            return (1, "Need --discard or --variant N".to_string());
+        };
         let result = svelte_component::inline_svelte_component_accept(
             &manifest,
             variant_num,
@@ -1060,7 +1078,13 @@ pub fn run(args: &[String], cwd: &Path) -> (i32, String) {
         return (code, value.to_string());
     }
 
-    let found = found.unwrap();
+    let Some(found) = found else {
+        let out = serde_json::json!({
+            "handled": false,
+            "error": format!("Session markers not found for id: {id}"),
+        });
+        return (1, out.to_string());
+    };
     let rel_file = rel_to_cwd(&found, cwd);
     let content = match fs::read_to_string(&found) {
         Ok(c) => c,
@@ -1110,7 +1134,9 @@ pub fn run(args: &[String], cwd: &Path) -> (i32, String) {
             Err(e) => (1, format!("io error: {e}")),
         }
     } else {
-        let variant_num = variant_num.unwrap();
+        let Some(variant_num) = variant_num else {
+            return (1, "Need --discard or --variant N".to_string());
+        };
         match accept_file(id, variant_num, &found, param_values.as_ref()) {
             Ok(result) if result.handled => {
                 let mut out = serde_json::json!({ "handled": true, "file": rel_file });

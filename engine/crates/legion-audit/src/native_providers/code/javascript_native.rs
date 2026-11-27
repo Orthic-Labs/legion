@@ -393,7 +393,7 @@ pub fn owned_config_text(linter: Linter) -> String {
         Linter::Oxlint => owned_oxlint_config(),
         Linter::Biome => owned_biome_config(),
     };
-    serde_json::to_string_pretty(&value).expect("owned config serializes")
+    format!("{value:#}")
 }
 
 pub fn owned_config_digest(linter: Linter) -> String {

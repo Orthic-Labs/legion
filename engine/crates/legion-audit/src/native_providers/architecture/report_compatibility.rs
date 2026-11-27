@@ -218,7 +218,9 @@ impl NativeReportObservation {
             match name {
                 "unsupported-schema" => wire["schema_version"] = json!(3),
                 "missing-schema" => {
-                    wire.as_object_mut().unwrap().remove("schema_version");
+                    wire.as_object_mut()
+                        .ok_or("report-protocol-control-not-object")?
+                        .remove("schema_version");
                 }
                 _ => wire["findings"] = json!("malformed"),
             }

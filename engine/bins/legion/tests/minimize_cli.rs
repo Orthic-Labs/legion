@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{

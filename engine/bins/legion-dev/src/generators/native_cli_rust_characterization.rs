@@ -235,9 +235,10 @@ fn run_inner(root: &Path, diagnostic: bool) -> Result<bool, String> {
             "status": row_result.status,
             "comparison": row_result.comparison,
         });
+        let record_text = serde_json::to_string_pretty(&record).map_err(|e| e.to_string())?;
         fs::write(
             out_dir.join(format!("{}.json", row.id)),
-            format!("{}\n", serde_json::to_string_pretty(&record).unwrap()),
+            format!("{record_text}\n"),
         )
         .map_err(|e| e.to_string())?;
         results.push(gate::RowSummaryInput {
@@ -273,11 +274,9 @@ fn run_inner(root: &Path, diagnostic: bool) -> Result<bool, String> {
         "counts": summarized["counts"],
         "results": summarized["resultsNormalized"],
     });
-    fs::write(
-        out_dir.join("summary.json"),
-        format!("{}\n", serde_json::to_string_pretty(&summary).unwrap()),
-    )
-    .map_err(|e| e.to_string())?;
-    println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+    let summary_text = serde_json::to_string_pretty(&summary).map_err(|e| e.to_string())?;
+    fs::write(out_dir.join("summary.json"), format!("{summary_text}\n"))
+        .map_err(|e| e.to_string())?;
+    println!("{summary_text}");
     Ok(diagnostic || qualifying)
 }

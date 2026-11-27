@@ -310,11 +310,9 @@ pub fn normalize(tool: &str, output: &Value, root: &Path, base: &str) -> Normali
             })
             .unwrap_or_default()
     });
-    let values = match output {
-        Value::Array(values) if tool != "sqlfluff" => values,
-        Value::Array(_) if sqlfluff_records(output).is_some() => {
-            flattened.as_ref().expect("sqlfluff flattened")
-        }
+    let values = match (output, flattened.as_ref()) {
+        (Value::Array(values), _) if tool != "sqlfluff" => values,
+        (Value::Array(_), Some(rows)) if sqlfluff_records(output).is_some() => rows,
         _ => {
             let raw_digest = digest_json(output);
             let id = digest_json(&json!([tool, base, "invalid-schema", raw_digest]));
@@ -373,7 +371,12 @@ pub fn normalize(tool: &str, output: &Value, root: &Path, base: &str) -> Normali
                 text_at(raw, "/message"),
                 text_at(raw, "/level"),
             ),
-            _ => unreachable!(),
+            _ => {
+                report
+                    .gaps
+                    .push(json!({"kind":"scanner-unsupported","tool":tool}));
+                return report;
+            }
         };
         let raw_digest = digest_json(raw);
         let path = file.and_then(|file| {

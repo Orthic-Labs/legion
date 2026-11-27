@@ -390,14 +390,11 @@ fn types_json(value: &Value) -> Option<ParseOutcome> {
 // ---------- sast (semgrep --json) ----------
 // Envelope acceptance is intentionally stricter than historical JS parity.
 fn semgrep(value: &Value) -> ParseOutcome {
-    if super::semgrep::valid_envelope(value) {
-        ParseOutcome::ok(
-            "legacy.sast.semgrep",
-            "high",
-            Some(value["results"].as_array().unwrap().len() as u64),
-        )
-    } else {
-        ParseOutcome::malformed("legacy.sast.semgrep", "high")
+    match value["results"].as_array() {
+        Some(results) if super::semgrep::valid_envelope(value) => {
+            ParseOutcome::ok("legacy.sast.semgrep", "high", Some(results.len() as u64))
+        }
+        _ => ParseOutcome::malformed("legacy.sast.semgrep", "high"),
     }
 }
 

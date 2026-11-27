@@ -433,16 +433,26 @@ pub fn organic_traffic_report(
     }
 
     let totals = compute_totals(&sessions_col, &users_col, &pageviews_col);
+    let (totals_value, totals_error) = match totals {
+        None => (serde_json::json!({}), None),
+        Some(t) => match serde_json::to_value(t) {
+            Ok(value) => (value, None),
+            Err(e) => (
+                serde_json::json!({}),
+                Some(format!("Error serializing totals: {e}")),
+            ),
+        },
+    };
 
     let mut out = serde_json::json!({
         "property": property_id,
         "report": "organic_traffic",
         "date_range": range,
-        "totals": totals.map(|t| serde_json::to_value(t).unwrap()).unwrap_or_else(|| serde_json::json!({})),
+        "totals": totals_value,
         "daily_data": daily_data,
         "top_pages": top_pages,
         "quota_tokens_used": quota,
-        "error": Value::Null,
+        "error": totals_error,
     });
     if let Some(pe) = pages_error {
         out["pages_error"] = Value::String(pe);

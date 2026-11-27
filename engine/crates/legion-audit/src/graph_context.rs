@@ -126,15 +126,21 @@ pub struct BlastRadiusContext {
 /// `scopedBytesDigest` binds ordered path -> raw SHA-256 hex over exact frozen bytes.
 /// `coveredFilesDigest` independently binds sorted coverage membership.
 pub fn scoped_bytes_digest(files: &BTreeMap<String, Vec<u8>>) -> String {
-    let digests: BTreeMap<_, _> = files
+    let digests: serde_json::Map<String, Value> = files
         .iter()
-        .map(|(path, bytes)| (path, bytes_digest(bytes)))
+        .map(|(path, bytes)| (path.clone(), Value::String(bytes_digest(bytes))))
         .collect();
-    bytes_digest(&serde_json::to_vec(&digests).expect("string map serialization"))
+    bytes_digest(Value::Object(digests).to_string().as_bytes())
 }
 pub fn covered_files_digest(files: &[String]) -> String {
-    let paths: BTreeSet<_> = files.iter().collect();
-    bytes_digest(&serde_json::to_vec(&paths).expect("string set serialization"))
+    let paths: BTreeSet<&String> = files.iter().collect();
+    let paths = Value::Array(
+        paths
+            .into_iter()
+            .map(|path| Value::String(path.clone()))
+            .collect(),
+    );
+    bytes_digest(paths.to_string().as_bytes())
 }
 fn safe_path(path: &str) -> bool {
     !path.is_empty()
@@ -239,7 +245,7 @@ pub fn build_graph_context_cached(
     let mut extra = BTreeMap::new();
     extra.insert(
         "artifactDigest".into(),
-        bytes_digest(&serde_json::to_vec(&artifact).expect("JSON value serialization")),
+        bytes_digest(artifact.unwrap_or(&Value::Null).to_string().as_bytes()),
     );
     let identity = crate::source_cache::FactIdentity {
         source_digest: scoped_bytes_digest(files), extractor_id: "audit-graph-context".into(),

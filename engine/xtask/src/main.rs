@@ -215,20 +215,43 @@ fn chrono_like_now_iso() -> String {
     format!("{year:04}-{month:02}-{day:02}T{h:02}:{m:02}:{s:02}.{millis:03}Z")
 }
 
-fn repo_root() -> PathBuf {
-    let cwd = std::env::current_dir().expect("cwd");
-    cwd.ancestors()
-        .find(|dir| {
-            dir.join("release/version.json").is_file() && dir.join("engine/Cargo.toml").is_file()
-        })
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .parent()
-                .and_then(Path::parent)
-                .expect("xtask is under engine/")
-                .to_path_buf()
-        })
+fn repo_root() -> Result<PathBuf, String> {
+    let from_cwd = std::env::current_dir().ok().and_then(|cwd| {
+        cwd.ancestors()
+            .find(|dir| {
+                dir.join("release/version.json").is_file()
+                    && dir.join("engine/Cargo.toml").is_file()
+            })
+            .map(PathBuf::from)
+    });
+    if let Some(root) = from_cwd {
+        return Ok(root);
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .ok_or_else(|| "xtask manifest directory is not under engine/".to_string())
+}
+
+/// Print a result as JSON and return `success`; a result that cannot be
+/// serialised reports the failure and returns a failing exit code.
+fn emit_json<T: serde::Serialize>(value: &T, pretty: bool, success: ExitCode) -> ExitCode {
+    let text = if pretty {
+        serde_json::to_string_pretty(value)
+    } else {
+        serde_json::to_string(value)
+    };
+    match text {
+        Ok(text) => {
+            println!("{text}");
+            success
+        }
+        Err(err) => {
+            eprintln!("xtask: cannot serialise result: {err}");
+            ExitCode::from(2)
+        }
+    }
 }
 
 fn main() -> ExitCode {
@@ -238,18 +261,25 @@ fn main() -> ExitCode {
         argv.remove(2);
     }
     let cli = Cli::parse_from(argv);
+    let repo_root = match repo_root() {
+        Ok(root) => root,
+        Err(err) => {
+            eprintln!("xtask: {err}");
+            return ExitCode::from(2);
+        }
+    };
     match cli.command {
         Commands::VerifyRelease {
             manifest_path,
             dist_dir,
         } => match verify_release::verify_release_manifest(&manifest_path, dist_dir.as_deref()) {
             Ok(result) => {
-                println!("{}", serde_json::to_string_pretty(&result).unwrap());
-                if result.valid {
+                let verdict = if result.valid {
                     ExitCode::SUCCESS
                 } else {
                     ExitCode::from(1)
-                }
+                };
+                emit_json(&result, true, verdict)
             }
             Err(err) => {
                 eprintln!("{err}");
@@ -267,7 +297,6 @@ fn main() -> ExitCode {
             finalize_signed,
             provenance,
         } => {
-            let repo_root = repo_root();
             let args = assemble_native_release::AssembleArgs {
                 platform,
                 architecture,
@@ -280,10 +309,7 @@ fn main() -> ExitCode {
                 provenance,
             };
             match assemble_native_release::run(&repo_root, args) {
-                Ok(result) => {
-                    println!("{}", serde_json::to_string_pretty(&result).unwrap());
-                    ExitCode::SUCCESS
-                }
+                Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)
@@ -301,7 +327,6 @@ fn main() -> ExitCode {
             created_at,
             check,
         } => {
-            let repo_root = repo_root();
             let result = if check {
                 prepare_unsigned_candidate::check_unsigned_candidate(
                     &repo_root,
@@ -328,10 +353,7 @@ fn main() -> ExitCode {
                 )
             };
             match result {
-                Ok(value) => {
-                    println!("{}", serde_json::to_string_pretty(&value).unwrap());
-                    ExitCode::SUCCESS
-                }
+                Ok(value) => emit_json(&value, true, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)
@@ -346,7 +368,6 @@ fn main() -> ExitCode {
             version,
             receipt,
         } => {
-            let repo_root = repo_root();
             let candidate = candidate.or_else(|| {
                 std::env::var("LEGION_UNSIGNED_CANDIDATE_ROOT")
                     .ok()
@@ -368,10 +389,7 @@ fn main() -> ExitCode {
                     receipt_path: receipt,
                 },
             ) {
-                Ok(value) => {
-                    println!("{}", serde_json::to_string(&value).unwrap());
-                    ExitCode::SUCCESS
-                }
+                Ok(value) => emit_json(&value, false, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)
@@ -389,7 +407,6 @@ fn main() -> ExitCode {
             version,
             receipt,
         } => {
-            let repo_root = repo_root();
             let source_revision =
                 source_revision.or_else(|| std::env::var("LEGION_SOURCE_REVISION").ok());
             let result = if package {
@@ -432,10 +449,7 @@ fn main() -> ExitCode {
                 )
             };
             match result {
-                Ok(value) => {
-                    println!("{}", serde_json::to_string(&value).unwrap());
-                    ExitCode::SUCCESS
-                }
+                Ok(value) => emit_json(&value, false, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)
@@ -445,11 +459,8 @@ fn main() -> ExitCode {
         Commands::QualifyWindowsRelease { args } => qualify_windows::cli::run(&args),
         Commands::ReleaseAdmission => {
             let env: std::collections::HashMap<String, String> = std::env::vars().collect();
-            match release::admission::admit_release(&env, &repo_root()) {
-                Ok(result) => {
-                    println!("{}", serde_json::to_string_pretty(&result).unwrap());
-                    ExitCode::SUCCESS
-                }
+            match release::admission::admit_release(&env, &repo_root) {
+                Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)
@@ -459,10 +470,7 @@ fn main() -> ExitCode {
         Commands::ReleaseStageSummary => {
             let env: std::collections::HashMap<String, String> = std::env::vars().collect();
             match release::admission::write_stage_summary(&env) {
-                Ok(result) => {
-                    println!("{}", serde_json::to_string_pretty(&result).unwrap());
-                    ExitCode::SUCCESS
-                }
+                Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)
@@ -472,10 +480,7 @@ fn main() -> ExitCode {
         Commands::ReleaseEvidenceVerification => {
             let env: std::collections::HashMap<String, String> = std::env::vars().collect();
             match release::admission::verify_evidence(&env) {
-                Ok(result) => {
-                    println!("{}", serde_json::to_string_pretty(&result).unwrap());
-                    ExitCode::SUCCESS
-                }
+                Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)
@@ -483,7 +488,6 @@ fn main() -> ExitCode {
             }
         }
         Commands::ReleaseFinalizeWindows => {
-            let repo_root = repo_root();
             let env: std::collections::HashMap<String, String> = std::env::vars().collect();
             let runner: release::paths::CommandRunner<'_> = &release::paths::spawn_sync;
             let inno_template =
@@ -512,10 +516,7 @@ fn main() -> ExitCode {
                     now: &|| chrono_like_now_iso(),
                 },
             ) {
-                Ok(result) => {
-                    println!("{}", serde_json::to_string_pretty(&result).unwrap());
-                    ExitCode::SUCCESS
-                }
+                Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)
@@ -523,7 +524,6 @@ fn main() -> ExitCode {
             }
         }
         Commands::ReleaseFinalizeMacos => {
-            let repo_root = repo_root();
             let env: std::collections::HashMap<String, String> = std::env::vars().collect();
             let runner: release::paths::CommandRunner<'_> = &release::paths::spawn_sync;
             let inno_template =
@@ -546,10 +546,7 @@ fn main() -> ExitCode {
                     now: &|| chrono_like_now_iso(),
                 },
             ) {
-                Ok(result) => {
-                    println!("{}", serde_json::to_string_pretty(&result).unwrap());
-                    ExitCode::SUCCESS
-                }
+                Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)
@@ -562,10 +559,7 @@ fn main() -> ExitCode {
             let is_windows = std::env::consts::OS == "windows"
                 || env.get("RIGHT_GIT_TEST_PLATFORM").map(|s| s.as_str()) == Some("win32");
             match release::installer_release_chain::qualify_installed(runner, &env, is_windows) {
-                Ok(result) => {
-                    println!("{}", serde_json::to_string_pretty(&result).unwrap());
-                    ExitCode::SUCCESS
-                }
+                Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)
@@ -573,7 +567,6 @@ fn main() -> ExitCode {
             }
         }
         Commands::ReleasePublishQualified => {
-            let repo_root = repo_root();
             let env: std::collections::HashMap<String, String> = std::env::vars().collect();
             let runner: release::paths::CommandRunner<'_> = &release::paths::spawn_sync;
             match release::installer_release_chain::publish_qualified(
@@ -584,10 +577,7 @@ fn main() -> ExitCode {
                     download_root: None,
                 },
             ) {
-                Ok(result) => {
-                    println!("{}", serde_json::to_string_pretty(&result).unwrap());
-                    ExitCode::SUCCESS
-                }
+                Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)
@@ -598,7 +588,6 @@ fn main() -> ExitCode {
             build_only,
             preassembled_root,
         } => {
-            let repo_root = repo_root();
             let env: std::collections::HashMap<String, String> = std::env::vars().collect();
             let runner: release::paths::CommandRunner<'_> = &release::paths::spawn_sync;
             let inno_template =
@@ -643,10 +632,7 @@ fn main() -> ExitCode {
                     where_exe: &where_exe,
                 },
             ) {
-                Ok(result) => {
-                    println!("{}", serde_json::to_string_pretty(&result).unwrap());
-                    ExitCode::SUCCESS
-                }
+                Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
                     eprintln!("{err}");
                     ExitCode::from(1)

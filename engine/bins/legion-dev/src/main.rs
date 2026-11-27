@@ -401,13 +401,16 @@ fn main() -> ExitCode {
         }
         Command::AuditSecurityControls { corpus, runs_root } => {
             match audit_security_controls::run(&corpus, &runs_root) {
-                Ok(observations) => {
-                    println!(
-                        "{}",
-                        serde_json::to_string_pretty(&observations).expect("JSON observations")
-                    );
-                    observations["status"] == "observed-controls-unadjudicated"
-                }
+                Ok(observations) => match serde_json::to_string_pretty(&observations) {
+                    Ok(rendered) => {
+                        println!("{rendered}");
+                        observations["status"] == "observed-controls-unadjudicated"
+                    }
+                    Err(error) => {
+                        eprintln!("audit-security-controls: {error}");
+                        false
+                    }
+                },
                 Err(error) => {
                     eprintln!("audit-security-controls: {error}");
                     false

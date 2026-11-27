@@ -87,12 +87,15 @@ pub fn compile_text(text: &str, source_name: &str) -> CompileResult {
     for (idx, line) in lines.iter().enumerate() {
         let lineno = idx + 1;
         if let Some(hm) = heading_re().captures(line) {
-            let level = hm.get(1).unwrap().as_str().len();
-            let title = hm.get(2).unwrap().as_str().trim().to_string();
+            let (Some(level_group), Some(title_group)) = (hm.get(1), hm.get(2)) else {
+                continue;
+            };
+            let level = level_group.as_str().len();
+            let title = title_group.as_str().trim().to_string();
             heading_stack.retain(|&k, _| k < level);
             let pm = phase_re().captures(&title);
-            if let Some(pm) = pm {
-                phase = pm.get(1).unwrap().as_str().parse::<i64>().ok();
+            if let Some(phase_group) = pm.as_ref().and_then(|pm| pm.get(1)) {
+                phase = phase_group.as_str().parse::<i64>().ok();
             }
             heading_stack.insert(level, title);
             continue;
@@ -101,7 +104,10 @@ pub fn compile_text(text: &str, source_name: &str) -> CompileResult {
             Some(c) => c,
             None => continue,
         };
-        let text_value = cm.get(1).unwrap().as_str().trim().to_string();
+        let Some(text_group) = cm.get(1) else {
+            continue;
+        };
+        let text_value = text_group.as_str().trim().to_string();
         let base = format!("phase-{:02}.{}", phase.unwrap_or(0), slug(&text_value, 56));
         let count = seen.entry(base.clone()).or_insert(0);
         *count += 1;

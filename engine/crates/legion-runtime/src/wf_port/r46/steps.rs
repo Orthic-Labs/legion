@@ -97,12 +97,15 @@ pub fn exact_action_validator_path_errors(name: &str, action: &str) -> Vec<Strin
         .flat_map(|line| {
             dollar_var_re()
                 .captures_iter(line)
-                .map(|c| c.get(1).unwrap().as_str().to_lowercase())
+                .filter_map(|c| c.get(1).map(|m| m.as_str().to_lowercase()))
         })
         .collect();
     let relative_assignment = assignment_re().captures_iter(action).any(|caps| {
-        let var = caps.get(1).unwrap().as_str().to_lowercase();
-        let value = caps.get(2).unwrap().as_str();
+        let (Some(var), Some(value)) = (caps.get(1), caps.get(2)) else {
+            return false;
+        };
+        let var = var.as_str().to_lowercase();
+        let value = value.as_str();
         invocation_variables.contains(&var) && relative_assignment_value_re().is_match(value)
     });
     let relative_invocation = invocation_lines
@@ -184,12 +187,14 @@ pub fn step_errors(text: &str, allow_template: bool) -> Vec<String> {
                 }
             }
             let route_step = label_value(block, "**Route step:**").unwrap_or_default();
-            match route_step_re().captures(&route_step) {
+            match route_step_re()
+                .captures(&route_step)
+                .and_then(|m| Some((m.get(1)?, m.get(2)?)))
+            {
                 None => errors.push(format!("{name} lacks exact ROUTE_STEP binding")),
-                Some(route_match) => {
-                    let route_id = route_match.get(1).unwrap().as_str().to_string();
-                    let step_id = format!("{route_id}/{}", route_match.get(2).unwrap().as_str())
-                        .to_uppercase();
+                Some((route_group, step_group)) => {
+                    let route_id = route_group.as_str().to_string();
+                    let step_id = format!("{route_id}/{}", step_group.as_str()).to_uppercase();
                     if !selected_route.is_empty()
                         && route_id.to_lowercase() != selected_route.to_lowercase()
                     {
@@ -199,11 +204,12 @@ pub fn step_errors(text: &str, allow_template: bool) -> Vec<String> {
                         label_value(block, "**Dependency order:**").unwrap_or_default();
                     if start_dependency_re().is_match(&dependency) {
                         execution_dependencies.insert(step_id.clone(), BTreeSet::new());
-                    } else if let Some(dependency_match) =
-                        after_dependency_re().captures(&dependency)
+                    } else if let Some(dependency_group) = after_dependency_re()
+                        .captures(&dependency)
+                        .and_then(|m| m.get(1))
                     {
                         let deps: BTreeSet<String> = dependency_separator_re()
-                            .split(dependency_match.get(1).unwrap().as_str())
+                            .split(dependency_group.as_str())
                             .map(|s| s.trim().to_uppercase())
                             .filter(|s| !s.is_empty())
                             .collect();
@@ -245,17 +251,19 @@ pub fn step_errors(text: &str, allow_template: bool) -> Vec<String> {
             .collect();
         if selected_rows.len() == 1 {
             let row = selected_rows[0];
-            let declared_steps: BTreeSet<String> =
-                if let Some(caps) = legion_pattern::regex(r"(?i)^STEPS:(.+)$").captures(&row[1]) {
-                    caps.get(1)
-                        .unwrap()
-                        .as_str()
-                        .split('>')
-                        .map(|s| s.trim().to_uppercase())
-                        .collect()
-                } else {
-                    BTreeSet::new()
-                };
+            let declared_steps: BTreeSet<String> = if let Some(steps_group) =
+                legion_pattern::regex(r"(?i)^STEPS:(.+)$")
+                    .captures(&row[1])
+                    .and_then(|caps| caps.get(1))
+            {
+                steps_group
+                    .as_str()
+                    .split('>')
+                    .map(|s| s.trim().to_uppercase())
+                    .collect()
+            } else {
+                BTreeSet::new()
+            };
             if declared_steps != seen_route_steps {
                 errors.push(
                     "execution step bindings must exactly cover selected route steps".to_string(),

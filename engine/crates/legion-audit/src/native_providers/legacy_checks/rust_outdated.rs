@@ -230,10 +230,17 @@ impl Prepared {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
+        let preimage_json = Value::Object(
+            self.preimage
+                .iter()
+                .map(|(path, hash)| (path.clone(), Value::String(hash.clone())))
+                .collect(),
+        )
+        .to_string();
         json!({"sourceRoot":self.source_root,"sourceCwd":self.source_cwd,
             "executionRoot":self.execution_root,"executionCwd":self.cwd,
             "inventoryDigest":inventory.digest,"preimage":self.preimage,
-            "preimageDigest":digest(&serde_json::to_vec(&self.preimage).expect("string map")),
+            "preimageDigest":digest(preimage_json.as_bytes()),
             "postimage":postimage.as_ref().ok(),"postimageError":postimage.as_ref().err(),
             "allowedChangedPath":self.lock_path,"deltas":deltas,
             "sourceUnchanged":source_unchanged,"runtime":self.runtime,"runtimeUnchanged":runtime_unchanged,"valid":valid})

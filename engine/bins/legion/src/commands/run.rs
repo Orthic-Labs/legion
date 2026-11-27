@@ -439,7 +439,10 @@ fn open(a: &[String]) -> CommandResult {
         delivery_open(&root, &reps, &owner, has(a, "--read-only"))?
     };
     let mp = manifest_path(&root, &owner);
-    fs::create_dir_all(mp.parent().unwrap()).map_err(super::io_error)?;
+    let manifest_dir = mp
+        .parent()
+        .ok_or_else(|| CommandError::incomplete("ARC_DELIVERY_METADATA_MISSING"))?;
+    fs::create_dir_all(manifest_dir).map_err(super::io_error)?;
     let m = if mp.exists() {
         serde_json::from_slice(&fs::read(&mp).map_err(super::io_error)?).map_err(super::io_error)?
     } else {
@@ -588,7 +591,12 @@ fn close(a: &[String]) -> CommandResult {
     let ev = close_delivery(d, &owner, &disp)?;
     for x in &ev {
         let mut r = json!({"schemaVersion":1,"kind":"arcane-delivery-receipt","sessionId":s,"runId":b["runId"],"taskId":b["taskId"],"contractId":b["contractId"],"contractVersion":b["contractVersion"],"contractDigest":b["contractDigest"],"closedAt":now()});
-        for (k, v) in x.as_object().unwrap() {
+        let Some(fields) = x.as_object() else {
+            return Err(CommandError::incomplete(
+                "ARC_DELIVERY_METADATA_MISSING: delivery evidence is not an object",
+            ));
+        };
+        for (k, v) in fields {
             r[k] = v.clone()
         }
         rs.append(&r);

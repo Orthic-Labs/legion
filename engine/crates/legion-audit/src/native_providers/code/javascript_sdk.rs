@@ -176,7 +176,7 @@ pub(super) fn plan(
             .env
             .push(("PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN", "false".into()));
         let value = json!({"schema":CONTEXT_SCHEMA,"cwd":command.cwd_rel,"files":files,"selected":selected});
-        let bytes = serde_json::to_vec(&value).expect("serializable context");
+        let bytes = value.to_string().into_bytes();
         if missing || fs::write(context_path(scratch, &command.cwd_rel), &bytes).is_err() {
             plan.not_planned
                 .insert(command.tool, "javascript-context-unavailable");
@@ -777,7 +777,8 @@ fn planned_assertions(source: &str) -> Result<Vec<(String, String)>, String> {
             return Err("test-assertion-scope-invalid".into());
         }
         out.push((capture[2].to_owned(), capture[1].to_owned()));
-        rest = &rest[capture.get(0).expect("whole match").end()..];
+        let whole = capture.get(0).ok_or("test-source-grammar-unsupported")?;
+        rest = &rest[whole.end()..];
     }
     if out.is_empty() || out.len() > MAX_NODES {
         return Err("test-no-planned-assertions".into());

@@ -43,12 +43,11 @@ pub fn format_finding_summary(count: usize) -> String {
 /// V8 preserves for string keys — reproduced here with an explicit
 /// insertion-order `Vec` of groups rather than a sorted map, since sorting
 /// by file name would silently reorder output relative to the JS).
-pub fn format_findings(findings: &[Finding], json_mode: bool) -> String {
+pub fn format_findings(findings: &[Finding], json_mode: bool) -> Result<String, serde_json::Error> {
     if json_mode {
         return serde_json::to_string_pretty(
             &findings.iter().map(finding_to_json).collect::<Vec<_>>(),
-        )
-        .expect("Finding -> JSON is infallible for these field types");
+        );
     }
 
     // Group by `file`, preserving first-seen order (matches JS `Object`
@@ -86,7 +85,7 @@ pub fn format_findings(findings: &[Finding], json_mode: bool) -> String {
         }
     }
     out.push(format!("\n{}", format_finding_summary(findings.len())));
-    out.join("\n")
+    Ok(out.join("\n"))
 }
 
 fn finding_to_json(f: &Finding) -> serde_json::Value {

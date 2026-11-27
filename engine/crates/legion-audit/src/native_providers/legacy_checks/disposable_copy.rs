@@ -1232,10 +1232,15 @@ pub(super) async fn execute(
     } = budget;
     if let Some(enrollment) = enrollment {
         if let Err(error) = enrollment.validate() {
-            let command_shape = super::spec(&input.provider_id)
-                .expect("managed test input has a frozen provider contract")
-                .command;
-            return super::invalid_test_enrollment(input, command_shape, &error.to_string());
+            let Some(contract) = super::spec(&input.provider_id) else {
+                return LegacyCheckExecution::failed(
+                    &input.provider_id,
+                    &input.check,
+                    LegacyCheckProcessState::Failed,
+                    "provider is not one of the frozen legacy-check contracts",
+                );
+            };
+            return super::invalid_test_enrollment(input, contract.command, &error.to_string());
         }
     }
     let Some(enrollment) = enrollment else {
@@ -1367,6 +1372,14 @@ pub(super) async fn execute(
         &mut preparation,
     );
     if !decision.allowed {
+        let Some(contract) = super::spec(&provider.id) else {
+            return LegacyCheckExecution::failed(
+                &provider.id,
+                &input.check,
+                LegacyCheckProcessState::Failed,
+                "provider is not one of the frozen legacy-check contracts",
+            );
+        };
         #[cfg(unix)]
         let process = rightkit_evidence_effects::platform::unix::UnixProcess::new();
         #[cfg(windows)]
@@ -1381,9 +1394,7 @@ pub(super) async fn execute(
             .await;
         return super::execution_from_receipt(
             input,
-            super::spec(&provider.id)
-                .expect("managed test contract")
-                .command,
+            contract.command,
             &[root],
             receipt,
             super::ReportSource::Stdout,
@@ -1650,6 +1661,23 @@ pub(super) async fn execute(
         attach_execution_receipt(&mut execution, &probe_receipt);
         return execution;
     }
+    let submit_invocation = if family == "rust-rightkit" {
+        invocation.clone()
+    } else {
+        let Some(adapter) = adapter else {
+            let removal = remove_copy_dir(&copy.path);
+            let mut execution = incomplete(
+                input,
+                with_copy_removal("registered-adapter-not-enrolled", removal),
+                json!({"assurance":"disposable-copy-before-after"}),
+            );
+            attach_execution_receipt(&mut execution, &probe_receipt);
+            return execution;
+        };
+        let mut args = vec!["run".into(), adapter.broker_adapter_id.clone(), "--".into()];
+        args.extend(invocation.iter().skip(1).cloned());
+        args
+    };
     let submit = copied_request(
         &ExternalToolRequest {
             environment,
@@ -1659,19 +1687,7 @@ pub(super) async fn execute(
         &copy,
         remaining_ms(),
         base.request_id.clone(),
-        &{
-            if family == "rust-rightkit" {
-                invocation.clone()
-            } else {
-                let mut args = vec![
-                    "run".into(),
-                    adapter.unwrap().broker_adapter_id.clone(),
-                    "--".into(),
-                ];
-                args.extend(invocation.iter().skip(1).cloned());
-                args
-            }
-        },
+        &submit_invocation,
     );
     // From launch onward, scratch survives unless authenticated terminal
     // evidence and local integrity checks prove cleanup is safe.
@@ -1922,14 +1938,21 @@ pub(super) async fn execute(
         );
     }
     if exit != 0 {
-        add_failure_finding(input, source, exit, &mut output);
+        let recorded = add_failure_finding(input, source, exit, &mut output);
+        if !recorded {
+            output
+                .coverage_gaps
+                .push("test-failure-finding-unrecordable".into());
+            output.complete = false;
+            output.status = ProviderStatus::Partial;
+        }
         if test_declaration_location(Some(source), input).is_none() {
             output
                 .coverage_gaps
                 .push("test-command-declaration-outside-denominator".into());
             output.complete = false;
             output.status = ProviderStatus::Partial;
-        } else {
+        } else if recorded {
             output.status = ProviderStatus::Complete;
         }
     }
@@ -2499,7 +2522,11 @@ fn add_failure_finding(
     source: &Value,
     exit: i32,
     output: &mut LegacyCheckOutput,
-) {
+) -> bool {
+    output.details.insert(
+        "testOutcome".into(),
+        json!({"passed":false,"exitCode":exit,"complete":true}),
+    );
     let material = format!(
         "{}\0{}\0test-run-failed\0{}",
         input.provider_id, input.inventory_digest, exit
@@ -2508,8 +2535,11 @@ fn add_failure_finding(
         "sha256:{}",
         hex::encode(Sha256::digest(material.as_bytes()))
     );
+    let Ok(finding_id) = FindingId::new(id.clone()) else {
+        return false;
+    };
     output.findings.push(FindingRef {
-        id: FindingId::new(id.clone()).expect("derived finding id is valid"),
+        id: finding_id,
         severity: "medium".into(),
     });
     output.details.insert("findingEvidence".into(), json!({(id.clone()):{"kind":"project-test-failure","exitCode":exit,"inventoryDigest":input.inventory_digest,"testCommandSource":source}}));
@@ -2519,8 +2549,5 @@ fn add_failure_finding(
     );
     output.details.insert("findingMessages".into(), json!({(id.clone()):format!("Declared test command exited with code {exit}; failure cause is unclassified")}));
     output.details.insert("findingLocations".into(), json!({(id):test_declaration_location(Some(source), input).into_iter().collect::<Vec<_>>()}));
-    output.details.insert(
-        "testOutcome".into(),
-        json!({"passed":false,"exitCode":exit,"complete":true}),
-    );
+    true
 }

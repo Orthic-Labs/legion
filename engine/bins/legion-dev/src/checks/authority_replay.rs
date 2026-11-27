@@ -143,14 +143,8 @@ fn evaluate(cases: Vec<Case>, observations: Vec<Observation>) -> Result<Value, S
             labelled_traces.push(labelled);
         }
         if let Some(last) = traces.last() {
-            *results
-                .entry(
-                    serde_json::to_string(&last.result)
-                        .unwrap()
-                        .trim_matches('"')
-                        .into(),
-                )
-                .or_default() += 1;
+            let outcome = serde_json::to_string(&last.result).map_err(|e| e.to_string())?;
+            *results.entry(outcome.trim_matches('"').into()).or_default() += 1;
         }
     }
     let metrics = fold_role_decision_declarations(&labelled_traces);
@@ -170,10 +164,15 @@ fn evaluate(cases: Vec<Case>, observations: Vec<Observation>) -> Result<Value, S
                 trace
             })
             .collect::<Vec<_>>();
-        roles.insert(
-            serde_json::to_value(role).unwrap().as_str().unwrap().into(),
-            serde_json::to_value(fold_role_decision_declarations(&traces)).unwrap(),
-        );
+        let role_name = serde_json::to_value(role).map_err(|e| e.to_string())?;
+        let Some(role_name) = role_name.as_str() else {
+            return Err(format!(
+                "authority role did not serialize to a string: {role_name}"
+            ));
+        };
+        let declarations = serde_json::to_value(fold_role_decision_declarations(&traces))
+            .map_err(|e| e.to_string())?;
+        roles.insert(role_name.into(), declarations);
     }
     Ok(
         json!({"schemaVersion":1,"kind":"legion-authority-replay","labelSource":"independent-cases",
@@ -196,10 +195,16 @@ pub fn run(root: &Path, cases: &Path, observations: &Path) -> bool {
                 .and_then(|observations| evaluate(cases, observations))
         });
     match result {
-        Ok(report) => {
-            println!("{}", serde_json::to_string_pretty(&report).unwrap());
-            report["valid"] == true
-        }
+        Ok(report) => match serde_json::to_string_pretty(&report) {
+            Ok(rendered) => {
+                println!("{rendered}");
+                report["valid"] == true
+            }
+            Err(error) => {
+                eprintln!("authority replay: {error}");
+                false
+            }
+        },
         Err(error) => {
             eprintln!("authority replay: {error}");
             false

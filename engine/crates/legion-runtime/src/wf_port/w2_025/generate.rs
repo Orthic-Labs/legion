@@ -530,7 +530,8 @@ fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
 /// Production [`ImageTransport`]: a blocking `reqwest::blocking::Client`
 /// POST, matching `urllib.request.urlopen(req, timeout=120)`.
 pub struct ReqwestImageTransport {
-    client: reqwest::blocking::Client,
+    /// The build error is kept and reported by each request.
+    client: Result<reqwest::blocking::Client, String>,
 }
 
 impl ReqwestImageTransport {
@@ -539,7 +540,7 @@ impl ReqwestImageTransport {
             client: reqwest::blocking::Client::builder()
                 .timeout(std::time::Duration::from_secs(120))
                 .build()
-                .expect("reqwest client"),
+                .map_err(|e| e.to_string()),
         }
     }
 }
@@ -552,8 +553,8 @@ impl Default for ReqwestImageTransport {
 
 impl ImageTransport for ReqwestImageTransport {
     fn post_json(&self, url: &str, body: &Value) -> Result<(u16, String), String> {
-        let resp = self
-            .client
+        let client = self.client.as_ref().map_err(Clone::clone)?;
+        let resp = client
             .post(url)
             .header("Content-Type", "application/json")
             .json(body)

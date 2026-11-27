@@ -20,11 +20,14 @@ fn display_name(id: &str) -> String {
         .join(" ")
 }
 
-fn yaml_string(value: &str) -> String {
-    serde_json::to_string(value).unwrap()
+fn yaml_string(value: &str) -> Result<String, serde_json::Error> {
+    serde_json::to_string(value)
 }
 
-pub fn render_codex_skill_sidecar(id: &str, metadata: &Map<String, Value>) -> String {
+pub fn render_codex_skill_sidecar(
+    id: &str,
+    metadata: &Map<String, Value>,
+) -> Result<String, serde_json::Error> {
     let implicit = metadata.get("discoverability").and_then(Value::as_str) == Some("public");
     let description_raw = metadata
         .get("description")
@@ -36,19 +39,19 @@ pub fn render_codex_skill_sidecar(id: &str, metadata: &Map<String, Value>) -> St
         .join(" ");
     let lines = [
         "interface:".to_string(),
-        format!("  display_name: {}", yaml_string(&display_name(id))),
-        format!("  short_description: {}", yaml_string(&description)),
+        format!("  display_name: {}", yaml_string(&display_name(id))?),
+        format!("  short_description: {}", yaml_string(&description)?),
         format!(
             "  default_prompt: {}",
             yaml_string(&format!(
                 "Use ${id} when this request matches: {description}"
-            ))
+            ))?
         ),
         "policy:".to_string(),
         format!("  allow_implicit_invocation: {implicit}"),
         String::new(),
     ];
-    lines.join("\n")
+    Ok(lines.join("\n"))
 }
 
 /// Ordered `(id, text)` pairs, sorted by id, matching `expectedCodexSidecars`.
@@ -72,7 +75,7 @@ pub fn expected_codex_sidecars(root: &Path) -> Result<Vec<(String, String)>, Str
         if metadata.get("discoverability").and_then(Value::as_str) == Some("internal") {
             continue;
         }
-        let rendered = render_codex_skill_sidecar(&id, &metadata);
+        let rendered = render_codex_skill_sidecar(&id, &metadata).map_err(|e| e.to_string())?;
         out.push((id, rendered));
     }
     Ok(out)
@@ -160,7 +163,7 @@ fn canonicalize(value: &Value) -> Value {
 fn same_json(left: Option<&Value>, right: &Value) -> bool {
     let l = left.map(canonicalize).unwrap_or(Value::Null);
     let r = canonicalize(right);
-    serde_json::to_string(&l).unwrap() == serde_json::to_string(&r).unwrap()
+    l == r
 }
 
 fn existing_sidecar_ids(root: &Path) -> Result<Vec<String>, String> {
@@ -253,10 +256,13 @@ pub fn run(root: &Path, check: bool) -> bool {
                 return false;
             }
         }
-        let text = format!(
-            "{}\n",
-            serde_json::to_string_pretty(&expected_plugin).unwrap()
-        );
+        let text = match serde_json::to_string_pretty(&expected_plugin) {
+            Ok(rendered) => format!("{rendered}\n"),
+            Err(e) => {
+                eprintln!("generate-codex-skill-sidecars: {e}");
+                return false;
+            }
+        };
         if let Err(e) = fs::write(&plugin_path, text) {
             eprintln!("generate-codex-skill-sidecars: {e}");
             return false;

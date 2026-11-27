@@ -250,6 +250,12 @@ fn sha256_file(path: &Path) -> Result<String, String> {
     Ok(hex::encode(hasher.finalize()))
 }
 
+fn file_name_string(path: &Path) -> Result<String, String> {
+    path.file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .ok_or_else(|| format!("path has no file name: {}", path.display()))
+}
+
 fn file_record(path: &Path) -> Result<Value, String> {
     Ok(json!({
         "name": path.file_name().map(|n| n.to_string_lossy().to_string()),
@@ -542,7 +548,7 @@ pub fn prepare_unsigned_candidate_with(
         }
     }
     let archive = json!({
-        "name": archive_path.file_name().unwrap().to_string_lossy(),
+        "name": file_name_string(&archive_path)?,
         "size": archive_size,
         "sha256": archive_sha256,
     });
@@ -589,11 +595,7 @@ pub fn prepare_unsigned_candidate_with(
         }
     });
     let candidate_path = artifact_root.join(CANDIDATE_FILE);
-    fs::write(
-        &candidate_path,
-        format!("{}\n", serde_json::to_string_pretty(&candidate).unwrap()),
-    )
-    .map_err(|e| e.to_string())?;
+    fs::write(&candidate_path, format!("{candidate:#}\n")).map_err(|e| e.to_string())?;
 
     Ok(json!({
         "status": "complete",
@@ -663,17 +665,9 @@ pub fn check_unsigned_candidate(repository_root: &Path, args: CheckArgs) -> Resu
 
     let expected_names: std::collections::HashSet<String> = [
         CANDIDATE_FILE.to_string(),
-        archive_path
-            .file_name()
-            .unwrap()
-            .to_string_lossy()
-            .to_string(),
-        sbom_path.file_name().unwrap().to_string_lossy().to_string(),
-        provenance_path
-            .file_name()
-            .unwrap()
-            .to_string_lossy()
-            .to_string(),
+        file_name_string(&archive_path)?,
+        file_name_string(&sbom_path)?,
+        file_name_string(&provenance_path)?,
     ]
     .into_iter()
     .collect();
@@ -740,7 +734,7 @@ pub fn check_unsigned_candidate(repository_root: &Path, args: CheckArgs) -> Resu
         ));
     }
     let archive = json!({
-        "name": archive_path.file_name().unwrap().to_string_lossy(),
+        "name": file_name_string(&archive_path)?,
         "size": archive_size,
         "sha256": sha256_file(&archive_path)?,
     });

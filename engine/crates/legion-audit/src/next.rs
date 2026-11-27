@@ -1938,10 +1938,11 @@ pub(crate) fn stop_context_seat(run_dir: &Path, seat_id: &str) -> Result<(), Aud
             .get(&id)
             .is_some_and(|entry| !entry.transport_authorized && entry.usage.is_none())
         {
-            let unused = state.reservations.remove(&id).expect("checked reservation");
-            let spent = state.spent.entry(unused.tier).or_insert(0);
-            *spent = spent.saturating_sub(unused.reserved_tokens);
-            state.issuances = state.issuances.saturating_sub(1);
+            if let Some(unused) = state.reservations.remove(&id) {
+                let spent = state.spent.entry(unused.tier).or_insert(0);
+                *spent = spent.saturating_sub(unused.reserved_tokens);
+                state.issuances = state.issuances.saturating_sub(1);
+            }
         }
     }
     save_state(run_dir, &state)

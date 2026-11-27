@@ -175,23 +175,21 @@ pub fn execute(
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    let findings = analyzed
-        .get("findings")
-        .and_then(Value::as_array)
-        .map(|rows| {
-            rows.iter()
-                .enumerate()
-                .map(|(index, row)| {
-                    let policy = row
-                        .get("policy")
-                        .and_then(Value::as_str)
-                        .unwrap_or("policy");
-                    let id = format!("governance:{policy}:{index}");
-                    finding(&id, "warning", "artifacts.policies", index + 1)
-                })
-                .collect::<Vec<FindingRef>>()
-        })
-        .unwrap_or_default();
+    let findings = match analyzed.get("findings").and_then(Value::as_array) {
+        Some(rows) => rows
+            .iter()
+            .enumerate()
+            .map(|(index, row)| {
+                let policy = row
+                    .get("policy")
+                    .and_then(Value::as_str)
+                    .unwrap_or("policy");
+                let id = format!("governance:{policy}:{index}");
+                finding(&id, "warning", "artifacts.policies", index + 1)
+            })
+            .collect::<Result<Vec<FindingRef>, _>>()?,
+        None => Vec::new(),
+    };
     let mut details = BTreeMap::new();
     details.insert(
         "policyFindings".into(),

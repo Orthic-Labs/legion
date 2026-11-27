@@ -5,7 +5,7 @@
 //! Product code may not call `unwrap` or `expect`. A pattern written as a
 //! string literal is either valid forever or wrong forever, so compiling it
 //! is not a runtime failure to handle. Every such pattern goes through
-//! [`regex`], and `tests/patterns.rs` compiles every literal passed to it
+//! [`regex()`], and `tests/patterns.rs` compiles every literal passed to it
 //! anywhere in the engine, so an invalid pattern fails the test stage and
 //! never reaches a release.
 //!

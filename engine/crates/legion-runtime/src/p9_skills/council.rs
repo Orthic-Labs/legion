@@ -44,13 +44,7 @@ pub fn canonical(value: &Value) -> String {
             }
             let parts: Vec<String> = keys
                 .into_iter()
-                .map(|k| {
-                    format!(
-                        "{}:{}",
-                        serde_json::to_string(k).unwrap(),
-                        canonical(&map[k])
-                    )
-                })
+                .map(|k| format!("{}:{}", Value::String((*k).clone()), canonical(&map[k])))
                 .collect();
             format!("{{{}}}", parts.join(","))
         }

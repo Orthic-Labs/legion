@@ -876,7 +876,10 @@ type ProjectedFindings = (
     BTreeMap<String, Value>,
 );
 
-fn projected_findings(analysis: &Value, spec_digest: &str) -> ProjectedFindings {
+fn projected_findings(
+    analysis: &Value,
+    spec_digest: &str,
+) -> Result<ProjectedFindings, crate::error::AuditError> {
     let items = analysis
         .get("findings")
         .and_then(Value::as_array)
@@ -899,7 +902,7 @@ fn projected_findings(analysis: &Value, spec_digest: &str) -> ProjectedFindings 
                 .unwrap_or("medium"),
             title,
             index + 1,
-        );
+        )?;
         if let Some(mut value) = item.get("evidence").cloned() {
             if let Some(object) = value.as_object_mut() {
                 object.insert("specDigest".into(), json!(spec_digest));
@@ -916,7 +919,7 @@ fn projected_findings(analysis: &Value, spec_digest: &str) -> ProjectedFindings 
         );
         findings.push(finding);
     }
-    (findings, evidence, locations, titles, messages)
+    Ok((findings, evidence, locations, titles, messages))
 }
 
 /// Re-evaluates an explicit visual spec from its signed provider spec and
@@ -989,7 +992,7 @@ pub fn verify_explicit_visual_execution(
         return Err("stored visual completion state differs from frozen-spec projection".into());
     }
     let (findings, evidence, locations, titles, messages) =
-        projected_findings(&analysis, spec_digest);
+        projected_findings(&analysis, spec_digest).map_err(|error| error.to_string())?;
     let expected_findings = serde_json::to_value(findings).map_err(|error| error.to_string())?;
     if serde_json::to_value(&stored.findings).map_err(|error| error.to_string())?
         != expected_findings
@@ -1120,7 +1123,7 @@ pub fn execute(
         .and_then(Value::as_str)
         .unwrap_or("");
     let (findings, evidence, locations, titles, messages) =
-        projected_findings(&analysis, spec_digest);
+        projected_findings(&analysis, spec_digest)?;
     details.insert("findingEvidence".into(), json!(evidence));
     details.insert("findingLocations".into(), json!(locations));
     details.insert("findingTitles".into(), json!(titles));

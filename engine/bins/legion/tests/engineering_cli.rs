@@ -1,4 +1,6 @@
 //! Exercise shipped command behavior, including honest non-success exit states.
+#![cfg(test)]
+
 use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},

@@ -353,7 +353,7 @@ impl<'a> Scheduler<'a> {
                             signal.status(),
                             false,
                             vec![signal.gap().into()],
-                        ));
+                        )?);
                     }
                     ProviderSignal::Deadline => {
                         let gap = signal.gap().to_owned();
@@ -366,7 +366,7 @@ impl<'a> Scheduler<'a> {
                             signal.status(),
                             false,
                             vec![gap],
-                        ));
+                        )?);
                     }
                 }
                 continue;
@@ -387,7 +387,7 @@ impl<'a> Scheduler<'a> {
                     InvocationStatus::Failed,
                     false,
                     vec![reason],
-                ));
+                )?);
                 continue;
             }
             if let Err(error) = self.budget.reserve(&self.policy.node_reservation) {
@@ -401,7 +401,7 @@ impl<'a> Scheduler<'a> {
                     InvocationStatus::Failed,
                     false,
                     vec![reason],
-                ));
+                )?);
                 continue;
             }
             let provider = self
@@ -474,7 +474,7 @@ impl<'a> Scheduler<'a> {
                         },
                         complete,
                         normalized.coverage_gaps.clone(),
-                    ));
+                    )?);
                     let state = if complete { "complete" } else { "partial" };
                     let ledger = RunLedgerEntry {
                         work_unit: provider_id.to_string(),
@@ -522,7 +522,7 @@ impl<'a> Scheduler<'a> {
                     failed.insert(provider_id.clone());
                     output
                         .receipts
-                        .push(self.receipt(&provider_id, status, false, gaps));
+                        .push(self.receipt(&provider_id, status, false, gaps)?);
                     let ledger = RunLedgerEntry {
                         work_unit: provider_id.to_string(),
                         call: "provider.execute".into(),
@@ -610,14 +610,13 @@ impl<'a> Scheduler<'a> {
         status: InvocationStatus,
         complete: bool,
         gaps: Vec<String>,
-    ) -> InvocationReceipt {
-        InvocationReceipt {
+    ) -> Result<InvocationReceipt, RuntimeError> {
+        Ok(InvocationReceipt {
             schema_version: 1,
             receipt_id: rightkit_evidence_contracts::ReceiptId::new(format!(
                 "{}-{}",
                 self.invocation_id, provider
-            ))
-            .expect("stable receipt id"),
+            ))?,
             invocation_id: self.invocation_id.clone(),
             request_id: self.request.envelope.request_id.clone(),
             task_id: self.task.task_id.clone(),
@@ -628,7 +627,7 @@ impl<'a> Scheduler<'a> {
             findings: Vec::new(),
             gaps,
             artifacts: BTreeMap::new(),
-        }
+        })
     }
 }
 

@@ -2318,12 +2318,13 @@ fn supersede_legacy_marketplace_observations(integrations: &mut Value) {
                 let Some(object) = status.as_object_mut() else {
                     continue;
                 };
-                let old_state = object.get("state").and_then(Value::as_str);
-                if matches!(old_state, Some("missing" | "stale" | "retired_owned")) {
-                    object.insert(
-                        "legacyState".into(),
-                        Value::String(old_state.unwrap().to_owned()),
-                    );
+                let old_state = object
+                    .get("state")
+                    .and_then(Value::as_str)
+                    .filter(|state| matches!(*state, "missing" | "stale" | "retired_owned"))
+                    .map(str::to_owned);
+                if let Some(old_state) = old_state {
+                    object.insert("legacyState".into(), Value::String(old_state));
                     object.insert("state".into(), Value::String("superseded".into()));
                 }
             }
@@ -2897,6 +2898,9 @@ fn resolved_binding_current(
     let Some(install_root) = install_root.and_then(Value::as_str) else {
         return false;
     };
+    let Some(executable_text) = executable.and_then(Value::as_str) else {
+        return false;
+    };
     let Some(resolved_executable) = resolved_executable.and_then(Value::as_str) else {
         return false;
     };
@@ -2945,11 +2949,7 @@ fn resolved_binding_current(
     let resolved_executable_matches = under_resolved_root
         && (path_starts_with(resolved_executable, &canonical_install_root)
             || windows_localcache_equivalent(
-                Path::new(
-                    executable
-                        .and_then(Value::as_str)
-                        .expect("binding field checked"),
-                ),
+                Path::new(executable_text),
                 resolved_executable,
                 install_root,
             )
@@ -3412,8 +3412,10 @@ fn snapshot_claude_cache(
     }))
     .map_err(io_error)?;
     let catalog_path = snapshot_root.join(".claude-plugin/marketplace.json");
-    std::fs::create_dir_all(catalog_path.parent().expect("marketplace parent"))
-        .map_err(io_error)?;
+    let catalog_dir = catalog_path.parent().ok_or_else(|| {
+        CommandError::internal("marketplace catalog path has no parent directory")
+    })?;
+    std::fs::create_dir_all(catalog_dir).map_err(io_error)?;
     std::fs::write(catalog_path, catalog_bytes).map_err(io_error)?;
     if legion_host::marketplace::claude_cache_plugin_tree_sha256(&snapshot_root.join("plugin"))
         .map_err(CommandError::incomplete)?
@@ -4433,9 +4435,9 @@ async fn set_marketplace_enabled(
 ) -> Result<(), CommandError> {
     match client {
         legion_host::MarketplaceClient::ClaudeCode => {
-            let args = client
-                .plugin_toggle_args(enabled)
-                .expect("Claude has native enable and disable commands");
+            let args = client.plugin_toggle_args(enabled).ok_or_else(|| {
+                CommandError::internal("Claude has no native enable and disable command")
+            })?;
             run_marketplace_cli(cli, args, client, "plugin state change", cancellation)
                 .await
                 .map(|_| ())

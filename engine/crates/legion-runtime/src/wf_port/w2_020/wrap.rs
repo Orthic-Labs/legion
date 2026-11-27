@@ -101,14 +101,18 @@ pub struct ManualEditLocator<'a> {
 pub fn line_matches_manual_edit_locator(line: &str, op: &ManualEditLocator) -> bool {
     if let Some(tag) = op.tag {
         let pattern = format!(r"(?i)<\s*{}(?:[\s>/]|$)", escape_regexp(tag));
-        let re = regex::Regex::new(&pattern).expect("valid tag regex");
+        let Ok(re) = regex::Regex::new(&pattern) else {
+            return false;
+        };
         if !re.is_match(line) {
             return false;
         }
     }
     if let Some(id) = op.element_id {
         let pattern = format!(r#"\bid\s*=\s*["']{}["']"#, escape_regexp(id));
-        let re = regex::Regex::new(&pattern).expect("valid id regex");
+        let Ok(re) = regex::Regex::new(&pattern) else {
+            return false;
+        };
         if !re.is_match(line) {
             return false;
         }
@@ -264,10 +268,8 @@ pub fn min_leading_spaces(lines: &[String]) -> usize {
 // match anywhere in the line. Model that directly with `find_opener_match`.
 fn find_opener_match(line: &str) -> Option<(usize, String)> {
     let re = legion_pattern::regex(r"<([A-Za-z][A-Za-z0-9]*)(?:[\s/>]|$)");
-    re.captures(line).map(|c| {
-        let m = c.get(0).unwrap();
-        (m.start(), c[1].to_string())
-    })
+    re.captures(line)
+        .and_then(|c| Some((c.get(0)?.start(), c.get(1)?.as_str().to_string())))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -307,11 +309,13 @@ pub fn find_closing_line(lines: &[String], start: usize) -> usize {
         Some((_, t)) => t,
         None => return start,
     };
-    let open_re =
-        regex::Regex::new(&format!(r"<{}(?:[\s/>]|$)", regex::escape(&tag_name))).unwrap();
-    let self_close_re =
-        regex::Regex::new(&format!(r"<{}[^>]*/>", regex::escape(&tag_name))).unwrap();
-    let close_re = regex::Regex::new(&format!(r"</{}\s*>", regex::escape(&tag_name))).unwrap();
+    let (Ok(open_re), Ok(self_close_re), Ok(close_re)) = (
+        regex::Regex::new(&format!(r"<{}(?:[\s/>]|$)", regex::escape(&tag_name))),
+        regex::Regex::new(&format!(r"<{}[^>]*/>", regex::escape(&tag_name))),
+        regex::Regex::new(&format!(r"</{}\s*>", regex::escape(&tag_name))),
+    ) else {
+        return start;
+    };
 
     let mut depth: i64 = 0;
     for (i, line) in lines.iter().enumerate().skip(start) {

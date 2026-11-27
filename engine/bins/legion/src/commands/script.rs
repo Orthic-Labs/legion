@@ -230,7 +230,7 @@ fn apple_tool_preflight(args: &[String]) -> i32 {
     }
     match legion_apple::preflight::invoke(&json!({"list":list,"tools":ids})) {
         Ok(value) => {
-            println!("{}", serde_json::to_string_pretty(&value).unwrap());
+            println!("{value:#}");
             0
         }
         Err(error) => {

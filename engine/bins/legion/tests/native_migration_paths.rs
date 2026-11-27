@@ -1,4 +1,6 @@
 //! Focused executable coverage for Node CLI cases being migrated to native Rust.
+#![cfg(test)]
+
 use serde_json::Value;
 use std::{
     path::PathBuf,

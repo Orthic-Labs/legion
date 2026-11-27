@@ -59,7 +59,9 @@ fn specifications() -> Vec<ToolSpec> {
 pub(super) fn specs() -> Value {
     let registered = specifications();
     let mut common = json!(&registered[0]);
-    common.as_object_mut().unwrap().remove("name");
+    if let Some(fields) = common.as_object_mut() {
+        fields.remove("name");
+    }
     let names = registered
         .iter()
         .map(|spec| spec.name.as_str())

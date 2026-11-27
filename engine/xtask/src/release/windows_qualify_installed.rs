@@ -115,13 +115,11 @@ fn finalization(path: &Path, version: &str, source_revision: &str) -> ReleaseRes
             .map(|s| s.to_lowercase())
             == Some(source_revision.to_string())
         && value.get("assets").and_then(Value::as_array).is_some();
-    if !ok {
-        return Err(fail("Windows finalization manifest identity is invalid"));
-    }
-    let installers = value
-        .get("assets")
-        .and_then(Value::as_array)
-        .unwrap()
+    let assets = match value.get("assets").and_then(Value::as_array) {
+        Some(assets) if ok => assets,
+        _ => return Err(fail("Windows finalization manifest identity is invalid")),
+    };
+    let installers = assets
         .iter()
         .filter(|a| a.get("role").and_then(Value::as_str) == Some("installer"))
         .count();
@@ -259,7 +257,8 @@ fn execute(
             command_diagnostic(&result)
         )));
     }
-    let evidence = serde_json::to_value(command_evidence(&result)).unwrap();
+    let evidence = serde_json::to_value(command_evidence(&result))
+        .map_err(|e| fail(format!("{label} evidence could not be serialized: {e}")))?;
     Ok(StepOutcome {
         stdout: result.stdout.unwrap_or_default().trim().to_string(),
         evidence,
@@ -283,7 +282,8 @@ fn execute_expected_failure(
     if result.status == Some(0) {
         return Err(fail(format!("{label} falsely reported success")));
     }
-    let evidence = serde_json::to_value(command_evidence(&result)).unwrap();
+    let evidence = serde_json::to_value(command_evidence(&result))
+        .map_err(|e| fail(format!("{label} evidence could not be serialized: {e}")))?;
     Ok(StepOutcome {
         stdout: result.stdout.unwrap_or_default().trim().to_string(),
         evidence,
@@ -620,7 +620,12 @@ fn seed_unrelated_client_config(profile: &Path) -> ReleaseResult<Vec<(PathBuf, S
     ];
     let mut out = vec![];
     for (path, body) in seeds {
-        let parent = path.parent().expect("seeded config has a parent");
+        let parent = path.parent().ok_or_else(|| {
+            fail(format!(
+                "seeded config {} has no parent directory",
+                path.display()
+            ))
+        })?;
         fs::create_dir_all(parent).map_err(|e| fail(e.to_string()))?;
         fs::write(&path, body).map_err(|e| fail(e.to_string()))?;
         out.push((path, body.to_string()));
@@ -815,20 +820,22 @@ fn assert_real_install_directory(path: &Path) -> ReleaseResult<()> {
 
 fn payload_file_sha256(current: &Path, relative: &Path) -> ReleaseResult<String> {
     let components: Vec<_> = relative.components().collect();
-    if components.is_empty()
-        || components
-            .iter()
-            .any(|part| !matches!(part, std::path::Component::Normal(_)))
+    let Some((last, parents)) = components.split_last() else {
+        return Err(fail("payload identity path must stay below current"));
+    };
+    if components
+        .iter()
+        .any(|part| !matches!(part, std::path::Component::Normal(_)))
     {
         return Err(fail("payload identity path must stay below current"));
     }
     assert_real_install_directory(current)?;
     let mut path = current.to_path_buf();
-    for component in &components[..components.len() - 1] {
+    for component in parents {
         path.push(component.as_os_str());
         assert_real_install_directory(&path)?;
     }
-    path.push(components.last().unwrap().as_os_str());
+    path.push(last.as_os_str());
     let metadata = fs::symlink_metadata(&path)
         .map_err(|e| fail(format!("payload identity file {}: {e}", path.display())))?;
     #[cfg(windows)]
@@ -1118,15 +1125,15 @@ fn qualify_inner(
     } = target;
     let local_app_data = workspace.join("local-app-data");
     let install_root = local_app_data.join("Orthic Labs").join("Legion");
-    let mirror_current = local_app_data
+    let mirror_root = local_app_data
         .join("Packages")
         .join("Legion-Qualification")
         .join("LocalCache")
         .join("Local")
         .join("Orthic Labs")
-        .join("Legion")
-        .join("current");
-    fs::create_dir_all(mirror_current.parent().unwrap()).map_err(|e| {
+        .join("Legion");
+    let mirror_current = mirror_root.join("current");
+    fs::create_dir_all(&mirror_root).map_err(|e| {
         fail(format!(
             "could not create isolated LocalCache mirror fixture: {e}"
         ))
@@ -1252,7 +1259,7 @@ fn qualify_inner(
                 )
             })?;
             assert_fixed_payload_layout(&install_root)?;
-            assert_fixed_payload_layout(mirror_current.parent().unwrap())?;
+            assert_fixed_payload_layout(&mirror_root)?;
             assert_fixed_activation_receipt(&install_root)
         };
         let seed_prior_markers = || -> ReleaseResult<()> {
@@ -1309,11 +1316,9 @@ fn qualify_inner(
         }
 
         assert_fixed_payload_layout(&install_root)?;
-        assert_fixed_payload_layout(mirror_current.parent().unwrap())?;
+        assert_fixed_payload_layout(&mirror_root)?;
         assert_fixed_activation_receipt(&install_root)?;
-        if install_root.join("versions").exists()
-            || mirror_current.parent().unwrap().join("versions").exists()
-        {
+        if install_root.join("versions").exists() || mirror_root.join("versions").exists() {
             return Err(fail("fresh installation created generation storage"));
         }
 
@@ -1575,7 +1580,7 @@ try {
             ));
         }
         assert_fixed_payload_layout(&install_root)?;
-        assert_fixed_payload_layout(mirror_current.parent().unwrap())?;
+        assert_fixed_payload_layout(&mirror_root)?;
         assert_fixed_activation_receipt(&install_root)?;
         seed_prior_markers()?;
         let mut mirror_failure_env = environment.clone();
@@ -1607,7 +1612,7 @@ try {
         if development_install {
             assert_failed_development_activation(
                 &install_root,
-                mirror_current.parent().unwrap(),
+                &mirror_root,
                 workspace,
                 &pre_upgrade_current_sha256,
                 &activation_events,
@@ -1632,7 +1637,7 @@ try {
                 ));
             }
             assert_fixed_payload_layout(&install_root)?;
-            assert_fixed_payload_layout(mirror_current.parent().unwrap())?;
+            assert_fixed_payload_layout(&mirror_root)?;
             assert_fixed_activation_receipt(&install_root)?;
         }
         let upgrade_run = step("same-version-upgrade", &mut || {
@@ -1657,7 +1662,7 @@ try {
             ));
         }
         assert_fixed_payload_layout(&install_root)?;
-        assert_fixed_payload_layout(mirror_current.parent().unwrap())?;
+        assert_fixed_payload_layout(&mirror_root)?;
         assert_fixed_activation_receipt(&install_root)?;
 
         if development_install {
@@ -1742,18 +1747,20 @@ try {
             };
             let mut wrong_installer = interrupted.clone();
             wrong_installer["developmentRecovery"]["installerSha256"] = json!("0".repeat(64));
-            let wrong_installer_bytes = serde_json::to_vec(&wrong_installer).unwrap();
+            let wrong_installer_bytes = serde_json::to_vec(&wrong_installer)
+                .map_err(|e| fail(format!("could not serialize retry fixture: {e}")))?;
             fs::write(&receipt_path, &wrong_installer_bytes).map_err(|e| fail(e.to_string()))?;
             reject_retry(
                 "development-retry-installer-mismatch",
                 &wrong_installer_bytes,
             )?;
             let mut missing_context = interrupted;
-            missing_context
-                .as_object_mut()
-                .unwrap()
-                .remove("developmentRecovery");
-            let missing_context_bytes = serde_json::to_vec(&missing_context).unwrap();
+            let Some(missing_context_object) = missing_context.as_object_mut() else {
+                return Err(fail("development retry receipt is not a JSON object"));
+            };
+            missing_context_object.remove("developmentRecovery");
+            let missing_context_bytes = serde_json::to_vec(&missing_context)
+                .map_err(|e| fail(format!("could not serialize retry fixture: {e}")))?;
             fs::write(&receipt_path, &missing_context_bytes).map_err(|e| fail(e.to_string()))?;
             reject_retry("development-retry-missing-context", &missing_context_bytes)?;
             fs::write(&receipt_path, &interrupted_receipt).map_err(|e| fail(e.to_string()))?;
@@ -1778,7 +1785,8 @@ try {
             let mut distinct_prior: Value =
                 serde_json::from_slice(&candidate_plugin_bytes).map_err(|e| fail(e.to_string()))?;
             distinct_prior["qualificationPriorContent"] = json!("different original payload bytes");
-            let distinct_prior_bytes = serde_json::to_vec(&distinct_prior).unwrap();
+            let distinct_prior_bytes = serde_json::to_vec(&distinct_prior)
+                .map_err(|e| fail(format!("could not serialize retry fixture: {e}")))?;
             if distinct_prior_bytes == candidate_plugin_bytes {
                 return Err(fail(
                     "retry fixture did not create distinct prior payload bytes",
@@ -1866,7 +1874,7 @@ try {
         // Reproduce the historical junction layout using the same installed
         // bytes. Its target must be retired only after real current succeeds.
         let legacy_target = install_root.join("versions").join(version);
-        fs::create_dir_all(legacy_target.parent().unwrap())
+        fs::create_dir_all(install_root.join("versions"))
             .map_err(|e| fail(format!("could not create legacy generation fixture: {e}")))?;
         fs::rename(install_root.join("current"), &legacy_target)
             .map_err(|e| fail(format!("could not seed legacy generation fixture: {e}")))?;
@@ -1926,10 +1934,7 @@ try {
                 "retired history junction fixture",
             )
         })?;
-        let mirror_foreign_history = mirror_current
-            .parent()
-            .unwrap()
-            .join(".previous-current-foreign-history");
+        let mirror_foreign_history = mirror_root.join(".previous-current-foreign-history");
         fs::create_dir_all(&mirror_foreign_history).map_err(|e| fail(e.to_string()))?;
         fs::write(
             mirror_foreign_history.join("marker.txt"),
@@ -1937,7 +1942,7 @@ try {
         )
         .map_err(|e| fail(e.to_string()))?;
         // Fixed historical roots are retired even when they contain unknown old entries.
-        for root in [&install_root, mirror_current.parent().unwrap()] {
+        for root in [install_root.as_path(), mirror_root.as_path()] {
             for history in ["current.previous", ".next-previous"] {
                 fs::create_dir_all(root.join(history)).map_err(|e| fail(e.to_string()))?;
                 fs::write(root.join(history).join("retired.txt"), "retired payload")
@@ -1960,7 +1965,7 @@ try {
             )
         })?;
         assert_fixed_payload_layout(&install_root)?;
-        assert_fixed_payload_layout(mirror_current.parent().unwrap())?;
+        assert_fixed_payload_layout(&mirror_root)?;
         assert_fixed_activation_receipt(&install_root)?;
         if legacy_target.exists()
             || foreign_history.exists()
@@ -2020,7 +2025,7 @@ try {
         if development_install {
             assert_failed_development_activation(
                 &install_root,
-                mirror_current.parent().unwrap(),
+                &mirror_root,
                 workspace,
                 &activated_sha256,
                 &activation_events,
@@ -2041,7 +2046,7 @@ try {
                 ));
             }
             assert_fixed_payload_layout(&install_root)?;
-            assert_fixed_payload_layout(mirror_current.parent().unwrap())?;
+            assert_fixed_payload_layout(&mirror_root)?;
             assert_fixed_activation_receipt(&install_root)?;
         }
 
@@ -2130,7 +2135,7 @@ throw 'Receipt fault did not interrupt activation'
             }
             assert_failed_development_activation(
                 &install_root,
-                mirror_current.parent().unwrap(),
+                &mirror_root,
                 workspace,
                 &activated_sha256,
                 &activation_events,
@@ -2153,7 +2158,7 @@ throw 'Receipt fault did not interrupt activation'
                 ));
             }
             assert_fixed_payload_layout(&install_root)?;
-            assert_fixed_payload_layout(mirror_current.parent().unwrap())?;
+            assert_fixed_payload_layout(&mirror_root)?;
             assert_fixed_activation_receipt(&install_root)?;
         }
 
@@ -2190,7 +2195,7 @@ throw 'Receipt fault did not interrupt activation'
         if development_install {
             assert_failed_development_activation(
                 &install_root,
-                mirror_current.parent().unwrap(),
+                &mirror_root,
                 workspace,
                 &activated_sha256,
                 &activation_events,
@@ -2210,7 +2215,7 @@ throw 'Receipt fault did not interrupt activation'
                 ));
             }
             assert_fixed_payload_layout(&install_root)?;
-            assert_fixed_payload_layout(mirror_current.parent().unwrap())?;
+            assert_fixed_payload_layout(&mirror_root)?;
             assert_fixed_activation_receipt(&install_root)?;
         }
         assert_stable_runtime_events(&activation_events, &executable)?;
@@ -2440,11 +2445,7 @@ throw 'Receipt fault did not interrupt activation'
                 "stalledChildBounded": true,
             },
         });
-        fs::write(
-            &evidence_path,
-            format!("{}\n", serde_json::to_string_pretty(&evidence).unwrap()),
-        )
-        .map_err(|e| fail(e.to_string()))?;
+        fs::write(&evidence_path, format!("{evidence:#}\n")).map_err(|e| fail(e.to_string()))?;
         let mut result = evidence.clone();
         result["evidence"] = json!({ "path": evidence_path, "role": "qualification", "size": fs::metadata(&evidence_path).map(|m| m.len()).unwrap_or(0), "sha256": sha256_file(&evidence_path)? });
         Ok(result)
@@ -2482,11 +2483,7 @@ throw 'Receipt fault did not interrupt activation'
                 "setupLogs": Value::Object(logs),
                 "recordedAt": now_iso8601(),
             });
-            let failure_write = fs::write(
-                &failure_path,
-                format!("{}\n", serde_json::to_string_pretty(&failure).unwrap()),
-            )
-            .err();
+            let failure_write = fs::write(&failure_path, format!("{failure:#}\n")).err();
             // CI surfaces the xtask error before operators can inspect the
             // qualification receipt. Include only bounded logs emitted by
             // this product installer so activation failures retain their

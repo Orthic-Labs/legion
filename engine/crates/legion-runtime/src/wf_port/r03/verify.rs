@@ -578,14 +578,14 @@ impl BrowserDriver for ChromeBrowserDriver {
                             .join(" ");
                         console
                             .lock()
-                            .unwrap()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
                             .push(console_log_line(&level, &text));
                     }
                 }
                 headless_chrome::protocol::cdp::types::Event::RuntimeExceptionThrown(ev) => {
                     page_errors
                         .lock()
-                        .unwrap()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .push(ev.params.exception_details.text.clone());
                 }
                 _ => {}
@@ -622,11 +622,21 @@ impl BrowserDriver for ChromeBrowserDriver {
     }
 
     fn take_console_messages(&mut self) -> Vec<String> {
-        std::mem::take(&mut *self.console.lock().unwrap())
+        std::mem::take(
+            &mut *self
+                .console
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
     }
 
     fn take_page_errors(&mut self) -> Vec<String> {
-        std::mem::take(&mut *self.page_errors.lock().unwrap())
+        std::mem::take(
+            &mut *self
+                .page_errors
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
     }
 
     fn close(&mut self) -> Result<(), String> {

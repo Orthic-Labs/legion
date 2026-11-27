@@ -62,12 +62,17 @@ pub fn digest_bytes(value: &[u8]) -> String {
     format!("sha256:{}", hex::encode(Sha256::digest(value)))
 }
 
-pub fn finding(rule_id: &str, severity: &str, file: &str, line: usize) -> FindingRef {
+pub fn finding(
+    rule_id: &str,
+    severity: &str,
+    file: &str,
+    line: usize,
+) -> Result<FindingRef, AuditError> {
     let id = digest_text(&format!("{rule_id}\0{file}\0{line}"));
-    FindingRef {
-        id: FindingId::new(id).expect("sha256 finding id is valid"),
+    Ok(FindingRef {
+        id: FindingId::new(id).map_err(AuditError::from)?,
         severity: severity.to_owned(),
-    }
+    })
 }
 
 pub struct ResultParts {

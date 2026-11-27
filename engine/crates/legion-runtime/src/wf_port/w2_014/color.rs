@@ -61,10 +61,7 @@ pub fn is_neutral_color(color: Option<&str>) -> bool {
 /// `rgba?\((\d+),\s*(\d+),\s*(\d+)`
 fn match_rgb_channels(color: &str) -> Option<(f64, f64, f64)> {
     let rest = strip_rgb_prefix(color)?;
-    let mut nums = split_leading_uints(rest, 3)?;
-    let b = nums.pop().unwrap();
-    let g = nums.pop().unwrap();
-    let r = nums.pop().unwrap();
+    let [r, g, b]: [u32; 3] = split_leading_uints(rest, 3)?.try_into().ok()?;
     Some((r as f64, g as f64, b as f64))
 }
 

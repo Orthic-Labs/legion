@@ -503,14 +503,8 @@ pub fn run_local_windows_development(
     let finalization_path = installer_root.join("installer-finalization.json");
     let finalization_value =
         local_finalization(&installer.installer, &release_version, &source.revision)?;
-    fs::write(
-        &finalization_path,
-        format!(
-            "{}\n",
-            serde_json::to_string_pretty(&finalization_value).unwrap()
-        ),
-    )
-    .map_err(|e| fail(e.to_string()))?;
+    fs::write(&finalization_path, format!("{finalization_value:#}\n"))
+        .map_err(|e| fail(e.to_string()))?;
 
     if options.build_only {
         return Ok(json!({
@@ -659,7 +653,7 @@ pub fn run_local_windows_development(
     });
     fs::write(
         output_root.join("local-verification.json"),
-        format!("{}\n", serde_json::to_string_pretty(&result).unwrap()),
+        format!("{result:#}\n"),
     )
     .map_err(|e| fail(e.to_string()))?;
     Ok(result)

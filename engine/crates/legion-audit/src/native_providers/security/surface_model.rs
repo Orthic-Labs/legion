@@ -27,7 +27,7 @@ use std::sync::OnceLock;
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::graph_context::{scoped_bytes_digest, GraphContext};
 use crate::inventory::InventoryEnvelope;
@@ -188,7 +188,13 @@ pub struct SecurityModel {
 
 impl SecurityModel {
     pub fn to_value(&self) -> Value {
-        serde_json::to_value(self).expect("security model serialization is infallible")
+        // A model that cannot be serialized is returned as an error marker, not
+        // a model: it deserializes as no `SecurityModel`, so no consumer can read
+        // it as a clean or complete model.
+        match serde_json::to_value(self) {
+            Ok(value) => value,
+            Err(error) => json!({"securityModelSerializationError": error.to_string()}),
+        }
     }
 }
 
@@ -264,86 +270,82 @@ struct Patterns {
     unsupported: Vec<(&'static str, Regex)>,
 }
 
-fn rx(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap_or_else(|e| panic!("surface-model pattern {pattern:?}: {e}"))
-}
-
 fn patterns() -> &'static Patterns {
     static P: OnceLock<Patterns> = OnceLock::new();
     P.get_or_init(|| Patterns {
-        js_route: rx(
+        js_route: legion_pattern::regex(
             r#"\b(?:app|router|server|api|fastify|route|routes)\.(get|post|put|patch|delete|all|options|head)\(\s*['"`]([^'"`]*)['"`]"#,
         ),
-        py_decorator_route: rx(
+        py_decorator_route: legion_pattern::regex(
             r#"@\w+\.(route|get|post|put|patch|delete)\(\s*['"]([^'"]*)['"]"#,
         ),
-        py_django_path: rx(r#"\b(?:re_)?path\(\s*r?['"]([^'"]*)['"]"#),
-        rs_axum_route: rx(r#"\.route\(\s*"([^"]*)""#),
-        rs_attr_route: rx(r#"#\[(get|post|put|patch|delete)\(\s*"([^"]*)""#),
-        go_route: rx(r#"\.(GET|POST|PUT|PATCH|DELETE|Handle|HandleFunc)\(\s*"([^"]*)""#),
-        guard: rx(
+        py_django_path: legion_pattern::regex(r#"\b(?:re_)?path\(\s*r?['"]([^'"]*)['"]"#),
+        rs_axum_route: legion_pattern::regex(r#"\.route\(\s*"([^"]*)""#),
+        rs_attr_route: legion_pattern::regex(r#"#\[(get|post|put|patch|delete)\(\s*"([^"]*)""#),
+        go_route: legion_pattern::regex(r#"\.(GET|POST|PUT|PATCH|DELETE|Handle|HandleFunc)\(\s*"([^"]*)""#),
+        guard: legion_pattern::regex(
             r"(?i)\b(authenticate|authenticated|requireauth|require_auth|login_required|jwt|bearer|passport|permission_required|permissions?|guard|protected|requires?_?role|requires?_?admin|isadmin|current_user|get_current_user)\b",
         ),
-        cli_rs: rx(r"#\[derive\([^)]*\b(?:Parser|Subcommand)\b|\bclap::"),
-        cli_py: rx(r"argparse\.ArgumentParser\(|@click\.(?:command|group)|typer\.Typer\(|\bsys\.argv\b"),
-        cli_js: rx(r#"\bprocess\.argv\b|require\(\s*['"](?:commander|yargs)['"]\)|from\s+['"](?:commander|yargs)['"]"#),
-        cli_go: rx(r"\bflag\.Parse\(|cobra\.Command"),
-        package_bin: rx(r#""bin"\s*:"#),
-        tauri_command: rx(r"#\[(?:tauri::)?command\b"),
-        fn_name: rx(r"\bfn\s+(\w+)"),
-        electron_ipc: rx(r#"\bipcMain\.(?:handle|handleOnce|on|once)\(\s*['"]([^'"]+)['"]"#),
-        electron_bridge: rx(r"\bcontextBridge\.exposeInMainWorld\("),
-        queue_js: rx(r#"\bnew\s+Worker\(\s*['"]([^'"]+)['"]|\.consume\(\s*['"]([^'"]+)['"]"#),
-        queue_js_topic: rx(r#"\.subscribe\(\s*\{\s*topic:\s*['"]([^'"]+)['"]"#),
-        queue_py: rx(r"@(?:\w+\.)?(?:shared_task|task)\b|\bbasic_consume\("),
-        queue_rs: rx(r"\.basic_consume\(|\.receive_message\("),
-        mcp_js: rx(r#"\.(?:tool|registerTool)\(\s*['"]([^'"]+)['"]|\bCallToolRequestSchema\b"#),
-        mcp_py: rx(r"@\w+\.tool\("),
-        py_def: rx(r"\bdef\s+(\w+)"),
-        mcp_rs: rx(r"#\[tool\b|#\[tool_router\b"),
-        cron_expr: rx(r##"^\s*-?\s*cron:\s*['"]?([^'"#\r\n]+)"##),
-        ci_trigger: rx(
+        cli_rs: legion_pattern::regex(r"#\[derive\([^)]*\b(?:Parser|Subcommand)\b|\bclap::"),
+        cli_py: legion_pattern::regex(r"argparse\.ArgumentParser\(|@click\.(?:command|group)|typer\.Typer\(|\bsys\.argv\b"),
+        cli_js: legion_pattern::regex(r#"\bprocess\.argv\b|require\(\s*['"](?:commander|yargs)['"]\)|from\s+['"](?:commander|yargs)['"]"#),
+        cli_go: legion_pattern::regex(r"\bflag\.Parse\(|cobra\.Command"),
+        package_bin: legion_pattern::regex(r#""bin"\s*:"#),
+        tauri_command: legion_pattern::regex(r"#\[(?:tauri::)?command\b"),
+        fn_name: legion_pattern::regex(r"\bfn\s+(\w+)"),
+        electron_ipc: legion_pattern::regex(r#"\bipcMain\.(?:handle|handleOnce|on|once)\(\s*['"]([^'"]+)['"]"#),
+        electron_bridge: legion_pattern::regex(r"\bcontextBridge\.exposeInMainWorld\("),
+        queue_js: legion_pattern::regex(r#"\bnew\s+Worker\(\s*['"]([^'"]+)['"]|\.consume\(\s*['"]([^'"]+)['"]"#),
+        queue_js_topic: legion_pattern::regex(r#"\.subscribe\(\s*\{\s*topic:\s*['"]([^'"]+)['"]"#),
+        queue_py: legion_pattern::regex(r"@(?:\w+\.)?(?:shared_task|task)\b|\bbasic_consume\("),
+        queue_rs: legion_pattern::regex(r"\.basic_consume\(|\.receive_message\("),
+        mcp_js: legion_pattern::regex(r#"\.(?:tool|registerTool)\(\s*['"]([^'"]+)['"]|\bCallToolRequestSchema\b"#),
+        mcp_py: legion_pattern::regex(r"@\w+\.tool\("),
+        py_def: legion_pattern::regex(r"\bdef\s+(\w+)"),
+        mcp_rs: legion_pattern::regex(r"#\[tool\b|#\[tool_router\b"),
+        cron_expr: legion_pattern::regex(r##"^\s*-?\s*cron:\s*['"]?([^'"#\r\n]+)"##),
+        ci_trigger: legion_pattern::regex(
             r"\b(pull_request_target|issue_comment|workflow_run|repository_dispatch|workflow_dispatch|pull_request_review_comment)\b",
         ),
-        sched_js: rx(r#"\bcron\.schedule\(\s*['"]([^'"]+)['"]|\bnew\s+CronJob\("#),
-        sched_py: rx(r"@(?:\w+\.)?(?:scheduled_job|periodic_task)\b|\bschedule\.every\(|\bBackgroundScheduler\("),
-        sched_other: rx(r#"@Scheduled\(|tokio_cron_scheduler|\bJob::new(?:_async)?\(\s*"([^"]+)""#),
-        k8s_cronjob: rx(r"^\s*kind:\s*CronJob\b"),
-        env_ref: rx(
+        sched_js: legion_pattern::regex(r#"\bcron\.schedule\(\s*['"]([^'"]+)['"]|\bnew\s+CronJob\("#),
+        sched_py: legion_pattern::regex(r"@(?:\w+\.)?(?:scheduled_job|periodic_task)\b|\bschedule\.every\(|\bBackgroundScheduler\("),
+        sched_other: legion_pattern::regex(r#"@Scheduled\(|tokio_cron_scheduler|\bJob::new(?:_async)?\(\s*"([^"]+)""#),
+        k8s_cronjob: legion_pattern::regex(r"^\s*kind:\s*CronJob\b"),
+        env_ref: legion_pattern::regex(
             r#"(?:process\.env\.|process\.env\[\s*['"]|env::var\(\s*"|os\.environ(?:\.get)?[\[\(]\s*['"]|os\.getenv\(\s*['"]|os\.Getenv\(\s*")([A-Z][A-Z0-9_]*)"#,
         ),
-        secret_name: rx(
+        secret_name: legion_pattern::regex(
             r"(?i)(SECRET|TOKEN|PASSWORD|PASSWD|API_?KEY|PRIVATE_?KEY|CREDENTIAL|SIGNING_?KEY|ACCESS_?KEY)",
         ),
-        credential_lib: rx(
+        credential_lib: legion_pattern::regex(
             r"\b(bcrypt|argon2|scrypt|pbkdf2|password_hash|hash_password|keyring|SecItemAdd|SecItemCopyMatching|keytar)\b",
         ),
-        pii_field: rx(
+        pii_field: legion_pattern::regex(
             r"(?i)\b(ssn|social_security(?:_number)?|date_of_birth|dob|passport(?:_number)?|phone(?:_number)?|national_id|credit_card|card_number|iban)\b",
         ),
-        money_dep: rx(r"(?i)\b(stripe|braintree|paypal|plaid|adyen)\b"),
-        import_line: rx(r"^\s*(?:import|from|use|require|const\s+\w+\s*=\s*require|extern\s+crate)\b"),
-        identity_lib: rx(
+        money_dep: legion_pattern::regex(r"(?i)\b(stripe|braintree|paypal|plaid|adyen)\b"),
+        import_line: legion_pattern::regex(r"^\s*(?:import|from|use|require|const\s+\w+\s*=\s*require|extern\s+crate)\b"),
+        identity_lib: legion_pattern::regex(
             r"\b(jsonwebtoken|passport|express-session|next-auth|authlib|oauthlib|flask_login|flask_jwt_extended|oauth2|openidconnect|django\.contrib\.auth)\b",
         ),
-        secret_file: rx(
+        secret_file: legion_pattern::regex(
             r"(?:^|/)(?:\.env(?:\.[^/]*)?|[^/]+\.(?:pem|key|p12|pfx|jks|keystore)|id_rsa|id_ed25519)$",
         ),
-        template_suffix: rx(r"(?i)\.(?:example|sample|template|dist)$"),
-        hint_js: rx(r"\b(express|fastify|koa|hono|restify)\b|@hapi/"),
-        hint_py: rx(r"\b(flask|fastapi|django|starlette|aiohttp|sanic|bottle)\b"),
-        hint_rs: rx(r"\b(axum|actix_web|actix-web|rocket|warp|tide)\b"),
-        hint_go: rx(r"net/http|gin-gonic|go-chi|gorilla/mux|labstack/echo|gofiber"),
-        hint_queue_js: rx(r"\b(bullmq|bull|amqplib|kafkajs|sqs)\b"),
-        hint_mcp: rx(r"(?i)modelcontextprotocol|\bMcpServer\b|\bfastmcp\b|\brmcp\b|\bmcp\b"),
-        hint_queue_py: rx(r"\b(celery|pika|kombu)\b"),
-        tauri_hint: rx(r"\btauri\b"),
+        template_suffix: legion_pattern::regex(r"(?i)\.(?:example|sample|template|dist)$"),
+        hint_js: legion_pattern::regex(r"\b(express|fastify|koa|hono|restify)\b|@hapi/"),
+        hint_py: legion_pattern::regex(r"\b(flask|fastapi|django|starlette|aiohttp|sanic|bottle)\b"),
+        hint_rs: legion_pattern::regex(r"\b(axum|actix_web|actix-web|rocket|warp|tide)\b"),
+        hint_go: legion_pattern::regex(r"net/http|gin-gonic|go-chi|gorilla/mux|labstack/echo|gofiber"),
+        hint_queue_js: legion_pattern::regex(r"\b(bullmq|bull|amqplib|kafkajs|sqs)\b"),
+        hint_mcp: legion_pattern::regex(r"(?i)modelcontextprotocol|\bMcpServer\b|\bfastmcp\b|\brmcp\b|\bmcp\b"),
+        hint_queue_py: legion_pattern::regex(r"\b(celery|pika|kombu)\b"),
+        tauri_hint: legion_pattern::regex(r"\btauri\b"),
         unsupported: vec![
-            ("nestjs", rx(r"@nestjs/common|@Controller\(")),
-            ("spring", rx(r"@RestController|@GetMapping|@PostMapping|@RequestMapping")),
-            ("laravel", rx(r"\bRoute::(?:get|post|put|patch|delete)\(")),
-            ("aspnet", rx(r"\[Http(?:Get|Post|Put|Delete|Patch)\b|\.Map(?:Get|Post|Put|Delete)\(")),
-            ("ktor", rx(r"\brouting\s*\{")),
+            ("nestjs", legion_pattern::regex(r"@nestjs/common|@Controller\(")),
+            ("spring", legion_pattern::regex(r"@RestController|@GetMapping|@PostMapping|@RequestMapping")),
+            ("laravel", legion_pattern::regex(r"\bRoute::(?:get|post|put|patch|delete)\(")),
+            ("aspnet", legion_pattern::regex(r"\[Http(?:Get|Post|Put|Delete|Patch)\b|\.Map(?:Get|Post|Put|Delete)\(")),
+            ("ktor", legion_pattern::regex(r"\brouting\s*\{")),
         ],
     })
 }
@@ -2120,8 +2122,22 @@ impl Builder {
             },
             digest: String::new(),
         };
-        let bytes = serde_json::to_vec(&model).expect("security model serialization is infallible");
-        model.digest = bytes_digest(&bytes);
+        match serde_json::to_vec(&model) {
+            Ok(bytes) => model.digest = bytes_digest(&bytes),
+            Err(error) => {
+                model.coverage.complete = false;
+                model.gaps.push(ModelGap {
+                    id: "security-model-digest-unavailable".into(),
+                    kind: "security-model-digest-unavailable".into(),
+                    reason: format!(
+                        "security model could not be serialized for its digest: {error}"
+                    ),
+                    blocking: true,
+                    path_count: 0,
+                    paths: Vec::new(),
+                });
+            }
+        }
         model
     }
 }

@@ -153,11 +153,7 @@ pub fn parse_entity(entity: &Value) -> Entity {
 /// Stable descending sort — Python's `list.sort` is stable, and Rust's
 /// `sort_by` is too.
 pub fn sort_entities_by_salience(entities: &mut [Entity]) {
-    entities.sort_by(|a, b| {
-        b.salience
-            .partial_cmp(&a.salience)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    entities.sort_by(|a, b| b.salience.total_cmp(&a.salience));
 }
 
 /// `score > 0.25` positive / `score < -0.25` negative / else neutral.
@@ -486,15 +482,18 @@ impl NlpTransport for ReqwestNlpTransport {
 /// `bs4` is not installed; this is the primary path, matching what a
 /// normal install (with `beautifulsoup4` present) actually runs.
 pub fn extract_text_scraper(html: &str) -> String {
-    use scraper::{Html, Selector};
+    use scraper::Html;
 
     const DROPPED_TAGS: &[&str] = &["script", "style", "nav", "footer", "header"];
 
     let document = Html::parse_document(html);
-    let text_sel = Selector::parse("*").unwrap();
 
     let mut words: Vec<String> = Vec::new();
-    for el in document.select(&text_sel) {
+    for el in document
+        .root_element()
+        .descendants()
+        .filter_map(scraper::ElementRef::wrap)
+    {
         // Only take text from leaf-ish elements' direct text nodes, and
         // skip anything inside a dropped tag (checked via ancestors, since
         // `scraper`'s `Html::parse_document` always wraps content in
@@ -554,19 +553,20 @@ pub fn analyze_text_with(
     let body = build_request_body(text, &feats, language);
 
     match transport.post_annotate(key, &body) {
-        Ok((403, _)) => error_result(text_length, language, categorize_http_status(403).unwrap()),
-        Ok((429, _)) => error_result(text_length, language, categorize_http_status(429).unwrap()),
-        Ok((status, data)) if (200..300).contains(&status) => {
-            let mut result: AnalyzeResult =
-                build_result_from_response(text_length, language, &data).into();
-            result.language = language.to_string();
-            result
-        }
-        Ok((status, _)) => error_result(
-            text_length,
-            language,
-            format!("NLP API request failed: HTTP {status}"),
-        ),
+        Ok((status, data)) => match categorize_http_status(status) {
+            Some(message) => error_result(text_length, language, message),
+            None if (200..300).contains(&status) => {
+                let mut result: AnalyzeResult =
+                    build_result_from_response(text_length, language, &data).into();
+                result.language = language.to_string();
+                result
+            }
+            None => error_result(
+                text_length,
+                language,
+                format!("NLP API request failed: HTTP {status}"),
+            ),
+        },
         Err(e) => error_result(text_length, language, e),
     }
 }

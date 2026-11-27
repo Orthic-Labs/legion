@@ -103,7 +103,8 @@ fn cargo_manifests(root: &Path) -> Result<Vec<PathBuf>, String> {
                 "unsupported/noncanonical workspace member; literal relative paths required".into(),
             );
         }
-        let path = member_path(&engine, &engine.join(member), true)?.unwrap();
+        let path = member_path(&engine, &engine.join(member), true)?
+            .ok_or("workspace member manifest missing")?;
         if !declared.insert(path.clone()) {
             return Err("duplicate workspace member".into());
         }
@@ -131,7 +132,10 @@ fn cargo_manifests(root: &Path) -> Result<Vec<PathBuf>, String> {
             let owner = owner
                 .as_str()
                 .ok_or("package.workspace must name owning workspace")?;
-            let owner = fs::canonicalize(path.parent().unwrap().join(owner))
+            let manifest_dir = path
+                .parent()
+                .ok_or("workspace member manifest has no parent directory")?;
+            let owner = fs::canonicalize(manifest_dir.join(owner))
                 .map_err(|error| format!("package.workspace unreadable: {error}"))?;
             if owner != engine {
                 return Err("different package.workspace ownership unsupported".into());
@@ -160,7 +164,9 @@ fn cargo_manifests(root: &Path) -> Result<Vec<PathBuf>, String> {
                     let mut dependency = dependency
                         .as_table()
                         .ok_or("invalid dependency specification")?;
-                    let mut base = path.parent().unwrap();
+                    let mut base = path
+                        .parent()
+                        .ok_or("workspace member manifest has no parent directory")?;
                     if let Some(inherited) = dependency.get("workspace") {
                         if inherited.as_bool() != Some(true) || dependency.contains_key("path") {
                             return Err("invalid inherited path dependency".into());
@@ -381,7 +387,13 @@ pub fn report(root: &Path, stable: bool) -> Report {
 pub fn run(root: &Path, json: bool, stable: bool) -> bool {
     let report = report(root, stable);
     if json {
-        println!("{}", serde_json::to_string_pretty(&report).unwrap());
+        match serde_json::to_string_pretty(&report) {
+            Ok(rendered) => println!("{rendered}"),
+            Err(error) => {
+                eprintln!("version parity: {error}");
+                return false;
+            }
+        }
     } else if report.status == "pass" {
         println!("version parity: PASS ({})", report.version);
     } else {

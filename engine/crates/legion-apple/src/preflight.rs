@@ -13,19 +13,20 @@ const CATALOG_JSON: &str =
     include_str!("../../../../skills/ios-development/config/tool-catalog.json");
 
 /// Parse and return catalog metadata, including its tool setup records.
-pub fn catalog_metadata() -> Value {
-    serde_json::from_str(CATALOG_JSON).expect("bundled Apple tool catalog must be valid JSON")
+pub fn catalog_metadata() -> Result<Value, String> {
+    serde_json::from_str(CATALOG_JSON)
+        .map_err(|error| format!("bundled Apple tool catalog is not valid JSON: {error}"))
 }
 
 /// Return catalog IDs in source order, without probing the host.
-pub fn catalog_ids() -> Vec<String> {
-    catalog_metadata()
+pub fn catalog_ids() -> Result<Vec<String>, String> {
+    Ok(catalog_metadata()?
         .get("tools")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(|tool| tool.get("id").and_then(Value::as_str).map(str::to_owned))
-        .collect()
+        .collect())
 }
 
 /// Inspect selected catalog IDs or list catalog IDs.
@@ -45,7 +46,7 @@ pub fn invoke(arguments: &Value) -> Result<Value, String> {
             .ok_or_else(|| "list must be a boolean".to_string())?,
     };
     if list {
-        return Ok(json!({ "tools": catalog_ids() }));
+        return Ok(json!({ "tools": catalog_ids()? }));
     }
 
     let ids = selected_ids(object)?;
@@ -66,7 +67,7 @@ pub fn invoke(arguments: &Value) -> Result<Value, String> {
         })
         .transpose()?
         .unwrap_or_else(|| env::var("PATH").unwrap_or_default());
-    let catalog = catalog_metadata();
+    let catalog = catalog_metadata()?;
     let tools = inspect_selected(&catalog, &ids, &system, &path)?;
     Ok(json!({
         "readOnly": true,

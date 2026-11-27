@@ -677,21 +677,23 @@ fn runs_from_value(v: &serde_json::Value) -> Vec<Run> {
 /// its paragraph (the next run starts a new one), and a literal `"\n"`
 /// inside a run's text (from a `<br>`) also starts a new paragraph.
 fn runs_to_paragraphs(runs: &[Run]) -> Vec<Vec<Run>> {
-    let mut paragraphs: Vec<Vec<Run>> = vec![Vec::new()];
+    let mut paragraphs: Vec<Vec<Run>> = Vec::new();
+    let mut current: Vec<Run> = Vec::new();
     for run in runs {
         let mut lines = run.text.split('\n').peekable();
         while let Some(line) = lines.next() {
             let mut r = run.clone();
             r.text = line.to_string();
-            paragraphs.last_mut().unwrap().push(r);
+            current.push(r);
             if lines.peek().is_some() {
-                paragraphs.push(Vec::new());
+                paragraphs.push(std::mem::take(&mut current));
             }
         }
         if run.break_line {
-            paragraphs.push(Vec::new());
+            paragraphs.push(std::mem::take(&mut current));
         }
     }
+    paragraphs.push(current);
     if paragraphs.last().map(|p| p.is_empty()).unwrap_or(false) && paragraphs.len() > 1 {
         paragraphs.pop();
     }

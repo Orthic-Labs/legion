@@ -77,27 +77,27 @@ pub fn parse_args(argv: &[String]) -> Result<Args, ParseArgsError> {
     // `arg`/`hasFlag` in the legacy script scan the *whole* `process.argv`
     // (including the positional), which is harmless since none of the flag
     // names collide with a bare positional value.
-    let duration: f64 = arg(argv, "duration", Some("30"))
-        .unwrap()
-        .parse()
-        .unwrap_or(f64::NAN);
-    let width: u32 = arg(argv, "width", Some("1920"))
-        .unwrap()
-        .parse()
-        .unwrap_or(1920);
-    let height: u32 = arg(argv, "height", Some("1080"))
-        .unwrap()
-        .parse()
-        .unwrap_or(1080);
+    let duration: f64 = match arg(argv, "duration", None) {
+        Some(value) => value.parse().unwrap_or(f64::NAN),
+        None => 30.0,
+    };
+    let width: u32 = match arg(argv, "width", None) {
+        Some(value) => value.parse().unwrap_or(1920),
+        None => 1920,
+    };
+    let height: u32 = match arg(argv, "height", None) {
+        Some(value) => value.parse().unwrap_or(1080),
+        None => 1080,
+    };
     let trim_override: Option<f64> = arg(argv, "trim", None).and_then(|s| s.parse().ok());
-    let font_wait: f64 = arg(argv, "fontwait", Some("1.5"))
-        .unwrap()
-        .parse()
-        .unwrap_or(1.5);
-    let ready_timeout: f64 = arg(argv, "readytimeout", Some("8"))
-        .unwrap()
-        .parse()
-        .unwrap_or(8.0);
+    let font_wait: f64 = match arg(argv, "fontwait", None) {
+        Some(value) => value.parse().unwrap_or(1.5),
+        None => 1.5,
+    };
+    let ready_timeout: f64 = match arg(argv, "readytimeout", None) {
+        Some(value) => value.parse().unwrap_or(8.0),
+        None => 8.0,
+    };
     let keep_chrome = has_flag(argv, "keep-chrome");
 
     Ok(Args {

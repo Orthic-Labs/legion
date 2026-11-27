@@ -181,14 +181,10 @@ pub fn random_token() -> String {
     hasher.update(pid.to_le_bytes());
     hasher.update(counter.to_le_bytes());
     let digest = hasher.finalize();
-    let hex = hex::encode(digest);
     let mut bytes = [0u8; 16];
-    bytes.copy_from_slice(
-        &hex.as_bytes()[..32]
-            .chunks(2)
-            .map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap())
-            .collect::<Vec<u8>>(),
-    );
+    for (dst, src) in bytes.iter_mut().zip(digest.iter()) {
+        *dst = *src;
+    }
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
     format!(

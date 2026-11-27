@@ -202,7 +202,7 @@ pub fn compare_screenshot_contrast(
         });
     }
 
-    ratios.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    ratios.sort_by(f64::total_cmp);
     Some(ContrastMetrics {
         glyph_pixels,
         strongest_delta,

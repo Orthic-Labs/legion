@@ -13,28 +13,12 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{json, Map, Value};
 
-/// Returns the compiled static pattern, compiling each pattern once per process.
-macro_rules! re {
-    ($pattern:expr) => {
-        cached_regex($pattern)
-    };
-}
-
-/// Compiles each static pattern once and hands out the cached regex.
-fn cached_regex(pattern: &'static str) -> &'static regex::Regex {
-    static CACHE: std::sync::Mutex<Vec<(&'static str, &'static regex::Regex)>> =
-        std::sync::Mutex::new(Vec::new());
-    let mut cache = CACHE
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some(&(_, re)) = cache.iter().find(|(p, _)| *p == pattern) {
-        return re;
-    }
-    let re: &'static regex::Regex = Box::leak(Box::new(
-        regex::Regex::new(pattern).expect("static design-parser pattern"),
-    ));
-    cache.push((pattern, re));
-    re
+/// Compiles the literal pattern once per call site and hands out the cached regex.
+macro_rules! cached {
+    ($regex:expr) => {{
+        static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        RE.get_or_init(|| $regex)
+    }};
 }
 
 const CANONICAL_SECTIONS: [&str; 6] = [
@@ -90,7 +74,9 @@ fn nonempty_or_null(text: String) -> Value {
 }
 
 fn strip_bold(text: &str) -> String {
-    re!(r"\*\*(.+?)\*\*").replace_all(text, "${1}").into_owned()
+    cached!(legion_pattern::regex(r"\*\*(.+?)\*\*"))
+        .replace_all(text, "${1}")
+        .into_owned()
 }
 
 /// Removes straight and curly double quotes (JS `/["“”]/g`).
@@ -325,7 +311,11 @@ fn split_sections(md: &str) -> (Option<String>, HashMap<&'static str, Section>) 
             title = Some(line[1..].trim().to_string());
             continue;
         }
-        if let Some(caps) = re!(r"^##\s+(?:[0-9]+\.\s*)?([^:\n]+?)(?::\s*(.+))?$").captures(line) {
+        if let Some(caps) = cached!(legion_pattern::regex(
+            r"^##\s+(?:[0-9]+\.\s*)?([^:\n]+?)(?::\s*(.+))?$"
+        ))
+        .captures(line)
+        {
             let raw_name = normalize_apostrophes(caps[1].trim());
             let subtitle = caps.get(2).map(|m| m.as_str().trim().to_string());
             current = match_canonical_section(&raw_name);
@@ -408,7 +398,7 @@ fn split_subsections(lines: &[String]) -> Vec<Sub> {
         lines: Vec::new(),
     }];
     for raw in lines {
-        if let Some(caps) = re!(r"^###\s+(.+?)\s*$").captures(raw) {
+        if let Some(caps) = cached!(legion_pattern::regex(r"^###\s+(.+?)\s*$")).captures(raw) {
             subs.push(Sub {
                 name: Some(caps[1].trim().to_string()),
                 lines: Vec::new(),
@@ -438,9 +428,9 @@ fn collect_paragraphs(lines: &[String]) -> Vec<String> {
         let trimmed = raw.trim();
         // Blank lines, horizontal rules, headings and bullets all end a paragraph.
         let breaks = trimmed.is_empty()
-            || re!(r"^(?:-{3,}|\*{3,}|_{3,})$").is_match(trimmed)
+            || cached!(legion_pattern::regex(r"^(?:-{3,}|\*{3,}|_{3,})$")).is_match(trimmed)
             || raw.starts_with('#')
-            || re!(r"^[-*]\s").is_match(raw);
+            || cached!(legion_pattern::regex(r"^[-*]\s")).is_match(raw);
         if breaks {
             flush_paragraph(&mut buf, &mut paragraphs);
             continue;
@@ -455,7 +445,7 @@ fn collect_bullets(lines: &[String]) -> Vec<String> {
     let mut bullets = Vec::new();
     let mut current: Option<String> = None;
     for raw in lines {
-        if let Some(caps) = re!(r"^\s*[-*]\s+(.+)$").captures(raw) {
+        if let Some(caps) = cached!(legion_pattern::regex(r"^\s*[-*]\s+(.+)$")).captures(raw) {
             if let Some(previous) = current.take() {
                 bullets.push(previous);
             }
@@ -463,7 +453,7 @@ fn collect_bullets(lines: &[String]) -> Vec<String> {
             continue;
         }
         // An indented continuation line extends the open bullet.
-        if current.is_some() && re!(r"^\s{2,}\S").is_match(raw) {
+        if current.is_some() && cached!(legion_pattern::regex(r"^\s{2,}\S")).is_match(raw) {
             if let Some(open) = current.as_mut() {
                 open.push(' ');
                 open.push_str(raw.trim());
@@ -505,18 +495,19 @@ fn extract_named_rules(lines: &[String]) -> Vec<Rule> {
 
     // Style A (Impeccable): "**The X Rule.** body", possibly spanning lines.
     let joined = lines.join("\n");
-    let starts: Vec<(String, usize, usize)> = re!(r"\*\*(The [^*]+?Rule)\.\*\*")
-        .captures_iter(&joined)
-        .filter_map(|caps| {
-            let whole = caps.get(0)?;
-            Some((caps[1].to_string(), whole.start(), whole.end()))
-        })
-        .collect();
+    let starts: Vec<(String, usize, usize)> =
+        cached!(legion_pattern::regex(r"\*\*(The [^*]+?Rule)\.\*\*"))
+            .captures_iter(&joined)
+            .filter_map(|caps| {
+                let whole = caps.get(0)?;
+                Some((caps[1].to_string(), whole.start(), whole.end()))
+            })
+            .collect();
     for (index, (raw_name, _, end)) in starts.iter().enumerate() {
         let body_end = starts.get(index + 1).map_or(joined.len(), |next| next.1);
         let raw_body = &joined[*end..body_end];
-        let raw_body = re!(r"\n##[^\n]*$").replace(raw_body, "");
-        let raw_body = re!(r"\n###[^\n]*$").replace(&raw_body, "");
+        let raw_body = cached!(legion_pattern::regex(r"\n##[^\n]*$")).replace(raw_body, "");
+        let raw_body = cached!(legion_pattern::regex(r"\n###[^\n]*$")).replace(&raw_body, "");
         let body = raw_body.trim().to_string();
         let name = strip_bold(raw_name).trim().to_string();
         seen.insert(name.to_lowercase());
@@ -528,12 +519,16 @@ fn extract_named_rules(lines: &[String]) -> Vec<Rule> {
 
     // Style B (Stitch): "### The "X" Rule" with the body until the next heading.
     for index in 0..lines.len() {
-        let Some(caps) = re!(r"^###\s+(.+?)\s*$").captures(&lines[index]) else {
+        let Some(caps) =
+            cached!(legion_pattern::regex(r"^###\s+(.+?)\s*$")).captures(&lines[index])
+        else {
             continue;
         };
         let header_name = strip_quote_chars(&strip_bold(&caps[1])).trim().to_string();
-        if !re!(r"(?i)^The(?-u:\b).*(?-u:\b)(?:Rule|Fallback|Principle)(?-u:\b)")
-            .is_match(&header_name)
+        if !cached!(legion_pattern::regex(
+            r"(?i)^The(?-u:\b).*(?-u:\b)(?:Rule|Fallback|Principle)(?-u:\b)"
+        ))
+        .is_match(&header_name)
         {
             continue;
         }
@@ -542,12 +537,12 @@ fn extract_named_rules(lines: &[String]) -> Vec<Rule> {
         }
         let mut body_lines: Vec<&str> = Vec::new();
         for line in &lines[index + 1..] {
-            if re!(r"^##\s|^###\s").is_match(line) {
+            if cached!(legion_pattern::regex(r"^##\s|^###\s")).is_match(line) {
                 break;
             }
             body_lines.push(line.as_str());
         }
-        let collapsed = re!(r"\n+")
+        let collapsed = cached!(legion_pattern::regex(r"\n+"))
             .replace_all(&body_lines.join("\n"), " ")
             .into_owned();
         let body = strip_bold(&collapsed).trim().to_string();
@@ -562,12 +557,20 @@ fn extract_named_rules(lines: &[String]) -> Vec<Rule> {
 
     // Style C (Stitch bullet form): "*   **The Layering Principle:** body".
     for bullet in collect_bullets(lines) {
-        let Some(caps) = re!(r"^\*\*([^*]+?)\*\*\s*(.+)$").captures(&bullet) else {
+        let Some(caps) =
+            cached!(legion_pattern::regex(r"^\*\*([^*]+?)\*\*\s*(.+)$")).captures(&bullet)
+        else {
             continue;
         };
-        let without_tail = re!(r"[.:]\s*$").replace(&caps[1], "").into_owned();
+        let without_tail = cached!(legion_pattern::regex(r"[.:]\s*$"))
+            .replace(&caps[1], "")
+            .into_owned();
         let name_raw = strip_quote_chars(&without_tail).trim().to_string();
-        if !re!(r"(?i)^The(?-u:\b).+(?-u:\b)(?:Rule|Fallback|Principle)$").is_match(&name_raw) {
+        if !cached!(legion_pattern::regex(
+            r"(?i)^The(?-u:\b).+(?-u:\b)(?:Rule|Fallback|Principle)$"
+        ))
+        .is_match(&name_raw)
+        {
             continue;
         }
         if seen.contains(&name_raw.to_lowercase()) {
@@ -589,16 +592,21 @@ fn extract_overview(section: Option<&Section>) -> Value {
         return Value::Null;
     };
     let text = join_lines(&section.lines);
-    let north_star = re!(r#"\*\*Creative North Star:\s*"([^"]+)"\*\*"#)
-        .captures(&text)
-        .map(|caps| caps[1].to_string());
+    let north_star = cached!(legion_pattern::regex(
+        r#"\*\*Creative North Star:\s*"([^"]+)"\*\*"#
+    ))
+    .captures(&text)
+    .map(|caps| caps[1].to_string());
 
     let mut key_characteristics: Vec<String> = Vec::new();
-    if let Some(caps) =
-        re!(r"\*\*Key Characteristics:\*\*\s*\n([\s\S]+?)(?:\n##|\n###|$)").captures(&text)
+    if let Some(caps) = cached!(legion_pattern::regex(
+        r"\*\*Key Characteristics:\*\*\s*\n([\s\S]+?)(?:\n##|\n###|$)"
+    ))
+    .captures(&text)
     {
         for line in caps[1].split('\n') {
-            if let Some(bullet) = re!(r"^\s*[-*]\s+(.+)$").captures(line) {
+            if let Some(bullet) = cached!(legion_pattern::regex(r"^\s*[-*]\s+(.+)$")).captures(line)
+            {
                 key_characteristics.push(strip_bold(bullet[1].trim()));
             }
         }
@@ -655,7 +663,10 @@ fn group_value(group: &Group) -> Value {
 fn is_role_color(color: &Color) -> bool {
     color.name.as_deref().is_some_and(|name| {
         !name.is_empty()
-            && re!(r"(?i)^(?:primary|secondary|tertiary|neutral|accent)(?-u:\b)").is_match(name)
+            && cached!(legion_pattern::regex(
+                r"(?i)^(?:primary|secondary|tertiary|neutral|accent)(?-u:\b)"
+            ))
+            .is_match(name)
     })
 }
 
@@ -673,7 +684,9 @@ fn extract_colors(section: Option<&Section>) -> Value {
         let Some(name) = named(sub) else {
             continue;
         };
-        if re!(r"(?i)Named Rules?").is_match(name) || re!(r"(?i)^The\s").is_match(name) {
+        if cached!(legion_pattern::regex(r"(?i)Named Rules?")).is_match(name)
+            || cached!(legion_pattern::regex(r"(?i)^The\s")).is_match(name)
+        {
             continue;
         }
         let parsed: Vec<Color> = collect_bullets(&sub.lines)
@@ -739,7 +752,7 @@ fn parse_color_bullet(bullet: &str) -> Option<Color> {
     let text = bullet.trim();
 
     // Case 1 (Impeccable): **Name** (value, maybe nested parens): description
-    if let Some(bold) = re!(r"^\*\*(.+?)\*\*\s*(.*)$").captures(text) {
+    if let Some(bold) = cached!(legion_pattern::regex(r"^\*\*(.+?)\*\*\s*(.*)$")).captures(text) {
         let rest = &bold[2];
         if rest.starts_with('(') {
             if let Some(value) = extract_paren_group(rest) {
@@ -752,7 +765,11 @@ fn parse_color_bullet(bullet: &str) -> Option<Color> {
     }
 
     // Case 2 (Stitch): **Name (values):** description
-    if let Some(stitch) = re!(r"^\*\*([^*]+?)\s*\(([^)]+)\):\*\*\s*(.*)$").captures(text) {
+    if let Some(stitch) = cached!(legion_pattern::regex(
+        r"^\*\*([^*]+?)\s*\(([^)]+)\):\*\*\s*(.*)$"
+    ))
+    .captures(text)
+    {
         return Some(build_color(Some(stitch[1].trim()), &stitch[2], &stitch[3]));
     }
 
@@ -808,12 +825,12 @@ fn build_color(name: Option<&str>, raw_value: &str, description: &str) -> Color 
 
 /// Hex values first, then oklch values, each in text order (JS `collectColorValues`).
 fn collect_color_values(text: &str) -> Vec<String> {
-    let mut out: Vec<String> = re!(r"#[0-9a-fA-F]{3,8}(?-u:\b)")
+    let mut out: Vec<String> = cached!(legion_pattern::regex(r"#[0-9a-fA-F]{3,8}(?-u:\b)"))
         .find_iter(text)
         .map(|m| m.as_str().to_string())
         .collect();
     out.extend(
-        re!(r"(?i)oklch\([^)]+\)")
+        cached!(legion_pattern::regex(r"(?i)oklch\([^)]+\)"))
             .find_iter(text)
             .map(|m| m.as_str().to_string()),
     );
@@ -838,7 +855,7 @@ fn detect_format(value: &str) -> &'static str {
 
 /// Maps a raw font role onto the canonical roles the panel uses.
 fn normalize_font_role(raw: &str) -> Option<&'static str> {
-    let tokens: Vec<&str> = re!(r"[-/&\s]+")
+    let tokens: Vec<&str> = cached!(legion_pattern::regex(r"[-/&\s]+"))
         .split(raw)
         .filter(|token| !token.is_empty())
         .collect();
@@ -862,12 +879,15 @@ fn extract_typography(section: Option<&Section>) -> Value {
 
     let mut fonts: Map<String, Value> = Map::new();
     // Pattern A: **Display Font:** Family (with fallback)
-    for caps in
-        re!(r"(?m)\*\*([A-Za-z0-9_\s/]+?)Font:\*\*\s*([^\n(]+?)(?:\s*\(with\s+([^)]+)\))?\s*$")
-            .captures_iter(&text)
+    for caps in cached!(legion_pattern::regex(
+        r"(?m)\*\*([A-Za-z0-9_\s/]+?)Font:\*\*\s*([^\n(]+?)(?:\s*\(with\s+([^)]+)\))?\s*$"
+    ))
+    .captures_iter(&text)
     {
         let lowered = caps[1].trim().to_lowercase();
-        let raw_role = re!(r"\s+").replace_all(&lowered, "-").into_owned();
+        let raw_role = cached!(legion_pattern::regex(r"\s+"))
+            .replace_all(&lowered, "-")
+            .into_owned();
         let role = normalize_font_role(&raw_role).unwrap_or("display");
         let fallback = caps.get(3).map(|m| m.as_str().trim().to_string());
         fonts.insert(
@@ -878,11 +898,18 @@ fn extract_typography(section: Option<&Section>) -> Value {
 
     // Pattern B (Stitch): *   **Display & Headlines (Noto Serif):** description
     if fonts.is_empty() {
-        for caps in re!(r"\*\*([A-Za-z0-9_\s&/]+?)\s*\(([^)]+)\):\*\*\s*(.+)").captures_iter(&text)
+        for caps in cached!(legion_pattern::regex(
+            r"\*\*([A-Za-z0-9_\s&/]+?)\s*\(([^)]+)\):\*\*\s*(.+)"
+        ))
+        .captures_iter(&text)
         {
             let lowered = caps[1].trim().to_lowercase();
-            let dashed = re!(r"\s*&\s*").replace_all(&lowered, "-").into_owned();
-            let raw_role = re!(r"\s+").replace_all(&dashed, "-").into_owned();
+            let dashed = cached!(legion_pattern::regex(r"\s*&\s*"))
+                .replace_all(&lowered, "-")
+                .into_owned();
+            let raw_role = cached!(legion_pattern::regex(r"\s+"))
+                .replace_all(&dashed, "-")
+                .into_owned();
             let role =
                 normalize_font_role(&raw_role).map_or_else(|| raw_role.clone(), str::to_string);
             fonts.insert(
@@ -900,8 +927,8 @@ fn extract_typography(section: Option<&Section>) -> Value {
     let mut character = match_character_block(&text);
     if character.as_deref().is_none_or(str::is_empty) {
         let first = collect_paragraphs(&section.lines).into_iter().find(|p| {
-            !re!(r"(?i)^\*\*[A-Za-z0-9_\s/&]+Font").is_match(p)
-                && !re!(r"^\*\*[A-Za-z0-9_\s/&]+\([^)]+\)").is_match(p)
+            !cached!(legion_pattern::regex(r"(?i)^\*\*[A-Za-z0-9_\s/&]+Font")).is_match(p)
+                && !cached!(legion_pattern::regex(r"^\*\*[A-Za-z0-9_\s/&]+\([^)]+\)")).is_match(p)
         });
         if first.is_some() {
             character = first;
@@ -912,7 +939,10 @@ fn extract_typography(section: Option<&Section>) -> Value {
     let subs = split_subsections(&section.lines);
     let hierarchy: Vec<Value> = subs
         .iter()
-        .find(|sub| named(sub).is_some_and(|name| re!(r"(?i)hierarch").is_match(name)))
+        .find(|sub| {
+            named(sub)
+                .is_some_and(|name| cached!(legion_pattern::regex(r"(?i)hierarch")).is_match(name))
+        })
         .map(|sub| {
             collect_bullets(&sub.lines)
                 .iter()
@@ -971,7 +1001,10 @@ fn character_block_from(text: &str, start: usize) -> Option<String> {
 }
 
 fn parse_type_bullet(bullet: &str) -> Option<Value> {
-    let caps = re!(r"^\*\*(.+?)\*\*\s*\(([^)]+)\):\s*(.*)$").captures(bullet)?;
+    let caps = cached!(legion_pattern::regex(
+        r"^\*\*(.+?)\*\*\s*\(([^)]+)\):\s*(.*)$"
+    ))
+    .captures(bullet)?;
     let name = caps[1].trim().to_string();
     let specs: Vec<String> = caps[2]
         .split(',')
@@ -1039,11 +1072,15 @@ fn extract_elevation(section: Option<&Section>) -> Value {
 
 fn extract_inline_shadows(text: &str) -> Vec<Shadow> {
     let mut out = Vec::new();
-    for caps in re!(r"(?i)box-shadow\s*:\s*([^`;\n]+)").captures_iter(text) {
+    for caps in
+        cached!(legion_pattern::regex(r"(?i)box-shadow\s*:\s*([^`;\n]+)")).captures_iter(text)
+    {
         let Some(whole) = caps.get(0) else {
             continue;
         };
-        let trimmed = re!(r"[`.)]+$").replace(&caps[1], "").into_owned();
+        let trimmed = cached!(legion_pattern::regex(r"[`.)]+$"))
+            .replace(&caps[1], "")
+            .into_owned();
         let value = trimmed.trim().to_string();
         if value.is_empty() {
             continue;
@@ -1060,12 +1097,16 @@ fn extract_inline_shadows(text: &str) -> Vec<Shadow> {
 
 /// The noun phrase immediately before "shadow", e.g. "extra-diffused shadow".
 fn shadow_name_before(before: &str) -> Option<String> {
-    let caps = re!(r"(?i)(?-u:\b)([A-Za-z][A-Za-z\- ]{2,40})\s+shadow(?-u:\b)[^A-Za-z0-9]*$")
-        .captures(before)?;
-    let without_verb = re!(r"(?i)^(?:use|using|apply|applying|is|are|looks? like)\s+")
-        .replace(&caps[1], "")
-        .into_owned();
-    let stripped = re!(r"(?i)^(?:a|an|the)\s+")
+    let caps = cached!(legion_pattern::regex(
+        r"(?i)(?-u:\b)([A-Za-z][A-Za-z\- ]{2,40})\s+shadow(?-u:\b)[^A-Za-z0-9]*$"
+    ))
+    .captures(before)?;
+    let without_verb = cached!(legion_pattern::regex(
+        r"(?i)^(?:use|using|apply|applying|is|are|looks? like)\s+"
+    ))
+    .replace(&caps[1], "")
+    .into_owned();
+    let stripped = cached!(legion_pattern::regex(r"(?i)^(?:a|an|the)\s+"))
         .replace(&without_verb, "")
         .trim()
         .to_string();
@@ -1082,16 +1123,20 @@ fn shadow_name_before(before: &str) -> Option<String> {
 
 fn parse_shadow_bullet(bullet: &str) -> Option<Shadow> {
     // - **Name** (`box-shadow: value`): purpose   or   - **Name** (`value`): purpose
-    let caps = re!(r"^\*\*(.+?)\*\*\s*\(`?([^`]+?)`?\):\s*(.*)$").captures(bullet)?;
-    let raw_value = re!(r"(?i)^box-shadow:\s*")
+    let caps = cached!(legion_pattern::regex(
+        r"^\*\*(.+?)\*\*\s*\(`?([^`]+?)`?\):\s*(.*)$"
+    ))
+    .captures(bullet)?;
+    let raw_value = cached!(legion_pattern::regex(r"(?i)^box-shadow:\s*"))
         .replace(&caps[2], "")
         .trim()
         .to_string();
     // Only accept values that look like a shadow, which filters out "**Rule Name:**" bullets.
-    let looks_like_shadow =
-        re!(r"(?i)box-shadow|rgba?\(|(?-u:\b)px(?-u:\b)|(?-u:\b)rem(?-u:\b)|^-?[0-9]+\s")
-            .is_match(&raw_value)
-            && re!(r"[0-9]").is_match(&raw_value);
+    let looks_like_shadow = cached!(legion_pattern::regex(
+        r"(?i)box-shadow|rgba?\(|(?-u:\b)px(?-u:\b)|(?-u:\b)rem(?-u:\b)|^-?[0-9]+\s"
+    ))
+    .is_match(&raw_value)
+        && cached!(legion_pattern::regex(r"[0-9]")).is_match(&raw_value);
     if !looks_like_shadow {
         return None;
     }
@@ -1127,7 +1172,9 @@ fn extract_components(section: Option<&Section>) -> Value {
         let mut properties: Map<String, Value> = Map::new();
         for bullet in &bullets {
             // - **Key:** value
-            let Some(caps) = re!(r"^\*\*(.+?):?\*\*:?\s*(.+)$").captures(bullet) else {
+            let Some(caps) =
+                cached!(legion_pattern::regex(r"^\*\*(.+?):?\*\*:?\s*(.+)$")).captures(bullet)
+            else {
                 continue;
             };
             let key = strip_bold(&caps[1]).trim().to_string();
@@ -1137,7 +1184,7 @@ fn extract_components(section: Option<&Section>) -> Value {
                 .next()
                 .unwrap_or("");
             // Known state words are variants; everything else is a property.
-            if re!(r"(?i)^(?:primary|secondary|tertiary|ghost|hover|focus|active|disabled|default|error|selected|unselected|state)$")
+            if cached!(legion_pattern::regex(r"(?i)^(?:primary|secondary|tertiary|ghost|hover|focus|active|disabled|default|error|selected|unselected|state)$"))
                 .is_match(first_word)
             {
                 variants.push(json!({"name": key, "description": value}));
@@ -1180,9 +1227,11 @@ fn extract_dos_donts(section: Option<&Section>) -> Value {
             .map(|bullet| strip_bold(bullet).trim().to_string())
             .collect();
         // The JS pattern `^do'?t?:?$` also matches "dot" and "do:"; keep that behaviour.
-        if re!(r"(?i)^do'?t?:?$").is_match(&sub_name) || re!(r"(?i)^do:?$").is_match(&sub_name) {
+        if cached!(legion_pattern::regex(r"(?i)^do'?t?:?$")).is_match(&sub_name)
+            || cached!(legion_pattern::regex(r"(?i)^do:?$")).is_match(&sub_name)
+        {
             dos.extend(bullets);
-        } else if re!(r"(?i)^don'?t:?$").is_match(&sub_name) {
+        } else if cached!(legion_pattern::regex(r"(?i)^don'?t:?$")).is_match(&sub_name) {
             donts.extend(bullets);
         }
     }
@@ -1190,11 +1239,11 @@ fn extract_dos_donts(section: Option<&Section>) -> Value {
     // Backup: loose bullets outside an H3 wrapper, classified by their prefix.
     for bullet in collect_bullets(&section.lines) {
         let stripped = normalize_apostrophes(strip_bold(&bullet).trim());
-        if re!(r"(?i)^don'?t(?-u:\b)").is_match(&stripped) {
+        if cached!(legion_pattern::regex(r"(?i)^don'?t(?-u:\b)")).is_match(&stripped) {
             if !donts.iter().any(|d| normalize_apostrophes(d) == stripped) {
                 donts.push(stripped);
             }
-        } else if re!(r"(?i)^do(?-u:\b)").is_match(&stripped)
+        } else if cached!(legion_pattern::regex(r"(?i)^do(?-u:\b)")).is_match(&stripped)
             && !dos.iter().any(|d| normalize_apostrophes(d) == stripped)
         {
             dos.push(stripped);

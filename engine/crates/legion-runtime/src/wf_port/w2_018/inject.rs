@@ -261,7 +261,7 @@ pub fn validate_config(cfg: &InjectConfig) -> Result<(), ConfigError> {
 }
 
 /// Mirrors `globToRegex(pattern)`.
-pub fn glob_to_regex(pattern: &str) -> Regex {
+pub fn glob_to_regex(pattern: &str) -> Result<Regex, regex::Error> {
     let mut re = String::new();
     let chars: Vec<char> = pattern.chars().collect();
     let mut i = 0;
@@ -292,7 +292,7 @@ pub fn glob_to_regex(pattern: &str) -> Regex {
             i += 1;
         }
     }
-    Regex::new(&format!("^{re}$")).expect("glob_to_regex produces a valid pattern")
+    Regex::new(&format!("^{re}$"))
 }
 
 fn is_glob(s: &str) -> bool {
@@ -309,8 +309,15 @@ pub fn resolve_files(root_dir: &Path, config: &InjectConfig) -> Vec<String> {
         .copied()
         .chain(config.exclude.iter().map(String::as_str))
         .collect();
-    let exclude_regexes: Vec<Regex> = all_excludes.iter().map(|p| glob_to_regex(p)).collect();
-    let is_excluded = |rel: &str| exclude_regexes.iter().any(|re| re.is_match(rel));
+    // An exclude glob that cannot be compiled cannot be honoured, so it
+    // excludes every globbed file rather than being ignored.
+    let exclude_regexes: Vec<Option<Regex>> =
+        all_excludes.iter().map(|p| glob_to_regex(p).ok()).collect();
+    let is_excluded = |rel: &str| {
+        exclude_regexes
+            .iter()
+            .any(|re| re.as_ref().is_none_or(|re| re.is_match(rel)))
+    };
 
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
@@ -347,7 +354,7 @@ pub fn resolve_files(root_dir: &Path, config: &InjectConfig) -> Vec<String> {
 /// edge case `fs.globSync` supports, but matches the common `**/*.ext` and
 /// `dir/*.ext` shapes used by live-inject configs.
 fn glob_files(root_dir: &Path, pattern: &str) -> std::io::Result<Vec<PathBuf>> {
-    let re = glob_to_regex(pattern);
+    let re = glob_to_regex(pattern).map_err(std::io::Error::other)?;
     let mut out = Vec::new();
     walk(root_dir, root_dir, &re, &mut out)?;
     Ok(out)
@@ -509,7 +516,7 @@ pub fn remove_tag(content: &str) -> String {
 
 fn replace_first_removal(pat: &Regex, content: &str) -> Option<String> {
     let caps = pat.captures(content)?;
-    let whole = caps.get(0).unwrap();
+    let whole = caps.get(0)?;
     let leading_indent = caps.get(1).map(|m| m.as_str()).unwrap_or("");
     let trailing = caps.get(2).map(|m| m.as_str()).unwrap_or("");
     let replacement =
@@ -548,8 +555,10 @@ fn find_csp_meta_tags(content: &str) -> Vec<CspTag> {
     );
     let mut out = Vec::new();
     for m in tag_re.captures_iter(content) {
-        let whole = m.get(0).unwrap();
-        let attrs = m.get(1).unwrap().as_str();
+        let (Some(whole), Some(attrs)) = (m.get(0), m.get(1)) else {
+            continue;
+        };
+        let attrs = attrs.as_str();
         if !http_equiv_re.is_match(attrs) {
             continue;
         }
@@ -592,9 +601,17 @@ fn get_attr(attrs: &str, name: &str) -> Option<Attr> {
 }
 
 fn append_origin_to_directive(csp: &str, directive: &str, origin: &str) -> String {
-    let re = Regex::new(&format!(r"(?i)(^|;)(\s*)({directive})\s+([^;]*)")).unwrap();
+    // A directive that cannot be matched leaves the policy unchanged.
+    let Ok(re) = Regex::new(&format!(r"(?i)(^|;)(\s*)({directive})\s+([^;]*)")) else {
+        return csp.to_string();
+    };
     if let Some(m) = re.captures(csp) {
-        let tokens_raw = m.get(4).unwrap().as_str().trim();
+        let (Some(whole), Some(lead), Some(space), Some(name), Some(tokens_group)) =
+            (m.get(0), m.get(1), m.get(2), m.get(3), m.get(4))
+        else {
+            return csp.to_string();
+        };
+        let tokens_raw = tokens_group.as_str().trim();
         let mut tokens: Vec<&str> = tokens_raw.split_whitespace().collect();
         if tokens.contains(&origin) {
             return csp.to_string();
@@ -602,12 +619,11 @@ fn append_origin_to_directive(csp: &str, directive: &str, origin: &str) -> Strin
         tokens.push(origin);
         let replacement = format!(
             "{}{}{} {}",
-            m.get(1).unwrap().as_str(),
-            m.get(2).unwrap().as_str(),
-            m.get(3).unwrap().as_str(),
+            lead.as_str(),
+            space.as_str(),
+            name.as_str(),
             tokens.join(" ")
         );
-        let whole = m.get(0).unwrap();
         return format!(
             "{}{}{}",
             &csp[..whole.start()],
@@ -691,7 +707,9 @@ pub fn revert_csp_meta(content: &str) -> String {
         };
         let new_content_attr = format!("content={q}{original_value}{q}", q = content_attr.quote);
         let mut new_attrs = tag.attrs.replacen(&content_attr.full, &new_content_attr, 1);
-        let marker_re = Regex::new(&format!(r"\s*{}", regex::escape(&orig_attr.full))).unwrap();
+        let Ok(marker_re) = Regex::new(&format!(r"\s*{}", regex::escape(&orig_attr.full))) else {
+            continue;
+        };
         new_attrs = marker_re.replace(&new_attrs, "").to_string();
         let new_tag = tag.full.replacen(tag.attrs.as_str(), &new_attrs, 1);
         result = format!("{}{}{}", &result[..tag.start], new_tag, &result[tag.end..]);
@@ -809,7 +827,12 @@ fn resolve_git_info_exclude_path(cwd: &Path) -> std::io::Result<Option<PathBuf>>
     let caps = re.captures(&body).ok_or_else(|| {
         std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid .git gitdir file")
     })?;
-    let raw = caps.get(1).expect("capture group exists").as_str();
+    let raw = caps
+        .get(1)
+        .ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid .git gitdir file")
+        })?
+        .as_str();
     let git_dir = if Path::new(raw).is_absolute() {
         PathBuf::from(raw)
     } else {
@@ -866,7 +889,7 @@ pub fn ensure_live_gitignores(cwd: &Path) -> std::io::Result<GitIgnoreResult> {
         escape_regexp(IGNORE_MARKER_OPEN),
         escape_regexp(IGNORE_MARKER_CLOSE)
     ))
-    .unwrap();
+    .map_err(std::io::Error::other)?;
 
     let updated = if marker_re.is_match(&existing) {
         marker_re.replace(&existing, block.as_str()).to_string()

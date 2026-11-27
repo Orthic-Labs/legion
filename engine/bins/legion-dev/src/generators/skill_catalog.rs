@@ -212,7 +212,12 @@ pub fn build_skill_catalog(root: &Path) -> Result<(Value, Value), String> {
         let text = fs::read_to_string(&source).map_err(|e| e.to_string())?;
         let fm = parse_skill_frontmatter(&text, &format!("skills/{id}/SKILL.md"))?;
         let mut record = canonical_record(id, &fm, &registry, &skills_dir)?;
-        record.as_object_mut().unwrap().insert(
+        let Some(object) = record.as_object_mut() else {
+            return Err(format!(
+                "skills/{id}/SKILL.md: canonical record is not an object"
+            ));
+        };
+        object.insert(
             "manifest".into(),
             Value::from(format!("skills/manifests/{id}.json")),
         );
@@ -251,10 +256,10 @@ pub fn build_skill_catalog(root: &Path) -> Result<(Value, Value), String> {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let domain = bundle.get("domain").and_then(Value::as_str);
-        if kind != "capability" || domain.is_none() {
+        let Some(domain) = domain.filter(|_| kind == "capability") else {
             continue;
-        }
-        groups.entry(domain.unwrap().to_string()).or_default().push(
+        };
+        groups.entry(domain.to_string()).or_default().push(
             bundle
                 .get("id")
                 .and_then(Value::as_str)
@@ -296,8 +301,8 @@ pub fn build_skill_catalog(root: &Path) -> Result<(Value, Value), String> {
     Ok((Value::Object(index), Value::Object(domains)))
 }
 
-fn render(value: &Value) -> String {
-    format!("{}\n", serde_json::to_string_pretty(value).unwrap())
+fn render(value: &Value) -> Result<String, serde_json::Error> {
+    Ok(format!("{}\n", serde_json::to_string_pretty(value)?))
 }
 
 pub fn run(root: &Path, check: bool) -> bool {
@@ -308,8 +313,13 @@ pub fn run(root: &Path, check: bool) -> bool {
             return false;
         }
     };
-    let index_text = render(&index);
-    let domains_text = render(&domains);
+    let (index_text, domains_text) = match (render(&index), render(&domains)) {
+        (Ok(index_text), Ok(domains_text)) => (index_text, domains_text),
+        (Err(e), _) | (_, Err(e)) => {
+            eprintln!("generate-skill-catalog: {e}");
+            return false;
+        }
+    };
     let bundles_len = index["bundles"].as_array().map(|a| a.len()).unwrap_or(0);
     let groups_len = domains["domains"].as_array().map(|a| a.len()).unwrap_or(0);
 

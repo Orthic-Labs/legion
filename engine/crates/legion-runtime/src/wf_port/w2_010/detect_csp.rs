@@ -74,33 +74,29 @@ struct Hits {
 }
 
 pub fn detect_csp(cwd: &Path) -> CspDetection {
-    let monorepo_helper_signals: Vec<Regex> = [
-        r"\bbuildCSPConfig\b",
-        r"\bbuildSecurityHeaders\b",
-        r"\badditionalScriptSrc\b",
-        r"\badditionalConnectSrc\b",
-        r"\bcreateBaseNextConfig\b",
-    ]
-    .iter()
-    .map(|p| Regex::new(p).unwrap())
-    .collect();
-    let sveltekit_csp_signals: Vec<Regex> = [r"\bkit\s*:", r"\bcsp\s*:", r"\bdirectives\s*:"]
-        .iter()
-        .map(|p| Regex::new(p).unwrap())
-        .collect();
-    let nuxt_security_signals: Vec<Regex> =
-        [r#"['"]nuxt-security['"]"#, r"\bcontentSecurityPolicy\b"]
-            .iter()
-            .map(|p| Regex::new(p).unwrap())
-            .collect();
-    let inline_header_signals: Vec<Regex> = [
-        r#"(?i)["']Content-Security-Policy["']"#,
-        r"\bscript-src\b",
-        r"\bconnect-src\b",
-    ]
-    .iter()
-    .map(|p| Regex::new(p).unwrap())
-    .collect();
+    let monorepo_helper_signals: Vec<Regex> = vec![
+        legion_pattern::regex(r"\bbuildCSPConfig\b"),
+        legion_pattern::regex(r"\bbuildSecurityHeaders\b"),
+        legion_pattern::regex(r"\badditionalScriptSrc\b"),
+        legion_pattern::regex(r"\badditionalConnectSrc\b"),
+        legion_pattern::regex(r"\bcreateBaseNextConfig\b"),
+    ];
+    let sveltekit_csp_signals: Vec<Regex> = vec![
+        legion_pattern::regex(r"\bkit\s*:"),
+        legion_pattern::regex(r"\bcsp\s*:"),
+        legion_pattern::regex(r"\bdirectives\s*:"),
+    ];
+    let nuxt_security_signals: Vec<Regex> = vec![
+        legion_pattern::regex(r#"['"]nuxt-security['"]"#),
+        legion_pattern::regex(r"\bcontentSecurityPolicy\b"),
+    ];
+    let inline_header_signals: Vec<Regex> = vec![
+        legion_pattern::regex(r#"(?i)["']Content-Security-Policy["']"#),
+        legion_pattern::regex(r"\bscript-src\b"),
+        legion_pattern::regex(r"\bconnect-src\b"),
+    ];
+    let svelte_config_re = legion_pattern::regex(r"(^|/)svelte\.config\.");
+    let nuxt_config_re = legion_pattern::regex(r"(^|/)nuxt\.config\.");
     let monorepo_path_re =
         legion_pattern::regex(r"packages/[^/]+/src/.*(config|next-config|security)");
     let config_ext_re = legion_pattern::regex(r"(^|/)(next|nuxt|vite|astro|svelte)\.config\.");
@@ -127,12 +123,6 @@ pub fn detect_csp(cwd: &Path) -> CspDetection {
             .file_name()
             .map(|n| n.to_string_lossy().to_lowercase())
             .unwrap_or_default();
-        let is_config = |name: &str| {
-            Regex::new(&format!(r"(^|/){}\.config\.", regex::escape(name)))
-                .unwrap()
-                .is_match(rel_path)
-        };
-
         // === append-arrays candidates ===
         if scan_exts().contains(&ext.as_str())
             && monorepo_path_re.is_match(rel_path)
@@ -143,7 +133,7 @@ pub fn detect_csp(cwd: &Path) -> CspDetection {
         }
 
         if scan_exts().contains(&ext.as_str())
-            && is_config("svelte")
+            && svelte_config_re.is_match(rel_path)
             && sveltekit_csp_signals.iter().all(|re| re.is_match(body))
         {
             hits.append_arrays.push(rel_path.to_string());
@@ -151,7 +141,7 @@ pub fn detect_csp(cwd: &Path) -> CspDetection {
         }
 
         if scan_exts().contains(&ext.as_str())
-            && is_config("nuxt")
+            && nuxt_config_re.is_match(rel_path)
             && nuxt_security_signals.iter().all(|re| re.is_match(body))
         {
             hits.append_arrays.push(rel_path.to_string());

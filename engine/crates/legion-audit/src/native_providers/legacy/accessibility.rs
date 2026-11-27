@@ -126,13 +126,14 @@ fn push(
     severity: &str,
     file: &str,
     line: usize,
-) {
-    let item = finding(rule, severity, file, line);
+) -> Result<(), crate::error::AuditError> {
+    let item = finding(rule, severity, file, line)?;
     if let std::collections::btree_map::Entry::Vacant(entry) = locations.entry(item.id.to_string())
     {
         entry.insert((file.to_owned(), line));
         finding_list.push(item);
     }
+    Ok(())
 }
 
 fn scan_file(
@@ -140,7 +141,7 @@ fn scan_file(
     text: &str,
     findings: &mut Vec<FindingRef>,
     locations: &mut BTreeMap<String, (String, usize)>,
-) {
+) -> Result<(), crate::error::AuditError> {
     for (start, end) in tag_ranges(text, "img") {
         if !has_attr(&text[start..end], &["alt"]) {
             push(
@@ -150,7 +151,7 @@ fn scan_file(
                 "error",
                 file,
                 line_at(text, start),
-            );
+            )?;
         }
     }
     for offset in positive_tabindex_offsets(text) {
@@ -161,7 +162,7 @@ fn scan_file(
             "error",
             file,
             line_at(text, offset),
-        );
+        )?;
     }
     for (start, end) in tag_ranges(text, "button") {
         let open = &text[start..end];
@@ -185,7 +186,7 @@ fn scan_file(
                 "error",
                 file,
                 line_at(text, start),
-            );
+            )?;
         }
     }
     for tag in ["div", "span"] {
@@ -211,7 +212,7 @@ fn scan_file(
                     "warning",
                     file,
                     line_at(text, start),
-                );
+                )?;
             }
         }
     }
@@ -234,7 +235,7 @@ fn scan_file(
                 "warning",
                 file,
                 line_at(text, offset),
-            );
+            )?;
         }
     }
     for needle in ["autofocus", "autoFocus"] {
@@ -246,7 +247,7 @@ fn scan_file(
                 "warning",
                 file,
                 line_at(text, offset),
-            );
+            )?;
         }
     }
     let global_focus_restore = text.to_ascii_lowercase().contains(":focus")
@@ -277,7 +278,7 @@ fn scan_file(
                     "error",
                     file,
                     line_at(text, offset),
-                );
+                )?;
             }
         }
     }
@@ -296,8 +297,9 @@ fn scan_file(
             "warning",
             file,
             1,
-        );
+        )?;
     }
+    Ok(())
 }
 
 /// Run scanner over explicit frozen denominator paths.
@@ -314,7 +316,7 @@ pub fn run_accessibility_suite(
             continue;
         }
         scanned.push(entry.path.clone());
-        scan_file(&entry.path, text, &mut findings, &mut locations);
+        scan_file(&entry.path, text, &mut findings, &mut locations)?;
     }
     if selected.entries.is_empty() {
         gaps.push("accessibility-denominator-zero".into());
@@ -334,7 +336,7 @@ pub fn execute(
     let mut locations = BTreeMap::new();
     for (entry, text) in &files {
         if is_source(&entry.path) && !is_non_dom(&entry.path, text) {
-            scan_file(&entry.path, text, &mut findings, &mut locations);
+            scan_file(&entry.path, text, &mut findings, &mut locations)?;
         }
     }
     if selected.entries.is_empty() {

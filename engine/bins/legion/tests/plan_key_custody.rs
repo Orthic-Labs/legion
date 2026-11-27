@@ -1,5 +1,6 @@
 //! Plan-signing key custody: the per-run HMAC key lives in host state, never
 //! in the run directory; a run whose key is gone is `unverifiable-signature`.
+#![cfg(test)]
 
 use serde_json::Value;
 use std::{

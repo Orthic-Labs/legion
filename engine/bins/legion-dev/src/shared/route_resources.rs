@@ -79,7 +79,9 @@ pub fn scoped_requirement_details(
         None => return Ok(vec![]),
     };
     let mut scoped: Vec<Value> = vec![];
-    let doc_obj = document.as_object().unwrap();
+    let Some(doc_obj) = document.as_object() else {
+        return Ok(vec![]);
+    };
     for (section, table) in doc_obj {
         let table_obj = match table.as_object() {
             Some(o) => o,
@@ -94,10 +96,11 @@ pub fn scoped_requirement_details(
             for entry in entries_arr {
                 let class = entry.get("class").and_then(Value::as_str);
                 let capability_id = entry.get("capability").and_then(Value::as_str);
-                if class != Some("HOST_CAPABILITY") || capability_id.is_none() {
+                let Some(capability_id) =
+                    capability_id.filter(|_| class == Some("HOST_CAPABILITY"))
+                else {
                     continue;
-                }
-                let capability_id = capability_id.unwrap();
+                };
                 let capability = registry
                     .get("capabilities")
                     .and_then(|c| c.get(capability_id));

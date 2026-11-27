@@ -453,13 +453,16 @@ pub fn run(args: &[String]) -> i32 {
         &output_dir,
         SystemTime::now(),
     ) {
-        Ok(result) => {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result.to_json()).unwrap()
-            );
-            0
-        }
+        Ok(result) => match serde_json::to_string_pretty(&result.to_json()) {
+            Ok(text) => {
+                println!("{text}");
+                0
+            }
+            Err(error) => {
+                eprintln!("could not serialize the edit result: {error}");
+                1
+            }
+        },
         Err(err) => {
             println!("{}", err.to_json());
             1

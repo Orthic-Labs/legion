@@ -1227,18 +1227,15 @@ async fn capture_surface(ctx: &Ctx<'_>, index: usize, label: &str, url: &str) ->
         .map(|(_, text)| parse_accessibility_result(text))
         .unwrap_or_else(|| json!({"status": "error", "reason": "axe-result-not-reported"}));
     let a11y_status = outcome.accessibility.get("status").and_then(Value::as_str);
-    if matches!(a11y_status, Some("unavailable" | "error")) {
+    if let Some(a11y_status @ ("unavailable" | "error")) = a11y_status {
         let reason = outcome
             .accessibility
             .get("reason")
             .and_then(Value::as_str)
             .unwrap_or("unknown");
-        outcome.gaps.push(format!(
-            "runtime-a11y-{}:{}:{}",
-            a11y_status.unwrap(),
-            label,
-            reason
-        ));
+        outcome
+            .gaps
+            .push(format!("runtime-a11y-{}:{}:{}", a11y_status, label, reason));
     }
 
     let expected_shot = shot_path.to_string_lossy().into_owned();
@@ -1357,7 +1354,16 @@ fn unavailable_result(
     reason: &str,
 ) -> Result<ProviderResult, AuditError> {
     let gap = availability::unavailable_gap(reason);
-    let args = command_parts(spec(&provider.id).expect("validated above").command).1;
+    let args = command_parts(
+        (spec(&provider.id).ok_or_else(|| {
+            AuditError::Provider(format!(
+                "provider {} is not one of the frozen legacy-check contracts",
+                provider.id
+            ))
+        })?)
+        .command,
+    )
+    .1;
     let request = base_request(
         provider,
         plan_digest,
@@ -1973,7 +1979,12 @@ pub(super) async fn execute(
             let receipt = effects
                 .execute_with_cancellation(&request, cancellation)
                 .await;
-            let contract = spec(&provider.id).expect("validated above");
+            let contract = spec(&provider.id).ok_or_else(|| {
+                AuditError::Provider(format!(
+                    "provider {} is not one of the frozen legacy-check contracts",
+                    provider.id
+                ))
+            })?;
             let execution = super::execution_from_receipt(
                 input,
                 contract.command,
@@ -2003,7 +2014,16 @@ pub(super) async fn execute(
         )?;
         // This receipt covers only the refused external live-project route.
         // FixtureSession launch, identity & cleanup remain in fixture attestations.
-        let args = command_parts(spec(&provider.id).expect("validated above").command).1;
+        let args = command_parts(
+            (spec(&provider.id).ok_or_else(|| {
+                AuditError::Provider(format!(
+                    "provider {} is not one of the frozen legacy-check contracts",
+                    provider.id
+                ))
+            })?)
+            .command,
+        )
+        .1;
         let request = base_request(
             provider,
             &plan_digest,
@@ -2059,7 +2079,16 @@ pub(super) async fn execute(
         .unwrap_or_else(|| work_dir.join("shots"));
     let artifacts_dir = scratch.artifacts_dir();
     let roots = [artifacts_dir.as_path(), executor.root.as_path()];
-    let base_args = command_parts(spec(&provider.id).expect("validated above").command).1;
+    let base_args = command_parts(
+        (spec(&provider.id).ok_or_else(|| {
+            AuditError::Provider(format!(
+                "provider {} is not one of the frozen legacy-check contracts",
+                provider.id
+            ))
+        })?)
+        .command,
+    )
+    .1;
 
     let (axe_source, axe_source_label) = load_axe_source(&executor.root);
     let axe_expression = axe_expression(Some(&axe_source), "");

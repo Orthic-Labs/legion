@@ -470,15 +470,16 @@ pub fn build_report_html(
                 fig_num = fig;
                 current_sec += 1;
             }
-            if super::jget::truthy(data.get("gsc")) {
-                let gsc = data.get("gsc").unwrap();
+            if let Some(gsc) = data.get("gsc").filter(|v| super::jget::truthy(Some(*v))) {
                 let (html, fig) = build_gsc_section(gsc, chart_paths, current_sec, fig_num);
                 sections.push(html);
                 fig_num = fig;
                 current_sec += 1;
             }
-            if super::jget::truthy(data.get("inspection")) {
-                let inspection = data.get("inspection").unwrap();
+            if let Some(inspection) = data
+                .get("inspection")
+                .filter(|v| super::jget::truthy(Some(*v)))
+            {
                 let (html, _fig) =
                     build_indexation_section(inspection, chart_paths, current_sec, fig_num);
                 sections.push(html);

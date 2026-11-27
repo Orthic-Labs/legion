@@ -103,7 +103,7 @@ pub fn sweep_site(
     let unique: Vec<_> = order
         .into_iter()
         .take(80)
-        .map(|k| seen.remove(&k).unwrap())
+        .filter_map(|k| seen.remove(&k))
         .collect();
 
     for l in &unique {
@@ -192,7 +192,9 @@ fn strip_fragment(u: &str) -> String {
 /// status checks, 15s timeout (matching `checkStatus`'s `timeoutMs = 15000`
 /// default).
 pub struct ReqwestFetcher {
-    client: reqwest::blocking::Client,
+    /// The build error is kept and reported by each request, so a failed
+    /// client setup surfaces as a fetch failure instead of a crash.
+    client: Result<reqwest::blocking::Client, String>,
 }
 
 impl ReqwestFetcher {
@@ -201,7 +203,7 @@ impl ReqwestFetcher {
             client: reqwest::blocking::Client::builder()
                 .timeout(std::time::Duration::from_millis(15_000))
                 .build()
-                .expect("reqwest client"),
+                .map_err(|e| e.to_string()),
         }
     }
 }
@@ -214,17 +216,19 @@ impl Default for ReqwestFetcher {
 
 impl PageFetcher for ReqwestFetcher {
     fn fetch_text(&self, url: &str) -> Result<String, String> {
-        let resp = self.client.get(url).send().map_err(|e| e.to_string())?;
+        let client = self.client.as_ref().map_err(Clone::clone)?;
+        let resp = client.get(url).send().map_err(|e| e.to_string())?;
         resp.text().map_err(|e| e.to_string())
     }
 
     fn check_status(&self, url: &str) -> Option<u16> {
-        let head = self.client.head(url).send();
+        let client = self.client.as_ref().ok()?;
+        let head = client.head(url).send();
         match head {
             Ok(res) => {
                 let status = res.status().as_u16();
                 if status >= 400 && status != 404 {
-                    match self.client.get(url).send() {
+                    match client.get(url).send() {
                         Ok(res2) => Some(res2.status().as_u16()),
                         Err(_) => None,
                     }

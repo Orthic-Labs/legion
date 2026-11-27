@@ -515,11 +515,11 @@ fn manifest_product(opts: &ValidateOptions) -> &str {
         .unwrap_or("Current product")
 }
 
-fn pos(header: &[&str], name: &str) -> usize {
+fn pos(header: &[&str], name: &str) -> Result<usize, String> {
     header
         .iter()
         .position(|h| *h == name)
-        .expect("static header column")
+        .ok_or_else(|| format!("missing header column: {name}"))
 }
 
 /// Reads and parses a companion table (`--canon`, `--ledgers`) through the injected filesystem.
@@ -548,12 +548,12 @@ fn expected_card_keys(
     canon_rows: &[Row],
     manifest: &Manifest,
     repository: Option<&str>,
-) -> (BTreeSet<CardBase>, BTreeSet<CardExact>) {
+) -> Result<(BTreeSet<CardBase>, BTreeSet<CardExact>), String> {
     let header = headers("canon").unwrap_or(&[]);
     let (scope_at, domain_at, atom_at) = (
-        pos(header, "Scope"),
-        pos(header, "Domain"),
-        pos(header, "Atom ID"),
+        pos(header, "Scope")?,
+        pos(header, "Domain")?,
+        pos(header, "Atom ID")?,
     );
     let mut base: BTreeSet<CardBase> = BTreeSet::new();
     let mut exact: BTreeSet<CardExact> = BTreeSet::new();
@@ -587,7 +587,7 @@ fn expected_card_keys(
             }
         }
     }
-    (base, exact)
+    Ok((base, exact))
 }
 
 fn contains_evidence_repo(evidence: &str, repo: &str) -> bool {
@@ -683,13 +683,9 @@ pub fn validate(
             }
         }
 
-        if (header == headers("stage2").unwrap() || header == headers("stage3").unwrap())
-            && opts
-                .manifest
-                .as_ref()
-                .is_some_and(|m| !m.scope_repos.is_empty())
-        {
-            let manifest = opts.manifest.as_ref().unwrap();
+        let stage_header = Some(header) == headers("stage2") || Some(header) == headers("stage3");
+        let stage_manifest = opts.manifest.as_ref().filter(|m| !m.scope_repos.is_empty());
+        if let (true, Some(manifest)) = (stage_header, stage_manifest) {
             let scope = &cells[index["Scope"]];
             let Some(expected_repos) = manifest.scope_repos.get(scope) else {
                 errors.push(format!(
@@ -1106,7 +1102,13 @@ pub fn validate_table_mode(
                         Ok(ledger_rows) => {
                             let header = headers("repo-ledger").unwrap_or(&[]);
                             let (repo_at, behavior_at) =
-                                (pos(header, "Repository"), pos(header, "Behavior ID"));
+                                match (pos(header, "Repository"), pos(header, "Behavior ID")) {
+                                    (Ok(repo_at), Ok(behavior_at)) => (repo_at, behavior_at),
+                                    (Err(error), _) | (_, Err(error)) => {
+                                        errors.push(format!("invalid repo ledger: {error}"));
+                                        break;
+                                    }
+                                };
                             for (_, cells) in &ledger_rows {
                                 let key = (cells[repo_at].clone(), cells[behavior_at].clone());
                                 if ledger_behaviors.contains(&key) {
@@ -1451,8 +1453,17 @@ pub fn validate_table_mode(
             (Some(manifest), Some(canon_path)) => {
                 match read_table_file(fs, canon_path, headers("canon").unwrap_or(&[])) {
                     Ok(canon_rows) => {
-                        let (expected_base, expected_exact) =
-                            expected_card_keys(&canon_rows, manifest, opts.repository.as_deref());
+                        let (expected_base, expected_exact) = match expected_card_keys(
+                            &canon_rows,
+                            manifest,
+                            opts.repository.as_deref(),
+                        ) {
+                            Ok(keys) => keys,
+                            Err(error) => {
+                                errors.push(format!("invalid canon: {error}"));
+                                (BTreeSet::new(), BTreeSet::new())
+                            }
+                        };
                         for item in expected_base.difference(&actual_card_base) {
                             errors.push(format!(
                                 "missing mechanism card: {}",
@@ -1523,13 +1534,13 @@ pub fn validate_table_mode(
             None => errors.push("final mode requires --canon".to_string()),
             Some(canon_path) => {
                 let header = headers("canon").unwrap_or(&[]);
-                match read_table_file(fs, canon_path, header) {
-                    Ok(canon_rows) => {
-                        let (scope_at, domain_at, atom_at) = (
-                            pos(header, "Scope"),
-                            pos(header, "Domain"),
-                            pos(header, "Atom ID"),
-                        );
+                let columns = (
+                    pos(header, "Scope"),
+                    pos(header, "Domain"),
+                    pos(header, "Atom ID"),
+                );
+                match (read_table_file(fs, canon_path, header), columns) {
+                    (Ok(canon_rows), (Ok(scope_at), Ok(domain_at), Ok(atom_at))) => {
                         let expected: BTreeSet<(String, String, String)> = canon_rows
                             .iter()
                             .map(|(_, cells)| {
@@ -1553,7 +1564,10 @@ pub fn validate_table_mode(
                             ));
                         }
                     }
-                    Err(e) => errors.push(format!("invalid canon: {e}")),
+                    (Err(e), _) => errors.push(format!("invalid canon: {e}")),
+                    (_, (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e))) => {
+                        errors.push(format!("invalid canon: {e}"));
+                    }
                 }
             }
         }
@@ -1714,24 +1728,22 @@ fn bind_report_revisions(
     for repo in roots {
         let root = manifest.repo_roots.get(&repo);
         let declared = manifest.repo_revisions.get(&repo);
-        if let Some(revision) = declared {
-            binding
-                .declared_revisions
-                .insert(repo.clone(), revision.clone());
-            if !valid_commit_id(revision) {
+        let Some(declared) = declared else {
+            if strict {
                 binding.errors.push(revision_unproven(format!(
-                    "manifest has invalid full commit ID for `{repo}`"
+                    "manifest lacks exact repository revision for `{repo}`"
                 )));
-                all_bound = false;
-                continue;
             }
-        } else if strict {
-            binding.errors.push(revision_unproven(format!(
-                "manifest lacks exact repository revision for `{repo}`"
-            )));
             all_bound = false;
             continue;
-        } else {
+        };
+        binding
+            .declared_revisions
+            .insert(repo.clone(), declared.clone());
+        if !valid_commit_id(declared) {
+            binding.errors.push(revision_unproven(format!(
+                "manifest has invalid full commit ID for `{repo}`"
+            )));
             all_bound = false;
             continue;
         }
@@ -1763,11 +1775,10 @@ fn bind_report_revisions(
             all_bound = false;
             continue;
         }
-        if !snapshot.commit.eq_ignore_ascii_case(declared.unwrap()) {
+        if !snapshot.commit.eq_ignore_ascii_case(declared) {
             binding.errors.push(revision_unproven(format!(
                 "repository `{repo}` revision mismatch: manifest declares {}, source is {}",
-                declared.unwrap(),
-                snapshot.commit
+                declared, snapshot.commit
             )));
             all_bound = false;
         }

@@ -8,7 +8,6 @@
 // scan it implements.
 
 use super::{read_json, read_text, tracked_files};
-use regex::RegexBuilder;
 use serde::Serialize;
 use std::path::Path;
 
@@ -37,27 +36,22 @@ struct Pattern {
 }
 
 fn count_workspace(content: &str) -> usize {
-    let d_claude = format!("{}{}", "D:[/\\\\]Clau", "de");
-    let volumes_d_claude = format!("{}{}", "/Volumes/D/[Cc]lau", "de");
-    let pattern = format!("{d_claude}|{volumes_d_claude}");
-    let re = RegexBuilder::new(&pattern)
-        .case_insensitive(true)
-        .build()
-        .expect("valid pattern");
-    re.find_iter(content).count()
+    legion_pattern::regex(concat!("(?i)D:[/\\\\]Clau", "de|/Volumes/D/[Cc]lau", "de"))
+        .find_iter(content)
+        .count()
 }
 
 fn count_home(content: &str) -> usize {
-    let name1 = format!("{}{}", "Adri", "an");
-    let name2 = format!("{}{}", "AD", "RDS");
-    let win = format!("C:[/\\\\]Users[/\\\\](?:{name1}|{name2})");
-    let mac = format!("/Users/(?:{name1}|adri{}|{name2})", "an");
-    let pattern = format!("{win}|{mac}");
-    let re = RegexBuilder::new(&pattern)
-        .case_insensitive(true)
-        .build()
-        .expect("valid pattern");
-    re.find_iter(content).count()
+    legion_pattern::regex(concat!(
+        "(?i)C:[/\\\\]Users[/\\\\](?:Adri",
+        "an|AD",
+        "RDS)|/Users/(?:Adri",
+        "an|adri",
+        "an|AD",
+        "RDS)"
+    ))
+    .find_iter(content)
+    .count()
 }
 
 fn count_username(content: &str) -> usize {
@@ -174,11 +168,11 @@ pub fn report(root: &Path) -> Report {
         }
         let reason = rule.get("reason").and_then(|v| v.as_str());
         let class = rule.get("class").and_then(|v| v.as_str());
-        let rule_patterns = rule.get("patterns").and_then(|v| v.as_array());
-        if reason.is_none()
-            || class.is_none()
-            || rule_patterns.map(|a| a.is_empty()).unwrap_or(true)
-        {
+        let rule_patterns = rule
+            .get("patterns")
+            .and_then(|v| v.as_array())
+            .filter(|a| !a.is_empty());
+        let (Some(_), Some(_), Some(rule_patterns)) = (reason, class, rule_patterns) else {
             issues.push(Issue {
                 path: rule_path.to_string(),
                 pattern: None,
@@ -186,9 +180,9 @@ pub fn report(root: &Path) -> Report {
                     .to_string(),
             });
             continue;
-        }
+        };
         let content = read_text(&root.join(rule_path));
-        for pat in rule_patterns.unwrap() {
+        for pat in rule_patterns {
             let id = pat.as_str().unwrap_or("");
             let Some(pattern) = pattern_by_id(id) else {
                 issues.push(Issue {
@@ -301,7 +295,13 @@ fn leak(s: &str) -> &'static str {
 pub fn run(root: &Path, json: bool) -> bool {
     let report = report(root);
     if json {
-        println!("{}", serde_json::to_string_pretty(&report).unwrap());
+        match serde_json::to_string_pretty(&report) {
+            Ok(rendered) => println!("{rendered}"),
+            Err(error) => {
+                eprintln!("portability: {error}");
+                return false;
+            }
+        }
     } else if report.status == "pass" {
         println!("portability: PASS ({} tracked files)", report.files_scanned);
     } else {

@@ -12,28 +12,12 @@ use std::sync::OnceLock;
 
 /// Stock CTA phrases anchored at the end of the description, matching the Python
 /// `CTA_RE` (case-insensitive, allows a trailing `.`, `!`, or space run).
-const CTA_PHRASES: &[&str] = &[
-    "learn more",
-    "find out more",
-    "get started",
-    "discover more",
-    "read more",
-    "shop now",
-    "buy now",
-    "contact us",
-    "book now",
-    "try now",
-    "sign up",
-    "explore now",
-    "start today",
-    "see more",
-];
-
 fn cta_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        let alts = CTA_PHRASES.join("|");
-        Regex::new(&format!(r"(?i)\b({alts})\b[.! ]*$")).expect("static CTA regex")
+        legion_pattern::regex(
+            r"(?i)\b(learn more|find out more|get started|discover more|read more|shop now|buy now|contact us|book now|try now|sign up|explore now|start today|see more)\b[.! ]*$",
+        )
     })
 }
 

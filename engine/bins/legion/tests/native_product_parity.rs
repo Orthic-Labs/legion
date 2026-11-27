@@ -1,5 +1,7 @@
 //! Executable coverage for product CLI behavior that does not require an
 //! installed composition or packaged assets.
+#![cfg(test)]
+
 use serde_json::{json, Value};
 use std::{
     path::PathBuf,

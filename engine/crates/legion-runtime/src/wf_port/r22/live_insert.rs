@@ -241,49 +241,51 @@ pub fn run(args: &[String], cwd: &Path) -> (i32, String) {
 
     let queries = live_wrap::build_search_queries(element_id, classes, tag, query);
 
-    let mut target_file = file_path.map(|p| cwd.join(p));
-    if let Some(tf) = &target_file {
-        let opts = IsGeneratedOptions {
-            cwd: Some(cwd.to_path_buf()),
-        };
-        if is_generated_file(&tf.to_string_lossy(), &opts) {
-            return (
-                1,
-                json!({
-                    "error": "file_is_generated",
-                    "fallback": "agent-driven",
-                    "file": rel_forward_slash(tf, cwd),
-                })
-                .to_string(),
-            );
-        }
-    } else {
-        for q in &queries {
-            if let Some(f) = live_wrap::find_file_with_query(q, cwd, false) {
-                target_file = Some(f);
-                break;
+    let target_file = match file_path.map(|p| cwd.join(p)) {
+        Some(tf) => {
+            let opts = IsGeneratedOptions {
+                cwd: Some(cwd.to_path_buf()),
+            };
+            if is_generated_file(&tf.to_string_lossy(), &opts) {
+                return (
+                    1,
+                    json!({
+                        "error": "file_is_generated",
+                        "fallback": "agent-driven",
+                        "file": rel_forward_slash(&tf, cwd),
+                    })
+                    .to_string(),
+                );
             }
+            tf
         }
-        if target_file.is_none() {
-            let mut generated_hit: Option<std::path::PathBuf> = None;
-            for q in &queries {
-                generated_hit = live_wrap::find_file_with_query(q, cwd, true);
-                if generated_hit.is_some() {
-                    break;
+        None => {
+            let found = queries
+                .iter()
+                .find_map(|q| live_wrap::find_file_with_query(q, cwd, false));
+            match found {
+                Some(f) => f,
+                None => {
+                    let mut generated_hit: Option<std::path::PathBuf> = None;
+                    for q in &queries {
+                        generated_hit = live_wrap::find_file_with_query(q, cwd, true);
+                        if generated_hit.is_some() {
+                            break;
+                        }
+                    }
+                    return (
+                        1,
+                        json!({
+                            "error": if generated_hit.is_some() { "element_not_in_source" } else { "element_not_found" },
+                            "fallback": "agent-driven",
+                            "hint": "See \"Handle fallback\" in live.md.",
+                        })
+                        .to_string(),
+                    );
                 }
             }
-            return (
-                1,
-                json!({
-                    "error": if generated_hit.is_some() { "element_not_in_source" } else { "element_not_found" },
-                    "fallback": "agent-driven",
-                    "hint": "See \"Handle fallback\" in live.md.",
-                })
-                .to_string(),
-            );
         }
-    }
-    let target_file = target_file.expect("resolved above");
+    };
 
     let content = match std::fs::read_to_string(&target_file) {
         Ok(c) => c,

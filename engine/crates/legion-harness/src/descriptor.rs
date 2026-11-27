@@ -205,7 +205,7 @@ pub fn resolve_generic_descriptor(
         }
         let mut merged = serde_json::to_value(default)
             .map_err(|error| HarnessError::internal(error.to_string()))?;
-        merge_generic_descriptor(&mut merged, &declared);
+        merge_generic_descriptor(&mut merged, &declared)?;
         let descriptor: HarnessDescriptor = serde_json::from_value(merged)
             .map_err(|error| HarnessError::internal(error.to_string()))?;
         return Ok(descriptor);
@@ -227,7 +227,7 @@ fn generic_descriptor_candidates(root: &Path) -> Vec<PathBuf> {
     candidates
 }
 
-fn merge_generic_descriptor(target: &mut Value, declared: &Value) {
+fn merge_generic_descriptor(target: &mut Value, declared: &Value) -> Result<(), HarnessError> {
     if let Some(object) = declared.as_object() {
         for (key, value) in object {
             if key == "surfaces" {
@@ -245,11 +245,14 @@ fn merge_generic_descriptor(target: &mut Value, declared: &Value) {
             } else {
                 target
                     .as_object_mut()
-                    .expect("generic default is object")
+                    .ok_or_else(|| {
+                        HarnessError::internal("generic default descriptor is not a JSON object")
+                    })?
                     .insert(key.clone(), value.clone());
             }
         }
     }
+    Ok(())
 }
 
 pub fn capabilities_value(descriptor: &HarnessDescriptor) -> Result<Value, HarnessError> {

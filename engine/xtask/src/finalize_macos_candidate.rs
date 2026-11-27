@@ -95,11 +95,17 @@ impl<'a> Default for MacosFinalizeDeps<'a> {
 }
 
 fn assert_safe_archive_entries(archive: &Path, run_tar: &mut TarRunFn<'_>) -> Result<(), String> {
+    let (Some(archive_name), Some(archive_dir)) = (archive.file_name(), archive.parent()) else {
+        return Err(format!(
+            "candidate archive path has no file name or parent: {}",
+            archive.display()
+        ));
+    };
     let args = vec![
         "-tzf".to_string(),
-        archive.file_name().unwrap().to_string_lossy().to_string(),
+        archive_name.to_string_lossy().to_string(),
     ];
-    let (status, stdout, stderr) = run_tar(&args, archive.parent().unwrap())?;
+    let (status, stdout, stderr) = run_tar(&args, archive_dir)?;
     if status != 0 {
         let msg = if !stderr.is_empty() { stderr } else { stdout };
         return Err(format!("candidate listing failed: {}", msg.trim()));
@@ -121,6 +127,18 @@ fn assert_safe_archive_entries(archive: &Path, run_tar: &mut TarRunFn<'_>) -> Re
     Ok(())
 }
 
+fn relative_display(path: &Path, root: &Path) -> Result<String, String> {
+    path.strip_prefix(root)
+        .map(|rel| rel.display().to_string())
+        .map_err(|e| {
+            format!(
+                "candidate path {} is outside {}: {e}",
+                path.display(),
+                root.display()
+            )
+        })
+}
+
 fn assert_safe_tree(root: &Path, directory: &Path) -> Result<(), String> {
     for entry in fs::read_dir(directory).map_err(|e| e.to_string())? {
         let entry = entry.map_err(|e| e.to_string())?;
@@ -129,7 +147,7 @@ fn assert_safe_tree(root: &Path, directory: &Path) -> Result<(), String> {
         if meta.file_type().is_symlink() {
             return Err(format!(
                 "candidate archive contains symlink: {}",
-                path.strip_prefix(root).unwrap().display()
+                relative_display(&path, root)?
             ));
         }
         if meta.is_dir() {
@@ -137,7 +155,7 @@ fn assert_safe_tree(root: &Path, directory: &Path) -> Result<(), String> {
         } else if !meta.is_file() {
             return Err(format!(
                 "candidate archive contains non-file: {}",
-                path.strip_prefix(root).unwrap().display()
+                relative_display(&path, root)?
             ));
         }
     }
@@ -162,7 +180,10 @@ fn find_release_root(extracted: &Path) -> Result<PathBuf, String> {
     if matches.len() != 1 {
         return Err("candidate archive must contain exactly one Legion release root".to_string());
     }
-    Ok(matches.into_iter().next().unwrap())
+    matches
+        .into_iter()
+        .next()
+        .ok_or_else(|| "candidate archive must contain exactly one Legion release root".to_string())
 }
 
 fn executable_records(root: &Path) -> Result<Vec<Value>, String> {
@@ -302,7 +323,10 @@ pub fn prepare_macos_candidate_finalization_with(
         }
         fs::write(
             receipt_path,
-            format!("{}\n", serde_json::to_string_pretty(&receipt).unwrap()),
+            format!(
+                "{}\n",
+                serde_json::to_string_pretty(&receipt).map_err(|e| e.to_string())?
+            ),
         )
         .map_err(|e| e.to_string())?;
     }
@@ -498,7 +522,13 @@ pub fn package_macos_candidate_with(
     }
 
     fs::create_dir_all(&output).map_err(|e| e.to_string())?;
-    fs::create_dir_all(notary_zip.parent().unwrap()).map_err(|e| e.to_string())?;
+    let notary_parent = notary_zip.parent().ok_or_else(|| {
+        format!(
+            "notarization archive {} has no parent directory",
+            notary_zip.display()
+        )
+    })?;
+    fs::create_dir_all(notary_parent).map_err(|e| e.to_string())?;
     let stem = format!("legion-{}-macos-{}", args.version, args.architecture);
     let archive = output.join(format!("{stem}.tar.gz"));
     let sbom = output.join(format!("{stem}.cdx.json"));
@@ -524,8 +554,14 @@ pub fn package_macos_candidate_with(
             dur.subsec_millis(),
         )
     };
+    let archive_name = archive.file_name().ok_or_else(|| {
+        format!(
+            "signed archive path has no file name: {}",
+            archive.display()
+        )
+    })?;
     let signed_archive = json!({
-        "name": archive.file_name().unwrap().to_string_lossy(),
+        "name": archive_name.to_string_lossy(),
         "size": fs::metadata(&archive).map_err(|e| e.to_string())?.len(),
         "sha256": sha256_file(&archive)?,
     });

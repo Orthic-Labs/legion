@@ -395,7 +395,13 @@ pub fn run(root: &Path, check: bool) -> bool {
             return false;
         }
     };
-    let rendered = format!("{}\n", serde_json::to_string_pretty(&projection).unwrap());
+    let rendered = match serde_json::to_string_pretty(&projection) {
+        Ok(rendered) => format!("{rendered}\n"),
+        Err(e) => {
+            eprintln!("generate-host-projection: {e}");
+            return false;
+        }
+    };
     let support = render_harness_support(&projection);
     let target = root.join(OUT);
     let support_target = root.join(SUPPORT_OUT);

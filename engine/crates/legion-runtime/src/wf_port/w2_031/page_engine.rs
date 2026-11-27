@@ -290,26 +290,16 @@ pub fn assess(cfg: &PageEngineConfig, bundle: &Value) -> Value {
         }
     }
 
-    if matches!(
-        requested_verdict,
-        Some("EXPAND") | Some("SPLIT") | Some("REPOSITION")
-    ) && gain.status != "demonstrated"
-    {
-        errors.push(format!(
-            "{} requires demonstrated information gain",
-            requested_verdict.unwrap()
-        ));
+    if let Some(v @ ("EXPAND" | "SPLIT" | "REPOSITION")) = requested_verdict {
+        if gain.status != "demonstrated" {
+            errors.push(format!("{v} requires demonstrated information gain"));
+        }
     }
 
-    if matches!(
-        requested_verdict,
-        Some("DELETE") | Some("REDIRECT") | Some("NOINDEX") | Some("CONSOLIDATE")
-    ) && !truthy(bundle.get("destructive_justification"))
-    {
-        errors.push(format!(
-            "{} requires destructive_justification",
-            requested_verdict.unwrap()
-        ));
+    if let Some(v @ ("DELETE" | "REDIRECT" | "NOINDEX" | "CONSOLIDATE")) = requested_verdict {
+        if !truthy(bundle.get("destructive_justification")) {
+            errors.push(format!("{v} requires destructive_justification"));
+        }
     }
 
     let recommended: String = match requested_verdict {

@@ -102,7 +102,7 @@ fn find_meta_content(html: &str, name: &str) -> Option<String> {
         r#"(?is)\bname\s*=\s*["']{}["']"#,
         regex::escape(name)
     ))
-    .unwrap();
+    .ok()?;
     let content_re = legion_pattern::regex(r#"(?is)\bcontent\s*=\s*["'](.*?)["']"#);
     for m in meta_tag_re.find_iter(html) {
         let tag = m.as_str();

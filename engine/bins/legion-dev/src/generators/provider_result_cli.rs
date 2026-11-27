@@ -109,10 +109,16 @@ pub fn run(contract: Option<&Path>, raw: Option<&Path>, self_test_flag: bool) ->
         }
     };
     match normalize_provider_result(&contract_value, &raw_value) {
-        Ok(v) => {
-            println!("{}", serde_json::to_string_pretty(&v).unwrap());
-            true
-        }
+        Ok(v) => match serde_json::to_string_pretty(&v) {
+            Ok(rendered) => {
+                println!("{rendered}");
+                true
+            }
+            Err(e) => {
+                eprintln!("normalize-provider-result: {e}");
+                false
+            }
+        },
         Err(e) => {
             eprintln!("normalize-provider-result: {e}");
             false

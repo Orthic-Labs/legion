@@ -358,7 +358,13 @@ pub fn run(report_path: &Path, out_path: &Path) -> bool {
         }
     };
     let sarif = report_to_sarif(&report);
-    let rendered = format!("{}\n", serde_json::to_string_pretty(&sarif).unwrap());
+    let rendered = match serde_json::to_string_pretty(&sarif) {
+        Ok(rendered) => format!("{rendered}\n"),
+        Err(e) => {
+            eprintln!("report-to-sarif: {e}");
+            return false;
+        }
+    };
     if let Err(e) = fs::write(out_path, rendered) {
         eprintln!("report-to-sarif: {e}");
         return false;

@@ -7,7 +7,6 @@
 // tier, but no doctrine of its own; its card embeds the base role's doctrine.
 
 use super::read_json;
-use regex::Regex;
 use std::fs;
 use std::path::Path;
 
@@ -41,9 +40,14 @@ fn frontmatter(path: &Path) -> Result<Frontmatter, String> {
 }
 
 fn field(frontmatter_body: &str, name: &str) -> Option<String> {
-    let re = Regex::new(&format!(r"(?m)^{name}:[ \t]*(.+)$")).unwrap();
-    re.captures(frontmatter_body)
-        .map(|c| c[1].trim().to_string())
+    frontmatter_body.split('\n').find_map(|line| {
+        let rest = line.strip_prefix(name)?.strip_prefix(':')?;
+        if rest.is_empty() {
+            None
+        } else {
+            Some(rest.trim().to_string())
+        }
+    })
 }
 
 struct Description {

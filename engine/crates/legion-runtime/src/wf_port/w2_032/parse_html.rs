@@ -22,7 +22,7 @@ use std::io::Read as _;
 use std::path::Path;
 
 use regex::Regex;
-use scraper::{Html, Selector};
+use scraper::Html;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -291,21 +291,31 @@ fn attr(el: &scraper::ElementRef, name: &str) -> Option<String> {
     el.value().attr(name).map(|s| s.to_string())
 }
 
+/// Every element of `doc` (document order) whose tag name is one of `names`,
+/// the same elements a CSS type selector list over `names` would select.
+fn elements_named<'a>(
+    doc: &'a Html,
+    names: &'a [&'a str],
+) -> impl Iterator<Item = scraper::ElementRef<'a>> {
+    doc.root_element()
+        .descendants()
+        .filter_map(scraper::ElementRef::wrap)
+        .filter(move |el| names.contains(&el.value().name()))
+}
+
 /// Full port of `parse_html(html, base_url)`.
 pub fn parse_html(html: &str, base_url: Option<&str>) -> ParseResult {
     let doc = Html::parse_document(html);
 
-    let sel = |s: &str| Selector::parse(s).unwrap();
-
     // `soup.find("title")` returns `None` only when there is no `<title>` tag at all;
     // an empty/whitespace-only title still yields `Some("")` via `get_text(strip=True)`.
-    let title = doc.select(&sel("title")).next().map(text_of);
+    let title = elements_named(&doc, &["title"]).next().map(text_of);
 
     let mut meta_description = None;
     let mut meta_robots = None;
     let mut open_graph = BTreeMap::new();
     let mut twitter_card = BTreeMap::new();
-    for meta in doc.select(&sel("meta")) {
+    for meta in elements_named(&doc, &["meta"]) {
         let name = attr(&meta, "name").unwrap_or_default().to_lowercase();
         let property = attr(&meta, "property").unwrap_or_default().to_lowercase();
         let content = attr(&meta, "content").unwrap_or_default();
@@ -324,7 +334,7 @@ pub fn parse_html(html: &str, base_url: Option<&str>) -> ParseResult {
 
     let mut canonical = None;
     let mut hreflang = Vec::new();
-    for link in doc.select(&sel("link")) {
+    for link in elements_named(&doc, &["link"]) {
         let rel = attr(&link, "rel").unwrap_or_default();
         let rel_tokens: Vec<&str> = rel.split_whitespace().collect();
         if rel_tokens.contains(&"canonical") && canonical.is_none() {
@@ -344,7 +354,7 @@ pub fn parse_html(html: &str, base_url: Option<&str>) -> ParseResult {
     let mut h2 = Vec::new();
     let mut h3 = Vec::new();
     for (tag, out) in [("h1", &mut h1), ("h2", &mut h2), ("h3", &mut h3)] {
-        for heading in doc.select(&sel(tag)) {
+        for heading in elements_named(&doc, &[tag]) {
             let text = text_of(heading);
             if !text.is_empty() {
                 out.push(text);
@@ -353,7 +363,7 @@ pub fn parse_html(html: &str, base_url: Option<&str>) -> ParseResult {
     }
 
     let mut images = Vec::new();
-    for img in doc.select(&sel("img")) {
+    for img in elements_named(&doc, &["img"]) {
         let mut src = attr(&img, "src").unwrap_or_default();
         if let Some(base) = base_url {
             if !src.is_empty() {
@@ -371,7 +381,7 @@ pub fn parse_html(html: &str, base_url: Option<&str>) -> ParseResult {
 
     let mut links = Links::default();
     if let Some(base) = base_url {
-        for a in doc.select(&sel("a")) {
+        for a in elements_named(&doc, &["a"]) {
             let href = match attr(&a, "href") {
                 Some(h) if !h.is_empty() => h,
                 _ => continue,
@@ -398,20 +408,26 @@ pub fn parse_html(html: &str, base_url: Option<&str>) -> ParseResult {
         }
     }
 
-    let schema_bodies: Vec<String> = doc
-        .select(&sel(r#"script[type="application/ld+json"]"#))
+    let schema_bodies: Vec<String> = elements_named(&doc, &["script"])
+        .filter(|s| {
+            s.value()
+                .attr("type")
+                .is_some_and(|t| t.eq_ignore_ascii_case("application/ld+json"))
+        })
         .map(|s| s.text().collect::<Vec<_>>().join(""))
         .collect();
     let schema = parse_json_ld(schema_bodies.iter().map(|s| s.as_str()));
 
     // Word count: visible text with script/style/nav/footer/header excluded, matching
     // the Python's `element.decompose()` loop before `soup.get_text()`.
-    let strip = sel("script, style, nav, footer, header");
-    let strip_set: std::collections::HashSet<_> = doc.select(&strip).map(|e| e.id()).collect();
+    let strip_set: std::collections::HashSet<_> =
+        elements_named(&doc, &["script", "style", "nav", "footer", "header"])
+            .map(|e| e.id())
+            .collect();
     // `Html::parse_document` always synthesizes an `<html>` root (html5ever's tree
     // construction), so this always finds one, even for fragment input.
     let mut text_parts = Vec::new();
-    if let Some(root) = doc.select(&sel("html")).next() {
+    if let Some(root) = elements_named(&doc, &["html"]).next() {
         for node in root.descendants() {
             if let Some(el) = scraper::ElementRef::wrap(node) {
                 if strip_set.contains(&el.id()) {

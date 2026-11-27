@@ -106,15 +106,17 @@ const REPLY_USAGE: &str =
     "Usage: legion script designer/live-poll --reply <id> <status> [--file path] [--data '<json>'] [message]";
 
 /// Mirrors `validateReplyArgs({ id, status })`.
-fn validate_reply_args(id: Option<&str>, status: Option<&str>) -> Result<(), ReplyArgsError> {
-    let id_missing_or_flag = id.map(|v| v.starts_with("--")).unwrap_or(true);
-    if id_missing_or_flag {
+/// Returns the validated `(id, status)` pair.
+fn validate_reply_args<'a>(
+    id: Option<&'a str>,
+    status: Option<&'a str>,
+) -> Result<(&'a str, &'a str), ReplyArgsError> {
+    let Some(id) = id.filter(|v| !v.starts_with("--")) else {
         return Err(ReplyArgsError {
             code: "INVALID_REPLY_ARGS",
             message: format!("{REPLY_USAGE}\nMissing event id after --reply."),
         });
-    }
-    let id = id.unwrap();
+    };
     if matches!(id, "done" | "error" | "complete" | "discard" | "discarded") {
         return Err(ReplyArgsError {
             code: "INVALID_REPLY_ARGS",
@@ -124,8 +126,7 @@ fn validate_reply_args(id: Option<&str>, status: Option<&str>) -> Result<(), Rep
             ),
         });
     }
-    let status_missing_or_flag = status.map(|v| v.starts_with("--")).unwrap_or(true);
-    if status_missing_or_flag {
+    let Some(status) = status.filter(|v| !v.starts_with("--")) else {
         return Err(ReplyArgsError {
             code: "INVALID_REPLY_ARGS",
             message: format!(
@@ -133,8 +134,8 @@ fn validate_reply_args(id: Option<&str>, status: Option<&str>) -> Result<(), Rep
                 id
             ),
         });
-    }
-    Ok(())
+    };
+    Ok((id, status))
 }
 
 /// A parsed `--reply` invocation, mirroring the object returned by
@@ -159,9 +160,9 @@ pub fn parse_reply_args(args: &[String]) -> Result<Option<ParsedReply>, ReplyArg
 
     let id = args.get(reply_idx + 1).map(|s| s.as_str());
     let status = args.get(reply_idx + 2).map(|s| s.as_str());
-    validate_reply_args(id, status)?;
-    let id = id.unwrap().to_string();
-    let status = status.unwrap().to_string();
+    let (id, status) = validate_reply_args(id, status)?;
+    let id = id.to_string();
+    let status = status.to_string();
 
     let file_idx = args.iter().position(|a| a == "--file");
     let file = file_idx
@@ -657,22 +658,21 @@ pub fn run(args: &[String], cwd: &Path) -> i32 {
     };
     let base = format!("http://localhost:{}", info.port);
 
-    if args.iter().any(|a| a == "--reply") {
-        let reply = match parse_reply_args(args) {
-            Ok(Some(r)) => r,
-            Ok(None) => unreachable!("checked args.contains(\"--reply\") above"),
-            Err(err) => {
-                eprintln!("{}", err.message);
-                return 1;
-            }
-        };
-        return match post_reply(&base, &info.token, &reply) {
-            Ok(()) => 0,
-            Err(err) => {
-                eprintln!("Reply failed: {}", err.message);
-                1
-            }
-        };
+    match parse_reply_args(args) {
+        Ok(Some(reply)) => {
+            return match post_reply(&base, &info.token, &reply) {
+                Ok(()) => 0,
+                Err(err) => {
+                    eprintln!("Reply failed: {}", err.message);
+                    1
+                }
+            };
+        }
+        Ok(None) => {}
+        Err(err) => {
+            eprintln!("{}", err.message);
+            return 1;
+        }
     }
 
     let stream_mode = args.iter().any(|a| a == "--stream");

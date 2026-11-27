@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::process::Command;
 
 /// `legion languages <root>` scans the given root, not the process cwd.

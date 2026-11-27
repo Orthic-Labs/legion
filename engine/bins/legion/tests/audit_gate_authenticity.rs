@@ -1,6 +1,7 @@
 //! The audit gate must not trust editable run artifacts: a forged
 //! `report.json`, an unsigned plan, a filtered selection or a typo'd profile
 //! can never produce a better verdict than the verified evidence supports.
+#![cfg(test)]
 
 use legion_audit::assurance::{summarize, AuditAssuranceV1, ObligationStatus};
 use serde_json::{json, Value};

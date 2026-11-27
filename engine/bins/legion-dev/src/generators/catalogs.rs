@@ -90,15 +90,21 @@ pub fn build_catalogs(root: &Path) -> Result<Value, String> {
     Ok(Value::Object(out))
 }
 
-fn render(value: &Value) -> String {
-    format!("{}\n", serde_json::to_string_pretty(value).unwrap())
+fn render(value: &Value) -> Result<String, serde_json::Error> {
+    Ok(format!("{}\n", serde_json::to_string_pretty(value)?))
 }
 
 /// `legion-dev generate-catalogs [--check]`
 pub fn run(root: &Path, check: bool) -> bool {
     let target: PathBuf = root.join(OUT_REL);
     let expected = match build_catalogs(root) {
-        Ok(v) => render(&v),
+        Ok(v) => match render(&v) {
+            Ok(rendered) => rendered,
+            Err(e) => {
+                eprintln!("generate-catalogs: {e}");
+                return false;
+            }
+        },
         Err(e) => {
             eprintln!("generate-catalogs: {e}");
             return false;

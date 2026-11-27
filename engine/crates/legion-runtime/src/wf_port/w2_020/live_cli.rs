@@ -111,9 +111,8 @@ pub fn glob_to_regex_source(pattern: &str) -> String {
 }
 
 /// Compiles [`glob_to_regex_source`] into a `regex::Regex`.
-pub fn glob_to_regex(pattern: &str) -> regex::Regex {
+pub fn glob_to_regex(pattern: &str) -> Result<regex::Regex, regex::Error> {
     regex::Regex::new(&glob_to_regex_source(pattern))
-        .expect("glob_to_regex_source always produces a valid pattern")
 }
 
 #[derive(Debug, Clone)]
@@ -168,10 +167,12 @@ pub fn scan_for_drift(
     resolved_files: &[String],
     exclude_globs: &[String],
     mut list_dir: impl FnMut(&str) -> Vec<DirEntry>,
-) -> Option<DriftReport> {
+) -> Result<Option<DriftReport>, regex::Error> {
     let resolved_set: HashSet<&str> = resolved_files.iter().map(String::as_str).collect();
-    let user_exclude_regexes: Vec<regex::Regex> =
-        exclude_globs.iter().map(|p| glob_to_regex(p)).collect();
+    let user_exclude_regexes: Vec<regex::Regex> = exclude_globs
+        .iter()
+        .map(|p| glob_to_regex(p))
+        .collect::<Result<_, _>>()?;
     let is_user_excluded = |rel: &str| user_exclude_regexes.iter().any(|re| re.is_match(rel));
 
     let mut orphans = Vec::new();
@@ -227,18 +228,18 @@ pub fn scan_for_drift(
     }
 
     if orphans.is_empty() {
-        return None;
+        return Ok(None);
     }
     let orphan_count = orphans.len();
     let capped: Vec<String> = orphans.into_iter().take(20).collect();
     let hint = format!(
         "{orphan_count} HTML file(s) exist but aren't in config.files. Consider adding them, or use a glob pattern like \"public/**/*.html\"."
     );
-    Some(DriftReport {
+    Ok(Some(DriftReport {
         orphans: capped,
         orphan_count,
         hint,
-    })
+    }))
 }
 
 // ─── r19: liveCli() orchestration ───────────────────────────────────────
@@ -506,9 +507,9 @@ pub fn live_cli(runner: &dyn ProcessRunner, original_cwd: &Path, argv: &[String]
                 })
             })
             .collect();
-        return (
+        return pretty_output(
             0,
-            serde_json::to_string_pretty(&json!({
+            &json!({
                 "ok": false,
                 "error": "target_selection_required",
                 "targetPath": selection.target_path,
@@ -516,8 +517,7 @@ pub fn live_cli(runner: &dyn ProcessRunner, original_cwd: &Path, argv: &[String]
                 "repoRoot": selection.repo_root.to_string_lossy(),
                 "targetCandidates": candidates,
                 "hint": "Ask the user which app Impeccable should use, then rerun live from that child app cwd. Use --target <path> only as a fallback or explicit path diagnostic.",
-            }))
-            .unwrap(),
+            }),
         );
     }
 
@@ -531,9 +531,9 @@ pub fn live_cli(runner: &dyn ProcessRunner, original_cwd: &Path, argv: &[String]
         } else {
             "document"
         };
-        return (
+        return pretty_output(
             0,
-            serde_json::to_string_pretty(&json!({
+            &json!({
                 "ok": false,
                 "error": "context_missing",
                 "missing": missing_context,
@@ -543,8 +543,7 @@ pub fn live_cli(runner: &dyn ProcessRunner, original_cwd: &Path, argv: &[String]
                 "repoRoot": ctx.repo_root.to_string_lossy(),
                 "productPath": ctx.product_path,
                 "designPath": ctx.design_path,
-            }))
-            .unwrap(),
+            }),
         );
     }
 
@@ -564,20 +563,20 @@ pub fn live_cli(runner: &dyn ProcessRunner, original_cwd: &Path, argv: &[String]
             );
             obj.insert("repoRoot".into(), json!(ctx.repo_root.to_string_lossy()));
         }
-        return (0, serde_json::to_string_pretty(&merged).unwrap());
+        return pretty_output(0, &merged);
     }
 
     // 2. Start (or reuse) the server.
     let Some(server_info) = ensure_server_running(runner, &active_cwd) else {
         return (
             1,
-            serde_json::to_string(&json!({ "ok": false, "error": "server_start_failed" })).unwrap(),
+            json!({ "ok": false, "error": "server_start_failed" }).to_string(),
         );
     };
     let Some(server_port) = server_info.get("port").and_then(Value::as_u64) else {
         return (
             1,
-            serde_json::to_string(&json!({ "ok": false, "error": "server_start_failed" })).unwrap(),
+            json!({ "ok": false, "error": "server_start_failed" }).to_string(),
         );
     };
 
@@ -585,10 +584,10 @@ pub fn live_cli(runner: &dyn ProcessRunner, original_cwd: &Path, argv: &[String]
     let Some(inject_result) = inject_port(&active_cwd, server_port as u32) else {
         return (
             1,
-            serde_json::to_string(&json!({
+            json!({
                 "ok": false, "error": "inject_failed", "detail": Value::Null, "serverPort": server_port,
-            }))
-            .unwrap(),
+            })
+            .to_string(),
         );
     };
     let inject_ok = inject_result
@@ -598,10 +597,10 @@ pub fn live_cli(runner: &dyn ProcessRunner, original_cwd: &Path, argv: &[String]
     if !inject_ok {
         return (
             1,
-            serde_json::to_string(&json!({
+            json!({
                 "ok": false, "error": "inject_failed", "detail": inject_result, "serverPort": server_port,
-            }))
-            .unwrap(),
+            })
+            .to_string(),
         );
     }
 
@@ -620,9 +619,22 @@ pub fn live_cli(runner: &dyn ProcessRunner, original_cwd: &Path, argv: &[String]
                 .collect()
         })
         .unwrap_or_default();
-    let drift = scan_for_drift(&resolved_files, &exclude_globs, |dir| {
+    let drift = match scan_for_drift(&resolved_files, &exclude_globs, |dir| {
         list_dir_real(&format!("{}/{dir}", active_cwd.display()))
-    });
+    }) {
+        Ok(drift) => drift,
+        Err(e) => {
+            return (
+                1,
+                json!({
+                    "ok": false,
+                    "error": "invalid_exclude_glob",
+                    "detail": e.to_string(),
+                })
+                .to_string(),
+            );
+        }
+    };
     let drift_json = drift
         .map(|d| json!({ "orphans": d.orphans, "orphanCount": d.orphan_count, "hint": d.hint }))
         .unwrap_or(Value::Null);
@@ -630,9 +642,9 @@ pub fn live_cli(runner: &dyn ProcessRunner, original_cwd: &Path, argv: &[String]
     let server_token = server_info.get("token").cloned().unwrap_or(Value::Null);
 
     // 5. Emit everything the agent needs.
-    (
+    pretty_output(
         0,
-        serde_json::to_string_pretty(&json!({
+        &json!({
             "ok": true,
             "serverPort": server_port,
             "serverToken": server_token,
@@ -648,7 +660,19 @@ pub fn live_cli(runner: &dyn ProcessRunner, original_cwd: &Path, argv: &[String]
             "hasDesign": ctx.has_design,
             "design": ctx.design,
             "designPath": ctx.design_path,
-        }))
-        .unwrap(),
+        }),
     )
+}
+
+/// Renders `value` as pretty JSON with `exit_code`; an encoding failure is
+/// reported as a one-line JSON error with exit code 1.
+fn pretty_output(exit_code: i32, value: &Value) -> (i32, String) {
+    match serde_json::to_string_pretty(value) {
+        Ok(text) => (exit_code, text),
+        Err(e) => (
+            1,
+            json!({ "ok": false, "error": "output_encode_failed", "detail": e.to_string() })
+                .to_string(),
+        ),
+    }
 }

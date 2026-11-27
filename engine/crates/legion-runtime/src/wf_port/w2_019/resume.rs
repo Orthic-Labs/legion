@@ -114,14 +114,22 @@ pub fn run(cwd: &Path, argv: &[String]) -> (i32, String) {
         );
     }
     match resume_output(cwd, args.id.as_deref()) {
-        Ok(output) => (0, serde_json::to_string_pretty(&output).unwrap()),
-        Err(err) => (
-            1,
-            serde_json::to_string_pretty(&json!({
+        Ok(output) => match serde_json::to_string_pretty(&output) {
+            Ok(text) => (0, text),
+            Err(encode_err) => (1, format!("Error: could not encode output: {encode_err}")),
+        },
+        Err(err) => {
+            let failure = json!({
                 "active": false,
                 "nextAction": format!("Error: {err}"),
-            }))
-            .unwrap(),
-        ),
+            });
+            match serde_json::to_string_pretty(&failure) {
+                Ok(text) => (1, text),
+                Err(encode_err) => (
+                    1,
+                    format!("Error: {err} (could not encode error report: {encode_err})"),
+                ),
+            }
+        }
     }
 }

@@ -513,7 +513,7 @@ pub mod data_suite {
         function: &FunctionScope,
         functions: &[FunctionScope],
         blocks: &[(usize, usize)],
-    ) -> Vec<(usize, usize)> {
+    ) -> Result<Vec<(usize, usize)>, regex::Error> {
         let parameter_name = legion_pattern::regex(r"^\s*([A-Za-z_$][\w$]*)\s*(?:\?|:|$)");
         let mut shadows = functions
             .iter()
@@ -528,11 +528,13 @@ pub mod data_suite {
             })
             .map(|nested| (nested.start, nested.end))
             .collect::<Vec<_>>();
-        let declarations =
-            Regex::new(&format!(r"\b(const|let|var)\s+{}\b", regex::escape(name))).unwrap();
+        let declarations = Regex::new(&format!(r"\b(const|let|var)\s+{}\b", regex::escape(name)))?;
         let parentheses = lexical_pairs(text, '(', ')');
         for declaration in declarations.captures_iter(text) {
-            let offset = declaration.get(0).unwrap().start();
+            let Some(whole) = declaration.get(0) else {
+                continue;
+            };
+            let offset = whole.start();
             if offset <= function.start || offset >= function.end || !code_line(text, offset) {
                 continue;
             }
@@ -563,25 +565,27 @@ pub mod data_suite {
                 shadows.push((*start, *end));
             }
         }
-        shadows
+        Ok(shadows)
     }
 
-    fn redis_receivers(text: &str) -> Vec<RedisReceiver> {
+    fn redis_receivers(text: &str) -> Result<Vec<RedisReceiver>, regex::Error> {
         let imported = legion_pattern::regex(r#"(?i)(?:from\s*['"](?:redis|ioredis)['"]|require\s*\(\s*['"](?:redis|ioredis)['"]|import\s+redis\b|from\s+redis\b)"#).is_match(text);
         if !imported {
-            return Vec::new();
+            return Ok(Vec::new());
         }
         let bindings = legion_pattern::regex(
             r"(?m)\b([A-Za-z_$][\w$]*)\s*=\s*(?:new\s+)?(?:Redis|redis\.Redis|redis\.StrictRedis|createClient|redis\.createClient)\s*\(",
         );
         let mut receivers = bindings
             .captures_iter(text)
-            .filter(|capture| code_line(text, capture.get(0).unwrap().start()))
-            .map(|capture| RedisReceiver {
-                name: capture[1].to_owned(),
-                start: capture.get(0).unwrap().end(),
-                end: text.len(),
-                shadows: Vec::new(),
+            .filter_map(|capture| {
+                let whole = capture.get(0)?;
+                code_line(text, whole.start()).then(|| RedisReceiver {
+                    name: capture[1].to_owned(),
+                    start: whole.end(),
+                    end: text.len(),
+                    shadows: Vec::new(),
+                })
             })
             .collect::<Vec<_>>();
 
@@ -594,7 +598,11 @@ pub mod data_suite {
         );
         let types = imports
             .captures_iter(text)
-            .filter(|capture| code_line(text, capture.get(0).unwrap().start()))
+            .filter(|capture| {
+                capture
+                    .get(0)
+                    .is_some_and(|whole| code_line(text, whole.start()))
+            })
             .flat_map(|capture| {
                 capture[1]
                     .split(',')
@@ -603,7 +611,7 @@ pub mod data_suite {
                         Some(
                             binding
                                 .get(2)
-                                .unwrap_or_else(|| binding.get(1).unwrap())
+                                .or_else(|| binding.get(1))?
                                 .as_str()
                                 .to_owned(),
                         )
@@ -612,7 +620,7 @@ pub mod data_suite {
             })
             .collect::<Vec<_>>();
         if types.is_empty() {
-            return receivers;
+            return Ok(receivers);
         }
         let blocks = lexical_pairs(text, '{', '}');
         let functions = function_scopes(text, &blocks);
@@ -622,14 +630,13 @@ pub mod data_suite {
                     let annotation = Regex::new(&format!(
                         r"^\s*([A-Za-z_$][\w$]*)\s*\??\s*:\s*{}\s*(?:<[^>]*>\s*)?$",
                         regex::escape(type_name)
-                    ))
-                    .unwrap();
+                    ))?;
                     let Some(binding) = annotation.captures(parameter) else {
                         continue;
                     };
                     let name = binding[1].to_owned();
                     let shadows =
-                        receiver_shadow_ranges(text, &name, function, &functions, &blocks);
+                        receiver_shadow_ranges(text, &name, function, &functions, &blocks)?;
                     receivers.push(RedisReceiver {
                         name,
                         start: function.start,
@@ -639,7 +646,7 @@ pub mod data_suite {
                 }
             }
         }
-        receivers
+        Ok(receivers)
     }
 
     fn positive_ttl(arguments: &[String]) -> bool {
@@ -658,18 +665,23 @@ pub mod data_suite {
         .is_match(&options)
     }
 
-    fn collect_redis_unbounded_value(text: &str, file: &str, candidates: &mut Vec<Value>) {
+    fn collect_redis_unbounded_value(
+        text: &str,
+        file: &str,
+        candidates: &mut Vec<Value>,
+    ) -> Result<(), regex::Error> {
         let ephemeral =
             legion_pattern::regex(r"(?i)session|cache|token|temp|ephemeral|lock|nonce|otp");
         let mut observed_calls = std::collections::BTreeSet::new();
-        for receiver in redis_receivers(text) {
+        for receiver in redis_receivers(text)? {
             let calls = Regex::new(&format!(
                 r"\b{}\.(set|hset)\s*\(",
                 regex::escape(&receiver.name)
-            ))
-            .unwrap();
+            ))?;
             for capture in calls.captures_iter(text) {
-                let matched = capture.get(0).unwrap();
+                let Some(matched) = capture.get(0) else {
+                    continue;
+                };
                 if matched.start() < receiver.start
                     || matched.start() >= receiver.end
                     || receiver
@@ -692,8 +704,7 @@ pub mod data_suite {
                 let expire = Regex::new(&format!(
                     r"^\s*;?\s*(?:await\s+)?{}\.(?:expire|pexpire)\s*\(",
                     regex::escape(&receiver.name)
-                ))
-                .unwrap();
+                ))?;
                 let expires_same_key = expire
                     .find(tail)
                     .and_then(|matched| call_arguments(tail, matched.end() - 1))
@@ -703,7 +714,8 @@ pub mod data_suite {
                                 .get(1)
                                 .is_some_and(|value| value.parse::<u64>().is_ok_and(|ttl| ttl > 0))
                     });
-                if (capture.get(1).unwrap().as_str() == "set" && positive_ttl(&args))
+                if (capture.get(1).is_some_and(|call| call.as_str() == "set")
+                    && positive_ttl(&args))
                     || expires_same_key
                 {
                     continue;
@@ -724,15 +736,20 @@ pub mod data_suite {
                 candidates.push(value);
             }
         }
+        Ok(())
     }
 
-    fn collect_transaction_missing(text: &str, file: &str, candidates: &mut Vec<Value>) {
+    fn collect_transaction_missing(
+        text: &str,
+        file: &str,
+        candidates: &mut Vec<Value>,
+    ) -> Result<(), regex::Error> {
         // A receiver name alone (db, model, store) is not database evidence.
         let library = legion_pattern::regex(
             r#"(?i)(?:from\s*['"](?:@prisma/client|knex|sequelize|better-sqlite3|typeorm|mongoose)['"]|require\s*\(\s*['"](?:knex|sequelize|better-sqlite3|mongoose)['"])"#,
         );
         if !library.is_match(text) {
-            return;
+            return Ok(());
         }
         let bindings = legion_pattern::regex(
             r"\b([A-Za-z_$][\w$]*)\s*=\s*(?:new\s+)?(?:PrismaClient|Sequelize|Database|knex|createConnection|createDataSource)\s*\(",
@@ -741,11 +758,17 @@ pub mod data_suite {
             r"(?i)\b(?:atomic|atomically|transfer|debit|credit|all.or.nothing)\b",
         );
         for binding in bindings.captures_iter(text) {
-            if !code_line(text, binding.get(0).unwrap().start()) {
+            let Some(whole) = binding.get(0) else {
+                continue;
+            };
+            if !code_line(text, whole.start()) {
                 continue;
             }
             let receiver = &binding[1];
-            let writes = Regex::new(&format!(r"\b{}(?:\.[A-Za-z_$][\w$]*)?\.(?:insert|update|delete|save|create|insertOne|updateOne|deleteOne)\s*\(", regex::escape(receiver))).unwrap();
+            let writes = Regex::new(&format!(
+                r"\b{}(?:\.[A-Za-z_$][\w$]*)?\.(?:insert|update|delete|save|create|insertOne|updateOne|deleteOne)\s*\(",
+                regex::escape(receiver)
+            ))?;
             let matches = writes
                 .find_iter(text)
                 .filter(|matched| code_line(text, matched.start()))
@@ -764,8 +787,7 @@ pub mod data_suite {
                 let transaction_bound = Regex::new(&format!(
                     r"\b{}\.(?:\$?transaction|beginTransaction)\s*\(",
                     regex::escape(receiver)
-                ))
-                .unwrap();
+                ))?;
                 if transaction_bound
                     .find_iter(context)
                     .any(|matched| code_line(text, start + matched.start()))
@@ -789,10 +811,12 @@ pub mod data_suite {
                 break;
             }
         }
+        Ok(())
     }
 
     pub fn run_data_suite(root: &std::path::Path, files: &[String]) -> Value {
         let mut candidates = Vec::new();
+        let mut gaps: Vec<Value> = Vec::new();
         for file in files {
             let ext = std::path::Path::new(file)
                 .extension()
@@ -805,7 +829,13 @@ pub mod data_suite {
             let text = std::fs::read_to_string(root.join(file)).unwrap_or_default();
             for rule in RULES {
                 for pattern in rule.patterns {
-                    let re = Regex::new(pattern).unwrap();
+                    let re = match Regex::new(pattern) {
+                        Ok(re) => re,
+                        Err(error) => {
+                            gaps.push(json!({"kind":"data-suite-pattern-invalid","rule":rule.id,"file":file,"detail":error.to_string()}));
+                            continue;
+                        }
+                    };
                     for m in re.find_iter(&text) {
                         candidates.push(candidate(
                             rule.id,
@@ -819,17 +849,21 @@ pub mod data_suite {
             }
             collect_not_null_migration(&text, file, &mut candidates);
             collect_sqlite_no_busy_timeout(&text, file, &mut candidates);
-            collect_redis_unbounded_value(&text, file, &mut candidates);
-            collect_transaction_missing(&text, file, &mut candidates);
+            if let Err(error) = collect_redis_unbounded_value(&text, file, &mut candidates) {
+                gaps.push(json!({"kind":"data-suite-pattern-invalid","rule":"data.redis-unbounded-value","file":file,"detail":error.to_string()}));
+            }
+            if let Err(error) = collect_transaction_missing(&text, file, &mut candidates) {
+                gaps.push(json!({"kind":"data-suite-pattern-invalid","rule":"data.transaction-missing","file":file,"detail":error.to_string()}));
+            }
         }
         assign_candidate_instances(&mut candidates);
         json!({
             "schemaVersion": 1, "provider": "data.internal-suite", "providerVersion": "1.0.0",
             "ownerProvider": "data.internal-suite", "phase": "runtime", "role": "candidate-generator",
             "status": if candidates.is_empty() { "pass" } else { "candidates" },
-            "complete": true, "applicable": true, "required": true,
+            "complete": gaps.is_empty(), "applicable": true, "required": true,
             "coverage": { "pathCount": files.len(), "rules": RULES.len() + 4 },
-            "candidates": candidates, "findings": [], "receipts": [], "coverageGaps": [], "degradation": [],
+            "candidates": candidates, "findings": [], "receipts": [], "coverageGaps": gaps, "degradation": [],
         })
     }
 }
@@ -1047,13 +1081,20 @@ pub mod infrastructure_suite {
 
     pub fn run_infrastructure_suite(root: &std::path::Path, files: &[String]) -> Value {
         let mut candidates = Vec::new();
+        let mut gaps: Vec<Value> = Vec::new();
         for file in files {
             let text = std::fs::read_to_string(root.join(file)).unwrap_or_default();
             for rule in RULES {
                 if !(rule.applies)(file, &text) {
                     continue;
                 }
-                let re = Regex::new(rule.pattern).unwrap();
+                let re = match Regex::new(rule.pattern) {
+                    Ok(re) => re,
+                    Err(error) => {
+                        gaps.push(json!({"kind":"infrastructure-suite-pattern-invalid","rule":rule.id,"file":file,"detail":error.to_string()}));
+                        continue;
+                    }
+                };
                 for m in re.find_iter(&text) {
                     candidates.push(candidate(
                         rule.id,
@@ -1071,9 +1112,9 @@ pub mod infrastructure_suite {
             "schemaVersion": 1, "provider": "infrastructure.internal-suite", "providerVersion": "1.0.0",
             "ownerProvider": "infrastructure.internal-suite", "phase": "runtime", "role": "candidate-generator",
             "status": if candidates.is_empty() { "pass" } else { "candidates" },
-            "complete": true, "applicable": true, "required": true,
+            "complete": gaps.is_empty(), "applicable": true, "required": true,
             "coverage": { "pathCount": files.len(), "rules": RULES.len() + 1 },
-            "candidates": candidates, "findings": [], "receipts": [], "coverageGaps": [], "degradation": [],
+            "candidates": candidates, "findings": [], "receipts": [], "coverageGaps": gaps, "degradation": [],
         })
     }
 }

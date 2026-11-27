@@ -216,15 +216,22 @@ pub fn build_schemas() -> Vec<(&'static str, Value)> {
     ]
 }
 
-fn render(value: &Value) -> String {
-    format!("{}\n", serde_json::to_string_pretty(value).unwrap())
+fn render(value: &Value) -> Result<String, serde_json::Error> {
+    Ok(format!("{}\n", serde_json::to_string_pretty(value)?))
 }
 
 /// `legion-dev generate-schemas [--check]`
 pub fn run(root: &Path, check: bool) -> bool {
     let mut failed = false;
     for (rel, value) in build_schemas() {
-        let generated = render(&value);
+        let generated = match render(&value) {
+            Ok(generated) => generated,
+            Err(e) => {
+                eprintln!("generate-schemas: {rel}: {e}");
+                failed = true;
+                continue;
+            }
+        };
         let path = root.join(rel);
         let committed = fs::read_to_string(&path).unwrap_or_default();
         if committed != generated {

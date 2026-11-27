@@ -132,7 +132,8 @@ pub fn check_html_file(content: &str) -> Vec<Finding> {
     }
 
     // 2. Title tag length: `grep -oP '(?<=<title>).*?(?=</title>)' | head -1`.
-    if let Some(title) = extract_first(content, r"(?s)<title>(.*?)</title>") {
+    if let Some(title) = extract_first(content, &legion_pattern::regex(r"(?s)<title>(.*?)</title>"))
+    {
         let len = title.chars().count();
         if !(30..=60).contains(&len) {
             findings.push(Finding::warning(format!(
@@ -162,7 +163,10 @@ pub fn check_html_file(content: &str) -> Vec<Finding> {
 
     // 6. Meta description length:
     //    `grep -oP '(?<=<meta name="description" content=").*?(?=")' | head -1`.
-    if let Some(desc) = extract_first(content, r#"(?s)<meta name="description" content="(.*?)""#) {
+    if let Some(desc) = extract_first(
+        content,
+        &legion_pattern::regex(r#"(?s)<meta name="description" content="(.*?)""#),
+    ) {
         let len = desc.chars().count();
         if !(120..=160).contains(&len) {
             findings.push(Finding::warning(format!(
@@ -174,11 +178,11 @@ pub fn check_html_file(content: &str) -> Vec<Finding> {
     findings
 }
 
-fn extract_first(content: &str, pattern: &str) -> Option<String> {
-    Regex::new(pattern)
-        .unwrap()
+fn extract_first(content: &str, pattern: &Regex) -> Option<String> {
+    pattern
         .captures(content)
-        .map(|c| c[1].to_string())
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
 }
 
 /// Port of `<img(?![^>]*alt=)`: a PCRE negative-lookahead the shell script

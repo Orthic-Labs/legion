@@ -367,7 +367,7 @@ pub fn parse_psi_response(data: &Value, url: &str, strategy: &str) -> PsiResult 
     }
     result
         .opportunities
-        .sort_by(|a, b| b.savings_ms.partial_cmp(&a.savings_ms).unwrap());
+        .sort_by(|a, b| b.savings_ms.total_cmp(&a.savings_ms));
 
     const DIAGNOSTIC_IDS: &[&str] = &[
         "dom-size",
@@ -450,12 +450,9 @@ pub fn parse_psi_response(data: &Value, url: &str, strategy: &str) -> PsiResult 
         }
     }
     result.passed_audits_count = passed_count;
-    result.failed_audits.sort_by(|a, b| {
-        a.score
-            .unwrap_or(1.0)
-            .partial_cmp(&b.score.unwrap_or(1.0))
-            .unwrap()
-    });
+    result
+        .failed_audits
+        .sort_by(|a, b| a.score.unwrap_or(1.0).total_cmp(&b.score.unwrap_or(1.0)));
 
     if let (Some(seo_cat), Some(audits_obj)) =
         (lr.get("categories").and_then(|c| c.get("seo")), audits_obj)

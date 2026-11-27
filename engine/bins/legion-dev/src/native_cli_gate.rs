@@ -64,7 +64,7 @@ fn canonical(value: &Value) -> Value {
 /// Compact JSON of the canonical (key-sorted) form — matches
 /// `JSON.stringify(canonical(value))` (no whitespace).
 pub fn canonical_json(value: &Value) -> String {
-    serde_json::to_string(&canonical(value)).unwrap()
+    canonical(value).to_string()
 }
 
 pub fn fixture_digest(fixture: &Value) -> String {
@@ -91,10 +91,9 @@ pub fn load_manifest(manifest_path: &Path) -> Result<Manifest, String> {
         serde_json::from_str(&text).map_err(|e| format!("manifest is invalid JSON: {e}"))?;
     let schema_ok = value.get("schemaVersion").and_then(Value::as_i64) == Some(1);
     let fixtures = value.get("fixtures").and_then(Value::as_array);
-    if !schema_ok || fixtures.map(|f| f.is_empty()).unwrap_or(true) {
+    let Some(fixtures) = fixtures.filter(|f| schema_ok && !f.is_empty()) else {
         return Err("manifest must be schemaVersion 1 with a non-empty fixtures array".to_string());
-    }
-    let fixtures = fixtures.unwrap();
+    };
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut rows = Vec::with_capacity(fixtures.len());
     for (index, fixture) in fixtures.iter().enumerate() {
@@ -493,10 +492,9 @@ fn normalize_text(
     normalization: &Value,
     temp_roots: &[String],
 ) -> Result<String, String> {
-    if !normalization.is_object() {
+    let Some(obj) = normalization.as_object() else {
         return Ok(value.to_string());
-    }
-    let obj = normalization.as_object().unwrap();
+    };
     for key in obj.keys() {
         if !ALLOWED_NORMALIZATION_KEYS.contains(&key.as_str())
             && key != ALLOWED_NORMALIZATION_KEY_TEMP_ROOTS
@@ -534,7 +532,7 @@ fn normalize_text(
         roots.sort_by_key(|root| std::cmp::Reverse(root.len()));
         for root in roots {
             text = text.replace(root.as_str(), "<TEMP_ROOT>");
-            let json_escaped = serde_json::to_string(root).unwrap();
+            let json_escaped = serde_json::to_string(root).map_err(|e| e.to_string())?;
             let json_escaped = &json_escaped[1..json_escaped.len() - 1];
             text = text.replace(json_escaped, "<TEMP_ROOT>");
         }
@@ -978,9 +976,8 @@ fn observation_problems_inner(
         if !mismatch_ok {
             problems.push(format!("{label} observation reports a mismatch"));
         }
-        match observation.get("filesystem") {
-            Some(fsv) if fsv.is_object() => {
-                let obj = fsv.as_object().unwrap();
+        match observation.get("filesystem").and_then(Value::as_object) {
+            Some(obj) => {
                 if !obj.get("before").map(|v| v.is_object()).unwrap_or(false) {
                     problems.push(format!(
                         "{label} filesystem before evidence is missing or invalid"
@@ -1036,14 +1033,14 @@ pub fn assert_native_oracle(
 ) -> Result<Vec<String>, String> {
     let oracle = fixture
         .get("nativeOracle")
-        .filter(|o| o.is_object())
+        .and_then(Value::as_object)
         .ok_or_else(|| {
             format!(
                 "row {} has no valid native behavior oracle object",
                 fixture.get("id").and_then(Value::as_str).unwrap_or("?")
             )
         })?;
-    let obj = oracle.as_object().unwrap();
+    let obj = oracle;
     let unknown: Vec<&String> = obj
         .keys()
         .filter(|k| !NATIVE_ORACLE_KEYS.contains(&k.as_str()))
@@ -1565,8 +1562,25 @@ pub fn run_bounded(
         }
     };
 
-    let mut stdout_pipe = child.stdout.take().unwrap();
-    let mut stderr_pipe = child.stderr.take().unwrap();
+    let (Some(mut stdout_pipe), Some(mut stderr_pipe)) = (child.stdout.take(), child.stderr.take())
+    else {
+        let kill_note = child
+            .kill()
+            .err()
+            .map(|e| format!("; kill failed: {e}"))
+            .unwrap_or_default();
+        return Observation {
+            exit_code: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            error: Some(format!("child stdio pipes unavailable{kill_note}")),
+            signal: None,
+            timed_out: false,
+            output_limit_exceeded: false,
+            filesystem: json!({}),
+            sandbox_roots: vec![],
+        };
+    };
     let (stdout_tx, stdout_rx) = mpsc::channel();
     let (stderr_tx, stderr_rx) = mpsc::channel();
     std::thread::spawn(move || {

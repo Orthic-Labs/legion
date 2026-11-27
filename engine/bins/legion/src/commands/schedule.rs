@@ -149,7 +149,11 @@ fn enqueue_artifact(path: PathBuf) -> CommandResult {
     }
     let root = Path::new(".audit").join("arcane").join("triggers");
     let mut store = TriggerStore::load(root)?;
-    let idempotency = trigger["idempotencyKey"].as_str().unwrap();
+    let Some(idempotency) = trigger["idempotencyKey"].as_str() else {
+        return Err(CommandError::usage(
+            "invalid trigger artifact: trigger idempotencyKey is required",
+        ));
+    };
     if let Some(existing) = store
         .state
         .get("triggers")
@@ -186,12 +190,16 @@ fn enqueue_artifact(path: PathBuf) -> CommandResult {
     receipt["startResult"] = json!({"exitCode": null});
     receipt["note"] =
         json!("trigger recorded in .audit/arcane/triggers only; no workflow was started");
-    store
+    let Some(triggers) = store
         .state
         .get_mut("triggers")
         .and_then(Value::as_array_mut)
-        .expect("trigger store has triggers array")
-        .push(receipt.clone());
+    else {
+        return Err(CommandError::usage(
+            "invalid trigger artifact: trigger store has no triggers array",
+        ));
+    };
+    triggers.push(receipt.clone());
     store.write()?;
     Ok(receipt)
 }

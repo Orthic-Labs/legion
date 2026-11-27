@@ -14,12 +14,7 @@ use std::collections::BTreeMap;
 pub fn pricing_table() -> BTreeMap<&'static str, BTreeMap<&'static str, f64>> {
     let mut table = BTreeMap::new();
 
-    let mut flash_3_1 = BTreeMap::new();
-    flash_3_1.insert("512", 0.020);
-    flash_3_1.insert("1K", 0.039);
-    flash_3_1.insert("2K", 0.078);
-    flash_3_1.insert("4K", 0.156);
-    table.insert("gemini-3.1-flash-image-preview", flash_3_1);
+    table.insert(DEFAULT_MODEL, default_model_pricing());
 
     let mut flash_2_5 = BTreeMap::new();
     flash_2_5.insert("512", 0.020);
@@ -27,6 +22,17 @@ pub fn pricing_table() -> BTreeMap<&'static str, BTreeMap<&'static str, f64>> {
     table.insert("gemini-2.5-flash-image", flash_2_5);
 
     table
+}
+
+/// Per-resolution pricing of [`DEFAULT_MODEL`] (3.1 Flash), also the fallback
+/// pricing for an unknown model.
+fn default_model_pricing() -> BTreeMap<&'static str, f64> {
+    let mut flash_3_1 = BTreeMap::new();
+    flash_3_1.insert("512", 0.020);
+    flash_3_1.insert("1K", 0.039);
+    flash_3_1.insert("2K", 0.078);
+    flash_3_1.insert("4K", 0.156);
+    flash_3_1
 }
 
 /// Batch API gets a 50% discount, matching Python's `BATCH_DISCOUNT`.
@@ -75,7 +81,7 @@ pub fn lookup_cost(model: &str, resolution: &str, batch: bool) -> CostLookup {
 
     let model_pricing = model_pricing.unwrap_or_else(|| {
         warnings.push(CostWarning::UnknownModel(model.to_string()));
-        table.get(DEFAULT_MODEL).cloned().unwrap()
+        default_model_pricing()
     });
 
     if !VALID_RESOLUTIONS.contains(&resolution) {

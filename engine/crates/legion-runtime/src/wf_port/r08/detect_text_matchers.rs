@@ -19,7 +19,7 @@
 
 use std::sync::OnceLock;
 
-use regex::{Regex, RegexBuilder};
+use regex::Regex;
 
 use super::super::w2_012::detect_text::{
     has_border_radius, has_rounded, is_neutral_border_color, is_safe_element,
@@ -32,16 +32,6 @@ pub struct MatcherHit {
     pub antipattern: &'static str,
     pub snippet: String,
     pub line: u32,
-}
-
-fn re(pat: &str) -> Regex {
-    Regex::new(pat).unwrap()
-}
-fn rei(pat: &str) -> Regex {
-    RegexBuilder::new(pat)
-        .case_insensitive(true)
-        .build()
-        .unwrap()
 }
 
 /// Context string used by a matcher's `test`: either the single line (JS
@@ -64,27 +54,33 @@ fn context_for(lines: &[&str], i: usize, block_context: bool) -> String {
 
 fn side_tab_tw_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| re(r"\bborder-[lrse]-(\d+)\b"))
+    RE.get_or_init(|| legion_pattern::regex(r"\bborder-[lrse]-(\d+)\b"))
 }
 fn side_tab_css_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"border-(?:left|right)\s*:\s*(\d+)px\s+solid[^;]*"))
+    RE.get_or_init(|| {
+        legion_pattern::regex(r"(?i)border-(?:left|right)\s*:\s*(\d+)px\s+solid[^;]*")
+    })
 }
 fn side_tab_width_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"border-(?:left|right)-width\s*:\s*(\d+)px"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)border-(?:left|right)-width\s*:\s*(\d+)px"))
 }
 fn side_tab_inline_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"border-inline-(?:start|end)\s*:\s*(\d+)px\s+solid"))
+    RE.get_or_init(|| {
+        legion_pattern::regex(r"(?i)border-inline-(?:start|end)\s*:\s*(\d+)px\s+solid")
+    })
 }
 fn side_tab_inline_width_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"border-inline-(?:start|end)-width\s*:\s*(\d+)px"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)border-inline-(?:start|end)-width\s*:\s*(\d+)px"))
 }
 fn side_tab_js_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| re(r#"border(?:Left|Right)\s*[:=]\s*["'`](\d+)px\s+solid"#))
+    RE.get_or_init(|| {
+        legion_pattern::regex(r#"border(?:Left|Right)\s*[:=]\s*["'`](\d+)px\s+solid"#)
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -93,11 +89,11 @@ fn side_tab_js_re() -> &'static Regex {
 
 fn accent_tw_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| re(r"\bborder-[tb]-(\d+)\b"))
+    RE.get_or_init(|| legion_pattern::regex(r"\bborder-[tb]-(\d+)\b"))
 }
 fn accent_css_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"border-(?:top|bottom)\s*:\s*(\d+)px\s+solid"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)border-(?:top|bottom)\s*:\s*(\d+)px\s+solid"))
 }
 
 // ---------------------------------------------------------------------------
@@ -107,13 +103,13 @@ fn accent_css_re() -> &'static Regex {
 fn overused_font_css_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        rei(r#"font-family\s*:\s*['"]?(Inter|Roboto|Open Sans|Lato|Montserrat|Arial|Helvetica|Fraunces|Geist Sans|Geist Mono|Geist|Mona Sans|Plus Jakarta Sans|Space Grotesk|Recoleta|Instrument Sans|Instrument Serif)\b"#)
+        legion_pattern::regex(r#"(?i)font-family\s*:\s*['"]?(Inter|Roboto|Open Sans|Lato|Montserrat|Arial|Helvetica|Fraunces|Geist Sans|Geist Mono|Geist|Mona Sans|Plus Jakarta Sans|Space Grotesk|Recoleta|Instrument Sans|Instrument Serif)\b"#)
     })
 }
 fn overused_font_gf_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        rei(r#"fonts\.googleapis\.com/css2?\?family=(Inter|Roboto|Open\+Sans|Lato|Montserrat|Fraunces|Plus\+Jakarta\+Sans|Space\+Grotesk|Instrument\+Sans|Instrument\+Serif|Mona\+Sans|Geist)\b"#)
+        legion_pattern::regex(r#"(?i)fonts\.googleapis\.com/css2?\?family=(Inter|Roboto|Open\+Sans|Lato|Montserrat|Fraunces|Plus\+Jakarta\+Sans|Space\+Grotesk|Instrument\+Sans|Instrument\+Serif|Mona\+Sans|Geist)\b"#)
     })
 }
 
@@ -123,19 +119,21 @@ fn overused_font_gf_re() -> &'static Regex {
 
 fn gradient_clip_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"background-clip\s*:\s*text|-webkit-background-clip\s*:\s*text"))
+    RE.get_or_init(|| {
+        legion_pattern::regex(r"(?i)background-clip\s*:\s*text|-webkit-background-clip\s*:\s*text")
+    })
 }
 fn gradient_word_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"gradient"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)gradient"))
 }
 fn bg_clip_text_tw_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| re(r"\bbg-clip-text\b"))
+    RE.get_or_init(|| legion_pattern::regex(r"\bbg-clip-text\b"))
 }
 fn bg_gradient_to_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"\bbg-gradient-to-"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\bbg-gradient-to-"))
 }
 
 // ---------------------------------------------------------------------------
@@ -144,11 +142,11 @@ fn bg_gradient_to_re() -> &'static Regex {
 
 fn gray_text_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| re(r"\btext-(?:gray|slate|zinc|neutral|stone)-(\d+)\b"))
+    RE.get_or_init(|| legion_pattern::regex(r"\btext-(?:gray|slate|zinc|neutral|stone)-(\d+)\b"))
 }
 fn colored_bg_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| re(r"\bbg-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+\b"))
+    RE.get_or_init(|| legion_pattern::regex(r"\bbg-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+\b"))
 }
 
 // ---------------------------------------------------------------------------
@@ -157,19 +155,21 @@ fn colored_bg_re() -> &'static Regex {
 
 fn ai_text_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| re(r"\btext-(?:purple|violet|indigo)-(\d+)\b"))
+    RE.get_or_init(|| legion_pattern::regex(r"\btext-(?:purple|violet|indigo)-(\d+)\b"))
 }
 fn heading_ctx_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"\btext-(?:[2-9]xl|[3-9]xl)\b|<h[1-3]"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\btext-(?:[2-9]xl|[3-9]xl)\b|<h[1-3]"))
 }
 fn ai_from_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| re(r"\bfrom-(?:purple|violet|indigo)-(\d+)\b"))
+    RE.get_or_init(|| legion_pattern::regex(r"\bfrom-(?:purple|violet|indigo)-(\d+)\b"))
 }
 fn ai_to_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| re(r"\bto-(?:purple|violet|indigo|blue|cyan|pink|fuchsia)-\d+\b"))
+    RE.get_or_init(|| {
+        legion_pattern::regex(r"\bto-(?:purple|violet|indigo|blue|cyan|pink|fuchsia)-\d+\b")
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -178,22 +178,24 @@ fn ai_to_re() -> &'static Regex {
 
 fn animate_bounce_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| re(r"\banimate-bounce\b"))
+    RE.get_or_init(|| legion_pattern::regex(r"\banimate-bounce\b"))
 }
 fn animation_name_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        rei(r"animation(?:-name)?\s*:\s*([^;{}]*(?:bounce|elastic|wobble|jiggle|spring)[^;{}]*)")
+        legion_pattern::regex(r"(?i)animation(?:-name)?\s*:\s*([^;{}]*(?:bounce|elastic|wobble|jiggle|spring)[^;{}]*)")
     })
 }
 fn bounce_token_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"bounce|elastic|wobble|jiggle|spring"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)bounce|elastic|wobble|jiggle|spring"))
 }
 fn cubic_bezier_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        re(r"cubic-bezier\(\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*\)")
+        legion_pattern::regex(
+            r"cubic-bezier\(\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*\)",
+        )
     })
 }
 
@@ -203,24 +205,26 @@ fn cubic_bezier_re() -> &'static Regex {
 
 fn transition_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"transition\s*:\s*([^;{}]+)"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)transition\s*:\s*([^;{}]+)"))
 }
 fn transition_property_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"transition-property\s*:\s*([^;{}]+)"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)transition-property\s*:\s*([^;{}]+)"))
 }
 fn layout_prop_test_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"\b(?:(?:max|min)-)?(?:width|height)\b|\bpadding\b|\bmargin\b"))
+    RE.get_or_init(|| {
+        legion_pattern::regex(r"(?i)\b(?:(?:max|min)-)?(?:width|height)\b|\bpadding\b|\bmargin\b")
+    })
 }
 fn layout_prop_all_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"\ball\b"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\ball\b"))
 }
 fn layout_prop_found_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        rei(r"\b(?:(?:max|min)-)?(?:width|height)\b|\bpadding(?:-(?:top|right|bottom|left))?\b|\bmargin(?:-(?:top|right|bottom|left))?\b")
+        legion_pattern::regex(r"(?i)\b(?:(?:max|min)-)?(?:width|height)\b|\bpadding(?:-(?:top|right|bottom|left))?\b|\bmargin(?:-(?:top|right|bottom|left))?\b")
     })
 }
 
@@ -230,7 +234,9 @@ fn layout_prop_found_re() -> &'static Regex {
 
 fn broken_img_empty_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r##"<img\b[^>]*?\bsrc\s*=\s*(?:""|''|"\s+"|'\s+'|"#"|'#')"##))
+    RE.get_or_init(|| {
+        legion_pattern::regex(r##"(?i)<img\b[^>]*?\bsrc\s*=\s*(?:""|''|"\s+"|'\s+'|"#"|'#')"##)
+    })
 }
 fn broken_img_none_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
@@ -238,11 +244,11 @@ fn broken_img_none_re() -> &'static Regex {
     // not representable in the `regex` crate (no lookaround). A plain `<img
     // ...>` scan plus a post-match `src=` absence check (already what the
     // JS `test` callback re-verifies) reproduces the same matched set.
-    RE.get_or_init(|| rei(r"<img\b[^>]*>"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)<img\b[^>]*>"))
 }
 fn has_src_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| rei(r"\bsrc\s*="))
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\bsrc\s*="))
 }
 
 fn push(hits: &mut Vec<MatcherHit>, id: &'static str, snippet: String, line: u32) {
@@ -267,7 +273,9 @@ pub fn run_regex_matchers(
     // --- side-tab (6 regexes) ---
     for (i, line) in lines.iter().enumerate() {
         for caps in side_tab_tw_re().captures_iter(line) {
-            let n: i64 = caps[1].parse().unwrap();
+            let Some(n) = caps.get(1).and_then(|m| m.as_str().parse::<i64>().ok()) else {
+                continue;
+            };
             let ctx = context_for(lines, i, block_context);
             let ok = if has_rounded(&ctx) { n >= 2 } else { n >= 4 };
             if ok {
@@ -288,7 +296,9 @@ pub fn run_regex_matchers(
             if is_neutral_border_color(whole) {
                 continue;
             }
-            let n: i64 = caps[1].parse().unwrap();
+            let Some(n) = caps.get(1).and_then(|m| m.as_str().parse::<i64>().ok()) else {
+                continue;
+            };
             let ok = if has_border_radius(&ctx) {
                 n >= 2
             } else {
@@ -306,7 +316,9 @@ pub fn run_regex_matchers(
         }
         for caps in side_tab_width_re().captures_iter(line) {
             let ctx = context_for(lines, i, block_context);
-            let n: i64 = caps[1].parse().unwrap();
+            let Some(n) = caps.get(1).and_then(|m| m.as_str().parse::<i64>().ok()) else {
+                continue;
+            };
             if !is_safe_element(&ctx) && n >= 3 {
                 push(
                     &mut hits,
@@ -318,7 +330,9 @@ pub fn run_regex_matchers(
         }
         for caps in side_tab_inline_re().captures_iter(line) {
             let ctx = context_for(lines, i, block_context);
-            let n: i64 = caps[1].parse().unwrap();
+            let Some(n) = caps.get(1).and_then(|m| m.as_str().parse::<i64>().ok()) else {
+                continue;
+            };
             if !is_safe_element(&ctx) && n >= 3 {
                 push(
                     &mut hits,
@@ -330,7 +344,9 @@ pub fn run_regex_matchers(
         }
         for caps in side_tab_inline_width_re().captures_iter(line) {
             let ctx = context_for(lines, i, block_context);
-            let n: i64 = caps[1].parse().unwrap();
+            let Some(n) = caps.get(1).and_then(|m| m.as_str().parse::<i64>().ok()) else {
+                continue;
+            };
             if !is_safe_element(&ctx) && n >= 3 {
                 push(
                     &mut hits,
@@ -341,7 +357,9 @@ pub fn run_regex_matchers(
             }
         }
         for caps in side_tab_js_re().captures_iter(line) {
-            let n: i64 = caps[1].parse().unwrap();
+            let Some(n) = caps.get(1).and_then(|m| m.as_str().parse::<i64>().ok()) else {
+                continue;
+            };
             if n >= 3 {
                 push(
                     &mut hits,
@@ -357,7 +375,9 @@ pub fn run_regex_matchers(
     for (i, line) in lines.iter().enumerate() {
         for caps in accent_tw_re().captures_iter(line) {
             let ctx = context_for(lines, i, block_context);
-            let n: i64 = caps[1].parse().unwrap();
+            let Some(n) = caps.get(1).and_then(|m| m.as_str().parse::<i64>().ok()) else {
+                continue;
+            };
             if has_rounded(&ctx) && n >= 1 {
                 push(
                     &mut hits,
@@ -369,7 +389,9 @@ pub fn run_regex_matchers(
         }
         for caps in accent_css_re().captures_iter(line) {
             let ctx = context_for(lines, i, block_context);
-            let n: i64 = caps[1].parse().unwrap();
+            let Some(n) = caps.get(1).and_then(|m| m.as_str().parse::<i64>().ok()) else {
+                continue;
+            };
             if n >= 3 && has_border_radius(&ctx) {
                 push(
                     &mut hits,
@@ -502,8 +524,9 @@ pub fn run_regex_matchers(
             );
         }
         for caps in cubic_bezier_re().captures_iter(line) {
-            let y1: f64 = caps[2].parse().unwrap();
-            let y2: f64 = caps[4].parse().unwrap();
+            let (Ok(y1), Ok(y2)) = (caps[2].parse::<f64>(), caps[4].parse::<f64>()) else {
+                continue;
+            };
             if !(-0.1..=1.1).contains(&y1) || !(-0.1..=1.1).contains(&y2) {
                 push(
                     &mut hits,
@@ -594,12 +617,7 @@ pub struct ExtractedBlock {
 
 fn style_block_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        RegexBuilder::new(r"<style[^>]*>([\s\S]*?)</style>")
-            .case_insensitive(true)
-            .build()
-            .unwrap()
-    })
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)<style[^>]*>([\s\S]*?)</style>"))
 }
 
 /// Port of `extractStyleBlocks(content, ext)`. `ext` is matched
@@ -611,7 +629,9 @@ pub fn extract_style_blocks(content: &str, ext: &str) -> Vec<ExtractedBlock> {
     }
     let mut blocks = Vec::new();
     for caps in style_block_re().captures_iter(content) {
-        let whole = caps.get(0).unwrap();
+        let Some(whole) = caps.get(0) else {
+            continue;
+        };
         let before = &content[..whole.start()];
         let start_line = before.matches('\n').count() as u32 + 2;
         blocks.push(ExtractedBlock {
@@ -626,7 +646,7 @@ const CSS_IN_JS_EXTS: &[&str] = &[".js", ".ts", ".jsx", ".tsx"];
 
 fn css_in_js_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| re(r"(?:styled(?:\.\w+|\([^)]+\))|css)\s*`([\s\S]*?)`"))
+    RE.get_or_init(|| legion_pattern::regex(r"(?:styled(?:\.\w+|\([^)]+\))|css)\s*`([\s\S]*?)`"))
 }
 
 /// Port of `extractCSSinJS(content, ext)`.
@@ -637,7 +657,9 @@ pub fn extract_css_in_js(content: &str, ext: &str) -> Vec<ExtractedBlock> {
     }
     let mut blocks = Vec::new();
     for caps in css_in_js_re().captures_iter(content) {
-        let whole = caps.get(0).unwrap();
+        let Some(whole) = caps.get(0) else {
+            continue;
+        };
         let before = &content[..whole.start()];
         // Note: JS uses `startLine = before.split('\n').length` (no +1),
         // unlike extractStyleBlocks's `+ 1`. Ported verbatim.

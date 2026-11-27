@@ -1058,8 +1058,8 @@ impl<'a> Run<'a> {
             let target_valid = target
                 .as_deref()
                 .is_some_and(|path| valid_sources.contains(path));
-            if target_valid {
-                covered_sources.insert(target.clone().unwrap());
+            if let (true, Some(path)) = (target_valid, target.as_ref()) {
+                covered_sources.insert(path.clone());
                 examined_records += 1;
             }
             // Compatibility field name; these are Trivy config observations,
@@ -1368,7 +1368,8 @@ impl<'a> Run<'a> {
                 return Err("secret-current-stage-drift".into());
             }
         }
-        let proof = manifest_value(&frozen.manifest);
+        let proof = manifest_value(&frozen.manifest)
+            .map_err(|_| "secret-history-manifest-unserializable")?;
         let mut findings = Vec::new();
         for (mode, rows, root) in [
             ("current", current_report, &current_root),

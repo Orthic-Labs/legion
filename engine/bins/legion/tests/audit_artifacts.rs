@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::{collections::BTreeMap, process::Command, sync::Arc};
 
 use legion_audit::{AuditError, FilesystemInventorySource, InventoryEnvelope, InventorySource};

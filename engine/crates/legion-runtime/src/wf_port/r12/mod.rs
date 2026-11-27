@@ -1194,10 +1194,7 @@ fn write_hook_config(
 
     let mut next = existing;
     next.insert("hook".into(), Value::Object(merged_hook));
-    let serialized = format!(
-        "{}\n",
-        serde_json::to_string_pretty(&Value::Object(next)).unwrap()
-    );
+    let serialized = format!("{}\n", serde_json::to_string_pretty(&Value::Object(next))?);
     fs_.write(&path, &serialized)?;
     Ok(path)
 }
@@ -1220,15 +1217,13 @@ fn write_detector_config(
     let next_hook = strip_detector_keys(&hook_section(&existing).unwrap_or_default());
     let existing_detector_raw = detector_section(&existing);
     let existing_detector = merge_detector_config(existing_detector_raw.as_ref(), None);
-    let merged_detector = merge_detector_config(
-        Some(
-            &detector_config_to_value(detector_config)
-                .as_object()
-                .unwrap()
-                .clone(),
-        ),
-        Some(&existing_detector),
-    );
+    let Value::Object(detector_map) = detector_config_to_value(detector_config) else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "detector config did not serialize to a JSON object",
+        ));
+    };
+    let merged_detector = merge_detector_config(Some(&detector_map), Some(&existing_detector));
 
     let mut next = existing;
     next.insert(
@@ -1240,10 +1235,7 @@ fn write_detector_config(
     } else {
         next.remove("hook");
     }
-    let serialized = format!(
-        "{}\n",
-        serde_json::to_string_pretty(&Value::Object(next)).unwrap()
-    );
+    let serialized = format!("{}\n", serde_json::to_string_pretty(&Value::Object(next))?);
     fs_.write(&path, &serialized)?;
     Ok(path)
 }
@@ -1647,11 +1639,9 @@ pub fn reset(fs_: &mut dyn AdminFs, cwd: &Path) -> String {
         let result = if rest.is_empty() {
             fs_.remove_file(&path)
         } else {
-            let serialized = format!(
-                "{}\n",
-                serde_json::to_string_pretty(&Value::Object(rest)).unwrap()
-            );
-            fs_.write(&path, &serialized)
+            serde_json::to_string_pretty(&Value::Object(rest))
+                .map_err(io::Error::from)
+                .and_then(|text| fs_.write(&path, &format!("{text}\n")))
         };
         if result.is_ok() {
             let rel = path
@@ -1738,7 +1728,7 @@ pub fn run_cli(
         "ignore-file" => add_ignore_file(fs_, cwd, rest.first().map(String::as_str).unwrap_or("")),
         "ignore-value" => add_ignore_value(fs_, cwd, &rest),
         "reset" => Ok(reset(fs_, cwd)),
-        _ => unreachable!(),
+        other => Err(format!("Unknown action: {other}")),
     };
 
     match result {

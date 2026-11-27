@@ -31,9 +31,13 @@ pub fn script_gate_values(text: &str) -> std::collections::HashMap<String, Strin
     let mut values = std::collections::HashMap::new();
     for line in gate.lines() {
         if let Some(caps) = gate_line_re().captures(line.trim()) {
-            let key = caps.get(1).unwrap().as_str().to_uppercase();
-            let value = caps.get(2).unwrap().as_str().trim().to_string();
-            values.insert(key, value);
+            let (Some(key), Some(value)) = (caps.get(1), caps.get(2)) else {
+                continue;
+            };
+            values.insert(
+                key.as_str().to_uppercase(),
+                value.as_str().trim().to_string(),
+            );
         }
     }
     values

@@ -113,12 +113,18 @@ fn copy_evidence(
     let root = output.join("evidence");
     fs::create_dir_all(&root).map_err(|e| fail(e.to_string()))?;
     let copy = |path: &Path| -> ReleaseResult<PathBuf> {
-        let target = root.join(path.file_name().unwrap());
+        let file_name = path.file_name().ok_or_else(|| {
+            fail(format!(
+                "portable evidence path has no file name: {}",
+                path.display()
+            ))
+        })?;
+        let target = root.join(file_name);
         fs::copy(path, &target).map_err(|e| fail(e.to_string()))?;
         if sha256_file(&target)? != sha256_file(path)? {
             return Err(fail(format!(
                 "portable evidence copy mismatch: {}",
-                path.file_name().unwrap().to_string_lossy()
+                file_name.to_string_lossy()
             )));
         }
         Ok(target)

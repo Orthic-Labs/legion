@@ -149,7 +149,7 @@ impl RuntimeAdmission {
         self.inner
             .tokens
             .lock()
-            .expect("runtime token registry")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(token);
         Ok(ActiveOperation {
             admission: self.clone(),
@@ -170,7 +170,7 @@ impl RuntimeAdmission {
                 .inner
                 .tokens
                 .lock()
-                .expect("runtime token registry")
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .iter()
             {
                 token.cancel();

@@ -83,11 +83,11 @@ fn rows_of(text: &str, header: &[&str]) -> Result<Vec<Vec<String>>, String> {
         .map_err(|e| e.to_string())
 }
 
-fn column(header: &[&str], name: &str) -> usize {
+fn column(header: &[&str], name: &str) -> Result<usize, String> {
     header
         .iter()
         .position(|h| *h == name)
-        .expect("static header column")
+        .ok_or_else(|| format!("ERROR: missing header column: {name}"))
 }
 
 /// Pure export: validates the canon and card rows, then builds the three CSV files.
@@ -107,20 +107,20 @@ pub fn export(canon_text: &str, card_texts: &[&str]) -> Result<Analytics, String
     }
 
     let (canon_scope, canon_domain, canon_atom_id, canon_atom) = (
-        column(canon_header, "Scope"),
-        column(canon_header, "Domain"),
-        column(canon_header, "Atom ID"),
-        column(canon_header, "Atom"),
+        column(canon_header, "Scope")?,
+        column(canon_header, "Domain")?,
+        column(canon_header, "Atom ID")?,
+        column(canon_header, "Atom")?,
     );
     let (card_scope, card_domain, card_atom_id) = (
-        column(card_header, "Scope"),
-        column(card_header, "Domain"),
-        column(card_header, "Atom ID"),
+        column(card_header, "Scope")?,
+        column(card_header, "Domain")?,
+        column(card_header, "Atom ID")?,
     );
     let (card_repo, card_platform, card_status) = (
-        column(card_header, "Repository"),
-        column(card_header, "Platform"),
-        column(card_header, "Status"),
+        column(card_header, "Repository")?,
+        column(card_header, "Platform")?,
+        column(card_header, "Status")?,
     );
 
     let mut canon_keys: HashMap<(String, String, String), usize> = HashMap::new();

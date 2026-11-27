@@ -48,11 +48,11 @@ pub fn digest_path(
         .get("digest")
         .and_then(|v| v.as_str())
         .unwrap_or_default();
-    if path_str.is_none() || !is_sha256_digest(digest_str) {
+    let Some(path_str) = path_str.filter(|_| is_sha256_digest(digest_str)) else {
         errors.push(format!("{label} requires path and sha256 digest"));
         return None;
-    }
-    let candidate = resolve_declared_path(path_str.unwrap(), packet);
+    };
+    let candidate = resolve_declared_path(path_str, packet);
     let bytes = match std::fs::read(&candidate) {
         Ok(bytes) => bytes,
         Err(_) => {

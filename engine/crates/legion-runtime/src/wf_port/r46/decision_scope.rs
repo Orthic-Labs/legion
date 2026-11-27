@@ -37,8 +37,8 @@ fn rules() -> &'static [(&'static str, &'static str)] {
     ]
 }
 
-fn rule_re(pattern: &str) -> Regex {
-    Regex::new(&format!("(?is){pattern}")).unwrap()
+fn rule_re(pattern: &str) -> Result<Regex, regex::Error> {
+    Regex::new(&format!("(?is){pattern}"))
 }
 
 fn allowed_semantics() -> &'static BTreeSet<&'static str> {
@@ -126,8 +126,14 @@ pub fn decision_scope_errors(text: &str, allow_template: bool) -> Vec<String> {
 
     for (label, pattern) in rules() {
         let value = label_value(text, label).unwrap_or_default();
-        if !rule_re(pattern).is_match(&value) {
-            errors.push(format!("{label} lacks enforceable decision-scope contract"));
+        match rule_re(pattern) {
+            Ok(re) if re.is_match(&value) => {}
+            Ok(_) => {
+                errors.push(format!("{label} lacks enforceable decision-scope contract"));
+            }
+            Err(error) => {
+                errors.push(format!("{label} rule pattern is invalid: {error}"));
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 //! End-to-end `legion audit` -> `legion verify` over a small real repository,
 //! driven through the built binary with an isolated home.
+#![cfg(test)]
 
 use serde_json::Value;
 use std::{

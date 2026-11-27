@@ -119,14 +119,15 @@ pub fn macos_installer_plan(
         .developer_id
         .filter(|s| !s.is_empty())
         .ok_or_else(|| fail("APPLE_DEVELOPER_ID is required"))?;
-    if credentials.api_key_path.unwrap_or("").is_empty()
-        || credentials.api_key.unwrap_or("").is_empty()
-        || credentials.api_issuer.unwrap_or("").is_empty()
-    {
+    let (Some(api_key_path), Some(api_key), Some(api_issuer)) = (
+        credentials.api_key_path.filter(|s| !s.is_empty()),
+        credentials.api_key.filter(|s| !s.is_empty()),
+        credentials.api_issuer.filter(|s| !s.is_empty()),
+    ) else {
         return Err(fail(
             "APPLE_API_KEY_PATH, APPLE_API_KEY, & APPLE_API_ISSUER are required",
         ));
-    }
+    };
     let executable_out = app.join("Contents").join("MacOS").join("Legion Installer");
     let commands = vec![
         MacosCommand {
@@ -185,11 +186,11 @@ pub fn macos_installer_plan(
                 "submit".into(),
                 dmg.to_string_lossy().into(),
                 "--key".into(),
-                credentials.api_key_path.unwrap().into(),
+                api_key_path.into(),
                 "--key-id".into(),
-                credentials.api_key.unwrap().into(),
+                api_key.into(),
                 "--issuer".into(),
-                credentials.api_issuer.unwrap().into(),
+                api_issuer.into(),
                 "--wait".into(),
                 "--output-format".into(),
                 "json".into(),
@@ -334,11 +335,7 @@ pub fn materialize_macos_installer(
         "app": plan.app, "portableRelease": plan.input, "createdAt": created_at,
         "notarization": { "tool": "xcrun notarytool", "status": "accepted" },
     });
-    fs::write(
-        &plan.receipt,
-        format!("{}\n", serde_json::to_string_pretty(&receipt).unwrap()),
-    )
-    .map_err(|e| fail(e.to_string()))?;
+    fs::write(&plan.receipt, format!("{receipt:#}\n")).map_err(|e| fail(e.to_string()))?;
     Ok(MaterializedMacosInstaller {
         schema: 1,
         kind: "legion-macos-installer-finalization",

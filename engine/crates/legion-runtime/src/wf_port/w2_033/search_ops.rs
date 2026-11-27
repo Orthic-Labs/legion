@@ -194,30 +194,26 @@ pub fn run_cli(path: &Path, command: Command) -> Result<(i32, String), SearchOps
     let mut state = load_state(path)?;
     let now = utc_now();
 
-    if let Command::Brief = command {
-        let out = brief(&state);
-        let text = match &out {
-            Some(b) => {
-                serde_json::to_string_pretty(b).map_err(|e| SearchOpsError::Io(e.to_string()))?
-            }
-            None => serde_json::to_string_pretty(&serde_json::json!({"status": "no_runs"}))
-                .map_err(|e| SearchOpsError::Io(e.to_string()))?,
-        };
-        return Ok((0, text));
-    }
-
     let result_json: Value = match command {
         Command::Start(mut intervention) => {
             intervention.created_at = now;
             let id = intervention.id.clone();
             start(&mut state, *intervention)?;
-            let row = state.interventions.iter().find(|x| x.id == id).unwrap();
+            let row = state
+                .interventions
+                .iter()
+                .find(|x| x.id == id)
+                .ok_or_else(|| SearchOpsError::UnknownIntervention(id.clone()))?;
             serde_json::to_value(row).map_err(|e| SearchOpsError::Io(e.to_string()))?
         }
         Command::Deploy { id, mut deployment } => {
             deployment.recorded_at = now;
             deploy(&mut state, &id, deployment)?;
-            let row = state.interventions.iter().find(|x| x.id == id).unwrap();
+            let row = state
+                .interventions
+                .iter()
+                .find(|x| x.id == id)
+                .ok_or_else(|| SearchOpsError::UnknownIntervention(id.clone()))?;
             serde_json::to_value(row).map_err(|e| SearchOpsError::Io(e.to_string()))?
         }
         Command::Verify {
@@ -226,7 +222,11 @@ pub fn run_cli(path: &Path, command: Command) -> Result<(i32, String), SearchOps
             evidence,
         } => {
             verify(&mut state, &id, &result, evidence, now)?;
-            let row = state.interventions.iter().find(|x| x.id == id).unwrap();
+            let row = state
+                .interventions
+                .iter()
+                .find(|x| x.id == id)
+                .ok_or_else(|| SearchOpsError::UnknownIntervention(id.clone()))?;
             serde_json::to_value(&row.verification)
                 .map_err(|e| SearchOpsError::Io(e.to_string()))?
         }
@@ -244,7 +244,16 @@ pub fn run_cli(path: &Path, command: Command) -> Result<(i32, String), SearchOps
             crate::wf_port::w2_033::search_ops::run(&mut state, r);
             value
         }
-        Command::Brief => unreachable!("handled above"),
+        Command::Brief => {
+            let out = brief(&state);
+            let text = match &out {
+                Some(b) => serde_json::to_string_pretty(b)
+                    .map_err(|e| SearchOpsError::Io(e.to_string()))?,
+                None => serde_json::to_string_pretty(&serde_json::json!({"status": "no_runs"}))
+                    .map_err(|e| SearchOpsError::Io(e.to_string()))?,
+            };
+            return Ok((0, text));
+        }
     };
 
     save_state(path, &state)?;

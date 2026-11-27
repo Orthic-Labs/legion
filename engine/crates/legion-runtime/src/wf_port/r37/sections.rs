@@ -244,11 +244,7 @@ pub fn build_executive_summary(domain: &str, timestamp: &str, data: &Value) -> S
     let failed_audits = arr(mobile, "failed_audits");
     if !failed_audits.is_empty() {
         let mut sorted = failed_audits.clone();
-        sorted.sort_by(|a, b| {
-            get_f64_or(a, "score", 1.0)
-                .partial_cmp(&get_f64_or(b, "score", 1.0))
-                .unwrap()
-        });
+        sorted.sort_by(|a, b| get_f64_or(a, "score", 1.0).total_cmp(&get_f64_or(b, "score", 1.0)));
         for a in sorted.iter().take(3) {
             issues.push(format!(
                 "<strong>{}</strong> (score: {})",
@@ -842,9 +838,7 @@ pub fn build_gsc_section(
         lines.push("    <tbody>".into());
         let mut sorted = rows.clone();
         sorted.sort_by(|a, b| {
-            get_f64_or(b, "impressions", 0.0)
-                .partial_cmp(&get_f64_or(a, "impressions", 0.0))
-                .unwrap()
+            get_f64_or(b, "impressions", 0.0).total_cmp(&get_f64_or(a, "impressions", 0.0))
         });
         for (i, r) in sorted.iter().take(15).enumerate() {
             let query = r
@@ -1198,11 +1192,7 @@ pub fn build_recommendations(data: &Value, section_num: u32) -> String {
     let mut high_items: Vec<(String, &'static str, String)> = Vec::new();
     let failed_audits = arr(mobile, "failed_audits");
     let mut sorted = failed_audits.clone();
-    sorted.sort_by(|a, b| {
-        get_f64_or(a, "score", 1.0)
-            .partial_cmp(&get_f64_or(b, "score", 1.0))
-            .unwrap()
-    });
+    sorted.sort_by(|a, b| get_f64_or(a, "score", 1.0).total_cmp(&get_f64_or(b, "score", 1.0)));
     for a in sorted.iter().take(5) {
         let score = get_f64_or(a, "score", 1.0);
         if score < 0.5 {

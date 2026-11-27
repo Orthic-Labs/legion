@@ -485,7 +485,7 @@ fn merge_ignore_values_raw(
         }
         map.insert(key, entry.clone());
     }
-    order.into_iter().map(|k| map.remove(&k).unwrap()).collect()
+    order.into_iter().filter_map(|k| map.remove(&k)).collect()
 }
 
 // Glob -> Regex. Supports `**`, `*`, `?`, and `{a,b}` alternation.

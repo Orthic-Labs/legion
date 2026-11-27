@@ -9,20 +9,29 @@ const CLI_STACK_BYTES: usize = 16 * 1024 * 1024;
 
 fn main() {
     legion_identity::declare();
-    let code = std::thread::Builder::new()
+    let spawned = std::thread::Builder::new()
         .name("legion-cli".into())
         .stack_size(CLI_STACK_BYTES)
         .spawn(|| {
-            tokio::runtime::Builder::new_multi_thread()
+            match tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
                 .thread_stack_size(CLI_STACK_BYTES)
                 .build()
-                .expect("tokio runtime")
-                .block_on(run())
-        })
-        .expect("spawn legion-cli thread")
-        .join()
-        .unwrap_or(1);
+            {
+                Ok(runtime) => runtime.block_on(run()),
+                Err(error) => {
+                    eprintln!("could not start the async runtime: {error}");
+                    1
+                }
+            }
+        });
+    let code = match spawned {
+        Ok(handle) => handle.join().unwrap_or(1),
+        Err(error) => {
+            eprintln!("could not start the legion-cli thread: {error}");
+            1
+        }
+    };
     std::process::exit(code);
 }
 

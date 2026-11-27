@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use rightkit_research::{ResearchNumber, ResearchPatient, ResearchRoute, ResearchValue};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, process::Command};

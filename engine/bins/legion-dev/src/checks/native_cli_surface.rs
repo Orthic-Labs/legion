@@ -115,7 +115,13 @@ pub fn run(root: &Path, phase_arg: &str) -> bool {
     };
     let summary = compute(root, phase);
     let exit_ok = !(!summary.ok && summary.phase == "enforce");
-    println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+    match serde_json::to_string_pretty(&summary) {
+        Ok(rendered) => println!("{rendered}"),
+        Err(error) => {
+            eprintln!("check-native-cli-surface: {error}");
+            return false;
+        }
+    }
     exit_ok
 }
 

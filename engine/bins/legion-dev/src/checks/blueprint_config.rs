@@ -105,7 +105,13 @@ pub fn run(root: &Path, json: bool) -> bool {
             "status": report.status,
             "issues": issues,
         });
-        println!("{}", serde_json::to_string_pretty(&out).unwrap());
+        match serde_json::to_string_pretty(&out) {
+            Ok(rendered) => println!("{rendered}"),
+            Err(error) => {
+                eprintln!("blueprint config: {error}");
+                return false;
+            }
+        }
     } else if report.status == "pass" {
         println!("blueprint config: PASS");
     } else {

@@ -1574,10 +1574,12 @@ fn correct_anchor_lines(
                     + 1
             })
             .collect();
+        let Some(&actual) = lines.iter().next() else {
+            continue;
+        };
         if lines.contains(&line) || lines.len() != 1 {
             continue;
         }
-        let actual = *lines.iter().next().expect("one match");
         if let Some(anchor) = finding.get_mut("anchor") {
             anchor["line"] = json!(actual);
         }

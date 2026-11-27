@@ -28,7 +28,7 @@ pub fn canonicalize(value: &Value) -> Value {
 /// Mirrors JS `canonicalJson`: `JSON.stringify(canonicalize(value))` —
 /// compact, no whitespace, keys sorted at every nesting level.
 pub fn canonical_json(value: &Value) -> String {
-    serde_json::to_string(&canonicalize(value)).expect("canonicalized JSON always serializes")
+    canonicalize(value).to_string()
 }
 
 /// Mirrors JS `sha256`: hashes the raw bytes of a string value directly, or
@@ -50,9 +50,9 @@ pub fn sha256_str(bytes: &str) -> String {
 type HmacSha256 = Hmac<Sha256>;
 
 /// Mirrors JS `createHmac('sha256', signingKey).update(message).digest('hex')`.
-pub fn hmac_sha256_hex(signing_key: &str, message: &str) -> String {
+pub fn hmac_sha256_hex(signing_key: &str, message: &str) -> Result<String, String> {
     let mut mac = HmacSha256::new_from_slice(signing_key.as_bytes())
-        .expect("HMAC accepts a key of any length");
+        .map_err(|error| format!("HMAC signing key rejected: {error}"))?;
     mac.update(message.as_bytes());
-    hex::encode(mac.finalize().into_bytes())
+    Ok(hex::encode(mac.finalize().into_bytes()))
 }

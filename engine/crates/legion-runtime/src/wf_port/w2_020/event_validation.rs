@@ -341,11 +341,11 @@ pub fn validate_event(msg: Option<&Value>) -> Option<String> {
             if !is_valid_id(&id) {
                 return Some("steer: missing or malformed id".to_string());
             }
-            let message = msg.get("message").and_then(Value::as_str);
-            if message.map(|m| m.trim().is_empty()).unwrap_or(true) {
-                return Some("steer: message required".to_string());
-            }
-            if message.unwrap().len() > 4000 {
+            let message = match msg.get("message").and_then(Value::as_str) {
+                Some(m) if !m.trim().is_empty() => m,
+                _ => return Some("steer: message required".to_string()),
+            };
+            if message.len() > 4000 {
                 return Some("steer: message too long".to_string());
             }
             if let Some(page_url) = msg.get("pageUrl") {

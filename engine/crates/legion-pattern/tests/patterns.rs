@@ -89,12 +89,31 @@ fn literal(text: &str) -> Option<(String, usize)> {
     None
 }
 
+/// The pattern an argument spells: one string literal, or `concat!` of string literals.
+fn pattern_argument(argument: &str) -> Option<String> {
+    let Some(mut rest) = argument.strip_prefix("concat!(") else {
+        return literal(argument).map(|(pattern, _)| pattern);
+    };
+    let mut joined = String::new();
+    loop {
+        rest = rest.trim_start();
+        if rest.starts_with(')') {
+            return Some(joined);
+        }
+        let (piece, used) = literal(rest)?;
+        joined.push_str(&piece);
+        rest = rest[used..].trim_start();
+        rest = rest.strip_prefix(',').unwrap_or(rest);
+    }
+}
+
 #[test]
 fn every_literal_pattern_compiles() {
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
     rust_files(&engine, &mut files);
-    let call = "legion_pattern::regex(";
+    // `lazy_re!(name, "pattern")` forwards its second argument to `legion_pattern::regex`.
+    let calls = [("legion_pattern::regex(", false), ("lazy_re!(", true)];
     let mut checked = 0usize;
     let mut failures = Vec::new();
     for file in files {
@@ -102,21 +121,33 @@ fn every_literal_pattern_compiles() {
             continue;
         }
         let text = fs::read_to_string(&file).expect("read source file");
-        let mut offset = 0;
-        while let Some(found) = text[offset..].find(call) {
-            let start = offset + found + call.len();
-            let argument = text[start..].trim_start();
-            offset = start;
-            let Some((pattern, _)) = literal(argument) else {
-                failures.push(format!(
-                    "{}: argument is not a string literal",
-                    file.display()
-                ));
-                continue;
-            };
-            checked += 1;
-            if let Err(error) = regex::Regex::new(&pattern) {
-                failures.push(format!("{}: {pattern:?}: {error}", file.display()));
+        for (call, named) in calls {
+            let mut offset = 0;
+            while let Some(found) = text[offset..].find(call) {
+                let start = offset + found + call.len();
+                offset = start;
+                let mut argument = text[start..].trim_start();
+                if named {
+                    let Some((_, after_name)) = argument.split_once(',') else {
+                        continue;
+                    };
+                    argument = after_name.trim_start();
+                }
+                if argument.starts_with('$') {
+                    // A macro definition forwarding its own argument; the macro's call sites are checked.
+                    continue;
+                }
+                let Some(pattern) = pattern_argument(argument) else {
+                    failures.push(format!(
+                        "{}: argument is not a string literal",
+                        file.display()
+                    ));
+                    continue;
+                };
+                checked += 1;
+                if let Err(error) = regex::Regex::new(&pattern) {
+                    failures.push(format!("{}: {pattern:?}: {error}", file.display()));
+                }
             }
         }
     }

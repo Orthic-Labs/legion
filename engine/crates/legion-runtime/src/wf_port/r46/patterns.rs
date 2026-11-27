@@ -83,13 +83,13 @@ pub fn has_unfilled_placeholder(text: &str) -> bool {
     placeholder_re().is_match(text)
 }
 
-fn compiled(pattern: &str, case_insensitive: bool) -> Regex {
+fn compiled(pattern: &str, case_insensitive: bool) -> Result<Regex, regex::Error> {
     let source = if case_insensitive {
         format!("(?i){pattern}")
     } else {
         pattern.to_string()
     };
-    Regex::new(&source).unwrap_or_else(|e| panic!("bad pattern {pattern:?}: {e}"))
+    Regex::new(&source)
 }
 
 /// Port of the `BYPASS_PATTERNS` loop in `validate()` (case-insensitive,
@@ -97,7 +97,13 @@ fn compiled(pattern: &str, case_insensitive: bool) -> Regex {
 pub fn bypass_pattern_errors(text: &str) -> Vec<String> {
     let mut errors = Vec::new();
     for (name, pattern) in BYPASS_PATTERNS {
-        let re = compiled(pattern, true);
+        let re = match compiled(pattern, true) {
+            Ok(re) => re,
+            Err(e) => {
+                errors.push(format!("{name}: bypass pattern is invalid: {e}"));
+                continue;
+            }
+        };
         if let Some(m) = re.find(text) {
             errors.push(format!("{name}: forbidden phrase '{}'", m.as_str()));
         }
@@ -110,7 +116,13 @@ pub fn bypass_pattern_errors(text: &str) -> Vec<String> {
 pub fn secret_pattern_errors(text: &str) -> Vec<String> {
     let mut errors = Vec::new();
     for (name, pattern, case_insensitive) in SECRET_PATTERNS {
-        let re = compiled(pattern, *case_insensitive);
+        let re = match compiled(pattern, *case_insensitive) {
+            Ok(re) => re,
+            Err(e) => {
+                errors.push(format!("{name}: secret pattern is invalid: {e}"));
+                continue;
+            }
+        };
         if re.is_match(text) {
             errors.push(format!("possible secret detected: {name}"));
         }

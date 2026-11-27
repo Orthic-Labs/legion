@@ -21,12 +21,11 @@ fn selected_route_prefix_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)^SELECTED_ROUTE:\s*"))
 }
 
-fn steps_re(route_id: &str) -> Regex {
+fn steps_re(route_id: &str) -> Result<Regex, regex::Error> {
     let escaped = regex::escape(route_id);
     Regex::new(&format!(
         r"(?i)^STEPS:({escaped}/[A-Z][A-Z0-9_-]*(?:>{escaped}/[A-Z][A-Z0-9_-]*)*)$"
     ))
-    .unwrap()
 }
 
 fn constraint_pass_re() -> &'static Regex {
@@ -39,12 +38,11 @@ fn constraint_fail_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)^FAIL:\s*\S"))
 }
 
-fn dominance_re(selected_label: &str) -> Regex {
+fn dominance_re(selected_label: &str) -> Result<Regex, regex::Error> {
     Regex::new(&format!(
         r"(?i)^(?:DOMINATED_BY:{}|TRADEOFF:)\s*\S",
         regex::escape(selected_label)
     ))
-    .unwrap()
 }
 
 fn only_feasible_re() -> &'static Regex {
@@ -272,13 +270,23 @@ pub fn goal_route_errors(
         route_ids.push(route_id.clone());
 
         let step_ids: Vec<String>;
-        if let Some(caps) = steps_re(&route_id).captures(&row[1]) {
-            step_ids = caps[1].split('>').map(|s| s.to_uppercase()).collect();
-        } else {
-            errors.push(format!(
-                "route {route_id} requires ordered STEPS bound to route ID"
-            ));
-            step_ids = Vec::new();
+        match steps_re(&route_id) {
+            Ok(re) => {
+                if let Some(caps) = re.captures(&row[1]) {
+                    step_ids = caps[1].split('>').map(|s| s.to_uppercase()).collect();
+                } else {
+                    errors.push(format!(
+                        "route {route_id} requires ordered STEPS bound to route ID"
+                    ));
+                    step_ids = Vec::new();
+                }
+            }
+            Err(error) => {
+                errors.push(format!(
+                    "route {route_id} STEPS pattern is invalid: {error}"
+                ));
+                step_ids = Vec::new();
+            }
         }
 
         let (roots, edges) = match parse_dependency_contract(&row[2]) {
@@ -338,13 +346,16 @@ pub fn goal_route_errors(
                 "selected route {route_id} must pass hard constraints"
             ));
         }
-        if status == "REJECTED"
-            && constraint_pass
-            && !dominance_re(&selected_label).is_match(&row[10])
-        {
-            errors.push(format!(
-                "passing rejected route {route_id} requires dominance/tradeoff evidence"
-            ));
+        if status == "REJECTED" && constraint_pass {
+            match dominance_re(&selected_label) {
+                Ok(re) if re.is_match(&row[10]) => {}
+                Ok(_) => errors.push(format!(
+                    "passing rejected route {route_id} requires dominance/tradeoff evidence"
+                )),
+                Err(error) => errors.push(format!(
+                    "route {route_id} dominance pattern is invalid: {error}"
+                )),
+            }
         }
         if mode == "SINGLE_FEASIBLE" && !only_feasible_re().is_match(&row[10]) {
             errors.push("SINGLE_FEASIBLE route requires ONLY_FEASIBLE evidence".to_string());

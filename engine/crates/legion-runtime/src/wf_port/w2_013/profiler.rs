@@ -242,11 +242,11 @@ pub fn summarize_detector_profile(profile: &DetectorProfile) -> Vec<ProfileSumma
 
     let mut out: Vec<ProfileSummary> = order
         .into_iter()
-        .map(|key| {
-            let mut group = groups.remove(&key).expect("group present for recorded key");
-            group.samples.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        .filter_map(|key| {
+            let mut group = groups.remove(&key)?;
+            group.samples.sort_by(f64::total_cmp);
             let avg_ms = group.total_ms / group.calls as f64;
-            ProfileSummary {
+            Some(ProfileSummary {
                 engine: group.engine,
                 phase: group.phase,
                 rule_id: group.rule_id,
@@ -257,10 +257,10 @@ pub fn summarize_detector_profile(profile: &DetectorProfile) -> Vec<ProfileSumma
                 p50: round3(percentile(&group.samples, 50.0)),
                 p95: round3(percentile(&group.samples, 95.0)),
                 findings: group.findings,
-            }
+            })
         })
         .collect();
 
-    out.sort_by(|a, b| b.total_ms.partial_cmp(&a.total_ms).unwrap());
+    out.sort_by(|a, b| b.total_ms.total_cmp(&a.total_ms));
     out
 }

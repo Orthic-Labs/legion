@@ -148,13 +148,9 @@ fn package_files(dir: &Path) -> Result<Vec<String>, HarnessError> {
 }
 
 fn package_matches(copy_path: &Path, canonical_path: &Path) -> bool {
-    let a = package_files(canonical_path);
-    let b = package_files(copy_path);
-    if a.is_err() || b.is_err() {
+    let (Ok(a), Ok(b)) = (package_files(canonical_path), package_files(copy_path)) else {
         return false;
-    }
-    let a = a.expect("checked");
-    let b = b.expect("checked");
+    };
     if a != b {
         return false;
     }

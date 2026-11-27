@@ -3,11 +3,10 @@ use super::common::digest;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-fn digest_json(value: &Value) -> String {
-    digest(
-        &rightkit_evidence_contracts::canonical_json_bytes(value)
-            .expect("JSON policy is canonicalizable"),
-    )
+fn digest_json(value: &Value) -> Result<String, String> {
+    rightkit_evidence_contracts::canonical_json_bytes(value)
+        .map(|bytes| digest(&bytes))
+        .map_err(|error| error.to_string())
 }
 
 pub const SYFT_CONFIGURATION: &str = "check-for-app-update: false\njavascript:\n  include-dev-dependencies: true\n  search-remote-licenses: false\nexclude: []\n";
@@ -365,6 +364,15 @@ pub fn reconcile(lock: &BTreeSet<String>, cdx: &[u8], spdx: &[u8], policy: &Valu
     if !policy_valid {
         gaps.push(json!({"kind":"supply-chain-license-policy-missing-or-invalid"}));
     }
+    let policy_digest = match digest_json(policy) {
+        Ok(digest) => Some(digest),
+        Err(reason) => {
+            gaps.push(
+                json!({"kind":"supply-chain-license-policy-digest-unavailable","reason":reason}),
+            );
+            None
+        }
+    };
     let mut examined = 0;
     if parsed.len() == 2 {
         for package in lock {
@@ -385,7 +393,7 @@ pub fn reconcile(lock: &BTreeSet<String>, cdx: &[u8], spdx: &[u8], policy: &Valu
             }
             for license in &left.licenses {
                 if denied.contains(license.as_str()) {
-                    findings.push(json!({"ruleId":"supply-chain.license-policy-denied","package":package,"license":license,"severity":"high","evidence":"both-native-sbom-formats","policyDigest":digest_json(policy)}));
+                    findings.push(json!({"ruleId":"supply-chain.license-policy-denied","package":package,"license":license,"severity":"high","evidence":"both-native-sbom-formats","policyDigest":policy_digest}));
                 } else if !allowed.contains(license.as_str()) {
                     gaps.push(json!({"kind":"supply-chain-license-undecided","name":package,"license":license}));
                 }
@@ -400,7 +408,7 @@ pub fn reconcile(lock: &BTreeSet<String>, cdx: &[u8], spdx: &[u8], policy: &Valu
     if lock.is_empty() {
         gaps.push(json!({"kind":"dependency-inventory-missing"}));
     }
-    json!({"complete":gaps.is_empty(),"expected":lock.len(),"examined":examined,"findings":findings,"coverageGaps":gaps,"cycloneDxDigest":digest(cdx),"spdxDigest":digest(spdx),"licensePolicyDigest":digest_json(policy)})
+    json!({"complete":gaps.is_empty(),"expected":lock.len(),"examined":examined,"findings":findings,"coverageGaps":gaps,"cycloneDxDigest":digest(cdx),"spdxDigest":digest(spdx),"licensePolicyDigest":policy_digest})
 }
 
 pub fn source_snapshot(

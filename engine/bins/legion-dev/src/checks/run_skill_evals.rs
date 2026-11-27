@@ -89,8 +89,15 @@ const NON_CASE_EVAL_FILES: &[&str] = &[
 ];
 
 enum Outcome {
-    Pass,
     AliasPass,
+    Fail(String),
+    RequiresModel,
+}
+
+/// What scoring a recorded observation can conclude; an alias result is only
+/// produced by routing a prompt, never by scoring an observation.
+enum Scored {
+    Pass,
     Fail(String),
     RequiresModel,
 }
@@ -589,7 +596,7 @@ fn validate_observed_dimensions(observation: &Map<String, Value>) -> Result<(), 
     Ok(())
 }
 
-fn score_observation(case: &Value, category: &str, observed: &Value) -> Result<Outcome, String> {
+fn score_observation(case: &Value, category: &str, observed: &Value) -> Result<Scored, String> {
     let raw = observed
         .get("observation")
         .and_then(Value::as_object)
@@ -628,12 +635,12 @@ fn score_observation(case: &Value, category: &str, observed: &Value) -> Result<O
         }
     }
     if specified == 0 {
-        return Ok(Outcome::RequiresModel);
+        return Ok(Scored::RequiresModel);
     }
     if failures.is_empty() {
-        Ok(Outcome::Pass)
+        Ok(Scored::Pass)
     } else {
-        Ok(Outcome::Fail(failures.join("; ")))
+        Ok(Scored::Fail(failures.join("; ")))
     }
 }
 
@@ -647,10 +654,9 @@ fn context_matches(expected: &Value, actual: &Value) -> bool {
     let selected = actual
         .as_array()
         .or_else(|| actual.get("selected").and_then(Value::as_array));
-    if selected.is_none() {
+    let Some(selected) = selected else {
         return false;
-    }
-    let selected = selected.unwrap();
+    };
     if let Some(required) = expected.get("required").and_then(Value::as_array) {
         if !required.iter().all(|value| selected.contains(value)) {
             return false;
@@ -840,7 +846,7 @@ fn evaluate_with_observations(
                             .push(format!("{rel}: {array}/{id}: {why}"));
                         continue;
                     }
-                    Outcome::Pass | Outcome::RequiresModel => {}
+                    Outcome::RequiresModel => {}
                 }
                 let needs_output_judgment = matches!(
                     array,
@@ -849,22 +855,19 @@ fn evaluate_with_observations(
                 let key = observation_key(rel, array, id);
                 match observations.get(&key) {
                     Some(observed) => match score_observation(case, array, observed) {
-                        Ok(Outcome::Pass) => {
+                        Ok(Scored::Pass) => {
                             entry.passed += 1;
                             entry.observed_cases += 1;
                         }
-                        Ok(Outcome::Fail(why)) => {
+                        Ok(Scored::Fail(why)) => {
                             entry.failed += 1;
                             entry.observed_cases += 1;
                             summary.mismatches.push(format!("{key}: {why}"));
                         }
-                        Ok(Outcome::RequiresModel) => {
+                        Ok(Scored::RequiresModel) => {
                             if !needs_output_judgment {
                                 entry.requires_model += 1;
                             }
-                        }
-                        Ok(Outcome::AliasPass) => {
-                            unreachable!("scorer never returns alias results")
                         }
                         Err(why) => {
                             entry.failed += 1;

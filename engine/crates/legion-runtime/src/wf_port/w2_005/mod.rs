@@ -128,16 +128,16 @@ const SECRET_PATTERNS: &[(&str, &str)] = &[
 
 /// Mirrors Python's `label_value(text, label)`: finds a line `- **Label:** value` and
 /// returns the trimmed value, or `None` if the label line is absent.
-fn label_value(text: &str, label: &str) -> Option<String> {
+fn label_value(text: &str, label: &str) -> Result<Option<String>, regex::Error> {
     let pattern = format!(r"(?m)^-\s*{}\s*(.*)$", regex::escape(label));
-    let re = Regex::new(&pattern).expect("static label pattern is valid");
-    re.captures(text).map(|c| {
+    let re = Regex::new(&pattern)?;
+    Ok(re.captures(text).map(|c| {
         c.get(1)
             .map(|m| m.as_str())
             .unwrap_or("")
             .trim()
             .to_string()
-    })
+    }))
 }
 
 /// Lexically normalizes a path the way Python's `Path(...).expanduser().resolve()` does
@@ -279,9 +279,10 @@ pub fn validate_packet(
 
     for label in LABELS {
         match label_value(text, label) {
-            None => errors.push(format!("missing label: {}", label)),
-            Some(value) if value.is_empty() => errors.push(format!("empty label: {}", label)),
-            Some(_) => {}
+            Ok(None) => errors.push(format!("missing label: {}", label)),
+            Ok(Some(value)) if value.is_empty() => errors.push(format!("empty label: {}", label)),
+            Ok(Some(_)) => {}
+            Err(error) => errors.push(format!("label pattern invalid for {}: {}", label, error)),
         }
     }
 
@@ -293,11 +294,19 @@ pub fn validate_packet(
     if placeholder_re.is_match(text) {
         errors.push("unfilled placeholder remains".to_string());
     }
-    if label_value(text, "**Mode:**").as_deref() != Some(CANONICAL_MODE) {
-        errors.push(format!("Mode must be {}", CANONICAL_MODE));
+    match label_value(text, "**Mode:**") {
+        Ok(mode) if mode.as_deref() == Some(CANONICAL_MODE) => {}
+        Ok(_) => errors.push(format!("Mode must be {}", CANONICAL_MODE)),
+        Err(error) => errors.push(format!("label pattern invalid for Mode: {}", error)),
     }
 
-    let declared = label_value(text, "**Packet path:**").unwrap_or_default();
+    let declared = match label_value(text, "**Packet path:**") {
+        Ok(value) => value.unwrap_or_default(),
+        Err(error) => {
+            errors.push(format!("label pattern invalid for Packet path: {}", error));
+            String::new()
+        }
+    };
     let absolute_re = legion_pattern::regex(r"(?:[A-Za-z]:[\\/]|/)[^\n|]+");
     if inline {
         if declared.trim_matches('`').to_uppercase() != "INLINE" {
@@ -384,8 +393,8 @@ pub fn validate_packet(
     let fenced_re = legion_pattern::regex(r"(?s)```(?:text)?\s*\n(.+?)\n```");
     let evidence_ok = fenced_re
         .captures(evidence)
-        .map(|c| c.get(1).unwrap().as_str().trim().len() >= 60)
-        .unwrap_or(false);
+        .and_then(|c| c.get(1))
+        .is_some_and(|m| m.as_str().trim().len() >= 60);
     if !evidence_ok {
         errors.push("Evidence Bundle requires substantive embedded evidence".to_string());
     }
@@ -397,7 +406,13 @@ pub fn validate_packet(
         }
     }
     for (name, pattern) in SECRET_PATTERNS {
-        let re = Regex::new(pattern).expect("static secret pattern is valid");
+        let re = match regex::Regex::new(pattern) {
+            Ok(re) => re,
+            Err(error) => {
+                errors.push(format!("secret pattern {name} is invalid: {error}"));
+                continue;
+            }
+        };
         if re.is_match(text) {
             errors.push(format!("possible secret detected: {}", name));
         }

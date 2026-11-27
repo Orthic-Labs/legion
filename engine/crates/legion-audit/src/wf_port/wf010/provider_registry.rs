@@ -213,10 +213,9 @@ pub fn adapt_provider_v2_registry(raw: &Value) -> Value {
                 "backs": backs,
             });
             if phase_in == "runtime" {
-                manifest
-                    .as_object_mut()
-                    .unwrap()
-                    .insert("phase".into(), json!("P2"));
+                if let Some(fields) = manifest.as_object_mut() {
+                    fields.insert("phase".into(), json!("P2"));
+                }
             }
             out.insert("manifest".into(), manifest);
         }
@@ -426,15 +425,13 @@ pub fn render_manifest(registry: &Value) -> Value {
                 "parallel": get(&manifest, "parallel"),
                 "backs": get(&manifest, "backs"),
             });
-            if get(&manifest, "flag_if_absent").and_then(|v| v.as_bool()) == Some(true) {
-                obj.as_object_mut()
-                    .unwrap()
-                    .insert("flag_if_absent".into(), json!(true));
-            }
-            if let Some(phase) = get(&manifest, "phase") {
-                obj.as_object_mut()
-                    .unwrap()
-                    .insert("phase".into(), phase.clone());
+            if let Some(fields) = obj.as_object_mut() {
+                if get(&manifest, "flag_if_absent").and_then(|v| v.as_bool()) == Some(true) {
+                    fields.insert("flag_if_absent".into(), json!(true));
+                }
+                if let Some(phase) = get(&manifest, "phase") {
+                    fields.insert("phase".into(), phase.clone());
+                }
             }
             obj
         })

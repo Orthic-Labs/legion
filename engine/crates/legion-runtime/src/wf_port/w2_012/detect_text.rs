@@ -145,17 +145,20 @@ pub fn is_neutral_border_color(str_val: &str) -> bool {
         return false;
     }
     if let Some(h) = hex6_re().captures(&c) {
-        let r = u8::from_str_radix(&h[1], 16).unwrap() as i32;
-        let g = u8::from_str_radix(&h[2], 16).unwrap() as i32;
-        let b = u8::from_str_radix(&h[3], 16).unwrap() as i32;
-        return (r.max(g).max(b) - r.min(g).min(b)) < 30;
+        if let (Ok(r), Ok(g), Ok(b)) = (
+            u8::from_str_radix(&h[1], 16),
+            u8::from_str_radix(&h[2], 16),
+            u8::from_str_radix(&h[3], 16),
+        ) {
+            let (r, g, b) = (r as i32, g as i32, b as i32);
+            return (r.max(g).max(b) - r.min(g).min(b)) < 30;
+        }
     }
     if let Some(h) = hex3_re().captures(&c) {
-        let dbl = |s: &str| i32::from_str_radix(&s.repeat(2), 16).unwrap();
-        let r = dbl(&h[1]);
-        let g = dbl(&h[2]);
-        let b = dbl(&h[3]);
-        return (r.max(g).max(b) - r.min(g).min(b)) < 30;
+        let dbl = |s: &str| i32::from_str_radix(&s.repeat(2), 16);
+        if let (Ok(r), Ok(g), Ok(b)) = (dbl(&h[1]), dbl(&h[2]), dbl(&h[3])) {
+            return (r.max(g).max(b) - r.min(g).min(b)) < 30;
+        }
     }
     false
 }
@@ -273,7 +276,7 @@ pub fn analyze_single_font(content: &str, generic_fonts: &[&str]) -> Option<Text
     if fonts.len() != 1 || content.split('\n').count() < 20 {
         return None;
     }
-    let name = fonts.into_iter().next().unwrap();
+    let name = fonts.into_iter().next()?;
     let lines: Vec<&str> = content.split('\n').collect();
     let mut line = 1u32;
     for (i, l) in lines.iter().enumerate() {
@@ -344,7 +347,9 @@ pub fn analyze_flat_type_hierarchy(content: &str) -> Option<TextFinding> {
         sizes.insert(round1(px_of(&caps[3], &caps[4])).to_bits());
     }
     for (cls, px) in TAILWIND_TEXT_SIZES {
-        let re = Regex::new(&format!(r"\b{}\b", regex::escape(cls))).unwrap();
+        let Ok(re) = Regex::new(&format!(r"\b{}\b", regex::escape(cls))) else {
+            return None;
+        };
         if re.is_match(content) {
             sizes.insert(px.to_bits());
         }
@@ -353,7 +358,7 @@ pub fn analyze_flat_type_hierarchy(content: &str) -> Option<TextFinding> {
         return None;
     }
     let mut sorted: Vec<f64> = sizes.into_iter().map(f64::from_bits).collect();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    sorted.sort_by(f64::total_cmp);
     let ratio = sorted[sorted.len() - 1] / sorted[0];
     if ratio >= 2.0 {
         return None;
@@ -441,7 +446,7 @@ pub fn analyze_monotonous_spacing(content: &str) -> Option<TextFinding> {
     for v in &rounded {
         *counts.entry(*v).or_insert(0) += 1;
     }
-    let max_count = *counts.values().max().unwrap();
+    let max_count = *counts.values().max()?;
     let pct = max_count as f64 / rounded.len() as f64;
     let unique: std::collections::BTreeSet<i64> =
         rounded.iter().copied().filter(|v| *v > 0).collect();
@@ -453,11 +458,7 @@ pub fn analyze_monotonous_spacing(content: &str) -> Option<TextFinding> {
     // built by first occurrence order closely enough that a stable max-by
     // over ascending keys reproduces the same choice for the fixtures this
     // analyzer is exercised against).
-    let dominant = counts
-        .iter()
-        .max_by_key(|(_, c)| **c)
-        .map(|(k, _)| *k)
-        .unwrap();
+    let dominant = counts.iter().max_by_key(|(_, c)| **c).map(|(k, _)| *k)?;
     Some(TextFinding {
         antipattern: "monotonous-spacing",
         detail: format!(
@@ -610,9 +611,13 @@ pub fn analyze_numbered_section_markers(content: &str) -> Option<TextFinding> {
     let mut sorted: Vec<String> = seen.into_iter().collect();
     sorted.sort();
     let mut sequential = 0;
-    for i in 1..sorted.len() {
-        let prev: i32 = sorted[i - 1].parse().unwrap();
-        let cur: i32 = sorted[i].parse().unwrap();
+    for pair in sorted.windows(2) {
+        let [prev, cur] = pair else {
+            continue;
+        };
+        let (Ok(prev), Ok(cur)) = (prev.parse::<i32>(), cur.parse::<i32>()) else {
+            continue;
+        };
         if cur == prev + 1 {
             sequential += 1;
         }
@@ -723,9 +728,13 @@ pub fn analyze_dark_glow(content: &str) -> Option<TextFinding> {
         let Some(color) = shadow_color_re().captures(val) else {
             continue;
         };
-        let r: i32 = color[1].parse().unwrap();
-        let g: i32 = color[2].parse().unwrap();
-        let b: i32 = color[3].parse().unwrap();
+        let (Ok(r), Ok(g), Ok(b)) = (
+            color[1].parse::<i32>(),
+            color[2].parse::<i32>(),
+            color[3].parse::<i32>(),
+        ) else {
+            continue;
+        };
         if (r.max(g).max(b) - r.min(g).min(b)) < 30 {
             continue; // skip gray
         }
@@ -737,7 +746,10 @@ pub fn analyze_dark_glow(content: &str) -> Option<TextFinding> {
             })
             .collect();
         if px_vals.len() >= 3 && px_vals[2] > 4 {
-            let idx = caps.get(0).unwrap().start();
+            let Some(whole) = caps.get(0) else {
+                continue;
+            };
+            let idx = whole.start();
             let line = content[..idx].matches('\n').count() as u32 + 1;
             return Some(TextFinding {
                 antipattern: "dark-glow",

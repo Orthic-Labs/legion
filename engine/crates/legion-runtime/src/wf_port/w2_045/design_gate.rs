@@ -297,7 +297,14 @@ fn text_checks(input: &GateInput) -> Vec<Check> {
     let mut vocab_hits: Vec<Value> = Vec::new();
     for file in files {
         for term in &banned.vocabulary {
-            let count = count_word_matches(&file.text, term);
+            let count = match count_word_matches(&file.text, term) {
+                Ok(count) => count,
+                Err(error) => {
+                    return unavailable_text(&format!(
+                        "banned word `{term}` could not be compiled: {error}"
+                    ));
+                }
+            };
             if count > 0 {
                 vocab_hits.push(json!({"path": file.path, "term": term, "count": count}));
             }
@@ -576,12 +583,9 @@ fn bytes_to_pattern(spec: &str) -> Option<String> {
 
 /// Non-overlapping, case-insensitive whole-word occurrences of `term`, using
 /// ASCII word boundaries as the script's JavaScript `\b` did.
-pub fn count_word_matches(text: &str, term: &str) -> usize {
+pub fn count_word_matches(text: &str, term: &str) -> Result<usize, regex::Error> {
     let pattern = format!("(?i)(?-u:\\b){}(?-u:\\b)", regex::escape(term));
-    Regex::new(&pattern)
-        .expect("escaped literal with ASCII word boundaries is a valid pattern")
-        .find_iter(text)
-        .count()
+    Ok(Regex::new(&pattern)?.find_iter(text).count())
 }
 
 /// Splits after `.`, `!` or `?` followed by whitespace, as the script's

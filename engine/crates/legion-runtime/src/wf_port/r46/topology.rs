@@ -40,7 +40,7 @@ fn fence_bodies(text: &str) -> Vec<&str> {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| legion_pattern::regex(r"(?s)```[^\n]*\n(.*?)\n```"));
     re.captures_iter(text)
-        .map(|c| c.get(1).unwrap().as_str())
+        .filter_map(|c| c.get(1).map(|m| m.as_str()))
         .collect()
 }
 
@@ -137,7 +137,7 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
         CEILING_RE.get_or_init(|| legion_pattern::regex(r"(?i)^JOB_TOTAL_MAX:\s*(\d+)$"));
     let declared_total: Option<i64> = ceiling_re
         .captures(&ceiling_raw)
-        .and_then(|c| c.get(1).unwrap().as_str().parse().ok());
+        .and_then(|c| c.get(1)?.as_str().parse().ok());
     if declared_total.is_none_or(|v| v < 1) {
         errors.push(
             "**Declared launch ceiling:** requires positive JOB_TOTAL_MAX integer".to_string(),
@@ -150,7 +150,7 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
         WALL_TOTAL_RE.get_or_init(|| legion_pattern::regex(r"(?i)^MIN_WALL_MS_TOTAL:\s*(\d+)$"));
     let declared_wall_total: Option<i64> = wall_total_re
         .captures(&wall_total_raw)
-        .and_then(|c| c.get(1).unwrap().as_str().parse().ok());
+        .and_then(|c| c.get(1)?.as_str().parse().ok());
     if declared_wall_total.is_none_or(|v| v < 1) {
         errors.push(
             "**Declared minimum wall time:** requires positive MIN_WALL_MS_TOTAL integer"
@@ -284,28 +284,28 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
 
         let max_inputs: Option<i64> = max_inputs_re
             .captures(&row[3])
-            .and_then(|c| c.get(1).unwrap().as_str().parse().ok());
+            .and_then(|c| c.get(1)?.as_str().parse().ok());
         if max_inputs.is_none_or(|v| v < 1) {
             errors.push(format!("stage {stage_id} requires positive MAX_INPUTS"));
         }
 
-        let workload_match = workload_re.captures(&row[5]);
+        let workload_groups = workload_re
+            .captures(&row[5])
+            .and_then(|c| Some((c.get(1)?, c.get(2)?, c.get(3)?)));
         let mut max_jobs: Option<i64> = None;
         let mut workload_actual_path = String::new();
-        if workload_match.is_none() {
+        if workload_groups.is_none() {
             errors.push(format!(
                 "stage {stage_id} workload requires FACTORS, MAX_JOBS, & ACTUAL_COUNT path"
             ));
-        } else if let Some(caps) = workload_match {
+        } else if let Some((factors_group, max_jobs_group, actual_path_group)) = workload_groups {
             let factors: Vec<i64> = factor_split_re
-                .split(caps.get(1).unwrap().as_str())
+                .split(factors_group.as_str())
                 .filter_map(|v| v.trim().parse().ok())
                 .collect();
-            let mj: i64 = caps.get(2).unwrap().as_str().parse().unwrap_or(0);
+            let mj: i64 = max_jobs_group.as_str().parse().unwrap_or(0);
             max_jobs = Some(mj);
-            workload_actual_path = caps
-                .get(3)
-                .unwrap()
+            workload_actual_path = actual_path_group
                 .as_str()
                 .trim()
                 .trim_matches('`')
@@ -337,28 +337,18 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
             errors.push(format!("stage {stage_id} requires PASS_IF exit gate"));
         }
 
-        let survivor_match = survivor_re.captures(&row[8]);
+        let survivor_groups = survivor_re
+            .captures(&row[8])
+            .and_then(|c| Some((c.get(1)?, c.get(2)?)));
         let mut survivor_path = String::new();
         let mut survivor_actual_path = String::new();
-        if survivor_match.is_none() {
+        if survivor_groups.is_none() {
             errors.push(format!(
                 "stage {stage_id} requires SURVIVORS & ACTUAL_COUNT paths"
             ));
-        } else if let Some(caps) = survivor_match {
-            survivor_path = caps
-                .get(1)
-                .unwrap()
-                .as_str()
-                .trim()
-                .trim_matches('`')
-                .to_string();
-            survivor_actual_path = caps
-                .get(2)
-                .unwrap()
-                .as_str()
-                .trim()
-                .trim_matches('`')
-                .to_string();
+        } else if let Some((survivor_group, actual_group)) = survivor_groups {
+            survivor_path = survivor_group.as_str().trim().trim_matches('`').to_string();
+            survivor_actual_path = actual_group.as_str().trim().trim_matches('`').to_string();
             if !path_re().is_match(&survivor_path) {
                 errors.push(format!("stage {stage_id} survivor artifact lacks path"));
             }
@@ -453,11 +443,15 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
         let no_provider = no_provider_re.captures(&provider);
         let mut provider_name = String::new();
         let mut provider_question = String::new();
-        if let Some(caps) = &provider_match {
-            provider_name = caps.get(1).unwrap().as_str().trim().to_string();
-            provider_question = caps.get(2).unwrap().as_str().to_uppercase();
-        } else if let Some(caps) = &no_provider {
-            provider_question = caps.get(1).unwrap().as_str().to_uppercase();
+        let provider_groups = provider_match
+            .as_ref()
+            .and_then(|c| Some((c.get(1)?, c.get(2)?)));
+        let no_provider_question = no_provider.as_ref().and_then(|c| c.get(1));
+        if let Some((name_group, question_group)) = provider_groups {
+            provider_name = name_group.as_str().trim().to_string();
+            provider_question = question_group.as_str().to_uppercase();
+        } else if let Some(question_group) = no_provider_question {
+            provider_question = question_group.as_str().to_uppercase();
         } else {
             errors.push(format!(
                 "typed stage {stage_id} provider must bind PROVIDER + REQUIRED_FOR or NO_PROVIDER + question"
@@ -480,7 +474,8 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
 
         let mode_match = mode_re.captures(row[4].trim());
         let mode = mode_match
-            .map(|c| c.get(1).unwrap().as_str().to_uppercase())
+            .and_then(|c| c.get(1))
+            .map(|m| m.as_str().to_uppercase())
             .unwrap_or_default();
         if mode.is_empty() {
             errors.push(format!("typed stage {stage_id} requires exact MODE"));
@@ -497,7 +492,7 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
 
         let estimated_runs: Option<i64> = runs_re
             .captures(row[8].trim())
-            .and_then(|c| c.get(1).unwrap().as_str().parse().ok());
+            .and_then(|c| c.get(1)?.as_str().parse().ok());
         if estimated_runs.is_none_or(|v| v < 1) {
             errors.push(format!(
                 "typed stage {stage_id} requires positive ESTIMATED_RUNS"
@@ -505,16 +500,21 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
         }
 
         let wall_match = wall_re.captures(row[9].trim());
-        if wall_match.is_none() {
+        let wall_groups = wall_match
+            .as_ref()
+            .and_then(|c| Some((c.get(1)?, c.get(2)?, c.get(3)?, c.get(4)?, c.get(5))));
+        if wall_groups.is_none() {
             errors.push(format!(
                 "typed stage {stage_id} requires integer WALL_FACTORS"
             ));
-        } else if let Some(caps) = wall_match {
-            let wall_runs: i64 = caps.get(1).unwrap().as_str().parse().unwrap_or(0);
-            let ms_per_run: i64 = caps.get(2).unwrap().as_str().parse().unwrap_or(0);
-            let concurrency: i64 = caps.get(3).unwrap().as_str().parse().unwrap_or(0);
-            let mwm: i64 = caps.get(4).unwrap().as_str().parse().unwrap_or(0);
-            let wall_evidence = caps.get(5).map(|m| m.as_str()).unwrap_or("");
+        } else if let Some((runs_group, ms_group, concurrency_group, mwm_group, evidence_group)) =
+            wall_groups
+        {
+            let wall_runs: i64 = runs_group.as_str().parse().unwrap_or(0);
+            let ms_per_run: i64 = ms_group.as_str().parse().unwrap_or(0);
+            let concurrency: i64 = concurrency_group.as_str().parse().unwrap_or(0);
+            let mwm: i64 = mwm_group.as_str().parse().unwrap_or(0);
+            let wall_evidence = evidence_group.map(|m| m.as_str()).unwrap_or("");
             if concurrency < 1 || ms_per_run < 1 {
                 errors.push(format!(
                     "typed stage {stage_id} wall factors require positive duration + concurrency"
@@ -645,12 +645,17 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
                 if !row[3].to_uppercase().contains(&expected_source) {
                     errors.push(format!("stage {stage_id} must consume {expected_source}"));
                 }
-                let pass_from_re =
-                    Regex::new(&format!(r"(?i)^PASS_FROM:{}\b", regex::escape(prior_id))).unwrap();
-                if !pass_from_re.is_match(&row[4]) {
-                    errors.push(format!(
-                        "stage {stage_id} entry gate must PASS_FROM:{prior_id}"
-                    ));
+                match Regex::new(&format!(r"(?i)^PASS_FROM:{}\b", regex::escape(prior_id))) {
+                    Ok(pass_from_re) => {
+                        if !pass_from_re.is_match(&row[4]) {
+                            errors.push(format!(
+                                "stage {stage_id} entry gate must PASS_FROM:{prior_id}"
+                            ));
+                        }
+                    }
+                    Err(e) => errors.push(format!(
+                        "stage {stage_id} entry gate pattern is invalid: {e}"
+                    )),
                 }
                 let prior_path = prior.map(|p| p.survivor_path.as_str()).unwrap_or("");
                 let prior_key = prior_path.replace('\\', "/").to_lowercase();
@@ -789,11 +794,17 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
         if !(path_re().is_match(&row[1]) || source_token_re.is_match(&row[1])) {
             errors.push(format!("fixture {fixture_id} lacks exact source"));
         }
-        let re = Regex::new(&RUN_ONLY_ENTRY_RE_TMPL.replace("{}", &regex::escape(owner))).unwrap();
-        if !re.is_match(&row[5]) {
-            errors.push(format!(
-                "fixture {fixture_id} use condition must bind owning stage entry"
-            ));
+        match Regex::new(&RUN_ONLY_ENTRY_RE_TMPL.replace("{}", &regex::escape(owner))) {
+            Ok(re) => {
+                if !re.is_match(&row[5]) {
+                    errors.push(format!(
+                        "fixture {fixture_id} use condition must bind owning stage entry"
+                    ));
+                }
+            }
+            Err(e) => errors.push(format!(
+                "fixture {fixture_id} use-condition pattern is invalid: {e}"
+            )),
         }
         if !forbid_none_re.is_match(&row[6]) {
             errors.push(format!(
@@ -808,9 +819,9 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
     });
     let mut command_blocks: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     for block in fence_bodies(text) {
-        if let Some(caps) = stage_command_tag_re.captures(block) {
+        if let Some(tag) = stage_command_tag_re.captures(block).and_then(|c| c.get(1)) {
             command_blocks
-                .entry(caps.get(1).unwrap().as_str().to_uppercase())
+                .entry(tag.as_str().to_uppercase())
                 .or_default()
                 .push(block);
         }

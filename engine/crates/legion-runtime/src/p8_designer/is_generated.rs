@@ -5,7 +5,7 @@
 //! 1. `git check-ignore` (gitignored ⇒ assumed generated).
 //! 2. A generated-file header marker in the first 300 bytes.
 
-use regex::RegexSet;
+use regex::Regex;
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -14,14 +14,13 @@ use std::sync::LazyLock;
 
 const HEADER_SCAN_BYTES: usize = 300;
 
-static HEADER_MARKERS: LazyLock<RegexSet> = LazyLock::new(|| {
-    RegexSet::new([
-        r"(?i)@generated\b",
-        r"GENERATED\s+FILE",
-        r"(?i)\bAUTO-?GENERATED\b",
-        r"(?i)\bDO\s+NOT\s+EDIT\b",
-    ])
-    .expect("static header marker patterns are valid")
+static HEADER_MARKERS: LazyLock<[Regex; 4]> = LazyLock::new(|| {
+    [
+        legion_pattern::regex(r"(?i)@generated\b"),
+        legion_pattern::regex(r"GENERATED\s+FILE"),
+        legion_pattern::regex(r"(?i)\bAUTO-?GENERATED\b"),
+        legion_pattern::regex(r"(?i)\bDO\s+NOT\s+EDIT\b"),
+    ]
 });
 
 #[derive(Debug, Default, Clone)]
@@ -77,5 +76,5 @@ fn has_generated_header(abs_path: &Path) -> bool {
         Err(_) => return false,
     };
     let head = String::from_utf8_lossy(&buf[..bytes_read]);
-    HEADER_MARKERS.is_match(&head)
+    HEADER_MARKERS.iter().any(|marker| marker.is_match(&head))
 }

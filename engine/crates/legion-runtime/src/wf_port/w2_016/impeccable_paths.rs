@@ -196,7 +196,7 @@ pub fn write_live_server_info(root: &Path, info: &serde_json::Value) -> io::Resu
     if let Some(parent) = file_path.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(&file_path, serde_json::to_string(info).unwrap())?;
+    fs::write(&file_path, info.to_string())?;
     Ok(file_path)
 }
 

@@ -9,7 +9,6 @@
 // here as literals and must be kept in sync by hand if those modules change.
 
 use super::{read_json, read_text, tracked_files};
-use regex::RegexBuilder;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -41,11 +40,8 @@ pub struct Report {
 }
 
 fn is_active_source(path: &str) -> bool {
-    let re = RegexBuilder::new(r"\.(?:cjs|js|json|jsx|md|mjs|py|sh|toml|ts|tsx|ya?ml)$")
-        .case_insensitive(true)
-        .build()
-        .unwrap();
-    re.is_match(path)
+    legion_pattern::regex(r"(?i)\.(?:cjs|js|json|jsx|md|mjs|py|sh|toml|ts|tsx|ya?ml)$")
+        .is_match(path)
 }
 
 /// `(?<![A-Za-z0-9])token(?![A-Za-z0-9])`, case-insensitive, emulated
@@ -101,12 +97,14 @@ fn allowlist_issues(root: &Path, rules: &[Value], files: &[String]) -> Vec<Issue
         let rule_path = format!("src/config/naming-legacy-allowlist.json#rules[{index}]");
         let has_target = rule.get("path").and_then(|v| v.as_str()).is_some()
             || rule.get("pathPrefix").and_then(|v| v.as_str()).is_some();
-        let tokens = rule.get("tokens").and_then(|v| v.as_array());
+        let tokens = rule
+            .get("tokens")
+            .and_then(|v| v.as_array())
+            .filter(|a| !a.is_empty());
         let valid_shape = has_target
-            && tokens.map(|a| !a.is_empty()).unwrap_or(false)
             && rule.get("class").and_then(|v| v.as_str()).is_some()
             && rule.get("reason").and_then(|v| v.as_str()).is_some();
-        if !valid_shape {
+        let Some(tokens) = tokens.filter(|_| valid_shape) else {
             issues.push(Issue {
                 path: rule_path,
                 line: None,
@@ -114,7 +112,7 @@ fn allowlist_issues(root: &Path, rules: &[Value], files: &[String]) -> Vec<Issue
                 reason: "legacy allowlist rule lacks target, tokens, class, or reason".to_string(),
             });
             continue;
-        }
+        };
         let rule_target_path = rule.get("path").and_then(|v| v.as_str());
         let rule_prefix = rule.get("pathPrefix").and_then(|v| v.as_str());
         let candidates: Vec<&String> = files
@@ -134,7 +132,7 @@ fn allowlist_issues(root: &Path, rules: &[Value], files: &[String]) -> Vec<Issue
             });
             continue;
         }
-        for token in tokens.unwrap() {
+        for token in tokens {
             let token = match token.as_str() {
                 Some(t) => t,
                 None => continue,
@@ -506,7 +504,13 @@ pub fn run(root: &Path, json: bool) -> bool {
             "deprecatedAliases": report.deprecated_aliases,
             "unclassified": unclassified,
         });
-        println!("{}", serde_json::to_string_pretty(&out).unwrap());
+        match serde_json::to_string_pretty(&out) {
+            Ok(rendered) => println!("{rendered}"),
+            Err(error) => {
+                eprintln!("canonical naming: {error}");
+                return false;
+            }
+        }
     } else if report.status == "pass" {
         println!("canonical naming: PASS");
     } else {

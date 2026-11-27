@@ -785,9 +785,8 @@ pub(super) fn verification_projection_gaps(
                 if review["scope"] == "supplied-frozen-packet"
                     && review["anchorsVerified"] == true
                     && review["contextComplete"] == true => {}
-            Some("challenged" | "unresolved") => gaps.push(format!(
-                "verification-negative-{}:{provider_id}:{}",
-                review["verdict"].as_str().unwrap(),
+            Some(verdict @ ("challenged" | "unresolved")) => gaps.push(format!(
+                "verification-negative-{verdict}:{provider_id}:{}",
                 review["reason"]
                     .as_str()
                     .unwrap_or("missing independent conclusion")

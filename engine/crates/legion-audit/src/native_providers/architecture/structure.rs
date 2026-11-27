@@ -1197,7 +1197,10 @@ pub fn analyze_structure(
     let mut file_facts = Vec::new();
     let mut unused_candidates = Vec::new();
     for (path, text) in &included {
-        let language = StructureLanguage::from_path(path).expect("filtered above");
+        let Some(language) = StructureLanguage::from_path(path) else {
+            gaps.push(format!("unsupported-language:{path}"));
+            continue;
+        };
         let tokens = tokenize_normalized(text);
         let (parse_status, metrics) = measure_file(language, text, &tokens);
         if parse_status == ParseStatus::Parsed {

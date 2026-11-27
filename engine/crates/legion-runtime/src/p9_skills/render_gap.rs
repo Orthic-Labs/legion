@@ -597,7 +597,13 @@ pub fn run(
         "server_only_signals": diff.server_only_signals,
         "summary": diff.summary,
     });
-    let text = serde_json::to_string_pretty(&report).unwrap();
+    let text = match serde_json::to_string_pretty(&report) {
+        Ok(text) => text,
+        Err(encode_error) => {
+            eprintln!("error: could not encode report: {encode_error}");
+            return 1;
+        }
+    };
     let written = if args.json_only {
         writeln!(stdout, "{text}")
     } else {

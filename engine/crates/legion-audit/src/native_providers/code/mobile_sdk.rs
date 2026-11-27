@@ -63,11 +63,11 @@ fn command(
     tool: &'static str,
     programs: &'static [&'static str],
     stage: &Path,
+    home: &Path,
     args: Vec<String>,
     parser: Parser,
     accepted: &'static [i32],
 ) -> Planned {
-    let home = stage.parent().expect("scratch tmp").join("mobile-home");
     Planned {
         tool,
         programs,
@@ -165,7 +165,8 @@ pub(super) fn plan(
         fail(plan, "scratch-unwritable");
         return;
     }
-    if std::fs::create_dir_all(scratch.tmp_dir().join("mobile-home")).is_err() {
+    let home = scratch.tmp_dir().join("mobile-home");
+    if std::fs::create_dir_all(&home).is_err() {
         fail(plan, "scratch-unwritable");
         return;
     }
@@ -188,7 +189,11 @@ pub(super) fn plan(
             return;
         }
         let target = stage.join(&entry.path);
-        if std::fs::create_dir_all(target.parent().expect("staged parent")).is_err()
+        let Some(target_parent) = target.parent() else {
+            fail(plan, "scratch-unwritable");
+            return;
+        };
+        if std::fs::create_dir_all(target_parent).is_err()
             || std::fs::write(&target, source.as_bytes()).is_err()
         {
             fail(plan, "scratch-unwritable");
@@ -218,7 +223,7 @@ pub(super) fn plan(
         "platform":{"os":std::env::consts::OS,"arch":std::env::consts::ARCH,
             "sdkRoot":sdk,"sdkSettings":settings,"sdkSettingsDigest":sha256_text(&settings_bytes),
             "sdkSettingsValue":serde_json::from_slice::<Value>(&settings_bytes).ok()}});
-    let binding_bytes = serde_json::to_vec(&binding).expect("binding JSON");
+    let binding_bytes = binding.to_string().into_bytes();
     let binding_digest = sha256_text(&binding_bytes);
     let binding_path = stage.join(BINDING);
     let config = stage.join(".legion-swiftlint.yml");
@@ -283,6 +288,7 @@ pub(super) fn plan(
                 "compiler",
                 &["swiftc"],
                 &stage,
+                &home,
                 args,
                 Parser::MobileCompiler,
                 &[0, 1],
@@ -334,7 +340,15 @@ pub(super) fn plan(
                     .to_string_lossy()
                     .into_owned(),
             ];
-            let item = command(tool, &["swift"], &stage, args, Parser::MobileProcess, &[0]);
+            let item = command(
+                tool,
+                &["swift"],
+                &stage,
+                &home,
+                args,
+                Parser::MobileProcess,
+                &[0],
+            );
             plan.commands.push(item);
         }
     }
@@ -359,6 +373,7 @@ pub(super) fn plan(
                 "analyzer",
                 &["swiftlint"],
                 &stage,
+                &home,
                 args,
                 Parser::MobileLint,
                 &[0, 2],
@@ -393,6 +408,7 @@ pub(super) fn plan(
                     tool,
                     &["clang"],
                     &stage,
+                    &home,
                     args,
                     Parser::MobileCompiler,
                     &[0, 1],

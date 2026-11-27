@@ -78,7 +78,14 @@ pub fn project_mutation_target(cwd: &Path, relative: &Path) -> io::Result<PathBu
                     Err(err) => return Err(err),
                 }
             }
-            _ => unreachable!("absolute and parent components were rejected"),
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "mutation target is outside project",
+                ));
+            }
         }
     }
     if !has_name {
@@ -106,10 +113,7 @@ pub fn patch_svelte_layout(content: &str) -> String {
     let mut out = content.to_string();
 
     if !out.contains(SVELTE_ROOT_IMPORT) {
-        let script_re = regex::RegexBuilder::new(r"<script(?:\s[^>]*)?>")
-            .case_insensitive(true)
-            .build()
-            .unwrap();
+        let script_re = legion_pattern::regex(r"(?i)<script(?:\s[^>]*)?>");
         if let Some(m) = script_re.find(&out) {
             let insert_at = m.end();
             out = format!(
@@ -148,7 +152,7 @@ pub fn patch_svelte_layout(content: &str) -> String {
 }
 
 /// Port of `unpatchSvelteLayout`.
-pub fn unpatch_svelte_layout(content: &str) -> String {
+pub fn unpatch_svelte_layout(content: &str) -> Result<String, regex::Error> {
     let mut out = content.to_string();
 
     let block_pat = format!(
@@ -156,18 +160,18 @@ pub fn unpatch_svelte_layout(content: &str) -> String {
         escape_regexp(SVELTE_LAYOUT_MARKER_OPEN),
         escape_regexp(SVELTE_LAYOUT_MARKER_CLOSE)
     );
-    let block_re = regex::Regex::new(&block_pat).unwrap();
+    let block_re = regex::Regex::new(&block_pat)?;
     out = block_re.replace_all(&out, "$1").into_owned();
 
     let import_pat = format!(r"(?m)^\s*{}\s*\n?", escape_regexp(SVELTE_ROOT_IMPORT));
-    let import_re = regex::Regex::new(&import_pat).unwrap();
+    let import_re = regex::Regex::new(&import_pat)?;
     out = import_re.replace_all(&out, "").into_owned();
 
     let empty_script_re = legion_pattern::regex(r"<script>\s*</script>\s*\n?");
     out = empty_script_re.replace_all(&out, "").into_owned();
 
     let blank_lines_re = legion_pattern::regex(r"\n{3,}");
-    blank_lines_re.replace_all(&out, "\n\n").into_owned()
+    Ok(blank_lines_re.replace_all(&out, "\n\n").into_owned())
 }
 
 /// Port of `buildSvelteLiveRootComponent`.
@@ -471,7 +475,7 @@ pub fn remove_sveltekit_live_adapter(
     let mut removed = false;
     if layout_abs.exists() {
         let before = fs::read_to_string(&layout_abs)?;
-        let after = unpatch_svelte_layout(&before);
+        let after = unpatch_svelte_layout(&before).map_err(io::Error::other)?;
         if after != before {
             fs::write(&layout_abs, &after)?;
             removed = true;

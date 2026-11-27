@@ -1,5 +1,7 @@
 //! Privileged native proof runs only on disposable macOS GitHub runners.
 //! Reviewer fixtures are pinned subprocesses; no provider credentials or models run.
+#![cfg(test)]
+
 #[cfg(target_os = "macos")]
 mod macos {
     use serde_json::{json, Value};

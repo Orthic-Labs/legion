@@ -44,7 +44,7 @@ pub fn canonicalize(value: &Value) -> Value {
 /// key ordering. Node's `JSON.stringify` uses no extra whitespace, which
 /// `serde_json::to_string` (compact) also matches.
 pub fn canonical_json(value: &Value) -> String {
-    serde_json::to_string(&canonicalize(value)).expect("canonicalized JSON value always serializes")
+    canonicalize(value).to_string()
 }
 
 /// Mirrors `sha256(value)`: hash the canonical JSON form (or the raw string,
@@ -112,11 +112,14 @@ pub fn assert_supported_schema_version(version: u32, label: SchemaLabel) -> Resu
 
 /// Mirrors `planSignature(unsigned, signingKey)`:
 /// `hmac-sha256:<hex hmac-sha256(signingKey, canonicalJson(unsigned))>`.
-fn plan_signature(unsigned: &Value, signing_key: &str) -> String {
+fn plan_signature(unsigned: &Value, signing_key: &str) -> Result<String, String> {
     let mut mac = HmacSha256::new_from_slice(signing_key.as_bytes())
-        .expect("HMAC accepts a key of any length");
+        .map_err(|error| format!("HMAC signing key rejected: {error}"))?;
     mac.update(canonical_json(unsigned).as_bytes());
-    format!("hmac-sha256:{}", hex::encode(mac.finalize().into_bytes()))
+    Ok(format!(
+        "hmac-sha256:{}",
+        hex::encode(mac.finalize().into_bytes())
+    ))
 }
 
 /// Mirrors `signingKeyId(signingKey)`:
@@ -132,7 +135,7 @@ fn signing_key_id(signing_key: &str) -> String {
 /// Mirrors `sealPlan(plan, signingKey)`. `plan` must be a JSON object;
 /// any existing `seal` key is dropped before sealing, exactly as the JS
 /// spreads `{ ...plan }` and `delete unsigned.seal`.
-pub fn seal_plan(plan: &Value, signing_key: Option<&str>) -> Value {
+pub fn seal_plan(plan: &Value, signing_key: Option<&str>) -> Result<Value, String> {
     let mut unsigned = plan.as_object().cloned().unwrap_or_default();
     unsigned.remove("seal");
     let unsigned_value = Value::Object(unsigned.clone());
@@ -143,11 +146,9 @@ pub fn seal_plan(plan: &Value, signing_key: Option<&str>) -> Value {
     seal.insert("digest".into(), Value::String(digest));
 
     if let Some(key) = signing_key {
+        let signature = plan_signature(&unsigned_value, key)?;
         seal.insert("authenticity".into(), Value::String("hmac-sha256".into()));
-        seal.insert(
-            "signature".into(),
-            Value::String(plan_signature(&unsigned_value, key)),
-        );
+        seal.insert("signature".into(), Value::String(signature));
         seal.insert("keyId".into(), Value::String(signing_key_id(key)));
         seal.insert(
             "semantics".into(),
@@ -171,7 +172,7 @@ pub fn seal_plan(plan: &Value, signing_key: Option<&str>) -> Value {
 
     let mut result = unsigned;
     result.insert("seal".into(), Value::Object(seal));
-    Value::Object(result)
+    Ok(Value::Object(result))
 }
 
 /// Mirrors `verifyPlanSeal(plan)`.
@@ -221,7 +222,8 @@ pub fn verify_plan_signature(plan: &Value, signing_key: Option<&str>) -> bool {
 
     let key_id_ok =
         matches!(seal.get("keyId"), Some(Value::String(k)) if *k == signing_key_id(signing_key));
-    key_id_ok && signature == plan_signature(&unsigned_value, signing_key)
+    key_id_ok
+        && plan_signature(&unsigned_value, signing_key).is_ok_and(|expected| signature == expected)
 }
 
 /// Mirrors `_locus_content_hash(path, start_line, end_line)` in

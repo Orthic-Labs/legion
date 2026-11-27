@@ -185,23 +185,19 @@ fn set_nested(
     key: String,
     value: FrontmatterValue,
 ) {
-    let mut current = root;
-    for segment in path {
-        let entry = current
-            .entry(segment.clone())
-            .or_insert_with(|| FrontmatterValue::Object(HashMap::new()));
-        match entry {
-            FrontmatterValue::Object(m) => current = m,
-            _ => {
-                *entry = FrontmatterValue::Object(HashMap::new());
-                match entry {
-                    FrontmatterValue::Object(m) => current = m,
-                    _ => unreachable!(),
-                }
-            }
-        }
+    let Some((segment, rest)) = path.split_first() else {
+        root.insert(key, value);
+        return;
+    };
+    let entry = root
+        .entry(segment.clone())
+        .or_insert_with(|| FrontmatterValue::Object(HashMap::new()));
+    if !matches!(entry, FrontmatterValue::Object(_)) {
+        *entry = FrontmatterValue::Object(HashMap::new());
     }
-    current.insert(key, value);
+    if let FrontmatterValue::Object(children) = entry {
+        set_nested(children, rest, key, value);
+    }
 }
 
 fn find_top_level_colon(s: &str) -> Option<usize> {
@@ -370,35 +366,38 @@ fn parse_any_color(s: &str) -> Option<Rgba> {
     }
     if let Some(m) = rgba_re().captures(str_) {
         return Some(Rgba {
-            r: m[1].parse::<f64>().unwrap().round() as i32,
-            g: m[2].parse::<f64>().unwrap().round() as i32,
-            b: m[3].parse::<f64>().unwrap().round() as i32,
-            a: m.get(4).map(|m| m.as_str().parse().unwrap()).unwrap_or(1.0),
+            r: m[1].parse::<f64>().ok()?.round() as i32,
+            g: m[2].parse::<f64>().ok()?.round() as i32,
+            b: m[3].parse::<f64>().ok()?.round() as i32,
+            a: match m.get(4) {
+                Some(alpha) => alpha.as_str().parse().ok()?,
+                None => 1.0,
+            },
         });
     }
     if let Some(m) = hex_re().captures(str_) {
         let h = &m[1];
         if h.len() == 3 || h.len() == 4 {
-            let ch = |i: usize| i32::from_str_radix(&h[i..=i].repeat(2), 16).unwrap();
+            let ch = |i: usize| i32::from_str_radix(&h[i..=i].repeat(2), 16).ok();
             return Some(Rgba {
-                r: ch(0),
-                g: ch(1),
-                b: ch(2),
+                r: ch(0)?,
+                g: ch(1)?,
+                b: ch(2)?,
                 a: if h.len() == 4 {
-                    i32::from_str_radix(&h[3..4].repeat(2), 16).unwrap() as f64 / 255.0
+                    i32::from_str_radix(&h[3..4].repeat(2), 16).ok()? as f64 / 255.0
                 } else {
                     1.0
                 },
             });
         }
         if h.len() == 6 || h.len() == 8 {
-            let byte = |i: usize| i32::from_str_radix(&h[i..i + 2], 16).unwrap();
+            let byte = |i: usize| i32::from_str_radix(&h[i..i + 2], 16).ok();
             return Some(Rgba {
-                r: byte(0),
-                g: byte(2),
-                b: byte(4),
+                r: byte(0)?,
+                g: byte(2)?,
+                b: byte(4)?,
                 a: if h.len() == 8 {
-                    byte(6) as f64 / 255.0
+                    byte(6)? as f64 / 255.0
                 } else {
                     1.0
                 },
@@ -406,17 +405,17 @@ fn parse_any_color(s: &str) -> Option<Rgba> {
         }
     }
     if let Some(m) = oklch_re().captures(str_) {
-        let l_num: f64 = m[1].parse().unwrap();
+        let l_num: f64 = m[1].parse().ok()?;
         let l = if m.get(2).map(|m| m.as_str()) == Some("%") {
             l_num / 100.0
         } else {
             l_num
         };
-        let c: f64 = m[3].parse().unwrap();
-        let h: f64 = m[4].parse().unwrap();
+        let c: f64 = m[3].parse().ok()?;
+        let h: f64 = m[4].parse().ok()?;
         let mut rgb = oklch_to_rgb(l, c, h);
         if let Some(alpha_m) = m.get(5) {
-            let alpha: f64 = alpha_m.as_str().parse().unwrap();
+            let alpha: f64 = alpha_m.as_str().parse().ok()?;
             rgb.a = if m.get(6).is_some() {
                 alpha / 100.0
             } else {
@@ -472,11 +471,15 @@ pub(crate) fn parse_design_color(value: &str) -> Option<Rgba> {
         return Some(c);
     }
     if let Some(m) = hsl_re().captures(text) {
+        let alpha: f64 = match m.get(4) {
+            Some(alpha) => alpha.as_str().parse().ok()?,
+            None => 1.0,
+        };
         return Some(hsl_to_rgb(
-            m[1].parse().unwrap(),
-            m[2].parse::<f64>().unwrap() / 100.0,
-            m[3].parse::<f64>().unwrap() / 100.0,
-            m.get(4).map(|a| a.as_str().parse().unwrap()).unwrap_or(1.0),
+            m[1].parse().ok()?,
+            m[2].parse::<f64>().ok()? / 100.0,
+            m[3].parse::<f64>().ok()? / 100.0,
+            alpha,
         ));
     }
     None

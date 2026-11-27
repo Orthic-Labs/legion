@@ -1,5 +1,7 @@
 //! Executable regression tests for the observable Node-to-native CLI contract.
 //! Every invocation uses its own temporary working directory and user-state roots.
+#![cfg(test)]
+
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},

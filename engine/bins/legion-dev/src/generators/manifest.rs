@@ -27,10 +27,9 @@ pub fn generated_manifest_text(registry_path: &Path) -> Result<String, String> {
     let raw = read_json(registry_path)?;
     let registry = load_provider_registry_v2(&raw).map_err(|e| e.to_string())?;
     let manifest = render_manifest(&registry);
-    Ok(format!(
-        "{}\n",
-        serde_json::to_string_pretty(&manifest).unwrap()
-    ))
+    let rendered = serde_json::to_string_pretty(&manifest)
+        .map_err(|e| format!("{}: {e}", registry_path.display()))?;
+    Ok(format!("{rendered}\n"))
 }
 
 struct Compatibility {
@@ -94,7 +93,13 @@ pub fn run(root: &Path, check: bool, registry: Option<&Path>, out: Option<&Path>
             return false;
         }
     };
-    let expected: Value = serde_json::from_str(&expected_text).unwrap();
+    let expected: Value = match serde_json::from_str(&expected_text) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("generate-manifest: {e}");
+            return false;
+        }
+    };
 
     if check {
         let actual: Option<Value> = fs::read_to_string(&out_path)

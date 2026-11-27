@@ -67,18 +67,16 @@ const USAGE: &str =
     "Usage: legion script designer/live-poll --reply <id> <status> [--file path] [--data '<json>'] [message]";
 
 /// Port of `validateReplyArgs({ id, status })`.
-fn validate_reply_args(id: Option<&str>, status: Option<&str>) -> Result<(), ReplyArgsError> {
-    let missing_id = match id {
-        None => true,
-        Some(v) => v.starts_with("--"),
-    };
-    if missing_id {
+fn validate_reply_args<'a>(
+    id: Option<&'a str>,
+    status: Option<&'a str>,
+) -> Result<(&'a str, &'a str), ReplyArgsError> {
+    let Some(id) = id.filter(|v| !v.starts_with("--")) else {
         return Err(ReplyArgsError {
             code: "INVALID_REPLY_ARGS",
             message: format!("{USAGE}\nMissing event id after --reply."),
         });
-    }
-    let id = id.unwrap();
+    };
     if ["done", "error", "complete", "discard", "discarded"].contains(&id) {
         return Err(ReplyArgsError {
             code: "INVALID_REPLY_ARGS",
@@ -87,17 +85,13 @@ fn validate_reply_args(id: Option<&str>, status: Option<&str>) -> Result<(), Rep
             ),
         });
     }
-    let missing_status = match status {
-        None => true,
-        Some(v) => v.starts_with("--"),
-    };
-    if missing_status {
+    let Some(status) = status.filter(|v| !v.starts_with("--")) else {
         return Err(ReplyArgsError {
             code: "INVALID_REPLY_ARGS",
             message: format!("{USAGE}\nMissing reply status after event id \"{id}\"."),
         });
-    }
-    Ok(())
+    };
+    Ok((id, status))
 }
 
 /// Port of `parseReplyArgs(args)`. Returns `Ok(None)` when `--reply` is
@@ -108,9 +102,9 @@ pub fn parse_reply_args(args: &[String]) -> Result<Option<PollReply>, ReplyArgsE
     };
     let id = args.get(reply_idx + 1).map(String::as_str);
     let status = args.get(reply_idx + 2).map(String::as_str);
-    validate_reply_args(id, status)?;
-    let id = id.unwrap().to_string();
-    let reply_type = status.unwrap().to_string();
+    let (id, status) = validate_reply_args(id, status)?;
+    let id = id.to_string();
+    let reply_type = status.to_string();
 
     let file_idx = args.iter().position(|a| a == "--file");
     let file = file_idx

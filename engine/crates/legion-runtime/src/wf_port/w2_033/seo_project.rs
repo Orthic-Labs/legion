@@ -31,13 +31,13 @@ pub fn cache_key(
     // Field order matches Python `sort_keys=True`: alphabetical by key name.
     let payload = format!(
         "{{\"capability\":{cap},\"country\":{country},\"device\":{device},\"freshness_class\":{fresh},\"language\":{lang},\"provider\":{prov},\"target\":{target}}}",
-        cap = serde_json::to_string(capability).unwrap(),
-        country = serde_json::to_string(country).unwrap(),
-        device = serde_json::to_string(device).unwrap(),
-        fresh = serde_json::to_string(freshness_class).unwrap(),
-        lang = serde_json::to_string(language).unwrap(),
-        prov = serde_json::to_string(provider).unwrap(),
-        target = serde_json::to_string(target).unwrap(),
+        cap = serde_json::Value::from(capability).to_string(),
+        country = serde_json::Value::from(country).to_string(),
+        device = serde_json::Value::from(device).to_string(),
+        fresh = serde_json::Value::from(freshness_class).to_string(),
+        lang = serde_json::Value::from(language).to_string(),
+        prov = serde_json::Value::from(provider).to_string(),
+        target = serde_json::Value::from(target).to_string(),
     );
     let digest = Sha256::digest(payload.as_bytes());
     hex::encode(digest)
@@ -472,7 +472,7 @@ pub fn cache_put(root: &Path, key: &str, value: &Value) -> std::io::Result<PathB
     let mut envelope = Map::new();
     envelope.insert("stored_at".into(), Value::from(utc_now()));
     envelope.insert("value".into(), value.clone());
-    let mut body = serde_json::to_string_pretty(&Value::Object(envelope)).unwrap();
+    let mut body = serde_json::to_string_pretty(&Value::Object(envelope))?;
     body.push('\n');
     std::fs::write(&path, body)?;
     Ok(path)
@@ -564,17 +564,18 @@ pub fn run(args: &[String]) -> i32 {
         "doctor" => doctor(&root_path),
         "cache-key" => {
             let get = |k: &str| opts.get(k).cloned().unwrap_or_default();
-            let provider = opts.get("provider").cloned();
-            let capability = opts.get("capability").cloned();
-            let target = opts.get("target").cloned();
-            if provider.is_none() || capability.is_none() || target.is_none() {
+            let (Some(provider), Some(capability), Some(target)) = (
+                opts.get("provider").cloned(),
+                opts.get("capability").cloned(),
+                opts.get("target").cloned(),
+            ) else {
                 eprintln!("error: --provider, --capability, and --target are required");
                 return 2;
-            }
+            };
             let key = cache_key(
-                &provider.unwrap(),
-                &capability.unwrap(),
-                &target.unwrap(),
+                &provider,
+                &capability,
+                &target,
                 &get("country"),
                 &get("language"),
                 &get("device"),

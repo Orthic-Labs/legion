@@ -693,20 +693,26 @@ impl AuditPlan {
             .collect();
         let providers = order
             .into_iter()
-            .map(|id| by_id.remove(&id).expect("validated provider id"))
-            .collect();
+            .map(|id| {
+                by_id.remove(&id).ok_or_else(|| {
+                    AuditError::Invalid(format!("ordered provider {id} is not in the plan"))
+                })
+            })
+            .collect::<Result<Vec<_>, AuditError>>()?;
         if let Some(source) = &trigger_source {
             source.revalidate()?;
         }
+        let policy_binding = crate::execution_policy::binding();
+        let policy_bounds = policy_binding.as_object().ok_or_else(|| {
+            AuditError::Invalid("execution policy binding is not an object".into())
+        })?;
         let mut plan = Self {
             schema_version: PLAN_SCHEMA_V2,
             repository_id: inventory.repository_id.clone(),
             inventory_generation: inventory.generation.clone(),
             inventory_digest: inventory.digest.clone(),
             providers,
-            bounds: crate::execution_policy::binding()
-                .as_object()
-                .expect("static policy binding")
+            bounds: policy_bounds
                 .iter()
                 .map(|(key, value)| (key.clone(), value.clone()))
                 .collect(),
@@ -941,10 +947,11 @@ impl AuditPlan {
     }
 
     pub(crate) fn validate_execution_policy(&self) -> Result<(), AuditError> {
-        for (field, value) in crate::execution_policy::binding()
-            .as_object()
-            .expect("static policy binding")
-        {
+        let policy_binding = crate::execution_policy::binding();
+        let policy_bounds = policy_binding.as_object().ok_or_else(|| {
+            AuditError::Invalid("execution policy binding is not an object".into())
+        })?;
+        for (field, value) in policy_bounds {
             if self.bounds.get(field) != Some(value) {
                 return Err(AuditError::Invalid(format!(
                     "audit plan {field} binding is absent or unsupported; regenerate Audit plan with native owner admission policy"

@@ -290,9 +290,7 @@ pub fn chart_top_queries(gsc_data: &Value) -> Option<String> {
 
     let mut sorted: Vec<&Value> = rows;
     sorted.sort_by(|a, b| {
-        get_f64_or(b, "impressions", 0.0)
-            .partial_cmp(&get_f64_or(a, "impressions", 0.0))
-            .unwrap()
+        get_f64_or(b, "impressions", 0.0).total_cmp(&get_f64_or(a, "impressions", 0.0))
     });
     sorted.truncate(12);
     let top: Vec<&Value> = sorted

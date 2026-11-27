@@ -179,7 +179,13 @@ pub fn wrap_cli(args: &[String], cwd: &Path, env: &HashMap<String, String>) -> (
             }));
         }
     }
-    let target_file = target_file.unwrap();
+    let Some(target_file) = target_file else {
+        return err_json(json!({
+            "error": "element_not_found",
+            "fallback": "agent-driven",
+            "hint": "Element not found in any project file. It may be runtime-injected (JS component, etc.). See \"Handle fallback\" in live.md.",
+        }));
+    };
 
     let content = match std::fs::read_to_string(&target_file) {
         Ok(c) => c,

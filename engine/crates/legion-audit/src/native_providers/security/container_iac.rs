@@ -301,9 +301,11 @@ pub fn analyze(input: &Value) -> Value {
             );
             continue;
         }
-        if trusted_run && target.is_some_and(|path| valid_sources.contains(path)) {
-            covered.insert(target.unwrap());
-            examined_records += 1;
+        if let Some(path) = target {
+            if trusted_run && valid_sources.contains(path) {
+                covered.insert(path);
+                examined_records += 1;
+            }
         }
     }
     for path in &source {

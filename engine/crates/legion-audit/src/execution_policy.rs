@@ -24,6 +24,16 @@ pub fn resolved_policy() -> Value {
     })
 }
 
+/// A policy that cannot be digested is bound with an `{"unavailable": ..}`
+/// digest object instead of a digest string. It equals no real digest, so every
+/// comparison against a recorded binding fails closed.
+fn digest_binding(policy: &Value) -> Value {
+    match crate::digest(policy) {
+        Ok(digest) => Value::String(digest),
+        Err(error) => json!({ "unavailable": error.to_string() }),
+    }
+}
+
 pub fn binding() -> Value {
     let policy = resolved_policy();
     json!({
@@ -31,7 +41,7 @@ pub fn binding() -> Value {
         "executionPolicyIdentity": {
             "id": POLICY_ID,
             "version": 1,
-            "digest": crate::digest(&policy).expect("static execution policy is serializable"),
+            "digest": digest_binding(&policy),
         },
     })
 }
@@ -45,10 +55,11 @@ impl PolicyAuthorizer for OwnerAdmissionRequired {
             allowed: false,
             policy_id: POLICY_ID.into(),
             policy_version: 1,
+            // An undigestable policy yields an empty digest, which receipt
+            // validation rejects; the decision is a denial either way.
             policy_digest: binding()["executionPolicyIdentity"]["digest"]
                 .as_str()
-                .expect("static policy digest")
-                .into(),
+                .map_or_else(String::new, str::to_owned),
             reason: Some(ADMISSION_UNAVAILABLE.into()),
         }
     }
@@ -69,7 +80,7 @@ pub fn owner_binding(descriptor: &Value) -> Value {
         "executionPolicyIdentity": {
             "id": OWNER_POLICY_ID,
             "version": OWNER_POLICY_VERSION,
-            "digest": crate::digest(descriptor).expect("owner policy descriptor is serializable"),
+            "digest": digest_binding(descriptor),
         },
     })
 }

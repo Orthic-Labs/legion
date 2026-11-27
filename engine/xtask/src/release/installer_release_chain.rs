@@ -99,7 +99,7 @@ fn entry_record(root: &Path, value: &Value, label: &str) -> ReleaseResult<Record
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
         .ok_or_else(|| fail(format!("{label} role is missing")))?;
-    let name = path.file_name().unwrap().to_string_lossy().to_string();
+    let name = file_name_string(&path)?;
     Ok(Record {
         role: role.to_string(),
         path,
@@ -121,7 +121,13 @@ fn copy_record(from_root: &Path, to_root: &Path, record: &Record) -> ReleaseResu
         "finalized output",
         false,
     )?;
-    fs::create_dir_all(target.parent().unwrap()).map_err(|e| fail(e.to_string()))?;
+    let target_parent = target.parent().ok_or_else(|| {
+        fail(format!(
+            "finalized output has no parent directory: {}",
+            target.display()
+        ))
+    })?;
+    fs::create_dir_all(target_parent).map_err(|e| fail(e.to_string()))?;
     if target.exists() {
         return Err(fail(format!(
             "finalized output already exists: {}",
@@ -144,15 +150,26 @@ fn copy_record(from_root: &Path, to_root: &Path, record: &Record) -> ReleaseResu
     })
 }
 
-fn record_from_value(size: u64, sha256: String, path: PathBuf, role: String) -> Record {
-    let name = path.file_name().unwrap().to_string_lossy().to_string();
-    Record {
+fn record_from_value(
+    size: u64,
+    sha256: String,
+    path: PathBuf,
+    role: String,
+) -> ReleaseResult<Record> {
+    let name = file_name_string(&path)?;
+    Ok(Record {
         role,
         path,
         name,
         size,
         sha256,
-    }
+    })
+}
+
+fn file_name_string(path: &Path) -> ReleaseResult<String> {
+    path.file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .ok_or_else(|| fail(format!("path has no file name: {}", path.display())))
 }
 
 /// `right-release build` runs only through RightKit's one door, so the sign
@@ -277,9 +294,10 @@ fn candidate_evidence(
         let name = value.get("name").and_then(Value::as_str).unwrap_or("");
         let size = value.get("size").and_then(Value::as_u64);
         let sha256 = value.get("sha256").and_then(Value::as_str).unwrap_or("");
-        if name.is_empty() || !name.ends_with(suffix) || size.is_none() || sha256.len() != 64 {
-            return Err(fail(format!("unsigned candidate {key} record is invalid")));
-        }
+        let size = match size {
+            Some(size) if !name.is_empty() && name.ends_with(suffix) && sha256.len() == 64 => size,
+            _ => return Err(fail(format!("unsigned candidate {key} record is invalid"))),
+        };
         let candidate_path = candidate_root.join(name);
         let path = inside(
             candidate_root,
@@ -293,7 +311,7 @@ fn candidate_evidence(
                 path.display()
             )));
         }
-        if fs::metadata(&path).map_err(|e| fail(e.to_string()))?.len() != size.unwrap()
+        if fs::metadata(&path).map_err(|e| fail(e.to_string()))?.len() != size
             || sha256_file(&path)? != sha256.to_lowercase()
         {
             return Err(fail(format!("unsigned candidate {key} digest mismatch")));
@@ -356,14 +374,11 @@ fn signed_portable_evidence_root(
         version,
         source_revision,
     )?;
-    fs::copy(
-        &evidence.sbom,
-        root.join(evidence.sbom.file_name().unwrap()),
-    )
-    .map_err(|e| fail(e.to_string()))?;
+    fs::copy(&evidence.sbom, root.join(file_name_string(&evidence.sbom)?))
+        .map_err(|e| fail(e.to_string()))?;
     fs::copy(
         &evidence.provenance,
-        root.join(evidence.provenance.file_name().unwrap()),
+        root.join(file_name_string(&evidence.provenance)?),
     )
     .map_err(|e| fail(e.to_string()))?;
     Ok(root)
@@ -505,17 +520,17 @@ pub fn finalization_manifest(
                 architecture: mapped.architecture.clone(),
             },
         )
-        .map(|r| {
-            (
+        .and_then(|r| {
+            Ok((
                 r.assets
                     .into_iter()
                     .map(|a| record_from_value(a.size, a.sha256, a.path, a.role.to_string()))
-                    .collect::<Vec<_>>(),
+                    .collect::<ReleaseResult<Vec<_>>>()?,
                 r.evidence
                     .into_iter()
                     .map(|e| record_from_value(e.size, e.sha256, e.path, e.role.to_string()))
-                    .collect::<Vec<_>>(),
-            )
+                    .collect::<ReleaseResult<Vec<_>>>()?,
+            ))
         })
     } else {
         run_finalize_macos(
@@ -536,17 +551,17 @@ pub fn finalization_manifest(
             },
             options.now,
         )
-        .map(|r| {
-            (
+        .and_then(|r| {
+            Ok((
                 r.assets
                     .into_iter()
                     .map(|a| record_from_value(a.size, a.sha256, a.path, a.role.to_string()))
-                    .collect::<Vec<_>>(),
+                    .collect::<ReleaseResult<Vec<_>>>()?,
                 r.evidence
                     .into_iter()
                     .map(|e| record_from_value(e.size, e.sha256, e.path, e.role.to_string()))
-                    .collect::<Vec<_>>(),
-            )
+                    .collect::<ReleaseResult<Vec<_>>>()?,
+            ))
         })
     };
     let evidence_cleanup = fs::remove_dir_all(&evidence_root);

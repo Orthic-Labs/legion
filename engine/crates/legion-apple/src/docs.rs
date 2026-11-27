@@ -354,7 +354,11 @@ fn read(source: &Source, arguments: &Map<String, Value>) -> Result<Value, String
                 incomplete_reason = Some(reason);
                 break;
             }
-            chunks.get(data_id).expect("inserted chunk").to_vec()
+            let Some(stored) = chunks.get(data_id) else {
+                incomplete_reason = Some(format!("chunk {data_id} missing after insert"));
+                break;
+            };
+            stored.to_vec()
         };
         if offset < 0 || length < 0 || (offset as usize) > bytes.len() {
             continue;

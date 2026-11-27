@@ -523,7 +523,7 @@ fn plan_python(
     };
     if !selected.is_empty() {
         let list = scratch.tmp_dir().join("py-compile-files.txt");
-        let body = serde_json::to_vec(selected).expect("frozen path set serializes");
+        let body = Value::Array(selected.iter().cloned().map(Value::String).collect()).to_string();
         let out_dir = scratch.cache_dir().join("py-compile");
         if std::fs::write(&list, &body).is_ok() && std::fs::create_dir_all(&out_dir).is_ok() {
             plan.cleanup.push(list.clone());
@@ -541,7 +541,7 @@ fn plan_python(
                     PY_COMPILE_SCRIPT.into(),
                     list.to_string_lossy().into_owned(),
                     out_dir.to_string_lossy().into_owned(),
-                    String::from_utf8(body).expect("frozen path JSON is UTF-8"),
+                    body,
                 ],
                 parser: Parser::PyCompile,
                 accepted: &[0, 1],
@@ -1214,15 +1214,22 @@ async fn run_one(
             json!({"retained":result.as_ref().ok(),"error":result.as_ref().err()});
         summary["dotnetAnalyzerScope"] = dotnet_sdk::analyzer_scope(command);
     }
-    for (key, value) in summary.as_object().expect("summary object") {
+    let (Some(summary_entries), Some(retained_fields)) =
+        (summary.as_object(), retained_receipt.as_object_mut())
+    else {
+        output.outcome = Outcome::Failed(format!(
+            "tool-failed:{}:receipt-summary-unavailable",
+            command.tool
+        ));
+        return output;
+    };
+    for (key, value) in summary_entries {
         if classify(command.tool, &receipt) == Some(Outcome::AdmissionUnavailable) {
-            retained_receipt
-                .as_object_mut()
-                .expect("receipt object")
+            retained_fields
                 .entry(key.clone())
                 .or_insert_with(|| value.clone());
         } else {
-            retained_receipt[key] = value.clone();
+            retained_fields.insert(key.clone(), value.clone());
         }
     }
     output.receipt = Some(retained_receipt);

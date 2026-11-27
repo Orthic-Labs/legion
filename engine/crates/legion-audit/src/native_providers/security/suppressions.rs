@@ -2,7 +2,6 @@
 //! exclusion is not a defect; only newly broadened rule/target coverage is raised.
 use std::collections::{BTreeMap, BTreeSet};
 
-use regex::Regex;
 use serde_json::{json, Value};
 
 use super::{
@@ -90,25 +89,39 @@ fn comments(text: &str) -> Vec<(usize, String, String)> {
 fn directives(text: &str) -> Vec<Directive> {
     // Rule IDs are retained rather than treating every marker as blanket disable.
     let patterns = [
-        ("semgrep", r"(?i)\bnosemgrep\b\s*:?\s*([a-z0-9_.:, -]*)"),
-        ("bandit", r"(?i)\bnosec\b\s*:?\s*([a-z0-9_, -]*)"),
-        ("ruff", r"(?i)\bnoqa\b\s*:?\s*([a-z0-9_, -]*)"),
+        (
+            "semgrep",
+            legion_pattern::regex(r"(?i)\bnosemgrep\b\s*:?\s*([a-z0-9_.:, -]*)"),
+        ),
+        (
+            "bandit",
+            legion_pattern::regex(r"(?i)\bnosec\b\s*:?\s*([a-z0-9_, -]*)"),
+        ),
+        (
+            "ruff",
+            legion_pattern::regex(r"(?i)\bnoqa\b\s*:?\s*([a-z0-9_, -]*)"),
+        ),
         (
             "shellcheck",
-            r"(?i)\bshellcheck\s+disable\s*=\s*([a-z0-9_, -]+)",
+            legion_pattern::regex(r"(?i)\bshellcheck\s+disable\s*=\s*([a-z0-9_, -]+)"),
         ),
         (
             "squawk",
-            r"(?i)\bsquawk-ignore(?:-start)?\b\s*:?\s*([a-z0-9_, -]*)",
+            legion_pattern::regex(r"(?i)\bsquawk-ignore(?:-start)?\b\s*:?\s*([a-z0-9_, -]*)"),
         ),
-        ("zizmor", r"(?i)\bzizmor\s*:\s*ignore\[([^\]]*)\]"),
-        ("checkov", r"(?i)\bcheckov\s*:\s*skip\s*=\s*([a-z0-9_]+)"),
-        ("gitleaks", r"(?i)\bgitleaks\s*:\s*allow\b([a-z0-9_]*)"),
+        (
+            "zizmolegion_pattern::regex(r",
+            r")(?i)\bzizmor\s*:\s*ignore\[([^\]]*)\]",
+        ),
+        (
+            "checkov",
+            legion_pattern::regex(r"(?i)\bcheckov\s*:\s*skip\s*=\s*([a-z0-9_]+)"),
+        ),
+        (
+            "gitleaks",
+            legion_pattern::regex(r"(?i)\bgitleaks\s*:\s*allow\b([a-z0-9_]*)"),
+        ),
     ];
-    let patterns: Vec<_> = patterns
-        .into_iter()
-        .map(|(tool, pattern)| (tool, Regex::new(pattern).expect("fixed suppression regex")))
-        .collect();
     let mut directives = Vec::new();
     for (line, comment, context) in comments(text) {
         for (tool, pattern) in &patterns {

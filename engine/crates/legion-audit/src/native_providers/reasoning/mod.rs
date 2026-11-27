@@ -1161,18 +1161,17 @@ fn build_invocations(
             provider.id
         )));
     }
-    if separate_candidates {
-        append_candidate_parts(
+    match (separate_candidates, scanner_candidates) {
+        (true, Some(candidates)) => append_candidate_parts(
             built,
             plan,
             provider,
             invocation_epoch,
-            scanner_candidates.unwrap(),
+            candidates,
             sizer,
             allow_deferred,
-        )
-    } else {
-        Ok(built)
+        ),
+        _ => Ok(built),
     }
 }
 

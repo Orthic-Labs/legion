@@ -847,13 +847,15 @@ pub mod chrome_driver {
                                 .collect::<Vec<_>>()
                                 .join(" ");
                             sink.lock()
-                                .unwrap()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
                                 .push(format!("console.{level}: {text}"));
                         }
                     }
                     headless_chrome::protocol::cdp::types::Event::RuntimeExceptionThrown(ev) => {
                         let text = ev.params.exception_details.text.clone();
-                        sink.lock().unwrap().push(format!("exception: {text}"));
+                        sink.lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .push(format!("exception: {text}"));
                     }
                     _ => {}
                 },
@@ -926,7 +928,11 @@ pub mod chrome_driver {
             if let Err(error) = self.eval("window.__resetPerf && window.__resetPerf()") {
                 raw.driver_errors.push(format!("reset-perf: {error}"));
             }
-            let before = self.console_errors.lock().unwrap().len();
+            let before = self
+                .console_errors
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .len();
             let file = self.out_dir.join(format!(
                 "shot-{}.png",
                 name.chars()
@@ -1091,7 +1097,10 @@ pub mod chrome_driver {
                 });
             }
 
-            let errors = self.console_errors.lock().unwrap();
+            let errors = self
+                .console_errors
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             raw.new_console_errors = errors[before.min(errors.len())..].to_vec();
             drop(errors);
 

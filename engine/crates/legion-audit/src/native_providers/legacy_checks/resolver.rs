@@ -418,9 +418,7 @@ fn native_test_spec(
         } else {
             None
         }
-    } else if has("pubspec.yaml")? {
-        let pubspec =
-            frozen_source_file(root, inventory, "pubspec.yaml")?.expect("checked frozen pubspec");
+    } else if let Some(pubspec) = frozen_source_file(root, inventory, "pubspec.yaml")? {
         let text = String::from_utf8_lossy(&pubspec.0);
         let (runner, args) = if text.lines().any(|line| line.trim() == "flutter:") {
             ("flutter", vec!["test".into()])

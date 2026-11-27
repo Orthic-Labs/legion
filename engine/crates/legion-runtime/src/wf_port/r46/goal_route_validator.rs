@@ -158,11 +158,18 @@ pub fn candidate_graph(candidate: &Value, errors: &mut Vec<String>) -> (StepGrap
         }
     };
 
-    let step_id_re = Regex::new(&format!(
+    let step_id_re = match Regex::new(&format!(
         r"(?i)^{}/[A-Z][A-Z0-9_-]*$",
         regex::escape(&candidate_id)
-    ))
-    .unwrap();
+    )) {
+        Ok(re) => re,
+        Err(error) => {
+            errors.push(format!(
+                "candidate {candidate_id} step id pattern is invalid: {error}"
+            ));
+            return (StepGraph::new(), 0);
+        }
+    };
 
     let mut steps: StepGraph = StepGraph::new();
     for (index, raw_step) in raw_steps.iter().enumerate() {
@@ -257,10 +264,10 @@ pub fn candidate_graph(candidate: &Value, errors: &mut Vec<String>) -> (StepGrap
                 continue;
             }
             seen.insert(normalized.clone());
-            *indegree.get_mut(step_id).unwrap() += 1;
+            *indegree.entry(step_id.clone()).or_insert(0) += 1;
             consumers
-                .get_mut(&normalized)
-                .unwrap()
+                .entry(normalized.clone())
+                .or_default()
                 .push(step_id.clone());
         }
     }
@@ -279,7 +286,7 @@ pub fn candidate_graph(candidate: &Value, errors: &mut Vec<String>) -> (StepGrap
         let mut consumer_ids = consumers[&step_id].clone();
         consumer_ids.sort();
         for consumer in consumer_ids {
-            let degree = indegree.get_mut(&consumer).unwrap();
+            let degree = indegree.entry(consumer.clone()).or_insert(0);
             *degree -= 1;
             if *degree == 0 {
                 newly_ready.push(consumer);
@@ -567,15 +574,18 @@ pub fn validate_route(data: &Value) -> Vec<String> {
                 let terminal = probabilities
                     .get("terminal_failure")
                     .and_then(Value::as_i64);
-                let in_range = |v: Option<i64>| matches!(v, Some(v) if (0..=10000).contains(&v));
-                if !in_range(retry) || !in_range(terminal) {
-                    errors.push(format!(
+                let in_range = |v: Option<i64>| v.filter(|v| (0..=10000).contains(v));
+                match (in_range(retry), in_range(terminal)) {
+                    (Some(retry), Some(terminal)) => {
+                        if retry + terminal > 10000 {
+                            errors.push(format!(
+                                "candidate {candidate_id} retry + terminal probability exceeds 10000"
+                            ));
+                        }
+                    }
+                    _ => errors.push(format!(
                         "candidate {candidate_id} probabilities must be 0..10000"
-                    ));
-                } else if retry.unwrap() + terminal.unwrap() > 10000 {
-                    errors.push(format!(
-                        "candidate {candidate_id} retry + terminal probability exceeds 10000"
-                    ));
+                    )),
                 }
             }
         }
@@ -929,12 +939,7 @@ pub fn validate_route(data: &Value) -> Vec<String> {
         None => errors.push("alchemist must declare required boolean".to_string()),
         Some(binding_obj) => {
             let required = binding_obj.get("required").and_then(Value::as_bool);
-            if required.is_none() {
-                errors.push("alchemist must declare required boolean".to_string());
-            } else {
-                let Some(required) = required else {
-                    unreachable!("checked above");
-                };
+            if let Some(required) = required {
                 if root.get("routine").and_then(Value::as_bool) == Some(false) && !required {
                     errors.push("non-routine route requires Alchemist".to_string());
                 }
@@ -962,6 +967,8 @@ pub fn validate_route(data: &Value) -> Vec<String> {
                 } else if !concrete_min(binding_obj.get("reason"), 8) {
                     errors.push("routine route without Alchemist requires reason".to_string());
                 }
+            } else {
+                errors.push("alchemist must declare required boolean".to_string());
             }
         }
     }

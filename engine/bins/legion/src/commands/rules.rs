@@ -802,11 +802,10 @@ fn compile_policy(args: &RulesArgs) -> CommandResult {
             parsed
                 .iter()
                 .find(|(parsed_class, _)| parsed_class == class)
-                .unwrap()
-                .1
-                .clone()
+                .map(|(_, rule)| rule.clone())
+                .ok_or_else(|| CommandError::usage(format!("missing effect class(es): {class}")))
         })
-        .collect();
+        .collect::<Result<Vec<_>, CommandError>>()?;
     if parsed.iter().any(|(_, rule)| {
         matches!(
             rule.object_field("requiredEnforcement")

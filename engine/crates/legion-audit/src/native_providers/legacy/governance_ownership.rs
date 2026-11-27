@@ -161,8 +161,7 @@ pub(crate) fn execute_bound(
         _ => gaps.push("ownership-scan-declaration-drift".into()),
     }
 
-    if gaps.is_empty() {
-        let argv = argv.expect("declaration checked above");
+    if let (true, Some(argv)) = (gaps.is_empty(), argv) {
         match run_scan(
             &argv,
             &input.provider.id,
@@ -207,7 +206,7 @@ pub(crate) fn execute_bound(
                         "warning",
                         &path,
                         line as usize,
-                    );
+                    )?;
                     let message = finding_message(
                         row.get("message").and_then(Value::as_str),
                         row.get("capability").and_then(Value::as_str),

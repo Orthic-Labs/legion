@@ -305,14 +305,13 @@ fn status_label(status: &Status) -> &'static str {
 /// the JS).
 pub fn completion_cli(poster: &dyn HttpPoster, cwd: &Path, argv: &[String]) -> (i32, String) {
     let args = parse_args(argv);
-    if let Some(code) = usage_exit_code(&args) {
-        let usage = "Usage: legion script designer/live-complete --id SESSION_ID [--discarded|--error MESSAGE]\n\nAppend the final durable session acknowledgement. Use after accept/discard cleanup is verified.";
-        return (code, usage.to_string());
-    }
-    let id = args
-        .id
-        .clone()
-        .expect("usage_exit_code guarantees id is present");
+    let id = match (usage_exit_code(&args), args.id.clone()) {
+        (None, Some(id)) => id,
+        (code, _) => {
+            let usage = "Usage: legion script designer/live-complete --id SESSION_ID [--discarded|--error MESSAGE]\n\nAppend the final durable session acknowledgement. Use after accept/discard cleanup is verified.";
+            return (code.unwrap_or(1), usage.to_string());
+        }
+    };
     let result = complete_through_server_or_store(poster, cwd, &id, &args);
     // A payload with `ok: false` is a failed completion and must not exit 0.
     let code = if result.get("ok").and_then(Value::as_bool) == Some(true) {
@@ -320,5 +319,15 @@ pub fn completion_cli(poster: &dyn HttpPoster, cwd: &Path, argv: &[String]) -> (
     } else {
         1
     };
-    (code, serde_json::to_string_pretty(&result).unwrap())
+    match serde_json::to_string_pretty(&result) {
+        Ok(text) => (code, text),
+        Err(error) => (
+            1,
+            serde_json::json!({
+                "ok": false,
+                "error": format!("could not serialize the completion result: {error}"),
+            })
+            .to_string(),
+        ),
+    }
 }

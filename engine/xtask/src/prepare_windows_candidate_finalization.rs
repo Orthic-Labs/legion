@@ -67,7 +67,10 @@ fn find_release_root(extracted: &Path) -> Result<PathBuf, String> {
     if matches.len() != 1 {
         return Err("candidate archive must contain exactly one Legion release root".to_string());
     }
-    Ok(matches.into_iter().next().unwrap())
+    matches
+        .into_iter()
+        .next()
+        .ok_or_else(|| "candidate archive must contain exactly one Legion release root".to_string())
 }
 
 fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -202,11 +205,7 @@ pub fn prepare_windows_candidate_finalization(
         if let Some(parent) = receipt_path.parent() {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        fs::write(
-            receipt_path,
-            format!("{}\n", serde_json::to_string_pretty(&receipt).unwrap()),
-        )
-        .map_err(|e| e.to_string())?;
+        fs::write(receipt_path, format!("{receipt:#}\n")).map_err(|e| e.to_string())?;
     }
     receipt["receipt"] = match &args.receipt_path {
         Some(p) => Value::String(p.display().to_string()),

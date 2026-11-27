@@ -165,7 +165,7 @@ pub fn write_buffer(cwd: &Path, buffer: &ManualEditBuffer) -> std::io::Result<()
         fs::create_dir_all(parent)?;
     }
     let out = serde_json::json!({ "version": BUFFER_VERSION, "entries": buffer.entries });
-    fs::write(file_path, serde_json::to_string_pretty(&out).unwrap())
+    fs::write(file_path, serde_json::to_string_pretty(&out)?)
 }
 
 /// Merge a new entry into the buffer. For each op in the new entry, if

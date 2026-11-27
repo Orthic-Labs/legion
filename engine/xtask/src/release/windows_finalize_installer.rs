@@ -395,7 +395,9 @@ pub fn finalize_windows_installer(
     let output = if output_root.is_absolute() {
         output_root.clone()
     } else {
-        std::env::current_dir().unwrap().join(output_root)
+        std::env::current_dir()
+            .map_err(|e| fail(format!("cannot determine the current directory: {e}")))?
+            .join(output_root)
     };
     let meta =
         fs::symlink_metadata(&source).map_err(|_| fail("input root must be a real directory"))?;

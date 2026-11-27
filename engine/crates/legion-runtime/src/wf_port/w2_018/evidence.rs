@@ -266,7 +266,9 @@ fn build_context_hints_by_ref(entry: &Entry) -> HashMap<String, Vec<String>> {
             .and_then(Value::as_str)
             .unwrap_or("");
         for m in ORIGINAL_TEXT_ATTR_RE.captures_iter(outer_html) {
-            add(m.get(1).unwrap().as_str());
+            if let Some(text) = m.get(1) {
+                add(text.as_str());
+            }
         }
 
         if let Some(text_content) = entry

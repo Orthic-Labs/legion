@@ -245,9 +245,11 @@ fn parse_attr_segments(attrs: &str) -> Vec<(String, AttrSegment)> {
         )
     });
     let mut out = Vec::new();
-    for m in RE.find_iter(attrs) {
-        let caps = RE.captures(m.as_str()).unwrap();
-        let name = caps[1].to_string();
+    for caps in RE.captures_iter(attrs) {
+        let (Some(m), Some(name)) = (caps.get(0), caps.get(1)) else {
+            continue;
+        };
+        let name = name.as_str().to_string();
         out.push((
             name,
             AttrSegment {
@@ -505,24 +507,37 @@ fn split_selector_list(prelude: &str) -> Vec<String> {
     selectors
 }
 
-fn variant_bracket_exact(variant_num: &str) -> (String, String) {
-    let v = escape_regex(variant_num);
+/// The two literal spellings of the exact variant attribute selector.
+fn variant_bracket_literals(variant_num: &str) -> (String, String) {
     (
-        format!(r#"\[data-impeccable-variant="{v}"\]"#),
-        format!(r"\[data-impeccable-variant='{v}'\]"),
+        format!(r#"[data-impeccable-variant="{variant_num}"]"#),
+        format!("[data-impeccable-variant='{variant_num}']"),
     )
 }
 
 fn selector_has_variant(selector: &str, variant_num: &str) -> bool {
-    let (dq, sq) = variant_bracket_exact(variant_num);
-    let re = Regex::new(&format!("(?:{dq})|(?:{sq})")).unwrap();
-    re.is_match(selector)
+    let (dq, sq) = variant_bracket_literals(variant_num);
+    selector.contains(&dq) || selector.contains(&sq)
 }
 
 fn strip_variant_selector(selector: &str, variant_num: &str) -> String {
-    let (dq, sq) = variant_bracket_exact(variant_num);
-    let exact_re = Regex::new(&format!("(?:{dq})|(?:{sq})")).unwrap();
-    let out = exact_re.replace_all(selector, "").to_string();
+    let (dq, sq) = variant_bracket_literals(variant_num);
+    // One left-to-right pass removing the earliest occurrence of either
+    // literal each time, so text joined by a removal is never re-scanned.
+    let mut out = String::with_capacity(selector.len());
+    let mut rest = selector;
+    loop {
+        let next = [(rest.find(&dq), dq.len()), (rest.find(&sq), sq.len())]
+            .into_iter()
+            .filter_map(|(at, len)| at.map(|at| (at, len)))
+            .min_by_key(|(at, _)| *at);
+        let Some((at, len)) = next else {
+            out.push_str(rest);
+            break;
+        };
+        out.push_str(&rest[..at]);
+        rest = &rest[at + len..];
+    }
     static ANY_RE: LazyLock<Regex> = LazyLock::new(|| {
         legion_pattern::regex(
             r#"\[data-impeccable-variant="[^"]*"\]|\[data-impeccable-variant='[^']*'\]"#,
@@ -723,12 +738,12 @@ pub fn sanitize_accepted_svelte_css(
 pub fn bake_param_values_in_css(
     css_lines: &[String],
     param_values: Option<&serde_json::Map<String, serde_json::Value>>,
-) -> Vec<String> {
+) -> Result<Vec<String>, regex::Error> {
     let Some(param_values) = param_values else {
-        return css_lines.to_vec();
+        return Ok(css_lines.to_vec());
     };
     if param_values.is_empty() {
-        return css_lines.to_vec();
+        return Ok(css_lines.to_vec());
     }
     css_lines
         .iter()
@@ -739,13 +754,12 @@ pub fn bake_param_values_in_css(
                 let re = Regex::new(&format!(
                     r"var\({}(?:,\s*[^)]+)?\)",
                     escape_regex(&var_name)
-                ))
-                .unwrap();
+                ))?;
                 out = re
                     .replace_all(&out, json_value_to_selector_string(value).as_str())
                     .to_string();
             }
-            out
+            Ok(out)
         })
         .collect()
 }
@@ -933,7 +947,13 @@ pub fn inline_svelte_component_accept(
     new_lines.extend_from_slice(&source_lines[end + 1..]);
 
     let sanitized = sanitize_accepted_svelte_css(&css_lines, variant_num, param_values, &root_tag);
-    let baked = bake_param_values_in_css(&sanitized, param_values);
+    let baked = match bake_param_values_in_css(&sanitized, param_values) {
+        Ok(baked) => baked,
+        Err(e) => {
+            base.error = Some(format!("Failed to bake parameter values into CSS: {e}"));
+            return base;
+        }
+    };
     if !baked.is_empty() {
         new_lines = append_css_to_svelte_style(&new_lines, &baked);
     }
@@ -1030,7 +1050,13 @@ fn inline_svelte_component_insert_accept(
     new_lines.extend_from_slice(&source_lines[insert_index..]);
 
     let sanitized = sanitize_accepted_svelte_css(css_lines, variant_num, param_values, &root_tag);
-    let baked = bake_param_values_in_css(&sanitized, param_values);
+    let baked = match bake_param_values_in_css(&sanitized, param_values) {
+        Ok(baked) => baked,
+        Err(e) => {
+            base.error = Some(format!("Failed to bake parameter values into CSS: {e}"));
+            return base;
+        }
+    };
     if !baked.is_empty() {
         new_lines = append_css_to_svelte_style(&new_lines, &baked);
     }
@@ -1118,7 +1144,7 @@ pub fn write_deferred_accept(entry: DeferredAcceptEntry, cwd: &Path) -> std::io:
     entry.created_at = Some(chrono_like_now());
     accepts.push(entry);
     let data = DeferredAcceptsFile { accepts };
-    fs::write(&file, serde_json::to_string_pretty(&data).unwrap() + "\n")
+    fs::write(&file, serde_json::to_string_pretty(&data)? + "\n")
 }
 
 /// Minimal RFC3339-ish timestamp without pulling in a chrono dependency
@@ -1193,8 +1219,11 @@ pub fn apply_deferred_svelte_component_accepts(cwd: &Path) -> DeferredApplySumma
         }
     } else if let Some(parent) = file.parent() {
         let data = DeferredAcceptsFile { accepts: remaining };
-        fs::create_dir_all(parent)
-            .and_then(|()| fs::write(&file, serde_json::to_string_pretty(&data).unwrap() + "\n"))
+        fs::create_dir_all(parent).and_then(|()| {
+            serde_json::to_string_pretty(&data)
+                .map_err(std::io::Error::from)
+                .and_then(|text| fs::write(&file, text + "\n"))
+        })
     } else {
         Ok(())
     };

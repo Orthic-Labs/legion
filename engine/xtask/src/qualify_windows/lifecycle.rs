@@ -526,7 +526,6 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
     // Archive fixtures stay in isolated qualification input roots; installed identity
     // always resolves to current, with no retained executable generations or pointers.
     let current_version_root = product_root.clone();
-    let prior_version_root = prior.as_ref().map(|_| product_root.clone());
 
     let mut environment = env.environment.clone();
     let path_value = [
@@ -793,7 +792,7 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
             );
         }
         Some(prior_info) => {
-            let prior_root_path = prior_version_root.clone().unwrap();
+            let prior_root_path = product_root.clone();
             let archives_differ =
                 !digest_matches(prior_archive_sha256.as_deref(), Some(&archive_sha256));
             let runtimes_differ = !digest_matches(

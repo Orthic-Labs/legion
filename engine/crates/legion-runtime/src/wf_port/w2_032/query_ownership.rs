@@ -131,9 +131,8 @@ pub fn classify(rows: &[Row]) -> Vec<QueryOwnership> {
         evidence.sort_by(|a, b| {
             let ta = totals.get(&a.url).copied().unwrap_or(0.0);
             let tb = totals.get(&b.url).copied().unwrap_or(0.0);
-            tb.partial_cmp(&ta)
-                .unwrap()
-                .then(b.impressions.partial_cmp(&a.impressions).unwrap())
+            tb.total_cmp(&ta)
+                .then(b.impressions.total_cmp(&a.impressions))
         });
 
         let total_metric: f64 = totals.values().sum();
@@ -145,7 +144,7 @@ pub fn classify(rows: &[Row]) -> Vec<QueryOwnership> {
 
         let mut period_winners: Vec<String> = Vec::new();
         for scores in periods.values() {
-            if let Some((winner, _)) = scores.iter().max_by(|a, b| a.1.partial_cmp(b.1).unwrap()) {
+            if let Some((winner, _)) = scores.iter().max_by(|a, b| a.1.total_cmp(b.1)) {
                 period_winners.push(winner.clone());
             }
         }

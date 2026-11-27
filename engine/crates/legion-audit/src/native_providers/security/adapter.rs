@@ -720,22 +720,15 @@ fn locate_findings(
                 .unwrap_or("warning")
                 .into(),
         });
-        located.evidence.insert(
-            id.clone(),
-            json!({
-                "provider": provider,
-                "ruleId": rule,
-                "path": path,
-                "line": line,
-                "excerptDigest": excerpt,
-                "redacted": true,
-            }),
-        );
+        let mut evidence = json!({
+            "provider": provider,
+            "ruleId": rule,
+            "path": path,
+            "line": line,
+            "excerptDigest": excerpt,
+            "redacted": true,
+        });
         if historical {
-            let evidence = located
-                .evidence
-                .get_mut(&id)
-                .expect("inserted finding evidence");
             for field in [
                 "commit",
                 "mode",
@@ -746,6 +739,7 @@ fn locate_findings(
                 evidence[field] = finding[field].clone();
             }
         }
+        located.evidence.insert(id.clone(), evidence);
         located
             .locations
             .insert(id.clone(), json!([format!("{path}:{line}")]));

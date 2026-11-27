@@ -47,11 +47,9 @@ fn qualification_target_identity_matches(observed: &Value, expected: &Value) -> 
 }
 
 fn qualification_gates_pass(value: &Value) -> bool {
-    let gates = match value.get("gates") {
-        Some(g) if g.is_object() => g,
-        _ => return false,
+    let Some(entries) = value.get("gates").and_then(|g| g.as_object()) else {
+        return false;
     };
-    let entries = gates.as_object().unwrap();
     if entries.len() != REQUIRED_QUALIFICATION_GATES.len() {
         return false;
     }
@@ -397,12 +395,11 @@ pub fn assert_publication_policy(repository_root: &Path, evidence: &Value) -> Re
         .and_then(|c| c.get("allowed"))
         .and_then(|v| v.as_bool())
         == Some(true);
-    if contract
+    let release_available = contract
         .pointer("/nativeRelease/status")
         .and_then(|v| v.as_str())
-        != Some("available")
-        || !channel_allowed
-    {
+        == Some("available");
+    let Some(channel) = channel.filter(|_| release_available && channel_allowed) else {
         let reason = channel
             .and_then(|c| c.get("reason"))
             .and_then(|v| v.as_str())
@@ -410,8 +407,7 @@ pub fn assert_publication_policy(repository_root: &Path, evidence: &Value) -> Re
         return Err(format!(
             "publication blocked by release/publication-policy.json: {reason}"
         ));
-    }
-    let channel = channel.unwrap();
+    };
     if policy.get("publisher").and_then(|v| v.as_str()) != Some("rightkit-release")
         || channel.get("payloadAuthority").and_then(|v| v.as_str())
             != Some("immutable-github-release")

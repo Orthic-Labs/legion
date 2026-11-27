@@ -489,7 +489,9 @@ pub fn line_matches_manual_edit_locator(line: &str, op: &Op) -> bool {
         // crate has no lookaround support, so match `<\s*tag` and then check
         // the boundary condition on the following character manually.
         let pattern = format!(r"(?i)<\s*{}", regex_escape(tag));
-        let re = Regex::new(&pattern).expect("built from escaped input");
+        let Ok(re) = Regex::new(&pattern) else {
+            return false;
+        };
         let matched = re.find_iter(line).any(|m| {
             let rest = &line[m.end()..];
             match rest.chars().next() {
@@ -504,7 +506,9 @@ pub fn line_matches_manual_edit_locator(line: &str, op: &Op) -> bool {
 
     if let Some(element_id) = op.element_id.as_deref().filter(|e| !e.is_empty()) {
         let pattern = format!(r#"\bid\s*=\s*["']{}["']"#, regex_escape(element_id));
-        let re = Regex::new(&pattern).expect("built from escaped input");
+        let Ok(re) = Regex::new(&pattern) else {
+            return false;
+        };
         if !re.is_match(line) {
             return false;
         }
@@ -532,7 +536,9 @@ pub fn line_has_object_key(line: &str, text: &str) -> bool {
     let escaped = regex_escape(text);
     for quote in ['\'', '"', '`'] {
         let quoted_pattern = format!(r"(^|[\s,{{]){quote}{escaped}{quote}\s*:");
-        let quoted_re = Regex::new(&quoted_pattern).expect("built from escaped input");
+        let Ok(quoted_re) = Regex::new(&quoted_pattern) else {
+            return false;
+        };
         if quoted_re.is_match(line) {
             return true;
         }
@@ -542,8 +548,7 @@ pub fn line_has_object_key(line: &str, text: &str) -> bool {
         return false;
     }
     let bare_pattern = format!(r"(^|[\s,{{]){}\s*:", regex_escape(text));
-    let bare_re = Regex::new(&bare_pattern).expect("built from escaped input");
-    bare_re.is_match(line)
+    Regex::new(&bare_pattern).is_ok_and(|bare_re| bare_re.is_match(line))
 }
 
 /// Port of `windowShowsAppliedOp(lines, op)`.

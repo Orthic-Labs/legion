@@ -127,10 +127,10 @@ pub fn validate_capability_registry(registry: &Value, path: &str) -> Result<(), 
     }
     let capabilities = registry
         .get("capabilities")
-        .filter(|v| v.is_object())
+        .and_then(|v| v.as_object())
         .ok_or_else(|| invalid(path, "registry capabilities must be an object"))?;
     let id_re = capability_id_re();
-    for (id, entry) in capabilities.as_object().unwrap() {
+    for (id, entry) in capabilities {
         let entry_path = format!("{path}#capabilities.{id}");
         if !id_re.is_match(id) {
             return Err(invalid(&entry_path, "invalid capability id"));

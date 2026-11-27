@@ -866,8 +866,9 @@ pub fn plan_coverage_with_witnesses(
     if let Some(deficit_share) = std::num::NonZeroU64::new(deficit_share) {
         for bundle in &present {
             if full_cost[bundle.id] * 100 > budget_tokens[bundle.id] * COMMIT_PERCENT {
-                *budget_tokens.get_mut(bundle.id).expect("present bundle") +=
-                    surplus * u64::from(bundle.budget_share_bp) / deficit_share.get();
+                if let Some(tokens) = budget_tokens.get_mut(bundle.id) {
+                    *tokens += surplus * u64::from(bundle.budget_share_bp) / deficit_share.get();
+                }
             }
         }
         for bundle in &present {

@@ -341,12 +341,11 @@ async fn probe(
             });
         }
     }
-    let receipt = executor
+    let tool = executor
         .external_project_tool
         .as_ref()
-        .expect("checked before probes")
-        .execute(request, cancellation)
-        .await;
+        .ok_or_else(|| AuditError::Provider("npm-outdated-external-tool-missing".into()))?;
+    let receipt = tool.execute(request, cancellation).await;
     let roots = [scratch.artifacts_dir(), executor.root.clone()];
     let stdout = receipt
         .stdout
@@ -651,14 +650,14 @@ pub(super) async fn execute(
                 gaps.extend(exact.gaps.clone());
                 gaps.extend(latest.gaps.clone());
                 evidence.extend([exact.raw, latest.raw]);
-                if installed_version.is_none() || !exact_ok || latest_version.is_none() {
+                let (Some(installed_version), Some(latest_version), true) =
+                    (installed_version, latest_version, exact_ok)
+                else {
                     gaps.push(format!(
                         "npm-outdated-dependency-completion-unproven:{name}"
                     ));
                     continue;
-                }
-                let latest_version = latest_version.unwrap();
-                let installed_version = installed_version.unwrap();
+                };
                 let matching = report.get(name).is_some_and(|rows| {
                     rows.iter().all(|(current, wanted, latest)| {
                         current == &installed_version

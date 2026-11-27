@@ -943,12 +943,18 @@ impl NativeLegacyCheckExecutor {
     /// Route all audit scratch (sandbox profiles, artifacts, reports, temp and
     /// cache files) into a host-provided directory outside the audited root.
     pub fn with_scratch(self, scratch: Arc<AuditScratch>) -> Self {
-        *self.scratch.lock().expect("scratch lock") = Some(scratch);
+        *self
+            .scratch
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(scratch);
         self
     }
 
     pub(crate) fn scratch(&self) -> Result<Arc<AuditScratch>, AuditError> {
-        let mut slot = self.scratch.lock().expect("scratch lock");
+        let mut slot = self
+            .scratch
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(existing) = slot.as_ref() {
             return Ok(existing.clone());
         }
@@ -990,7 +996,12 @@ impl NativeLegacyCheckExecutor {
                 &Value::Null,
             )
             .map_err(|error| AuditError::Provider(error.to_string()))?;
-        let contract = spec(&provider.id).expect("validated above");
+        let contract = spec(&provider.id).ok_or_else(|| {
+            AuditError::Provider(format!(
+                "provider {} is not one of the frozen legacy-check contracts",
+                provider.id
+            ))
+        })?;
         if matches!(contract.command, CommandShape::Native { .. }) {
             return self.execute(provider, inventory);
         }
@@ -1098,7 +1109,9 @@ impl NativeLegacyCheckExecutor {
                 }
             }
         }
-        if let Some(test_source) = test_command_source.as_ref() {
+        if let (Some(test_source), Some(resolved)) =
+            (test_command_source.as_ref(), test_command.as_ref())
+        {
             let Some(tool) = &self.external_project_tool else {
                 let mut execution = execute_external(&input, contract.command, now_ms());
                 attach_test_command_source(&mut execution, test_command_source.as_ref());
@@ -1106,7 +1119,6 @@ impl NativeLegacyCheckExecutor {
                     .project_result(provider, &input, execution)
                     .map_err(|error| AuditError::Provider(error.to_string()));
             };
-            let resolved = test_command.as_ref().expect("resolved Rust command");
             let scratch = self.scratch()?;
             let timeout = provider
                 .bounds
@@ -1695,7 +1707,12 @@ impl NativeLegacyCheckExecutor {
                 &Value::Null,
             )
             .map_err(|error| AuditError::Provider(error.to_string()))?;
-        let contract = spec(&provider.id).expect("validated above");
+        let contract = spec(&provider.id).ok_or_else(|| {
+            AuditError::Provider(format!(
+                "provider {} is not one of the frozen legacy-check contracts",
+                provider.id
+            ))
+        })?;
         let execution = if contract.check == "test" {
             match self
                 .attested_runs
@@ -2190,11 +2207,23 @@ fn execution_from_receipt(
                 "sha256:{}",
                 hex::encode(Sha256::digest(material.as_bytes()))
             );
-            let finding = FindingRef {
-                id: FindingId::new(id.clone()).expect("derived finding id is valid"),
-                severity: "medium".into(),
+            let finding_recorded = match FindingId::new(id.clone()) {
+                Ok(finding_id) => {
+                    output.findings.push(FindingRef {
+                        id: finding_id,
+                        severity: "medium".into(),
+                    });
+                    true
+                }
+                Err(_) => {
+                    output
+                        .coverage_gaps
+                        .push("test-failure-finding-unrecordable".into());
+                    output.status = ProviderStatus::Partial;
+                    output.complete = false;
+                    false
+                }
             };
-            output.findings.push(finding);
             output.details.insert(
                 "findingEvidence".into(),
                 json!({(id.clone()): {
@@ -2220,7 +2249,9 @@ fn execution_from_receipt(
                 output
                     .details
                     .insert("findingLocations".into(), json!({(id.clone()): [location]}));
-                output.status = ProviderStatus::Complete;
+                if finding_recorded {
+                    output.status = ProviderStatus::Complete;
+                }
             } else {
                 output.findings.clear();
                 output.details.remove("findingEvidence");
@@ -2491,10 +2522,14 @@ fn execute_external(
     // This is refusal evidence, not a policy grant or a process receipt from a
     // tool we did not run. Preserve explicit not-started/not-attempted facts.
     if let Some(output) = execution.output.as_mut() {
-        let receipt = output
-            .details
-            .get_mut("executionReceipt")
-            .expect("terminal receipt");
+        let Some(receipt) = output.details.get_mut("executionReceipt") else {
+            return LegacyCheckExecution::failed(
+                &input.provider_id,
+                &input.check,
+                LegacyCheckProcessState::Failed,
+                "external capability refusal has no terminal receipt",
+            );
+        };
         receipt["policy"] = Value::Null;
         receipt["policyId"] = json!("unresolved-external-capability");
         receipt["executable"]["digestState"] = json!("not-checked");
@@ -2534,12 +2569,17 @@ pub(super) fn unavailable_test_refusal(
         json!({"status":"unavailable","reason":reason}),
     );
     output.details.insert("disposableCopy".into(), details);
-    let command = spec(&input.provider_id)
-        .expect("managed test refusal uses a frozen provider contract")
-        .command;
+    let Some(contract) = spec(&input.provider_id) else {
+        return LegacyCheckExecution::failed(
+            &input.provider_id,
+            &input.check,
+            LegacyCheckProcessState::Failed,
+            "provider is not one of the frozen legacy-check contracts",
+        );
+    };
     let mut execution = terminal_execution(
         input,
-        command,
+        contract.command,
         ProcessRun {
             state: LegacyCheckProcessState::MissingExecutable,
             exit_code: None,
@@ -3779,15 +3819,16 @@ fn parse_external_value(
                 .unwrap_or_else(|| gap.to_string())
         }));
     }
+    let mut recorded_all = true;
     if let Some(findings) = object.get("findings").and_then(Value::as_array) {
         for finding in findings {
-            add_external_finding(input, finding, output);
+            recorded_all &= add_external_finding(input, finding, output);
         }
     }
     if let Some(candidates) = object.get("candidates").and_then(Value::as_array) {
         output.candidates.extend(candidates.iter().cloned());
     }
-    output.complete = complete;
+    output.complete = complete && recorded_all;
     if object.get("status").and_then(Value::as_str) == Some("error") {
         output.complete = false;
     }
@@ -3804,6 +3845,7 @@ fn parse_text_output(
         return apply_parse_outcome(input, outcome, output);
     }
     let mut parsed = false;
+    let mut unrecordable = false;
     for line in text.lines().filter(|line| !line.trim().is_empty()) {
         parsed = true;
         let (path, line_number) = parse_tool_location(line, input.denominator.entries.first());
@@ -3821,7 +3863,15 @@ fn parse_text_output(
                 line,
             );
         } else {
-            let finding = finding_ref(input, "legacy.tool-output", &path, line_number, "warning");
+            let Some(finding) =
+                finding_ref(input, "legacy.tool-output", &path, line_number, "warning")
+            else {
+                output
+                    .coverage_gaps
+                    .push(format!("finding-id-invalid:{path}:{line_number}"));
+                unrecordable = true;
+                continue;
+            };
             output.findings.push(finding.clone());
             add_evidence(
                 output,
@@ -3833,14 +3883,19 @@ fn parse_text_output(
             );
         }
     }
-    output.complete = parsed || bytes.is_empty();
-    parsed || bytes.is_empty()
+    let ok = (parsed || bytes.is_empty()) && !unrecordable;
+    output.complete = ok;
+    ok
 }
 
-fn add_external_finding(input: &LegacyCheckInput, value: &Value, output: &mut LegacyCheckOutput) {
+fn add_external_finding(
+    input: &LegacyCheckInput,
+    value: &Value,
+    output: &mut LegacyCheckOutput,
+) -> bool {
     if is_candidate_provider(&input.provider_id) {
         output.candidates.push(value.clone());
-        return;
+        return true;
     }
     let path = value
         .get("path")
@@ -3863,7 +3918,12 @@ fn add_external_finding(input: &LegacyCheckInput, value: &Value, output: &mut Le
         .get("severity")
         .and_then(Value::as_str)
         .unwrap_or("warning");
-    let finding = finding_ref(input, rule, path, line, severity);
+    let Some(finding) = finding_ref(input, rule, path, line, severity) else {
+        output
+            .coverage_gaps
+            .push(format!("finding-id-invalid:{path}:{line}"));
+        return false;
+    };
     output.findings.push(finding.clone());
     add_evidence(
         output,
@@ -3873,6 +3933,7 @@ fn add_external_finding(input: &LegacyCheckInput, value: &Value, output: &mut Le
         line,
         &value.to_string(),
     );
+    true
 }
 
 fn add_evidence(
@@ -3909,17 +3970,17 @@ fn finding_ref(
     path: &str,
     line: usize,
     severity: &str,
-) -> FindingRef {
+) -> Option<FindingRef> {
     let id = format!(
         "sha256:{}",
         hex::encode(Sha256::digest(
             format!("{}\0{}\0{}\0{}", input.provider_id, rule, path, line).as_bytes()
         ))
     );
-    FindingRef {
-        id: FindingId::new(id).expect("derived finding id is valid"),
+    Some(FindingRef {
+        id: FindingId::new(id).ok()?,
         severity: severity.into(),
-    }
+    })
 }
 
 fn push_finding(
@@ -3934,12 +3995,21 @@ fn push_finding(
         "sha256:{}",
         hex::encode(Sha256::digest(format!("{rule}\0{path}\0{line}").as_bytes()))
     );
-    let finding = FindingRef {
-        id: FindingId::new(id).expect("derived finding id is valid"),
-        severity: severity.into(),
+    let Ok(typed_id) = FindingId::new(id) else {
+        output
+            .coverage_gaps
+            .push(format!("finding-id-invalid:{path}:{line}"));
+        output.complete = false;
+        if matches!(output.status, ProviderStatus::Ok | ProviderStatus::Complete) {
+            output.status = ProviderStatus::Partial;
+        }
+        return;
     };
-    let finding_id = finding.id.to_string();
-    output.findings.push(finding);
+    let finding_id = typed_id.to_string();
+    output.findings.push(FindingRef {
+        id: typed_id,
+        severity: severity.into(),
+    });
     output
         .details
         .entry("findingEvidence".into())

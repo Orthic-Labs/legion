@@ -696,16 +696,34 @@ fn emit_framework_hint<I: Io>(dir: &Path, io: &mut I) {
         .find(|c| c.name == fw.name);
     let probe = match cfg {
         Some(cfg) => {
-            let header_re = cfg
+            let header_re = match cfg
                 .fingerprint_header
                 .and_then(|(_, pat)| pat)
-                .map(|p| regex::Regex::new(p).expect("static fingerprint regex"));
+                .map(regex::Regex::new)
+                .transpose()
+            {
+                Ok(re) => re,
+                Err(e) => {
+                    io.stderr(&format!(
+                        "\ninvalid dev-server fingerprint pattern for {}: {e}\n",
+                        fw.name
+                    ));
+                    return;
+                }
+            };
             let header = cfg
                 .fingerprint_header
                 .map(|(name, _)| (name, header_re.as_ref()));
-            let body_re = cfg
-                .fingerprint_body
-                .map(|p| regex::Regex::new(p).expect("static fingerprint regex"));
+            let body_re = match cfg.fingerprint_body.map(regex::Regex::new).transpose() {
+                Ok(re) => re,
+                Err(e) => {
+                    io.stderr(&format!(
+                        "\ninvalid dev-server fingerprint pattern for {}: {e}\n",
+                        fw.name
+                    ));
+                    return;
+                }
+            };
             if header.is_some() || body_re.is_some() {
                 is_port_listening_http(fw.port, header, body_re.as_ref())
             } else {

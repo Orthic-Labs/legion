@@ -341,7 +341,7 @@ pub fn collect_surface(root: &Path, check_installed_binaries: bool) -> Result<Su
 
 /// Faithful port of `surfaceDigest(surface)`. `JSON.stringify` (default,
 /// no whitespace) is matched by `serde_json::to_string` (compact).
-pub fn surface_digest(surface: &Surface) -> String {
+pub fn surface_digest(surface: &Surface) -> Result<String, serde_json::Error> {
     let agent_names: Vec<Value> = surface
         .agents
         .iter()
@@ -366,13 +366,13 @@ pub fn surface_digest(surface: &Surface) -> String {
         "hooks": { "events": surface.hook_events, "targets": surface.hook_targets },
     });
     let mut hasher = Sha256::new();
-    hasher.update(serde_json::to_string(&shape).unwrap().as_bytes());
-    format!("sha256:{}", hex::encode(hasher.finalize()))
+    hasher.update(serde_json::to_string(&shape)?.as_bytes());
+    Ok(format!("sha256:{}", hex::encode(hasher.finalize())))
 }
 
 pub fn build_surface_record(root: &Path, check_installed_binaries: bool) -> Result<Value, String> {
     let surface = collect_surface(root, check_installed_binaries)?;
-    let digest = surface_digest(&surface);
+    let digest = surface_digest(&surface).map_err(|e| e.to_string())?;
     let mut counts = Map::new();
     counts.insert("skills".into(), Value::from(surface.skills.len()));
     counts.insert("agents".into(), Value::from(surface.agents.len()));
@@ -443,7 +443,13 @@ pub fn run_opts(root: &Path, check: bool, structural_only: bool) -> bool {
         .cloned()
         .unwrap_or_default();
     let target = root.join(SURFACE_FILE);
-    let rendered = format!("{}\n", serde_json::to_string_pretty(&record).unwrap());
+    let rendered = match serde_json::to_string_pretty(&record) {
+        Ok(rendered) => format!("{rendered}\n"),
+        Err(e) => {
+            eprintln!("verify-plugin-parity: {e}");
+            return false;
+        }
+    };
 
     if !problems.is_empty() {
         let lines: Vec<String> = problems

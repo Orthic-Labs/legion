@@ -503,16 +503,16 @@ pub fn normalize_client_projections(supplied: &Value) -> Result<Value, String> {
         let Some((_, expected_decl)) = expected.iter().find(|(c, _)| c == client) else {
             return Err(format!("unsupported client projection: {client}"));
         };
-        let expected_map = expected_decl.as_object().unwrap();
-        let decl_map = declaration.as_object();
-        let invalid = decl_map.is_none()
-            || decl_map
-                .unwrap()
-                .keys()
-                .any(|k| !expected_map.contains_key(k))
-            || expected_map
-                .iter()
-                .any(|(k, v)| decl_map.unwrap().get(k) != Some(v));
+        let Some(expected_map) = expected_decl.as_object() else {
+            return Err(format!(
+                "expected {client} client projection is not an object"
+            ));
+        };
+        let Some(decl_map) = declaration.as_object() else {
+            return Err(format!("invalid {client} client projection declaration"));
+        };
+        let invalid = decl_map.keys().any(|k| !expected_map.contains_key(k))
+            || expected_map.iter().any(|(k, v)| decl_map.get(k) != Some(v));
         if invalid {
             return Err(format!("invalid {client} client projection declaration"));
         }
@@ -726,7 +726,7 @@ pub fn assemble_portable_core(params: AssembleParams) -> Result<Value, String> {
     });
     fs::write(
         params.output_dir.join("rightax-portable-core.json"),
-        format!("{}\n", serde_json::to_string_pretty(&contract).unwrap()),
+        format!("{contract:#}\n"),
     )
     .map_err(|e| e.to_string())?;
 

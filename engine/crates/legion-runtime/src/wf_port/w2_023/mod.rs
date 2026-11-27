@@ -104,16 +104,16 @@ fn build_weights(seeds: &[Seed]) -> (Vec<f64>, f64) {
 /// Weighted pick by cumulative-subtraction, matching the source's
 /// `weightedPick` (including its `unit` semantics and fallback to the last
 /// seed if floating-point rounding leaves `target >= 0` after the loop).
-pub fn weighted_pick(seeds: &[Seed], unit: f64) -> Seed {
+pub fn weighted_pick(seeds: &[Seed], unit: f64) -> Option<Seed> {
     let (weights, total) = build_weights(seeds);
     let mut target = unit * total;
     for (i, s) in seeds.iter().enumerate() {
         target -= weights[i];
         if target < 0.0 {
-            return *s;
+            return Some(*s);
         }
     }
-    *seeds.last().expect("SEEDS is non-empty")
+    seeds.last().copied()
 }
 
 /// A source of randomness for the uniform-random branch. Production callers
@@ -143,7 +143,8 @@ pub fn pick_seed(
         Some(key) => hash_unit(key),
         None => rng.next_unit(),
     };
-    Ok(weighted_pick(seeds, unit))
+    weighted_pick(seeds, unit)
+        .ok_or_else(|| PaletteError::UnknownSeedId("<empty seed list>".to_string()))
 }
 
 /// Formats `[L, C, H]` as `oklch(L.LLL C.CCC H.H)`, matching `fmtOklch`.

@@ -1290,12 +1290,10 @@ fn collect_files(
         if metadata.is_dir() {
             collect_files(root, &path, paths)?;
         } else if metadata.is_file() {
-            paths.push(
-                path.strip_prefix(root)
-                    .expect("descendant path")
-                    .to_string_lossy()
-                    .replace('\\', "/"),
-            );
+            let Ok(relative) = path.strip_prefix(root) else {
+                return invalid(&path, "declarative asset is outside its root");
+            };
+            paths.push(relative.to_string_lossy().replace('\\', "/"));
         }
     }
     Ok(())

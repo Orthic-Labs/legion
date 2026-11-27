@@ -320,7 +320,7 @@ fn merge_ignore_values(
         }
         map.insert(k, e);
     }
-    order.into_iter().map(|k| map.remove(&k).unwrap()).collect()
+    order.into_iter().filter_map(|k| map.remove(&k)).collect()
 }
 
 fn apply_detector_config_source(config: &mut Config, raw: Option<&Value>) {

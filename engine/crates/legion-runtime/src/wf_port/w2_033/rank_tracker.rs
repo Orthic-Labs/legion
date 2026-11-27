@@ -425,38 +425,27 @@ fn load_observations(path: &Path) -> Result<Vec<NormalizedObservation>, String> 
 /// diff, including the `not_testable` ("fewer than two snapshots") branch.
 pub fn compare_root(root: &Path) -> Result<Value, String> {
     let snaps = snapshots(root);
-    if snaps.len() < 2 {
+    let [.., prev_snap, curr_snap] = snaps.as_slice() else {
         return Ok(serde_json::json!({
             "status": "not_testable",
             "reason": "at least two rank snapshots are required",
             "snapshots": snaps.len(),
         }));
-    }
-    let prev = load_observations(&snaps[snaps.len() - 2])?;
-    let curr = load_observations(&snaps[snaps.len() - 1])?;
+    };
+    let snapshot_name = |path: &PathBuf| -> Result<String, String> {
+        path.file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .ok_or_else(|| format!("snapshot path has no file name: {}", path.display()))
+    };
+    let prev_name = snapshot_name(prev_snap)?;
+    let curr_name = snapshot_name(curr_snap)?;
+    let prev = load_observations(prev_snap)?;
+    let curr = load_observations(curr_snap)?;
     let result = compare(&prev, &curr);
     let mut value = serde_json::to_value(&result).map_err(|e| e.to_string())?;
     if let Value::Object(ref mut obj) = value {
-        obj.insert(
-            "previous_snapshot".to_string(),
-            Value::String(
-                snaps[snaps.len() - 2]
-                    .file_name()
-                    .unwrap()
-                    .to_string_lossy()
-                    .into_owned(),
-            ),
-        );
-        obj.insert(
-            "current_snapshot".to_string(),
-            Value::String(
-                snaps[snaps.len() - 1]
-                    .file_name()
-                    .unwrap()
-                    .to_string_lossy()
-                    .into_owned(),
-            ),
-        );
+        obj.insert("previous_snapshot".to_string(), Value::String(prev_name));
+        obj.insert("current_snapshot".to_string(), Value::String(curr_name));
     }
     Ok(value)
 }

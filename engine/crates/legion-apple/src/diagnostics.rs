@@ -7,7 +7,6 @@
 //! helpers without claiming parser parity with those tools.
 
 use serde_json::{json, Map, Value};
-use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -587,8 +586,7 @@ fn frame_rows(rows: &[(String, f64)], limit: usize, denominator: f64) -> Vec<Val
 fn sort_rows(rows: &mut [(String, f64)]) {
     rows.sort_by(|(left_name, left_weight), (right_name, right_weight)| {
         right_weight
-            .partial_cmp(left_weight)
-            .unwrap_or(Ordering::Equal)
+            .total_cmp(left_weight)
             .then_with(|| left_name.cmp(right_name))
     });
 }

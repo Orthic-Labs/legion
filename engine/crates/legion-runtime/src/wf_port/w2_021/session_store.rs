@@ -93,7 +93,14 @@ fn rebuild_snapshot_from_journal(journal_path: &Path, id: &str) -> Rebuilt {
                 if let Some(seq) = entry.get("seq").and_then(Value::as_i64) {
                     next_seq = next_seq.max(seq + 1);
                 }
-                snapshot = apply_event(&snapshot, &entry, &[]);
+                match apply_event(&snapshot, &entry, &[]) {
+                    Ok(next) => snapshot = next,
+                    Err(message) => diagnostics.push(json!({
+                        "error": "journal_apply_failed",
+                        "line": i + 1,
+                        "message": message,
+                    })),
+                }
             }
             Ok(_) => diagnostics.push(json!({
                 "error": "journal_parse_failed",
@@ -136,10 +143,16 @@ fn upsert_artifact(artifacts: &mut Vec<Value>, artifact: Value) {
 /// Port of `applyEvent`. `entry` is `{ seq, id, type, ts, event }`; `event` is
 /// looked up as `entry.event` falling back to `entry` itself (mirrors
 /// `const event = entry.event || entry;`).
-fn apply_event(snapshot: &Value, entry: &Value, inherited_diagnostics: &[Value]) -> Value {
+fn apply_event(
+    snapshot: &Value,
+    entry: &Value,
+    inherited_diagnostics: &[Value],
+) -> Result<Value, String> {
     let event = entry.get("event").cloned().unwrap_or_else(|| entry.clone());
     let mut next = snapshot.clone();
-    let obj = next.as_object_mut().expect("snapshot must be object");
+    let obj = next
+        .as_object_mut()
+        .ok_or_else(|| "snapshot must be object".to_string())?;
 
     let param_values = snapshot
         .get("paramValues")
@@ -372,13 +385,13 @@ fn apply_event(snapshot: &Value, entry: &Value, inherited_diagnostics: &[Value])
         Value::Array(annotation_artifacts),
     );
     obj.insert("diagnostics".into(), Value::Array(diagnostics));
-    next
+    Ok(next)
 }
 
 fn write_snapshot(path: &Path, snapshot: &Value) -> std::io::Result<()> {
     fs::write(
         path,
-        format!("{}\n", serde_json::to_string_pretty(snapshot).unwrap()),
+        format!("{}\n", serde_json::to_string_pretty(snapshot)?),
     )
 }
 
@@ -446,10 +459,10 @@ impl LiveSessionStore {
         if event.get("type").and_then(Value::as_str).is_none() {
             return Err("event type required".into());
         }
-        event
-            .as_object_mut()
-            .unwrap()
-            .insert("id".into(), json!(id));
+        let Some(event_object) = event.as_object_mut() else {
+            return Err("event object required".into());
+        };
+        event_object.insert("id".into(), json!(id));
 
         let journal_path = journal_path(&self.root_dir, &id)?;
         let snapshot_path = snapshot_path(&self.root_dir, &id)?;
@@ -477,6 +490,7 @@ impl LiveSessionStore {
         if let Some(parent) = journal_path.parent() {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
+        let journal_line = serde_json::to_string(&entry).map_err(|e| e.to_string())?;
         {
             use std::io::Write;
             let mut f = fs::OpenOptions::new()
@@ -484,9 +498,9 @@ impl LiveSessionStore {
                 .append(true)
                 .open(&journal_path)
                 .map_err(|e| e.to_string())?;
-            writeln!(f, "{}", serde_json::to_string(&entry).unwrap()).map_err(|e| e.to_string())?;
+            writeln!(f, "{journal_line}").map_err(|e| e.to_string())?;
         }
-        let next = apply_event(&prior_snapshot, &entry, &prior_diagnostics);
+        let next = apply_event(&prior_snapshot, &entry, &prior_diagnostics)?;
         self.snapshot_cache
             .insert(id.clone(), (next.clone(), seq + 1));
         // The journal is the source of truth and is already written; the snapshot file is a

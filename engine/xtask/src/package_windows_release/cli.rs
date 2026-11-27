@@ -66,14 +66,15 @@ fn parse_arguments(argv: &[String]) -> Result<HashMap<String, String>, String> {
     Ok(options)
 }
 
-fn repo_root() -> PathBuf {
-    let mut dir = std::env::current_dir().expect("cwd");
-    if let Ok(manifest_dir) = std::env::var("CARGO_MANIFEST_DIR") {
-        dir = PathBuf::from(manifest_dir);
-    }
+fn repo_root() -> Result<PathBuf, String> {
+    let mut dir = match std::env::var("CARGO_MANIFEST_DIR") {
+        Ok(manifest_dir) => PathBuf::from(manifest_dir),
+        Err(_) => std::env::current_dir()
+            .map_err(|e| format!("cannot determine the current directory: {e}"))?,
+    };
     dir.pop(); // engine
     dir.pop(); // repo root
-    dir
+    Ok(dir)
 }
 
 pub fn run(argv: &[String]) -> ExitCode {
@@ -88,7 +89,13 @@ pub fn run(argv: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let repository_root = repo_root();
+    let repository_root = match repo_root() {
+        Ok(v) => v,
+        Err(error) => {
+            eprintln!("package-windows-release: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
     let architecture = options
         .get("architecture")
         .cloned()
@@ -102,8 +109,10 @@ pub fn run(argv: &[String]) -> ExitCode {
                 return ExitCode::FAILURE;
             }
         };
-    let configured =
-        windows_architecture(&normalized).expect("normalized architecture is always configured");
+    let Some(configured) = windows_architecture(&normalized) else {
+        eprintln!("package-windows-release: no Windows architecture configured for {normalized}");
+        return ExitCode::FAILURE;
+    };
     let default_input = repository_root
         .join("dist")
         .join("native")

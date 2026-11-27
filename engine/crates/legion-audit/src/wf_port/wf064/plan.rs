@@ -53,11 +53,11 @@ pub fn assert_supported_schema_version(version: i64, label: &str) -> Result<i64,
     Ok(version)
 }
 
-fn plan_signature(unsigned: &Value, signing_key: &str) -> String {
-    format!(
+fn plan_signature(unsigned: &Value, signing_key: &str) -> Result<String, String> {
+    Ok(format!(
         "hmac-sha256:{}",
-        hmac_sha256_hex(signing_key, &canonical_json(unsigned))
-    )
+        hmac_sha256_hex(signing_key, &canonical_json(unsigned))?
+    ))
 }
 
 /// Faithful port of `signingKeyId`: `sha256(\`audit-plan-key\0${key}\`)`
@@ -75,7 +75,10 @@ fn without_seal(plan: &Map<String, Value>) -> Map<String, Value> {
 }
 
 /// Faithful port of `sealPlan`.
-pub fn seal_plan(plan: &Map<String, Value>, signing_key: Option<&str>) -> Map<String, Value> {
+pub fn seal_plan(
+    plan: &Map<String, Value>,
+    signing_key: Option<&str>,
+) -> Result<Map<String, Value>, String> {
     let unsigned = without_seal(plan);
     let unsigned_value = Value::Object(unsigned.clone());
     let digest = sha256_value(&unsigned_value);
@@ -84,7 +87,7 @@ pub fn seal_plan(plan: &Map<String, Value>, signing_key: Option<&str>) -> Map<St
             "algorithm": "sha256",
             "digest": digest,
             "authenticity": "hmac-sha256",
-            "signature": plan_signature(&unsigned_value, key),
+            "signature": plan_signature(&unsigned_value, key)?,
             "keyId": signing_key_id(key),
             "semantics": "integrity digest plus key-backed HMAC signature bound to revision, dirty digest, Blueprint packet, registry digest, provider set, and denominators",
         }),
@@ -99,7 +102,7 @@ pub fn seal_plan(plan: &Map<String, Value>, signing_key: Option<&str>) -> Map<St
     };
     let mut sealed = unsigned;
     sealed.insert("seal".to_string(), seal);
-    sealed
+    Ok(sealed)
 }
 
 /// Faithful port of `verifyPlanSeal`.
@@ -137,7 +140,9 @@ pub fn verify_plan_signature(plan: &Map<String, Value>, signing_key: Option<&str
     }
     let key_id = seal.and_then(|s| s.get("keyId")).and_then(|k| k.as_str());
     let unsigned = without_seal(plan);
-    let expected_signature = plan_signature(&Value::Object(unsigned), signing_key);
+    let Ok(expected_signature) = plan_signature(&Value::Object(unsigned), signing_key) else {
+        return false;
+    };
     key_id == Some(signing_key_id(signing_key).as_str())
         && signature == Some(expected_signature.as_str())
 }

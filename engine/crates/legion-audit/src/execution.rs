@@ -516,7 +516,7 @@ async fn run_async(
                 )) as Pin<Box<dyn Future<Output = UnitOutcome> + Send + '_>>
             })
             .collect::<Vec<_>>();
-        let outcomes = join_ordered(futures).await;
+        let outcomes = join_ordered(futures).await?;
         for ((index, _, _), outcome) in inputs.iter().zip(outcomes) {
             engine.settle(*index, outcome)?;
         }
@@ -524,7 +524,9 @@ async fn run_async(
     engine.finish()
 }
 
-async fn join_ordered<T>(mut futures: Vec<Pin<Box<dyn Future<Output = T> + Send + '_>>>) -> Vec<T> {
+async fn join_ordered<T>(
+    mut futures: Vec<Pin<Box<dyn Future<Output = T> + Send + '_>>>,
+) -> Result<Vec<T>, AuditError> {
     let mut done: Vec<Option<T>> = futures.iter().map(|_| None).collect();
     std::future::poll_fn(|cx| {
         let mut pending = false;
@@ -544,7 +546,9 @@ async fn join_ordered<T>(mut futures: Vec<Pin<Box<dyn Future<Output = T> + Send 
     })
     .await;
     done.into_iter()
-        .map(|value| value.expect("joined future completed"))
+        .map(|value| {
+            value.ok_or_else(|| AuditError::Invalid("a joined future did not complete".into()))
+        })
         .collect()
 }
 
@@ -1665,11 +1669,11 @@ pub(crate) fn validate_external_receipt_projection(
     let receipt = details
         .get("executionReceipt")
         .or_else(|| details.get("receipt"))
-        .filter(|value| value.is_object())
+        .and_then(Value::as_object)
         .ok_or_else(|| {
             "typed external project tool result is missing terminal execution receipt".to_owned()
         })?;
-    let object = receipt.as_object().expect("object checked above");
+    let object = receipt;
     for field in [
         "schemaVersion",
         "receiptId",
@@ -1770,7 +1774,7 @@ pub(crate) fn validate_external_receipt_projection(
     let receipt_complete = object
         .get("complete")
         .and_then(Value::as_bool)
-        .expect("validated above");
+        .ok_or_else(|| "malformed external execution receipt projection".to_owned())?;
     let terminal_complete = state_completed && gaps_empty;
     if receipt_complete != terminal_complete {
         return Err("external receipt complete must match completed state and empty gaps".into());
@@ -1779,7 +1783,7 @@ pub(crate) fn validate_external_receipt_projection(
         let process = object
             .get("processTree")
             .and_then(Value::as_object)
-            .unwrap();
+            .ok_or_else(|| "malformed external receipt processTree".to_owned())?;
         if process.get("started") != Some(&Value::Bool(true))
             || process.get("terminated") != Some(&Value::Bool(true))
             || process.get("reaped") != Some(&Value::Bool(true))
@@ -1800,7 +1804,9 @@ fn validate_nested_projection(object: &serde_json::Map<String, Value>) -> Result
             .and_then(Value::as_object)
             .ok_or_else(|| format!("external receipt {field} must be an object"))
     };
-    let policy = object.get("policy").expect("required above");
+    let policy = object
+        .get("policy")
+        .ok_or_else(|| "external execution receipt missing policy".to_owned())?;
     if let Some(policy) = policy.as_object() {
         for field in ["id", "version", "digest", "allowed", "reason"] {
             if !policy.contains_key(field) {
@@ -1880,12 +1886,10 @@ fn validate_nested_projection(object: &serde_json::Map<String, Value>) -> Result
     let started = timing.get("startedAtMs").and_then(Value::as_u64);
     let completed = timing.get("completedAtMs").and_then(Value::as_u64);
     let duration = timing.get("durationMs").and_then(Value::as_u64);
-    if started.is_none()
-        || completed.is_none()
-        || duration.is_none()
-        || completed.unwrap() < started.unwrap()
-        || completed.unwrap() - started.unwrap() != duration.unwrap()
-    {
+    let (Some(started), Some(completed), Some(duration)) = (started, completed, duration) else {
+        return Err("malformed or inconsistent external receipt timing".into());
+    };
+    if completed < started || completed - started != duration {
         return Err("malformed or inconsistent external receipt timing".into());
     }
     let parser = object_value("parser")?;
@@ -1896,7 +1900,7 @@ fn validate_nested_projection(object: &serde_json::Map<String, Value>) -> Result
         || (!parser.get("error").is_some_and(Value::is_null)
             && parser.get("error").and_then(Value::as_str).is_none())
         || (succeeded == Some(true)
-            && (attempted != Some(true) || !parser.get("error").unwrap().is_null()))
+            && (attempted != Some(true) || !parser.get("error").is_some_and(Value::is_null)))
         || (attempted == Some(false) && succeeded == Some(true))
     {
         return Err("malformed external receipt parser".into());

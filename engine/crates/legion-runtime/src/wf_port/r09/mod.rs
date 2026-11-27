@@ -467,7 +467,9 @@ pub fn resolve_var_refs(raw: &str, custom_props: &HashMap<String, String>, depth
     let mut out = String::with_capacity(raw.len());
     let mut last = 0usize;
     for caps in var_ref_re().captures_iter(raw) {
-        let m = caps.get(0).unwrap();
+        let Some(m) = caps.get(0) else {
+            continue;
+        };
         out.push_str(&raw[last..m.start()]);
         let name = &caps[1];
         let replacement = if let Some(v) = custom_props.get(name) {
@@ -886,8 +888,12 @@ pub fn collect_static_css_text(html: &scraper::Html, file_dir: &Path) -> String 
 pub fn build_static_style_map<'a>(html: &'a scraper::Html, css_text: &str) -> StaticDocument<'a> {
     let rules = collect_static_css_rules(css_text);
 
-    let all_selector = scraper::Selector::parse("*").expect("static selector");
-    let elements: Vec<scraper::ElementRef<'a>> = html.select(&all_selector).collect();
+    // Every element in document order: what the `*` selector matches.
+    let elements: Vec<scraper::ElementRef<'a>> = html
+        .tree
+        .nodes()
+        .filter_map(scraper::ElementRef::wrap)
+        .collect();
     let mut index_of: HashMap<_, usize> = HashMap::new();
     for (i, el) in elements.iter().enumerate() {
         index_of.insert(el.id(), i);
@@ -1049,7 +1055,9 @@ fn resolve_root_var(value: &str, root_props: &HashMap<String, String>, depth: u3
     let mut out = String::with_capacity(value.len());
     let mut last = 0usize;
     for caps in var_ref_re().captures_iter(value) {
-        let m = caps.get(0).unwrap();
+        let Some(m) = caps.get(0) else {
+            continue;
+        };
         out.push_str(&value[last..m.start()]);
         let name = &caps[1];
         let v = root_props

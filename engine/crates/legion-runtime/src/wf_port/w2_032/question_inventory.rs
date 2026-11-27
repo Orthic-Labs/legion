@@ -186,8 +186,7 @@ pub fn build(rows: &[Row], extras: &[String]) -> Vec<QuestionEntry> {
     items.sort_by(|a, b| {
         let ia = -(a.impressions.unwrap_or(0.0));
         let ib = -(b.impressions.unwrap_or(0.0));
-        ia.partial_cmp(&ib)
-            .unwrap()
+        ia.total_cmp(&ib)
             .then(a.question.to_lowercase().cmp(&b.question.to_lowercase()))
     });
     items

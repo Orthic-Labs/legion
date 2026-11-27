@@ -607,16 +607,15 @@ fn parse(
                     }
                 }
             }
-            let declared = object(&inputs.project["sourceSets"])?
-                .iter()
-                .flat_map(|(language, paths)| {
-                    paths
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .map(move |path| format!("{language}|{}", path.as_str().unwrap()))
-                })
-                .collect::<BTreeSet<_>>();
+            let mut declared = BTreeSet::new();
+            for (language, paths) in object(&inputs.project["sourceSets"])? {
+                let paths = paths
+                    .as_array()
+                    .ok_or_else(|| error("dependency-source-closure"))?;
+                for path in paths {
+                    declared.insert(format!("{language}|{}", text(path)?));
+                }
+            }
             if seen != expected || source_sets != declared {
                 return Err(error("dependency-source-closure"));
             }

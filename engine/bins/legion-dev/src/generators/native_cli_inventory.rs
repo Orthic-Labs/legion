@@ -64,7 +64,10 @@ fn rust_dispatch_map(source: &str) -> Result<BTreeMap<String, String>, String> {
     let bytes = body.as_bytes();
     for cap in open_re.captures_iter(&body) {
         let variant = kebab(&cap[1]);
-        let open_at = cap.get(0).unwrap().end(); // just past the `{`
+        let open_at = cap
+            .get(0)
+            .ok_or("Rust dispatch arm has no match span")?
+            .end(); // just past the `{`
         let mut depth: i32 = 1;
         let mut i = open_at;
         let mut close_at = None;
@@ -103,7 +106,11 @@ fn rust_dispatch_map(source: &str) -> Result<BTreeMap<String, String>, String> {
     );
     for cap in nested_match_re.captures_iter(&body) {
         let variant = kebab(&cap[1]);
-        let open_at = cap.get(0).unwrap().end() - 1; // opening `{`
+        let open_at = cap
+            .get(0)
+            .ok_or("Rust dispatch nested match has no match span")?
+            .end()
+            - 1; // opening `{`
         let mut depth: i32 = 1;
         let mut i = open_at + 1;
         let mut close_at = None;
@@ -131,7 +138,8 @@ fn rust_dispatch_map(source: &str) -> Result<BTreeMap<String, String>, String> {
                     handler_start_re
                         .captures(arm)
                         .or_else(|| block_handler_re.captures(arm))
-                        .map(|handler| handler.get(1).unwrap().as_str())
+                        .and_then(|handler| handler.get(1))
+                        .map(|handler| handler.as_str())
                 })
                 .collect();
             if let Some(handlers) = handlers.filter(|handlers| !handlers.is_empty()) {
@@ -439,7 +447,7 @@ fn all_rust_module_sources(root: &Path) -> Result<BTreeMap<String, String>, Stri
         if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("rs") {
             let stem = path
                 .file_stem()
-                .unwrap()
+                .ok_or_else(|| format!("{}: no file name", path.display()))?
                 .to_string_lossy()
                 .replace('_', "-");
             let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -590,14 +598,10 @@ fn run_inner(root: &Path) -> Result<bool, String> {
             gap = "node-help-only".to_string();
         } else if in_node && in_rust && rust_info.as_ref().map(|i| i.tier) == Some("stub") {
             gap = "rust-stub".to_string();
-        } else if in_node
-            && in_rust
-            && matches!(
-                rust_info.as_ref().map(|i| i.tier),
-                Some("partial") | Some("divergent")
-            )
+        } else if let (true, true, Some(tier @ ("partial" | "divergent"))) =
+            (in_node, in_rust, rust_info.as_ref().map(|i| i.tier))
         {
-            gap = format!("rust-{}", rust_info.as_ref().unwrap().tier);
+            gap = format!("rust-{tier}");
         } else if in_node && in_rust && rust_info.as_ref().map(|i| i.tier) == Some("unknown") {
             gap = "rust-unknown".to_string();
         } else if !in_node && in_rust {
@@ -721,7 +725,10 @@ fn run_inner(root: &Path) -> Result<bool, String> {
         &node,
         &characterized,
     );
-    fs::create_dir_all(out_md.parent().unwrap()).map_err(|e| e.to_string())?;
+    let out_md_dir = out_md
+        .parent()
+        .ok_or_else(|| format!("{}: no parent directory", out_md.display()))?;
+    fs::create_dir_all(out_md_dir).map_err(|e| e.to_string())?;
     fs::write(&out_md, &md_lines).map_err(|e| e.to_string())?;
 
     let summary = json!({

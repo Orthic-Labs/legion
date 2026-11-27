@@ -257,20 +257,23 @@ pub(super) struct PendingVerification {
     pub destination: PathBuf,
 }
 
+/// Add `field` to a schema's `required` list, creating the list when absent so
+/// the field is always required.
+fn require_field(schema: &mut Value, field: &str) {
+    match schema["required"].as_array_mut() {
+        Some(required) => required.push(json!(field)),
+        None => schema["required"] = json!([field]),
+    }
+}
+
 fn batch_schema() -> Value {
     let mut verdict = schema();
     verdict["properties"]["candidateId"] = json!({"type":"string"});
-    verdict["required"]
-        .as_array_mut()
-        .unwrap()
-        .push(json!("candidateId"));
+    require_field(&mut verdict, "candidateId");
     let mut negative = schema();
     negative["properties"]["verdict"]["enum"] = json!(["scoped_clean", "challenged", "unresolved"]);
     negative["properties"]["reviewId"] = json!({"type":"string"});
-    negative["required"]
-        .as_array_mut()
-        .unwrap()
-        .push(json!("reviewId"));
+    require_field(&mut negative, "reviewId");
     json!({"type":"object","additionalProperties":false,"required":["verdicts","negativeReviews"],"properties":{"verdicts":{"type":"array","items":verdict},"negativeReviews":{"type":"array","items":negative}}})
 }
 
@@ -492,7 +495,8 @@ pub(super) fn verify_pending(
             .is_none()
         {
             let partial = json!({"reviewId":label,"sourcePacket":partial_negative_source(&controller.snapshot,&item.work.request),"contextComplete":false,"scope":"supplied-frozen-packet","sourceIdentity":{"requestId":item.work.request.request_id,"packetDigest":digest(&item.work.request.packet)?},"authorClaim":"Completed author returned zero findings; independently challenge supplied source. Full claim cannot be resolved from partial context."});
-            *negative.last_mut().unwrap() = partial;
+            negative.pop();
+            negative.push(partial);
             let prompt = review_prompt(&candidates, &negative, &controller.snapshot.manifest.key);
             let bytes = super::model_visible_input_bytes(&prompt, SYSTEM, &schema)?;
             if bytes > super::MAX_REQUEST_BYTES as u64
@@ -525,13 +529,16 @@ pub(super) fn verify_pending(
             bytes,
             candidates.len() + negative.len(),
         );
-        seat.as_mut().unwrap()["outputTokenLimit"] = json!(output.unwrap_or(0));
+        let Some(seat) = seat.as_mut() else {
+            return Err(invalid("verification has pending candidates but no seat"));
+        };
+        seat["outputTokenLimit"] = json!(output.unwrap_or(0));
         // One admitted fresh process; schema repair must not add a second call.
         match if output.is_none() {
             Err(invalid("incomplete:verifier-budget-exhausted:fresh verifier output cannot fit physical allowance"))
         } else {
             controller.call_once(
-                seat.as_ref().unwrap(),
+                &*seat,
                 prompt,
                 super::OutputContract {
                     system: SYSTEM,
@@ -613,7 +620,9 @@ pub(super) fn verify_pending(
                 }
             }
         }
-        let id = original["id"].as_str().unwrap();
+        let id = original["id"]
+            .as_str()
+            .ok_or_else(|| invalid("author finding has no id"))?;
         proofs[packet_index].push(json!({"findingId":id,"findingDigest":digest(&original)?,"authorFinding":original,"verdict":verdict,"author":native::observation_value(&pending[packet_index].author),"reviewer":candidate_reviewer,"reason":reason,"concreteCase":concrete_case,"evidence":evidence,"contradictionAnchorsVerified":verdict=="contradicted"}));
         if verdict == "contradicted" {
             withdrawn[packet_index]

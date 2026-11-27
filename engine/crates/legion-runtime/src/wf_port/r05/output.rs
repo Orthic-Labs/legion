@@ -66,11 +66,24 @@ pub fn format_finding_summary(count: usize) -> String {
 pub fn format_findings_json(findings: &[CliFinding]) -> String {
     // serde's struct field order matches declaration order, mirroring the
     // JS object's own key order in `JSON.stringify`.
-    let values: Vec<Value> = findings
-        .iter()
-        .map(|f| serde_json::to_value(f).expect("CliFinding serializes"))
-        .collect();
-    serde_json::to_string_pretty(&Value::Array(values)).expect("findings serialize")
+    let mut values: Vec<Value> = Vec::with_capacity(findings.len());
+    for finding in findings {
+        match serde_json::to_value(finding) {
+            Ok(value) => values.push(value),
+            Err(error) => return findings_serialization_error(&error),
+        }
+    }
+    match serde_json::to_string_pretty(&Value::Array(values)) {
+        Ok(text) => text,
+        Err(error) => findings_serialization_error(&error),
+    }
+}
+
+/// JSON-mode report for a findings list that could not be serialized: the
+/// caller returns a plain `String`, so the failure is reported in the output
+/// document instead of being dropped.
+fn findings_serialization_error(error: &serde_json::Error) -> String {
+    serde_json::json!({ "error": format!("findings could not be serialized: {error}") }).to_string()
 }
 
 /// Port of `formatFindings(findings, jsonMode=false)`'s text branch: groups

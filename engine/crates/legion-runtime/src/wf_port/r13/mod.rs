@@ -548,8 +548,10 @@ pub fn shell_heredoc_content(command: &str) -> String {
         .unwrap_or_default();
     let start = marker_match.end();
     let rest = &command[start..];
-    let end_re = regex::Regex::new(&format!(r"\r?\n{}(?:\r?\n|$)", regex::escape(marker)))
-        .expect("built regex");
+    let Ok(end_re) = regex::Regex::new(&format!(r"\r?\n{}(?:\r?\n|$)", regex::escape(marker)))
+    else {
+        return String::new();
+    };
     match end_re.find(rest) {
         Some(m) => rest[..m.start()].to_string(),
         None => String::new(),

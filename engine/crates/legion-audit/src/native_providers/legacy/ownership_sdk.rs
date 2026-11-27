@@ -402,13 +402,12 @@ pub async fn execute(
                     {
                         Err("ownership-source-identity-not-frozen".into())
                     } else {
-                        validate_envelope(
-                            &document,
-                            before.as_ref().expect("checked above"),
-                            owner,
-                            &root,
-                            sequence == 1,
-                        )
+                        match &before {
+                            Ok(before) => {
+                                validate_envelope(&document, before, owner, &root, sequence == 1)
+                            }
+                            Err(gap) => Err(gap.clone()),
+                        }
                     };
                     documents.push(document);
                     if let Err(gap) = check {
@@ -451,38 +450,39 @@ pub async fn execute(
     if gaps.is_empty() {
         // Only owner violations become advisory Audit findings. Covered exceptions stay
         // in retained report; detecting a harmless fingerprint never invents a conflict.
-        for row in documents[1]["owner"]["report"]["violations"]
-            .as_array()
-            .expect("validated")
-        {
-            let path = row["file"].as_str().expect("validated");
-            let raw_line = row["line"]
-                .as_u64()
-                .expect("owner verdict validates ordinal");
-            let line = raw_line.max(1);
-            let rule = row["fingerprint"]
-                .as_str()
-                .expect("owner verdict validates fingerprint");
-            let item = finding(
-                &format!("governance.capability-ownership:{rule}"),
-                "warning",
-                path,
-                line as usize,
-            );
-            if !seen.insert(item.id.to_string()) {
-                continue;
+        match documents[1]["owner"]["report"]["violations"].as_array() {
+            None => gaps.push("ownership-violations-invalid".into()),
+            Some(violations) => {
+                for row in violations {
+                    let (Some(path), Some(raw_line), Some(rule), Some(capability), Some(package)) = (
+                        row["file"].as_str(),
+                        row["line"].as_u64(),
+                        row["fingerprint"].as_str(),
+                        row["capability"].as_str(),
+                        row["package"].as_str(),
+                    ) else {
+                        gaps.push("ownership-violation-row-invalid".into());
+                        break;
+                    };
+                    let line = raw_line.max(1);
+                    let item = finding(
+                        &format!("governance.capability-ownership:{rule}"),
+                        "warning",
+                        path,
+                        line as usize,
+                    )?;
+                    if !seen.insert(item.id.to_string()) {
+                        continue;
+                    }
+                    let message = format!("{capability} duplicates RightKit owner {package}");
+                    ev.insert(item.id.to_string(), json!({"path":path,"line":line,"lineKnown":raw_line > 0,"rule":rule,
+                        "message":message,"capability":row["capability"],"owner":row["package"],"ownerFinding":row,
+                        "ownerEvidence":documents[1]["owner"]["evidence"],"ownerIdentity":owner.identity()}));
+                    locations.insert(item.id.to_string(), json!([format!("{path}:{line}")]));
+                    messages.insert(item.id.to_string(), json!(message));
+                    findings.push(item);
+                }
             }
-            let message = format!(
-                "{} duplicates RightKit owner {}",
-                row["capability"].as_str().unwrap(),
-                row["package"].as_str().unwrap()
-            );
-            ev.insert(item.id.to_string(), json!({"path":path,"line":line,"lineKnown":raw_line > 0,"rule":rule,
-                "message":message,"capability":row["capability"],"owner":row["package"],"ownerFinding":row,
-                "ownerEvidence":documents[1]["owner"]["evidence"],"ownerIdentity":owner.identity()}));
-            locations.insert(item.id.to_string(), json!([format!("{path}:{line}")]));
-            messages.insert(item.id.to_string(), json!(message));
-            findings.push(item);
         }
     }
     details.insert("findingEvidence".into(), json!(ev));

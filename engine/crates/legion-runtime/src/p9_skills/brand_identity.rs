@@ -32,9 +32,15 @@ fn hex_to_rgb(hex: &str) -> Result<(f64, f64, f64), ColorCheckError> {
     if s.len() != 6 || !s.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err(ColorCheckError(format!("bad hex: {hex}")));
     }
-    let r = u8::from_str_radix(&s[0..2], 16).unwrap() as f64;
-    let g = u8::from_str_radix(&s[2..4], 16).unwrap() as f64;
-    let b = u8::from_str_radix(&s[4..6], 16).unwrap() as f64;
+    let channel = |range: std::ops::Range<usize>| -> Result<f64, ColorCheckError> {
+        s.get(range)
+            .and_then(|part| u8::from_str_radix(part, 16).ok())
+            .map(f64::from)
+            .ok_or_else(|| ColorCheckError(format!("bad hex: {hex}")))
+    };
+    let r = channel(0..2)?;
+    let g = channel(2..4)?;
+    let b = channel(4..6)?;
     Ok((r, g, b))
 }
 
@@ -213,7 +219,13 @@ pub fn run(argv: &[String]) -> i32 {
             };
             match check_contrast(fg, bg) {
                 Ok(report) => {
-                    println!("{}", serde_json::to_string_pretty(&report).unwrap());
+                    match serde_json::to_string_pretty(&report) {
+                        Ok(text) => println!("{}", text),
+                        Err(e) => {
+                            eprintln!("error: {e}");
+                            return 2;
+                        }
+                    }
                     0
                 }
                 Err(e) => {
@@ -238,7 +250,13 @@ pub fn run(argv: &[String]) -> i32 {
                         "C": round(ok.c, 4),
                         "H": round(ok.h, 2),
                     });
-                    println!("{}", serde_json::to_string_pretty(&out).unwrap());
+                    match serde_json::to_string_pretty(&out) {
+                        Ok(text) => println!("{}", text),
+                        Err(e) => {
+                            eprintln!("error: {e}");
+                            return 2;
+                        }
+                    }
                     0
                 }
                 Err(e) => {
@@ -266,7 +284,13 @@ pub fn run(argv: &[String]) -> i32 {
                 "L": l, "C": c, "H": h,
                 "hex": res.hex, "inGamut": res.in_gamut,
             });
-            println!("{}", serde_json::to_string_pretty(&out).unwrap());
+            match serde_json::to_string_pretty(&out) {
+                Ok(text) => println!("{}", text),
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    return 2;
+                }
+            }
             0
         }
         "audit" => {
@@ -286,7 +310,13 @@ pub fn run(argv: &[String]) -> i32 {
             };
             match audit_pairs(&pairs) {
                 Ok(report) => {
-                    println!("{}", serde_json::to_string_pretty(&report).unwrap());
+                    match serde_json::to_string_pretty(&report) {
+                        Ok(text) => println!("{}", text),
+                        Err(e) => {
+                            eprintln!("error: {e}");
+                            return 2;
+                        }
+                    }
                     if report.all_pass {
                         0
                     } else {

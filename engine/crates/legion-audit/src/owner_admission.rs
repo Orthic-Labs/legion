@@ -131,8 +131,17 @@ impl AdmissionBinding {
             "stdoutLimit": self.stdout_limit, "stderrLimit": self.stderr_limit,
         })
     }
+    /// Digest of the binding. A binding that cannot be digested yields a
+    /// marker string that no owner grant carries; `OwnerBackedPolicy::authorize`
+    /// refuses before consulting the owner in that case.
     pub fn digest(&self) -> String {
-        crate::digest(&self.to_value()).expect("admission binding is serializable")
+        match self.try_digest() {
+            Ok(digest) => digest,
+            Err(error) => format!("digest-unavailable:{error}"),
+        }
+    }
+    pub fn try_digest(&self) -> Result<String, crate::error::AuditError> {
+        crate::digest(&self.to_value())
     }
 }
 
@@ -569,7 +578,9 @@ impl OwnerBackedPolicy {
             stdout_limit: request.stdout_limit,
             stderr_limit: request.stderr_limit,
         };
-        let binding_digest = binding.digest();
+        let binding_digest = binding
+            .try_digest()
+            .map_err(|_| "binding-digest-unavailable".to_owned())?;
         let verdict = self.owner.admit(&OwnerQuery {
             binding: &binding,
             binding_digest: &binding_digest,

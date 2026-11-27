@@ -136,7 +136,7 @@ impl RunsDir for RealRunsDir {
                 .unwrap_or(0.0);
             out.push((name, events, mtime));
         }
-        out.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
+        out.sort_by(|a, b| b.2.total_cmp(&a.2));
         out
     }
 

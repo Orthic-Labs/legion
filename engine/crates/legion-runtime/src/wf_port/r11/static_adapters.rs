@@ -1148,11 +1148,16 @@ fn outline_color_re() -> &'static regex::Regex {
 // ─── checkPageQualityFromDoc (checks.mjs ~1678-1690) ───────────────────────
 
 pub fn check_page_quality_from_doc(doc: &StaticDocument) -> Vec<Finding> {
-    let sel = scraper::Selector::parse("h1, h2, h3, h4, h5, h6").expect("selector");
+    let headings = doc
+        .html
+        .root_element()
+        .descendants()
+        .filter_map(scraper::ElementRef::wrap)
+        .filter(|el| matches!(el.value().name(), "h1" | "h2" | "h3" | "h4" | "h5" | "h6"));
     let mut findings = Vec::new();
     let mut prev_level = 0u32;
     let mut prev_text = String::new();
-    for h in doc.html.select(&sel) {
+    for h in headings {
         let tag = tag_lower(h);
         let level: u32 = tag[1..2].parse().unwrap_or(0);
         let text: String = collapse_ws(&text_content(h)).chars().take(60).collect();
@@ -1301,9 +1306,14 @@ fn clean_inline_text(el: ElementRef) -> String {
 
 /// Port of `collectRepeatedSectionKickerCandidates` + `checkRepeatedSectionKickersFromDoc`.
 pub fn check_repeated_section_kickers_from_doc(doc: &StaticDocument) -> Vec<Finding> {
-    let sel = scraper::Selector::parse("h2, h3, h4").expect("selector");
+    let headings = doc
+        .html
+        .root_element()
+        .descendants()
+        .filter_map(scraper::ElementRef::wrap)
+        .filter(|el| matches!(el.value().name(), "h2" | "h3" | "h4"));
     let mut candidates = Vec::new();
-    for heading in doc.html.select(&sel) {
+    for heading in headings {
         if closest_where(heading, kicker_skip).is_some() {
             continue;
         }
@@ -1446,9 +1456,13 @@ fn dropdown_like_re() -> &'static regex::Regex {
 
 /// Port of `checkPageLayout(doc, win)`.
 pub fn check_page_layout(doc: &StaticDocument) -> Vec<Finding> {
-    let all_sel = scraper::Selector::parse("*").expect("selector");
     let mut flagged: Vec<ElementRef> = Vec::new();
-    for el in doc.html.select(&all_sel) {
+    for el in doc
+        .html
+        .root_element()
+        .descendants()
+        .filter_map(scraper::ElementRef::wrap)
+    {
         if !is_card_like(el, doc) {
             continue;
         }
@@ -1497,8 +1511,13 @@ pub fn check_page_layout(doc: &StaticDocument) -> Vec<Finding> {
 
 /// Port of `checkCreamPalette(doc, win)`.
 pub fn check_cream_palette(doc: &StaticDocument) -> Vec<Finding> {
-    let body_sel = scraper::Selector::parse("body").expect("selector");
-    let Some(body) = doc.html.select(&body_sel).next() else {
+    let Some(body) = doc
+        .html
+        .root_element()
+        .descendants()
+        .filter_map(scraper::ElementRef::wrap)
+        .find(|el| el.value().name() == "body")
+    else {
         return vec![];
     };
     let html_el = doc.html.root_element();

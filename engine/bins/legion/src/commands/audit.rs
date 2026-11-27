@@ -3166,8 +3166,11 @@ fn read_runtime_interactions(
     let mut frozen = Vec::with_capacity(items.len());
     let mut expanded_size = 2usize.saturating_add(items.len().saturating_sub(1));
     for item in items {
-        let fixture = item.get("fixture").expect("validated runtime fixture");
-        let id = json_text(fixture, "id").expect("validated fixture id");
+        let fixture = item
+            .get("fixture")
+            .ok_or_else(|| CommandError::usage("runtime interaction is missing its fixture"))?;
+        let id = json_text(fixture, "id")
+            .ok_or_else(|| CommandError::usage("runtime fixture is missing its id"))?;
         let bundle = fixtures.get(id).ok_or_else(|| {
             CommandError::usage(format!("runtime fixture is not present in manifest: {id}"))
         })?;
@@ -3355,7 +3358,11 @@ fn read_runtime_fixture_manifest(
         .map_err(|error| {
             CommandError::usage(format!("runtime fixture cannot be canonicalized: {error}"))
         })?;
-        let (expected_digest, exact_path) = referenced.get(id).expect("referenced fixture");
+        let (expected_digest, exact_path) = referenced.get(id).ok_or_else(|| {
+            CommandError::usage(format!(
+                "runtime fixture is not referenced by any interaction: {id}"
+            ))
+        })?;
         if &source_digest != expected_digest {
             return Err(CommandError::usage(format!(
                 "runtime fixture digest does not match frozen bundle: {id}"

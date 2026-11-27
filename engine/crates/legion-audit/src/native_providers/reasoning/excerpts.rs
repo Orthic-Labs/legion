@@ -1473,7 +1473,10 @@ pub(crate) fn partition_review_set_with_source(
         paths: Vec::new(),
         omitted: Vec::new(),
     };
-    let mut parts = vec![new_part(1)];
+    // `parts` holds the finished parts; `current` is the one being filled, so
+    // a part to fill always exists.
+    let mut parts = Vec::new();
+    let mut current = new_part(1);
     let mut bytes = 0usize;
     for item in items {
         let path = &item.path;
@@ -1496,7 +1499,6 @@ pub(crate) fn partition_review_set_with_source(
         });
         match prepare_file_with_source(source, path, item.mode, windowed, flagged, chunk_cap) {
             Err(reason) => {
-                let current = parts.last_mut().expect("at least one part");
                 current.paths.push(path.clone());
                 current.omitted.push(OmittedExcerpt {
                     path: path.clone(),
@@ -1515,11 +1517,10 @@ pub(crate) fn partition_review_set_with_source(
                     let size =
                         budget.map_or(excerpt.content.len(), |budget| budget.chunk_cost(&excerpt));
                     if bytes > 0 && bytes + size > part_cap {
-                        let number = parts.len() + 1;
-                        parts.push(new_part(number));
+                        let number = parts.len() + 2;
+                        parts.push(std::mem::replace(&mut current, new_part(number)));
                         bytes = 0;
                     }
-                    let current = parts.last_mut().expect("at least one part");
                     if index == 0 {
                         current.paths.push(path.clone());
                         for alias in aliases.get(path).into_iter().flatten() {
@@ -1532,6 +1533,7 @@ pub(crate) fn partition_review_set_with_source(
             }
         }
     }
+    parts.push(current);
     let required_parts = parts.len();
     let mut unscheduled = std::collections::BTreeSet::new();
     if required_parts > max_parts {

@@ -59,7 +59,7 @@ macro_rules! lazy_re {
     ($name:ident, $pattern:expr) => {
         fn $name() -> &'static Regex {
             static CELL: OnceLock<Regex> = OnceLock::new();
-            CELL.get_or_init(|| Regex::new($pattern).expect("producer regex"))
+            CELL.get_or_init(|| legion_pattern::regex($pattern))
         }
     };
 }
@@ -1585,10 +1585,12 @@ fn backend_lexical(text: &str, name: &str) -> (String, bool) {
             i += 1;
         }
     }
-    (
-        String::from_utf8(out).expect("only ASCII comment bytes replaced"),
-        unsupported || quote.is_some(),
-    )
+    match String::from_utf8(out) {
+        Ok(blanked) => (blanked, unsupported || quote.is_some()),
+        // Blanking left invalid UTF-8: keep the original text and report the
+        // lexical form as unsupported so no route is matched from it.
+        Err(_) => (text.to_owned(), true),
+    }
 }
 
 fn gradle_coordinate_re() -> &'static Regex {

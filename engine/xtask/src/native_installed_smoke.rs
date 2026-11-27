@@ -316,11 +316,7 @@ pub fn native_installed_smoke(
             "qualification_evidence_ref": Value::Null,
         }
     ]);
-    fs::write(
-        &evidence_path,
-        format!("{}\n", serde_json::to_string_pretty(&evidence).unwrap()),
-    )
-    .map_err(|e| e.to_string())?;
+    fs::write(&evidence_path, format!("{evidence:#}\n")).map_err(|e| e.to_string())?;
 
     let binary_name = if cfg!(target_os = "windows") {
         "legion.exe"

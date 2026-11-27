@@ -444,7 +444,10 @@ fn build_plan(operation: &str, arguments: &Value, execute: bool) -> Result<Plan,
                 execute,
                 true,
             )?;
-            args.push(operation.strip_prefix("project.").unwrap().to_string());
+            let Some(verb) = operation.strip_prefix("project.") else {
+                return Err(format!("unsupported operation: {operation}"));
+            };
+            args.push(verb.to_string());
             Plan::new(
                 operation,
                 XCODEBUILD,
@@ -559,8 +562,11 @@ fn build_plan(operation: &str, arguments: &Value, execute: bool) -> Result<Plan,
                 false,
             )?
             .unwrap_or_else(|| cwd.clone());
+            let Some(verb) = operation.strip_prefix("swiftpm.") else {
+                return Err(format!("unsupported operation: {operation}"));
+            };
             let mut args = vec![
-                operation.strip_prefix("swiftpm.").unwrap().to_string(),
+                verb.to_string(),
                 "--package-path".to_string(),
                 package.clone(),
             ];
@@ -575,10 +581,7 @@ fn build_plan(operation: &str, arguments: &Value, execute: bool) -> Result<Plan,
                 SWIFT,
                 args,
                 cwd,
-                vec![format!(
-                    "run SwiftPM {}",
-                    operation.strip_prefix("swiftpm.").unwrap()
-                )],
+                vec![format!("run SwiftPM {verb}")],
             )
         }
         "swiftpm.clean" => {
@@ -1266,14 +1269,11 @@ fn build_plan(operation: &str, arguments: &Value, execute: bool) -> Result<Plan,
             let text = optional_string(object, "text")?;
             let file =
                 optional_path_arg_value(&PathBuf::from(&cwd), object, "file", execute, false)?;
-            if text.is_some() == file.is_some() {
-                return Err("type requires exactly one text or file".to_string());
-            }
             let mut args = vec!["type".to_string()];
-            if let Some(text) = text {
-                args.push(text);
-            } else {
-                args.extend(["--file".to_string(), file.unwrap()]);
+            match (text, file) {
+                (Some(text), None) => args.push(text),
+                (None, Some(file)) => args.extend(["--file".to_string(), file]),
+                _ => return Err("type requires exactly one text or file".to_string()),
             }
             args.extend(["--udid".to_string(), id]);
             Plan::new(

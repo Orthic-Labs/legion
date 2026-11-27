@@ -1288,7 +1288,7 @@ impl legion_mcp::NativeApi for M1McpApi {
                 // The application can prove its native M1 slice, but it has
                 // no evidence for the product-wide Codex/host surfaces.
                 let status = application.status().map_err(m1_mcp_runtime_error)?;
-                Ok(m1_product_status_value(&status))
+                m1_product_status_value(&status).map_err(m1_serialization_error)
             }
             "legion_m1_invoke" => {
                 if !valid_m1_invocation_shape(arguments) {
@@ -1348,8 +1348,8 @@ impl legion_mcp::NativeApi for M1McpApi {
                     })
                 };
                 result
-                    .map(m1_invocation_value)
                     .map_err(m1_mcp_runtime_error)
+                    .and_then(|value| m1_invocation_value(value).map_err(m1_serialization_error))
             }
             _ => Err(legion_runtime::RuntimeError::InvalidTask(
                 "unknown M1 MCP operation".into(),
@@ -1415,8 +1415,14 @@ const M1_UNVERIFIED_CHECKS: [&str; 3] = [
     "installed product qualification has not been observed",
 ];
 
-fn m1_product_status_value(status: &legion_application::M1Status) -> Value {
-    let mut value = m1_status_value(status);
+fn m1_serialization_error(error: serde_json::Error) -> legion_runtime::RuntimeError {
+    legion_runtime::RuntimeError::Policy(format!("M1 status is not serializable: {error}"))
+}
+
+fn m1_product_status_value(
+    status: &legion_application::M1Status,
+) -> Result<Value, serde_json::Error> {
+    let mut value = m1_status_value(status)?;
     if let Value::Object(object) = &mut value {
         object.insert("scope".into(), json!("legion-product"));
         // Transport and native-slice evidence do not establish a global
@@ -1427,11 +1433,11 @@ fn m1_product_status_value(status: &legion_application::M1Status) -> Value {
         object.insert("fidelity".into(), json!("unknown"));
         object.insert("unverifiedChecks".into(), json!(M1_UNVERIFIED_CHECKS));
     }
-    value
+    Ok(value)
 }
 
-fn m1_status_value(status: &legion_application::M1Status) -> Value {
-    let mut value = serde_json::to_value(status).expect("M1 status is serializable");
+fn m1_status_value(status: &legion_application::M1Status) -> Result<Value, serde_json::Error> {
+    let mut value = serde_json::to_value(status)?;
     if let Value::Object(object) = &mut value {
         object.insert("scope".into(), json!("m1-vertical-slice"));
         // This says the M1 vertical slice is complete, which is true, and says
@@ -1442,12 +1448,14 @@ fn m1_status_value(status: &legion_application::M1Status) -> Value {
         object.insert("sliceStatus".into(), json!("complete"));
         object.remove("status");
     }
-    value
+    Ok(value)
 }
 
-fn m1_invocation_value(result: legion_application::M1InvocationResult) -> Value {
+fn m1_invocation_value(
+    result: legion_application::M1InvocationResult,
+) -> Result<Value, serde_json::Error> {
     let mut value = json!({
-        "status": m1_status_value(&result.status),
+        "status": m1_status_value(&result.status)?,
         "capability": result.capability,
         "policyEvaluation": {"decision": result.policy_evaluation.decision},
         "policyReceipt": {"decision": result.policy_receipt.decision},
@@ -1456,7 +1464,7 @@ fn m1_invocation_value(result: legion_application::M1InvocationResult) -> Value 
     if let Some(resolved) = result.resolved_command {
         value["resolvedCommand"] = json!(resolved);
     }
-    value
+    Ok(value)
 }
 
 struct M1BindingGate {
@@ -1491,6 +1499,8 @@ async fn native_m1_status(args: M1ConfigArgs) -> CommandResult {
             let native = application
                 .status()
                 .map_err(|error| commands::CommandError::incomplete(error.to_string()))?;
+            let native_value = m1_status_value(&native)
+                .map_err(|error| commands::CommandError::internal(error.to_string()))?;
             // installRoot is product root; executable preserves stable current.
             Ok(json!({
                 "schemaVersion": 1,
@@ -1503,7 +1513,7 @@ async fn native_m1_status(args: M1ConfigArgs) -> CommandResult {
                 "installRoot": native.install_root.clone(),
                 "generation": native.generation.clone(),
                 "unverifiedChecks": M1_UNVERIFIED_CHECKS,
-                "native": m1_status_value(&native),
+                "native": native_value,
             }))
         }
         Err(error) => {
@@ -1631,20 +1641,17 @@ where
         Err(error) => {
             let root_command = args
                 .iter()
-                .find(|arg| !arg.to_string_lossy().starts_with('-'));
-            if error.kind() == ErrorKind::InvalidSubcommand
-                && root_command.is_some_and(|name| {
+                .find(|arg| !arg.to_string_lossy().starts_with('-'))
+                .filter(|name| {
                     !Cli::command()
                         .get_subcommands()
                         .any(|command| name.to_str() == Some(command.get_name()))
-                })
-            {
-                eprintln!(
-                    "unknown command: {}",
-                    root_command.unwrap().to_string_lossy()
-                );
-            } else {
-                eprintln!("{error}");
+                });
+            match root_command {
+                Some(name) if error.kind() == ErrorKind::InvalidSubcommand => {
+                    eprintln!("unknown command: {}", name.to_string_lossy());
+                }
+                _ => eprintln!("{error}"),
             }
             4
         }

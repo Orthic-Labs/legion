@@ -30,12 +30,10 @@ pub(super) fn initial_prompt_with_sizer(
     let Some(mut prompt) = ingest::shared_seat_payload(&projected)? else {
         return Ok(None);
     };
-    for (row, work) in prompt["lenses"]
+    let lenses = prompt["lenses"]
         .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .zip(works)
-    {
+        .ok_or_else(|| AuditError::Invalid("shared seat payload has no lens list".into()))?;
+    for (row, work) in lenses.iter_mut().zip(works) {
         row["packetDigest"] = json!(digest(&work.request.packet)?);
         row["logicalReference"] =
             super::projection::invocation(&work.request)?["logicalReference"].clone();

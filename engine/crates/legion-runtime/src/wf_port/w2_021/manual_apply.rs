@@ -479,7 +479,7 @@ pub fn write_manual_apply_evidence(
     let dir = manual_apply_evidence_dir(cwd);
     fs::create_dir_all(&dir)?;
     let evidence_path = dir.join(format!("{event_id}.json"));
-    let mut text = serde_json::to_string_pretty(batch).unwrap();
+    let mut text = serde_json::to_string_pretty(batch)?;
     text.push('\n');
     fs::write(&evidence_path, text)?;
     Ok(evidence_path)
@@ -647,7 +647,7 @@ pub fn write_manual_apply_transaction(
         fs::create_dir_all(parent)?;
     }
     let tmp = file.with_extension("json.tmp");
-    let mut text = serde_json::to_string_pretty(&transaction).unwrap();
+    let mut text = serde_json::to_string_pretty(&transaction)?;
     text.push('\n');
     fs::write(&tmp, text)?;
     fs::rename(&tmp, &file)?;
@@ -1048,30 +1048,26 @@ pub fn validate_manual_apply_result_message(
             Value::Null,
         ));
     }
-    let status = data.get("status").and_then(Value::as_str);
-    if !matches!(status, Some("done") | Some("partial") | Some("error")) {
-        return Err(invalid_manual_apply_result(
-            "invalid_status",
-            event_id,
-            serde_json::json!({ "status": data.get("status").cloned().unwrap_or(Value::Null) }),
-        ));
-    }
-    let status = status.unwrap();
-
-    for key in ["appliedEntryIds", "failed", "files", "notes"] {
-        if !matches!(data.get(key), Some(Value::Array(_))) {
+    let status = match data.get("status").and_then(Value::as_str) {
+        Some(status @ ("done" | "partial" | "error")) => status,
+        _ => {
             return Err(invalid_manual_apply_result(
-                &format!("{key}_must_be_array"),
+                "invalid_status",
                 event_id,
-                Value::Null,
+                serde_json::json!({ "status": data.get("status").cloned().unwrap_or(Value::Null) }),
             ));
         }
-    }
+    };
 
-    let applied_entry_ids = data
-        .get("appliedEntryIds")
-        .and_then(Value::as_array)
-        .unwrap();
+    let array_field = |key: &str| -> Result<&Vec<Value>, Value> {
+        data.get(key).and_then(Value::as_array).ok_or_else(|| {
+            invalid_manual_apply_result(&format!("{key}_must_be_array"), event_id, Value::Null)
+        })
+    };
+    let applied_entry_ids = array_field("appliedEntryIds")?;
+    let failed = array_field("failed")?;
+    let files = array_field("files")?;
+    let notes = array_field("notes")?;
     for (index, value) in applied_entry_ids.iter().enumerate() {
         if !matches!(value, Value::String(s) if !s.is_empty()) {
             return Err(invalid_manual_apply_result(
@@ -1081,7 +1077,6 @@ pub fn validate_manual_apply_result_message(
             ));
         }
     }
-    let files = data.get("files").and_then(Value::as_array).unwrap();
     for (index, value) in files.iter().enumerate() {
         if !matches!(value, Value::String(s) if !s.is_empty()) {
             return Err(invalid_manual_apply_result(
@@ -1091,7 +1086,6 @@ pub fn validate_manual_apply_result_message(
             ));
         }
     }
-    let notes = data.get("notes").and_then(Value::as_array).unwrap();
     for (index, value) in notes.iter().enumerate() {
         if !value.is_string() {
             return Err(invalid_manual_apply_result(
@@ -1101,7 +1095,6 @@ pub fn validate_manual_apply_result_message(
             ));
         }
     }
-    let failed = data.get("failed").and_then(Value::as_array).unwrap();
     for (index, item) in failed.iter().enumerate() {
         if !item.is_object() {
             return Err(invalid_manual_apply_result(
@@ -1466,7 +1459,13 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
     /// applies; their IDs remain available for late-reply rejection.
     pub(crate) fn try_begin_mutation(&self) -> Option<MutexGuard<'_, ()>> {
         let guard = self.try_begin_timeout_rollback()?;
-        for details in self.state.lock().unwrap().timed_out_apply_ids.values_mut() {
+        for details in self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .timed_out_apply_ids
+            .values_mut()
+        {
             details.rollback_snapshot.clear();
         }
         Some(guard)
@@ -1498,7 +1497,10 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
         event_id: &str,
         rx: &mpsc::Receiver<DeferredOutcome>,
     ) -> (bool, Option<DeferredOutcome>) {
-        let mut state = self.state.lock().unwrap();
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(deferred) = state.pending_apply_deferreds.remove(event_id) {
             Self::tombstone_timed_out_apply_id(
                 &mut state,
@@ -1570,7 +1572,10 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
 
         let (tx, rx) = mpsc::channel();
         {
-            let mut state = self.state.lock().unwrap();
+            let mut state = self
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             state.pending_apply_deferreds.insert(
                 event_id.clone(),
                 DeferredApply {
@@ -1591,7 +1596,11 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
                 // `resolve_deferred_with_activity` sends while holding this
                 // lock, publishes accepted activity, then releases it. This
                 // barrier keeps route completion behind that publication.
-                drop(self.state.lock().unwrap());
+                drop(
+                    self.state
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner),
+                );
                 Ok(body)
             }
             Ok(DeferredOutcome::Reject(reason)) => Err(reason),
@@ -1826,7 +1835,7 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
     pub fn get_deferred_batch(&self, event_id: &str) -> Option<Value> {
         self.state
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .pending_apply_deferreds
             .get(event_id)
             .map(|d| d.batch.clone())
@@ -1836,7 +1845,7 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
     pub fn has_timed_out_id(&self, event_id: &str) -> bool {
         self.state
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .timed_out_apply_ids
             .contains_key(event_id)
     }
@@ -1860,7 +1869,10 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
 
     fn resolve_deferred_inner(&self, event_id: &str, body: Value, activity: Option<Value>) -> bool {
         let (deferred, delivered) = {
-            let mut state = self.state.lock().unwrap();
+            let mut state = self
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let Some(pending) = state.pending_apply_deferreds.get(event_id) else {
                 return false;
             };
@@ -1873,7 +1885,9 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
                         .record_manual_edit_activity("manual_edit_apply_reply_received", activity);
                 }
             }
-            let deferred = state.pending_apply_deferreds.remove(event_id).unwrap();
+            let Some(deferred) = state.pending_apply_deferreds.remove(event_id) else {
+                return false;
+            };
             if !delivered {
                 Self::tombstone_timed_out_apply_id(
                     &mut state,
@@ -1909,7 +1923,10 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
     /// Port of `rejectDeferred(eventId, reason)`.
     pub fn reject_deferred(&self, event_id: &str, reason: Option<&str>) -> bool {
         let (deferred, delivered) = {
-            let mut state = self.state.lock().unwrap();
+            let mut state = self
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let Some(pending) = state.pending_apply_deferreds.get(event_id) else {
                 return false;
             };
@@ -1919,7 +1936,9 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
                     reason.unwrap_or("chat_agent_error").to_string(),
                 ))
                 .is_ok();
-            let deferred = state.pending_apply_deferreds.remove(event_id).unwrap();
+            let Some(deferred) = state.pending_apply_deferreds.remove(event_id) else {
+                return false;
+            };
             (deferred, delivered)
         };
         remove_manual_apply_evidence(
@@ -1932,7 +1951,10 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
     /// Port of `rollbackTimedOutReply(msg)`.
     pub fn rollback_timed_out_reply(&self, event_id: &str) -> RollbackResult {
         let details = {
-            let mut state = self.state.lock().unwrap();
+            let mut state = self
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             state.timed_out_apply_ids.remove(event_id)
         };
         let Some(details) = details else {
@@ -1949,7 +1971,10 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
     /// Port of `cancelPendingEvents(pageUrl, reason)`.
     pub fn cancel_pending_events(&self, page_url: Option<&str>, reason: &str) -> Vec<Value> {
         let mut canceled: HashMap<String, Value> = HashMap::new();
-        let mut state = self.state.lock().unwrap();
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         let should_cancel = |event: &Value| -> bool {
             event.get("type").and_then(Value::as_str) == Some("manual_edit_apply")

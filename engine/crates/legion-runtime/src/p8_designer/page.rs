@@ -28,7 +28,9 @@ fn strip_html_comments(content: &str) -> String {
             }
         }
         // advance by one char (not byte) to stay UTF-8 safe
-        let ch = content[i..].chars().next().unwrap();
+        let Some(ch) = content[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }

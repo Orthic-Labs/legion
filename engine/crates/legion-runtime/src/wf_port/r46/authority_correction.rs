@@ -58,20 +58,21 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
 
     let correction_audit = label_value(text, "**Correction audit:**").unwrap_or_default();
     let audit_match = correction_audit_re().captures(&correction_audit);
-    let audit_evidence = audit_match
+    let audit_fields = audit_match
         .as_ref()
-        .map(|c| c.get(3).unwrap().as_str())
-        .unwrap_or("");
-    if audit_match.is_none() || !path_re().is_match(audit_evidence) {
-        errors.push(
+        .and_then(|c| Some((c.get(2)?, c.get(3)?)));
+    match audit_fields {
+        Some((delta, evidence)) if path_re().is_match(evidence.as_str()) => {
+            let delta_yes = delta.as_str().eq_ignore_ascii_case("YES");
+            if delta_yes != semantic_correction {
+                errors
+                    .push("Correction audit semantic delta must match Correction state".to_string());
+            }
+        }
+        _ => errors.push(
             "**Correction audit:** requires INVENTORY_SOURCE, SEMANTIC_DELTA:YES|NO, & evidence path"
                 .to_string(),
-        );
-    } else if let Some(caps) = &audit_match {
-        let delta_yes = caps.get(2).unwrap().as_str().eq_ignore_ascii_case("YES");
-        if delta_yes != semantic_correction {
-            errors.push("Correction audit semantic delta must match Correction state".to_string());
-        }
+        ),
     }
 
     let invalidation = label_value(text, "**Plan invalidation:**").unwrap_or_default();
@@ -163,12 +164,14 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
             .split_once('=')
             .map(|(_, r)| r.trim())
             .unwrap_or("");
-        match typed_re.captures(&typed_binding) {
-            Some(caps)
-                if caps.get(1).unwrap().as_str().to_lowercase()
-                    == caps.get(2).unwrap().as_str().to_lowercase() =>
+        let typed_ids = typed_re
+            .captures(&typed_binding)
+            .and_then(|caps| Some((caps.get(1)?, caps.get(2)?)));
+        match typed_ids {
+            Some((run_id, state_id))
+                if run_id.as_str().to_lowercase() == state_id.as_str().to_lowercase() =>
             {
-                if caps.get(1).unwrap().as_str().to_lowercase() != gate_run.to_lowercase() {
+                if run_id.as_str().to_lowercase() != gate_run.to_lowercase() {
                     errors.push(
                         "Alchemist typed-stage binding run ID must match Alchemist gate"
                             .to_string(),
@@ -229,7 +232,7 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
     let fence_re = FENCE_RE.get_or_init(|| legion_pattern::regex(r"(?s)```[^\n]*\n(.*?)\n```"));
     let executable_blocks: String = fence_re
         .captures_iter(text)
-        .map(|c| c.get(1).unwrap().as_str())
+        .filter_map(|c| c.get(1).map(|m| m.as_str()))
         .filter(|b| b.contains("STAGE_COMMAND:"))
         .collect::<Vec<_>>()
         .join("\n")
@@ -324,7 +327,9 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
                 ));
             }
         } else if delete_re.is_match(&disposition) {
-            let token_match = match_text_re.captures(&disposition);
+            let token_text = match_text_re
+                .captures(&disposition)
+                .and_then(|c| c.get(1).map(|m| m.as_str().to_string()));
             if owner != "NONE"
                 || !matches!(compatibility.as_str(), "CONFLICTS" | "NO_DECISION_VALUE")
             {
@@ -332,15 +337,15 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
                     "inherited clause {clause_id} DELETE requires NONE owner + conflict/no-decision-value"
                 ));
             }
-            if token_match.is_none()
+            if token_text.is_none()
                 || !exclude_from_re.is_match(&disposition)
                 || !no_decision_effect_re.is_match(&disposition)
             {
                 errors.push(format!(
                     "inherited clause {clause_id} DELETE lacks MATCH_TEXT, EXCLUDE_FROM, or NO_DECISION_EFFECT"
                 ));
-            } else if let Some(m) = &token_match {
-                let matched = m.get(1).unwrap().as_str().trim().to_lowercase();
+            } else if let Some(text) = &token_text {
+                let matched = text.trim().to_lowercase();
                 if active_contract.contains(&matched) {
                     errors.push(format!(
                         "deleted inherited match text survives active contract: {clause_id}"
@@ -353,29 +358,28 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
                     "inherited clause {clause_id} REWRITE requires stage owner"
                 ));
             }
-            let old_match = match_text_re.captures(&disposition);
-            let new_match = rewrite_to_re.captures(&disposition);
-            if old_match.is_none()
-                || new_match.is_none()
-                || !decision_effect_re.is_match(&disposition)
-            {
-                errors.push(format!(
-                    "inherited clause {clause_id} REWRITE lacks MATCH_TEXT, REWRITE_TO, or numbered decision effect"
-                ));
-            } else {
-                let (Some(old_match), Some(new_match)) = (old_match, new_match) else {
-                    unreachable!("REWRITE guard checked both matches");
-                };
-                let old_text = old_match.get(1).unwrap().as_str().trim().to_lowercase();
-                let new_text = new_match.get(1).unwrap().as_str().trim().to_lowercase();
-                if active_contract.contains(&old_text) {
-                    errors.push(format!(
-                        "rewritten inherited match text survives active contract: {clause_id}"
-                    ));
+            let old_text = match_text_re
+                .captures(&disposition)
+                .and_then(|c| c.get(1).map(|m| m.as_str().trim().to_lowercase()));
+            let new_text = rewrite_to_re
+                .captures(&disposition)
+                .and_then(|c| c.get(1).map(|m| m.as_str().trim().to_lowercase()));
+            match old_text.zip(new_text) {
+                Some((old_text, new_text)) if decision_effect_re.is_match(&disposition) => {
+                    if active_contract.contains(&old_text) {
+                        errors.push(format!(
+                            "rewritten inherited match text survives active contract: {clause_id}"
+                        ));
+                    }
+                    if !active_contract.contains(&new_text) {
+                        errors.push(format!(
+                            "rewritten inherited replacement is absent from active contract: {clause_id}"
+                        ));
+                    }
                 }
-                if !active_contract.contains(&new_text) {
+                _ => {
                     errors.push(format!(
-                        "rewritten inherited replacement is absent from active contract: {clause_id}"
+                        "inherited clause {clause_id} REWRITE lacks MATCH_TEXT, REWRITE_TO, or numbered decision effect"
                     ));
                 }
             }
@@ -412,11 +416,16 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
     let recon_re = RECON_RE.get_or_init(|| {
         legion_pattern::regex(r"(?is)^INVENTORY_TOTAL:(\d+);\s*CLASSIFIED_TOTAL:(\d+);\s*UNCLASSIFIED:(\d+);\s*EVIDENCE:(.+)$")
     });
-    match recon_re.captures(&reconciliation) {
-        Some(caps) if path_re().is_match(caps.get(4).unwrap().as_str()) => {
-            let inventory_total: i64 = caps.get(1).unwrap().as_str().parse().unwrap_or(-1);
-            let classified_total: i64 = caps.get(2).unwrap().as_str().parse().unwrap_or(-1);
-            let unclassified: i64 = caps.get(3).unwrap().as_str().parse().unwrap_or(-1);
+    let recon_fields = recon_re
+        .captures(&reconciliation)
+        .and_then(|caps| Some((caps.get(1)?, caps.get(2)?, caps.get(3)?, caps.get(4)?)));
+    match recon_fields {
+        Some((inventory, classified, unclassified_text, evidence))
+            if path_re().is_match(evidence.as_str()) =>
+        {
+            let inventory_total: i64 = inventory.as_str().parse().unwrap_or(-1);
+            let classified_total: i64 = classified.as_str().parse().unwrap_or(-1);
+            let unclassified: i64 = unclassified_text.as_str().parse().unwrap_or(-1);
             if inventory_total != rows.len() as i64
                 || classified_total != rows.len() as i64
                 || unclassified != 0

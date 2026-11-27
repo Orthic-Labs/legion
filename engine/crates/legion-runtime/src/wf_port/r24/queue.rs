@@ -139,7 +139,10 @@ impl QueueState {
 
     /// JS `broadcast(msg)`: append a message for every connected SSE client.
     pub fn publish_sse(&self, msg: Value) {
-        let mut log = self.sse_log.lock().unwrap();
+        let mut log = self
+            .sse_log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         log.last_seq += 1;
         let seq = log.last_seq;
         log.entries.push((seq, msg));
@@ -162,12 +165,18 @@ impl QueueState {
 
     /// Cursor value meaning "everything published so far has been seen".
     pub fn sse_cursor(&self) -> u64 {
-        self.sse_log.lock().unwrap().last_seq
+        self.sse_log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .last_seq
     }
 
     /// Broadcast messages published after `after`, oldest first.
     pub fn sse_messages_after(&self, after: u64) -> Vec<(u64, Value)> {
-        let log = self.sse_log.lock().unwrap();
+        let log = self
+            .sse_log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         log.entries
             .iter()
             .filter(|(seq, _)| *seq > after)
@@ -190,7 +199,10 @@ impl QueueState {
             return true;
         }
         let now = now_ms();
-        let inner = self.inner.lock().unwrap();
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner
             .pending_events
             .iter()
@@ -238,7 +250,10 @@ impl QueueState {
     /// of lease state — `state.pendingEvents.some(...)` scans everything),
     /// then push with `leaseUntil: 0`.
     pub fn enqueue_event(&self, event: Value) {
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.enqueue_locked(&mut inner, event);
     }
 
@@ -266,7 +281,10 @@ impl QueueState {
     /// An authorized `GET /events` stream opened (JS `state.sseClients.add`).
     /// Bumps the generation so any pending exit grace timer stands down.
     pub fn sse_client_connected(&self) {
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner.sse_clients += 1;
         inner.sse_generation += 1;
     }
@@ -274,7 +292,10 @@ impl QueueState {
     /// An SSE stream ended (JS `req.on('close')`). Returns the generation to
     /// start the exit grace timer with when this left no clients, else `None`.
     pub fn sse_client_disconnected(&self) -> Option<u64> {
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner.sse_clients = inner.sse_clients.saturating_sub(1);
         inner.sse_generation += 1;
         (inner.sse_clients == 0).then_some(inner.sse_generation)
@@ -282,7 +303,10 @@ impl QueueState {
 
     /// Number of browser clients currently holding the event stream open.
     pub fn sse_client_count(&self) -> usize {
-        self.inner.lock().unwrap().sse_clients
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .sse_clients
     }
 
     /// Body of the exit grace timer. Sleeps in short steps so shutdown is seen
@@ -298,7 +322,10 @@ impl QueueState {
             }
             thread::sleep((deadline - now).min(EXIT_GRACE_STEP));
         }
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let fire = exit_grace_should_fire(
             inner.sse_clients,
             started_generation,
@@ -315,7 +342,10 @@ impl QueueState {
     /// (or was never leased), in insertion order.
     pub fn find_available_pending_event(&self) -> Option<PendingEventEntry> {
         let now = now_ms();
-        let inner = self.inner.lock().unwrap();
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner
             .pending_events
             .iter()
@@ -328,7 +358,10 @@ impl QueueState {
     /// to ack an anonymous event later); otherwise its `leaseUntil` is
     /// bumped forward. Returns the event body either way.
     pub fn lease_event(&self, seq: u64, lease_ms: u64) -> Option<Value> {
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let idx = inner.pending_events.iter().position(|e| e.seq == seq)?;
         if inner.pending_events[idx].id().is_none() {
             let entry = inner.pending_events.remove(idx);
@@ -342,7 +375,10 @@ impl QueueState {
     /// returns the removed event, or `None` if not found (JS returns
     /// `false`).
     pub fn acknowledge_pending_event(&self, id: &str) -> Option<Value> {
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let idx = inner
             .pending_events
             .iter()
@@ -352,7 +388,10 @@ impl QueueState {
 
     /// `findPendingEventById(id)`.
     pub fn find_pending_event_by_id(&self, id: &str) -> Option<Value> {
-        let inner = self.inner.lock().unwrap();
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner
             .pending_events
             .iter()
@@ -365,7 +404,10 @@ impl QueueState {
     /// by a newer one). Returns the count removed, matching the JS return
     /// value.
     pub fn cancel_queued_anonymous_exit_events(&self) -> usize {
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let before = inner.pending_events.len();
         inner
             .pending_events
@@ -374,7 +416,11 @@ impl QueueState {
     }
 
     pub fn len(&self) -> usize {
-        self.inner.lock().unwrap().pending_events.len()
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .pending_events
+            .len()
     }
 
     /// Port of `summarizePendingEventForStatus` mapped over
@@ -387,7 +433,10 @@ impl QueueState {
     /// keys are left off entirely rather than fabricated.
     pub fn status_summary(&self) -> Vec<Value> {
         let now = now_ms();
-        let inner = self.inner.lock().unwrap();
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner
             .pending_events
             .iter()

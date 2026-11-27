@@ -109,12 +109,9 @@ pub fn generic_volume_error(e: &str) -> String {
 /// `f"${bid_low:.2f}-${bid_high:.2f}" if bid_low and bid_high else "N/A"`.
 /// Python's `if bid_low and bid_high` is falsy for `None` *and* `0.0`.
 pub fn format_bid_str(low: Option<f64>, high: Option<f64>) -> String {
-    let low_truthy = low.is_some_and(|v| v != 0.0);
-    let high_truthy = high.is_some_and(|v| v != 0.0);
-    if low_truthy && high_truthy {
-        format!("${:.2}-${:.2}", low.unwrap(), high.unwrap())
-    } else {
-        "N/A".to_string()
+    match (low.filter(|v| *v != 0.0), high.filter(|v| *v != 0.0)) {
+        (Some(low), Some(high)) => format!("${low:.2}-${high:.2}"),
+        _ => "N/A".to_string(),
     }
 }
 

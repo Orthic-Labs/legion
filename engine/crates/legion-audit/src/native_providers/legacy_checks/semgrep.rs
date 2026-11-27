@@ -64,11 +64,17 @@ fn refusal(input: &LegacyCheckInput, reason: &str) -> LegacyCheckExecution {
         examined: 0,
         gaps: vec![reason.into()],
     });
+    let Some(contract) = spec(&input.provider_id) else {
+        return LegacyCheckExecution::failed(
+            &input.provider_id,
+            &input.check,
+            LegacyCheckProcessState::Failed,
+            "provider is not one of the frozen legacy-check contracts",
+        );
+    };
     let mut execution = terminal_execution(
         input,
-        spec(&input.provider_id)
-            .expect("validated SAST contract")
-            .command,
+        contract.command,
         super::ProcessRun {
             state: LegacyCheckProcessState::Failed,
             exit_code: None,
@@ -272,26 +278,33 @@ pub(super) fn parse(
     {
         gaps.push("semgrep-result-outside-scanned-targets".into());
     }
-    let count = if valid {
-        value["results"].as_array().unwrap().len() as u64
-    } else {
-        0
+    let (valid, rows) = match (valid, value["results"].as_array()) {
+        (true, Some(rows)) => (true, rows.as_slice()),
+        _ => (false, &[][..]),
     };
+    let count = if valid { rows.len() as u64 } else { 0 };
     output.details.insert(
         "findingsCount".into(),
         if valid { json!(count) } else { Value::Null },
     );
     output.details.insert("semgrepReport".into(), value.clone());
     if valid {
-        for row in value["results"].as_array().unwrap() {
-            let file = path(&row["path"]).unwrap();
+        for row in rows {
+            let (Some(file), Some(rule), Some(line)) = (
+                path(&row["path"]),
+                row["check_id"].as_str(),
+                row["start"]["line"].as_u64(),
+            ) else {
+                gaps.push("semgrep-result-row-invalid".into());
+                continue;
+            };
             if targets.contains(file) && scanned.contains(file) {
                 push_candidate(
                     output,
-                    row["check_id"].as_str().unwrap(),
+                    rule,
                     "high",
                     file,
-                    row["start"]["line"].as_u64().unwrap() as usize,
+                    line as usize,
                     row.pointer("/extra/message")
                         .and_then(Value::as_str)
                         .unwrap_or("Packaged Semgrep rule matched; adjudication required"),

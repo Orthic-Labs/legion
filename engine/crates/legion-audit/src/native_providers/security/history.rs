@@ -472,9 +472,9 @@ impl FrozenHistory {
     }
 }
 
-pub(crate) fn manifest_value(manifest: &HistoryManifest) -> Value {
-    let value = serde_json::to_value(manifest).expect("manifest serialization");
-    json!({"digest":digest_json(&value),"manifest":value})
+pub(crate) fn manifest_value(manifest: &HistoryManifest) -> Result<Value, serde_json::Error> {
+    let value = serde_json::to_value(manifest)?;
+    Ok(json!({"digest":digest_json(&value),"manifest":value}))
 }
 
 /// Integrity & graph reconciliation, separate from frozen current-file count.

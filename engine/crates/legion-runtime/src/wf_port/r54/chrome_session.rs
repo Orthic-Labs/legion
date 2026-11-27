@@ -66,13 +66,15 @@ impl ChromeSession {
                             .collect::<Vec<_>>()
                             .join(" ");
                         sink.lock()
-                            .unwrap()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
                             .push(format!("console.{level}: {text}"));
                     }
                 }
                 headless_chrome::protocol::cdp::types::Event::RuntimeExceptionThrown(ev) => {
                     let text = ev.params.exception_details.text.clone();
-                    sink.lock().unwrap().push(format!("exception: {text}"));
+                    sink.lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .push(format!("exception: {text}"));
                 }
                 _ => {}
             },
@@ -429,6 +431,11 @@ impl BrowserSession for ChromeSession {
     }
 
     fn take_console_errors(&mut self) -> Vec<String> {
-        std::mem::take(&mut *self.console_errors.lock().unwrap())
+        std::mem::take(
+            &mut *self
+                .console_errors
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
     }
 }

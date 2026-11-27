@@ -56,15 +56,12 @@ pub fn check(root: &Path) -> Result {
         errors.push("MANIFEST.package.json#allowlistedTopLevel must be an array".to_string());
     }
 
-    if !errors.is_empty() {
+    let (Some(package_files), Some(manifest_files)) = (package_files, manifest_files) else {
         return Result {
             ok: false,
             message: format!("publication surface contract failed: {}", errors.join("; ")),
         };
-    }
-
-    let package_files = package_files.unwrap();
-    let manifest_files = manifest_files.unwrap();
+    };
 
     // Two empty lists would otherwise compare equal and pass vacuously.
     if package_files.is_empty() {

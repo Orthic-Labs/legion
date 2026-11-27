@@ -71,11 +71,11 @@ fn host_capability_directive_re() -> Regex {
 pub fn parse_dependency_declaration(text: &str, path: &str) -> Result<Value, String> {
     let document: Value = serde_json::from_str(text)
         .map_err(|_| format!("{path}: dependency declaration is not valid JSON"))?;
-    if !document.is_object() {
+    let Some(object) = document.as_object() else {
         return Err(format!("{path}: dependency declaration must be an object"));
-    }
+    };
     let allowed: HashSet<&str> = ["schemaVersion", "kind", "resources"].into_iter().collect();
-    for key in document.as_object().unwrap().keys() {
+    for key in object.keys() {
         if !allowed.contains(key.as_str()) {
             return Err(format!(
                 "{path}: unknown dependency declaration field {key}"
@@ -174,13 +174,10 @@ pub fn classify_resource(
     skill_root: &Path,
     capabilities: &Value,
 ) -> ClassifyResult {
-    if entry.is_string() {
+    if let Some(text) = entry.as_str() {
         return bad(
             "untyped-resource",
-            format!(
-                "resource is a bare string, not a typed entry: {}",
-                entry.as_str().unwrap()
-            ),
+            format!("resource is a bare string, not a typed entry: {text}"),
         );
     }
     if !entry.is_object() {
@@ -264,8 +261,7 @@ pub fn classify_resource(
             }
             if let Some(p) = entry.get("path") {
                 if !p.is_null() {
-                    let s = p.as_str();
-                    if s.is_none() || !overlay_prefix_re().is_match(s.unwrap()) {
+                    if !p.as_str().is_some_and(|s| overlay_prefix_re().is_match(s)) {
                         return bad(
                             "concrete-overlay-path",
                             format!("PROJECT_OVERLAY must use a placeholder root, not a concrete path: {p}"),

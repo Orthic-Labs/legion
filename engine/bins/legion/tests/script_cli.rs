@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::{path::PathBuf, process::Command};
 
 /// `legion script --list` enumerates every `<skill>/<stem>` Rust port wired

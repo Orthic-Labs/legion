@@ -61,17 +61,19 @@ pub fn normalize_color_for_check(value: &str) -> String {
         return value.to_string();
     }
     if let Some(caps) = hex6_re().captures(v) {
-        let r = u8::from_str_radix(&caps[1], 16).unwrap();
-        let g = u8::from_str_radix(&caps[2], 16).unwrap();
-        let b = u8::from_str_radix(&caps[3], 16).unwrap();
-        return format!("rgb({r}, {g}, {b})");
+        if let (Ok(r), Ok(g), Ok(b)) = (
+            u8::from_str_radix(&caps[1], 16),
+            u8::from_str_radix(&caps[2], 16),
+            u8::from_str_radix(&caps[3], 16),
+        ) {
+            return format!("rgb({r}, {g}, {b})");
+        }
     }
     if let Some(caps) = hex3_re().captures(v) {
-        let dbl = |c: &str| u8::from_str_radix(&c.repeat(2), 16).unwrap();
-        let r = dbl(&caps[1]);
-        let g = dbl(&caps[2]);
-        let b = dbl(&caps[3]);
-        return format!("rgb({r}, {g}, {b})");
+        let dbl = |c: &str| u8::from_str_radix(&c.repeat(2), 16);
+        if let (Ok(r), Ok(g), Ok(b)) = (dbl(&caps[1]), dbl(&caps[2]), dbl(&caps[3])) {
+            return format!("rgb({r}, {g}, {b})");
+        }
     }
     if let Some((_, (r, g, b))) = NAMED_COLORS
         .iter()
@@ -422,12 +424,14 @@ pub fn parse_static_font(value: &str) -> Vec<(&'static str, String)> {
         out.push(("fontWeight", caps[1].to_string()));
     }
     if let Some(caps) = font_slash_re().captures(value) {
-        let whole = caps.get(0).unwrap().as_str();
+        let whole = &caps[0];
         out.push(("fontSize", caps[1].to_string()));
         if let Some(lh) = caps.get(2) {
             out.push(("lineHeight", lh.as_str().to_string()));
         }
-        let family_start = value.find(whole).unwrap() + whole.len();
+        let Some(family_start) = value.find(whole).map(|at| at + whole.len()) else {
+            return out;
+        };
         let family = value[family_start..].trim();
         if !family.is_empty() {
             out.push(("fontFamily", family.to_string()));

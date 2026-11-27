@@ -153,58 +153,98 @@ pub fn extract_links(html: &str, base_url: &str) -> Vec<ExtractedLink> {
 
 /// One required-page rule: a display name plus the pattern its href
 /// path/anchor text must match for the page to count as "present".
-/// `pattern` is a case-insensitive regex source string, mirroring the `/i`
+/// `pattern` returns a case-insensitive compiled regex, mirroring the `/i`
 /// JS `RegExp` literals in `REQUIRED_PAGES`.
 #[derive(Debug, Clone, Copy)]
 pub struct RequiredPage {
     pub name: &'static str,
-    pub pattern: &'static str,
+    pub pattern: fn() -> &'static Regex,
+}
+
+fn privacy_page_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)privacy"))
+}
+
+fn terms_page_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)terms|conditions|tos\b"))
+}
+
+fn pricing_page_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)pricing|price"))
+}
+
+fn download_page_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)download"))
+}
+
+fn returns_page_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)return|refund"))
+}
+
+fn shipping_page_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)shipping|delivery"))
+}
+
+fn contact_page_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)contact"))
+}
+
+fn about_page_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)about"))
 }
 
 pub const UNIVERSAL_PAGES: &[RequiredPage] = &[
     RequiredPage {
         name: "privacy policy",
-        pattern: "privacy",
+        pattern: privacy_page_re,
     },
     RequiredPage {
         name: "terms / T&C",
-        pattern: "terms|conditions|tos\\b",
+        pattern: terms_page_re,
     },
 ];
 
 pub const APP_PAGES: &[RequiredPage] = &[
     RequiredPage {
         name: "pricing",
-        pattern: "pricing|price",
+        pattern: pricing_page_re,
     },
     RequiredPage {
         name: "download",
-        pattern: "download",
+        pattern: download_page_re,
     },
 ];
 
 pub const ECOMMERCE_PAGES: &[RequiredPage] = &[
     RequiredPage {
         name: "returns/refunds",
-        pattern: "return|refund",
+        pattern: returns_page_re,
     },
     RequiredPage {
         name: "shipping",
-        pattern: "shipping|delivery",
+        pattern: shipping_page_re,
     },
     RequiredPage {
         name: "contact",
-        pattern: "contact",
+        pattern: contact_page_re,
     },
     RequiredPage {
         name: "about",
-        pattern: "about",
+        pattern: about_page_re,
     },
 ];
 
 pub const CONTENT_PAGES: &[RequiredPage] = &[RequiredPage {
     name: "about",
-    pattern: "about",
+    pattern: about_page_re,
 }];
 
 /// Port of the `REQUIRED_PAGES` lookup by site-type key (`"universal"` is
@@ -226,12 +266,14 @@ pub fn profiles_for(site_type: Option<&str>) -> Vec<&'static str> {
     let mut out = vec!["universal"];
     if let Some(st) = site_type {
         if required_pages_for(st).is_some() && st != "universal" {
-            out.push(match st {
-                "app" => "app",
-                "ecommerce" => "ecommerce",
-                "content" => "content",
-                _ => unreachable!(),
-            });
+            if let Some(profile) = match st {
+                "app" => Some("app"),
+                "ecommerce" => Some("ecommerce"),
+                "content" => Some("content"),
+                _ => None,
+            } {
+                out.push(profile);
+            }
         }
     }
     out
@@ -241,7 +283,7 @@ pub fn profiles_for(site_type: Option<&str>) -> Vec<&'static str> {
 /// `page.pattern.test(l.url.pathname) || page.pattern.test(l.text)`,
 /// case-insensitive.
 pub fn page_is_linked(page: &RequiredPage, links: &[ExtractedLink]) -> bool {
-    let re = Regex::new(&format!("(?i){}", page.pattern)).expect("valid REQUIRED_PAGES pattern");
+    let re = (page.pattern)();
     links.iter().any(|l| {
         let pathname = url_pathname(&l.resolved);
         re.is_match(&pathname) || re.is_match(&l.text)

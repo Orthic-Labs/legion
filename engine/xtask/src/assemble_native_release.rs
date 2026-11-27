@@ -135,7 +135,13 @@ fn files_below(root: &Path, directory: &Path, output: &mut Vec<String>) -> Resul
         if meta.is_dir() {
             files_below(root, &path, output)?;
         } else if meta.is_file() {
-            let rel = path.strip_prefix(root).unwrap();
+            let rel = path.strip_prefix(root).map_err(|e| {
+                format!(
+                    "release asset {} is outside {}: {e}",
+                    path.display(),
+                    root.display()
+                )
+            })?;
             output.push(rel.to_string_lossy().replace('\\', "/"));
         } else {
             return Err(format!(
@@ -168,7 +174,10 @@ fn write_json(path: &Path, value: &Value) -> Result<(), String> {
     }
     fs::write(
         path,
-        format!("{}\n", serde_json::to_string_pretty(value).unwrap()),
+        format!(
+            "{}\n",
+            serde_json::to_string_pretty(value).map_err(|e| e.to_string())?
+        ),
     )
     .map_err(|e| e.to_string())
 }
@@ -438,7 +447,13 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
             repository_root.join("release/version.json").display()
         ));
     }
-    let release_version = version_record["version"].as_str().unwrap().to_string();
+    let Some(release_version) = version_record.get("version").and_then(|v| v.as_str()) else {
+        return Err(format!(
+            "invalid release version record: {}",
+            repository_root.join("release/version.json").display()
+        ));
+    };
+    let release_version = release_version.to_string();
 
     let cargo_manifest = repository_root.join(CARGO_MANIFEST_REL);
     let profile = args
@@ -546,7 +561,12 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
     let schema_path = assets.join("schemas").join("mcp-tools.schema.json");
     let policy_path = assets.join("policy").join("arcane-m1-policy.json");
     let native_rule_manifest_path = assets.join("packs").join("native").join("manifest.v1.json");
-    fs::create_dir_all(catalog_path.parent().unwrap()).map_err(|e| e.to_string())?;
+    fs::create_dir_all(
+        catalog_path
+            .parent()
+            .ok_or_else(|| format!("{} has no parent directory", catalog_path.display()))?,
+    )
+    .map_err(|e| e.to_string())?;
     fs::copy(
         repository_root.join("src/registry/skills/index.json"),
         &catalog_path,
@@ -564,13 +584,24 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
     .map_err(|e| e.to_string())?;
     copy_skill_tree(&repository_root.join("skills"), &assets.join("skills"))?;
     let minimize_policy = assets.join("lib/minimize/POLICY.md");
-    fs::create_dir_all(minimize_policy.parent().unwrap()).map_err(|e| e.to_string())?;
+    fs::create_dir_all(
+        minimize_policy
+            .parent()
+            .ok_or_else(|| format!("{} has no parent directory", minimize_policy.display()))?,
+    )
+    .map_err(|e| e.to_string())?;
     fs::copy(
         repository_root.join("src/lib/minimize/POLICY.md"),
         &minimize_policy,
     )
     .map_err(|e| e.to_string())?;
-    fs::create_dir_all(native_rule_manifest_path.parent().unwrap()).map_err(|e| e.to_string())?;
+    fs::create_dir_all(native_rule_manifest_path.parent().ok_or_else(|| {
+        format!(
+            "{} has no parent directory",
+            native_rule_manifest_path.display()
+        )
+    })?)
+    .map_err(|e| e.to_string())?;
     fs::copy(
         repository_root.join("packs/native/manifest.v1.json"),
         &native_rule_manifest_path,
@@ -902,7 +933,13 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
 
     let installed_host_projection =
         plugin_root.join("share/legion/src/registry/host-projection.json");
-    fs::create_dir_all(installed_host_projection.parent().unwrap()).map_err(|e| e.to_string())?;
+    fs::create_dir_all(installed_host_projection.parent().ok_or_else(|| {
+        format!(
+            "{} has no parent directory",
+            installed_host_projection.display()
+        )
+    })?)
+    .map_err(|e| e.to_string())?;
     fs::copy(
         repository_root.join("src/registry/host-projection.json"),
         &installed_host_projection,
@@ -915,7 +952,12 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
     let codex_hooks_path = plugin_root.join("hooks/codex-hooks.json");
     write_json(&codex_hooks_path, &codex_hook_projection())?;
     let codex_manifest_path = plugin_root.join(".codex-plugin/plugin.json");
-    fs::create_dir_all(codex_manifest_path.parent().unwrap()).map_err(|e| e.to_string())?;
+    fs::create_dir_all(
+        codex_manifest_path
+            .parent()
+            .ok_or_else(|| format!("{} has no parent directory", codex_manifest_path.display()))?,
+    )
+    .map_err(|e| e.to_string())?;
     let canonical_codex_manifest: Value = serde_json::from_slice(
         &fs::read(repository_root.join(".codex-plugin/plugin.json")).map_err(|e| e.to_string())?,
     )

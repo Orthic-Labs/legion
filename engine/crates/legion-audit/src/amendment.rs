@@ -361,8 +361,12 @@ pub fn apply(
         .collect();
     plan.providers = order
         .into_iter()
-        .map(|id| by_id.remove(&id).expect("ordered provider id"))
-        .collect();
+        .map(|id| {
+            by_id
+                .remove(&id)
+                .ok_or_else(|| invalid(format!("ordered provider {id} is not in the plan")))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     plan.refresh_objective_graph()?;
     let result_generation = base_generation + 1;
     plan.bounds.insert(

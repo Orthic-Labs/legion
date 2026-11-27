@@ -145,8 +145,11 @@ pub fn verify(
                 surface.to_string(),
                 json!({ "fidelity": fidelity, "ok": ok, "present": verification.get("present"), "total": verification.get("total"), "missing": verification.get("missing"), "forked": verification.get("forked"), "sharedMissing": verification.get("sharedMissing"), "dangling": verification.get("dangling"), "extra": verification.get("extra") }),
             );
-        } else if ["instructions", "mcp", "agents"].contains(&surface) && mech.path.is_some() {
-            let path = mech.path.as_deref().expect("checked");
+        } else if let Some(path) = mech
+            .path
+            .as_deref()
+            .filter(|_| ["instructions", "mcp", "agents"].contains(&surface))
+        {
             let ok = caps.get("installOwner").and_then(Value::as_str) != Some("adapter")
                 || abs(root, path).is_file()
                 || abs(root, path).is_dir();
@@ -186,11 +189,10 @@ pub fn uninstall(
     let mut removed = Vec::new();
     let mut kept = Vec::new();
     for surface in SURFACES {
-        let declared = descriptor.surfaces.get(surface);
-        if declared.is_none() {
+        let Some(declared) = descriptor.surfaces.get(surface) else {
             continue;
-        }
-        let mech = &declared.expect("checked").mechanism;
+        };
+        let mech = &declared.mechanism;
         if surface == "skills" && mech.kind == "skills-dir" {
             let path = mech
                 .path
@@ -208,8 +210,8 @@ pub fn uninstall(
             if let Some(items) = result.get("kept").and_then(Value::as_array) {
                 kept.extend(items.iter().cloned());
             }
-        } else if surface == "instructions" && mech.path.is_some() {
-            let path = abs(root, mech.path.as_deref().expect("checked"));
+        } else if let Some(mech_path) = mech.path.as_deref().filter(|_| surface == "instructions") {
+            let path = abs(root, mech_path);
             if path.is_file() {
                 let before = fs::read_to_string(&path)
                     .map_err(|error| HarnessError::internal(error.to_string()))?;
@@ -217,11 +219,15 @@ pub fn uninstall(
                 if stripped != before {
                     fs::write(&path, stripped)
                         .map_err(|error| HarnessError::internal(error.to_string()))?;
-                    removed.push(mech.path.clone().expect("checked"));
+                    removed.push(mech_path.to_string());
                 }
             }
-        } else if surface == "agents" && mech.kind == "dir" && mech.path.is_some() {
-            let target = abs(root, mech.path.as_deref().expect("checked"));
+        } else if let Some(mech_path) = mech
+            .path
+            .as_deref()
+            .filter(|_| surface == "agents" && mech.kind == "dir")
+        {
+            let target = abs(root, mech_path);
             let source = legion_root.join("agents");
             if target.is_dir() && source.is_dir() {
                 for entry in fs::read_dir(&source)
@@ -244,18 +250,18 @@ pub fn uninstall(
                     if left == right {
                         fs::remove_file(&dest)
                             .map_err(|error| HarnessError::internal(error.to_string()))?;
-                        removed.push(format!("{}/{name}", mech.path.as_deref().expect("checked")));
+                        removed.push(format!("{mech_path}/{name}"));
                     } else {
                         kept.push(json!({
                             "surface": surface,
-                            "path": format!("{}/{name}", mech.path.as_deref().expect("checked")),
+                            "path": format!("{mech_path}/{name}"),
                             "reason": "not a Legion projection",
                         }));
                     }
                 }
             }
-        } else if surface == "mcp" && mech.path.is_some() {
-            let path = abs(root, mech.path.as_deref().expect("checked"));
+        } else if let Some(mech_path) = mech.path.as_deref().filter(|_| surface == "mcp") {
+            let path = abs(root, mech_path);
             if !path.is_file() {
                 continue;
             }
@@ -265,14 +271,12 @@ pub fn uninstall(
                 if let Some(servers) = doc.get_mut(&key).and_then(|value| value.as_object_mut()) {
                     if servers.remove("legion").is_some() {
                         if servers.is_empty() {
-                            doc.as_object_mut().expect("object").remove(&key);
+                            if let Some(object) = doc.as_object_mut() {
+                                object.remove(&key);
+                            }
                         }
                         write_json_pretty(&path, &doc)?;
-                        removed.push(format!(
-                            "{}#{}.legion",
-                            mech.path.as_deref().expect("checked"),
-                            key
-                        ));
+                        removed.push(format!("{mech_path}#{key}.legion"));
                     }
                 }
             } else if mech.kind == "toml" {
@@ -289,11 +293,7 @@ pub fn uninstall(
                         fs::write(&path, after.trim_start_matches('\n'))
                             .map_err(|error| HarnessError::internal(error.to_string()))?;
                     }
-                    removed.push(format!(
-                        "{}#{}.legion",
-                        mech.path.as_deref().expect("checked"),
-                        table
-                    ));
+                    removed.push(format!("{mech_path}#{table}.legion"));
                 }
             }
         }
@@ -310,7 +310,11 @@ fn install_instructions(
     if mech.kind != "agents-md" && mech.kind != "native-file" {
         return Ok(json!({ "wrote": [] }));
     }
-    let path = abs(root, mech.path.as_deref().expect("instructions path"));
+    let mech_path = mech
+        .path
+        .as_deref()
+        .ok_or_else(|| HarnessError::internal("instructions path missing"))?;
+    let path = abs(root, mech_path);
     let catalog = capability_catalog_block(legion_root)?;
     let skills_line = format!(
         "Domain expertise ships as Agent Skills packages under `{}`;",
@@ -339,7 +343,7 @@ fn install_instructions(
     };
     fs::write(&path, upsert_marker_block(&existing, &block))
         .map_err(|error| HarnessError::internal(error.to_string()))?;
-    Ok(json!({ "wrote": [mech.path.clone().expect("path")] }))
+    Ok(json!({ "wrote": [mech_path] }))
 }
 
 fn install_skills(
@@ -350,9 +354,13 @@ fn install_skills(
     if mech.kind != "skills-dir" {
         return Ok(json!({ "wrote": [] }));
     }
-    let target = abs(root, mech.path.as_deref().expect("skills path"));
+    let mech_path = mech
+        .path
+        .as_deref()
+        .ok_or_else(|| HarnessError::internal("skills path missing"))?;
+    let target = abs(root, mech_path);
     let skills = project_skills(legion_root, &target, true)?;
-    Ok(json!({ "wrote": [mech.path.clone().expect("path")], "skills": skills }))
+    Ok(json!({ "wrote": [mech_path], "skills": skills }))
 }
 
 fn install_agents(
@@ -363,7 +371,11 @@ fn install_agents(
     if mech.kind != "dir" {
         return Ok(json!({ "wrote": [] }));
     }
-    let target = abs(root, mech.path.as_deref().expect("agents path"));
+    let mech_path = mech
+        .path
+        .as_deref()
+        .ok_or_else(|| HarnessError::internal("agents path missing"))?;
+    let target = abs(root, mech_path);
     fs::create_dir_all(&target).map_err(|error| HarnessError::internal(error.to_string()))?;
     let source = legion_root.join("agents");
     let mut wrote = Vec::new();
@@ -394,7 +406,7 @@ fn install_agents(
             let dest = target.join(&file);
             fs::copy(source.join(&file), &dest)
                 .map_err(|error| HarnessError::internal(error.to_string()))?;
-            wrote.push(format!("{}/{file}", mech.path.as_deref().expect("path")));
+            wrote.push(format!("{mech_path}/{file}"));
         }
     }
     Ok(json!({ "wrote": wrote }))
@@ -403,7 +415,11 @@ fn install_agents(
 fn install_mcp(mech: &Mechanism, root: &Path) -> Result<Value, HarnessError> {
     let server = mcp_server_command();
     if mech.kind == "json" {
-        let path = abs(root, mech.path.as_deref().expect("mcp path"));
+        let mech_path = mech
+            .path
+            .as_deref()
+            .ok_or_else(|| HarnessError::internal("mcp path missing"))?;
+        let path = abs(root, mech_path);
         let mut doc = read_json_or_refuse(&path, "mcp")?;
         let key = mech.key.clone().unwrap_or_else(|| "mcpServers".into());
         let mut servers = doc
@@ -412,18 +428,26 @@ fn install_mcp(mech: &Mechanism, root: &Path) -> Result<Value, HarnessError> {
             .cloned()
             .unwrap_or_default();
         servers.insert("legion".into(), server);
-        doc.as_object_mut()
-            .expect("object")
-            .insert(key.clone(), Value::Object(servers));
+        let Some(document) = doc.as_object_mut() else {
+            return Err(HarnessError::conflict(format!(
+                "mcp: refused to write {}: existing JSON is not an object; fix or move it, Legion will not overwrite it",
+                path.display()
+            )));
+        };
+        document.insert(key.clone(), Value::Object(servers));
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)
                 .map_err(|error| HarnessError::internal(error.to_string()))?;
         }
         write_json_pretty(&path, &doc)?;
-        return Ok(json!({ "wrote": [mech.path.clone().expect("path")] }));
+        return Ok(json!({ "wrote": [mech_path] }));
     }
     if mech.kind == "toml" {
-        let path = abs(root, mech.path.as_deref().expect("mcp path"));
+        let mech_path = mech
+            .path
+            .as_deref()
+            .ok_or_else(|| HarnessError::internal("mcp path missing"))?;
+        let path = abs(root, mech_path);
         let table = mech.table.clone().unwrap_or_else(|| "mcp_servers".into());
         assert_plausible_toml(&path, "mcp")?;
         let args = server
@@ -468,7 +492,7 @@ fn install_mcp(mech: &Mechanism, root: &Path) -> Result<Value, HarnessError> {
             existing + &block
         };
         fs::write(&path, next).map_err(|error| HarnessError::internal(error.to_string()))?;
-        return Ok(json!({ "wrote": [mech.path.clone().expect("path")] }));
+        return Ok(json!({ "wrote": [mech_path] }));
     }
     Ok(json!({ "wrote": [] }))
 }

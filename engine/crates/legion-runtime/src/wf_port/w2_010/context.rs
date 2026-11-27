@@ -1001,8 +1001,11 @@ fn segment_matches(pattern_segment: &str, rel_segment: &str) -> bool {
         return pattern_segment == rel_segment;
     }
     let escaped = regex::escape(pattern_segment).replace(r"\*", "[^/]*");
-    let re = Regex::new(&format!("^{}$", escaped)).unwrap();
-    re.is_match(rel_segment)
+    // A segment pattern that cannot be compiled matches nothing.
+    match Regex::new(&format!("^{}$", escaped)) {
+        Ok(re) => re.is_match(rel_segment),
+        Err(_) => false,
+    }
 }
 
 fn first_existing(dir: &Path, names: &[&str]) -> Option<PathBuf> {

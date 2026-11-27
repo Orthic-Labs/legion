@@ -337,7 +337,8 @@ pub fn run(args: &BwtArgs, env_key: Option<&str>, transport: &dyn Transport) -> 
 /// matching `urllib.request.urlopen(req, timeout=30)` with the same
 /// `User-Agent: seo-audit/1.0` header.
 pub struct ReqwestTransport {
-    client: reqwest::blocking::Client,
+    /// The build error is kept and reported by each request.
+    client: Result<reqwest::blocking::Client, String>,
 }
 
 impl ReqwestTransport {
@@ -346,7 +347,7 @@ impl ReqwestTransport {
             client: reqwest::blocking::Client::builder()
                 .timeout(std::time::Duration::from_secs(30))
                 .build()
-                .expect("reqwest client"),
+                .map_err(|e| e.to_string()),
         }
     }
 }
@@ -359,8 +360,8 @@ impl Default for ReqwestTransport {
 
 impl Transport for ReqwestTransport {
     fn get(&self, url: &str) -> Result<(u16, String), String> {
-        let resp = self
-            .client
+        let client = self.client.as_ref().map_err(Clone::clone)?;
+        let resp = client
             .get(url)
             .header("User-Agent", "seo-audit/1.0")
             .send()
@@ -375,8 +376,8 @@ impl Transport for ReqwestTransport {
         url: &str,
         body: &BTreeMap<String, String>,
     ) -> Result<(u16, String), String> {
-        let resp = self
-            .client
+        let client = self.client.as_ref().map_err(Clone::clone)?;
+        let resp = client
             .post(url)
             .header("User-Agent", "seo-audit/1.0")
             .header("Content-Type", "application/json; charset=utf-8")

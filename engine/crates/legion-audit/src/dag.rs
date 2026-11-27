@@ -296,7 +296,9 @@ pub fn topological_with_artifacts(providers: &[AuditProvider]) -> Result<Vec<Str
         if let Some(source) = capture_source_provider(provider)? {
             edges
                 .get_mut(&provider.id)
-                .expect("known provider")
+                .ok_or_else(|| {
+                    AuditError::Invalid(format!("provider {} has no dependency edges", provider.id))
+                })?
                 .entry(source.to_owned())
                 .or_insert(EdgeKind::Declared);
         }

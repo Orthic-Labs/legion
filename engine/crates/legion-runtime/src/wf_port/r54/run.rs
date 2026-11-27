@@ -305,16 +305,15 @@ pub fn run(argv: &[String], repo_root: &str) -> i32 {
                     return 1;
                 }
             };
-            let server = if needs_server {
-                match start_server_process(&args, repo_root, server_port.unwrap()) {
+            let server = match server_port {
+                Some(port) => match start_server_process(&args, repo_root, port) {
                     Ok(child) => Some(child),
                     Err(e) => {
                         eprintln!("[qa] {e}");
                         return 1;
                     }
-                }
-            } else {
-                None
+                },
+                None => None,
             };
             let mut gaps: Vec<String> = Vec::new();
             let mut exit_code = 0;

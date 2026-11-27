@@ -1227,7 +1227,12 @@ fn reconcile_runtime_accounting(
                 id.clone(),
                 (
                     index,
-                    entry["callId"].as_str().unwrap().to_owned(),
+                    entry["callId"]
+                        .as_str()
+                        .ok_or_else(|| {
+                            "runtime accounting reservation callId missing/malformed".to_string()
+                        })?
+                        .to_owned(),
                     usage,
                     cost,
                 ),

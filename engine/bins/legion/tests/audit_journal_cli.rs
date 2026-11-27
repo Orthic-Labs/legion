@@ -1,6 +1,7 @@
 //! `legion audit` journals every run it writes to `--out`, `legion verify`
 //! checks that journal, `--resume` continues an interrupted run from signed
 //! receipts, and `--max-parallel` never changes what a run records.
+#![cfg(test)]
 
 use legion_audit::journal::{AuditEvent, EventKind, Journal, ANCHOR_FILE, EVENTS_FILE, HEAD_FILE};
 use serde_json::Value;

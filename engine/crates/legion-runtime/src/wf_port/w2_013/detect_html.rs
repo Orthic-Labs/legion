@@ -103,9 +103,11 @@ pub struct RawFinding {
 /// (`document.querySelectorAll('img')` + `checkElementBrokenImage`), now
 /// driven over a real parsed document.
 pub fn find_broken_images(document: &scraper::Html) -> Vec<RawFinding> {
-    let selector = scraper::Selector::parse("img").expect("static selector");
     document
-        .select(&selector)
+        .root_element()
+        .descendants()
+        .filter_map(scraper::ElementRef::wrap)
+        .filter(|el| el.value().name() == "img")
         .filter_map(|el| {
             let src = el.value().attr("src");
             classify_img_src(src).map(|snippet| RawFinding {
@@ -150,9 +152,13 @@ impl StaticStylesheet {
     /// (it never manufactures a font declaration that isn't unconditionally
     /// present in the source, so it can under-detect but not over-detect).
     pub fn from_document(document: &scraper::Html) -> Self {
-        let style_selector = scraper::Selector::parse("style").expect("static selector");
         let mut css = String::new();
-        for style_el in document.select(&style_selector) {
+        for style_el in document
+            .root_element()
+            .descendants()
+            .filter_map(scraper::ElementRef::wrap)
+            .filter(|el| el.value().name() == "style")
+        {
             css.push_str(&style_el.text().collect::<String>());
             css.push('\n');
         }
@@ -368,14 +374,36 @@ pub fn check_static_page_typography(
 ) -> Vec<RawFinding> {
     let mut findings = Vec::new();
 
-    let text_selector = scraper::Selector::parse(
-        "p, h1, h2, h3, h4, h5, h6, li, td, th, dd, blockquote, figcaption, a, button, label, span, div",
-    )
-    .expect("static selector");
     let mut fonts: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     let mut overused_found: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
 
-    for el in document.select(&text_selector) {
+    for el in document
+        .root_element()
+        .descendants()
+        .filter_map(scraper::ElementRef::wrap)
+        .filter(|el| {
+            matches!(
+                el.value().name(),
+                "p" | "h1"
+                    | "h2"
+                    | "h3"
+                    | "h4"
+                    | "h5"
+                    | "h6"
+                    | "li"
+                    | "td"
+                    | "th"
+                    | "dd"
+                    | "blockquote"
+                    | "figcaption"
+                    | "a"
+                    | "button"
+                    | "label"
+                    | "span"
+                    | "div"
+            )
+        })
+    {
         let has_text = el
             .children()
             .filter_map(|node| node.value().as_text())
@@ -412,21 +440,45 @@ pub fn check_static_page_typography(
         });
     }
 
-    let all_selector = scraper::Selector::parse("*").expect("static selector");
-    let all_count = document.select(&all_selector).count();
-    if fonts.len() == 1 && all_count >= 20 {
-        findings.push(RawFinding {
-            id: "single-font",
-            snippet: format!("only font used is {}", fonts.iter().next().unwrap()),
-        });
+    let all_count = document
+        .root_element()
+        .descendants()
+        .filter_map(scraper::ElementRef::wrap)
+        .count();
+    if all_count >= 20 {
+        if let (1, Some(only_font)) = (fonts.len(), fonts.iter().next()) {
+            findings.push(RawFinding {
+                id: "single-font",
+                snippet: format!("only font used is {only_font}"),
+            });
+        }
     }
 
-    let size_selector = scraper::Selector::parse(
-        "h1, h2, h3, h4, h5, h6, p, span, a, li, td, th, label, button, div",
-    )
-    .expect("static selector");
     let mut sizes: std::collections::BTreeSet<u64> = std::collections::BTreeSet::new(); // stored as (px*10).round()
-    for el in document.select(&size_selector) {
+    for el in document
+        .root_element()
+        .descendants()
+        .filter_map(scraper::ElementRef::wrap)
+        .filter(|el| {
+            matches!(
+                el.value().name(),
+                "h1" | "h2"
+                    | "h3"
+                    | "h4"
+                    | "h5"
+                    | "h6"
+                    | "p"
+                    | "span"
+                    | "a"
+                    | "li"
+                    | "td"
+                    | "th"
+                    | "label"
+                    | "button"
+                    | "div"
+            )
+        })
+    {
         let (_, size) = stylesheet.resolve(&el);
         let Some(size) = size else { continue };
         let Some(px) = resolve_px_literal(&size) else {
@@ -476,8 +528,12 @@ use crate::wf_port::r11::static_adapters as sa;
 /// `detectHtml` does with `collectStaticCssText`/`buildStaticStyleMap`).
 pub fn static_element_findings(doc: &StaticDocument) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let all_selector = scraper::Selector::parse("*").expect("static selector");
-    for el in doc.html.select(&all_selector) {
+    for el in doc
+        .html
+        .root_element()
+        .descendants()
+        .filter_map(scraper::ElementRef::wrap)
+    {
         let tag = el.value().name().to_ascii_lowercase();
         let style = doc.get_style(&el);
 

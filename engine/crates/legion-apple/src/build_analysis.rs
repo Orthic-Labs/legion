@@ -54,7 +54,7 @@ pub fn invoke(arguments: &Value) -> Result<Value, String> {
                 object,
                 &["pbxproj", "text", "project_path", "input_path", "path"],
             )?;
-            Ok(audit_project(&text))
+            audit_project(&text)
         }
         "spm.audit" | "spm.graph" | "spm.pins" => audit_spm(object),
         "recommendations.render" | "recommendation.render" => render_recommendations(object),
@@ -195,8 +195,7 @@ fn parse_timing_summary(text: &str) -> Vec<Value> {
     rows.sort_by(|(left_name, left), (right_name, right)| {
         right
             .seconds
-            .partial_cmp(&left.seconds)
-            .unwrap_or(std::cmp::Ordering::Equal)
+            .total_cmp(&left.seconds)
             .then_with(|| left_name.cmp(right_name))
     });
     rows.into_iter()
@@ -262,13 +261,12 @@ fn stats_value(runs: &[Value]) -> Value {
             .get("duration_seconds")
             .and_then(Value::as_f64)
             .or_else(|| run.get("durationSeconds").and_then(Value::as_f64));
-        if success && duration.is_some_and(|value| value.is_finite() && value >= 0.0) {
-            durations.push(duration.unwrap());
-        } else {
-            failed += 1;
+        match duration.filter(|value| value.is_finite() && *value >= 0.0) {
+            Some(duration) if success => durations.push(duration),
+            _ => failed += 1,
         }
     }
-    durations.sort_by(|left, right| left.partial_cmp(right).unwrap_or(std::cmp::Ordering::Equal));
+    durations.sort_by(|left, right| left.total_cmp(right));
     let count = durations.len();
     let (min, max, median, average, variance, stddev) = if count == 0 {
         (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
@@ -324,15 +322,13 @@ fn benchmark_compare(object: &Map<String, Value>) -> Result<Value, String> {
         let Some(after) = post_sections.get(metric) else {
             continue;
         };
-        let before_stats = if before.is_array() {
-            stats_value(before.as_array().unwrap())
-        } else {
-            before.clone()
+        let before_stats = match before.as_array() {
+            Some(runs) => stats_value(runs),
+            None => before.clone(),
         };
-        let after_stats = if after.is_array() {
-            stats_value(after.as_array().unwrap())
-        } else {
-            after.clone()
+        let after_stats = match after.as_array() {
+            Some(runs) => stats_value(runs),
+            None => after.clone(),
         };
         let before_median = before_stats
             .get("median_seconds")
@@ -535,16 +531,19 @@ fn parse_file_timings(text: &str) -> Vec<Value> {
         }
     }
     rows.sort_by(|left, right| {
-        right
-            .get("duration_seconds")
-            .and_then(Value::as_f64)
-            .partial_cmp(&left.get("duration_seconds").and_then(Value::as_f64))
-            .unwrap_or(std::cmp::Ordering::Equal)
+        let right_seconds = right.get("duration_seconds").and_then(Value::as_f64);
+        let left_seconds = left.get("duration_seconds").and_then(Value::as_f64);
+        match (right_seconds, left_seconds) {
+            (Some(r), Some(l)) => r.total_cmp(&l),
+            (Some(_), None) => std::cmp::Ordering::Greater,
+            (None, Some(_)) => std::cmp::Ordering::Less,
+            (None, None) => std::cmp::Ordering::Equal,
+        }
     });
     rows.into_iter().take(MAX_ROWS).collect()
 }
 
-fn audit_project(text: &str) -> Value {
+fn audit_project(text: &str) -> Result<Value, String> {
     let configs = parse_build_configs(text);
     let mut checks = Vec::new();
     let debug_expectations = [
@@ -585,7 +584,7 @@ fn audit_project(text: &str) -> Value {
     for (key, expected) in general_expectations {
         checks.push(setting_check("General", key, expected, merged.get(key)));
     }
-    let scripts = parse_script_phases(text);
+    let scripts = parse_script_phases(text)?;
     let mut issues = Vec::new();
     for script in &scripts {
         if script.get("always_out_of_date").and_then(Value::as_bool) == Some(true) {
@@ -607,14 +606,14 @@ fn audit_project(text: &str) -> Value {
             );
         }
     }
-    json!({
+    Ok(json!({
         "parser": "xcode-project-settings-v1",
         "configurations": configs,
         "settings_checks": checks,
         "script_phases": scripts,
         "script_issues": issues,
         "notes": ["Settings are evidence for review; this operation does not edit project files or claim build execution."]
-    })
+    }))
 }
 
 fn parse_build_configs(text: &str) -> BTreeMap<String, BTreeMap<String, String>> {
@@ -672,7 +671,7 @@ fn setting_check(config: &str, key: &str, expected: &str, actual: Option<&String
     json!({"configuration": config, "key": key, "actual": actual, "expected": expected, "passed": passed})
 }
 
-fn parse_script_phases(text: &str) -> Vec<Value> {
+fn parse_script_phases(text: &str) -> Result<Vec<Value>, String> {
     // The regex crate has no look-ahead, so split the project text at each
     // object-entry start and match one entry per chunk; the body then runs to
     // the end of its own entry instead of to a look-ahead boundary.
@@ -690,7 +689,7 @@ fn parse_script_phases(text: &str) -> Vec<Value> {
         .collect();
     let value_re = |key: &str| {
         Regex::new(&format!(r"(?s){}\s*=\s*\((?P<body>.*?)\);", key))
-            .expect("valid script list regex")
+            .map_err(|error| format!("script list regex for {key} is invalid: {error}"))
     };
     let always_re = legion_pattern::regex(r"alwaysOutOfDate\s*=\s*1\s*;");
     let mut phases = Vec::new();
@@ -701,14 +700,14 @@ fn parse_script_phases(text: &str) -> Vec<Value> {
             .unwrap_or("Run Script")
             .to_string();
         let body = caps.name("body").map(|m| m.as_str()).unwrap_or_default();
-        let inputs = script_list_count(body, &value_re("inputPaths"))
-            + script_list_count(body, &value_re("inputFileListPaths"));
-        let outputs = script_list_count(body, &value_re("outputPaths"))
-            + script_list_count(body, &value_re("outputFileListPaths"));
+        let inputs = script_list_count(body, &value_re("inputPaths")?)
+            + script_list_count(body, &value_re("inputFileListPaths")?);
+        let outputs = script_list_count(body, &value_re("outputPaths")?)
+            + script_list_count(body, &value_re("outputFileListPaths")?);
         let always = always_re.is_match(body);
         phases.push(json!({"name": name, "input_count": inputs, "output_count": outputs, "always_out_of_date": always, "has_shell_script": body.contains("shellScript") }));
     }
-    phases
+    Ok(phases)
 }
 
 fn script_list_count(body: &str, regex: &Regex) -> u64 {
@@ -1044,10 +1043,9 @@ fn render_benchmark_section(value: &Value) -> Result<String, String> {
         let Some(raw) = sections.get(metric) else {
             continue;
         };
-        let stats = if raw.is_array() {
-            stats_value(raw.as_array().unwrap())
-        } else {
-            raw.clone()
+        let stats = match raw.as_array() {
+            Some(runs) => stats_value(runs),
+            None => raw.clone(),
         };
         lines.push(format!(
             "| {} | {:.3}s | {:.3}s | {:.3}s | {} |",

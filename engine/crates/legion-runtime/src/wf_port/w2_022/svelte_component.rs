@@ -230,28 +230,16 @@ pub fn parse_svelte_component_file(content: &str) -> ParsedSvelteFile {
 
 fn script_block_regex() -> regex::Regex {
     // JS: /^([\s\S]*?)<script\b[^>]*>[\s\S]*?<\/script>/i (non-greedy, from start)
-    regex::RegexBuilder::new(r"(?s)^.*?<script\b[^>]*>.*?</script>")
-        .case_insensitive(true)
-        .build()
-        .expect("valid regex")
+    legion_pattern::regex(r"(?is)^.*?<script\b[^>]*>.*?</script>")
 }
 
 fn style_block_regex() -> regex::Regex {
-    regex::RegexBuilder::new(r"(?s)<style\b[^>]*>.*?</style\s*>")
-        .case_insensitive(true)
-        .build()
-        .expect("valid regex")
+    legion_pattern::regex(r"(?is)<style\b[^>]*>.*?</style\s*>")
 }
 
 fn strip_style_tags(style_block: &str) -> String {
-    let open_re = regex::RegexBuilder::new(r"^<style\b[^>]*>")
-        .case_insensitive(true)
-        .build()
-        .unwrap();
-    let close_re = regex::RegexBuilder::new(r"</style\s*>$")
-        .case_insensitive(true)
-        .build()
-        .unwrap();
+    let open_re = legion_pattern::regex(r"(?i)^<style\b[^>]*>");
+    let close_re = legion_pattern::regex(r"(?i)</style\s*>$");
     let s = open_re.replace(style_block, "");
     close_re.replace(&s, "").into_owned()
 }
@@ -361,10 +349,12 @@ pub fn parse_attr_segments(attrs: &str) -> Vec<AttrSegment> {
         "#,
     );
     let mut out: Vec<AttrSegment> = Vec::new();
-    for m in re.find_iter(attrs) {
+    for caps in re.captures_iter(attrs) {
+        let (Some(m), Some(name_group)) = (caps.get(0), caps.get(1)) else {
+            continue;
+        };
         let raw = m.as_str().to_string();
-        let name_caps = re.captures(m.as_str()).unwrap();
-        let name = name_caps.get(1).unwrap().as_str().to_string();
+        let name = name_group.as_str().to_string();
         let seg = AttrSegment {
             name: name.clone(),
             raw,
@@ -483,15 +473,9 @@ pub fn merge_original_top_level_attrs(markup: &str, original_markup: &str) -> St
 
 /// Port of `svelteMarkupHasVisibleContent`.
 pub fn svelte_markup_has_visible_content(markup: &str) -> bool {
-    let script_re = regex::RegexBuilder::new(r"(?is)<script[\s\S]*?</script>")
-        .build()
-        .unwrap();
-    let style_re = regex::RegexBuilder::new(r"(?is)<style[\s\S]*?</style>")
-        .build()
-        .unwrap();
-    let comment_re = regex::RegexBuilder::new(r"(?s)<!--[\s\S]*?-->")
-        .build()
-        .unwrap();
+    let script_re = legion_pattern::regex(r"(?is)<script[\s\S]*?</script>");
+    let style_re = legion_pattern::regex(r"(?is)<style[\s\S]*?</style>");
+    let comment_re = legion_pattern::regex(r"(?s)<!--[\s\S]*?-->");
     let tag_re = legion_pattern::regex(r"<[^>]+>");
     let ws_re = legion_pattern::regex(r"\s+");
 
@@ -503,12 +487,9 @@ pub fn svelte_markup_has_visible_content(markup: &str) -> bool {
     if !text.is_empty() {
         return true;
     }
-    let media_re = regex::RegexBuilder::new(
-        r"<(img|svg|canvas|video|audio|picture|input|button|select|textarea)\b",
-    )
-    .case_insensitive(true)
-    .build()
-    .unwrap();
+    let media_re = legion_pattern::regex(
+        r"(?i)<(img|svg|canvas|video|audio|picture|input|button|select|textarea)\b",
+    );
     media_re.is_match(markup)
 }
 
@@ -611,18 +592,39 @@ fn escape_regexp(value: &str) -> String {
     out
 }
 
-fn variant_selector_regex(variant_num: i64) -> regex::Regex {
-    // JS uses a backreference (`(["'])N\1`) to require the same quote
-    // character on both sides; the `regex` crate has no backreference
-    // support, so this expands into an explicit alternation over the two
-    // quote characters, which is equivalent.
-    let n = escape_regexp(&variant_num.to_string());
-    let pat = format!(r#"\[data-impeccable-variant=(?:"{n}"|'{n}')\]"#);
-    regex::Regex::new(&pat).unwrap()
+/// The two literal spellings of the exact variant attribute selector. JS
+/// uses a backreference (`(["'])N\1`) to require the same quote character on
+/// both sides; the two literals below are the equivalent.
+fn variant_selector_literals(variant_num: i64) -> (String, String) {
+    (
+        format!(r#"[data-impeccable-variant="{variant_num}"]"#),
+        format!("[data-impeccable-variant='{variant_num}']"),
+    )
 }
 
 fn selector_has_variant(selector: &str, variant_num: i64) -> bool {
-    variant_selector_regex(variant_num).is_match(selector)
+    let (dq, sq) = variant_selector_literals(variant_num);
+    selector.contains(&dq) || selector.contains(&sq)
+}
+
+/// Removes every exact variant attribute selector in one left-to-right
+/// pass, so text joined by a removal is never re-scanned.
+fn strip_exact_variant_selector(selector: &str, variant_num: i64) -> String {
+    let (dq, sq) = variant_selector_literals(variant_num);
+    let mut out = String::with_capacity(selector.len());
+    let mut rest = selector;
+    loop {
+        let next = [(rest.find(&dq), dq.len()), (rest.find(&sq), sq.len())]
+            .into_iter()
+            .filter_map(|(at, len)| at.map(|at| (at, len)))
+            .min_by_key(|(at, _)| *at);
+        let Some((at, len)) = next else {
+            out.push_str(rest);
+            return out;
+        };
+        out.push_str(&rest[..at]);
+        rest = &rest[at + len..];
+    }
 }
 
 /// Port of `splitSelectorList`.
@@ -687,10 +689,12 @@ fn rewrite_param_selectors(
         let mut out = String::new();
         let mut last = 0usize;
         for caps in re.captures_iter(selector) {
-            let m = caps.get(0).unwrap();
+            let (Some(m), Some(key)) = (caps.get(0), caps.get(1)) else {
+                continue;
+            };
             out.push_str(&selector[last..m.start()]);
             last = m.end();
-            let key = caps.get(1).unwrap().as_str();
+            let key = key.as_str();
             let expected = caps.get(2).or_else(|| caps.get(3)).map(|c| c.as_str());
             match param_values.and_then(|pv| pv.get(key)) {
                 None => {
@@ -767,9 +771,7 @@ fn rewrite_accepted_svelte_selector_part(
         return String::new();
     }
     if has_variant {
-        out = variant_selector_regex(variant_num)
-            .replace_all(&out, "")
-            .into_owned();
+        out = strip_exact_variant_selector(&out, variant_num);
         let attr_re = legion_pattern::regex(r#"\[data-impeccable-variant=(?:"[^"]*"|'[^']*')\]"#);
         out = attr_re.replace_all(&out, "").into_owned();
     }
@@ -847,10 +849,7 @@ fn append_sanitized_css_rule(
         return;
     }
 
-    let scope_re = regex::RegexBuilder::new(r"^@scope\b")
-        .case_insensitive(true)
-        .build()
-        .unwrap();
+    let scope_re = legion_pattern::regex(r"(?i)^@scope\b");
     if scope_re.is_match(prelude) {
         let variant_attr_re = legion_pattern::regex(r"data-impeccable-variant");
         if variant_attr_re.is_match(prelude) && !selector_has_variant(prelude, variant_num) {
@@ -911,12 +910,12 @@ pub fn sanitize_accepted_svelte_css(
 pub fn bake_param_values_in_css(
     css_lines: &[String],
     param_values: Option<&std::collections::HashMap<String, ParamValue>>,
-) -> Vec<String> {
+) -> Result<Vec<String>, regex::Error> {
     let Some(param_values) = param_values else {
-        return css_lines.to_vec();
+        return Ok(css_lines.to_vec());
     };
     if param_values.is_empty() {
-        return css_lines.to_vec();
+        return Ok(css_lines.to_vec());
     }
     css_lines
         .iter()
@@ -925,12 +924,12 @@ pub fn bake_param_values_in_css(
             for (key, value) in param_values {
                 let var_name = format!("--p-{}", key);
                 let pat = format!(r"var\({}(?:,\s*[^)]+)?\)", escape_regexp(&var_name));
-                let re = regex::Regex::new(&pat).unwrap();
+                let re = regex::Regex::new(&pat)?;
                 out = re
                     .replace_all(&out, value.as_display().as_str())
                     .into_owned();
             }
-            out
+            Ok(out)
         })
         .collect()
 }
@@ -1138,7 +1137,7 @@ pub fn scaffold_svelte_component_session(
     let manifest_path = dir.join("manifest.json");
     std::fs::write(
         &manifest_path,
-        format!("{}\n", serde_json::to_string_pretty(&manifest).unwrap()),
+        format!("{}\n", serde_json::to_string_pretty(&manifest)?),
     )?;
 
     for n in 1..=input.count {
@@ -1232,7 +1231,7 @@ pub fn scaffold_svelte_component_insert_session(
     let manifest_path = dir.join("manifest.json");
     std::fs::write(
         &manifest_path,
-        format!("{}\n", serde_json::to_string_pretty(&manifest).unwrap()),
+        format!("{}\n", serde_json::to_string_pretty(&manifest)?),
     )?;
 
     for n in 1..=input.count {
@@ -1499,7 +1498,14 @@ pub fn inline_svelte_component_accept(
 
     let sanitized_css =
         sanitize_accepted_svelte_css(&parsed.css_lines, variant_num, param_values, &root_tag);
-    let baked_css = bake_param_values_in_css(&sanitized_css, param_values);
+    let baked_css = match bake_param_values_in_css(&sanitized_css, param_values) {
+        Ok(baked) => baked,
+        Err(e) => {
+            base.handled = false;
+            base.error = Some(format!("Failed to bake parameter values into CSS: {e}"));
+            return base;
+        }
+    };
     if !baked_css.is_empty() {
         new_lines = append_css_to_svelte_style(&new_lines, &baked_css);
     }
@@ -1620,7 +1626,14 @@ fn inline_svelte_component_insert_accept(
 
     let sanitized_css =
         sanitize_accepted_svelte_css(css_lines, variant_num, param_values, &root_tag);
-    let baked_css = bake_param_values_in_css(&sanitized_css, param_values);
+    let baked_css = match bake_param_values_in_css(&sanitized_css, param_values) {
+        Ok(baked) => baked,
+        Err(e) => {
+            base.handled = false;
+            base.error = Some(format!("Failed to bake parameter values into CSS: {e}"));
+            return base;
+        }
+    };
     if !baked_css.is_empty() {
         new_lines = append_css_to_svelte_style(&new_lines, &baked_css);
     }
@@ -1737,10 +1750,7 @@ pub fn write_deferred_accept(entry: Value, cwd: &Path) -> io::Result<()> {
         map.insert("createdAt".into(), Value::String(chrono_like_now_iso8601()));
     }
     data.accepts.push(entry);
-    std::fs::write(
-        &file,
-        format!("{}\n", serde_json::to_string_pretty(&data).unwrap()),
-    )
+    std::fs::write(&file, format!("{}\n", serde_json::to_string_pretty(&data)?))
 }
 
 /// Minimal RFC3339 "now" stamp (`YYYY-MM-DDTHH:MM:SS.sssZ`) without pulling
@@ -1818,10 +1828,7 @@ pub fn apply_deferred_svelte_component_accepts(cwd: &Path) -> io::Result<ApplyDe
         if let Some(parent) = file.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(
-            &file,
-            format!("{}\n", serde_json::to_string_pretty(&doc).unwrap()),
-        )?;
+        std::fs::write(&file, format!("{}\n", serde_json::to_string_pretty(&doc)?))?;
     } else {
         match std::fs::remove_file(&file) {
             Ok(()) => {}

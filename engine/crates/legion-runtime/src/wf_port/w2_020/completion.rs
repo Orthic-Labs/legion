@@ -44,13 +44,14 @@ pub fn completion_ack_for_accept_result(
     completion_type: &str,
     accept_result: Option<&Value>,
 ) -> Value {
-    let mut ack = serde_json::json!({
-        "ok": true,
-        "type": completion_type,
-    });
+    let mut obj = serde_json::Map::new();
+    obj.insert("ok".to_string(), Value::Bool(true));
+    obj.insert(
+        "type".to_string(),
+        Value::String(completion_type.to_string()),
+    );
 
     if field_is_true(accept_result, "handled") && field_is_true(accept_result, "carbonize") {
-        let obj = ack.as_object_mut().expect("ack is always an object");
         obj.insert("final".to_string(), Value::Bool(false));
         obj.insert("requiresComplete".to_string(), Value::Bool(true));
         obj.insert(
@@ -68,7 +69,7 @@ pub fn completion_ack_for_accept_result(
         );
     }
 
-    ack
+    Value::Object(obj)
 }
 
 fn field_is_true(value: Option<&Value>, key: &str) -> bool {

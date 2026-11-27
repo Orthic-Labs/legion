@@ -1089,7 +1089,9 @@ fn dfs(graph: Graph<'_>, members: &mut Vec<usize>, edges: &mut Vec<Edge>, sink: 
         model,
         bounds,
     } = graph;
-    let last = *members.last().expect("non-empty path");
+    let Some(&last) = members.last() else {
+        return;
+    };
     if members.len() >= 2 {
         if let Some((obj, effect)) = objective_hit(registry, model, &cands[last]) {
             sink.out.push(Raw {

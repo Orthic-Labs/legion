@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::process::Command;
 
 fn fixture_git(root: &std::path::Path, args: &[&str]) {

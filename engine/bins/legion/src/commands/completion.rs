@@ -155,11 +155,13 @@ fn claim(root: &Path, _a: &[String], file: &str, b: &Value, s: &str, k: KeyRing)
             "completion artifact must contain a JSON object",
         ));
     }
-    if outcome.get("outcomeSummary").is_none() || outcome.get("artifactState").is_none() {
+    let (Some(outcome_summary), Some(artifact_state)) =
+        (outcome.get("outcomeSummary"), outcome.get("artifactState"))
+    else {
         return Err(CommandError::usage(
             "completion claim artifact requires outcomeSummary and artifactState",
         ));
-    }
+    };
     let es = events(root, s, &k)?;
     let event = es
         .iter()
@@ -175,6 +177,11 @@ fn claim(root: &Path, _a: &[String], file: &str, b: &Value, s: &str, k: KeyRing)
                 "ARC_AUTHORITY_NOT_ASSERTED: current Legion or assigned Alchemist event required",
             )
         })?;
+    let authority = event["observedAuthority"].as_str().ok_or_else(|| {
+        CommandError::incomplete(
+            "ARC_AUTHORITY_NOT_ASSERTED: current Legion or assigned Alchemist event required",
+        )
+    })?;
     let issuer = AuthorityInvocationProofIssuer::new(
         root.join(".audit/arcane/authority-invocations"),
         k.clone(),
@@ -182,14 +189,9 @@ fn claim(root: &Path, _a: &[String], file: &str, b: &Value, s: &str, k: KeyRing)
             .map_err(|e| CommandError::incomplete(e.to_string()))?,
     );
     let proof = issuer
-        .issue(
-            event,
-            b,
-            "completion-claim",
-            event["observedAuthority"].as_str().unwrap(),
-        )
+        .issue(event, b, "completion-claim", authority)
         .map_err(CommandError::incomplete)?;
-    let claim = json!({"schemaVersion":1,"kind":"arcane-terminal-operation-claim","claimId":format!("claim_{}",hash(&format!("{}:{}",b["runId"],canonical_digest(&outcome).unwrap_or_default()))),"invocationProofDigest":canonical_digest(&proof).unwrap_or_default(),"producerAuthority":event["observedAuthority"],"runId":b["runId"],"taskId":b["taskId"],"contractId":b["contractId"],"contractVersion":b["contractVersion"],"contractDigest":b["contractDigest"],"sourceRevision":seal(root,b)?["sourceRevision"],"outcomeSummaryDigest":canonical_digest(outcome.get("outcomeSummary").unwrap()).unwrap_or_default(),"artifactStateDigest":canonical_digest(outcome.get("artifactState").unwrap()).unwrap_or_default(),"turnCorrelationDigest":event["turnCorrelationDigest"],"expectedStopOrdinal":event["stopOrdinal"].as_u64().unwrap_or_default()+1});
+    let claim = json!({"schemaVersion":1,"kind":"arcane-terminal-operation-claim","claimId":format!("claim_{}",hash(&format!("{}:{}",b["runId"],canonical_digest(&outcome).unwrap_or_default()))),"invocationProofDigest":canonical_digest(&proof).unwrap_or_default(),"producerAuthority":event["observedAuthority"],"runId":b["runId"],"taskId":b["taskId"],"contractId":b["contractId"],"contractVersion":b["contractVersion"],"contractDigest":b["contractDigest"],"sourceRevision":seal(root,b)?["sourceRevision"],"outcomeSummaryDigest":canonical_digest(outcome_summary).unwrap_or_default(),"artifactStateDigest":canonical_digest(artifact_state).unwrap_or_default(),"turnCorrelationDigest":event["turnCorrelationDigest"],"expectedStopOrdinal":event["stopOrdinal"].as_u64().unwrap_or_default()+1});
     let dir = root.join(".audit/arcane/terminal-operations");
     fs::create_dir_all(&dir).map_err(super::io_error)?;
     let path = dir.join(format!(
@@ -304,15 +306,11 @@ pub fn run(args: CommonArgs) -> CommandResult {
     }
     // Node treats file and authenticated session as one required input gate.
     // Keep its compact message when either is absent.
-    let f = arg(&a, "--file");
-    let s = session(&a).ok();
-    if f.is_none() || s.is_none() {
+    let (Some(f), Some(s)) = (arg(&a, "--file"), session(&a).ok()) else {
         return Err(CommandError::usage(format!(
             "completion {sub} requires --file & known session"
         )));
-    }
-    let f = f.unwrap();
-    let s = s.unwrap();
+    };
     let root = root()?;
     let k = ring(&a)?;
     let bs = SessionBindingStore::new(root.join(".audit/arcane/session-bindings"));

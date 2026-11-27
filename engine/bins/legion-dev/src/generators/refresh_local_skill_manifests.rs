@@ -50,7 +50,7 @@ fn files(root: &Path, current: &Path, out: &mut Vec<String>) -> Result<(), Strin
         } else {
             let rel = path
                 .strip_prefix(root)
-                .unwrap()
+                .map_err(|e| format!("{}: {e}", path.display()))?
                 .to_string_lossy()
                 .replace('\\', "/");
             out.push(rel);
@@ -250,10 +250,9 @@ pub fn build_local_skill_manifest(root: &Path, bundle: &str) -> Result<BuiltMani
 
 pub fn refresh_local_skill_manifest(root: &Path, bundle: &str) -> Result<PathBuf, String> {
     let built = build_local_skill_manifest(root, bundle)?;
-    let text = format!(
-        "{}\n",
-        serde_json::to_string_pretty(&built.manifest).unwrap()
-    );
+    let rendered = serde_json::to_string_pretty(&built.manifest)
+        .map_err(|e| format!("{}: {e}", built.manifest_path.display()))?;
+    let text = format!("{rendered}\n");
     fs::write(&built.manifest_path, text).map_err(|e| e.to_string())?;
     Ok(built.manifest_path)
 }
@@ -298,10 +297,13 @@ pub fn run_with_args(root: &Path, check: bool, requested: &[String]) -> bool {
                     return false;
                 }
             };
-            let expected = format!(
-                "{}\n",
-                serde_json::to_string_pretty(&built.manifest).unwrap()
-            );
+            let expected = match serde_json::to_string_pretty(&built.manifest) {
+                Ok(rendered) => format!("{rendered}\n"),
+                Err(e) => {
+                    eprintln!("refresh-local-skill-manifests: {e}");
+                    return false;
+                }
+            };
             let actual = fs::read_to_string(&built.manifest_path).unwrap_or_default();
             if actual != expected {
                 eprintln!("skill manifest drift: skills/manifests/{bundle}.json");

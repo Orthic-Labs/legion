@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::process::Command;
 
 fn legion(arguments: &[&str]) -> std::process::Output {
