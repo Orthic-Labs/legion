@@ -1,2 +1,7 @@
-# The owner of timer waits: the workspace ban on `std::thread::sleep` does not apply here.
+# The one owner of timer waits: it keeps every clippy setting except the sleep ban,
+# because std::thread::sleep lives here and nowhere else.
 msrv = "1.89"
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-dbg-in-tests = true

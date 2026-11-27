@@ -8,7 +8,20 @@ license.workspace = true
 [dependencies]
 regex.workspace = true
 
-# This crate is the one owner of fixed regular expressions. It does not take the
-# workspace lint table: the single `expect` below is the reason the crate exists.
+# The one owner of fixed regular expressions: `expect_used` is the entry this crate owns
+# (its single expect is on a literal pattern its test compiles). Everything else applies.
+[lints.rust]
+unused_must_use = "deny"
+unsafe_code = "forbid"
+
 [lints.clippy]
 allow_attributes = "deny"
+let_underscore_must_use = "deny"
+let_underscore_future = "deny"
+unused_result_ok = "deny"
+unwrap_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"

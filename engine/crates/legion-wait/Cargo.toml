@@ -7,7 +7,20 @@ license.workspace = true
 
 [dependencies]
 
-# This crate is the one owner of timer waits. It does not take the workspace
-# lint table: `std::thread::sleep` is banned everywhere else and lives here.
+# The one owner of timer waits. Every lint applies; its own clippy.toml drops the sleep ban.
+[lints.rust]
+unused_must_use = "deny"
+unsafe_code = "forbid"
+
 [lints.clippy]
 allow_attributes = "deny"
+let_underscore_must_use = "deny"
+let_underscore_future = "deny"
+unused_result_ok = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"
