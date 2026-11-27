@@ -1699,7 +1699,7 @@ fn designer_fetch_images(args: &[String]) -> i32 {
     let write_file = |path: &std::path::Path, bytes: &[u8]| std::fs::write(path, bytes);
     let ensure_dir = |path: &std::path::Path| std::fs::create_dir_all(path);
 
-    let (got, log, summary, exit_code) = tokio::task::block_in_place(|| {
+    let fetched = tokio::task::block_in_place(|| {
         tokio::runtime::Handle::current().block_on(r00::fetch_images::run(
             &client,
             &write_file,
@@ -1707,7 +1707,13 @@ fn designer_fetch_images(args: &[String]) -> i32 {
             &parsed,
         ))
     });
-    let _ = &got;
+    let (_, log, summary, exit_code) = match fetched {
+        Ok(fetched) => fetched,
+        Err(error) => {
+            eprintln!("fetch-images failed: {error}");
+            return 1;
+        }
+    };
     for line in &log {
         println!("{line:?}");
     }

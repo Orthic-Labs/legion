@@ -1159,7 +1159,7 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
             }
         }
     };
-    if let Err(error) = fs::remove_file(capture_path) {
+    if let Err(error) = fs::remove_file(&capture_path) {
         if error.kind() != std::io::ErrorKind::NotFound {
             eprintln!("cannot remove {}: {error}", capture_path.display());
         }

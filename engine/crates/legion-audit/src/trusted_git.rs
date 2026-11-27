@@ -332,7 +332,7 @@ pub(crate) fn run_stdout(
             .send((result.is_ok() && kept.len() as u64 <= max_output, kept))
             .is_err()
         {
-            return;
+            eprintln!("git output was ready but its reader had stopped waiting");
         }
     });
     let status = match child.wait_timeout(timeout) {

@@ -89,7 +89,7 @@ fn reader<R: Read + Send + 'static>(mut input: R, cap: usize) -> mpsc::Receiver<
             }
         }
         if tx.send((kept, truncated)).is_err() {
-            return;
+            eprintln!("child output was ready but its reader had stopped waiting");
         }
     });
     rx
@@ -618,7 +618,7 @@ pub fn invoke(
                 .and_then(|_| input.flush());
             drop(input);
             if sent_tx.send(result.is_ok()).is_err() {
-                return;
+                eprintln!("child output was ready but its reader had stopped waiting");
             }
         });
         let exited = child

@@ -224,7 +224,7 @@ impl GitRunner {
                     None => Ok(Vec::new()),
                 };
                 if tx.send((stream, result)).is_err() {
-                    return;
+                    eprintln!("stream output was ready but its reader had stopped waiting");
                 }
             });
         }
