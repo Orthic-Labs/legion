@@ -29,8 +29,13 @@ impl Fixture {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-        if let Err(error) = fs::remove_dir_all(&base) {
-            eprintln!("test cleanup failed: {error}");
+        match rightkit_fs::remove_tree(&base, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained > 0 => eprintln!(
+                "test cleanup failed: {} entries retained in {:?}",
+                report.retained, base
+            ),
+            Ok(_) => {}
+            Err(error) => eprintln!("test cleanup failed: {error}"),
         }
         let fixture = Self {
             repo: base.join("repo"),
@@ -136,8 +141,14 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        if let Err(error) = fs::remove_dir_all(self.base()) {
-            eprintln!("test cleanup failed: {error}");
+        match rightkit_fs::remove_tree(&self.base(), &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained > 0 => eprintln!(
+                "test cleanup failed: {} entries retained in {:?}",
+                report.retained,
+                self.base()
+            ),
+            Ok(_) => {}
+            Err(error) => eprintln!("test cleanup failed: {error}"),
         }
     }
 }
@@ -261,9 +272,9 @@ fn tampered_truncated_or_removed_journal_fails_verification_with_a_named_reason(
     // A run that shows evidence of a journal cannot shed it: removing every
     // journal file is a failure, not the legacy `journal-absent` warning.
     for name in [EVENTS_FILE, HEAD_FILE, ANCHOR_FILE] {
-        fs::rename(
-            fixture.out.join(name),
-            fixture.out.join(format!("{name}.bak")),
+        rightkit_fs::publish_file(
+            &fixture.out.join(name),
+            &fixture.out.join(format!("{name}.bak")),
         )
         .unwrap();
     }
@@ -273,9 +284,9 @@ fn tampered_truncated_or_removed_journal_fails_verification_with_a_named_reason(
 
     // Restored, it verifies again.
     for name in [EVENTS_FILE, HEAD_FILE, ANCHOR_FILE] {
-        fs::rename(
-            fixture.out.join(format!("{name}.bak")),
-            fixture.out.join(name),
+        rightkit_fs::publish_file(
+            &fixture.out.join(format!("{name}.bak")),
+            &fixture.out.join(name),
         )
         .unwrap();
     }
@@ -303,8 +314,17 @@ fn downgraded_current_run_without_journal_or_markers_fails_verification() {
             eprintln!("test cleanup failed: {error}");
         }
     }
-    if let Err(error) = fs::remove_dir_all(fixture.out.join("provider-receipts")) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(
+        &fixture.out.join("provider-receipts"),
+        &rightkit_fs::RemoveOptions::new(),
+    ) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained,
+            fixture.out.join("provider-receipts")
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     let plan_path = fixture.out.join("plan.json");
     let mut plan: Value = serde_json::from_slice(&fs::read(&plan_path).unwrap()).unwrap();

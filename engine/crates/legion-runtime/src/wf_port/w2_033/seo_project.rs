@@ -360,7 +360,10 @@ pub fn setup_project(root: &Path, setup: ProjectSetup<'_>) -> Result<Map<String,
 }
 
 fn env_state_from_process(names: &[&str]) -> &'static str {
-    let values: Vec<Option<String>> = names.iter().map(|n| std::env::var(n).ok()).collect();
+    let values: Vec<Option<String>> = names
+        .iter()
+        .map(|n| legion_env::value(n).map(str::to_owned))
+        .collect();
     let refs: Vec<Option<&str>> = values.iter().map(|v| v.as_deref()).collect();
     env_state(&refs)
 }

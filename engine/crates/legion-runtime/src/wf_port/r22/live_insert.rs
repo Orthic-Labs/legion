@@ -324,7 +324,9 @@ pub fn run(args: &[String], cwd: &Path) -> (i32, String) {
     let splice_index = compute_insert_line(start_line, end_line, position);
     let rel_target_file = rel_forward_slash(&target_file, cwd);
 
-    let env: HashMap<String, String> = std::env::vars().collect();
+    let env: HashMap<String, String> = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
     if svelte::should_use_svelte_component_injection(&target_file_str, &env) {
         let session = match svelte::scaffold_svelte_component_insert_session(
             svelte::ScaffoldInsertSessionInput {

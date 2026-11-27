@@ -52,8 +52,13 @@ static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        if let Err(error) = fs::remove_dir_all(&self.root) {
-            eprintln!("test cleanup failed: {error}");
+        match rightkit_fs::remove_tree(&self.root, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained > 0 => eprintln!(
+                "test cleanup failed: {} entries retained in {:?}",
+                report.retained, self.root
+            ),
+            Ok(_) => {}
+            Err(error) => eprintln!("test cleanup failed: {error}"),
         }
     }
 }
@@ -642,7 +647,12 @@ fn plugin_root_accepts_the_claude_dotted_mcp_copy() {
     // writes both and the validator must accept the byte-identical copy.
     let fixture = fixture();
     let plugin_root = portable_package(&fixture);
-    fs::copy(plugin_root.join("mcp.json"), plugin_root.join(".mcp.json")).expect("copy mcp.json");
+    rightkit_fs::copy_tree(
+        &plugin_root.join("mcp.json"),
+        &plugin_root.join(".mcp.json"),
+        rightkit_fs::CopyOptions::new(false, false),
+    )
+    .expect("copy mcp.json");
 
     let (mut child, mut stdin, mut stdout) = start_stdio(&plugin_root, &fixture.config);
     let initialized = request(
@@ -668,9 +678,10 @@ fn plugin_root_accepts_the_shipped_claude_native_mcp_descriptor() {
     native["mcpServers"]["legion"]["args"] = json!(["serve", "--stdio"]);
     fs::write(plugin_root.join(".mcp.json"), native.to_string()).expect("native Claude MCP");
     // Antigravity retains the Agent Plugins contract, independently of Claude.
-    fs::copy(
-        plugin_root.join("mcp.json"),
-        plugin_root.join("mcp_config.json"),
+    rightkit_fs::copy_tree(
+        &plugin_root.join("mcp.json"),
+        &plugin_root.join("mcp_config.json"),
+        rightkit_fs::CopyOptions::new(false, false),
     )
     .expect("Antigravity MCP");
 
@@ -741,9 +752,10 @@ fn plugin_root_accepts_the_claude_projection_manifest_copy() {
     let plugin_root = portable_package(&fixture);
     let projected = plugin_root.join(".claude-plugin");
     fs::create_dir_all(&projected).expect("claude-plugin dir");
-    fs::copy(
-        plugin_root.join("plugin.json"),
-        projected.join("plugin.json"),
+    rightkit_fs::copy_tree(
+        &plugin_root.join("plugin.json"),
+        &projected.join("plugin.json"),
+        rightkit_fs::CopyOptions::new(false, false),
     )
     .expect("copy plugin.json");
 
@@ -851,7 +863,8 @@ fn copy_tree(source: &Path, destination: &Path) {
         if entry.file_type().expect("file type").is_dir() {
             copy_tree(&from, &to);
         } else {
-            fs::copy(&from, &to).expect("copy file");
+            rightkit_fs::copy_tree(&from, &to, rightkit_fs::CopyOptions::new(false, false))
+                .expect("copy file");
         }
     }
 }

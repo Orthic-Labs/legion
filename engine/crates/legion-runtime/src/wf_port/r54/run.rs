@@ -146,7 +146,7 @@ impl FsProbe for StdFsProbe {
         Path::new(path).exists()
     }
     fn env(&self, name: &str) -> Option<String> {
-        std::env::var(name).ok()
+        legion_env::value(name).map(str::to_owned)
     }
 }
 
@@ -208,9 +208,13 @@ impl ProfileDir for CacheDirProbe {
     }
     fn remove(&mut self, name: &str) {
         let path = self.cache_dir.join(name);
-        match std::fs::remove_dir_all(&path) {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        match rightkit_fs::remove_tree(&path, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained == 0 => {}
+            Ok(report) => eprintln!(
+                "[qa] could not remove {}: {} entries could not be removed",
+                path.display(),
+                report.retained
+            ),
             Err(e) => eprintln!("[qa] could not remove {}: {e}", path.display()),
         }
     }
@@ -406,9 +410,13 @@ fn run_shot_fast(
         .stderr(Stdio::null())
         .status()
         .map_err(|e| e.to_string())?;
-    match std::fs::remove_dir_all(&profile) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+    match rightkit_fs::remove_tree(&profile, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained == 0 => {}
+        Ok(report) => eprintln!(
+            "[qa] could not remove browser profile {}: {} entries could not be removed",
+            profile.display(),
+            report.retained
+        ),
         Err(e) => eprintln!(
             "[qa] could not remove browser profile {}: {e}",
             profile.display()

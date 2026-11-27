@@ -85,7 +85,7 @@ fn run_inner(root: &Path, diagnostic: bool) -> Result<bool, String> {
 
     let manifest = gate::load_manifest(&fixture_index)?;
     let source = gate::source_identity(root)?;
-    let executable = gate::developer_executable_path(std::env::var("LEGION_EXE").ok().as_deref())?;
+    let executable = gate::developer_executable_path(legion_env::value("LEGION_EXE"))?;
 
     let (provenance_executable, provenance_executable_sha256, provenance_value) = if diagnostic {
         let sha = gate::sha256_file(&executable)?;
@@ -95,12 +95,8 @@ fn run_inner(root: &Path, diagnostic: bool) -> Result<bool, String> {
             json!({ "mode": "diagnostic-developer", "executable": executable.display().to_string(), "evidenceRole": "diagnostic-developer-capture" }),
         )
     } else {
-        let evidence_path = gate::resolve_evidence_path(
-            std::env::var("LEGION_NATIVE_BUILD_EVIDENCE")
-                .ok()
-                .as_deref(),
-            root,
-        );
+        let evidence_path =
+            gate::resolve_evidence_path(legion_env::value("LEGION_NATIVE_BUILD_EVIDENCE"), root);
         let provenance = gate::validate_executable_provenance(
             &executable,
             Some(evidence_path.as_path()),

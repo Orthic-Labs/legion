@@ -474,13 +474,17 @@ fn schedule() -> CommandResult {
     Ok(json!({"__raw": text}))
 }
 
-/// Write a temp file, then rename it over `path`.
+/// Write `text` to a temp file beside `path`, then replace `path` with it.
 fn save(path: &Path, text: &str) -> Result<(), String> {
-    let temp = path.with_extension("tmp");
     fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
-    fs::write(&temp, text)
-        .and_then(|()| fs::rename(&temp, path))
-        .map_err(|e| e.to_string())
+    let options = rightkit_fs::AtomicOptions {
+        durable: false,
+        ..rightkit_fs::AtomicOptions::default()
+    };
+    rightkit_fs::atomic_write_with(path, options, |file| {
+        std::io::Write::write_all(file, text.as_bytes())
+    })
+    .map_err(|e| e.to_string())
 }
 
 fn table(r: &Value) -> String {
@@ -521,12 +525,9 @@ pub fn run(args: SweepArgs) -> CommandResult {
     if args.install_schedule {
         return schedule();
     }
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from);
+    let home = legion_env::home();
     let home = home.ok_or_else(|| CommandError::incomplete("HOME is not set"))?;
-    let state =
-        std::env::var_os("LEGION_STATE_DIR").map_or_else(|| home.join(".legion"), PathBuf::from);
+    let state = legion_env::legacy_state_dir().unwrap_or_else(|| home.join(".legion"));
     let (dir, now, mut gaps) = (state.join("sweep"), time::now(), vec![]);
     let mut gap = |what: &str, e: String| gaps.push(format!("{what}: {e}"));
     let procs = processes().unwrap_or_else(|e| {

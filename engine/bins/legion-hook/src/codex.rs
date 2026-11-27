@@ -211,8 +211,8 @@ fn normalize_apply_patch(payload: &mut Map<String, Value>, tool: String) {
 ///
 /// Nothing here denies; a frame that does not match is left unchanged.
 pub fn normalize_request(request: &mut HookRequest) {
-    let kill_switch = std::env::var("LEGION_HOOK_OFF").ok();
-    normalize_request_with(request, kill_switch.as_deref());
+    let kill_switch = legion_env::value("LEGION_HOOK_OFF");
+    normalize_request_with(request, kill_switch);
 }
 
 fn normalize_request_with(request: &mut HookRequest, kill_switch: Option<&str>) {
@@ -297,9 +297,10 @@ fn notify_computer_use(request: &HookRequest) -> Result<(), String> {
     let Some(notice) = completion_notice(request) else {
         return Ok(());
     };
-    let config_root = std::env::var_os("CODEX_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join(".codex")))
+    let config_root = legion_env::codex_home()
+        .or_else(|| {
+            legion_env::value_os("USERPROFILE").map(|home| PathBuf::from(home).join(".codex"))
+        })
         .ok_or("Codex home unavailable for completion cleanup")?;
     let Some(executable) = notifier_command(&config_root.join("computer-use-stop.json"))? else {
         return Ok(());

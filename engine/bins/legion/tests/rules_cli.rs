@@ -602,8 +602,13 @@ fn native_audit_without_signing_material_runs_source_scan_as_unsigned_incomplete
             .count(),
         1
     );
-    if let Err(error) = std::fs::remove_dir_all(&state) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&state, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, state
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     remove_fixture(&root);
 }

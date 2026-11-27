@@ -221,9 +221,13 @@ impl ReportTempDir {
 
 impl Drop for ReportTempDir {
     fn drop(&mut self) {
-        match std::fs::remove_dir_all(&self.path) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        match rightkit_fs::remove_tree(&self.path, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained == 0 => {}
+            Ok(report) => eprintln!(
+                "audit: could not remove report directory {}: {} entries retained",
+                self.path.display(),
+                report.retained
+            ),
             Err(error) => eprintln!(
                 "audit: could not remove report directory {}: {error}",
                 self.path.display()
@@ -442,9 +446,13 @@ impl Drop for AuditScratch {
             && !self.retained.load(Ordering::Acquire)
             && self.pending_attested.load(Ordering::Acquire) == 0
         {
-            match std::fs::remove_dir_all(&self.root) {
-                Ok(()) => {}
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            match rightkit_fs::remove_tree(&self.root, &rightkit_fs::RemoveOptions::new()) {
+                Ok(report) if report.retained == 0 => {}
+                Ok(report) => eprintln!(
+                    "audit: could not remove scratch directory {}: {} entries retained",
+                    self.root.display(),
+                    report.retained
+                ),
                 Err(error) => eprintln!(
                     "audit: could not remove scratch directory {}: {error}",
                     self.root.display()
@@ -1871,9 +1879,7 @@ pub(crate) fn audit_environment(
     let mut environment: BTreeMap<String, String> = names
         .iter()
         .filter_map(|name| {
-            std::env::var(name)
-                .ok()
-                .map(|value| ((*name).to_owned(), value))
+            legion_env::value(name).map(|value| ((*name).to_owned(), value.to_owned()))
         })
         .collect();
     // Temp files and tool caches belong to the run, never to the audited
@@ -3049,7 +3055,7 @@ fn native_apple(files: &[(InventoryEntry, String)], output: &mut LegacyCheckOutp
 fn decomposition_review_loc(root: &std::path::Path) -> (u64, &'static str, Vec<String>) {
     let mut ignored = Vec::new();
     let valid = |n: i64| n >= 100;
-    if let Ok(raw) = std::env::var("CORTEX_DECOMPOSITION_REVIEW_LOC") {
+    if let Some(raw) = legion_env::value("CORTEX_DECOMPOSITION_REVIEW_LOC") {
         if !raw.is_empty() {
             match raw.parse::<i64>() {
                 Ok(n) if valid(n) => return (n as u64, "blueprint-config", ignored),

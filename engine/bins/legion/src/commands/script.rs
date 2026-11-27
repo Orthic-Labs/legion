@@ -337,9 +337,7 @@ fn alchemist_viewer(args: &[String]) -> i32 {
 }
 
 fn dirs_home() -> std::path::PathBuf {
-    std::env::var_os("HOME")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(cwd)
+    legion_env::home().unwrap_or_else(cwd)
 }
 
 // ---- brand-identity ------------------------------------------------------
@@ -573,7 +571,7 @@ fn seo_site_audit(args: &[String]) -> i32 {
 }
 
 fn seo_youtube_search(args: &[String]) -> i32 {
-    let env_api_key = std::env::var("YOUTUBE_API_KEY").ok();
+    let env_api_key = legion_env::value("YOUTUBE_API_KEY").map(str::to_owned);
     let outcome = w2_034::youtube_search::run(args, env_api_key, |key| {
         Box::new(w2_034::youtube_search::ReqwestYouTubeApi::new(key))
     });
@@ -612,7 +610,7 @@ fn seo_ga4_report(args: &[String]) -> i32 {
         }
     };
     let client = w2_029::ga4_report::ReqwestGa4Http::new(bearer_token);
-    let config_property = std::env::var("GA4_PROPERTY_ID").ok();
+    let config_property = legion_env::value("GA4_PROPERTY_ID").map(str::to_owned);
     let outcome = w2_029::ga4_report::run(args, &client, civil_today(), config_property.as_deref());
     print_cli_outcome(outcome.exit_code, &outcome.stdout, &outcome.stderr)
 }
@@ -620,7 +618,7 @@ fn seo_ga4_report(args: &[String]) -> i32 {
 fn seo_indexnow(args: &[String]) -> i32 {
     let transport = w2_031::indexnow::ReqwestTransport::new();
     let files = RealFileReader;
-    let env_key = std::env::var("INDEXNOW_KEY").ok();
+    let env_key = legion_env::value("INDEXNOW_KEY").map(str::to_owned);
     let outcome = w2_031::indexnow::run(args, &transport, &files, env_key.as_deref());
     let mut write_failed = false;
     if let Some((path, contents)) = &outcome.write_file {
@@ -643,8 +641,8 @@ fn seo_indexnow(args: &[String]) -> i32 {
 /// so no request is sent with an empty token; a configured service account that fails is also
 /// `unavailable`, with the redacted reason.
 fn google_api_bearer(name: &str, service: &str) -> Result<String, i32> {
-    let oauth = match std::env::var(name) {
-        Ok(value) if !value.trim().is_empty() => Ok(value),
+    let oauth = match legion_env::value(name) {
+        Some(value) if !value.trim().is_empty() => Ok(value.to_owned()),
         _ => Err(format!("missing credential {name}")),
     };
     let cfg = w2_030::google_auth::load_config();
@@ -712,7 +710,7 @@ fn seo_bing_webmaster(args: &[String]) -> i32 {
             return 2;
         }
     };
-    let env_key = std::env::var("BING_API_KEY").ok();
+    let env_key = legion_env::value("BING_API_KEY").map(str::to_owned);
     let transport = w2_028::bing_webmaster::ReqwestTransport::default();
     let outcome = w2_028::bing_webmaster::run(&bwt_args, env_key.as_deref(), &transport);
     if let Some(printed) = &outcome.printed {
@@ -905,7 +903,9 @@ fn designer_live_target(args: &[String]) -> i32 {
 
 fn designer_live_wrap(args: &[String]) -> i32 {
     let cwd = cwd();
-    let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
     let (code, out) = w2_020::wrap_cli::wrap_cli(args, &cwd, &env);
     if !out.is_empty() {
         println!("{out}");
@@ -915,7 +915,9 @@ fn designer_live_wrap(args: &[String]) -> i32 {
 
 fn designer_live_commit_manual_edits(args: &[String]) -> i32 {
     let cwd = cwd();
-    let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
     let (code, out) = r18::commit_cli::run_cli(args, cwd, &env);
     if !out.is_empty() {
         println!("{out}");
@@ -925,7 +927,7 @@ fn designer_live_commit_manual_edits(args: &[String]) -> i32 {
 
 fn designer_hook_admin(args: &[String]) -> i32 {
     let cwd = cwd();
-    let env_kill = std::env::var("IMPECCABLE_HOOK_DISABLED").ok();
+    let env_kill = legion_env::value("IMPECCABLE_HOOK_DISABLED").map(str::to_owned);
     let mut fs = r12::RealFs;
     let outcome = r12::run_cli(&mut fs, &cwd, args, env_kill.as_deref());
     print_cli_outcome(outcome.exit_code, &outcome.stdout, &outcome.stderr)
@@ -953,7 +955,9 @@ fn read_stdin_to_string() -> String {
 /// audit log, and always exits 0 — never breaks the caller's turn. Typed
 /// detector failures are logged and reported on stderr without a clean ack.
 fn designer_hook(_args: &[String]) -> i32 {
-    let mut env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let mut env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
     env.entry("IMPECCABLE_HOOK_DEPTH".to_string())
         .or_insert_with(|| "1".to_string());
 
@@ -999,7 +1003,9 @@ fn designer_hook(_args: &[String]) -> i32 {
 /// in the proposed content; any malformed input or internal error allows
 /// the tool, matching the JS "never break a turn accidentally" contract.
 fn designer_hook_before_edit(_args: &[String]) -> i32 {
-    let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
     let stdin_json = read_stdin_to_string();
     let cwd = cwd();
     let cwd_fallback = cwd.to_string_lossy().into_owned();
@@ -1062,10 +1068,7 @@ fn handoff_validate_handoff(args: &[String]) -> i32 {
 /// Native hash-bound transcript bootstrap, continuity & receipt verification.
 fn handoff_transcript_handoff(args: &[String]) -> i32 {
     let today = today_ymd();
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|_| std::path::PathBuf::from("."));
+    let home = legion_env::home().unwrap_or_else(|| std::path::PathBuf::from("."));
     let env = l1_port::RunEnv {
         home,
         cwd: cwd(),
@@ -1155,7 +1158,7 @@ fn designer_critique_storage(args: &[String]) -> i32 {
                 }
             };
             let mut meta: w2_010::critique_storage::Frontmatter = Vec::new();
-            if let Ok(meta_arg) = std::env::var("IMPECCABLE_CRITIQUE_META") {
+            if let Some(meta_arg) = legion_env::value("IMPECCABLE_CRITIQUE_META") {
                 if let Ok(serde_json::Value::Object(map)) =
                     serde_json::from_str::<serde_json::Value>(&meta_arg)
                 {
@@ -1253,7 +1256,7 @@ fn designer_palette(args: &[String]) -> i32 {
         i += 1;
     }
     if pick_args.from.is_none() {
-        pick_args.from = std::env::var("IMPECCABLE_PALETTE_SEED").ok();
+        pick_args.from = legion_env::value("IMPECCABLE_PALETTE_SEED").map(str::to_owned);
     }
 
     struct OsRandom;
@@ -2804,7 +2807,7 @@ fn foundation_export_analytics(args: &[String]) -> i32 {
 // ---- seo/banana extension -------------------------------------------------
 
 fn banana_dir() -> std::path::PathBuf {
-    std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".banana")
+    legion_env::home().unwrap_or_default().join(".banana")
 }
 
 /// `legion script seo/banana-presets <list|show|create|delete> ...`, port of
@@ -3197,11 +3200,12 @@ fn seo_banana_generate(args: &[String]) -> i32 {
         }
     }
 
-    let google_ai_key = std::env::var("GOOGLE_AI_API_KEY").ok();
-    let google_key = std::env::var("GOOGLE_API_KEY").ok();
+    let google_ai_key = legion_env::value("GOOGLE_AI_API_KEY").map(str::to_owned);
+    let google_key = legion_env::value("GOOGLE_API_KEY").map(str::to_owned);
     let transport = generate::ReqwestImageTransport::default();
     let fs = generate::StdFs;
-    let output_dir = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
+    let output_dir = legion_env::home()
+        .unwrap_or_default()
         .join("Documents")
         .join("nanobanana_generated");
     let now = std::time::SystemTime::now()
@@ -3885,7 +3889,11 @@ fn designer_convert_formats(args: &[String]) -> i32 {
         cf::ffmpeg_paletteuse_args(&input, &parsed.gif_width, &paths.palette, &paths.out_gif),
     ];
     for pass in &passes {
-        match std::process::Command::new("ffmpeg").args(pass).status() {
+        let mut ffmpeg = rightkit_child_process::command_std("ffmpeg");
+        // The child writes to the user's terminal; keep its console on Windows (bogusyogi/rightkit#1849).
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut ffmpeg, 0);
+        match ffmpeg.args(pass).status() {
             Ok(status) if status.success() => {}
             Ok(status) => return status.code().unwrap_or(1),
             Err(_) => {

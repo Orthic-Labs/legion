@@ -147,7 +147,7 @@ fn pnpm_pack(root: &Path) -> Result<std::path::PathBuf, String> {
     // npm_execpath); Windows cannot spawn the bare `pnpm` shim. pnpm 12 ships
     // as a native executable, so `npm_execpath` is run with node only when it
     // names a JavaScript entry; a native binary is executed directly.
-    let mut command = match std::env::var_os("npm_execpath") {
+    let mut command = match legion_env::value_os("npm_execpath") {
         Some(exec) if !exec.is_empty() => {
             let script = Path::new(&exec)
                 .extension()

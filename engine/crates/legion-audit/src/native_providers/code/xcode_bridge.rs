@@ -155,7 +155,7 @@ impl OwnedXcodeBridge {
             let value = match name.as_str() {
                 "HOME" => Some(self.output_root.join("home")),
                 "TMPDIR" => Some(self.output_root.join("tmp")),
-                "PATH" | "DEVELOPER_DIR" | "LANG" => std::env::var_os(name).map(PathBuf::from),
+                "PATH" | "DEVELOPER_DIR" | "LANG" => legion_env::value_os(name).map(PathBuf::from),
                 _ => None,
             };
             if let Some(value) = value {

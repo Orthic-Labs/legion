@@ -124,26 +124,29 @@ pub fn new_plan_key() -> Result<Vec<u8>, AuditError> {
 /// Per-user host directory that holds plan keys.
 pub fn host_plan_key_dir() -> Result<std::path::PathBuf, AuditError> {
     use std::path::PathBuf;
-    let state = match std::env::var_os(rightkit_evidence_contracts::state_root::state_root_env())
-        .filter(|value| !value.is_empty())
-    {
-        Some(root) => PathBuf::from(root),
-        None => {
-            let receipts = rightkit_evidence_contracts::state_root::user_state_receipts_root(
-                cfg!(target_os = "macos"),
-                cfg!(windows),
-                std::env::var_os("HOME").map(PathBuf::from),
-                std::env::var_os("USERPROFILE").map(PathBuf::from),
-                std::env::var_os("LOCALAPPDATA").map(PathBuf::from),
-                std::env::var_os("XDG_STATE_HOME").map(PathBuf::from),
-            )
-            .ok_or_else(|| AuditError::Invalid("Legion user state root unavailable".into()))?;
-            receipts
-                .parent()
-                .ok_or_else(|| AuditError::Invalid("Legion user state root unavailable".into()))?
-                .to_path_buf()
-        }
-    };
+    let state =
+        match legion_env::value_os(rightkit_evidence_contracts::state_root::state_root_env())
+            .filter(|value| !value.is_empty())
+        {
+            Some(root) => PathBuf::from(root),
+            None => {
+                let receipts = rightkit_evidence_contracts::state_root::user_state_receipts_root(
+                    cfg!(target_os = "macos"),
+                    cfg!(windows),
+                    legion_env::value_os("HOME").map(PathBuf::from),
+                    legion_env::value_os("USERPROFILE").map(PathBuf::from),
+                    legion_env::value_os("LOCALAPPDATA").map(PathBuf::from),
+                    legion_env::value_os("XDG_STATE_HOME").map(PathBuf::from),
+                )
+                .ok_or_else(|| AuditError::Invalid("Legion user state root unavailable".into()))?;
+                receipts
+                    .parent()
+                    .ok_or_else(|| {
+                        AuditError::Invalid("Legion user state root unavailable".into())
+                    })?
+                    .to_path_buf()
+            }
+        };
     if !state.is_absolute()
         || state
             .components()
@@ -247,9 +250,9 @@ fn read_private_key(path: &std::path::Path) -> Result<Vec<u8>, String> {
 /// `<run>/epoch.key` only for runs that predate host custody. A run that
 /// declares host custody never falls back to a run-dir key.
 pub fn resolve_plan_key(run_dir: &std::path::Path, plan: &serde_json::Value) -> PlanKeyResolution {
-    if let Some(value) = std::env::var_os(PLAN_KEY_ENV).filter(|value| !value.is_empty()) {
+    if let Some(secret) = legion_env::plan_signing_key() {
         return PlanKeyResolution::Found {
-            key: value.to_string_lossy().as_bytes().to_vec(),
+            key: secret.expose().as_bytes().to_vec(),
             source: PlanKeySource::Environment,
         };
     }

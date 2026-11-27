@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
+use rightkit_fs::{migrate_dir, remove_tree, RemoveOptions};
 use serde_json::{json, Value};
 
 use super::paths::{
@@ -27,6 +28,22 @@ use crate::process_boundary::{command_diagnostic, command_evidence};
 
 fn fail(message: impl Into<String>) -> String {
     format!("windows-installed-qualification: {}", message.into())
+}
+
+/// Moves the directory `from` to the absent path `to` through the owner. A move
+/// that left the source behind (a copy across volumes that could not clear it)
+/// is an error, so no fixture proceeds with two live copies.
+fn move_dir(from: &Path, to: &Path) -> Result<(), String> {
+    let moved = migrate_dir(from, to).map_err(|e| e.to_string())?;
+    if moved.source_removed {
+        Ok(())
+    } else {
+        Err(format!(
+            "moved {} to {} but could not remove the source",
+            from.display(),
+            to.display()
+        ))
+    }
 }
 
 /// Replaces keys of `base` with `overrides`,
@@ -209,7 +226,12 @@ pub fn qualify_installed_windows(
         &workspace,
         development_install,
     );
-    let workspace_cleanup = fs::remove_dir_all(&workspace);
+    let workspace_cleanup: Result<(), String> = match remove_tree(&workspace, &RemoveOptions::new())
+    {
+        Ok(report) if report.retained == 0 => Ok(()),
+        Ok(report) => Err(format!("{} entries could not be removed", report.retained)),
+        Err(error) => Err(error.to_string()),
+    };
     match (result, workspace_cleanup) {
         (Ok(value), Ok(())) => Ok(value),
         (Ok(value), Err(cleanup)) => {
@@ -1173,7 +1195,9 @@ fn qualify_inner(
         ("stalledChild", &stalled_child_log),
     ];
 
-    let base_env: HashMap<String, String> = std::env::vars().collect();
+    let base_env: HashMap<String, String> = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
     let mut overrides = HashMap::new();
     // Inno transaction storage must be observable by no-prior-copy assertions.
     let installer_temp = workspace.join("installer-temp");
@@ -1442,12 +1466,19 @@ try {
             {
                 return Err(fail(format!("{stage} changed foreign or installed state")));
             }
-            fs::remove_dir_all(foreign_root).map_err(|e| fail(e.to_string()))?;
+            let removed = remove_tree(&foreign_root, &RemoveOptions::new())
+                .map_err(|e| fail(e.to_string()))?;
+            if removed.retained > 0 {
+                return Err(fail(format!(
+                    "cannot clear {}: {} entries could not be removed",
+                    foreign_root.display(),
+                    removed.retained
+                )));
+            }
         }
 
         let foreign_current = workspace.join("foreign-current-target");
-        fs::rename(install_root.join("current"), &foreign_current)
-            .map_err(|e| fail(e.to_string()))?;
+        move_dir(&install_root.join("current"), &foreign_current).map_err(fail)?;
         step("foreign-junction-fixture", &mut || {
             execute(
                 runner,
@@ -1491,13 +1522,12 @@ try {
             ));
         }
         fs::remove_dir(install_root.join("current")).map_err(|e| fail(e.to_string()))?;
-        fs::rename(&foreign_current, install_root.join("current"))
-            .map_err(|e| fail(e.to_string()))?;
+        move_dir(&foreign_current, &install_root.join("current")).map_err(fail)?;
         assert_fixed_payload_layout(&install_root)?;
 
         // Mirror ownership must reject before canonical current is replaced.
         let foreign_mirror = workspace.join("foreign-mirror-current");
-        fs::rename(&mirror_current, &foreign_mirror).map_err(|e| fail(e.to_string()))?;
+        move_dir(&mirror_current, &foreign_mirror).map_err(fail)?;
         step("foreign-mirror-junction-fixture", &mut || {
             execute(
                 runner,
@@ -1541,7 +1571,7 @@ try {
             ));
         }
         fs::remove_dir(&mirror_current).map_err(|e| fail(e.to_string()))?;
-        fs::rename(&foreign_mirror, &mirror_current).map_err(|e| fail(e.to_string()))?;
+        move_dir(&foreign_mirror, &mirror_current).map_err(fail)?;
 
         // Same-version reinstall replaces current completely & removes prior payloads.
         let stale_dir = install_root
@@ -1890,7 +1920,7 @@ try {
         let legacy_target = install_root.join("versions").join(version);
         fs::create_dir_all(install_root.join("versions"))
             .map_err(|e| fail(format!("could not create legacy generation fixture: {e}")))?;
-        fs::rename(install_root.join("current"), &legacy_target)
+        move_dir(&install_root.join("current"), &legacy_target)
             .map_err(|e| fail(format!("could not seed legacy generation fixture: {e}")))?;
         let legacy_marker = "legacy-current-marker.txt";
         fs::write(legacy_target.join(legacy_marker), "prior junction payload")

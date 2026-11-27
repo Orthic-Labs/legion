@@ -1122,11 +1122,20 @@ fn remove_file_if_present(path: &Path) -> Result<(), AuditError> {
 }
 
 fn remove_dir_if_present(path: &Path) -> Result<(), AuditError> {
-    match fs::remove_dir_all(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(io(error, &format!("could not remove {}", path.display()))),
+    let report =
+        rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new()).map_err(|error| {
+            io(
+                std::io::Error::from(error),
+                &format!("could not remove {}", path.display()),
+            )
+        })?;
+    if report.retained > 0 {
+        return Err(io(
+            std::io::Error::other(format!("{} entries could not be removed", report.retained)),
+            &format!("could not remove {}", path.display()),
+        ));
     }
+    Ok(())
 }
 
 pub(super) fn read_json(path: &Path) -> Result<Value, AuditError> {
@@ -1139,10 +1148,19 @@ pub(super) fn read_json(path: &Path) -> Result<Value, AuditError> {
 pub(super) fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, AuditError> {
     fs::create_dir_all(dir).map_err(|error| io(error, "could not create run directory"))?;
     let destination = dir.join(name);
-    let temporary = dir.join(format!(".{name}.tmp-{}", std::process::id()));
-    fs::write(&temporary, bytes).map_err(|error| io(error, "could not write run artifact"))?;
-    fs::rename(&temporary, &destination)
-        .map_err(|error| io(error, "could not publish run artifact"))?;
+    let options = rightkit_fs::AtomicOptions {
+        durable: false,
+        ..rightkit_fs::AtomicOptions::default()
+    };
+    rightkit_fs::atomic_write_with(&destination, options, |file| {
+        std::io::Write::write_all(file, bytes)
+    })
+    .map_err(|error| {
+        io(
+            std::io::Error::from(error),
+            "could not publish run artifact",
+        )
+    })?;
     Ok(destination)
 }
 

@@ -34,8 +34,9 @@ pub(crate) fn cache_child(parent: &StateDir, name: &str) -> rightkit_fs::Result<
 /// an existing symlink or an override containing parent traversal.
 pub fn audit_cache_root(repository: &Path) -> io::Result<PathBuf> {
     let repository = repository.canonicalize()?;
-    let override_root = std::env::var_os(rightkit_evidence_contracts::state_root::state_root_env())
-        .filter(|value| !value.is_empty());
+    let override_root =
+        legion_env::value_os(rightkit_evidence_contracts::state_root::state_root_env())
+            .filter(|value| !value.is_empty());
     if let Some(root) = &override_root {
         // The receipts owner appends a child. On Windows a verbatim prefix makes that
         // operation normalize away `..`, so reject lexical traversal before delegation.

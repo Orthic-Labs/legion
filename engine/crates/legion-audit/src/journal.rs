@@ -190,14 +190,9 @@ impl JournalAnchor {
     }
 
     pub fn write(&self, dir: &Path) -> Result<(), AuditError> {
-        let tmp = dir.join(format!("{ANCHOR_FILE}.tmp"));
         let bytes = serde_json::to_vec(self).map_err(|e| AuditError::Invalid(e.to_string()))?;
-        let mut file = File::create(&tmp).map_err(|e| io_err("anchor create", e))?;
-        file.write_all(&bytes)
-            .map_err(|e| io_err("anchor write", e))?;
-        file.sync_all().map_err(|e| io_err("anchor fsync", e))?;
-        std::fs::rename(&tmp, dir.join(ANCHOR_FILE)).map_err(|e| io_err("anchor rename", e))?;
-        sync_dir(dir)?;
+        rightkit_fs::atomic_write(&dir.join(ANCHOR_FILE), &bytes)
+            .map_err(|e| io_err("anchor write", std::io::Error::from(e)))?;
         Ok(())
     }
 
@@ -300,12 +295,20 @@ pub fn clear_finalized_run(dir: &Path) -> Result<(), AuditError> {
             _ => {}
         }
     }
-    match std::fs::remove_dir_all(dir.join(crate::resume::RECEIPT_DIR)) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-            Err(io_err("clear previous receipts", error))
-        }
-        _ => Ok(()),
+    let receipts = dir.join(crate::resume::RECEIPT_DIR);
+    let report = rightkit_fs::remove_tree(&receipts, &rightkit_fs::RemoveOptions::new())
+        .map_err(|error| io_err("clear previous receipts", std::io::Error::from(error)))?;
+    if report.retained > 0 {
+        return Err(io_err(
+            "clear previous receipts",
+            std::io::Error::other(format!(
+                "{} entries under {} could not be removed",
+                report.retained,
+                receipts.display()
+            )),
+        ));
     }
+    Ok(())
 }
 
 /// Digest used as the payload of the failure event that closes a gap.
@@ -724,14 +727,9 @@ fn io_err(context: &str, error: std::io::Error) -> AuditError {
 }
 
 fn write_seal(dir: &Path, seal: &SealedHead) -> Result<(), AuditError> {
-    let tmp = dir.join(format!("{HEAD_FILE}.tmp"));
     let bytes = serde_json::to_vec(seal).map_err(|e| AuditError::Invalid(e.to_string()))?;
-    let mut file = File::create(&tmp).map_err(|e| io_err("seal create", e))?;
-    file.write_all(&bytes)
-        .map_err(|e| io_err("seal write", e))?;
-    file.sync_all().map_err(|e| io_err("seal fsync", e))?;
-    std::fs::rename(&tmp, dir.join(HEAD_FILE)).map_err(|e| io_err("seal rename", e))?;
-    sync_dir(dir)?;
+    rightkit_fs::atomic_write(&dir.join(HEAD_FILE), &bytes)
+        .map_err(|e| io_err("seal write", std::io::Error::from(e)))?;
     Ok(())
 }
 

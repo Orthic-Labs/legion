@@ -13,6 +13,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use rightkit_fs::{copy_tree, CopyOptions};
 use serde_json::{json, Value};
 
 use crate::prepare_unsigned_candidate::{check_unsigned_candidate, CheckArgs};
@@ -137,7 +138,15 @@ pub fn finalize_windows_direct_release(options: FinalizeOptions) -> Result<Value
         .get("archivePath")
         .and_then(|v| v.as_str())
         .ok_or("finalization provenance has no archive path")?;
-    fs::copy(signed_archive_path, &archive_path).map_err(|e| e.to_string())?;
+    // The signer may have written the archive in place; copying a file onto itself is refused.
+    if Path::new(signed_archive_path) != archive_path.as_path() {
+        copy_tree(
+            Path::new(signed_archive_path),
+            &archive_path,
+            CopyOptions::new(false, false),
+        )
+        .map_err(|e| e.to_string())?;
+    }
     if !digest_matches(
         Some(&sha256_file(Path::new(signed_archive_path))?),
         Some(&sha256_file(&archive_path)?),
@@ -225,10 +234,16 @@ pub fn finalize_windows_direct_release(options: FinalizeOptions) -> Result<Value
     let candidate_provenance_path =
         output_dir.join(format!("{evidence_stem}.candidate.intoto.jsonl"));
     if let Some(sbom) = &sbom_path_for_candidate {
-        fs::copy(sbom, &candidate_sbom_path).map_err(|e| e.to_string())?;
+        copy_tree(sbom, &candidate_sbom_path, CopyOptions::new(false, false))
+            .map_err(|e| e.to_string())?;
     }
     if let Some(provenance) = &provenance_path_for_candidate {
-        fs::copy(provenance, &candidate_provenance_path).map_err(|e| e.to_string())?;
+        copy_tree(
+            provenance,
+            &candidate_provenance_path,
+            CopyOptions::new(false, false),
+        )
+        .map_err(|e| e.to_string())?;
     }
 
     // materializeCycloneDxSbom / materializeInTotoSlsaProvenance: pure

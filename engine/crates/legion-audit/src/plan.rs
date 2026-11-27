@@ -293,12 +293,14 @@ impl AuditProvider {
 fn resolve_host_declaration(runner: &Value) -> Option<Value> {
     let declaration = runner.get("hostDeclaration")?;
     let env_name = declaration.get("env").and_then(Value::as_str)?;
-    let raw = std::env::var(env_name).unwrap_or_default();
+    let raw = legion_env::value(env_name)
+        .map(str::to_owned)
+        .unwrap_or_default();
     let declared = !raw.trim().is_empty();
     let required = declaration
         .get("requiredEnv")
         .and_then(Value::as_str)
-        .and_then(|name| std::env::var(name).ok())
+        .and_then(legion_env::value)
         .is_some_and(|value| matches!(value.trim(), "1" | "true"));
     Some(serde_json::json!({
         "env": env_name,

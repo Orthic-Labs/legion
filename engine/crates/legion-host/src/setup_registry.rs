@@ -15,7 +15,6 @@ use std::{
     fs::{self, OpenOptions},
     io::Write,
     path::{Component, Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 pub const SETUP_REGISTRY_SCHEMA_VERSION: u32 = 1;
@@ -679,7 +678,7 @@ pub fn repair_client_projection(
                 if link {
                     remove_projection_link(&target).map_err(io)?;
                 } else {
-                    fs::remove_dir_all(&target).map_err(io)?;
+                    remove_tree_complete(&target)?;
                 }
             }
             if let Some(parent) = target.parent() {
@@ -2398,10 +2397,7 @@ fn validate_development_projection(input: &ClientProjectionInput) -> Result<(), 
             "development client projection must use an isolated state root",
         ));
     }
-    let home = std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
-        .and_then(|path| fs::canonicalize(path).ok());
+    let home = legion_env::home().and_then(|path| fs::canonicalize(path).ok());
     if let Some(home) = home {
         let target =
             fs::canonicalize(&input.target_root).unwrap_or_else(|_| input.target_root.clone());
@@ -2650,9 +2646,7 @@ fn host_config_home(input: &ClientProjectionInput) -> Option<PathBuf> {
     if let Some(root) = &input.host_config_root {
         return Some(root.clone());
     }
-    std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
+    legion_env::home()
 }
 
 /// True when the client's host config is readable and definitively contains no
@@ -4675,8 +4669,7 @@ fn remove_empty_projection_root(root: &Path) -> Result<(), SetupError> {
 
 /// Resolves the native platform-local data convention with the fixed Legion suffix.
 pub fn platform_state_root() -> Result<PathBuf, SetupError> {
-    if let Some(configured) = std::env::var_os("LEGION_STATE_ROOT") {
-        let configured = PathBuf::from(configured);
+    if let Some(configured) = legion_env::state_root() {
         if !configured.is_absolute() {
             return Err(err(
                 SetupErrorCode::PlatformStateRootInvalid,
@@ -4706,14 +4699,21 @@ fn err(code: SetupErrorCode, remediation: impl Into<String>) -> SetupError {
 fn io(error: std::io::Error) -> SetupError {
     err(SetupErrorCode::StateSerializationFailed, error.to_string())
 }
+/// Remove a directory tree and fail when any entry in it survived.
+fn remove_tree_complete(path: &Path) -> Result<(), SetupError> {
+    let report = rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())
+        .map_err(|error| io(std::io::Error::from(error)))?;
+    if report.retained > 0 {
+        return Err(io(std::io::Error::other(format!(
+            "{} entries under {} could not be removed",
+            report.retained,
+            path.display()
+        ))));
+    }
+    Ok(())
+}
 fn read(path: &Path) -> Result<Vec<u8>, SetupError> {
     fs::read(path).map_err(io)
-}
-fn nonce() -> u128 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos()
 }
 fn validate_release(release: &BoundRelease) -> Result<(), SetupError> {
     if [
@@ -5010,24 +5010,18 @@ fn require_contained(root: &Path, path: &Path) -> Result<(), SetupError> {
 }
 fn atomic_write(root: &Path, path: &Path, bytes: &[u8]) -> Result<(), SetupError> {
     require_contained(root, path)?;
-    let parent = path.parent().ok_or_else(|| {
-        err(
+    if path.parent().is_none() {
+        return Err(err(
             SetupErrorCode::PathEscapeRefused,
             "state path has no parent",
-        )
-    })?;
-    fs::create_dir_all(parent).map_err(io)?;
-    let temporary = parent.join(format!(".tmp-{}", nonce()));
-    {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)
-            .map_err(io)?;
-        file.write_all(bytes).map_err(io)?;
-        file.sync_all().map_err(io)?;
+        ));
     }
-    fs::rename(temporary, path).map_err(io)
+    let options = rightkit_fs::AtomicOptions {
+        create_parents: true,
+        ..rightkit_fs::AtomicOptions::default()
+    };
+    rightkit_fs::atomic_write_with(path, options, |file| file.write_all(bytes))
+        .map_err(|error| io(std::io::Error::from(error)))
 }
 fn journal_path(root: &Path) -> PathBuf {
     root.join("journal/pending.json")
@@ -5143,7 +5137,7 @@ fn verified_purge(root: &Path) -> Result<PurgeReceipt, SetupError> {
     retained.sort();
     for path in &purged {
         if path.is_dir() {
-            fs::remove_dir_all(path).map_err(io)?;
+            remove_tree_complete(path)?;
         } else {
             fs::remove_file(path).map_err(io)?;
         }

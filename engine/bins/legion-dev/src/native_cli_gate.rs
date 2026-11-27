@@ -1401,7 +1401,12 @@ fn copy_dir_filtered(source: &Path, destination: &Path) -> Result<(), String> {
         if meta.is_dir() {
             copy_dir_filtered(&src_path, &dst_path)?;
         } else if meta.is_file() {
-            fs::copy(&src_path, &dst_path).map_err(|e| e.to_string())?;
+            rightkit_fs::copy_tree(
+                &src_path,
+                &dst_path,
+                rightkit_fs::CopyOptions::new(false, false),
+            )
+            .map_err(|e| e.to_string())?;
         }
     }
     Ok(())
@@ -1423,7 +1428,9 @@ pub fn create_sandbox(root: &Path, fixture: &Value) -> Result<Sandbox, String> {
     if fixture_cwd_rel != "." {
         copy_fixture(&root.join(fixture_cwd_rel), &cwd)?;
     }
-    let mut env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let mut env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
     if let Some(extra) = fixture.get("env").and_then(Value::as_object) {
         for (k, v) in extra {
             if let Some(s) = v.as_str() {
@@ -1506,8 +1513,14 @@ pub fn create_sandbox(root: &Path, fixture: &Value) -> Result<Sandbox, String> {
 }
 
 pub fn remove_sandbox(sandbox: &Sandbox) {
-    if let Err(error) = fs::remove_dir_all(&sandbox.base) {
-        eprintln!("cannot remove sandbox {}: {error}", sandbox.base.display());
+    match rightkit_fs::remove_tree(&sandbox.base, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained == 0 => {}
+        Ok(report) => eprintln!(
+            "cannot remove sandbox {}: {} entries retained",
+            sandbox.base.display(),
+            report.retained
+        ),
+        Err(error) => eprintln!("cannot remove sandbox {}: {error}", sandbox.base.display()),
     }
 }
 

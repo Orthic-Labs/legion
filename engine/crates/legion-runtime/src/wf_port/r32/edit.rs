@@ -354,10 +354,8 @@ pub fn edit_image(
 }
 
 pub fn default_output_dir() -> PathBuf {
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_else(|_| ".".to_string());
-    PathBuf::from(home)
+    legion_env::home()
+        .unwrap_or_else(|| PathBuf::from("."))
         .join("Documents")
         .join("nanobanana_generated")
 }
@@ -426,8 +424,8 @@ pub fn run(args: &[String]) -> i32 {
     let api_key = parsed
         .api_key
         .clone()
-        .or_else(|| std::env::var("GOOGLE_AI_API_KEY").ok())
-        .or_else(|| std::env::var("GOOGLE_API_KEY").ok());
+        .or_else(|| legion_env::value("GOOGLE_AI_API_KEY").map(str::to_owned))
+        .or_else(|| legion_env::value("GOOGLE_API_KEY").map(str::to_owned));
 
     let Some(api_key) = api_key else {
         println!("{}", EditError::NoApiKey.to_json());

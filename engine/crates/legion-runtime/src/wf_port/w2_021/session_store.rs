@@ -469,7 +469,12 @@ impl LiveSessionStore {
             if let Some(parent) = journal_path.parent() {
                 fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
-            fs::copy(&legacy_journal_path, &journal_path).map_err(|e| e.to_string())?;
+            rightkit_fs::copy_tree(
+                &legacy_journal_path,
+                &journal_path,
+                rightkit_fs::CopyOptions::new(false, false),
+            )
+            .map_err(|e| e.to_string())?;
         }
         let (prior_snapshot, seq) = self.load_cached_or_rebuild(&id)?;
         let prior_diagnostics: Vec<Value> = prior_snapshot

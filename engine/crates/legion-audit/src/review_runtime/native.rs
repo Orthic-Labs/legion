@@ -158,7 +158,7 @@ fn native_magic(head: &[u8]) -> bool {
 
 fn temp_roots() -> Vec<PathBuf> {
     let mut roots = vec![std::env::temp_dir()];
-    if let Some(tmp) = std::env::var_os("TMPDIR") {
+    if let Some(tmp) = legion_env::value_os("TMPDIR") {
         roots.push(PathBuf::from(tmp));
     }
     if cfg!(unix) {
@@ -378,7 +378,7 @@ pub fn resolve(
         } else {
             &["claude"]
         };
-        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        std::env::split_paths(legion_env::path_os().unwrap_or_default())
             .filter(|dir| dir.is_absolute())
             .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
             .find(|path| path.is_file())

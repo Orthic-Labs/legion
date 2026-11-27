@@ -2067,8 +2067,8 @@ pub(super) async fn execute(
     let scratch = executor.scratch()?;
     let (mut environment, mut allowlist) = audit_environment(&scratch);
     // The route locates the browser from this, when the operator set it.
-    if let Ok(value) = std::env::var("CHROME_PATH") {
-        environment.insert("CHROME_PATH".to_owned(), value);
+    if let Some(value) = legion_env::value("CHROME_PATH") {
+        environment.insert("CHROME_PATH".to_owned(), value.to_owned());
         allowlist.insert("CHROME_PATH".to_owned());
     }
     let sequence = AUDIT_ARTIFACT_SEQUENCE.fetch_add(1, Ordering::Relaxed);

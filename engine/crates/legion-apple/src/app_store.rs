@@ -7,7 +7,6 @@
 
 use reqwest::{Client, Method, Url};
 use serde_json::{json, Map, Value};
-use std::env;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -513,7 +512,7 @@ fn http_client() -> Result<Client, String> {
 }
 
 fn authorization_header() -> Result<Option<String>, String> {
-    if let Ok(token) = env::var("ASC_TOKEN") {
+    if let Some(token) = legion_env::value("ASC_TOKEN") {
         if token.trim().is_empty() {
             return Err("ASC_TOKEN is empty".to_string());
         }
@@ -557,14 +556,15 @@ fn authorization_header() -> Result<Option<String>, String> {
 }
 
 fn bounded_env(name: &str, max_bytes: usize) -> Result<String, String> {
-    let value = env::var(name).map_err(|_| "missing App Store Connect credentials".to_string())?;
+    let value = legion_env::value(name)
+        .ok_or_else(|| "missing App Store Connect credentials".to_string())?;
     if value.trim().is_empty() {
         return Err(format!("{name} is empty"));
     }
     if value.len() > max_bytes {
         return Err(format!("{name} exceeds credential size limit"));
     }
-    Ok(value)
+    Ok(value.to_owned())
 }
 
 async fn execute_plan(plan: &RequestPlan) -> Result<Value, String> {

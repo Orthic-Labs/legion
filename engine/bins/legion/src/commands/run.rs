@@ -24,7 +24,7 @@ fn has(a: &[String], n: &str) -> bool {
     a.iter().any(|v| v == n)
 }
 fn session(a: &[String]) -> Result<String, CommandError> {
-    arg(a,"--session").filter(|v|!v.is_empty()).or_else(||std::env::var("CODEX_THREAD_ID").ok()).or_else(||std::env::var("CLAUDE_CODE_SESSION_ID").ok()).or_else(||std::env::var("CLAUDE_SESSION_ID").ok()).or_else(||std::env::var("CODEX_SESSION_ID").ok()).filter(|v|!v.is_empty()).ok_or_else(||CommandError::usage("ARC_SESSION_UNKNOWN: no session id available (checked --session, then CODEX_THREAD_ID, CLAUDE_CODE_SESSION_ID, CLAUDE_SESSION_ID, CODEX_SESSION_ID) — never guessed"))
+    arg(a,"--session").filter(|v|!v.is_empty()).or_else(legion_env::session_id).filter(|v|!v.is_empty()).ok_or_else(||CommandError::usage("ARC_SESSION_UNKNOWN: no session id available (checked --session, then CODEX_THREAD_ID, CLAUDE_CODE_SESSION_ID, CLAUDE_SESSION_ID, CODEX_SESSION_ID) — never guessed"))
 }
 fn cwd() -> Result<PathBuf, CommandError> {
     std::env::current_dir().map_err(super::io_error)
@@ -499,7 +499,7 @@ fn decision_issues_citing(listing: &str, contract: &str) -> Vec<String> {
 /// output means no refusal, and `LEGION_HOOK_OFF` naming `decision-issues`
 /// turns it off.
 fn open_decision_issues(root: &Path, contract: &str) -> Vec<String> {
-    let off = std::env::var("LEGION_HOOK_OFF")
+    let off = legion_env::value("LEGION_HOOK_OFF")
         .map(|list| {
             list.split(',')
                 .any(|id| id.trim().eq_ignore_ascii_case("decision-issues"))

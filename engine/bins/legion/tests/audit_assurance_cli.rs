@@ -105,8 +105,13 @@ fn import_without_trusted_issuer_enrollment_stays_unmet() {
         "replayPolicy": "deny"
     });
     let dir = std::env::temp_dir().join(format!("legion-import-cli-{}", std::process::id()));
-    if let Err(error) = std::fs::remove_dir_all(&dir) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, dir
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     std::fs::create_dir_all(&dir).unwrap();
     let mut artifacts = serde_json::Map::new();
@@ -116,12 +121,18 @@ fn import_without_trusted_issuer_enrollment_stays_unmet() {
             std::fs::create_dir_all(parent).unwrap();
         }
         // Artifact paths are relative to the fixture set root (`node-ci/...`).
-        std::fs::copy(fixtures.parent().unwrap().join(name), dir.join(name)).unwrap();
+        rightkit_fs::copy_tree(
+            &fixtures.parent().unwrap().join(name),
+            &dir.join(name),
+            rightkit_fs::CopyOptions::new(false, false),
+        )
+        .unwrap();
         artifacts.insert(name.into(), json!(name));
     }
-    std::fs::copy(
-        fixtures.join("attestation.json"),
-        dir.join("attestation.json"),
+    rightkit_fs::copy_tree(
+        &fixtures.join("attestation.json"),
+        &dir.join("attestation.json"),
+        rightkit_fs::CopyOptions::new(false, false),
     )
     .unwrap();
     let manifest = json!({
@@ -161,7 +172,12 @@ fn import_without_trusted_issuer_enrollment_stays_unmet() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(!text.contains("\"verified\": true"), "{text}");
-    if let Err(error) = std::fs::remove_dir_all(&dir) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, dir
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }

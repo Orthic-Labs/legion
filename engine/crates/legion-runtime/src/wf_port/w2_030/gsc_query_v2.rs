@@ -39,14 +39,11 @@ pub fn encode_path_segment(s: &str) -> String {
 }
 
 fn oauth_token_path() -> Option<PathBuf> {
-    std::env::var("HOME")
-        .ok()
-        .map(|home| std::path::Path::new(&home).join(google_auth::TOKEN_PATH_SUFFIX))
+    legion_env::home().map(|home| home.join(google_auth::TOKEN_PATH_SUFFIX))
 }
 
 fn oauth_client_path_from_config() -> Option<String> {
-    let home = std::env::var("HOME").ok()?;
-    let config_path = std::path::Path::new(&home).join(google_auth::CONFIG_PATH_SUFFIX);
+    let config_path = legion_env::home()?.join(google_auth::CONFIG_PATH_SUFFIX);
     let text = std::fs::read_to_string(config_path).ok()?;
     let cfg: Value = serde_json::from_str(&text).ok()?;
     cfg.get("oauth_client_path")
@@ -535,7 +532,7 @@ fn run_checked(
     let cfg = google_auth::load_config();
     let prop = property
         .or(cfg.default_property)
-        .or_else(|| std::env::var("GSC_PROPERTY").ok());
+        .or_else(|| legion_env::value("GSC_PROPERTY").map(str::to_owned));
     let Some(prop) = prop else {
         writeln!(err, "--property required unless configured")?;
         return Ok(2);

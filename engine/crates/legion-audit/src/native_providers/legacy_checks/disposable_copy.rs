@@ -416,8 +416,7 @@ fn prepare_copy(
     let copy_root = scratch.root().join(format!("test-copy-{sequence}"));
     super::make_private_dir(&copy_root).map_err(|error| CopyError::Io(error.to_string()))?;
     let copy_root = fs::canonicalize(&copy_root).map_err(|error| {
-        let suffix = fs::remove_dir_all(&copy_root)
-            .err()
+        let suffix = remove_copy_dir(&copy_root)
             .map(|cleanup_error| format!("; cleanup failed: {cleanup_error}"))
             .unwrap_or_default();
         CopyError::Io(format!(
@@ -1485,7 +1484,7 @@ pub(super) async fn execute(
     };
     let (mut environment, mut allowlist) = audit_environment(scratch);
     pass_broker_socket(
-        std::env::var(BROKER_SOCKET_ENV).ok(),
+        legion_env::value(BROKER_SOCKET_ENV).map(str::to_owned),
         &mut environment,
         &mut allowlist,
     );
@@ -1982,9 +1981,13 @@ pub(super) async fn execute(
 }
 
 fn remove_copy_dir(path: &Path) -> Option<String> {
-    match fs::remove_dir_all(path) {
-        Ok(()) => None,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+    match rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained == 0 => None,
+        Ok(report) => Some(format!(
+            "{}: {} entries could not be removed",
+            path.display(),
+            report.retained
+        )),
         Err(error) => Some(format!("{}: {error}", path.display())),
     }
 }

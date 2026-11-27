@@ -139,15 +139,15 @@ fn label_value(text: &str, label: &str) -> Result<Option<String>, regex::Error> 
 /// present at the start of the path (mirrors `expanduser()`).
 fn resolve_lexical(raw: &str, base: &Path) -> PathBuf {
     let expanded: String = if raw == "~" || raw.starts_with("~/") {
-        match std::env::var("HOME") {
-            Ok(home) => {
+        match legion_env::value("HOME") {
+            Some(home) => {
                 if raw == "~" {
-                    home
+                    home.to_owned()
                 } else {
                     format!("{}/{}", home.trim_end_matches('/'), &raw[2..])
                 }
             }
-            Err(_) => raw.to_string(),
+            None => raw.to_string(),
         }
     } else {
         raw.to_string()

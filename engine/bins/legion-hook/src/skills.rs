@@ -34,13 +34,9 @@ fn catalog() -> Vec<String> {
     if let Some(assets) = crate::installed_assets_root() {
         add("legion", assets.join("skills"));
     }
-    let config = std::env::var_os("CLAUDE_CONFIG_DIR")
-        .filter(|dir| !dir.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
-            PathBuf::from(home.unwrap_or_default()).join(".claude")
-        });
+    let config = legion_env::claude_config_dir()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or_else(|| legion_env::home().unwrap_or_default().join(".claude"));
     let cache = config.join("plugins/cache");
     for market in fs::read_dir(cache).into_iter().flatten().flatten() {
         for plugin in fs::read_dir(market.path()).into_iter().flatten().flatten() {

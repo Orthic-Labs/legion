@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use regex::Regex;
+use rightkit_fs::{copy_tree, remove_tree, CopyOptions, RemoveOptions};
 use serde_json::{json, Value};
 use std::sync::LazyLock;
 
@@ -220,7 +221,7 @@ fn copy_tree_no_links(
                     }
                 }
             }
-            fs::copy(&from, &to).map_err(|e| e.to_string())?;
+            copy_tree(&from, &to, CopyOptions::new(false, false)).map_err(|e| e.to_string())?;
             files.push(output_path.replace('\\', "/"));
         } else {
             return Err(format!(
@@ -629,9 +630,15 @@ pub fn assemble_portable_core(params: AssembleParams) -> Result<Value, String> {
 
     let projections = normalize_client_projections(&params.client_projections)?;
 
-    match fs::remove_dir_all(params.output_dir) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+    match remove_tree(params.output_dir, &RemoveOptions::new()) {
+        Ok(report) if report.retained == 0 => {}
+        Ok(report) => {
+            return Err(format!(
+                "cannot clear {}: {} entries could not be removed",
+                params.output_dir.display(),
+                report.retained
+            ))
+        }
         Err(error) => {
             return Err(format!(
                 "cannot clear {}: {error}",
@@ -640,25 +647,42 @@ pub fn assemble_portable_core(params: AssembleParams) -> Result<Value, String> {
         }
     }
     fs::create_dir_all(params.output_dir.join("skills")).map_err(|e| e.to_string())?;
-    fs::copy(
+    copy_tree(
         params.plugin_manifest_path,
-        params.output_dir.join("plugin.json"),
+        &params.output_dir.join("plugin.json"),
+        CopyOptions::new(false, false),
     )
     .map_err(|e| e.to_string())?;
     let mut public_files: Vec<String> = vec!["plugin.json".to_string()];
 
     if let Some(mcp_path) = params.mcp_manifest_path {
-        fs::copy(mcp_path, params.output_dir.join("mcp.json")).map_err(|e| e.to_string())?;
+        copy_tree(
+            mcp_path,
+            &params.output_dir.join("mcp.json"),
+            CopyOptions::new(false, false),
+        )
+        .map_err(|e| e.to_string())?;
         public_files.push("mcp.json".to_string());
         let claude_plugin_dir = params.output_dir.join(".claude-plugin");
         fs::create_dir_all(&claude_plugin_dir).map_err(|e| e.to_string())?;
-        fs::copy(
+        copy_tree(
             params.plugin_manifest_path,
-            claude_plugin_dir.join("plugin.json"),
+            &claude_plugin_dir.join("plugin.json"),
+            CopyOptions::new(false, false),
         )
         .map_err(|e| e.to_string())?;
-        fs::copy(mcp_path, params.output_dir.join(".mcp.json")).map_err(|e| e.to_string())?;
-        fs::copy(mcp_path, params.output_dir.join("mcp_config.json")).map_err(|e| e.to_string())?;
+        copy_tree(
+            mcp_path,
+            &params.output_dir.join(".mcp.json"),
+            CopyOptions::new(false, false),
+        )
+        .map_err(|e| e.to_string())?;
+        copy_tree(
+            mcp_path,
+            &params.output_dir.join("mcp_config.json"),
+            CopyOptions::new(false, false),
+        )
+        .map_err(|e| e.to_string())?;
         public_files.push(".claude-plugin/plugin.json".to_string());
         public_files.push(".mcp.json".to_string());
         public_files.push("mcp_config.json".to_string());
@@ -674,7 +698,12 @@ pub fn assemble_portable_core(params: AssembleParams) -> Result<Value, String> {
         }
         let hooks_dir = params.output_dir.join("hooks");
         fs::create_dir_all(&hooks_dir).map_err(|e| e.to_string())?;
-        fs::copy(hooks_path, hooks_dir.join("hooks.json")).map_err(|e| e.to_string())?;
+        copy_tree(
+            hooks_path,
+            &hooks_dir.join("hooks.json"),
+            CopyOptions::new(false, false),
+        )
+        .map_err(|e| e.to_string())?;
         public_files.push("hooks/hooks.json".to_string());
     }
 
@@ -701,7 +730,12 @@ pub fn assemble_portable_core(params: AssembleParams) -> Result<Value, String> {
         fs::create_dir_all(&agents_dir).map_err(|e| e.to_string())?;
         for (name, source) in &normalized_agents {
             let relative = format!("agents/{name}.md");
-            fs::copy(source, params.output_dir.join(&relative)).map_err(|e| e.to_string())?;
+            copy_tree(
+                source,
+                &params.output_dir.join(&relative),
+                CopyOptions::new(false, false),
+            )
+            .map_err(|e| e.to_string())?;
             public_files.push(relative);
         }
     }

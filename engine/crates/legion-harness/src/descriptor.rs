@@ -215,7 +215,7 @@ pub fn resolve_generic_descriptor(
 
 fn generic_descriptor_candidates(root: &Path) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
-    if let Ok(from_env) = std::env::var("LEGION_HARNESS_DESCRIPTOR") {
+    if let Some(from_env) = legion_env::value("LEGION_HARNESS_DESCRIPTOR") {
         let path = PathBuf::from(from_env);
         candidates.push(if path.is_absolute() {
             path

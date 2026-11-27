@@ -27,7 +27,7 @@ pub struct ProcessEnv;
 
 impl EnvLookup for ProcessEnv {
     fn get(&self, key: &str) -> Option<String> {
-        std::env::var(key).ok()
+        legion_env::value(key).map(str::to_owned)
     }
 }
 

@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use rightkit_fs::{copy_tree, remove_tree, CopyOptions, RemoveOptions};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -134,7 +135,8 @@ fn copy_record(from_root: &Path, to_root: &Path, record: &Record) -> ReleaseResu
             target.display()
         )));
     }
-    fs::copy(&record.path, &target).map_err(|e| fail(e.to_string()))?;
+    copy_tree(&record.path, &target, CopyOptions::new(false, false))
+        .map_err(|e| fail(e.to_string()))?;
     if sha256_file(&target)? != record.sha256 {
         return Err(fail(format!(
             "copied artifact digest mismatch: {}",
@@ -365,8 +367,12 @@ fn signed_portable_evidence_root(
     ));
     fs::create_dir_all(&root).map_err(|e| fail(e.to_string()))?;
     let archive_name = archives[0].file_name();
-    fs::copy(portable_root.join(&archive_name), root.join(&archive_name))
-        .map_err(|e| fail(e.to_string()))?;
+    copy_tree(
+        &portable_root.join(&archive_name),
+        &root.join(&archive_name),
+        CopyOptions::new(false, false),
+    )
+    .map_err(|e| fail(e.to_string()))?;
     let evidence = candidate_evidence(
         candidate_root,
         platform,
@@ -374,11 +380,16 @@ fn signed_portable_evidence_root(
         version,
         source_revision,
     )?;
-    fs::copy(&evidence.sbom, root.join(file_name_string(&evidence.sbom)?))
-        .map_err(|e| fail(e.to_string()))?;
-    fs::copy(
+    copy_tree(
+        &evidence.sbom,
+        &root.join(file_name_string(&evidence.sbom)?),
+        CopyOptions::new(false, false),
+    )
+    .map_err(|e| fail(e.to_string()))?;
+    copy_tree(
         &evidence.provenance,
-        root.join(file_name_string(&evidence.provenance)?),
+        &root.join(file_name_string(&evidence.provenance)?),
+        CopyOptions::new(false, false),
     )
     .map_err(|e| fail(e.to_string()))?;
     Ok(root)
@@ -563,7 +574,12 @@ pub fn finalization_manifest(
             ))
         })
     };
-    let evidence_cleanup = fs::remove_dir_all(&evidence_root);
+    let evidence_cleanup: Result<(), String> =
+        match remove_tree(&evidence_root, &RemoveOptions::new()) {
+            Ok(report) if report.retained == 0 => Ok(()),
+            Ok(report) => Err(format!("{} entries could not be removed", report.retained)),
+            Err(error) => Err(error.to_string()),
+        };
     if let Err(cleanup) = evidence_cleanup {
         eprintln!(
             "warning: cannot remove {}: {cleanup}",
@@ -605,9 +621,15 @@ pub fn finalization_manifest(
         .iter()
         .map(|r| copy_record(&staged, &final_root, r))
         .collect::<ReleaseResult<Vec<_>>>()?;
-    match fs::remove_dir_all(&staged) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+    match remove_tree(&staged, &RemoveOptions::new()) {
+        Ok(report) if report.retained == 0 => {}
+        Ok(report) => {
+            return Err(fail(format!(
+                "cannot remove {}: {} entries could not be removed",
+                staged.display(),
+                report.retained
+            )))
+        }
         Err(e) => return Err(fail(format!("cannot remove {}: {e}", staged.display()))),
     }
 

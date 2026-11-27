@@ -66,7 +66,7 @@ pub fn invoke(arguments: &Value) -> Result<Value, String> {
                 .ok_or_else(|| "path must be a string".to_string())
         })
         .transpose()?
-        .unwrap_or_else(|| env::var("PATH").unwrap_or_default());
+        .unwrap_or_else(|| legion_env::value("PATH").unwrap_or_default().to_owned());
     let catalog = catalog_metadata()?;
     let tools = inspect_selected(&catalog, &ids, &system, &path)?;
     Ok(json!({
@@ -227,7 +227,7 @@ fn locate(command: &str, path: &str, system: &str) -> Option<String> {
             return Some(candidate.to_string_lossy().into_owned());
         }
         if system == "Windows" && Path::new(command).extension().is_none() {
-            let pathext = env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string());
+            let pathext = legion_env::value("PATHEXT").unwrap_or(".COM;.EXE;.BAT;.CMD");
             for extension in pathext.split(';').filter(|extension| !extension.is_empty()) {
                 let candidate = directory.join(format!("{command}{extension}"));
                 if is_candidate(&candidate, system, true) {

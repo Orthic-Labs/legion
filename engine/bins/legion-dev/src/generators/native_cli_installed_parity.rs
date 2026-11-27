@@ -40,16 +40,12 @@ fn run_inner(root: &Path) -> Result<bool, String> {
     let baselines = gate::read_node_baselines(&node_baselines_path)?;
     let manifest = gate::load_manifest(&fixture_index)?;
     let source = gate::source_identity(root)?;
-    let local_app_data = std::env::var("LOCALAPPDATA").ok();
+    let local_app_data = legion_env::value("LOCALAPPDATA").map(str::to_owned);
     let stable = gate::installed_executable_path(local_app_data.as_deref())?;
     let installed_plugin_root = fs::canonicalize(stable.current_root.join("plugin"))
         .unwrap_or_else(|_| stable.current_root.join("plugin"));
-    let evidence_path = gate::resolve_evidence_path(
-        std::env::var("LEGION_NATIVE_BUILD_EVIDENCE")
-            .ok()
-            .as_deref(),
-        root,
-    );
+    let evidence_path =
+        gate::resolve_evidence_path(legion_env::value("LEGION_NATIVE_BUILD_EVIDENCE"), root);
     let provenance = gate::validate_executable_provenance(
         &stable.executable,
         Some(evidence_path.as_path()),

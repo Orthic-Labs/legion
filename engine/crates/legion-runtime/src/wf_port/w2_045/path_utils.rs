@@ -36,7 +36,7 @@ fn is_windows_drive_absolute(raw: &str) -> bool {
 /// `Path.expanduser()`. Any other path is returned unchanged.
 fn expanduser(raw: &str) -> String {
     if raw == "~" || raw.starts_with("~/") {
-        if let Ok(home) = env::var("HOME") {
+        if let Some(home) = legion_env::value("HOME") {
             let home = home.trim_end_matches('/');
             return if raw == "~" {
                 home.to_string()

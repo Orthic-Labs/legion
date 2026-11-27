@@ -59,7 +59,7 @@ pub async fn run(args: ReviewArgs, cancellation: CancellationToken) -> CommandRe
                 "--provider-timeout-ms must be greater than zero",
             ));
         }
-        let authorized_provider = std::env::var(AUTHORIZED_PROVIDER_ENV).map_err(|_| {
+        let authorized_provider = legion_env::value(AUTHORIZED_PROVIDER_ENV).map(str::to_owned).ok_or_else(|| {
             super::CommandError::incomplete(format!(
                 "Guard credential scope is unavailable; inject {AUTHORIZED_PROVIDER_ENV} for this execution"
             ))

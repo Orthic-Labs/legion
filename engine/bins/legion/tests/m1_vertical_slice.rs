@@ -29,8 +29,13 @@ static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        if let Err(error) = fs::remove_dir_all(&self.root) {
-            eprintln!("test cleanup failed: {error}");
+        match rightkit_fs::remove_tree(&self.root, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained > 0 => eprintln!(
+                "test cleanup failed: {} entries retained in {:?}",
+                report.retained, self.root
+            ),
+            Ok(_) => {}
+            Err(error) => eprintln!("test cleanup failed: {error}"),
         }
     }
 }
@@ -295,10 +300,20 @@ fn installed_composition_is_resolved_from_the_executable() {
     let assets = share.join("assets");
     fs::create_dir_all(assets.join("registry")).expect("installed registry directory");
     fs::create_dir_all(assets.join("skills/demo")).expect("installed skill directory");
-    fs::copy(env!("CARGO_BIN_EXE_legion"), &executable).unwrap_or_else(|_| {
+    rightkit_fs::copy_tree(
+        std::path::Path::new(env!("CARGO_BIN_EXE_legion")),
+        &executable,
+        rightkit_fs::CopyOptions::new(false, false),
+    )
+    .unwrap_or_else(|_| {
         fs::create_dir_all(executable.parent().expect("executable parent"))
             .expect("installed bin directory");
-        fs::copy(env!("CARGO_BIN_EXE_legion"), &executable).expect("installed executable")
+        rightkit_fs::copy_tree(
+            std::path::Path::new(env!("CARGO_BIN_EXE_legion")),
+            &executable,
+            rightkit_fs::CopyOptions::new(false, false),
+        )
+        .expect("installed executable")
     });
     fs::write(
         assets.join("registry/index.json"),
@@ -459,8 +474,13 @@ fn installed_composition_is_resolved_from_the_executable() {
         .is_some_and(|gaps| !gaps.is_empty()));
     // Windows can hold the just-exited copied executable open briefly; the
     // fixture lives in the temp directory, so cleanup is best effort.
-    if let Err(error) = fs::remove_dir_all(root) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&root, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, root
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }
 

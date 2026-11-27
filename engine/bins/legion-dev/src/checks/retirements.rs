@@ -132,7 +132,7 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
 /// A check that cannot enumerate its input is a failure in CI, where the
 /// workflow must provide full history, and a labelled skip for local runs.
 fn cannot_verify(reason: &str) -> bool {
-    if std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true") {
+    if legion_env::ci().is_github_actions() {
         eprintln!(
             "check-retirements: cannot verify in CI ({reason}); CI checkout must provide full history reaching {BASELINE}"
         );

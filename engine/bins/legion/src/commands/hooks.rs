@@ -123,10 +123,7 @@ fn status_value(home: &Path, client: Option<&str>) -> Value {
 }
 
 pub(super) fn home_dir() -> PathBuf {
-    std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."))
+    legion_env::home().unwrap_or_else(|| PathBuf::from("."))
 }
 
 fn read_json(path: &Path) -> Option<Value> {
@@ -217,16 +214,13 @@ fn codex_plugin_hooks_path(plugin: &Path) -> Option<PathBuf> {
 /// One row per host that can carry Legion hooks. A host is registered when a
 /// host config file it owns references Legion's hooks.
 pub(super) fn hook_registrations(home: &Path) -> Vec<Value> {
-    let codex_home = std::env::var_os("CODEX_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".codex"));
+    let codex_home = legion_env::codex_home().unwrap_or_else(|| home.join(".codex"));
     hook_registrations_with_codex_home(home, &codex_home)
 }
 
 fn hook_registrations_with_codex_home(home: &Path, codex_home: &Path) -> Vec<Value> {
     let mut claude = Vec::new();
-    let claude_config = std::env::var_os("CLAUDE_CONFIG_DIR")
-        .map(PathBuf::from)
+    let claude_config = legion_env::claude_config_dir()
         .filter(|path| path.is_absolute())
         .unwrap_or_else(|| home.join(".claude"));
     let settings = claude_config.join("settings.json");

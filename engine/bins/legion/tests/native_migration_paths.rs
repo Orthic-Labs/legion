@@ -46,8 +46,13 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        if let Err(error) = std::fs::remove_dir_all(&self.0) {
-            eprintln!("test cleanup failed: {error}");
+        match rightkit_fs::remove_tree(&self.0, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained > 0 => eprintln!(
+                "test cleanup failed: {} entries retained in {:?}",
+                report.retained, self.0
+            ),
+            Ok(_) => {}
+            Err(error) => eprintln!("test cleanup failed: {error}"),
         }
     }
 }

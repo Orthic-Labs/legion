@@ -27,8 +27,13 @@ impl Fixture {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-        if let Err(error) = fs::remove_dir_all(&base) {
-            eprintln!("test cleanup failed: {error}");
+        match rightkit_fs::remove_tree(&base, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained > 0 => eprintln!(
+                "test cleanup failed: {} entries retained in {:?}",
+                report.retained, base
+            ),
+            Ok(_) => {}
+            Err(error) => eprintln!("test cleanup failed: {error}"),
         }
         let fixture = Self {
             repo: base.join("repo"),
@@ -113,8 +118,14 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        if let Err(error) = fs::remove_dir_all(self.base()) {
-            eprintln!("test cleanup failed: {error}");
+        match rightkit_fs::remove_tree(&self.base(), &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained > 0 => eprintln!(
+                "test cleanup failed: {} entries retained in {:?}",
+                report.retained,
+                self.base()
+            ),
+            Ok(_) => {}
+            Err(error) => eprintln!("test cleanup failed: {error}"),
         }
     }
 }
@@ -244,24 +255,29 @@ fn verify_uses_host_key_and_reports_unverifiable_when_it_is_missing_or_tampered(
 
     // Missing host key (and no env key): unverifiable-signature, not a pass.
     let hidden = keys[0].with_extension("hidden");
-    fs::rename(&keys[0], &hidden).unwrap();
+    rightkit_fs::publish_file(&keys[0], &hidden).unwrap();
     let missing = json_of("missing", &fixture.legion(&["verify", run, "--json"]));
     assert_eq!(missing["status"], "unverifiable-signature", "{missing:#}");
     assert_ne!(missing["valid"], Value::Bool(true));
     assert_ne!(missing["complete"], Value::Bool(true));
-    fs::rename(&hidden, &keys[0]).unwrap();
+    rightkit_fs::publish_file(&hidden, &keys[0]).unwrap();
 }
 
 #[test]
 #[ignore = "needs the installed native provider registry (LEGION_PROVIDER_REGISTRY was a dev switch and is gone); run by the installed-product lane"]
 fn legacy_run_dir_epoch_key_is_found_as_weak_custody() {
     use legion_audit::{PlanKeyResolution, PlanKeySource};
-    if std::env::var_os("AUDIT_PLAN_SIGNING_KEY").is_some_and(|value| !value.is_empty()) {
+    if legion_env::value_os("AUDIT_PLAN_SIGNING_KEY").is_some_and(|value| !value.is_empty()) {
         return; // an explicit environment key outranks every other source
     }
     let dir = std::env::temp_dir().join(format!("legion-legacy-key-{}", std::process::id()));
-    if let Err(error) = fs::remove_dir_all(&dir) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, dir
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     fs::create_dir_all(&dir).unwrap();
     let key = [7u8; 32];
@@ -294,7 +310,12 @@ fn legacy_run_dir_epoch_key_is_found_as_weak_custody() {
         legion_audit::resolve_plan_key(&empty, &legacy),
         PlanKeyResolution::Unverifiable { .. }
     ));
-    if let Err(error) = fs::remove_dir_all(&dir) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, dir
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }

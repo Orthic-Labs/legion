@@ -9,7 +9,6 @@
 //! source (file read, embedded asset, etc).
 
 use std::collections::HashMap;
-use std::env;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -50,7 +49,10 @@ pub fn availability(
         }
         _ => {}
     }
-    let vals: Vec<bool> = envs.iter().map(|name| env::var(name).is_ok()).collect();
+    let vals: Vec<bool> = envs
+        .iter()
+        .map(|name| legion_env::value(name).is_some())
+        .collect();
     if kind == "env_all" {
         return if !vals.is_empty() && vals.iter().all(|v| *v) {
             "available".to_string()

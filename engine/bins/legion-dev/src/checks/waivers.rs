@@ -586,13 +586,21 @@ mod tests {
     fn temp_tree(name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("legion-waivers-{}-{name}", std::process::id()));
-        if let Err(error) = fs::remove_dir_all(&dir) {
-            if error.kind() != std::io::ErrorKind::NotFound {
-                eprintln!("cannot remove {}: {error}", dir.display());
-            }
-        }
+        remove_temp_tree(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    fn remove_temp_tree(dir: &Path) {
+        match rightkit_fs::remove_tree(dir, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained == 0 => {}
+            Ok(report) => eprintln!(
+                "cannot remove {}: {} entries retained",
+                dir.display(),
+                report.retained
+            ),
+            Err(error) => eprintln!("cannot remove {}: {error}", dir.display()),
+        }
     }
 
     fn write(root: &Path, rel: &str, text: &str) {
@@ -621,9 +629,7 @@ mod tests {
         );
         write(&root, "docs/outside.rs", "#[allow(dead_code)]\n");
         let result = check_waivers(&root);
-        if let Err(error) = fs::remove_dir_all(&root) {
-            eprintln!("cannot remove {}: {error}", root.display());
-        }
+        remove_temp_tree(&root);
         let report = result.unwrap();
         assert_eq!(report.status, "pass");
         assert_eq!(report.files_scanned, 2);
@@ -644,9 +650,7 @@ mod tests {
             "fn b() {}\n#![expect(unused)]\n",
         );
         let result = check_waivers(&root);
-        if let Err(error) = fs::remove_dir_all(&root) {
-            eprintln!("cannot remove {}: {error}", root.display());
-        }
+        remove_temp_tree(&root);
         let report = result.unwrap();
         assert_eq!(report.status, "fail");
         assert_eq!(report.issues.len(), 1);

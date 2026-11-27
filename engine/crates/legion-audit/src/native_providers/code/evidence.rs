@@ -793,7 +793,7 @@ fn is_executable(path: &Path) -> bool {
 }
 
 fn find_on_path(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
+    let path = legion_env::path_os()?;
     let names: Vec<String> = if cfg!(windows) {
         vec![
             name.to_string(),

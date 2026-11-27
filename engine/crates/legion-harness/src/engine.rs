@@ -19,7 +19,7 @@ pub fn detect(descriptor: &HarnessDescriptor, root: &Path) -> bool {
     let any_env = rule
         .env
         .iter()
-        .any(|name| std::env::var(name).is_ok_and(|value| !value.is_empty()));
+        .any(|name| legion_env::non_empty(name).is_some());
     any_path || any_env
 }
 
@@ -404,8 +404,12 @@ fn install_agents(
         }
         for file in files {
             let dest = target.join(&file);
-            fs::copy(source.join(&file), &dest)
-                .map_err(|error| HarnessError::internal(error.to_string()))?;
+            rightkit_fs::copy_tree(
+                &source.join(&file),
+                &dest,
+                rightkit_fs::CopyOptions::new(false, false),
+            )
+            .map_err(|error| HarnessError::internal(error.to_string()))?;
             wrote.push(format!("{mech_path}/{file}"));
         }
     }

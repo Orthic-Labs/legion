@@ -33,13 +33,12 @@ fn bare_command(command: Option<&str>) -> Option<String> {
 }
 
 fn executable_on_path(command: &str) -> Option<String> {
-    let path_value = std::env::var("PATH").unwrap_or_default();
+    let path_value = legion_env::value("PATH").unwrap_or_default();
     let entries: Vec<&str> = path_value
         .split(if cfg!(windows) { ';' } else { ':' })
         .collect();
     let extensions: Vec<String> = if cfg!(windows) {
-        let pathext =
-            std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string());
+        let pathext = legion_env::value("PATHEXT").unwrap_or(".COM;.EXE;.BAT;.CMD");
         std::iter::once(String::new())
             .chain(
                 pathext

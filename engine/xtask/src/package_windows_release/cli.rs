@@ -67,9 +67,9 @@ fn parse_arguments(argv: &[String]) -> Result<HashMap<String, String>, String> {
 }
 
 fn repo_root() -> Result<PathBuf, String> {
-    let mut dir = match std::env::var("CARGO_MANIFEST_DIR") {
-        Ok(manifest_dir) => PathBuf::from(manifest_dir),
-        Err(_) => std::env::current_dir()
+    let mut dir = match legion_env::value("CARGO_MANIFEST_DIR") {
+        Some(manifest_dir) => PathBuf::from(manifest_dir),
+        None => std::env::current_dir()
             .map_err(|e| format!("cannot determine the current directory: {e}"))?,
     };
     dir.pop(); // engine
@@ -99,7 +99,7 @@ pub fn run(argv: &[String]) -> ExitCode {
     let architecture = options
         .get("architecture")
         .cloned()
-        .or_else(|| std::env::var("LEGION_WINDOWS_ARCH").ok())
+        .or_else(|| legion_env::value("LEGION_WINDOWS_ARCH").map(str::to_owned))
         .unwrap_or_else(|| "x86_64".to_string());
     let normalized =
         match crate::windows_release_config::normalize_windows_architecture(&architecture) {

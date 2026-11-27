@@ -104,13 +104,16 @@ fn load<T: DeserializeOwned + Default>(path: &Path) -> Result<T, String> {
     }
 }
 
-/// Write a temp file, then rename it over `path`.
+/// Write a temp file beside `path`, then replace `path` with it.
 fn save<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     let text = serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?;
-    let temp = path.with_extension("tmp");
     fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
-    let done = fs::write(&temp, text).and_then(|()| fs::rename(&temp, path));
-    done.map_err(|e| format!("{}: {e}", path.display()))
+    let options = rightkit_fs::AtomicOptions {
+        durable: false,
+        ..rightkit_fs::AtomicOptions::default()
+    };
+    rightkit_fs::atomic_write_with(path, options, |file| std::io::Write::write_all(file, &text))
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// One host's scan and warmth, and the warmth baseline file it came from.
@@ -253,14 +256,11 @@ fn groups(failures: &[Failure], hosts: &[HostRun], ledger: &Ledger, until: i64) 
 pub fn run(args: DailyArgs) -> CommandResult {
     let message = format!("--since {:?} is not 90m, 24h, 2d or 1w", args.since);
     let span = time::duration(&args.since).ok_or_else(|| CommandError::usage(message))?;
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from);
+    let home = legion_env::home();
     let home = home.ok_or_else(|| CommandError::incomplete("HOME is not set"))?;
     let until = time::now();
     let (since, today, apply) = (until - span, time::date(until), args.apply);
-    let state =
-        std::env::var_os("LEGION_STATE_DIR").map_or_else(|| home.join(".legion"), PathBuf::from);
+    let state = legion_env::legacy_state_dir().unwrap_or_else(|| home.join(".legion"));
     let (dir, out) = (state.join("daily"), Path::new(OUT).join(&today));
     let mut col = Collect {
         window: (since, until),
@@ -357,7 +357,7 @@ pub fn run(args: DailyArgs) -> CommandResult {
     };
     let results = issues::sync(&groups, &known, &mut ledger, &mut gh);
     let root =
-        std::env::var_os("LEGION_REPO_ROOT").map_or_else(|| PathBuf::from(REPO), PathBuf::from);
+        legion_env::value_os("LEGION_REPO_ROOT").map_or_else(|| PathBuf::from(REPO), PathBuf::from);
     let impact = digest::impact(&root, until, &ledger).unwrap_or_else(|e| {
         col.note(format!("impact: {e}"));
         Vec::new()

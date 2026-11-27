@@ -757,21 +757,17 @@ pub fn verify_stable_current_path(
 fn stable_data_root() -> Option<PathBuf> {
     #[cfg(windows)]
     {
-        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+        legion_env::value_os("LOCALAPPDATA").map(PathBuf::from)
     }
     #[cfg(target_os = "macos")]
     {
-        std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .map(|home| home.join("Library/Application Support"))
+        legion_env::home().map(|home| home.join("Library/Application Support"))
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
-        std::env::var_os("XDG_DATA_HOME")
+        legion_env::value_os("XDG_DATA_HOME")
             .map(PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
-            })
+            .or_else(|| legion_env::home().map(|home| home.join(".local/share")))
     }
 }
 

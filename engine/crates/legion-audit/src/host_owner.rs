@@ -168,10 +168,10 @@ pub struct HostPolicyOwner {
 /// resolution as the host receipts (`LEGION_STATE_ROOT`, else the per-user
 /// platform default). `None` when no home can be resolved.
 pub fn default_policy_path() -> Option<PathBuf> {
-    if let Some(root) = std::env::var_os("LEGION_STATE_ROOT") {
-        return Some(PathBuf::from(root).join(POLICY_FILE));
+    if let Some(root) = legion_env::state_root() {
+        return Some(root.join(POLICY_FILE));
     }
-    let home = PathBuf::from(std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?);
+    let home = legion_env::home()?;
     let root = if cfg!(target_os = "macos") {
         home.join("Library/Application Support/Orthic Labs/Legion/state")
     } else if cfg!(windows) {

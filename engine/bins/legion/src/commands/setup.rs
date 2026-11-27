@@ -1320,12 +1320,10 @@ fn resolve_launcher(client_id: &str) -> Result<PathBuf, CommandError> {
 }
 
 fn resolve_command(command: &str) -> Result<PathBuf, CommandError> {
-    let mut directories = std::env::var_os("PATH")
-        .map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
+    let mut directories = legion_env::path_os()
+        .map(|path| std::env::split_paths(path).collect::<Vec<_>>())
         .unwrap_or_default();
-    if let Some(home) =
-        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
-    {
+    if let Some(home) = legion_env::home() {
         directories.push(home.join(".local/bin"));
         if cfg!(windows) {
             directories.push(home.join("AppData/Roaming/npm"));
@@ -1374,7 +1372,9 @@ async fn run_client_command(
             .map_err(io_error)?
             .to_string_lossy()
             .into_owned(),
-        environment: std::env::vars().collect::<BTreeMap<_, _>>(),
+        environment: legion_env::all_utf8()
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect::<BTreeMap<_, _>>(),
         stdout_limit: 8 * 1024 * 1024,
         stderr_limit: 8 * 1024 * 1024,
         timeout_ms: QUALIFICATION_TIMEOUT.as_millis() as u64,
@@ -3339,26 +3339,8 @@ fn persist_marketplace_refresh(record: &MarketplaceRefreshTransaction) -> Result
     std::fs::create_dir_all(root).map_err(io_error)?;
     let marker = root.join("pending.json");
     let bytes = serde_json::to_vec_pretty(record).map_err(io_error)?;
-    let temporary = root.join(format!(".pending-{}.tmp", std::process::id()));
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(&temporary)
-        .map_err(io_error)?;
-    use std::io::Write;
-    if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
-        match std::fs::remove_file(&temporary) {
-            Ok(()) => {}
-            Err(cleanup) if cleanup.kind() == std::io::ErrorKind::NotFound => {}
-            Err(cleanup) => eprintln!(
-                "could not remove the temporary marker {}: {cleanup}",
-                temporary.display()
-            ),
-        }
-        return Err(io_error(error));
-    }
-    std::fs::rename(&temporary, marker).map_err(io_error)
+    rightkit_fs::atomic_write(&marker, &bytes)
+        .map_err(|error| io_error(std::io::Error::from(error)))
 }
 
 fn snapshot_claude_cache(
@@ -3395,13 +3377,11 @@ fn snapshot_claude_cache(
     );
     let snapshot_root = marketplace_refresh_root(request).join(transaction_id);
     if let Err(error) = copy_plugin_tree(&source, &snapshot_root.join("plugin")) {
-        match std::fs::remove_dir_all(&snapshot_root) {
-            Ok(()) => {}
-            Err(cleanup) if cleanup.kind() == std::io::ErrorKind::NotFound => {}
-            Err(cleanup) => eprintln!(
+        if let Err(cleanup) = remove_snapshot_tree(&snapshot_root) {
+            eprintln!(
                 "could not remove the rollback snapshot {}: {cleanup}",
                 snapshot_root.display()
-            ),
+            );
         }
         return Err(error);
     }
@@ -3421,13 +3401,11 @@ fn snapshot_claude_cache(
         .map_err(CommandError::incomplete)?
         != prior_plugin_sha256
     {
-        match std::fs::remove_dir_all(&snapshot_root) {
-            Ok(()) => {}
-            Err(cleanup) if cleanup.kind() == std::io::ErrorKind::NotFound => {}
-            Err(cleanup) => eprintln!(
+        if let Err(cleanup) = remove_snapshot_tree(&snapshot_root) {
+            eprintln!(
                 "could not remove the rollback snapshot {}: {cleanup}",
                 snapshot_root.display()
-            ),
+            );
         }
         return Err(CommandError::incomplete(
             "Claude plugin cache changed while its rollback snapshot was created",
@@ -3448,13 +3426,11 @@ fn snapshot_claude_cache(
         stage: "snapshot-ready".into(),
     };
     if let Err(error) = persist_marketplace_refresh(&transaction) {
-        match std::fs::remove_dir_all(&snapshot_root) {
-            Ok(()) => {}
-            Err(cleanup) if cleanup.kind() == std::io::ErrorKind::NotFound => {}
-            Err(cleanup) => eprintln!(
+        if let Err(cleanup) = remove_snapshot_tree(&snapshot_root) {
+            eprintln!(
                 "could not remove the rollback snapshot {}: {cleanup}",
                 snapshot_root.display()
-            ),
+            );
         }
         return Err(error);
     }
@@ -3483,7 +3459,8 @@ fn copy_plugin_tree(source: &Path, destination: &Path) -> Result<(), CommandErro
             copy_plugin_tree(&from, &to)?;
             std::fs::set_permissions(&to, metadata.permissions()).map_err(io_error)?;
         } else if metadata.is_file() {
-            std::fs::copy(&from, &to).map_err(io_error)?;
+            rightkit_fs::copy_tree(&from, &to, rightkit_fs::CopyOptions::new(false, false))
+                .map_err(|error| io_error(std::io::Error::from(error)))?;
         } else {
             return Err(CommandError::incomplete(
                 "Claude native cache contains a non-regular entry; rollback snapshot refused",
@@ -3511,7 +3488,20 @@ fn clear_marketplace_refresh(
     };
     // Remove marker first: interruption can leave an orphan snapshot, but can
     // never leave recovery pointing at an already-deleted snapshot.
-    std::fs::remove_dir_all(&snapshot_root).map_err(io_error)
+    remove_snapshot_tree(&snapshot_root).map_err(io_error)
+}
+
+/// Remove a rollback snapshot tree; entries the removal could not delete are an error.
+fn remove_snapshot_tree(path: &Path) -> std::io::Result<()> {
+    let report = rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())
+        .map_err(std::io::Error::from)?;
+    if report.retained > 0 {
+        return Err(std::io::Error::other(format!(
+            "{} entries could not be removed",
+            report.retained
+        )));
+    }
+    Ok(())
 }
 
 async fn inspect_host_integrations(
@@ -4414,15 +4404,13 @@ fn client_not_selected_value(
 }
 
 fn codex_home(home: &Path) -> PathBuf {
-    std::env::var_os("CODEX_HOME")
-        .map(PathBuf::from)
+    legion_env::codex_home()
         .filter(|path| path.is_absolute())
         .unwrap_or_else(|| home.join(".codex"))
 }
 
 fn claude_home(home: &Path) -> PathBuf {
-    std::env::var_os("CLAUDE_CONFIG_DIR")
-        .map(PathBuf::from)
+    legion_env::claude_config_dir()
         .filter(|path| path.is_absolute())
         .unwrap_or_else(|| home.join(".claude"))
 }
@@ -4471,7 +4459,9 @@ async fn run_marketplace_cli(
             executable: executable.to_string_lossy().into_owned(),
             args: args.clone(),
             cwd: cwd.clone(),
-            environment: std::env::vars().collect::<BTreeMap<_, _>>(),
+            environment: legion_env::all_utf8()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect::<BTreeMap<_, _>>(),
             stdout_limit: 1024 * 1024,
             stderr_limit: 1024 * 1024,
             timeout_ms: MARKETPLACE_TIMEOUT.as_millis() as u64,
@@ -5138,15 +5128,13 @@ fn devin_config_root(home: &Path) -> PathBuf {
 
 fn installed_host_home() -> Result<PathBuf, CommandError> {
     let home = if cfg!(windows) {
-        std::env::var_os("USERPROFILE")
-            .map(PathBuf::from)
-            .or_else(|| {
-                let drive = std::env::var_os("HOMEDRIVE")?;
-                let path = std::env::var_os("HOMEPATH")?;
-                Some(PathBuf::from(drive).join(path))
-            })
+        legion_env::home().or_else(|| {
+            let drive = legion_env::value_os("HOMEDRIVE")?;
+            let path = legion_env::value_os("HOMEPATH")?;
+            Some(PathBuf::from(drive).join(path))
+        })
     } else {
-        std::env::var_os("HOME").map(PathBuf::from)
+        legion_env::home()
     }
     .ok_or_else(|| CommandError::incomplete("native host home directory is unavailable"))?;
     if !home.is_absolute()
@@ -5351,9 +5339,7 @@ fn installed_release() -> Result<legion_runtime::release_binding::InstalledRelea
 }
 
 fn discovered_client_evidence(selected: Option<&str>) -> Vec<legion_host::ClientEvidence> {
-    let home = std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from);
+    let home = legion_env::home();
     let clients = [
         (
             legion_host::setup_registry::CLIENT_CLAUDE,

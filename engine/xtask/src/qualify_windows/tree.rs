@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use rightkit_fs::{migrate_dir, remove_tree, CopyOptions, RemoveOptions};
 use sha2::{Digest, Sha256};
 
 static RUN_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -96,7 +97,9 @@ pub fn extract_with_native_windows_tar(
         &["-tf".to_string(), archive_path.display().to_string()],
         &CommandOptions {
             cwd,
-            env: std::env::vars().collect(),
+            env: legion_env::all_utf8()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect(),
         },
     );
     if listing.exit_code != Some(0) {
@@ -126,7 +129,9 @@ pub fn extract_with_native_windows_tar(
         ],
         &CommandOptions {
             cwd: destination.to_path_buf(),
-            env: std::env::vars().collect(),
+            env: legion_env::all_utf8()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect(),
         },
     );
     if extraction.exit_code != Some(0) {
@@ -315,8 +320,12 @@ pub fn copy_tree(source: &Path, destination: &Path, work_root: &Path) -> Result<
         if metadata.is_dir() {
             copy_tree(&source_path, &destination_path, work_root)?;
         } else {
-            fs::copy(&source_path, &destination_path)
-                .map_err(|e| format!("cannot copy {}: {e}", source_path.display()))?;
+            rightkit_fs::copy_tree(
+                &source_path,
+                &destination_path,
+                CopyOptions::new(false, false),
+            )
+            .map_err(|e| format!("cannot copy {}: {e}", source_path.display()))?;
         }
     }
     Ok(())
@@ -341,13 +350,36 @@ pub fn remove_exact(path: &Path, work_root: &Path, label: &str) -> Result<(), St
     assert_inside(work_root, path, label, "posix")?;
     if path.exists() {
         if path.is_dir() {
-            fs::remove_dir_all(path)
+            let report = remove_tree(path, &RemoveOptions::new())
                 .map_err(|e| format!("cannot remove {}: {e}", path.display()))?;
+            if report.retained > 0 {
+                return Err(format!(
+                    "cannot remove {}: {} entries could not be removed",
+                    path.display(),
+                    report.retained
+                ));
+            }
         } else {
             fs::remove_file(path).map_err(|e| format!("cannot remove {}: {e}", path.display()))?;
         }
     }
     Ok(())
+}
+
+/// Moves the directory `from` to the absent path `to` through the owner. A move
+/// that left the source behind (a copy across volumes that could not clear it)
+/// is an error, so no caller proceeds with two live copies.
+fn move_dir(from: &Path, to: &Path) -> Result<(), String> {
+    let moved = migrate_dir(from, to).map_err(|e| e.to_string())?;
+    if moved.source_removed {
+        Ok(())
+    } else {
+        Err(format!(
+            "moved {} to {} but could not remove the source",
+            from.display(),
+            to.display()
+        ))
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -412,14 +444,14 @@ pub fn atomic_replace_product(
         copy_tree(source, &stage, work_root)?;
         if product_root.exists() {
             assert_extracted_tree(product_root, "existing product root")?;
-            fs::rename(product_root, &backup).map_err(|e| e.to_string())?;
+            move_dir(product_root, &backup)?;
             had_original = true;
             backup_moved = true;
         }
         if let Some(inject) = inject_failure {
             inject()?;
         }
-        fs::rename(&stage, product_root).map_err(|e| e.to_string())?;
+        move_dir(&stage, product_root)?;
         committed = true;
         if had_original {
             remove_exact(&backup, work_root, "product backup")?;
@@ -447,7 +479,7 @@ pub fn atomic_replace_product(
             }
             let restore = (|| -> Result<(), String> {
                 if had_original && backup.exists() && !product_root.exists() {
-                    fs::rename(&backup, product_root).map_err(|e| e.to_string())?;
+                    move_dir(&backup, product_root)?;
                 }
                 if stage.exists() {
                     remove_exact(&stage, work_root, "failed product staging")?;

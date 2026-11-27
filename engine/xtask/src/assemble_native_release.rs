@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use regex::Regex;
+use rightkit_fs::{copy_tree, remove_tree, CopyOptions, RemoveOptions};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -304,6 +305,17 @@ fn excluded_skill_artifact(path: &str) -> bool {
     lower.split('/').any(|seg| excluded_segments.contains(&seg)) || lower.ends_with(".pyc")
 }
 
+/// Removes `path` and everything below it; a path that is already gone is success.
+/// A child the owner could not remove is an error, never a silent leftover.
+fn clear_tree(path: &Path) -> Result<(), String> {
+    let report = remove_tree(path, &RemoveOptions::new()).map_err(|e| e.to_string())?;
+    if report.retained == 0 {
+        Ok(())
+    } else {
+        Err(format!("{} entries could not be removed", report.retained))
+    }
+}
+
 fn copy_skill_tree(source: &Path, destination: &Path) -> Result<(), String> {
     let mut files = Vec::new();
     files_below(source, source, &mut files)?;
@@ -316,8 +328,12 @@ fn copy_skill_tree(source: &Path, destination: &Path) -> Result<(), String> {
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        fs::copy(source.join(path.split('/').collect::<PathBuf>()), &target)
-            .map_err(|e| e.to_string())?;
+        copy_tree(
+            &source.join(path.split('/').collect::<PathBuf>()),
+            &target,
+            CopyOptions::new(false, false),
+        )
+        .map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -400,7 +416,9 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
 
     let arch_input = args.architecture.clone().unwrap_or_else(|| {
         if platform == "windows" {
-            std::env::var("LEGION_WINDOWS_ARCH").unwrap_or_else(|_| "x86_64".to_string())
+            legion_env::value("LEGION_WINDOWS_ARCH")
+                .unwrap_or("x86_64")
+                .to_owned()
         } else {
             String::new()
         }
@@ -408,7 +426,7 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
     let architecture = normalize_architecture(&arch_input, &platform)?;
 
     let explicit_windows_architecture = platform == "windows"
-        && (args.architecture.is_some() || std::env::var("LEGION_WINDOWS_ARCH").is_ok());
+        && (args.architecture.is_some() || legion_env::value("LEGION_WINDOWS_ARCH").is_some());
     if platform == "windows" && host_platform != "windows" && !explicit_windows_architecture {
         return Err(
             "cross-building Windows requires explicit --architecture x86_64 or arm64".to_string(),
@@ -462,7 +480,7 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
     let requested_cargo_target = args
         .target
         .clone()
-        .or_else(|| std::env::var("CARGO_BUILD_TARGET").ok());
+        .or_else(|| legion_env::value("CARGO_BUILD_TARGET").map(str::to_owned));
     let cargo_target = if let Some(wt) = &windows_target {
         if explicit_windows_architecture || requested_cargo_target.is_some() {
             Some(wt.target_triple.to_string())
@@ -520,7 +538,7 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
             ));
         }
         if !finalize_signed {
-            fs::remove_dir_all(&output).map_err(|e| e.to_string())?;
+            clear_tree(&output)?;
         }
     } else if finalize_signed {
         return Err(format!(
@@ -544,7 +562,12 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
         }
         if !finalize_signed {
             fs::create_dir_all(output.join("bin")).map_err(|e| e.to_string())?;
-            fs::copy(&source, output.join("bin").join(name)).map_err(|e| e.to_string())?;
+            copy_tree(
+                &source,
+                &output.join("bin").join(name),
+                CopyOptions::new(false, false),
+            )
+            .map_err(|e| e.to_string())?;
         }
     }
 
@@ -562,19 +585,22 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
             .ok_or_else(|| format!("{} has no parent directory", catalog_path.display()))?,
     )
     .map_err(|e| e.to_string())?;
-    fs::copy(
-        repository_root.join("src/registry/skills/index.json"),
+    copy_tree(
+        &repository_root.join("src/registry/skills/index.json"),
         &catalog_path,
+        CopyOptions::new(false, false),
     )
     .map_err(|e| e.to_string())?;
-    fs::copy(
-        repository_root.join("src/config/capability-aliases.json"),
+    copy_tree(
+        &repository_root.join("src/config/capability-aliases.json"),
         &alias_catalog_path,
+        CopyOptions::new(false, false),
     )
     .map_err(|e| e.to_string())?;
-    fs::copy(
-        repository_root.join("src/registry/providers.json"),
+    copy_tree(
+        &repository_root.join("src/registry/providers.json"),
         &provider_registry_path,
+        CopyOptions::new(false, false),
     )
     .map_err(|e| e.to_string())?;
     copy_skill_tree(&repository_root.join("skills"), &assets.join("skills"))?;
@@ -585,9 +611,10 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
             .ok_or_else(|| format!("{} has no parent directory", minimize_policy.display()))?,
     )
     .map_err(|e| e.to_string())?;
-    fs::copy(
-        repository_root.join("src/lib/minimize/POLICY.md"),
+    copy_tree(
+        &repository_root.join("src/lib/minimize/POLICY.md"),
         &minimize_policy,
+        CopyOptions::new(false, false),
     )
     .map_err(|e| e.to_string())?;
     fs::create_dir_all(native_rule_manifest_path.parent().ok_or_else(|| {
@@ -597,9 +624,10 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
         )
     })?)
     .map_err(|e| e.to_string())?;
-    fs::copy(
-        repository_root.join("packs/native/manifest.v1.json"),
+    copy_tree(
+        &repository_root.join("packs/native/manifest.v1.json"),
         &native_rule_manifest_path,
+        CopyOptions::new(false, false),
     )
     .map_err(|e| e.to_string())?;
 
@@ -740,16 +768,12 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
     )
     .map_err(|e| e.to_string())?;
     let portable_skill_source_root = output.join(".portable-skill-staging");
-    match fs::remove_dir_all(&portable_skill_source_root) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => {
-            return Err(format!(
-                "cannot clear {}: {error}",
-                portable_skill_source_root.display()
-            ))
-        }
-    }
+    clear_tree(&portable_skill_source_root).map_err(|error| {
+        format!(
+            "cannot clear {}: {error}",
+            portable_skill_source_root.display()
+        )
+    })?;
 
     let declared_agents: Vec<Value> = plugin_surface
         .get("surface")
@@ -868,7 +892,7 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
             expected_skill_ids.join(", "),
             packaged_skill_ids.join(", ")
         );
-        if let Err(error) = fs::remove_dir_all(&portable_skill_source_root) {
+        if let Err(error) = clear_tree(&portable_skill_source_root) {
             message.push_str(&format!(
                 "; cannot remove {}: {error}",
                 portable_skill_source_root.display()
@@ -894,7 +918,7 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
         agents: public_agents,
         client_projections,
     });
-    let staging_cleanup = fs::remove_dir_all(&portable_skill_source_root);
+    let staging_cleanup = clear_tree(&portable_skill_source_root);
     if let (Err(cleanup), Err(_)) = (&staging_cleanup, &assemble_result) {
         eprintln!(
             "cannot remove {}: {cleanup}",
@@ -935,9 +959,10 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
         )
     })?)
     .map_err(|e| e.to_string())?;
-    fs::copy(
-        repository_root.join("src/registry/host-projection.json"),
+    copy_tree(
+        &repository_root.join("src/registry/host-projection.json"),
         &installed_host_projection,
+        CopyOptions::new(false, false),
     )
     .map_err(|e| e.to_string())?;
 

@@ -10,4 +10,7 @@ allow-dbg-in-tests = true
 disallowed-methods = [
     { path = "std::thread::sleep", reason = "do not sleep to wait for state: use legion_wait::named(..).poll_until with a deadline, or .settle for an outside system that gives no signal" },
     { path = "tokio::time::sleep", reason = "wait on the signal, or use tokio::time::timeout / sleep_until with a stated deadline" },
+    { path = "std::fs::rename", reason = "use rightkit_fs: atomic_write / atomic_write_with, publish_file, migrate_dir" },
+    { path = "std::fs::copy", reason = "use rightkit_fs::copy_tree" },
+    { path = "std::fs::remove_dir_all", reason = "use rightkit_fs::remove_tree and check report.retained" },
 ]

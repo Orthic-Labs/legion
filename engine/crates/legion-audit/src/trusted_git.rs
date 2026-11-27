@@ -53,7 +53,7 @@ pub(crate) fn trusted_git_path(root: &Path) -> Option<PathBuf> {
     }
     let canonical_root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     let name = if cfg!(windows) { "git.exe" } else { "git" };
-    std::env::split_paths(&std::env::var_os("PATH")?)
+    std::env::split_paths(legion_env::path_os()?)
         .filter(|dir| dir.is_absolute())
         .filter_map(|dir| std::fs::canonicalize(dir.join(name)).ok())
         .find(|path| {
@@ -66,7 +66,11 @@ pub(crate) fn trusted_git_path(root: &Path) -> Option<PathBuf> {
 /// root or on a relative PATH entry (such as `.`) is never executed. `None`
 /// when no trusted binary exists (callers fail closed).
 pub(crate) fn trusted_tool_path(root: &Path, name: &str) -> Option<PathBuf> {
-    trusted_tool_path_in(root, name, std::env::var_os("PATH"))
+    trusted_tool_path_in(
+        root,
+        name,
+        legion_env::path_os().map(std::ffi::OsStr::to_os_string),
+    )
 }
 
 /// `trusted_tool_path` with an explicit PATH value (tests pass a hostile PATH
@@ -213,7 +217,7 @@ fn driver_overrides(git: &Path, root: &Path) -> Option<Vec<String>> {
     let mut list = rightkit_child_process::command_std(git);
     list.env_clear();
     for key in ENV_ALLOWLIST {
-        if let Some(value) = std::env::var_os(key) {
+        if let Some(value) = legion_env::value_os(key) {
             list.env(key, value);
         }
     }
@@ -287,7 +291,7 @@ pub(crate) fn std_command(root: &Path) -> Option<std::process::Command> {
     let mut command = rightkit_child_process::command_std(&git);
     command.env_clear();
     for key in ENV_ALLOWLIST {
-        if let Some(value) = std::env::var_os(key) {
+        if let Some(value) = legion_env::value_os(key) {
             command.env(key, value);
         }
     }

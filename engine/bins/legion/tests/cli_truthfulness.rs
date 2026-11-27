@@ -67,8 +67,13 @@ fn hooks_status_reads_host_configs_from_an_isolated_home() {
     assert_eq!(value["kind"], "legion-hooks-status");
     assert_eq!(value["registered"], false);
     assert_eq!(value["hosts"].as_array().unwrap().len(), 3);
-    if let Err(error) = std::fs::remove_dir_all(&home) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&home, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, home
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }
 
@@ -108,8 +113,13 @@ fn fix_defaults_to_dry_run_and_mcp_install_previews() {
     assert_eq!(mcp.status.code(), Some(0));
     assert_eq!(output_json(&mcp)["dryRun"], true);
     assert!(!home.join(".codex").exists());
-    if let Err(error) = std::fs::remove_dir_all(&home) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&home, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, home
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }
 
@@ -357,8 +367,13 @@ fn assurance_is_an_unknown_command() {
 /// into the assertions.
 fn isolated_home(label: &str) -> std::path::PathBuf {
     let home = std::env::temp_dir().join(format!("legion-truth-{label}-{}", std::process::id()));
-    if let Err(error) = std::fs::remove_dir_all(&home) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&home, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, home
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     std::fs::create_dir_all(&home).unwrap();
     home
@@ -387,8 +402,13 @@ fn skills_verify_without_installed_release_is_unavailable_not_pass() {
     assert!(value["reason"]
         .as_str()
         .is_some_and(|reason| reason.contains("installed release")));
-    if let Err(error) = std::fs::remove_dir_all(&home) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&home, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, home
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }
 
@@ -427,8 +447,13 @@ fn init_dry_run_reports_would_write_and_writes_nothing() {
         output_json(&again)["wrote"].as_array().map(Vec::len),
         Some(0)
     );
-    if let Err(error) = std::fs::remove_dir_all(&home) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&home, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, home
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }
 
@@ -449,8 +474,13 @@ fn state_verify_on_empty_snapshot_is_unproven_not_clean() {
     let value = output_json(&output);
     assert_eq!(value["verdict"], "unproven");
     assert_eq!(value["complete"], false);
-    if let Err(error) = std::fs::remove_dir_all(&home) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&home, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, home
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }
 
@@ -471,8 +501,13 @@ fn authority_proof_inspect_unknown_invocation_is_not_found() {
     let value = output_json(&output);
     assert_eq!(value["status"], "not-found");
     assert_eq!(value["invocationId"], "INV-missing");
-    if let Err(error) = std::fs::remove_dir_all(&home) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&home, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, home
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }
 
@@ -498,8 +533,13 @@ fn schedule_trigger_is_recorded_queued_and_states_no_workflow_started() {
     assert!(value["note"]
         .as_str()
         .is_some_and(|note| note.contains("no workflow was started")));
-    if let Err(error) = std::fs::remove_dir_all(&home) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&home, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, home
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }
 
@@ -509,15 +549,25 @@ fn mcp_print_config_is_not_implemented_without_a_binding() {
     let output = run_in(&home, &["mcp", "print-config", "--json"]);
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(output_json(&output)["implemented"], false);
-    if let Err(error) = std::fs::remove_dir_all(&home) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&home, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, home
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }
 
 fn decision_store(label: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("legion-decision-{label}-{}", std::process::id()));
-    if let Err(error) = std::fs::remove_dir_all(&dir) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, dir
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     std::fs::create_dir_all(&dir).unwrap();
     dir.join("decisions.sqlite")
@@ -525,8 +575,13 @@ fn decision_store(label: &str) -> std::path::PathBuf {
 
 fn remove_decision_store(store: &std::path::Path) {
     if let Some(dir) = store.parent() {
-        if let Err(error) = std::fs::remove_dir_all(dir) {
-            eprintln!("test cleanup failed: {error}");
+        match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained > 0 => eprintln!(
+                "test cleanup failed: {} entries retained in {:?}",
+                report.retained, dir
+            ),
+            Ok(_) => {}
+            Err(error) => eprintln!("test cleanup failed: {error}"),
         }
     }
 }
@@ -777,8 +832,13 @@ fn fix_apply_selecting_nothing_reports_nothing_to_apply() {
     assert_eq!(value["dryRun"], false);
     assert_eq!(value["status"], "nothing-to-apply");
     assert_eq!(value["mutationApplied"], false);
-    if let Err(error) = std::fs::remove_dir_all(&home) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&home, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, home
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }
 
@@ -804,7 +864,12 @@ fn bind_check_without_receipt_reports_unbound_not_clean() {
         .expect("codex harness");
     assert_eq!(codex["status"], "unbound");
     assert_eq!(codex["driftStatus"], "unknown");
-    if let Err(error) = std::fs::remove_dir_all(&home) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&home, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, home
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }

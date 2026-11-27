@@ -822,9 +822,14 @@ fn compile_policy(args: &RulesArgs) -> CommandResult {
         if let Some(parent) = output.parent() {
             std::fs::create_dir_all(parent).map_err(super::io_error)?;
         }
-        let temporary = PathBuf::from(format!("{}.tmp-{}", output.display(), std::process::id()));
-        std::fs::write(&temporary, bytes.as_bytes()).map_err(super::io_error)?;
-        std::fs::rename(&temporary, &output).map_err(super::io_error)?;
+        let options = rightkit_fs::AtomicOptions {
+            durable: false,
+            ..rightkit_fs::AtomicOptions::default()
+        };
+        rightkit_fs::atomic_write_with(&output, options, |file| {
+            std::io::Write::write_all(file, bytes.as_bytes())
+        })
+        .map_err(|error| super::io_error(std::io::Error::from(error)))?;
         let receipt = json!({"output": output});
         let raw = serde_json::to_string(&receipt)
             .map_err(|error| CommandError::internal(error.to_string()))?;

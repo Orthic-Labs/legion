@@ -931,7 +931,7 @@ pub fn run(args: CommonArgs) -> CommandResult {
         CommandError::usage("contract seal requires --file <executable-contract.json>")
     })?;
     let agent = option(tail, "--agent")?;
-    let session=option(tail,"--session")?.or_else(||std::env::var("CODEX_THREAD_ID").ok()).or_else(||std::env::var("CLAUDE_CODE_SESSION_ID").ok()).or_else(||std::env::var("CLAUDE_SESSION_ID").ok()).or_else(||std::env::var("CODEX_SESSION_ID").ok()).filter(|s|!s.is_empty()).ok_or_else(||CommandError::usage("ARC_SESSION_UNKNOWN: no session id available (checked --session, then CODEX_THREAD_ID, CLAUDE_CODE_SESSION_ID, CLAUDE_SESSION_ID, CODEX_SESSION_ID) — never guessed"))?;
+    let session=option(tail,"--session")?.or_else(legion_env::session_id).filter(|s|!s.is_empty()).ok_or_else(||CommandError::usage("ARC_SESSION_UNKNOWN: no session id available (checked --session, then CODEX_THREAD_ID, CLAUDE_CODE_SESSION_ID, CLAUDE_SESSION_ID, CODEX_SESSION_ID) — never guessed"))?;
     let adapter = option(tail, "--adapter")?.unwrap_or_else(|| "claude-code".into());
     let c = read_json(&file, "file")?;
     if !c.is_object() {

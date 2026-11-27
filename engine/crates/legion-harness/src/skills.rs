@@ -269,7 +269,7 @@ pub fn project_skills(
         if !package_matches(&dest, &canonical) {
             let mut message =
                 format!("copy fallback produced a non-identical package for skill {id}");
-            if let Err(error) = fs::remove_dir_all(&dest) {
+            if let Err(error) = remove_projection(&dest) {
                 message.push_str(&format!("; cleanup of {} failed: {error}", dest.display()));
             }
             return Err(HarnessError::internal(message));
@@ -366,15 +366,11 @@ pub fn unproject_skills(legion_root: &Path, target_dir: &Path) -> Result<Value, 
             }));
             continue;
         }
-        match fs::remove_dir_all(&dest) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => {
-                return Err(HarnessError::internal(format!(
-                    "cannot remove {}: {error}",
-                    dest.display()
-                )))
-            }
+        if let Err(error) = remove_projection(&dest) {
+            return Err(HarnessError::internal(format!(
+                "cannot remove {}: {error}",
+                dest.display()
+            )));
         }
         removed.push(id.clone());
     }
@@ -383,18 +379,38 @@ pub fn unproject_skills(legion_root: &Path, target_dir: &Path) -> Result<Value, 
             .map(|entries| entries.filter_map(Result::ok).next().is_none())
             .unwrap_or(false)
     {
-        match fs::remove_dir_all(target_dir) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => {
-                return Err(HarnessError::internal(format!(
-                    "cannot remove {}: {error}",
-                    target_dir.display()
-                )))
-            }
+        if let Err(error) = remove_projection(target_dir) {
+            return Err(HarnessError::internal(format!(
+                "cannot remove {}: {error}",
+                target_dir.display()
+            )));
         }
     }
     Ok(json!({ "removed": removed, "kept": kept }))
+}
+
+/// Remove one projection: a symlink goes as the link itself, a real
+/// directory goes as a tree, and a missing path is already removed. Entries
+/// the tree removal could not delete are an error, never a silent success.
+fn remove_projection(path: &Path) -> std::io::Result<()> {
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            return fs::remove_file(path)
+                .or_else(|file_error| fs::remove_dir(path).map_err(|_| file_error));
+        }
+        Ok(_) => {}
+    }
+    let report = rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())
+        .map_err(std::io::Error::from)?;
+    if report.retained > 0 {
+        return Err(std::io::Error::other(format!(
+            "{} entries could not be removed",
+            report.retained
+        )));
+    }
+    Ok(())
 }
 
 fn copy_dir_recursive(source: &Path, dest: &Path) -> Result<(), HarnessError> {
@@ -414,8 +430,12 @@ fn copy_dir_recursive(source: &Path, dest: &Path) -> Result<(), HarnessError> {
                 fs::create_dir_all(parent)
                     .map_err(|error| HarnessError::internal(error.to_string()))?;
             }
-            fs::copy(entry.path(), &target)
-                .map_err(|error| HarnessError::internal(error.to_string()))?;
+            rightkit_fs::copy_tree(
+                entry.path(),
+                &target,
+                rightkit_fs::CopyOptions::new(false, false),
+            )
+            .map_err(|error| HarnessError::internal(error.to_string()))?;
         }
     }
     Ok(())

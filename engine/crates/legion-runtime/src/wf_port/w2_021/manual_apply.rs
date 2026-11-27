@@ -620,14 +620,15 @@ pub fn write_manual_apply_transaction(
         "entryIds": entry_ids,
         "files": file_entries,
     });
-    if let Some(parent) = file.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let tmp = file.with_extension("json.tmp");
     let mut text = serde_json::to_string_pretty(&transaction)?;
     text.push('\n');
-    fs::write(&tmp, text)?;
-    fs::rename(&tmp, &file)?;
+    let options = rightkit_fs::AtomicOptions {
+        create_parents: true,
+        ..rightkit_fs::AtomicOptions::default()
+    };
+    rightkit_fs::atomic_write_with(&file, options, |handle| {
+        std::io::Write::write_all(handle, text.as_bytes())
+    })?;
     Ok(transaction)
 }
 

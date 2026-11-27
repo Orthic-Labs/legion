@@ -1163,7 +1163,18 @@ fn remove_projection_checked(
     if metadata.file_type().is_symlink() {
         fs::remove_file(path)
     } else if metadata.is_dir() {
-        fs::remove_dir_all(path)
+        rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())
+            .map_err(std::io::Error::from)
+            .and_then(|report| {
+                if report.retained > 0 {
+                    Err(std::io::Error::other(format!(
+                        "{} entries could not be removed",
+                        report.retained
+                    )))
+                } else {
+                    Ok(())
+                }
+            })
     } else {
         return Ok(false);
     }

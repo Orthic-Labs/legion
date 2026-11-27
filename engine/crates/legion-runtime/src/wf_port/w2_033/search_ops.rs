@@ -149,17 +149,16 @@ pub fn load_state(path: &Path) -> Result<SearchOpsState, SearchOpsError> {
 /// Write-to-temp-then-rename, matching
 /// `tmp.write_text(...); tmp.replace(path)` (atomic on POSIX and Windows alike).
 pub fn save_state(path: &Path, state: &SearchOpsState) -> Result<(), SearchOpsError> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| SearchOpsError::Io(e.to_string()))?;
-    }
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let tmp_path = PathBuf::from(tmp);
     let text =
         serde_json::to_string_pretty(state).map_err(|e| SearchOpsError::Io(e.to_string()))? + "\n";
-    std::fs::write(&tmp_path, text).map_err(|e| SearchOpsError::Io(e.to_string()))?;
-    std::fs::rename(&tmp_path, path).map_err(|e| SearchOpsError::Io(e.to_string()))?;
-    Ok(())
+    let options = rightkit_fs::AtomicOptions {
+        create_parents: true,
+        ..rightkit_fs::AtomicOptions::default()
+    };
+    rightkit_fs::atomic_write_with(path, options, |file| {
+        std::io::Write::write_all(file, text.as_bytes())
+    })
+    .map_err(|e| SearchOpsError::Io(e.to_string()))
 }
 
 /// A parsed CLI invocation, mirroring `search_ops.py`'s `argparse` subcommands.

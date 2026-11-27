@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use rightkit_fs::atomic_write;
 use serde_json::{json, Value};
 
 use crate::windows_release_config::WindowsInstallContract;
@@ -104,25 +105,10 @@ pub fn write_receipt(path: &Path, receipt: &Value) -> Result<PathBuf, String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let temporary = PathBuf::from(format!("{}.{}.tmp", path.display(), std::process::id()));
     let text = format!(
         "{}\n",
         serde_json::to_string_pretty(receipt).map_err(|e| e.to_string())?
     );
-    let result = (|| -> Result<(), String> {
-        fs::write(&temporary, &text).map_err(|e| e.to_string())?;
-        fs::rename(&temporary, path).map_err(|e| e.to_string())?;
-        Ok(())
-    })();
-    if temporary.exists() {
-        if let Err(error) = fs::remove_file(&temporary) {
-            let cleanup = format!("cannot remove {}: {error}", temporary.display());
-            return Err(match result {
-                Ok(()) => cleanup,
-                Err(message) => format!("{message}; {cleanup}"),
-            });
-        }
-    }
-    result?;
+    atomic_write(path, text.as_bytes()).map_err(|e| e.to_string())?;
     Ok(path.to_path_buf())
 }

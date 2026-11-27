@@ -1022,7 +1022,7 @@ fn safe_read(p: &Path) -> Option<String> {
 }
 
 fn dirs_home() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(PathBuf::from)
+    legion_env::home()
 }
 
 fn absolute(p: &Path) -> PathBuf {

@@ -17,10 +17,7 @@ struct AuditPhase {
 
 impl AuditPhase {
     fn start(phase: &'static str) -> Self {
-        let enabled = matches!(
-            std::env::var("LEGION_AUDIT_TRACE_PHASES").as_deref(),
-            Ok("1")
-        );
+        let enabled = matches!(legion_env::value("LEGION_AUDIT_TRACE_PHASES"), Some("1"));
         if enabled {
             eprintln!(
                 "{}",
@@ -770,11 +767,9 @@ pub async fn run(mut args: AuditArgs, cancellation: CancellationToken) -> Comman
                 .map_err(|error| CommandError::usage(error.to_string()))?;
         }
     }
-    let signing_key = match std::env::var_os("AUDIT_PLAN_SIGNING_KEY")
-        .filter(|value| !value.is_empty())
-    {
+    let signing_key = match super::injected_audit_signing_key()? {
         // A host-injected key always wins, plan-only or not.
-        Some(value) => Some(value.to_string_lossy().as_bytes().to_vec()),
+        Some(key) => Some(key),
         // A run written to `--out` (including `--plan-only --out`) is signed
         // with a fresh per-run key kept in host state, so the run can be
         // verified later on this host without any extra environment.
@@ -795,11 +790,17 @@ pub async fn run(mut args: AuditArgs, cancellation: CancellationToken) -> Comman
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                     Err(error) => return Err(custody(&error)),
                 }
-                match std::fs::remove_dir_all(
-                    out.join(legion_audit::native_providers::reasoning::ingest::LENS_RECEIPT_DIR),
-                ) {
-                    Ok(()) => {}
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                let lens_receipts =
+                    out.join(legion_audit::native_providers::reasoning::ingest::LENS_RECEIPT_DIR);
+                match rightkit_fs::remove_tree(&lens_receipts, &rightkit_fs::RemoveOptions::new()) {
+                    Ok(report) if report.retained == 0 => {}
+                    Ok(report) => {
+                        return Err(custody(&format!(
+                            "{} entries under {} could not be removed",
+                            report.retained,
+                            lens_receipts.display()
+                        )))
+                    }
                     Err(error) => return Err(custody(&error)),
                 }
                 let key = legion_audit::new_plan_key().map_err(|error| custody(&error))?;
@@ -865,10 +866,10 @@ pub async fn run(mut args: AuditArgs, cancellation: CancellationToken) -> Comman
         legion_audit::source_cache::DEFAULT_MAX_BYTES,
     )
     .map_err(super::io_error)?;
-    let graph_input = std::env::var_os("LEGION_AUDIT_GRAPH_ARTIFACT")
+    let graph_input = legion_env::value_os("LEGION_AUDIT_GRAPH_ARTIFACT")
         .map(|path| {
             legion_audit::graph_context::load_host_artifact(
-                std::path::Path::new(&path),
+                std::path::Path::new(path),
                 &[source_root.as_path(), root.as_path()],
             )
         })
@@ -1782,8 +1783,7 @@ fn next_command(args: &AuditArgs) -> CommandResult {
     } else {
         std::env::current_dir().map_err(super::io_error)?.join(run)
     };
-    let lease_ms = std::env::var("LEGION_AUDIT_LEASE_MINUTES")
-        .ok()
+    let lease_ms = legion_env::value("LEGION_AUDIT_LEASE_MINUTES")
         .and_then(|minutes| minutes.trim().parse::<u64>().ok())
         .filter(|minutes| *minutes > 0)
         .map_or(legion_audit::next::DEFAULT_LEASE_MS, |minutes| {
@@ -5096,9 +5096,14 @@ fn write_control_artifact(
 fn write_artifact(root: &std::path::Path, name: &str, bytes: &[u8]) -> Result<(), CommandError> {
     std::fs::create_dir_all(root).map_err(super::io_error)?;
     let destination = root.join(name);
-    let temporary = root.join(format!(".{name}.tmp-{}", std::process::id()));
-    std::fs::write(&temporary, bytes).map_err(super::io_error)?;
-    std::fs::rename(&temporary, destination).map_err(super::io_error)
+    let options = rightkit_fs::AtomicOptions {
+        durable: false,
+        ..rightkit_fs::AtomicOptions::default()
+    };
+    rightkit_fs::atomic_write_with(&destination, options, |file| {
+        std::io::Write::write_all(file, bytes)
+    })
+    .map_err(|error| super::io_error(std::io::Error::from(error)))
 }
 
 /// Run-directory file binding the journal to its plan and plan-key custody, so
@@ -5144,7 +5149,7 @@ fn prepare_resume(args: &mut AuditArgs) -> Result<Option<ResumeContext>, Command
         .ok_or_else(|| refuse(format!("{JOURNAL_BINDING_FILE} names no plan digest")))?
         .to_owned();
     let plan_key = binding.get("planKey").cloned().unwrap_or(Value::Null);
-    let env_key = std::env::var_os("AUDIT_PLAN_SIGNING_KEY").filter(|v| !v.is_empty());
+    let env_key = legion_env::value_os("AUDIT_PLAN_SIGNING_KEY").filter(|v| !v.is_empty());
     if plan_key.is_null() && env_key.is_none() {
         return Err(refuse(
             "the run was signed with a host-injected key; set AUDIT_PLAN_SIGNING_KEY".into(),

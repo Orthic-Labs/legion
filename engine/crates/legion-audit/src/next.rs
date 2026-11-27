@@ -754,18 +754,11 @@ fn write_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, AuditErro
     if fs::read(&destination).is_ok_and(|existing| existing == bytes) {
         return Ok(destination);
     }
-    let temporary = dir.join(format!(".{name}.tmp-{}", std::process::id()));
-    fs::write(&temporary, bytes)
-        .map_err(|error| invalid(format!("could not write {}: {error}", temporary.display())))?;
-    fs::OpenOptions::new()
-        .write(true)
-        .open(&temporary)
-        .and_then(|file| file.sync_all())
-        .map_err(|error| invalid(format!("could not sync {}: {error}", temporary.display())))?;
-    fs::rename(&temporary, &destination).map_err(|error| {
+    rightkit_fs::atomic_write(&destination, bytes).map_err(|error| {
         invalid(format!(
-            "could not publish {}: {error}",
-            destination.display()
+            "could not publish {}: {}",
+            destination.display(),
+            std::io::Error::from(error)
         ))
     })?;
     Ok(destination)

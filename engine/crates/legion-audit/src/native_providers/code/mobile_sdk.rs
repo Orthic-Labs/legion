@@ -31,9 +31,9 @@ fn safe_relative(path: &str) -> bool {
 /// Xcode/CLT installation roots are inspected. Ambiguity never picks another SDK.
 fn sdk(root: &Path) -> Option<PathBuf> {
     let mut candidates = Vec::new();
-    if let Some(path) = std::env::var_os("SDKROOT") {
+    if let Some(path) = legion_env::value_os("SDKROOT") {
         candidates.push(PathBuf::from(path));
-    } else if let Some(path) = std::env::var_os("DEVELOPER_DIR") {
+    } else if let Some(path) = legion_env::value_os("DEVELOPER_DIR") {
         candidates
             .push(PathBuf::from(path).join("Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"));
     } else {
@@ -102,8 +102,8 @@ pub(super) fn resolve(ctx: &ToolContext<'_>, command: &Planned, name: &str) -> O
     let dirs = if let Some(dirs) = ctx.search_path {
         dirs.to_vec()
     } else if name == "swiftlint" {
-        std::env::var_os("PATH")
-            .map(|path| std::env::split_paths(&path).collect())
+        legion_env::path_os()
+            .map(|path| std::env::split_paths(path).collect())
             .unwrap_or_default()
     } else {
         sdk.ancestors()

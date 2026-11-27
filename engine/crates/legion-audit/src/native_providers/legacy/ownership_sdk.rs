@@ -306,7 +306,9 @@ pub async fn execute(
         owner.executable.to_string_lossy().into_owned(),
         root.to_string_lossy().into_owned(),
     ];
-    let raw = std::env::var(governance_ownership::COMMAND_ENV).unwrap_or_default();
+    let raw = legion_env::value(governance_ownership::COMMAND_ENV)
+        .map(str::to_owned)
+        .unwrap_or_default();
     if governance_ownership::parse_argv(&raw).as_ref() != Some(&argv)
         || input
             .provider

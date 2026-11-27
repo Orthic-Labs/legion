@@ -707,50 +707,13 @@ fn is_codex_plugin_section(line: &str, plugin_key: &str) -> bool {
 }
 
 fn write_config_atomically(path: &Path, contents: &[u8]) -> Result<(), String> {
-    use std::io::Write;
     let parent = path
         .parent()
         .ok_or_else(|| "Codex config has no parent directory".to_owned())?;
     std::fs::create_dir_all(parent)
         .map_err(|error| format!("cannot create Codex config directory: {error}"))?;
-    let name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("config.toml");
-    let temporary = parent.join(format!(".{name}.legion-tmp-{}", std::process::id()));
-    let permissions = std::fs::metadata(path)
-        .ok()
-        .map(|metadata| metadata.permissions());
-    let result = (|| {
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)
-            .map_err(|error| format!("cannot create Codex config transaction: {error}"))?;
-        file.write_all(contents)
-            .and_then(|()| file.sync_all())
-            .map_err(|error| format!("cannot write Codex config transaction: {error}"))?;
-        if let Some(permissions) = permissions {
-            std::fs::set_permissions(&temporary, permissions)
-                .map_err(|error| format!("cannot preserve Codex config permissions: {error}"))?;
-        }
-        std::fs::rename(&temporary, path)
-            .map_err(|error| format!("cannot activate Codex config transaction: {error}"))
-    })();
-    match result {
-        Ok(()) => Ok(()),
-        Err(mut message) => {
-            match std::fs::remove_file(&temporary) {
-                Ok(()) => {}
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                Err(error) => message.push_str(&format!(
-                    "; cannot remove transaction file {}: {error}",
-                    temporary.display()
-                )),
-            }
-            Err(message)
-        }
-    }
+    rightkit_fs::atomic_write(path, contents)
+        .map_err(|error| format!("cannot write Codex config transaction: {error}"))
 }
 
 /// Extract Legion's native plugin record, optionally requiring a host scope.

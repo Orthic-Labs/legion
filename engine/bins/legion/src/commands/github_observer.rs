@@ -67,8 +67,9 @@ pub async fn run(args: ObserveArgs, cancellation: CancellationToken) -> CommandR
     };
     // Reuse the existing provider SDK's Guard-projected credential boundary.
     // Process variables are host bindings, not an independent proof of Guard enforcement.
-    let scope = std::env::var("LEGION_AUTHORIZED_CREDENTIAL_PROVIDER")
-        .map_err(|_| CommandError::incomplete("GitHub credential scope unavailable; the host must project the authorized github provider scope"))?;
+    let scope = legion_env::value("LEGION_AUTHORIZED_CREDENTIAL_PROVIDER")
+        .map(str::to_owned)
+        .ok_or_else(|| CommandError::incomplete("GitHub credential scope unavailable; the host must project the authorized github provider scope"))?;
     let authorizer = ScopedCredentialAuthorizer::new(scope)
         .map_err(|error| CommandError::incomplete(error.to_string()))?;
     let secrets = EnvironmentSecretProvider::new("LEGION_GITHUB_TOKEN")

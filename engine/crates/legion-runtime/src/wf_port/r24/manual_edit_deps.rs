@@ -73,7 +73,7 @@ impl ManualEditRoutesDeps for LiveServerManualEditDeps<'_> {
     }
 
     fn copy_agent_mode(&self) -> String {
-        let mode = std::env::var("IMPECCABLE_LIVE_COPY_AGENT")
+        let mode = legion_env::value("IMPECCABLE_LIVE_COPY_AGENT")
             .unwrap_or_default()
             .trim()
             .to_ascii_lowercase();
@@ -85,8 +85,7 @@ impl ManualEditRoutesDeps for LiveServerManualEditDeps<'_> {
     }
 
     fn copy_agent_timeout_ms(&self) -> i64 {
-        std::env::var("IMPECCABLE_LIVE_COPY_AGENT_TIMEOUT_MS")
-            .ok()
+        legion_env::value("IMPECCABLE_LIVE_COPY_AGENT_TIMEOUT_MS")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0)
     }
@@ -164,7 +163,9 @@ impl ManualEditRoutesDeps for LiveServerManualEditDeps<'_> {
             return Err("unavailable: authenticated agent polling is not connected".to_string());
         }
 
-        let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+        let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect();
         let timeout_ms = u64::try_from(args.timeout_ms)
             .ok()
             .filter(|value| *value > 0);

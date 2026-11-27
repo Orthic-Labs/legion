@@ -7,6 +7,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use rightkit_fs::{copy_tree, remove_tree, CopyOptions, RemoveOptions};
+
 use serde::Serialize;
 use serde_json::json;
 
@@ -249,7 +251,8 @@ fn copy_dir_recursive(from: &Path, to: &Path) -> ReleaseResult<()> {
         if meta.is_dir() {
             copy_dir_recursive(&entry.path(), &target)?;
         } else {
-            fs::copy(entry.path(), &target).map_err(|e| fail(e.to_string()))?;
+            copy_tree(&entry.path(), &target, CopyOptions::new(false, false))
+                .map_err(|e| fail(e.to_string()))?;
         }
     }
     Ok(())
@@ -277,9 +280,15 @@ pub fn materialize_macos_installer(
     plan: &MacosInstallerPlan,
     now: impl Fn() -> String,
 ) -> ReleaseResult<MaterializedMacosInstaller> {
-    match fs::remove_dir_all(&plan.app) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+    match remove_tree(&plan.app, &RemoveOptions::new()) {
+        Ok(report) if report.retained == 0 => {}
+        Ok(report) => {
+            return Err(fail(format!(
+                "cannot clear {}: {} entries could not be removed",
+                plan.app.display(),
+                report.retained
+            )))
+        }
         Err(error) => {
             return Err(fail(format!(
                 "cannot clear {}: {error}",

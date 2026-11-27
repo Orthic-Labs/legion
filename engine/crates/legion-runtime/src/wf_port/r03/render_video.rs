@@ -616,7 +616,15 @@ impl FileSystem for RealFileSystem {
         std::fs::write(path, bytes)
     }
     fn remove_dir_all(&self, path: &Path) -> std::io::Result<()> {
-        std::fs::remove_dir_all(path)
+        let report = rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())?;
+        if report.retained > 0 {
+            return Err(std::io::Error::other(format!(
+                "{} entries under {} could not be removed",
+                report.retained,
+                path.display()
+            )));
+        }
+        Ok(())
     }
     fn file_len(&self, path: &Path) -> std::io::Result<u64> {
         Ok(std::fs::metadata(path)?.len())

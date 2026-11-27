@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use rightkit_fs::{copy_tree, remove_tree, CopyOptions, RemoveOptions};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -79,10 +80,21 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
         if meta.is_dir() {
             copy_dir_recursive(&entry.path(), &target)?;
         } else {
-            fs::copy(entry.path(), &target)?;
+            copy_tree(&entry.path(), &target, CopyOptions::new(false, false))?;
         }
     }
     Ok(())
+}
+
+/// Removes `path` and everything below it; a path that is already gone is success.
+/// A child the owner could not remove is an error, never a silent leftover.
+fn clear_tree(path: &Path) -> Result<(), String> {
+    let report = remove_tree(path, &RemoveOptions::new()).map_err(|e| e.to_string())?;
+    if report.retained == 0 {
+        Ok(())
+    } else {
+        Err(format!("{} entries could not be removed", report.retained))
+    }
 }
 
 pub struct PrepareArgs {
@@ -123,11 +135,7 @@ pub fn prepare_windows_candidate_finalization(
     let pid = std::process::id();
     let staging = PathBuf::from(format!("{}.candidate-extract-{pid}", output.display()));
     for stale in [&staging, &output] {
-        match fs::remove_dir_all(stale) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(format!("cannot clear {}: {error}", stale.display())),
-        }
+        clear_tree(stale).map_err(|error| format!("cannot clear {}: {error}", stale.display()))?;
     }
     fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
 
@@ -166,7 +174,7 @@ pub fn prepare_windows_candidate_finalization(
         copy_dir_recursive(&release_root, &output).map_err(|e| e.to_string())?;
         Ok(())
     })();
-    let staging_cleanup = fs::remove_dir_all(&staging);
+    let staging_cleanup = clear_tree(&staging);
     if let (Err(cleanup), Err(_)) = (&staging_cleanup, &result) {
         eprintln!("cannot remove {}: {cleanup}", staging.display());
     }

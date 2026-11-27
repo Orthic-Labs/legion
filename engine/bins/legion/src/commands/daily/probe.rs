@@ -382,19 +382,17 @@ fn broker_config_candidates() -> Vec<PathBuf> {
     let named = |name: &str| {
         ["RUSTRIGHT_", "RIGHTKIT_"]
             .iter()
-            .find_map(|prefix| std::env::var_os(format!("{prefix}{name}")))
+            .find_map(|prefix| legion_env::value_os(&format!("{prefix}{name}")))
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
     };
     let home = if cfg!(windows) {
-        std::env::var_os("LOCALAPPDATA")
+        legion_env::value_os("LOCALAPPDATA")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join(r"AppData\Local"))
-            })
+            .or_else(|| legion_env::home().map(|base| base.join(r"AppData\Local")))
     } else {
-        std::env::var_os("HOME").map(PathBuf::from)
+        legion_env::home()
     };
     let mut roots: Vec<PathBuf> = named("CONTROL_ROOT").into_iter().collect();
     if let Some(home) = &home {
@@ -951,7 +949,7 @@ fn run_cell(cell: &Cell, commit: &str, out: &Path, before: Value) -> Value {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    for (key, _) in std::env::vars_os() {
+    for (key, _) in legion_env::all() {
         let key = key.to_string_lossy().into_owned();
         if key.starts_with("RK_GATE_") || key == "RUSTRIGHT_CANCEL_ON_DISCONNECT" {
             command.env_remove(&key);

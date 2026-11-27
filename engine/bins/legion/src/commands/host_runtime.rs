@@ -134,7 +134,7 @@ fn run_describe(argv: &[String]) -> CommandResult {
 pub fn inspect_ledger(session: Option<&str>, key_dir: Option<&str>) -> Result<Value, String> {
     let key_root = key_dir
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("ARCANE_KEY_DIR").map(PathBuf::from))
+        .or_else(legion_env::arcane_key_dir)
         .unwrap_or_else(canonical_key_dir);
     let keys = load_keys(&key_root)?;
     if !keys.values().any(|record| !record.revoked) {
@@ -160,9 +160,7 @@ pub fn inspect_ledger(session: Option<&str>, key_dir: Option<&str>) -> Result<Va
 }
 
 fn canonical_key_dir() -> PathBuf {
-    std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
+    legion_env::home()
         .unwrap_or_else(|| PathBuf::from("."))
         .join(".codex")
         .join("arcane-keys")

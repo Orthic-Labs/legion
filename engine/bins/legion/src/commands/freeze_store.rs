@@ -12,13 +12,12 @@ mod platform {
         os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
         path::{Path, PathBuf},
         sync::{
-            atomic::{AtomicBool, AtomicU64, Ordering},
+            atomic::{AtomicBool, Ordering},
             Arc,
         },
     };
 
     const LIMIT: usize = 8 * 1024 * 1024;
-    static NEXT: AtomicU64 = AtomicU64::new(0);
 
     pub struct ProtectedStore {
         root: PathBuf,
@@ -244,35 +243,22 @@ mod platform {
             if bytes.len() > LIMIT {
                 return Err("authority state exceeds size limit".into());
             }
-            let name = format!(
-                "state.tmp.{}.{}",
-                std::process::id(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            );
-            let tmp = self.root.join(&name);
-            // A collision must not delete or replace somebody else's temporary file.
-            let mut file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&tmp)
-                .map_err(fail)?;
-            let result = (|| {
-                file.write_all(&bytes)
-                    .and_then(|_| file.sync_all())
-                    .map_err(fail)?;
-                self.secure(&tmp, false)?;
-                fs::rename(&tmp, self.root.join("state.json")).map_err(fail)?;
-                File::open(&self.root)
-                    .and_then(|d| d.sync_all())
-                    .map_err(fail)
-            })();
-            if result.is_err() {
-                if let Err(error) = fs::remove_file(&tmp) {
-                    eprintln!("could not remove {}: {error}", tmp.display());
-                }
-            }
-            result
+            // The temporary file is private (0600), synced and checked against the store's
+            // owner, mode and link-count rules before it replaces `state.json`; the directory
+            // is synced after the replace.
+            let mut writer = rightkit_fs::AtomicWriter::create(
+                &self.root.join("state.json"),
+                rightkit_fs::AtomicOptions::private(),
+            )
+            .map_err(fail)?;
+            writer.write_all(&bytes).map_err(fail)?;
+            writer
+                .commit_checked(|temporary| {
+                    self.secure(temporary, false)
+                        .map(|_| ())
+                        .map_err(std::io::Error::other)
+                })
+                .map_err(fail)
         }
         pub fn lock(&self) -> Result<StoreLock, String> {
             self.require_writer()?;

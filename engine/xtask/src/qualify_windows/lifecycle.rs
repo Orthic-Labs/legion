@@ -356,7 +356,10 @@ pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, 
         .to_string()
     });
     let allow_downgrade = options.allow_downgrade;
-    let host_path = std::env::var("PATH").unwrap_or_default();
+    let host_path = legion_env::path_os()
+        .and_then(std::ffi::OsStr::to_str)
+        .unwrap_or_default()
+        .to_owned();
 
     let codex_executable_input = options.codex_executable.clone();
     let codex_executable = match &codex_executable_input {

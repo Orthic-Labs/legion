@@ -1101,7 +1101,7 @@ fn handle_request<'a>(
             // the GET route), matching the JS `createManualEditRoutes`
             // handlers exactly — no separate check needed here.
             if req.path == "/manual-edit-commit" && request_token_matches(&req, token) {
-                let mode = std::env::var("IMPECCABLE_LIVE_COPY_AGENT")
+                let mode = legion_env::value("IMPECCABLE_LIVE_COPY_AGENT")
                     .unwrap_or_default()
                     .trim()
                     .to_ascii_lowercase();

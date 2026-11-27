@@ -7,7 +7,6 @@
 //! the caller); this module only reconciles them against the journal.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -402,14 +401,8 @@ pub fn write_receipt(dir: &Path, key: &[u8], body: ReceiptBody) -> Result<String
         signature,
     };
     let bytes = serde_json::to_vec(&stored).map_err(|e| AuditError::Invalid(e.to_string()))?;
-    let tmp = parent.join(format!(".{}.tmp", stored.body.provider));
-    let mut file = std::fs::File::create(&tmp)
-        .map_err(|e| AuditError::Invalid(format!("receipt create: {e}")))?;
-    file.write_all(&bytes)
-        .and_then(|_| file.sync_all())
-        .map_err(|e| AuditError::Invalid(format!("receipt write: {e}")))?;
-    std::fs::rename(&tmp, &path)
-        .map_err(|e| AuditError::Invalid(format!("receipt rename: {e}")))?;
+    rightkit_fs::atomic_write(&path, &bytes)
+        .map_err(|e| AuditError::Invalid(format!("receipt write: {}", std::io::Error::from(e))))?;
     Ok(digest)
 }
 

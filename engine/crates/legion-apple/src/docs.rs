@@ -153,11 +153,10 @@ impl Source {
 
 fn default_docset() -> Option<PathBuf> {
     let mut candidates = Vec::new();
-    if let Some(root) = std::env::var_os("DOCSET_ROOT") {
+    if let Some(root) = legion_env::value_os("DOCSET_ROOT") {
         candidates.push(PathBuf::from(root));
     }
-    if let Some(home) = std::env::var_os("HOME") {
-        let home = PathBuf::from(home);
+    if let Some(home) = legion_env::home() {
         candidates.push(home.join("Library/Developer/Shared/Documentation/DocSets"));
         candidates.push(home.join("Library/Application Support/Dash/DocSets/Apple_API_Reference/Apple_API_Reference.docset"));
     }
@@ -193,13 +192,11 @@ fn find_docset_under(path: &Path) -> Result<Option<PathBuf>, String> {
 
 fn expand_path(value: &str) -> PathBuf {
     if value == "~" {
-        return std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(value));
+        return legion_env::home().unwrap_or_else(|| PathBuf::from(value));
     }
     if let Some(rest) = value.strip_prefix("~/") {
-        if let Some(home) = std::env::var_os("HOME") {
-            return PathBuf::from(home).join(rest);
+        if let Some(home) = legion_env::home() {
+            return home.join(rest);
         }
     }
     PathBuf::from(value)

@@ -707,8 +707,8 @@ impl<'a> Resolver<'a> {
     fn search_dirs(&self) -> Vec<PathBuf> {
         match self.ctx.search_path {
             Some(dirs) => dirs.to_vec(),
-            None => std::env::var_os("PATH")
-                .map(|path| std::env::split_paths(&path).collect())
+            None => legion_env::path_os()
+                .map(|path| std::env::split_paths(path).collect())
                 .unwrap_or_default(),
         }
     }
@@ -954,16 +954,16 @@ async fn run_one(
         }
     }
     for name in ["CARGO_HOME", "RUSTUP_HOME"] {
-        if let Ok(value) = std::env::var(name) {
-            environment.insert(name.into(), value);
+        if let Some(value) = legion_env::value(name) {
+            environment.insert(name.into(), value.to_owned());
             allowlist.insert(name.into());
         }
     }
     // Apple rustc needs SDK selection for native linking; this is input, not authority.
     // Qualification binds exact selection/config/SDK bytes independently.
     if ctx.provider_id == "code.rust" {
-        if let Ok(value) = std::env::var("SDKROOT") {
-            environment.insert("SDKROOT".into(), value);
+        if let Some(value) = legion_env::value("SDKROOT") {
+            environment.insert("SDKROOT".into(), value.to_owned());
             allowlist.insert("SDKROOT".into());
         }
     }

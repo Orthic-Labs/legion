@@ -12,8 +12,8 @@ use rightkit_evidence_contracts::canonical_digest;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs::{self, OpenOptions},
-    io::{ErrorKind, Write},
+    fs,
+    io::ErrorKind,
     path::{Component, Path, PathBuf},
     sync::atomic::{AtomicUsize, Ordering},
     time::{SystemTime, UNIX_EPOCH},
@@ -545,13 +545,24 @@ fn execute_remove(
         DestinationTree::Digest(digest) if digest == entry.digest => {
             let backup = create_stage_directory(&root, &operation.id, "remove")?;
             fs::remove_dir(&backup).map_err(|error| io_error(&backup, error))?;
-            fs::rename(&destination, &backup).map_err(|error| io_error(&destination, error))?;
+            rightkit_fs::migrate_dir(&destination, &backup)
+                .map_err(|error| io_error(&destination, std::io::Error::from(error)))?;
             ledger.entries.remove(&operation.id);
             if let Err(error) = write_ledger(&ledger_path, &ledger) {
                 rollback_rename(&backup, &destination)?;
                 return Err(error);
             }
-            fs::remove_dir_all(&backup).map_err(|error| io_error(&backup, error))?;
+            let removed = rightkit_fs::remove_tree(&backup, &rightkit_fs::RemoveOptions::new())
+                .map_err(|error| io_error(&backup, std::io::Error::from(error)))?;
+            if removed.retained > 0 {
+                return Err(io_error(
+                    &backup,
+                    std::io::Error::other(format!(
+                        "{} entries could not be removed",
+                        removed.retained
+                    )),
+                ));
+            }
             Ok(true)
         }
         _ => Ok(false),
@@ -559,7 +570,7 @@ fn execute_remove(
 }
 
 fn rollback_rename(from: &Path, to: &Path) -> Result<(), HostError> {
-    fs::rename(from, to).map_err(|error| HostError::Rollback {
+    rightkit_fs::migrate_dir(from, to).map_err(|error| HostError::Rollback {
         reason: format!(
             "cannot restore Codex skill {} from {}: {error}",
             to.display(),
@@ -1033,25 +1044,14 @@ fn nonce() -> String {
 }
 
 fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), HostError> {
-    let parent = path.parent().ok_or_else(|| HostError::PathEscape {
-        path: path.display().to_string(),
-        reason: "Codex ledger has no parent".into(),
-    })?;
-    let temporary = parent.join(format!(".codex-skills-ledger-{}.tmp", nonce()));
-    {
-        let mut output = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)
-            .map_err(|error| io_error(&temporary, error))?;
-        output
-            .write_all(bytes)
-            .map_err(|error| io_error(&temporary, error))?;
-        output
-            .sync_all()
-            .map_err(|error| io_error(&temporary, error))?;
+    if path.parent().is_none() {
+        return Err(HostError::PathEscape {
+            path: path.display().to_string(),
+            reason: "Codex ledger has no parent".into(),
+        });
     }
-    fs::rename(&temporary, path).map_err(|error| io_error(path, error))
+    rightkit_fs::atomic_write(path, bytes)
+        .map_err(|error| io_error(path, std::io::Error::from(error)))
 }
 
 fn kind_order(kind: CodexSkillOperationKind) -> u8 {

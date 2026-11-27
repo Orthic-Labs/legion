@@ -27,8 +27,13 @@ impl Fixture {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-        if let Err(error) = fs::remove_dir_all(&base) {
-            eprintln!("test cleanup failed: {error}");
+        match rightkit_fs::remove_tree(&base, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained > 0 => eprintln!(
+                "test cleanup failed: {} entries retained in {:?}",
+                report.retained, base
+            ),
+            Ok(_) => {}
+            Err(error) => eprintln!("test cleanup failed: {error}"),
         }
         // Run output and home live beside the repository, never inside it, so
         // the audited tree can be asserted unchanged.
@@ -146,8 +151,14 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        if let Err(error) = fs::remove_dir_all(self.base()) {
-            eprintln!("test cleanup failed: {error}");
+        match rightkit_fs::remove_tree(&self.base(), &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained > 0 => eprintln!(
+                "test cleanup failed: {} entries retained in {:?}",
+                report.retained,
+                self.base()
+            ),
+            Ok(_) => {}
+            Err(error) => eprintln!("test cleanup failed: {error}"),
         }
     }
 }

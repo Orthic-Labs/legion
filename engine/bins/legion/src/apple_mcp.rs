@@ -840,7 +840,7 @@ fn canonical_operation(operation: &str) -> &str {
 fn load_policy_evaluator() -> Result<PolicyEvaluator, String> {
     let config_path = if let Some(path) = CONFIG_ENVS
         .iter()
-        .find_map(|name| env::var_os(name).filter(|value| !value.is_empty()))
+        .find_map(|name| legion_env::value_os(name).filter(|value| !value.is_empty()))
     {
         PathBuf::from(path)
     } else {

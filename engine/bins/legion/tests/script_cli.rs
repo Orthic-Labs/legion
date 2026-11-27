@@ -433,8 +433,13 @@ fn native_script_handoff_transcript_handoff_bootstrap_no_session_fails() {
         ])
         .output()
         .unwrap();
-    if let Err(error) = std::fs::remove_dir_all(&dir) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, dir
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     // No .codex/sessions under a fresh temp HOME, so resolution must fail
     // closed (non-zero), never fall through to Legion's own "unknown
@@ -532,8 +537,13 @@ fn native_script_council_validate_record_rejects_unverified_digest() {
         .arg(&path)
         .output()
         .unwrap();
-    if let Err(error) = std::fs::remove_dir_all(&dir) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, dir
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -632,8 +642,13 @@ fn council_v2_validate(
         .arg(&request_path)
         .output()
         .unwrap();
-    if let Err(error) = std::fs::remove_dir_all(&dir) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, dir
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     (
         output.status.code(),
@@ -882,8 +897,13 @@ fn native_script_foundation_validate_atom_report_passes_clean_report() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.starts_with("PASS:"), "{stdout}");
-    if let Err(error) = std::fs::remove_dir_all(&dir) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, dir
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }
 
@@ -1114,7 +1134,14 @@ fn native_script_continuity_roundtrip_and_tamper_rejection() {
         .unwrap();
     assert!(!overwrite.status.success());
     assert_eq!(std::fs::read(&source).unwrap(), original_source);
-    std::fs::remove_dir_all(&dir).unwrap();
+    match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, dir
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
+    }
 }
 
 /// Previously library-only ports are reachable through `legion script`.
@@ -1168,7 +1195,14 @@ fn native_script_seo_coverage_reports_pass_and_fail() {
         .output()
         .unwrap();
     assert_eq!(bad.status.code(), Some(1), "{bad:?}");
-    std::fs::remove_dir_all(&dir).unwrap();
+    match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, dir
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
+    }
 }
 
 /// The SEO closure gate's entry list must match the dispatch table's `seo/*` rows, and every

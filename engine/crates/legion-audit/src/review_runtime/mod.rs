@@ -28,8 +28,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
-    fs::{self, OpenOptions},
-    io::{Read, Write},
+    fs,
+    io::Read,
     path::{Path, PathBuf},
 };
 
@@ -172,16 +172,9 @@ pub(super) fn persist(dir: &Path, name: &str, value: &Value) -> Result<PathBuf, 
     }
     fs::create_dir_all(dir).map_err(|error| invalid(error.to_string()))?;
     let path = dir.join(name);
-    let temporary = dir.join(format!(".{name}.tmp-{}", std::process::id()));
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temporary)
-        .map_err(|error| invalid(error.to_string()))?;
-    file.write_all(&serde_json::to_vec_pretty(value).map_err(|error| invalid(error.to_string()))?)
-        .and_then(|_| file.sync_all())
-        .map_err(|error| invalid(error.to_string()))?;
-    fs::rename(&temporary, &path).map_err(|error| invalid(error.to_string()))?;
+    let bytes = serde_json::to_vec_pretty(value).map_err(|error| invalid(error.to_string()))?;
+    rightkit_fs::atomic_write(&path, &bytes)
+        .map_err(|error| invalid(std::io::Error::from(error).to_string()))?;
     Ok(path)
 }
 fn lock(run: &Path) -> Result<rightkit_fs::FileLock, AuditError> {

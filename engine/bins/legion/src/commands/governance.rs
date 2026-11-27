@@ -52,7 +52,7 @@ pub fn run(args: CommonArgs) -> CommandResult {
         .unwrap_or_default();
     let cwd = std::env::current_dir().map_err(super::io_error)?;
     let resolved_key_dir = key_dir
-        .or_else(|| std::env::var_os("ARCANE_KEY_DIR").map(PathBuf::from))
+        .or_else(legion_env::arcane_key_dir)
         .filter(|path| !path.as_os_str().is_empty());
     let key_ring = resolved_key_dir
         .as_ref()

@@ -80,7 +80,7 @@ pub fn current_harness() -> Result<CurrentHarness, HostError> {
         "LEGION_HARNESS",
     ]
     .into_iter()
-    .filter_map(|name| std::env::var(name).ok().map(|value| (name.into(), value)))
+    .filter_map(|name| legion_env::value(name).map(|value| (name.into(), value.to_owned())))
     .collect();
     current_harness_from_environment(&environment)
 }

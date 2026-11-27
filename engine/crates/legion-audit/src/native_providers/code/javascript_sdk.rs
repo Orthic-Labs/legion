@@ -312,7 +312,7 @@ pub(super) fn snapshot(
         }
     }
     let dirs = ctx.search_path.map(|s| s.to_vec()).unwrap_or_else(|| {
-        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect()
+        std::env::split_paths(legion_env::path_os().unwrap_or_default()).collect()
     });
     let node = dirs
         .iter()

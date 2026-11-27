@@ -141,11 +141,9 @@ fn recheck_pid(descendants: &[AdoptedIdentity], pid: u32, deadline: Instant) -> 
 }
 
 pub fn run(sequence: u64, argv: &[OsString]) -> u8 {
-    if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true")
-        || !matches!(
-            std::env::var("RUNNER_OS").as_deref(),
-            Ok("macOS" | "Windows")
-        )
+    let ci = legion_env::ci();
+    if !ci.is_github_actions()
+        || !matches!(ci.runner_os.as_deref(), Some("macOS" | "Windows"))
         || sequence == 0
         || argv.is_empty()
     {

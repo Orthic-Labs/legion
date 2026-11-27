@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
+use rightkit_fs::{remove_tree, RemoveOptions};
 use serde_json::{json, Value};
 
 use crate::windows_release_config::windows_architecture;
@@ -207,7 +207,7 @@ pub fn create_portable_archive(source_dir: &Path, output_path: &Path) -> Result<
     let output_dir = output_path.parent().unwrap_or(Path::new(".")).to_path_buf();
     fs::create_dir_all(&output_dir).map_err(|e| e.to_string())?;
     let tar_program = if cfg!(windows) {
-        let system_root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_string());
+        let system_root = legion_env::value("SystemRoot").unwrap_or("C:\\Windows");
         format!("{system_root}\\System32\\tar.exe")
     } else {
         "tar".to_string()
@@ -215,7 +215,11 @@ pub fn create_portable_archive(source_dir: &Path, output_path: &Path) -> Result<
     let output_name = output_path
         .file_name()
         .ok_or("output path has no file name")?;
-    let status = Command::new(&tar_program)
+    let mut tar = rightkit_child_process::command_std(&tar_program);
+    // The child writes to the user's terminal; keep its console on Windows (bogusyogi/rightkit#1849).
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut tar, 0);
+    let status = tar
         .args(["-a", "-c", "-f"])
         .arg(output_name)
         .arg("-C")
@@ -267,7 +271,14 @@ pub fn prepare_windows_archive(options: PrepareOptions) -> Result<Value, String>
     });
     assert_release_output_path(&output_dir, options.repository_root, &input_root)?;
     if output_dir.exists() && options.force {
-        fs::remove_dir_all(&output_dir).map_err(|e| e.to_string())?;
+        let report = remove_tree(&output_dir, &RemoveOptions::new()).map_err(|e| e.to_string())?;
+        if report.retained > 0 {
+            return Err(format!(
+                "cannot clear {}: {} entries could not be removed",
+                output_dir.display(),
+                report.retained
+            ));
+        }
     }
     fs::create_dir_all(&output_dir).map_err(|e| e.to_string())?;
     let archive_path = output_dir.join(format!("legion-{version}-windows-{architecture}.zip"));

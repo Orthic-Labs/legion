@@ -229,11 +229,11 @@ int main(int argc, char **argv) {
 
     #[test]
     fn native_consumer_commits_only_authorized_source_and_holds_uncertain_effects() {
-        if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true") {
+        if !legion_env::ci().is_github_actions() {
             eprintln!("NOT RUN native consumer proof: disposable macOS GitHub runner required");
             return;
         }
-        let run = std::env::var("GITHUB_RUN_ID").unwrap();
+        let run = legion_env::ci().github_run_id.unwrap();
         assert!(!run.is_empty() && run.len() <= 20 && run.bytes().all(|b| b.is_ascii_digit()));
         let prefix = format!("consume-ci-{run}-{}", std::process::id());
         let base = PathBuf::from("/private/tmp").join(format!("legion-{prefix}"));
@@ -267,7 +267,7 @@ int main(int argc, char **argv) {
             .parse()
             .unwrap();
         assert_ne!(uid, 0);
-        let home = PathBuf::from(std::env::var_os("HOME").unwrap())
+        let home = PathBuf::from(legion_env::home().unwrap())
             .canonicalize()
             .unwrap();
         let reviewer = |provider: &str, model: &str| {
@@ -347,13 +347,13 @@ int main(int argc, char **argv) {
 
     #[test]
     fn protected_broker_binds_reviews_to_exact_git_objects_and_revokes_monotonically() {
-        if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true") {
+        if !legion_env::ci().is_github_actions() {
             eprintln!(
                 "NOT RUN native privileged proof: requires disposable macOS GitHub Actions runner; no local sudo invoked"
             );
             return;
         }
-        let run = std::env::var("GITHUB_RUN_ID").expect("GitHub run identity");
+        let run = legion_env::ci().github_run_id.expect("GitHub run identity");
         assert!(!run.is_empty() && run.len() <= 20 && run.bytes().all(|b| b.is_ascii_digit()));
         let id = format!("freeze-ci-{run}-{}", std::process::id());
         let base = PathBuf::from("/private/tmp").join(format!("legion-{id}"));
@@ -403,7 +403,7 @@ int main(int argc, char **argv) {
             .trim()
             .to_owned();
         assert_ne!(uid, "0", "runner must exercise privilege drop");
-        let home = PathBuf::from(std::env::var_os("HOME").expect("runner HOME"))
+        let home = PathBuf::from(legion_env::home().expect("runner HOME"))
             .canonicalize()
             .unwrap();
         let reviewer = |provider: &str, model: &str| {

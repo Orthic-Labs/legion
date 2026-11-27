@@ -414,11 +414,15 @@ pub struct SeekOutcome {
 
 /// Removes `tmp_dir`; a directory that is already gone is not an error.
 fn remove_tmp_dir(tmp_dir: &Path) -> std::io::Result<()> {
-    match std::fs::remove_dir_all(tmp_dir) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error),
+    let report = rightkit_fs::remove_tree(tmp_dir, &rightkit_fs::RemoveOptions::new())?;
+    if report.retained > 0 {
+        return Err(std::io::Error::other(format!(
+            "{} entries under {} could not be removed",
+            report.retained,
+            tmp_dir.display()
+        )));
     }
+    Ok(())
 }
 
 /// Removes `tmp_dir` on an error path. The run is already failing, so a cleanup failure is

@@ -525,8 +525,13 @@ fn findings_cli(repo: &std::path::Path, args: &[&str]) -> std::process::Output {
 #[test]
 fn findings_lifecycle_is_exposed_and_refuses_invalid_transitions() {
     let repo = std::env::temp_dir().join(format!("legion-findings-cli-{}", std::process::id()));
-    if let Err(error) = std::fs::remove_dir_all(&repo) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&repo, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, repo
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     std::fs::create_dir_all(repo.join(".audit/audit")).unwrap();
     let repo = std::fs::canonicalize(repo).unwrap();
@@ -605,14 +610,26 @@ fn findings_lifecycle_is_exposed_and_refuses_invalid_transitions() {
         Some(4)
     );
     assert_eq!(findings_cli(&repo, &["bogus", id]).status.code(), Some(4));
-    std::fs::remove_dir_all(repo).unwrap();
+    match rightkit_fs::remove_tree(&repo, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, repo
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
+    }
 }
 
 #[test]
 fn findings_positional_root_and_repo_flag_resolve_the_store_under_the_root() {
     let repo = std::env::temp_dir().join(format!("legion-findings-root-{}", std::process::id()));
-    if let Err(error) = std::fs::remove_dir_all(&repo) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&repo, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, repo
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     std::fs::create_dir_all(repo.join(".audit/audit")).unwrap();
     let repo = std::fs::canonicalize(repo).unwrap();
@@ -714,14 +731,26 @@ fn findings_positional_root_and_repo_flag_resolve_the_store_under_the_root() {
         .output()
         .unwrap();
     assert_eq!(extra.status.code(), Some(4));
-    std::fs::remove_dir_all(repo).unwrap();
+    match rightkit_fs::remove_tree(&repo, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, repo
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
+    }
 }
 
 #[test]
 fn findings_resolve_refuses_unverified_run_and_the_old_report_flag() {
     let repo = std::env::temp_dir().join(format!("legion-findings-run-{}", std::process::id()));
-    if let Err(error) = std::fs::remove_dir_all(&repo) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&repo, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, repo
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     std::fs::create_dir_all(repo.join(".audit/audit")).unwrap();
     let repo = std::fs::canonicalize(repo).unwrap();
@@ -774,7 +803,12 @@ fn findings_resolve_refuses_unverified_run_and_the_old_report_flag() {
     let active = findings_cli(&repo, &["list", "--active"]);
     let active: serde_json::Value = serde_json::from_slice(&active.stdout).unwrap();
     assert_eq!(active["count"], 1);
-    if let Err(error) = std::fs::remove_dir_all(&repo) {
-        eprintln!("test cleanup failed: {error}");
+    match rightkit_fs::remove_tree(&repo, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, repo
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
     }
 }

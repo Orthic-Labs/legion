@@ -151,7 +151,9 @@ pub(crate) fn execute_bound(
         .and_then(|value| value.get("commandDigest"))
         .and_then(Value::as_str)
         .map(ToOwned::to_owned);
-    let raw = std::env::var(COMMAND_ENV).unwrap_or_default();
+    let raw = legion_env::value(COMMAND_ENV)
+        .map(str::to_owned)
+        .unwrap_or_default();
     let argv = parse_argv(&raw);
     match (&argv, &frozen_digest) {
         (Some(_), Some(frozen)) if *frozen == command_digest(&raw) => {}

@@ -368,16 +368,13 @@ fn main() -> ExitCode {
             version,
             receipt,
         } => {
-            let candidate = candidate.or_else(|| {
-                std::env::var("LEGION_UNSIGNED_CANDIDATE_ROOT")
-                    .ok()
-                    .map(PathBuf::from)
-            });
+            let candidate = candidate
+                .or_else(|| legion_env::value("LEGION_UNSIGNED_CANDIDATE_ROOT").map(PathBuf::from));
             let architecture = architecture
-                .or_else(|| std::env::var("LEGION_WINDOWS_ARCH").ok())
+                .or_else(|| legion_env::value("LEGION_WINDOWS_ARCH").map(str::to_owned))
                 .or_else(|| Some("x86_64".to_string()));
-            let source_revision =
-                source_revision.or_else(|| std::env::var("LEGION_SOURCE_REVISION").ok());
+            let source_revision = source_revision
+                .or_else(|| legion_env::value("LEGION_SOURCE_REVISION").map(str::to_owned));
             match prepare_windows_candidate_finalization::prepare_windows_candidate_finalization(
                 &repo_root,
                 prepare_windows_candidate_finalization::PrepareArgs {
@@ -407,8 +404,8 @@ fn main() -> ExitCode {
             version,
             receipt,
         } => {
-            let source_revision =
-                source_revision.or_else(|| std::env::var("LEGION_SOURCE_REVISION").ok());
+            let source_revision = source_revision
+                .or_else(|| legion_env::value("LEGION_SOURCE_REVISION").map(str::to_owned));
             let result = if package {
                 (|| {
                     let input = input.ok_or_else(|| "--input is required".to_string())?;
@@ -432,9 +429,7 @@ fn main() -> ExitCode {
                 })()
             } else {
                 let candidate = candidate.or_else(|| {
-                    std::env::var("LEGION_UNSIGNED_CANDIDATE_ROOT")
-                        .ok()
-                        .map(PathBuf::from)
+                    legion_env::value("LEGION_UNSIGNED_CANDIDATE_ROOT").map(PathBuf::from)
                 });
                 finalize_macos_candidate::prepare_macos_candidate_finalization(
                     &repo_root,
@@ -458,7 +453,9 @@ fn main() -> ExitCode {
         }
         Commands::QualifyWindowsRelease { args } => qualify_windows::cli::run(&args),
         Commands::ReleaseAdmission => {
-            let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+            let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect();
             match release::admission::admit_release(&env, &repo_root) {
                 Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
@@ -468,7 +465,9 @@ fn main() -> ExitCode {
             }
         }
         Commands::ReleaseStageSummary => {
-            let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+            let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect();
             match release::admission::write_stage_summary(&env) {
                 Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
@@ -478,7 +477,9 @@ fn main() -> ExitCode {
             }
         }
         Commands::ReleaseEvidenceVerification => {
-            let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+            let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect();
             match release::admission::verify_evidence(&env) {
                 Ok(result) => emit_json(&result, true, ExitCode::SUCCESS),
                 Err(err) => {
@@ -488,7 +489,9 @@ fn main() -> ExitCode {
             }
         }
         Commands::ReleaseFinalizeWindows => {
-            let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+            let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect();
             let runner: release::paths::CommandRunner<'_> = &release::paths::spawn_sync;
             let inno_template =
                 match std::fs::read_to_string(repo_root.join("scripts/release/windows/legion.iss"))
@@ -524,7 +527,9 @@ fn main() -> ExitCode {
             }
         }
         Commands::ReleaseFinalizeMacos => {
-            let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+            let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect();
             let runner: release::paths::CommandRunner<'_> = &release::paths::spawn_sync;
             let inno_template =
                 std::fs::read_to_string(repo_root.join("scripts/release/windows/legion.iss"))
@@ -554,7 +559,9 @@ fn main() -> ExitCode {
             }
         }
         Commands::ReleaseQualifyInstalled => {
-            let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+            let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect();
             let runner: release::paths::CommandRunner<'_> = &release::paths::spawn_sync;
             let is_windows = std::env::consts::OS == "windows"
                 || env.get("RIGHT_GIT_TEST_PLATFORM").map(|s| s.as_str()) == Some("win32");
@@ -567,7 +574,9 @@ fn main() -> ExitCode {
             }
         }
         Commands::ReleasePublishQualified => {
-            let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+            let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect();
             let runner: release::paths::CommandRunner<'_> = &release::paths::spawn_sync;
             match release::installer_release_chain::publish_qualified(
                 release::installer_release_chain::PublishQualifiedOptions {
@@ -588,7 +597,9 @@ fn main() -> ExitCode {
             build_only,
             preassembled_root,
         } => {
-            let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+            let env: std::collections::HashMap<String, String> = legion_env::all_utf8()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect();
             let runner: release::paths::CommandRunner<'_> = &release::paths::spawn_sync;
             let inno_template =
                 match std::fs::read_to_string(repo_root.join("scripts/release/windows/legion.iss"))

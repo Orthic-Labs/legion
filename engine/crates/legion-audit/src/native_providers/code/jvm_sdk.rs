@@ -183,7 +183,8 @@ fn copy_tree(source: &Path, target: &Path) -> Result<(), String> {
         if kind.is_dir() {
             copy_tree(&path, &dest)?;
         } else if kind.is_file() {
-            fs::copy(path, dest).map_err(|_| error("stage-copy"))?;
+            rightkit_fs::copy_tree(&path, &dest, rightkit_fs::CopyOptions::new(false, false))
+                .map_err(|_| error("stage-copy"))?;
         } else {
             return Err(error("stage-type"));
         }

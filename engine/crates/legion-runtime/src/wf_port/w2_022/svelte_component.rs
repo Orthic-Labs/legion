@@ -1627,11 +1627,15 @@ fn inline_svelte_component_insert_accept(
 
 pub fn remove_svelte_component_session(id: &str, cwd: &Path) -> io::Result<()> {
     let dir = component_session_dir(id, cwd);
-    match std::fs::remove_dir_all(dir) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error),
+    let report = rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new())?;
+    if report.retained > 0 {
+        return Err(io::Error::other(format!(
+            "{} entries under {} could not be removed",
+            report.retained,
+            dir.display()
+        )));
     }
+    Ok(())
 }
 
 pub fn remove_all_svelte_component_sessions(cwd: &Path) {
@@ -1641,7 +1645,8 @@ pub fn remove_all_svelte_component_sessions(cwd: &Path) {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if !path.is_dir() {
+        // A session is a real folder Legion created; a symlink here was never Legion's to delete.
+        if !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
             continue;
         }
         let name = entry.file_name();
@@ -1649,9 +1654,13 @@ pub fn remove_all_svelte_component_sessions(cwd: &Path) {
         if name.starts_with("__") {
             continue;
         }
-        match std::fs::remove_dir_all(&path) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        match rightkit_fs::remove_tree(&path, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained == 0 => {}
+            Ok(report) => eprintln!(
+                "Failed to remove Svelte component session {}: {} entries could not be removed",
+                path.display(),
+                report.retained
+            ),
             Err(error) => eprintln!(
                 "Failed to remove Svelte component session {}: {error}",
                 path.display()

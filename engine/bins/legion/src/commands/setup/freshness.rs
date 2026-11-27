@@ -287,7 +287,9 @@ fn read_checkout_version(root: &Path) -> Option<String> {
 /// failure: a missing tool, a timeout, a non-zero exit or unreadable output.
 async fn run_tool(command: &str, args: Vec<String>, cwd: &Path) -> Option<String> {
     let executable = super::resolve_command(command).ok()?;
-    let mut environment = std::env::vars().collect::<BTreeMap<_, _>>();
+    let mut environment = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect::<BTreeMap<_, _>>();
     environment.insert("GH_PROMPT_DISABLED".into(), "1".into());
     environment.insert("GIT_TERMINAL_PROMPT".into(), "0".into());
     let launch = ProcessLaunch {

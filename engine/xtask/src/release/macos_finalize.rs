@@ -7,6 +7,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use rightkit_fs::{copy_tree, CopyOptions};
+
 use serde::Serialize;
 
 use super::macos_build_installer::{
@@ -116,7 +118,8 @@ fn copy_evidence(input: &Evidence, output: &Path) -> ReleaseResult<Evidence> {
             ))
         })?;
         let target = root.join(file_name);
-        fs::copy(path, &target).map_err(|e| fail(e.to_string()))?;
+        copy_tree(path, &target, CopyOptions::new(false, false))
+            .map_err(|e| fail(e.to_string()))?;
         if sha256_file(&target)? != sha256_file(path)? {
             return Err(fail(format!(
                 "portable evidence copy mismatch: {}",

@@ -78,7 +78,9 @@ pub fn command_environment(
     if let Some(codex) = codex_executable {
         crate::windows_release_support::assert_regular_file(codex, "Codex executable")?;
     }
-    let mut environment: BTreeMap<String, String> = std::env::vars().collect();
+    let mut environment: BTreeMap<String, String> = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
     environment.remove("LEGION_M1_CONFIG");
     environment.remove("LEGION_NATIVE_APPLICATION_CONFIG");
     environment.remove("PATH");

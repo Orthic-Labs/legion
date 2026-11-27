@@ -7,9 +7,7 @@ use std::path::{Path, PathBuf};
 /// Read configuration candidates. Host trust, profiles, live overrides & loading
 /// are not observable through this filesystem diagnostic.
 fn role_configuration(home: &Path, root: &Path) -> Value {
-    let codex_home = std::env::var_os("CODEX_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".codex"));
+    let codex_home = legion_env::codex_home().unwrap_or_else(|| home.join(".codex"));
     role_configuration_in(home, root, &codex_home)
 }
 
@@ -1424,10 +1422,7 @@ fn registrations_report(root: &Path) -> CommandResult {
     Ok(o)
 }
 fn home_dir() -> PathBuf {
-    std::env::var_os("USERPROFILE")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
-        .unwrap_or_else(|| PathBuf::from("."))
+    legion_env::home().unwrap_or_else(|| PathBuf::from("."))
 }
 fn enumerate_registrations(home: &Path, root: Option<&Path>) -> Value {
     let mut r = Vec::new();

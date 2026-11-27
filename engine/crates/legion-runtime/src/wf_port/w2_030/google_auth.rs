@@ -128,8 +128,8 @@ pub fn load_config() -> GoogleApiConfig {
         "GA4_PROPERTY_ID",
         "GSC_PROPERTY",
     ] {
-        if let Ok(v) = std::env::var(key) {
-            env.insert(key.to_string(), v);
+        if let Some(v) = legion_env::value(key) {
+            env.insert(key.to_string(), v.to_owned());
         }
     }
 
@@ -137,9 +137,7 @@ pub fn load_config() -> GoogleApiConfig {
 }
 
 fn config_path() -> Option<std::path::PathBuf> {
-    std::env::var("HOME")
-        .ok()
-        .map(|home| std::path::Path::new(&home).join(CONFIG_PATH_SUFFIX))
+    legion_env::home().map(|home| home.join(CONFIG_PATH_SUFFIX))
 }
 
 /// Accepts only public `http(s)` URLs, rejecting
@@ -436,9 +434,7 @@ pub fn detect_tier(cfg: &GoogleApiConfig, state: &CredentialState) -> TierInfo {
 }
 
 fn token_path() -> Option<PathBuf> {
-    std::env::var("HOME")
-        .ok()
-        .map(|home| Path::new(&home).join(TOKEN_PATH_SUFFIX))
+    legion_env::home().map(|home| home.join(TOKEN_PATH_SUFFIX))
 }
 
 fn now_unix_secs() -> f64 {
@@ -450,7 +446,7 @@ fn now_unix_secs() -> f64 {
 
 pub fn expand_home(path: &str) -> String {
     if let Some(rest) = path.strip_prefix("~/") {
-        if let Ok(home) = std::env::var("HOME") {
+        if let Some(home) = legion_env::value("HOME") {
             return format!("{home}/{rest}");
         }
     }

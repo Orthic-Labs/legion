@@ -170,8 +170,7 @@ fn resolve_key() -> Option<String> {
     [KEY_NAME, ALT_ENV_NAME]
         .iter()
         .find_map(|name| {
-            std::env::var(name)
-                .ok()
+            legion_env::value(name)
                 .map(|v| v.trim().to_string())
                 .filter(|v| !v.is_empty())
         })

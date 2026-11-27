@@ -1005,7 +1005,7 @@ fn resolve_named_path(root: &Path, name: &str) -> Result<PathBuf, ResolveError> 
     if let Some(path) = existing_file_with_platform_extensions(&local) {
         return Ok(path);
     }
-    let path_var = env::var_os("PATH").unwrap_or_default();
+    let path_var = legion_env::path_os().unwrap_or_default();
     for directory in env::split_paths(&path_var) {
         let candidate = directory.join(name);
         if let Some(path) = existing_file_with_platform_extensions(&candidate) {

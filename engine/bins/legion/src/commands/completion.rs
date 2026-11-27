@@ -56,10 +56,7 @@ fn arg(a: &[String], n: &str) -> Option<String> {
 fn session(a: &[String]) -> Result<String, CommandError> {
     arg(a, "--session")
         .filter(|v| !v.is_empty())
-        .or_else(|| std::env::var("CODEX_THREAD_ID").ok())
-        .or_else(|| std::env::var("CLAUDE_CODE_SESSION_ID").ok())
-        .or_else(|| std::env::var("CLAUDE_SESSION_ID").ok())
-        .or_else(|| std::env::var("CODEX_SESSION_ID").ok())
+        .or_else(legion_env::session_id)
         .filter(|v| !v.is_empty())
         .ok_or_else(|| {
             CommandError::usage("completion requires --session <id> for authenticated binding")
@@ -71,7 +68,7 @@ fn root() -> Result<PathBuf, CommandError> {
 fn ring(a: &[String]) -> Result<KeyRing, CommandError> {
     let p = arg(a, "--key-dir")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("ARCANE_KEY_DIR").map(PathBuf::from));
+        .or_else(legion_env::arcane_key_dir);
     match p {
         Some(p) => KeyRing::load_dir(&p).map_err(|e| CommandError::incomplete(e.to_string())),
         None => KeyRing::load_canonical().map_err(|e| CommandError::incomplete(e.to_string())),

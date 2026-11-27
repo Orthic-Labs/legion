@@ -1328,10 +1328,14 @@ fn audit_case(
     git(clone, &["checkout", "-fq", "--detach", scope.head_ref()])?;
     let spec = format!("{}^{{commit}}", scope.base_spec());
     let base = git(clone, &["rev-parse", "--verify", &spec])?;
-    if let Err(error) = fs::remove_dir_all(out) {
-        if error.kind() != std::io::ErrorKind::NotFound {
-            return Err(format!("cannot clear {}: {error}", out.display()));
-        }
+    let cleared = rightkit_fs::remove_tree(out, &rightkit_fs::RemoveOptions::new())
+        .map_err(|error| format!("cannot clear {}: {error}", out.display()))?;
+    if cleared.retained > 0 {
+        return Err(format!(
+            "cannot clear {}: {} entries retained",
+            out.display(),
+            cleared.retained
+        ));
     }
     fs::create_dir_all(out).map_err(|e| format!("cannot create {}: {e}", out.display()))?;
     let args = vec![
@@ -2207,8 +2211,14 @@ fn run_inner(root: &Path, opts: &Options) -> Result<bool, String> {
         }
     }
     if !opts.keep {
-        if let Err(error) = fs::remove_dir_all(&work) {
-            eprintln!("cannot remove {}: {error}", work.display());
+        match rightkit_fs::remove_tree(&work, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained == 0 => {}
+            Ok(report) => eprintln!(
+                "cannot remove {}: {} entries retained",
+                work.display(),
+                report.retained
+            ),
+            Err(error) => eprintln!("cannot remove {}: {error}", work.display()),
         }
     }
     Ok(errors.is_empty())

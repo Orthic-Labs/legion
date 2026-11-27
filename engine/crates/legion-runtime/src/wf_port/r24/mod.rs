@@ -106,9 +106,13 @@ pub fn remove_all_svelte_component_sessions(project_root: &Path) {
         if name.to_string_lossy().starts_with("__") {
             continue;
         }
-        match std::fs::remove_dir_all(entry.path()) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        match rightkit_fs::remove_tree(&entry.path(), &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained == 0 => {}
+            Ok(report) => eprintln!(
+                "Failed to remove Svelte component session {}: {} entries could not be removed",
+                entry.path().display(),
+                report.retained
+            ),
             Err(error) => eprintln!(
                 "Failed to remove Svelte component session {}: {error}",
                 entry.path().display()
@@ -743,9 +747,13 @@ pub fn run(args: &[String], project_root: &Path) -> RunOutcome {
     if let Err(e) = remove_live_server_info(project_root) {
         eprintln!("Failed to remove server.json: {e}");
     }
-    match std::fs::remove_dir_all(&session_dir) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+    match rightkit_fs::remove_tree(&session_dir, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained == 0 => {}
+        Ok(report) => eprintln!(
+            "Failed to remove annotation session dir {}: {} entries could not be removed",
+            session_dir.display(),
+            report.retained
+        ),
         Err(e) => eprintln!(
             "Failed to remove annotation session dir {}: {e}",
             session_dir.display()

@@ -154,7 +154,7 @@ impl ArtifactProducer {
             "OSV_SCANNER_OFFLINE_DB",
         ]
         .iter()
-        .filter_map(std::env::var_os)
+        .filter_map(|name| legion_env::value_os(name))
         .map(PathBuf::from)
         .find(|path| !path.as_os_str().is_empty());
         Self {
@@ -247,8 +247,8 @@ impl ArtifactProducer {
     fn find_tool(&self, names: &[&str]) -> Option<(String, PathBuf)> {
         let dirs: Vec<PathBuf> = match &self.search_path {
             Some(dirs) => dirs.clone(),
-            None => std::env::var_os("PATH")
-                .map(|path| std::env::split_paths(&path).collect())
+            None => legion_env::path_os()
+                .map(|path| std::env::split_paths(path).collect())
                 .unwrap_or_default(),
         };
         for name in names {
@@ -319,9 +319,13 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        match fs::remove_dir_all(&self.path) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        match rightkit_fs::remove_tree(&self.path, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained == 0 => {}
+            Ok(report) => eprintln!(
+                "audit: could not remove security scratch {}: {} entries retained",
+                self.path.display(),
+                report.retained
+            ),
             Err(error) => eprintln!(
                 "audit: could not remove security scratch {}: {error}",
                 self.path.display()
@@ -506,7 +510,7 @@ impl<'a> Run<'a> {
 
         let mut environment: BTreeMap<String, String> = ENVIRONMENT_NAMES
             .iter()
-            .filter_map(|name| std::env::var(name).ok().map(|v| ((*name).to_owned(), v)))
+            .filter_map(|name| legion_env::value(name).map(|v| ((*name).to_owned(), v.to_owned())))
             .collect();
         for (name, value) in [
             ("NO_COLOR", "1".to_owned()),

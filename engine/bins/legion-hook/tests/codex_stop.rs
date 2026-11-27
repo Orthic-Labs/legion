@@ -63,7 +63,14 @@ fn codex_stop_preserves_acceptance_when_cleanup_runtime_is_retired() {
     )
     .unwrap();
     let output = invoke(&stop(), &root, true);
-    fs::remove_dir_all(root).unwrap();
+    match rightkit_fs::remove_tree(&root, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, root
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
+    }
     assert_eq!(
         output.status.code(),
         Some(0),
@@ -85,7 +92,14 @@ fn codex_required_oracle_still_blocks_before_cleanup() {
     let mut input = stop();
     input["verificationRequirement"] = json!("oracle");
     let output = invoke(&input, &root, true);
-    fs::remove_dir_all(root).unwrap();
+    match rightkit_fs::remove_tree(&root, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, root
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
+    }
     assert_eq!(output.status.code(), Some(2));
     assert!(output.stdout.is_empty());
     let error = String::from_utf8_lossy(&output.stderr);
@@ -97,7 +111,14 @@ fn codex_required_oracle_still_blocks_before_cleanup() {
 fn default_native_transport_keeps_versioned_response() {
     let root = fixture();
     let output = invoke(&stop(), &root, false);
-    fs::remove_dir_all(root).unwrap();
+    match rightkit_fs::remove_tree(&root, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "test cleanup failed: {} entries retained in {:?}",
+            report.retained, root
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("test cleanup failed: {error}"),
+    }
     assert_eq!(output.status.code(), Some(0));
     let response: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(response["kind"], "legion-hook-response");

@@ -1,6 +1,5 @@
 //! Shared hook state: state folder, atomic writes, kill switch, mode and payload fields.
 
-use std::env::{var, var_os};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{fs, io::Write};
@@ -18,11 +17,7 @@ pub enum Mode {
 
 /// `$LEGION_STATE_DIR`, else `$LEGION_STATE_ROOT/hook-state`, else `~/.legion`.
 pub fn state_root() -> Option<PathBuf> {
-    let env = |name: &str| var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let home = env("HOME").or_else(|| env("USERPROFILE"));
-    let root = env("LEGION_STATE_ROOT").map(|root| root.join("hook-state"));
-    let home = home.map(|home| home.join(".legion"));
-    env("LEGION_STATE_DIR").or(root).or(home)
+    legion_env::hook_state_root()
 }
 
 pub fn state_dir(name: &str) -> Option<PathBuf> {
@@ -32,9 +27,11 @@ pub fn state_dir(name: &str) -> Option<PathBuf> {
 /// Write a temp file beside `path`, then rename it into place.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Option<()> {
     fs::create_dir_all(path.parent()?).ok()?;
-    let temp = path.with_extension(format!("tmp{}", std::process::id()));
-    fs::write(&temp, bytes).ok()?;
-    fs::rename(&temp, path).ok()
+    let options = rightkit_fs::AtomicOptions {
+        durable: false,
+        ..rightkit_fs::AtomicOptions::default()
+    };
+    rightkit_fs::atomic_write_with(path, options, |file| file.write_all(bytes)).ok()
 }
 
 /// Append one line with a single write, so concurrent hooks do not interleave.
@@ -47,13 +44,13 @@ pub fn append_line(path: &Path, line: &str) -> Option<()> {
 
 /// True when `LEGION_HOOK_OFF` (a comma list) names the check.
 pub fn off(check_id: &str) -> bool {
-    let list = var("LEGION_HOOK_OFF").unwrap_or_default();
+    let list = legion_env::value("LEGION_HOOK_OFF").unwrap_or_default();
     list.split(',').any(|id| id.trim() == check_id)
 }
 
 /// Mode from an env var: `off`, `enforce` (or `block`, `on`); anything else is shadow.
 pub fn mode(env_var: &str) -> Mode {
-    match var(env_var).unwrap_or_default().trim() {
+    match legion_env::value(env_var).unwrap_or_default().trim() {
         "off" => Mode::Off,
         "enforce" | "block" | "on" => Mode::Enforce,
         _ => Mode::Shadow,

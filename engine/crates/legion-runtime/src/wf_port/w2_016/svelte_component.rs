@@ -1052,11 +1052,15 @@ fn inline_svelte_component_insert_accept(
 
 pub fn remove_svelte_component_session(id: &str, cwd: &Path) -> std::io::Result<()> {
     let dir = component_session_dir(id, cwd);
-    match fs::remove_dir_all(dir) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error),
+    let report = rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new())?;
+    if report.retained > 0 {
+        return Err(std::io::Error::other(format!(
+            "{} entries under {} could not be removed",
+            report.retained,
+            dir.display()
+        )));
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

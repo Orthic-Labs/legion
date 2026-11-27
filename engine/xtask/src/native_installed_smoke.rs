@@ -3,13 +3,13 @@
 //! `legion` binary through the same probe invocations the JS script used,
 //! with the same isolated environment and exit-code/JSON tolerance rules.
 
-use std::env;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
+use rightkit_fs::{copy_tree, remove_tree, CopyOptions, RemoveOptions};
 use serde_json::Value;
 
 use rightkit_child_process::OwnedCommand;
@@ -44,7 +44,7 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
             if metadata.is_dir() {
                 copy_dir_recursive(&entry.path(), &target)?;
             } else {
-                fs::copy(entry.path(), &target)?;
+                copy_tree(&entry.path(), &target, CopyOptions::new(false, false))?;
             }
         }
     }
@@ -251,7 +251,7 @@ pub fn native_installed_smoke(
         .join("legion-installed-smoke");
     let isolated_root: PathBuf = isolated_root
         .map(|p| p.to_path_buf())
-        .or_else(|| env::var("LEGION_SMOKE_ROOT").ok().map(PathBuf::from))
+        .or_else(|| legion_env::value("LEGION_SMOKE_ROOT").map(PathBuf::from))
         .unwrap_or(default_isolated);
 
     if is_within(&candidate_root, &isolated_root) {
@@ -303,7 +303,15 @@ pub fn native_installed_smoke(
                 current_root.display()
             ));
         }
-        fs::remove_dir_all(&current_root).map_err(|e| e.to_string())?;
+        let report =
+            remove_tree(&current_root, &RemoveOptions::new()).map_err(|e| e.to_string())?;
+        if report.retained > 0 {
+            return Err(format!(
+                "cannot clear {}: {} entries could not be removed",
+                current_root.display(),
+                report.retained
+            ));
+        }
     }
     fs::create_dir_all(&product_root).map_err(|e| e.to_string())?;
     copy_dir_recursive(&candidate_root, &current_root).map_err(|e| e.to_string())?;
@@ -333,11 +341,11 @@ pub fn native_installed_smoke(
         ));
     }
 
-    let path_key = env::vars()
-        .map(|(k, _)| k)
+    let path_key = legion_env::all_utf8()
+        .map(|(k, _)| k.to_owned())
         .find(|k| k.eq_ignore_ascii_case("PATH"))
         .unwrap_or_else(|| "PATH".to_string());
-    let existing_path = env::var(&path_key).unwrap_or_default();
+    let existing_path = legion_env::value(&path_key).unwrap_or_default().to_owned();
     let bin_dir = current_root.join("bin");
     let path_sep = if cfg!(target_os = "windows") {
         ";"
@@ -350,7 +358,9 @@ pub fn native_installed_smoke(
         format!("{}{}{}", bin_dir.display(), path_sep, existing_path)
     };
 
-    let mut env_vars: Vec<(String, String)> = env::vars().collect();
+    let mut env_vars: Vec<(String, String)> = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
     env_vars.retain(|(k, _)| k != "LEGION_M1_CONFIG" && !k.eq_ignore_ascii_case(&path_key));
     env_vars.push(("HOME".to_string(), home.display().to_string()));
     env_vars.push(("USERPROFILE".to_string(), home.display().to_string()));

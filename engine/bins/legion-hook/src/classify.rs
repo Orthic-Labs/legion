@@ -13,7 +13,6 @@
 //! `LEGION_HOOK_OFF`. Called by `review.rs` at Stop.
 
 use std::fs;
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use rightkit_http::{Client, ClientConfig, Request, RetryPolicy, Secret};
@@ -96,16 +95,15 @@ fn scores(value: &Value) -> Option<Vec<(String, f64)>> {
 /// Env `SCALEDOWN_API_KEY`, then the macOS login Keychain, then `~/.legion/scaledown-api-key`.
 fn api_key() -> Option<Secret> {
     let clean = |raw: String| Some(raw.trim().to_string()).filter(|key| !key.is_empty());
-    if let Some(key) = std::env::var("SCALEDOWN_API_KEY").ok().and_then(clean) {
+    if let Some(key) =
+        legion_env::secret("SCALEDOWN_API_KEY").and_then(|raw| clean(raw.expose().to_owned()))
+    {
         return Some(Secret::new(key));
     }
     if let Some(key) = keychain_key().and_then(clean) {
         return Some(Secret::new(key));
     }
-    let home = std::env::var_os("HOME")
-        .filter(|home| !home.is_empty())
-        .or_else(|| std::env::var_os("USERPROFILE").filter(|home| !home.is_empty()))?;
-    let path = PathBuf::from(home)
+    let path = legion_env::home()?
         .join(".legion")
         .join("scaledown-api-key");
     fs::read_to_string(path)

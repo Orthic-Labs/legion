@@ -802,7 +802,7 @@ pub fn probe_host_requirement(probe: Option<&serde_json::Value>) -> M1Availabili
             .get("env")
             .and_then(serde_json::Value::as_str)
             .map(|name| {
-                if std::env::var_os(name).is_some_and(|value| !value.is_empty()) {
+                if legion_env::flag(name) {
                     M1Availability::Available
                 } else {
                     M1Availability::Unavailable
@@ -856,7 +856,7 @@ fn command_on_path(command: &str) -> bool {
     if command_path.is_absolute() || command_path.components().count() > 1 {
         return is_executable_file(command_path);
     }
-    let Some(path) = std::env::var_os("PATH") else {
+    let Some(path) = legion_env::path_os() else {
         return false;
     };
     let suffixes: &[&str] = if cfg!(windows) {

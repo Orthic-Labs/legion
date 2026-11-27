@@ -1002,7 +1002,7 @@ fn child_trace_path(payload: &Value) -> Option<PathBuf> {
     if cfg!(test) {
         let object = payload.as_object()?;
         if first_string(object, &["stateRoot", "state_root"]).is_none()
-            && std::env::var_os("LEGION_STATE_ROOT").is_none()
+            && legion_env::state_root().is_none()
         {
             return None;
         }
@@ -1042,7 +1042,15 @@ fn append_json_line(path: &Path, value: &Value) -> Result<(), ()> {
         .map(|metadata| metadata.len().saturating_add(line.len() as u64) > MAX_TRACE_FILE_BYTES)
         .unwrap_or(false)
     {
-        fs::rename(path, PathBuf::from(format!("{}.1", path.display()))).map_err(|_| ())?;
+        rightkit_fs::publish_file_with(
+            path,
+            &PathBuf::from(format!("{}.1", path.display())),
+            rightkit_fs::AtomicWriteOptions {
+                durable: false,
+                ..rightkit_fs::AtomicWriteOptions::default()
+            },
+        )
+        .map_err(|_| ())?;
     }
     let mut file = fs::OpenOptions::new()
         .create(true)
@@ -1349,7 +1357,7 @@ fn receipt_root(payload: &Value) -> Option<PathBuf> {
     let object = payload.as_object()?;
     let state_root = first_string(object, &["stateRoot", "state_root"])
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("LEGION_STATE_ROOT").map(PathBuf::from));
+        .or_else(legion_env::state_root);
     if let Some(root) = state_root {
         return Some(root.join("receipts"));
     }
@@ -1383,7 +1391,15 @@ fn append_trace(path: &Path, trace: &RouteOutcomeTrace) -> Result<(), ()> {
         .unwrap_or(false)
     {
         let rotated = PathBuf::from(format!("{}.1", path.display()));
-        fs::rename(path, rotated).map_err(|_| ())?;
+        rightkit_fs::publish_file_with(
+            path,
+            &rotated,
+            rightkit_fs::AtomicWriteOptions {
+                durable: false,
+                ..rightkit_fs::AtomicWriteOptions::default()
+            },
+        )
+        .map_err(|_| ())?;
     }
     let mut file = fs::OpenOptions::new()
         .create(true)

@@ -215,9 +215,7 @@ pub struct AdsConfig {
 /// the same `google-api.json` file `google_auth::load_config` reads, but
 /// pulls the Ads-specific keys it does not model.
 pub fn load_ads_config() -> AdsConfig {
-    let path = std::env::var("HOME")
-        .ok()
-        .map(|home| std::path::Path::new(&home).join(google_auth::CONFIG_PATH_SUFFIX));
+    let path = legion_env::home().map(|home| home.join(google_auth::CONFIG_PATH_SUFFIX));
     let file: Option<Value> = path
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|s| serde_json::from_str(&s).ok());
@@ -246,8 +244,7 @@ pub fn load_ads_config() -> AdsConfig {
 pub fn load_oauth_state(
     oauth_client_path: Option<&str>,
 ) -> Option<(Value, google_auth::OauthClient)> {
-    let home = std::env::var("HOME").ok()?;
-    let token_path = std::path::Path::new(&home).join(google_auth::TOKEN_PATH_SUFFIX);
+    let token_path = legion_env::home()?.join(google_auth::TOKEN_PATH_SUFFIX);
     let token_json: Value =
         serde_json::from_str(&std::fs::read_to_string(token_path).ok()?).ok()?;
     if !token_json

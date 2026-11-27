@@ -371,8 +371,14 @@ mod tests {
         let start = time::parse("2026-11-04T00:00:00Z").unwrap();
         // The files' mtimes are now, so the window must cover now as well as the run times.
         let host = measure("mac", &dir, (start, time::now() + 60)).unwrap();
-        if let Err(error) = fs::remove_dir_all(&dir) {
-            eprintln!("test cleanup: could not remove {}: {error}", dir.display());
+        match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+            Ok(report) if report.retained == 0 => {}
+            Ok(report) => eprintln!(
+                "test cleanup: could not remove {}: {} entries retained",
+                dir.display(),
+                report.retained
+            ),
+            Err(error) => eprintln!("test cleanup: could not remove {}: {error}", dir.display()),
         }
         let repo = &host.repos["heardright"];
         assert_eq!(

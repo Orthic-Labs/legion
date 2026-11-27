@@ -5,10 +5,8 @@
 //! read/write, the `--check` verification pass, and the assemble+smoke
 //! orchestration run when no `--input` is supplied — is a faithful 1:1 port.
 
-use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use regex::Regex;
 use serde_json::{json, Value};
@@ -140,7 +138,7 @@ fn resolve_input_root(input: Option<&Path>) -> Result<PathBuf, String> {
     if let Some(p) = input {
         return Ok(p.to_path_buf());
     }
-    let runner_temp = env::var("RUNNER_TEMP").ok();
+    let runner_temp = legion_env::ci().runner_temp;
     configured_path(
         runner_temp
             .as_deref()
@@ -154,12 +152,12 @@ pub fn resolve_artifact_root(output_root: Option<&Path>) -> Result<PathBuf, Stri
     if let Some(p) = output_root {
         return Ok(p.to_path_buf());
     }
-    if let Ok(v) = env::var("RIGHT_GIT_ARTIFACT_ROOT") {
+    if let Some(v) = legion_env::value("RIGHT_GIT_ARTIFACT_ROOT") {
         if !v.trim().is_empty() {
             return Ok(PathBuf::from(v));
         }
     }
-    let runner_temp = env::var("RUNNER_TEMP").ok();
+    let runner_temp = legion_env::ci().runner_temp;
     configured_path(
         runner_temp
             .as_deref()
@@ -266,7 +264,7 @@ fn timestamp(value: Option<&str>) -> String {
     if let Some(v) = value {
         return v.to_string();
     }
-    if let Ok(epoch) = env::var("SOURCE_DATE_EPOCH") {
+    if let Some(epoch) = legion_env::value("SOURCE_DATE_EPOCH") {
         if let Ok(secs) = epoch.parse::<i64>() {
             if secs >= 0 {
                 return iso8601_utc_millis(secs, 0);
@@ -335,12 +333,15 @@ fn run_inherit(
 ) -> Result<(), String> {
     // pnpm is a .cmd shim on Windows, which CreateProcess cannot launch directly.
     let mut cmd = if cfg!(windows) && command == "pnpm" {
-        let mut c = Command::new("cmd");
+        let mut c = rightkit_child_process::command_std("cmd");
         c.args(["/C", "pnpm"]);
         c
     } else {
-        Command::new(command)
+        rightkit_child_process::command_std(command)
     };
+    // The child writes to the user's terminal; keep its console on Windows (bogusyogi/rightkit#1849).
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0);
     cmd.args(args).current_dir(cwd);
     for (k, v) in extra_env {
         cmd.env(k, v);
@@ -484,13 +485,13 @@ pub fn prepare_unsigned_candidate_with(
     let platform = args
         .platform
         .clone()
-        .or_else(|| env::var("RIGHT_GIT_RELEASE_PLATFORM").ok())
-        .or_else(|| env::var("LEGION_RELEASE_PLATFORM").ok());
+        .or_else(|| legion_env::value("RIGHT_GIT_RELEASE_PLATFORM").map(str::to_owned))
+        .or_else(|| legion_env::value("LEGION_RELEASE_PLATFORM").map(str::to_owned));
     let architecture = args
         .architecture
         .clone()
-        .or_else(|| env::var("RIGHT_GIT_RELEASE_ARCHITECTURE").ok())
-        .or_else(|| env::var("LEGION_RELEASE_ARCHITECTURE").ok());
+        .or_else(|| legion_env::value("RIGHT_GIT_RELEASE_ARCHITECTURE").map(str::to_owned))
+        .or_else(|| legion_env::value("LEGION_RELEASE_ARCHITECTURE").map(str::to_owned));
     let identity =
         infer_target(platform.as_deref(), architecture.as_deref())?.ok_or_else(|| {
             format!(
@@ -625,13 +626,13 @@ pub fn check_unsigned_candidate(repository_root: &Path, args: CheckArgs) -> Resu
     let platform = args
         .platform
         .clone()
-        .or_else(|| env::var("RIGHT_GIT_RELEASE_PLATFORM").ok())
-        .or_else(|| env::var("LEGION_RELEASE_PLATFORM").ok());
+        .or_else(|| legion_env::value("RIGHT_GIT_RELEASE_PLATFORM").map(str::to_owned))
+        .or_else(|| legion_env::value("LEGION_RELEASE_PLATFORM").map(str::to_owned));
     let architecture = args
         .architecture
         .clone()
-        .or_else(|| env::var("RIGHT_GIT_RELEASE_ARCHITECTURE").ok())
-        .or_else(|| env::var("LEGION_RELEASE_ARCHITECTURE").ok());
+        .or_else(|| legion_env::value("RIGHT_GIT_RELEASE_ARCHITECTURE").map(str::to_owned))
+        .or_else(|| legion_env::value("LEGION_RELEASE_ARCHITECTURE").map(str::to_owned));
     let identity =
         infer_target(platform.as_deref(), architecture.as_deref())?.ok_or_else(|| {
             format!(

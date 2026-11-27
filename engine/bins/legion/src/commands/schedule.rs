@@ -228,15 +228,15 @@ impl TriggerStore {
     fn write(&self) -> Result<(), CommandError> {
         std::fs::create_dir_all(&self.root).map_err(super::io_error)?;
         let path = self.root.join("triggers.json");
-        let temporary = self
-            .root
-            .join(format!(".triggers-{}.tmp", std::process::id()));
-        std::fs::write(
-            &temporary,
-            serde_json::to_vec(&self.state).map_err(super::io_error)?,
-        )
-        .map_err(super::io_error)?;
-        std::fs::rename(&temporary, path).map_err(super::io_error)
+        let bytes = serde_json::to_vec(&self.state).map_err(super::io_error)?;
+        let options = rightkit_fs::AtomicOptions {
+            durable: false,
+            ..rightkit_fs::AtomicOptions::default()
+        };
+        rightkit_fs::atomic_write_with(&path, options, |file| {
+            std::io::Write::write_all(file, &bytes)
+        })
+        .map_err(|error| super::io_error(std::io::Error::from(error)))
     }
 }
 

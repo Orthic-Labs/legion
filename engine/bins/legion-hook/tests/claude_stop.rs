@@ -99,10 +99,14 @@ fn invoke_in(state: &std::path::Path, payload: &Value) -> Value {
 #[test]
 fn claude_stop_reminds_once_when_edits_have_no_evidence_and_never_blocks() {
     let state = std::env::temp_dir().join(format!("legion-hook-stop-{}", std::process::id()));
-    if let Err(error) = std::fs::remove_dir_all(&state) {
-        if error.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("cannot remove {}: {error}", state.display());
-        }
+    match rightkit_fs::remove_tree(&state, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "cannot remove {}: {} entries retained",
+            state.display(),
+            report.retained
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("cannot remove {}: {error}", state.display()),
     }
     let session = "stop-evidence-session";
     let stop = |text: &str| {
@@ -129,18 +133,28 @@ fn claude_stop_reminds_once_when_edits_have_no_evidence_and_never_blocks() {
     );
     let again = invoke_in(&state, &stop("Done."));
     assert!(again["systemMessage"].is_null(), "{again}");
-    if let Err(error) = std::fs::remove_dir_all(&state) {
-        eprintln!("cannot remove {}: {error}", state.display());
+    match rightkit_fs::remove_tree(&state, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "cannot remove {}: {} entries retained",
+            state.display(),
+            report.retained
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("cannot remove {}: {error}", state.display()),
     }
 }
 
 #[test]
 fn claude_stop_blocks_once_for_a_named_skill_that_was_never_called() {
     let root = std::env::temp_dir().join(format!("legion-hook-skill-{}", std::process::id()));
-    if let Err(error) = std::fs::remove_dir_all(&root) {
-        if error.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("cannot remove {}: {error}", root.display());
-        }
+    match rightkit_fs::remove_tree(&root, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "cannot remove {}: {} entries retained",
+            root.display(),
+            report.retained
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("cannot remove {}: {error}", root.display()),
     }
     let skill = root.join("home/.claude/plugins/cache/market/legion/1/skills/zzdemo");
     std::fs::create_dir_all(&skill).unwrap();
@@ -184,7 +198,13 @@ fn claude_stop_blocks_once_for_a_named_skill_that_was_never_called() {
     };
     send(&negated("UserPromptSubmit"));
     assert_eq!(send(&negated("Stop"))["allowed"], true);
-    if let Err(error) = std::fs::remove_dir_all(&root) {
-        eprintln!("cannot remove {}: {error}", root.display());
+    match rightkit_fs::remove_tree(&root, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "cannot remove {}: {} entries retained",
+            root.display(),
+            report.retained
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("cannot remove {}: {error}", root.display()),
     }
 }

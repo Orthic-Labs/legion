@@ -85,14 +85,11 @@ fn absolute_root(path: &Path) -> PathBuf {
 }
 
 fn home_dir() -> PathBuf {
-    std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."))
+    legion_env::home().unwrap_or_else(|| PathBuf::from("."))
 }
 
 pub(super) fn command_path(command: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path = legion_env::path_os().unwrap_or_default();
     for directory in std::env::split_paths(&path) {
         let candidate = directory.join(command);
         if candidate.is_file() {
@@ -442,14 +439,11 @@ fn binding_section(root: &Path) -> Value {
 /// trust, and execution evidence separate. Existing Legion receipt traces do
 /// not identify their host or prove current-definition trust.
 fn codex_home_dir(home: &Path) -> PathBuf {
-    std::env::var_os("CODEX_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".codex"))
+    legion_env::codex_home().unwrap_or_else(|| home.join(".codex"))
 }
 
 fn claude_config_dir(home: &Path) -> PathBuf {
-    std::env::var_os("CLAUDE_CONFIG_DIR")
-        .map(PathBuf::from)
+    legion_env::claude_config_dir()
         .filter(|path| path.is_absolute())
         .unwrap_or_else(|| home.join(".claude"))
 }
@@ -535,8 +529,8 @@ fn codex_hook_trust(
 
 fn hook_receipt_dirs(home: &Path) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    if let Some(root) = std::env::var_os("LEGION_STATE_ROOT") {
-        dirs.push(PathBuf::from(root).join("receipts"));
+    if let Some(root) = legion_env::state_root() {
+        dirs.push(root.join("receipts"));
     }
     if cfg!(target_os = "macos") {
         dirs.push(home.join("Library/Application Support/Orthic Labs/Legion/state/receipts"));
@@ -1273,7 +1267,9 @@ fn host_section(root: &Path, _assets: Option<&Path>, plugin: Option<&Path>) -> V
     {
         detected.push("claude-code");
     }
-    let env = std::env::vars().collect::<HashMap<_, _>>();
+    let env = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect::<HashMap<_, _>>();
     if root.join(".codex").exists()
         || codex_install.is_some_and(Path::is_dir)
         || env.get("CODEX_HOME").is_some_and(|value| !value.is_empty())
@@ -1349,7 +1345,9 @@ pub async fn run(args: RootArgs, cancellation: CancellationToken) -> CommandResu
         return Err(CommandError::cancelled());
     }
     let root = absolute_root(&args.root);
-    let env = std::env::vars().collect::<HashMap<_, _>>();
+    let env = legion_env::all_utf8()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect::<HashMap<_, _>>();
     lifecycle("started", json!({"root":root}));
     lifecycle("semantic-probes-started", Value::Null);
     let semantic = semantic_health(&env);
