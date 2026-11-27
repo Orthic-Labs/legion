@@ -468,16 +468,18 @@ fn stop_server(project_root: &Path) -> StopServerState {
     };
     let deadline = std::time::Instant::now() + STOP_CONFIRM_TIMEOUT;
     legion_wait::named("live server confirming its stop")
-        .poll_until(deadline, std::time::Duration::from_millis(100), || {
-            match stop_http_request(port, "/health", &info.token) {
+        .poll_until(
+            deadline,
+            std::time::Duration::from_millis(100),
+            || match stop_http_request(port, "/health", &info.token) {
                 Err(err) if err.kind() == io::ErrorKind::ConnectionRefused => {
                     Some(StopServerState::Confirmed { port })
                 }
                 Ok(response) if stop_metadata_matches(&response, &info) => None,
                 Ok(_) => Some(StopServerState::Confirmed { port }),
                 Err(_) => None,
-            }
-        })
+            },
+        )
         .unwrap_or(StopServerState::AcceptedUnconfirmed { port })
 }
 
