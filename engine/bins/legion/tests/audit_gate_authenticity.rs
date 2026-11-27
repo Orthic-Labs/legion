@@ -158,7 +158,7 @@ impl Fixture {
 impl Drop for Fixture {
     fn drop(&mut self) {
         match rightkit_fs::remove_tree(
-            &self.repo.parent().unwrap(),
+            self.repo.parent().unwrap(),
             &rightkit_fs::RemoveOptions::new(),
         ) {
             Ok(report) if report.retained > 0 => eprintln!(

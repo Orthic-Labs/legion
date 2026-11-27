@@ -1160,7 +1160,7 @@ fn designer_critique_storage(args: &[String]) -> i32 {
             let mut meta: w2_010::critique_storage::Frontmatter = Vec::new();
             if let Some(meta_arg) = legion_env::value("IMPECCABLE_CRITIQUE_META") {
                 if let Ok(serde_json::Value::Object(map)) =
-                    serde_json::from_str::<serde_json::Value>(&meta_arg)
+                    serde_json::from_str::<serde_json::Value>(meta_arg)
                 {
                     for (k, v) in map {
                         let value = match v {

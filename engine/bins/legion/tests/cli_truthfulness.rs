@@ -575,7 +575,7 @@ fn decision_store(label: &str) -> std::path::PathBuf {
 
 fn remove_decision_store(store: &std::path::Path) {
     if let Some(dir) = store.parent() {
-        match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+        match rightkit_fs::remove_tree(dir, &rightkit_fs::RemoveOptions::new()) {
             Ok(report) if report.retained > 0 => eprintln!(
                 "test cleanup failed: {} entries retained in {:?}",
                 report.retained, dir

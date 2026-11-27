@@ -267,9 +267,7 @@ int main(int argc, char **argv) {
             .parse()
             .unwrap();
         assert_ne!(uid, 0);
-        let home = PathBuf::from(legion_env::home().unwrap())
-            .canonicalize()
-            .unwrap();
+        let home = legion_env::home().unwrap().canonicalize().unwrap();
         let reviewer = |provider: &str, model: &str| {
             json!({"provider":provider,"model":model,
             "executable":reviewer_path,"executable_sha256":reviewer_digest,
@@ -403,7 +401,8 @@ int main(int argc, char **argv) {
             .trim()
             .to_owned();
         assert_ne!(uid, "0", "runner must exercise privilege drop");
-        let home = PathBuf::from(legion_env::home().expect("runner HOME"))
+        let home = legion_env::home()
+            .expect("runner HOME")
             .canonicalize()
             .unwrap();
         let reviewer = |provider: &str, model: &str| {
