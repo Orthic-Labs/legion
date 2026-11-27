@@ -75,7 +75,7 @@ pub fn source_revision(repository_root: &Path, supplied: Option<&str>) -> Result
     if let Some(supplied) = supplied {
         return assert_source_revision(Some(supplied));
     }
-    let output = Command::new("git")
+    let output = rightkit_child_process::command_std("git")
         .args(["rev-parse", "HEAD"])
         .current_dir(repository_root)
         .output()

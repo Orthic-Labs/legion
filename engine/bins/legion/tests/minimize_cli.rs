@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use std::{
     fs,
     path::PathBuf,
-    process::{Command, Output},
+    process::Output,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -37,7 +37,7 @@ impl Fixture {
         // user's home, which differs from this checkout's copy.
         // Outside the fixture repository so it never shows up as untracked.
         let home = PathBuf::from(format!("{}-home", self.0.display()));
-        Command::new(env!("CARGO_BIN_EXE_legion"))
+        rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
             .current_dir(&self.0)
             .env("GIT_CEILING_DIRECTORIES", self.0.parent().unwrap())
             .env("HOME", &home)
@@ -51,7 +51,7 @@ impl Fixture {
     }
 
     fn git(&self, args: &[&str]) -> Output {
-        Command::new("git")
+        rightkit_child_process::command_std("git")
             .current_dir(&self.0)
             .env("GIT_CEILING_DIRECTORIES", self.0.parent().unwrap())
             .args(args)

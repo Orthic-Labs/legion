@@ -2,9 +2,10 @@
 //! `Fingerprint:` line, comment with new occurrences, reopen a closed one that recurred, and
 //! create only for a fingerprint seen on 2 or more distinct days at least 12 hours apart.
 use super::{exec, time};
+use rightkit_child_process::command_std;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeMap, ops::RangeBounds, process::Command};
+use std::{collections::BTreeMap, ops::RangeBounds};
 
 pub const LEGION: &str = "Orthic-Labs/legion";
 pub const MAX_CREATES: usize = 5;
@@ -88,7 +89,7 @@ pub struct Known {
 pub type Gh<'a> = &'a mut dyn FnMut(&[&str]) -> Result<String, String>;
 
 pub fn gh(args: &[&str]) -> Result<String, String> {
-    exec(Command::new("gh").args(args).env("GH_PROMPT_DISABLED", "1"))
+    exec(command_std("gh").args(args).env("GH_PROMPT_DISABLED", "1"))
 }
 
 /// Every issue of `repo` (open and closed) with a `Fingerprint:` line; an open one wins, else

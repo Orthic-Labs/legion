@@ -30,7 +30,7 @@ pub struct ServerInfo {
 pub fn is_live_server_pid_reachable(pid: u32) -> bool {
     // `kill -0` checks existence/permission without signalling; the crate
     // forbids unsafe code, so this goes through the system utility.
-    std::process::Command::new("kill")
+    rightkit_child_process::command_std("kill")
         .args(["-0", &pid.to_string()])
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

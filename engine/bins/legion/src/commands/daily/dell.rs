@@ -1,7 +1,8 @@
 //! The Dell, strictly read-only, from the Mac: `ssh win` lists the files modified in the window
 //! and `scp -p` copies them into `<dir>/<tag>/`. Nothing is written, moved or deleted there.
 use super::exec;
-use std::{collections::BTreeMap, fs, path::Path, process::Command};
+use rightkit_child_process::command_std;
+use std::{collections::BTreeMap, fs, path::Path};
 
 const HOST: &str = "win";
 #[rustfmt::skip]
@@ -35,7 +36,7 @@ pub struct Dell {
 fn ssh(script: &str) -> Result<String, String> {
     // One line: the remote PowerShell gets a single command string.
     let script = script.replace(['\r', '\n'], " ");
-    exec(Command::new("ssh").args(OPTIONS).arg(HOST).arg(script))
+    exec(command_std("ssh").args(OPTIONS).arg(HOST).arg(script))
 }
 
 /// `(tag, length, path)` for each listed file with a known tag.
@@ -91,7 +92,7 @@ pub fn collect(dir: &Path, since: i64) -> Dell {
             warnings.push(format!("dell: cannot create {}: {e}", dest.display()));
             continue;
         }
-        let mut scp = Command::new("scp");
+        let mut scp = command_std("scp");
         scp.args(["-q", "-p"]).args(OPTIONS);
         for path in paths {
             scp.arg(format!("{HOST}:{}", path.replace('\\', "/")));

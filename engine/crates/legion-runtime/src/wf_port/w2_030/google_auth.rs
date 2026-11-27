@@ -1060,26 +1060,8 @@ pub struct SystemBrowserOpener;
 
 impl BrowserOpener for SystemBrowserOpener {
     fn open(&self, url: &str) {
-        #[cfg(target_os = "macos")]
-        {
-            if let Err(error) = std::process::Command::new("open").arg(url).status() {
-                eprintln!("could not launch the browser opener: {error}");
-            }
-        }
-        #[cfg(target_os = "linux")]
-        {
-            if let Err(error) = std::process::Command::new("xdg-open").arg(url).status() {
-                eprintln!("could not launch the browser opener: {error}");
-            }
-        }
-        #[cfg(target_os = "windows")]
-        {
-            if let Err(error) = std::process::Command::new("cmd")
-                .args(["/C", "start", url])
-                .status()
-            {
-                eprintln!("could not launch the browser opener: {error}");
-            }
+        if let Err(error) = rightkit_child_process::open_url(url) {
+            eprintln!("could not launch the browser opener: {error}");
         }
     }
 }

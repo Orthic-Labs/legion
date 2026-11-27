@@ -1,9 +1,7 @@
 #![cfg(test)]
 
-use std::process::Command;
-
 fn legion(arguments: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_legion"))
+    rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(arguments)
         .env_remove("LEGION_NATIVE_APPLICATION_CONFIG")
         .output()
@@ -141,7 +139,7 @@ fn import_without_trusted_issuer_enrollment_stays_unmet() {
     let state = dir.join("state");
     std::fs::create_dir_all(&state).unwrap();
     std::fs::write(state.join("audit-evidence-issuers.json"), b"{}").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "audit",
             ".",

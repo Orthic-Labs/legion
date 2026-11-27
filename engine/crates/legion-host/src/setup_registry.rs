@@ -4296,7 +4296,7 @@ fn remove_projection_link(path: &Path) -> std::io::Result<()> {
 fn link_projection_root(source: &Path, target: &Path) -> Result<bool, SetupError> {
     #[cfg(windows)]
     {
-        let status = std::process::Command::new("cmd")
+        let status = rightkit_child_process::command_std("cmd")
             .args(["/c", "mklink", "/J"])
             .arg(windows_mklink_path(target))
             .arg(windows_mklink_path(source))

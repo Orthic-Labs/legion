@@ -647,7 +647,7 @@ pub struct PathToolProbe;
 
 impl ToolProbe for PathToolProbe {
     fn present(&self, binary: &str) -> bool {
-        match std::process::Command::new(binary)
+        match rightkit_child_process::command_std(binary)
             .arg("--version")
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())

@@ -1,6 +1,7 @@
 //! Native, filesystem-backed `legion run` implementation.
 use super::{CommandError, CommandResult};
 use crate::cli::CommonArgs;
+use rightkit_child_process::command_std;
 use rightkit_evidence_contracts::canonical_digest;
 use rightkit_evidence_governance::{
     BudgetGovernanceStore, ContractLifecycle, KeyRing, ReceiptStore, SessionBindingStore,
@@ -11,7 +12,6 @@ use sha2::{Digest, Sha256};
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::Command,
     sync::mpsc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -35,7 +35,7 @@ fn ring() -> Result<KeyRing, CommandError> {
     KeyRing::load_dir(&dir).map_err(|e| CommandError::integrity(e.to_string()))
 }
 fn git(root: &Path, a: &[&str]) -> Result<String, CommandError> {
-    let o = Command::new("git")
+    let o = command_std("git")
         .args(a)
         .current_dir(root)
         .output()
@@ -51,7 +51,7 @@ fn git(root: &Path, a: &[&str]) -> Result<String, CommandError> {
 fn snapshot(root: &Path, head: &str) -> Result<String, CommandError> {
     let idx = std::env::temp_dir().join(format!("legion-index-{}", token()));
     let run = |a: &[&str]| -> Result<(), CommandError> {
-        let o = Command::new("git")
+        let o = command_std("git")
             .args(a)
             .current_dir(root)
             .env("GIT_INDEX_FILE", &idx)
@@ -69,7 +69,7 @@ fn snapshot(root: &Path, head: &str) -> Result<String, CommandError> {
         run(&["read-tree", head])?;
         run(&["add", "-A"])?;
         run(&["reset", "--", ".audit/arcane"])?;
-        let o = Command::new("git")
+        let o = command_std("git")
             .arg("write-tree")
             .current_dir(root)
             .env("GIT_INDEX_FILE", &idx)
@@ -508,7 +508,7 @@ fn open_decision_issues(root: &Path, contract: &str) -> Vec<String> {
     if off {
         return Vec::new();
     }
-    let mut command = Command::new("gh");
+    let mut command = command_std("gh");
     command
         .current_dir(root)
         .args(["issue", "list", "--state", "open", "--label", "decision"])

@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use std::{collections::BTreeMap, process::Command, sync::Arc};
+use std::{collections::BTreeMap, sync::Arc};
 
 use legion_audit::{AuditError, FilesystemInventorySource, InventoryEnvelope, InventorySource};
 use rightkit_evidence_contracts::{
@@ -8,7 +8,7 @@ use rightkit_evidence_contracts::{
 };
 
 fn fixture_git(root: &std::path::Path, args: &[&str]) {
-    let mut child = Command::new("git")
+    let mut child = rightkit_child_process::command_std("git")
         .current_dir(root)
         .args([
             "-c",
@@ -227,7 +227,7 @@ fn configured_audit_writes_reconciled_json_and_sarif() {
     )
     .unwrap();
     let out = root.join("out");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_legion"));
+    let mut command = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"));
     let output = command
         .args([
             "audit",
@@ -386,7 +386,7 @@ fn run_direct_with_sealed_plan(
     )
     .unwrap();
     let out = root.join("out");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_legion"));
+    let mut command = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"));
     command.arg("audit");
     if let Some(scope) = scope {
         command.args(["--type", scope]);
@@ -511,7 +511,7 @@ fn imported_snapshot_cannot_hide_changed_source_bytes() {
 /// directory, which is never the repository, so the store must resolve from
 /// the given root and not from the working directory.
 fn findings_cli(repo: &std::path::Path, args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_legion"))
+    rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .current_dir(std::env::temp_dir())
         .arg("audit")
         .arg("findings")
@@ -637,7 +637,7 @@ fn findings_positional_root_and_repo_flag_resolve_the_store_under_the_root() {
     let store = repo.join(".audit/audit/findings.jsonl");
 
     // `list <root>` takes the root positionally, from a different working directory.
-    let listed = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let listed = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .current_dir(&elsewhere)
         .args(["audit", "findings", "list"])
         .arg(&repo)
@@ -657,7 +657,7 @@ fn findings_positional_root_and_repo_flag_resolve_the_store_under_the_root() {
     );
 
     // Id-taking actions take the root only through --repo.
-    let bare = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let bare = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .current_dir(&elsewhere)
         .args(["audit", "findings", "resolve", id, "--generation", "g2"])
         .arg("--repo")
@@ -665,7 +665,7 @@ fn findings_positional_root_and_repo_flag_resolve_the_store_under_the_root() {
         .output()
         .unwrap();
     assert_eq!(bare.status.code(), Some(4));
-    let resolved = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let resolved = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .current_dir(&elsewhere)
         .args([
             "audit",
@@ -697,7 +697,7 @@ fn findings_positional_root_and_repo_flag_resolve_the_store_under_the_root() {
     );
 
     // Giving the root both positionally and with --repo is refused, not guessed.
-    let both = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let both = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .current_dir(&elsewhere)
         .args(["audit", "findings", "list"])
         .arg(&repo)
@@ -708,7 +708,7 @@ fn findings_positional_root_and_repo_flag_resolve_the_store_under_the_root() {
     assert_eq!(both.status.code(), Some(4));
 
     // An id-taking action given a second positional (a root) is refused.
-    let extra = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let extra = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .current_dir(&elsewhere)
         .args(["audit", "findings", "resolve", id, "extra-root"])
         .output()

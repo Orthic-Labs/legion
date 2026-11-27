@@ -5,7 +5,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -61,7 +60,7 @@ fn assert_below(path: &Path, root: &Path, label: &str) -> Result<PathBuf, String
 /// Exposed so tests can wrap it (record the call, then still perform it) the
 /// same way the JS test's `commandRunner` wraps real `spawnSync`.
 pub fn real_run_tar(args: &[String], cwd: &Path) -> Result<(i32, String, String), String> {
-    let output = Command::new("tar")
+    let output = rightkit_child_process::command_std("tar")
         .args(args)
         .current_dir(cwd)
         .output()
@@ -426,7 +425,7 @@ fn real_macos_package_deps(repository_root: &Path) -> MacosPackageDeps<'_> {
             .map_err(|e| format!("signed macOS rebind failed: {e}"))
         }),
         run_ditto: Box::new(move |input, notary_zip| {
-            let zipped = Command::new("ditto")
+            let zipped = rightkit_child_process::command_std("ditto")
                 .args(["-c", "-k", "--keepParent"])
                 .arg(input)
                 .arg(notary_zip)

@@ -119,8 +119,8 @@ fn api_key() -> Option<Secret> {
 #[cfg(target_os = "macos")]
 fn keychain_key() -> Option<String> {
     use std::io::Read;
-    use std::process::{Command, Stdio};
-    let mut child = Command::new("/usr/bin/security")
+    use std::process::Stdio;
+    let mut child = rightkit_child_process::command_std("/usr/bin/security")
         .args(["find-generic-password", "-s", "legion-scaledown", "-w"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

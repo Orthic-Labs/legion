@@ -7,7 +7,6 @@ use regex::Regex;
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::LazyLock;
 
 const HEADER_SCAN_BYTES: usize = 300;
@@ -51,7 +50,7 @@ fn is_git_ignored(abs_path: &Path, cwd: &Path) -> bool {
     // other error. Only exit 0 counts as "known to be ignored" (mirrors the
     // JS try/catch which treats any non-zero exit as "not known to be
     // ignored").
-    match Command::new("git")
+    match rightkit_child_process::command_std("git")
         .arg("check-ignore")
         .arg("--quiet")
         .arg(abs_path)

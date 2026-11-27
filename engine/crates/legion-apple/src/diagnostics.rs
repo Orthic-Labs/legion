@@ -12,7 +12,6 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
-use tokio::process::Command;
 use tokio::time;
 
 const MAX_INPUT_BYTES: u64 = 32 * 1024 * 1024;
@@ -310,7 +309,7 @@ async fn run_tool(
     timeout: Duration,
     max_output: usize,
 ) -> Result<ToolOutput, String> {
-    let mut command = Command::new("/usr/bin/leaks");
+    let mut command = rightkit_child_process::tokio_support::command("/usr/bin/leaks");
     command
         .args(arguments)
         .stdin(std::process::Stdio::null())

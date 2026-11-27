@@ -7,7 +7,7 @@ use std::env;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -106,7 +106,7 @@ fn smoke_mcp_transport(
     plugin_root: Option<&Path>,
     env_vars: &[(String, String)],
 ) -> Result<(), String> {
-    let mut command = Command::new(binary);
+    let mut command = rightkit_child_process::command_std(binary);
     command.args(["serve", "--stdio"]);
     if let Some(root) = plugin_root {
         command.arg("--plugin-root").arg(root);

@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use std::{path::PathBuf, process::Command};
+use std::path::PathBuf;
 
 /// `legion script --list` enumerates every `<skill>/<stem>` Rust port wired
 /// into the static dispatch table, so it must include the ports called out
@@ -8,7 +8,7 @@ use std::{path::PathBuf, process::Command};
 /// designer detector-adjacent live tooling, etc).
 #[test]
 fn native_script_list_includes_known_ports() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "--list"])
         .output()
         .unwrap();
@@ -101,7 +101,7 @@ fn native_script_list_includes_known_ports() {
 /// An unknown script name is a usage error (exit code 4), not a panic.
 #[test]
 fn native_script_unknown_name_is_usage_error() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "nope/not-a-real-script"])
         .output()
         .unwrap();
@@ -113,7 +113,7 @@ fn native_script_unknown_name_is_usage_error() {
 /// proving the table wiring itself (not just `--list`) works end to end.
 #[test]
 fn native_script_dispatches_to_the_ported_entry_point() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "seo/seo_closure", "--help"])
         .output()
         .unwrap();
@@ -132,7 +132,7 @@ fn native_script_dispatches_to_the_ported_entry_point() {
 /// check the report names it.
 #[test]
 fn native_script_designer_palette_picks_known_seed() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "designer/palette", "--id", "seed-200"])
         .output()
         .unwrap();
@@ -148,7 +148,7 @@ fn native_script_designer_palette_picks_known_seed() {
 /// `palette.mjs`'s `process.exit(2)` on an unrecognized seed id.
 #[test]
 fn native_script_designer_palette_unknown_id_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "designer/palette", "--id", "not-a-real-seed"])
         .output()
         .unwrap();
@@ -159,7 +159,7 @@ fn native_script_designer_palette_unknown_id_exits_2() {
 /// cwd-only: both should run to completion and print JSON.
 #[test]
 fn native_script_designer_detect_csp_runs_and_prints_json() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "designer/detect-csp"])
         .output()
         .unwrap();
@@ -171,7 +171,7 @@ fn native_script_designer_detect_csp_runs_and_prints_json() {
 
 #[test]
 fn native_script_designer_context_signals_runs_and_prints_json() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "designer/context-signals"])
         .output()
         .unwrap();
@@ -186,7 +186,7 @@ fn native_script_designer_context_signals_runs_and_prints_json() {
 /// return the CLI's own usage-error exit code, not launch headless Chrome.
 #[test]
 fn native_script_designer_export_deck_pptx_missing_args_exits_1() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "designer/export-deck-pptx"])
         .output()
         .unwrap();
@@ -195,7 +195,7 @@ fn native_script_designer_export_deck_pptx_missing_args_exits_1() {
 
 #[test]
 fn native_script_designer_export_deck_stage_pdf_missing_args_exits_1() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "designer/export-deck-stage-pdf"])
         .output()
         .unwrap();
@@ -204,7 +204,7 @@ fn native_script_designer_export_deck_stage_pdf_missing_args_exits_1() {
 
 #[test]
 fn native_script_designer_fetch_images_missing_args_exits_1() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "designer/fetch-images"])
         .output()
         .unwrap();
@@ -215,7 +215,7 @@ fn native_script_designer_fetch_images_missing_args_exits_1() {
 /// no filesystem writes — and a clean way to prove the CLI dispatch works.
 #[test]
 fn native_script_designer_critique_storage_slug() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "designer/critique-storage", "slug", "src/App.tsx"])
         .output()
         .unwrap();
@@ -226,7 +226,7 @@ fn native_script_designer_critique_storage_slug() {
 
 #[test]
 fn native_script_list_includes_dispatch_and_seo_ports() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "--list"])
         .output()
         .unwrap();
@@ -252,7 +252,7 @@ fn native_script_list_includes_dispatch_and_seo_ports() {
 /// (exit code 2), mirroring `validate-dispatch.py`'s own `argparse` failure.
 #[test]
 fn native_script_dispatch_validate_dispatch_missing_args_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "dispatch/validate-dispatch"])
         .output()
         .unwrap();
@@ -264,7 +264,7 @@ fn native_script_dispatch_validate_dispatch_missing_args_exits_2() {
 /// message the Python `main()` prints.
 #[test]
 fn native_script_dispatch_validate_dispatch_missing_file_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "script",
             "dispatch/validate-dispatch",
@@ -282,7 +282,7 @@ fn native_script_dispatch_validate_dispatch_missing_file_exits_2() {
 /// (exit code 2), mirroring `validate-tasklist.py`'s own `argparse` failure.
 #[test]
 fn native_script_tasklist_validate_tasklist_missing_args_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "tasklist/validate-tasklist"])
         .output()
         .unwrap();
@@ -293,7 +293,7 @@ fn native_script_tasklist_validate_tasklist_missing_args_exits_2() {
 /// exit code 2, run entirely in-process (no Python subprocess spawned).
 #[test]
 fn native_script_tasklist_validate_tasklist_missing_packet_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "script",
             "tasklist/validate-tasklist",
@@ -310,7 +310,7 @@ fn native_script_tasklist_validate_tasklist_missing_packet_exits_2() {
 /// the same "Error reading data file" message `google_report.py` prints.
 #[test]
 fn native_script_seo_google_report_missing_data_file_exits_1() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "script",
             "seo/google_report",
@@ -333,7 +333,7 @@ fn native_script_seo_google_report_missing_data_file_exits_1() {
 /// `legion script --list` must include the SC4c handoff ports.
 #[test]
 fn native_script_list_includes_handoff_ports() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "--list"])
         .output()
         .unwrap();
@@ -355,7 +355,7 @@ fn native_script_list_includes_handoff_ports() {
 /// `FAIL: handoff file not found: ...` to stderr, exit 2.
 #[test]
 fn native_script_handoff_validate_handoff_missing_file_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "script",
             "handoff/validate-handoff",
@@ -387,7 +387,7 @@ fn native_script_handoff_validate_handoff_requires_receipt_mode() {
         }
     ));
     std::fs::write(&path, "not a real handoff\n").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "handoff/validate-handoff", path.to_str().unwrap()])
         .output()
         .unwrap();
@@ -420,7 +420,7 @@ fn native_script_handoff_transcript_handoff_bootstrap_no_session_fails() {
         }
     ));
     std::fs::create_dir_all(&dir).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .env("HOME", &dir)
         .args([
             "script",
@@ -448,7 +448,7 @@ fn native_script_handoff_transcript_handoff_bootstrap_no_session_fails() {
 /// matching argparse's own error-exit code shape.
 #[test]
 fn native_script_handoff_transcript_handoff_unknown_command_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "handoff/transcript-handoff", "nope"])
         .output()
         .unwrap();
@@ -457,7 +457,7 @@ fn native_script_handoff_transcript_handoff_unknown_command_exits_2() {
 
 #[test]
 fn native_script_list_includes_sc4d_ports() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "--list"])
         .output()
         .unwrap();
@@ -490,7 +490,7 @@ fn native_script_list_includes_sc4d_ports() {
 
 #[test]
 fn native_script_council_validate_external_review_packet_missing_file_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "script",
             "council/validate-external-review-packet",
@@ -509,7 +509,7 @@ fn native_script_council_routes_help_exits_0() {
         "council/validate-record",
         "council/validate-external-review-packet",
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+        let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
             .args(["script", key, "--help"])
             .output()
             .unwrap();
@@ -527,7 +527,7 @@ fn native_script_council_validate_record_rejects_unverified_digest() {
         r#"{"mode":"BLOCKER_CONSULT","round":1,"outcome":"CONTRACT_SAFE","integrity":{"digestVerified":false},"seats":[{"isolated":true}]}"#,
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "council/validate-record"])
         .arg(&path)
         .output()
@@ -581,7 +581,7 @@ fn council_v2_validate(
         "sourceRevision": "abcdef1234",
     });
     std::fs::write(&request_path, request.to_string()).unwrap();
-    let digest_out = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let digest_out = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "council/digest"])
         .arg(&request_path)
         .output()
@@ -625,7 +625,7 @@ fn council_v2_validate(
     });
     edit(&mut record);
     std::fs::write(&record_path, record.to_string()).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "council/validate-record"])
         .arg(&record_path)
         .arg("--request")
@@ -699,7 +699,7 @@ fn native_script_council_validate_record_enforces_v2_rules() {
 
 #[test]
 fn native_script_brand_identity_color_check_contrast() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "script",
             "brand-identity/color-check",
@@ -719,7 +719,7 @@ fn native_script_brand_identity_color_check_contrast() {
 
 #[test]
 fn native_script_brand_identity_color_check_bad_usage_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "brand-identity/color-check"])
         .output()
         .unwrap();
@@ -728,7 +728,7 @@ fn native_script_brand_identity_color_check_bad_usage_exits_2() {
 
 #[test]
 fn native_script_seo_provider_registry_discover() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "seo/provider_registry", "discover"])
         .current_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.."))
         .output()
@@ -738,7 +738,7 @@ fn native_script_seo_provider_registry_discover() {
 
 #[test]
 fn native_script_seo_question_inventory_missing_input_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "seo/question_inventory"])
         .output()
         .unwrap();
@@ -747,7 +747,7 @@ fn native_script_seo_question_inventory_missing_input_exits_2() {
 
 #[test]
 fn native_script_seo_query_ownership_missing_input_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "seo/query_ownership"])
         .output()
         .unwrap();
@@ -756,7 +756,7 @@ fn native_script_seo_query_ownership_missing_input_exits_2() {
 
 #[test]
 fn native_script_seo_templated_metadata_missing_input_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "seo/templated_metadata"])
         .output()
         .unwrap();
@@ -765,7 +765,7 @@ fn native_script_seo_templated_metadata_missing_input_exits_2() {
 
 #[test]
 fn native_script_seo_render_gap_missing_url_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "seo/render_gap"])
         .output()
         .unwrap();
@@ -775,7 +775,7 @@ fn native_script_seo_render_gap_missing_url_exits_2() {
 #[test]
 fn native_script_alchemist_parse_events_requires_stream_or_summary() {
     use std::process::Stdio;
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "alchemist/parse_events"])
         .stdin(Stdio::null())
         .output()
@@ -787,7 +787,7 @@ fn native_script_alchemist_parse_events_requires_stream_or_summary() {
 fn native_script_alchemist_parse_events_stream_mode() {
     use std::io::Write as _;
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let mut child = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "alchemist/parse_events", "--stream"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -808,7 +808,7 @@ fn native_script_alchemist_parse_events_stream_mode() {
 
 #[test]
 fn native_script_list_includes_sc5_entries() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "--list"])
         .output()
         .unwrap();
@@ -837,7 +837,7 @@ fn native_script_list_includes_sc5_entries() {
 
 #[test]
 fn native_script_foundation_validate_atom_report_requires_mode() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "foundation/validate-atom-report", "report.md"])
         .output()
         .unwrap();
@@ -869,7 +869,7 @@ fn native_script_foundation_validate_atom_report_passes_clean_report() {
          | macOS | Paste | Clipboard transaction | boundary text | some/path.rs |\n",
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "script",
             "foundation/validate-atom-report",
@@ -889,7 +889,7 @@ fn native_script_foundation_validate_atom_report_passes_clean_report() {
 
 #[test]
 fn native_script_seo_banana_presets_requires_command() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "seo/banana-presets"])
         .output()
         .unwrap();
@@ -898,7 +898,7 @@ fn native_script_seo_banana_presets_requires_command() {
 
 #[test]
 fn native_script_seo_banana_cost_tracker_estimate() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "script",
             "seo/banana-cost-tracker",
@@ -924,7 +924,7 @@ fn native_script_seo_banana_cost_tracker_estimate() {
 fn native_script_designer_hook_empty_stdin_exits_zero() {
     use std::io::Write;
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let mut child = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "designer/hook"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -942,7 +942,7 @@ fn native_script_designer_hook_empty_stdin_exits_zero() {
 fn native_script_designer_hook_reentrant_guard_exits_zero() {
     use std::io::Write;
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let mut child = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .env("IMPECCABLE_HOOK_DEPTH", "1")
         .args(["script", "designer/hook"])
         .stdin(Stdio::piped())
@@ -962,7 +962,7 @@ fn native_script_designer_hook_reentrant_guard_exits_zero() {
 fn native_script_designer_hook_before_edit_malformed_stdin_allows() {
     use std::io::Write;
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let mut child = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "designer/hook-before-edit"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1011,7 +1011,7 @@ fn native_script_continuity_roundtrip_and_tamper_rejection() {
     // Bootstrap requires the source's live-state block and fills its open-items ledger from the
     // workspace's git state (rightkit-agent-orchestration-handoff 0.1.2), so the workspace is a
     // repository; its untracked transcript becomes the one prefilled ledger row.
-    let init = Command::new("git")
+    let init = rightkit_child_process::command_std("git")
         .args(["init", "-q"])
         .current_dir(home)
         .output()
@@ -1026,7 +1026,7 @@ fn native_script_continuity_roundtrip_and_tamper_rejection() {
     });
     std::fs::write(&live_state, block.to_string()).unwrap();
     let saved_block = home.join("session-1.source-block.json");
-    let bootstrap = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let bootstrap = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "script",
             "handoff/transcript-handoff",
@@ -1057,7 +1057,7 @@ fn native_script_continuity_roundtrip_and_tamper_rejection() {
     )
     .unwrap();
     let context_path = home.join("session.context.json");
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "script",
             "handoff/transcript-handoff",
@@ -1080,7 +1080,7 @@ fn native_script_continuity_roundtrip_and_tamper_rejection() {
     assert!(!String::from_utf8_lossy(&bytes).contains("untrusted_tail"));
     let receipt = home.join("session.context.receipt.json");
     let verify = || {
-        Command::new(env!("CARGO_BIN_EXE_legion"))
+        rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
             .args([
                 "script",
                 "handoff/transcript-handoff",
@@ -1100,7 +1100,7 @@ fn native_script_continuity_roundtrip_and_tamper_rejection() {
     assert!(!verify().status.success());
     assert_eq!(std::fs::read(&context_path).unwrap(), tampered);
     let original_source = std::fs::read(&source).unwrap();
-    let overwrite = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let overwrite = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "script",
             "handoff/transcript-handoff",
@@ -1120,7 +1120,7 @@ fn native_script_continuity_roundtrip_and_tamper_rejection() {
 /// Previously library-only ports are reachable through `legion script`.
 #[test]
 fn native_script_list_includes_wired_library_ports() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "--list"])
         .output()
         .unwrap();
@@ -1156,14 +1156,14 @@ fn native_script_seo_coverage_reports_pass_and_fail() {
     std::fs::create_dir_all(&dir).unwrap();
     let pass = dir.join("pass.json");
     std::fs::write(&pass, r#"[{"id":"a","status":"pass"}]"#).unwrap();
-    let ok = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let ok = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "seo/coverage", pass.to_str().unwrap()])
         .output()
         .unwrap();
     assert_eq!(ok.status.code(), Some(0), "{ok:?}");
     let fail = dir.join("fail.json");
     std::fs::write(&fail, r#"[{"id":"a","status":"fail","critical":true}]"#).unwrap();
-    let bad = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let bad = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "seo/coverage", fail.to_str().unwrap()])
         .output()
         .unwrap();
@@ -1175,7 +1175,7 @@ fn native_script_seo_coverage_reports_pass_and_fail() {
 /// `legion script` entry named by the control catalog must be listed.
 #[test]
 fn seo_closure_native_entries_match_script_list_and_catalog() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "--list"])
         .output()
         .unwrap();
@@ -1222,7 +1222,7 @@ fn seo_closure_native_entries_match_script_list_and_catalog() {
 
 #[test]
 fn native_script_council_nim_seat_missing_args_exits_2() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["script", "council/nim-seat", "--model", "x/y"])
         .output()
         .unwrap();

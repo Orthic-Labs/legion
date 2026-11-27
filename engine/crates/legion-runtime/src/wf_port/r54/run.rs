@@ -5,7 +5,7 @@
 
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use super::args::{self, Args};
@@ -386,7 +386,7 @@ fn run_shot_fast(
         &format!(".cache/qa-browser-profile-{}", now_ms() as u64),
     );
     std::fs::create_dir_all(&profile).map_err(|e| e.to_string())?;
-    let status = Command::new(browser_path)
+    let status = rightkit_child_process::command_std(browser_path)
         .args([
             "--headless=new",
             "--disable-gpu",
@@ -583,7 +583,7 @@ fn start_server_process(
     // substituted; otherwise the default Vite launch (argv-only, no shell).
     let mut cmd = if let Some(start) = &args.start {
         let command = start.replace("{port}", &port.to_string());
-        let mut c = Command::new(if cfg!(windows) { "cmd" } else { "sh" });
+        let mut c = rightkit_child_process::command_std(if cfg!(windows) { "cmd" } else { "sh" });
         if cfg!(windows) {
             c.arg("/C").arg(&command);
         } else {
@@ -596,7 +596,7 @@ fn start_server_process(
         // the way any other Vite-launching tool in this repo would.
         let vite_path = Path::new(repo_root).join("node_modules/vite/bin/vite.js");
         let launch = browser::default_start_command("node", repo_root, port, vite_path.exists())?;
-        let mut c = Command::new(&launch.command);
+        let mut c = rightkit_child_process::command_std(&launch.command);
         c.args(&launch.args);
         c
     };

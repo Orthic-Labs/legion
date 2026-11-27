@@ -6,6 +6,7 @@
 use super::daily::time;
 use super::{CommandError, CommandResult};
 use clap::Args;
+use rightkit_child_process::command_std;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::{
@@ -379,19 +380,19 @@ fn exec(command: &mut Command) -> Result<String, String> {
 fn processes() -> Result<Vec<Proc>, String> {
     let text = if cfg!(windows) {
         let row = r#""$($_.ProcessId) $($_.ParentProcessId) 0 $([int]((Get-Date)-$_.CreationDate).TotalSeconds) $($_.CommandLine)""#;
-        exec(Command::new("powershell").args([
+        exec(command_std("powershell").args([
             "-NoProfile",
             "-Command",
             &format!("Get-CimInstance Win32_Process | % {{ {row} }}"),
         ]))
     } else {
-        exec(Command::new("ps").args(["-axo", "pid,ppid,pgid,etime,command"]))
+        exec(command_std("ps").args(["-axo", "pid,ppid,pgid,etime,command"]))
     };
     text.map(|t| parse_ps(&t))
 }
 
 fn peers() -> Result<Vec<Peer>, String> {
-    let text = exec(Command::new(PULSE).args(["chat", "peers", "--json"]))?;
+    let text = exec(command_std(PULSE).args(["chat", "peers", "--json"]))?;
     let value: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     let s = |c: &Value, k: &str| c[k].as_str().unwrap_or("").to_owned();
     let chats = value["chats"].as_array().into_iter().flatten();
@@ -403,7 +404,7 @@ fn peers() -> Result<Vec<Peer>, String> {
 
 fn send(peer: &Peer, text: &str) -> Result<(), String> {
     let target = format!("{}:{}", peer.0, peer.1);
-    let mut child = Command::new(PULSE)
+    let mut child = command_std(PULSE)
         .args(["chat", "send", &target, "--stdin"])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())

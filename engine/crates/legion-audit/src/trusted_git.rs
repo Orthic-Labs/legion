@@ -210,7 +210,7 @@ fn base_harden(command: &mut std::process::Command) {
 /// config files. Returns `-c key=` overrides; `None` (fail closed) when the
 /// enumeration cannot be trusted.
 fn driver_overrides(git: &Path, root: &Path) -> Option<Vec<String>> {
-    let mut list = std::process::Command::new(git);
+    let mut list = rightkit_child_process::command_std(git);
     list.env_clear();
     for key in ENV_ALLOWLIST {
         if let Some(value) = std::env::var_os(key) {
@@ -284,7 +284,7 @@ pub(crate) fn owned_command(root: &Path) -> Option<rightkit_child_process::Owned
 /// process supervision. Environment is cleared down to OS essentials.
 pub(crate) fn std_command(root: &Path) -> Option<std::process::Command> {
     let git = trusted_git_path(root)?;
-    let mut command = std::process::Command::new(&git);
+    let mut command = rightkit_child_process::command_std(&git);
     command.env_clear();
     for key in ENV_ALLOWLIST {
         if let Some(value) = std::env::var_os(key) {

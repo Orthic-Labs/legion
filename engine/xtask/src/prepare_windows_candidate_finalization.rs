@@ -1,6 +1,5 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -133,7 +132,7 @@ pub fn prepare_windows_candidate_finalization(
     fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
 
     let result: Result<(), String> = (|| {
-        let command = Command::new("powershell.exe")
+        let command = rightkit_child_process::command_std("powershell.exe")
             .args([
                 "-NoLogo",
                 "-NoProfile",

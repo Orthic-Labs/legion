@@ -114,7 +114,7 @@ fn read_source_revision(repository_root: &Path, supplied: Option<&str>) -> Resul
         }
         return Ok(revision);
     }
-    let output = Command::new("git")
+    let output = rightkit_child_process::command_std("git")
         .args(["rev-parse", "HEAD"])
         .current_dir(repository_root)
         .output()

@@ -1,9 +1,7 @@
 #![cfg(test)]
 
-use std::process::Command;
-
 fn fixture_git(root: &std::path::Path, args: &[&str]) {
-    let mut child = Command::new("git")
+    let mut child = rightkit_child_process::command_std("git")
         .current_dir(root)
         .args([
             "-c",
@@ -121,7 +119,7 @@ fn native_rules_evaluate_local_inventory_bound_source() {
     );
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../packs/native/manifest.v1.json");
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "rules",
             "--manifest",
@@ -157,7 +155,7 @@ fn native_rules_evaluate_local_inventory_bound_source() {
     );
 
     let snapshot = fixture_snapshot(&root);
-    let frozen_rules = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let frozen_rules = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "rules",
             "--manifest",
@@ -212,7 +210,7 @@ fn native_rules_evaluate_local_inventory_bound_source() {
     let plan_path = artifacts.join("provider-plan.json");
     std::fs::write(&plan_path, serde_json::to_vec_pretty(&plan).unwrap()).unwrap();
     let audit_out = root.join(".audit/run");
-    let audit = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let audit = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "audit",
             "--out",
@@ -268,7 +266,7 @@ fn native_audit_runs_on_local_filesystem_inventory_only() {
     );
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../packs/native/manifest.v1.json");
-    let rules = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let rules = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "rules",
             "--manifest",
@@ -292,7 +290,7 @@ fn native_audit_runs_on_local_filesystem_inventory_only() {
     // filesystem inventory is the only source, so there is nothing to notice.
     assert_eq!(rules_summary["contextNotices"], serde_json::json!([]));
     let snapshot = fixture_snapshot(&root);
-    let frozen_rules = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let frozen_rules = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "rules",
             "--manifest",
@@ -341,7 +339,7 @@ fn native_audit_runs_on_local_filesystem_inventory_only() {
     std::fs::write(&plan_path, serde_json::to_vec_pretty(&plan).unwrap()).unwrap();
     std::fs::write(&result_path, &frozen_rules.stdout).unwrap();
     let audit_out = root.join(".audit/output");
-    let audit = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let audit = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "audit",
             "--out",
@@ -393,7 +391,7 @@ fn native_audit_composes_builtin_rule_executor_without_host_config() {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../packs/native/manifest.v1.json");
     let out = root.join("audit");
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "audit",
             "--out",
@@ -444,7 +442,7 @@ fn native_rules_report_unproven_for_invalid_source_bytes() {
     let root = std::fs::canonicalize(root).unwrap();
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../packs/native/manifest.v1.json");
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "rules",
             "--manifest",
@@ -490,7 +488,7 @@ fn native_rules_emits_selector_bound_denominator() {
     let root = std::fs::canonicalize(root).unwrap();
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../packs/native/manifest.v1.json");
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "rules",
             "--manifest",
@@ -541,7 +539,7 @@ fn native_audit_without_signing_material_runs_source_scan_as_unsigned_incomplete
     // Kept short: the sealed snapshot path below it must fit Windows MAX_PATH.
     let state = std::env::temp_dir().join(format!("legion-nau-{}", std::process::id()));
     let out = root.join("audit");
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "audit",
             "--out",

@@ -5,7 +5,7 @@ use std::{
     fs,
     io::{BufRead, BufReader, Write},
     path::PathBuf,
-    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+    process::{Child, ChildStdin, ChildStdout, Stdio},
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -234,7 +234,7 @@ fn write_body(root: &std::path::Path, body: &str) {
 }
 
 fn legion(arguments: &[&str], config: &std::path::Path) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_legion"))
+    rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(arguments)
         .arg("--config")
         .arg(config)
@@ -243,7 +243,7 @@ fn legion(arguments: &[&str], config: &std::path::Path) -> std::process::Output 
 }
 
 fn start_stdio(config: &std::path::Path) -> (Child, ChildStdin, BufReader<ChildStdout>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let mut child = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["serve", "--stdio"])
         .arg("--config")
         .arg(config)
@@ -364,7 +364,7 @@ fn installed_composition_is_resolved_from_the_executable() {
     )
     .expect("installed composition");
 
-    let output = Command::new(&executable)
+    let output = rightkit_child_process::command_std(&executable)
         .args(["--json", "status"])
         .env_remove("LEGION_M1_CONFIG")
         .env(stable_env.0, &stable_env.1)
@@ -382,7 +382,7 @@ fn installed_composition_is_resolved_from_the_executable() {
     assert_eq!(value["fidelity"], "unknown");
     assert_eq!(value["scope"], "legion-product");
     assert_eq!(value["origin"], "installed");
-    let resolved_command = Command::new(&executable)
+    let resolved_command = rightkit_child_process::command_std(&executable)
         .args([
             "--json",
             "skills",

@@ -5,7 +5,6 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use sha2::{Digest, Sha256};
@@ -34,7 +33,7 @@ pub struct CommandOptions {
 /// Runs `command` with `args`, mapping a `spawnSync`
 /// result onto exit code/stdout/stderr/error, with a 60s timeout.
 pub fn native_tool(command: &str, args: &[String], options: &CommandOptions) -> CommandOutcome {
-    let mut cmd = Command::new(command);
+    let mut cmd = rightkit_child_process::command_std(command);
     cmd.args(args).current_dir(&options.cwd).env_clear();
     for (key, value) in &options.env {
         cmd.env(key, value);

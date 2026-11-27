@@ -24,7 +24,7 @@ mod windows_release_config;
 mod windows_release_support;
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
@@ -602,7 +602,7 @@ fn main() -> ExitCode {
             let activation_script = repo_root.join("scripts/release/windows/activate.ps1");
             let xtask_binary = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("xtask"));
             let where_exe = || -> Option<String> {
-                Command::new("where.exe")
+                rightkit_child_process::command_std("where.exe")
                     .arg("iscc.exe")
                     .output()
                     .ok()

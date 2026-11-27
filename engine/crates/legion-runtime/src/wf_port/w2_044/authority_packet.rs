@@ -16,7 +16,6 @@ use regex::Regex;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::OnceLock;
 
 fn executor_token_re() -> &'static Regex {
@@ -185,7 +184,7 @@ pub fn authority_packet_errors(packet: &Value, artifact: &Path) -> (Vec<String>,
                 .strip_prefix("git:")
                 .unwrap_or(source_revision);
             if is_hex40(revision) {
-                let resolved = Command::new("git")
+                let resolved = rightkit_child_process::command_std("git")
                     .arg("-C")
                     .arg(root)
                     .arg("rev-parse")

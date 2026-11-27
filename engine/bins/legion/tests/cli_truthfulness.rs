@@ -1,9 +1,7 @@
 #![cfg(test)]
 
-use std::process::Command;
-
 fn legion(arguments: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_legion"))
+    rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(arguments)
         .env_remove("LEGION_NATIVE_APPLICATION_CONFIG")
         .output()
@@ -51,7 +49,7 @@ fn bind_explicit_claude_code_is_retired() {
 fn hooks_status_reads_host_configs_from_an_isolated_home() {
     let home = std::env::temp_dir().join(format!("legion-hooks-status-{}", std::process::id()));
     std::fs::create_dir_all(&home).unwrap();
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .env("HOME", &home)
         .env("USERPROFILE", &home)
         .env_remove("CLAUDE_CONFIG_DIR")
@@ -79,7 +77,7 @@ fn fix_defaults_to_dry_run_and_mcp_install_previews() {
     let home = std::env::temp_dir().join(format!("legion-fix-dry-{}", std::process::id()));
     std::fs::create_dir_all(&home).unwrap();
     let run = |args: &[&str]| {
-        std::process::Command::new(env!("CARGO_BIN_EXE_legion"))
+        rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
             .env("HOME", &home)
             .env("USERPROFILE", &home)
             .env_remove("CLAUDE_CONFIG_DIR")
@@ -207,7 +205,7 @@ fn governance_judgment_advisory_query_requires_key_dir() {
 #[test]
 fn budget_inspect_requires_arcane_key_dir() {
     // No ARCANE_KEY_DIR and a home with no key ring, so the shared resolver finds none.
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "budget",
             "inspect",
@@ -367,7 +365,7 @@ fn isolated_home(label: &str) -> std::path::PathBuf {
 }
 
 fn run_in(home: &std::path::Path, arguments: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_legion"))
+    rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .env_remove("LEGION_NATIVE_APPLICATION_CONFIG")
         .env_remove("LEGION_M1_CONFIG")
         .env("HOME", home)

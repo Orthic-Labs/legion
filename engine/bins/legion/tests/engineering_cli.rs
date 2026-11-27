@@ -4,7 +4,7 @@
 use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::Output,
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -39,7 +39,7 @@ fn read(path: &Path) -> Value {
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }
 fn run(command: &str, subcommand: &str, input: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_legion"))
+    rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([command, subcommand, "--input"])
         .arg(input)
         .output()
@@ -154,7 +154,7 @@ fn quality_cli_binds_the_original_report_bytes_and_preserves_measured_zero() {
         "legion-audit",
         "fixtures/quality-observation/quality-raw-report.json",
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["quality", "summarize", "--input"])
         .arg(&input)
         .arg("--report")
@@ -167,7 +167,7 @@ fn quality_cli_binds_the_original_report_bytes_and_preserves_measured_zero() {
     assert_eq!(value["assessment"]["authoritative"], false);
     assert_eq!(value["assessment"]["coverage"]["covered"], 0);
     let changed_report = InputFile::new(&json!({"changed": true}));
-    let rejected = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let rejected = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["quality", "summarize", "--input"])
         .arg(&input)
         .arg("--report")
@@ -179,7 +179,7 @@ fn quality_cli_binds_the_original_report_bytes_and_preserves_measured_zero() {
 
 #[test]
 fn observation_without_host_credential_scope_stops_before_network_access() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "delivery",
             "observe",

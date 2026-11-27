@@ -15,7 +15,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncRead, AsyncReadExt},
-    process::{Child, Command},
+    process::Child,
     time,
 };
 
@@ -87,11 +87,11 @@ impl ChildGuard {
             // library has no portable process-group signal API.  `/bin/kill`
             // is invoked with typed argv so descendants receive termination.
             let group = format!("-{pid}");
-            let term = std::process::Command::new("/bin/kill")
+            let term = rightkit_child_process::command_std("/bin/kill")
                 .args(["-TERM", group.as_str()])
                 .status()
                 .map_err(|error| format!("TERM process group failed: {error}"))?;
-            let kill = std::process::Command::new("/bin/kill")
+            let kill = rightkit_child_process::command_std("/bin/kill")
                 .args(["-KILL", group.as_str()])
                 .status()
                 .map_err(|error| format!("KILL process group failed: {error}"))?;
@@ -124,7 +124,7 @@ impl Transport for NativeTransport {
         max_output: usize,
     ) -> TransportFuture<'a> {
         Box::pin(async move {
-            let mut command = Command::new(&plan.executable);
+            let mut command = rightkit_child_process::tokio_support::command(&plan.executable);
             command
                 .args(&plan.args)
                 .current_dir(&plan.cwd)

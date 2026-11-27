@@ -21,7 +21,7 @@ mod macos {
     }
 
     fn git(root: &Path, args: &[&str]) -> String {
-        let mut command = Command::new("/usr/bin/git");
+        let mut command = rightkit_child_process::command_std("/usr/bin/git");
         command
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
@@ -33,7 +33,7 @@ mod macos {
     }
 
     fn sudo(args: &[&str]) {
-        let mut command = Command::new("/usr/bin/sudo");
+        let mut command = rightkit_child_process::command_std("/usr/bin/sudo");
         command
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
@@ -43,7 +43,7 @@ mod macos {
     }
 
     fn cli(route: &str, request: &Value) -> Output {
-        let mut child = Command::new("/usr/bin/sudo")
+        let mut child = rightkit_child_process::command_std("/usr/bin/sudo")
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .args([
@@ -196,7 +196,7 @@ int main(int argc, char **argv) {
 }
 "#).unwrap();
         let compiled = base.join("native-consumer");
-        let mut cc = Command::new("/usr/bin/cc");
+        let mut cc = rightkit_child_process::command_std("/usr/bin/cc");
         cc.arg(&source)
             .arg("-o")
             .arg(&compiled)
@@ -259,7 +259,7 @@ int main(int argc, char **argv) {
         for path in [&hooks, &delivery] {
             sudo(&["/bin/mkdir", path.to_str().unwrap()]);
         }
-        let mut identity = Command::new("/usr/bin/id");
+        let mut identity = rightkit_child_process::command_std("/usr/bin/id");
         identity.arg("-u");
         let uid: u32 = String::from_utf8(successful(identity).stdout)
             .unwrap()
@@ -396,7 +396,7 @@ int main(int argc, char **argv) {
             hook.to_str().unwrap(),
         ]);
         sudo(&["/bin/chmod", "755", hook.to_str().unwrap()]);
-        let mut identity = Command::new("/usr/bin/id");
+        let mut identity = rightkit_child_process::command_std("/usr/bin/id");
         identity.arg("-u");
         let uid = String::from_utf8(successful(identity).stdout)
             .unwrap()

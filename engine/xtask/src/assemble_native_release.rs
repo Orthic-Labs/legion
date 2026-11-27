@@ -10,7 +10,6 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use regex::Regex;
 use serde_json::{json, Value};
@@ -325,7 +324,7 @@ fn copy_skill_tree(source: &Path, destination: &Path) -> Result<(), String> {
 
 fn resolve_target_root(manifest_path: &Path) -> Result<PathBuf, String> {
     let cwd = manifest_path.parent().unwrap_or(Path::new("."));
-    let output = Command::new("cargo")
+    let output = rightkit_child_process::command_std("cargo")
         .args([
             "metadata",
             "--offline",
@@ -375,7 +374,7 @@ pub struct AssembleArgs {
 /// `sourceRevision`. `None` when git or the checkout is unavailable; the
 /// manifest field is optional, so assembly never fails on it.
 fn legion_source_revision(repository_root: &Path) -> Option<String> {
-    let output = Command::new("git")
+    let output = rightkit_child_process::command_std("git")
         .args(["rev-parse", "HEAD"])
         .current_dir(repository_root)
         .output()

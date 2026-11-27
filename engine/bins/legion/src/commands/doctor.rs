@@ -1,10 +1,10 @@
 use super::{CommandError, CommandResult};
 use crate::cli::{installed_m1_composition, RootArgs};
+use rightkit_child_process::command_std;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio_util::sync::CancellationToken;
 
@@ -114,7 +114,7 @@ fn runtime_toolchains() -> Value {
         .into_iter()
         .filter_map(|name| {
             let executable = command_path(name)?;
-            let output = Command::new(&executable).arg("--version").output().ok()?;
+            let output = command_std(&executable).arg("--version").output().ok()?;
             if !output.status.success() {
                 return None;
             }
@@ -292,7 +292,7 @@ fn naming_rule<'a>(rules: &'a [Value], path: &str, token: &str) -> Option<&'a Va
 /// The files the naming audit scans: git's view of `root`. A listing that cannot
 /// be produced is an error, never an empty set that reads as clean.
 fn naming_files(root: &Path) -> Result<Vec<String>, String> {
-    let output = Command::new("git")
+    let output = command_std("git")
         .args(["ls-files", "-co", "--exclude-standard", "-z"])
         .current_dir(root)
         .output()

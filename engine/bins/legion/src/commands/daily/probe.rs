@@ -27,6 +27,7 @@
 //! never a tree, never a broker). The RustRight client is its runtime executable, not the shim.
 //! Every child runs with no window.
 use super::{gate, time};
+use rightkit_child_process::command_std;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -320,7 +321,7 @@ fn file_url(path: &Path) -> String {
 
 fn git(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     bounded(
-        Command::new("git").arg("-C").arg(repo).args(args),
+        command_std("git").arg("-C").arg(repo).args(args),
         Duration::from_secs(30),
     )
 }
@@ -335,7 +336,7 @@ fn gate_identity(repo: &Path, host: Option<&Path>) -> Value {
     let selected = host.and_then(|host| {
         let script = "const m = await import(process.argv[1]); console.log(m.trustedGate())";
         let url = file_url(host);
-        let mut node = Command::new("node");
+        let mut node = command_std("node");
         node.args(["--input-type=module", "-e", script, &url])
             .current_dir(repo);
         let out = bounded(&mut node, Duration::from_secs(30)).ok()?;
@@ -453,11 +454,7 @@ fn identity(repo: &Path) -> Value {
 }
 
 fn node_version() -> Option<String> {
-    let out = bounded(
-        Command::new("node").arg("--version"),
-        Duration::from_secs(5),
-    )
-    .ok()?;
+    let out = bounded(command_std("node").arg("--version"), Duration::from_secs(5)).ok()?;
     Some(String::from_utf8_lossy(&out).trim().to_owned())
 }
 
@@ -503,7 +500,7 @@ fn processes() -> Option<BTreeMap<u32, Proc>> {
         ForEach-Object { '{0}|{1}|{2}|{3}' -f \
         $_.ProcessId, $_.ParentProcessId, \
         ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds(), $_.Name }";
-    let mut ps = Command::new("powershell");
+    let mut ps = command_std("powershell");
     ps.args(["-NoProfile", "-NonInteractive", "-Command", script]);
     let out = bounded(&mut ps, Duration::from_secs(15)).ok()?;
     let mut rows = BTreeMap::new();
@@ -532,7 +529,7 @@ fn processes() -> Option<BTreeMap<u32, Proc>> {
 
 #[cfg(not(windows))]
 fn processes() -> Option<BTreeMap<u32, Proc>> {
-    let mut ps = Command::new("ps");
+    let mut ps = command_std("ps");
     ps.args(["-axo", "pid=,ppid=,etime=,lstart=,comm="]);
     let out = bounded(&mut ps, Duration::from_secs(2)).ok()?;
     let now = now_ms();
@@ -700,14 +697,14 @@ fn kill(signal: &str, pid: u32, start_ms: i64) -> Option<Command> {
          if (([DateTimeOffset]$p.StartTime).ToUnixTimeMilliseconds() -eq {start_ms} \
          -and $p.ProcessName -ne 'rustright-broker') {{ $p.Kill() }}"
     );
-    let mut command = Command::new("powershell");
+    let mut command = command_std("powershell");
     command.args(["-NoProfile", "-NonInteractive", "-Command", &script]);
     Some(command)
 }
 
 #[cfg(not(windows))]
 fn kill(signal: &str, pid: u32, _start_ms: i64) -> Option<Command> {
-    let mut command = Command::new("kill");
+    let mut command = command_std("kill");
     command.args(["-s", signal]).arg(pid.to_string());
     Some(command)
 }
@@ -715,14 +712,14 @@ fn kill(signal: &str, pid: u32, _start_ms: i64) -> Option<Command> {
 /// The gate process: the host entry itself on macOS, `node <entry.mjs>` on Windows.
 #[cfg(windows)]
 fn gate_command(argv: &[String]) -> Command {
-    let mut command = Command::new("node");
+    let mut command = command_std("node");
     command.args(argv);
     command
 }
 
 #[cfg(not(windows))]
 fn gate_command(argv: &[String]) -> Command {
-    let mut command = Command::new(&argv[0]);
+    let mut command = command_std(&argv[0]);
     command.args(&argv[1..]);
     command
 }
@@ -759,7 +756,7 @@ fn append(path: &Path, record: &Value) {
 type Broker = (Vec<(String, String)>, Option<u64>);
 
 fn broker_jobs() -> Result<Broker, String> {
-    let out = bounded(Command::new(RUSTRIGHT).arg("list"), Duration::from_secs(2))?;
+    let out = bounded(command_std(RUSTRIGHT).arg("list"), Duration::from_secs(2))?;
     let listing: Value = serde_json::from_slice(&out).map_err(|e| e.to_string())?;
     let rows = listing["inFlight"]
         .as_array()
@@ -778,7 +775,7 @@ fn broker_jobs() -> Result<Broker, String> {
 
 /// The lease of one ownership record, checked against its snapshot and handle.
 fn lease(owner: &Owner, limit: Duration) -> Value {
-    let mut command = Command::new(RUSTRIGHT);
+    let mut command = command_std(RUSTRIGHT);
     command.args(["snapshot-lease", "status", "--snapshot", &owner.snapshot]);
     command.args(["--ownership", &owner.handle]);
     let checked = bounded(&mut command, limit).and_then(|out| {

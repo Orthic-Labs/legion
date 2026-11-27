@@ -1,7 +1,5 @@
 #![cfg(test)]
 
-use std::process::Command;
-
 /// `legion languages <root>` scans the given root, not the process cwd.
 #[test]
 fn languages_scans_the_path_argument_not_the_cwd() {
@@ -23,7 +21,7 @@ fn languages_scans_the_path_argument_not_the_cwd() {
     std::fs::create_dir_all(&elsewhere).unwrap();
     std::fs::write(repo.join("Cargo.toml"), "[package]\nname = \"x\"\n").unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .arg("languages")
         .arg(&repo)
         .current_dir(&elsewhere)
@@ -32,7 +30,7 @@ fn languages_scans_the_path_argument_not_the_cwd() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("language.rust"), "stdout: {stdout}");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .arg("languages")
         .current_dir(&repo)
         .output()

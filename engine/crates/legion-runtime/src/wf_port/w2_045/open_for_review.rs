@@ -24,7 +24,7 @@ use crate::p7_host::open_for_review::{open_for_review, OpenForReviewOutcome};
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub const USAGE: &str = "usage: legion script designer/open-for-review [--print] <path> [<path> ...]\n  --print  print the resolved target without launching the OS viewer\nexit: 0 opened or printed, 1 no path exists or launch failed, 2 no paths given";
 
@@ -40,7 +40,7 @@ pub struct OsLauncher;
 impl Launcher for OsLauncher {
     fn open(&self, target: &Path) -> Result<(), String> {
         let (program, args) = opener_command(target)?;
-        let status = Command::new(program)
+        let status = rightkit_child_process::command_std(program)
             .args(&args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())

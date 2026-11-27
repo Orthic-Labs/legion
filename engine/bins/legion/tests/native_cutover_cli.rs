@@ -5,7 +5,7 @@
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::Output,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -37,7 +37,7 @@ impl Fixture {
     }
 
     fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_legion"))
+        rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
             .args(args)
             .current_dir(&self.0)
             .env("HOME", self.0.join("home"))

@@ -14,7 +14,6 @@
 
 use regex::Regex;
 use std::path::Path;
-use std::process::Command;
 
 /// Deletions at or before this commit are covered by the audit-seeded ledger.
 pub const BASELINE: &str = "c1d80c9d";
@@ -117,7 +116,7 @@ pub fn missing_rows(deleted: &[String], entries: &[String]) -> Vec<String> {
 }
 
 fn git(root: &Path, args: &[&str]) -> Option<String> {
-    let output = Command::new("git")
+    let output = rightkit_child_process::command_std("git")
         .args(["-c", "core.quotepath=off"])
         .args(args)
         .current_dir(root)

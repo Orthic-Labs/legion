@@ -154,19 +154,19 @@ fn pnpm_pack(root: &Path) -> Result<std::path::PathBuf, String> {
                 .and_then(|x| x.to_str())
                 .is_some_and(|x| matches!(x, "js" | "cjs" | "mjs"));
             if script {
-                let mut c = std::process::Command::new("node");
+                let mut c = rightkit_child_process::command_std("node");
                 c.arg(exec);
                 c
             } else {
-                std::process::Command::new(exec)
+                rightkit_child_process::command_std(exec)
             }
         }
         _ if cfg!(windows) => {
-            let mut c = std::process::Command::new("cmd");
+            let mut c = rightkit_child_process::command_std("cmd");
             c.args(["/C", "pnpm"]);
             c
         }
-        _ => std::process::Command::new("pnpm"),
+        _ => rightkit_child_process::command_std("pnpm"),
     };
     let output = command
         .args(["pack", "--pack-destination"])

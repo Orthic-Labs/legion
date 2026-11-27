@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 const CATALOG: &str = "src/registry/native-lint-pins.json";
@@ -202,7 +202,7 @@ struct Probe {
 }
 
 fn run_probe(exe: &Path, args: &[&str], retain: &Path, label: &str) -> Result<Probe, String> {
-    let mut child = Command::new(exe)
+    let mut child = rightkit_child_process::command_std(exe)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

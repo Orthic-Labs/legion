@@ -6,7 +6,8 @@ use super::{
     scan::clip,
     time,
 };
-use std::{collections::BTreeMap, path::Path, process::Command};
+use rightkit_child_process::command_std;
+use std::{collections::BTreeMap, path::Path};
 
 const ROWS: usize = 12;
 
@@ -117,7 +118,7 @@ fn parse_log(log: &str, since: i64) -> Vec<(i64, String, String)> {
 /// One table row per commit of the last 7 days in `repo`.
 pub fn impact(repo: &Path, now: i64, ledger: &Ledger) -> Result<Vec<String>, String> {
     let format = "--pretty=format:%ct%x1f%h%x1f%s%x1f%b%x1e";
-    let mut git = Command::new("git");
+    let mut git = command_std("git");
     git.arg("-C").arg(repo).args(["log", "-n", "300", format]);
     let commits = parse_log(&exec(&mut git)?, now - 7 * time::DAY);
     let rows: Vec<String> = commits

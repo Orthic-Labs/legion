@@ -143,7 +143,7 @@ pub fn is_live_server_pid_reachable(pid: i64) -> bool {
     // Shell out to `kill -0` rather than calling libc's kill() directly:
     // this crate forbids unsafe code, and `kill -0` gives the same
     // ESRCH-vs-everything-else semantics without an FFI declaration.
-    match std::process::Command::new("kill")
+    match rightkit_child_process::command_std("kill")
         .arg("-0")
         .arg(pid.to_string())
         .output()
@@ -161,7 +161,7 @@ pub fn is_live_server_pid_reachable(pid: i64) -> bool {
 /// without an ESRCH-equivalent exit code to key off of.
 #[cfg(windows)]
 pub fn is_live_server_pid_reachable(pid: i64) -> bool {
-    match std::process::Command::new("tasklist")
+    match rightkit_child_process::command_std("tasklist")
         .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
         .output()
     {

@@ -309,7 +309,7 @@ fn notify_computer_use(request: &HookRequest) -> Result<(), String> {
         .build()
         .map_err(|error| error.to_string())?;
     runtime.block_on(async {
-        let mut command = tokio::process::Command::new(executable);
+        let mut command = rightkit_child_process::tokio_support::command(executable);
         command
             .args(["turn-ended", &notice.to_string()])
             .creation_flags(0x08000000)

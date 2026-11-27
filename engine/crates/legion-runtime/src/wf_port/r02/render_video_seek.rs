@@ -30,7 +30,6 @@
 //! [`FfmpegEncoder`].
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// Chrome-hiding CSS injected into the page before capture, verbatim from
 /// `render-video-seek.js` (kept byte-identical so both render paths produce
@@ -364,7 +363,7 @@ pub struct RealFfmpegEncoder;
 impl FfmpegEncoder for RealFfmpegEncoder {
     fn encode(&self, frame_dir: &Path, fps: f64, out_path: &Path) -> Result<(), String> {
         let pattern = frame_dir.join("frame-%06d.png");
-        let output = Command::new("ffmpeg")
+        let output = rightkit_child_process::command_std("ffmpeg")
             .args(["-y", "-framerate", &fps.to_string(), "-i"])
             .arg(&pattern)
             .args([

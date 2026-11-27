@@ -4,13 +4,13 @@
 
 #[cfg(unix)]
 mod platform {
+    use rightkit_child_process::command_std;
     use serde::{de::DeserializeOwned, Serialize};
     use std::{
         fs::{self, File, Metadata, OpenOptions},
         io::{Read, Write},
         os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
         path::{Path, PathBuf},
-        process::Command,
         sync::{
             atomic::{AtomicBool, AtomicU64, Ordering},
             Arc,
@@ -35,7 +35,7 @@ mod platform {
         e.to_string()
     }
     fn effective_uid() -> Result<u32, String> {
-        let out = Command::new("/usr/bin/id")
+        let out = command_std("/usr/bin/id")
             .arg("-u")
             .env_clear()
             .output()

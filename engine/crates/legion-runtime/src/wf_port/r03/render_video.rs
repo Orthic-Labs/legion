@@ -572,7 +572,7 @@ pub struct RealFfmpeg;
 impl FfmpegRunner for RealFfmpeg {
     fn encode_png_sequence(&self, frame_dir: &Path, fps: u32, out: &Path) -> Result<(), String> {
         let pattern = frame_dir.join("frame%06d.png");
-        let output = std::process::Command::new("ffmpeg")
+        let output = rightkit_child_process::command_std("ffmpeg")
             .args(["-y", "-framerate", &fps.to_string(), "-i"])
             .arg(&pattern)
             .args([

@@ -1,10 +1,9 @@
 #![cfg(test)]
 
 use serde_json::Value;
-use std::process::Command;
 
 fn apple(args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_legion"))
+    rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .arg("apple")
         .args(args)
         .output()
@@ -45,7 +44,7 @@ fn tool_preflight_aliases_have_identical_native_catalogs() {
     ]
     .iter()
     .map(|name| {
-        Command::new(env!("CARGO_BIN_EXE_legion"))
+        rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
             .args(["script", name, "--list"])
             .output()
             .unwrap()

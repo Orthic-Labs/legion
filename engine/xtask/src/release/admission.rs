@@ -13,7 +13,6 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -67,7 +66,11 @@ struct GitResult {
 }
 
 fn git(root: &Path, args: &[&str]) -> GitResult {
-    match Command::new("git").args(args).current_dir(root).output() {
+    match rightkit_child_process::command_std("git")
+        .args(args)
+        .current_dir(root)
+        .output()
+    {
         Ok(output) => GitResult {
             status: output.status.code(),
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -82,7 +85,11 @@ fn git(root: &Path, args: &[&str]) -> GitResult {
 }
 
 fn gh(root: &Path, args: &[&str]) -> GitResult {
-    match Command::new("gh").args(args).current_dir(root).output() {
+    match rightkit_child_process::command_std("gh")
+        .args(args)
+        .current_dir(root)
+        .output()
+    {
         Ok(output) => GitResult {
             status: output.status.code(),
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),

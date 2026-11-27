@@ -51,7 +51,7 @@ pub fn tracked_files(root: &Path) -> Result<Vec<String>, String> {
 /// unusable, which selects the recursive walk. A listed path that is not
 /// valid UTF-8 is an error rather than a silently dropped file.
 fn git_ls_files(root: &Path) -> Result<Option<Vec<String>>, String> {
-    let output = match std::process::Command::new("git")
+    let output = match rightkit_child_process::command_std("git")
         .args(["ls-files", "-z"])
         .current_dir(root)
         .output()

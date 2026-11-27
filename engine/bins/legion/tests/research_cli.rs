@@ -2,7 +2,7 @@
 
 use rightkit_research::{ResearchNumber, ResearchPatient, ResearchRoute, ResearchValue};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, process::Command};
+use std::collections::BTreeMap;
 
 #[test]
 fn research_consumes_host_injected_sources_with_receipts() {
@@ -58,7 +58,7 @@ fn research_consumes_host_injected_sources_with_receipts() {
     )
     .unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "research",
             "--query",
@@ -100,7 +100,7 @@ fn research_consumes_host_injected_sources_with_receipts() {
 
 #[test]
 fn research_missing_sources_returns_validated_unproven_receipt() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["research", "--query", "missing host evidence"])
         .output()
         .expect("native Legion research must execute");
@@ -197,7 +197,7 @@ fn research_step_ledger_check_reports_ok_for_a_sound_ledger() {
     std::fs::write(&evidence, format!("{GOOD_EVIDENCE}\n")).unwrap();
     std::fs::write(&claims, format!("{GOOD_CLAIM}\n")).unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "research",
             "--step",
@@ -234,7 +234,7 @@ fn research_step_ledger_render_writes_the_brief_when_clean() {
     std::fs::write(&evidence, format!("{GOOD_EVIDENCE}\n")).unwrap();
     std::fs::write(&claims, format!("{GOOD_CLAIM}\n")).unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "research",
             "--step",
@@ -274,7 +274,7 @@ fn research_step_citecheck_fails_an_unsupported_number() {
     std::fs::write(&evidence, format!("{GOOD_EVIDENCE}\n")).unwrap();
     std::fs::write(&draft, "The vendor price is 99 dollars per seat [+e1].\n").unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "research",
             "--step",
@@ -303,7 +303,7 @@ fn research_step_retraction_without_network_is_a_typed_gap() {
     let dois = dir.join("dois.txt");
     std::fs::write(&dois, "10.1/example\n").unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "research",
             "--step",
@@ -335,7 +335,7 @@ fn research_step_meter_refusal_exits_non_zero_and_is_not_persisted() {
     )
     .unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "research",
             "--step",
@@ -361,7 +361,7 @@ fn research_step_meter_refusal_exits_non_zero_and_is_not_persisted() {
 
 #[test]
 fn research_without_query_or_step_is_refused_before_running() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["research"])
         .output()
         .expect("native Legion research must execute");
@@ -370,7 +370,7 @@ fn research_without_query_or_step_is_refused_before_running() {
 
 #[test]
 fn research_unknown_step_is_a_usage_error() {
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["research", "--step", "not-a-step"])
         .output()
         .expect("native Legion research must execute");
@@ -389,7 +389,7 @@ fn research_issue_patch_and_apply_patch_are_reachable_from_cli() {
     std::fs::write(&key, [0x42u8; 32]).unwrap();
     std::fs::write(&unrelated, "untouched\n").unwrap();
 
-    let issue = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let issue = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["research", "--step", "issue-patch", "--draft"])
         .arg(&draft)
         .args(["--run-id", "run-2026-10-12", "--key-file"])
@@ -422,7 +422,7 @@ fn research_issue_patch_and_apply_patch_are_reachable_from_cli() {
         "--- a/draft.md\n+++ b/draft.md\n@@ -2,1 +2,1 @@\n-beta\n+BETA\n",
     )
     .unwrap();
-    let applied = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let applied = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["research", "--step", "apply-patch", "--draft"])
         .arg(&draft)
         .args(["--run-id", "run-2026-10-12", "--key-file"])
@@ -462,7 +462,7 @@ fn research_apply_patch_rejects_wrong_run_and_multifile_diff_without_writes() {
     let original = "alpha\nbeta\ngamma\n";
     std::fs::write(&draft, original).unwrap();
     std::fs::write(&key, [0x23u8; 32]).unwrap();
-    let issue = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let issue = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["research", "--step", "issue-patch", "--draft"])
         .arg(&draft)
         .args(["--run-id", "right-run", "--key-file"])
@@ -478,7 +478,7 @@ fn research_apply_patch_rejects_wrong_run_and_multifile_diff_without_writes() {
         "--- a/draft.md\n+++ b/draft.md\n@@ -2,1 +2,1 @@\n-beta\n+BETA\n",
     )
     .unwrap();
-    let wrong_run = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let wrong_run = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["research", "--step", "apply-patch", "--draft"])
         .arg(&draft)
         .args(["--run-id", "wrong-run", "--key-file"])
@@ -497,7 +497,7 @@ fn research_apply_patch_rejects_wrong_run_and_multifile_diff_without_writes() {
         "diff --git a/draft.md b/draft.md\n--- a/draft.md\n+++ b/draft.md\n@@ -2,1 +2,1 @@\n-beta\n+BETA\ndiff --git a/other.md b/other.md\n",
     )
     .unwrap();
-    let multifile = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let multifile = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(["research", "--step", "apply-patch", "--draft"])
         .arg(&draft)
         .args(["--run-id", "right-run", "--key-file"])
@@ -549,7 +549,7 @@ fn run_independence(
         paths.push(path);
     }
     args.extend(extra.iter().map(|value| value.to_string()));
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args(&args)
         .output()
         .expect("native Legion research must execute");
@@ -612,7 +612,7 @@ fn research_independence_without_url_is_self_declared_and_unmet() {
 #[test]
 fn medical_convenience_flags_create_anonymous_route_and_report() {
     let dir = step_dir("medical-convenience");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_legion"));
+    let mut command = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"));
     command.args([
         "research",
         "--query",
@@ -721,7 +721,7 @@ fn anonymous_medical_host_records_run_with_frozen_browser_and_domain_default_rou
         });
         let route_path = dir.join(format!("{provider}-route.json"));
         std::fs::write(&route_path, serde_json::to_vec(&route).unwrap()).unwrap();
-        let mut command = Command::new(env!("CARGO_BIN_EXE_legion"));
+        let mut command = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"));
         command.args([
             "research",
             "--query",
@@ -788,7 +788,7 @@ fn unsupported_routes_remain_unavailable_without_implicit_rewrite() {
     for (name, route) in routes {
         let route_path = dir.join(format!("{name}.json"));
         std::fs::write(&route_path, serde_json::to_vec(&route).unwrap()).unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+        let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
             .args([
                 "research",
                 "--query",
@@ -829,7 +829,7 @@ fn browser_route_without_fetch_grant_is_refused() {
     route.allowed_effects = vec!["search".into(), "extract".into(), "synthesize".into()];
     std::fs::write(&source_path, serde_json::to_vec(&source).unwrap()).unwrap();
     std::fs::write(&route_path, serde_json::to_vec(&route).unwrap()).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "research",
             "--query",
@@ -861,7 +861,7 @@ fn route_json_query_conflict_is_a_usage_error() {
     let path = dir.join("route.json");
     let route = ResearchRoute::host_injected("different fixture query");
     std::fs::write(&path, serde_json::to_vec(&route).unwrap()).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "research",
             "--query",
@@ -912,7 +912,7 @@ fn explicit_personal_medical_routes_still_require_confirmation_receipts() {
             .extend(["read-sensitive".into(), "load-medical-history".into()]);
         let route_path = dir.join(format!("{kind}-route.json"));
         std::fs::write(&route_path, serde_json::to_vec(&route).unwrap()).unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+        let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
             .args([
                 "research",
                 "--query",
@@ -975,7 +975,7 @@ fn invalid_host_record_is_reported_alongside_valid_source_evidence() {
     std::fs::write(&good, serde_json::to_vec(&record).unwrap()).unwrap();
     std::fs::write(&invalid, b"not-json").unwrap();
     std::fs::write(&route_path, serde_json::to_vec(&route).unwrap()).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let output = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "research",
             "--query",

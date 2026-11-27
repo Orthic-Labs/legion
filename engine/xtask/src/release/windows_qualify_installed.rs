@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -318,7 +318,7 @@ fn probe_plugin_root_transport(
         .iter()
         .map(|request| format!("{request}\n"))
         .collect::<String>();
-    let mut command = Command::new(executable);
+    let mut command = rightkit_child_process::command_std(executable);
     command.args(["serve", "--stdio", "--plugin-root"]);
     command.arg(plugin_root);
     if let Some(cwd) = &options.cwd {

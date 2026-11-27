@@ -27,6 +27,7 @@ mod warmth;
 use super::{CommandError, CommandResult};
 use clap::Args;
 use issues::{Group, Ledger};
+use rightkit_child_process::command_std;
 use scan::Failure;
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::json;
@@ -204,7 +205,7 @@ fn mac_files(home: &Path, since: i64) -> [Vec<PathBuf>; 2] {
 }
 
 fn mac_disk_free() -> Option<u64> {
-    let text = exec(Command::new("df").args(["-Pk", "/Volumes/D"])).ok()?;
+    let text = exec(command_std("df").args(["-Pk", "/Volumes/D"])).ok()?;
     let fields: Vec<&str> = text.lines().nth(1)?.split_whitespace().collect();
     Some(fields.get(3)?.parse::<u64>().ok()? * 1024)
 }

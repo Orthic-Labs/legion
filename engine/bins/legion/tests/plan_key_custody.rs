@@ -6,7 +6,7 @@ use serde_json::Value;
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::Output,
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -77,7 +77,7 @@ impl Fixture {
     }
 
     fn git(&self, args: &[&str]) -> Output {
-        Command::new("git")
+        rightkit_child_process::command_std("git")
             .current_dir(&self.repo)
             .env("GIT_CEILING_DIRECTORIES", self.base())
             .args(args)
@@ -88,7 +88,7 @@ impl Fixture {
     fn legion(&self, args: &[&str]) -> Output {
         let registry =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../src/registry/providers.json");
-        Command::new(env!("CARGO_BIN_EXE_legion"))
+        rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
             .current_dir(&self.repo)
             .env("GIT_CEILING_DIRECTORIES", self.base())
             .env("HOME", &self.home)

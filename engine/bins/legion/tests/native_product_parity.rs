@@ -31,7 +31,7 @@ impl Fixture {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_legion"));
+        let mut command = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"));
         command
             .args(args)
             .current_dir(&self.0)

@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -378,7 +378,7 @@ pub fn choose_copy_edit_agent(
 }
 
 pub fn command_exists(command: &str) -> bool {
-    Command::new(command)
+    rightkit_child_process::command_std(command)
         .arg("--version")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -525,9 +525,9 @@ impl ProcessRunner for SystemProcessRunner {
     fn run(&self, spec: &ProcessSpec) -> ProcessRunResult {
         let mut cmd = if spec.use_shell {
             let mut c = if cfg!(windows) {
-                Command::new("cmd")
+                rightkit_child_process::command_std("cmd")
             } else {
-                Command::new("sh")
+                rightkit_child_process::command_std("sh")
             };
             if cfg!(windows) {
                 c.arg("/C").arg(&spec.program);
@@ -536,7 +536,7 @@ impl ProcessRunner for SystemProcessRunner {
             }
             c
         } else {
-            let mut c = Command::new(&spec.program);
+            let mut c = rightkit_child_process::command_std(&spec.program);
             c.args(&spec.args);
             c
         };
@@ -623,14 +623,14 @@ impl ProcessRunner for SystemProcessRunner {
 fn kill_pid(pid: u32) -> std::io::Result<()> {
     #[cfg(unix)]
     {
-        Command::new("kill")
+        rightkit_child_process::command_std("kill")
             .arg("-TERM")
             .arg(pid.to_string())
             .status()?;
     }
     #[cfg(windows)]
     {
-        Command::new("taskkill")
+        rightkit_child_process::command_std("taskkill")
             .args(["/F", "/PID", &pid.to_string()])
             .status()?;
     }

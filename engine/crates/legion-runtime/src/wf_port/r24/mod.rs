@@ -589,7 +589,7 @@ fn run_background(args: &[String], project_root: &Path) -> RunOutcome {
     let cwd = std::env::current_dir().unwrap_or_else(|_| project_root.to_path_buf());
     let parent_pid = process::id();
 
-    let spawn_result = process::Command::new(&exe)
+    let spawn_result = rightkit_child_process::command_std(&exe)
         .args(&child_args)
         .current_dir(&cwd)
         .stdin(process::Stdio::null())

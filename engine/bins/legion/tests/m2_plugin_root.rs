@@ -5,7 +5,7 @@ use std::{
     fs,
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
-    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+    process::{Child, ChildStdin, ChildStdout, Stdio},
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -309,7 +309,7 @@ fn anchor_release(fixture: &Fixture, plugin_root: &Path) {
 }
 
 fn start_stdio(plugin_root: &Path, config: &Path) -> (Child, ChildStdin, BufReader<ChildStdout>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_legion"))
+    let mut child = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "serve",
             "--stdio",
@@ -336,7 +336,7 @@ fn request(stdin: &mut ChildStdin, stdout: &mut BufReader<ChildStdout>, request:
 }
 
 fn serve_output(plugin_root: &Path, config: &Path) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_legion"))
+    rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
         .args([
             "serve",
             "--stdio",
@@ -834,7 +834,7 @@ fn junction(link: &Path, target: &Path) {
             .map(str::to_owned)
             .unwrap_or(text)
     };
-    let status = Command::new("cmd")
+    let status = rightkit_child_process::command_std("cmd")
         .args(["/c", "mklink", "/J", &plain(link), &plain(target)])
         .status()
         .expect("mklink /J must run");

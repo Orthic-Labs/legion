@@ -2412,10 +2412,10 @@ impl w2_005::validate_atom_report::ReportFs for RealReportFs {
         &self,
         root: &str,
     ) -> Result<w2_005::validate_atom_report::RevisionSnapshot, String> {
-        use std::process::Command;
+        use rightkit_child_process::command_std;
 
         let git = |args: &[&str]| {
-            Command::new("git")
+            command_std("git")
                 .arg("-C")
                 .arg(root)
                 .args(args.iter().copied())

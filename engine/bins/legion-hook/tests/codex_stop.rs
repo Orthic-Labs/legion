@@ -5,7 +5,7 @@ use std::{
     fs,
     io::Write,
     path::PathBuf,
-    process::{Command, Stdio},
+    process::Stdio,
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -27,7 +27,7 @@ fn fixture() -> PathBuf {
 }
 
 fn invoke(input: &Value, config: &std::path::Path, codex: bool) -> std::process::Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_legion-hook"));
+    let mut command = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion-hook"));
     if codex {
         command.args(["--host", "codex"]);
     }

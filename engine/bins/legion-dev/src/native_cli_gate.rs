@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -131,7 +131,7 @@ pub fn load_manifest(manifest_path: &Path) -> Result<Manifest, String> {
 }
 
 fn git(root: &Path, args: &[&str]) -> String {
-    Command::new("git")
+    rightkit_child_process::command_std("git")
         .args(args)
         .current_dir(root)
         .output()
@@ -157,7 +157,7 @@ pub fn source_identity(root: &Path) -> Result<SourceIdentity, String> {
             root.display()
         ));
     }
-    let listing = Command::new("git")
+    let listing = rightkit_child_process::command_std("git")
         .args([
             "ls-files",
             "-z",
@@ -1536,7 +1536,7 @@ pub fn run_bounded(
     timeout_ms: u64,
     max_output_bytes: usize,
 ) -> Observation {
-    let mut cmd = Command::new(command);
+    let mut cmd = rightkit_child_process::command_std(command);
     cmd.args(args)
         .current_dir(cwd)
         .env_clear()

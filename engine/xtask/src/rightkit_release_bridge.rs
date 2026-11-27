@@ -12,7 +12,6 @@
 //! stdout. This is external-package use, not a Legion JS side.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde_json::Value;
 
@@ -42,7 +41,7 @@ fn run_node_module_call(
     args_json: &Value,
 ) -> Result<Value, String> {
     let args_str = serde_json::to_string(args_json).map_err(|e| e.to_string())?;
-    let output = Command::new("node")
+    let output = rightkit_child_process::command_std("node")
         .arg("--input-type=module")
         .arg("-e")
         .arg(script)

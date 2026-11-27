@@ -9,7 +9,6 @@
 
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::Duration;
 
 use super::context::{extract_register, load_context, TargetOptions};
@@ -99,7 +98,7 @@ pub struct GitSignals {
 /// git binary, detached HEAD, etc) degrades gracefully rather than erroring.
 pub fn git_signals(cwd: &Path) -> GitSignals {
     let run = |args: &[&str]| -> Option<String> {
-        let out = Command::new("git")
+        let out = rightkit_child_process::command_std("git")
             .args(args)
             .current_dir(cwd)
             .output()
@@ -110,7 +109,7 @@ pub fn git_signals(cwd: &Path) -> GitSignals {
         Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
     };
     let run_raw = |args: &[&str]| -> Option<String> {
-        let out = Command::new("git")
+        let out = rightkit_child_process::command_std("git")
             .args(args)
             .current_dir(cwd)
             .output()

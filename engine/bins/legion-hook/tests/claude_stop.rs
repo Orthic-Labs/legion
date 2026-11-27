@@ -1,13 +1,10 @@
 #![cfg(test)]
 
 use serde_json::{json, Value};
-use std::{
-    io::Write,
-    process::{Command, Stdio},
-};
+use std::{io::Write, process::Stdio};
 
 fn invoke(payload: &Value) -> Value {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_legion-hook"))
+    let mut child = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion-hook"))
         .env_remove("LEGION_M1_CONFIG")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -76,7 +73,7 @@ fn claude_pre_tool_use_is_never_gated_by_legion() {
 }
 
 fn invoke_in(state: &std::path::Path, payload: &Value) -> Value {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_legion-hook"))
+    let mut child = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion-hook"))
         .env_remove("LEGION_M1_CONFIG")
         .env("LEGION_STATE_ROOT", state)
         .stdin(Stdio::piped())
@@ -149,7 +146,7 @@ fn claude_stop_blocks_once_for_a_named_skill_that_was_never_called() {
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: zzdemo\n---\n").unwrap();
     let send = |payload: &Value| {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_legion-hook"))
+        let mut child = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion-hook"))
             .env_remove("LEGION_M1_CONFIG")
             .env_remove("LEGION_STATE_DIR")
             .env_remove("LEGION_HOOK_OFF")
