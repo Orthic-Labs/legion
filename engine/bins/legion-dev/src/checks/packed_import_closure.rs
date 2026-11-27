@@ -252,9 +252,13 @@ pub fn check(root: &Path) -> Outcome {
         }
     };
     let result = read_tarball(&tgz);
-    let _ = std::fs::remove_file(&tgz);
+    if let Err(error) = std::fs::remove_file(&tgz) {
+        eprintln!("cannot remove {}: {error}", tgz.display());
+    }
     if let Some(parent) = tgz.parent() {
-        let _ = std::fs::remove_dir(parent);
+        if let Err(error) = std::fs::remove_dir(parent) {
+            eprintln!("cannot remove {}: {error}", parent.display());
+        }
     }
     let (packed_files, sources, unreadable) = match result {
         Ok(v) => v,

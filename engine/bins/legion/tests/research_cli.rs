@@ -68,8 +68,12 @@ fn research_consumes_host_injected_sources_with_receipts() {
         ])
         .output()
         .expect("native Legion research must execute");
-    let _ = std::fs::remove_file(&path_one);
-    let _ = std::fs::remove_file(&path_two);
+    if let Err(error) = std::fs::remove_file(&path_one) {
+        eprintln!("test cleanup failed: {error}");
+    }
+    if let Err(error) = std::fs::remove_file(&path_two) {
+        eprintln!("test cleanup failed: {error}");
+    }
 
     assert!(
         output.status.success(),
@@ -203,7 +207,9 @@ fn research_step_ledger_check_reports_ok_for_a_sound_ledger() {
         ])
         .output()
         .expect("native Legion research must execute");
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 
     assert!(
         output.status.success(),
@@ -243,7 +249,9 @@ fn research_step_ledger_render_writes_the_brief_when_clean() {
         .output()
         .expect("native Legion research must execute");
     let draft = std::fs::read_to_string(&out).unwrap_or_default();
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 
     assert!(
         output.status.success(),
@@ -276,7 +284,9 @@ fn research_step_citecheck_fails_an_unsupported_number() {
         ])
         .output()
         .expect("native Legion research must execute");
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 
     assert_eq!(output.status.code(), Some(2));
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -302,7 +312,9 @@ fn research_step_retraction_without_network_is_a_typed_gap() {
         ])
         .output()
         .expect("native Legion research must execute");
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 
     assert_eq!(output.status.code(), Some(2));
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -333,7 +345,9 @@ fn research_step_meter_refusal_exits_non_zero_and_is_not_persisted() {
         ])
         .output()
         .expect("native Legion research must execute");
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 
     assert_eq!(output.status.code(), Some(2));
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -431,7 +445,9 @@ fn research_issue_patch_and_apply_patch_are_reachable_from_cli() {
         "alpha\nBETA\ngamma\n"
     );
     assert_eq!(std::fs::read_to_string(unrelated).unwrap(), "untouched\n");
-    let _ = std::fs::remove_dir_all(dir);
+    if let Err(error) = std::fs::remove_dir_all(dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 }
 
 #[test]
@@ -492,7 +508,9 @@ fn research_apply_patch_rejects_wrong_run_and_multifile_diff_without_writes() {
         .unwrap();
     assert_eq!(multifile.status.code(), Some(4));
     assert_eq!(std::fs::read_to_string(&draft).unwrap(), original);
-    let _ = std::fs::remove_dir_all(dir);
+    if let Err(error) = std::fs::remove_dir_all(dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 }
 
 fn run_independence(
@@ -534,7 +552,9 @@ fn run_independence(
         .output()
         .expect("native Legion research must execute");
     for path in paths {
-        let _ = std::fs::remove_file(path);
+        if let Err(error) = std::fs::remove_file(path) {
+            eprintln!("test cleanup failed: {error}");
+        }
     }
     (
         output.status.code(),
@@ -622,7 +642,9 @@ fn medical_convenience_flags_create_anonymous_route_and_report() {
     let output = command
         .output()
         .expect("native Legion research must execute");
-    let _ = std::fs::remove_dir_all(dir);
+    if let Err(error) = std::fs::remove_dir_all(dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 
     assert!(
         output.status.success(),
@@ -742,7 +764,9 @@ fn anonymous_medical_host_records_run_with_frozen_browser_and_domain_default_rou
         );
     }
 
-    let _ = std::fs::remove_dir_all(dir);
+    if let Err(error) = std::fs::remove_dir_all(dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 }
 
 #[test]
@@ -777,7 +801,9 @@ fn unsupported_routes_remain_unavailable_without_implicit_rewrite() {
         assert_eq!(value["status"], "unavailable");
         assert_eq!(value["route"], serde_json::to_value(route).unwrap());
     }
-    let _ = std::fs::remove_dir_all(dir);
+    if let Err(error) = std::fs::remove_dir_all(dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 }
 
 #[test]
@@ -815,7 +841,9 @@ fn browser_route_without_fetch_grant_is_refused() {
         ])
         .output()
         .expect("native Legion research must execute");
-    let _ = std::fs::remove_dir_all(dir);
+    if let Err(error) = std::fs::remove_dir_all(dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 
     assert_eq!(output.status.code(), Some(2));
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -841,7 +869,9 @@ fn route_json_query_conflict_is_a_usage_error() {
         ])
         .output()
         .expect("native Legion research must execute");
-    let _ = std::fs::remove_dir_all(dir);
+    if let Err(error) = std::fs::remove_dir_all(dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 
     assert_eq!(output.status.code(), Some(4));
 }
@@ -902,7 +932,9 @@ fn explicit_personal_medical_routes_still_require_confirmation_receipts() {
             failure["reason"] == "route_gate_denied:approval_receipt_identity_missing"
         }));
     }
-    let _ = std::fs::remove_dir_all(dir);
+    if let Err(error) = std::fs::remove_dir_all(dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 }
 
 #[test]
@@ -957,7 +989,9 @@ fn invalid_host_record_is_reported_alongside_valid_source_evidence() {
         ])
         .output()
         .expect("native Legion research must execute");
-    let _ = std::fs::remove_dir_all(dir);
+    if let Err(error) = std::fs::remove_dir_all(dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 
     assert_eq!(output.status.code(), Some(2));
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();

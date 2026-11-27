@@ -27,7 +27,9 @@ static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
+        if let Err(error) = fs::remove_dir_all(&self.root) {
+            eprintln!("test cleanup failed: {error}");
+        }
     }
 }
 
@@ -455,7 +457,9 @@ fn installed_composition_is_resolved_from_the_executable() {
         .is_some_and(|gaps| !gaps.is_empty()));
     // Windows can hold the just-exited copied executable open briefly; the
     // fixture lives in the temp directory, so cleanup is best effort.
-    let _ = fs::remove_dir_all(root);
+    if let Err(error) = fs::remove_dir_all(root) {
+        eprintln!("test cleanup failed: {error}");
+    }
 }
 
 fn normalized_path_for_assertion(path: &std::path::Path) -> String {

@@ -201,13 +201,13 @@ pub trait BrowserDriver {
     fn open(&mut self, file_url: &str, viewport: Viewport) -> Result<(), String>;
     fn wait_ms(&mut self, ms: u64);
     fn screenshot(&mut self, full_page: bool) -> Result<Vec<u8>, String>;
-    fn press_arrow_right(&mut self);
+    fn press_arrow_right(&mut self) -> Result<(), String>;
     /// Console `error`/`warning` messages observed since the last call,
     /// each already formatted as `[type] text`.
     fn take_console_messages(&mut self) -> Vec<String>;
     /// Uncaught page errors (`String(err)`) observed since the last call.
     fn take_page_errors(&mut self) -> Vec<String>;
-    fn close(&mut self);
+    fn close(&mut self) -> Result<(), String>;
 }
 
 // ---------------------------------------------------------------------------
@@ -218,6 +218,14 @@ pub trait BrowserDriver {
 pub enum VerifyError {
     #[error("ERROR: 文件不存在: {0}")]
     FileNotFound(String),
+    #[error("{0}")]
+    Io(String),
+}
+
+impl From<std::io::Error> for VerifyError {
+    fn from(error: std::io::Error) -> Self {
+        VerifyError::Io(error.to_string())
+    }
 }
 
 /// One capture step that did not succeed. The legacy script ignored these; the port
@@ -296,14 +304,14 @@ pub fn verify_html(
         wait_ms,
     } = options;
     if !fs.exists(html_path) {
-        let _ = writeln!(stdout, "ERROR: 文件不存在: {}", html_path.to_string_lossy());
+        writeln!(stdout, "ERROR: 文件不存在: {}", html_path.to_string_lossy())?;
         return Err(VerifyError::FileNotFound(
             html_path.to_string_lossy().to_string(),
         ));
     }
 
     let output_dir = output_dir.unwrap_or_else(|| default_output_dir(html_path));
-    fs.create_dir_all(&output_dir).ok();
+    fs.create_dir_all(&output_dir)?;
 
     let file_url = format!("file://{}", html_path.to_string_lossy());
     let stem = html_path
@@ -317,7 +325,7 @@ pub fn verify_html(
 
     for viewport in viewports {
         let viewport_label = format!("{}x{}", viewport.width, viewport.height);
-        let _ = writeln!(stdout, "\n→ 打开 {file_url} @ {viewport_label}");
+        writeln!(stdout, "\n→ 打开 {file_url} @ {viewport_label}")?;
         // The legacy script has no navigation-failure branch of its own. A failed
         // open is recorded and this viewport's captures are skipped, so no
         // screenshot of a stale page from a previous viewport is written.
@@ -337,10 +345,16 @@ pub fn verify_html(
                             &target,
                             &mut failures,
                         ) {
-                            let _ = writeln!(stdout, "  ✓ slide {} → {filename}", i + 1);
+                            writeln!(stdout, "  ✓ slide {} → {filename}", i + 1)?;
                         }
                         if i < slides - 1 {
-                            driver.press_arrow_right();
+                            if let Err(reason) = driver.press_arrow_right() {
+                                failures.push(CaptureFailure {
+                                    target: target.clone(),
+                                    step: "next-slide",
+                                    reason,
+                                });
+                            }
                             driver.wait_ms(500);
                         }
                     }
@@ -355,7 +369,7 @@ pub fn verify_html(
                         &viewport_label,
                         &mut failures,
                     ) {
-                        let _ = writeln!(stdout, "  ✓ 截图 → {shot_name}");
+                        writeln!(stdout, "  ✓ 截图 → {shot_name}")?;
                     }
                     let full_target = format!("{viewport_label} full-page");
                     if capture_to_file(
@@ -366,7 +380,7 @@ pub fn verify_html(
                         &full_target,
                         &mut failures,
                     ) {
-                        let _ = writeln!(stdout, "  ✓ 完整页 → {full_name}");
+                        writeln!(stdout, "  ✓ 完整页 → {full_name}")?;
                     }
                 }
             }
@@ -379,46 +393,52 @@ pub fn verify_html(
 
         console_errors.extend(driver.take_console_messages());
         page_errors.extend(driver.take_page_errors());
-        driver.close();
+        if let Err(reason) = driver.close() {
+            failures.push(CaptureFailure {
+                target: viewport_label.clone(),
+                step: "close",
+                reason,
+            });
+        }
     }
 
-    let _ = writeln!(stdout, "\n{}", "=".repeat(50));
-    let _ = writeln!(stdout, "验证报告");
-    let _ = writeln!(stdout, "{}", "=".repeat(50));
+    writeln!(stdout, "\n{}", "=".repeat(50))?;
+    writeln!(stdout, "验证报告")?;
+    writeln!(stdout, "{}", "=".repeat(50))?;
 
     if !page_errors.is_empty() {
-        let _ = writeln!(stdout, "\n❌ Page Errors ({}):", page_errors.len());
+        writeln!(stdout, "\n❌ Page Errors ({}):", page_errors.len())?;
         for e in &page_errors {
-            let _ = writeln!(stdout, "  - {e}");
+            writeln!(stdout, "  - {e}")?;
         }
     } else {
-        let _ = writeln!(stdout, "\n✅ 无JavaScript错误");
+        writeln!(stdout, "\n✅ 无JavaScript错误")?;
     }
 
     if !failures.is_empty() {
-        let _ = writeln!(stdout, "\n❌ Capture Failures ({}):", failures.len());
+        writeln!(stdout, "\n❌ Capture Failures ({}):", failures.len())?;
         for f in &failures {
-            let _ = writeln!(stdout, "  - {} [{}]: {}", f.target, f.step, f.reason);
+            writeln!(stdout, "  - {} [{}]: {}", f.target, f.step, f.reason)?;
         }
     }
 
     if !console_errors.is_empty() {
-        let _ = writeln!(
+        writeln!(
             stdout,
             "\n⚠️  Console Errors/Warnings ({}):",
             console_errors.len()
-        );
+        )?;
         for e in console_errors.iter().take(20) {
-            let _ = writeln!(stdout, "  - {e}");
+            writeln!(stdout, "  - {e}")?;
         }
         if console_errors.len() > 20 {
-            let _ = writeln!(stdout, "  ... 还有{}条", console_errors.len() - 20);
+            writeln!(stdout, "  ... 还有{}条", console_errors.len() - 20)?;
         }
     } else {
-        let _ = writeln!(stdout, "✅ Console干净");
+        writeln!(stdout, "✅ Console干净")?;
     }
 
-    let _ = writeln!(stdout, "\n📸 截图保存至: {}", output_dir.to_string_lossy());
+    writeln!(stdout, "\n📸 截图保存至: {}", output_dir.to_string_lossy())?;
 
     let exit_code = if page_errors.is_empty() && failures.is_empty() {
         0
@@ -445,14 +465,18 @@ pub fn run(
     let args = match parse_cli_args(argv) {
         Ok(a) => a,
         Err(e) => {
-            let _ = writeln!(stderr, "{e}");
+            if let Err(write_error) = writeln!(stderr, "{e}") {
+                eprintln!("error: could not write to stderr: {write_error}");
+            }
             return 2;
         }
     };
     let viewports = match parse_viewports(&args.viewports) {
         Ok(v) => v,
         Err(e) => {
-            let _ = writeln!(stderr, "{e}");
+            if let Err(write_error) = writeln!(stderr, "{e}") {
+                eprintln!("error: could not write to stderr: {write_error}");
+            }
             return 2;
         }
     };
@@ -530,16 +554,17 @@ impl BrowserDriver for ChromeBrowserDriver {
     fn open(&mut self, file_url: &str, viewport: Viewport) -> Result<(), String> {
         let _ = self.headless;
         let tab = self.browser.new_tab().map_err(|e| e.to_string())?;
-        let _ = tab.set_bounds(headless_chrome::types::Bounds::Normal {
+        tab.set_bounds(headless_chrome::types::Bounds::Normal {
             left: Some(0),
             top: Some(0),
             width: Some(viewport.width as f64),
             height: Some(viewport.height as f64),
-        });
+        })
+        .map_err(|e| e.to_string())?;
 
         let console = self.console.clone();
         let page_errors = self.page_errors.clone();
-        let _ = tab.add_event_listener(std::sync::Arc::new(
+        tab.add_event_listener(std::sync::Arc::new(
             move |event: &headless_chrome::protocol::cdp::types::Event| match event {
                 headless_chrome::protocol::cdp::types::Event::RuntimeConsoleAPICalled(ev) => {
                     let level = format!("{:?}", ev.params.Type).to_lowercase();
@@ -565,7 +590,8 @@ impl BrowserDriver for ChromeBrowserDriver {
                 }
                 _ => {}
             },
-        ));
+        ))
+        .map_err(|e| e.to_string())?;
 
         tab.navigate_to(file_url).map_err(|e| e.to_string())?;
         tab.wait_until_navigated().map_err(|e| e.to_string())?;
@@ -588,10 +614,11 @@ impl BrowserDriver for ChromeBrowserDriver {
         .map_err(|e| e.to_string())
     }
 
-    fn press_arrow_right(&mut self) {
+    fn press_arrow_right(&mut self) -> Result<(), String> {
         if let Some(tab) = &self.tab {
-            let _ = tab.press_key("ArrowRight");
+            tab.press_key("ArrowRight").map_err(|e| e.to_string())?;
         }
+        Ok(())
     }
 
     fn take_console_messages(&mut self) -> Vec<String> {
@@ -602,9 +629,10 @@ impl BrowserDriver for ChromeBrowserDriver {
         std::mem::take(&mut *self.page_errors.lock().unwrap())
     }
 
-    fn close(&mut self) {
+    fn close(&mut self) -> Result<(), String> {
         if let Some(tab) = self.tab.take() {
-            tab.close(true).ok();
+            tab.close(true).map_err(|e| e.to_string())?;
         }
+        Ok(())
     }
 }

@@ -235,7 +235,11 @@ pub fn run(root: &Path, check: bool) -> bool {
                 failed = true;
             } else {
                 if let Some(parent) = path.parent() {
-                    let _ = fs::create_dir_all(parent);
+                    if let Err(e) = fs::create_dir_all(parent) {
+                        eprintln!("generate-schemas: {rel}: {e}");
+                        failed = true;
+                        continue;
+                    }
                 }
                 if let Err(e) = fs::write(&path, &generated) {
                     eprintln!("generate-schemas: {rel}: {e}");

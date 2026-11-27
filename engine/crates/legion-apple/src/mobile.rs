@@ -109,7 +109,9 @@ impl ChildGuard {
 impl Drop for ChildGuard {
     fn drop(&mut self) {
         if self.armed {
-            let _ = self.terminate_group();
+            if let Err(error) = self.terminate_group() {
+                eprintln!("process-group cleanup on drop failed: {error}");
+            }
         }
     }
 }
@@ -155,7 +157,9 @@ impl Transport for NativeTransport {
                     if let Err(error) = guard.child.kill().await {
                         cleanup_errors.push(format!("child kill failed: {error}"));
                     }
-                    let _ = guard.child.wait().await;
+                    if let Err(error) = guard.child.wait().await {
+                        cleanup_errors.push(format!("child wait failed: {error}"));
+                    }
                     guard.armed = false;
                     Ok(ProcessOutput {
                         status: None,

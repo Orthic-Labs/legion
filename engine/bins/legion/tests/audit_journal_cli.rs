@@ -28,7 +28,9 @@ impl Fixture {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-        let _ = fs::remove_dir_all(&base);
+        if let Err(error) = fs::remove_dir_all(&base) {
+            eprintln!("test cleanup failed: {error}");
+        }
         let fixture = Self {
             repo: base.join("repo"),
             out: base.join("run"),
@@ -133,7 +135,9 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(self.base());
+        if let Err(error) = fs::remove_dir_all(self.base()) {
+            eprintln!("test cleanup failed: {error}");
+        }
     }
 }
 
@@ -294,9 +298,13 @@ fn downgraded_current_run_without_journal_or_markers_fails_verification() {
         "run-metrics.json",
         "journal-binding.json",
     ] {
-        let _ = fs::remove_file(fixture.out.join(name));
+        if let Err(error) = fs::remove_file(fixture.out.join(name)) {
+            eprintln!("test cleanup failed: {error}");
+        }
     }
-    let _ = fs::remove_dir_all(fixture.out.join("provider-receipts"));
+    if let Err(error) = fs::remove_dir_all(fixture.out.join("provider-receipts")) {
+        eprintln!("test cleanup failed: {error}");
+    }
     let plan_path = fixture.out.join("plan.json");
     let mut plan: Value = serde_json::from_slice(&fs::read(&plan_path).unwrap()).unwrap();
     plan.as_object_mut().unwrap().remove("journal");

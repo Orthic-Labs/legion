@@ -211,8 +211,13 @@ pub fn qualify_installed_windows(
         &workspace,
         development_install,
     );
-    let _ = fs::remove_dir_all(&workspace);
-    result
+    let workspace_cleanup = fs::remove_dir_all(&workspace);
+    if let (Err(cleanup), Err(_)) = (&workspace_cleanup, &result) {
+        eprintln!("cannot remove {}: {cleanup}", workspace.display());
+    }
+    let value = result?;
+    workspace_cleanup.map_err(|e| fail(format!("cannot remove {}: {e}", workspace.display())))?;
+    Ok(value)
 }
 
 fn canonical_qualification_workspace(path: &Path) -> ReleaseResult<PathBuf> {
@@ -357,16 +362,24 @@ fn probe_plugin_root_transport(
                 std::thread::sleep(Duration::from_millis(25))
             }
             Ok(None) => {
-                let _ = child.kill();
+                let kill_error = child.kill().err();
                 let status = child
                     .wait()
                     .map_err(|e| fail(format!("plugin-root MCP wait failed: {e}")))?;
+                if let Some(error) = kill_error {
+                    return Err(fail(format!("plugin-root MCP kill failed: {error}")));
+                }
                 break (status, true);
             }
             Err(error) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(fail(format!("plugin-root MCP poll failed: {error}")));
+                let mut message = format!("plugin-root MCP poll failed: {error}");
+                if let Err(kill) = child.kill() {
+                    message.push_str(&format!("; kill failed: {kill}"));
+                }
+                if let Err(wait) = child.wait() {
+                    message.push_str(&format!("; wait failed: {wait}"));
+                }
+                return Err(fail(message));
             }
         }
     };
@@ -2469,21 +2482,29 @@ throw 'Receipt fault did not interrupt activation'
                 "setupLogs": Value::Object(logs),
                 "recordedAt": now_iso8601(),
             });
-            let _ = fs::write(
+            let failure_write = fs::write(
                 &failure_path,
                 format!("{}\n", serde_json::to_string_pretty(&failure).unwrap()),
-            );
+            )
+            .err();
             // CI surfaces the xtask error before operators can inspect the
             // qualification receipt. Include only bounded logs emitted by
             // this product installer so activation failures retain their
             // PowerShell cause instead of collapsing to Inno's exit code.
             let diagnostics =
                 qualification_failure_diagnostics(&install_log, &activation_events, &uninstall_log);
-            if diagnostics.is_empty() {
-                Err(err)
+            let mut message = if diagnostics.is_empty() {
+                err
             } else {
-                Err(format!("{err}{diagnostics}"))
+                format!("{err}{diagnostics}")
+            };
+            if let Some(error) = failure_write {
+                message.push_str(&format!(
+                    "; cannot write {}: {error}",
+                    failure_path.display()
+                ));
             }
+            Err(message)
         }
     }
 }

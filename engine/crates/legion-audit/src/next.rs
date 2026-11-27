@@ -1421,7 +1421,11 @@ fn load(run_dir: &Path) -> Result<Loaded, AuditError> {
     if let Some(context) = &cache_context {
         // Cache only; a failed write never blocks the budget transaction.
         if !all_cached || cached_sizes.len() != measured_sizes.len() {
-            let _ = write_sizing_cache(run_dir, context, &dispatch_digest, &measured_sizes);
+            if let Err(error) =
+                write_sizing_cache(run_dir, context, &dispatch_digest, &measured_sizes)
+            {
+                eprintln!("audit: sizing cache not written (budget continues uncached): {error}");
+            }
         }
     }
     if let (Some(snapshot), Some(context)) = (&mut adjudication, &context) {
@@ -1555,7 +1559,9 @@ impl Drop for StateLock {
         // thread's fork may inherit before exec. Closing only our descriptor
         // would let that child retain a completed transaction's lock. Unlock
         // explicitly while our descriptor is still open; never unlink it.
-        let _ = self._file.unlock();
+        if let Err(error) = self._file.unlock() {
+            eprintln!("audit: could not unlock budget state lock: {error}");
+        }
     }
 }
 

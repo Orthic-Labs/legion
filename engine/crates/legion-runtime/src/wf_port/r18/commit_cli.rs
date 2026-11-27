@@ -145,7 +145,8 @@ fn run_agent(
         std::process::id(),
         NEXT_TMP.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
     ));
-    let _ = std::fs::create_dir_all(&result_dir);
+    std::fs::create_dir_all(&result_dir)
+        .map_err(|e| format!("could not create {}: {e}", result_dir.display()))?;
     let result_path = result_dir.join("result.json");
     run_copy_edit_batch_agent(batch, cwd, env, provider, runner, &result_path, timeout_ms)
 }

@@ -118,7 +118,13 @@ pub fn write_receipt(path: &Path, receipt: &Value) -> Result<PathBuf, String> {
         Ok(())
     })();
     if temporary.exists() {
-        let _ = fs::remove_file(&temporary);
+        if let Err(error) = fs::remove_file(&temporary) {
+            let cleanup = format!("cannot remove {}: {error}", temporary.display());
+            return Err(match result {
+                Ok(()) => cleanup,
+                Err(message) => format!("{message}; {cleanup}"),
+            });
+        }
     }
     result?;
     Ok(path.to_path_buf())

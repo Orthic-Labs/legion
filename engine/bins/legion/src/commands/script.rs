@@ -315,8 +315,13 @@ fn alchemist_parse_events(args: &[String]) -> i32 {
     for line in std::io::BufRead::lines(stdin.lock()) {
         let Ok(line) = line else { break };
         p9_skills::alchemist::run_stream(&line, &mut stdout, &mut stderr);
-        let _ = stdout.flush();
-        let _ = stderr.flush();
+        if let Err(error) = stdout.flush() {
+            eprintln!("could not flush stdout: {error}");
+            return 1;
+        }
+        if stderr.flush().is_err() {
+            return 1;
+        }
     }
     0
 }
@@ -683,7 +688,7 @@ fn seo_keyword_planner(args: &[String]) -> i32 {
             w2_031::keyword_planner::run(args, &client, &customer_id, &mut stdout, &mut stderr)
         }
         Err(message) => {
-            let _ = writeln!(stderr, "{message}");
+            eprintln!("{message}");
             1
         }
     }
@@ -931,7 +936,9 @@ fn designer_hook_admin(args: &[String]) -> i32 {
 fn read_stdin_to_string() -> String {
     use std::io::Read;
     let mut buf = String::new();
-    let _ = std::io::stdin().read_to_string(&mut buf);
+    if let Err(error) = std::io::stdin().read_to_string(&mut buf) {
+        eprintln!("could not read stdin to the end; using what was read: {error}");
+    }
     buf
 }
 
@@ -1120,8 +1127,7 @@ fn designer_context_signals(_args: &[String]) -> i32 {
 fn designer_critique_storage(args: &[String]) -> i32 {
     let cwd = cwd();
     let options = w2_010::context::TargetOptions::none();
-    let mut it = args.iter();
-    let cmd = it.next().map(String::as_str);
+    let cmd = args.first().map(String::as_str);
     match cmd {
         Some("slug") => {
             let input = args.get(1).cloned().unwrap_or_default();
@@ -1204,7 +1210,6 @@ fn designer_critique_storage(args: &[String]) -> i32 {
             0
         }
         _ => {
-            let _ = it;
             eprintln!(
                 "usage: legion script designer/critique-storage <slug|write|latest|trend> [args]"
             );
@@ -1472,7 +1477,9 @@ fn run_r05<D: r05::cli::Detectors>(
     impl r05::cli::Io for RealIo {
         fn stdout(&mut self, s: &str) {
             print!("{s}");
-            let _ = std::io::stdout().flush();
+            if let Err(error) = std::io::stdout().flush() {
+                eprintln!("could not flush stdout: {error}");
+            }
         }
         fn stderr(&mut self, s: &str) {
             eprint!("{s}");
@@ -1483,14 +1490,21 @@ fn run_r05<D: r05::cli::Detectors>(
         fn read_stdin(&mut self) -> String {
             use std::io::Read;
             let mut buf = String::new();
-            let _ = std::io::stdin().read_to_string(&mut buf);
+            if let Err(error) = std::io::stdin().read_to_string(&mut buf) {
+                eprintln!("could not read stdin to the end; using what was read: {error}");
+            }
             buf
         }
         fn confirm(&mut self, question: &str) -> bool {
             print!("{question} [Y/n] ");
-            let _ = std::io::stdout().flush();
+            if let Err(error) = std::io::stdout().flush() {
+                eprintln!("could not flush stdout: {error}");
+            }
             let mut line = String::new();
-            let _ = std::io::stdin().read_line(&mut line);
+            if let Err(error) = std::io::stdin().read_line(&mut line) {
+                eprintln!("could not read the answer; treating it as no: {error}");
+                return false;
+            }
             r05::cli::parse_confirm_answer(&line)
         }
     }
@@ -2049,7 +2063,13 @@ fn run_dispatch_validate(argv: &[String]) -> (i32, String, String) {
                 serde_json::to_string_pretty(&receipt).unwrap_or_default()
             );
             if let Some(parent) = write_receipt.parent() {
-                let _ = std::fs::create_dir_all(parent);
+                if let Err(e) = std::fs::create_dir_all(parent) {
+                    return (
+                        1,
+                        format!("FAIL: could not create receipt directory: {e}\n"),
+                        String::new(),
+                    );
+                }
             }
             if let Err(e) = std::fs::write(write_receipt, body) {
                 return (
@@ -2213,7 +2233,9 @@ fn now_iso8601_for_report() -> String {
 fn print_cli_outcome(exit_code: i32, stdout: &str, stderr: &str) -> i32 {
     if !stdout.is_empty() {
         print!("{stdout}");
-        let _ = std::io::stdout().flush();
+        if let Err(error) = std::io::stdout().flush() {
+            eprintln!("could not flush stdout: {error}");
+        }
     }
     if !stderr.is_empty() {
         eprint!("{stderr}");
@@ -3793,7 +3815,10 @@ fn dispatch_validate_route(args: &[String]) -> i32 {
     if let Some(receipt) = &write_receipt {
         let receipt_path = std::path::PathBuf::from(receipt);
         if let Some(parent) = receipt_path.parent() {
-            let _ = std::fs::create_dir_all(parent);
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                println!("FAIL: could not create receipt directory: {e}");
+                return 2;
+            }
         }
         let body = json!({
             "schema": grv::RECEIPT_SCHEMA,
@@ -3863,7 +3888,14 @@ fn designer_convert_formats(args: &[String]) -> i32 {
             }
         }
     }
-    let _ = std::fs::remove_file(&paths.palette);
+    match std::fs::remove_file(&paths.palette) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => eprintln!(
+            "could not remove the temporary palette {}: {error}",
+            paths.palette.display()
+        ),
+    }
     println!("{}", paths.out_60fps.display());
     println!("{}", paths.out_gif.display());
     0

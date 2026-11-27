@@ -1426,10 +1426,10 @@ pub(super) async fn execute(
     if !verify_source_unchanged(root, inventory, &copy.input_modes, deadline, &cancellation)
         || !verify_copy_unchanged(&copy, inventory, &[], deadline, &cancellation)
     {
-        let _ = fs::remove_dir_all(&copy.path);
+        let removal = remove_copy_dir(&copy.path);
         return incomplete(
             input,
-            "source-or-copy-drift-before-submit".into(),
+            with_copy_removal("source-or-copy-drift-before-submit", removal),
             json!({"assurance":"disposable-copy-before-after"}),
         );
     }
@@ -1641,10 +1641,10 @@ pub(super) async fn execute(
         "RIGHTKIT_OUTPUT_ROOTS".into(),
     ]);
     if remaining_ms() == 0 {
-        let _ = fs::remove_dir_all(&copy.path);
+        let removal = remove_copy_dir(&copy.path);
         let mut execution = incomplete(
             input,
-            "deadline-expired-before-submit".into(),
+            with_copy_removal("deadline-expired-before-submit", removal),
             json!({"assurance":"disposable-copy-before-after"}),
         );
         attach_execution_receipt(&mut execution, &probe_receipt);
@@ -1891,9 +1891,14 @@ pub(super) async fn execute(
         attach_status_artifact(&mut execution, &status_receipt);
         return execution;
     }
-    let _ = fs::remove_dir_all(&copy.path);
+    let removal = remove_copy_dir(&copy.path);
     scratch.finish_attested_request();
     let mut output = empty_output(Vec::new());
+    if let Some(error) = removal {
+        output
+            .details
+            .insert("disposableCopyRemovalFailed".into(), json!(error));
+    }
     output.coverage = Some(Coverage {
         denominator_digest: input.denominator.digest.clone(),
         expected: input.denominator.entries.len() as u64,
@@ -1951,6 +1956,33 @@ pub(super) async fn execute(
         output: Some(output),
         error: None,
     }
+}
+
+fn remove_copy_dir(path: &Path) -> Option<String> {
+    match fs::remove_dir_all(path) {
+        Ok(()) => None,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => Some(format!("{}: {error}", path.display())),
+    }
+}
+
+fn with_copy_removal(message: &str, removal: Option<String>) -> String {
+    match removal {
+        None => message.to_string(),
+        Some(error) => format!("{message};disposable-copy-removal-failed:{error}"),
+    }
+}
+
+fn reap_child(process: &mut std::process::Child) -> Result<(), CopyError> {
+    match process.kill() {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::InvalidInput => {}
+        Err(error) => return Err(CopyError::Io(format!("git inventory child kill: {error}"))),
+    }
+    process
+        .wait()
+        .map(|_| ())
+        .map_err(|error| CopyError::Io(format!("git inventory child wait: {error}")))
 }
 
 fn retain_incomplete(
@@ -2040,8 +2072,7 @@ fn source_inventory_paths(
     });
     let git_bytes = if let Some(process) = child.as_mut() {
         let Some(mut stdout) = process.stdout.take() else {
-            let _ = process.kill();
-            let _ = process.wait();
+            reap_child(process)?;
             return Err(CopyError::Io("git inventory stdout unavailable".into()));
         };
         let (sender, receiver) = mpsc::sync_channel::<Result<Vec<u8>, String>>(2);
@@ -2056,11 +2087,13 @@ fn source_inventory_paths(
                         }
                     }
                     Err(error) => {
-                        let _ = sender.send(Err(error.to_string()));
-                        break;
+                        return sender
+                            .send(Err(error.to_string()))
+                            .map_err(|_| "inventory receiver closed".to_string());
                     }
                 }
             }
+            Ok::<(), String>(())
         });
         let mut bytes = Vec::new();
         let mut eof = false;
@@ -2068,15 +2101,13 @@ fn source_inventory_paths(
         let mut exited_at = None;
         loop {
             if cancellation.is_cancelled() {
-                let _ = process.kill();
-                let _ = process.wait();
+                reap_child(process)?;
                 drop(receiver);
                 drop(reader);
                 return Err(CopyError::Cancelled);
             }
             if Instant::now() >= deadline {
-                let _ = process.kill();
-                let _ = process.wait();
+                reap_child(process)?;
                 drop(receiver);
                 drop(reader);
                 return Err(CopyError::Deadline);
@@ -2085,8 +2116,7 @@ fn source_inventory_paths(
                 match receiver.recv_timeout(Duration::from_millis(10)) {
                     Ok(Ok(chunk)) => {
                         if bytes.len().saturating_add(chunk.len()) > MAX_PATH_LIST_BYTES {
-                            let _ = process.kill();
-                            let _ = process.wait();
+                            reap_child(process)?;
                             drop(receiver);
                             drop(reader);
                             return Err(CopyError::Limit(
@@ -2096,8 +2126,7 @@ fn source_inventory_paths(
                         bytes.extend_from_slice(&chunk);
                     }
                     Ok(Err(error)) => {
-                        let _ = process.kill();
-                        let _ = process.wait();
+                        reap_child(process)?;
                         drop(receiver);
                         drop(reader);
                         return Err(CopyError::Io(format!("git inventory: {error}")));
@@ -2116,8 +2145,7 @@ fn source_inventory_paths(
                         }
                     }
                     Err(error) => {
-                        let _ = process.kill();
-                        let _ = process.wait();
+                        reap_child(process)?;
                         drop(receiver);
                         drop(reader);
                         return Err(CopyError::Io(format!("git inventory: {error}")));
@@ -2135,7 +2163,15 @@ fn source_inventory_paths(
                 ));
             }
         }
-        let _ = reader.join();
+        match reader.join() {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => {
+                return Err(CopyError::Io(format!("git inventory reader: {error}")));
+            }
+            Err(_) => {
+                return Err(CopyError::Io("git inventory reader thread panicked".into()));
+            }
+        }
         if exit_status.is_some_and(|status| status.success()) {
             Some(bytes)
         } else {

@@ -29,7 +29,9 @@ impl Fixture {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-        let _ = fs::remove_dir_all(&base);
+        if let Err(error) = fs::remove_dir_all(&base) {
+            eprintln!("test cleanup failed: {error}");
+        }
         let fixture = Self {
             repo: base.join("repo"),
             out: base.join("run"),
@@ -149,7 +151,9 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(self.repo.parent().unwrap());
+        if let Err(error) = fs::remove_dir_all(self.repo.parent().unwrap()) {
+            eprintln!("test cleanup failed: {error}");
+        }
     }
 }
 

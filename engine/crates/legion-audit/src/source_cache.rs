@@ -511,7 +511,9 @@ impl Drop for SourceCache {
     fn drop(&mut self) {
         if let Some(cache) = &self.cache {
             for key in &self.pinned_keys {
-                let _ = cache.unpin(key);
+                if let Err(error) = cache.unpin(key) {
+                    eprintln!("audit: could not unpin source cache entry: {error}");
+                }
             }
         }
         // Keep lease alive until all RightKit operations, including unpin, have finished.

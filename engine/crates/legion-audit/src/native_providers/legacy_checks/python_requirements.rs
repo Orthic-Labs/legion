@@ -138,7 +138,12 @@ impl Drop for Prepared {
                 if meta.is_file() && !meta.file_type().is_symlink() {
                     let mut permissions = meta.permissions();
                     set_readonly_attribute(&mut permissions, false);
-                    let _ = fs::set_permissions(path, permissions);
+                    if let Err(error) = fs::set_permissions(path, permissions) {
+                        eprintln!(
+                            "audit: could not restore permissions on {}: {error}",
+                            path.display()
+                        );
+                    }
                 }
             }
         }

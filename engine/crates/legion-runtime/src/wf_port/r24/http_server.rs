@@ -193,8 +193,14 @@ fn write_response(
          Connection: close\r\n\r\n",
         body.len()
     );
-    let _ = stream.write_all(headers.as_bytes());
-    let _ = stream.write_all(body);
+    // The client may have disconnected; the server's own state is unaffected, so the failure
+    // is reported and the connection handler carries on.
+    if let Err(error) = stream
+        .write_all(headers.as_bytes())
+        .and_then(|()| stream.write_all(body))
+    {
+        eprintln!("live server: could not write response to client: {error}");
+    }
 }
 
 fn write_json(stream: &mut impl Write, status: u16, status_text: &str, value: &Value) {
@@ -1212,7 +1218,12 @@ pub fn serve<'a>(
                 Err(_) => continue,
             };
             scope.spawn(move || {
-                let _ = stream.set_read_timeout(Some(CONNECTION_READ_TIMEOUT));
+                if let Err(error) = stream.set_read_timeout(Some(CONNECTION_READ_TIMEOUT)) {
+                    eprintln!(
+                        "live server: could not set read timeout, dropping connection: {error}"
+                    );
+                    return;
+                }
                 let req = match read_request(&mut stream) {
                     Some(r) => r,
                     None => return,
@@ -1234,7 +1245,9 @@ pub fn serve<'a>(
                         manual_apply_controller,
                     },
                 );
-                let _ = stream.flush();
+                if let Err(error) = stream.flush() {
+                    eprintln!("live server: could not flush response to client: {error}");
+                }
                 if sse_stream {
                     if let Some(generation) = queue.sse_client_disconnected() {
                         // The last browser left. The grace thread lives in this
@@ -1245,10 +1258,14 @@ pub fn serve<'a>(
                 if !keep_running {
                     queue.request_shutdown();
                     // Wake the accept loop so it observes the flag.
-                    let _ = TcpStream::connect(("127.0.0.1", port));
+                    if let Err(error) = TcpStream::connect(("127.0.0.1", port)) {
+                        eprintln!("live server: could not wake the accept loop: {error}");
+                    }
                 }
             });
         }
     });
-    let _ = remove_live_server_info(project_root);
+    if let Err(error) = remove_live_server_info(project_root) {
+        eprintln!("live server: could not remove server info: {error}");
+    }
 }

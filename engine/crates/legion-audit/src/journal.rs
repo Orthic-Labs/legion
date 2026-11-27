@@ -197,7 +197,7 @@ impl JournalAnchor {
             .map_err(|e| io_err("anchor write", e))?;
         file.sync_all().map_err(|e| io_err("anchor fsync", e))?;
         std::fs::rename(&tmp, dir.join(ANCHOR_FILE)).map_err(|e| io_err("anchor rename", e))?;
-        sync_dir(dir);
+        sync_dir(dir)?;
         Ok(())
     }
 
@@ -701,14 +701,22 @@ struct LockGuard {
 
 impl Drop for LockGuard {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        match std::fs::remove_file(&self.path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => eprintln!(
+                "journal: could not remove run lock {}: {error}",
+                self.path.display()
+            ),
+        }
     }
 }
 
-fn sync_dir(dir: &Path) {
+fn sync_dir(dir: &Path) -> Result<(), AuditError> {
     if let Ok(handle) = File::open(dir) {
-        let _ = handle.sync_all();
+        handle.sync_all().map_err(|e| io_err("dir fsync", e))?;
     }
+    Ok(())
 }
 
 fn io_err(context: &str, error: std::io::Error) -> AuditError {
@@ -723,7 +731,7 @@ fn write_seal(dir: &Path, seal: &SealedHead) -> Result<(), AuditError> {
         .map_err(|e| io_err("seal write", e))?;
     file.sync_all().map_err(|e| io_err("seal fsync", e))?;
     std::fs::rename(&tmp, dir.join(HEAD_FILE)).map_err(|e| io_err("seal rename", e))?;
-    sync_dir(dir);
+    sync_dir(dir)?;
     Ok(())
 }
 
@@ -739,9 +747,10 @@ fn acquire_lock(dir: &Path) -> Result<LockGuard, AuditError> {
                 path.display()
             ))
         })?;
-    let _ = writeln!(file, "{}", std::process::id());
-    let _ = file.sync_all();
-    Ok(LockGuard { path })
+    let guard = LockGuard { path };
+    writeln!(file, "{}", std::process::id()).map_err(|e| io_err("lock write", e))?;
+    file.sync_all().map_err(|e| io_err("lock fsync", e))?;
+    Ok(guard)
 }
 
 /// Explicitly remove a lock left by a crashed process. Never called implicitly.
@@ -779,7 +788,7 @@ impl Journal {
             .open(&path)
             .map_err(|e| io_err("create (journal exists?)", e))?;
         file.sync_all().map_err(|e| io_err("fsync", e))?;
-        sync_dir(dir);
+        sync_dir(dir)?;
         write_seal(
             dir,
             &SealedHead {

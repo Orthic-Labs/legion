@@ -1000,11 +1000,26 @@ pub fn run(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
+    match run_checked(args, client, stdout, stderr) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("pagespeed_check: failed to write output: {error}");
+            1
+        }
+    }
+}
+
+fn run_checked(
+    args: &[String],
+    client: &dyn PsiClient,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> std::io::Result<i32> {
     let parsed = match parse_args(args) {
         Ok(p) => p,
         Err(e) => {
-            let _ = writeln!(stderr, "{e}");
-            return 2;
+            writeln!(stderr, "{e}")?;
+            return Ok(2);
         }
     };
 
@@ -1017,22 +1032,22 @@ pub fn run(
     let had_error;
     if parsed.crux_only {
         let Some(key) = &api_key else {
-            let _ = writeln!(
+            writeln!(
                 stderr,
                 "Error: CrUX API requires an API key. Use --api-key or configure GOOGLE_API_KEY."
-            );
-            return 1;
+            )?;
+            return Ok(1);
         };
         let result = query_crux(client, &url, key, parsed.form_factor.as_deref());
         had_error = result.error.is_some();
         if parsed.json {
-            let _ = writeln!(
+            writeln!(
                 stdout,
                 "{}",
                 serde_json::to_string_pretty(&result).unwrap_or_default()
-            );
+            )?;
         } else {
-            print_crux_summary(stdout, &result);
+            print_crux_summary(stdout, &result)?;
         }
     } else if parsed.psi_only {
         let strategies: Vec<&str> = if parsed.strategy == "both" {
@@ -1049,96 +1064,92 @@ pub fn run(
         }
         had_error = psi_map.values().any(|r| r.error.is_some());
         if parsed.json {
-            let _ = writeln!(
+            writeln!(
                 stdout,
                 "{}",
                 serde_json::to_string_pretty(&serde_json::json!({"psi": psi_map}))
                     .unwrap_or_default()
-            );
+            )?;
         } else {
             for psi in psi_map.values() {
-                print_psi_summary(stdout, psi);
+                print_psi_summary(stdout, psi)?;
             }
         }
     } else {
         let result = combined_check(client, &url, api_key.as_deref(), &parsed.strategy);
         had_error = result.error.is_some();
         if parsed.json {
-            let _ = writeln!(
+            writeln!(
                 stdout,
                 "{}",
                 serde_json::to_string_pretty(&result).unwrap_or_default()
-            );
+            )?;
         } else {
             for psi in result.psi.values() {
-                print_psi_summary(stdout, psi);
+                print_psi_summary(stdout, psi)?;
             }
             if let Some(crux) = &result.crux {
-                let _ = writeln!(stdout);
-                print_crux_summary(stdout, crux);
+                writeln!(stdout)?;
+                print_crux_summary(stdout, crux)?;
             }
         }
     }
 
-    if had_error {
-        1
-    } else {
-        0
-    }
+    Ok(if had_error { 1 } else { 0 })
 }
 
-fn print_psi_summary(out: &mut dyn Write, psi: &PsiResult) {
+fn print_psi_summary(out: &mut dyn Write, psi: &PsiResult) -> std::io::Result<()> {
     if let Some(err) = &psi.error {
-        let _ = writeln!(out, "PSI Error ({}): {err}", psi.strategy);
-        return;
+        writeln!(out, "PSI Error ({}): {err}", psi.strategy)?;
+        return Ok(());
     }
 
-    let _ = writeln!(out, "\n=== PageSpeed Insights ({}) ===", psi.strategy);
-    let _ = writeln!(out, "URL: {}", psi.url);
-    let _ = writeln!(
+    writeln!(out, "\n=== PageSpeed Insights ({}) ===", psi.strategy)?;
+    writeln!(out, "URL: {}", psi.url)?;
+    writeln!(
         out,
         "Timestamp: {}",
         psi.analysis_timestamp.as_deref().unwrap_or("N/A")
-    );
+    )?;
 
     if !psi.lighthouse_scores.is_empty() {
-        let _ = writeln!(out, "\nLighthouse Scores:");
+        writeln!(out, "\nLighthouse Scores:")?;
         for (cat, score) in &psi.lighthouse_scores {
-            let _ = writeln!(out, "  {cat}: {score}/100");
+            writeln!(out, "  {cat}: {score}/100")?;
         }
     }
 
     if !psi.lab_metrics.is_empty() {
-        let _ = writeln!(out, "\nLab Metrics:");
+        writeln!(out, "\nLab Metrics:")?;
         for (id, (value, display, _score)) in &psi.lab_metrics {
             let shown = if display.is_empty() {
                 value.to_string()
             } else {
                 display.clone()
             };
-            let _ = writeln!(out, "  {id}: {shown}");
+            writeln!(out, "  {id}: {shown}")?;
         }
     }
 
     if !psi.opportunities.is_empty() {
-        let _ = writeln!(out, "\nTop Opportunities:");
+        writeln!(out, "\nTop Opportunities:")?;
         for opp in psi.opportunities.iter().take(5) {
-            let _ = writeln!(out, "  - {} (save ~{}ms)", opp.title, opp.savings_ms);
+            writeln!(out, "  - {} (save ~{}ms)", opp.title, opp.savings_ms)?;
         }
     }
 
     if !psi.failed_audits.is_empty() {
-        let _ = writeln!(
+        writeln!(
             out,
             "\nFailed/Warning Audits ({}):",
             psi.failed_audits.len()
-        );
+        )?;
         for a in psi.failed_audits.iter().take(10) {
             let score_pct = a
                 .score
                 .map(|s| format!("{:.0}%", s * 100.0))
                 .unwrap_or_else(|| "?".to_string());
-            let _ = writeln!(out, "  [{score_pct}] {} {}", a.title, a.display);
+            writeln!(out, "  [{score_pct}] {} {}", a.title, a.display)?;
         }
     }
 
@@ -1148,65 +1159,66 @@ fn print_psi_summary(out: &mut dyn Write, psi: &PsiResult) {
         .filter(|d| d.score.map(|s| s < 0.9).unwrap_or(false))
         .collect();
     if !notable_diags.is_empty() {
-        let _ = writeln!(out, "\nDiagnostics (needs attention):");
+        writeln!(out, "\nDiagnostics (needs attention):")?;
         for d in notable_diags.iter().take(5) {
             let score_pct = d
                 .score
                 .map(|s| format!("{:.0}%", s * 100.0))
                 .unwrap_or_else(|| "info".to_string());
-            let _ = writeln!(out, "  [{score_pct}] {}: {}", d.title, d.display);
+            writeln!(out, "  [{score_pct}] {}: {}", d.title, d.display)?;
         }
     }
 
     let seo_failed: Vec<&SeoAudit> = psi.seo_audits.iter().filter(|a| !a.pass).collect();
     if !seo_failed.is_empty() {
-        let _ = writeln!(out, "\nSEO Issues ({}):", seo_failed.len());
+        writeln!(out, "\nSEO Issues ({}):", seo_failed.len())?;
         for a in &seo_failed {
-            let _ = writeln!(out, "  [FAIL] {}", a.title);
+            writeln!(out, "  [FAIL] {}", a.title)?;
         }
     } else if !psi.seo_audits.is_empty() {
-        let _ = writeln!(out, "\nSEO: All {} checks passed", psi.seo_audits.len());
+        writeln!(out, "\nSEO: All {} checks passed", psi.seo_audits.len())?;
     }
 
     if !psi.accessibility_audits.is_empty() {
-        let _ = writeln!(
+        writeln!(
             out,
             "\nAccessibility Issues ({}):",
             psi.accessibility_audits.len()
-        );
+        )?;
         for a in psi.accessibility_audits.iter().take(5) {
             let pct = a
                 .score
                 .map(|s| format!("{:.0}%", s * 100.0))
                 .unwrap_or_default();
-            let _ = writeln!(out, "  [{pct}] {}", a.title);
+            writeln!(out, "  [{pct}] {}", a.title)?;
         }
     }
 
     if psi.passed_audits_count > 0 {
-        let _ = writeln!(out, "\nPassed: {} audits", psi.passed_audits_count);
+        writeln!(out, "\nPassed: {} audits", psi.passed_audits_count)?;
     }
+    Ok(())
 }
 
-fn print_crux_summary(out: &mut dyn Write, crux: &CruxResult) {
+fn print_crux_summary(out: &mut dyn Write, crux: &CruxResult) -> std::io::Result<()> {
     if let Some(err) = &crux.error {
-        let _ = writeln!(out, "CrUX Error: {err}");
-        return;
+        writeln!(out, "CrUX Error: {err}")?;
+        return Ok(());
     }
 
-    let _ = writeln!(out, "=== CrUX Field Data ({}) ===", crux.form_factor);
-    let _ = writeln!(out, "Target: {}", crux.target);
+    writeln!(out, "=== CrUX Field Data ({}) ===", crux.form_factor)?;
+    writeln!(out, "Target: {}", crux.target)?;
 
     if let Some(note) = &crux.note {
-        let _ = writeln!(out, "Note: {note}");
+        writeln!(out, "Note: {note}")?;
     }
 
     if let Some((first, last)) = &crux.collection_period {
-        let _ = writeln!(out, "Period: {first} to {last}");
+        writeln!(out, "Period: {first} to {last}")?;
     }
 
     if !crux.metrics.is_empty() {
-        let _ = writeln!(out, "\nCore Web Vitals (p75):");
+        writeln!(out, "\nCore Web Vitals (p75):")?;
         for data in crux.metrics.values() {
             let rating_icon = match data.rating {
                 "good" => "GOOD",
@@ -1217,26 +1229,27 @@ fn print_crux_summary(out: &mut dyn Write, crux: &CruxResult) {
             let good = data.good_threshold;
             if data.label == "CLS" {
                 let good_s = good.map(|g| format!("{g}")).unwrap_or_default();
-                let _ = writeln!(
+                writeln!(
                     out,
                     "  {}: {:.3} [{rating_icon}] (threshold: <={good_s})",
                     data.label, data.p75
-                );
+                )?;
             } else {
                 let good_s = good.map(|g| format!("{g}")).unwrap_or_default();
-                let _ = writeln!(
+                writeln!(
                     out,
                     "  {}: {}{} [{rating_icon}] (threshold: <={good_s}{})",
                     data.label, data.p75, data.unit, data.unit
-                );
+                )?;
             }
             if let Some(dist) = &data.distribution {
-                let _ = writeln!(
+                writeln!(
                     out,
                     "       Good: {}% | NI: {}% | Poor: {}%",
                     dist.good, dist.needs_improvement, dist.poor
-                );
+                )?;
             }
         }
     }
+    Ok(())
 }

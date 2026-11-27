@@ -139,6 +139,7 @@ pub fn resize_to_jpeg(png_bytes: &[u8], width: u32, quality: u8) -> Result<Vec<u
 pub enum GenError {
     SlidesDirMissing(PathBuf),
     NoHtmlFiles(PathBuf),
+    CreateOutDir { path: PathBuf, error: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -163,7 +164,11 @@ pub fn run(
     if !fs.dir_exists(&args.slides) {
         return Err(GenError::SlidesDirMissing(args.slides.clone()));
     }
-    fs.create_dir_all(&args.out).ok();
+    fs.create_dir_all(&args.out)
+        .map_err(|e| GenError::CreateOutDir {
+            path: args.out.clone(),
+            error: e.to_string(),
+        })?;
 
     let entries = fs.read_dir_names(&args.slides).unwrap_or_default();
     let files = html_files(&entries);

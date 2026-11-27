@@ -374,7 +374,11 @@ pub fn run_local_windows_development(
         "qualification output",
     )?;
     for path in [&installer_root, &qualification_root] {
-        let _ = fs::remove_dir_all(path);
+        match fs::remove_dir_all(path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(fail(format!("cannot clear {}: {error}", path.display()))),
+        }
     }
     fs::create_dir_all(&installer_root).map_err(|e| fail(e.to_string()))?;
 

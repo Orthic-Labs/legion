@@ -455,7 +455,10 @@ impl LiveSessionStore {
         let snapshot_path = snapshot_path(&self.root_dir, &id)?;
         let legacy_journal_path = journal_path_unchecked(&self.legacy_root_dir, &id);
         if !journal_path.exists() && legacy_journal_path.exists() {
-            let _ = fs::copy(&legacy_journal_path, &journal_path);
+            if let Some(parent) = journal_path.parent() {
+                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            fs::copy(&legacy_journal_path, &journal_path).map_err(|e| e.to_string())?;
         }
         let (prior_snapshot, seq) = self.load_cached_or_rebuild(&id)?;
         let prior_diagnostics: Vec<Value> = prior_snapshot
@@ -472,7 +475,7 @@ impl LiveSessionStore {
             "event": event,
         });
         if let Some(parent) = journal_path.parent() {
-            let _ = fs::create_dir_all(parent);
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         {
             use std::io::Write;
@@ -486,7 +489,14 @@ impl LiveSessionStore {
         let next = apply_event(&prior_snapshot, &entry, &prior_diagnostics);
         self.snapshot_cache
             .insert(id.clone(), (next.clone(), seq + 1));
-        let _ = write_snapshot(&snapshot_path, &next);
+        // The journal is the source of truth and is already written; the snapshot file is a
+        // rebuildable cache, so a failed refresh must not report the appended event as failed.
+        if let Err(e) = write_snapshot(&snapshot_path, &next) {
+            eprintln!(
+                "session store: could not write snapshot {}: {e}",
+                snapshot_path.display()
+            );
+        }
         Ok(next)
     }
 
@@ -506,7 +516,12 @@ impl LiveSessionStore {
         let rebuilt = rebuild_snapshot_from_journal(&journal_path, &id);
         self.snapshot_cache
             .insert(id.clone(), (rebuilt.snapshot.clone(), rebuilt.next_seq));
-        let _ = write_snapshot(&snapshot_path, &rebuilt.snapshot);
+        if let Err(e) = write_snapshot(&snapshot_path, &rebuilt.snapshot) {
+            eprintln!(
+                "session store: could not write snapshot {}: {e}",
+                snapshot_path.display()
+            );
+        }
         let phase = rebuilt
             .snapshot
             .get("phase")

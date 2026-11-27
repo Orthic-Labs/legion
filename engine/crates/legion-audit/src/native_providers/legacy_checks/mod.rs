@@ -221,7 +221,14 @@ impl ReportTempDir {
 
 impl Drop for ReportTempDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.path);
+        match std::fs::remove_dir_all(&self.path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => eprintln!(
+                "audit: could not remove report directory {}: {error}",
+                self.path.display()
+            ),
+        }
     }
 }
 
@@ -435,7 +442,14 @@ impl Drop for AuditScratch {
             && !self.retained.load(Ordering::Acquire)
             && self.pending_attested.load(Ordering::Acquire) == 0
         {
-            let _ = std::fs::remove_dir_all(&self.root);
+            match std::fs::remove_dir_all(&self.root) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => eprintln!(
+                    "audit: could not remove scratch directory {}: {error}",
+                    self.root.display()
+                ),
+            }
         }
     }
 }

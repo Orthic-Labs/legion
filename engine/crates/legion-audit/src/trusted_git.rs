@@ -295,6 +295,17 @@ pub(crate) fn std_command(root: &Path) -> Option<std::process::Command> {
     Some(command)
 }
 
+/// Describes a child-tree termination that did not confirm the tree exited.
+pub(crate) fn termination_failure(
+    result: std::io::Result<rightkit_child_process::ReapOutcome>,
+) -> Option<String> {
+    match result {
+        Ok(rightkit_child_process::ReapOutcome::Exited(_)) => None,
+        Ok(rightkit_child_process::ReapOutcome::TimedOut) => Some("termination timed out".into()),
+        Err(error) => Some(format!("termination failed: {error}")),
+    }
+}
+
 /// Run trusted git in `root` with a deadline and bounded stdout. `None` on
 /// unavailable git, spawn failure, timeout, non-zero exit or oversized output.
 pub(crate) fn run_stdout(
@@ -317,13 +328,22 @@ pub(crate) fn run_stdout(
     std::thread::spawn(move || {
         let mut kept = Vec::new();
         let result = (&mut stdout).take(max_output + 1).read_to_end(&mut kept);
-        let _ = tx.send((result.is_ok() && kept.len() as u64 <= max_output, kept));
+        if tx
+            .send((result.is_ok() && kept.len() as u64 <= max_output, kept))
+            .is_err()
+        {
+            return;
+        }
     });
     let status = match child.wait_timeout(timeout) {
         Ok(Some(status)) => status,
         _ => {
             // Timeout or wait failure: kill the whole child tree.
-            let _ = child.terminate_tree_bounded(Duration::from_secs(2));
+            if let Some(failure) =
+                termination_failure(child.terminate_tree_bounded(Duration::from_secs(2)))
+            {
+                eprintln!("audit: trusted git child tree not confirmed terminated: {failure}");
+            }
             return None;
         }
     };

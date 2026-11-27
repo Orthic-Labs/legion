@@ -737,10 +737,20 @@ fn write_config_atomically(path: &Path, contents: &[u8]) -> Result<(), String> {
         std::fs::rename(&temporary, path)
             .map_err(|error| format!("cannot activate Codex config transaction: {error}"))
     })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&temporary);
+    match result {
+        Ok(()) => Ok(()),
+        Err(mut message) => {
+            match std::fs::remove_file(&temporary) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => message.push_str(&format!(
+                    "; cannot remove transaction file {}: {error}",
+                    temporary.display()
+                )),
+            }
+            Err(message)
+        }
     }
-    result
 }
 
 /// Extract Legion's native plugin record, optionally requiring a host scope.

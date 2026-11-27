@@ -253,7 +253,14 @@ where
         }
     }
     buf.entries = kept;
-    let _ = write_buffer(cwd, &buf);
+    if let Err(error) = write_buffer(cwd, &buf) {
+        // Nothing was persisted, so no ops were removed.
+        eprintln!(
+            "manual edits buffer: could not write {}: {error}",
+            cwd.display()
+        );
+        return 0;
+    }
     removed_ops
 }
 
@@ -285,6 +292,13 @@ pub fn count_by_page(cwd: &Path) -> PageCounts {
 pub fn truncate_buffer(cwd: &Path) -> usize {
     let buf = read_buffer(cwd);
     let removed = buf.entries.iter().map(|e| e.ops.len()).sum();
-    let _ = write_buffer(cwd, &ManualEditBuffer::default());
+    if let Err(error) = write_buffer(cwd, &ManualEditBuffer::default()) {
+        // Nothing was persisted, so no ops were removed.
+        eprintln!(
+            "manual edits buffer: could not write {}: {error}",
+            cwd.display()
+        );
+        return 0;
+    }
     removed
 }

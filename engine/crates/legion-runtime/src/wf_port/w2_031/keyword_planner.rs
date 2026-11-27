@@ -607,11 +607,27 @@ pub fn run<C: AdsClient>(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
+    match run_checked(args, client, customer_id, stdout, stderr) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("keyword_planner: failed to write output: {error}");
+            1
+        }
+    }
+}
+
+fn run_checked<C: AdsClient>(
+    args: &[String],
+    client: &C,
+    customer_id: &str,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> std::io::Result<i32> {
     let parsed = match parse_args(args) {
         Ok(p) => p,
         Err(e) => {
-            let _ = writeln!(stderr, "{e}");
-            return 2;
+            writeln!(stderr, "{e}")?;
+            return Ok(2);
         }
     };
 
@@ -640,9 +656,9 @@ pub fn run<C: AdsClient>(
         };
 
     if let Some(err) = &error {
-        let _ = writeln!(stderr, "Error: {err}");
+        writeln!(stderr, "Error: {err}")?;
         if !parsed.json {
-            return 1;
+            return Ok(1);
         }
     }
 
@@ -652,23 +668,23 @@ pub fn run<C: AdsClient>(
         } else {
             json!({"keywords": volumes, "error": error})
         };
-        let _ = writeln!(
+        writeln!(
             stdout,
             "{}",
             serde_json::to_string_pretty(&value).unwrap_or_default()
-        );
-        return if error.is_some() { 1 } else { 0 };
+        )?;
+        return Ok(if error.is_some() { 1 } else { 0 });
     }
 
     if parsed.command == "ideas" {
-        let _ = writeln!(stdout, "=== Keyword Ideas ===");
+        writeln!(stdout, "=== Keyword Ideas ===")?;
         for (i, idea) in ideas.iter().take(20).enumerate() {
             let vol = idea
                 .avg_monthly_searches
                 .map(|v| v.to_string())
                 .unwrap_or_else(|| "?".to_string());
             let bid_str = format_bid_str(idea.low_top_of_page_bid, idea.high_top_of_page_bid);
-            let _ = writeln!(
+            writeln!(
                 stdout,
                 "  {:2}. {:40} | Vol: {:>8} | Comp: {:8} | CPC: {}",
                 i + 1,
@@ -676,22 +692,22 @@ pub fn run<C: AdsClient>(
                 vol,
                 idea.competition,
                 bid_str
-            );
+            )?;
         }
     } else {
-        let _ = writeln!(stdout, "=== Keyword Volumes ===");
+        writeln!(stdout, "=== Keyword Volumes ===")?;
         for kw in &volumes {
             let vol = kw
                 .avg_monthly_searches
                 .map(|v| v.to_string())
                 .unwrap_or_else(|| "?".to_string());
-            let _ = writeln!(
+            writeln!(
                 stdout,
                 "  {:40} | Vol: {:>8} | Comp: {}",
                 kw.keyword, vol, kw.competition
-            );
+            )?;
         }
     }
 
-    0
+    Ok(0)
 }

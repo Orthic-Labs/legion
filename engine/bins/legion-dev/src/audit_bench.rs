@@ -53,11 +53,21 @@ pub(super) fn run_bounded_with_stderr(
     match child.wait_timeout(timeout) {
         Ok(Some(status)) => Ok(status),
         Ok(None) => {
-            let _ = child.terminate_tree_bounded(TERMINATION_TIMEOUT);
+            if let Err(cleanup) = child.terminate_tree_bounded(TERMINATION_TIMEOUT) {
+                eprintln!(
+                    "cannot terminate timed-out {}: {cleanup}",
+                    command.display()
+                );
+            }
             Err(format!("{} exceeded {:?}", command.display(), timeout))
         }
         Err(error) => {
-            let _ = child.terminate_tree_bounded(TERMINATION_TIMEOUT);
+            if let Err(cleanup) = child.terminate_tree_bounded(TERMINATION_TIMEOUT) {
+                eprintln!(
+                    "cannot terminate {} after wait error: {cleanup}",
+                    command.display()
+                );
+            }
             Err(format!("cannot wait for {}: {error}", command.display()))
         }
     }
@@ -1149,7 +1159,11 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
             }
         }
     };
-    let _ = fs::remove_file(capture_path);
+    if let Err(error) = fs::remove_file(capture_path) {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cannot remove {}: {error}", capture_path.display());
+        }
+    }
     result
 }
 
@@ -1314,7 +1328,11 @@ fn audit_case(
     git(clone, &["checkout", "-fq", "--detach", scope.head_ref()])?;
     let spec = format!("{}^{{commit}}", scope.base_spec());
     let base = git(clone, &["rev-parse", "--verify", &spec])?;
-    let _ = fs::remove_dir_all(out);
+    if let Err(error) = fs::remove_dir_all(out) {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            return Err(format!("cannot clear {}: {error}", out.display()));
+        }
+    }
     fs::create_dir_all(out).map_err(|e| format!("cannot create {}: {e}", out.display()))?;
     let args = vec![
         "audit".to_owned(),
@@ -2189,7 +2207,9 @@ fn run_inner(root: &Path, opts: &Options) -> Result<bool, String> {
         }
     }
     if !opts.keep {
-        let _ = fs::remove_dir_all(&work);
+        if let Err(error) = fs::remove_dir_all(&work) {
+            eprintln!("cannot remove {}: {error}", work.display());
+        }
     }
     Ok(errors.is_empty())
 }

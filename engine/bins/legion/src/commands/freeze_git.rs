@@ -147,7 +147,9 @@ fn bounded_reader<R: Read + Send + 'static>(
                     Ok(bytes)
                 }
             });
-        let _ = tx.send(result);
+        if tx.send(result).is_err() {
+            eprintln!("Git stream reader: receiver gone before the result was delivered");
+        }
     });
     rx
 }
@@ -371,7 +373,14 @@ impl GitRepository {
             let bytes = bytes.to_vec();
             let (tx, rx) = mpsc::channel();
             thread::spawn(move || {
-                let _ = tx.send(stdin.write_all(&bytes).map_err(|e| e.to_string()));
+                if tx
+                    .send(stdin.write_all(&bytes).map_err(|e| e.to_string()))
+                    .is_err()
+                {
+                    eprintln!(
+                        "Git stdin writer: receiver gone before the write result was delivered"
+                    );
+                }
             });
             Some(rx)
         } else {

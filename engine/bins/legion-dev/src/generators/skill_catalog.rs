@@ -349,7 +349,10 @@ pub fn run(root: &Path, check: bool) -> bool {
     for (rel, text) in [(OUT_INDEX, &index_text), (OUT_DOMAINS, &domains_text)] {
         let path = root.join(rel);
         if let Some(parent) = path.parent() {
-            let _ = fs::create_dir_all(parent);
+            if let Err(e) = fs::create_dir_all(parent) {
+                eprintln!("generate-skill-catalog: {rel}: {e}");
+                return false;
+            }
         }
         if let Err(e) = fs::write(&path, text) {
             eprintln!("generate-skill-catalog: {rel}: {e}");

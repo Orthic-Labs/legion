@@ -212,7 +212,10 @@ pub fn run(root: &Path, check: bool) -> bool {
             drift.push(format!("skills/{id}/agents/openai.yaml"));
         } else {
             if let Some(parent) = path.parent() {
-                let _ = fs::create_dir_all(parent);
+                if let Err(e) = fs::create_dir_all(parent) {
+                    eprintln!("generate-codex-skill-sidecars: {}: {e}", parent.display());
+                    return false;
+                }
             }
             if let Err(e) = fs::write(&path, text) {
                 eprintln!("generate-codex-skill-sidecars: {e}");
@@ -245,7 +248,10 @@ pub fn run(root: &Path, check: bool) -> bool {
 
     if !check {
         if let Some(parent) = plugin_path.parent() {
-            let _ = fs::create_dir_all(parent);
+            if let Err(e) = fs::create_dir_all(parent) {
+                eprintln!("generate-codex-skill-sidecars: {}: {e}", parent.display());
+                return false;
+            }
         }
         let text = format!(
             "{}\n",

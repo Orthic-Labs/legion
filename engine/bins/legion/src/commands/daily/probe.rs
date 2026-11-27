@@ -241,7 +241,9 @@ fn bounded(command: &mut Command, limit: Duration) -> Result<Vec<u8>, String> {
     let mut stdout = child.stdout.take().ok_or("no stdout")?;
     let reader = thread::spawn(move || {
         let mut out = Vec::new();
-        let _ = stdout.read_to_end(&mut out);
+        if let Err(error) = stdout.read_to_end(&mut out) {
+            eprintln!("probe: reading command output failed; using the partial output: {error}");
+        }
         out
     });
     let end = Instant::now() + limit;
@@ -256,8 +258,12 @@ fn bounded(command: &mut Command, limit: Duration) -> Result<Vec<u8>, String> {
                 };
             }
             None if Instant::now() >= end => {
-                let _ = child.kill();
-                let _ = child.wait();
+                if let Err(error) = child.kill() {
+                    eprintln!("probe: could not kill the timed-out command: {error}");
+                }
+                if let Err(error) = child.wait() {
+                    eprintln!("probe: could not reap the timed-out command: {error}");
+                }
                 return Err("timed out".into());
             }
             None => thread::sleep(Duration::from_millis(50)),
@@ -665,7 +671,9 @@ impl Tracker {
             }
             let start = self.owned.get(&pid).map_or(0, |(_, start)| *start);
             if let Some(mut command) = kill(signal, pid, start) {
-                let _ = bounded(&mut command, Duration::from_secs(5));
+                if let Err(error) = bounded(&mut command, Duration::from_secs(5)) {
+                    eprintln!("probe: signal {signal} to pid {pid} failed: {error}");
+                }
             }
         }
     }
@@ -730,8 +738,12 @@ fn owner_record_names(owned: &BTreeMap<u32, (String, i64)>) -> bool {
 
 fn append(path: &Path, record: &Value) {
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(file, "{record}");
-        let _ = file.sync_all();
+        if let Err(error) = writeln!(file, "{record}") {
+            eprintln!("probe: could not append to {}: {error}", path.display());
+        }
+        if let Err(error) = file.sync_all() {
+            eprintln!("probe: could not sync {}: {error}", path.display());
+        }
     }
 }
 
@@ -805,13 +817,20 @@ fn pump(stream: impl Read + Send + 'static, raw: PathBuf, stamped: PathBuf) -> J
         };
         let mut reader = BufReader::new(stream);
         let mut line = Vec::new();
+        let mut reported = false;
         while reader
             .read_until(b'\n', &mut line)
             .is_ok_and(|read| read > 0)
         {
-            let _ = raw.write_all(&line);
             let text = String::from_utf8_lossy(&line);
-            let _ = writeln!(stamped, "{} {}", utc(), text.trim_end_matches('\n'));
+            let raw_result = raw.write_all(&line);
+            let stamped_result = writeln!(stamped, "{} {}", utc(), text.trim_end_matches('\n'));
+            if !reported {
+                if let Err(error) = raw_result.and(stamped_result) {
+                    reported = true;
+                    eprintln!("probe: writing a child stream log failed; the stream keeps draining: {error}");
+                }
+            }
             line.clear();
         }
     })
@@ -908,7 +927,9 @@ fn wait_bounded(child: &mut Child, until: Instant) -> Option<i32> {
 /// Run one cell and write its record; the record's `status` decides whether the next cell runs.
 fn run_cell(cell: &Cell, commit: &str, out: &Path, before: Value) -> Value {
     let dir = out.join(&cell.id);
-    let _ = fs::create_dir_all(&dir);
+    if let Err(error) = fs::create_dir_all(&dir) {
+        eprintln!("probe: could not create {}: {error}", dir.display());
+    }
     let argv: Vec<String> = cell
         .argv
         .iter()
@@ -996,7 +1017,9 @@ fn run_cell(cell: &Cell, commit: &str, out: &Path, before: Value) -> Value {
         thread::sleep(Duration::from_secs(1).min(cleanup_end - Instant::now().min(cleanup_end)));
         // The root through the handle this probe holds, then the descendants by identity.
         if let Some(root) = child.as_mut() {
-            let _ = root.kill();
+            if let Err(error) = root.kill() {
+                eprintln!("probe: could not kill the root process: {error}");
+            }
         }
         tracker.signal("KILL");
     }
@@ -1099,7 +1122,12 @@ fn run_cell(cell: &Cell, commit: &str, out: &Path, before: Value) -> Value {
         "brokerJobs": broker_refs(&leases),
     });
     let text = serde_json::to_string_pretty(&record).unwrap_or_default();
-    let _ = fs::write(dir.join("result.json"), text + "\n");
+    if let Err(error) = fs::write(dir.join("result.json"), text + "\n") {
+        eprintln!(
+            "probe: could not write {}: {error}",
+            dir.join("result.json").display()
+        );
+    }
     record
 }
 

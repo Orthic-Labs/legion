@@ -26,7 +26,9 @@ impl Fixture {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-        let _ = fs::remove_dir_all(&base);
+        if let Err(error) = fs::remove_dir_all(&base) {
+            eprintln!("test cleanup failed: {error}");
+        }
         let fixture = Self {
             repo: base.join("repo"),
             out: base.join("run"),
@@ -110,7 +112,9 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(self.base());
+        if let Err(error) = fs::remove_dir_all(self.base()) {
+            eprintln!("test cleanup failed: {error}");
+        }
     }
 }
 
@@ -255,7 +259,9 @@ fn legacy_run_dir_epoch_key_is_found_as_weak_custody() {
         return; // an explicit environment key outranks every other source
     }
     let dir = std::env::temp_dir().join(format!("legion-legacy-key-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+    if let Err(error) = fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
     fs::create_dir_all(&dir).unwrap();
     let key = [7u8; 32];
     let path = dir.join("epoch.key");
@@ -287,5 +293,7 @@ fn legacy_run_dir_epoch_key_is_found_as_weak_custody() {
         legion_audit::resolve_plan_key(&empty, &legacy),
         PlanKeyResolution::Unverifiable { .. }
     ));
-    let _ = fs::remove_dir_all(&dir);
+    if let Err(error) = fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 }

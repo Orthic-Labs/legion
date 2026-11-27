@@ -21,7 +21,9 @@ impl InputFile {
 }
 impl Drop for InputFile {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        if let Err(error) = std::fs::remove_file(&self.0) {
+            eprintln!("test cleanup failed: {error}");
+        }
     }
 }
 fn fixture(crate_name: &str, path: &str) -> PathBuf {

@@ -349,8 +349,16 @@ pub fn is_port_listening_http(
             }
         }
     };
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(2000)));
-    let _ = stream.set_write_timeout(Some(Duration::from_millis(2000)));
+    if stream
+        .set_read_timeout(Some(Duration::from_millis(2000)))
+        .and_then(|()| stream.set_write_timeout(Some(Duration::from_millis(2000))))
+        .is_err()
+    {
+        return PortListenStatus {
+            listening: false,
+            matched: None,
+        };
+    }
 
     let request = format!("GET / HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n");
     if stream.write_all(request.as_bytes()).is_err() {

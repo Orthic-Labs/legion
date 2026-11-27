@@ -120,7 +120,14 @@ pub fn read_live_server_info(root: &Path) -> Option<LiveServerInfo> {
         };
         if let Some(pid) = info.get("pid").and_then(|v| v.as_i64()) {
             if !is_live_server_pid_reachable(pid) {
-                let _ = fs::remove_file(&file_path);
+                match fs::remove_file(&file_path) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                    Err(error) => eprintln!(
+                        "Failed to remove stale live server record {}: {error}",
+                        file_path.display()
+                    ),
+                }
                 continue;
             }
         }
@@ -193,12 +200,25 @@ pub fn write_live_server_info(root: &Path, info: &serde_json::Value) -> io::Resu
     Ok(file_path)
 }
 
-pub fn remove_live_server_info(root: &Path) {
+/// Removes both live-server records. Both are attempted; a record that is already gone is not
+/// an error, and the first other failure is returned.
+pub fn remove_live_server_info(root: &Path) -> io::Result<()> {
+    let mut first_error = None;
     for file_path in [
         get_live_server_path(root),
         get_legacy_live_server_path(root),
     ] {
-        let _ = fs::remove_file(&file_path);
+        match fs::remove_file(&file_path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => {
+                first_error.get_or_insert(error);
+            }
+        }
+    }
+    match first_error {
+        Some(error) => Err(error),
+        None => Ok(()),
     }
 }
 

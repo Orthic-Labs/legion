@@ -660,7 +660,11 @@ impl RunRecorder {
     pub fn retry_scheduled(&self, provider: &str, attempt: u32) {
         let result = Self::payload(serde_json::json!({"retry": provider, "attempt": attempt}))
             .and_then(|payload| self.append(EventKind::RetryScheduled, provider, &payload));
-        let _ = self.remember(result);
+        if let Err(error) = self.remember(result) {
+            eprintln!(
+                "audit: retry event not journaled (failure recorded; surfaces at the next check): {error}"
+            );
+        }
     }
 
     pub fn breaker_tripped(&self, provider: &str, group: &str) -> Result<(), AuditError> {

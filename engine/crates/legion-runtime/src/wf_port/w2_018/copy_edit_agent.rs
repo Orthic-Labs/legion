@@ -575,9 +575,12 @@ impl ProcessRunner for SystemProcessRunner {
                 }
             }
         };
+        let mut stdin_error: Option<std::io::Error> = None;
         if let Some(input) = &spec.stdin {
             if let Some(mut si) = child.stdin.take() {
-                let _ = si.write_all(input.as_bytes());
+                if let Err(error) = si.write_all(input.as_bytes()) {
+                    stdin_error = Some(error);
+                }
             }
         }
         let pid = child.id();
@@ -585,7 +588,11 @@ impl ProcessRunner for SystemProcessRunner {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             let out = child.wait_with_output();
-            let _ = tx.send(out);
+            if let Err(mpsc::SendError(_)) = tx.send(out) {
+                eprintln!(
+                    "copy-edit agent finished after its caller stopped waiting; output dropped"
+                );
+            }
         });
 
         let recv = match spec.timeout_ms {
@@ -594,19 +601,27 @@ impl ProcessRunner for SystemProcessRunner {
         };
 
         match recv {
-            Some(Ok(output)) => ProcessRunResult {
-                success: output.status.success(),
-                stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-                stderr: String::from_utf8_lossy(&output.stderr).to_string(),
-                timed_out: false,
-                spawn_failed: false,
-            },
+            Some(Ok(output)) => {
+                let mut stderr = String::from_utf8_lossy(&output.stderr).to_string();
+                if let Some(error) = &stdin_error {
+                    stderr.push_str(&format!("\n[could not write prompt to stdin: {error}]"));
+                }
+                ProcessRunResult {
+                    success: output.status.success() && stdin_error.is_none(),
+                    stdout: String::from_utf8_lossy(&output.stdout).to_string(),
+                    stderr,
+                    timed_out: false,
+                    spawn_failed: false,
+                }
+            }
             Some(Err(_)) => ProcessRunResult {
                 spawn_failed: true,
                 ..Default::default()
             },
             None => {
-                kill_pid(pid);
+                if let Err(error) = kill_pid(pid) {
+                    eprintln!("could not stop timed-out copy-edit agent (pid {pid}): {error}");
+                }
                 ProcessRunResult {
                     timed_out: true,
                     ..Default::default()
@@ -616,20 +631,23 @@ impl ProcessRunner for SystemProcessRunner {
     }
 }
 
-fn kill_pid(pid: u32) {
+/// Asks the OS to stop `pid`. Only a failure to run the kill command is an error; a nonzero
+/// exit means the process was already gone.
+fn kill_pid(pid: u32) -> std::io::Result<()> {
     #[cfg(unix)]
     {
-        let _ = Command::new("kill")
+        Command::new("kill")
             .arg("-TERM")
             .arg(pid.to_string())
-            .status();
+            .status()?;
     }
     #[cfg(windows)]
     {
-        let _ = Command::new("taskkill")
+        Command::new("taskkill")
             .args(["/F", "/PID", &pid.to_string()])
-            .status();
+            .status()?;
     }
+    Ok(())
 }
 
 /// Mirrors `runCodex(prompt, { cwd, env, resultPath, logPath, timeoutMs })`'s

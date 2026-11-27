@@ -83,8 +83,12 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-        let _ = fs::remove_dir_all(format!("{}-home", self.0.display()));
+        if let Err(error) = fs::remove_dir_all(&self.0) {
+            eprintln!("test cleanup failed: {error}");
+        }
+        if let Err(error) = fs::remove_dir_all(format!("{}-home", self.0.display())) {
+            eprintln!("test cleanup failed: {error}");
+        }
     }
 }
 

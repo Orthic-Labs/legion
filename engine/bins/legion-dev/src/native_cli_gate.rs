@@ -1510,7 +1510,9 @@ pub fn create_sandbox(root: &Path, fixture: &Value) -> Result<Sandbox, String> {
 }
 
 pub fn remove_sandbox(sandbox: &Sandbox) {
-    let _ = fs::remove_dir_all(&sandbox.base);
+    if let Err(error) = fs::remove_dir_all(&sandbox.base) {
+        eprintln!("cannot remove sandbox {}: {error}", sandbox.base.display());
+    }
 }
 
 /// Matches `gate.mjs`'s `snapshotSandbox`, which returns `{ value, sha256 }`
@@ -1574,7 +1576,9 @@ pub fn run_bounded(
             .read_to_end(&mut buf)
             .map(|_| buf)
             .map_err(|e| e.to_string());
-        let _ = stdout_tx.send(result);
+        if stdout_tx.send(result).is_err() {
+            eprintln!("stdout pipe reader result dropped: receiver is gone");
+        }
     });
     std::thread::spawn(move || {
         let mut buf = Vec::new();
@@ -1582,7 +1586,9 @@ pub fn run_bounded(
             .read_to_end(&mut buf)
             .map(|_| buf)
             .map_err(|e| e.to_string());
-        let _ = stderr_tx.send(result);
+        if stderr_tx.send(result).is_err() {
+            eprintln!("stderr pipe reader result dropped: receiver is gone");
+        }
     });
 
     let start = Instant::now();
@@ -1595,8 +1601,12 @@ pub fn run_bounded(
             Ok(None) => {
                 if start.elapsed() >= timeout {
                     timed_out = true;
-                    let _ = kill_child(&mut child);
-                    let _ = child.wait();
+                    if let Err(e) = kill_child(&mut child) {
+                        failures.push(format!("killing timed-out child failed: {e}"));
+                    }
+                    if let Err(e) = child.wait() {
+                        failures.push(format!("reaping timed-out child failed: {e}"));
+                    }
                     break None;
                 }
                 std::thread::sleep(Duration::from_millis(20));

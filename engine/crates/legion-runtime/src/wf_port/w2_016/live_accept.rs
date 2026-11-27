@@ -830,19 +830,19 @@ pub fn scrub_manual_edits_against_original_block_on_disk(
     root: &Path,
     original_block_text: &str,
     page_url: Option<&str>,
-) {
+) -> std::io::Result<()> {
     if original_block_text.is_empty() {
-        return;
+        return Ok(());
     }
     let Some(page_url) = page_url else {
-        return;
+        return Ok(());
     };
     let mut buffer = read_manual_edits_buffer(root);
     let Some(entries) = buffer.get_mut("entries").and_then(|e| e.as_array_mut()) else {
-        return;
+        return Ok(());
     };
     if entries.is_empty() {
-        return;
+        return Ok(());
     }
 
     let mut mutated = false;
@@ -882,8 +882,9 @@ pub fn scrub_manual_edits_against_original_block_on_disk(
     });
 
     if mutated {
-        let _ = write_manual_edits_buffer(root, &buffer);
+        write_manual_edits_buffer(root, &buffer)?;
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -1020,7 +1021,13 @@ pub fn run(args: &[String], cwd: &Path) -> (i32, String) {
 
     if let Some(manifest) = svelte_manifest {
         if is_discard {
-            svelte_component::remove_svelte_component_session(id, cwd);
+            if let Err(e) = svelte_component::remove_svelte_component_session(id, cwd) {
+                let out = serde_json::json!({
+                    "handled": false,
+                    "error": format!("Failed to remove the Svelte component session: {e}"),
+                });
+                return (1, out.to_string());
+            }
             let out = serde_json::json!({
                 "handled": true,
                 "file": manifest.source_file,
@@ -1116,11 +1123,20 @@ pub fn run(args: &[String], cwd: &Path) -> (i32, String) {
                         );
                     }
                 }
-                scrub_manual_edits_against_original_block_on_disk(
+                if let Err(e) = scrub_manual_edits_against_original_block_on_disk(
                     cwd,
                     &result.accepted_original_text,
                     page_url,
-                );
+                ) {
+                    if let Some(obj) = out.as_object_mut() {
+                        obj.insert(
+                            "warning".to_string(),
+                            serde_json::json!(format!(
+                                "accepted, but could not update the manual edits buffer: {e}"
+                            )),
+                        );
+                    }
+                }
                 (0, out.to_string())
             }
             Ok(result) => {

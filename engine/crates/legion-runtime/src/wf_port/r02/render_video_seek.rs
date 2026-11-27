@@ -215,7 +215,7 @@ pub trait BrowserDriver {
         out_path: &Path,
     ) -> Result<(), DriverError>;
 
-    fn close_page(&self, page: PageHandle);
+    fn close_page(&self, page: PageHandle) -> Result<(), DriverError>;
 }
 
 /// Opaque handle identifying an open page/tab to a [`BrowserDriver`]. Wraps
@@ -361,10 +361,12 @@ impl BrowserDriver for HeadlessChromeDriver {
         Ok(())
     }
 
-    fn close_page(&self, page: PageHandle) {
+    fn close_page(&self, page: PageHandle) -> Result<(), DriverError> {
         if let Some(tab) = page.0.downcast_ref::<headless_chrome::Tab>() {
-            let _ = tab.close(false);
+            tab.close(false)
+                .map_err(|e| DriverError::Other(e.to_string()))?;
         }
+        Ok(())
     }
 }
 
@@ -424,6 +426,31 @@ pub struct SeekOutcome {
     pub log_lines: Vec<String>,
 }
 
+/// Removes `tmp_dir`; a directory that is already gone is not an error.
+fn remove_tmp_dir(tmp_dir: &Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(tmp_dir) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+/// Removes `tmp_dir` on an error path. The run is already failing, so a cleanup failure is
+/// returned as a suffix for that error's message (empty when cleanup succeeded).
+fn cleanup_note(tmp_dir: &Path) -> String {
+    match remove_tmp_dir(tmp_dir) {
+        Ok(()) => String::new(),
+        Err(error) => format!(" (also failed to remove {}: {error})", tmp_dir.display()),
+    }
+}
+
+fn seek_error(error: DriverError, note: &str) -> SeekError {
+    match error {
+        DriverError::SeekNotReady(msg) => SeekError::SeekNotReady(format!("{msg}{note}")),
+        DriverError::Other(msg) => SeekError::Other(format!("{msg}{note}")),
+    }
+}
+
 /// Mirrors the whole async IIFE: makes `TMP_DIR`, launches the browser,
 /// captures every bucket's frames in order (the JS runs buckets
 /// concurrently across workers; capture *order within a bucket* and the
@@ -457,14 +484,7 @@ pub fn run(
 
     let page = match driver.open_page(&url, args.keep_chrome, args.ready_timeout) {
         Ok(p) => p,
-        Err(DriverError::SeekNotReady(msg)) => {
-            std::fs::remove_dir_all(tmp_dir).ok();
-            return Err(SeekError::SeekNotReady(msg));
-        }
-        Err(DriverError::Other(msg)) => {
-            std::fs::remove_dir_all(tmp_dir).ok();
-            return Err(SeekError::Other(msg));
-        }
+        Err(e) => return Err(seek_error(e, &cleanup_note(tmp_dir))),
     };
 
     log_lines.push(format!(
@@ -479,16 +499,20 @@ pub fn run(
             if let Err(e) =
                 driver.capture_frame(&page, t, args.settle, args.width, args.height, &out_path)
             {
-                driver.close_page(page);
-                std::fs::remove_dir_all(tmp_dir).ok();
-                return match e {
-                    DriverError::SeekNotReady(msg) => Err(SeekError::SeekNotReady(msg)),
-                    DriverError::Other(msg) => Err(SeekError::Other(msg)),
+                let close_note = match driver.close_page(page) {
+                    Ok(()) => String::new(),
+                    Err(DriverError::SeekNotReady(msg) | DriverError::Other(msg)) => {
+                        format!(" (also failed to close the page: {msg})")
+                    }
                 };
+                let note = format!("{close_note}{}", cleanup_note(tmp_dir));
+                return Err(seek_error(e, &note));
             }
         }
     }
-    driver.close_page(page);
+    if let Err(e) = driver.close_page(page) {
+        return Err(seek_error(e, &cleanup_note(tmp_dir)));
+    }
 
     let png_count = std::fs::read_dir(tmp_dir)
         .map_err(|e| SeekError::Other(e.to_string()))?
@@ -496,19 +520,25 @@ pub fn run(
         .filter(|e| e.path().extension().map(|x| x == "png").unwrap_or(false))
         .count();
     if png_count == 0 {
-        std::fs::remove_dir_all(tmp_dir).ok();
-        return Err(SeekError::NoFramesCaptured);
+        let note = cleanup_note(tmp_dir);
+        return Err(if note.is_empty() {
+            SeekError::NoFramesCaptured
+        } else {
+            SeekError::Other(format!("no frames were captured{note}"))
+        });
     }
     log_lines.push(format!(
         "▸ Captured {png_count}/{frames} frames. Encoding H.264…"
     ));
 
     if let Err(e) = encoder.encode(tmp_dir, args.fps, &mp4_out) {
-        std::fs::remove_dir_all(tmp_dir).ok();
-        return Err(SeekError::FfmpegFailed(e));
+        return Err(SeekError::FfmpegFailed(format!(
+            "{e}{}",
+            cleanup_note(tmp_dir)
+        )));
     }
 
-    std::fs::remove_dir_all(tmp_dir).ok();
+    remove_tmp_dir(tmp_dir).map_err(|e| SeekError::Other(e.to_string()))?;
 
     let mp4_size_mb = std::fs::metadata(&mp4_out)
         .map(|m| m.len() as f64 / 1024.0 / 1024.0)

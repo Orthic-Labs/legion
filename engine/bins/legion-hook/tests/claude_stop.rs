@@ -100,7 +100,11 @@ fn invoke_in(state: &std::path::Path, payload: &Value) -> Value {
 #[test]
 fn claude_stop_reminds_once_when_edits_have_no_evidence_and_never_blocks() {
     let state = std::env::temp_dir().join(format!("legion-hook-stop-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&state);
+    if let Err(error) = std::fs::remove_dir_all(&state) {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cannot remove {}: {error}", state.display());
+        }
+    }
     let session = "stop-evidence-session";
     let stop = |text: &str| {
         json!({"hook_event_name":"Stop", "session_id":session,
@@ -126,13 +130,19 @@ fn claude_stop_reminds_once_when_edits_have_no_evidence_and_never_blocks() {
     );
     let again = invoke_in(&state, &stop("Done."));
     assert!(again["systemMessage"].is_null(), "{again}");
-    let _ = std::fs::remove_dir_all(&state);
+    if let Err(error) = std::fs::remove_dir_all(&state) {
+        eprintln!("cannot remove {}: {error}", state.display());
+    }
 }
 
 #[test]
 fn claude_stop_blocks_once_for_a_named_skill_that_was_never_called() {
     let root = std::env::temp_dir().join(format!("legion-hook-skill-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    if let Err(error) = std::fs::remove_dir_all(&root) {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("cannot remove {}: {error}", root.display());
+        }
+    }
     let skill = root.join("home/.claude/plugins/cache/market/legion/1/skills/zzdemo");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: zzdemo\n---\n").unwrap();
@@ -175,5 +185,7 @@ fn claude_stop_blocks_once_for_a_named_skill_that_was_never_called() {
     };
     send(&negated("UserPromptSubmit"));
     assert_eq!(send(&negated("Stop"))["allowed"], true);
-    let _ = std::fs::remove_dir_all(&root);
+    if let Err(error) = std::fs::remove_dir_all(&root) {
+        eprintln!("cannot remove {}: {error}", root.display());
+    }
 }

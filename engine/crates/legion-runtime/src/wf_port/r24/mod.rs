@@ -106,7 +106,14 @@ pub fn remove_all_svelte_component_sessions(project_root: &Path) {
         if name.to_string_lossy().starts_with("__") {
             continue;
         }
-        let _ = std::fs::remove_dir_all(entry.path());
+        match std::fs::remove_dir_all(entry.path()) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => eprintln!(
+                "Failed to remove Svelte component session {}: {error}",
+                entry.path().display()
+            ),
+        }
     }
 }
 
@@ -732,7 +739,16 @@ pub fn run(args: &[String], project_root: &Path) -> RunOutcome {
     // `shutdown()`: cleanup order mirrors the JS source (Svelte session
     // cleanup, then server.json removal, then the annotation session dir).
     remove_all_svelte_component_sessions(project_root);
-    let _ = remove_live_server_info(project_root);
-    let _ = std::fs::remove_dir_all(&session_dir);
+    if let Err(e) = remove_live_server_info(project_root) {
+        eprintln!("Failed to remove server.json: {e}");
+    }
+    match std::fs::remove_dir_all(&session_dir) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => eprintln!(
+            "Failed to remove annotation session dir {}: {e}",
+            session_dir.display()
+        ),
+    }
     RunOutcome::ServerExited
 }

@@ -268,7 +268,9 @@ mod platform {
                     .map_err(fail)
             })();
             if result.is_err() {
-                let _ = fs::remove_file(&tmp);
+                if let Err(error) = fs::remove_file(&tmp) {
+                    eprintln!("could not remove {}: {error}", tmp.display());
+                }
             }
             result
         }
@@ -295,7 +297,12 @@ mod platform {
             self.held.store(false, Ordering::Release);
             if let (Ok(open), Ok(now)) = (self.file.metadata(), fs::symlink_metadata(&self.path)) {
                 if (open.dev(), open.ino()) == (now.dev(), now.ino()) {
-                    let _ = fs::remove_file(&self.path);
+                    if let Err(error) = fs::remove_file(&self.path) {
+                        eprintln!(
+                            "could not remove the transaction lock {}: {error}",
+                            self.path.display()
+                        );
+                    }
                 }
             }
         }

@@ -93,7 +93,9 @@ mod unix {
                     Ok(bytes)
                 }
             })();
-            let _ = tx.send(result);
+            if tx.send(result).is_err() {
+                eprintln!("Git stream reader: receiver gone before the result was delivered");
+            }
         });
         rx
     }
@@ -116,7 +118,9 @@ mod unix {
         let status = match child.wait_timeout(deadline.saturating_duration_since(Instant::now())) {
             Ok(Some(status)) => status,
             other => {
-                let _ = child.terminate_tree_bounded(Duration::from_secs(3));
+                if let Err(error) = child.terminate_tree_bounded(Duration::from_secs(3)) {
+                    eprintln!("could not terminate the Git child tree: {error}");
+                }
                 return Err(failure(format!("Git deadline/wait failed: {other:?}")));
             }
         };

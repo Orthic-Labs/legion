@@ -418,12 +418,13 @@ impl RenderedFetcher for ChromeRenderedFetcher {
     ) -> Result<SeoSignals, String> {
         let browser = headless_chrome::Browser::default().map_err(|e| e.to_string())?;
         let tab = browser.new_tab().map_err(|e| e.to_string())?;
-        let _ = tab.set_bounds(headless_chrome::types::Bounds::Normal {
+        tab.set_bounds(headless_chrome::types::Bounds::Normal {
             left: Some(0),
             top: Some(0),
             width: Some(width as f64),
             height: Some(height as f64),
-        });
+        })
+        .map_err(|e| e.to_string())?;
         tab.navigate_to(url).map_err(|e| e.to_string())?;
         tab.wait_until_navigated().map_err(|e| e.to_string())?;
         // `waitForLoad`: poll `document.readyState === 'complete'` up to `timeout_ms`,
@@ -533,20 +534,29 @@ pub fn run(
     let args = match parse_args(argv) {
         Ok(a) => a,
         Err(e) => {
-            let _ = writeln!(stderr, "{e}");
+            if let Err(write_error) = writeln!(stderr, "{e}") {
+                eprintln!("error: could not write to stderr: {write_error}");
+            }
             return 2;
         }
     };
     if args.help {
-        let _ = writeln!(stdout, "{HELP_TEXT}");
-        return 0;
+        return match writeln!(stdout, "{HELP_TEXT}") {
+            Ok(()) => 0,
+            Err(write_error) => {
+                eprintln!("error: could not write to stdout: {write_error}");
+                1
+            }
+        };
     }
 
     let raw_start = std::time::Instant::now();
     let raw_html = match raw_fetcher.fetch(&args.url, args.timeout_ms) {
         Ok(h) => h,
         Err(e) => {
-            let _ = writeln!(stderr, "Error: raw fetch failed — {e}");
+            if let Err(write_error) = writeln!(stderr, "Error: raw fetch failed — {e}") {
+                eprintln!("error: could not write to stderr: {write_error}");
+            }
             return 1;
         }
     };
@@ -559,9 +569,13 @@ pub fn run(
             Ok(s) => s,
             Err(e) => {
                 if e == DOM_INPUT_INVALID_JSON {
-                    let _ = writeln!(stderr, "error: {DOM_INPUT_INVALID_JSON}");
+                    if let Err(write_error) = writeln!(stderr, "error: {DOM_INPUT_INVALID_JSON}") {
+                        eprintln!("error: could not write to stderr: {write_error}");
+                    }
                 } else {
-                    let _ = writeln!(stderr, "Error: CDP render failed — {e}");
+                    if let Err(write_error) = writeln!(stderr, "Error: CDP render failed — {e}") {
+                        eprintln!("error: could not write to stderr: {write_error}");
+                    }
                 }
                 return 1;
             }
@@ -588,11 +602,16 @@ pub fn run(
         "summary": diff.summary,
     });
     let text = serde_json::to_string_pretty(&report).unwrap();
-    if args.json_only {
-        let _ = writeln!(stdout, "{text}");
+    let written = if args.json_only {
+        writeln!(stdout, "{text}")
     } else {
-        let _ = writeln!(stdout, "{text}");
-        let _ = writeln!(stdout, "\n{}", diff.summary);
+        writeln!(stdout, "{text}").and_then(|()| writeln!(stdout, "\n{}", diff.summary))
+    };
+    match written {
+        Ok(()) => 0,
+        Err(write_error) => {
+            eprintln!("error: could not write to stdout: {write_error}");
+            1
+        }
     }
-    0
 }

@@ -149,7 +149,7 @@ impl OwnedXcodeBridge {
     fn environment(
         &self,
         pin: &crate::host_owner::ToolPin,
-    ) -> (BTreeMap<String, String>, std::collections::BTreeSet<String>) {
+    ) -> Result<(BTreeMap<String, String>, std::collections::BTreeSet<String>), Gap> {
         let mut environment = BTreeMap::new();
         for name in &pin.environment_names {
             let value = match name.as_str() {
@@ -160,13 +160,18 @@ impl OwnedXcodeBridge {
             };
             if let Some(value) = value {
                 if matches!(name.as_str(), "HOME" | "TMPDIR") {
-                    let _ = std::fs::create_dir_all(&value);
+                    std::fs::create_dir_all(&value).map_err(|error| {
+                        gap(
+                            "apple-bridge-output-unavailable",
+                            format!("{}: {error}", value.display()),
+                        )
+                    })?;
                 }
                 environment.insert(name.clone(), value.to_string_lossy().into_owned());
             }
         }
         let allowlist = environment.keys().cloned().collect();
-        (environment, allowlist)
+        Ok((environment, allowlist))
     }
 
     fn owner_request(
@@ -177,9 +182,9 @@ impl OwnedXcodeBridge {
         args: Vec<String>,
         timeout_ms: u64,
         stdout_limit: usize,
-    ) -> ExternalToolRequest {
-        let (environment, environment_allowlist) = self.environment(pin);
-        ExternalToolRequest {
+    ) -> Result<ExternalToolRequest, Gap> {
+        let (environment, environment_allowlist) = self.environment(pin)?;
+        Ok(ExternalToolRequest {
             request_id: format!("audit:{PROVIDER_ID}:{}:{run_id}:{label}", self.plan_id),
             provider_id: PROVIDER_ID.into(),
             plan_id: self.plan_id.clone(),
@@ -201,7 +206,7 @@ impl OwnedXcodeBridge {
             stdout_limit,
             stderr_limit: BUILD_OUTPUT_LIMIT,
             ..ExternalToolRequest::default()
-        }
+        })
     }
 
     fn run(&self, request: ExternalToolRequest) -> Result<ExecutionReceipt, Gap> {
@@ -386,7 +391,7 @@ impl AppleTargetBridge for OwnedXcodeBridge {
             args.clone(),
             BUILD_TIMEOUT_MS,
             BUILD_OUTPUT_LIMIT,
-        ))?;
+        )?)?;
         completed_or_gap(&build_receipt, "xcodebuild")?;
         let build_exit = build_receipt.exit_code;
         if !bundle.is_dir() {
@@ -431,7 +436,7 @@ impl AppleTargetBridge for OwnedXcodeBridge {
                 summary_args.clone(),
                 SUMMARY_TIMEOUT_MS,
                 SUMMARY_OUTPUT_LIMIT,
-            ))?;
+            )?)?;
             completed_or_gap(&receipt, "xcresulttool")?;
             if receipt.exit_code != Some(0) {
                 return Err(gap(

@@ -328,6 +328,20 @@ pub fn batch_inspect_with<T: InspectionTransport>(
 /// Faithful port of `gsc_inspect.py`'s `main()`: real entry point wiring
 /// [`resolve_bearer_token`] and [`ReqwestInspectionTransport`].
 pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io::Write) -> i32 {
+    match run_checked(args, out, err) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("gsc_inspect: failed to write output: {error}");
+            1
+        }
+    }
+}
+
+fn run_checked(
+    args: &[String],
+    out: &mut dyn std::io::Write,
+    err: &mut dyn std::io::Write,
+) -> std::io::Result<i32> {
     let mut url: Option<String> = None;
     let mut site_url: Option<String> = None;
     let mut batch: Option<String> = None;
@@ -363,19 +377,19 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
     let site_url = match site_url.or(cfg.default_property) {
         Some(s) => s,
         None => {
-            let _ = writeln!(
+            writeln!(
                 err,
                 "Error: No site URL specified. Use --site-url or set default_property in config."
-            );
-            return 1;
+            )?;
+            return Ok(1);
         }
     };
 
     let bearer = match resolve_bearer_token("gsc") {
         Ok(b) => b,
         Err(e) => {
-            let _ = writeln!(err, "Error: {e}");
-            return 1;
+            writeln!(err, "Error: {e}")?;
+            return Ok(1);
         }
     };
 
@@ -383,8 +397,8 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
         let text = match std::fs::read_to_string(batch_path) {
             Ok(t) => t,
             Err(e) => {
-                let _ = writeln!(err, "Error reading batch file: {e}");
-                return 1;
+                writeln!(err, "Error reading batch file: {e}")?;
+                return Ok(1);
             }
         };
         let urls: Vec<String> = text
@@ -397,32 +411,32 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
     } else if let Some(u) = &url {
         inspect_url_with(&ReqwestInspectionTransport, &bearer, u, &site_url, "en")
     } else {
-        let _ = writeln!(err, "usage: legion script seo/gsc_inspect [-h] [--site-url SITE_URL] [--batch BATCH] [--delay DELAY] [--json] [url]");
-        return 1;
+        writeln!(err, "usage: legion script seo/gsc_inspect [-h] [--site-url SITE_URL] [--batch BATCH] [--delay DELAY] [--json] [url]")?;
+        return Ok(1);
     };
 
     if json_out {
-        let _ = writeln!(
+        writeln!(
             out,
             "{}",
             serde_json::to_string_pretty(&result).unwrap_or_default()
-        );
-        return 0;
+        )?;
+        return Ok(0);
     }
 
     if batch.is_some() {
         let summary = result.get("summary").cloned().unwrap_or(json!({}));
-        let _ = writeln!(out, "=== URL Inspection Batch Results ===");
-        let _ = writeln!(out, "Property: {site_url}");
-        let _ = writeln!(
+        writeln!(out, "=== URL Inspection Batch Results ===")?;
+        writeln!(out, "Property: {site_url}")?;
+        writeln!(
             out,
             "Total: {} | Pass: {} | Fail: {} | Errors: {}",
             result.get("total").and_then(Value::as_u64).unwrap_or(0),
             summary.get("pass").and_then(Value::as_u64).unwrap_or(0),
             summary.get("fail").and_then(Value::as_u64).unwrap_or(0),
             summary.get("error").and_then(Value::as_u64).unwrap_or(0),
-        );
-        let _ = writeln!(out);
+        )?;
+        writeln!(out)?;
         for r in result
             .get("results")
             .and_then(Value::as_array)
@@ -436,16 +450,16 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
                 "NEUTRAL" => "--",
                 _ => "ERR",
             };
-            let _ = writeln!(
+            writeln!(
                 out,
                 "  [{status}] {}",
                 r.get("url").and_then(Value::as_str).unwrap_or("")
-            );
+            )?;
             if let Some(e) = r.get("error").and_then(Value::as_str) {
-                let _ = writeln!(out, "       Error: {e}");
+                writeln!(out, "       Error: {e}")?;
             } else if verdict == "FAIL" {
                 let idx = r.get("index_status").cloned().unwrap_or(json!({}));
-                let _ = writeln!(
+                writeln!(
                     out,
                     "       Coverage: {} | Fetch: {}",
                     idx.get("coverage_state")
@@ -454,87 +468,87 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
                     idx.get("page_fetch_state")
                         .and_then(Value::as_str)
                         .unwrap_or("None"),
-                );
+                )?;
             }
         }
-        0
+        Ok(0)
     } else {
         if let Some(e) = result.get("error").and_then(Value::as_str) {
-            let _ = writeln!(err, "Error: {e}");
-            return 1;
+            writeln!(err, "Error: {e}")?;
+            return Ok(1);
         }
         let verdict = result.get("verdict").and_then(Value::as_str).unwrap_or("?");
-        let _ = writeln!(
+        writeln!(
             out,
             "=== URL Inspection: {} ===",
             result.get("url").and_then(Value::as_str).unwrap_or("")
-        );
-        let _ = writeln!(out, "Verdict: {verdict}");
+        )?;
+        writeln!(out, "Verdict: {verdict}")?;
         if let Some(idx) = result.get("index_status").filter(|v| !v.is_null()) {
-            let _ = writeln!(out, "\nIndex Status:");
-            let _ = writeln!(
+            writeln!(out, "\nIndex Status:")?;
+            writeln!(
                 out,
                 "  Coverage: {}",
                 idx.get("coverage_state")
                     .and_then(Value::as_str)
                     .unwrap_or("None")
-            );
-            let _ = writeln!(
+            )?;
+            writeln!(
                 out,
                 "  Robots.txt: {}",
                 idx.get("robots_txt_state")
                     .and_then(Value::as_str)
                     .unwrap_or("None")
-            );
-            let _ = writeln!(
+            )?;
+            writeln!(
                 out,
                 "  Indexing: {}",
                 idx.get("indexing_state")
                     .and_then(Value::as_str)
                     .unwrap_or("None")
-            );
-            let _ = writeln!(
+            )?;
+            writeln!(
                 out,
                 "  Page Fetch: {}",
                 idx.get("page_fetch_state")
                     .and_then(Value::as_str)
                     .unwrap_or("None")
-            );
-            let _ = writeln!(
+            )?;
+            writeln!(
                 out,
                 "  Last Crawl: {}",
                 idx.get("last_crawl_time")
                     .and_then(Value::as_str)
                     .unwrap_or("N/A")
-            );
-            let _ = writeln!(
+            )?;
+            writeln!(
                 out,
                 "  Crawled As: {}",
                 idx.get("crawled_as")
                     .and_then(Value::as_str)
                     .unwrap_or("None")
-            );
+            )?;
         }
         if let Some(canon) = result.get("canonical").filter(|v| !v.is_null()) {
-            let _ = writeln!(out, "\nCanonical:");
-            let _ = writeln!(
+            writeln!(out, "\nCanonical:")?;
+            writeln!(
                 out,
                 "  Google: {}",
                 canon
                     .get("google_canonical")
                     .and_then(Value::as_str)
                     .unwrap_or("N/A")
-            );
-            let _ = writeln!(
+            )?;
+            writeln!(
                 out,
                 "  User: {}",
                 canon
                     .get("user_canonical")
                     .and_then(Value::as_str)
                     .unwrap_or("N/A")
-            );
+            )?;
             if let Some(m) = canon.get("match").and_then(Value::as_bool) {
-                let _ = writeln!(out, "  Match: {}", if m { "Yes" } else { "MISMATCH" });
+                writeln!(out, "  Match: {}", if m { "Yes" } else { "MISMATCH" })?;
             }
         }
         if let Some(rr) = result.get("rich_results").filter(|v| !v.is_null()) {
@@ -543,25 +557,25 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
                 .and_then(Value::as_array)
                 .is_some_and(|a| !a.is_empty())
             {
-                let _ = writeln!(
+                writeln!(
                     out,
                     "\nRich Results: {}",
                     rr.get("verdict").and_then(Value::as_str).unwrap_or("")
-                );
+                )?;
                 for item in rr
                     .get("detected_items")
                     .and_then(Value::as_array)
                     .cloned()
                     .unwrap_or_default()
                 {
-                    let _ = writeln!(
+                    writeln!(
                         out,
                         "  Type: {}",
                         item.get("type").and_then(Value::as_str).unwrap_or("")
-                    );
+                    )?;
                 }
             }
         }
-        0
+        Ok(0)
     }
 }

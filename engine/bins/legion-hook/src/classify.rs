@@ -135,8 +135,12 @@ fn keychain_key() -> Option<String> {
                 std::thread::sleep(Duration::from_millis(10));
             }
             _ => {
-                let _ = child.kill();
-                let _ = child.wait();
+                if let Err(error) = child.kill() {
+                    eprintln!("legion-hook: cannot kill keychain probe: {error}");
+                }
+                if let Err(error) = child.wait() {
+                    eprintln!("legion-hook: cannot reap keychain probe: {error}");
+                }
                 return None;
             }
         }

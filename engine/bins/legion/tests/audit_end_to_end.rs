@@ -26,7 +26,9 @@ impl Fixture {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-        let _ = fs::remove_dir_all(&base);
+        if let Err(error) = fs::remove_dir_all(&base) {
+            eprintln!("test cleanup failed: {error}");
+        }
         // Run output and home live beside the repository, never inside it, so
         // the audited tree can be asserted unchanged.
         let fixture = Self {
@@ -143,7 +145,9 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(self.base());
+        if let Err(error) = fs::remove_dir_all(self.base()) {
+            eprintln!("test cleanup failed: {error}");
+        }
     }
 }
 

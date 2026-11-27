@@ -228,32 +228,37 @@ pub fn iter_events(text: &str, mut on_non_json: impl FnMut(&str)) -> Vec<Value> 
 
 /// `--stream` mode: classifies each event from `input`, writing assistant text to `stdout`
 /// and everything else (plus non-JSON lines) to `stderr` as `  · <kind>: <detail>`. Mirrors
-/// `run_stream()`. Always returns 0, as the Python function does.
+/// `run_stream()`. Returns 0 as the Python function does; a failed write to `stdout` or
+/// `stderr` is returned as an error.
 pub fn run_stream(
     input: &str,
     stdout: &mut dyn std::io::Write,
     stderr: &mut dyn std::io::Write,
-) -> i32 {
+) -> std::io::Result<i32> {
+    let mut non_json_write: std::io::Result<()> = Ok(());
     let events = iter_events(input, |bad| {
-        let _ = writeln!(stderr, "[non-json] {bad}");
+        if non_json_write.is_ok() {
+            non_json_write = writeln!(stderr, "[non-json] {bad}");
+        }
     });
+    non_json_write?;
     for event in events {
         let (kind, detail) = classify(&event);
         if kind == "assistant" && !detail.is_empty() {
-            let _ = writeln!(stdout, "{detail}");
+            writeln!(stdout, "{detail}")?;
         } else {
             let one_line = detail.replace('\n', " ");
-            let _ = writeln!(stderr, "  · {kind}: {}", truncate_chars(&one_line, 160));
+            writeln!(stderr, "  · {kind}: {}", truncate_chars(&one_line, 160))?;
         }
     }
-    0
+    Ok(0)
 }
 
 /// `--summary <path>` mode: reads a saved JSONL event log and prints a structured run
 /// summary. Mirrors `run_summary(path)`. Returns 2 if the file cannot be read (the Python
 /// `open()` would raise and propagate a nonzero exit through the process; this port keeps
 /// that failure explicit rather than panicking).
-pub fn run_summary(log_text: &str, stdout: &mut dyn std::io::Write) -> i32 {
+pub fn run_summary(log_text: &str, stdout: &mut dyn std::io::Write) -> std::io::Result<i32> {
     let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     let mut commands: Vec<String> = Vec::new();
     let mut patches = 0usize;
@@ -280,26 +285,26 @@ pub fn run_summary(log_text: &str, stdout: &mut dyn std::io::Write) -> i32 {
         .collect::<Vec<_>>()
         .join(", ");
 
-    let _ = writeln!(stdout, "=== alchemist run summary ===");
-    let _ = writeln!(stdout, "events: {total_events}  ({counts_str})");
-    let _ = writeln!(stdout, "commands run by worker: {}", commands.len());
+    writeln!(stdout, "=== alchemist run summary ===")?;
+    writeln!(stdout, "events: {total_events}  ({counts_str})")?;
+    writeln!(stdout, "commands run by worker: {}", commands.len())?;
     for cmd in commands.iter().take(20) {
-        let _ = writeln!(stdout, "   $ {cmd}");
+        writeln!(stdout, "   $ {cmd}")?;
     }
     if commands.len() > 20 {
-        let _ = writeln!(stdout, "   … {} more", commands.len() - 20);
+        writeln!(stdout, "   … {} more", commands.len() - 20)?;
     }
-    let _ = writeln!(stdout, "patch/apply events: {patches}");
+    writeln!(stdout, "patch/apply events: {patches}")?;
     if !errors.is_empty() {
-        let _ = writeln!(stdout, "ERRORS ({}):", errors.len());
+        writeln!(stdout, "ERRORS ({}):", errors.len())?;
         for err in errors.iter().take(10) {
-            let _ = writeln!(stdout, "   ! {err}");
+            writeln!(stdout, "   ! {err}")?;
         }
     } else {
-        let _ = writeln!(stdout, "errors: none");
+        writeln!(stdout, "errors: none")?;
     }
     if !assistant.is_empty() {
-        let _ = writeln!(stdout, "--- final worker message (tail) ---");
+        writeln!(stdout, "--- final worker message (tail) ---")?;
         let joined: String = assistant.concat();
         let tail: String = joined
             .chars()
@@ -309,18 +314,18 @@ pub fn run_summary(log_text: &str, stdout: &mut dyn std::io::Write) -> i32 {
             .into_iter()
             .rev()
             .collect();
-        let _ = writeln!(stdout, "{tail}");
+        writeln!(stdout, "{tail}")?;
     }
-    let _ = writeln!(stdout);
-    let _ = writeln!(
+    writeln!(stdout)?;
+    writeln!(
         stdout,
         "NOTE: this summarizes what the worker CLAIMS. The host must still read"
-    );
-    let _ = writeln!(
+    )?;
+    writeln!(
         stdout,
         "      the real git diff and re-run the verification commands itself."
-    );
-    0
+    )?;
+    Ok(0)
 }
 
 /// CLI entry point mirroring `parse_events.py`'s `main()`: `--stream` (stdin -> stdout/stderr)
@@ -340,27 +345,39 @@ pub fn run(
         .position(|a| a == "--summary")
         .and_then(|i| argv.get(i + 1));
     match (stream, summary_path) {
-        (true, None) => run_stream(stdin_text, stdout, stderr),
+        (true, None) => finish_output(run_stream(stdin_text, stdout, stderr)),
         (false, Some(path)) => match read_file(path) {
-            Ok(text) => run_summary(&text, stdout),
-            Err(e) => {
-                let _ = writeln!(stderr, "error: {e}");
-                2
-            }
+            Ok(text) => finish_output(run_summary(&text, stdout)),
+            Err(e) => usage_error(stderr, &format!("error: {e}")),
         },
-        (true, Some(_)) => {
-            let _ = writeln!(
-                stderr,
-                "error: argument --summary: not allowed with argument --stream"
-            );
-            2
-        }
-        (false, None) => {
-            let _ = writeln!(
-                stderr,
-                "error: one of the arguments --stream --summary is required"
-            );
-            2
+        (true, Some(_)) => usage_error(
+            stderr,
+            "error: argument --summary: not allowed with argument --stream",
+        ),
+        (false, None) => usage_error(
+            stderr,
+            "error: one of the arguments --stream --summary is required",
+        ),
+    }
+}
+
+/// Exit code for a finished mode: its own code, or 1 after reporting a failed output write on
+/// the process stderr.
+fn finish_output(result: std::io::Result<i32>) -> i32 {
+    match result {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("error: could not write output: {error}");
+            1
         }
     }
+}
+
+/// Writes a usage error to `stderr` and returns exit code 2; a failed write is reported on the
+/// process stderr.
+fn usage_error(stderr: &mut dyn std::io::Write, message: &str) -> i32 {
+    if let Err(error) = writeln!(stderr, "{message}") {
+        eprintln!("error: could not write error message: {error}");
+    }
+    2
 }

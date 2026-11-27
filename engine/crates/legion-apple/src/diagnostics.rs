@@ -349,8 +349,19 @@ async fn run_tool(
             })
         }
         Err(_) => {
-            let _ = child.kill().await;
-            let _ = child.wait().await;
+            let mut cleanup_errors = Vec::new();
+            if let Err(error) = child.kill().await {
+                cleanup_errors.push(format!("kill failed: {error}"));
+            }
+            if let Err(error) = child.wait().await {
+                cleanup_errors.push(format!("reap failed: {error}"));
+            }
+            if !cleanup_errors.is_empty() {
+                return Err(format!(
+                    "leaks timed out and cleanup failed: {}",
+                    cleanup_errors.join("; ")
+                ));
+            }
             Ok(ToolOutput {
                 status: None,
                 stdout: String::new(),

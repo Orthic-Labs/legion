@@ -488,6 +488,9 @@ pub struct SurfaceRaw {
     pub clicked: Option<ClickedMetrics>,
     pub new_console_errors: Vec<String>,
     pub axe: Option<Vec<AxeViolation>>,
+    /// Measurement steps that failed (perf reset, input, click); reported as
+    /// flags so a failed step is never read as a clean measurement.
+    pub driver_errors: Vec<String>,
 }
 
 /// Browser/DOM I/O boundary — see module doc for why `Performance.getMetrics`
@@ -754,6 +757,9 @@ fn finding_from_raw(name: &str, raw: &SurfaceRaw, keys: i64, t: &Thresholds) -> 
     if let Some(f) = console_errors_flag(&raw.new_console_errors) {
         flags.push(f);
     }
+    for error in &raw.driver_errors {
+        flags.push(format!("measurement-step-failed: {error}"));
+    }
     if let Some(axe) = &raw.axe {
         if let Some(f) = a11y_flag(axe) {
             flags.push(f);
@@ -828,7 +834,7 @@ pub mod chrome_driver {
             .map_err(|e| format!("No Chrome/Edge found for the runtime pass: {e}"))?;
             let tab = browser.new_tab().map_err(|e| e.to_string())?;
             let sink = self.console_errors.clone();
-            let _ = tab.add_event_listener(Arc::new(
+            tab.add_event_listener(Arc::new(
                 move |event: &headless_chrome::protocol::cdp::types::Event| match event {
                     headless_chrome::protocol::cdp::types::Event::RuntimeConsoleAPICalled(ev) => {
                         let level = format!("{:?}", ev.params.Type).to_lowercase();
@@ -851,7 +857,8 @@ pub mod chrome_driver {
                     }
                     _ => {}
                 },
-            ));
+            ))
+            .map_err(|e| format!("console listener: {e}"))?;
             self.tab = Some(tab);
             self.browser = Some(browser);
             Ok(())
@@ -886,9 +893,10 @@ pub mod chrome_driver {
                 },
             )
             .map_err(|e| e.to_string())?;
-            let _ = self.eval(INSTRUMENT_JS);
+            self.eval(INSTRUMENT_JS)
+                .map_err(|e| format!("instrument: {e}"))?;
             if let Some(axe) = &self.axe_source {
-                let _ = self.eval(axe);
+                self.eval(axe).map_err(|e| format!("axe injection: {e}"))?;
             }
             tab.navigate_to(url).map_err(|e| e.to_string())?;
             tab.wait_until_navigated().map_err(|e| e.to_string())?;
@@ -915,7 +923,9 @@ pub mod chrome_driver {
 
         fn measure_surface(&mut self, name: &str, keys: i64, t: &Thresholds) -> SurfaceRaw {
             let mut raw = SurfaceRaw::default();
-            let _ = self.eval("window.__resetPerf && window.__resetPerf()");
+            if let Err(error) = self.eval("window.__resetPerf && window.__resetPerf()") {
+                raw.driver_errors.push(format!("reset-perf: {error}"));
+            }
             let before = self.console_errors.lock().unwrap().len();
             let file = self.out_dir.join(format!(
                 "shot-{}.png",
@@ -954,17 +964,26 @@ pub mod chrome_driver {
                     .and_then(|v| v.as_str())
                     .unwrap_or("")
                     .to_string();
-                let _ = self.click(x, y);
+                if let Err(error) = self.click(x, y) {
+                    raw.driver_errors
+                        .push(format!("focus-input click: {error}"));
+                }
                 std::thread::sleep(std::time::Duration::from_millis(120));
                 let t0 = std::time::Instant::now();
                 let sample: String = "the quick brown fox".chars().take(keys as usize).collect();
+                let mut typing_error: Option<String> = None;
                 for ch in sample.chars() {
                     let js = format!(
                         "(() => {{ const el = document.activeElement; if (!el) return {{ ok:false }}; if ('value' in el) {{ el.value += {v}; el.dispatchEvent(new Event('input', {{ bubbles: true }})); }} else if (el.isContentEditable) {{ el.textContent += {v}; }} return {{ ok:true }}; }})()",
                         v = serde_json::to_string(&ch.to_string()).unwrap_or_else(|_| "\"\"".into())
                     );
-                    let _ = self.eval(&js);
+                    if let Err(error) = self.eval(&js) {
+                        typing_error.get_or_insert(error);
+                    }
                     std::thread::sleep(std::time::Duration::from_millis(15));
+                }
+                if let Some(error) = typing_error {
+                    raw.driver_errors.push(format!("type-input: {error}"));
                 }
                 std::thread::sleep(std::time::Duration::from_millis(350));
                 let per_key_ms = (t0.elapsed().as_secs_f64() * 1000.0) / (keys.max(1) as f64);
@@ -1011,7 +1030,9 @@ pub mod chrome_driver {
                 .and_then(|v| v.as_array().cloned())
                 .unwrap_or_default();
             if !click_targets.is_empty() {
-                let _ = self.eval("window.__resetPerf && window.__resetPerf()");
+                if let Err(error) = self.eval("window.__resetPerf && window.__resetPerf()") {
+                    raw.driver_errors.push(format!("reset-perf: {error}"));
+                }
                 let n = click_targets.len().min(3);
                 let mut per_click = Vec::new();
                 let t0 = std::time::Instant::now();
@@ -1028,7 +1049,10 @@ pub mod chrome_driver {
                         .ok()
                         .and_then(|v| v.as_i64())
                         .unwrap_or(0);
-                    let _ = self.click(x, y);
+                    if let Err(error) = self.click(x, y) {
+                        raw.driver_errors
+                            .push(format!("click target {label}: {error}"));
+                    }
                     std::thread::sleep(std::time::Duration::from_millis(300));
                     let after_commits = self
                         .eval("window.__commits || 0")

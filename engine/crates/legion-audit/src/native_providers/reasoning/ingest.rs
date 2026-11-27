@@ -1114,6 +1114,22 @@ pub(super) fn io(error: std::io::Error, what: &str) -> AuditError {
     AuditError::Invalid(format!("{what}: {error}"))
 }
 
+fn remove_file_if_present(path: &Path) -> Result<(), AuditError> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(io(error, &format!("could not remove {}", path.display()))),
+    }
+}
+
+fn remove_dir_if_present(path: &Path) -> Result<(), AuditError> {
+    match fs::remove_dir_all(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(io(error, &format!("could not remove {}", path.display()))),
+    }
+}
+
 pub(super) fn read_json(path: &Path) -> Result<Value, AuditError> {
     let bytes =
         fs::read(path).map_err(|error| io(error, &format!("could not read {}", path.display())))?;
@@ -1255,7 +1271,8 @@ pub fn create_epoch(run_dir: &Path) -> Result<String, AuditError> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&directory, fs::Permissions::from_mode(0o700));
+        fs::set_permissions(&directory, fs::Permissions::from_mode(0o700))
+            .map_err(|error| io(error, "could not secure lens epoch key directory"))?;
     }
     if let (Ok(resolved), Ok(run)) = (directory.canonicalize(), run_dir.canonicalize()) {
         if resolved.starts_with(&run) {
@@ -1264,8 +1281,8 @@ pub fn create_epoch(run_dir: &Path) -> Result<String, AuditError> {
             ));
         }
     }
-    let _ = fs::remove_file(run_dir.join(EPOCH_KEY_FILE));
-    let _ = fs::remove_dir_all(run_dir.join(LENS_RECEIPT_DIR));
+    remove_file_if_present(&run_dir.join(EPOCH_KEY_FILE))?;
+    remove_dir_if_present(&run_dir.join(LENS_RECEIPT_DIR))?;
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -1281,7 +1298,7 @@ pub fn create_epoch(run_dir: &Path) -> Result<String, AuditError> {
         .map_err(|error| io(error, "could not write epoch key"))?;
     let reference = serde_json::to_vec(&json!({"digest": digest}))
         .map_err(|error| invalid(error.to_string()))?;
-    let _ = fs::remove_file(run_dir.join(EPOCH_REF_FILE));
+    remove_file_if_present(&run_dir.join(EPOCH_REF_FILE))?;
     fs::write(run_dir.join(EPOCH_REF_FILE), reference)
         .map_err(|error| io(error, "could not write epoch reference"))?;
     Ok(digest)
@@ -1298,9 +1315,9 @@ pub(crate) fn install_epoch_key(run_dir: &Path, key: &[u8]) -> Result<String, Au
     }
     fs::create_dir_all(run_dir).map_err(|error| io(error, "could not create run directory"))?;
     let path = run_dir.join(EPOCH_KEY_FILE);
-    let _ = fs::remove_file(&path);
-    let _ = fs::remove_file(run_dir.join(EPOCH_REF_FILE));
-    let _ = fs::remove_dir_all(run_dir.join(LENS_RECEIPT_DIR));
+    remove_file_if_present(&path)?;
+    remove_file_if_present(&run_dir.join(EPOCH_REF_FILE))?;
+    remove_dir_if_present(&run_dir.join(LENS_RECEIPT_DIR))?;
     write_private(&path, hex::encode(key).as_bytes())?;
     Ok(epoch_digest(key))
 }
@@ -5362,10 +5379,10 @@ pub fn write_lens_packets(
             .iter()
             .filter(|item| item.provider_id == provider)
             .collect();
-        let _ = fs::remove_file(packet_dir.join(format!("{provider}.json")));
-        let _ = fs::remove_file(packet_dir.join(format!("{provider}.index.json")));
+        remove_file_if_present(&packet_dir.join(format!("{provider}.json")))?;
+        remove_file_if_present(&packet_dir.join(format!("{provider}.index.json")))?;
         for (_, stale) in part_packet_files(packet_dir, provider) {
-            let _ = fs::remove_file(stale);
+            remove_file_if_present(&stale)?;
         }
         // The promotion lists are written once per lens, next to
         // `lens-packets/`; packets reference them by `promotionRef`.

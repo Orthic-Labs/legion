@@ -714,7 +714,16 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
     )
     .map_err(|e| e.to_string())?;
     let portable_skill_source_root = output.join(".portable-skill-staging");
-    let _ = fs::remove_dir_all(&portable_skill_source_root);
+    match fs::remove_dir_all(&portable_skill_source_root) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(format!(
+                "cannot clear {}: {error}",
+                portable_skill_source_root.display()
+            ))
+        }
+    }
 
     let declared_agents: Vec<Value> = plugin_surface
         .get("surface")
@@ -828,12 +837,18 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
     }
     let unique: HashSet<&String> = packaged_skill_ids.iter().collect();
     if unique.len() != packaged_skill_ids.len() || packaged_skill_ids != expected_skill_ids {
-        let _ = fs::remove_dir_all(&portable_skill_source_root);
-        return Err(format!(
+        let mut message = format!(
             "portable core must package every canonical plain-name skill exactly once; expected [{}], packaged [{}]",
             expected_skill_ids.join(", "),
             packaged_skill_ids.join(", ")
-        ));
+        );
+        if let Err(error) = fs::remove_dir_all(&portable_skill_source_root) {
+            message.push_str(&format!(
+                "; cannot remove {}: {error}",
+                portable_skill_source_root.display()
+            ));
+        }
+        return Err(message);
     }
 
     let client_projections: Value = Value::Object(
@@ -853,8 +868,20 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
         agents: public_agents,
         client_projections,
     });
-    let _ = fs::remove_dir_all(&portable_skill_source_root);
+    let staging_cleanup = fs::remove_dir_all(&portable_skill_source_root);
+    if let (Err(cleanup), Err(_)) = (&staging_cleanup, &assemble_result) {
+        eprintln!(
+            "cannot remove {}: {cleanup}",
+            portable_skill_source_root.display()
+        );
+    }
     assemble_result?;
+    staging_cleanup.map_err(|error| {
+        format!(
+            "cannot remove {}: {error}",
+            portable_skill_source_root.display()
+        )
+    })?;
 
     // The native executable resolves the sealed stable release itself. Keep
     // both host descriptors on the same command and avoid a second plugin-root

@@ -105,21 +105,37 @@ pub fn run_cli(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> i32 {
+    match run_cli_inner(argv, cwd, launcher, out, err) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("open-for-review: could not write output: {error}");
+            1
+        }
+    }
+}
+
+fn run_cli_inner(
+    argv: &[String],
+    cwd: &Path,
+    launcher: &dyn Launcher,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> std::io::Result<i32> {
     let mut print_only = false;
     let mut raw_paths: Vec<String> = Vec::new();
     for arg in argv {
         match arg.as_str() {
             "--help" | "-h" => {
-                let _ = writeln!(out, "{}", USAGE);
-                return 0;
+                writeln!(out, "{}", USAGE)?;
+                return Ok(0);
             }
             "--print" => print_only = true,
             other => raw_paths.push(other.to_string()),
         }
     }
     if raw_paths.is_empty() {
-        let _ = writeln!(err, "{}", USAGE);
-        return 2;
+        writeln!(err, "{}", USAGE)?;
+        return Ok(2);
     }
 
     let candidates: Vec<PathBuf> = raw_paths.iter().map(|p| absolutize(p, cwd)).collect();
@@ -145,29 +161,29 @@ pub fn run_cli(
     match outcome.opened {
         Some(target) if ok => {
             if print_only {
-                let _ = writeln!(out, "{}", target.display());
+                writeln!(out, "{}", target.display())?;
             } else {
-                let _ = writeln!(out, "[open-for-review] opened: {}", target.display());
+                writeln!(out, "[open-for-review] opened: {}", target.display())?;
             }
-            0
+            Ok(0)
         }
         Some(target) => {
             let reason = failure.unwrap_or_else(|| "launch failed".to_string());
-            let _ = writeln!(
+            writeln!(
                 err,
                 "[open-for-review] could not open: {}: {}",
                 target.display(),
                 reason
-            );
-            1
+            )?;
+            Ok(1)
         }
         None => {
-            let _ = writeln!(
+            writeln!(
                 err,
                 "[open-for-review] none of the paths exist: {}",
                 raw_paths.join(", ")
-            );
-            1
+            )?;
+            Ok(1)
         }
     }
 }

@@ -368,8 +368,8 @@ pub async fn run(
     write_file: &dyn Fn(&Path, &[u8]) -> std::io::Result<()>,
     ensure_dir: &dyn Fn(&Path) -> std::io::Result<()>,
     args: &Args,
-) -> (Vec<PathBuf>, Vec<FetchLogLine>, Vec<SummaryLogLine>, i32) {
-    let _ = ensure_dir(&args.out);
+) -> std::io::Result<(Vec<PathBuf>, Vec<FetchLogLine>, Vec<SummaryLogLine>, i32)> {
+    ensure_dir(&args.out)?;
 
     let mut all_got = Vec::new();
     let mut all_log = Vec::new();
@@ -394,5 +394,5 @@ pub async fn run(
         0
     };
 
-    (all_got, all_log, summary, exit_code)
+    Ok((all_got, all_log, summary, exit_code))
 }

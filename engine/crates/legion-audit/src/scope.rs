@@ -223,7 +223,9 @@ impl GitRunner {
                     }
                     None => Ok(Vec::new()),
                 };
-                let _ = tx.send((stream, result));
+                if tx.send((stream, result)).is_err() {
+                    return;
+                }
             });
         }
         drop(tx);

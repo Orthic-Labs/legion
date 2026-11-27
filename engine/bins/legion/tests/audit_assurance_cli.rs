@@ -105,7 +105,9 @@ fn import_without_trusted_issuer_enrollment_stays_unmet() {
         "replayPolicy": "deny"
     });
     let dir = std::env::temp_dir().join(format!("legion-import-cli-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
     std::fs::create_dir_all(&dir).unwrap();
     let mut artifacts = serde_json::Map::new();
     for artifact in envelope["artifacts"].as_array().unwrap() {
@@ -159,5 +161,7 @@ fn import_without_trusted_issuer_enrollment_stays_unmet() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(!text.contains("\"verified\": true"), "{text}");
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 }

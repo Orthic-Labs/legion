@@ -276,8 +276,26 @@ pub fn materialize_macos_installer(
     plan: &MacosInstallerPlan,
     now: impl Fn() -> String,
 ) -> ReleaseResult<MaterializedMacosInstaller> {
-    let _ = fs::remove_dir_all(&plan.app);
-    let _ = fs::remove_file(&plan.dmg);
+    match fs::remove_dir_all(&plan.app) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(fail(format!(
+                "cannot clear {}: {error}",
+                plan.app.display()
+            )))
+        }
+    }
+    match fs::remove_file(&plan.dmg) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(fail(format!(
+                "cannot clear {}: {error}",
+                plan.dmg.display()
+            )))
+        }
+    }
     fs::create_dir_all(plan.app.join("Contents").join("MacOS")).map_err(|e| fail(e.to_string()))?;
     fs::create_dir_all(plan.app.join("Contents").join("Resources"))
         .map_err(|e| fail(e.to_string()))?;

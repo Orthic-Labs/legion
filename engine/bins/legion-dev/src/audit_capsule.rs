@@ -535,7 +535,9 @@ fn fixture_git(root: &Path, logs: &Path, label: &str, tail: &[&str]) -> Result<S
     let status = match result {
         Ok(Some(s)) => s,
         other => {
-            let _ = child.terminate_tree_bounded(Duration::from_secs(2));
+            if let Err(cleanup) = child.terminate_tree_bounded(Duration::from_secs(2)) {
+                eprintln!("cannot terminate fixture git {label}: {cleanup}");
+            }
             return Err(format!("fixture git {label} failed/timed out: {other:?}"));
         }
     };

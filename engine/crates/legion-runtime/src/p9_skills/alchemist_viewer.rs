@@ -329,7 +329,9 @@ pub fn run(argv: &[String], home_dir: &Path, env_run_dir: Option<&str>) -> i32 {
         dir.display()
     );
     for stream in listener.incoming().flatten() {
-        serve_one(stream, &runs_dir);
+        if let Err(error) = serve_one(stream, &runs_dir) {
+            eprintln!("error: could not write response: {error}");
+        }
     }
     0
 }
@@ -344,12 +346,12 @@ fn shellexpand_home(path: &str, home_dir: &Path) -> PathBuf {
     }
 }
 
-fn serve_one(mut stream: std::net::TcpStream, runs_dir: &dyn RunsDir) {
+fn serve_one(mut stream: std::net::TcpStream, runs_dir: &dyn RunsDir) -> std::io::Result<()> {
     use std::io::{BufRead, BufReader, Write};
     let mut reader = BufReader::new(&mut stream);
     let mut request_line = String::new();
     if reader.read_line(&mut request_line).unwrap_or(0) == 0 {
-        return;
+        return Ok(());
     }
     let mut parts = request_line.split_whitespace();
     let _method = parts.next().unwrap_or("");
@@ -370,6 +372,7 @@ fn serve_one(mut stream: std::net::TcpStream, runs_dir: &dyn RunsDir) {
         resp.content_type,
         resp.body.len()
     );
-    let _ = stream.write_all(header.as_bytes());
-    let _ = stream.write_all(&resp.body);
+    stream.write_all(header.as_bytes())?;
+    stream.write_all(&resp.body)?;
+    Ok(())
 }

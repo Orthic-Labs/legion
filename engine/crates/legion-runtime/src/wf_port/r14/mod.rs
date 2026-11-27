@@ -615,10 +615,19 @@ pub fn ensure_hook_git_excludes(cwd: &Path) -> ExcludeResult {
 
     let changed = updated != existing;
     if changed {
-        if let Some(parent) = target.path.parent() {
-            let _ = fs::create_dir_all(parent);
+        let written = match target.path.parent() {
+            Some(parent) => fs::create_dir_all(parent),
+            None => Ok(()),
         }
-        let _ = fs::write(&target.path, &updated);
+        .and_then(|()| fs::write(&target.path, &updated));
+        if written.is_err() {
+            return ExcludeResult {
+                mode: "error",
+                file: Some(target.path.to_string_lossy().replace('\\', "/")),
+                changed: false,
+                patterns,
+            };
+        }
     }
 
     ExcludeResult {

@@ -308,6 +308,12 @@ pub enum RunError {
     Io(String),
 }
 
+impl From<std::io::Error> for RunError {
+    fn from(error: std::io::Error) -> Self {
+        RunError::Io(error.to_string())
+    }
+}
+
 pub fn run(
     argv: &[String],
     cwd: &Path,
@@ -322,23 +328,23 @@ pub fn run(
     let tmp_dir = paths.dir.join(format!(".video-tmp-{tmp_dir_suffix}"));
     let file_url = format!("file://{}", paths.html_abs.to_string_lossy());
 
-    let _ = writeln!(stdout, "▸ Rendering: {}", args.html_file);
-    let _ = writeln!(
+    writeln!(stdout, "▸ Rendering: {}", args.html_file)?;
+    writeln!(
         stdout,
         "  size: {}x{} · duration: {}s · hide-chrome: {}",
         args.width, args.height, args.duration, !args.keep_chrome
-    );
-    let _ = writeln!(stdout, "  output: {}", paths.mp4_out.to_string_lossy());
+    )?;
+    writeln!(stdout, "  output: {}", paths.mp4_out.to_string_lossy())?;
 
     fs.create_dir_all(&tmp_dir)
         .map_err(|e| RunError::Io(e.to_string()))?;
 
-    let _ = writeln!(stdout, "▸ Warmup (caching fonts)…");
+    writeln!(stdout, "▸ Warmup (caching fonts)…")?;
     recorder
         .warmup(&file_url, args.width, args.height, args.font_wait)
         .map_err(RunError::Recorder)?;
 
-    let _ = writeln!(stdout, "▸ Recording (clean start)…");
+    writeln!(stdout, "▸ Recording (clean start)…")?;
     let capture = recorder
         .record(
             &file_url,
@@ -354,41 +360,47 @@ pub fn run(
         .map_err(RunError::Recorder)?;
 
     if !capture.has_ready {
-        let _ = writeln!(stdout);
-        let _ = writeln!(
+        writeln!(stdout)?;
+        writeln!(
             stdout,
             "  ⚠️  WARNING: window.__ready signal not detected within {}s",
             args.ready_timeout
-        );
-        let _ = writeln!(
+        )?;
+        writeln!(
             stdout,
             "     Recording will use fallback trim of {:.2}s + 0.5s safety margin.",
             capture.animation_start_sec_millis as f64 / 1000.0
-        );
-        let _ = writeln!(
+        )?;
+        writeln!(
             stdout,
             "     This is UNRELIABLE — your video may start mid-animation or skip frames."
-        );
-        let _ = writeln!(stdout);
-        let _ = writeln!(
+        )?;
+        writeln!(stdout)?;
+        writeln!(
             stdout,
             "     FIX: in your HTML's animation tick (or rAF first frame), add:"
-        );
-        let _ = writeln!(stdout, "        window.__ready = true;");
-        let _ = writeln!(
+        )?;
+        writeln!(stdout, "        window.__ready = true;")?;
+        writeln!(
             stdout,
             "     animations.jsx-based HTML does this automatically. If you wrote your"
-        );
-        let _ = writeln!(
+        )?;
+        writeln!(
             stdout,
             "     own Stage, see references/animation-pitfalls.md §12 for the pattern."
-        );
-        let _ = writeln!(stdout);
+        )?;
+        writeln!(stdout)?;
     }
 
     if capture.frames.is_empty() {
-        fs.remove_dir_all(&tmp_dir).ok();
-        return Err(RunError::NoFrames);
+        return Err(match fs.remove_dir_all(&tmp_dir) {
+            Ok(()) => RunError::NoFrames,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => RunError::NoFrames,
+            Err(error) => RunError::Io(format!(
+                "✗ No frames captured (also failed to remove {}: {error})",
+                tmp_dir.display()
+            )),
+        });
     }
     for (i, frame) in capture.frames.iter().enumerate() {
         fs.write(&tmp_dir.join(frame_filename(i)), frame)
@@ -400,7 +412,7 @@ pub fn run(
         capture.animation_start_sec_millis as f64 / 1000.0,
         capture.has_ready,
     );
-    let _ = writeln!(
+    writeln!(
         stdout,
         "▸ ffmpeg: trim={:.2}s{}, encode H.264…",
         resolved_trim,
@@ -409,24 +421,24 @@ pub fn run(
         } else {
             " (auto)"
         }
-    );
+    )?;
 
     ffmpeg
         .encode_png_sequence(&tmp_dir, DEFAULT_FPS, &paths.mp4_out)
         .map_err(RunError::Ffmpeg)?;
 
-    fs.remove_dir_all(&tmp_dir).ok();
+    fs.remove_dir_all(&tmp_dir)?;
 
     let size_mb = fs
         .file_len(&paths.mp4_out)
         .map(|b| b as f64 / 1024.0 / 1024.0)
         .unwrap_or(0.0);
-    let _ = writeln!(
+    writeln!(
         stdout,
         "✓ Done: {} ({:.1} MB)",
         paths.mp4_out.to_string_lossy(),
         size_mb
-    );
+    )?;
 
     Ok(paths.mp4_out)
 }
@@ -453,13 +465,15 @@ impl ChromeRecorder {
         Ok(Self { browser })
     }
 
-    fn set_bounds(tab: &headless_chrome::Tab, width: u32, height: u32) {
-        let _ = tab.set_bounds(headless_chrome::types::Bounds::Normal {
+    fn set_bounds(tab: &headless_chrome::Tab, width: u32, height: u32) -> Result<(), String> {
+        tab.set_bounds(headless_chrome::types::Bounds::Normal {
             left: Some(0),
             top: Some(0),
             width: Some(width as f64),
             height: Some(height as f64),
-        });
+        })
+        .map_err(|e| e.to_string())?;
+        Ok(())
     }
 }
 
@@ -472,11 +486,11 @@ impl Recorder for ChromeRecorder {
         font_wait_secs: f64,
     ) -> Result<(), String> {
         let tab = self.browser.new_tab().map_err(|e| e.to_string())?;
-        Self::set_bounds(&tab, width, height);
+        Self::set_bounds(&tab, width, height)?;
         tab.navigate_to(file_url).map_err(|e| e.to_string())?;
         tab.wait_until_navigated().map_err(|e| e.to_string())?;
         std::thread::sleep(std::time::Duration::from_secs_f64(font_wait_secs));
-        tab.close(true).ok();
+        tab.close(true).map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -494,9 +508,10 @@ impl Recorder for ChromeRecorder {
             fps,
         } = timing;
         let tab = self.browser.new_tab().map_err(|e| e.to_string())?;
-        Self::set_bounds(&tab, width, height);
+        Self::set_bounds(&tab, width, height)?;
         if hide_chrome {
-            let _ = tab.evaluate(&hide_chrome_js(), false);
+            tab.evaluate(&hide_chrome_js(), false)
+                .map_err(|e| e.to_string())?;
         }
         let t0 = std::time::Instant::now();
         tab.navigate_to(file_url).map_err(|e| e.to_string())?;
@@ -517,7 +532,8 @@ impl Recorder for ChromeRecorder {
         if !has_ready {
             std::thread::sleep(std::time::Duration::from_secs_f64(1.5));
         } else {
-            let _ = tab.evaluate(SEEK_ZERO_JS, false);
+            tab.evaluate(SEEK_ZERO_JS, false)
+                .map_err(|e| e.to_string())?;
         }
         let animation_start_sec_millis = t0.elapsed().as_millis() as u64;
 
@@ -539,7 +555,7 @@ impl Recorder for ChromeRecorder {
                 std::thread::sleep(frame_interval - elapsed);
             }
         }
-        tab.close(true).ok();
+        tab.close(true).map_err(|e| e.to_string())?;
 
         Ok(RecordCapture {
             has_ready,

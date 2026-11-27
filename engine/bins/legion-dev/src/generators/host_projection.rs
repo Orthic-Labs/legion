@@ -413,11 +413,14 @@ pub fn run(root: &Path, check: bool) -> bool {
         return true;
     }
 
-    if let Some(parent) = target.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
-    if let Some(parent) = support_target.parent() {
-        let _ = fs::create_dir_all(parent);
+    for parent in [target.parent(), support_target.parent()]
+        .into_iter()
+        .flatten()
+    {
+        if let Err(e) = fs::create_dir_all(parent) {
+            eprintln!("generate-host-projection: {}: {e}", parent.display());
+            return false;
+        }
     }
     if fs::write(&target, &rendered).is_err() || fs::write(&support_target, &support).is_err() {
         eprintln!("generate-host-projection: failed to write output");

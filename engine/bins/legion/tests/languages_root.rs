@@ -38,5 +38,7 @@ fn languages_scans_the_path_argument_not_the_cwd() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("language.rust"), "stdout: {stdout}");
 
-    let _ = std::fs::remove_dir_all(&base);
+    if let Err(error) = std::fs::remove_dir_all(&base) {
+        eprintln!("test cleanup failed: {error}");
+    }
 }

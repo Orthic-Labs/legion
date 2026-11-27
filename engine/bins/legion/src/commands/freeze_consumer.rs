@@ -350,7 +350,12 @@ mod unix {
                         }
                     }
                     _ => {
-                        let _ = tx.send(Err(fail("invalid/oversized native frame")));
+                        if tx
+                            .send(Err(fail("invalid/oversized native frame")))
+                            .is_err()
+                        {
+                            eprintln!("native frame reader: receiver gone before the invalid-frame error was delivered");
+                        }
                         return;
                     }
                 }
@@ -445,7 +450,11 @@ mod unix {
                         Err(e) => break Err(fail(e)),
                     }
                 };
-                let _ = errors_tx.send(result);
+                if errors_tx.send(result).is_err() {
+                    eprintln!(
+                        "native stderr reader: receiver gone before the result was delivered"
+                    );
+                }
             });
             let mut stdin = child.take_stdin().ok_or_else(|| fail("stdin missing"))?;
             let (write_tx, write_rx) = mpsc::channel::<Vec<u8>>();
@@ -457,8 +466,7 @@ mod unix {
                         .and_then(|_| stdin.flush())
                         .map_err(fail);
                     let failed = result.is_err();
-                    let _ = ack_tx.send(result);
-                    if failed {
+                    if ack_tx.send(result).is_err() || failed {
                         break;
                     }
                 }
@@ -526,7 +534,9 @@ mod unix {
         })();
         // Also kill descendants retaining private pipes on failures before commit.
         if result.is_err() {
-            let _ = child.terminate_tree_bounded(Duration::from_secs(3));
+            if let Err(error) = child.terminate_tree_bounded(Duration::from_secs(3)) {
+                eprintln!("could not terminate the native child tree: {error}");
+            }
         }
         result
     }

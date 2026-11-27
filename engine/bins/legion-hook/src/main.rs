@@ -1474,9 +1474,14 @@ fn observe_session_edit(request: &HookRequest) {
         return;
     };
     if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
+        if let Err(error) = fs::create_dir_all(parent) {
+            eprintln!("legion-hook: cannot create {}: {error}", parent.display());
+            return;
+        }
     }
-    let _ = fs::write(&path, b"1\n");
+    if let Err(error) = fs::write(&path, b"1\n") {
+        eprintln!("legion-hook: cannot write {}: {error}", path.display());
+    }
 }
 
 fn transcript_shows_edits(object: &Map<String, Value>) -> bool {
@@ -1665,5 +1670,7 @@ fn main() {
             object.insert("systemMessage".into(), Value::String(notice));
         }
     }
-    let _ = write_response(value);
+    if let Err(error) = write_response(value) {
+        eprintln!("legion-hook: cannot write response: {error}");
+    }
 }

@@ -50,7 +50,9 @@ static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
+        if let Err(error) = fs::remove_dir_all(&self.root) {
+            eprintln!("test cleanup failed: {error}");
+        }
     }
 }
 

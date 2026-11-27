@@ -664,17 +664,32 @@ pub fn run(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
+    match run_checked(args, transport, stdout, stderr) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("nlp_analyze: failed to write output: {error}");
+            1
+        }
+    }
+}
+
+fn run_checked(
+    args: &[String],
+    transport: &dyn NlpTransport,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> std::io::Result<i32> {
     let parsed = match parse_args(args) {
         Ok(p) => p,
         Err(e) => {
-            let _ = writeln!(stderr, "{e}");
-            return 2;
+            writeln!(stderr, "{e}")?;
+            return Ok(2);
         }
     };
 
     if parsed.text.is_none() && parsed.url.is_none() {
-        let _ = writeln!(stderr, "Error: Provide --text or --url to analyze.");
-        return 1;
+        writeln!(stderr, "Error: Provide --text or --url to analyze.")?;
+        return Ok(1);
     }
 
     let features: Vec<String> = parsed
@@ -700,9 +715,9 @@ pub fn run(
     };
 
     if let Some(err) = &result.error {
-        let _ = writeln!(stderr, "Error: {err}");
+        writeln!(stderr, "Error: {err}")?;
         if !parsed.json {
-            return 1;
+            return Ok(1);
         }
     }
 
@@ -734,64 +749,64 @@ pub fn run(
             "source_url": result.source_url,
             "extracted_text_length": result.extracted_text_length,
         });
-        let _ = writeln!(
+        writeln!(
             stdout,
             "{}",
             serde_json::to_string_pretty(&value).unwrap_or_default()
-        );
-        return if result.error.is_some() { 1 } else { 0 };
+        )?;
+        return Ok(if result.error.is_some() { 1 } else { 0 });
     }
 
     if let Some(url) = &result.source_url {
-        let _ = writeln!(stdout, "=== NLP Analysis: {url} ===");
-        let _ = writeln!(
+        writeln!(stdout, "=== NLP Analysis: {url} ===")?;
+        writeln!(
             stdout,
             "Text extracted: {} chars",
             result.extracted_text_length.unwrap_or(0)
-        );
+        )?;
     } else {
-        let _ = writeln!(
+        writeln!(
             stdout,
             "=== NLP Analysis ({} chars) ===",
             result.text_length
-        );
+        )?;
     }
 
     if let Some(sent) = &result.sentiment {
-        let _ = writeln!(
+        writeln!(
             stdout,
             "\nSentiment: {} (score: {}, magnitude: {})",
             sent.tone.to_uppercase(),
             sent.score,
             sent.magnitude
-        );
-        let _ = writeln!(stdout, "  {}", sent.interpretation);
+        )?;
+        writeln!(stdout, "  {}", sent.interpretation)?;
     }
 
     if !result.entities.is_empty() {
-        let _ = writeln!(stdout, "\nTop Entities ({} total):", result.entities.len());
+        writeln!(stdout, "\nTop Entities ({} total):", result.entities.len())?;
         for e in result.entities.iter().take(15) {
-            let _ = writeln!(
+            writeln!(
                 stdout,
                 "  [{:12}] {} (salience: {:.3})",
                 e.r#type, e.name, e.salience
-            );
+            )?;
         }
     }
 
     if !result.categories.is_empty() {
-        let _ = writeln!(stdout, "\nContent Categories:");
+        writeln!(stdout, "\nContent Categories:")?;
         for c in &result.categories {
-            let _ = writeln!(stdout, "  {} ({:.1}%)", c.name, c.confidence * 100.0);
+            writeln!(stdout, "  {} ({:.1}%)", c.name, c.confidence * 100.0)?;
         }
     }
 
     if !result.moderation.is_empty() {
-        let _ = writeln!(stdout, "\nModeration Flags:");
+        writeln!(stdout, "\nModeration Flags:")?;
         for m in &result.moderation {
-            let _ = writeln!(stdout, "  {} ({:.1}%)", m.name, m.confidence * 100.0);
+            writeln!(stdout, "  {} ({:.1}%)", m.name, m.confidence * 100.0)?;
         }
     }
 
-    0
+    Ok(0)
 }

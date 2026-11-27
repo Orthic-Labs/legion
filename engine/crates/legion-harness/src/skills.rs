@@ -272,10 +272,12 @@ pub fn project_skills(
         }
         copy_dir_recursive(&canonical, &dest)?;
         if !package_matches(&dest, &canonical) {
-            fs::remove_dir_all(&dest).ok();
-            return Err(HarnessError::internal(format!(
-                "copy fallback produced a non-identical package for skill {id}"
-            )));
+            let mut message =
+                format!("copy fallback produced a non-identical package for skill {id}");
+            if let Err(error) = fs::remove_dir_all(&dest) {
+                message.push_str(&format!("; cleanup of {} failed: {error}", dest.display()));
+            }
+            return Err(HarnessError::internal(message));
         }
         if is_shared {
             shared_projected.push(id);
@@ -369,7 +371,16 @@ pub fn unproject_skills(legion_root: &Path, target_dir: &Path) -> Result<Value, 
             }));
             continue;
         }
-        fs::remove_dir_all(&dest).ok();
+        match fs::remove_dir_all(&dest) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => {
+                return Err(HarnessError::internal(format!(
+                    "cannot remove {}: {error}",
+                    dest.display()
+                )))
+            }
+        }
         removed.push(id.clone());
     }
     if target_dir.is_dir()
@@ -377,7 +388,16 @@ pub fn unproject_skills(legion_root: &Path, target_dir: &Path) -> Result<Value, 
             .map(|entries| entries.filter_map(Result::ok).next().is_none())
             .unwrap_or(false)
     {
-        fs::remove_dir_all(target_dir).ok();
+        match fs::remove_dir_all(target_dir) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => {
+                return Err(HarnessError::internal(format!(
+                    "cannot remove {}: {error}",
+                    target_dir.display()
+                )))
+            }
+        }
     }
     Ok(json!({ "removed": removed, "kept": kept }))
 }

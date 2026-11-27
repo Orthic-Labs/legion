@@ -439,5 +439,7 @@ pub fn tab_remove_hide(tab: &headless_chrome::Tab, selector: &str) {
   }} catch (e) {{ /* Ignore invalid or stale selectors during cleanup. */ }}
 }})()"#
     );
-    let _ = tab.evaluate(&expression, false);
+    if let Err(error) = tab.evaluate(&expression, false) {
+        eprintln!("could not remove contrast hide attributes from {selector}: {error}");
+    }
 }

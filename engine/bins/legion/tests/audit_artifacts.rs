@@ -32,8 +32,12 @@ fn fixture_git(root: &std::path::Path, args: &[&str]) {
             break;
         }
         if std::time::Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
+            if let Err(error) = child.kill() {
+                eprintln!("test cleanup failed: {error}");
+            }
+            if let Err(error) = child.wait() {
+                eprintln!("test cleanup failed: {error}");
+            }
             panic!("fixture Git deadline: {args:?}");
         }
         std::thread::sleep(std::time::Duration::from_millis(2));
@@ -519,7 +523,9 @@ fn findings_cli(repo: &std::path::Path, args: &[&str]) -> std::process::Output {
 #[test]
 fn findings_lifecycle_is_exposed_and_refuses_invalid_transitions() {
     let repo = std::env::temp_dir().join(format!("legion-findings-cli-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&repo);
+    if let Err(error) = std::fs::remove_dir_all(&repo) {
+        eprintln!("test cleanup failed: {error}");
+    }
     std::fs::create_dir_all(repo.join(".audit/audit")).unwrap();
     let repo = std::fs::canonicalize(repo).unwrap();
     let id = "audit:rule:abc1234-R1:src/a.rs:def5678";
@@ -603,7 +609,9 @@ fn findings_lifecycle_is_exposed_and_refuses_invalid_transitions() {
 #[test]
 fn findings_positional_root_and_repo_flag_resolve_the_store_under_the_root() {
     let repo = std::env::temp_dir().join(format!("legion-findings-root-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&repo);
+    if let Err(error) = std::fs::remove_dir_all(&repo) {
+        eprintln!("test cleanup failed: {error}");
+    }
     std::fs::create_dir_all(repo.join(".audit/audit")).unwrap();
     let repo = std::fs::canonicalize(repo).unwrap();
     let id = "audit:rule:abc1234-R1:src/b.rs:fed9876";
@@ -710,7 +718,9 @@ fn findings_positional_root_and_repo_flag_resolve_the_store_under_the_root() {
 #[test]
 fn findings_resolve_refuses_unverified_run_and_the_old_report_flag() {
     let repo = std::env::temp_dir().join(format!("legion-findings-run-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&repo);
+    if let Err(error) = std::fs::remove_dir_all(&repo) {
+        eprintln!("test cleanup failed: {error}");
+    }
     std::fs::create_dir_all(repo.join(".audit/audit")).unwrap();
     let repo = std::fs::canonicalize(repo).unwrap();
     let id = "audit:rule:abc1234-R1:src/a.rs:def5678";
@@ -762,5 +772,7 @@ fn findings_resolve_refuses_unverified_run_and_the_old_report_flag() {
     let active = findings_cli(&repo, &["list", "--active"]);
     let active: serde_json::Value = serde_json::from_slice(&active.stdout).unwrap();
     assert_eq!(active["count"], 1);
-    let _ = std::fs::remove_dir_all(&repo);
+    if let Err(error) = std::fs::remove_dir_all(&repo) {
+        eprintln!("test cleanup failed: {error}");
+    }
 }

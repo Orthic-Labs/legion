@@ -862,7 +862,7 @@ pub fn repair_client_projection(
             deleted.push(destination.clone());
             repaired.push(destination);
         }
-        remove_empty_projection_parents(&input.target_root, &deleted);
+        remove_empty_projection_parents(&input.target_root, &deleted)?;
         prune_retired_skill_shells(&input.target_root);
     }
     if !repaired.is_empty()
@@ -988,7 +988,7 @@ pub fn remove_client_projection(
             preserved.push(destination);
         }
     }
-    remove_empty_projection_parents(&input.target_root, &deleted);
+    remove_empty_projection_parents(&input.target_root, &deleted)?;
     if preserved.is_empty() {
         let path = projection_ledger_path(input);
         if path.exists() {
@@ -3456,7 +3456,15 @@ pub fn remove_codex_bind_projections(codex_dir: &Path) -> Result<CodexBindRemova
         }
     }
     // Only an emptied directory goes; a user's own agent files keep it.
-    let _ = fs::remove_dir(codex_dir.join("agents"));
+    match fs::remove_dir(codex_dir.join("agents")) {
+        Ok(()) => {}
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::DirectoryNotEmpty
+            ) => {}
+        Err(error) => return Err(io(error)),
+    }
     Ok(outcome)
 }
 
@@ -4101,7 +4109,8 @@ fn projection_path_crosses_link(root: &Path, path: &Path) -> bool {
 /// root and its top-level directories (`skills`, `agents`, `hooks`, `share`)
 /// are never candidates. Candidates run deepest first so a directory is tried
 /// only after everything beneath it. `remove_dir` succeeds only on an empty
-/// directory, so non-empty directories and errors are ignored. Links are never
+/// directory, so non-empty directories are skipped and other errors are
+/// returned. Links are never
 /// followed or removed.
 /// Removes `skills/<retired id>` when it holds no file at all. An earlier
 /// build deleted a retired skill's files but left its empty directories, and
@@ -4131,7 +4140,7 @@ fn prune_retired_skill_shells(root: &Path) {
     }
 }
 
-fn remove_empty_projection_parents(root: &Path, files: &[PathBuf]) {
+fn remove_empty_projection_parents(root: &Path, files: &[PathBuf]) -> Result<(), SetupError> {
     let mut candidates = Vec::new();
     for file in files {
         let mut parent = file.parent();
@@ -4157,9 +4166,18 @@ fn remove_empty_projection_parents(root: &Path, files: &[PathBuf]) {
             .map(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
             .unwrap_or(false);
         if is_plain_directory {
-            let _ = fs::remove_dir(&directory);
+            match fs::remove_dir(&directory) {
+                Ok(()) => {}
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        std::io::ErrorKind::NotFound | std::io::ErrorKind::DirectoryNotEmpty
+                    ) => {}
+                Err(error) => return Err(io(error)),
+            }
         }
     }
+    Ok(())
 }
 
 fn projection_link_targets(

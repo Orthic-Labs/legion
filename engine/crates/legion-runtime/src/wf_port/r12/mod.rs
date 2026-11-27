@@ -988,20 +988,20 @@ fn merge_hook_manifests(existing: &Value, fresh: &Value) -> Value {
 
 /// Mirrors `pruneImpeccableHookFromManifest(manifestPath)`. Returns
 /// whether the manifest was found to carry the marker (matching the JS
-/// boolean return), independent of whether the write/remove that follows
-/// succeeds.
-fn prune_impeccable_hook_from_manifest(fs_: &mut dyn AdminFs, path: &Path) -> bool {
+/// boolean return); a failed write or remove that follows is returned as
+/// an error.
+fn prune_impeccable_hook_from_manifest(fs_: &mut dyn AdminFs, path: &Path) -> io::Result<bool> {
     if !file_has_impeccable_hook_marker(fs_, path) {
-        return false;
+        return Ok(false);
     }
     let Some(text) = fs_.read_to_string(path) else {
-        return false;
+        return Ok(false);
     };
     let Ok(parsed) = serde_json::from_str::<Value>(&text) else {
-        return false;
+        return Ok(false);
     };
     let Some(obj) = parsed.as_object() else {
-        return false;
+        return Ok(false);
     };
 
     let existing_hooks = obj
@@ -1027,15 +1027,15 @@ fn prune_impeccable_hook_from_manifest(fs_: &mut dyn AdminFs, path: &Path) -> bo
     }
 
     if next.is_empty() {
-        let _ = fs_.remove_file(path);
+        fs_.remove_file(path)?;
     } else {
         let serialized = format!(
             "{}\n",
             serde_json::to_string_pretty(&Value::Object(next)).unwrap_or_default()
         );
-        let _ = fs_.write(path, &serialized);
+        fs_.write(path, &serialized)?;
     }
-    true
+    Ok(true)
 }
 
 /// Result of [`repair_hook_manifests`], mirroring `repairHookManifests`'s
@@ -1045,6 +1045,8 @@ pub struct RepairHookManifestsResult {
     pub written: Vec<String>,
     pub already: Vec<String>,
     pub backups: Vec<PathBuf>,
+    /// Manifests that could not be pruned, as `<path>: <error>`.
+    pub errors: Vec<String>,
 }
 
 /// Mirrors `repairHookManifests(cwd)`: for each provider whose skill
@@ -1064,7 +1066,9 @@ pub fn repair_hook_manifests(fs_: &mut dyn AdminFs, cwd: &Path) -> RepairHookMan
 
         if let Some(shared) = &shared_dest {
             if file_has_impeccable_hook_marker(fs_, shared) {
-                prune_impeccable_hook_from_manifest(fs_, &dest);
+                if let Err(error) = prune_impeccable_hook_from_manifest(fs_, &dest) {
+                    result.errors.push(format!("{}: {error}", dest.display()));
+                }
                 result.already.push(target.provider.to_string());
                 continue;
             }
@@ -1416,6 +1420,12 @@ pub fn set_enabled(fs_: &mut dyn AdminFs, cwd: &Path, value: bool) -> io::Result
         ));
     } else {
         parts.push("No installed provider skill folders found to repair.".to_string());
+    }
+    if !repaired.errors.is_empty() {
+        parts.push(format!(
+            "Could not prune stale hook manifest(s): {}.",
+            repaired.errors.join("; ")
+        ));
     }
     if !repaired.backups.is_empty() {
         let backups_rel: Vec<String> = repaired

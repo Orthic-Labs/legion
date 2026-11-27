@@ -157,10 +157,13 @@ fn smoke_mcp_transport(
                 std::thread::sleep(Duration::from_millis(25))
             }
             result => {
-                let _ = child.kill();
+                let kill_error = child.kill().err();
                 let status = child
                     .wait()
                     .map_err(|e| format!("MCP smoke wait failed: {e}"))?;
+                if let Some(error) = kill_error {
+                    return Err(format!("MCP smoke kill failed: {error}"));
+                }
                 if let Err(error) = result {
                     return Err(format!("MCP smoke poll failed: {error}"));
                 }

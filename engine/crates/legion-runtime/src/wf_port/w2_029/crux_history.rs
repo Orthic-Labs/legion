@@ -529,11 +529,26 @@ pub fn run(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
+    match run_inner(args, client, stdout, stderr) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("crux_history: failed to write output: {error}");
+            1
+        }
+    }
+}
+
+fn run_inner(
+    args: &[String],
+    client: &dyn CruxClient,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> std::io::Result<i32> {
     let parsed = match parse_args(args) {
         Ok(p) => p,
         Err(e) => {
-            let _ = writeln!(stderr, "{e}");
-            return 2;
+            writeln!(stderr, "{e}")?;
+            return Ok(2);
         }
     };
 
@@ -542,11 +557,11 @@ pub fn run(
         .clone()
         .or_else(|| google_auth::load_config().api_key);
     let Some(api_key) = api_key else {
-        let _ = writeln!(
+        writeln!(
             stderr,
             "Error: API key required. Use --api-key or configure GOOGLE_API_KEY."
-        );
-        return 1;
+        )?;
+        return Ok(1);
     };
 
     let mut target = parsed.url.clone().unwrap_or_default();
@@ -560,40 +575,40 @@ pub fn run(
     let result = query_history(client, &target, &api_key, parsed.form_factor.as_deref());
 
     if parsed.json {
-        let _ = writeln!(
+        writeln!(
             stdout,
             "{}",
             serde_json::to_string_pretty(&result).unwrap_or_default()
-        );
-        return if result.error.is_some() { 1 } else { 0 };
+        )?;
+        return Ok(if result.error.is_some() { 1 } else { 0 });
     }
 
     if let Some(err) = &result.error {
-        let _ = writeln!(stderr, "Error: {err}");
-        return 1;
+        writeln!(stderr, "Error: {err}")?;
+        return Ok(1);
     }
 
-    let _ = writeln!(stdout, "=== CrUX History ({}) ===", result.form_factor);
-    let _ = writeln!(stdout, "Target: {}", result.target);
+    writeln!(stdout, "=== CrUX History ({}) ===", result.form_factor)?;
+    writeln!(stdout, "Target: {}", result.target)?;
 
     if let (Some(first), Some(last)) = (
         result.collection_periods.first(),
         result.collection_periods.last(),
     ) {
-        let _ = writeln!(
+        writeln!(
             stdout,
             "Range: {} to {} ({} weeks)",
             first.first,
             last.last,
             result.collection_periods.len()
-        );
+        )?;
     }
 
-    let _ = writeln!(stdout, "\nTrend Analysis:");
+    writeln!(stdout, "\nTrend Analysis:")?;
     for (name, trend) in &result.trends {
         let label = &trend.label;
         if trend.direction == "insufficient_data" {
-            let _ = writeln!(stdout, "  {label}: Insufficient data");
+            writeln!(stdout, "  {label}: Insufficient data")?;
             let _ = name; // name unused otherwise, mirrors Python's dict-iteration label lookup.
             continue;
         }
@@ -608,11 +623,11 @@ pub fn run(
         let latest = trend.latest_avg;
         let earliest_s = earliest.map(|v| v.to_string()).unwrap_or_default();
         let latest_s = latest.map(|v| v.to_string()).unwrap_or_default();
-        let _ = writeln!(
+        writeln!(
             stdout,
             "  {label}: {arrow} ({change:+.1}%) | {earliest_s} -> {latest_s}"
-        );
+        )?;
     }
 
-    0
+    Ok(0)
 }

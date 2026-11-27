@@ -549,8 +549,13 @@ pub fn finalization_manifest(
             )
         })
     };
-    let _ = fs::remove_dir_all(&evidence_root);
+    let evidence_cleanup = fs::remove_dir_all(&evidence_root);
+    if let (Err(cleanup), Err(_)) = (&evidence_cleanup, &finalize_result) {
+        eprintln!("cannot remove {}: {cleanup}", evidence_root.display());
+    }
     let (response_assets, response_evidence) = finalize_result?;
+    evidence_cleanup
+        .map_err(|e| fail(format!("cannot remove {}: {e}", evidence_root.display())))?;
 
     if response_assets.is_empty() || response_evidence.is_empty() {
         return Err(fail(format!(
@@ -585,7 +590,8 @@ pub fn finalization_manifest(
         .iter()
         .map(|r| copy_record(&staged, &final_root, r))
         .collect::<ReleaseResult<Vec<_>>>()?;
-    let _ = fs::remove_dir_all(&staged);
+    fs::remove_dir_all(&staged)
+        .map_err(|e| fail(format!("cannot remove {}: {e}", staged.display())))?;
 
     let asset_names: std::collections::HashSet<String> =
         response_assets.iter().map(|r| r.name.clone()).collect();
@@ -1009,7 +1015,12 @@ pub fn publish_qualified(options: PublishQualifiedOptions) -> ReleaseResult<Valu
         }
         let destination = root.join(&record.name);
         if destination.exists() {
-            let _ = fs::remove_file(&destination);
+            fs::remove_file(&destination).map_err(|e| {
+                fail(format!(
+                    "cannot remove stale download {}: {e}",
+                    destination.display()
+                ))
+            })?;
         }
         let download = gh(
             options.runner,

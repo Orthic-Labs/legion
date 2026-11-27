@@ -88,7 +88,9 @@ fn reader<R: Read + Send + 'static>(mut input: R, cap: usize) -> mpsc::Receiver<
                 }
             }
         }
-        let _ = tx.send((kept, truncated));
+        if tx.send((kept, truncated)).is_err() {
+            return;
+        }
     });
     rx
 }
@@ -410,13 +412,24 @@ pub fn resolve(
         .map_err(|error| invalid(error.to_string()))?
         .is_none()
     {
-        let _ = child.terminate_tree_bounded(Duration::from_secs(2));
-        return Err(invalid("incomplete:host-capability-probe-timeout"));
+        let terminated = crate::trusted_git::termination_failure(
+            child.terminate_tree_bounded(Duration::from_secs(2)),
+        );
+        return Err(invalid(match terminated {
+            Some(failure) => {
+                format!(
+                    "incomplete:host-capability-probe-timeout;child-tree-not-terminated:{failure}"
+                )
+            }
+            None => "incomplete:host-capability-probe-timeout".to_string(),
+        }));
     }
     let (help, truncated) = out
         .recv_timeout(Duration::from_secs(2))
         .map_err(|_| invalid("incomplete:host-help-unavailable"))?;
-    let _ = err.recv_timeout(Duration::from_secs(2));
+    if let Err(error) = err.recv_timeout(Duration::from_secs(2)) {
+        eprintln!("audit: Claude help stderr did not close after exit: {error}");
+    }
     let help = String::from_utf8_lossy(&help);
     if truncated || REQUIRED_FLAGS.iter().any(|flag| !help.contains(flag)) {
         return Err(invalid("incomplete:host-tool-boundary-unsupported"));
@@ -604,14 +617,20 @@ pub fn invoke(
                 .write_all(frame.as_bytes())
                 .and_then(|_| input.flush());
             drop(input);
-            let _ = sent_tx.send(result.is_ok());
+            if sent_tx.send(result.is_ok()).is_err() {
+                return;
+            }
         });
         let exited = child
             .wait_timeout(Duration::from_secs(options.call_timeout_seconds))
             .map_err(|error| error.to_string())?;
-        if exited.is_none() {
-            let _ = child.terminate_tree_bounded(Duration::from_secs(3));
-        }
+        let terminate_failure = if exited.is_none() {
+            crate::trusted_git::termination_failure(
+                child.terminate_tree_bounded(Duration::from_secs(3)),
+            )
+        } else {
+            None
+        };
         observation.sent = sent_rx
             .recv_timeout(Duration::from_secs(2))
             .unwrap_or(false);
@@ -644,7 +663,12 @@ pub fn invoke(
             return Err("native response exceeded byte cap".into());
         }
         if exited.is_none() {
-            return Err("native model call timed out".into());
+            return Err(match terminate_failure {
+                Some(failure) => {
+                    format!("native model call timed out; child tree not terminated: {failure}")
+                }
+                None => "native model call timed out".into(),
+            });
         }
         if let Some(error) = process_failure {
             return Err(error);

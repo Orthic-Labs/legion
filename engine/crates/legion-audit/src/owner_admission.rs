@@ -177,9 +177,7 @@ impl PlanBinding {
         Self::default()
     }
     pub fn bound(plan_id: impl Into<String>) -> Self {
-        let binding = Self::default();
-        let _ = binding.0.set(plan_id.into());
-        binding
+        Self(Arc::new(OnceLock::from(plan_id.into())))
     }
     /// Idempotent for the same value; `Err` for an empty or conflicting plan id.
     pub fn bind(&self, plan_id: &str) -> Result<(), String> {

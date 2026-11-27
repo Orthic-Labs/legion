@@ -788,12 +788,20 @@ pub async fn run(mut args: AuditArgs, cancellation: CancellationToken) -> Comman
                 };
                 std::fs::create_dir_all(out).map_err(|error| custody(&error))?;
                 // A previous run's epoch key and lens receipts never carry over.
-                let _ = std::fs::remove_file(
+                match std::fs::remove_file(
                     out.join(legion_audit::native_providers::reasoning::ingest::EPOCH_KEY_FILE),
-                );
-                let _ = std::fs::remove_dir_all(
+                ) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(custody(&error)),
+                }
+                match std::fs::remove_dir_all(
                     out.join(legion_audit::native_providers::reasoning::ingest::LENS_RECEIPT_DIR),
-                );
+                ) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(custody(&error)),
+                }
                 let key = legion_audit::new_plan_key().map_err(|error| custody(&error))?;
                 let run_id = legion_audit::new_run_id().map_err(|error| custody(&error))?;
                 run_plan_key = Some((run_id, legion_audit::plan_key_id(&key)));
@@ -2437,10 +2445,10 @@ fn lens_size_gate(
     report["overridden"] = json!(overridden);
     if !violations.is_empty() && !overridden {
         if let Some(out) = &args.out {
-            if let Ok(bytes) = serde_json::to_vec_pretty(&report) {
-                let _ = write_artifact(out, "lens-size.json", &bytes);
-                let _ = write_artifact(out, "lens-dispatch.json", &bytes);
-            }
+            let bytes = serde_json::to_vec_pretty(&report)
+                .map_err(|error| CommandError::integrity(error.to_string()))?;
+            write_artifact(out, "lens-size.json", &bytes)?;
+            write_artifact(out, "lens-dispatch.json", &bytes)?;
         }
         let per_bundle = report["bundles"]
             .as_array()
@@ -4432,8 +4440,10 @@ fn host_owned_external_tool(
     }
     // Owner identity/provenance, roots, limits and policy digest for this run;
     // receipts carry the same digest as their policy decision.
-    if let Ok(bytes) = serde_json::to_vec_pretty(&policy.binding()) {
-        let _ = std::fs::write(output.join("execution-policy-owner-binding.json"), bytes);
+    let bytes = serde_json::to_vec_pretty(&policy.binding()).ok()?;
+    if let Err(error) = std::fs::write(output.join("execution-policy-owner-binding.json"), bytes) {
+        eprintln!("could not record the execution policy owner binding; using the deny-all fallback: {error}");
+        return None;
     }
     let effects = rightkit_evidence_effects::EffectExecutor::new(
         process,

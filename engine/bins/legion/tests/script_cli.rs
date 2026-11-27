@@ -389,7 +389,9 @@ fn native_script_handoff_validate_handoff_requires_receipt_mode() {
         .args(["script", "handoff/validate-handoff", path.to_str().unwrap()])
         .output()
         .unwrap();
-    let _ = std::fs::remove_file(&path);
+    if let Err(error) = std::fs::remove_file(&path) {
+        eprintln!("test cleanup failed: {error}");
+    }
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
@@ -429,7 +431,9 @@ fn native_script_handoff_transcript_handoff_bootstrap_no_session_fails() {
         ])
         .output()
         .unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
     // No .codex/sessions under a fresh temp HOME, so resolution must fail
     // closed (non-zero), never fall through to Legion's own "unknown
     // script" usage path.
@@ -526,7 +530,9 @@ fn native_script_council_validate_record_rejects_unverified_digest() {
         .arg(&path)
         .output()
         .unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("digestVerified"), "{stdout}");
@@ -624,7 +630,9 @@ fn council_v2_validate(
         .arg(&request_path)
         .output()
         .unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
     (
         output.status.code(),
         String::from_utf8_lossy(&output.stdout).to_string(),
@@ -872,7 +880,9 @@ fn native_script_foundation_validate_atom_report_passes_clean_report() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.starts_with("PASS:"), "{stdout}");
-    std::fs::remove_dir_all(&dir).ok();
+    if let Err(error) = std::fs::remove_dir_all(&dir) {
+        eprintln!("test cleanup failed: {error}");
+    }
 }
 
 #[test]

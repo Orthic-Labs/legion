@@ -9,7 +9,6 @@
 //! that external package) and does the rest of its identity/digest checks
 //! natively.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
@@ -510,7 +509,6 @@ pub fn finalization_provenance_evidence(
             json!({ "status": "invalid", "reason": "RightRelease final archive bytes do not match provenance" }),
         );
     }
-    let _ = fs::metadata(&archive_path);
     Ok(json!({
         "status": "verified",
         "receipt": provenance_path,

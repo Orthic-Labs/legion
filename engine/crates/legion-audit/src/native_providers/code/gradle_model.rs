@@ -161,7 +161,13 @@ pub async fn extract_android_model(
         .map_err(|error| vec![gap(format!("gradle-output-root-unwritable:{error}"))])?;
     let script = out.join(INIT_SCRIPT_FILE);
     let model_path = out.join(MODEL_FILE);
-    let _ = std::fs::remove_file(&model_path);
+    match std::fs::remove_file(&model_path) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(vec![gap(format!("gradle-stale-model-unremovable:{error}"))]);
+        }
+    }
     std::fs::write(&script, INIT_SCRIPT)
         .map_err(|error| vec![gap(format!("gradle-init-script-unwritable:{error}"))])?;
     // Gradle's own home is always writable scratch; the policy cache is only

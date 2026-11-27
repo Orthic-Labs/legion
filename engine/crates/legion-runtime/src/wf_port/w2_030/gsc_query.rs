@@ -116,6 +116,20 @@ pub fn list_sitemaps_with<T: SitesTransport>(transport: &T, bearer: &str, site_u
 /// `gsc_query_v2.query()`). Always prints `json.dumps(result, indent=2, ensure_ascii=False)` and
 /// returns 1 if `result["error"]` is set (else 0).
 pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io::Write) -> i32 {
+    match run_checked(args, out, err) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("gsc_query: failed to write output: {error}");
+            1
+        }
+    }
+}
+
+fn run_checked(
+    args: &[String],
+    out: &mut dyn std::io::Write,
+    err: &mut dyn std::io::Write,
+) -> std::io::Result<i32> {
     let mut command = "query".to_string();
     let mut property: Option<String> = None;
     let mut days: i64 = 28;
@@ -190,20 +204,20 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
     let cfg = super::google_auth::load_config();
     let prop = property.or(cfg.default_property);
     if command != "sites" && prop.is_none() {
-        let _ = writeln!(err, "--property required unless configured");
-        return 2;
+        writeln!(err, "--property required unless configured")?;
+        return Ok(2);
     }
 
     let bearer = match resolve_bearer_token("gsc") {
         Ok(b) => b,
         Err(e) => {
             let result = json!({"error": e.to_string()});
-            let _ = writeln!(
+            writeln!(
                 out,
                 "{}",
                 serde_json::to_string_pretty(&result).unwrap_or_default()
-            );
-            return 1;
+            )?;
+            return Ok(1);
         }
     };
 
@@ -251,14 +265,16 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
         }
     };
 
-    let _ = writeln!(
+    writeln!(
         out,
         "{}",
         serde_json::to_string_pretty(&result).unwrap_or_default()
-    );
-    if result.get("error").map(|e| !e.is_null()).unwrap_or(false) {
-        1
-    } else {
-        0
-    }
+    )?;
+    Ok(
+        if result.get("error").map(|e| !e.is_null()).unwrap_or(false) {
+            1
+        } else {
+            0
+        },
+    )
 }

@@ -194,7 +194,9 @@ pub fn store_host_plan_key(
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700));
+        std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).map_err(
+            |error| AuditError::Invalid(format!("could not secure plan key dir: {error}")),
+        )?;
     }
     if let (Ok(resolved), Ok(run)) = (directory.canonicalize(), run_dir.canonicalize()) {
         if resolved.starts_with(&run) {

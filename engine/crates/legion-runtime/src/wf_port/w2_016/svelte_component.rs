@@ -938,7 +938,11 @@ pub fn inline_svelte_component_accept(
         base.error = Some(format!("Failed to write Svelte source: {e}"));
         return base;
     }
-    remove_svelte_component_session(&manifest.id, cwd);
+    if let Err(e) = remove_svelte_component_session(&manifest.id, cwd) {
+        base.error = Some(format!(
+            "Accepted, but failed to remove the Svelte component session: {e}"
+        ));
+    }
 
     base.handled = true;
     base
@@ -1040,9 +1044,13 @@ fn inline_svelte_component_insert_accept(
 }
 
 /// Mirrors `removeSvelteComponentSession(id, cwd)`.
-pub fn remove_svelte_component_session(id: &str, cwd: &Path) {
+pub fn remove_svelte_component_session(id: &str, cwd: &Path) -> std::io::Result<()> {
     let dir = component_session_dir(id, cwd);
-    let _ = fs::remove_dir_all(dir);
+    match fs::remove_dir_all(dir) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1131,6 +1139,8 @@ pub struct DeferredApplySummary {
     pub applied: usize,
     pub failed: usize,
     pub results: Vec<DeferredApplyOutcome>,
+    /// Set when the deferred-accepts file could not be updated or removed afterwards.
+    pub persist_error: Option<String>,
 }
 
 /// Mirrors `applyDeferredSvelteComponentAccepts(cwd)`.
@@ -1171,13 +1181,22 @@ pub fn apply_deferred_svelte_component_accepts(cwd: &Path) -> DeferredApplySumma
         }
     }
 
-    if remaining.is_empty() {
-        let _ = fs::remove_file(&file);
+    let persisted: std::io::Result<()> = if remaining.is_empty() {
+        match fs::remove_file(&file) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error),
+        }
     } else if let Some(parent) = file.parent() {
-        let _ = fs::create_dir_all(parent);
         let data = DeferredAcceptsFile { accepts: remaining };
-        let _ = fs::write(&file, serde_json::to_string_pretty(&data).unwrap() + "\n");
-    }
+        fs::create_dir_all(parent)
+            .and_then(|()| fs::write(&file, serde_json::to_string_pretty(&data).unwrap() + "\n"))
+    } else {
+        Ok(())
+    };
+    let persist_error = persisted
+        .err()
+        .map(|e| format!("Failed to update {}: {e}", file.display()));
 
     let applied = results.iter().filter(|r| r.ok).count();
     let failed = results.len() - applied;
@@ -1185,5 +1204,6 @@ pub fn apply_deferred_svelte_component_accepts(cwd: &Path) -> DeferredApplySumma
         applied,
         failed,
         results,
+        persist_error,
     }
 }

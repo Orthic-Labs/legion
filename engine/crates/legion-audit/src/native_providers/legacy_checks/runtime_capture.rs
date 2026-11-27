@@ -1137,7 +1137,11 @@ async fn capture_surface(ctx: &Ctx<'_>, index: usize, label: &str, url: &str) ->
         std::fs::create_dir_all(&dir).map_err(|error| format!("work-dir: {error}"))?;
         std::fs::create_dir_all(ctx.shot_dir).map_err(|error| format!("artifact-dir: {error}"))?;
         // A stale file must never be mistaken for this run's capture.
-        let _ = std::fs::remove_file(&shot_path);
+        match std::fs::remove_file(&shot_path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("stale-capture: {error}")),
+        }
         let actions = json!([
             {"type": "eval", "expression": LOAD_CHECK},
             {"type": "screenshot", "out": shot_path.to_string_lossy().into_owned()},

@@ -82,7 +82,14 @@ fn snapshot(root: &Path, head: &str) -> Result<String, CommandError> {
         }
         Ok(String::from_utf8_lossy(&o.stdout).trim().into())
     })();
-    let _ = fs::remove_file(idx);
+    match fs::remove_file(&idx) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => eprintln!(
+            "could not remove the temporary Git index {}: {error}",
+            idx.display()
+        ),
+    }
     result
 }
 fn token() -> String {
@@ -283,13 +290,21 @@ fn release_delivery(d: &Value) {
     {
         let root = Path::new(r["primaryRoot"].as_str().unwrap_or_default());
         let p = root.join(".audit/arcane/delivery");
-        if r["mode"] == "write" {
-            let _ = fs::remove_file(p.join("lease.json"));
+        let lease = if r["mode"] == "write" {
+            p.join("lease.json")
         } else {
-            let _ = fs::remove_file(p.join("acquisitions").join(format!(
+            p.join("acquisitions").join(format!(
                 "{}.json",
                 r["acquisitionKey"].as_str().unwrap_or_default()
-            )));
+            ))
+        };
+        match fs::remove_file(&lease) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => eprintln!(
+                "could not release the delivery lease {}: {error}",
+                lease.display()
+            ),
         }
     }
 }
@@ -498,7 +513,9 @@ fn open_decision_issues(root: &Path, contract: &str) -> Vec<String> {
         .args(["--json", "number,title,body", "--limit", "100"]);
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
-        let _ = sender.send(command.output());
+        if sender.send(command.output()).is_err() {
+            eprintln!("gh issue list: receiver gone before the result was delivered");
+        }
     });
     let Some(Ok(output)) = receiver.recv_timeout(Duration::from_secs(15)).ok() else {
         return Vec::new();

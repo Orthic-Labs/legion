@@ -27,8 +27,12 @@ fn fixture_git(root: &std::path::Path, args: &[&str]) {
             break;
         }
         if std::time::Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
+            if let Err(error) = child.kill() {
+                eprintln!("test cleanup failed: {error}");
+            }
+            if let Err(error) = child.wait() {
+                eprintln!("test cleanup failed: {error}");
+            }
             panic!("fixture Git deadline: {args:?}");
         }
         std::thread::sleep(std::time::Duration::from_millis(2));
@@ -598,6 +602,8 @@ fn native_audit_without_signing_material_runs_source_scan_as_unsigned_incomplete
             .count(),
         1
     );
-    let _ = std::fs::remove_dir_all(&state);
+    if let Err(error) = std::fs::remove_dir_all(&state) {
+        eprintln!("test cleanup failed: {error}");
+    }
     remove_fixture(&root);
 }

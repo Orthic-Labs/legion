@@ -95,7 +95,12 @@ pub fn resolve_oauth_bearer() -> Result<String, String> {
         google_auth::refresh_oauth_token(&google_auth::ReqwestTokenClient, &client, token)?
             .ok_or_else(|| "OAuth token refresh failed. Re-run --auth.".to_string())?;
     if let Some(p) = oauth_token_path() {
-        let _ = google_auth::save_oauth_token_file(&p, &refreshed);
+        if let Err(error) = google_auth::save_oauth_token_file(&p, &refreshed) {
+            eprintln!(
+                "could not persist the refreshed OAuth token to {}: {error}",
+                p.display()
+            );
+        }
     }
     refreshed
         .get("access_token")
@@ -464,6 +469,20 @@ pub fn query_with<T: SearchAnalyticsTransport>(
 /// `out`, plus to `--out <path>` if given, and returns 1 if `result["error"]` is set (else 0),
 /// matching `return 1 if result.get('error') else 0`.
 pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io::Write) -> i32 {
+    match run_checked(args, out, err) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("gsc_query_v2: failed to write output: {error}");
+            1
+        }
+    }
+}
+
+fn run_checked(
+    args: &[String],
+    out: &mut dyn std::io::Write,
+    err: &mut dyn std::io::Write,
+) -> std::io::Result<i32> {
     let mut property: Option<String> = None;
     let mut start_date: Option<String> = None;
     let mut end_date: Option<String> = None;
@@ -520,8 +539,8 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
         .or(cfg.default_property)
         .or_else(|| std::env::var("GSC_PROPERTY").ok());
     let Some(prop) = prop else {
-        let _ = writeln!(err, "--property required unless configured");
-        return 2;
+        writeln!(err, "--property required unless configured")?;
+        return Ok(2);
     };
 
     let now = super::date_util::civil_now();
@@ -540,8 +559,8 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
         Err(e) => {
             let result = json!({"error": e.to_string()});
             let text = serde_json::to_string_pretty(&result).unwrap_or_default();
-            let _ = writeln!(out, "{text}");
-            return 1;
+            writeln!(out, "{text}")?;
+            return Ok(1);
         }
     };
 
@@ -566,13 +585,19 @@ pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io:
     );
 
     let text = serde_json::to_string_pretty(&result).unwrap_or_default();
+    let mut write_failed = false;
     if let Some(path) = &out_path {
-        let _ = std::fs::write(path, format!("{text}\n"));
+        if let Err(error) = std::fs::write(path, format!("{text}\n")) {
+            writeln!(err, "Error writing {path}: {error}")?;
+            write_failed = true;
+        }
     }
-    let _ = writeln!(out, "{text}");
-    if result.get("error").map(|e| !e.is_null()).unwrap_or(false) {
-        1
-    } else {
-        0
-    }
+    writeln!(out, "{text}")?;
+    Ok(
+        if write_failed || result.get("error").map(|e| !e.is_null()).unwrap_or(false) {
+            1
+        } else {
+            0
+        },
+    )
 }

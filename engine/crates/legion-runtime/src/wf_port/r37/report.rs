@@ -651,7 +651,6 @@ pub fn generate_report(
     renderer: Option<&mut dyn PdfRenderer>,
 ) -> ReportResult {
     let charts_dir = output_dir.join("charts");
-    let _ = std::fs::create_dir_all(&charts_dir);
 
     let mut result = ReportResult {
         report_type: report_type.as_str().to_string(),
@@ -660,6 +659,13 @@ pub fn generate_report(
         error: None,
         review: None,
     };
+    if let Err(e) = std::fs::create_dir_all(&charts_dir) {
+        result.error = Some(format!(
+            "could not create charts directory {}: {e}",
+            charts_dir.display()
+        ));
+        return result;
+    }
 
     let chart_paths = generate_charts(report_type, data, &charts_dir);
     let html_content = build_report_html(report_type, data, domain, &chart_paths, timestamp);

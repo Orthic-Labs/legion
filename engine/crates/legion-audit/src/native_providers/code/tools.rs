@@ -1894,7 +1894,14 @@ pub async fn run(
         }
     }
     for path in &plan.cleanup {
-        let _ = std::fs::remove_file(path);
+        match std::fs::remove_file(path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => evidence.gaps.push(format!(
+                "{provider_id}:cleanup-failed:{}:{error}",
+                path.display()
+            )),
+        }
     }
 
     for (tool, mut accumulator) in accumulators {

@@ -835,19 +835,35 @@ pub fn run_cli(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> i32 {
+    match run_cli_inner(argv, cwd, tools, out, err) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("design-gate: could not write output: {error}");
+            1
+        }
+    }
+}
+
+fn run_cli_inner(
+    argv: &[String],
+    cwd: &Path,
+    tools: &dyn ToolProbe,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> std::io::Result<i32> {
     if argv
         .iter()
         .any(|a| a.as_str() == "--help" || a.as_str() == "-h")
     {
-        let _ = writeln!(out, "{}", USAGE);
-        return 0;
+        writeln!(out, "{}", USAGE)?;
+        return Ok(0);
     }
     let args = parse_args(argv, cwd);
     let input = match load_input(&args, tools) {
         Ok(input) => input,
         Err(message) => {
-            let _ = writeln!(err, "design-gate: {}", message);
-            return 1;
+            writeln!(err, "design-gate: {}", message)?;
+            return Ok(1);
         }
     };
     let gate = evaluate(&input);
@@ -855,20 +871,16 @@ pub fn run_cli(
     let written = match write_report(&report, &args.surface) {
         Ok(path) => path,
         Err(message) => {
-            let _ = writeln!(err, "design-gate: cannot write report: {}", message);
-            return 1;
+            writeln!(err, "design-gate: cannot write report: {}", message)?;
+            return Ok(1);
         }
     };
     let body = serde_json::to_string_pretty(&report).unwrap_or_default();
-    let _ = writeln!(out, "{}", body);
+    writeln!(out, "{}", body)?;
     let shown = written
         .strip_prefix(cwd)
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_else(|_| written.to_string_lossy().into_owned());
-    let _ = writeln!(err, "gate report: {}", shown);
-    if gate.passed() {
-        0
-    } else {
-        1
-    }
+    writeln!(err, "gate report: {}", shown)?;
+    Ok(if gate.passed() { 0 } else { 1 })
 }

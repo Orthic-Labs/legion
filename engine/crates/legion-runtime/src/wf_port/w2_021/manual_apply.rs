@@ -2027,9 +2027,13 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
                     "rollbackFailures": rollback.rollback_failures,
                 }),
             );
-            let _ = deferred
+            if deferred
                 .sender
-                .send(DeferredOutcome::Reject(reason.to_string()));
+                .send(DeferredOutcome::Reject(reason.to_string()))
+                .is_err()
+            {
+                eprintln!("manual apply: the waiting request for {event_id} is gone; reject outcome not delivered");
+            }
         }
 
         drop(state);

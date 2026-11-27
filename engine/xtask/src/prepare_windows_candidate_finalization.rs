@@ -122,8 +122,13 @@ pub fn prepare_windows_candidate_finalization(
 
     let pid = std::process::id();
     let staging = PathBuf::from(format!("{}.candidate-extract-{pid}", output.display()));
-    let _ = fs::remove_dir_all(&staging);
-    let _ = fs::remove_dir_all(&output);
+    for stale in [&staging, &output] {
+        match fs::remove_dir_all(stale) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("cannot clear {}: {error}", stale.display())),
+        }
+    }
     fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
 
     let result: Result<(), String> = (|| {
@@ -161,8 +166,12 @@ pub fn prepare_windows_candidate_finalization(
         copy_dir_recursive(&release_root, &output).map_err(|e| e.to_string())?;
         Ok(())
     })();
-    let _ = fs::remove_dir_all(&staging);
+    let staging_cleanup = fs::remove_dir_all(&staging);
+    if let (Err(cleanup), Err(_)) = (&staging_cleanup, &result) {
+        eprintln!("cannot remove {}: {cleanup}", staging.display());
+    }
     result?;
+    staging_cleanup.map_err(|error| format!("cannot remove {}: {error}", staging.display()))?;
 
     let files: Result<Vec<Value>, String> = ["legion.exe", "legion-hook.exe"]
         .iter()

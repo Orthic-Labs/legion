@@ -1518,7 +1518,11 @@ pub fn inline_svelte_component_accept(
         .get("id")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    remove_svelte_component_session(id, cwd);
+    if let Err(e) = remove_svelte_component_session(id, cwd) {
+        base.error = Some(format!(
+            "Accepted, but failed to remove the Svelte component session: {e}"
+        ));
+    }
 
     base
 }
@@ -1635,15 +1639,23 @@ fn inline_svelte_component_insert_accept(
         .get("id")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    remove_svelte_component_session(id, cwd);
+    if let Err(e) = remove_svelte_component_session(id, cwd) {
+        base.error = Some(format!(
+            "Accepted, but failed to remove the Svelte component session: {e}"
+        ));
+    }
 
     base
 }
 
 /// Port of `removeSvelteComponentSession`.
-pub fn remove_svelte_component_session(id: &str, cwd: &Path) {
+pub fn remove_svelte_component_session(id: &str, cwd: &Path) -> io::Result<()> {
     let dir = component_session_dir(id, cwd);
-    let _ = std::fs::remove_dir_all(dir);
+    match std::fs::remove_dir_all(dir) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
 }
 
 /// Port of `removeAllSvelteComponentSessions`.
@@ -1662,7 +1674,14 @@ pub fn remove_all_svelte_component_sessions(cwd: &Path) {
         if name.starts_with("__") {
             continue;
         }
-        let _ = std::fs::remove_dir_all(&path);
+        match std::fs::remove_dir_all(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => eprintln!(
+                "Failed to remove Svelte component session {}: {error}",
+                path.display()
+            ),
+        }
     }
 }
 
@@ -1808,7 +1827,11 @@ pub fn apply_deferred_svelte_component_accepts(cwd: &Path) -> io::Result<ApplyDe
             format!("{}\n", serde_json::to_string_pretty(&doc).unwrap()),
         )?;
     } else {
-        let _ = std::fs::remove_file(&file);
+        match std::fs::remove_file(&file) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
     }
 
     Ok(ApplyDeferredResult { applied, failed })

@@ -69,7 +69,14 @@ pub fn read_live_server_info(project_root: &Path) -> Option<(ServerInfo, PathBuf
             Err(_) => continue,
         };
         if !is_live_server_pid_reachable(info.pid) {
-            let _ = fs::remove_file(&file_path);
+            match fs::remove_file(&file_path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => eprintln!(
+                    "Failed to remove stale live server record {}: {error}",
+                    file_path.display()
+                ),
+            }
             continue;
         }
         return Some((info, file_path));
@@ -90,13 +97,24 @@ pub fn write_live_server_info(project_root: &Path, info: &ServerInfo) -> io::Res
 }
 
 /// `removeLiveServerInfo(cwd, options)`: best-effort delete of both the
-/// current and legacy record paths.
+/// current and legacy record paths. Both are attempted; a record that is already gone is not
+/// an error, and the first other failure is returned.
 pub fn remove_live_server_info(project_root: &Path) -> io::Result<()> {
+    let mut first_error = None;
     for file_path in [
         get_live_server_path(project_root),
         get_legacy_live_server_path(project_root),
     ] {
-        let _ = fs::remove_file(file_path);
+        match fs::remove_file(file_path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => {
+                first_error.get_or_insert(error);
+            }
+        }
     }
-    Ok(())
+    match first_error {
+        Some(error) => Err(error),
+        None => Ok(()),
+    }
 }

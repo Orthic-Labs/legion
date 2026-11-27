@@ -1286,14 +1286,19 @@ fn write_host_ledger(path: &Path, ledger: &HostLedger) -> Result<(), AuditError>
     std::fs::create_dir_all(dir).map_err(|e| invalid(e.to_string()))?;
     let bytes = serde_json::to_vec(ledger).map_err(|e| invalid(e.to_string()))?;
     let tmp = path.with_extension("tmp");
-    let _ = std::fs::remove_file(&tmp);
+    match std::fs::remove_file(&tmp) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(invalid(error.to_string())),
+    }
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
         options.mode(0o600);
-        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+            .map_err(|e| invalid(e.to_string()))?;
     }
     let mut file = options.open(&tmp).map_err(|e| invalid(e.to_string()))?;
     file.write_all(&bytes).map_err(|e| invalid(e.to_string()))?;

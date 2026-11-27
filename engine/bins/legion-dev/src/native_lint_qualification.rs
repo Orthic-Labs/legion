@@ -213,13 +213,19 @@ fn run_probe(exe: &Path, args: &[&str], retain: &Path, label: &str) -> Result<Pr
     let mut err = child.stderr.take().ok_or("stderr pipe")?;
     let out_thread = std::thread::spawn(move || {
         let mut buf = Vec::new();
-        let _ = out.by_ref().take(64 * 1024 * 1024).read_to_end(&mut buf);
-        buf
+        out.by_ref()
+            .take(64 * 1024 * 1024)
+            .read_to_end(&mut buf)
+            .map(|_| buf)
+            .map_err(|e| e.to_string())
     });
     let err_thread = std::thread::spawn(move || {
         let mut buf = Vec::new();
-        let _ = err.by_ref().take(64 * 1024 * 1024).read_to_end(&mut buf);
-        buf
+        err.by_ref()
+            .take(64 * 1024 * 1024)
+            .read_to_end(&mut buf)
+            .map(|_| buf)
+            .map_err(|e| e.to_string())
     });
     let started = Instant::now();
     let status = loop {
@@ -227,14 +233,25 @@ fn run_probe(exe: &Path, args: &[&str], retain: &Path, label: &str) -> Result<Pr
             break status;
         }
         if started.elapsed() > PROBE_TIMEOUT {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(format!("{label}: probe timed out"));
+            let mut message = format!("{label}: probe timed out");
+            if let Err(e) = child.kill() {
+                message.push_str(&format!("; kill failed: {e}"));
+            }
+            if let Err(e) = child.wait() {
+                message.push_str(&format!("; reap failed: {e}"));
+            }
+            return Err(message);
         }
         std::thread::sleep(Duration::from_millis(25));
     };
-    let stdout = out_thread.join().map_err(|_| "stdout reader panicked")?;
-    let stderr = err_thread.join().map_err(|_| "stderr reader panicked")?;
+    let stdout = out_thread
+        .join()
+        .map_err(|_| "stdout reader panicked")?
+        .map_err(|e| format!("{label}: stdout read failed: {e}"))?;
+    let stderr = err_thread
+        .join()
+        .map_err(|_| "stderr reader panicked")?
+        .map_err(|e| format!("{label}: stderr read failed: {e}"))?;
     fs::write(retain.join(format!("{label}.stdout")), &stdout).map_err(|e| e.to_string())?;
     fs::write(retain.join(format!("{label}.stderr")), &stderr).map_err(|e| e.to_string())?;
     Ok(Probe {

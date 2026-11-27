@@ -3348,7 +3348,14 @@ fn persist_marketplace_refresh(record: &MarketplaceRefreshTransaction) -> Result
         .map_err(io_error)?;
     use std::io::Write;
     if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
-        let _ = std::fs::remove_file(&temporary);
+        match std::fs::remove_file(&temporary) {
+            Ok(()) => {}
+            Err(cleanup) if cleanup.kind() == std::io::ErrorKind::NotFound => {}
+            Err(cleanup) => eprintln!(
+                "could not remove the temporary marker {}: {cleanup}",
+                temporary.display()
+            ),
+        }
         return Err(io_error(error));
     }
     std::fs::rename(&temporary, marker).map_err(io_error)
@@ -3388,7 +3395,14 @@ fn snapshot_claude_cache(
     );
     let snapshot_root = marketplace_refresh_root(request).join(transaction_id);
     if let Err(error) = copy_plugin_tree(&source, &snapshot_root.join("plugin")) {
-        let _ = std::fs::remove_dir_all(&snapshot_root);
+        match std::fs::remove_dir_all(&snapshot_root) {
+            Ok(()) => {}
+            Err(cleanup) if cleanup.kind() == std::io::ErrorKind::NotFound => {}
+            Err(cleanup) => eprintln!(
+                "could not remove the rollback snapshot {}: {cleanup}",
+                snapshot_root.display()
+            ),
+        }
         return Err(error);
     }
     let catalog_bytes = serde_json::to_vec_pretty(&json!({
@@ -3405,7 +3419,14 @@ fn snapshot_claude_cache(
         .map_err(CommandError::incomplete)?
         != prior_plugin_sha256
     {
-        let _ = std::fs::remove_dir_all(&snapshot_root);
+        match std::fs::remove_dir_all(&snapshot_root) {
+            Ok(()) => {}
+            Err(cleanup) if cleanup.kind() == std::io::ErrorKind::NotFound => {}
+            Err(cleanup) => eprintln!(
+                "could not remove the rollback snapshot {}: {cleanup}",
+                snapshot_root.display()
+            ),
+        }
         return Err(CommandError::incomplete(
             "Claude plugin cache changed while its rollback snapshot was created",
         ));
@@ -3425,7 +3446,14 @@ fn snapshot_claude_cache(
         stage: "snapshot-ready".into(),
     };
     if let Err(error) = persist_marketplace_refresh(&transaction) {
-        let _ = std::fs::remove_dir_all(&snapshot_root);
+        match std::fs::remove_dir_all(&snapshot_root) {
+            Ok(()) => {}
+            Err(cleanup) if cleanup.kind() == std::io::ErrorKind::NotFound => {}
+            Err(cleanup) => eprintln!(
+                "could not remove the rollback snapshot {}: {cleanup}",
+                snapshot_root.display()
+            ),
+        }
         return Err(error);
     }
     Ok(transaction)

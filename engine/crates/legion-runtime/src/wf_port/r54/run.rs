@@ -209,7 +209,12 @@ impl ProfileDir for CacheDirProbe {
         Some(out)
     }
     fn remove(&mut self, name: &str) {
-        let _ = std::fs::remove_dir_all(self.cache_dir.join(name));
+        let path = self.cache_dir.join(name);
+        match std::fs::remove_dir_all(&path) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => eprintln!("[qa] could not remove {}: {e}", path.display()),
+        }
     }
 }
 
@@ -357,7 +362,9 @@ pub fn run(argv: &[String], repo_root: &str) -> i32 {
             report_gaps(&gaps);
             if let Some(mut child) = server {
                 if !args.keep_open {
-                    let _ = child.kill();
+                    if let Err(e) = child.kill() {
+                        eprintln!("[qa] could not stop the dev server: {e}");
+                    }
                 }
             }
             exit_code
@@ -402,7 +409,14 @@ fn run_shot_fast(
         .stderr(Stdio::null())
         .status()
         .map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_dir_all(&profile);
+    match std::fs::remove_dir_all(&profile) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => eprintln!(
+            "[qa] could not remove browser profile {}: {e}",
+            profile.display()
+        ),
+    }
     if !status.success() && !out.exists() {
         return Err(format!(
             "Headless screenshot failed with exit code {:?}.",
@@ -505,14 +519,21 @@ fn run_cdp_session(
         })();
         let console_errors = session.take_console_errors();
         let log_path = abs(repo_root, ".cache/qa-console.log");
-        if let Some(parent) = log_path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
         let mut contents = console_errors.join("\n");
         if !console_errors.is_empty() {
             contents.push('\n');
         }
-        let _ = std::fs::write(&log_path, contents);
+        let log_result = (|| -> Result<(), String> {
+            if let Some(parent) = log_path.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("could not create {}: {e}", parent.display()))?;
+            }
+            std::fs::write(&log_path, contents)
+                .map_err(|e| format!("could not write {}: {e}", log_path.display()))
+        })();
+        if let Err(e) = &log_result {
+            eprintln!("[qa] {e}");
+        }
         if !console_errors.is_empty() {
             println!(
                 "[qa] {} console error/warning(s) — see {}",
@@ -526,6 +547,7 @@ fn run_cdp_session(
             println!("[qa] no console errors or warnings");
         }
         actions_result?;
+        log_result?;
     }
     if let Some(save_path) = &args.save_session {
         let mut fs = FsSessionFile {

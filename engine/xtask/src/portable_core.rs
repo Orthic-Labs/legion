@@ -633,7 +633,16 @@ pub fn assemble_portable_core(params: AssembleParams) -> Result<Value, String> {
 
     let projections = normalize_client_projections(&params.client_projections)?;
 
-    let _ = fs::remove_dir_all(params.output_dir);
+    match fs::remove_dir_all(params.output_dir) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(format!(
+                "cannot clear {}: {error}",
+                params.output_dir.display()
+            ))
+        }
+    }
     fs::create_dir_all(params.output_dir.join("skills")).map_err(|e| e.to_string())?;
     fs::copy(
         params.plugin_manifest_path,

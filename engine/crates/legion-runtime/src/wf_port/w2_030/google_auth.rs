@@ -1073,17 +1073,24 @@ impl BrowserOpener for SystemBrowserOpener {
     fn open(&self, url: &str) {
         #[cfg(target_os = "macos")]
         {
-            let _ = std::process::Command::new("open").arg(url).status();
+            if let Err(error) = std::process::Command::new("open").arg(url).status() {
+                eprintln!("could not launch the browser opener: {error}");
+            }
         }
         #[cfg(target_os = "linux")]
         {
-            let _ = std::process::Command::new("xdg-open").arg(url).status();
+            if let Err(error) = std::process::Command::new("xdg-open").arg(url).status() {
+                eprintln!("could not launch the browser opener: {error}");
+            }
         }
         #[cfg(target_os = "windows")]
         {
-            let _ = std::process::Command::new("cmd")
+            if let Err(error) = std::process::Command::new("cmd")
                 .args(["/C", "start", url])
-                .status();
+                .status()
+            {
+                eprintln!("could not launch the browser opener: {error}");
+            }
         }
     }
 }
@@ -1103,8 +1110,8 @@ pub fn run_oauth_flow(
     let client = load_oauth_client_file(creds_path)?;
     let auth_url = build_auth_url(&client);
 
-    let _ = writeln!(out, "\nOpen this URL in your browser:\n\n{auth_url}\n");
-    let _ = writeln!(out, "Waiting up to 5 minutes for authentication...");
+    writeln!(out, "\nOpen this URL in your browser:\n\n{auth_url}\n").map_err(|e| e.to_string())?;
+    writeln!(out, "Waiting up to 5 minutes for authentication...").map_err(|e| e.to_string())?;
     browser.open(&auth_url);
 
     let code = wait_for_redirect_code(timeout)?;
@@ -1113,7 +1120,7 @@ pub fn run_oauth_flow(
 
 fn wait_for_redirect_code(timeout: std::time::Duration) -> Result<String, String> {
     let listener = std::net::TcpListener::bind(("127.0.0.1", 8085)).map_err(|e| e.to_string())?;
-    listener.set_nonblocking(true).ok();
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let deadline = std::time::Instant::now() + timeout;
     loop {
         match listener.accept() {
@@ -1127,10 +1134,14 @@ fn wait_for_redirect_code(timeout: std::time::Duration) -> Result<String, String
                     let body = "<h1>Authentication successful!</h1><p>Close this tab.</p>";
                     let response =
                         format!("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n{}", body.len(), body);
-                    let _ = stream.write_all(response.as_bytes());
+                    if let Err(error) = stream.write_all(response.as_bytes()) {
+                        eprintln!("could not send the success page to the browser: {error}");
+                    }
                     return Ok(code);
                 }
-                let _ = stream.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n");
+                if let Err(error) = stream.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n") {
+                    eprintln!("could not send the 400 response to the browser: {error}");
+                }
             }
             Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                 if std::time::Instant::now() >= deadline {
@@ -1176,45 +1187,47 @@ fn check_to_json(result: &CredentialCheck) -> Value {
     Value::Object(obj)
 }
 
-fn print_tier_text(info: &TierInfo, out: &mut dyn Write) {
-    let _ = writeln!(
+fn print_tier_text(info: &TierInfo, out: &mut dyn Write) -> std::io::Result<()> {
+    writeln!(
         out,
         "Credential Tier: {} -- {}",
         info.tier, info.description
-    );
+    )?;
     if !info.capabilities.is_empty() {
-        let _ = writeln!(out, "Available APIs: {}", info.capabilities.join(", "));
+        writeln!(out, "Available APIs: {}", info.capabilities.join(", "))?;
     }
     if let Some(missing) = &info.missing {
-        let _ = writeln!(out, "Next tier: {missing}");
+        writeln!(out, "Next tier: {missing}")?;
     }
+    Ok(())
 }
 
 fn print_check_text(
     tier_info: &TierInfo,
     results: &[(String, CredentialCheck)],
     out: &mut dyn Write,
-) {
-    let _ = writeln!(
+) -> std::io::Result<()> {
+    writeln!(
         out,
         "Credential Tier: {} -- {}",
         tier_info.tier, tier_info.description
-    );
-    let _ = writeln!(out);
+    )?;
+    writeln!(out)?;
     for (_svc, result) in results {
         let status = if result.available { "OK" } else { "MISSING" };
-        let _ = writeln!(out, "  [{status}] {}", result.service);
+        writeln!(out, "  [{status}] {}", result.service)?;
         if let Some(err) = &result.error {
-            let _ = writeln!(out, "         {err}");
+            writeln!(out, "         {err}")?;
         }
         if let Some(email) = &result.client_email {
-            let _ = writeln!(out, "         Service account: {email}");
+            writeln!(out, "         Service account: {email}")?;
         }
     }
-    let _ = writeln!(out);
+    writeln!(out)?;
     if let Some(missing) = &tier_info.missing {
-        let _ = writeln!(out, "Tip: {missing}");
+        writeln!(out, "Tip: {missing}")?;
     }
+    Ok(())
 }
 
 /// Faithful port of `print_setup_instructions()`.
@@ -1287,6 +1300,22 @@ pub fn run_with_io(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> i32 {
+    match run_with_io_checked(args, http, browser, out, err) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("google_auth: failed to write output: {error}");
+            1
+        }
+    }
+}
+
+fn run_with_io_checked(
+    args: &[String],
+    http: &dyn TokenHttpClient,
+    browser: &dyn BrowserOpener,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> std::io::Result<i32> {
     let mut check: Option<String> = None;
     let mut setup = false;
     let mut tier = false;
@@ -1327,65 +1356,73 @@ pub fn run_with_io(
 
     if auth {
         let Some(creds_path) = creds else {
-            let _ = writeln!(err, "Error: --creds is required with --auth");
-            return 1;
+            writeln!(err, "Error: --creds is required with --auth")?;
+            return Ok(1);
         };
-        return match run_oauth_flow(
-            Path::new(&creds_path),
-            http,
-            browser,
-            std::time::Duration::from_secs(300),
-            out,
-        ) {
-            Ok(token) => {
-                if let Some(p) = token_path() {
-                    let _ = save_oauth_token_file(&p, &token);
-                    let _ = writeln!(out, "OAuth token saved successfully!");
-                    let _ = writeln!(out, "\nToken saved to: {}", p.display());
+        return Ok(
+            match run_oauth_flow(
+                Path::new(&creds_path),
+                http,
+                browser,
+                std::time::Duration::from_secs(300),
+                out,
+            ) {
+                Ok(token) => {
+                    if let Some(p) = token_path() {
+                        if let Err(error) = save_oauth_token_file(&p, &token) {
+                            writeln!(err, "Error saving OAuth token to {}: {error}", p.display())?;
+                            return Ok(1);
+                        }
+                        writeln!(out, "OAuth token saved successfully!")?;
+                        writeln!(out, "\nToken saved to: {}", p.display())?;
+                    }
+                    0
                 }
-                0
-            }
-            Err(e) => {
-                let _ = writeln!(err, "{e}");
-                1
-            }
-        };
+                Err(e) => {
+                    writeln!(err, "{e}")?;
+                    1
+                }
+            },
+        );
     }
 
     if exchange {
         let (Some(creds_path), Some(code)) = (creds, code) else {
-            let _ = writeln!(
+            writeln!(
                 err,
                 "Error: --creds and --code are required with --exchange"
-            );
-            return 1;
+            )?;
+            return Ok(1);
         };
         let client = match load_oauth_client_file(Path::new(&creds_path)) {
             Ok(c) => c,
             Err(e) => {
-                let _ = writeln!(err, "{e}");
-                return 1;
+                writeln!(err, "{e}")?;
+                return Ok(1);
             }
         };
-        return match exchange_code(http, &client, &code) {
+        return Ok(match exchange_code(http, &client, &code) {
             Ok(token) => {
                 if let Some(p) = token_path() {
-                    let _ = save_oauth_token_file(&p, &token);
-                    let _ = writeln!(out, "OAuth token saved successfully!");
-                    let _ = writeln!(out, "\nToken saved to: {}", p.display());
+                    if let Err(error) = save_oauth_token_file(&p, &token) {
+                        writeln!(err, "Error saving OAuth token to {}: {error}", p.display())?;
+                        return Ok(1);
+                    }
+                    writeln!(out, "OAuth token saved successfully!")?;
+                    writeln!(out, "\nToken saved to: {}", p.display())?;
                 }
                 0
             }
             Err(e) => {
-                let _ = writeln!(err, "Error exchanging authorization code: {e}");
+                writeln!(err, "Error exchanging authorization code: {e}")?;
                 1
             }
-        };
+        });
     }
 
     if setup {
-        let _ = writeln!(out, "{SETUP_INSTRUCTIONS}");
-        return 0;
+        writeln!(out, "{SETUP_INSTRUCTIONS}")?;
+        return Ok(0);
     }
 
     if tier {
@@ -1398,15 +1435,15 @@ pub fn run_with_io(
         );
         let info = detect_tier(&cfg, &state);
         if json {
-            let _ = writeln!(
+            writeln!(
                 out,
                 "{}",
                 serde_json::to_string_pretty(&tier_to_json(&info)).unwrap_or_default()
-            );
+            )?;
         } else {
-            print_tier_text(&info, out);
+            print_tier_text(&info, out)?;
         }
-        return 0;
+        return Ok(0);
     }
 
     if let Some(svc) = check {
@@ -1438,15 +1475,15 @@ pub fn run_with_io(
                 .collect();
             let out_json =
                 serde_json::json!({"tier": tier_to_json(&tier_info), "services": services_obj});
-            let _ = writeln!(
+            writeln!(
                 out,
                 "{}",
                 serde_json::to_string_pretty(&out_json).unwrap_or_default()
-            );
+            )?;
         } else {
-            print_check_text(&tier_info, &results, out);
+            print_check_text(&tier_info, &results, out)?;
         }
-        return 0;
+        return Ok(0);
     }
 
     // Default: show tier (no --check/--setup/--tier/--auth/--exchange given).
@@ -1459,20 +1496,20 @@ pub fn run_with_io(
     );
     let info = detect_tier(&cfg, &state);
     if json {
-        let _ = writeln!(
+        writeln!(
             out,
             "{}",
             serde_json::to_string_pretty(&tier_to_json(&info)).unwrap_or_default()
-        );
+        )?;
     } else {
-        let _ = writeln!(
+        writeln!(
             out,
             "Credential Tier: {} -- {}",
             info.tier, info.description
-        );
+        )?;
         if info.missing.is_some() {
-            let _ = writeln!(out, "Run --setup for configuration instructions.");
+            writeln!(out, "Run --setup for configuration instructions.")?;
         }
     }
-    0
+    Ok(0)
 }

@@ -347,11 +347,26 @@ pub fn run(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
+    match run_checked(args, fetcher, stdout, stderr) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("fetch_page: failed to write output: {error}");
+            1
+        }
+    }
+}
+
+fn run_checked(
+    args: &[String],
+    fetcher: &dyn PageFetcher,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> std::io::Result<i32> {
     let parsed = match parse_args(args) {
         Ok(p) => p,
         Err(e) => {
-            let _ = writeln!(stderr, "{e}");
-            return 2;
+            writeln!(stderr, "{e}")?;
+            return Ok(2);
         }
     };
 
@@ -370,19 +385,19 @@ pub fn run(
     );
 
     if let Some(err) = &result.error {
-        let _ = writeln!(stderr, "Error: {err}");
-        return 1;
+        writeln!(stderr, "Error: {err}")?;
+        return Ok(1);
     }
 
     let content = result.content.clone().unwrap_or_default();
     if let Some(path) = &parsed.output {
         if let Err(e) = std::fs::write(path, &content) {
-            let _ = writeln!(stderr, "Error: {e}");
-            return 1;
+            writeln!(stderr, "Error: {e}")?;
+            return Ok(1);
         }
-        let _ = writeln!(stdout, "Saved to {path}");
+        writeln!(stdout, "Saved to {path}")?;
     } else {
-        let _ = writeln!(stdout, "{content}");
+        writeln!(stdout, "{content}")?;
     }
 
     let meta = format_metadata(
@@ -391,7 +406,7 @@ pub fn run(
         &result.redirect_details,
         &result.redirect_chain,
     );
-    let _ = writeln!(stderr, "{meta}");
+    writeln!(stderr, "{meta}")?;
 
-    0
+    Ok(0)
 }

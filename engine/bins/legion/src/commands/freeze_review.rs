@@ -233,7 +233,9 @@ fn reader<R: Read + Send + 'static>(mut source: R) -> mpsc::Receiver<Result<Vec<
                 Ok(result)
             }
         })();
-        let _ = tx.send(result);
+        if tx.send(result).is_err() {
+            eprintln!("native stream reader: receiver gone before the result was delivered");
+        }
     });
     rx
 }
@@ -360,13 +362,17 @@ pub fn invoke_for(
             .write_all(frame.as_bytes())
             .and_then(|_| stdin.flush());
         drop(stdin);
-        let _ = sent_tx.send(result.is_ok());
+        if sent_tx.send(result.is_ok()).is_err() {
+            eprintln!("native stdin writer: receiver gone before the write result was delivered");
+        }
     });
     let status = child
         .wait_timeout(Duration::from_secs(config.timeout_seconds))
         .map_err(unavailable)?;
     if status.is_none() {
-        let _ = child.terminate_tree_bounded(Duration::from_secs(3));
+        if let Err(error) = child.terminate_tree_bounded(Duration::from_secs(3)) {
+            eprintln!("could not terminate the native reviewer tree: {error}");
+        }
         return Err(unavailable("native reviewer timed out"));
     }
     let stdout = receive(stdout_rx)?;
