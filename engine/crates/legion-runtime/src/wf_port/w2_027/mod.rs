@@ -109,13 +109,13 @@ impl Finding {
 /// `\[(Business Name|City|State|Phone|Address|Your|INSERT|REPLACE)\]` in
 /// the shell script's grep -E form.
 fn placeholder_regex() -> Regex {
-    Regex::new(r"(?i)\[(Business Name|City|State|Phone|Address|Your|INSERT|REPLACE)").unwrap()
+    legion_pattern::regex(r"(?i)\[(Business Name|City|State|Phone|Address|Your|INSERT|REPLACE)")
 }
 
 /// Deprecated schema `@type` values the shell hook's grep checks for
 /// directly in raw JSON-LD text: `"@type"\s*:\s*"(HowTo|SpecialAnnouncement)"`.
 fn deprecated_type_regex() -> Regex {
-    Regex::new(r#""@type"\s*:\s*"(HowTo|SpecialAnnouncement)""#).unwrap()
+    legion_pattern::regex(r#""@type"\s*:\s*"(HowTo|SpecialAnnouncement)""#)
 }
 
 /// Runs the six pure per-file checks `pre-commit-seo-check.sh` performs on
@@ -285,7 +285,7 @@ const SCHEMA_PLACEHOLDERS: &[&str] = &[
 /// regex: `r'<script\s+type=["\']application/ld\+json["\']\s*>(.*?)</script>'`
 /// with `re.DOTALL | re.IGNORECASE`.
 fn jsonld_block_regex() -> Regex {
-    Regex::new(r#"(?is)<script\s+type=["']application/ld\+json["']\s*>(.*?)</script>"#).unwrap()
+    legion_pattern::regex(r#"(?is)<script\s+type=["']application/ld\+json["']\s*>(.*?)</script>"#)
 }
 
 /// Port of `validate_jsonld(content)`: extracts every JSON-LD `<script>`

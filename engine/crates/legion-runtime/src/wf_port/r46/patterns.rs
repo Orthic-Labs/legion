@@ -75,7 +75,7 @@ pub const SECRET_PATTERNS: &[(&str, &str, bool)] = &[
 
 fn placeholder_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\{\{[^{}\n]+\}\}").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\{\{[^{}\n]+\}\}"))
 }
 
 /// Port of `PLACEHOLDER_RE.search(text)`.

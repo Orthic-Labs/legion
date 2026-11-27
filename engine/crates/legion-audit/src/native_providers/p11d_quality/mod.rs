@@ -145,7 +145,9 @@ pub mod data_suite {
     fn collect_not_null_migration(text: &str, file: &str, candidates: &mut Vec<Value>) {
         static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
         let re = RE.get_or_init(|| {
-            Regex::new(r#"(?i)\bADD\s+(?:COLUMN\s+)?[A-Za-z0-9_"`]+[^;\n]*\bNOT\s+NULL\b"#).unwrap()
+            legion_pattern::regex(
+                r#"(?i)\bADD\s+(?:COLUMN\s+)?[A-Za-z0-9_"`]+[^;\n]*\bNOT\s+NULL\b"#,
+            )
         });
         for m in re.find_iter(text) {
             let rest_end = text[m.end()..]
@@ -170,9 +172,9 @@ pub mod data_suite {
     fn collect_sqlite_no_busy_timeout(text: &str, file: &str, candidates: &mut Vec<Value>) {
         static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
         let re = RE.get_or_init(|| {
-            Regex::new(r"(?is)sqlite(?:3)?[\s\S]{0,200}(?:connect|open)\s*\(").unwrap()
+            legion_pattern::regex(r"(?is)sqlite(?:3)?[\s\S]{0,200}(?:connect|open)\s*\(")
         });
-        let busy_timeout = Regex::new(r"(?i)busy_timeout|timeout").unwrap();
+        let busy_timeout = legion_pattern::regex(r"(?i)busy_timeout|timeout");
         for m in re.find_iter(text) {
             let end = char_floor(text, m.end() + 300);
             let window = &text[m.end()..end];
@@ -414,7 +416,7 @@ pub mod data_suite {
 
     fn function_scopes(text: &str, blocks: &[(usize, usize)]) -> Vec<FunctionScope> {
         let declarations =
-            Regex::new(r"\bfunction\s*(?:\*\s*)?(?:[A-Za-z_$][\w$]*\s*)?\(").unwrap();
+            legion_pattern::regex(r"\bfunction\s*(?:\*\s*)?(?:[A-Za-z_$][\w$]*\s*)?\(");
         let mut signatures = Vec::new();
         let mut scopes = declarations
             .find_iter(text)
@@ -432,7 +434,7 @@ pub mod data_suite {
             })
             .collect::<Vec<_>>();
         let parentheses = lexical_pairs(text, '(', ')');
-        let bare_parameter = Regex::new(r"([A-Za-z_$][\w$]*)$").unwrap();
+        let bare_parameter = legion_pattern::regex(r"([A-Za-z_$][\w$]*)$");
         for (arrow, _) in text.match_indices("=>") {
             if !code_line(text, arrow)
                 || signatures
@@ -484,7 +486,7 @@ pub mod data_suite {
         parentheses: &[(usize, usize)],
         blocks: &[(usize, usize)],
     ) -> Option<(usize, usize)> {
-        let for_header = Regex::new(r"\bfor(?:\s+await)?\s*$").unwrap();
+        let for_header = legion_pattern::regex(r"\bfor(?:\s+await)?\s*$");
         let (open, close) = parentheses.iter().find(|(open, close)| {
             *open < declaration
                 && declaration < *close
@@ -512,7 +514,7 @@ pub mod data_suite {
         functions: &[FunctionScope],
         blocks: &[(usize, usize)],
     ) -> Vec<(usize, usize)> {
-        let parameter_name = Regex::new(r"^\s*([A-Za-z_$][\w$]*)\s*(?:\?|:|$)").unwrap();
+        let parameter_name = legion_pattern::regex(r"^\s*([A-Za-z_$][\w$]*)\s*(?:\?|:|$)");
         let mut shadows = functions
             .iter()
             .filter(|nested| {
@@ -565,11 +567,13 @@ pub mod data_suite {
     }
 
     fn redis_receivers(text: &str) -> Vec<RedisReceiver> {
-        let imported = Regex::new(r#"(?i)(?:from\s*['"](?:redis|ioredis)['"]|require\s*\(\s*['"](?:redis|ioredis)['"]|import\s+redis\b|from\s+redis\b)"#).unwrap().is_match(text);
+        let imported = legion_pattern::regex(r#"(?i)(?:from\s*['"](?:redis|ioredis)['"]|require\s*\(\s*['"](?:redis|ioredis)['"]|import\s+redis\b|from\s+redis\b)"#).is_match(text);
         if !imported {
             return Vec::new();
         }
-        let bindings = Regex::new(r"(?m)\b([A-Za-z_$][\w$]*)\s*=\s*(?:new\s+)?(?:Redis|redis\.Redis|redis\.StrictRedis|createClient|redis\.createClient)\s*\(").unwrap();
+        let bindings = legion_pattern::regex(
+            r"(?m)\b([A-Za-z_$][\w$]*)\s*=\s*(?:new\s+)?(?:Redis|redis\.Redis|redis\.StrictRedis|createClient|redis\.createClient)\s*\(",
+        );
         let mut receivers = bindings
             .captures_iter(text)
             .filter(|capture| code_line(text, capture.get(0).unwrap().start()))
@@ -584,11 +588,10 @@ pub mod data_suite {
         // Injected clients have no constructor in this file. Bind known exported Redis types
         // to their actual import alias, then confine each parameter to its function body.
         let imports =
-            Regex::new(r#"\bimport\s+(?:type\s+)?\{([^}]+)\}\s+from\s*['"]redis['"]"#).unwrap();
-        let exported_type = Regex::new(
+            legion_pattern::regex(r#"\bimport\s+(?:type\s+)?\{([^}]+)\}\s+from\s*['"]redis['"]"#);
+        let exported_type = legion_pattern::regex(
             r"^(?:type\s+)?(RedisClientType|RedisClusterType)(?:\s+as\s+([A-Za-z_$][\w$]*))?$",
-        )
-        .unwrap();
+        );
         let types = imports
             .captures_iter(text)
             .filter(|capture| code_line(text, capture.get(0).unwrap().start()))
@@ -645,20 +648,19 @@ pub mod data_suite {
             return false;
         }
         // Literal positive expirations only. Variables retain unknown status.
-        let expiry_keys = Regex::new(r#"(?i)['"]?(?:EX|PX|EXAT|PXAT)['"]?\s*[:,=]"#).unwrap();
+        let expiry_keys = legion_pattern::regex(r#"(?i)['"]?(?:EX|PX|EXAT|PXAT)['"]?\s*[:,=]"#);
         if expiry_keys.find_iter(&options).count() != 1 {
             return false;
         }
-        Regex::new(
+        legion_pattern::regex(
             r#"(?i)(?:['"]?(?:EX|PX|EXAT|PXAT)['"]?\s*[:,=]\s*)([1-9][0-9]*)(?:\s*[,}\)]|\s*$)"#,
         )
-        .unwrap()
         .is_match(&options)
     }
 
     fn collect_redis_unbounded_value(text: &str, file: &str, candidates: &mut Vec<Value>) {
         let ephemeral =
-            Regex::new(r"(?i)session|cache|token|temp|ephemeral|lock|nonce|otp").unwrap();
+            legion_pattern::regex(r"(?i)session|cache|token|temp|ephemeral|lock|nonce|otp");
         let mut observed_calls = std::collections::BTreeSet::new();
         for receiver in redis_receivers(text) {
             let calls = Regex::new(&format!(
@@ -726,14 +728,18 @@ pub mod data_suite {
 
     fn collect_transaction_missing(text: &str, file: &str, candidates: &mut Vec<Value>) {
         // A receiver name alone (db, model, store) is not database evidence.
-        let library = Regex::new(r#"(?i)(?:from\s*['"](?:@prisma/client|knex|sequelize|better-sqlite3|typeorm|mongoose)['"]|require\s*\(\s*['"](?:knex|sequelize|better-sqlite3|mongoose)['"])"#).unwrap();
+        let library = legion_pattern::regex(
+            r#"(?i)(?:from\s*['"](?:@prisma/client|knex|sequelize|better-sqlite3|typeorm|mongoose)['"]|require\s*\(\s*['"](?:knex|sequelize|better-sqlite3|mongoose)['"])"#,
+        );
         if !library.is_match(text) {
             return;
         }
-        let bindings = Regex::new(r"\b([A-Za-z_$][\w$]*)\s*=\s*(?:new\s+)?(?:PrismaClient|Sequelize|Database|knex|createConnection|createDataSource)\s*\(").unwrap();
-        let atomic =
-            Regex::new(r"(?i)\b(?:atomic|atomically|transfer|debit|credit|all.or.nothing)\b")
-                .unwrap();
+        let bindings = legion_pattern::regex(
+            r"\b([A-Za-z_$][\w$]*)\s*=\s*(?:new\s+)?(?:PrismaClient|Sequelize|Database|knex|createConnection|createDataSource)\s*\(",
+        );
+        let atomic = legion_pattern::regex(
+            r"(?i)\b(?:atomic|atomically|transfer|debit|credit|all.or.nothing)\b",
+        );
         for binding in bindings.captures_iter(text) {
             if !code_line(text, binding.get(0).unwrap().start()) {
                 continue;
@@ -861,7 +867,7 @@ pub mod infrastructure_suite {
     }
 
     fn is_dockerfile(file: &str, _text: &str) -> bool {
-        Regex::new(r"(?i)^Dockerfile").unwrap().is_match(
+        legion_pattern::regex(r"(?i)^Dockerfile").is_match(
             std::path::Path::new(file)
                 .file_name()
                 .and_then(|n| n.to_str())
@@ -869,10 +875,10 @@ pub mod infrastructure_suite {
         )
     }
     fn is_dockerfile_no_user(file: &str, text: &str) -> bool {
-        is_dockerfile(file, text) && !Regex::new(r"(?im)^\s*USER\s+").unwrap().is_match(text)
+        is_dockerfile(file, text) && !legion_pattern::regex(r"(?im)^\s*USER\s+").is_match(text)
     }
     fn is_yaml(file: &str, _text: &str) -> bool {
-        Regex::new(r"(?i)\.ya?ml$").unwrap().is_match(file)
+        legion_pattern::regex(r"(?i)\.ya?ml$").is_match(file)
     }
     fn is_workflow(file: &str, _text: &str) -> bool {
         file.starts_with(".github/workflows/")
@@ -884,19 +890,14 @@ pub mod infrastructure_suite {
         file.ends_with(".tf")
     }
     fn is_release_script(file: &str, _text: &str) -> bool {
-        Regex::new(r"(?i)\.(?:sh|ps1|mjs|cjs|js|py|rb|yml|yaml|toml|json)$")
-            .unwrap()
+        legion_pattern::regex(r"(?i)\.(?:sh|ps1|mjs|cjs|js|py|rb|yml|yaml|toml|json)$")
             .is_match(file)
     }
     fn is_release_script_narrow(file: &str, _text: &str) -> bool {
-        Regex::new(r"(?i)\.(?:sh|ps1|mjs|cjs|js|py|rb)$")
-            .unwrap()
-            .is_match(file)
+        legion_pattern::regex(r"(?i)\.(?:sh|ps1|mjs|cjs|js|py|rb)$").is_match(file)
     }
     fn is_tauri_conf(file: &str, _text: &str) -> bool {
-        Regex::new(r"(?:tauri\.conf\.(?:json|json5)|Tauri\.toml)$")
-            .unwrap()
-            .is_match(file)
+        legion_pattern::regex(r"(?:tauri\.conf\.(?:json|json5)|Tauri\.toml)$").is_match(file)
     }
 
     const RULES: &[Rule] = &[
@@ -1023,12 +1024,13 @@ pub mod infrastructure_suite {
         }
         static PREFIX: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
         let prefix_re = PREFIX.get_or_init(|| {
-            Regex::new(r"(?is)(?:curl|wget|Invoke-WebRequest|fetch\s*\()[\s\S]{0,300}https?://")
-                .unwrap()
+            legion_pattern::regex(
+                r"(?is)(?:curl|wget|Invoke-WebRequest|fetch\s*\()[\s\S]{0,300}https?://",
+            )
         });
         static INTEGRITY: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-        let integrity_re =
-            INTEGRITY.get_or_init(|| Regex::new(r"(?i)sha256|checksum|digest|integrity").unwrap());
+        let integrity_re = INTEGRITY
+            .get_or_init(|| legion_pattern::regex(r"(?i)sha256|checksum|digest|integrity"));
         for m in prefix_re.find_iter(text) {
             let end = char_floor(text, m.end() + 500);
             if !integrity_re.is_match(&text[m.end()..end]) {

@@ -24,7 +24,7 @@ use std::sync::OnceLock;
 
 fn executor_token_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$"))
 }
 
 const EXECUTOR_SEMANTIC_REQUIREMENTS: [&str; 3] = ["forbidden", "conditional", "required"];
@@ -299,7 +299,7 @@ pub fn authority_packet_errors(packet: &Value, artifact: &Path) -> (Vec<String>,
                 .unwrap_or("");
             let sage_route_re = {
                 static RE: OnceLock<Regex> = OnceLock::new();
-                RE.get_or_init(|| Regex::new(r"sage-adjudication(?:\.[a-z0-9]+)?$").unwrap())
+                RE.get_or_init(|| legion_pattern::regex(r"sage-adjudication(?:\.[a-z0-9]+)?$"))
             };
             if !route.is_some_and(|r| r.is_object()) || !sage_route_re.is_match(route_path) {
                 errors.push(
@@ -348,7 +348,7 @@ pub fn authority_packet_errors(packet: &Value, artifact: &Path) -> (Vec<String>,
                 .unwrap_or("");
             let ec_id_re = {
                 static RE: OnceLock<Regex> = OnceLock::new();
-                RE.get_or_init(|| Regex::new(r"^EC-\d+$").unwrap())
+                RE.get_or_init(|| legion_pattern::regex(r"^EC-\d+$"))
             };
             let sealed = contract.and_then(|c| c.get("sealed")) == Some(&Value::Bool(true));
             let executable = contract.and_then(|c| c.get("executable")) == Some(&Value::Bool(true));

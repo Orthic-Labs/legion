@@ -6,6 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+legion-pattern = { path = "../legion-pattern" }
 async-trait.workspace = true
 legion-catalog = { path = "../legion-catalog" }
 rightkit-evidence-contracts = "=0.1.1"

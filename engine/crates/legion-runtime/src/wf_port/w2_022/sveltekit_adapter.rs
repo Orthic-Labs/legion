@@ -128,15 +128,15 @@ pub fn patch_svelte_layout(content: &str) -> String {
             "{}\n<ImpeccableLiveRoot />\n{}\n",
             SVELTE_LAYOUT_MARKER_OPEN, SVELTE_LAYOUT_MARKER_CLOSE
         );
-        let render_re = regex::Regex::new(r"\{@render\s+children(?:\?\.)?\(\)\s*\}").unwrap();
-        let slot_re = regex::Regex::new(r"<slot\s*/?>").unwrap();
+        let render_re = legion_pattern::regex(r"\{@render\s+children(?:\?\.)?\(\)\s*\}");
+        let slot_re = legion_pattern::regex(r"<slot\s*/?>");
         let insert_pos = render_re.find(&out).or_else(|| slot_re.find(&out));
         match insert_pos {
             Some(m) => {
                 out = format!("{}{}{}", &out[..m.start()], block, &out[m.start()..]);
             }
             None => {
-                let trailing_ws_re = regex::Regex::new(r"\s*$").unwrap();
+                let trailing_ws_re = legion_pattern::regex(r"\s*$");
                 out = trailing_ws_re
                     .replace(&out, format!("\n\n{}", block).as_str())
                     .into_owned();
@@ -163,10 +163,10 @@ pub fn unpatch_svelte_layout(content: &str) -> String {
     let import_re = regex::Regex::new(&import_pat).unwrap();
     out = import_re.replace_all(&out, "").into_owned();
 
-    let empty_script_re = regex::Regex::new(r"<script>\s*</script>\s*\n?").unwrap();
+    let empty_script_re = legion_pattern::regex(r"<script>\s*</script>\s*\n?");
     out = empty_script_re.replace_all(&out, "").into_owned();
 
-    let blank_lines_re = regex::Regex::new(r"\n{3,}").unwrap();
+    let blank_lines_re = legion_pattern::regex(r"\n{3,}");
     blank_lines_re.replace_all(&out, "\n\n").into_owned()
 }
 

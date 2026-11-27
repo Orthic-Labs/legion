@@ -19,7 +19,7 @@ use crate::assemble_native_release::{self, AssembleArgs};
 use crate::prepare_unsigned_candidate::{self, CheckArgs};
 use crate::rightkit_release_bridge;
 
-static WINDOWS_DRIVE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z]:").unwrap());
+static WINDOWS_DRIVE_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"^[A-Za-z]:"));
 
 const EXECUTABLES: [&str; 2] = ["legion", "legion-hook"];
 
@@ -446,16 +446,12 @@ pub fn package_macos_candidate_with(
         &repository_root.join(".right-release/notary"),
         "notarization archive",
     )?;
-    if !Regex::new(r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$")
-        .unwrap()
+    if !legion_pattern::regex(r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$")
         .is_match(&args.version)
     {
         return Err("stable version is required".to_string());
     }
-    if !Regex::new(r"(?i)^[a-f0-9]{40,64}$")
-        .unwrap()
-        .is_match(&args.source_revision)
-    {
+    if !legion_pattern::regex(r"(?i)^[a-f0-9]{40,64}$").is_match(&args.source_revision) {
         return Err("source revision is required".to_string());
     }
     executable_records(&input)?;

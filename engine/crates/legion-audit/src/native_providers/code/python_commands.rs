@@ -515,13 +515,13 @@ pub(super) fn parse_wheel(bytes: &[u8], command: &Planned) -> Result<Vec<Diag>, 
 /// truncated or malformed summaries remain a typed gap, never empty clean.
 pub(super) fn parse_mypy(bytes: &[u8], exit: Option<i32>) -> Result<Vec<Diag>, String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "mypy-output-encoding")?;
-    let clean = Regex::new(r"^Success: no issues found in ([1-9][0-9]*) source files?$")
-        .expect("owned regex");
-    let found=Regex::new(r"^Found ([1-9][0-9]*) errors? in [1-9][0-9]* files? \(checked [1-9][0-9]* source files?\)$").expect("owned regex");
-    let diag = Regex::new(
+    let clean = legion_pattern::regex(r"^Success: no issues found in ([1-9][0-9]*) source files?$");
+    let found = legion_pattern::regex(
+        r"^Found ([1-9][0-9]*) errors? in [1-9][0-9]* files? \(checked [1-9][0-9]* source files?\)$",
+    );
+    let diag = legion_pattern::regex(
         r"^(.+?):([1-9][0-9]*)(?::[1-9][0-9]*)?: (error|warning|note): (.+?)(?:  \[([^\]]+)\])?$",
-    )
-    .expect("owned regex");
+    );
     let mut summary = None;
     let mut errors = 0u64;
     let mut out = Vec::new();

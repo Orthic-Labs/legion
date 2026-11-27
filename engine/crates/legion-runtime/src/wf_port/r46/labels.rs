@@ -65,19 +65,16 @@ pub fn fenced_value_after(block: &str, label: &str) -> Option<String> {
 pub fn action_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)\b(run|read|search|inspect|verify|retry|use|capture|preserve|stop|continue|compare|fetch|re-fetch|rebuild|isolate|measure|reduce|resume|record|check)\b",
-        )
-        .unwrap()
+        legion_pattern::regex(r"(?i)\b(run|read|search|inspect|verify|retry|use|capture|preserve|stop|continue|compare|fetch|re-fetch|rebuild|isolate|measure|reduce|resume|record|check)\b")
     })
 }
 
 pub fn path_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?:[A-Za-z]:[\\/]|/)[^\s`|]+").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?:[A-Za-z]:[\\/]|/)[^\s`|]+"))
 }
 
 pub fn bound_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\b\d+\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\b\d+\b"))
 }

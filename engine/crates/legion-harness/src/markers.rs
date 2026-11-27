@@ -7,8 +7,7 @@ const MARKER_END: &str = "<!-- legion:bind:end -->";
 fn marker_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"<!-- legion:bind:start v1 -->[\s\S]*?<!-- legion:bind:end -->")
-            .expect("valid marker regex")
+        legion_pattern::regex(r"<!-- legion:bind:start v1 -->[\s\S]*?<!-- legion:bind:end -->")
     })
 }
 
@@ -37,8 +36,7 @@ pub fn strip_marker_block(existing: &str) -> String {
         return existing.to_string();
     }
     let stripped = marker_re().replace_all(existing, "").to_string();
-    let collapsed = Regex::new(r"\n{3,}")
-        .expect("valid regex")
+    let collapsed = legion_pattern::regex(r"\n{3,}")
         .replace_all(&stripped, "\n\n")
         .to_string();
     collapsed

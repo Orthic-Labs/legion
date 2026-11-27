@@ -25,7 +25,7 @@ pub const FAILURE_CLASSES: &[&str] = &[
 
 fn separator_row_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^:?-{3,}:?$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^:?-{3,}:?$"))
 }
 
 /// Port of `table_rows()`: the Markdown pipe-table rows found strictly
@@ -158,7 +158,7 @@ pub fn table_errors(text: &str, allow_template: bool) -> Vec<String> {
                 ));
             }
         }
-        let allow_forbid_re = Regex::new(r"(?i)^(?:ALLOW|FORBID):\s*\S").unwrap();
+        let allow_forbid_re = legion_pattern::regex(r"(?i)^(?:ALLOW|FORBID):\s*\S");
         for row in model_relevance.iter().skip(1) {
             if row.len() != 6 {
                 continue;
@@ -375,7 +375,7 @@ pub fn table_errors(text: &str, allow_template: bool) -> Vec<String> {
         &[],
     ));
     if !allow_template {
-        let overlap_re = Regex::new(r"\b(NO_OVERLAP|SERIALIZED)\b").unwrap();
+        let overlap_re = legion_pattern::regex(r"\b(NO_OVERLAP|SERIALIZED)\b");
         for row in active.iter().skip(1) {
             if row.len() == 4 && !overlap_re.is_match(&row[3]) {
                 errors.push(
@@ -403,12 +403,12 @@ pub fn table_errors(text: &str, allow_template: bool) -> Vec<String> {
         }
     }
     let blocker_terms = [
-        Regex::new(r"(?i)\b(all|every)\b.*\b(branch|recovery|attempt)").unwrap(),
-        Regex::new(r"(?i)\b(evidence|log|stderr|receipt)\b").unwrap(),
-        Regex::new(r"(?i)\b(missing input|external input|unblock input)\b").unwrap(),
+        legion_pattern::regex(r"(?i)\b(all|every)\b.*\b(branch|recovery|attempt)"),
+        legion_pattern::regex(r"(?i)\b(evidence|log|stderr|receipt)\b"),
+        legion_pattern::regex(r"(?i)\b(missing input|external input|unblock input)\b"),
     ];
     let observable_re =
-        Regex::new(r"(?i)\b(exit|exists|matches|passes|returns|status|hash|count)\b").unwrap();
+        legion_pattern::regex(r"(?i)\b(exit|exists|matches|passes|returns|status|hash|count)\b");
     for failure_class in FAILURE_CLASSES {
         let cells = match by_class.get(*failure_class) {
             None => {

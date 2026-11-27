@@ -1,0 +1,14 @@
+[package]
+name = "legion-pattern"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+regex.workspace = true
+
+# This crate is the one owner of fixed regular expressions. It does not take the
+# workspace lint table: the single `expect` below is the reason the crate exists.
+[lints.clippy]
+allow_attributes = "deny"

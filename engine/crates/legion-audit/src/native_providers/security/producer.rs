@@ -1955,10 +1955,9 @@ fn secret_rules() -> Vec<(&'static str, Regex)> {
 }
 
 fn generic_secret_rule() -> Regex {
-    Regex::new(
+    legion_pattern::regex(
         r#"(?i)(?:secret|token|api[_-]?key|passwd|password|private[_-]?key|credential)[A-Za-z0-9_\-]*["']?\s*[:=]\s*["']([A-Za-z0-9+/_\-=.]{20,})["']"#,
     )
-    .expect("generic secret pattern")
 }
 
 fn secret_ruleset_digest() -> String {

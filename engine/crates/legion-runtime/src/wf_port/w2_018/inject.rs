@@ -480,10 +480,12 @@ pub fn insert_tag(content: &str, config: &InjectConfig, port: u32, file_path: &s
 /// captured leading indent so it hands back to whatever followed.
 pub fn remove_tag(content: &str) -> String {
     let patterns = [
-        Regex::new(r"(?s)([ \t]*)<!--\s*impeccable-live-start\s*-->.*?<!--\s*impeccable-live-end\s*-->([ \t]*(?:\r\n|\n|\r)?)")
-            .unwrap(),
-        Regex::new(r"(?s)([ \t]*)\{/\*\s*impeccable-live-start\s*\*/\}.*?\{/\*\s*impeccable-live-end\s*\*/\}([ \t]*(?:\r\n|\n|\r)?)")
-            .unwrap(),
+        legion_pattern::regex(
+            r"(?s)([ \t]*)<!--\s*impeccable-live-start\s*-->.*?<!--\s*impeccable-live-end\s*-->([ \t]*(?:\r\n|\n|\r)?)",
+        ),
+        legion_pattern::regex(
+            r"(?s)([ \t]*)\{/\*\s*impeccable-live-start\s*\*/\}.*?\{/\*\s*impeccable-live-end\s*\*/\}([ \t]*(?:\r\n|\n|\r)?)",
+        ),
     ];
     let mut content = content.to_string();
     for pat in &patterns {
@@ -536,15 +538,14 @@ struct CspTag {
 }
 
 fn find_csp_meta_tags(content: &str) -> Vec<CspTag> {
-    let tag_re = Regex::new(r"(?is)<meta\s+([^>]*?)/?>").unwrap();
+    let tag_re = legion_pattern::regex(r"(?is)<meta\s+([^>]*?)/?>");
     // JS uses a backreference (`(['"])Content-Security-Policy\2`) to require
     // the same quote character on both sides; the `regex` crate has no
     // backreference support, so this expands into an explicit alternation
     // over the two quote characters, which is equivalent.
-    let http_equiv_re = Regex::new(
+    let http_equiv_re = legion_pattern::regex(
         r#"(?i)(http-equiv|httpEquiv)\s*=\s*('Content-Security-Policy'|"Content-Security-Policy")"#,
-    )
-    .unwrap();
+    );
     let mut out = Vec::new();
     for m in tag_re.captures_iter(content) {
         let whole = m.get(0).unwrap();
@@ -614,7 +615,7 @@ fn append_origin_to_directive(csp: &str, directive: &str, origin: &str) -> Strin
             &csp[whole.end()..]
         );
     }
-    let trimmed = Regex::new(r";?\s*$").unwrap().replace(csp.trim(), "");
+    let trimmed = legion_pattern::regex(r";?\s*$").replace(csp.trim(), "");
     format!("{trimmed}; {directive} 'self' {origin}")
 }
 
@@ -804,7 +805,7 @@ fn resolve_git_info_exclude_path(cwd: &Path) -> std::io::Result<Option<PathBuf>>
         ));
     }
     let body = fs::read_to_string(&dot_git)?.trim().to_string();
-    let re = Regex::new(r"(?i)^gitdir:\s*(.+)$").unwrap();
+    let re = legion_pattern::regex(r"(?i)^gitdir:\s*(.+)$");
     let caps = re.captures(&body).ok_or_else(|| {
         std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid .git gitdir file")
     })?;

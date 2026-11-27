@@ -28,58 +28,58 @@ pub const STEP_LABELS: &[&str] = &[
 
 fn start_dependency_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^START:\s*\S").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^START:\s*\S"))
 }
 
 fn after_dependency_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^AFTER:\s*(\S.+)$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^AFTER:\s*(\S.+)$"))
 }
 
 fn dependency_separator_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"[,+]").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"[,+]"))
 }
 
 fn advances_state_b_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^ADVANCES_STATE_B:\s*\S").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^ADVANCES_STATE_B:\s*\S"))
 }
 
 fn step_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?m)^### Step\s+\d+\s+—\s+.+$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?m)^### Step\s+\d+\s+—\s+.+$"))
 }
 
 fn validator_line_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)validate-dispatch\.py").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)validate-dispatch\.py"))
 }
 
 fn dollar_var_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\$([A-Za-z_]\w*)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\$([A-Za-z_]\w*)"))
 }
 
 fn assignment_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?im)^\s*\$([A-Za-z_]\w*)\s*=\s*(\S+)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?im)^\s*\$([A-Za-z_]\w*)\s*=\s*(\S+)"))
 }
 
 fn relative_assignment_value_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r#"(?i)^["']?(?:tasks|tools)[\\/]"#).unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r#"(?i)^["']?(?:tasks|tools)[\\/]"#))
 }
 
 fn relative_invocation_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)(?:^|\s)(?:tasks|tools)[\\/]").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)(?:^|\s)(?:tasks|tools)[\\/]"))
 }
 
 fn route_step_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)^ROUTE_STEP:([A-Z][A-Z0-9_-]*)/([A-Z][A-Z0-9_-]*)$").unwrap()
+        legion_pattern::regex(r"(?i)^ROUTE_STEP:([A-Z][A-Z0-9_-]*)/([A-Z][A-Z0-9_-]*)$")
     })
 }
 
@@ -128,9 +128,7 @@ pub fn step_errors(text: &str, allow_template: bool) -> Vec<String> {
     let section_end = text.find("## 6. Failure Decision & Recovery Matrix");
     let mut selected_route = label_value(text, "**Selected route:**").unwrap_or_default();
     selected_route = selected_route.trim_matches('`').to_string();
-    if let Some(stripped) = Regex::new(r"(?i)^SELECTED_ROUTE:\s*")
-        .unwrap()
-        .find(&selected_route)
+    if let Some(stripped) = legion_pattern::regex(r"(?i)^SELECTED_ROUTE:\s*").find(&selected_route)
     {
         selected_route = selected_route[stripped.end()..].to_string();
     }
@@ -248,7 +246,7 @@ pub fn step_errors(text: &str, allow_template: bool) -> Vec<String> {
         if selected_rows.len() == 1 {
             let row = selected_rows[0];
             let declared_steps: BTreeSet<String> =
-                if let Some(caps) = Regex::new(r"(?i)^STEPS:(.+)$").unwrap().captures(&row[1]) {
+                if let Some(caps) = legion_pattern::regex(r"(?i)^STEPS:(.+)$").captures(&row[1]) {
                     caps.get(1)
                         .unwrap()
                         .as_str()

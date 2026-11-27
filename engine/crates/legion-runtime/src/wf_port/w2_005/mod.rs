@@ -195,7 +195,7 @@ fn normalized(value: &str, platform_windows: bool) -> String {
         .trim_matches(|c| c == '`' || c == '"' || c == '\'');
     let raw = raw.replace('\\', "/");
 
-    let windows_drive_re = Regex::new(r"^[A-Za-z]:/").expect("static pattern is valid");
+    let windows_drive_re = legion_pattern::regex(r"^[A-Za-z]:/");
     let result = if windows_drive_re.is_match(&raw) {
         raw.trim_end_matches('/').to_string()
     } else {
@@ -227,7 +227,7 @@ fn table_rows(text: &str, start: &str, end: &str) -> Vec<Vec<String>> {
     if a >= b {
         return Vec::new();
     }
-    let separator_re = Regex::new(r"^\|[\s:|-]+\|$").expect("static pattern is valid");
+    let separator_re = legion_pattern::regex(r"^\|[\s:|-]+\|$");
     let mut rows = Vec::new();
     for line in text[a..b].lines() {
         if line.starts_with('|') && !separator_re.is_match(line) {
@@ -289,7 +289,7 @@ pub fn validate_packet(
         return sorted_dedup(errors);
     }
 
-    let placeholder_re = Regex::new(r"\{\{[^{}\n]+\}\}").expect("static pattern is valid");
+    let placeholder_re = legion_pattern::regex(r"\{\{[^{}\n]+\}\}");
     if placeholder_re.is_match(text) {
         errors.push("unfilled placeholder remains".to_string());
     }
@@ -298,7 +298,7 @@ pub fn validate_packet(
     }
 
     let declared = label_value(text, "**Packet path:**").unwrap_or_default();
-    let absolute_re = Regex::new(r"(?:[A-Za-z]:[\\/]|/)[^\n|]+").expect("static pattern is valid");
+    let absolute_re = legion_pattern::regex(r"(?:[A-Za-z]:[\\/]|/)[^\n|]+");
     if inline {
         if declared.trim_matches('`').to_uppercase() != "INLINE" {
             errors.push("inline packet must declare Packet path INLINE".to_string());
@@ -343,7 +343,7 @@ pub fn validate_packet(
         (Some(s), None) => &text[s..],
         (None, _) => "",
     };
-    let exact_quote_re = Regex::new(r"(?m)^>\s+\S.{15,}$").expect("static pattern is valid");
+    let exact_quote_re = legion_pattern::regex(r"(?m)^>\s+\S.{15,}$");
     if !exact_quote_re.is_match(exact_block) {
         errors.push("Exact request must include substantive verbatim quote".to_string());
     }
@@ -381,8 +381,7 @@ pub fn validate_packet(
         (Some(s), None) => &text[s..],
         (None, _) => "",
     };
-    let fenced_re =
-        Regex::new(r"(?s)```(?:text)?\s*\n(.+?)\n```").expect("static pattern is valid");
+    let fenced_re = legion_pattern::regex(r"(?s)```(?:text)?\s*\n(.+?)\n```");
     let evidence_ok = fenced_re
         .captures(evidence)
         .map(|c| c.get(1).unwrap().as_str().trim().len() >= 60)

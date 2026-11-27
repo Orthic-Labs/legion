@@ -526,8 +526,7 @@ fn normalize_text(
             .join("\n");
     }
     if obj.get("timestamps").and_then(Value::as_bool) == Some(true) {
-        let re =
-            regex::Regex::new(r"\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z\b").unwrap();
+        let re = legion_pattern::regex(r"\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z\b");
         text = re.replace_all(&text, "<TIMESTAMP>").to_string();
     }
     if obj.get("tempRoots").and_then(Value::as_bool) == Some(true) {
@@ -747,7 +746,7 @@ pub fn validate_installed_skill_links(
         Some(e) => e,
         None => return vec!["installed filesystem evidence has no cwd inventory".to_string()],
     };
-    let link_re = regex::Regex::new(r"^\.agents/skills/[^/]+$").unwrap();
+    let link_re = legion_pattern::regex(r"^\.agents/skills/[^/]+$");
     let links: Vec<&Value> = entries
         .iter()
         .filter(|e| {

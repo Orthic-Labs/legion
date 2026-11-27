@@ -37,34 +37,35 @@ fn finding(bundle_id: Option<&str>, path: Option<&str>, code: &str, detail: Stri
 }
 
 fn overlay_prefix_re() -> Regex {
-    Regex::new(r"(?i)^(?:<project-overlay>|<workspace>|<studio-workspace-root>|<CURRENT_WORKSPACE>|<package-root>|<audit-skill-dir>|<[a-z][a-z0-9-]*>)").unwrap()
+    legion_pattern::regex(
+        r"(?i)^(?:<project-overlay>|<workspace>|<studio-workspace-root>|<CURRENT_WORKSPACE>|<package-root>|<audit-skill-dir>|<[a-z][a-z0-9-]*>)",
+    )
 }
 fn unresolved_marker_re() -> Regex {
-    Regex::new(
+    legion_pattern::regex(
         r"(?i)\b(?:TODO|FIXME|XXX)\b\s*:?\s*(?:no in-package|not available|missing|unresolved)",
     )
-    .unwrap()
 }
 fn script_reference_re() -> Regex {
-    Regex::new(r"`(?:scripts/|\.{1,2}/)[A-Za-z0-9._\-/]+\.(?:mjs|js|py|sh|ps1|vbs)`").unwrap()
+    legion_pattern::regex(r"`(?:scripts/|\.{1,2}/)[A-Za-z0-9._\-/]+\.(?:mjs|js|py|sh|ps1|vbs)`")
 }
 fn placeholder_re() -> Regex {
-    Regex::new(r"(?i)(?:^|/)(?:xxx|yyy|foo|bar|example|placeholder)\.[a-z0-9]+$").unwrap()
+    legion_pattern::regex(r"(?i)(?:^|/)(?:xxx|yyy|foo|bar|example|placeholder)\.[a-z0-9]+$")
 }
 fn document_re() -> Regex {
-    Regex::new(r"(?i)\.(?:md|mdx|txt)$").unwrap()
+    legion_pattern::regex(r"(?i)\.(?:md|mdx|txt)$")
 }
 fn inline_code_re() -> Regex {
-    Regex::new(r"`([^`\r\n]+)`").unwrap()
+    legion_pattern::regex(r"`([^`\r\n]+)`")
 }
 fn fenced_code_re() -> Regex {
-    Regex::new(r"(?s)```[^\r\n]*\r?\n(.*?)```").unwrap()
+    legion_pattern::regex(r"(?s)```[^\r\n]*\r?\n(.*?)```")
 }
 fn command_start_re() -> Regex {
-    Regex::new(r"^(?:[$>]\s*)?([A-Za-z0-9][A-Za-z0-9._-]*)\b").unwrap()
+    legion_pattern::regex(r"^(?:[$>]\s*)?([A-Za-z0-9][A-Za-z0-9._-]*)\b")
 }
 fn host_capability_directive_re() -> Regex {
-    Regex::new(r"(?i)\bREQUIRES_HOST_CAPABILITY:\s*([a-z][a-z0-9-]*)").unwrap()
+    legion_pattern::regex(r"(?i)\bREQUIRES_HOST_CAPABILITY:\s*([a-z][a-z0-9-]*)")
 }
 
 pub fn parse_dependency_declaration(text: &str, path: &str) -> Result<Value, String> {
@@ -856,9 +857,9 @@ pub fn verify_dependency_closure(
     let mut declaration_count = 0usize;
     let mut typed_resource_count = 0usize;
 
-    let file_ext_re =
-        Regex::new(r"(?i)\.(?:md|mdx|txt|json|ya?ml|mjs|js|cjs|ts|tsx|toml|html|py|sh|ps1|vbs)$")
-            .unwrap();
+    let file_ext_re = legion_pattern::regex(
+        r"(?i)\.(?:md|mdx|txt|json|ya?ml|mjs|js|cjs|ts|tsx|toml|html|py|sh|ps1|vbs)$",
+    );
 
     for manifest in manifests.values() {
         let id = manifest

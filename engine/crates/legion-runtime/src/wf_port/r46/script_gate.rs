@@ -8,10 +8,7 @@ use std::sync::OnceLock;
 fn gate_line_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)^(GOAL|SELECTED_PATH|WHY_FASTEST_VALID|BOTTLENECK|PARALLEL|DEFERRED|GOAL_ROUTE_ARTIFACT|GOAL_ROUTE_RECEIPT|EXPECTED_TIME_TO_VERIFIED_B_MS|ROUTE_REVISION|TIER|PRE|SMOKE|CHECK|BLAST|OPT|SHIP):\s*(.+)$",
-        )
-        .unwrap()
+        legion_pattern::regex(r"(?i)^(GOAL|SELECTED_PATH|WHY_FASTEST_VALID|BOTTLENECK|PARALLEL|DEFERRED|GOAL_ROUTE_ARTIFACT|GOAL_ROUTE_RECEIPT|EXPECTED_TIME_TO_VERIFIED_B_MS|ROUTE_REVISION|TIER|PRE|SMOKE|CHECK|BLAST|OPT|SHIP):\s*(.+)$")
     })
 }
 

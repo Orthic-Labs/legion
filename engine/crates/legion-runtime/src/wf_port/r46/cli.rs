@@ -54,7 +54,7 @@ use std::sync::OnceLock;
 
 fn step_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?m)^### Step\s+\d+\s+—\s+.+$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?m)^### Step\s+\d+\s+—\s+.+$"))
 }
 
 /// Port of `len(STEP_RE.findall(text))`, used in `main()`'s PASS message.
@@ -282,10 +282,9 @@ fn script_section_errors(text: &str, allow_template: bool) -> Vec<String> {
 fn forbidden_execution_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
+        legion_pattern::regex(
             r"(?i)\b(script|runner|pipeline|batch|deploy|render|install|paid API|production)\b",
         )
-        .unwrap()
     })
 }
 

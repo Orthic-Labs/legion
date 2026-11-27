@@ -263,7 +263,7 @@ pub fn min_leading_spaces(lines: &[String]) -> usize {
 // (not anchored) regex used with `String.match`, which returns the first
 // match anywhere in the line. Model that directly with `find_opener_match`.
 fn find_opener_match(line: &str) -> Option<(usize, String)> {
-    let re = regex::Regex::new(r"<([A-Za-z][A-Za-z0-9]*)(?:[\s/>]|$)").expect("valid opener regex");
+    let re = legion_pattern::regex(r"<([A-Za-z][A-Za-z0-9]*)(?:[\s/>]|$)");
     re.captures(line).map(|c| {
         let m = c.get(0).unwrap();
         (m.start(), c[1].to_string())
@@ -397,8 +397,8 @@ pub fn filter_by_text(candidates: &[LineRange], lines: &[String], text: &str) ->
     let target_spaced = trimmed.clone();
     let target_compact: String = trimmed.chars().filter(|c| !c.is_whitespace()).collect();
 
-    let tag_re = regex::Regex::new(r"<[^>]*>").unwrap();
-    let brace_re = regex::Regex::new(r"\{[^}]*\}").unwrap();
+    let tag_re = legion_pattern::regex(r"<[^>]*>");
+    let brace_re = legion_pattern::regex(r"\{[^}]*\}");
 
     candidates
         .iter()

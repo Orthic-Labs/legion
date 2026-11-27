@@ -25,7 +25,7 @@ use regex::Regex;
 
 fn ext_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\.\w+$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\.\w+$"))
 }
 
 /// Port of `extFromFilePath(filePath)`: lowercase trailing `.ext`, or `""`
@@ -60,19 +60,20 @@ pub fn should_run_page_analyzers(is_full_page: bool, file_path: &str) -> bool {
 
 fn rounded_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\brounded(?:-\w+)?\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\brounded(?:-\w+)?\b"))
 }
 
 fn border_radius_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)border-radius").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)border-radius"))
 }
 
 fn safe_element_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)<(?:blockquote|nav[\s>]|pre[\s>]|code[\s>]|a\s|input[\s>]|span[\s>])")
-            .unwrap()
+        legion_pattern::regex(
+            r"(?i)<(?:blockquote|nav[\s>]|pre[\s>]|code[\s>]|a\s|input[\s>]|span[\s>])",
+        )
     })
 }
 
@@ -104,24 +105,23 @@ const NEUTRAL_KEYWORDS: &[&str] = &[
 fn border_color_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)solid\s+((?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)\([^)]*\)|#[0-9a-f]{3,8}\b|[a-z]+)")
-            .unwrap()
+        legion_pattern::regex(r"(?i)solid\s+((?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)\([^)]*\)|#[0-9a-f]{3,8}\b|[a-z]+)")
     })
 }
 
 fn hex6_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$"))
 }
 
 fn hex3_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^#([0-9a-f])([0-9a-f])([0-9a-f])$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^#([0-9a-f])([0-9a-f])([0-9a-f])$"))
 }
 
 fn functional_color_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\("))
 }
 
 /// Port of `isNeutralBorderColor(str)`. The `oklch(...)`/`rgba(...)`/etc.
@@ -166,27 +166,27 @@ pub fn is_neutral_border_color(str_val: &str) -> bool {
 
 fn script_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?is)<script\b[^>]*>.*?</script>").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?is)<script\b[^>]*>.*?</script>"))
 }
 
 fn style_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?is)<style\b[^>]*>.*?</style>").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?is)<style\b[^>]*>.*?</style>"))
 }
 
 fn comment_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?s)<!--.*?-->").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?s)<!--.*?-->"))
 }
 
 fn tag_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"<[^>]+>").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"<[^>]+>"))
 }
 
 fn ws_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\s+").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\s+"))
 }
 
 /// Port of `stripHtmlToText(html)`.
@@ -235,13 +235,13 @@ const GENERIC_FONTS: &[&str] = &[
 
 fn font_family_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)font-family\s*:\s*([^;}]+)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)font-family\s*:\s*([^;}]+)"))
 }
 
 fn gf_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r#"(?i)fonts\.googleapis\.com/css2?\?family=([^&"'\s]+)"#).unwrap()
+        legion_pattern::regex(r#"(?i)fonts\.googleapis\.com/css2?\?family=([^&"'\s]+)"#)
     })
 }
 
@@ -291,14 +291,13 @@ pub fn analyze_single_font(content: &str, generic_fonts: &[&str]) -> Option<Text
 
 fn font_size_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)font-size\s*:\s*([\d.]+)(px|rem|em)\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)font-size\s*:\s*([\d.]+)(px|rem|em)\b"))
 }
 
 fn clamp_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)font-size\s*:\s*clamp\(\s*([\d.]+)(px|rem|em)\s*,\s*[^,]+,\s*([\d.]+)(px|rem|em)\s*\)")
-            .unwrap()
+        legion_pattern::regex(r"(?i)font-size\s*:\s*clamp\(\s*([\d.]+)(px|rem|em)\s*,\s*[^,]+,\s*([\d.]+)(px|rem|em)\s*\)")
     })
 }
 
@@ -361,7 +360,7 @@ pub fn analyze_flat_type_hierarchy(content: &str) -> Option<TextFinding> {
     }
     let lines: Vec<&str> = content.split('\n').collect();
     let mut line = 1u32;
-    let text_re = Regex::new(r"(?i)font-size|\btext-(?:xs|sm|base|lg|xl|\d)").unwrap();
+    let text_re = legion_pattern::regex(r"(?i)font-size|\btext-(?:xs|sm|base|lg|xl|\d)");
     for (i, l) in lines.iter().enumerate() {
         if text_re.is_match(l) {
             line = i as u32 + 1;
@@ -383,27 +382,30 @@ pub fn analyze_flat_type_hierarchy(content: &str) -> Option<TextFinding> {
 fn spacing_px_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)(?:padding|margin)(?:-(?:top|right|bottom|left))?\s*:\s*(\d+)px").unwrap()
+        legion_pattern::regex(
+            r"(?i)(?:padding|margin)(?:-(?:top|right|bottom|left))?\s*:\s*(\d+)px",
+        )
     })
 }
 
 fn spacing_rem_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)(?:padding|margin)(?:-(?:top|right|bottom|left))?\s*:\s*([\d.]+)rem")
-            .unwrap()
+        legion_pattern::regex(
+            r"(?i)(?:padding|margin)(?:-(?:top|right|bottom|left))?\s*:\s*([\d.]+)rem",
+        )
     })
 }
 
 fn gap_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)gap\s*:\s*(\d+)px").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)gap\s*:\s*(\d+)px"))
 }
 
 fn tw_spacing_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"\b(?:p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap)-(\d+)\b").unwrap()
+        legion_pattern::regex(r"\b(?:p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap)-(\d+)\b")
     })
 }
 
@@ -592,7 +594,7 @@ fn ceil_char_boundary(s: &str, mut idx: usize) -> usize {
 
 fn numbered_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\b(0[1-9]|1[0-2])\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\b(0[1-9]|1[0-2])\b"))
 }
 
 /// Port of the "Numbered section markers" `REGEX_ANALYZERS` entry.
@@ -634,14 +636,14 @@ pub fn analyze_numbered_section_markers(content: &str) -> Option<TextFinding> {
 fn not_a_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"\bNot an? [a-z][^.!?]{1,40}[.!]\s+[A-Z][^.!?]{1,60}[.!]").unwrap()
+        legion_pattern::regex(r"\bNot an? [a-z][^.!?]{1,40}[.!]\s+[A-Z][^.!?]{1,60}[.!]")
     })
 }
 
 fn short_rebuttal_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"\b[A-Z][^.!?]{4,80}[.!]\s+(?:No|Just)\s+[a-z][^.!?]{2,60}[.!]").unwrap()
+        legion_pattern::regex(r"\b[A-Z][^.!?]{4,80}[.!]\s+(?:No|Just)\s+[a-z][^.!?]{2,60}[.!]")
     })
 }
 
@@ -678,25 +680,25 @@ pub fn analyze_aphoristic_cadence(content: &str) -> Option<TextFinding> {
 fn dark_bg_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)background(?:-color)?\s*:\s*(?:#(?:0[0-9a-f]|1[0-9a-f]|2[0-3])[0-9a-f]{4}\b|#(?:0|1)[0-9a-f]{2}\b|rgb\(\s*(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\))").unwrap()
+        legion_pattern::regex(r"(?i)background(?:-color)?\s*:\s*(?:#(?:0[0-9a-f]|1[0-9a-f]|2[0-3])[0-9a-f]{4}\b|#(?:0|1)[0-9a-f]{2}\b|rgb\(\s*(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\))")
     })
 }
 
 fn tw_dark_bg_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"\bbg-(?:gray|slate|zinc|neutral|stone)-(?:9\d{2}|800)\b").unwrap()
+        legion_pattern::regex(r"\bbg-(?:gray|slate|zinc|neutral|stone)-(?:9\d{2}|800)\b")
     })
 }
 
 fn box_shadow_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)box-shadow\s*:\s*([^;{}]+)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)box-shadow\s*:\s*([^;{}]+)"))
 }
 
 fn shadow_color_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)"))
 }
 
 fn shadow_px_token_re() -> &'static Regex {
@@ -707,7 +709,7 @@ fn shadow_px_token_re() -> &'static Regex {
     // `\b0\b` (word boundaries alone) achieves the same result here: a `0`
     // adjacent to `.`/digits fails the `\d+px` alternative and isn't a
     // standalone token, so it's naturally excluded by iterating tokens.
-    RE.get_or_init(|| Regex::new(r"(\d+)px|\b0\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(\d+)px|\b0\b"))
 }
 
 /// Port of the "Dark glow" `REGEX_ANALYZERS` entry.

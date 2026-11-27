@@ -123,13 +123,13 @@ pub fn usage_text() -> String {
 }
 
 fn js_parse_float(s: &str) -> Option<f64> {
-    let re = regex::Regex::new(r"^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?").unwrap();
+    let re = legion_pattern::regex(r"^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?");
     let m = re.find(s)?;
     m.as_str().trim().parse::<f64>().ok()
 }
 
 fn js_parse_int(s: &str) -> Option<i64> {
-    let re = regex::Regex::new(r"^\s*[+-]?\d+").unwrap();
+    let re = legion_pattern::regex(r"^\s*[+-]?\d+");
     let m = re.find(s)?;
     m.as_str().trim().parse::<i64>().ok()
 }

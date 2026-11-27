@@ -376,10 +376,9 @@ fn collect_strings<'a>(value: &'a Value, out: &mut Vec<&'a str>) {
 fn check_deleted_proofs(rel: &str, doc: &Value, ctx: &Ctx, issues: &mut Vec<String>) {
     let mut strings = Vec::new();
     collect_strings(doc, &mut strings);
-    let re = Regex::new(
+    let re = legion_pattern::regex(
         r"(?:\b(?:scripts|tools|bench|docs|doctrine|hooks)/[A-Za-z0-9_./-]*[A-Za-z0-9_]\.[A-Za-z0-9]+\b)|(?:[A-Za-z0-9_./-]+\.(?:mjs|cjs)\b)",
-    )
-    .unwrap();
+    );
     let mut seen = BTreeSet::new();
     for text in strings {
         for m in re.find_iter(text) {
@@ -394,7 +393,7 @@ fn check_deleted_proofs(rel: &str, doc: &Value, ctx: &Ctx, issues: &mut Vec<Stri
 }
 
 fn keyword_set(text: &str) -> BTreeSet<String> {
-    let re = Regex::new(r"[a-z][a-z-]{4,}").unwrap();
+    let re = legion_pattern::regex(r"[a-z][a-z-]{4,}");
     re.find_iter(&text.to_lowercase())
         .map(|m| m.as_str().to_string())
         .collect()

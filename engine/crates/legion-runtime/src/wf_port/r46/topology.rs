@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 fn broad_all_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     // Lookaround-free reimplementation of `(?<![\w-])--all(?:\s|$)`.
-    RE.get_or_init(|| Regex::new(r"(?i)--all(?:\s|$)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)--all(?:\s|$)"))
 }
 
 fn has_broad_all(haystack: &str) -> bool {
@@ -32,13 +32,13 @@ fn has_broad_all(haystack: &str) -> bool {
 fn wildcard_corpus_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r#"(?i)--candidates?(?:-from)?\s+["']?\*|--corpus\s+(?:all|full)\b"#).unwrap()
+        legion_pattern::regex(r#"(?i)--candidates?(?:-from)?\s+["']?\*|--corpus\s+(?:all|full)\b"#)
     })
 }
 
 fn fence_bodies(text: &str) -> Vec<&str> {
     static RE: OnceLock<Regex> = OnceLock::new();
-    let re = RE.get_or_init(|| Regex::new(r"(?s)```[^\n]*\n(.*?)\n```").unwrap());
+    let re = RE.get_or_init(|| legion_pattern::regex(r"(?s)```[^\n]*\n(.*?)\n```"));
     re.captures_iter(text)
         .map(|c| c.get(1).unwrap().as_str())
         .collect()
@@ -61,17 +61,17 @@ struct TypedEntry {
 
 fn all_candidates_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)\bALL_CANDIDATES\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\bALL_CANDIDATES\b"))
 }
 
 fn technical_start_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^START:\s*\S").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^START:\s*\S"))
 }
 
 fn terminal_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^TERMINAL:\s*\S").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^TERMINAL:\s*\S"))
 }
 
 /// Port of `topology_errors()`.
@@ -102,11 +102,11 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
     let authorization = label_value(text, "**Full-matrix authorization:**").unwrap_or_default();
     static FULL_AUTH_RE: OnceLock<Regex> = OnceLock::new();
     let full_auth_re = FULL_AUTH_RE.get_or_init(|| {
-        Regex::new(r"(?i)^FULL_COMPARATIVE_DATASET_AUTHORIZED:\s*SOURCE:(?:USER_REQUEST|AUTHORITATIVE_SPEC:[^;]+)\s*;\s*REASON:\s*\S").unwrap()
+        legion_pattern::regex(r"(?i)^FULL_COMPARATIVE_DATASET_AUTHORIZED:\s*SOURCE:(?:USER_REQUEST|AUTHORITATIVE_SPEC:[^;]+)\s*;\s*REASON:\s*\S")
     });
     static NOT_AUTHORIZED_RE: OnceLock<Regex> = OnceLock::new();
     let not_authorized_re =
-        NOT_AUTHORIZED_RE.get_or_init(|| Regex::new(r"(?i)^NOT_AUTHORIZED:\s*\S").unwrap());
+        NOT_AUTHORIZED_RE.get_or_init(|| legion_pattern::regex(r"(?i)^NOT_AUTHORIZED:\s*\S"));
     if topology == "FULL_COMPARATIVE_DATASET" {
         if !full_auth_re.is_match(&authorization) {
             errors.push(
@@ -122,9 +122,9 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
     let value_rule = label_value(text, "**Value-of-information rule:**").unwrap_or_default();
     static RUN_ONLY_IF_RE: OnceLock<Regex> = OnceLock::new();
     let run_only_if_re =
-        RUN_ONLY_IF_RE.get_or_init(|| Regex::new(r"(?i)\bRUN_ONLY_IF:\s*\S").unwrap());
+        RUN_ONLY_IF_RE.get_or_init(|| legion_pattern::regex(r"(?i)\bRUN_ONLY_IF:\s*\S"));
     static SKIP_RE: OnceLock<Regex> = OnceLock::new();
-    let skip_re = SKIP_RE.get_or_init(|| Regex::new(r"(?i)\bSKIP:\s*\S").unwrap());
+    let skip_re = SKIP_RE.get_or_init(|| legion_pattern::regex(r"(?i)\bSKIP:\s*\S"));
     if !(run_only_if_re.is_match(&value_rule) && skip_re.is_match(&value_rule)) {
         errors.push(
             "**Value-of-information rule:** requires RUN_ONLY_IF and SKIP decisions".to_string(),
@@ -134,7 +134,7 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
     let ceiling_raw = label_value(text, "**Declared launch ceiling:**").unwrap_or_default();
     static CEILING_RE: OnceLock<Regex> = OnceLock::new();
     let ceiling_re =
-        CEILING_RE.get_or_init(|| Regex::new(r"(?i)^JOB_TOTAL_MAX:\s*(\d+)$").unwrap());
+        CEILING_RE.get_or_init(|| legion_pattern::regex(r"(?i)^JOB_TOTAL_MAX:\s*(\d+)$"));
     let declared_total: Option<i64> = ceiling_re
         .captures(&ceiling_raw)
         .and_then(|c| c.get(1).unwrap().as_str().parse().ok());
@@ -147,7 +147,7 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
     let wall_total_raw = label_value(text, "**Declared minimum wall time:**").unwrap_or_default();
     static WALL_TOTAL_RE: OnceLock<Regex> = OnceLock::new();
     let wall_total_re =
-        WALL_TOTAL_RE.get_or_init(|| Regex::new(r"(?i)^MIN_WALL_MS_TOTAL:\s*(\d+)$").unwrap());
+        WALL_TOTAL_RE.get_or_init(|| legion_pattern::regex(r"(?i)^MIN_WALL_MS_TOTAL:\s*(\d+)$"));
     let declared_wall_total: Option<i64> = wall_total_re
         .captures(&wall_total_raw)
         .and_then(|c| c.get(1).unwrap().as_str().parse().ok());
@@ -167,7 +167,7 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
 
     let reconciliation = label_value(text, "**Launch-count reconciliation:**").unwrap_or_default();
     static RECONCILE_RE: OnceLock<Regex> = OnceLock::new();
-    let reconcile_re = RECONCILE_RE.get_or_init(|| Regex::new(r"(?i)^RECONCILE:").unwrap());
+    let reconcile_re = RECONCILE_RE.get_or_init(|| legion_pattern::regex(r"(?i)^RECONCILE:"));
     let recon_upper = reconciliation.to_uppercase();
     if !(reconcile_re.is_match(&reconciliation)
         && recon_upper.contains("STAGE_ACTUAL_SUM")
@@ -183,13 +183,13 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
 
     let supervisor = label_value(text, "**Supervisor topology checkpoint:**").unwrap_or_default();
     static READBACK_RE: OnceLock<Regex> = OnceLock::new();
-    let readback_re = READBACK_RE.get_or_init(|| Regex::new(r"(?i)^READBACK_REQUIRED:").unwrap());
+    let readback_re = READBACK_RE.get_or_init(|| legion_pattern::regex(r"(?i)^READBACK_REQUIRED:"));
     static BEFORE_STAGE_RE: OnceLock<Regex> = OnceLock::new();
     let before_stage_re = BEFORE_STAGE_RE
-        .get_or_init(|| Regex::new(r"(?is)\bBEFORE_STAGE:\s*.*\b\d+\b.*\bstage").unwrap());
+        .get_or_init(|| legion_pattern::regex(r"(?is)\bBEFORE_STAGE:\s*.*\b\d+\b.*\bstage"));
     static BATCH_SCOPE_RE: OnceLock<Regex> = OnceLock::new();
     let batch_scope_re =
-        BATCH_SCOPE_RE.get_or_init(|| Regex::new(r"(?i)\b(?:batch|scope change)\b").unwrap());
+        BATCH_SCOPE_RE.get_or_init(|| legion_pattern::regex(r"(?i)\b(?:batch|scope change)\b"));
     if !(readback_re.is_match(&supervisor)
         && before_stage_re.is_match(&supervisor)
         && batch_scope_re.is_match(&supervisor))
@@ -203,10 +203,10 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
     let broad_policy = label_value(text, "**Broad selector policy:**").unwrap_or_default();
     static AUTH_SCOPE_RE: OnceLock<Regex> = OnceLock::new();
     let auth_scope_re =
-        AUTH_SCOPE_RE.get_or_init(|| Regex::new(r"(?i)^AUTHORIZED_SCOPE:\s*\S").unwrap());
+        AUTH_SCOPE_RE.get_or_init(|| legion_pattern::regex(r"(?i)^AUTHORIZED_SCOPE:\s*\S"));
     static FORBID_BROAD_RE: OnceLock<Regex> = OnceLock::new();
     let forbid_broad_re =
-        FORBID_BROAD_RE.get_or_init(|| Regex::new(r"(?i)^FORBID_BROAD_SELECTORS:\s*\S").unwrap());
+        FORBID_BROAD_RE.get_or_init(|| legion_pattern::regex(r"(?i)^FORBID_BROAD_SELECTORS:\s*\S"));
     if topology == "FULL_COMPARATIVE_DATASET" {
         if !auth_scope_re.is_match(&broad_policy) {
             errors.push(
@@ -249,21 +249,20 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
 
     static MAX_INPUTS_RE: OnceLock<Regex> = OnceLock::new();
     let max_inputs_re =
-        MAX_INPUTS_RE.get_or_init(|| Regex::new(r"(?i)\bMAX_INPUTS:\s*(\d+)").unwrap());
+        MAX_INPUTS_RE.get_or_init(|| legion_pattern::regex(r"(?i)\bMAX_INPUTS:\s*(\d+)"));
     static WORKLOAD_RE: OnceLock<Regex> = OnceLock::new();
     let workload_re = WORKLOAD_RE.get_or_init(|| {
-        Regex::new(r"(?i)\bFACTORS:\s*(\d+(?:\s*[xX]\s*\d+)+)\s*;\s*MAX_JOBS:\s*(\d+)\s*;\s*ACTUAL_COUNT:\s*([^;]+)")
-            .unwrap()
+        legion_pattern::regex(r"(?i)\bFACTORS:\s*(\d+(?:\s*[xX]\s*\d+)+)\s*;\s*MAX_JOBS:\s*(\d+)\s*;\s*ACTUAL_COUNT:\s*([^;]+)")
     });
     static FACTOR_SPLIT_RE: OnceLock<Regex> = OnceLock::new();
-    let factor_split_re = FACTOR_SPLIT_RE.get_or_init(|| Regex::new(r"(?i)\s*x\s*").unwrap());
+    let factor_split_re = FACTOR_SPLIT_RE.get_or_init(|| legion_pattern::regex(r"(?i)\s*x\s*"));
     static SELECTOR_RE: OnceLock<Regex> = OnceLock::new();
-    let selector_re = SELECTOR_RE.get_or_init(|| Regex::new(r"(?i)^SELECTOR:\s*\S").unwrap());
+    let selector_re = SELECTOR_RE.get_or_init(|| legion_pattern::regex(r"(?i)^SELECTOR:\s*\S"));
     static PASS_IF_RE: OnceLock<Regex> = OnceLock::new();
-    let pass_if_re = PASS_IF_RE.get_or_init(|| Regex::new(r"(?i)^PASS_IF:\s*\S").unwrap());
+    let pass_if_re = PASS_IF_RE.get_or_init(|| legion_pattern::regex(r"(?i)^PASS_IF:\s*\S"));
     static SURVIVOR_RE: OnceLock<Regex> = OnceLock::new();
     let survivor_re = SURVIVOR_RE.get_or_init(|| {
-        Regex::new(r"(?i)\bSURVIVORS:\s*([^;]+)\s*;\s*ACTUAL_COUNT:\s*([^;]+)").unwrap()
+        legion_pattern::regex(r"(?i)\bSURVIVORS:\s*([^;]+)\s*;\s*ACTUAL_COUNT:\s*([^;]+)")
     });
 
     let mut stage_data: BTreeMap<String, StageEntry> = BTreeMap::new();
@@ -409,34 +408,34 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
     }
 
     static QUESTION_RE: OnceLock<Regex> = OnceLock::new();
-    let question_re = QUESTION_RE.get_or_init(|| Regex::new(r"(?i)\bQUESTION_\d+\b").unwrap());
+    let question_re = QUESTION_RE.get_or_init(|| legion_pattern::regex(r"(?i)\bQUESTION_\d+\b"));
     static PROVIDER_RE: OnceLock<Regex> = OnceLock::new();
     let provider_re = PROVIDER_RE.get_or_init(|| {
-        Regex::new(r"(?i)^PROVIDER:([^;]+);\s*REQUIRED_FOR:(QUESTION_\d+):(\S.+)$").unwrap()
+        legion_pattern::regex(r"(?i)^PROVIDER:([^;]+);\s*REQUIRED_FOR:(QUESTION_\d+):(\S.+)$")
     });
     static NO_PROVIDER_RE: OnceLock<Regex> = OnceLock::new();
-    let no_provider_re =
-        NO_PROVIDER_RE.get_or_init(|| Regex::new(r"(?i)^NO_PROVIDER:(QUESTION_\d+)\s+\S").unwrap());
+    let no_provider_re = NO_PROVIDER_RE
+        .get_or_init(|| legion_pattern::regex(r"(?i)^NO_PROVIDER:(QUESTION_\d+)\s+\S"));
     static DATASET_RE: OnceLock<Regex> = OnceLock::new();
     let dataset_re =
-        DATASET_RE.get_or_init(|| Regex::new(r"(?i)^DATASET:\S.+;\s*ROLE:\S").unwrap());
+        DATASET_RE.get_or_init(|| legion_pattern::regex(r"(?i)^DATASET:\S.+;\s*ROLE:\S"));
     static MODE_RE: OnceLock<Regex> = OnceLock::new();
-    let mode_re = MODE_RE.get_or_init(|| Regex::new(r"(?i)^MODE:([A-Z][A-Z0-9_]*)$").unwrap());
+    let mode_re = MODE_RE.get_or_init(|| legion_pattern::regex(r"(?i)^MODE:([A-Z][A-Z0-9_]*)$"));
     static ADMIT_IF_RE: OnceLock<Regex> = OnceLock::new();
-    let admit_if_re = ADMIT_IF_RE.get_or_init(|| Regex::new(r"(?i)^ADMIT_IF:\S").unwrap());
+    let admit_if_re = ADMIT_IF_RE.get_or_init(|| legion_pattern::regex(r"(?i)^ADMIT_IF:\S"));
     static PASS_IF2_RE: OnceLock<Regex> = OnceLock::new();
-    let pass_if2_re = PASS_IF2_RE.get_or_init(|| Regex::new(r"(?i)^PASS_IF:\S").unwrap());
+    let pass_if2_re = PASS_IF2_RE.get_or_init(|| legion_pattern::regex(r"(?i)^PASS_IF:\S"));
     static EXCLUDE_RE: OnceLock<Regex> = OnceLock::new();
-    let exclude_re = EXCLUDE_RE.get_or_init(|| Regex::new(r"(?i)^EXCLUDE:\S").unwrap());
+    let exclude_re = EXCLUDE_RE.get_or_init(|| legion_pattern::regex(r"(?i)^EXCLUDE:\S"));
     static RUNS_RE: OnceLock<Regex> = OnceLock::new();
-    let runs_re = RUNS_RE.get_or_init(|| Regex::new(r"(?i)^ESTIMATED_RUNS:(\d+)$").unwrap());
+    let runs_re = RUNS_RE.get_or_init(|| legion_pattern::regex(r"(?i)^ESTIMATED_RUNS:(\d+)$"));
     static WALL_RE: OnceLock<Regex> = OnceLock::new();
     let wall_re = WALL_RE.get_or_init(|| {
-        Regex::new(r"(?i)^WALL_FACTORS:RUNS=(\d+);\s*MS_PER_RUN_MIN=(\d+);\s*MAX_CONCURRENCY=(\d+);\s*MIN_WALL_MS=(\d+)(?:;\s*EVIDENCE:(.+))?$").unwrap()
+        legion_pattern::regex(r"(?i)^WALL_FACTORS:RUNS=(\d+);\s*MS_PER_RUN_MIN=(\d+);\s*MAX_CONCURRENCY=(\d+);\s*MIN_WALL_MS=(\d+)(?:;\s*EVIDENCE:(.+))?$")
     });
     static PASS_IF_STRIP_RE: OnceLock<Regex> = OnceLock::new();
     let pass_if_strip_re =
-        PASS_IF_STRIP_RE.get_or_init(|| Regex::new(r"(?i)^PASS_IF:\s*").unwrap());
+        PASS_IF_STRIP_RE.get_or_init(|| legion_pattern::regex(r"(?i)^PASS_IF:\s*"));
 
     let mut typed_data: BTreeMap<String, TypedEntry> = BTreeMap::new();
     let mut stage_wall_sum: i64 = 0;
@@ -773,11 +772,11 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
     }
     static SOURCE_TOKEN_RE: OnceLock<Regex> = OnceLock::new();
     let source_token_re =
-        SOURCE_TOKEN_RE.get_or_init(|| Regex::new(r"^[A-Za-z0-9_.:-]{4,}$").unwrap());
+        SOURCE_TOKEN_RE.get_or_init(|| legion_pattern::regex(r"^[A-Za-z0-9_.:-]{4,}$"));
     static RUN_ONLY_ENTRY_RE_TMPL: &str = r"(?i)^RUN_ONLY_IF:{}:ENTRY_PASS\b";
     static FORBID_NONE_RE: OnceLock<Regex> = OnceLock::new();
     let forbid_none_re = FORBID_NONE_RE
-        .get_or_init(|| Regex::new(r"(?i)^(?:FORBID:|NONE_AUTHORIZED:)\s*\S").unwrap());
+        .get_or_init(|| legion_pattern::regex(r"(?i)^(?:FORBID:|NONE_AUTHORIZED:)\s*\S"));
 
     for row in &fixture_rows {
         let fixture_id = row[0].trim_matches('`');
@@ -805,7 +804,7 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
 
     static STAGE_COMMAND_TAG_RE: OnceLock<Regex> = OnceLock::new();
     let stage_command_tag_re = STAGE_COMMAND_TAG_RE.get_or_init(|| {
-        Regex::new(r"(?mi)^\s*#\s*STAGE_COMMAND:\s*([A-Z][A-Z0-9_]*)\s*$").unwrap()
+        legion_pattern::regex(r"(?mi)^\s*#\s*STAGE_COMMAND:\s*([A-Z][A-Z0-9_]*)\s*$")
     });
     let mut command_blocks: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     for block in fence_bodies(text) {
@@ -819,7 +818,7 @@ pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
 
     static SLEEP_RE: OnceLock<Regex> = OnceLock::new();
     let sleep_re = SLEEP_RE.get_or_init(|| {
-        Regex::new(r"(?im)\bStart-Sleep\b|(?:^|\s)sleep(?:\.exe)?(?:\s|$)|\btime\.sleep\s*\(|\bThread\.Sleep\s*\(|\bTask\.Delay\s*\(|\btimeout(?:\.exe)?\s+/t\b|\bWait-Event\b|--(?:real-?time|wall-clock)\b").unwrap()
+        legion_pattern::regex(r"(?im)\bStart-Sleep\b|(?:^|\s)sleep(?:\.exe)?(?:\s|$)|\btime\.sleep\s*\(|\bThread\.Sleep\s*\(|\bTask\.Delay\s*\(|\btimeout(?:\.exe)?\s+/t\b|\bWait-Event\b|--(?:real-?time|wall-clock)\b")
     });
 
     for stage_id in &stage_ids {

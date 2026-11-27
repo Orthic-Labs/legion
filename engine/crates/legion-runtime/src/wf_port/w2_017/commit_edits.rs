@@ -428,7 +428,7 @@ pub fn escape_regexp(value: &str) -> String {
 
 /// Port of `normalizeVerificationText(text)`.
 pub fn normalize_verification_text(text: &str) -> String {
-    let re = Regex::new(r"\s+").expect("static regex");
+    let re = legion_pattern::regex(r"\s+");
     re.replace_all(text, " ").trim().to_string()
 }
 
@@ -537,9 +537,7 @@ pub fn line_has_object_key(line: &str, text: &str) -> bool {
             return true;
         }
     }
-    let identifier_safe = Regex::new(r"^[A-Za-z_$][\w$]*$")
-        .expect("static regex")
-        .is_match(text);
+    let identifier_safe = legion_pattern::regex(r"^[A-Za-z_$][\w$]*$").is_match(text);
     if !identifier_safe {
         return false;
     }

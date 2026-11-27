@@ -364,10 +364,10 @@ pub fn build_result_from_response(text_length: usize, language: &str, data: &Val
 /// `bs4`/`BeautifulSoup` is unavailable): strips `<script>`/`<style>`
 /// blocks, then all remaining tags, then collapses whitespace.
 pub fn extract_text_fallback(html: &str) -> String {
-    let script_re = regex::Regex::new(r"(?is)<script[^>]*>.*?</script>").unwrap();
-    let style_re = regex::Regex::new(r"(?is)<style[^>]*>.*?</style>").unwrap();
-    let tag_re = regex::Regex::new(r"<[^>]+>").unwrap();
-    let ws_re = regex::Regex::new(r"\s+").unwrap();
+    let script_re = legion_pattern::regex(r"(?is)<script[^>]*>.*?</script>");
+    let style_re = legion_pattern::regex(r"(?is)<style[^>]*>.*?</style>");
+    let tag_re = legion_pattern::regex(r"<[^>]+>");
+    let ws_re = legion_pattern::regex(r"\s+");
 
     let no_script = script_re.replace_all(html, "");
     let no_style = style_re.replace_all(&no_script, "");
@@ -518,7 +518,7 @@ pub fn extract_text_scraper(html: &str) -> String {
     }
 
     let joined = words.join(" ");
-    let ws_re = regex::Regex::new(r"\s+").unwrap();
+    let ws_re = legion_pattern::regex(r"\s+");
     ws_re.replace_all(&joined, " ").trim().to_string()
 }
 

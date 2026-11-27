@@ -34,7 +34,7 @@ struct Frontmatter {
 
 fn frontmatter(path: &Path) -> Result<Frontmatter, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let re = Regex::new(r"(?s)^---\r?\n(.*?)\r?\n---").unwrap();
+    let re = legion_pattern::regex(r"(?s)^---\r?\n(.*?)\r?\n---");
     Ok(Frontmatter {
         body: re.captures(&text).map(|c| c[1].to_string()),
     })
@@ -72,7 +72,9 @@ fn description(path: &Path, rel: &str) -> Description {
     };
     match field(&body, "description") {
         Some(v) => {
-            let normalized = Regex::new(r"\s+").unwrap().replace_all(&v, " ").to_string();
+            let normalized = legion_pattern::regex(r"\s+")
+                .replace_all(&v, " ")
+                .to_string();
             Description {
                 path: rel.to_string(),
                 value: Some(normalized),
@@ -261,7 +263,7 @@ fn check_variant(
 
 fn body_after_frontmatter(path: &Path) -> Result<String, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let re = Regex::new(r"(?s)^---\r?\n.*?\r?\n---\r?\n").unwrap();
+    let re = legion_pattern::regex(r"(?s)^---\r?\n.*?\r?\n---\r?\n");
     let body = re.replace(&text, "").to_string();
     Ok(body.replace("\r\n", "\n").trim().to_string())
 }

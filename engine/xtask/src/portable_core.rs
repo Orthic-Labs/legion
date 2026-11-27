@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use std::sync::LazyLock;
 
 static PLUGIN_ROOT_PATH_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:\./|\$\{PLUGIN_ROOT\}/)(.+)$").unwrap());
+    LazyLock::new(|| legion_pattern::regex(r"^(?:\./|\$\{PLUGIN_ROOT\}/)(.+)$"));
 
 pub const PORTABLE_CORE_SCHEMA_VERSION: i64 = 1;
 pub const PORTABLE_CORE_KIND: &str = "rightax-portable-core";
@@ -74,22 +74,25 @@ pub fn client_projection_kinds() -> Vec<(&'static str, Value)> {
 }
 
 fn private_path_re() -> Regex {
-    Regex::new(r"(?i)(?:^|[\\/])(?:\.env(?:\..*)?|private|personal|secrets?|credentials?|workspace-private)(?:$|[.\\/])").unwrap()
+    legion_pattern::regex(
+        r"(?i)(?:^|[\\/])(?:\.env(?:\..*)?|private|personal|secrets?|credentials?|workspace-private)(?:$|[.\\/])",
+    )
 }
 fn private_extension_re() -> Regex {
-    Regex::new(r"(?i)\.(?:pem|p12|pfx|key|kdbx|sqlite3?)$").unwrap()
+    legion_pattern::regex(r"(?i)\.(?:pem|p12|pfx|key|kdbx|sqlite3?)$")
 }
 fn personal_marker_re() -> Regex {
-    Regex::new(
+    legion_pattern::regex(
         r"(?i)(?:C:\\Users\\adrds|D:\\Claude|/Users/adrds|<private-overlay>|workspace-private)",
     )
-    .unwrap()
 }
 fn sensitive_key_re() -> Regex {
-    Regex::new(r"(?i)^(?:password|passwd|secret|secrets|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|credentials)$").unwrap()
+    legion_pattern::regex(
+        r"(?i)^(?:password|passwd|secret|secrets|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|credentials)$",
+    )
 }
 fn skill_id_re() -> Regex {
-    Regex::new(r"^[a-z0-9]+(?:-[a-z0-9]+)*$").unwrap()
+    legion_pattern::regex(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 }
 
 #[derive(Debug, Clone)]
@@ -292,7 +295,7 @@ fn enumerate_files(
 }
 
 fn url_scheme_re() -> Regex {
-    Regex::new(r"(?i)^(?:[a-z][a-z0-9+.-]*:|//)").unwrap()
+    legion_pattern::regex(r"(?i)^(?:[a-z][a-z0-9+.-]*:|//)")
 }
 
 fn normalize_target(target: &str) -> Option<String> {
@@ -330,7 +333,7 @@ fn percent_decode(s: &str) -> String {
 fn markdown_targets(text: &str) -> Vec<String> {
     // Mirrors: /!?\[[^\]]*\]\(\s*(<[^>]+>|[^\s)]+)(?:\s+['"][^'"]*['"])?\s*\)/g
     let re =
-        Regex::new(r#"!?\[[^\]]*\]\(\s*(<[^>]+>|[^\s)]+)(?:\s+['"][^'"]*['"])?\s*\)"#).unwrap();
+        legion_pattern::regex(r#"!?\[[^\]]*\]\(\s*(<[^>]+>|[^\s)]+)(?:\s+['"][^'"]*['"])?\s*\)"#);
     let mut targets = Vec::new();
     for cap in re.captures_iter(text) {
         if let Some(m) = cap.get(1) {

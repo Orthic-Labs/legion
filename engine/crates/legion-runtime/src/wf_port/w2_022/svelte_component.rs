@@ -325,7 +325,7 @@ pub struct OpeningTag {
 
 /// Port of `matchOpeningTag`.
 pub fn match_opening_tag(markup: &str) -> Option<OpeningTag> {
-    let re = regex::Regex::new(r"^(\s*<)([A-Za-z][\w:-]*)([^>]*?)(/?>)").unwrap();
+    let re = legion_pattern::regex(r"^(\s*<)([A-Za-z][\w:-]*)([^>]*?)(/?>)");
     let caps = re.captures(markup)?;
     let whole = caps.get(0)?;
     Some(OpeningTag {
@@ -354,13 +354,12 @@ pub struct AttrSegment {
 /// occurrence wins, matching JS `Map.set` semantics), values keep insertion
 /// order of first-seen positions via a parallel `Vec` for iteration.
 pub fn parse_attr_segments(attrs: &str) -> Vec<AttrSegment> {
-    let re = regex::Regex::new(
+    let re = legion_pattern::regex(
         r#"(?x)
         ([A-Za-z_:][\w:.\-]*)
         (?:\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]*\}|[^\s"'>=]+))?
         "#,
-    )
-    .unwrap();
+    );
     let mut out: Vec<AttrSegment> = Vec::new();
     for m in re.find_iter(attrs) {
         let raw = m.as_str().to_string();
@@ -394,7 +393,7 @@ pub fn merge_static_class_attr(
     // character on both sides; the `regex` crate has no backreference
     // support, so this expands into an explicit alternation over the two
     // quote characters, which is equivalent.
-    let class_value_re = regex::Regex::new(r#"class\s*=\s*(?:"([^"]*)"|'([^']*)')"#).unwrap();
+    let class_value_re = legion_pattern::regex(r#"class\s*=\s*(?:"([^"]*)"|'([^']*)')"#);
     let original_value = class_value_re.captures(&original_class.raw)?;
     let variant_value = class_value_re.captures(&variant_class.raw)?;
     let (quote, variant_text) = match (variant_value.get(1), variant_value.get(2)) {
@@ -493,8 +492,8 @@ pub fn svelte_markup_has_visible_content(markup: &str) -> bool {
     let comment_re = regex::RegexBuilder::new(r"(?s)<!--[\s\S]*?-->")
         .build()
         .unwrap();
-    let tag_re = regex::Regex::new(r"<[^>]+>").unwrap();
-    let ws_re = regex::Regex::new(r"\s+").unwrap();
+    let tag_re = legion_pattern::regex(r"<[^>]+>");
+    let ws_re = legion_pattern::regex(r"\s+");
 
     let mut text = script_re.replace_all(markup, "").into_owned();
     text = style_re.replace_all(&text, "").into_owned();
@@ -682,7 +681,7 @@ fn rewrite_param_selectors(
     // character on both sides; the `regex` crate has no backreference
     // support, so this expands into an explicit alternation over the two
     // quote characters (mirrors the analogous fix in w2_018's `get_attr`).
-    let re = regex::Regex::new(r#"\[data-p-([A-Za-z0-9_-]+)(?:="(.*?)"|='(.*?)')?\]"#).unwrap();
+    let re = legion_pattern::regex(r#"\[data-p-([A-Za-z0-9_-]+)(?:="(.*?)"|='(.*?)')?\]"#);
     let mut keep = true;
     let result = {
         let mut out = String::new();
@@ -763,9 +762,7 @@ fn rewrite_accepted_svelte_selector_part(
     from_scope: bool,
 ) -> String {
     let mut out = selector.trim().to_string();
-    let has_variant = regex::Regex::new(r"data-impeccable-variant")
-        .unwrap()
-        .is_match(&out);
+    let has_variant = legion_pattern::regex(r"data-impeccable-variant").is_match(&out);
     if has_variant && !selector_has_variant(&out, variant_num) {
         return String::new();
     }
@@ -773,8 +770,7 @@ fn rewrite_accepted_svelte_selector_part(
         out = variant_selector_regex(variant_num)
             .replace_all(&out, "")
             .into_owned();
-        let attr_re =
-            regex::Regex::new(r#"\[data-impeccable-variant=(?:"[^"]*"|'[^']*')\]"#).unwrap();
+        let attr_re = legion_pattern::regex(r#"\[data-impeccable-variant=(?:"[^"]*"|'[^']*')\]"#);
         out = attr_re.replace_all(&out, "").into_owned();
     }
 
@@ -784,14 +780,14 @@ fn rewrite_accepted_svelte_selector_part(
     }
     out = param_result.selector;
 
-    let scope_child_re = regex::Regex::new(r":scope(?:\[[^\]]+\])?\s*>\s*").unwrap();
+    let scope_child_re = legion_pattern::regex(r":scope(?:\[[^\]]+\])?\s*>\s*");
     out = scope_child_re.replace_all(&out, "").into_owned();
-    let scope_re = regex::Regex::new(r":scope(?:\[[^\]]+\])?").unwrap();
+    let scope_re = legion_pattern::regex(r":scope(?:\[[^\]]+\])?");
     out = scope_re.replace_all(&out, root_tag).into_owned();
-    let ws_re = regex::Regex::new(r"\s+").unwrap();
+    let ws_re = legion_pattern::regex(r"\s+");
     out = ws_re.replace_all(&out, " ").trim().to_string();
 
-    let combinator_re = regex::Regex::new(r"^[>+~]\s*").unwrap();
+    let combinator_re = legion_pattern::regex(r"^[>+~]\s*");
     out = combinator_re.replace(&out, "").trim().to_string();
 
     if out.is_empty() && (has_variant || from_scope) {
@@ -846,7 +842,7 @@ fn append_sanitized_css_rule(
 ) {
     let prelude = rule.prelude.trim();
     let body = rule.body.trim();
-    let ready_re = regex::Regex::new(r"--impeccable-variant-ready\s*:").unwrap();
+    let ready_re = legion_pattern::regex(r"--impeccable-variant-ready\s*:");
     if prelude.is_empty() || body.is_empty() || ready_re.is_match(body) {
         return;
     }
@@ -856,7 +852,7 @@ fn append_sanitized_css_rule(
         .build()
         .unwrap();
     if scope_re.is_match(prelude) {
-        let variant_attr_re = regex::Regex::new(r"data-impeccable-variant").unwrap();
+        let variant_attr_re = legion_pattern::regex(r"data-impeccable-variant");
         if variant_attr_re.is_match(prelude) && !selector_has_variant(prelude, variant_num) {
             return;
         }
@@ -893,7 +889,7 @@ pub fn sanitize_accepted_svelte_css(
     root_tag: &str,
 ) -> Vec<String> {
     let css = css_lines.join("\n");
-    let marker_re = regex::Regex::new(r"data-impeccable-variant|impeccable-variant-ready").unwrap();
+    let marker_re = legion_pattern::regex(r"data-impeccable-variant|impeccable-variant-ready");
     if !marker_re.is_match(&css) {
         return css_lines.to_vec();
     }
@@ -941,7 +937,7 @@ pub fn bake_param_values_in_css(
 
 /// Port of `findLastStyleCloseLine`.
 fn find_last_style_close_line(lines: &[String]) -> Option<usize> {
-    let re = regex::Regex::new(r"</style\s*>").unwrap();
+    let re = legion_pattern::regex(r"</style\s*>");
     lines.iter().rposition(|line| re.is_match(line))
 }
 
@@ -1477,7 +1473,7 @@ pub fn inline_svelte_component_accept(
     }
     let (start, end) = (start as usize, end as usize);
 
-    let indent_re = regex::Regex::new(r"^(\s*)").unwrap();
+    let indent_re = legion_pattern::regex(r"^(\s*)");
     let indent = indent_re
         .captures(&source_lines[start])
         .and_then(|c| c.get(1))
@@ -1544,7 +1540,7 @@ fn inline_svelte_component_insert_accept(
         base.error = Some("Accepted Svelte insert variant is empty".to_string());
         return base;
     }
-    let data_impeccable_re = regex::Regex::new(r"\bdata-impeccable-[\w-]*\s*=").unwrap();
+    let data_impeccable_re = legion_pattern::regex(r"\bdata-impeccable-[\w-]*\s*=");
     if data_impeccable_re.is_match(markup) {
         base.handled = false;
         base.error = Some(
@@ -1598,7 +1594,7 @@ fn inline_svelte_component_insert_accept(
         })
         .cloned()
         .unwrap_or_default();
-    let indent_re = regex::Regex::new(r"^(\s*)").unwrap();
+    let indent_re = legion_pattern::regex(r"^(\s*)");
     let indent = indent_re
         .captures(&nearby_line)
         .and_then(|c| c.get(1))

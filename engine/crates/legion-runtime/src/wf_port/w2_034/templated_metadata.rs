@@ -41,12 +41,12 @@ fn punct_or_symbol_to_space() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     // Python's `[^\w\s]` under `re` (ASCII `\w` semantics for this use — titles/descriptions
     // are plain text); Rust's `regex` crate needs Unicode word-char classes spelled out.
-    RE.get_or_init(|| Regex::new(r"[^\w\s]").expect("static punctuation regex"))
+    RE.get_or_init(|| legion_pattern::regex(r"[^\w\s]"))
 }
 
 fn whitespace_run() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\s+").expect("static whitespace regex"))
+    RE.get_or_init(|| legion_pattern::regex(r"\s+"))
 }
 
 /// Port of `norm(text)`: casefold, strip punctuation to spaces, collapse whitespace, trim.

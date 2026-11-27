@@ -67,8 +67,7 @@ pub(crate) use crate::wf_port::w2_011::design_system::resolve_length_px;
 pub fn border_shorthand_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)^(\d+(?:\.\d+)?)px\s+(solid|dashed|dotted|double|groove|ridge|inset|outset)\s+(.+)$")
-            .unwrap()
+        legion_pattern::regex(r"(?i)^(\d+(?:\.\d+)?)px\s+(solid|dashed|dotted|double|groove|ridge|inset|outset)\s+(.+)$")
     })
 }
 
@@ -220,32 +219,33 @@ pub fn static_prop_map() -> &'static HashMap<&'static str, &'static str> {
 
 fn zero_len_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^0(?:px|rem|em|%)?$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^0(?:px|rem|em|%)?$"))
 }
 
 fn style_token_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)^(none|hidden|solid|dashed|dotted|double|groove|ridge|inset|outset)$")
-            .unwrap()
+        legion_pattern::regex(
+            r"(?i)^(none|hidden|solid|dashed|dotted|double|groove|ridge|inset|outset)$",
+        )
     })
 }
 
 fn gradient_or_url_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)gradient|url\(").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)gradient|url\("))
 }
 
 fn gradient_split_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)(?:repeating-)?(?:linear|radial|conic)-gradient\(|url\(").unwrap()
+        legion_pattern::regex(r"(?i)(?:repeating-)?(?:linear|radial|conic)-gradient\(|url\(")
     })
 }
 
 fn border_side_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^border-(top|right|bottom|left)$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^border-(top|right|bottom|left)$"))
 }
 
 /// One expanded `(camelCase-prop, value)` pair, as produced by
@@ -456,7 +456,7 @@ pub fn apply_static_declaration<N: std::hash::Hash + Eq + Clone>(
 
 fn var_ref_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,\s*([^)]+))?\)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,\s*([^)]+))?\)"))
 }
 
 /// Port of `resolveVarRefs(raw, customPropMap, depth)`.
@@ -486,19 +486,19 @@ pub fn resolve_var_refs(raw: &str, custom_props: &HashMap<String, String>, depth
 
 fn parse_float_prefix(value: &str) -> Option<f64> {
     static RE: OnceLock<Regex> = OnceLock::new();
-    let re = RE.get_or_init(|| Regex::new(r"^\s*-?\d+(?:\.\d+)?").unwrap());
+    let re = RE.get_or_init(|| legion_pattern::regex(r"^\s*-?\d+(?:\.\d+)?"));
     re.find(value)
         .and_then(|m| m.as_str().trim().parse::<f64>().ok())
 }
 
 fn modern_border_color_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^border[A-Z][a-z]+Color$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^border[A-Z][a-z]+Color$"))
 }
 
 fn modern_color_fn_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^(?:oklch|oklab|lch|lab|hsl|hwb)\(").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^(?:oklch|oklab|lch|lab|hsl|hwb)\("))
 }
 
 /// Port of `normalizeStaticCssValue(prop, value, customProps, parentStyle,
@@ -582,12 +582,12 @@ pub struct CssRule {
 
 fn comment_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?s)/\*.*?\*/").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?s)/\*.*?\*/"))
 }
 
 fn important_decl_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)!\s*important\s*$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)!\s*important\s*$"))
 }
 
 fn skip_string(chars: &[char], start: usize) -> usize {
@@ -833,12 +833,12 @@ pub fn build_static_window<'a, 'b>(document: &'b StaticDocument<'a>) -> StaticWi
 
 fn stylesheet_rel_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)\bstylesheet\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\bstylesheet\b"))
 }
 
 fn protocol_relative_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^(https?:)?//").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^(https?:)?//"))
 }
 
 /// Port of `collectStaticCssText(root, fileDir, profile, filePath,

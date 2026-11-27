@@ -155,10 +155,10 @@ pub fn read_detection_config(root: &Path) -> DetectionConfig {
 
 pub fn normalize_ignore_value(value: &str) -> String {
     let trimmed = value.trim();
-    let re_quotes = Regex::new(r#"^["']|["']$"#).unwrap();
+    let re_quotes = legion_pattern::regex(r#"^["']|["']$"#);
     let stripped = re_quotes.replace_all(trimmed, "");
     let plus_replaced = stripped.replace('+', " ");
-    let re_ws = Regex::new(r"\s+").unwrap();
+    let re_ws = legion_pattern::regex(r"\s+");
     re_ws.replace_all(&plus_replaced, " ").trim().to_lowercase()
 }
 
@@ -182,9 +182,9 @@ fn color_ignore_key(value: &str) -> String {
 }
 
 static HEX_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$").unwrap());
-static RGB_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^rgba?\((.*)\)$").unwrap());
-static HSL_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^hsla?\((.*)\)$").unwrap());
+    LazyLock::new(|| legion_pattern::regex(r"(?i)^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$"));
+static RGB_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"(?i)^rgba?\((.*)\)$"));
+static HSL_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"(?i)^hsla?\((.*)\)$"));
 
 fn parse_ignore_color(value: &str) -> Option<RgbaColor> {
     let text = value.trim().to_lowercase();
@@ -275,7 +275,7 @@ fn split_color_args(body: &str) -> Vec<String> {
         }
         return parts;
     }
-    let re_slash = Regex::new(r"\s*/\s*").unwrap();
+    let re_slash = legion_pattern::regex(r"\s*/\s*");
     let normalized = re_slash.replace_all(text, " / ");
     normalized
         .split_whitespace()
@@ -285,7 +285,7 @@ fn split_color_args(body: &str) -> Vec<String> {
 }
 
 fn parse_rgb_channel(raw: &str) -> Option<u8> {
-    let re = Regex::new(r"^(-?\d*\.?\d+)(%)?$").unwrap();
+    let re = legion_pattern::regex(r"^(-?\d*\.?\d+)(%)?$");
     let caps = re.captures(raw.trim())?;
     let value: f64 = caps[1].parse().ok()?;
     let scaled = if caps.get(2).is_some() {
@@ -300,7 +300,7 @@ fn parse_rgb_channel(raw: &str) -> Option<u8> {
 }
 
 fn parse_alpha_channel(raw: &str) -> Option<f64> {
-    let re = Regex::new(r"^(-?\d*\.?\d+)(%)?$").unwrap();
+    let re = legion_pattern::regex(r"^(-?\d*\.?\d+)(%)?$");
     let caps = re.captures(raw.trim())?;
     let value: f64 = caps[1].parse().ok()?;
     let alpha = if caps.get(2).is_some() {
@@ -316,7 +316,7 @@ fn parse_alpha_channel(raw: &str) -> Option<f64> {
 }
 
 fn parse_hue_channel(raw: &str) -> Option<f64> {
-    let re = Regex::new(r"^(-?\d*\.?\d+)(deg|rad|turn|grad)?$").unwrap();
+    let re = legion_pattern::regex(r"^(-?\d*\.?\d+)(deg|rad|turn|grad)?$");
     let caps = re.captures(raw.trim())?;
     let value: f64 = caps[1].parse().ok()?;
     let unit = caps.get(2).map(|m| m.as_str()).unwrap_or("deg");
@@ -329,7 +329,7 @@ fn parse_hue_channel(raw: &str) -> Option<f64> {
 }
 
 fn parse_percent_channel(raw: &str) -> Option<f64> {
-    let re = Regex::new(r"^(-?\d*\.?\d+)%$").unwrap();
+    let re = legion_pattern::regex(r"^(-?\d*\.?\d+)%$");
     let caps = re.captures(raw.trim())?;
     let value: f64 = caps[1].parse().ok()?;
     if (0.0..=100.0).contains(&value) {
@@ -704,11 +704,11 @@ fn extract_finding_ignore_value_raw(finding: &Finding, rule: &str) -> String {
         .collect();
 
     static PRIMARY_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)Primary font:\s*([^()\n;]+)").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?i)Primary font:\s*([^()\n;]+)"));
     static FAMILY_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r#"(?i)font-family\s*:\s*["']?([^'",;\n]+)"#).unwrap());
+        LazyLock::new(|| legion_pattern::regex(r#"(?i)font-family\s*:\s*["']?([^'",;\n]+)"#));
     static GOOGLE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)[?&]family=([^&:;\n]+)").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?i)[?&]family=([^&:;\n]+)"));
 
     for text in candidates {
         if rule == "bounce-easing" {
@@ -763,13 +763,13 @@ fn urlencoding_decode(input: &str) -> Option<String> {
 
 fn extract_motion_ignore_value(text: &str) -> String {
     static TAILWIND_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)\banimate-bounce\b").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?i)\banimate-bounce\b"));
     static BEZIER_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)cubic-bezier\([^)]+\)").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?i)cubic-bezier\([^)]+\)"));
     static ANIMATION_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)animation(?:-name)?\s*:\s*([^;\n]+)").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?i)animation(?:-name)?\s*:\s*([^;\n]+)"));
     static TOKEN_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)bounce|elastic|wobble|jiggle|spring").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?i)bounce|elastic|wobble|jiggle|spring"));
 
     if let Some(m) = TAILWIND_RE.find(text) {
         return clean_ignore_value_display(m.as_str());
@@ -790,9 +790,9 @@ fn extract_motion_ignore_value(text: &str) -> String {
 
 fn clean_ignore_value_display(value: &str) -> String {
     let trimmed = value.trim();
-    let re_quotes = Regex::new(r#"^["']|["']$"#).unwrap();
+    let re_quotes = legion_pattern::regex(r#"^["']|["']$"#);
     let stripped = re_quotes.replace_all(trimmed, "");
     let plus_replaced = stripped.replace('+', " ");
-    let re_ws = Regex::new(r"\s+").unwrap();
+    let re_ws = legion_pattern::regex(r"\s+");
     re_ws.replace_all(&plus_replaced, " ").to_string()
 }

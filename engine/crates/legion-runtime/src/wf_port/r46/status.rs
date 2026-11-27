@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 fn status_line_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?m)^STATUS:\s*(.+)$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?m)^STATUS:\s*(.+)$"))
 }
 
 /// Port of `status_errors()`.

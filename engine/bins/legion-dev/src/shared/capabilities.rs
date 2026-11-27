@@ -17,11 +17,11 @@ const CLASSES: &[&str] = &[
 ];
 
 fn capability_id_re() -> Regex {
-    Regex::new(r"^[a-z][a-z0-9-]*$").unwrap()
+    legion_pattern::regex(r"^[a-z][a-z0-9-]*$")
 }
 
 fn command_re() -> Regex {
-    Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._-]*$").unwrap()
+    legion_pattern::regex(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 }
 
 fn invalid(path: &str, detail: &str) -> String {

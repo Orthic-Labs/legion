@@ -25,14 +25,14 @@ pub const USER_AGENT: &str = "huashu-design-image-fetcher/1.0 (https://huasheng.
 
 /// `_safe()`: keep `[\w.-]`, replace everything else with `_`, cap at 60 chars.
 pub fn safe_slug(name: &str) -> String {
-    let re = Regex::new(r"[^\w\-.]").expect("static regex");
+    let re = legion_pattern::regex(r"[^\w\-.]");
     let replaced = re.replace_all(name, "_");
     replaced.chars().take(60).collect()
 }
 
 /// `re.sub("<[^>]+>", "", value).strip()`.
 pub fn strip_html_tags(value: &str) -> String {
-    let re = Regex::new(r"<[^>]+>").expect("static regex");
+    let re = legion_pattern::regex(r"<[^>]+>");
     re.replace_all(value, "").trim().to_string()
 }
 

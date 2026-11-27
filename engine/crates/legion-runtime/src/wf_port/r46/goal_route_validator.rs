@@ -39,38 +39,34 @@ pub const VALIDATOR_VERSION: &str = "2.1.0";
 
 fn sha256_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^[0-9a-f]{64}$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^[0-9a-f]{64}$"))
 }
 
 fn placeholder_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)\{\{[^}]+\}\}|(?:^|\s)(?:TBD|TODO|PLACEHOLDER)(?:\s|$)").unwrap()
+        legion_pattern::regex(r"(?i)\{\{[^}]+\}\}|(?:^|\s)(?:TBD|TODO|PLACEHOLDER)(?:\s|$)")
     })
 }
 
 fn vague_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)^(?:current state|target state|done|complete|best route|fastest route|same as above)$",
-        )
-        .unwrap()
+        legion_pattern::regex(r"(?i)^(?:current state|target state|done|complete|best route|fastest route|same as above)$")
     })
 }
 
 fn locator_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)^(?:[A-Za-z]:[\\/]|/|(?:alchemist|forge|https?)://|(?:\.\.?[\\/])?[\w.-]+[\\/])\S+")
-            .unwrap()
+        legion_pattern::regex(r"(?i)^(?:[A-Za-z]:[\\/]|/|(?:alchemist|forge|https?)://|(?:\.\.?[\\/])?[\w.-]+[\\/])\S+")
     })
 }
 
 fn uuid_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$").unwrap()
+        legion_pattern::regex(r"(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
     })
 }
 
@@ -507,7 +503,7 @@ pub fn validate_route(data: &Value) -> Vec<String> {
         }
     }
 
-    let candidate_id_re = Regex::new(r"(?i)^[A-Z][A-Z0-9_-]*$").unwrap();
+    let candidate_id_re = legion_pattern::regex(r"(?i)^[A-Z][A-Z0-9_-]*$");
     let mut candidate_ids: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     let mut candidates: Vec<(&Value, i64, i64)> = Vec::new(); // (raw candidate, computed_nominal, computed_expected)
     let mut graph_by_candidate: std::collections::BTreeMap<String, StepGraph> =

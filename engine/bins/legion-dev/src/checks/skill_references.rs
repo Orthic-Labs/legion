@@ -42,7 +42,7 @@ pub fn parse_script_table(source: &str) -> BTreeSet<String> {
     };
     let body = &source[start..];
     let end = body.find("];").unwrap_or(body.len());
-    let entry = Regex::new(r#"\(\s*"([^"]+)"\s*,"#).unwrap();
+    let entry = legion_pattern::regex(r#"\(\s*"([^"]+)"\s*,"#);
     for cap in entry.captures_iter(&body[..end]) {
         names.insert(cap[1].to_string());
     }
@@ -60,8 +60,7 @@ fn bundle_root(root: &Path, rel: &str) -> PathBuf {
 }
 
 fn strip_inline_code(line: &str) -> String {
-    Regex::new(r"`[^`]*`")
-        .unwrap()
+    legion_pattern::regex(r"`[^`]*`")
         .replace_all(line, "")
         .into_owned()
 }
@@ -74,7 +73,7 @@ fn link_target_is_checkable(target: &str) -> bool {
         return false;
     }
     // Any URI scheme (`https:`, `mailto:`, `tel:` ...) is external.
-    let scheme = Regex::new(r"^[A-Za-z][A-Za-z0-9+.\-]*:").unwrap();
+    let scheme = legion_pattern::regex(r"^[A-Za-z][A-Za-z0-9+.\-]*:");
     !scheme.is_match(target)
 }
 
@@ -100,15 +99,14 @@ pub fn scan_file(
     script_table: &BTreeSet<String>,
 ) -> Vec<Failure> {
     let mut failures = Vec::new();
-    let link_re = Regex::new(r#"\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)"#).unwrap();
-    let script_cmd_re = Regex::new(r"legion script\s+([A-Za-z0-9_./<>-]+)").unwrap();
-    let script_path_re =
-        Regex::new(r"[A-Za-z0-9_.\-/]*scripts/[A-Za-z0-9_.\-/]*[A-Za-z0-9_\-]\.(?:py|mjs|sh|js)\b")
-            .unwrap();
-    let interp_re = Regex::new(
+    let link_re = legion_pattern::regex(r#"\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)"#);
+    let script_cmd_re = legion_pattern::regex(r"legion script\s+([A-Za-z0-9_./<>-]+)");
+    let script_path_re = legion_pattern::regex(
+        r"[A-Za-z0-9_.\-/]*scripts/[A-Za-z0-9_.\-/]*[A-Za-z0-9_\-]\.(?:py|mjs|sh|js)\b",
+    );
+    let interp_re = legion_pattern::regex(
         r"\b(?:node|python3?)\s+((?:\./|\.\./)?[A-Za-z0-9_.\-/]*[A-Za-z0-9_\-]\.(?:mjs|js|py))\b",
-    )
-    .unwrap();
+    );
     let file_dir = root.join(rel);
     let file_dir = file_dir.parent().unwrap_or(root).to_path_buf();
 

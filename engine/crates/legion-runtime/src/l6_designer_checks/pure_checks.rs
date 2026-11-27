@@ -25,10 +25,7 @@ pub struct Finding {
 fn emoji_char_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
-            r"[\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1F9FF}\u{1FA00}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]",
-        )
-        .unwrap()
+        legion_pattern::regex(r"[\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1F9FF}\u{1FA00}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]")
     })
 }
 
@@ -159,7 +156,7 @@ pub fn is_accent_color(css_color: Option<&str>) -> bool {
 
 fn leading_float_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"))
 }
 
 /// Parses a leading float the way JS `parseFloat` does: reads as much of a
@@ -218,7 +215,7 @@ fn tailwind_bg_hex() -> &'static [(&'static str, &'static str)] {
 
 fn arbitrary_bg_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\bbg-\[([^\]]+)\]").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\bbg-\[([^\]]+)\]"))
 }
 
 /// Port of `creamFromClassList(cls)`.

@@ -65,7 +65,7 @@ fn context_path(scratch: &AuditScratch, dir: &str) -> PathBuf {
 /// Source maps are tied to frozen inventory digests, including manifest/script
 fn pnpm_exact_re() -> &'static Regex {
     static CELL: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    CELL.get_or_init(|| Regex::new(r"^pnpm@(\d+\.\d+\.\d+)$").expect("constant regex"))
+    CELL.get_or_init(|| legion_pattern::regex(r"^pnpm@(\d+\.\d+\.\d+)$"))
 }
 
 /// bytes. Absent/other package managers are gaps rather than implicit fallbacks.
@@ -473,8 +473,7 @@ fn typescript_output(
     exit: Option<i32>,
 ) -> Result<(Vec<Diag>, BTreeSet<String>), String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "tsc-output-not-utf8")?;
-    let located = Regex::new(r"^(.+?)\((\d+),(\d+)\): (error|warning) (TS\d+): (.+)$")
-        .expect("constant diagnostic regex");
+    let located = legion_pattern::regex(r"^(.+?)\((\d+),(\d+)\): (error|warning) (TS\d+): (.+)$");
     let canonical_root = fs::canonicalize(root).map_err(|_| "source-root-unreadable")?;
     let mut diagnostics = Vec::new();
     let mut covered = BTreeSet::new();
@@ -747,7 +746,9 @@ fn assertion_module(source: &str) -> Result<(), String> {
     } else {
         source
     };
-    let pure = Regex::new(r"\A(?:export function answer\(\) \{ return -?[0-9]+; \}\n|function answer\(\) \{ return -?[0-9]+; \}\nmodule.exports = \{answer\};\n|function h\(_type, _props\) \{ return -?[0-9]+; \}\nconst view = <span />;\nexport function answer\(\) \{ return view; \}\n)\z").expect("constant pure-module grammar");
+    let pure = legion_pattern::regex(
+        r"\A(?:export function answer\(\) \{ return -?[0-9]+; \}\n|function answer\(\) \{ return -?[0-9]+; \}\nmodule.exports = \{answer\};\n|function h\(_type, _props\) \{ return -?[0-9]+; \}\nconst view = <span />;\nexport function answer\(\) \{ return view; \}\n)\z",
+    );
     if !pure.is_match(source) {
         return Err("test-imported-module-semantics-unsupported".into());
     }
@@ -760,7 +761,9 @@ fn planned_assertions(source: &str) -> Result<Vec<(String, String)>, String> {
         .ok_or("test-source-grammar-unsupported")?;
     // Anchored, whole-source grammar: one synchronous planned assertion per
     // imported emitted module; no hooks, skip/todo, arbitrary code or overrides.
-    let block = Regex::new(r"\A\{\n  const loaded = await import\(pathToFileURL\(path.join\(output, '([A-Za-z0-9_./-]+)'\)\).href\);\n  test\('([A-Za-z0-9_./-]+)', \{plan:1\}, \((?:/\*\* @type \{import\('node:test'\)\.TestContext\} \*/ )?t\) => \{\n    t.assert.strictEqual\(\(loaded.answer \|\| loaded.default.answer\)\(\),(-?[0-9]+)\);\n  \}\);\n\}\n").expect("constant planned-test grammar");
+    let block = legion_pattern::regex(
+        r"\A\{\n  const loaded = await import\(pathToFileURL\(path.join\(output, '([A-Za-z0-9_./-]+)'\)\).href\);\n  test\('([A-Za-z0-9_./-]+)', \{plan:1\}, \((?:/\*\* @type \{import\('node:test'\)\.TestContext\} \*/ )?t\) => \{\n    t.assert.strictEqual\(\(loaded.answer \|\| loaded.default.answer\)\(\),(-?[0-9]+)\);\n  \}\);\n\}\n",
+    );
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     while !rest.is_empty() {

@@ -123,7 +123,7 @@ pub fn expand_replace_range(
     if !is_jsx {
         return block;
     }
-    static DIV_OPEN_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<div\b").unwrap());
+    static DIV_OPEN_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"<div\b"));
     let mut start = block.start;
     let mut end = block.end;
 
@@ -150,7 +150,7 @@ pub fn expand_replace_range(
     }
 
     let joined = lines[start..].join("\n");
-    let tag_re = Regex::new(r"<div\b[^>]*?(/?)>|</div\s*>").unwrap();
+    let tag_re = legion_pattern::regex(r"<div\b[^>]*?(/?)>|</div\s*>");
     let mut depth: i64 = 0;
     for m in tag_re.captures_iter(&joined) {
         let whole = m.get(0).unwrap();
@@ -179,11 +179,11 @@ pub fn expand_replace_range(
 /// `stripStyleAndJoin`.
 fn strip_style_and_join(lines: &[String], block: MarkerBlock) -> String {
     static COMPLETE_STYLE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?s)<style\b[^>]*>.*?</style\s*>").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?s)<style\b[^>]*>.*?</style\s*>"));
     static SELF_CLOSE_STYLE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"<style\b[^>]*/\s*>").unwrap());
-    static OPENER_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<style\b").unwrap());
-    static CLOSER_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"</style\s*>").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"<style\b[^>]*/\s*>"));
+    static OPENER_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"<style\b"));
+    static CLOSER_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"</style\s*>"));
 
     let mut out: Vec<String> = Vec::new();
     let mut in_style = false;
@@ -275,9 +275,9 @@ pub fn extract_css(lines: &[String], block: MarkerBlock, id: &str) -> Option<Vec
     let mut content: Vec<String> = Vec::new();
 
     static SELF_CLOSE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"<style\b[^>]*/\s*>").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"<style\b[^>]*/\s*>"));
     static SAME_LINE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?s)<style\b[^>]*>(.*?)</style\s*>").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?s)<style\b[^>]*>(.*?)</style\s*>"));
 
     for line in &lines[block.start..=block.end] {
         if !in_style && line.contains(&style_attr) {
@@ -729,17 +729,17 @@ pub struct ManualEditOp {
 }
 
 fn normalize_manual_edit_text(text: &str) -> String {
-    static WS_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
+    static WS_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"\s+"));
     WS_RE.replace_all(text, " ").trim().to_string()
 }
 
 fn manual_edit_text_segments(source: &str) -> Vec<String> {
-    static TAG_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]*>").unwrap());
+    static TAG_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"<[^>]*>"));
     static JSX_COMMENT_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?s)\{/\*.*?\*/\}").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?s)\{/\*.*?\*/\}"));
     static HTML_COMMENT_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?s)<!--.*?-->").unwrap());
-    static SPLIT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n+").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?s)<!--.*?-->"));
+    static SPLIT_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"\n+"));
 
     let step1 = TAG_RE.replace_all(source, "\n");
     let step2 = JSX_COMMENT_RE.replace_all(&step1, "\n");

@@ -1506,7 +1506,7 @@ fn build_tests(ctx: &Ctx, facts: &mut Facts) {
 fn xml_without_comments(text: &str) -> String {
     static COMMENT: OnceLock<Regex> = OnceLock::new();
     COMMENT
-        .get_or_init(|| Regex::new(r"(?s)<!--.*?-->").expect("XML comment regex"))
+        .get_or_init(|| legion_pattern::regex(r"(?s)<!--.*?-->"))
         .replace_all(text, "")
         .into_owned()
 }
@@ -1594,10 +1594,7 @@ fn backend_lexical(text: &str, name: &str) -> (String, bool) {
 fn gradle_coordinate_re() -> &'static Regex {
     static COORDINATE: OnceLock<Regex> = OnceLock::new();
     COORDINATE.get_or_init(|| {
-        Regex::new(
-            r#"(?m)^[ \t]*(?:implementation|api|compile|compileOnly|runtimeOnly)[ \t]*\(?[ \t]*["']([^"':\s]+):([^"':\s]+)(?::[^"'\s]+)?["']"#,
-        )
-        .expect("Gradle dependency regex")
+        legion_pattern::regex(r#"(?m)^[ \t]*(?:implementation|api|compile|compileOnly|runtimeOnly)[ \t]*\(?[ \t]*["']([^"':\s]+):([^"':\s]+)(?::[^"'\s]+)?["']"#)
     })
 }
 

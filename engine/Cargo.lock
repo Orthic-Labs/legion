@@ -2274,6 +2274,7 @@ dependencies = [
  "futures-util",
  "hex",
  "jsonwebtoken",
+ "legion-pattern",
  "libc 1.0.0-alpha.5",
  "md-5",
  "regex",
@@ -2317,6 +2318,7 @@ dependencies = [
  "image",
  "legion-host",
  "legion-identity",
+ "legion-pattern",
  "regex",
  "rightkit-agent-tools",
  "rightkit-agents",
@@ -2365,6 +2367,7 @@ dependencies = [
  "hex",
  "legion-audit",
  "legion-identity",
+ "legion-pattern",
  "regex",
  "rightkit-child-process",
  "rightkit-evidence-contracts",
@@ -2381,6 +2384,7 @@ dependencies = [
 name = "legion-harness"
 version = "0.3.23"
 dependencies = [
+ "legion-pattern",
  "legion-runtime",
  "regex",
  "serde",
@@ -2435,6 +2439,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "legion-pattern"
+version = "0.3.23"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "legion-runtime"
 version = "0.3.23"
 dependencies = [
@@ -2446,6 +2457,7 @@ dependencies = [
  "image",
  "jsonwebtoken",
  "legion-catalog",
+ "legion-pattern",
  "libc 1.0.0-alpha.5",
  "lopdf",
  "regex",
@@ -2468,6 +2480,7 @@ name = "legion-topology"
 version = "0.3.23"
 dependencies = [
  "hex",
+ "legion-pattern",
  "regex",
  "serde",
  "serde_json",
@@ -5642,6 +5655,7 @@ version = "0.3.23"
 dependencies = [
  "clap",
  "hex",
+ "legion-pattern",
  "regex",
  "rightkit-child-process",
  "serde",

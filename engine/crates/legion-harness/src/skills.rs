@@ -50,9 +50,9 @@ fn lexical_normalize(path: &Path) -> PathBuf {
 /// globs and placeholders (`* { } < > $ |`) are ignored. Candidates come from
 /// markdown link targets `](../x)` and backtick spans `` `../x` ``.
 fn escaping_references(text: &str) -> Vec<String> {
-    let link = Regex::new(r"\]\((\.\./[^)\s]+)\)").expect("static regex");
-    let span = Regex::new(r"`(\.\./[^`\s]+)`").expect("static regex");
-    let bare = Regex::new(r"(?:^|[\s(])(\.\./[A-Za-z0-9_./-]+)").expect("static regex");
+    let link = legion_pattern::regex(r"\]\((\.\./[^)\s]+)\)");
+    let span = legion_pattern::regex(r"`(\.\./[^`\s]+)`");
+    let bare = legion_pattern::regex(r"(?:^|[\s(])(\.\./[A-Za-z0-9_./-]+)");
     let mut refs = Vec::new();
     let mut fenced = false;
     for line in text.lines() {

@@ -516,9 +516,9 @@ fn write_json_pretty(path: &Path, value: &Value) -> Result<(), HarnessError> {
 
 fn assert_plausible_toml(path: &Path, surface: &str) -> Result<(), HarnessError> {
     static TABLE_RE: std::sync::LazyLock<Regex> =
-        std::sync::LazyLock::new(|| Regex::new(r"^(?:\[[^\]]+\]|\[\[[^\]]+\]\])$").expect("regex"));
+        std::sync::LazyLock::new(|| legion_pattern::regex(r"^(?:\[[^\]]+\]|\[\[[^\]]+\]\])$"));
     static KEY_RE: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
-        Regex::new(r#"^(?:"(?:\\.|[^"\\])*"|'[^']*'|[A-Za-z0-9_.-]+)\s*="#).expect("regex")
+        legion_pattern::regex(r#"^(?:"(?:\\.|[^"\\])*"|'[^']*'|[A-Za-z0-9_.-]+)\s*="#)
     });
     if !path.is_file() {
         return Ok(());

@@ -153,7 +153,7 @@ struct TimingRow {
 }
 
 fn parse_timing_summary(text: &str) -> Vec<Value> {
-    let task_re = Regex::new(r"^(.+?)\s*\((\d+)\s+tasks?\)$").expect("valid timing task regex");
+    let task_re = legion_pattern::regex(r"^(.+?)\s*\((\d+)\s+tasks?\)$");
     let mut categories: BTreeMap<String, TimingRow> = BTreeMap::new();
     for raw in text.lines() {
         let line = raw.trim();
@@ -443,8 +443,12 @@ fn parse_compiler_value(text: &str, object: &Map<String, Value>) -> Result<Value
 }
 
 fn parse_typecheck_warnings(text: &str) -> Vec<Value> {
-    let function_re = Regex::new(r"^(?P<file>.+?):(?P<line>\d+):(?P<column>\d+): warning: (?P<kind>instance method|global function|getter|type-check|expression) '?(?P<name>[^']*?)'?\s+took\s+(?P<ms>\d+)ms\s+to\s+type-check").expect("valid typecheck warning regex");
-    let expression_re = Regex::new(r"^(?P<file>.+?):(?P<line>\d+):(?P<column>\d+): warning: expression took\s+(?P<ms>\d+)ms\s+to\s+type-check").expect("valid expression warning regex");
+    let function_re = legion_pattern::regex(
+        r"^(?P<file>.+?):(?P<line>\d+):(?P<column>\d+): warning: (?P<kind>instance method|global function|getter|type-check|expression) '?(?P<name>[^']*?)'?\s+took\s+(?P<ms>\d+)ms\s+to\s+type-check",
+    );
+    let expression_re = legion_pattern::regex(
+        r"^(?P<file>.+?):(?P<line>\d+):(?P<column>\d+): warning: expression took\s+(?P<ms>\d+)ms\s+to\s+type-check",
+    );
     let mut seen = HashSet::new();
     let mut warnings = Vec::new();
     for raw in text.lines() {
@@ -505,9 +509,9 @@ fn parse_typecheck_warnings(text: &str) -> Vec<Value> {
 }
 
 fn parse_file_timings(text: &str) -> Vec<Value> {
-    let file_re =
-        Regex::new(r"^\s*(?P<seconds>\d+(?:\.\d+)?)\s+seconds\s+.*\s+compiling\s+(?P<file>\S+)")
-            .expect("valid file timing regex");
+    let file_re = legion_pattern::regex(
+        r"^\s*(?P<seconds>\d+(?:\.\d+)?)\s+seconds\s+.*\s+compiling\s+(?P<file>\S+)",
+    );
     let mut seen = HashSet::new();
     let mut rows = Vec::new();
     for raw in text.lines() {
@@ -614,9 +618,10 @@ fn audit_project(text: &str) -> Value {
 }
 
 fn parse_build_configs(text: &str) -> BTreeMap<String, BTreeMap<String, String>> {
-    let block_re = Regex::new(r"(?s)(?:[0-9A-F]{24}\s*/\*\s*)?(?P<name>Debug|Release)(?:\s*\*/)?\s*=\s*\{.*?buildSettings\s*=\s*\{(?P<body>.*?)\}\s*;?").expect("valid build config regex");
-    let setting_re =
-        Regex::new(r"(?m)^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*;").expect("valid setting regex");
+    let block_re = legion_pattern::regex(
+        r"(?s)(?:[0-9A-F]{24}\s*/\*\s*)?(?P<name>Debug|Release)(?:\s*\*/)?\s*=\s*\{.*?buildSettings\s*=\s*\{(?P<body>.*?)\}\s*;?",
+    );
+    let setting_re = legion_pattern::regex(r"(?m)^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*;");
     let mut result = BTreeMap::new();
     for caps in block_re.captures_iter(text) {
         let name = caps
@@ -671,12 +676,10 @@ fn parse_script_phases(text: &str) -> Vec<Value> {
     // The regex crate has no look-ahead, so split the project text at each
     // object-entry start and match one entry per chunk; the body then runs to
     // the end of its own entry instead of to a look-ahead boundary.
-    let entry_start_re =
-        Regex::new(r"\n\s*[0-9A-F]{24}\s*/\*").expect("valid object entry start regex");
-    let phase_re = Regex::new(
+    let entry_start_re = legion_pattern::regex(r"\n\s*[0-9A-F]{24}\s*/\*");
+    let phase_re = legion_pattern::regex(
         r"(?s)[0-9A-F]{24}\s*/\*\s*(?P<name>[^*]+?)\s*\*/\s*=\s*\{.*?isa\s*=\s*PBXShellScriptBuildPhase;(?P<body>.*)\z",
-    )
-    .expect("valid shell phase regex");
+    );
     let mut bounds: Vec<usize> = entry_start_re.find_iter(text).map(|m| m.start()).collect();
     bounds.insert(0, 0);
     bounds.push(text.len());
@@ -689,8 +692,7 @@ fn parse_script_phases(text: &str) -> Vec<Value> {
         Regex::new(&format!(r"(?s){}\s*=\s*\((?P<body>.*?)\);", key))
             .expect("valid script list regex")
     };
-    let always_re =
-        Regex::new(r"alwaysOutOfDate\s*=\s*1\s*;").expect("valid always out-of-date regex");
+    let always_re = legion_pattern::regex(r"alwaysOutOfDate\s*=\s*1\s*;");
     let mut phases = Vec::new();
     for caps in chunks.iter().filter_map(|chunk| phase_re.captures(chunk)) {
         let name = caps
@@ -809,12 +811,14 @@ fn optional_input_text(
 }
 
 fn parse_remote_packages(text: &str) -> Vec<Value> {
-    let reference_re = Regex::new(r#"(?s)XCRemoteSwiftPackageReference\s+"(?P<name>[^"]+)".*?repositoryURL\s*=\s*"(?P<url>[^"]+)".*?requirement\s*=\s*\{(?P<requirement>[^}]*)\}"#).expect("valid remote package regex");
-    let kind_re = Regex::new(r"kind\s*=\s*([^;]+)").expect("valid requirement kind regex");
-    let branch_re = Regex::new(r"branch\s*=\s*([^;]+)").expect("valid branch regex");
-    let revision_re = Regex::new(r"revision\s*=\s*([^;]+)").expect("valid revision regex");
-    let version_re = Regex::new(r"(?:minimumVersion|version|exactVersion)\s*=\s*([^;]+)")
-        .expect("valid version regex");
+    let reference_re = legion_pattern::regex(
+        r#"(?s)XCRemoteSwiftPackageReference\s+"(?P<name>[^"]+)".*?repositoryURL\s*=\s*"(?P<url>[^"]+)".*?requirement\s*=\s*\{(?P<requirement>[^}]*)\}"#,
+    );
+    let kind_re = legion_pattern::regex(r"kind\s*=\s*([^;]+)");
+    let branch_re = legion_pattern::regex(r"branch\s*=\s*([^;]+)");
+    let revision_re = legion_pattern::regex(r"revision\s*=\s*([^;]+)");
+    let version_re =
+        legion_pattern::regex(r"(?:minimumVersion|version|exactVersion)\s*=\s*([^;]+)");
     reference_re.captures_iter(text).map(|caps| {
         let requirement = caps.name("requirement").map(|m| m.as_str()).unwrap_or_default();
         let kind = kind_re.captures(requirement).and_then(|m| m.get(1)).map(|m| clean_pbx_value(m.as_str())).unwrap_or_else(|| "unknown".to_string());
@@ -826,12 +830,16 @@ fn parse_remote_packages(text: &str) -> Vec<Value> {
 }
 
 fn parse_local_packages(text: &str) -> Vec<Value> {
-    let local_re = Regex::new(r#"(?s)XCLocalSwiftPackageReference\s+"(?P<name>[^"]+)".*?relativePath\s*=\s*"(?P<path>[^"]+)""#).expect("valid local package regex");
+    let local_re = legion_pattern::regex(
+        r#"(?s)XCLocalSwiftPackageReference\s+"(?P<name>[^"]+)".*?relativePath\s*=\s*"(?P<path>[^"]+)""#,
+    );
     local_re.captures_iter(text).map(|caps| json!({"name": caps.name("name").map(|m| m.as_str()).unwrap_or_default(), "relative_path": caps.name("path").map(|m| m.as_str()).unwrap_or_default()})).take(MAX_ROWS).collect()
 }
 
 fn parse_product_dependencies(text: &str) -> Vec<Value> {
-    let product_re = Regex::new(r#"(?s)XCSwiftPackageProductDependency\s+"(?P<id>[^"]+)".*?productName\s*=\s*"(?P<product>[^"]+)"(?:.*?package\s*=\s*(?P<package>[A-Za-z0-9]+))?"#).expect("valid package product regex");
+    let product_re = legion_pattern::regex(
+        r#"(?s)XCSwiftPackageProductDependency\s+"(?P<id>[^"]+)".*?productName\s*=\s*"(?P<product>[^"]+)"(?:.*?package\s*=\s*(?P<package>[A-Za-z0-9]+))?"#,
+    );
     product_re.captures_iter(text).map(|caps| json!({"id": caps.name("id").map(|m| m.as_str()).unwrap_or_default(), "product": caps.name("product").map(|m| m.as_str()).unwrap_or_default(), "package": caps.name("package").map(|m| m.as_str())})).take(MAX_ROWS).collect()
 }
 

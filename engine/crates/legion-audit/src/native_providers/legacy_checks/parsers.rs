@@ -892,7 +892,9 @@ fn cargo_outdated(value: &Value) -> ParseOutcome {
     let Some(deps) = object.get("dependencies").and_then(Value::as_array) else {
         return invalid();
     };
-    let semver = regex::Regex::new(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$").expect("static semver pattern");
+    let semver = legion_pattern::regex(
+        r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$",
+    );
     let version = |text: &str| semver.is_match(text);
     let status = |text: &str| text == "---" || text == "Removed" || version(text);
     let mut total = 0;

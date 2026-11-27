@@ -16,7 +16,7 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 static SLASH_SKILL_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)(^|\s)/[a-z][a-z0-9-]*").unwrap());
+    LazyLock::new(|| legion_pattern::regex(r"(?i)(^|\s)/[a-z][a-z0-9-]*"));
 
 /// Port of `hasSlashSkill`.
 pub fn has_slash_skill(value: &Value) -> bool {

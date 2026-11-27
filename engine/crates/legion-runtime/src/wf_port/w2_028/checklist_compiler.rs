@@ -15,17 +15,17 @@ use sha2::Digest;
 
 fn check_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^\s*-\s*\[\s*\]\s+(.+?)\s*$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^\s*-\s*\[\s*\]\s+(.+?)\s*$"))
 }
 
 fn heading_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^(#{1,6})\s+(.+?)\s*$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^(#{1,6})\s+(.+?)\s*$"))
 }
 
 fn phase_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^PHASE\s+(\d+)\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^PHASE\s+(\d+)\b"))
 }
 
 /// Mirrors Python `digest`: sha256 hex digest of `text`.
@@ -39,7 +39,7 @@ pub fn digest(text: &str) -> String {
 /// to `"control"` when empty.
 pub fn slug(text: &str, max_len: usize) -> String {
     static NON_ALNUM: OnceLock<Regex> = OnceLock::new();
-    let re = NON_ALNUM.get_or_init(|| Regex::new(r"[^a-z0-9]+").unwrap());
+    let re = NON_ALNUM.get_or_init(|| legion_pattern::regex(r"[^a-z0-9]+"));
     let folded = text.to_lowercase();
     let collapsed = re.replace_all(&folded, "-");
     let trimmed = collapsed.trim_matches('-');

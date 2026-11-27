@@ -12,19 +12,19 @@ use std::fs;
 use std::path::Path;
 
 fn kebab(value: &str) -> String {
-    let re = Regex::new(r"([a-z])([A-Z])").unwrap();
+    let re = legion_pattern::regex(r"([a-z])([A-Z])");
     re.replace_all(value, "$1-$2").to_lowercase()
 }
 
 /// Parse the Rust `enum Command { ... }` block and return its kebab-case
 /// variant names, sorted.
 fn rust_commands(source: &str) -> Result<Vec<String>, String> {
-    let block_re = Regex::new(r"(?s)enum Command \{(.*?)\n\}").unwrap();
+    let block_re = legion_pattern::regex(r"(?s)enum Command \{(.*?)\n\}");
     let block = block_re
         .captures(source)
         .ok_or("cannot parse Rust Command enum")?;
     let body = &block[1];
-    let variant_re = Regex::new(r"(?m)^\s+([A-Z][A-Za-z0-9]*)\(").unwrap();
+    let variant_re = legion_pattern::regex(r"(?m)^\s+([A-Z][A-Za-z0-9]*)\(");
     let excluded = ["M1ConfigArgs", "ServeArgs"];
     let mut names: Vec<String> = variant_re
         .captures_iter(body)
@@ -39,10 +39,9 @@ fn rust_commands(source: &str) -> Result<Vec<String>, String> {
 /// Parse the Rust `dispatch` function's `match command { ... }` block into a
 /// map of kebab command name -> matched handler expression text.
 fn rust_dispatch_map(source: &str) -> Result<BTreeMap<String, String>, String> {
-    let dispatch_re = Regex::new(
+    let dispatch_re = legion_pattern::regex(
         r"(?s)async fn dispatch\(.*?let result: CommandResult = match command \{(.*?)\n    \};",
-    )
-    .unwrap();
+    );
     let dispatch_block = dispatch_re
         .captures(source)
         .ok_or("cannot parse Rust dispatch")?;
@@ -50,7 +49,7 @@ fn rust_dispatch_map(source: &str) -> Result<BTreeMap<String, String>, String> {
 
     let mut map: BTreeMap<String, String> = BTreeMap::new();
 
-    let single_re = Regex::new(r"Command::([A-Za-z]+)\([^)]*\) => ([^\n,]+)").unwrap();
+    let single_re = legion_pattern::regex(r"Command::([A-Za-z]+)\([^)]*\) => ([^\n,]+)");
     for cap in single_re.captures_iter(&body) {
         map.insert(kebab(&cap[1]), cap[2].trim().to_string());
     }
@@ -60,8 +59,8 @@ fn rust_dispatch_map(source: &str) -> Result<BTreeMap<String, String>, String> {
     // arm) when hunting for the arm's real closing brace; the `regex` crate
     // has no lookahead, so this walks brace depth explicitly instead, which
     // is exact rather than heuristic for well-formed Rust source.
-    let open_re = Regex::new(r"Command::([A-Za-z]+)\([^)]*\) => \{").unwrap();
-    let handler_re = Regex::new(r"(commands::[a-z_]+::[a-z_]+)").unwrap();
+    let open_re = legion_pattern::regex(r"Command::([A-Za-z]+)\([^)]*\) => \{");
+    let handler_re = legion_pattern::regex(r"(commands::[a-z_]+::[a-z_]+)");
     let bytes = body.as_bytes();
     for cap in open_re.captures_iter(&body) {
         let variant = kebab(&cap[1]);
@@ -95,14 +94,13 @@ fn rust_dispatch_map(source: &str) -> Result<BTreeMap<String, String>, String> {
     // between the legacy audit command & the native reasoning runtime. Keep
     // both concrete handlers in inventory rather than classifying the outer
     // `match args.command` expression as unknown.
-    let nested_match_re = Regex::new(r"Command::([A-Za-z]+)\([^)]*\) => match [^{]+\{").unwrap();
-    let handler_start_re = Regex::new(r"^\s*(commands::[a-z_]+::[a-z_]+)\s*\(").unwrap();
+    let nested_match_re = legion_pattern::regex(r"Command::([A-Za-z]+)\([^)]*\) => match [^{]+\{");
+    let handler_start_re = legion_pattern::regex(r"^\s*(commands::[a-z_]+::[a-z_]+)\s*\(");
     // A match arm may wrap a single handler call in a block. Accept only a
     // one-call block; arbitrary block logic must remain unclassified.
-    let block_handler_re = Regex::new(
+    let block_handler_re = legion_pattern::regex(
         r"^\{\s*(commands::[a-z_]+::[a-z_]+)\([A-Za-z_][A-Za-z0-9_.]*\)(?:\.await)?;?\s*\}$",
-    )
-    .unwrap();
+    );
     for cap in nested_match_re.captures_iter(&body) {
         let variant = kebab(&cap[1]);
         let open_at = cap.get(0).unwrap().end() - 1; // opening `{`
@@ -299,9 +297,9 @@ fn rust_nested_routes(
     // String-routed modules match subcommands as `Some("x")`, as match arms
     // (`"x" =>`, `"a" | "b" =>`), or inside `matches!(sub, "a" | "b")`.
     let route_res = [
-        Regex::new(r#"Some\("([a-z][a-z-]*)"\)"#).unwrap(),
-        Regex::new(r#""([a-z][a-z-]*)"\s*(?:=>|\|)"#).unwrap(),
-        Regex::new(r#"\|\s*"([a-z][a-z-]*)""#).unwrap(),
+        legion_pattern::regex(r#"Some\("([a-z][a-z-]*)"\)"#),
+        legion_pattern::regex(r#""([a-z][a-z-]*)"\s*(?:=>|\|)"#),
+        legion_pattern::regex(r#"\|\s*"([a-z][a-z-]*)""#),
     ];
     for (command, module_source) in module_sources {
         // `host-runtime.rs` serves the `host` command's runtime subcommands.

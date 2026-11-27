@@ -226,21 +226,18 @@ fn enrollment() -> Result<(PathBuf, Value), String> {
 fn package_reference_shape_re() -> &'static Regex {
     static CELL: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
     CELL.get_or_init(|| {
-        Regex::new(r#"^Include="[A-Za-z0-9_.-]+" Version="[0-9]+\.[0-9]+\.[0-9]+(?:[.-][A-Za-z0-9.-]+)?"$"#)
-            .expect("constant regex")
+        legion_pattern::regex(r#"^Include="[A-Za-z0-9_.-]+" Version="[0-9]+\.[0-9]+\.[0-9]+(?:[.-][A-Za-z0-9.-]+)?"$"#)
     })
 }
 
 fn fsproj_compile_shape_re() -> &'static Regex {
     static CELL: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    CELL.get_or_init(|| Regex::new(r#"^Include="[A-Za-z0-9_./-]+\.fs"$"#).expect("constant regex"))
+    CELL.get_or_init(|| legion_pattern::regex(r#"^Include="[A-Za-z0-9_./-]+\.fs"$"#))
 }
 
 fn trx_passed_outcome_re() -> &'static Regex {
     static CELL: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    CELL.get_or_init(|| {
-        Regex::new(r#"<UnitTestResult\b[^>]*\boutcome="Passed""#).expect("constant regex")
-    })
+    CELL.get_or_init(|| legion_pattern::regex(r#"<UnitTestResult\b[^>]*\boutcome="Passed""#))
 }
 
 /// All unsupported original inputs remain counted gaps.

@@ -102,12 +102,12 @@ pub fn detect_csp(cwd: &Path) -> CspDetection {
     .map(|p| Regex::new(p).unwrap())
     .collect();
     let monorepo_path_re =
-        Regex::new(r"packages/[^/]+/src/.*(config|next-config|security)").unwrap();
-    let config_ext_re = Regex::new(r"(^|/)(next|nuxt|vite|astro|svelte)\.config\.").unwrap();
+        legion_pattern::regex(r"packages/[^/]+/src/.*(config|next-config|security)");
+    let config_ext_re = legion_pattern::regex(r"(^|/)(next|nuxt|vite|astro|svelte)\.config\.");
     let middleware_hint =
-        Regex::new(r#"(?i)headers\.set\(\s*["']Content-Security-Policy["']"#).unwrap();
+        legion_pattern::regex(r#"(?i)headers\.set\(\s*["']Content-Security-Policy["']"#);
     let meta_tag_hint =
-        Regex::new(r#"(?i)http-equiv\s*=\s*["']Content-Security-Policy["']"#).unwrap();
+        legion_pattern::regex(r#"(?i)http-equiv\s*=\s*["']Content-Security-Policy["']"#);
 
     let mut hits = Hits {
         append_arrays: vec![],

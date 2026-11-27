@@ -162,14 +162,15 @@ fn pathdiff_relative(full: &Path, cwd: &Path) -> Option<PathBuf> {
 
 /// Mirrors `parseSvelteComponentFile(content)`: returns `(markup, cssLines)`.
 pub fn parse_svelte_component_file(content: &str) -> (String, Vec<String>) {
-    static SCRIPT_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?is)^([\s\S]*?)<script\b[^>]*>[\s\S]*?</script>").unwrap());
+    static SCRIPT_RE: LazyLock<Regex> = LazyLock::new(|| {
+        legion_pattern::regex(r"(?is)^([\s\S]*?)<script\b[^>]*>[\s\S]*?</script>")
+    });
     static STYLE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?is)<style\b[^>]*>([\s\S]*?)</style\s*>").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?is)<style\b[^>]*>([\s\S]*?)</style\s*>"));
     static STYLE_OPEN_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)^<style\b[^>]*>").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?i)^<style\b[^>]*>"));
     static STYLE_CLOSE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)</style\s*>$").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?i)</style\s*>$"));
 
     let without_script = if let Some(m) = SCRIPT_RE.find(content) {
         &content[m.end()..]
@@ -214,7 +215,7 @@ struct OpeningTag {
 /// Mirrors `matchOpeningTag(markup)`.
 fn match_opening_tag(markup: &str) -> Option<OpeningTag> {
     static RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^(\s*<)([A-Za-z][\w:-]*)([^>]*?)(/?>)").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"^(\s*<)([A-Za-z][\w:-]*)([^>]*?)(/?>)"));
     let caps = RE.captures(markup)?;
     let whole = caps.get(0)?;
     Some(OpeningTag {
@@ -239,10 +240,9 @@ struct AttrSegment {
 /// Mirrors `parseAttrSegments(attrs)`.
 fn parse_attr_segments(attrs: &str) -> Vec<(String, AttrSegment)> {
     static RE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(
+        legion_pattern::regex(
             r#"(?x)([A-Za-z_:][\w:.-]*)(?:\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]*\}|[^\s"'>=]+))?"#,
         )
-        .unwrap()
     });
     let mut out = Vec::new();
     for m in RE.find_iter(attrs) {
@@ -262,8 +262,9 @@ fn parse_attr_segments(attrs: &str) -> Vec<(String, AttrSegment)> {
 
 /// Mirrors `mergeStaticClassAttr(originalClass, variantClass)`.
 fn merge_static_class_attr(original_raw: &str, variant_raw: &str) -> Option<String> {
-    static DQ: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"class\s*=\s*"([^"]*)""#).unwrap());
-    static SQ: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"class\s*=\s*'([^']*)'").unwrap());
+    static DQ: LazyLock<Regex> =
+        LazyLock::new(|| legion_pattern::regex(r#"class\s*=\s*"([^"]*)""#));
+    static SQ: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"class\s*=\s*'([^']*)'"));
 
     let extract = |raw: &str| -> Option<(char, String)> {
         if let Some(c) = DQ.captures(raw) {
@@ -523,8 +524,9 @@ fn strip_variant_selector(selector: &str, variant_num: &str) -> String {
     let exact_re = Regex::new(&format!("(?:{dq})|(?:{sq})")).unwrap();
     let out = exact_re.replace_all(selector, "").to_string();
     static ANY_RE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r#"\[data-impeccable-variant="[^"]*"\]|\[data-impeccable-variant='[^']*'\]"#)
-            .unwrap()
+        legion_pattern::regex(
+            r#"\[data-impeccable-variant="[^"]*"\]|\[data-impeccable-variant='[^']*'\]"#,
+        )
     });
     ANY_RE.replace_all(&out, "").to_string()
 }
@@ -535,7 +537,7 @@ fn rewrite_param_selectors(
     param_values: Option<&serde_json::Map<String, serde_json::Value>>,
 ) -> (bool, String) {
     static RE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r#"\[data-p-([A-Za-z0-9_-]+)(?:="([^"]*)"|='([^']*)')?\]"#).unwrap()
+        legion_pattern::regex(r#"\[data-p-([A-Za-z0-9_-]+)(?:="([^"]*)"|='([^']*)')?\]"#)
     });
     let mut keep = true;
     let out = RE
@@ -602,12 +604,12 @@ fn rewrite_selector_part(
     out = next;
 
     static SCOPE_CHILD_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?::scope(?:\[[^\]]+\])?\s*>\s*)").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?::scope(?:\[[^\]]+\])?\s*>\s*)"));
     static SCOPE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r":scope(?:\[[^\]]+\])?").unwrap());
-    static WS_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r":scope(?:\[[^\]]+\])?"));
+    static WS_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"\s+"));
     static LEADING_COMBINATOR_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^[>+~]\s*").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"^[>+~]\s*"));
 
     out = SCOPE_CHILD_RE.replace_all(&out, "").to_string();
     out = SCOPE_RE.replace_all(&out, root_tag).to_string();
@@ -657,15 +659,16 @@ pub fn sanitize_accepted_svelte_css(
     root_tag: &str,
 ) -> Vec<String> {
     let css = css_lines.join("\n");
-    static GATE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"data-impeccable-variant|impeccable-variant-ready").unwrap());
+    static GATE_RE: LazyLock<Regex> = LazyLock::new(|| {
+        legion_pattern::regex(r"data-impeccable-variant|impeccable-variant-ready")
+    });
     if !GATE_RE.is_match(&css) {
         return css_lines.to_vec();
     }
 
     static READY_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"--impeccable-variant-ready\s*:").unwrap());
-    static SCOPE_AT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^@scope\b").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"--impeccable-variant-ready\s*:"));
+    static SCOPE_AT_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"(?i)^@scope\b"));
 
     let rules = parse_css_rules(&css);
     let mut output: Vec<String> = Vec::new();
@@ -748,7 +751,7 @@ pub fn bake_param_values_in_css(
 }
 
 fn find_last_style_close_line(lines: &[String]) -> Option<usize> {
-    static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"</style\s*>").unwrap());
+    static RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"</style\s*>"));
     lines.iter().rposition(|l| RE.is_match(l))
 }
 
@@ -785,16 +788,17 @@ pub fn append_css_to_svelte_style(lines: &[String], css_lines: &[String]) -> Vec
 /// Mirrors `svelteMarkupHasVisibleContent(markup)`.
 fn svelte_markup_has_visible_content(markup: &str) -> bool {
     static SCRIPT_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?is)<script[\s\S]*?</script>").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?is)<script[\s\S]*?</script>"));
     static STYLE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?is)<style[\s\S]*?</style>").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?is)<style[\s\S]*?</style>"));
     static COMMENT_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?s)<!--[\s\S]*?-->").unwrap());
-    static TAG_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]+>").unwrap());
-    static WS_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"(?s)<!--[\s\S]*?-->"));
+    static TAG_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"<[^>]+>"));
+    static WS_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"\s+"));
     static VISIBLE_TAG_RE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?i)<(img|svg|canvas|video|audio|picture|input|button|select|textarea)\b")
-            .unwrap()
+        legion_pattern::regex(
+            r"(?i)<(img|svg|canvas|video|audio|picture|input|button|select|textarea)\b",
+        )
     });
 
     let text = SCRIPT_RE.replace_all(markup, "");
@@ -967,7 +971,7 @@ fn inline_svelte_component_insert_accept(
         return base;
     }
     static DATA_IMPECCABLE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"\bdata-impeccable-[\w-]*\s*=").unwrap());
+        LazyLock::new(|| legion_pattern::regex(r"\bdata-impeccable-[\w-]*\s*="));
     if DATA_IMPECCABLE_RE.is_match(markup) {
         base.error = Some(
             "Accepted Svelte insert variant contains preview-only data-impeccable attributes"

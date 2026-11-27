@@ -621,8 +621,8 @@ pub(super) fn parse(
     }
     let stderr = stderr.ok_or("mobile-stderr-unreadable")?;
     let text = std::str::from_utf8(stderr).map_err(|_| "mobile-diagnostic-utf8")?;
-    let regex = Regex::new(r"^(.+):([0-9]+):([0-9]+): (warning|error|fatal error): (.+)$")
-        .expect("diagnostic regex");
+    let regex =
+        legion_pattern::regex(r"^(.+):([0-9]+):([0-9]+): (warning|error|fatal error): (.+)$");
     let mut diagnostics = Vec::new();
     for line in text.lines() {
         if let Some(captures) = regex.captures(line) {

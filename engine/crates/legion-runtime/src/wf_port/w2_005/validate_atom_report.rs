@@ -530,7 +530,7 @@ fn read_table_file(fs: &dyn ReportFs, path: &str, header: &[&str]) -> Result<Vec
 
 /// Port of `evidence_pairs`: `repo: \`path#symbol\`` citations, split on `;` boundaries.
 fn evidence_pairs(cell: &str) -> Vec<(String, String)> {
-    let pattern = Regex::new(r"(?:^|;\s*)([^:;]+):\s*`([^`]+)`").expect("static pattern is valid");
+    let pattern = legion_pattern::regex(r"(?:^|;\s*)([^:;]+):\s*`([^`]+)`");
     pattern
         .captures_iter(cell)
         .map(|caps| (caps[1].trim().to_string(), caps[2].to_string()))
@@ -1061,12 +1061,12 @@ pub fn validate_table_mode(
 ) -> Vec<String> {
     let mut errors = Vec::new();
     let index: HashMap<&str, usize> = header.iter().enumerate().map(|(i, h)| (*h, i)).collect();
-    let ledger_prose = Regex::new(
+    let ledger_prose = legion_pattern::regex(
         r"\b(best observed|winner|outperform(?:s|ed|ing)?|better than)\b|\b(?:versus|compared (?:to|with))\s+(?:another|other|repository|repo)\b|★",
-    )
-    .unwrap();
-    let winner_prose = Regex::new(r"\b(best observed|winner|outperform(?:s|ed|ing)?)\b|★").unwrap();
-    let committed_promotion = Regex::new(r"promotion=(?:promote|yes|committed)").unwrap();
+    );
+    let winner_prose =
+        legion_pattern::regex(r"\b(best observed|winner|outperform(?:s|ed|ing)?)\b|★");
+    let committed_promotion = legion_pattern::regex(r"promotion=(?:promote|yes|committed)");
 
     if matches!(mode, "repo-ledger" | "canon" | "mechanism-cards" | "final")
         && opts.manifest.is_none()

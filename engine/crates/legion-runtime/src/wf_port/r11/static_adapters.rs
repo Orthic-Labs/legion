@@ -638,7 +638,7 @@ fn is_positioned_decorative(child: ElementRef) -> bool {
 fn decorative_ident_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     RE.get_or_init(|| {
-        regex::Regex::new(r"(?i)\b(art|bg|background|badge|blob|crop|decor|dot|glow|grain|image|mask|ornament|overlay|photo|scrim|shadow|shine|texture)\b").unwrap()
+        legion_pattern::regex(r"(?i)\b(art|bg|background|badge|blob|crop|decor|dot|glow|grain|image|mask|ornament|overlay|photo|scrim|shadow|shine|texture)\b")
     })
 }
 
@@ -693,7 +693,7 @@ fn clipping_container_is_intentional_viewport(el: ElementRef) -> bool {
 fn viewport_ident_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     RE.get_or_init(|| {
-        regex::Regex::new(r"(?i)\b(carousel|comparison|compare|fisheye|marquee|preview|scroller|slider|slideshow|split|viewport)\b|\b(demo-area|demo-stage|demo-viewport)\b").unwrap()
+        legion_pattern::regex(r"(?i)\b(carousel|comparison|compare|fisheye|marquee|preview|scroller|slider|slideshow|split|viewport)\b|\b(demo-area|demo-stage|demo-viewport)\b")
     })
 }
 
@@ -727,12 +727,12 @@ fn positioned_style_implies_escape(style: &crate::wf_port::r09::ComputedStyle) -
 
 fn negative_leading_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"(^|[\s(])-+(?:\d|\.)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(^|[\s(])-+(?:\d|\.)"))
 }
 
 fn full_percent_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"(^|[\s(])100(?:\.0+)?%").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(^|[\s(])100(?:\.0+)?%"))
 }
 
 /// Port of `checkClippedOverflow(el, style, getStyle)`. Rects are never
@@ -1128,21 +1128,20 @@ fn is_ui_context_tag(el: ElementRef) -> bool {
 
 fn outline_width_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"(\d+(?:\.\d+)?)\s*px").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(\d+(?:\.\d+)?)\s*px"))
 }
 
 fn outline_style_word_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     RE.get_or_init(|| {
-        regex::Regex::new(r"(?i)\b(solid|dashed|dotted|double|groove|ridge|inset|outset)\b")
-            .unwrap()
+        legion_pattern::regex(r"(?i)\b(solid|dashed|dotted|double|groove|ridge|inset|outset)\b")
     })
 }
 
 fn outline_color_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     RE.get_or_init(|| {
-        regex::Regex::new(r"(?i)(rgba?\([^)]+\)|#[0-9a-fA-F]{3,8}|[a-zA-Z]+)\s*$").unwrap()
+        legion_pattern::regex(r"(?i)(rgba?\([^)]+\)|#[0-9a-fA-F]{3,8}|[a-zA-Z]+)\s*$")
     })
 }
 
@@ -1285,15 +1284,15 @@ fn is_repeated_kicker_candidate(heading: KickerHeading<'_>, kicker: KickerLabel<
 
 fn slash_word_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"(?i)^/[\w-]+").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^/[\w-]+"))
 }
 fn step_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"(?i)^step\s*\d+").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^step\s*\d+"))
 }
 fn digit1_2_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"^\d{1,2}$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^\d{1,2}$"))
 }
 
 fn clean_inline_text(el: ElementRef) -> String {
@@ -1403,23 +1402,23 @@ fn is_card_like(el: ElementRef, doc: &StaticDocument) -> bool {
 
 fn shadow_class_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"\bshadow(?:-sm|-md|-lg|-xl|-2xl)?\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\bshadow(?:-sm|-md|-lg|-xl|-2xl)?\b"))
 }
 fn border_class_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"\bborder\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\bborder\b"))
 }
 fn rounded_class_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"\brounded(?:-sm|-md|-lg|-xl|-2xl|-full)?\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\brounded(?:-sm|-md|-lg|-xl|-2xl|-full)?\b"))
 }
 fn bg_class_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"\bbg-(?:white|gray-\d+|slate-\d+)\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\bbg-(?:white|gray-\d+|slate-\d+)\b"))
 }
 fn bg_decl_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"(?i)background(?:-color)?\s*:\s*").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)background(?:-color)?\s*:\s*"))
 }
 /// A `background`/`background-color` declaration whose value is not
 /// `transparent` (the regex crate has no negative look-ahead).
@@ -1432,16 +1431,16 @@ fn has_opaque_bg_decl(style: &str) -> bool {
 }
 fn absolute_fixed_class_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"\b(?:absolute|fixed)\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\b(?:absolute|fixed)\b"))
 }
 fn position_abs_fixed_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"(?i)position\s*:\s*(?:absolute|fixed)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)position\s*:\s*(?:absolute|fixed)"))
 }
 fn dropdown_like_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     RE.get_or_init(|| {
-        regex::Regex::new(r"(?i)\b(?:dropdown|popover|tooltip|menu|modal|dialog)\b").unwrap()
+        legion_pattern::regex(r"(?i)\b(?:dropdown|popover|tooltip|menu|modal|dialog)\b")
     })
 }
 

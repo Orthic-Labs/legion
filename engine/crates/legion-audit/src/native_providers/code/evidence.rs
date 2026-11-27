@@ -856,7 +856,7 @@ pub fn produce(
     let mut source_accounting = Vec::new();
     let mut unsafe_candidates = Vec::new();
     let mut rust_variant_gaps = Vec::new();
-    let unsafe_keyword = Regex::new(r"\bunsafe\b").expect("literal unsafe regex");
+    let unsafe_keyword = legion_pattern::regex(r"\bunsafe\b");
 
     for entry in &selected {
         let outcome = match root {

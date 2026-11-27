@@ -26,7 +26,7 @@ pub struct Report {
 }
 
 pub fn is_development_version(version: &str) -> bool {
-    Regex::new(r"-dev(\.|$)").unwrap().is_match(version)
+    legion_pattern::regex(r"-dev(\.|$)").is_match(version)
 }
 
 // Cargo membership is explicit members plus recursively referenced in-tree
@@ -195,13 +195,12 @@ fn cargo_manifests(root: &Path) -> Result<Vec<PathBuf>, String> {
 fn cargo_package_name(source: &str) -> Option<String> {
     let package_start = source.find("[package]")?;
     let remaining = &source[package_start + "[package]".len()..];
-    let next_section = Regex::new(r"(?m)^\[").unwrap().find(remaining);
+    let next_section = legion_pattern::regex(r"(?m)^\[").find(remaining);
     let package_section = match next_section {
         Some(m) => &remaining[..m.start()],
         None => remaining,
     };
-    Regex::new(r#"(?m)^name\s*=\s*"([^"]+)"$"#)
-        .unwrap()
+    legion_pattern::regex(r#"(?m)^name\s*=\s*"([^"]+)"$"#)
         .captures(package_section)
         .map(|c| c[1].to_string())
 }
@@ -213,9 +212,9 @@ struct LockPackage {
 }
 
 fn cargo_lock_packages(lock: &str) -> Vec<LockPackage> {
-    let name_re = Regex::new(r#"(?m)^\s*name\s*=\s*"([^"]+)""#).unwrap();
-    let version_re = Regex::new(r#"(?m)^\s*version\s*=\s*"([^"]+)""#).unwrap();
-    let source_re = Regex::new(r"(?m)^\s*source\s*=").unwrap();
+    let name_re = legion_pattern::regex(r#"(?m)^\s*name\s*=\s*"([^"]+)""#);
+    let version_re = legion_pattern::regex(r#"(?m)^\s*version\s*=\s*"([^"]+)""#);
+    let source_re = legion_pattern::regex(r"(?m)^\s*source\s*=");
     lock.split("[[package]]")
         .skip(1)
         .map(|section| LockPackage {
@@ -284,8 +283,7 @@ pub fn report(root: &Path, stable: bool) -> Report {
     }
 
     let workspace = fs::read_to_string(root.join("engine/Cargo.toml")).unwrap_or_default();
-    let workspace_version = Regex::new(r#"(?m)^version\s*=\s*"([^"]+)"$"#)
-        .unwrap()
+    let workspace_version = legion_pattern::regex(r#"(?m)^version\s*=\s*"([^"]+)"$"#)
         .captures(&workspace)
         .map(|c| c[1].to_string());
     if workspace_version.as_deref() != Some(expected.as_str()) {
@@ -306,7 +304,7 @@ pub fn report(root: &Path, stable: bool) -> Report {
         Vec::new()
     });
     let mut workspace_package_names = std::collections::BTreeSet::new();
-    let inherits_re = Regex::new(r"(?m)^version\.workspace\s*=\s*true$").unwrap();
+    let inherits_re = legion_pattern::regex(r"(?m)^version\.workspace\s*=\s*true$");
     for path in manifests {
         let source = fs::read_to_string(&path).unwrap_or_default();
         match cargo_package_name(&source) {

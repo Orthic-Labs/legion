@@ -229,7 +229,7 @@ fn parse_args(argv: &[String]) -> ParsedArgs {
     let mut viewport = None;
     let mut viewport_invalid = false;
     if let Some(vp) = args.iter().find(|a| a.starts_with("--viewport=")) {
-        let re = regex::Regex::new(r"^--viewport=(\d+)x(\d+)$").unwrap();
+        let re = legion_pattern::regex(r"^--viewport=(\d+)x(\d+)$");
         match re.captures(vp) {
             Some(caps) => {
                 let w: u32 = caps[1].parse().unwrap_or(0);

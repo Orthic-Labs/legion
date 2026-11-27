@@ -76,7 +76,7 @@ fn non_routine_semantics() -> &'static BTreeSet<&'static str> {
 
 fn split_tokens(raw: &str) -> BTreeSet<String> {
     static RE: OnceLock<Regex> = OnceLock::new();
-    let re = RE.get_or_init(|| Regex::new(r"[\s,|/+]+").unwrap());
+    let re = RE.get_or_init(|| legion_pattern::regex(r"[\s,|/+]+"));
     re.split(&raw.to_uppercase())
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string())
@@ -86,10 +86,7 @@ fn split_tokens(raw: &str) -> BTreeSet<String> {
 fn alchemist_gate_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)^REQUIRED:\s*run_id=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-        )
-        .unwrap()
+        legion_pattern::regex(r"(?i)^REQUIRED:\s*run_id=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
     })
 }
 
@@ -100,9 +97,9 @@ fn scope_items(value: &str, prefix: &str) -> Vec<String> {
         value
     };
     static STRIP_RE: OnceLock<Regex> = OnceLock::new();
-    let strip_re = STRIP_RE.get_or_init(|| Regex::new(r"(?i)^(?:and|or)\s+").unwrap());
+    let strip_re = STRIP_RE.get_or_init(|| legion_pattern::regex(r"(?i)^(?:and|or)\s+"));
     static SPLIT_RE: OnceLock<Regex> = OnceLock::new();
-    let split_re = SPLIT_RE.get_or_init(|| Regex::new(r"[,|;]").unwrap());
+    let split_re = SPLIT_RE.get_or_init(|| legion_pattern::regex(r"[,|;]"));
     split_re
         .split(raw)
         .filter(|item| item.trim().chars().count() >= 4)
@@ -168,10 +165,10 @@ pub fn decision_scope_errors(text: &str, allow_template: bool) -> Vec<String> {
     } else {
         static REQUIRED_RE: OnceLock<Regex> = OnceLock::new();
         let required_re =
-            REQUIRED_RE.get_or_init(|| Regex::new(r"(?i)^REQUIRED:\s*run_id=").unwrap());
+            REQUIRED_RE.get_or_init(|| legion_pattern::regex(r"(?i)^REQUIRED:\s*run_id="));
         static NOT_REQUIRED_RE: OnceLock<Regex> = OnceLock::new();
         let not_required_re =
-            NOT_REQUIRED_RE.get_or_init(|| Regex::new(r"(?i)^NOT_REQUIRED:\s*\S").unwrap());
+            NOT_REQUIRED_RE.get_or_init(|| legion_pattern::regex(r"(?i)^NOT_REQUIRED:\s*\S"));
         if !(required_re.is_match(&alchemist_gate) || not_required_re.is_match(&alchemist_gate)) {
             errors.push(
                 "**Alchemist gate:** must be REQUIRED run_id=<uuid> or NOT_REQUIRED: <reason>"

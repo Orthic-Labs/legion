@@ -7,12 +7,12 @@ use serde_json::{Map, Value};
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-static INDENTED_LINE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s+\S").unwrap());
+static INDENTED_LINE_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"^\s+\S"));
 static INDENTED_LIST_ITEM_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^\s+-\s+\S").unwrap());
-static LIST_ITEM_PREFIX_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s+-\s+").unwrap());
-static BLANK_LINE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*$").unwrap());
-static INDENT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s+").unwrap());
+    LazyLock::new(|| legion_pattern::regex(r"^\s+-\s+\S"));
+static LIST_ITEM_PREFIX_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"^\s+-\s+"));
+static BLANK_LINE_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"^\s*$"));
+static INDENT_RE: LazyLock<Regex> = LazyLock::new(|| legion_pattern::regex(r"^\s+"));
 
 const SCALAR_FIELDS: &[&str] = &[
     "name",
@@ -66,7 +66,7 @@ fn scalar(value: &str, path: &str, key: &str) -> Result<String, String> {
     if quoted {
         return Ok(text[1..text.len() - 1].to_string());
     }
-    if Regex::new(r":[ \t]").unwrap().is_match(text) {
+    if legion_pattern::regex(r":[ \t]").is_match(text) {
         return Err(format!(
             "{path}: {key} contains an unquoted YAML mapping delimiter"
         ));
@@ -92,7 +92,7 @@ pub fn parse_skill_frontmatter(text: &str, path: &str) -> Result<Frontmatter, St
     let mut key: Option<String> = None;
     let mut block: Option<(String, bool, Vec<String>)> = None; // (key, folded, lines)
 
-    let top_re = Regex::new(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:[ \t]*(.*))?$").unwrap();
+    let top_re = legion_pattern::regex(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:[ \t]*(.*))?$");
     let list_field_set: HashSet<&str> = LIST_FIELDS.iter().copied().collect();
     let scalar_field_set: HashSet<&str> = SCALAR_FIELDS.iter().copied().collect();
 
@@ -276,7 +276,7 @@ pub fn parse_skill_frontmatter_map(text: &str, path: &str) -> Result<Map<String,
         "target",
     ];
     let end = text[4..].find("\n---").map(|i| i + 4).unwrap_or(text.len());
-    let top = Regex::new(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:[ \t]*(.*))$").unwrap();
+    let top = legion_pattern::regex(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:[ \t]*(.*))$");
     let mut out = Map::new();
     let mut key: Option<String> = None;
     let mut block: Option<(String, bool, Vec<String>)> = None;

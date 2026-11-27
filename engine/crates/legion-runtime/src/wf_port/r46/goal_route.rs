@@ -18,7 +18,7 @@ use std::sync::OnceLock;
 
 fn selected_route_prefix_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^SELECTED_ROUTE:\s*").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^SELECTED_ROUTE:\s*"))
 }
 
 fn steps_re(route_id: &str) -> Regex {
@@ -31,12 +31,12 @@ fn steps_re(route_id: &str) -> Regex {
 
 fn constraint_pass_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^PASS:\s*\S").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^PASS:\s*\S"))
 }
 
 fn constraint_fail_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^FAIL:\s*\S").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^FAIL:\s*\S"))
 }
 
 fn dominance_re(selected_label: &str) -> Regex {
@@ -49,13 +49,13 @@ fn dominance_re(selected_label: &str) -> Regex {
 
 fn only_feasible_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^ONLY_FEASIBLE:EVIDENCE:\s*\S").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^ONLY_FEASIBLE:EVIDENCE:\s*\S"))
 }
 
 fn critical_path_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?is)^CRITICAL_PATH:([^;]+);\s*TOTAL_MIN_WALL_MS:(\d+)$").unwrap()
+        legion_pattern::regex(r"(?is)^CRITICAL_PATH:([^;]+);\s*TOTAL_MIN_WALL_MS:(\d+)$")
     })
 }
 
@@ -91,47 +91,47 @@ pub fn goal_route_errors(
     let mut errors: Vec<String> = Vec::new();
 
     let rules: [(&str, Regex); 12] = [
-        ("**State A:**", Regex::new(r"(?i)^STATE_A:\s*\S").unwrap()),
-        ("**State B:**", Regex::new(r"(?i)^STATE_B:\s*\S").unwrap()),
+        ("**State A:**", legion_pattern::regex(r"(?i)^STATE_A:\s*\S")),
+        ("**State B:**", legion_pattern::regex(r"(?i)^STATE_B:\s*\S")),
         (
             "**Goal success proof:**",
-            Regex::new(r"(?i)^PROOF:\s*\S").unwrap(),
+            legion_pattern::regex(r"(?i)^PROOF:\s*\S"),
         ),
         (
             "**Hard route constraints:**",
-            Regex::new(r"(?i)^CONSTRAINTS:\s*\S").unwrap(),
+            legion_pattern::regex(r"(?i)^CONSTRAINTS:\s*\S"),
         ),
         (
             "**Goal route schema:**",
-            Regex::new(r"(?i)^goal-route\.v2$").unwrap(),
+            legion_pattern::regex(r"(?i)^goal-route\.v2$"),
         ),
         (
             "**Selected route:**",
-            Regex::new(r"(?i)^SELECTED_ROUTE:\s*[A-Z][A-Z0-9_-]*$").unwrap(),
+            legion_pattern::regex(r"(?i)^SELECTED_ROUTE:\s*[A-Z][A-Z0-9_-]*$"),
         ),
         (
             "**Expected time to verified B:**",
-            Regex::new(r"(?i)^EXPECTED_TIME_TO_VERIFIED_B_MS:\d+$").unwrap(),
+            legion_pattern::regex(r"(?i)^EXPECTED_TIME_TO_VERIFIED_B_MS:\d+$"),
         ),
         (
             "**Route revision:**",
-            Regex::new(r"(?i)^ROUTE_REVISION:[1-9]\d*$").unwrap(),
+            legion_pattern::regex(r"(?i)^ROUTE_REVISION:[1-9]\d*$"),
         ),
         (
             "**Why fastest valid:**",
-            Regex::new(r"(?i)^EXPECTED_TIME_PROOF:\s*\S").unwrap(),
+            legion_pattern::regex(r"(?i)^EXPECTED_TIME_PROOF:\s*\S"),
         ),
         (
             "**Bottleneck:**",
-            Regex::new(r"(?i)^BOTTLENECK:\s*\S").unwrap(),
+            legion_pattern::regex(r"(?i)^BOTTLENECK:\s*\S"),
         ),
         (
             "**Parallel lanes:**",
-            Regex::new(r"(?i)^(?:PARALLEL:\s*\S|NONE_DEPENDENCY_BOUND:\s*\S)").unwrap(),
+            legion_pattern::regex(r"(?i)^(?:PARALLEL:\s*\S|NONE_DEPENDENCY_BOUND:\s*\S)"),
         ),
         (
             "**Deleted / deferred work:**",
-            Regex::new(r"(?is)^DELETE:\s*\S.+;\s*DEFER:\s*\S").unwrap(),
+            legion_pattern::regex(r"(?is)^DELETE:\s*\S.+;\s*DEFER:\s*\S"),
         ),
     ];
     for (label, pattern) in &rules {
@@ -405,15 +405,13 @@ pub fn goal_route_errors(
             errors.push("Selected route must match GoalRoute artifact".to_string());
         }
 
-        let expected_label = Regex::new(r"(?i)^EXPECTED_TIME_TO_VERIFIED_B_MS:")
-            .unwrap()
+        let expected_label = legion_pattern::regex(r"(?i)^EXPECTED_TIME_TO_VERIFIED_B_MS:")
             .replace(
                 &label_value(text, "**Expected time to verified B:**").unwrap_or_default(),
                 "",
             )
             .to_string();
-        let revision_label = Regex::new(r"(?i)^ROUTE_REVISION:")
-            .unwrap()
+        let revision_label = legion_pattern::regex(r"(?i)^ROUTE_REVISION:")
             .replace(
                 &label_value(text, "**Route revision:**").unwrap_or_default(),
                 "",
@@ -428,16 +426,12 @@ pub fn goal_route_errors(
             .unwrap_or("");
         let dispatch_correction = label_value(text, "**Correction state:**").unwrap_or_default();
         if artifact_correction == "NONE"
-            && !Regex::new(r"(?i)^NONE:")
-                .unwrap()
-                .is_match(&dispatch_correction)
+            && !legion_pattern::regex(r"(?i)^NONE:").is_match(&dispatch_correction)
         {
             errors.push("dispatch correction state must match GoalRoute artifact".to_string());
         }
         if artifact_correction == "RECOMPILED_FROM_ROOT"
-            && !Regex::new(r"(?i)^SEMANTIC_CORRECTION:")
-                .unwrap()
-                .is_match(&dispatch_correction)
+            && !legion_pattern::regex(r"(?i)^SEMANTIC_CORRECTION:").is_match(&dispatch_correction)
         {
             errors.push("dispatch correction state must match GoalRoute artifact".to_string());
         }
@@ -622,8 +616,7 @@ pub fn goal_route_errors(
                 "dispatch Alchemist gate must contain GoalRoute Alchemist run ID".to_string(),
             );
         }
-    } else if !Regex::new(r"(?i)^SCHEMA:goal-route\.v2;\s*NOT_REQUIRED:\s*\S")
-        .unwrap()
+    } else if !legion_pattern::regex(r"(?i)^SCHEMA:goal-route\.v2;\s*NOT_REQUIRED:\s*\S")
         .is_match(&route_alchemist)
     {
         errors.push("routine route Alchemist binding requires NOT_REQUIRED reason".to_string());

@@ -3332,10 +3332,9 @@ fn native_react_hooks(files: &[(InventoryEntry, String)], output: &mut LegacyChe
 fn download_asset(command: &str) -> Option<String> {
     static OUTPUT_PATTERN: OnceLock<regex::Regex> = OnceLock::new();
     let output = OUTPUT_PATTERN.get_or_init(|| {
-        regex::Regex::new(
+        legion_pattern::regex(
             r#"(?:^|\s)(?:-o|-O|--output|--output-document|-OutFile)(?:=|\s+)['"]?([^\s'";|]+)"#,
         )
-        .expect("download output pattern is valid")
     });
     output
         .captures(command)
@@ -3372,20 +3371,18 @@ fn executable_download(command: &str, following: &str) -> Option<Option<String>>
         return None;
     }
     let downloader = DOWNLOADER_PATTERN.get_or_init(|| {
-        regex::Regex::new(
+        legion_pattern::regex(
             r"(?i)(?:^|[;&|]|\brun:)\s*(?:sudo\s+)?(?:curl|wget|Invoke-WebRequest|iwr)\b",
         )
-        .expect("downloader pattern is valid")
     });
     if !downloader.is_match(command) || !contains_any(command, &["https://", "http://"]) {
         return None;
     }
     let piped = PIPED_PATTERN
         .get_or_init(|| {
-            regex::Regex::new(
+            legion_pattern::regex(
                 r"(?i)\|\s*(?:sudo\s+)?(?:sh|bash|zsh|pwsh|powershell|iex|Invoke-Expression)\b",
             )
-            .expect("piped execution pattern is valid")
         })
         .is_match(command);
     let asset = download_asset(command);

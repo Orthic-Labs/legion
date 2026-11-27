@@ -134,13 +134,11 @@ fn truncate(value: &str, max: usize) -> String {
 }
 
 fn strip_live_runtime_html(html: &str) -> String {
-    let re1 = regex::Regex::new(
+    let re1 = legion_pattern::regex(
         r#"(?i)\sdata-impeccable-(?:original-text|editable|text-wrap)(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?"#,
-    )
-    .unwrap();
-    let re2 =
-        regex::Regex::new(r#"(?i)\scontenteditable(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?"#).unwrap();
-    let re3 = regex::Regex::new(r#"(?i)\sstyle=(?:"[^"]*"|'[^']*')"#).unwrap();
+    );
+    let re2 = legion_pattern::regex(r#"(?i)\scontenteditable(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?"#);
+    let re3 = legion_pattern::regex(r#"(?i)\sstyle=(?:"[^"]*"|'[^']*')"#);
     let s = re1.replace_all(html, "");
     let s = re2.replace_all(&s, "");
     re3.replace_all(&s, "").to_string()
@@ -238,7 +236,7 @@ pub fn parse_copy_edit_agent_result(text: &str) -> Option<Value> {
             }
         }
     }
-    let re = regex::Regex::new(r"(?s)\{.*\}").unwrap();
+    let re = legion_pattern::regex(r"(?s)\{.*\}");
     let m = re.find(trimmed)?;
     let parsed = try_parse_json(m.as_str())?;
     let status = parsed.get("status").and_then(Value::as_str)?;
@@ -444,7 +442,7 @@ pub fn extract_runner_error_message(output: &str, command: &str) -> Option<Strin
     if let Some(d) = &direct {
         candidates.push(d.clone());
     }
-    let re = regex::Regex::new(r"(?s)\{.*\}\s*$").unwrap();
+    let re = legion_pattern::regex(r"(?s)\{.*\}\s*$");
     if let Some(m) = re.find(text) {
         if let Some(tail) = try_parse_json(m.as_str()) {
             if Some(&tail) != direct.as_ref() {
@@ -1035,17 +1033,16 @@ pub fn run_copy_edit_post_apply_checks(
 
 /// Mirrors `findLeftoverImpeccableMarker(content)`.
 pub fn find_leftover_impeccable_marker(content: &str) -> Option<String> {
-    let comment_re = regex::Regex::new(
+    let comment_re = legion_pattern::regex(
         r"(?m)^\s*(?:<!--|\{/\*)\s*impeccable-carbonize-(?:start|end)\b|^\s*(?:<!--|\{/\*)\s*impeccable-variants-(?:start|end)\b",
-    )
-    .unwrap();
+    );
     if let Some(m) = comment_re.find(content) {
         return Some(m.as_str().to_string());
     }
 
-    let attr_re =
-        regex::Regex::new(r"\bdata-impeccable-(?:variants?|original-text|editable|text-wrap)\s*=")
-            .unwrap();
+    let attr_re = legion_pattern::regex(
+        r"\bdata-impeccable-(?:variants?|original-text|editable|text-wrap)\s*=",
+    );
     for line in content.split(['\n']) {
         let line = line.trim_end_matches('\r');
         for m in attr_re.find_iter(line) {

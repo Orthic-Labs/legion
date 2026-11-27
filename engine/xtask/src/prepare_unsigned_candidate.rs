@@ -25,13 +25,13 @@ const CANDIDATE_FILE: &str = "candidate.json";
 const CANDIDATE_KIND: &str = "legion-unsigned-release-candidate";
 
 fn stable_version_re() -> Regex {
-    Regex::new(r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$").unwrap()
+    legion_pattern::regex(r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$")
 }
 fn source_revision_re() -> Regex {
-    Regex::new(r"(?i)^[a-f0-9]{40,64}$").unwrap()
+    legion_pattern::regex(r"(?i)^[a-f0-9]{40,64}$")
 }
 fn sha256_re() -> Regex {
-    Regex::new(r"(?i)^[a-f0-9]{64}$").unwrap()
+    legion_pattern::regex(r"(?i)^[a-f0-9]{64}$")
 }
 
 fn normalize_platform(value: &str) -> Option<String> {

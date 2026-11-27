@@ -44,12 +44,12 @@ pub const NAMED_COLORS: &[(&str, (u8, u8, u8))] = &[
 
 fn hex6_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$"))
 }
 
 fn hex3_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^#([0-9a-f])([0-9a-f])([0-9a-f])$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^#([0-9a-f])([0-9a-f])([0-9a-f])$"))
 }
 
 /// Port of `normalizeColorForCheck(value)`: hex/named colors become
@@ -309,7 +309,7 @@ pub fn parse_static_color(value: &str) -> Option<(f64, f64, f64, f64)> {
 fn color_like_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)(?:rgba?\([^)]+\)|oklch\([^)]+\)|oklab\([^)]+\)|lch\([^)]+\)|lab\([^)]+\)|hsla?\([^)]+\)|hwb\([^)]+\)|#[0-9a-f]{3,8}\b|\b(?:black|white|gray|grey|silver|red|green|blue|transparent)\b)").unwrap()
+        legion_pattern::regex(r"(?i)(?:rgba?\([^)]+\)|oklch\([^)]+\)|oklab\([^)]+\)|lch\([^)]+\)|lab\([^)]+\)|hsla?\([^)]+\)|hwb\([^)]+\)|#[0-9a-f]{3,8}\b|\b(?:black|white|gray|grey|silver|red|green|blue|transparent)\b)")
     })
 }
 
@@ -367,7 +367,7 @@ pub fn expand_static_box_values(tokens: &[String]) -> [String; 4] {
 
 fn width_token_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^-?[\d.]+(?:px|rem|em|%)$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^-?[\d.]+(?:px|rem|em|%)$"))
 }
 
 /// A parsed border shorthand's width/color pieces, empty string for
@@ -397,17 +397,17 @@ pub fn parse_static_border(value: &str) -> StaticBorder {
 
 fn font_slash_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?:^|\s)([\d.]+(?:px|rem|em|%))(?:/([^\s]+))?").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?:^|\s)([\d.]+(?:px|rem|em|%))(?:/([^\s]+))?"))
 }
 
 fn font_weight_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)\b([1-9]00|bold|normal|lighter|bolder)\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\b([1-9]00|bold|normal|lighter|bolder)\b"))
 }
 
 fn font_italic_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)\bitalic\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\bitalic\b"))
 }
 
 /// Port of `parseStaticFont(value)`: ordered `(prop, value)` pairs from
@@ -438,25 +438,26 @@ pub fn parse_static_font(value: &str) -> Vec<(&'static str, String)> {
 
 fn timing_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^(?:ease|linear|step-|cubic-bezier\()").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^(?:ease|linear|step-|cubic-bezier\()"))
 }
 
 fn transition_prop_token_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^[a-z-]+$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^[a-z-]+$"))
 }
 
 fn transition_prop_exclude_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)^(?:ease|linear|infinite|alternate|forwards|backwards|both|normal|none)$")
-            .unwrap()
+        legion_pattern::regex(
+            r"(?i)^(?:ease|linear|infinite|alternate|forwards|backwards|both|normal|none)$",
+        )
     })
 }
 
 fn ends_with_s_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"s$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"s$"))
 }
 
 /// A `transition`/`animation` shorthand's extracted `property`/`name` and
@@ -492,14 +493,13 @@ pub fn parse_static_transition(value: &str) -> TransitionParts {
 
 fn animation_name_token_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^[a-z_-][\w-]*$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^[a-z_-][\w-]*$"))
 }
 
 fn animation_name_exclude_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)^(?:ease|linear|infinite|alternate|forwards|backwards|both|normal|none|running|paused)$")
-            .unwrap()
+        legion_pattern::regex(r"(?i)^(?:ease|linear|infinite|alternate|forwards|backwards|both|normal|none|running|paused)$")
     })
 }
 
@@ -562,12 +562,12 @@ pub fn compare_static_priority(a: Option<&DeclMeta>, b: &DeclMeta) -> bool {
 
 fn where_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r":where\([^)]*\)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r":where\([^)]*\)"))
 }
 
 fn id_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"#[\w-]+").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"#[\w-]+"))
 }
 
 // The JS source uses `:(?!:)[\w-]+(?:\([^)]*\))?` (negative lookahead) to
@@ -576,22 +576,22 @@ fn id_re() -> &'static Regex {
 // forms and the caller filters out anything starting with `::`.
 fn class_attr_pseudo_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\.[\w-]+|\[[^\]]+\]|:{1,2}[\w-]+(?:\([^)]*\))?").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\.[\w-]+|\[[^\]]+\]|:{1,2}[\w-]+(?:\([^)]*\))?"))
 }
 
 fn class_attr_pseudo_strip_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r":{1,2}[\w-]+(?:\([^)]*\))?|\.[\w-]+|\[[^\]]+\]").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r":{1,2}[\w-]+(?:\([^)]*\))?|\.[\w-]+|\[[^\]]+\]"))
 }
 
 fn combinator_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"[*>+~(),]").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"[*>+~(),]"))
 }
 
 fn type_selector_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\b[a-zA-Z][\w-]*\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\b[a-zA-Z][\w-]*\b"))
 }
 
 /// Port of `staticSpecificity(selector)`: `[ids, classes-or-attrs-or-
@@ -627,7 +627,7 @@ pub struct InlineDecl {
 
 fn important_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)!important\s*$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)!important\s*$"))
 }
 
 /// Port of `parseStaticStyleAttribute(styleText, orderBase)`.

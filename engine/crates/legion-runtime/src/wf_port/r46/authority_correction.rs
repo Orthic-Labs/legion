@@ -13,21 +13,21 @@ const REQUIRED_ORDER: &str = "LATEST_USER_INTENT > DECISION_OBJECTIVE > STAGE_CO
 fn semantic_correction_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)^SEMANTIC_CORRECTION:\s*ID:[^;]+;\s*SOURCE:(?:USER_REQUEST|AUTHORITATIVE_SPEC:[^;]+)$")
-            .unwrap()
+        legion_pattern::regex(r"(?i)^SEMANTIC_CORRECTION:\s*ID:[^;]+;\s*SOURCE:(?:USER_REQUEST|AUTHORITATIVE_SPEC:[^;]+)$")
     })
 }
 
 fn none_correction_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^NONE:\s*\S").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^NONE:\s*\S"))
 }
 
 fn correction_audit_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?is)^INVENTORY_SOURCE:([^;]+);\s*SEMANTIC_DELTA:(YES|NO);\s*EVIDENCE:(.+)$")
-            .unwrap()
+        legion_pattern::regex(
+            r"(?is)^INVENTORY_SOURCE:([^;]+);\s*SEMANTIC_DELTA:(YES|NO);\s*EVIDENCE:(.+)$",
+        )
     })
 }
 
@@ -92,7 +92,7 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
     } else {
         static NOT_APPLICABLE_RE: OnceLock<Regex> = OnceLock::new();
         let re = NOT_APPLICABLE_RE.get_or_init(|| {
-            Regex::new(r"(?i)^NOT_APPLICABLE:\s*NO_SEMANTIC_CORRECTION\b").unwrap()
+            legion_pattern::regex(r"(?i)^NOT_APPLICABLE:\s*NO_SEMANTIC_CORRECTION\b")
         });
         if !re.is_match(&invalidation) {
             errors.push(
@@ -131,7 +131,7 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
     }
 
     static SPLIT_RE: OnceLock<Regex> = OnceLock::new();
-    let split_re = SPLIT_RE.get_or_init(|| Regex::new(r"[\s,|]+").unwrap());
+    let split_re = SPLIT_RE.get_or_init(|| legion_pattern::regex(r"[\s,|]+"));
     let semantics_raw = label_value(text, "**Task semantics:**")
         .unwrap_or_default()
         .to_uppercase();
@@ -156,7 +156,7 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
     if alchemist_required {
         static TYPED_RE: OnceLock<Regex> = OnceLock::new();
         let typed_re = TYPED_RE.get_or_init(|| {
-            Regex::new(r"(?i)^SCHEMA:dispatch\.stage\.v1;\s*RUN_ID:([0-9a-f-]{36});\s*STATE:(?:alchemist|forge)://run/([0-9a-f-]{36})/state;\s*CHECKPOINT:TYPED_STAGES$").unwrap()
+            legion_pattern::regex(r"(?i)^SCHEMA:dispatch\.stage\.v1;\s*RUN_ID:([0-9a-f-]{36});\s*STATE:(?:alchemist|forge)://run/([0-9a-f-]{36})/state;\s*CHECKPOINT:TYPED_STAGES$")
         });
         let alchemist_gate = authority_label_value(text, "**Alchemist gate:**").unwrap_or_default();
         let gate_run = alchemist_gate
@@ -184,7 +184,7 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
         }
     } else {
         static NOT_REQUIRED_RE: OnceLock<Regex> = OnceLock::new();
-        let re = NOT_REQUIRED_RE.get_or_init(|| Regex::new(r"(?i)^NOT_REQUIRED:\s*\S").unwrap());
+        let re = NOT_REQUIRED_RE.get_or_init(|| legion_pattern::regex(r"(?i)^NOT_REQUIRED:\s*\S"));
         if !re.is_match(&typed_binding) {
             errors.push(
                 "routine work requires Alchemist typed-stage binding NOT_REQUIRED:<reason>"
@@ -226,7 +226,7 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
         .collect();
 
     static FENCE_RE: OnceLock<Regex> = OnceLock::new();
-    let fence_re = FENCE_RE.get_or_init(|| Regex::new(r"(?s)```[^\n]*\n(.*?)\n```").unwrap());
+    let fence_re = FENCE_RE.get_or_init(|| legion_pattern::regex(r"(?s)```[^\n]*\n(.*?)\n```"));
     let executable_blocks: String = fence_re
         .captures_iter(text)
         .map(|c| c.get(1).unwrap().as_str())
@@ -268,26 +268,26 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
     let active_contract = active_contract_parts.join("\n").to_lowercase();
 
     static KEEP_RE: OnceLock<Regex> = OnceLock::new();
-    let keep_re = KEEP_RE.get_or_init(|| Regex::new(r"(?i)^KEEP:").unwrap());
+    let keep_re = KEEP_RE.get_or_init(|| legion_pattern::regex(r"(?i)^KEEP:"));
     static DELETE_RE: OnceLock<Regex> = OnceLock::new();
-    let delete_re = DELETE_RE.get_or_init(|| Regex::new(r"(?i)^DELETE:").unwrap());
+    let delete_re = DELETE_RE.get_or_init(|| legion_pattern::regex(r"(?i)^DELETE:"));
     static REWRITE_RE: OnceLock<Regex> = OnceLock::new();
-    let rewrite_re = REWRITE_RE.get_or_init(|| Regex::new(r"(?i)^REWRITE:").unwrap());
+    let rewrite_re = REWRITE_RE.get_or_init(|| legion_pattern::regex(r"(?i)^REWRITE:"));
     static DECISION_EFFECT_RE: OnceLock<Regex> = OnceLock::new();
     let decision_effect_re = DECISION_EFFECT_RE
-        .get_or_init(|| Regex::new(r"(?i)\bDECISION_EFFECT:QUESTION_\d+\b").unwrap());
+        .get_or_init(|| legion_pattern::regex(r"(?i)\bDECISION_EFFECT:QUESTION_\d+\b"));
     static MATCH_TEXT_RE: OnceLock<Regex> = OnceLock::new();
     let match_text_re =
-        MATCH_TEXT_RE.get_or_init(|| Regex::new(r"(?i)\bMATCH_TEXT:([^;]+)").unwrap());
+        MATCH_TEXT_RE.get_or_init(|| legion_pattern::regex(r"(?i)\bMATCH_TEXT:([^;]+)"));
     static EXCLUDE_FROM_RE: OnceLock<Regex> = OnceLock::new();
     let exclude_from_re =
-        EXCLUDE_FROM_RE.get_or_init(|| Regex::new(r"(?i)\bEXCLUDE_FROM:[^;]+").unwrap());
+        EXCLUDE_FROM_RE.get_or_init(|| legion_pattern::regex(r"(?i)\bEXCLUDE_FROM:[^;]+"));
     static NO_DECISION_EFFECT_RE: OnceLock<Regex> = OnceLock::new();
     let no_decision_effect_re =
-        NO_DECISION_EFFECT_RE.get_or_init(|| Regex::new(r"(?i)\bNO_DECISION_EFFECT:\S").unwrap());
+        NO_DECISION_EFFECT_RE.get_or_init(|| legion_pattern::regex(r"(?i)\bNO_DECISION_EFFECT:\S"));
     static REWRITE_TO_RE: OnceLock<Regex> = OnceLock::new();
     let rewrite_to_re =
-        REWRITE_TO_RE.get_or_init(|| Regex::new(r"(?i)\bREWRITE_TO:([^;]+)").unwrap());
+        REWRITE_TO_RE.get_or_init(|| legion_pattern::regex(r"(?i)\bREWRITE_TO:([^;]+)"));
 
     let mut dispositions: Vec<String> = Vec::new();
     let mut latest_intent_rows = 0;
@@ -410,7 +410,7 @@ pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<Stri
         label_value(text, "**Inherited inventory reconciliation:**").unwrap_or_default();
     static RECON_RE: OnceLock<Regex> = OnceLock::new();
     let recon_re = RECON_RE.get_or_init(|| {
-        Regex::new(r"(?is)^INVENTORY_TOTAL:(\d+);\s*CLASSIFIED_TOTAL:(\d+);\s*UNCLASSIFIED:(\d+);\s*EVIDENCE:(.+)$").unwrap()
+        legion_pattern::regex(r"(?is)^INVENTORY_TOTAL:(\d+);\s*CLASSIFIED_TOTAL:(\d+);\s*UNCLASSIFIED:(\d+);\s*EVIDENCE:(.+)$")
     });
     match recon_re.captures(&reconciliation) {
         Some(caps) if path_re().is_match(caps.get(4).unwrap().as_str()) => {

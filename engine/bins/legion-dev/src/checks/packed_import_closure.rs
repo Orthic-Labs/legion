@@ -12,18 +12,21 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 fn javascript_file_re() -> Regex {
-    Regex::new(r"(?i)\.[cm]?js$").unwrap()
+    legion_pattern::regex(r"(?i)\.[cm]?js$")
 }
 fn static_esm_re() -> Regex {
-    Regex::new(r#"(?m)^\s*(?:import\s+(?:[^"']+?\s+from\s+)?|export\s+[^"']*?\s+from\s+)(?:"(\.{1,2}/[^"']+)"|'(\.{1,2}/[^"']+)')"#).unwrap()
+    legion_pattern::regex(
+        r#"(?m)^\s*(?:import\s+(?:[^"']+?\s+from\s+)?|export\s+[^"']*?\s+from\s+)(?:"(\.{1,2}/[^"']+)"|'(\.{1,2}/[^"']+)')"#,
+    )
 }
 fn dynamic_esm_re() -> Regex {
     // `(?!\/[/\*]|\*)` lookahead dropped (unsupported); approximated by
     // skipping lines that start with `//`, `/*`, or `*` after trimming,
     // matching the practical intent (skip comment lines) without changing
     // behaviour for real source files.
-    Regex::new(r#"(?m)^\s*[^\n]*?\bimport\s*\(\s*(?:"(\.{1,2}/[^"']+)"|'(\.{1,2}/[^"']+)')\s*\)"#)
-        .unwrap()
+    legion_pattern::regex(
+        r#"(?m)^\s*[^\n]*?\bimport\s*\(\s*(?:"(\.{1,2}/[^"']+)"|'(\.{1,2}/[^"']+)')\s*\)"#,
+    )
 }
 
 fn normalize_path(path: &str) -> String {

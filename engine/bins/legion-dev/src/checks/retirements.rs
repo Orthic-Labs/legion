@@ -34,9 +34,7 @@ pub fn is_ledger_surface(path: &str) -> bool {
     {
         return true;
     }
-    Regex::new(r"^engine/bins/[^/]+/src/commands/")
-        .unwrap()
-        .is_match(path)
+    legion_pattern::regex(r"^engine/bins/[^/]+/src/commands/").is_match(path)
 }
 
 /// Paths from `git log --name-only --format=` output that are still deleted
@@ -56,7 +54,7 @@ pub fn deleted_paths(log_output: &str, exists: impl Fn(&str) -> bool) -> Vec<Str
 
 /// Backtick-quoted spans in the first column of every ledger table row.
 pub fn ledger_entries(text: &str) -> Vec<String> {
-    let span = Regex::new(r"`([^`]+)`").unwrap();
+    let span = legion_pattern::regex(r"`([^`]+)`");
     let mut entries = Vec::new();
     for line in text.lines() {
         let line = line.trim();

@@ -26,23 +26,23 @@ pub struct ExtractedLink {
 fn anchor_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r#"(?is)<a\b[^>]*href\s*=\s*("([^"]*)"|'([^']*)')[^>]*>(.*?)</a>"#).unwrap()
+        legion_pattern::regex(r#"(?is)<a\b[^>]*href\s*=\s*("([^"]*)"|'([^']*)')[^>]*>(.*?)</a>"#)
     })
 }
 
 fn tag_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"<[^>]+>").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"<[^>]+>"))
 }
 
 fn ws_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\s+").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\s+"))
 }
 
 fn skip_protocol_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^(mailto|tel|javascript):").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^(mailto|tel|javascript):"))
 }
 
 /// Very small "resolve href against base" used only to decide whether a

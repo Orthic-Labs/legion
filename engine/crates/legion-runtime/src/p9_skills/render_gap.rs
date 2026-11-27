@@ -243,47 +243,45 @@ fn first_capture(re: &regex::Regex, html: &str) -> Option<String> {
 /// Ports `render_gap.mjs`'s `extractRaw(html)`: pulls the 8 SEO signals out of raw HTML via
 /// regex, the same way a non-rendering crawler / Googlebot text-pass would see the page.
 pub fn extract_raw(html: &str, url: &str) -> SeoSignals {
-    let title_re = regex::Regex::new(r"(?is)<title[^>]*>(.*?)</title>").unwrap();
+    let title_re = legion_pattern::regex(r"(?is)<title[^>]*>(.*?)</title>");
     let title = first_capture(&title_re, html);
 
-    let desc_re1 =
-        regex::Regex::new(r#"(?is)<meta\s[^>]*name=["']description["'][^>]*content=["']([^"']*)"#)
-            .unwrap();
-    let desc_re2 =
-        regex::Regex::new(r#"(?is)<meta\s[^>]*content=["']([^"']*)[^>]*name=["']description["']"#)
-            .unwrap();
+    let desc_re1 = legion_pattern::regex(
+        r#"(?is)<meta\s[^>]*name=["']description["'][^>]*content=["']([^"']*)"#,
+    );
+    let desc_re2 = legion_pattern::regex(
+        r#"(?is)<meta\s[^>]*content=["']([^"']*)[^>]*name=["']description["']"#,
+    );
     let meta_description =
         first_capture(&desc_re1, html).or_else(|| first_capture(&desc_re2, html));
 
     let canon_re1 =
-        regex::Regex::new(r#"(?is)<link\s[^>]*rel=["']canonical["'][^>]*href=["']([^"']*)"#)
-            .unwrap();
+        legion_pattern::regex(r#"(?is)<link\s[^>]*rel=["']canonical["'][^>]*href=["']([^"']*)"#);
     let canon_re2 =
-        regex::Regex::new(r#"(?is)<link\s[^>]*href=["']([^"']*)[^>]*rel=["']canonical["']"#)
-            .unwrap();
+        legion_pattern::regex(r#"(?is)<link\s[^>]*href=["']([^"']*)[^>]*rel=["']canonical["']"#);
     let canonical = first_capture(&canon_re1, html).or_else(|| first_capture(&canon_re2, html));
 
     let jsonld_re =
-        regex::Regex::new(r#"(?is)<script[^>]*type=["']application/ld\+json["'][^>]*>"#).unwrap();
+        legion_pattern::regex(r#"(?is)<script[^>]*type=["']application/ld\+json["'][^>]*>"#);
     let json_ld_count = jsonld_re.find_iter(html).count() as i64;
 
-    let h1_re = regex::Regex::new(r"(?is)<h1[^>]*>(.*?)</h1>").unwrap();
-    let tag_re = regex::Regex::new(r"(?is)<[^>]+>").unwrap();
+    let h1_re = legion_pattern::regex(r"(?is)<h1[^>]*>(.*?)</h1>");
+    let tag_re = legion_pattern::regex(r"(?is)<[^>]+>");
     let h1 = h1_re
         .captures(html)
         .and_then(|c| c.get(1))
         .map(|m| tag_re.replace_all(m.as_str(), "").trim().to_string());
 
-    let script_re = regex::Regex::new(r"(?is)<script[\s\S]*?</script>").unwrap();
-    let style_re = regex::Regex::new(r"(?is)<style[\s\S]*?</style>").unwrap();
-    let ws_re = regex::Regex::new(r"\s+").unwrap();
+    let script_re = legion_pattern::regex(r"(?is)<script[\s\S]*?</script>");
+    let style_re = legion_pattern::regex(r"(?is)<style[\s\S]*?</style>");
+    let ws_re = legion_pattern::regex(r"\s+");
     let no_script = script_re.replace_all(html, "");
     let no_style = style_re.replace_all(&no_script, "");
     let no_tags = tag_re.replace_all(&no_style, " ");
     let body = ws_re.replace_all(&no_tags, " ").trim().to_string();
     let main_text_length = body.chars().count() as i64;
 
-    let href_re = regex::Regex::new(r#"(?is)<a\s[^>]*href=["']([^"'#?]+)"#).unwrap();
+    let href_re = legion_pattern::regex(r#"(?is)<a\s[^>]*href=["']([^"'#?]+)"#);
     let internal_links = href_re
         .captures_iter(html)
         .filter_map(|c| c.get(1).map(|m| m.as_str().to_string()))
@@ -291,11 +289,9 @@ pub fn extract_raw(html: &str, url: &str) -> SeoSignals {
         .count() as i64;
 
     let robots_re1 =
-        regex::Regex::new(r#"(?is)<meta\s[^>]*name=["']robots["'][^>]*content=["']([^"']*)"#)
-            .unwrap();
+        legion_pattern::regex(r#"(?is)<meta\s[^>]*name=["']robots["'][^>]*content=["']([^"']*)"#);
     let robots_re2 =
-        regex::Regex::new(r#"(?is)<meta\s[^>]*content=["']([^"']*)[^>]*name=["']robots["']"#)
-            .unwrap();
+        legion_pattern::regex(r#"(?is)<meta\s[^>]*content=["']([^"']*)[^>]*name=["']robots["']"#);
     let meta_robots = first_capture(&robots_re1, html).or_else(|| first_capture(&robots_re2, html));
 
     SeoSignals {

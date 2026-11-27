@@ -66,7 +66,7 @@ fn architecture_alias(value: &str) -> Option<&'static str> {
 }
 
 fn generic_token_re() -> Regex {
-    Regex::new(r"^[a-z0-9][a-z0-9_.-]*$").unwrap()
+    legion_pattern::regex(r"^[a-z0-9][a-z0-9_.-]*$")
 }
 
 pub fn normalize_platform(value: &str) -> Result<String, String> {
@@ -1022,8 +1022,8 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
 }
 
 fn generic_profile_re() -> Regex {
-    Regex::new(r"^[a-z0-9][a-z0-9_-]*$").unwrap()
+    legion_pattern::regex(r"^[a-z0-9][a-z0-9_-]*$")
 }
 fn skill_id_re() -> Regex {
-    Regex::new(r"^[a-z0-9]+(?:-[a-z0-9]+)*$").unwrap()
+    legion_pattern::regex(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 }

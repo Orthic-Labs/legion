@@ -238,7 +238,7 @@ fn serialize_frontmatter(fields: &Frontmatter) -> String {
 /// parse the fields they need); JSON-quoted strings are unquoted.
 pub fn parse_frontmatter(text: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
-    let re = regex::Regex::new(r"(?s)^---\r?\n(.*?)\r?\n---").unwrap();
+    let re = legion_pattern::regex(r"(?s)^---\r?\n(.*?)\r?\n---");
     let body = match re.captures(text) {
         Some(caps) => caps[1].to_string(),
         None => return out,

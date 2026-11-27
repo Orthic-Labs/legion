@@ -20,8 +20,7 @@ use std::sync::OnceLock;
 fn asset_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)\.(css|js|mjs|svg|png|jpe?g|webp|gif|woff2?|ttf|ico|xml|txt|json|pdf|zip|mp4|webm|avif)(\?|$)")
-            .expect("static asset regex")
+        legion_pattern::regex(r"(?i)\.(css|js|mjs|svg|png|jpe?g|webp|gif|woff2?|ttf|ico|xml|txt|json|pdf|zip|mp4|webm|avif)(\?|$)")
     })
 }
 
@@ -81,13 +80,13 @@ pub struct PageSignals {
 
 fn strip_tags(s: &str) -> String {
     static TAG: OnceLock<Regex> = OnceLock::new();
-    let re = TAG.get_or_init(|| Regex::new(r"<[^>]+>").expect("static tag regex"));
+    let re = TAG.get_or_init(|| legion_pattern::regex(r"<[^>]+>"));
     re.replace_all(s, " ").to_string()
 }
 
 fn collapse_ws(s: &str) -> String {
     static WS: OnceLock<Regex> = OnceLock::new();
-    let re = WS.get_or_init(|| Regex::new(r"\s+").expect("static ws regex"));
+    let re = WS.get_or_init(|| legion_pattern::regex(r"\s+"));
     re.replace_all(s, " ").trim().to_string()
 }
 
@@ -98,13 +97,13 @@ fn collapse_ws(s: &str) -> String {
 /// and then inspects each one's attributes instead.
 fn find_meta_content(html: &str, name: &str) -> Option<String> {
     static META_TAG: OnceLock<Regex> = OnceLock::new();
-    let meta_tag_re = META_TAG.get_or_init(|| Regex::new(r"(?is)<meta\b[^>]*>").unwrap());
+    let meta_tag_re = META_TAG.get_or_init(|| legion_pattern::regex(r"(?is)<meta\b[^>]*>"));
     let name_re = Regex::new(&format!(
         r#"(?is)\bname\s*=\s*["']{}["']"#,
         regex::escape(name)
     ))
     .unwrap();
-    let content_re = Regex::new(r#"(?is)\bcontent\s*=\s*["'](.*?)["']"#).unwrap();
+    let content_re = legion_pattern::regex(r#"(?is)\bcontent\s*=\s*["'](.*?)["']"#);
     for m in meta_tag_re.find_iter(html) {
         let tag = m.as_str();
         if name_re.is_match(tag) {
@@ -124,10 +123,10 @@ fn find_canonical_href(html: &str) -> Option<String> {
     static LINK_TAG: OnceLock<Regex> = OnceLock::new();
     static REL_CANONICAL: OnceLock<Regex> = OnceLock::new();
     static HREF: OnceLock<Regex> = OnceLock::new();
-    let link_tag_re = LINK_TAG.get_or_init(|| Regex::new(r"(?is)<link\b[^>]*>").unwrap());
+    let link_tag_re = LINK_TAG.get_or_init(|| legion_pattern::regex(r"(?is)<link\b[^>]*>"));
     let rel_canonical_re = REL_CANONICAL
-        .get_or_init(|| Regex::new(r#"(?is)\brel\s*=\s*["'][^"']*canonical[^"']*["']"#).unwrap());
-    let href_re = HREF.get_or_init(|| Regex::new(r#"(?is)\bhref\s*=\s*["']([^"']+)"#).unwrap());
+        .get_or_init(|| legion_pattern::regex(r#"(?is)\brel\s*=\s*["'][^"']*canonical[^"']*["']"#));
+    let href_re = HREF.get_or_init(|| legion_pattern::regex(r#"(?is)\bhref\s*=\s*["']([^"']+)"#));
     for m in link_tag_re.find_iter(html) {
         let tag = m.as_str();
         if rel_canonical_re.is_match(tag) {
@@ -152,24 +151,23 @@ pub fn parse(html: &str) -> PageSignals {
     static ROBOTS_NOINDEX: OnceLock<Regex> = OnceLock::new();
     static MIXED_CONTENT: OnceLock<Regex> = OnceLock::new();
 
-    let title_re = TITLE.get_or_init(|| Regex::new(r"(?is)<title[^>]*>(.*?)</title>").unwrap());
-    let h1_re = H1.get_or_init(|| Regex::new(r"(?is)<h1\b[^>]*>(.*?)</h1>").unwrap());
+    let title_re = TITLE.get_or_init(|| legion_pattern::regex(r"(?is)<title[^>]*>(.*?)</title>"));
+    let h1_re = H1.get_or_init(|| legion_pattern::regex(r"(?is)<h1\b[^>]*>(.*?)</h1>"));
     let script_style_comment_re = SCRIPT_STYLE_COMMENT.get_or_init(|| {
-        Regex::new(r"(?is)<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->").unwrap()
+        legion_pattern::regex(r"(?is)<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->")
     });
-    let img_re = IMG.get_or_init(|| Regex::new(r"(?is)<img\b[^>]*>").unwrap());
+    let img_re = IMG.get_or_init(|| legion_pattern::regex(r"(?is)<img\b[^>]*>"));
     let img_alt_re =
-        IMG_ALT.get_or_init(|| Regex::new(r#"(?is)\balt\s*=\s*["'][^"']*["']"#).unwrap());
+        IMG_ALT.get_or_init(|| legion_pattern::regex(r#"(?is)\balt\s*=\s*["'][^"']*["']"#));
     let viewport_re = VIEWPORT
-        .get_or_init(|| Regex::new(r#"(?is)<meta[^>]+name\s*=\s*["']viewport["']"#).unwrap());
+        .get_or_init(|| legion_pattern::regex(r#"(?is)<meta[^>]+name\s*=\s*["']viewport["']"#));
     let robots_noindex_re = ROBOTS_NOINDEX.get_or_init(|| {
-        Regex::new(
+        legion_pattern::regex(
             r#"(?is)<meta[^>]+name\s*=\s*["']robots["'][^>]+content\s*=\s*["'][^"']*noindex"#,
         )
-        .unwrap()
     });
     let mixed_content_re = MIXED_CONTENT
-        .get_or_init(|| Regex::new(r#"(?is)\b(?:src|href)\s*=\s*["']http://"#).unwrap());
+        .get_or_init(|| legion_pattern::regex(r#"(?is)\b(?:src|href)\s*=\s*["']http://"#));
 
     let title = title_re
         .captures(html)
@@ -210,7 +208,8 @@ pub fn parse(html: &str) -> PageSignals {
 /// `robots_text or ''` fallback for a `None`/failed fetch.
 pub fn discover_sitemaps(origin: &str, robots_text: Option<&str>) -> Vec<String> {
     static SITEMAP_LINE: OnceLock<Regex> = OnceLock::new();
-    let re = SITEMAP_LINE.get_or_init(|| Regex::new(r"(?im)^\s*Sitemap\s*:\s*(\S+)\s*$").unwrap());
+    let re =
+        SITEMAP_LINE.get_or_init(|| legion_pattern::regex(r"(?im)^\s*Sitemap\s*:\s*(\S+)\s*$"));
     let text = robots_text.unwrap_or("");
     let mut found: Vec<String> = re
         .captures_iter(text)
@@ -233,7 +232,7 @@ pub fn discover_sitemaps(origin: &str, robots_text: Option<&str>) -> Vec<String>
 /// to the Python `[:50]` cap per level) and returns the normalized page URL set.
 pub fn extract_sitemap_locs(xml: &str) -> Vec<String> {
     static LOC: OnceLock<Regex> = OnceLock::new();
-    let re = LOC.get_or_init(|| Regex::new(r"(?i)<loc>\s*([^<\s]+)").unwrap());
+    let re = LOC.get_or_init(|| legion_pattern::regex(r"(?i)<loc>\s*([^<\s]+)"));
     re.captures_iter(xml)
         .map(|c| c[1].trim().to_string())
         .collect()
@@ -659,7 +658,7 @@ impl Fetcher for ReqwestFetcher {
 
 fn href_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r#"(?is)<a\b[^>]*\bhref\s*=\s*["']([^"'#]+)"#).unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r#"(?is)<a\b[^>]*\bhref\s*=\s*["']([^"'#]+)"#))
 }
 
 /// Port of `sitemap_urls(url, seen)`: recursively fetches a sitemap (or sitemap index,

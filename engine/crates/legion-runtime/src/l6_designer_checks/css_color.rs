@@ -27,25 +27,19 @@ pub struct Rgba {
 fn rgba_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
-            r"rgba?\(\s*(\d+(?:\.\d+)?)\s*,?\s*(\d+(?:\.\d+)?)\s*,?\s*(\d+(?:\.\d+)?)(?:\s*[,/]\s*([\d.]+))?\s*\)",
-        )
-        .unwrap()
+        legion_pattern::regex(r"rgba?\(\s*(\d+(?:\.\d+)?)\s*,?\s*(\d+(?:\.\d+)?)\s*,?\s*(\d+(?:\.\d+)?)(?:\s*[,/]\s*([\d.]+))?\s*\)")
     })
 }
 
 fn hex_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^#([0-9a-fA-F]{3,8})$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^#([0-9a-fA-F]{3,8})$"))
 }
 
 fn oklch_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)oklch\(\s*([\d.]+)(%?)\s*[\s,]*\s*([\d.]+)\s*[\s,]+\s*([-\d.]+)(?:deg)?(?:\s*/\s*([\d.]+)(%)?)?\s*\)",
-        )
-        .unwrap()
+        legion_pattern::regex(r"(?i)oklch\(\s*([\d.]+)(%?)\s*[\s,]*\s*([\d.]+)\s*[\s,]+\s*([-\d.]+)(?:deg)?(?:\s*/\s*([\d.]+)(%)?)?\s*\)")
     })
 }
 
@@ -180,7 +174,7 @@ pub fn css_color_is_transparent(value: &str) -> bool {
 fn fallback_zero_alpha_rgba_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)$").unwrap()
+        legion_pattern::regex(r"^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)$")
     })
 }
 
@@ -208,10 +202,7 @@ pub fn css_color_alpha(value: &str) -> f64 {
 fn css_color_token_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^)]*\)|#[0-9a-fA-F]{3,8}\b|\b(?:black|white|transparent|currentcolor)\b",
-        )
-        .unwrap()
+        legion_pattern::regex(r"(?i)(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^)]*\)|#[0-9a-fA-F]{3,8}\b|\b(?:black|white|transparent|currentcolor)\b")
     })
 }
 
@@ -228,12 +219,12 @@ pub fn shadow_layer_alpha(layer: &str) -> f64 {
 
 fn word_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)\b[a-z]+\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\b[a-z]+\b"))
 }
 
 fn number_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"-?\d*\.?\d+").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"-?\d*\.?\d+"))
 }
 
 /// Splits `box-shadow` layers on commas not inside parentheses, matching the
@@ -282,27 +273,27 @@ pub fn shadow_max_blur_px(box_shadow: &str, min_alpha: f64) -> f64 {
 
 fn accent_rgb_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)"))
 }
 
 fn accent_hex_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^#([0-9a-f]{3,8})\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^#([0-9a-f]{3,8})\b"))
 }
 
 fn accent_oklch_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^oklch\(").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^oklch\("))
 }
 
 fn accent_num_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\d*\.\d+|\d+").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\d*\.\d+|\d+"))
 }
 
 fn accent_hsl_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)hsla?\(\s*[\d.]+\s*,\s*([\d.]+)%").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)hsla?\(\s*[\d.]+\s*,\s*([\d.]+)%"))
 }
 
 /// Port of `isAccentColor(cssColor)` (checks.mjs ~261-297).

@@ -555,26 +555,100 @@ fn discover_targets(projection: &Value, binding: Option<&Value>) -> Result<Vec<V
 
 fn detector_rules() -> Vec<(&'static str, Regex)> {
     vec![
-        ("website", Regex::new(r"(?:^|/)(?:public/)?index\.html$|astro\.config|hugo\.(?:toml|yaml)|_config\.yml").unwrap()),
-        ("web-app", Regex::new(r"next\.config|vite\.config|react-scripts|svelte\.config|nuxt\.config").unwrap()),
-        ("api-service", Regex::new(r"fastapi|express|koa|nestjs|openapi\.(?:json|ya?ml)|routes?/").unwrap()),
-        ("worker", Regex::new(r"worker\.(?:js|ts)|bullmq|celery|cloudflare.*worker|wrangler\.toml").unwrap()),
-        ("serverless-function", Regex::new(r"serverless\.ya?ml|functions?/[^/]+\.(?:js|ts|py)|lambda").unwrap()),
-        ("desktop-app", Regex::new(r"tauri\.conf\.json|electron-builder|electron\.js|\.csproj.*winexe").unwrap()),
-        ("ios-app", Regex::new(r"\.xcodeproj|Info\.plist|Package\.swift").unwrap()),
-        ("android-app", Regex::new(r"build\.gradle|AndroidManifest\.xml").unwrap()),
-        ("mobile-extension", Regex::new(r"(?:share|notification|widget).*extension|NSExtension").unwrap()),
-        ("cli", Regex::new(r#""bin"\s*:|(?:^|/)bin/[^/]+$|commander|click\.command"#).unwrap()),
-        ("library-sdk", Regex::new(r#""exports"\s*:|(?:^|/)lib/index\.|pyproject\.toml|Cargo\.toml"#).unwrap()),
-        ("browser-extension", Regex::new(r#"(?:extension|browser-extension)/manifest\.json|browser\.runtime|chrome\.runtime|"manifest_version""#).unwrap()),
-        ("editor-extension", Regex::new(r#""engines"\s*:\s*\{[^}]*"vscode"|vscode\.commands|extension\.ts"#).unwrap()),
-        ("plugin-system", Regex::new(r"plugins?/|plugin-api|registerPlugin").unwrap()),
-        ("data-pipeline", Regex::new(r"airflow|dagster|dbt_project|pipelines?/|etl").unwrap()),
-        ("infrastructure", Regex::new(r"terraform|cloudformation|pulumi|kustomization|helmfile").unwrap()),
-        ("ai-agent-system", Regex::new(r"agents?/|langchain|autogen|tool_calls?|mcp-server").unwrap()),
-        ("embedded-firmware", Regex::new(r"platformio\.ini|\.ino$|zephyr|firmware/|stm32").unwrap()),
-        ("smart-contract", Regex::new(r"\.sol$|hardhat\.config|foundry\.toml|anchor\.toml").unwrap()),
-        ("documentation-product", Regex::new(r"mkdocs|docusaurus|docs/.*\.md$|vitepress").unwrap()),
+        (
+            "website",
+            legion_pattern::regex(
+                r"(?:^|/)(?:public/)?index\.html$|astro\.config|hugo\.(?:toml|yaml)|_config\.yml",
+            ),
+        ),
+        (
+            "web-app",
+            legion_pattern::regex(
+                r"next\.config|vite\.config|react-scripts|svelte\.config|nuxt\.config",
+            ),
+        ),
+        (
+            "api-service",
+            legion_pattern::regex(r"fastapi|express|koa|nestjs|openapi\.(?:json|ya?ml)|routes?/"),
+        ),
+        (
+            "worker",
+            legion_pattern::regex(
+                r"worker\.(?:js|ts)|bullmq|celery|cloudflare.*worker|wrangler\.toml",
+            ),
+        ),
+        (
+            "serverless-function",
+            legion_pattern::regex(r"serverless\.ya?ml|functions?/[^/]+\.(?:js|ts|py)|lambda"),
+        ),
+        (
+            "desktop-app",
+            legion_pattern::regex(
+                r"tauri\.conf\.json|electron-builder|electron\.js|\.csproj.*winexe",
+            ),
+        ),
+        (
+            "ios-app",
+            legion_pattern::regex(r"\.xcodeproj|Info\.plist|Package\.swift"),
+        ),
+        (
+            "android-app",
+            legion_pattern::regex(r"build\.gradle|AndroidManifest\.xml"),
+        ),
+        (
+            "mobile-extension",
+            legion_pattern::regex(r"(?:share|notification|widget).*extension|NSExtension"),
+        ),
+        (
+            "cli",
+            legion_pattern::regex(r#""bin"\s*:|(?:^|/)bin/[^/]+$|commander|click\.command"#),
+        ),
+        (
+            "library-sdk",
+            legion_pattern::regex(
+                r#""exports"\s*:|(?:^|/)lib/index\.|pyproject\.toml|Cargo\.toml"#,
+            ),
+        ),
+        (
+            "browser-extension",
+            legion_pattern::regex(
+                r#"(?:extension|browser-extension)/manifest\.json|browser\.runtime|chrome\.runtime|"manifest_version""#,
+            ),
+        ),
+        (
+            "editor-extension",
+            legion_pattern::regex(
+                r#""engines"\s*:\s*\{[^}]*"vscode"|vscode\.commands|extension\.ts"#,
+            ),
+        ),
+        (
+            "plugin-system",
+            legion_pattern::regex(r"plugins?/|plugin-api|registerPlugin"),
+        ),
+        (
+            "data-pipeline",
+            legion_pattern::regex(r"airflow|dagster|dbt_project|pipelines?/|etl"),
+        ),
+        (
+            "infrastructure",
+            legion_pattern::regex(r"terraform|cloudformation|pulumi|kustomization|helmfile"),
+        ),
+        (
+            "ai-agent-system",
+            legion_pattern::regex(r"agents?/|langchain|autogen|tool_calls?|mcp-server"),
+        ),
+        (
+            "embedded-firmware",
+            legion_pattern::regex(r"platformio\.ini|\.ino$|zephyr|firmware/|stm32"),
+        ),
+        (
+            "smart-contract",
+            legion_pattern::regex(r"\.sol$|hardhat\.config|foundry\.toml|anchor\.toml"),
+        ),
+        (
+            "documentation-product",
+            legion_pattern::regex(r"mkdocs|docusaurus|docs/.*\.md$|vitepress"),
+        ),
     ]
 }
 
@@ -833,8 +907,7 @@ fn extract_components(
         ));
     }
     for path in files.iter().filter(|path| {
-        Regex::new(r"next\.config|vite\.config|react|views?|pages?|components?")
-            .unwrap()
+        legion_pattern::regex(r"next\.config|vite\.config|react|views?|pages?|components?")
             .is_match(path)
     }) {
         candidates.push(component(

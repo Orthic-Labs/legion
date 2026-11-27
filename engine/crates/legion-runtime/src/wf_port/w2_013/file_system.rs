@@ -137,10 +137,9 @@ pub fn build_import_graph(files: &[PathBuf]) -> HashMap<PathBuf, HashSet<PathBuf
     let file_set: HashSet<PathBuf> = files.iter().cloned().collect();
     let mut graph = HashMap::new();
 
-    let es_re = regex::Regex::new(r#"import\s+(?:[\s\S]*?from\s+)?['"]([^'"]+)['"]"#).unwrap();
-    let css_re =
-        regex::Regex::new(r#"@import\s+(?:url\(\s*)?['"]?([^'");\s]+)['"]?\s*\)?"#).unwrap();
-    let scss_re = regex::Regex::new(r#"@(?:use|forward)\s+['"]([^'"]+)['"]"#).unwrap();
+    let es_re = legion_pattern::regex(r#"import\s+(?:[\s\S]*?from\s+)?['"]([^'"]+)['"]"#);
+    let css_re = legion_pattern::regex(r#"@import\s+(?:url\(\s*)?['"]?([^'");\s]+)['"]?\s*\)?"#);
+    let scss_re = legion_pattern::regex(r#"@(?:use|forward)\s+['"]([^'"]+)['"]"#);
 
     for file in files {
         let content = match std::fs::read_to_string(file) {
@@ -260,7 +259,7 @@ pub fn detect_framework_config(dir: &Path) -> Option<DetectedFramework> {
         .map(|e| e.file_name().to_string_lossy().to_string())
         .collect();
 
-    let port_re = regex::Regex::new(r"port\s*[:=]\s*(\d+)").unwrap();
+    let port_re = legion_pattern::regex(r"port\s*[:=]\s*(\d+)");
 
     for cfg in framework_configs() {
         let Some(matched) = cfg.files.iter().find(|f| entries.contains(**f)) else {

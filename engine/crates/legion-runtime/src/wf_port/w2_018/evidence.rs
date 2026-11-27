@@ -56,10 +56,11 @@ const SKIP_DIRS: &[&str] = &[
     "coverage",
 ];
 
-static ORIGINAL_TEXT_ATTR_RE: std::sync::LazyLock<Regex> =
-    std::sync::LazyLock::new(|| Regex::new(r#"data-impeccable-original-text="([^"]*)""#).unwrap());
+static ORIGINAL_TEXT_ATTR_RE: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+    legion_pattern::regex(r#"data-impeccable-original-text="([^"]*)""#)
+});
 static TEXT_CHUNK_SPLIT_RE: std::sync::LazyLock<Regex> =
-    std::sync::LazyLock::new(|| Regex::new(r"\s{2,}|\n|\t").unwrap());
+    std::sync::LazyLock::new(|| legion_pattern::regex(r"\s{2,}|\n|\t"));
 
 struct SearchFile {
     relative_file: String,
@@ -334,9 +335,7 @@ fn is_weak_source_needle(text: &str) -> bool {
     if normalized.len() < 4 {
         return true;
     }
-    Regex::new(r"^[\d.,+\-%\s]+$")
-        .unwrap()
-        .is_match(&normalized)
+    legion_pattern::regex(r"^[\d.,+\-%\s]+$").is_match(&normalized)
 }
 
 fn analyze_source_hint(op: &Op, cwd: &Path) -> Value {
@@ -421,7 +420,7 @@ fn normalize_source_hint(hint: &Value) -> Value {
     let mut column = obj.get("column").and_then(Value::as_i64);
     if line.is_none() || column.is_none() {
         if let Some(loc) = obj.get("loc").and_then(Value::as_str) {
-            let re = Regex::new(r"^(\d+)(?::(\d+))?").unwrap();
+            let re = legion_pattern::regex(r"^(\d+)(?::(\d+))?");
             if let Some(caps) = re.captures(loc) {
                 line = caps.get(1).and_then(|m| m.as_str().parse().ok());
                 if let Some(c) = caps.get(2) {
@@ -697,8 +696,7 @@ fn relativize(cwd: &Path, file: &Path) -> String {
 }
 
 fn normalize_text(value: &str) -> String {
-    Regex::new(r"\s+")
-        .unwrap()
+    legion_pattern::regex(r"\s+")
         .replace_all(value, " ")
         .trim()
         .to_string()

@@ -49,7 +49,7 @@ pub fn allowed_exts() -> &'static [&'static str] {
 
 fn sensitive_path_re() -> Regex {
     // Mirrors `SENSITIVE_PATH` in hook-lib.mjs.
-    Regex::new(
+    legion_pattern::regex(
         r"(?ix)
         (?:^|[/\\])\.env(?:\.|$)
         | (?:^|[/\\])\.git(?:[/\\]|$)
@@ -58,12 +58,11 @@ fn sensitive_path_re() -> Regex {
         | (?:^|[/\\])(?:[^/\\]*[._-])?(?:secret|secrets|credential|credentials)[._-][^/\\]*\.(?:json|ya?ml|toml|ini|conf|config|env|txt|key|cert|crt|pem|js|ts)$
         ",
     )
-    .expect("SENSITIVE_PATH regex must compile")
 }
 
 fn generated_path_re() -> Regex {
     // Mirrors `GENERATED_PATH` in hook-lib.mjs.
-    Regex::new(
+    legion_pattern::regex(
         r"(?ix)
         (?:\.generated\.[a-z]+$
         | \.d\.ts$
@@ -73,7 +72,6 @@ fn generated_path_re() -> Regex {
         | [/\\]?[^/\\]+\.lock(?:\.json)?$)
         ",
     )
-    .expect("GENERATED_PATH regex must compile")
 }
 
 /// Mirrors `SENSITIVE_PATH.test(filePath)`.
@@ -942,7 +940,7 @@ pub fn append_design_system_note(text: String, md_newer_than_json: bool) -> Stri
 // ---------------------------------------------------------------------
 
 fn apply_patch_file_re() -> Regex {
-    Regex::new(r"(?m)^\*\*\* (?:Update|Add) File: (.+)$").expect("APPLY_PATCH_FILE_RE must compile")
+    legion_pattern::regex(r"(?m)^\*\*\* (?:Update|Add) File: (.+)$")
 }
 
 /// Mirrors `parseApplyPatchPaths(command, projectCwd)`.
@@ -1025,8 +1023,7 @@ pub fn resolve_harness(env: &HashMap<String, String>, event: Option<&Value>) -> 
 }
 
 fn apply_patch_marker_re() -> Regex {
-    Regex::new(r"\*\*\* (?:Begin Patch|Add File:|Update File:|Delete File:)")
-        .expect("APPLY_PATCH_MARKER must compile")
+    legion_pattern::regex(r"\*\*\* (?:Begin Patch|Add File:|Update File:|Delete File:)")
 }
 
 /// Mirrors `parseGitHubToolArgs(toolArgs)`.
@@ -1281,10 +1278,9 @@ pub fn normalize_scan_targets(primary_targets: &[String], project_cwd: &Path) ->
 }
 
 fn static_style_import_re() -> Regex {
-    Regex::new(
+    legion_pattern::regex(
         r#"(?i)import\s+(?:[\w*{}\s,$]+\s+from\s+)?['"]([^'"]+\.(?:css|scss|sass|less))['"]"#,
     )
-    .expect("STATIC_STYLE_IMPORT_RE must compile")
 }
 
 /// Mirrors `parseStaticStyleImports(content, fromFile, projectCwd)`.

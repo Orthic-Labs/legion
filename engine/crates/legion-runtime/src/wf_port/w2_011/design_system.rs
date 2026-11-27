@@ -292,11 +292,11 @@ fn parse_scalar(raw: &str) -> FrontmatterValue {
 
 fn int_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^-?\d+$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^-?\d+$"))
 }
 fn decimal_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^-?\d*\.\d+$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^-?\d*\.\d+$"))
 }
 
 // ---------------------------------------------------------------------
@@ -341,32 +341,23 @@ fn oklch_to_rgb(l: f64, c: f64, h: f64) -> Rgba {
 fn rgba_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)rgba?\(\s*(\d+(?:\.\d+)?)\s*,?\s*(\d+(?:\.\d+)?)\s*,?\s*(\d+(?:\.\d+)?)(?:\s*[,/]\s*([\d.]+))?\s*\)",
-        )
-        .unwrap()
+        legion_pattern::regex(r"(?i)rgba?\(\s*(\d+(?:\.\d+)?)\s*,?\s*(\d+(?:\.\d+)?)\s*,?\s*(\d+(?:\.\d+)?)(?:\s*[,/]\s*([\d.]+))?\s*\)")
     })
 }
 fn hex_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^#([0-9a-f]{3,8})$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)^#([0-9a-f]{3,8})$"))
 }
 fn oklch_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)oklch\(\s*([\d.]+)(%?)\s*[\s,]*\s*([\d.]+)\s*[\s,]+\s*(-?[\d.]+)(?:deg)?(?:\s*/\s*([\d.]+)(%)?)?\s*\)",
-        )
-        .unwrap()
+        legion_pattern::regex(r"(?i)oklch\(\s*([\d.]+)(%?)\s*[\s,]*\s*([\d.]+)\s*[\s,]+\s*(-?[\d.]+)(?:deg)?(?:\s*/\s*([\d.]+)(%)?)?\s*\)")
     })
 }
 fn hsl_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)hsla?\(\s*(-?[\d.]+)(?:deg)?\s*,?\s*([\d.]+)%\s*,?\s*([\d.]+)%(?:\s*[,/]\s*([\d.]+))?\s*\)",
-        )
-        .unwrap()
+        legion_pattern::regex(r"(?i)hsla?\(\s*(-?[\d.]+)(?:deg)?\s*,?\s*([\d.]+)%\s*,?\s*([\d.]+)%(?:\s*[,/]\s*([\d.]+))?\s*\)")
     })
 }
 
@@ -627,11 +618,11 @@ fn normalize_font_name(value: &str) -> String {
 
 fn important_suffix_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)\s*!important\s*$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\s*!important\s*$"))
 }
 fn whitespace_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\s+").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\s+"))
 }
 
 fn split_font_stack(stack: &str) -> Vec<String> {
@@ -647,7 +638,7 @@ fn is_literal_font_stack(stack: &str) -> bool {
 }
 fn literal_font_stack_bad_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"[$`{}]|\s\+\s|\|\|").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"[$`{}]|\s\+\s|\|\|"))
 }
 
 pub(crate) fn primary_font(stack: &str) -> String {
@@ -736,7 +727,7 @@ fn add_rounded_token(out: &mut DesignSystem, name: &str, value: &str) {
 
 fn pill_name_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(^|\.)(full|pill|round|rounded-full)$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(^|\.)(full|pill|round|rounded-full)$"))
 }
 
 fn add_rounded_token_num(out: &mut DesignSystem, name: &str, value: f64) {
@@ -881,32 +872,32 @@ pub struct DesignFinding {
 
 fn font_decl_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)font-family\s*:\s*([^;}\n]+)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)font-family\s*:\s*([^;}\n]+)"))
 }
 fn font_js_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r#"fontFamily\s*[:=]\s*["'`]([^"'`]+)["'`]"#).unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r#"fontFamily\s*[:=]\s*["'`]([^"'`]+)["'`]"#))
 }
 fn google_font_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r#"(?i)fonts\.googleapis\.com/css2?\?[^"'\s)<>]*"#).unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r#"(?i)fonts\.googleapis\.com/css2?\?[^"'\s)<>]*"#))
 }
 fn family_param_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"[?&]family=([^&]+)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"[?&]family=([^&]+)"))
 }
 fn border_radius_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)border-radius\s*:\s*([^;}\n]+)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)border-radius\s*:\s*([^;}\n]+)"))
 }
 fn border_radius_js_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r#"borderRadius\s*[:=]\s*["'`]([^"'`]+)["'`]"#).unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r#"borderRadius\s*[:=]\s*["'`]([^"'`]+)["'`]"#))
 }
 fn css_color_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)#[0-9a-f]{3,8}\b|rgba?\([^)]+\)|oklch\([^)]+\)|hsla?\([^)]+\)").unwrap()
+        legion_pattern::regex(r"(?i)#[0-9a-f]{3,8}\b|rgba?\([^)]+\)|oklch\([^)]+\)|hsla?\([^)]+\)")
     })
 }
 
@@ -972,20 +963,21 @@ fn is_inside_css_attribute_selector(line: &str, index: usize) -> bool {
 fn style_context_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r#"(?i)(?:^|[{\s;"'`(,])(?:color|background(?:-color|-image)?|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?|box-shadow|text-shadow|fill|stroke)\s*:\s*[^;{}"'`]*"#).unwrap()
+        legion_pattern::regex(r#"(?i)(?:^|[{\s;"'`(,])(?:color|background(?:-color|-image)?|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?|box-shadow|text-shadow|fill|stroke)\s*:\s*[^;{}"'`]*"#)
     })
 }
 fn css_function_context_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)(?:linear-gradient|radial-gradient|conic-gradient|color-mix)\([^)]*$")
-            .unwrap()
+        legion_pattern::regex(
+            r"(?i)(?:linear-gradient|radial-gradient|conic-gradient|color-mix)\([^)]*$",
+        )
     })
 }
 fn js_color_key_context_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r#"(?i)(?:^|[,{]\s*)(?:color|background|backgroundColor|borderColor|outlineColor|fill|stroke|boxShadow|textShadow)\s*[:=]\s*["'`]?[^"'`,}]*"#).unwrap()
+        legion_pattern::regex(r#"(?i)(?:^|[,{]\s*)(?:color|background|backgroundColor|borderColor|outlineColor|fill|stroke|boxShadow|textShadow)\s*[:=]\s*["'`]?[^"'`,}]*"#)
     })
 }
 

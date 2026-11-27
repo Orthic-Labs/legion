@@ -195,7 +195,7 @@ pub fn validate_pin(pin: &NativeLinterPin) -> Vec<String> {
 /// output is `None`, which callers must treat as a version gap, not a pass.
 pub fn parse_version_output(bytes: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(bytes).ok()?;
-    let version = Regex::new(r"\b(\d+\.\d+\.\d+)\b").expect("constant regex");
+    let version = legion_pattern::regex(r"\b(\d+\.\d+\.\d+)\b");
     text.lines()
         .take(4)
         .find_map(|line| version.captures(line).map(|found| found[1].to_string()))

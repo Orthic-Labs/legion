@@ -82,9 +82,9 @@ pub fn classify_img_src(src: Option<&str>) -> Option<String> {
 pub fn is_full_page(content: &str) -> bool {
     static COMMENT_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     static TAG_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let comment_re = COMMENT_RE.get_or_init(|| regex::Regex::new(r"(?s)<!--.*?-->").unwrap());
+    let comment_re = COMMENT_RE.get_or_init(|| legion_pattern::regex(r"(?s)<!--.*?-->"));
     let tag_re =
-        TAG_RE.get_or_init(|| regex::Regex::new(r"(?i)<!doctype\s|<html[\s>]|<head[\s>]").unwrap());
+        TAG_RE.get_or_init(|| legion_pattern::regex(r"(?i)<!doctype\s|<html[\s>]|<head[\s>]"));
     let stripped = comment_re.replace_all(content, "");
     tag_re.is_match(&stripped)
 }

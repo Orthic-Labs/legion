@@ -128,38 +128,38 @@ pub struct ColorsInput<'a> {
 
 fn tw_gray_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\btext-(?:gray|slate|zinc|neutral|stone)-\d+\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\btext-(?:gray|slate|zinc|neutral|stone)-\d+\b"))
 }
 fn tw_color_bg_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"\bbg-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+\b").unwrap()
+        legion_pattern::regex(r"\bbg-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+\b")
     })
 }
 fn tw_bg_clip_text_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\bbg-clip-text\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\bbg-clip-text\b"))
 }
 fn tw_bg_gradient_to_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\bbg-gradient-to-").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\bbg-gradient-to-"))
 }
 fn tw_purple_text_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\btext-(?:purple|violet|indigo)-\d+\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\btext-(?:purple|violet|indigo)-\d+\b"))
 }
 fn tw_text_xl_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\btext-(?:[2-9]xl)\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\btext-(?:[2-9]xl)\b"))
 }
 fn tw_from_purple_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\bfrom-(?:purple|violet|indigo)-\d+\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\bfrom-(?:purple|violet|indigo)-\d+\b"))
 }
 fn tw_to_purple_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"\bto-(?:purple|violet|indigo|blue|cyan|pink|fuchsia)-\d+\b").unwrap()
+        legion_pattern::regex(r"\bto-(?:purple|violet|indigo|blue|cyan|pink|fuchsia)-\d+\b")
     })
 }
 
@@ -401,11 +401,11 @@ pub fn check_icon_tile(opts: &IconTileInput) -> Vec<Finding> {
 
 fn ascii_upper_no_lower_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"[A-Z]").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"[A-Z]"))
 }
 fn ascii_lower_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"[a-z]").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"[a-z]"))
 }
 
 pub struct HeroEyebrowInput<'a> {
@@ -532,19 +532,18 @@ fn layout_transition_props() -> &'static [&'static str] {
 
 fn bounce_name_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)bounce|elastic|wobble|jiggle|spring").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)bounce|elastic|wobble|jiggle|spring"))
 }
 fn animate_bounce_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\banimate-bounce\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\banimate-bounce\b"))
 }
 fn cubic_bezier_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
+        legion_pattern::regex(
             r"cubic-bezier\(\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*\)",
         )
-        .unwrap()
     })
 }
 
@@ -627,11 +626,11 @@ fn comma_outside_parens_re() -> &'static Regex {
     // crate has no lookahead, so this is a hand-written scan instead of a
     // regex translation (see port-brief pitfall note on backreferences).
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"rgba?\([^)]+\)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"rgba?\([^)]+\)"))
 }
 fn px_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"([\d.]+)px").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"([\d.]+)px"))
 }
 
 fn split_shadow_layers(box_shadow: &str) -> Vec<String> {

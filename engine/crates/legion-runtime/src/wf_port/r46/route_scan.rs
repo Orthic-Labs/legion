@@ -18,22 +18,22 @@ use std::sync::OnceLock;
 
 fn fenced_block_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?s)```[^\n]*\n(.*?)\n```").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?s)```[^\n]*\n(.*?)\n```"))
 }
 
 fn inline_code_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"`([^`\n]+)`").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"`([^`\n]+)`"))
 }
 
 fn label_line_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^-\s+\*\*[^*]+:\*\*\s*(.*)$").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"^-\s+\*\*[^*]+:\*\*\s*(.*)$"))
 }
 
 fn rust_tool_plain_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)cargo|rustc|rustdoc").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)cargo|rustc|rustdoc"))
 }
 
 fn rightkit_prefix_re() -> &'static Regex {
@@ -41,7 +41,7 @@ fn rightkit_prefix_re() -> &'static Regex {
     // Port of `(?:^|[\s;&|])(?:rustright|rightkit)\s+(?:build\s+)?$` (case-insensitive),
     // tested against the text preceding a matched tool token.
     RE.get_or_init(|| {
-        Regex::new(r"(?i)(?:^|[\s;&|])(?:rustright|rightkit)\s+(?:build\s+)?$").unwrap()
+        legion_pattern::regex(r"(?i)(?:^|[\s;&|])(?:rustright|rightkit)\s+(?:build\s+)?$")
     })
 }
 

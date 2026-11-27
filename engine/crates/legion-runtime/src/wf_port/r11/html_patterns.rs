@@ -19,8 +19,9 @@ use crate::l6_designer_checks::pure_checks::Finding;
 fn purple_hex_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)#(?:7c3aed|8b5cf6|a855f7|9333ea|7e22ce|6d28d9|6366f1|764ba2|667eea)\b")
-            .unwrap()
+        legion_pattern::regex(
+            r"(?i)#(?:7c3aed|8b5cf6|a855f7|9333ea|7e22ce|6d28d9|6366f1|764ba2|667eea)\b",
+        )
     })
 }
 
@@ -33,164 +34,159 @@ fn purple_text_re() -> &'static Regex {
         // (opening the attribute value, not preceded by `;`) is never
         // caught by the JS regex either. Quotes are added as a third
         // declaration-start anchor to catch that common case.
-        Regex::new(
-            r#"(?is)(?:(?:^|;|"|')\s*color\s*:\s*(?:.*?)(?:#(?:7c3aed|8b5cf6|a855f7|9333ea|7e22ce|6d28d9))|gradient.*?#(?:7c3aed|8b5cf6|a855f7|764ba2|667eea))"#,
-        )
-        .unwrap()
+        legion_pattern::regex(r#"(?is)(?:(?:^|;|"|')\s*color\s*:\s*(?:.*?)(?:#(?:7c3aed|8b5cf6|a855f7|9333ea|7e22ce|6d28d9))|gradient.*?#(?:7c3aed|8b5cf6|a855f7|764ba2|667eea))"#)
     })
 }
 
 fn gradient_clip_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)(?:-webkit-)?background-clip\s*:\s*text").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)(?:-webkit-)?background-clip\s*:\s*text"))
 }
 
 fn gradient_word_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)gradient").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)gradient"))
 }
 
 fn bg_clip_text_tw_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\bbg-clip-text\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\bbg-clip-text\b"))
 }
 
 fn bg_gradient_to_tw_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\bbg-gradient-to-").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\bbg-gradient-to-"))
 }
 
 fn spacing_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)(?:padding|margin)(?:-(?:top|right|bottom|left))?\s*:\s*(\d+)px").unwrap()
+        legion_pattern::regex(
+            r"(?i)(?:padding|margin)(?:-(?:top|right|bottom|left))?\s*:\s*(\d+)px",
+        )
     })
 }
 
 fn gap_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)gap\s*:\s*(\d+)px").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)gap\s*:\s*(\d+)px"))
 }
 
 fn tw_space_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"\b(?:p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap)-(\d+)\b").unwrap()
+        legion_pattern::regex(r"\b(?:p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap)-(\d+)\b")
     })
 }
 
 fn rem_spacing_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)(?:padding|margin)(?:-(?:top|right|bottom|left))?\s*:\s*([\d.]+)rem")
-            .unwrap()
+        legion_pattern::regex(
+            r"(?i)(?:padding|margin)(?:-(?:top|right|bottom|left))?\s*:\s*([\d.]+)rem",
+        )
     })
 }
 
 fn bounce_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)animation(?:-name)?\s*:\s*([^;{}]*(?:bounce|elastic|wobble|jiggle|spring)[^;{}]*)")
-            .unwrap()
+        legion_pattern::regex(r"(?i)animation(?:-name)?\s*:\s*([^;{}]*(?:bounce|elastic|wobble|jiggle|spring)[^;{}]*)")
     })
 }
 
 fn bounce_token_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)bounce|elastic|wobble|jiggle|spring").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)bounce|elastic|wobble|jiggle|spring"))
 }
 
 fn bezier_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(
+        legion_pattern::regex(
             r"cubic-bezier\(\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*\)",
         )
-        .unwrap()
     })
 }
 
 fn trans_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)transition(?:-property)?\s*:\s*([^;{}]+)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)transition(?:-property)?\s*:\s*([^;{}]+)"))
 }
 
 fn trans_all_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\ball\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"\ball\b"))
 }
 
 fn trans_prop_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)\b(?:(?:max|min)-)?(?:width|height)\b|\bpadding(?:-(?:top|right|bottom|left))?\b|\bmargin(?:-(?:top|right|bottom|left))?\b")
-            .unwrap()
+        legion_pattern::regex(r"(?i)\b(?:(?:max|min)-)?(?:width|height)\b|\bpadding(?:-(?:top|right|bottom|left))?\b|\bmargin(?:-(?:top|right|bottom|left))?\b")
     })
 }
 
 fn dark_bg_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)background(?:-color)?\s*:\s*(?:#(?:0[0-9a-f]|1[0-9a-f]|2[0-3])[0-9a-f]{4}\b|#(?:0|1)[0-9a-f]{2}\b|rgb\(\s*(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\))")
-            .unwrap()
+        legion_pattern::regex(r"(?i)background(?:-color)?\s*:\s*(?:#(?:0[0-9a-f]|1[0-9a-f]|2[0-3])[0-9a-f]{4}\b|#(?:0|1)[0-9a-f]{2}\b|rgb\(\s*(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\))")
     })
 }
 
 fn tw_dark_bg_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)\bbg-(?:gray|slate|zinc|neutral|stone)-(?:9\d{2}|800)\b").unwrap()
+        legion_pattern::regex(r"(?i)\bbg-(?:gray|slate|zinc|neutral|stone)-(?:9\d{2}|800)\b")
     })
 }
 
 fn shadow_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)box-shadow\s*:\s*([^;{}]+)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)box-shadow\s*:\s*([^;{}]+)"))
 }
 
 fn shadow_color_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)"))
 }
 
 fn repeating_gradient_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)repeating-(?:linear|radial|conic)-gradient\s*\(").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)repeating-(?:linear|radial|conic)-gradient\s*\("))
 }
 
 fn script_style_tag_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?is)<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>").unwrap()
+        legion_pattern::regex(r"(?is)<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>")
     })
 }
 
 fn any_tag_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"<[^>]+>").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"<[^>]+>"))
 }
 
 fn theater_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)\b(\w+)\s+theater\b").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\b(\w+)\s+theater\b"))
 }
 
 fn img_hover_css_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r#"(?i)\bimg\b[^,{}]*:hover\b[^{}]*\{[^}]*\btransform\s*:\s*(?:scale|rotate|translate|matrix|skew)"#)
-            .unwrap()
+        legion_pattern::regex(r#"(?i)\bimg\b[^,{}]*:hover\b[^{}]*\{[^}]*\btransform\s*:\s*(?:scale|rotate|translate|matrix|skew)"#)
     })
 }
 
 fn img_tag_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r#"(?i)<img\b[^>]*\bclass\s*=\s*"([^"]*)""#).unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r#"(?i)<img\b[^>]*\bclass\s*=\s*"([^"]*)""#))
 }
 
 fn img_hover_class_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)\bhover:(?:scale|rotate|translate|skew)-").unwrap())
+    RE.get_or_init(|| legion_pattern::regex(r"(?i)\bhover:(?:scale|rotate|translate|skew)-"))
 }
 
 /// Port of the dark-glow branch's `pxVals` extraction:

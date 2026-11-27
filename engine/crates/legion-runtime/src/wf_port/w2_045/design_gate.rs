@@ -470,7 +470,7 @@ fn baseline_total(raw: &str) -> Result<i64, String> {
 
 /// First 3-4 digit run in a path, as the script's `/(\d{3,4})/` match.
 fn breakpoint_in_path(path: &str) -> Option<u32> {
-    let re = Regex::new("[0-9]{3,4}").expect("static digit pattern is valid");
+    let re = legion_pattern::regex("[0-9]{3,4}");
     re.find(path).and_then(|m| m.as_str().parse::<u32>().ok())
 }
 

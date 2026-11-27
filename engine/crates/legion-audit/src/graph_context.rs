@@ -504,10 +504,9 @@ impl GraphContext {
 
 fn lexical_edges(files: &BTreeMap<String, Vec<u8>>, context: &mut GraphContext) {
     // Limited, line-oriented static import syntax only. No manifest fan-in or call inference.
-    let imports = regex::Regex::new(
+    let imports = legion_pattern::regex(
         r#"(?:\bfrom\s*|\bimport\s*|\brequire\s*\(\s*|\bimport\s*\(\s*)["']([^"']+)["']"#,
-    )
-    .expect("literal regex");
+    );
     for (path, bytes) in files.iter().take(MAX_FILES) {
         if !safe_path(path) {
             context

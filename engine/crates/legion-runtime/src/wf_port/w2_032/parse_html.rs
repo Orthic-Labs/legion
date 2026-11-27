@@ -29,7 +29,7 @@ use serde_json::Value;
 /// Mirrors the word-count tail of `parse_html`: `re.findall(r"\b\w+\b", text)` over
 /// the page's visible text (script/style/nav/footer/header already removed).
 pub fn word_count(text: &str) -> usize {
-    let re = Regex::new(r"\b\w+\b").unwrap();
+    let re = legion_pattern::regex(r"\b\w+\b");
     re.find_iter(text).count()
 }
 

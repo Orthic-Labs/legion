@@ -398,8 +398,8 @@ pub fn shell_redirect_path(command: &str) -> String {
     if command.is_empty() {
         return String::new();
     }
-    let re = regex::Regex::new(r#"(?:^|[\s;&|])(?:>>?|1>>?)\s*(?:"([^"]+)"|'([^']+)'|([^<>\s]+))"#)
-        .expect("static regex");
+    let re =
+        legion_pattern::regex(r#"(?:^|[\s;&|])(?:>>?|1>>?)\s*(?:"([^"]+)"|'([^']+)'|([^<>\s]+))"#);
     if let Some(caps) = re.captures(command) {
         for i in 1..=3 {
             if let Some(m) = caps.get(i) {
@@ -473,24 +473,22 @@ fn first_match_group2(command: &str, re: &regex::Regex) -> String {
 
 /// Mirrors `shellPythonWriteDestination`.
 pub fn shell_python_write_destination(command: &str) -> String {
-    let py_re = regex::Regex::new(r"\bpython(?:3)?\b").expect("static regex");
+    let py_re = legion_pattern::regex(r"\bpython(?:3)?\b");
     if !py_re.is_match(command) {
         return String::new();
     }
 
-    let direct_re = regex::Regex::new(
+    let direct_re = legion_pattern::regex(
         r#"(?:^|[^\w.])(?:pathlib\.)?Path\(\s*(?:"([^"]*)"|'([^']*)')\s*\)\s*\.write_text\s*\("#,
-    )
-    .expect("static regex");
+    );
     let direct = first_match_group2(command, &direct_re);
     if !direct.is_empty() {
         return direct;
     }
 
-    let assignment_re = regex::Regex::new(
+    let assignment_re = legion_pattern::regex(
         r#"\b([A-Za-z_]\w*)\s*=\s*(?:pathlib\.)?Path\(\s*(?:"([^"]*)"|'([^']*)')\s*\)"#,
-    )
-    .expect("static regex");
+    );
     let mut paths_by_var: HashMap<String, String> = HashMap::new();
     for caps in assignment_re.captures_iter(command) {
         let value = caps
@@ -501,18 +499,16 @@ pub fn shell_python_write_destination(command: &str) -> String {
         paths_by_var.insert(caps[1].to_string(), value);
     }
 
-    let write_var_re =
-        regex::Regex::new(r"\b([A-Za-z_]\w*)\.write_text\s*\(").expect("static regex");
+    let write_var_re = legion_pattern::regex(r"\b([A-Za-z_]\w*)\.write_text\s*\(");
     for caps in write_var_re.captures_iter(command) {
         if let Some(candidate) = paths_by_var.get(&caps[1]) {
             return candidate.clone();
         }
     }
 
-    let open_re = regex::Regex::new(
+    let open_re = legion_pattern::regex(
         r#"\bopen\(\s*(?:"([^"]*)"|'([^']*)')\s*,\s*(?:"[wax]\+?b?"|'[wax]\+?b?')"#,
-    )
-    .expect("static regex");
+    );
     first_match_group2(command, &open_re)
 }
 
@@ -541,8 +537,7 @@ pub fn shell_heredoc_content(command: &str) -> String {
     if command.is_empty() {
         return String::new();
     }
-    let marker_re = regex::Regex::new(r#"<<-?\s*['"]?([A-Za-z0-9_.-]+)['"]?[^\r\n]*\r?\n"#)
-        .expect("static regex");
+    let marker_re = legion_pattern::regex(r#"<<-?\s*['"]?([A-Za-z0-9_.-]+)['"]?[^\r\n]*\r?\n"#);
     let Some(marker_match) = marker_re.find(command) else {
         return String::new();
     };
@@ -612,7 +607,7 @@ fn python_string_arg(script: &str, prefix_re: &regex::Regex) -> String {
 
 /// Mirrors `shellPythonWriteContent`.
 pub fn shell_python_write_content(command: &str) -> String {
-    let py_re = regex::Regex::new(r"\bpython(?:3)?\b").expect("static regex");
+    let py_re = legion_pattern::regex(r"\bpython(?:3)?\b");
     if !py_re.is_match(command) {
         return String::new();
     }
@@ -623,12 +618,12 @@ pub fn shell_python_write_content(command: &str) -> String {
         &heredoc
     };
 
-    let write_text_re = regex::Regex::new(r"\.write_text\s*\(\s*").expect("static regex");
+    let write_text_re = legion_pattern::regex(r"\.write_text\s*\(\s*");
     let via_write_text = python_string_arg(script, &write_text_re);
     if !via_write_text.is_empty() {
         return via_write_text;
     }
-    let write_re = regex::Regex::new(r"\.write\s*\(\s*").expect("static regex");
+    let write_re = legion_pattern::regex(r"\.write\s*\(\s*");
     python_string_arg(script, &write_re)
 }
 

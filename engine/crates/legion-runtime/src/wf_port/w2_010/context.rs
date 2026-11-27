@@ -190,7 +190,7 @@ pub fn resolve_target_selection(cwd: &Path, options: &TargetOptions) -> Option<T
 /// it. Returns `None` when the file is legacy / register-less.
 pub fn extract_register(product: Option<&str>) -> Option<String> {
     let product = product?;
-    let header = Regex::new(r"(?i)^##\s+Register\b").unwrap();
+    let header = legion_pattern::regex(r"(?i)^##\s+Register\b");
     let lines: Vec<&str> = product.split('\n').collect();
     for (i, line) in lines.iter().enumerate() {
         if header.is_match(line.trim()) {
@@ -812,10 +812,10 @@ fn read_pnpm_workspaces(repo_root: &Path) -> Vec<String> {
     };
     let mut patterns = vec![];
     let mut in_packages = false;
-    let flow_re = Regex::new(r"^packages:\s*\[(.*)\]\s*$").unwrap();
-    let packages_header_re = Regex::new(r"^packages:\s*$").unwrap();
-    let key_re = Regex::new(r"^[A-Za-z0-9_-]+:\s*").unwrap();
-    let item_re = Regex::new(r"^-\s*(.+)$").unwrap();
+    let flow_re = legion_pattern::regex(r"^packages:\s*\[(.*)\]\s*$");
+    let packages_header_re = legion_pattern::regex(r"^packages:\s*$");
+    let key_re = legion_pattern::regex(r"^[A-Za-z0-9_-]+:\s*");
+    let item_re = legion_pattern::regex(r"^-\s*(.+)$");
     for line in body.split("\r\n").flat_map(|l| l.split('\n')) {
         let trimmed = strip_yaml_inline_comment(line).trim().to_string();
         if trimmed.is_empty() || trimmed.starts_with('#') {
