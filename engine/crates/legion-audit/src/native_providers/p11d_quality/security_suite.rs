@@ -27,7 +27,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::OnceLock;
 
-macro_rules! re {
+macro_rules! suite_re {
     ($pattern:expr) => {{
         static CELL: OnceLock<Regex> = OnceLock::new();
         CELL.get_or_init(|| legion_pattern::regex($pattern))
