@@ -260,13 +260,13 @@ pub fn classify_resource(
                 );
             }
             if let Some(p) = entry.get("path") {
-                if !p.is_null() {
-                    if !p.as_str().is_some_and(|s| overlay_prefix_re().is_match(s)) {
-                        return bad(
-                            "concrete-overlay-path",
-                            format!("PROJECT_OVERLAY must use a placeholder root, not a concrete path: {p}"),
-                        );
-                    }
+                if !p.is_null() && !p.as_str().is_some_and(|s| overlay_prefix_re().is_match(s)) {
+                    return bad(
+                        "concrete-overlay-path",
+                        format!(
+                            "PROJECT_OVERLAY must use a placeholder root, not a concrete path: {p}"
+                        ),
+                    );
                 }
             }
             ok()

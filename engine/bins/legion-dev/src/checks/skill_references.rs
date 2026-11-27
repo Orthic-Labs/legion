@@ -11,7 +11,6 @@
 
 use super::{read_json, read_text_checked, tracked_files};
 use crate::shared::skill_frontmatter::parse_skill_frontmatter;
-use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

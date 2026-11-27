@@ -27,7 +27,6 @@
 // counted as unwired, never as passed.
 
 use super::{read_text_checked, tracked_files};
-use regex::Regex;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
