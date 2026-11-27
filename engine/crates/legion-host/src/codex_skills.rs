@@ -570,13 +570,23 @@ fn execute_remove(
 }
 
 fn rollback_rename(from: &Path, to: &Path) -> Result<(), HostError> {
-    rightkit_fs::migrate_dir(from, to).map_err(|error| HostError::Rollback {
+    let moved = rightkit_fs::migrate_dir(from, to).map_err(|error| HostError::Rollback {
         reason: format!(
             "cannot restore Codex skill {} from {}: {error}",
             to.display(),
             from.display()
         ),
-    })
+    })?;
+    if !moved.source_removed {
+        return Err(HostError::Rollback {
+            reason: format!(
+                "restored Codex skill {} but could not remove {}",
+                to.display(),
+                from.display()
+            ),
+        });
+    }
+    Ok(())
 }
 
 fn normalized_input(input: &CodexSkillsInput) -> Result<NormalizedInput, HostError> {

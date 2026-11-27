@@ -244,7 +244,8 @@ pub fn load_ads_config() -> AdsConfig {
 pub fn load_oauth_state(
     oauth_client_path: Option<&str>,
 ) -> Option<(Value, google_auth::OauthClient)> {
-    let token_path = legion_env::home()?.join(google_auth::TOKEN_PATH_SUFFIX);
+    let home = legion_env::home()?;
+    let token_path = home.join(google_auth::TOKEN_PATH_SUFFIX);
     let token_json: Value =
         serde_json::from_str(&std::fs::read_to_string(token_path).ok()?).ok()?;
     if !token_json
