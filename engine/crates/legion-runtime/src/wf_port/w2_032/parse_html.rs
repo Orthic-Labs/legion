@@ -21,7 +21,6 @@ use std::collections::BTreeMap;
 use std::io::Read as _;
 use std::path::Path;
 
-use regex::Regex;
 use scraper::Html;
 use serde::Serialize;
 use serde_json::Value;

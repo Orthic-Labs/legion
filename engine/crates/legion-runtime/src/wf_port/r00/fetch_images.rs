@@ -16,7 +16,6 @@
 //! - same `[OK]` / `[FAIL search]` / `[FAIL dl]` / `[EMPTY]` message shapes
 //!   and the same "all failed -> exit 1" behaviour
 
-use regex::Regex;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 

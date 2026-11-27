@@ -1,6 +1,5 @@
 use crate::error::HarnessError;
 use crate::host_projection::canonical_skill_ids;
-use regex::Regex;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Component, Path, PathBuf};

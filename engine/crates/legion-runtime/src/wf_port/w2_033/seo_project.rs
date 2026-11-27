@@ -31,13 +31,13 @@ pub fn cache_key(
     // Field order matches Python `sort_keys=True`: alphabetical by key name.
     let payload = format!(
         "{{\"capability\":{cap},\"country\":{country},\"device\":{device},\"freshness_class\":{fresh},\"language\":{lang},\"provider\":{prov},\"target\":{target}}}",
-        cap = serde_json::Value::from(capability).to_string(),
-        country = serde_json::Value::from(country).to_string(),
-        device = serde_json::Value::from(device).to_string(),
-        fresh = serde_json::Value::from(freshness_class).to_string(),
-        lang = serde_json::Value::from(language).to_string(),
-        prov = serde_json::Value::from(provider).to_string(),
-        target = serde_json::Value::from(target).to_string(),
+        cap = serde_json::Value::from(capability),
+        country = serde_json::Value::from(country),
+        device = serde_json::Value::from(device),
+        fresh = serde_json::Value::from(freshness_class),
+        lang = serde_json::Value::from(language),
+        prov = serde_json::Value::from(provider),
+        target = serde_json::Value::from(target),
     );
     let digest = Sha256::digest(payload.as_bytes());
     hex::encode(digest)

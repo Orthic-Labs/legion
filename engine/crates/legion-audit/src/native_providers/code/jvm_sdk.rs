@@ -613,7 +613,7 @@ fn parse(
                     .as_array()
                     .ok_or_else(|| error("dependency-source-closure"))?;
                 for path in paths {
-                    declared.insert(format!("{language}|{}", text(path)?));
+                    declared.insert(format!("{language}|{}", self::text(path)?));
                 }
             }
             if seen != expected || source_sets != declared {

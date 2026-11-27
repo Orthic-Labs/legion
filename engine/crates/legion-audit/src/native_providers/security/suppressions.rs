@@ -110,8 +110,8 @@ fn directives(text: &str) -> Vec<Directive> {
             legion_pattern::regex(r"(?i)\bsquawk-ignore(?:-start)?\b\s*:?\s*([a-z0-9_, -]*)"),
         ),
         (
-            "zizmolegion_pattern::regex(r",
-            r")(?i)\bzizmor\s*:\s*ignore\[([^\]]*)\]",
+            "zizmor",
+            legion_pattern::regex(r"(?i)\bzizmor\s*:\s*ignore\[([^\]]*)\]"),
         ),
         (
             "checkov",
