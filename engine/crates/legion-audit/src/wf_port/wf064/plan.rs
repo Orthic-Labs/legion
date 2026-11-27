@@ -141,3 +141,94 @@ pub fn verify_plan_signature(plan: &Map<String, Value>, signing_key: Option<&str
     key_id == Some(signing_key_id(signing_key).as_str())
         && signature == Some(expected_signature.as_str())
 }
+
+/// Faithful port of `reconcilePlanWithFacts`.
+pub fn reconcile_plan_with_facts(plan: &Map<String, Value>, facts: &Value) -> Value {
+    use std::collections::BTreeSet;
+
+    let expected: BTreeSet<String> = plan
+        .get("denominator")
+        .and_then(|v| v.get("expectedChecks"))
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+    let checks: Vec<Value> = facts
+        .get("checks")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let observed: std::collections::BTreeMap<String, &Value> = checks
+        .iter()
+        .filter_map(|c| {
+            c.get("check")
+                .and_then(|v| v.as_str())
+                .map(|k| (k.to_string(), c))
+        })
+        .collect();
+    let mut missing: Vec<String> = expected
+        .iter()
+        .filter(|c| !observed.contains_key(*c))
+        .cloned()
+        .collect();
+    missing.sort();
+    let supplemental: BTreeSet<String> = checks
+        .iter()
+        .filter(|c| c.get("tier").and_then(|t| t.as_str()) == Some("supplemental"))
+        .filter_map(|c| c.get("check").and_then(|v| v.as_str()).map(String::from))
+        .collect();
+    let mut unplanned: Vec<String> = observed
+        .keys()
+        .filter(|k| !expected.contains(*k) && !supplemental.contains(*k))
+        .cloned()
+        .collect();
+    unplanned.sort();
+
+    let providers: Vec<Value> = plan
+        .get("providers")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let provider_results: Vec<Value> = providers
+        .iter()
+        .map(|provider| {
+            let runner_kind = provider.pointer("/runner/kind").and_then(|k| k.as_str());
+            if runner_kind == Some("legacy-check") {
+                let check_name = provider
+                    .pointer("/runner/check")
+                    .and_then(|c| c.as_str())
+                    .unwrap_or_default();
+                let result = observed.get(check_name).copied();
+                json!({
+                    "provider": provider.get("id").cloned().unwrap_or(Value::Null),
+                    "phase": provider.get("phase").cloned().unwrap_or(Value::Null),
+                    "check": check_name,
+                    "status": result.and_then(|r| r.get("status")).cloned().unwrap_or_else(|| json!("missing")),
+                    "complete": result
+                        .map(|r| r.get("status").and_then(|s| s.as_str()) == Some("ran"))
+                        .unwrap_or(false),
+                    "findingsCount": result.and_then(|r| r.get("findings_count")).cloned().unwrap_or(Value::Null),
+                })
+            } else {
+                json!({
+                    "provider": provider.get("id").cloned().unwrap_or(Value::Null),
+                    "phase": provider.get("phase").cloned().unwrap_or(Value::Null),
+                    "status": "pending",
+                    "complete": false,
+                })
+            }
+        })
+        .collect();
+
+    json!({
+        "valid": missing.is_empty() && unplanned.is_empty(),
+        "expectedChecks": expected.into_iter().collect::<Vec<_>>(),
+        "observedChecks": observed.keys().cloned().collect::<Vec<_>>(),
+        "missingChecks": missing,
+        "unplannedChecks": unplanned,
+        "providerResults": provider_results,
+    })
+}

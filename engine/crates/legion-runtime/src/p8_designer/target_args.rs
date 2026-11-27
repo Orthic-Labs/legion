@@ -61,3 +61,13 @@ pub fn parse_target_path(args: &[String], strict: bool) -> Result<Option<String>
     }
     Ok(target_path)
 }
+
+/// Mirrors `parseTargetOptions(args, options)`: `None` when no target was
+/// given (JS returns `{}`), `Some(path)` otherwise (JS returns
+/// `{ targetPath }`).
+pub fn parse_target_options(
+    args: &[String],
+    strict: bool,
+) -> Result<Option<String>, TargetArgError> {
+    parse_target_path(args, strict)
+}

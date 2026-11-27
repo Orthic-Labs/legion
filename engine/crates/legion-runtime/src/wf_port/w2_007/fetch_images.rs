@@ -14,7 +14,10 @@
 //! the per-item log line format, and the all-failed exit code — is ported
 //! faithfully here and is fully unit-tested against a stubbed `Fetcher`.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
 
 /// Port of the `API` constant.
 pub const API_URL: &str = "https://commons.wikimedia.org/w/api.php";
@@ -86,6 +89,25 @@ pub fn strip_html_tags(s: &str) -> String {
         }
     }
     out.trim().to_string()
+}
+
+/// Port of `ext = os.path.splitext(thumb)[1].split("?")[0] or ".jpg"`.
+fn extension_of(url: &str) -> String {
+    let without_query = url.split('?').next().unwrap_or(url);
+    match without_query.rfind('.') {
+        Some(idx) if idx + 1 < without_query.len() => {
+            let candidate = &without_query[idx..];
+            // splitext only treats it as an extension if there's no further
+            // path separator after the dot, which a bare filename URL tail
+            // already guarantees here.
+            if candidate.len() > 1 {
+                candidate.to_string()
+            } else {
+                ".jpg".to_string()
+            }
+        }
+        _ => ".jpg".to_string(),
+    }
 }
 
 /// Port of the `[OK] ...` log line format.

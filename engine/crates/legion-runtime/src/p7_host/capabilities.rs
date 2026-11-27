@@ -8,6 +8,7 @@
 //! reproduced as injectable closures, mirroring the JS `commandExists`/
 //! `pathExists` overrides used by its own tests.
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 
@@ -284,4 +285,20 @@ pub fn detect(
         ProbeKind::Env(name) => Some(env.get(&name).is_some_and(|v| !v.is_empty())),
         ProbeKind::Path(path) => Some(path_exists(&path)),
     }
+}
+
+fn unavailable_message(
+    id: &str,
+    degradation: &str,
+    remedy: Option<&str>,
+    available: Option<bool>,
+) -> String {
+    let state = match available {
+        Some(false) => "is not available on this host",
+        _ => "could not be detected on this host",
+    };
+    let remedy_text = remedy
+        .map(|r| format!(" To enable it: {r}"))
+        .unwrap_or_default();
+    format!("{id} {state}. {degradation}{remedy_text}")
 }

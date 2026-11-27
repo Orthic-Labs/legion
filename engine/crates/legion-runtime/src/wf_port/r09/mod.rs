@@ -54,8 +54,8 @@ pub use crate::wf_port::w2_012::css_cascade::{
     compare_static_priority, css_prop_to_camel, expand_static_box_values, extract_static_color,
     normalize_color_for_check, parse_static_animation, parse_static_border, parse_static_color,
     parse_static_font, parse_static_style_attribute, parse_static_transition, split_css_list,
-    split_css_tokens, static_color_to_css, static_specificity, DeclMeta, InlineDecl, StaticBorder,
-    TransitionParts, NAMED_COLORS,
+    split_css_tokens, static_color_to_css, static_specificity, unwrap_css_at_layer, DeclMeta,
+    InlineDecl, StaticBorder, TransitionParts, NAMED_COLORS,
 };
 
 /// Port of `resolveLengthPx`, reused verbatim from the packet that already

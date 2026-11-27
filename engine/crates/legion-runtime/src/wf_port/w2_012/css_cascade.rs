@@ -31,6 +31,45 @@ fn at_layer_open_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"@layer\b[^{;]*\{").unwrap())
 }
 
+/// Port of `unwrapCssAtLayer(source)`: strips `@layer NAME { … }` wrappers,
+/// leaving the inner rules as flat CSS, by balancing braces from each
+/// opener. Returns `source` unchanged if it has no `@layer` or if any
+/// opener's braces don't balance (matches the JS "bail and return source
+/// unchanged" fallback).
+pub fn unwrap_css_at_layer(source: &str) -> String {
+    if source.is_empty() || !source.contains("@layer") {
+        return source.to_string();
+    }
+    let bytes = source.as_bytes();
+    let mut out = String::new();
+    let mut last_idx = 0usize;
+    let mut search_from = 0usize;
+    while let Some(m) = at_layer_open_re().find_at(source, search_from) {
+        let open_start = m.start();
+        let open_end = m.end(); // position right after `{`
+        let mut depth = 1i32;
+        let mut i = open_end;
+        while i < bytes.len() && depth > 0 {
+            match bytes[i] {
+                b'{' => depth += 1,
+                b'}' => depth -= 1,
+                _ => {}
+            }
+            i += 1;
+        }
+        if depth != 0 {
+            // Unbalanced — bail and return source unchanged.
+            return source.to_string();
+        }
+        out.push_str(&source[last_idx..open_start]);
+        out.push_str(&source[open_end..i - 1]);
+        last_idx = i;
+        search_from = i;
+    }
+    out.push_str(&source[last_idx..]);
+    out
+}
+
 // ---------------------------------------------------------------------------
 // Named-color normalization (buildBorderOverrideMap's local NAMED_COLORS)
 // ---------------------------------------------------------------------------

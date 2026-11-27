@@ -6,6 +6,7 @@
 //! permissive input contract.
 
 use serde_json::{Map, Number, Value};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug)]
 pub struct LanguageConfig {

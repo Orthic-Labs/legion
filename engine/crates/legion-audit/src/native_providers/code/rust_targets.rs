@@ -22,9 +22,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::artifact_evidence::{
-    CommandBinding, ExpectedEvidence, ImportKind, ReplayPolicy, RepositoryBinding,
+    is_rfc3339_utc_second, CommandBinding, EvidenceOutcome, ExpectedEvidence, ImportKind,
+    ImportedEvidenceRecord, ReplayPolicy, RepositoryBinding,
 };
-use crate::assurance::EvidenceKind;
+use crate::assurance::{EvidenceKind, ObligationStatus};
 use crate::error::AuditError;
 
 pub const PROVIDER_ID: &str = "code.rust.targets";

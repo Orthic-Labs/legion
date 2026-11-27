@@ -12,7 +12,7 @@
 //! discovery + sort order, the per-file output-path derivation, and the
 //! final progress/summary line format.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Port of the `arg(n, d)` helper: `process.argv.indexOf('--' + n)`, then
 /// the next element if present and non-empty, else `d`.
@@ -41,6 +41,10 @@ pub struct Options {
 }
 
 impl Options {}
+
+fn parse_int_or(s: &str, default: u32) -> u32 {
+    s.parse::<u32>().unwrap_or(default)
+}
 
 /// Port of the per-file `[ok] <out>` / `[FAIL] <file>: <message>` log lines.
 pub fn ok_log_line(out_path: &Path) -> String {

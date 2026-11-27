@@ -2021,3 +2021,188 @@ fn looks_like_secret(value: &str) -> bool {
 }
 
 // ------------------------------------------------------------------ lockfiles
+
+fn lockfile_kind(path: &str) -> Option<&'static str> {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    match name {
+        "Cargo.lock" => Some("cargo"),
+        "poetry.lock" => Some("poetry"),
+        "package-lock.json" | "npm-shrinkwrap.json" => Some("npm-lock"),
+        "pnpm-lock.yaml" => Some("pnpm"),
+        "yarn.lock" => Some("yarn"),
+        "go.sum" => Some("go"),
+        _ if name.starts_with("requirements") && name.ends_with(".txt") => Some("pip"),
+        _ => None,
+    }
+}
+
+fn purl(kind: &str, name: &str, version: &str) -> String {
+    format!("pkg:{kind}/{}@{version}", name.replace('@', "%40"))
+}
+
+fn pypi_name(name: &str) -> String {
+    name.to_ascii_lowercase().replace(['_', '.'], "-")
+}
+
+fn toml_value(line: &str, key: &str) -> Option<String> {
+    let rest = line
+        .trim()
+        .strip_prefix(key)?
+        .trim_start()
+        .strip_prefix('=')?;
+    Some(rest.trim().trim_matches('"').to_owned())
+}
+
+fn toml_packages(text: &str, kind: &str, normalize: bool) -> Vec<String> {
+    let mut packages = Vec::new();
+    let (mut name, mut version) = (None::<String>, None::<String>);
+    let mut flush = |name: &mut Option<String>, version: &mut Option<String>| {
+        if let (Some(n), Some(v)) = (name.take(), version.take()) {
+            let n = if normalize { pypi_name(&n) } else { n };
+            packages.push(purl(kind, &n, &v));
+        }
+    };
+    for line in text.lines() {
+        if line.trim() == "[[package]]" {
+            flush(&mut name, &mut version);
+        } else if line.starts_with('[') {
+            // Another table (for example `[package.dependencies]`) ends the
+            // identifying keys of the current package.
+            continue;
+        } else if let Some(value) = toml_value(line, "name") {
+            name.get_or_insert(value);
+        } else if let Some(value) = toml_value(line, "version") {
+            version.get_or_insert(value);
+        }
+    }
+    flush(&mut name, &mut version);
+    packages
+}
+
+fn npm_lock_packages(text: &str) -> Vec<String> {
+    let Ok(document) = serde_json::from_str::<Value>(text) else {
+        return Vec::new();
+    };
+    let mut packages = Vec::new();
+    if let Some(map) = document.get("packages").and_then(Value::as_object) {
+        for (key, entry) in map {
+            let name = match key.rfind("node_modules/") {
+                Some(index) => &key[index + "node_modules/".len()..],
+                None => continue,
+            };
+            if let Some(version) = entry.get("version").and_then(Value::as_str) {
+                packages.push(purl("npm", name, version));
+            }
+        }
+    } else if let Some(map) = document.get("dependencies").and_then(Value::as_object) {
+        fn walk(map: &serde_json::Map<String, Value>, out: &mut Vec<String>) {
+            for (name, entry) in map {
+                if let Some(version) = entry.get("version").and_then(Value::as_str) {
+                    out.push(purl("npm", name, version));
+                }
+                if let Some(inner) = entry.get("dependencies").and_then(Value::as_object) {
+                    walk(inner, out);
+                }
+            }
+        }
+        walk(map, &mut packages);
+    }
+    packages
+}
+
+fn pnpm_packages(text: &str) -> Vec<String> {
+    let mut packages = Vec::new();
+    let mut in_packages = false;
+    for line in text.lines() {
+        if !line.starts_with(' ') && !line.trim().is_empty() {
+            in_packages = line.trim_end() == "packages:";
+            continue;
+        }
+        let indent = line.len() - line.trim_start().len();
+        if !in_packages || indent != 2 || !line.trim_end().ends_with(':') {
+            continue;
+        }
+        let key = line
+            .trim()
+            .trim_end_matches(':')
+            .trim_matches(|c| c == '\'' || c == '"')
+            .trim_start_matches('/');
+        let key = key.split('(').next().unwrap_or(key);
+        // v6+: `name@1.2.3`; v5: `name/1.2.3`.
+        let split = key
+            .rfind('@')
+            .filter(|index| *index > 0)
+            .or_else(|| key.rfind('/'));
+        if let Some(index) = split {
+            let (name, version) = (&key[..index], &key[index + 1..]);
+            if !name.is_empty() && version.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+                packages.push(purl("npm", name, version));
+            }
+        }
+    }
+    packages
+}
+
+fn yarn_packages(text: &str) -> Vec<String> {
+    let mut packages = Vec::new();
+    let mut name: Option<String> = None;
+    for line in text.lines() {
+        if line.starts_with('#') || line.trim().is_empty() {
+            continue;
+        }
+        if !line.starts_with(' ') && line.trim_end().ends_with(':') {
+            let first = line
+                .trim_end()
+                .trim_end_matches(':')
+                .split(',')
+                .next()
+                .unwrap_or_default()
+                .trim()
+                .trim_matches('"');
+            name = first
+                .rfind('@')
+                .filter(|i| *i > 0)
+                .map(|i| first[..i].to_owned());
+        } else if let Some(current) = &name {
+            let trimmed = line.trim();
+            let version = trimmed
+                .strip_prefix("version ")
+                .or_else(|| trimmed.strip_prefix("version:"));
+            if let Some(version) = version {
+                packages.push(purl("npm", current, version.trim().trim_matches('"')));
+                name = None;
+            }
+        }
+    }
+    packages
+}
+
+fn go_sum_packages(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|line| {
+            let mut parts = line.split_whitespace();
+            let (module, version) = (parts.next()?, parts.next()?);
+            let version = version.strip_suffix("/go.mod").unwrap_or(version);
+            Some(purl("golang", module, version))
+        })
+        .collect()
+}
+
+fn requirements_packages(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|line| {
+            let line = line
+                .split('#')
+                .next()
+                .unwrap_or_default()
+                .split(';')
+                .next()?
+                .trim();
+            let (name, version) = line.split_once("==")?;
+            let name = name.split('[').next()?.trim();
+            let version = version.split_whitespace().next()?;
+            (!name.is_empty() && !version.is_empty())
+                .then(|| purl("pypi", &pypi_name(name), version))
+        })
+        .collect()
+}

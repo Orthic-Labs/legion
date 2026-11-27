@@ -4,6 +4,26 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Component, Path};
 
+/// Reject paths that could escape a package or client configuration root.
+pub fn validate_relative_path(path: &str) -> Result<(), HostError> {
+    let candidate = Path::new(path);
+    if path.trim().is_empty()
+        || candidate.is_absolute()
+        || candidate.components().any(|part| {
+            matches!(
+                part,
+                Component::ParentDir | Component::RootDir | Component::Prefix(_)
+            )
+        })
+    {
+        return Err(HostError::PathEscape {
+            path: path.into(),
+            reason: "path must be a non-empty relative contained path".into(),
+        });
+    }
+    Ok(())
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OwnershipMark {
@@ -51,6 +71,22 @@ impl OwnershipMark {
 
 pub fn digest_bytes(bytes: &[u8]) -> String {
     canonical_digest(&bytes.to_vec()).unwrap_or_else(|_| "sha256:invalid".into())
+}
+
+pub fn marker_for(owner: &str, generation: &str, bytes: &[u8]) -> Result<String, HostError> {
+    Ok(OwnershipMark::new(owner, generation, bytes)?.marker())
+}
+
+pub fn owned_block(owner: &str, generation: &str, payload: &[u8]) -> Result<Vec<u8>, HostError> {
+    let mark = OwnershipMark::new(owner, generation, payload)?;
+    let mut output = mark.marker().into_bytes();
+    output.push(b'\n');
+    output.extend_from_slice(payload);
+    if !payload.ends_with(b"\n") {
+        output.push(b'\n');
+    }
+    output.extend_from_slice(b"<!-- /legion-owned -->\n");
+    Ok(output)
 }
 
 pub fn parse_marker(text: &str) -> Option<OwnershipMark> {

@@ -18,7 +18,10 @@
 //! [`PostgresAnalysis::into_analysis`] gaps/facts.
 
 use super::common::{gap, Analysis};
-use crate::artifact_evidence::{EvidenceOutcome, ImportKind, ImportVerdict};
+use crate::{
+    artifact_evidence::{EvidenceOutcome, ImportKind, ImportVerdict},
+    assurance::ObligationStatus,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};

@@ -24,6 +24,7 @@
 //! The derived history index is rebuildable from immutable completed reports
 //! under `.audit/state/reports`; reports are read, never rewritten.
 
+use crate::dependency_inventory::DependencyInventory;
 use crate::domain_contract::{BindingStatus, DomainContextBinding, DomainContractSet};
 use crate::p12_pipeline::sha256_value;
 use crate::AuditError;

@@ -31,6 +31,29 @@ pub trait DesignFs {
     fn mtime_ms(&self, path: &str) -> Option<f64>;
 }
 
+/// Real-filesystem [`DesignFs`], joining paths with `/` like the JS
+/// `path.join` does on POSIX (the rest of this detector's `fs`/`path`
+/// usage is Node/POSIX-oriented too; no Windows-path handling is ported
+/// here).
+pub struct RealDesignFs;
+
+impl DesignFs for RealDesignFs {
+    fn exists(&self, path: &str) -> bool {
+        std::path::Path::new(path).exists()
+    }
+
+    fn read_to_string(&self, path: &str) -> Option<String> {
+        std::fs::read_to_string(path).ok()
+    }
+
+    fn mtime_ms(&self, path: &str) -> Option<f64> {
+        let meta = std::fs::metadata(path).ok()?;
+        let modified = meta.modified().ok()?;
+        let dur = modified.duration_since(std::time::UNIX_EPOCH).ok()?;
+        Some(dur.as_secs_f64() * 1000.0)
+    }
+}
+
 fn join(dir: &str, name: &str) -> String {
     if dir.is_empty() {
         return name.to_string();

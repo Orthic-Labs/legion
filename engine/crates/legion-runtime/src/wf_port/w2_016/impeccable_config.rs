@@ -21,6 +21,7 @@ use regex::Regex;
 use serde_json::{Map, Value};
 use std::collections::HashSet;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -57,6 +58,9 @@ fn detector_section(raw: Option<&Map<String, Value>>) -> Option<Map<String, Valu
     }
 }
 
+const DETECTOR_CONFIG_KEYS: [&str; 4] =
+    ["ignoreRules", "ignoreFiles", "ignoreValues", "designSystem"];
+
 /// Rust mirror of the JS "detection config" plain object.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DetectionConfig {
@@ -75,6 +79,14 @@ impl Default for DetectionConfig {
             design_system_enabled: true,
         }
     }
+}
+
+/// Raw variant used by `readRawDetectionConfig` (no `designSystem` field).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RawDetectionConfig {
+    pub ignore_rules: Vec<String>,
+    pub ignore_files: Vec<String>,
+    pub ignore_values: Vec<IgnoreValueEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -131,6 +143,39 @@ fn apply_detection_config_source(config: &mut DetectionConfig, raw: Option<&Map<
     }
 }
 
+fn apply_raw_detection_config_source(
+    config: &mut RawDetectionConfig,
+    raw: Option<&Map<String, Value>>,
+) {
+    let Some(raw) = raw else { return };
+    if let Some(Value::Array(arr)) = raw.get("ignoreRules") {
+        let incoming: Vec<String> = arr.iter().map(value_to_string).collect();
+        config.ignore_rules = unique_strings(
+            config
+                .ignore_rules
+                .iter()
+                .cloned()
+                .chain(incoming)
+                .collect(),
+        );
+    }
+    if let Some(Value::Array(arr)) = raw.get("ignoreFiles") {
+        let incoming: Vec<String> = arr.iter().map(value_to_string).collect();
+        config.ignore_files = unique_strings(
+            config
+                .ignore_files
+                .iter()
+                .cloned()
+                .chain(incoming)
+                .collect(),
+        );
+    }
+    if let Some(Value::Array(arr)) = raw.get("ignoreValues") {
+        let incoming = parse_ignore_value_entries(arr);
+        config.ignore_values = merge_ignore_values_raw(&config.ignore_values, &incoming);
+    }
+}
+
 fn value_to_string(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
@@ -151,6 +196,70 @@ pub fn read_detection_config(root: &Path) -> DetectionConfig {
         apply_detection_config_source(&mut config, detector.as_ref());
     }
     config
+}
+
+fn normalize_detection_config_for_write(config: &RawDetectionConfig) -> Map<String, Value> {
+    let mut out = Map::new();
+    let rules: Vec<String> = unique_strings(
+        config
+            .ignore_rules
+            .iter()
+            .map(|r| normalize_ignore_rule(r))
+            .filter(|r| !r.is_empty())
+            .collect(),
+    );
+    out.insert(
+        "ignoreRules".to_string(),
+        Value::Array(rules.into_iter().map(Value::String).collect()),
+    );
+    let files: Vec<String> = unique_strings(
+        config
+            .ignore_files
+            .iter()
+            .filter(|v| !v.trim().is_empty())
+            .map(|v| v.trim().to_string())
+            .collect(),
+    );
+    out.insert(
+        "ignoreFiles".to_string(),
+        Value::Array(files.into_iter().map(Value::String).collect()),
+    );
+    let values = normalize_ignore_value_entries(&config.ignore_values);
+    out.insert(
+        "ignoreValues".to_string(),
+        Value::Array(values.into_iter().map(ignore_value_entry_to_json).collect()),
+    );
+    out
+}
+
+fn ignore_value_entry_to_json(entry: IgnoreValueEntry) -> Value {
+    let mut map = Map::new();
+    map.insert("rule".to_string(), Value::String(entry.rule));
+    map.insert("value".to_string(), Value::String(entry.value));
+    if !entry.files.is_empty() {
+        map.insert(
+            "files".to_string(),
+            Value::Array(entry.files.into_iter().map(Value::String).collect()),
+        );
+    }
+    if let Some(reason) = entry.reason {
+        map.insert("reason".to_string(), Value::String(reason));
+    }
+    if let Some(created_at) = entry.created_at {
+        map.insert("createdAt".to_string(), Value::String(created_at));
+    }
+    Value::Object(map)
+}
+
+fn strip_detector_keys(raw: Option<&Map<String, Value>>) -> Option<Map<String, Value>> {
+    let raw = raw?;
+    let mut out = Map::new();
+    for (key, value) in raw {
+        if !DETECTOR_CONFIG_KEYS.contains(&key.as_str()) {
+            out.insert(key.clone(), value.clone());
+        }
+    }
+    Some(out)
 }
 
 pub fn normalize_ignore_value(value: &str) -> String {
@@ -795,4 +904,29 @@ fn clean_ignore_value_display(value: &str) -> String {
     let plus_replaced = stripped.replace('+', " ");
     let re_ws = Regex::new(r"\s+").unwrap();
     re_ws.replace_all(&plus_replaced, " ").to_string()
+}
+
+const EXCLUDE_OPEN: &str = "# impeccable-config-ignore-start";
+const EXCLUDE_CLOSE: &str = "# impeccable-config-ignore-end";
+const EXCLUDE_PATTERNS: [&str; 1] = [".impeccable/config.local.json"];
+
+fn resolve_git_dir(root: &Path) -> Option<PathBuf> {
+    let dot_git = root.join(".git");
+    if !dot_git.exists() {
+        return None;
+    }
+    if dot_git.is_dir() {
+        return Some(dot_git);
+    }
+    // A linked-worktree `.git` file points elsewhere: "gitdir: <path>".
+    let contents = fs::read_to_string(&dot_git).ok()?;
+    let re = Regex::new(r"gitdir:\s*(.+)").unwrap();
+    let caps = re.captures(&contents)?;
+    let resolved = caps[1].trim();
+    let path = Path::new(resolved);
+    if path.is_absolute() {
+        Some(path.to_path_buf())
+    } else {
+        Some(root.join(path))
+    }
 }

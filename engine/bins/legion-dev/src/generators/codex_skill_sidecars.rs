@@ -5,6 +5,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::shared::read_dir_entries;
+use crate::shared::skill_frontmatter::parse_skill_frontmatter_map as parse_skill_frontmatter;
 
 fn display_name(id: &str) -> String {
     id.split('-')

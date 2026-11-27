@@ -90,6 +90,14 @@ pub fn analyze_backend_framework(
     Ok(result)
 }
 
+pub fn analyze_frontend_framework(
+    name: &str,
+    input: &Value,
+    authority: &Value,
+) -> Result<Analysis, String> {
+    analyze_frontend_framework_with_source(name, input, authority, None)
+}
+
 fn analyze_frontend_framework_with_source(
     name: &str,
     input: &Value,

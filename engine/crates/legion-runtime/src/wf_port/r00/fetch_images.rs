@@ -23,6 +23,15 @@ use std::path::{Path, PathBuf};
 pub const API_URL: &str = "https://commons.wikimedia.org/w/api.php";
 pub const USER_AGENT: &str = "huashu-design-image-fetcher/1.0 (https://huasheng.ai; skill contact)";
 
+const PROXY_VARS: [&str; 6] = [
+    "ALL_PROXY",
+    "all_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "HTTPS_PROXY",
+    "https_proxy",
+];
+
 /// `_safe()`: keep `[\w.-]`, replace everything else with `_`, cap at 60 chars.
 pub fn safe_slug(name: &str) -> String {
     let re = Regex::new(r"[^\w\-.]").expect("static regex");

@@ -9,6 +9,12 @@ pub fn normalize(mut result: ProviderResult) -> ProviderResult {
     result
 }
 
+pub fn normalize_all(results: impl IntoIterator<Item = ProviderResult>) -> Vec<ProviderResult> {
+    let mut output: Vec<_> = results.into_iter().map(normalize).collect();
+    output.sort_by(|a, b| a.provider.cmp(&b.provider));
+    output
+}
+
 // ---------------------------------------------------------------------------
 // Replay-equivalence digest
 //

@@ -55,6 +55,30 @@ pub fn discover(root: impl AsRef<Path>) -> Result<Catalog, CatalogError> {
     Catalog::new(entries)
 }
 
+pub fn discover_paths(
+    root: impl AsRef<Path>,
+    paths: impl IntoIterator<Item = PathBuf>,
+) -> Result<Catalog, CatalogError> {
+    let root = root.as_ref();
+    let mut seen = BTreeSet::new();
+    let mut entries = Vec::new();
+    for path in paths {
+        let relative = path.strip_prefix(root).unwrap_or(&path);
+        let normalized = normalize_path(relative)?;
+        if !seen.insert(normalized.clone()) {
+            return Err(CatalogError::OwnershipCollision {
+                identity: format!("source path `{normalized}`"),
+            });
+        }
+        let bytes = fs::read(root.join(&normalized)).map_err(|source| CatalogError::Io {
+            path: root.join(&normalized),
+            source,
+        })?;
+        entries.push(CatalogEntry::from_bytes(normalized, &bytes)?);
+    }
+    Catalog::new(entries)
+}
+
 /// Read the generated compact catalog index without opening any capability body.
 pub fn load_compact(
     root: impl AsRef<Path>,

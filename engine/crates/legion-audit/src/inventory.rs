@@ -59,6 +59,8 @@ pub struct FilesystemInventorySource {
     only_paths: Option<BTreeSet<String>>,
 }
 
+pub type InventorySnapshot = InventoryEnvelope;
+
 impl FilesystemInventorySource {
     pub fn new(root: impl AsRef<Path>) -> Result<Self, AuditError> {
         let root = std::fs::canonicalize(root.as_ref()).map_err(|error| {

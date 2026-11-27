@@ -38,6 +38,7 @@ use crate::error::AuditError;
 pub const PROVIDER_ID: &str = "code.apple.targets";
 pub const SCHEMA_VERSION: u32 = 1;
 const MAX_PARSE_DEPTH: usize = 64;
+const MAX_FINDINGS: usize = 2000;
 
 /// Frozen-snapshot bytes keyed by repository-relative path.
 pub type SnapshotFiles = BTreeMap<String, Vec<u8>>;
@@ -2157,6 +2158,21 @@ pub trait AppleTargetBridge {
     }
 }
 
+pub struct UnconfiguredAppleBridge;
+
+impl AppleTargetBridge for UnconfiguredAppleBridge {
+    fn bridge_id(&self) -> &str {
+        "unconfigured"
+    }
+
+    fn execute(&self, _request: &AppleOperationRequest) -> Result<AppleBridgeResult, Gap> {
+        Err(gap(
+            "apple-bridge-unconfigured",
+            "no admitted Apple host adapter; xcodebuild was not run and the obligation stays unmet",
+        ))
+    }
+}
+
 pub fn request_for(
     obligation: &XcodeObligation,
     operation: AppleOperation,
@@ -2809,6 +2825,27 @@ pub fn analyze_targets(files: &SnapshotFiles, obligations: &[XcodeObligation]) -
 // ---------------------------------------------------------------------------
 // Swift diagnostics (strict concurrency), SwiftLint and Periphery imports
 // ---------------------------------------------------------------------------
+
+fn diagnostic_regex() -> &'static Regex {
+    static CELL: OnceLock<Regex> = OnceLock::new();
+    CELL.get_or_init(|| {
+        Regex::new(r"^(.+?):(\d+):(\d+): (warning|error): (.*)$").expect("diagnostic regex")
+    })
+}
+
+fn is_concurrency_message(message: &str) -> bool {
+    let lower = message.to_lowercase();
+    [
+        "sendable",
+        "isolat",
+        "data race",
+        "mainactor",
+        "main actor",
+        "sendingrisks",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

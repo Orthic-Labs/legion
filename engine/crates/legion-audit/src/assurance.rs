@@ -11,7 +11,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rightkit_evidence_contracts::{Coverage, ReportStatus};
+use rightkit_evidence_contracts::{Coverage, ReportStatus, ReportV1, ReportV2};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

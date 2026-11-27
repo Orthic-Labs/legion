@@ -9,6 +9,7 @@
 //! this crate, and this port may not edit `Cargo.toml`).
 
 use crate::wf_port::w2_025::generate::{ExtractError, ExtractedImage, ResponsePart};
+use serde::Serialize;
 
 pub const DEFAULT_MODEL: &str = "gemini-3.1-flash-image-preview";
 pub const API_BASE: &str = "https://generativelanguage.googleapis.com/v1beta/models";

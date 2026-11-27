@@ -14,6 +14,8 @@
 //! `_build_ga4_client()` hands a ready `BetaAnalyticsDataClient` to each
 //! report function.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use serde::Serialize;
 use serde_json::Value;
 

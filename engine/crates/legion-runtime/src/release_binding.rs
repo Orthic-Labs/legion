@@ -1314,6 +1314,7 @@ fn digest(bytes: &[u8]) -> String {
 /// the same environment variables and `release/version.json`.
 pub mod right_release_config {
     use serde_json::{json, Value};
+    use std::path::Path;
 
     /// Port of `WINDOWS_ARCHITECTURES`.
     pub struct WindowsArchSpec {
@@ -1339,6 +1340,66 @@ pub mod right_release_config {
         artifact_id: "windows-arm64",
     };
 
+    fn windows_arch(name: &str) -> Option<&'static WindowsArchSpec> {
+        match name {
+            "x86_64" => Some(&WINDOWS_X86_64),
+            "arm64" => Some(&WINDOWS_ARM64),
+            _ => None,
+        }
+    }
+
+    fn windows_assembly_root(spec: &WindowsArchSpec, version: &str) -> String {
+        format!("dist/native/windows-{}/legion-{version}", spec.architecture)
+    }
+    fn windows_archive_name(spec: &WindowsArchSpec, version: &str) -> String {
+        format!("legion-{version}-windows-{}.zip", spec.architecture)
+    }
+
+    fn windows_arch_json(spec: &WindowsArchSpec, version: &str) -> Value {
+        json!({
+            "platform": spec.platform,
+            "architecture": spec.architecture,
+            "nativeArchitecture": spec.native_architecture,
+            "targetTriple": spec.target_triple,
+            "artifactId": spec.artifact_id,
+            "assemblyRoot": windows_assembly_root(spec, version),
+            "archive": windows_archive_name(spec, version),
+        })
+    }
+
+    /// Port of `MACOS_ARCHITECTURES`.
+    pub struct MacArchSpec {
+        pub platform: &'static str,
+        pub architecture: &'static str,
+        pub target_triple: &'static str,
+    }
+    pub const MACOS_ARM64: MacArchSpec = MacArchSpec {
+        platform: "macos",
+        architecture: "arm64",
+        target_triple: "aarch64-apple-darwin",
+    };
+    pub const MACOS_X86_64: MacArchSpec = MacArchSpec {
+        platform: "macos",
+        architecture: "x86_64",
+        target_triple: "x86_64-apple-darwin",
+    };
+
+    fn macos_arch(name: &str) -> Option<&'static MacArchSpec> {
+        match name {
+            "arm64" => Some(&MACOS_ARM64),
+            "x86_64" => Some(&MACOS_X86_64),
+            _ => None,
+        }
+    }
+
+    fn macos_arch_json(spec: &MacArchSpec) -> Value {
+        json!({
+            "platform": spec.platform,
+            "architecture": spec.architecture,
+            "targetTriple": spec.target_triple,
+        })
+    }
+
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct ConfigError(pub String);
     impl std::fmt::Display for ConfigError {
@@ -1347,4 +1408,8 @@ pub mod right_release_config {
         }
     }
     impl std::error::Error for ConfigError {}
+
+    fn node_command(args: &[String]) -> Value {
+        json!({"cmd": "node", "args": args})
+    }
 }

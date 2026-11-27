@@ -30,7 +30,7 @@
 //! of any report bytes. Root must qualify these exit semantics with the
 //! pinned distribution before production admission.
 
-use super::evidence::NativeFinding;
+use super::{common::LanguageConfig, evidence::NativeFinding};
 use crate::inventory::InventoryEntry;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -1112,3 +1112,18 @@ pub fn classify_run(outcome: DetektOutcome, exit_code: Option<i32>) -> DetektOut
 // ---------------------------------------------------------------------------
 // Deduplication against generic JVM diagnostics
 // ---------------------------------------------------------------------------
+
+/// Generic-JVM evidence rule a detekt rule duplicates, when identity is
+/// known. Unknown rules keep their own identity — never guessed away.
+fn rule_family(rule_id: &str) -> String {
+    let tail = rule_id
+        .rsplit(['.', '/'])
+        .next()
+        .unwrap_or(rule_id)
+        .to_ascii_lowercase();
+    match tail.as_str() {
+        "emptycatchblock" | "emptycatch" => "empty-catch".into(),
+        "printstacktrace" | "println" => "debug-leftover".into(),
+        other => other.to_string(),
+    }
+}

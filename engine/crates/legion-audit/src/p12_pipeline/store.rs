@@ -33,6 +33,8 @@ pub const SCHEMA_VERSION: i64 = 1;
 pub const ACTIVE_STATUSES: [&str; 1] = ["open"];
 pub const TERMINAL_STATUSES: [&str; 3] = ["resolved", "dismissed", "superseded"];
 pub const ALL_STATUSES: [&str; 4] = ["open", "resolved", "dismissed", "superseded"];
+pub const PROVENANCE_KINDS: [&str; 3] = ["deterministic_scanner", "reasoning_lens", "manual"];
+
 const REQUIRED_FIELDS: [&str; 17] = [
     "schemaVersion",
     "id",
@@ -205,6 +207,128 @@ pub fn active(records: &[Value], repository_id: Option<&str>) -> Vec<Value> {
                 .is_none_or(|repo| record.get("repositoryId").and_then(Value::as_str) == Some(repo))
         })
         .collect()
+}
+
+/// In-memory draft used to construct an `AuditFindingV1` record.
+#[derive(Debug, Clone)]
+pub struct FindingDraft {
+    pub repository_id: String,
+    pub scope_id: String,
+    pub rule_id: String,
+    pub category: String,
+    pub title: String,
+    pub evidence_loci: Vec<Value>,
+    pub severity: String,
+    pub confidence: f64,
+    pub provenance: Option<Value>,
+    pub audit_generation: String,
+    pub linked_graph_generation: Option<String>,
+    pub provenance_kind: String,
+    pub provenance_version: String,
+}
+
+impl FindingDraft {
+    /// A draft with the Python defaults (`medium`, confidence 1.0, scanner).
+    pub fn new(
+        repository_id: &str,
+        scope_id: &str,
+        rule_id: &str,
+        category: &str,
+        title: &str,
+        evidence_loci: Vec<Value>,
+    ) -> Self {
+        Self {
+            repository_id: repository_id.to_owned(),
+            scope_id: scope_id.to_owned(),
+            rule_id: rule_id.to_owned(),
+            category: category.to_owned(),
+            title: title.to_owned(),
+            evidence_loci,
+            severity: "medium".to_owned(),
+            confidence: 1.0,
+            provenance: None,
+            audit_generation: String::new(),
+            linked_graph_generation: None,
+            provenance_kind: "deterministic_scanner".to_owned(),
+            provenance_version: "1".to_owned(),
+        }
+    }
+}
+
+/// `make_finding`: builds a fully typed record from a draft.
+pub fn make_finding(
+    draft: &FindingDraft,
+    audit_generation: Option<&str>,
+    linked_graph_generation: Option<&str>,
+    status: &str,
+    now: &str,
+) -> Result<Value, StoreError> {
+    if !ALL_STATUSES.contains(&status) {
+        return Err(invalid(format!("invalid status: {status:?}")));
+    }
+    let loci = draft
+        .evidence_loci
+        .iter()
+        .map(coerce_locus)
+        .collect::<Result<Vec<_>, _>>()?;
+    let first = loci
+        .first()
+        .ok_or_else(|| invalid("finding requires at least one evidence locus"))?;
+    let locus = FindingLocus {
+        path: field_text(first, "path"),
+        start_line: first["startLine"].as_i64().unwrap_or(0),
+        end_line: first["endLine"].as_i64().unwrap_or(0),
+    };
+    let id = derive_finding_id(&draft.repository_id, &draft.rule_id, Some(&locus))
+        .map_err(StoreError::Invalid)?;
+    let generation = audit_generation
+        .filter(|g| !g.is_empty())
+        .unwrap_or(draft.audit_generation.as_str())
+        .to_owned();
+    let linked = linked_graph_generation
+        .or(draft.linked_graph_generation.as_deref())
+        .unwrap_or_default()
+        .to_owned();
+    let provenance = match &draft.provenance {
+        Some(provenance) => provenance.clone(),
+        None => {
+            if !PROVENANCE_KINDS.contains(&draft.provenance_kind.as_str()) {
+                return Err(invalid(format!(
+                    "invalid provenance kind: {:?}",
+                    draft.provenance_kind
+                )));
+            }
+            json!({
+                "kind": draft.provenance_kind,
+                "name": draft.rule_id,
+                "version": draft.provenance_version,
+                "ruleId": draft.rule_id,
+            })
+        }
+    };
+    Ok(json!({
+        "schemaVersion": SCHEMA_VERSION,
+        "id": id,
+        "repositoryId": draft.repository_id,
+        "scopeId": draft.scope_id,
+        "auditGeneration": generation,
+        "linkedGraphGeneration": linked,
+        "severity": draft.severity,
+        "category": draft.category,
+        "title": draft.title,
+        "evidenceLoci": loci,
+        "confidence": draft.confidence,
+        "status": status,
+        "supersedes": [],
+        "supersededBy": null,
+        "firstSeenGeneration": generation,
+        "lastSeenGeneration": generation,
+        "firstSeenAt": now,
+        "lastSeenAt": now,
+        "resolvedGeneration": null,
+        "resolvedAt": null,
+        "provenance": provenance,
+    }))
 }
 
 fn object_of(record: &Value) -> Map<String, Value> {

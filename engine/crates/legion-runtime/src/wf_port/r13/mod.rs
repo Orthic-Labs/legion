@@ -45,6 +45,29 @@ pub trait FileReader {
     fn read_to_string(&self, path: &str) -> Option<String>;
 }
 
+/// A [`FileReader`] backed by an in-memory map, for tests.
+#[derive(Default, Clone, Debug)]
+pub struct FakeFileReader {
+    files: HashMap<String, String>,
+}
+
+impl FakeFileReader {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn with_file(mut self, path: impl Into<String>, contents: impl Into<String>) -> Self {
+        self.files.insert(path.into(), contents.into());
+        self
+    }
+}
+
+impl FileReader for FakeFileReader {
+    fn read_to_string(&self, path: &str) -> Option<String> {
+        self.files.get(path).cloned()
+    }
+}
+
 /// Production [`FileReader`]: mirrors `readExistingProjectFile`'s
 /// `fs.statSync`/`fs.readFileSync` pair — only regular files, capped at
 /// 1 MiB, any I/O or UTF-8 error swallowed into `None`.

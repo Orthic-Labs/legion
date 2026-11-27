@@ -2109,3 +2109,35 @@ impl AndroidLintEvaluation {
 // ---------------------------------------------------------------------------
 // Platform facts for security/platform lenses
 // ---------------------------------------------------------------------------
+
+/// A parsed fact, never a finding or a clean claim. Existing
+/// security/platform lenses decide what a fact means.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformFact {
+    pub lens: &'static str,
+    pub kind: String,
+    pub subject: String,
+    pub detail: String,
+    pub path: String,
+    pub line: Option<usize>,
+}
+
+fn fact(kind: &str, subject: &str, detail: &str, path: &str, lens: &'static str) -> PlatformFact {
+    PlatformFact {
+        lens,
+        kind: kind.into(),
+        subject: subject.into(),
+        detail: detail.into(),
+        path: path.into(),
+        line: None,
+    }
+}
+
+const COMPONENT_TAGS: &[&str] = &[
+    "activity",
+    "activity-alias",
+    "service",
+    "receiver",
+    "provider",
+];

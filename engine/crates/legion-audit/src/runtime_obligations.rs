@@ -26,8 +26,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::artifact_evidence::{ImportKind, ImportedEvidenceRecord};
-use crate::assurance::{EvidenceKind, ObligationCandidate};
+use crate::artifact_evidence::{
+    is_rfc3339_utc_second, EvidenceOutcome, ImportKind, ImportedEvidenceRecord,
+};
+use crate::assurance::{EvidenceKind, ObligationCandidate, ObligationStatus};
 use crate::error::AuditError;
 use crate::profiles::AuditProfile;
 
@@ -178,6 +180,63 @@ impl EvidenceProducer {
 // Subject identity
 // ---------------------------------------------------------------------------
 
+/// Exact runtime subject. Wrong binary/scheme/variant/server revision must
+/// not satisfy a journey, so every field is compared for equality.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SubjectIdentity {
+    /// `sha256:` digest of the packaged binary / bundle / APK / server image
+    /// the journey ran against.
+    pub artifact_digest: String,
+    pub build_config_digest: String,
+    pub target: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
+    /// Xcode scheme / Gradle flavor selection, when applicable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scheme: Option<String>,
+    /// Simulator/device/browser destination identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination: Option<String>,
+    /// Bundle id / Android application id / Tauri identifier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application_id: Option<String>,
+    /// Deployed server revision for server-side journeys.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_revision: Option<String>,
+    /// Exact cargo/build feature selection (sorted by `normalized_features`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<String>,
+    /// Isolated environment id (never a production URL).
+    pub environment_id: String,
+}
+
+impl SubjectIdentity {
+    pub fn normalized_features(&self) -> Vec<String> {
+        let set: BTreeSet<&String> = self.features.iter().collect();
+        set.into_iter().cloned().collect()
+    }
+
+    pub fn validate(&self) -> Result<(), AuditError> {
+        for (name, value) in [
+            ("artifactDigest", &self.artifact_digest),
+            ("buildConfigDigest", &self.build_config_digest),
+        ] {
+            if !value.starts_with("sha256:") || value.len() <= "sha256:".len() {
+                return Err(AuditError::Invalid(format!(
+                    "runtime subject {name} must be a sha256: digest"
+                )));
+            }
+        }
+        if self.target.trim().is_empty() || self.environment_id.trim().is_empty() {
+            return Err(AuditError::Invalid(
+                "runtime subject requires target and environmentId".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Journey declarations
 // ---------------------------------------------------------------------------
@@ -301,6 +360,36 @@ impl JourneyStatus {
             Self::Unmet => 1,
             Self::Findings => 2,
         }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JourneyOutcome {
+    pub journey_id: String,
+    pub axis: OutcomeAxis,
+    pub status: JourneyStatus,
+    pub reasons: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_id: Option<String>,
+    pub replayed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pair: Option<PairBinding>,
+}
+
+fn unmet(
+    declaration: &JourneyDeclaration,
+    reasons: Vec<String>,
+    record: Option<&ImportedEvidenceRecord>,
+) -> JourneyOutcome {
+    JourneyOutcome {
+        journey_id: declaration.id.clone(),
+        axis: declaration.axis,
+        status: JourneyStatus::Unmet,
+        reasons,
+        evidence_id: record.map(|r| r.evidence_id.clone()),
+        replayed: record.map(|r| !r.newly_executed).unwrap_or(false),
+        pair: declaration.pair.clone(),
     }
 }
 
@@ -698,12 +787,56 @@ impl AxisReport {
 // Performance
 // ---------------------------------------------------------------------------
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WarmState {
+    Cold,
+    Warm,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Direction {
     LowerIsBetter,
     HigherIsBetter,
 }
+
+fn default_direction() -> Direction {
+    Direction::LowerIsBetter
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HardwareIdentity {
+    pub cpu_model: String,
+    pub logical_cores: u32,
+    pub memory_mb: u64,
+    pub os: String,
+    pub os_version: String,
+    /// Device model / instance type for phones and cloud hosts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_id: Option<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PerformanceWorkload {
+    pub workload_id: String,
+    pub workload_digest: String,
+    pub warm_state: WarmState,
+    pub dataset_digest: String,
+    pub traffic_mix_digest: String,
+    pub concurrency: u32,
+    /// Routes/screens deliberately excluded; different sets are incomparable.
+    #[serde(default)]
+    pub excluded_routes: Vec<String>,
+    pub environment_id: String,
+    pub hardware: HardwareIdentity,
+    pub measurement_method: String,
+    pub sample_count: u32,
+}
+
+impl PerformanceWorkload {}
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", tag = "state")]

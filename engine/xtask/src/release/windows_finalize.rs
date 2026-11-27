@@ -138,3 +138,105 @@ pub struct FinalizeWindowsInput {
     pub version: String,
     pub architecture: String,
 }
+
+#[derive(Debug, Clone, Serialize)]
+pub struct FinalizeWindowsResult {
+    #[serde(rename = "schemaVersion")]
+    pub schema_version: u32,
+    pub kind: &'static str,
+    pub status: &'static str,
+    pub product: &'static str,
+    pub version: String,
+    #[serde(rename = "sourceRevision")]
+    pub source_revision: String,
+    pub architecture: String,
+    pub assets: Vec<FinalizeRecord>,
+    pub evidence: Vec<FinalizeRecord>,
+}
+
+pub fn finalize_windows(
+    runner: CommandRunner,
+    repository_root: &Path,
+    inno_template: &str,
+    activation_script: &Path,
+    input: FinalizeWindowsInput,
+) -> ReleaseResult<FinalizeWindowsResult> {
+    if !is_stable_semver(&input.version) {
+        return Err(fail("stable version is required"));
+    }
+    if !is_revision_hex(&input.source_revision) {
+        return Err(fail("source revision is invalid"));
+    }
+    if !is_architecture(&input.architecture) {
+        return Err(fail("architecture must be x86_64 or arm64"));
+    }
+    let portable = input
+        .portable_root
+        .clone()
+        .ok_or_else(|| fail("--portable-root is required"))?;
+    let output = input
+        .output_root
+        .clone()
+        .ok_or_else(|| fail("--output-root is required"))?;
+    if !portable.is_dir() {
+        return Err(fail("portable root is missing or unsafe"));
+    }
+    fs::create_dir_all(&output).map_err(|e| fail(e.to_string()))?;
+    if fs::read_dir(&output)
+        .map_err(|e| fail(e.to_string()))?
+        .next()
+        .is_some()
+    {
+        return Err(fail("output root must be empty"));
+    }
+    let portable_input = portable_evidence(&portable, ".zip")?;
+    let evidence = copy_evidence(&portable_input, &output)?;
+    let payload = output.join(".payload");
+    extract(runner, &portable_input.archive, &payload)?;
+    let installer_output = output.join(".installer");
+    let receipt = installer_output.join("installer-signing.json");
+    let response = finalize_windows_installer(
+        runner,
+        repository_root,
+        inno_template,
+        activation_script,
+        FinalizeWindowsInstallerInput {
+            input_root: Some(payload),
+            output_root: Some(installer_output.clone()),
+            version: input.version.clone(),
+            architecture: input.architecture.clone(),
+            receipt_path: Some(receipt),
+            rendered_script_path: None,
+            unsigned: false,
+            inno_setup_path: None,
+        },
+    )
+    .map_err(|e| fail(format!("Windows installer worker failed: {e}")))?;
+    if response.status != "signed"
+        || response.identity.version != input.version
+        || response.identity.architecture != input.architecture
+    {
+        return Err(fail("Windows installer worker response is invalid"));
+    }
+    let Some(signing_receipt) = response.receipt.clone() else {
+        return Err(fail(
+            "Windows installer worker did not return a signing receipt",
+        ));
+    };
+    Ok(FinalizeWindowsResult {
+        schema_version: 1,
+        kind: "legion-windows-installer-finalization",
+        status: "finalized",
+        product: "legion",
+        version: input.version,
+        source_revision: input.source_revision.to_lowercase(),
+        architecture: input.architecture,
+        assets: vec![record(&response.installer, "installer")?],
+        evidence: vec![
+            record(&evidence.archive, "portable-archive")?,
+            record(&evidence.sbom, "sbom")?,
+            record(&evidence.provenance, "provenance")?,
+            record(&signing_receipt, "installer-signing-receipt")?,
+        ],
+    })
+}

@@ -627,6 +627,95 @@ pub fn adjudicate_chain(input: ChainAdjudicationInput<'_>) -> ChainVerdict {
     }
 }
 
+fn ids_from(value: &Value, keys: &[&str]) -> Vec<String> {
+    keys.iter()
+        .flat_map(|key| strings(value, key))
+        .collect::<Vec<_>>()
+}
+
+fn slice_model_for_path(model: &Value, step_packets: &[Value]) -> Value {
+    let mut referenced: HashSet<String> = HashSet::new();
+    for step in step_packets {
+        let candidate = step.get("candidate").unwrap_or(&Value::Null);
+        referenced.extend(ids_from(
+            candidate,
+            &[
+                "sources",
+                "sinks",
+                "assets",
+                "requiredControls",
+                "observedControls",
+            ],
+        ));
+    }
+    let list = |key: &str| -> Vec<Value> {
+        model
+            .get(key)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    // Candidates cite entities by id, name or evidence path (see
+    // `attack_paths` contract), so all three aliases select an entity.
+    let evidence_paths: HashMap<String, String> = list("evidence")
+        .iter()
+        .filter_map(|e| {
+            Some((
+                e.get("id")?.as_str()?.to_string(),
+                e.get("path")?.as_str()?.to_string(),
+            ))
+        })
+        .collect();
+    let entities: Vec<Value> = list("entities")
+        .into_iter()
+        .filter(|e| {
+            let by_id = e
+                .get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| referenced.contains(id));
+            let by_name = e
+                .get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|name| referenced.contains(name));
+            let by_path = strings(e, "evidenceRefs").iter().any(|r| {
+                evidence_paths
+                    .get(r)
+                    .is_some_and(|p| referenced.contains(p))
+            });
+            by_id || by_name || by_path
+        })
+        .collect();
+    let entity_ids: HashSet<String> = entities
+        .iter()
+        .filter_map(|e| e.get("id").and_then(Value::as_str).map(String::from))
+        .collect();
+    let relations: Vec<Value> = list("relations")
+        .into_iter()
+        .filter(|r| {
+            let end = |key: &str| {
+                r.get(key)
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            entity_ids.contains(&end("from")) || entity_ids.contains(&end("to"))
+        })
+        .collect();
+    let mut evidence_ids: HashSet<String> = HashSet::new();
+    for item in entities.iter().chain(relations.iter()) {
+        evidence_ids.extend(strings(item, "evidenceRefs"));
+    }
+    let evidence: Vec<Value> = list("evidence")
+        .into_iter()
+        .filter(|e| {
+            e.get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| evidence_ids.contains(id))
+        })
+        .collect();
+    json!({ "entities": entities, "relations": relations, "evidence": evidence })
+}
+
 /// Registry entry (providers.json) proposed for this adjudicator. Documented
 /// here so the owner of `src/registry/providers.json` can transcribe it.
 pub const REGISTRY_ENTRY_NOTE: &str =

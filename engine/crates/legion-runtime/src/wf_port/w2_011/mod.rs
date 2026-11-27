@@ -76,5 +76,5 @@ pub use design_system_dom::{
 };
 pub use design_system_fs::{
     load_design_system_for_cwd, resolve_design_md_path, resolve_design_sidecar_path, DesignFs,
-    ResolvedDesignMd,
+    RealDesignFs, ResolvedDesignMd,
 };

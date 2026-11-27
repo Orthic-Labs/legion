@@ -15,6 +15,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
+    fs,
     path::{Component, Path},
 };
 
@@ -23,6 +24,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::error::AuditError;
+use crate::native_providers::legacy_checks::AttestedRunsEnrollment;
+use crate::native_providers::security::imported_sarif::{ImportedSarif, SarifAuthentication};
 
 pub const ARTIFACT_EVIDENCE_SCHEMA_VERSION: u32 = 1;
 pub const MAX_ENROLLMENT_BYTES: usize = 1024 * 1024;
@@ -346,6 +349,16 @@ fn secret_shaped_key(key: &str) -> bool {
     ]
     .iter()
     .any(|stem| normalized.contains(stem))
+}
+
+fn contains_secret_field(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => map
+            .iter()
+            .any(|(key, child)| secret_shaped_key(key) || contains_secret_field(child)),
+        Value::Array(items) => items.iter().any(contains_secret_field),
+        _ => false,
+    }
 }
 
 /// Result of a successful provenance check, returned only by the configured
@@ -816,5 +829,22 @@ pub fn redact_export(value: &Value) -> Value {
         ),
         Value::Array(items) => Value::Array(items.iter().map(redact_export).collect()),
         other => other.clone(),
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ArchiveLimits {
+    pub max_members: usize,
+    pub max_total_expanded_bytes: u64,
+    pub max_member_bytes: u64,
+}
+
+impl Default for ArchiveLimits {
+    fn default() -> Self {
+        Self {
+            max_members: 10_000,
+            max_total_expanded_bytes: 512 * 1024 * 1024,
+            max_member_bytes: 128 * 1024 * 1024,
+        }
     }
 }

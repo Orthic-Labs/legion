@@ -781,6 +781,16 @@ pub fn run_page_level_analyzers(content: &str) -> Vec<TextFinding> {
     out
 }
 
+/// The four analyzers `runTextContentAnalyzers` runs even on non-page files
+/// that are still "full pages" (indices 3-6 of `REGEX_ANALYZERS`), by id,
+/// in order — mirrors `TEXT_CONTENT_ANALYZER_IDS`.
+pub const TEXT_CONTENT_ANALYZER_IDS: &[&str] = &[
+    "em-dash-overuse",
+    "marketing-buzzword",
+    "numbered-section-markers",
+    "aphoristic-cadence",
+];
+
 /// Port of `runTextContentAnalyzers`'s selection (the four analyzers only,
 /// gated on `should_run_page_analyzers`).
 pub fn run_text_content_analyzers(

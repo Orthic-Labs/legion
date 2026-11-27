@@ -14,6 +14,7 @@
 //! authenticated provenance is not rejected.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::assurance::EvidenceKind;
 use crate::error::AuditError;

@@ -9,7 +9,7 @@ use std::{
 
 use rightkit_code_audit_provider_sdk::ProviderRegistry;
 use rightkit_evidence_contracts::{
-    EffectRequest, InvocationGrant, InvocationId, ProviderResult, TaskSpec,
+    AgentId, EffectRequest, InvocationGrant, InvocationId, ProviderResult, TaskSpec,
 };
 
 use crate::{

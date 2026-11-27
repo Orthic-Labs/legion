@@ -26,7 +26,14 @@ pub struct Rect {
     pub right: Option<f64>,
 }
 
-impl Rect {}
+impl Rect {
+    fn bottom(&self) -> f64 {
+        self.bottom.unwrap_or(self.top + self.height)
+    }
+    fn right(&self) -> f64 {
+        self.right.unwrap_or(self.left + self.width)
+    }
+}
 
 pub struct CanCreateInsertInput<'a> {
     pub prompt: Option<&'a str>,
@@ -42,6 +49,62 @@ pub fn can_create_insert(input: &CanCreateInsertInput) -> bool {
     let has_comments = !input.comments.is_empty();
     let has_strokes = input.strokes.iter().any(|s| s.len() >= 2);
     has_prompt || has_comments || has_strokes
+}
+
+#[derive(Debug, Clone)]
+pub struct Sibling<T: Clone> {
+    pub el: T,
+    pub rect: Rect,
+}
+
+fn group_sibling_rows<T: Clone>(
+    siblings: &[Sibling<T>],
+    row_threshold: f64,
+) -> Vec<Vec<Sibling<T>>> {
+    let mut sorted: Vec<Sibling<T>> = siblings.to_vec();
+    sorted.sort_by(|a, b| {
+        a.rect
+            .top
+            .partial_cmp(&b.rect.top)
+            .unwrap()
+            .then(a.rect.left.partial_cmp(&b.rect.left).unwrap())
+    });
+    let mut rows: Vec<Vec<Sibling<T>>> = Vec::new();
+    for entry in sorted {
+        let mut placed = false;
+        for row in rows.iter_mut() {
+            if (entry.rect.top - row[0].rect.top).abs() <= row_threshold {
+                row.push(entry.clone());
+                placed = true;
+                break;
+            }
+        }
+        if !placed {
+            rows.push(vec![entry]);
+        }
+    }
+    rows
+}
+
+fn horizontal_overlap(a: &Rect, b: &Rect) -> f64 {
+    let left = a.left.max(b.left);
+    let right = a.right().min(b.right());
+    (right - left).max(0.0)
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct GapOpts {
+    pub slop: f64,
+    pub min_overlap: f64,
+}
+
+impl Default for GapOpts {
+    fn default() -> Self {
+        Self {
+            slop: 12.0,
+            min_overlap: 0.25,
+        }
+    }
 }
 
 /// Element-mutation surface for [`set_variant_shown`], mirroring the DOM
@@ -63,6 +126,38 @@ pub fn set_variant_shown<T: VariantElement>(el: Option<&mut T>, shown: bool) {
         el.set_hidden_attr();
         el.set_style_display("none");
     }
+}
+
+type PickVariant<'a, T> = &'a dyn Fn(&T, i64) -> Option<T>;
+
+/// Parse a leading numeric prefix the way JS `parseFloat` does (e.g. `"12px"`
+/// -> `12.0`), returning `None` (JS `NaN` -> `0` by the caller) when there is
+/// no leading number.
+fn parse_leading_float(s: &str) -> Option<f64> {
+    let s = s.trim();
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    if i < bytes.len() && (bytes[i] == b'+' || bytes[i] == b'-') {
+        i += 1;
+    }
+    let mut seen_digit = false;
+    let mut seen_dot = false;
+    while i < bytes.len() {
+        let c = bytes[i];
+        if c.is_ascii_digit() {
+            seen_digit = true;
+            i += 1;
+        } else if c == b'.' && !seen_dot {
+            seen_dot = true;
+            i += 1;
+        } else {
+            break;
+        }
+    }
+    if !seen_digit {
+        return None;
+    }
+    s[..i].parse::<f64>().ok()
 }
 
 /// Snapshot placeholder geometry + anchor fingerprint so HMR can recreate

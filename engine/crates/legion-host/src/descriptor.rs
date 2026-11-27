@@ -1,4 +1,5 @@
 use crate::error::HostError;
+use rightkit_evidence_contracts::HostDescriptor as ContractHostDescriptor;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -42,6 +43,36 @@ pub struct HostDescriptor {
     pub detect: DetectionRule,
     #[serde(default)]
     pub surfaces: BTreeMap<String, SurfaceDescriptor>,
+}
+
+/// Stable, release-bound identity exposed by every supported client.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ClientIdentity {
+    pub client_id: String,
+    pub selected_mechanism: String,
+    pub release_version: String,
+    pub release_binding_digest: String,
+    pub capability_catalog_hash: String,
+    pub mcp_tool_schema_hash: String,
+    pub declarative_assets_hash: String,
+}
+
+impl ClientIdentity {
+    pub fn validate(&self) -> Result<(), HostError> {
+        for (path, value) in [
+            ("clientId", &self.client_id),
+            ("selectedMechanism", &self.selected_mechanism),
+            ("releaseVersion", &self.release_version),
+            ("releaseBindingDigest", &self.release_binding_digest),
+            ("capabilityCatalogHash", &self.capability_catalog_hash),
+            ("mcpToolSchemaHash", &self.mcp_tool_schema_hash),
+            ("declarativeAssetsHash", &self.declarative_assets_hash),
+        ] {
+            non_empty(path, value)?;
+        }
+        Ok(())
+    }
 }
 
 impl HostDescriptor {
@@ -109,6 +140,38 @@ impl HostDescriptor {
     }
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct DescriptorRegistry {
+    descriptors: BTreeMap<String, HostDescriptor>,
+}
+
+impl DescriptorRegistry {
+    pub fn new(values: impl IntoIterator<Item = HostDescriptor>) -> Result<Self, HostError> {
+        let mut descriptors = BTreeMap::new();
+        for value in values {
+            value.validate()?;
+            if descriptors.insert(value.id.clone(), value).is_some() {
+                return Err(HostError::OwnershipCollision {
+                    path: "id".into(),
+                    reason: "duplicate host descriptor".into(),
+                });
+            }
+        }
+        Ok(Self { descriptors })
+    }
+    pub fn lookup(&self, id: &str) -> Result<&HostDescriptor, HostError> {
+        self.descriptors
+            .get(id)
+            .ok_or_else(|| HostError::SourceDrift {
+                path: format!("descriptor:{id}"),
+                reason: "host descriptor not found".into(),
+            })
+    }
+    pub fn ids(&self) -> impl Iterator<Item = &str> {
+        self.descriptors.keys().map(String::as_str)
+    }
+}
+
 fn non_empty(path: &str, value: &str) -> Result<(), HostError> {
     if value.trim().is_empty() || value.chars().any(char::is_control) {
         Err(HostError::InvalidDescriptor {
@@ -118,4 +181,18 @@ fn non_empty(path: &str, value: &str) -> Result<(), HostError> {
     } else {
         Ok(())
     }
+}
+
+pub fn deterministic_lookup<'a>(
+    descriptors: &'a [HostDescriptor],
+    id: &str,
+) -> Result<&'a HostDescriptor, HostError> {
+    descriptors
+        .iter()
+        .filter(|descriptor| descriptor.id == id)
+        .min_by(|left, right| left.id.cmp(&right.id))
+        .ok_or_else(|| HostError::SourceDrift {
+            path: format!("descriptor:{id}"),
+            reason: "host descriptor not found".into(),
+        })
 }

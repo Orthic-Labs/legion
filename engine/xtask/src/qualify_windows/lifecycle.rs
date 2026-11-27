@@ -16,6 +16,7 @@ use crate::windows_release_support::{
     has_forbidden_binding_segment, read_json, release_generation, sha256_file, sha256_prefixed,
 };
 // The JS qualifier's pathsEqual resolved both sides (realpath), unlike the packager's.
+use crate::windows_release_support::canonical_paths_equal as paths_equal;
 
 use super::journal::{
     integration_journal_record, write_integration_journal, write_receipt, IntegrationJournalInput,
