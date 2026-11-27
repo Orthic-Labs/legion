@@ -65,8 +65,14 @@ lopdf = "0.46.0"
 image = "0.25"
 scraper = "0.29.0"
 
+[workspace.lints.rust]
+unused_must_use = "deny"
+
 [workspace.lints.clippy]
 allow_attributes = "deny"
+let_underscore_must_use = "deny"
+let_underscore_future = "deny"
+unused_result_ok = "deny"
 
 [profile.release]
 panic = "unwind"
