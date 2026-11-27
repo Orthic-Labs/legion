@@ -74,6 +74,7 @@ fi
 
 checks=(
   "check-canonical-names"
+  "check-waivers"
   "check-authority-parity"
   "check-blueprint-config"
   "check-portability"

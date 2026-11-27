@@ -122,6 +122,11 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Reject lint waivers under `engine/`: `allow`/`expect` attributes (also under `cfg_attr`), `[lints]` levels set to `allow`, and rustflags that disable lints.
+    CheckWaivers {
+        #[arg(long)]
+        json: bool,
+    },
     /// Check that `.agent/config.json` is a regular JSON file declaring every required `ignoredPrefixes` entry.
     CheckBlueprintConfig {
         #[arg(long)]
@@ -352,6 +357,7 @@ fn main() -> ExitCode {
         } => checks::authority_replay::run(&root, &cases, &observations),
         Command::GenerateCatalogs { check } => generators::catalogs::run(&root, check),
         Command::CheckCanonicalNames { json } => checks::canonical_names::run(&root, json),
+        Command::CheckWaivers { json } => checks::waivers::run(&root, json),
         Command::CheckBlueprintConfig { json } => checks::blueprint_config::run(&root, json),
         Command::CheckPublicationPolicy { channel } => {
             checks::publication_policy::run(&root, channel.as_deref())

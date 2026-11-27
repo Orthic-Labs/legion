@@ -16,6 +16,7 @@ pub mod skill_eval_judging;
 pub mod skill_evals;
 pub mod skill_references;
 pub mod version_parity;
+pub mod waivers;
 
 use std::fs;
 use std::path::Path;
