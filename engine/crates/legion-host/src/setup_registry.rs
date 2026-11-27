@@ -4659,23 +4659,7 @@ fn write_projection_file(
     })?;
     fs::create_dir_all(parent).map_err(io)?;
     let bytes = read(source)?;
-    let temporary = parent.join(format!(".legion-projection-tmp-{}", nonce()));
-    {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)
-            .map_err(io)?;
-        file.write_all(&bytes).map_err(io)?;
-        file.sync_all().map_err(io)?;
-    }
-    if fs::rename(&temporary, destination).is_err() {
-        if path_exists(destination)? {
-            fs::remove_file(destination).map_err(io)?;
-        }
-        fs::rename(&temporary, destination).map_err(io)?;
-    }
-    Ok(())
+    rightkit_fs::atomic_write(destination, &bytes).map_err(|error| io(std::io::Error::from(error)))
 }
 
 fn remove_empty_projection_root(root: &Path) -> Result<(), SetupError> {

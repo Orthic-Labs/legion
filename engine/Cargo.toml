@@ -5,6 +5,7 @@ members = [
     "crates/legion-application",
     "crates/legion-audit",
     "crates/legion-catalog",
+    "crates/legion-env",
     "crates/legion-host",
     "crates/legion-identity",
     "crates/legion-harness",

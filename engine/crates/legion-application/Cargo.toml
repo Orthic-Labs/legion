@@ -9,6 +9,7 @@ license.workspace = true
 async-trait.workspace = true
 legion-audit = { path = "../legion-audit" }
 legion-catalog = { path = "../legion-catalog" }
+legion-env = { path = "../legion-env" }
 rightkit-evidence-contracts = "=0.1.1"
 rightkit-policy-rules = "=0.1.1"
 rightkit-code-audit-provider-sdk = "=0.1.1"

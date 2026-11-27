@@ -7,6 +7,9 @@ license.workspace = true
 
 [dependencies]
 directories-next = "2"
+legion-env = { path = "../legion-env" }
+rightkit-fs = { version = "=0.5.2", default-features = false, features = ["fs"] }
+rightkit-child-process = "=0.5.17"
 rightkit-evidence-contracts = "=0.1.1"
 legion-catalog = { path = "../legion-catalog" }
 serde_json.workspace = true

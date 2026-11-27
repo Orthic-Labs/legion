@@ -12,6 +12,8 @@ path = "src/main.rs"
 [dependencies]
 legion-wait = { path = "../../crates/legion-wait" }
 legion-pattern = { path = "../../crates/legion-pattern" }
+legion-env = { path = "../../crates/legion-env" }
+rightkit-fs = { version = "=0.5.2", default-features = false, features = ["fs"] }
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true

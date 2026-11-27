@@ -1,0 +1,576 @@
+#![forbid(unsafe_code)]
+
+//! The one owner of environment reads in the engine.
+//!
+//! Product code does not call `std::env::var`, `var_os`, `vars` or `vars_os`.
+//! The process environment is read once, at first use, into an [`Env`]
+//! snapshot, and every question about it goes through a typed accessor here.
+//! The engine never mutates its own environment (tests and launchers set
+//! variables on child processes), so the snapshot answers exactly what a live
+//! read would.
+//!
+//! - Free functions ([`home`], [`state_root`], [`session_id`], ...) read the
+//!   process snapshot from [`global`].
+//! - The same accessors are methods on [`Env`], so a test builds its own
+//!   environment with [`Env::from_pairs`] and never touches the real one.
+//! - A value that is a credential is returned as a [`Secret`], whose `Debug`
+//!   and `Display` never print it.
+//!
+//! Resolution orders, each fixed in one place:
+//!
+//! - Home: on Windows `USERPROFILE` then `HOME`, elsewhere `HOME` then
+//!   `USERPROFILE`. An empty value counts as unset.
+//! - State root: [`Env::state_root`] is `LEGION_STATE_ROOT` as given;
+//!   [`Env::legacy_state_dir`] is `LEGION_STATE_DIR` as given;
+//!   [`Env::hook_state_root`] is `LEGION_STATE_DIR`, else
+//!   `LEGION_STATE_ROOT/hook-state`, else `<home>/.legion`.
+//! - Session id: `CODEX_THREAD_ID`, `CLAUDE_CODE_SESSION_ID`,
+//!   `CLAUDE_SESSION_ID`, `CODEX_SESSION_ID`; the first one that is set,
+//!   valid UTF-8 and non-empty.
+
+use std::collections::BTreeMap;
+use std::ffi::{OsStr, OsString};
+use std::fmt;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
+/// Session id variables, in the order they are tried.
+const SESSION_ID_VARIABLES: [&str; 4] = [
+    "CODEX_THREAD_ID",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_SESSION_ID",
+    "CODEX_SESSION_ID",
+];
+
+/// A credential read from the environment. It prints as `Secret(<redacted>)`
+/// in `Debug` and `<redacted>` in `Display`; the value leaves only through
+/// [`Secret::expose`].
+#[derive(Clone)]
+pub struct Secret(String);
+
+impl Secret {
+    /// Wraps a value so that formatting it cannot leak it.
+    #[must_use]
+    pub fn new(value: String) -> Self {
+        Self(value)
+    }
+
+    /// The value itself, for the one call that must use it.
+    #[must_use]
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+
+    /// Whether the value is empty.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Secret(<redacted>)")
+    }
+}
+
+impl fmt::Display for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("<redacted>")
+    }
+}
+
+/// The CI signals Legion reads. Each field is the variable's value when it is
+/// set and valid UTF-8.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CiSignals {
+    /// `GITHUB_ACTIONS`.
+    pub github_actions: Option<String>,
+    /// `GITHUB_RUN_ID`.
+    pub github_run_id: Option<String>,
+    /// `RUNNER_OS`.
+    pub runner_os: Option<String>,
+    /// `RUNNER_TEMP`.
+    pub runner_temp: Option<String>,
+}
+
+impl CiSignals {
+    /// True when running inside GitHub Actions (`GITHUB_ACTIONS=true`).
+    #[must_use]
+    pub fn is_github_actions(&self) -> bool {
+        self.github_actions.as_deref() == Some("true")
+    }
+}
+
+/// A snapshot of an environment: the process's, or one a test supplies.
+#[derive(Clone, Debug)]
+pub struct Env {
+    windows: bool,
+    // Normalized name -> (original name, value). Normalization is ASCII
+    // upper-casing on Windows, where names are case-insensitive, and identity
+    // elsewhere.
+    vars: BTreeMap<OsString, (OsString, OsString)>,
+}
+
+impl Env {
+    /// An environment holding exactly `pairs`, with the platform's own
+    /// conventions. Later pairs replace earlier ones of the same name.
+    pub fn from_pairs<K, V>(pairs: impl IntoIterator<Item = (K, V)>) -> Self
+    where
+        K: Into<OsString>,
+        V: Into<OsString>,
+    {
+        Self::from_pairs_for(cfg!(windows), pairs)
+    }
+
+    /// Like [`Env::from_pairs`], with the platform convention stated: `windows`
+    /// selects the home order and case-insensitive names.
+    pub fn from_pairs_for<K, V>(windows: bool, pairs: impl IntoIterator<Item = (K, V)>) -> Self
+    where
+        K: Into<OsString>,
+        V: Into<OsString>,
+    {
+        let mut vars = BTreeMap::new();
+        for (name, value) in pairs {
+            let name = name.into();
+            vars.insert(normalize(windows, &name), (name, value.into()));
+        }
+        Self { windows, vars }
+    }
+
+    fn capture() -> Self {
+        Self::from_pairs(std::env::vars_os())
+    }
+
+    /// The raw value of `name`, if set.
+    #[must_use]
+    pub fn value_os(&self, name: &str) -> Option<&OsStr> {
+        self.vars
+            .get(&normalize(self.windows, OsStr::new(name)))
+            .map(|(_, value)| value.as_os_str())
+    }
+
+    /// The value of `name`, if set and valid UTF-8.
+    #[must_use]
+    pub fn value(&self, name: &str) -> Option<&str> {
+        self.value_os(name).and_then(OsStr::to_str)
+    }
+
+    /// The value of `name` when it is set, valid UTF-8 and non-empty.
+    #[must_use]
+    pub fn non_empty(&self, name: &str) -> Option<&str> {
+        self.value(name).filter(|value| !value.is_empty())
+    }
+
+    /// Whether `name` is set at all, empty or not.
+    #[must_use]
+    pub fn is_set(&self, name: &str) -> bool {
+        self.value_os(name).is_some()
+    }
+
+    /// Whether `name` is set to a non-empty value.
+    #[must_use]
+    pub fn flag(&self, name: &str) -> bool {
+        self.value_os(name).is_some_and(|value| !value.is_empty())
+    }
+
+    /// The value of `name` as a [`Secret`], when set, valid UTF-8 and non-empty.
+    #[must_use]
+    pub fn secret(&self, name: &str) -> Option<Secret> {
+        self.non_empty(name)
+            .map(|value| Secret::new(value.to_owned()))
+    }
+
+    /// Every variable, with its original name, for forwarding to a child.
+    pub fn all(&self) -> impl Iterator<Item = (&OsStr, &OsStr)> {
+        self.vars
+            .values()
+            .map(|(name, value)| (name.as_os_str(), value.as_os_str()))
+    }
+
+    /// Every variable whose name and value are valid UTF-8, sorted by
+    /// normalized name.
+    pub fn all_utf8(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.vars
+            .values()
+            .filter_map(|(name, value)| Some((name.to_str()?, value.to_str()?)))
+    }
+
+    /// The home directory. Windows tries `USERPROFILE` then `HOME`; other
+    /// platforms try `HOME` then `USERPROFILE`. Empty values are skipped.
+    #[must_use]
+    pub fn home(&self) -> Option<PathBuf> {
+        let order = if self.windows {
+            ["USERPROFILE", "HOME"]
+        } else {
+            ["HOME", "USERPROFILE"]
+        };
+        order.into_iter().find_map(|name| self.path(name))
+    }
+
+    /// `PATH`, as given.
+    #[must_use]
+    pub fn path_os(&self) -> Option<&OsStr> {
+        self.value_os("PATH")
+    }
+
+    /// `LEGION_STATE_ROOT`, as given (not validated).
+    #[must_use]
+    pub fn state_root(&self) -> Option<PathBuf> {
+        self.value_os("LEGION_STATE_ROOT").map(PathBuf::from)
+    }
+
+    /// `LEGION_STATE_DIR`, as given. It is the older variable that the daily
+    /// and sweep commands read; it is kept apart from [`Env::state_root`].
+    #[must_use]
+    pub fn legacy_state_dir(&self) -> Option<PathBuf> {
+        self.value_os("LEGION_STATE_DIR").map(PathBuf::from)
+    }
+
+    /// The hook's state root: a non-empty `LEGION_STATE_DIR`, else a non-empty
+    /// `LEGION_STATE_ROOT` joined with `hook-state`, else `<home>/.legion`.
+    #[must_use]
+    pub fn hook_state_root(&self) -> Option<PathBuf> {
+        self.path("LEGION_STATE_DIR")
+            .or_else(|| {
+                self.path("LEGION_STATE_ROOT")
+                    .map(|root| root.join("hook-state"))
+            })
+            .or_else(|| self.home().map(|home| home.join(".legion")))
+    }
+
+    /// `CODEX_HOME`, as given.
+    #[must_use]
+    pub fn codex_home(&self) -> Option<PathBuf> {
+        self.value_os("CODEX_HOME").map(PathBuf::from)
+    }
+
+    /// `CLAUDE_CONFIG_DIR`, as given.
+    #[must_use]
+    pub fn claude_config_dir(&self) -> Option<PathBuf> {
+        self.value_os("CLAUDE_CONFIG_DIR").map(PathBuf::from)
+    }
+
+    /// `ARCANE_KEY_DIR`, as given.
+    #[must_use]
+    pub fn arcane_key_dir(&self) -> Option<PathBuf> {
+        self.value_os("ARCANE_KEY_DIR").map(PathBuf::from)
+    }
+
+    /// `AUDIT_PLAN_SIGNING_KEY` as a [`Secret`], when non-empty.
+    #[must_use]
+    pub fn plan_signing_key(&self) -> Option<Secret> {
+        self.secret("AUDIT_PLAN_SIGNING_KEY")
+    }
+
+    /// The host session id: the first of `CODEX_THREAD_ID`,
+    /// `CLAUDE_CODE_SESSION_ID`, `CLAUDE_SESSION_ID`, `CODEX_SESSION_ID` that is
+    /// set and non-empty. An empty earlier variable does not hide a later one.
+    #[must_use]
+    pub fn session_id(&self) -> Option<String> {
+        SESSION_ID_VARIABLES
+            .into_iter()
+            .find_map(|name| self.non_empty(name))
+            .map(str::to_owned)
+    }
+
+    /// The CI signals.
+    #[must_use]
+    pub fn ci(&self) -> CiSignals {
+        let get = |name: &str| self.value(name).map(str::to_owned);
+        CiSignals {
+            github_actions: get("GITHUB_ACTIONS"),
+            github_run_id: get("GITHUB_RUN_ID"),
+            runner_os: get("RUNNER_OS"),
+            runner_temp: get("RUNNER_TEMP"),
+        }
+    }
+
+    fn path(&self, name: &str) -> Option<PathBuf> {
+        self.value_os(name)
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+    }
+}
+
+fn normalize(windows: bool, name: &OsStr) -> OsString {
+    if windows {
+        name.to_ascii_uppercase()
+    } else {
+        name.to_os_string()
+    }
+}
+
+static GLOBAL: OnceLock<Env> = OnceLock::new();
+
+/// The process environment, captured on first use and never again.
+pub fn global() -> &'static Env {
+    GLOBAL.get_or_init(Env::capture)
+}
+
+/// The raw value of `name` in the process environment.
+#[must_use]
+pub fn value_os(name: &str) -> Option<&'static OsStr> {
+    global().value_os(name)
+}
+
+/// The value of `name` in the process environment, when valid UTF-8.
+#[must_use]
+pub fn value(name: &str) -> Option<&'static str> {
+    global().value(name)
+}
+
+/// The value of `name` when set, valid UTF-8 and non-empty.
+#[must_use]
+pub fn non_empty(name: &str) -> Option<&'static str> {
+    global().non_empty(name)
+}
+
+/// Whether `name` is set at all.
+#[must_use]
+pub fn is_set(name: &str) -> bool {
+    global().is_set(name)
+}
+
+/// Whether `name` is set to a non-empty value.
+#[must_use]
+pub fn flag(name: &str) -> bool {
+    global().flag(name)
+}
+
+/// The value of `name` as a [`Secret`].
+#[must_use]
+pub fn secret(name: &str) -> Option<Secret> {
+    global().secret(name)
+}
+
+/// The home directory; see [`Env::home`].
+#[must_use]
+pub fn home() -> Option<PathBuf> {
+    global().home()
+}
+
+/// `PATH`; see [`Env::path_os`].
+#[must_use]
+pub fn path_os() -> Option<&'static OsStr> {
+    global().path_os()
+}
+
+/// `LEGION_STATE_ROOT`; see [`Env::state_root`].
+#[must_use]
+pub fn state_root() -> Option<PathBuf> {
+    global().state_root()
+}
+
+/// `LEGION_STATE_DIR`; see [`Env::legacy_state_dir`].
+#[must_use]
+pub fn legacy_state_dir() -> Option<PathBuf> {
+    global().legacy_state_dir()
+}
+
+/// The hook's state root; see [`Env::hook_state_root`].
+#[must_use]
+pub fn hook_state_root() -> Option<PathBuf> {
+    global().hook_state_root()
+}
+
+/// `CODEX_HOME`; see [`Env::codex_home`].
+#[must_use]
+pub fn codex_home() -> Option<PathBuf> {
+    global().codex_home()
+}
+
+/// `CLAUDE_CONFIG_DIR`; see [`Env::claude_config_dir`].
+#[must_use]
+pub fn claude_config_dir() -> Option<PathBuf> {
+    global().claude_config_dir()
+}
+
+/// `ARCANE_KEY_DIR`; see [`Env::arcane_key_dir`].
+#[must_use]
+pub fn arcane_key_dir() -> Option<PathBuf> {
+    global().arcane_key_dir()
+}
+
+/// `AUDIT_PLAN_SIGNING_KEY`; see [`Env::plan_signing_key`].
+#[must_use]
+pub fn plan_signing_key() -> Option<Secret> {
+    global().plan_signing_key()
+}
+
+/// The host session id; see [`Env::session_id`].
+#[must_use]
+pub fn session_id() -> Option<String> {
+    global().session_id()
+}
+
+/// The CI signals; see [`Env::ci`].
+#[must_use]
+pub fn ci() -> CiSignals {
+    global().ci()
+}
+
+/// Every process variable, for forwarding to a child.
+pub fn all() -> impl Iterator<Item = (&'static OsStr, &'static OsStr)> {
+    global().all()
+}
+
+/// Every process variable whose name and value are valid UTF-8.
+pub fn all_utf8() -> impl Iterator<Item = (&'static str, &'static str)> {
+    global().all_utf8()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env(windows: bool, pairs: &[(&str, &str)]) -> Env {
+        Env::from_pairs_for(windows, pairs.iter().copied())
+    }
+
+    #[test]
+    fn home_order_on_windows_prefers_userprofile() {
+        let both = env(true, &[("HOME", "/h"), ("USERPROFILE", "C:\\u")]);
+        assert_eq!(both.home(), Some(PathBuf::from("C:\\u")));
+        let only_home = env(true, &[("HOME", "/h")]);
+        assert_eq!(only_home.home(), Some(PathBuf::from("/h")));
+    }
+
+    #[test]
+    fn home_order_elsewhere_prefers_home() {
+        let both = env(false, &[("HOME", "/h"), ("USERPROFILE", "/u")]);
+        assert_eq!(both.home(), Some(PathBuf::from("/h")));
+        let only_profile = env(false, &[("USERPROFILE", "/u")]);
+        assert_eq!(only_profile.home(), Some(PathBuf::from("/u")));
+    }
+
+    #[test]
+    fn empty_home_counts_as_unset() {
+        let empty_first = env(false, &[("HOME", ""), ("USERPROFILE", "/u")]);
+        assert_eq!(empty_first.home(), Some(PathBuf::from("/u")));
+        assert_eq!(env(false, &[("HOME", "")]).home(), None);
+        assert_eq!(env(false, &[]).home(), None);
+    }
+
+    #[test]
+    fn state_root_and_legacy_dir_are_separate_variables() {
+        let e = env(
+            false,
+            &[("LEGION_STATE_ROOT", "/r"), ("LEGION_STATE_DIR", "/d")],
+        );
+        assert_eq!(e.state_root(), Some(PathBuf::from("/r")));
+        assert_eq!(e.legacy_state_dir(), Some(PathBuf::from("/d")));
+        assert_eq!(env(false, &[]).state_root(), None);
+    }
+
+    #[test]
+    fn hook_state_root_order() {
+        let all = env(
+            false,
+            &[
+                ("HOME", "/h"),
+                ("LEGION_STATE_ROOT", "/r"),
+                ("LEGION_STATE_DIR", "/d"),
+            ],
+        );
+        assert_eq!(all.hook_state_root(), Some(PathBuf::from("/d")));
+        let root = env(false, &[("HOME", "/h"), ("LEGION_STATE_ROOT", "/r")]);
+        assert_eq!(
+            root.hook_state_root(),
+            Some(PathBuf::from("/r").join("hook-state"))
+        );
+        let home = env(false, &[("HOME", "/h")]);
+        assert_eq!(
+            home.hook_state_root(),
+            Some(PathBuf::from("/h").join(".legion"))
+        );
+        let skips_empty = env(false, &[("HOME", "/h"), ("LEGION_STATE_DIR", "")]);
+        assert_eq!(
+            skips_empty.hook_state_root(),
+            Some(PathBuf::from("/h").join(".legion"))
+        );
+        assert_eq!(env(false, &[]).hook_state_root(), None);
+    }
+
+    #[test]
+    fn session_id_order_and_empty_skipping() {
+        let all = env(
+            false,
+            &[
+                ("CODEX_SESSION_ID", "d"),
+                ("CLAUDE_SESSION_ID", "c"),
+                ("CLAUDE_CODE_SESSION_ID", "b"),
+                ("CODEX_THREAD_ID", "a"),
+            ],
+        );
+        assert_eq!(all.session_id().as_deref(), Some("a"));
+        let skips_empty = env(
+            false,
+            &[("CODEX_THREAD_ID", ""), ("CLAUDE_SESSION_ID", "c")],
+        );
+        assert_eq!(skips_empty.session_id().as_deref(), Some("c"));
+        let last = env(false, &[("CODEX_SESSION_ID", "d")]);
+        assert_eq!(last.session_id().as_deref(), Some("d"));
+        assert_eq!(env(false, &[]).session_id(), None);
+    }
+
+    #[test]
+    fn secret_never_prints_its_value() {
+        let e = env(false, &[("AUDIT_PLAN_SIGNING_KEY", "hunter2")]);
+        let secret = e.plan_signing_key().expect("plan signing key is present");
+        assert_eq!(secret.expose(), "hunter2");
+        assert!(!format!("{secret:?}").contains("hunter2"));
+        assert!(!format!("{secret}").contains("hunter2"));
+        assert!(!format!("{:?}", e.secret("AUDIT_PLAN_SIGNING_KEY")).contains("hunter2"));
+        let empty = env(false, &[("AUDIT_PLAN_SIGNING_KEY", "")]);
+        assert!(empty.plan_signing_key().is_none());
+    }
+
+    #[test]
+    fn windows_names_are_case_insensitive_others_are_not() {
+        let windows = env(true, &[("Path", "p")]);
+        assert_eq!(windows.path_os(), Some(OsStr::new("p")));
+        assert_eq!(
+            windows.all().next(),
+            Some((OsStr::new("Path"), OsStr::new("p")))
+        );
+        let unix = env(false, &[("Path", "p")]);
+        assert_eq!(unix.path_os(), None);
+    }
+
+    #[test]
+    fn flag_value_and_ci() {
+        let e = env(
+            false,
+            &[
+                ("A", ""),
+                ("B", "x"),
+                ("GITHUB_ACTIONS", "true"),
+                ("GITHUB_RUN_ID", "9"),
+            ],
+        );
+        assert!(!e.flag("A") && e.is_set("A"));
+        assert!(e.flag("B") && !e.flag("C") && !e.is_set("C"));
+        assert_eq!(e.value("B"), Some("x"));
+        assert_eq!(e.non_empty("A"), None);
+        let ci = e.ci();
+        assert!(ci.is_github_actions());
+        assert_eq!(ci.github_run_id.as_deref(), Some("9"));
+        assert_eq!(ci.runner_os, None);
+        assert!(!env(false, &[("GITHUB_ACTIONS", "1")])
+            .ci()
+            .is_github_actions());
+    }
+
+    #[test]
+    fn later_pair_replaces_earlier() {
+        let e = env(false, &[("K", "1"), ("K", "2")]);
+        assert_eq!(e.value("K"), Some("2"));
+        assert_eq!(e.all().count(), 1);
+    }
+
+    #[test]
+    fn process_snapshot_is_stable() {
+        assert!(std::ptr::eq(global(), global()));
+    }
+}

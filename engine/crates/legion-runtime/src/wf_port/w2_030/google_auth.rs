@@ -503,11 +503,15 @@ pub fn load_oauth_token_file(path: &Path) -> Option<Value> {
 }
 
 pub fn save_oauth_token_file(path: &Path, token: &Value) -> std::io::Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let text = serde_json::to_string_pretty(token).unwrap_or_default();
-    std::fs::write(path, text)
+    let text = serde_json::to_string_pretty(token).map_err(std::io::Error::other)?;
+    let options = rightkit_fs::AtomicOptions {
+        create_parents: true,
+        ..rightkit_fs::AtomicOptions::private()
+    };
+    rightkit_fs::atomic_write_with(path, options, |file| {
+        std::io::Write::write_all(file, text.as_bytes())
+    })?;
+    Ok(())
 }
 
 /// Real-filesystem resolver for the OAuth-token half of [`CredentialState`]: replays the

@@ -7,6 +7,8 @@ license.workspace = true
 
 [dependencies]
 legion-pattern = { path = "../legion-pattern" }
+legion-env = { path = "../legion-env" }
+rightkit-fs = { version = "=0.5.2", default-features = false, features = ["fs"] }
 legion-runtime = { path = "../legion-runtime" }
 regex.workspace = true
 serde.workspace = true

@@ -1,0 +1,13 @@
+msrv = "1.89"
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-dbg-in-tests = true
+# The workspace list, repeated: a crate-level clippy.toml replaces the workspace
+# one, so the sleep bans must be stated here as well. The environment entries
+# that the workspace adds later are the one class this crate does not repeat,
+# because it owns environment reads.
+disallowed-methods = [
+    { path = "std::thread::sleep", reason = "do not sleep to wait for state: use legion_wait::named(..).poll_until with a deadline, or .settle for an outside system that gives no signal" },
+    { path = "tokio::time::sleep", reason = "wait on the signal, or use tokio::time::timeout / sleep_until with a stated deadline" },
+]

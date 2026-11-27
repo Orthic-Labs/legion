@@ -8,6 +8,9 @@ license.workspace = true
 [dependencies]
 legion-wait = { path = "../legion-wait" }
 legion-pattern = { path = "../legion-pattern" }
+legion-env = { path = "../legion-env" }
+rightkit-fs = { version = "=0.5.2", default-features = false, features = ["fs"] }
+rightkit-child-process = "=0.5.17"
 async-trait.workspace = true
 legion-catalog = { path = "../legion-catalog" }
 rightkit-evidence-contracts = "=0.1.1"
