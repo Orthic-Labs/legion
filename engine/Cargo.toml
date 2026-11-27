@@ -73,6 +73,12 @@ allow_attributes = "deny"
 let_underscore_must_use = "deny"
 let_underscore_future = "deny"
 unused_result_ok = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
 
 [profile.release]
 panic = "unwind"
