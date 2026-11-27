@@ -841,6 +841,7 @@ pub fn repair_client_projection(
             preserved.push(destination.clone());
         }
     }
+    let mut retained_parents = Vec::new();
     if let Some(prior) = &prior_ledger {
         let mut deleted = Vec::new();
         for relative in prior.files.keys() {
@@ -862,7 +863,7 @@ pub fn repair_client_projection(
             deleted.push(destination.clone());
             repaired.push(destination);
         }
-        remove_empty_projection_parents(&input.target_root, &deleted)?;
+        retained_parents = remove_empty_projection_parents(&input.target_root, &deleted);
         prune_retired_skill_shells(&input.target_root);
     }
     if !repaired.is_empty()
@@ -900,6 +901,7 @@ pub fn repair_client_projection(
         preserved.extend(after.conflicts.clone());
     }
     preserved.extend(foreign_links);
+    preserved.extend(retained_parents);
     preserved.sort();
     preserved.dedup();
     repaired.sort();
@@ -988,7 +990,7 @@ pub fn remove_client_projection(
             preserved.push(destination);
         }
     }
-    remove_empty_projection_parents(&input.target_root, &deleted)?;
+    let retained_parents = remove_empty_projection_parents(&input.target_root, &deleted);
     if preserved.is_empty() {
         let path = projection_ledger_path(input);
         if path.exists() {
@@ -1003,6 +1005,7 @@ pub fn remove_client_projection(
     let after = inspect_client_projection(input)?;
     preserved.extend(after.preserved.clone());
     preserved.extend(after.conflicts.clone());
+    preserved.extend(retained_parents);
     preserved.sort();
     preserved.dedup();
     removed.sort();
@@ -4144,7 +4147,11 @@ fn prune_retired_skill_shells(root: &Path) {
     }
 }
 
-fn remove_empty_projection_parents(root: &Path, files: &[PathBuf]) -> Result<(), SetupError> {
+/// Removes folders left empty by deleted projection files. A folder that cannot
+/// be removed is returned so the caller reports it as retained; it never fails
+/// the repair or remove, because the files are already gone.
+fn remove_empty_projection_parents(root: &Path, files: &[PathBuf]) -> Vec<PathBuf> {
+    let mut retained = Vec::new();
     let mut candidates = Vec::new();
     for file in files {
         let mut parent = file.parent();
@@ -4177,11 +4184,11 @@ fn remove_empty_projection_parents(root: &Path, files: &[PathBuf]) -> Result<(),
                         error.kind(),
                         std::io::ErrorKind::NotFound | std::io::ErrorKind::DirectoryNotEmpty
                     ) => {}
-                Err(error) => return Err(io(error)),
+                Err(_) => retained.push(directory),
             }
         }
     }
-    Ok(())
+    retained
 }
 
 fn projection_link_targets(

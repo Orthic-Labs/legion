@@ -112,8 +112,13 @@ fn every_literal_pattern_compiles() {
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
     rust_files(&engine, &mut files);
-    // `lazy_re!(name, "pattern")` forwards its second argument to `legion_pattern::regex`.
-    let calls = [("legion_pattern::regex(", false), ("lazy_re!(", true)];
+    // `lazy_re!(name, "pattern")` forwards its second argument to `legion_pattern::regex`;
+    // `suite_re!("pattern")` (legion-audit security suite) forwards its only argument.
+    let calls = [
+        ("legion_pattern::regex(", false),
+        ("lazy_re!(", true),
+        ("suite_re!(", false),
+    ];
     let mut checked = 0usize;
     let mut failures = Vec::new();
     for file in files {

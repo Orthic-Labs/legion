@@ -131,15 +131,6 @@ impl AdmissionBinding {
             "stdoutLimit": self.stdout_limit, "stderrLimit": self.stderr_limit,
         })
     }
-    /// Digest of the binding. A binding that cannot be digested yields a
-    /// marker string that no owner grant carries; `OwnerBackedPolicy::authorize`
-    /// refuses before consulting the owner in that case.
-    pub fn digest(&self) -> String {
-        match self.try_digest() {
-            Ok(digest) => digest,
-            Err(error) => format!("digest-unavailable:{error}"),
-        }
-    }
     pub fn try_digest(&self) -> Result<String, crate::error::AuditError> {
         crate::digest(&self.to_value())
     }
@@ -394,7 +385,7 @@ impl OwnerBackedPolicy {
         &self.config
     }
     /// Frozen-policy meaning for plan/report binding.
-    pub fn binding(&self) -> Value {
+    pub fn binding(&self) -> Result<Value, crate::error::AuditError> {
         execution_policy::owner_binding(&descriptor(&self.frozen_identity, &self.config))
     }
 
@@ -670,10 +661,10 @@ impl NativeAuthorizer {
         }
     }
     /// Frozen policy binding to record in the plan/report for this authorizer.
-    pub fn binding(&self) -> Value {
+    pub fn binding(&self) -> Result<Value, crate::error::AuditError> {
         match self {
             Self::Owner(policy) => policy.binding(),
-            Self::Required { .. } => execution_policy::binding(),
+            Self::Required { .. } => Ok(execution_policy::binding()),
         }
     }
 }

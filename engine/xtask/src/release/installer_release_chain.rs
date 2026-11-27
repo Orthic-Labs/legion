@@ -565,12 +565,13 @@ pub fn finalization_manifest(
         })
     };
     let evidence_cleanup = fs::remove_dir_all(&evidence_root);
-    if let (Err(cleanup), Err(_)) = (&evidence_cleanup, &finalize_result) {
-        eprintln!("cannot remove {}: {cleanup}", evidence_root.display());
+    if let Err(cleanup) = evidence_cleanup {
+        eprintln!(
+            "warning: cannot remove {}: {cleanup}",
+            evidence_root.display()
+        );
     }
     let (response_assets, response_evidence) = finalize_result?;
-    evidence_cleanup
-        .map_err(|e| fail(format!("cannot remove {}: {e}", evidence_root.display())))?;
 
     if response_assets.is_empty() || response_evidence.is_empty() {
         return Err(fail(format!(
@@ -605,8 +606,11 @@ pub fn finalization_manifest(
         .iter()
         .map(|r| copy_record(&staged, &final_root, r))
         .collect::<ReleaseResult<Vec<_>>>()?;
-    fs::remove_dir_all(&staged)
-        .map_err(|e| fail(format!("cannot remove {}: {e}", staged.display())))?;
+    match fs::remove_dir_all(&staged) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(fail(format!("cannot remove {}: {e}", staged.display()))),
+    }
 
     let asset_names: std::collections::HashSet<String> =
         response_assets.iter().map(|r| r.name.clone()).collect();

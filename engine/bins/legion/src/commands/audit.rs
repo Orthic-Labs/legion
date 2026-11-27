@@ -4447,7 +4447,14 @@ fn host_owned_external_tool(
     }
     // Owner identity/provenance, roots, limits and policy digest for this run;
     // receipts carry the same digest as their policy decision.
-    let bytes = serde_json::to_vec_pretty(&policy.binding()).ok()?;
+    let owner_binding = match policy.binding() {
+        Ok(value) => value,
+        Err(error) => {
+            eprintln!("could not bind the execution policy owner binding; using the deny-all fallback: {error}");
+            return None;
+        }
+    };
+    let bytes = serde_json::to_vec_pretty(&owner_binding).ok()?;
     if let Err(error) = std::fs::write(output.join("execution-policy-owner-binding.json"), bytes) {
         eprintln!("could not record the execution policy owner binding; using the deny-all fallback: {error}");
         return None;

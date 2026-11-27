@@ -30,7 +30,7 @@ use std::sync::OnceLock;
 macro_rules! re {
     ($pattern:expr) => {{
         static CELL: OnceLock<Regex> = OnceLock::new();
-        CELL.get_or_init(|| Regex::new($pattern).expect("static security-pack regex"))
+        CELL.get_or_init(|| legion_pattern::regex($pattern))
     }};
 }
 
@@ -179,7 +179,7 @@ fn is_doc_path(path: &str) -> bool {
 
 fn low_context_path(path: &str) -> bool {
     let normalized = path.to_lowercase().replace('\\', "/");
-    re!(r"(?:^|/)(?:test|tests|__tests__|spec|specs|fixtures?|examples?|docs?|testdata|mocks?|__mocks__|samples?)/|[._-](?:test|spec)\.[a-z0-9]+$")
+    suite_re!(r"(?:^|/)(?:test|tests|__tests__|spec|specs|fixtures?|examples?|docs?|testdata|mocks?|__mocks__|samples?)/|[._-](?:test|spec)\.[a-z0-9]+$")
         .is_match(&normalized)
 }
 
@@ -195,7 +195,8 @@ fn is_comment(line: &str) -> bool {
 }
 
 fn is_decl(line: &str) -> bool {
-    re!(r"^\s*(?:pub(?:\([a-z]+\))?\s+)?(?:async\s+)?(?:def|function|fn|func)\s").is_match(line)
+    suite_re!(r"^\s*(?:pub(?:\([a-z]+\))?\s+)?(?:async\s+)?(?:def|function|fn|func)\s")
+        .is_match(line)
 }
 
 // ---------------------------------------------------------------------
@@ -228,7 +229,7 @@ fn is_placeholder(value: &str) -> bool {
     if normalized.is_empty() {
         return true;
     }
-    re!(r"^(?:example|sample|dummy|test|testing|changeme|placeholder|notasecret|development|developmentsecret|devsecret|secret|password|token|apikey|your[a-z0-9]*)$").is_match(&normalized)
+    suite_re!(r"^(?:example|sample|dummy|test|testing|changeme|placeholder|notasecret|development|developmentsecret|devsecret|secret|password|token|apikey|your[a-z0-9]*)$").is_match(&normalized)
         || [
             "replacewith",
             "insert",
@@ -247,7 +248,7 @@ fn is_placeholder(value: &str) -> bool {
 }
 
 fn known_credential_format(value: &str) -> bool {
-    re!(r"^(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$").is_match(value)
+    suite_re!(r"^(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$").is_match(value)
 }
 
 fn template_like(value: &str) -> bool {
@@ -302,10 +303,10 @@ fn filter_stages(tier: &str, entropy: f64, context: &str) -> Value {
 }
 
 fn d_credentials(ctx: &FileCtx<'_>, _suppressed: &mut Suppressed) -> Vec<Hit> {
-    let assignment = re!(
+    let assignment = suite_re!(
         r#"(?i)(?:api[_-]?key|secret|token|passw(?:or)?d|private[_-]?key|client[_-]?secret)['"]?\s*(?:=|:)\s*(?:"([^"\r\n]{8,})"|'([^'\r\n]{8,})')"#
     );
-    let known = re!(
+    let known = suite_re!(
         r"\b(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]{10,})\b"
     );
     let context = security_relevant_context(ctx.path);
@@ -378,13 +379,13 @@ fn d_insecure_secret(ctx: &FileCtx<'_>, suppressed: &mut Suppressed) -> Vec<Hit>
         );
         return Vec::new();
     }
-    let env_fallback = re!(
+    let env_fallback = suite_re!(
         r#"(?i)(?:^|[^A-Za-z0-9_])[A-Z0-9_]*(?:SECRET|TOKEN|API_KEY|PRIVATE_KEY|JWT_KEY|PASSWORD)['"]?\s*[=:]\s*(?:process\.env\.[A-Z0-9_]+|os\.environ\.get\([^)]*\)|os\.getenv\([^)]*\)|ENV\[[^\]]*\])\s*(?:\|\||\?\?|or)\s*(?:"([^"\r\n]{3,})"|'([^'\r\n]{3,})')"#
     );
-    let call_default = re!(
+    let call_default = suite_re!(
         r#"(?i)(?:os\.environ\.get|os\.getenv|getenv|env)\(\s*['"][A-Z0-9_]*(?:SECRET|TOKEN|API_KEY|PRIVATE_KEY|JWT_KEY|PASSWORD)[A-Z0-9_]*['"]\s*,\s*(?:"([^"\r\n]{3,})"|'([^'\r\n]{3,})')\s*\)"#
     );
-    let bare = re!(
+    let bare = suite_re!(
         r#"(?i)(?:^|[^A-Za-z0-9_])[A-Z0-9_]*(?:SECRET|TOKEN|API_KEY|PRIVATE_KEY|JWT_KEY)['"]?\s*[=:]\s*(?:"([^"\r\n]{3,})"|'([^'\r\n]{3,})')"#
     );
     let mut hits = Vec::new();
@@ -440,10 +441,10 @@ fn d_auth_disabled(ctx: &FileCtx<'_>, suppressed: &mut Suppressed) -> Vec<Hit> {
         );
         return Vec::new();
     }
-    let off = re!(
+    let off = suite_re!(
         r#"(?i)(?:^|[^a-z0-9])(?:require_auth|auth_required|enable_auth|auth_enabled|authentication_enabled|authorization_enabled|enable_authentication|require_authentication)['"]?\s*[=:]\s*(?:false|0|no|off|"false"|'false'|"0"|'0')(?:[^a-z0-9]|$)"#
     );
-    let disabled = re!(
+    let disabled = suite_re!(
         r#"(?i)(?:^|[^a-z0-9])(?:disable_auth|auth_disabled|disableauth|skip_auth|no_auth|allowanonymousbydefault|permitallbydefault|allow_anonymous)['"]?\s*[=:]\s*(?:true|1|yes|on|"true"|'true')(?:[^a-z0-9]|$)"#
     );
     let mut hits = Vec::new();
@@ -469,7 +470,7 @@ fn d_tls_disabled(ctx: &FileCtx<'_>, suppressed: &mut Suppressed) -> Vec<Hit> {
         );
         return Vec::new();
     }
-    let tls = re!(
+    let tls = suite_re!(
         r"(?i)rejectUnauthorized\s*:\s*false|\bverify\s*=\s*False\b|danger_accept_invalid_certs\s*\(\s*true\s*\)|danger_accept_invalid_hostnames\s*\(\s*true\s*\)|InsecureSkipVerify\s*:\s*true|NODE_TLS_REJECT_UNAUTHORIZED['\x22]?\s*[=:,]\s*['\x22]?0|ServerCertificateCustomValidationCallback\s*=\s*[^;\n]*(?:true|=>\s*true)|CURLOPT_SSL_VERIFYPEER\s*,\s*(?:false|0)\b"
     );
     let mut hits = Vec::new();
@@ -489,13 +490,13 @@ fn d_tls_disabled(ctx: &FileCtx<'_>, suppressed: &mut Suppressed) -> Vec<Hit> {
 // ---------------------------------------------------------------------
 
 fn request_taint() -> &'static Regex {
-    re!(
+    suite_re!(
         r"\breq\.(?:body|query|params|headers|cookies|files?)\b|\brequest\.(?:body|query|params|args|form|GET|POST|json|data|files|headers|cookies)\b|\bctx\.(?:query|params|request)\b|\$_(?:GET|POST|REQUEST|COOKIE|FILES)\b|\bsearchParams\b|\bprocess\.argv\b|\bsys\.argv\b|\bargv\b|\buser(?:Input|_input)\b|\buntrusted\w*"
     )
 }
 
 fn exec_sink() -> &'static Regex {
-    re!(
+    suite_re!(
         r"(?:^|[^.\w$:])(?:execSync|execFileSync|exec|system|popen|shell_exec|passthru|proc_open|eval)\s*\(|\b(?:child_process|cp)\.(?:exec|execSync)\s*\(|\bos\.(?:system|popen)\s*\(|\bsubprocess\.\w+\s*\([^\n]*shell\s*=\s*True|\bRuntime\.getRuntime\(\)\.exec\s*\(|\bProcess\.Start\s*\(|\bCommand::new\s*\(\s*[^\x22\s)]|\bnew\s+Function\s*\("
     )
 }
@@ -504,7 +505,8 @@ fn d_command_injection(ctx: &FileCtx<'_>, suppressed: &mut Suppressed) -> Vec<Hi
     if ctx.doc {
         return Vec::new();
     }
-    let sanitizer = re!(r"(?i)shell-?quote|shellescape|escapeshellarg|shlex\.quote|shellwords");
+    let sanitizer =
+        suite_re!(r"(?i)shell-?quote|shellescape|escapeshellarg|shlex\.quote|shellwords");
     let mut hits = Vec::new();
     for (index, &line) in ctx.lines.iter().enumerate() {
         if is_comment(line) || is_decl(line) {
@@ -529,10 +531,10 @@ fn d_path_traversal(ctx: &FileCtx<'_>, suppressed: &mut Suppressed) -> Vec<Hit> 
     if ctx.doc {
         return Vec::new();
     }
-    let sink = re!(
+    let sink = suite_re!(
         r"(?:^|[^.\w$])(?:open|readFile|readFileSync|writeFile|writeFileSync|createReadStream|createWriteStream|sendFile|send_file|send_from_directory|unlink|readdir|include|include_once|require_once)\s*\(|\bfs\.(?:readFile|readFileSync|writeFile|writeFileSync|createReadStream|createWriteStream|unlink|readdir)\s*\(|\bFile::open\s*\(|\bfs::(?:read|read_to_string|write|remove_file)\s*\(|\bPaths\.get\s*\(|\bPath\.Combine\s*\(|\bres\.(?:sendFile|download)\s*\(|\bStorage::disk\s*\("
     );
-    let sanitizer = re!(
+    let sanitizer = suite_re!(
         r"(?i)basename|normalize|realpath|secure_filename|safe_join|sanitize|startsWith|starts_with|is_relative_to|canonicalize"
     );
     let mut hits = Vec::new();
@@ -559,10 +561,10 @@ fn d_unsafe_deserialization(ctx: &FileCtx<'_>, suppressed: &mut Suppressed) -> V
     if ctx.doc {
         return Vec::new();
     }
-    let sink = re!(
+    let sink = suite_re!(
         r"\bc?[pP]ickle\.loads?\s*\(|\bmarshal\.loads?\s*\(|\bjsonpickle\.decode\s*\(|\bBinaryFormatter\b|\bNetDataContractSerializer\b|\bObjectInputStream\s*\(|\bMarshal\.load\s*\(|(?:^|[^.\w$])unserialize\s*\(|\byaml\.(?:load|load_all)\s*\("
     );
-    let safe_yaml = re!(r"SafeLoader|safe_load|CSafeLoader|BaseLoader");
+    let safe_yaml = suite_re!(r"SafeLoader|safe_load|CSafeLoader|BaseLoader");
     let mut hits = Vec::new();
     for (index, &line) in ctx.lines.iter().enumerate() {
         if is_comment(line) || is_decl(line) {
@@ -588,7 +590,7 @@ fn d_unsafe_deserialization(ctx: &FileCtx<'_>, suppressed: &mut Suppressed) -> V
 // ---------------------------------------------------------------------
 
 fn agent_marker() -> &'static Regex {
-    re!(
+    suite_re!(
         r"(?i)claude-code-action|anthropics/|\bopenai\b|\bcodex\b|\bgemini\b|\bcopilot\b|\bllm\b|ai-inference|\blangchain\b|chat\.completions|messages\.create|generateText|\bgpt-?\d"
     )
 }
@@ -597,10 +599,10 @@ fn d_prompt_injection(ctx: &FileCtx<'_>, _suppressed: &mut Suppressed) -> Vec<Hi
     if ctx.doc || !agent_marker().is_match(ctx.text) {
         return Vec::new();
     }
-    let untrusted = re!(
+    let untrusted = suite_re!(
         r"(?i)\$\{\{\s*github\.event\.(?:issue|pull_request|comment|review|discussion|head_commit)[\w.\[\]*-]*\.(?:body|title|message)|\$\{\{\s*github\.head_ref|\b(?:issue|pull_request|comment|review)\.(?:body|title)\b"
     );
-    let prompt_key = re!(
+    let prompt_key = suite_re!(
         r"(?i)\b(?:prompt|direct_prompt|custom_instructions|instructions?|system_message|system_prompt|messages)\b"
     );
     let mut hits = Vec::new();
@@ -626,10 +628,10 @@ fn d_unsafe_execution(ctx: &FileCtx<'_>, _suppressed: &mut Suppressed) -> Vec<Hi
     if ctx.doc || !agent_marker().is_match(ctx.text) {
         return Vec::new();
     }
-    let model_output = re!(
+    let model_output = suite_re!(
         r"(?i)\b(?:completions?|llm|assistant|openai|anthropic|claude|gpt\w*|agent|model)\w*(?:\.choices\[\d+\]\.message\.content|\.content(?:\[\d+\])?(?:\.text)?|\.text|\.output_text|\.output|\.message)\b|\bchoices\[\d+\]\.message\.content\b"
     );
-    let step_output = re!(
+    let step_output = suite_re!(
         r"(?i)\$\{\{\s*steps\.[\w-]*(?:claude|agent|gpt|llm|codex|gemini|copilot|openai|anthropic)[\w-]*\.outputs\.[\w.-]+"
     );
     let mut hits = Vec::new();
@@ -696,13 +698,13 @@ fn d_tool_boundary_taint(ctx: &FileCtx<'_>, suppressed: &mut Suppressed) -> Vec<
     {
         return Vec::new();
     }
-    let source_re = re!(
+    let source_re = suite_re!(
         r"(?i)github\.event\.(?:issue|pull_request|comment)|\b(?:issue|pull_request|comment)\.body\b|\brequest\.(?:body|query|params)\b|\breq\.(?:body|query|params)\b|\buserContent\b|\buntrusted(?:Input|Text)\b|\bpromptInput\b"
     );
-    let sink_re = re!(
+    let sink_re = suite_re!(
         r"(?i)@tool\b|\b(?:callTool|invokeTool|executeTool|runTool)\s*\(|\bmcp\.(?:callTool|invoke)\s*\(|\btool_calls?\b|\btools\s*\[[^\]]+\]\s*\("
     );
-    let validation = re!(
+    let validation = suite_re!(
         r"(?i)schema\.(?:parse|safeParse)|validate|sanitize|allowlist|whitelist|authorization|permission|policyCheck|approvedTool"
     );
     const WINDOW: usize = 40;
@@ -768,10 +770,10 @@ fn d_skill_exfiltration(ctx: &FileCtx<'_>, _suppressed: &mut Suppressed) -> Vec<
     ) {
         return Vec::new();
     }
-    let secret_read = re!(
+    let secret_read = suite_re!(
         r"(?i)process\.env\.\w*(?:TOKEN|SECRET|KEY|PASSWORD|CREDENTIAL)\w*|os\.environ(?:\.get\s*\(|\s*\[)\s*['\x22]\w*(?:TOKEN|SECRET|KEY|PASSWORD|CREDENTIAL)\w*|\$\{?\w*(?:TOKEN|SECRET|API_KEY|PASSWORD)\w*\}?|\.ssh/|\.aws/|\.npmrc|\.netrc|\.git-credentials|find-generic-password|keychain"
     );
-    let network = re!(
+    let network = suite_re!(
         r"(?i)\bfetch\s*\(|\baxios\b|\brequests\.(?:get|post|put|patch)\b|\bhttpx\.|\burllib\.request|\bcurl\b|\bwget\b|Invoke-WebRequest|Invoke-RestMethod|\bhttps?\.request\b|\bnc\s+-"
     );
     const WINDOW: usize = 30;
@@ -984,18 +986,18 @@ fn redacted_excerpt(line: &str, redact_literals: bool) -> String {
     if s.contains("-----BEGIN") {
         return "[REDACTED: key material]".to_owned();
     }
-    s = re!(
+    s = suite_re!(
         r"\b(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]{10,})\b|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"
     )
     .replace_all(&s, "[REDACTED]")
     .into_owned();
-    s = re!(
+    s = suite_re!(
         r#"(?i)((?:api[_-]?key|secret|token|passw(?:or)?d|private[_-]?key|client[_-]?secret|credentials?)['"]?\s*[=:]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)"#
     )
     .replace_all(&s, "${1}[REDACTED]")
     .into_owned();
     if redact_literals {
-        s = re!(r#""[^"\r\n]{6,}"|'[^'\r\n]{6,}'"#)
+        s = suite_re!(r#""[^"\r\n]{6,}"|'[^'\r\n]{6,}'"#)
             .replace_all(&s, "[REDACTED]")
             .into_owned();
     }

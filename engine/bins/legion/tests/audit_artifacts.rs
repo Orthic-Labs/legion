@@ -42,7 +42,7 @@ fn fixture_git(root: &std::path::Path, args: &[&str]) {
             }
             panic!("fixture Git deadline: {args:?}");
         }
-        std::thread::sleep(std::time::Duration::from_millis(2));
+        legion_wait::named("fixture git to exit").settle(std::time::Duration::from_millis(2));
     }
 }
 fn init_fixture_git(root: &std::path::Path) {

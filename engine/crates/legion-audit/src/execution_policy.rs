@@ -24,24 +24,18 @@ pub fn resolved_policy() -> Value {
     })
 }
 
-/// A policy that cannot be digested is bound with an `{"unavailable": ..}`
-/// digest object instead of a digest string. It equals no real digest, so every
-/// comparison against a recorded binding fails closed.
-fn digest_binding(policy: &Value) -> Value {
-    match crate::digest(policy) {
-        Ok(digest) => Value::String(digest),
-        Err(error) => json!({ "unavailable": error.to_string() }),
-    }
-}
+/// Digest of `resolved_policy()`. The policy is a fixed value, so its digest is
+/// fixed; `resolved_policy_digest_matches_constant` recomputes it.
+pub const POLICY_DIGEST: &str =
+    "sha256:e24e47a3757b26a14c512083a15a31f89500112c79b81c904d084d1faf153ac8";
 
 pub fn binding() -> Value {
-    let policy = resolved_policy();
     json!({
-        "executionPolicy": policy,
+        "executionPolicy": resolved_policy(),
         "executionPolicyIdentity": {
             "id": POLICY_ID,
             "version": 1,
-            "digest": digest_binding(&policy),
+            "digest": POLICY_DIGEST,
         },
     })
 }
@@ -55,11 +49,7 @@ impl PolicyAuthorizer for OwnerAdmissionRequired {
             allowed: false,
             policy_id: POLICY_ID.into(),
             policy_version: 1,
-            // An undigestable policy yields an empty digest, which receipt
-            // validation rejects; the decision is a denial either way.
-            policy_digest: binding()["executionPolicyIdentity"]["digest"]
-                .as_str()
-                .map_or_else(String::new, str::to_owned),
+            policy_digest: POLICY_DIGEST.into(),
             reason: Some(ADMISSION_UNAVAILABLE.into()),
         }
     }
@@ -68,21 +58,21 @@ impl PolicyAuthorizer for OwnerAdmissionRequired {
 /// Frozen policy meaning for an owner-backed run. `descriptor` is the
 /// authorizer's own description (owner identity, policy revision, roots,
 /// limits); its digest is what receipts carry as the policy digest.
-pub fn owner_binding(descriptor: &Value) -> Value {
+pub fn owner_binding(descriptor: &Value) -> Result<Value, crate::error::AuditError> {
     let policy = json!({
         "externalProcesses": "owner-admitted",
         "admissionStatus": "available",
         "effectiveMode": "owner-contained",
         "owner": descriptor,
     });
-    json!({
+    Ok(json!({
         "executionPolicy": policy,
         "executionPolicyIdentity": {
             "id": OWNER_POLICY_ID,
             "version": OWNER_POLICY_VERSION,
-            "digest": digest_binding(descriptor),
+            "digest": crate::digest(descriptor)?,
         },
-    })
+    }))
 }
 
 /// Receipt projections retain both decision evidence & frozen policy meaning.
@@ -308,4 +298,15 @@ pub fn admission_runtime_violations(
     args: &[String],
 ) -> Vec<RuntimeViolation> {
     validate_runtime_closure(constraint, &launch_closure(executable, args))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolved_policy_digest_matches_constant() {
+        let digest = crate::digest(&resolved_policy()).expect("digest the resolved policy");
+        assert_eq!(digest, POLICY_DIGEST);
+    }
 }

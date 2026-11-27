@@ -210,12 +210,21 @@ pub fn qualify_installed_windows(
         development_install,
     );
     let workspace_cleanup = fs::remove_dir_all(&workspace);
-    if let (Err(cleanup), Err(_)) = (&workspace_cleanup, &result) {
-        eprintln!("cannot remove {}: {cleanup}", workspace.display());
+    match (result, workspace_cleanup) {
+        (Ok(value), Ok(())) => Ok(value),
+        (Ok(value), Err(cleanup)) => {
+            eprintln!(
+                "warning: qualification passed; cannot remove {}: {cleanup}",
+                workspace.display()
+            );
+            Ok(value)
+        }
+        (Err(error), Ok(())) => Err(error),
+        (Err(error), Err(cleanup)) => {
+            eprintln!("cannot remove {}: {cleanup}", workspace.display());
+            Err(error)
+        }
     }
-    let value = result?;
-    workspace_cleanup.map_err(|e| fail(format!("cannot remove {}: {e}", workspace.display())))?;
-    Ok(value)
 }
 
 fn canonical_qualification_workspace(path: &Path) -> ReleaseResult<PathBuf> {

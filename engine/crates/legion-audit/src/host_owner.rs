@@ -460,8 +460,10 @@ impl TrustedOwner for HostPolicyOwner {
         if binding.owner_id != OWNER_ID || binding.policy_revision != self.revision {
             return deny("owner-or-revision-mismatch");
         }
-        if query.binding_digest != binding.digest() {
-            return deny("binding-digest-mismatch");
+        match binding.try_digest() {
+            Ok(digest) if query.binding_digest == digest => {}
+            Ok(_) => return deny("binding-digest-mismatch"),
+            Err(_) => return deny("binding-digest-unavailable"),
         }
         let Some(tool) = self
             .tools

@@ -191,7 +191,15 @@ fn claim(root: &Path, _a: &[String], file: &str, b: &Value, s: &str, k: KeyRing)
     let proof = issuer
         .issue(event, b, "completion-claim", authority)
         .map_err(CommandError::incomplete)?;
-    let claim = json!({"schemaVersion":1,"kind":"arcane-terminal-operation-claim","claimId":format!("claim_{}",hash(&format!("{}:{}",b["runId"],canonical_digest(&outcome).unwrap_or_default()))),"invocationProofDigest":canonical_digest(&proof).unwrap_or_default(),"producerAuthority":event["observedAuthority"],"runId":b["runId"],"taskId":b["taskId"],"contractId":b["contractId"],"contractVersion":b["contractVersion"],"contractDigest":b["contractDigest"],"sourceRevision":seal(root,b)?["sourceRevision"],"outcomeSummaryDigest":canonical_digest(outcome_summary).unwrap_or_default(),"artifactStateDigest":canonical_digest(artifact_state).unwrap_or_default(),"turnCorrelationDigest":event["turnCorrelationDigest"],"expectedStopOrdinal":event["stopOrdinal"].as_u64().unwrap_or_default()+1});
+    let outcome_digest =
+        canonical_digest(&outcome).map_err(|e| CommandError::integrity(e.to_string()))?;
+    let invocation_proof_digest =
+        canonical_digest(&proof).map_err(|e| CommandError::integrity(e.to_string()))?;
+    let outcome_summary_digest =
+        canonical_digest(outcome_summary).map_err(|e| CommandError::integrity(e.to_string()))?;
+    let artifact_state_digest =
+        canonical_digest(artifact_state).map_err(|e| CommandError::integrity(e.to_string()))?;
+    let claim = json!({"schemaVersion":1,"kind":"arcane-terminal-operation-claim","claimId":format!("claim_{}",hash(&format!("{}:{}",b["runId"],outcome_digest))),"invocationProofDigest":invocation_proof_digest,"producerAuthority":event["observedAuthority"],"runId":b["runId"],"taskId":b["taskId"],"contractId":b["contractId"],"contractVersion":b["contractVersion"],"contractDigest":b["contractDigest"],"sourceRevision":seal(root,b)?["sourceRevision"],"outcomeSummaryDigest":outcome_summary_digest,"artifactStateDigest":artifact_state_digest,"turnCorrelationDigest":event["turnCorrelationDigest"],"expectedStopOrdinal":event["stopOrdinal"].as_u64().unwrap_or_default()+1});
     let dir = root.join(".audit/arcane/terminal-operations");
     fs::create_dir_all(&dir).map_err(super::io_error)?;
     let path = dir.join(format!(
@@ -201,8 +209,10 @@ fn claim(root: &Path, _a: &[String], file: &str, b: &Value, s: &str, k: KeyRing)
     if path.exists() {
         return Err(CommandError::incomplete("ARC_REPLAY_NONCE_SEEN"));
     }
+    let claim_digest =
+        canonical_digest(&claim).map_err(|e| CommandError::integrity(e.to_string()))?;
     issuer
-        .consume(&proof, Some(&canonical_digest(&claim).unwrap_or_default()))
+        .consume(&proof, Some(&claim_digest))
         .map_err(CommandError::incomplete)?;
     fs::write(path, serde_json::to_vec(&claim).map_err(super::io_error)?)
         .map_err(super::io_error)?;
@@ -264,7 +274,9 @@ fn evidence(
     let proof = issuer
         .issue(event, b, "completion-claim", "oracle")
         .map_err(CommandError::incomplete)?;
-    let obs = json!({"acceptanceId":aid,"requirementId":item["requirementId"],"productionSymbol":item["productionSymbol"],"liveConsumer":item["liveConsumer"],"acceptanceSurface":item["acceptanceSurface"],"contractVersion":b["contractVersion"],"contractDigest":b["contractDigest"],"sourceRevision":se["sourceRevision"],"authorityProofDigest":canonical_digest(&proof).unwrap_or_default(),"validUntil":item["validUntil"]});
+    let authority_proof_digest =
+        canonical_digest(&proof).map_err(|e| CommandError::integrity(e.to_string()))?;
+    let obs = json!({"acceptanceId":aid,"requirementId":item["requirementId"],"productionSymbol":item["productionSymbol"],"liveConsumer":item["liveConsumer"],"acceptanceSurface":item["acceptanceSurface"],"contractVersion":b["contractVersion"],"contractDigest":b["contractDigest"],"sourceRevision":se["sourceRevision"],"authorityProofDigest":authority_proof_digest,"validUntil":item["validUntil"]});
     let deps = json!([]);
     let mut rec = json!({"schemaVersion":1,"kind":"legion-evidence-capability-receipt","evidenceId":format!("evidence_{}",hash(&format!("{}:{}",b["runId"],aid))),"runId":b["runId"],"taskId":b["taskId"],"contractId":b["contractId"],"producerAuthority":"oracle","capability":"oracle-acceptance-observation","observation":obs,"evidenceClass":"deterministic","sourceRevision":se["sourceRevision"],"dependsOn":deps,"observedAt":now()});
     rec["authentication"] = sign_record(
@@ -278,7 +290,7 @@ fn evidence(
     .map_err(|e| CommandError::incomplete(e.to_string()))?;
     let rs =
         ReceiptStore::new(root.join(".audit/arcane/receipts")).map_err(CommandError::incomplete)?;
-    let digest = canonical_digest(&rec).unwrap_or_default();
+    let digest = canonical_digest(&rec).map_err(|e| CommandError::integrity(e.to_string()))?;
     issuer
         .consume(&proof, Some(&digest))
         .map_err(CommandError::incomplete)?;

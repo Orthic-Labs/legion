@@ -298,11 +298,18 @@ pub fn prepare_macos_candidate_finalization_with(
         Ok(())
     })();
     let staging_cleanup = fs::remove_dir_all(&staging);
-    if let (Err(cleanup), Err(_)) = (&staging_cleanup, &result) {
-        eprintln!("cannot remove {}: {cleanup}", staging.display());
+    if let Err(cleanup) = staging_cleanup {
+        let outcome = if result.is_ok() {
+            "candidate extracted; "
+        } else {
+            ""
+        };
+        eprintln!(
+            "warning: {outcome}cannot remove {}: {cleanup}",
+            staging.display()
+        );
     }
     result?;
-    staging_cleanup.map_err(|error| format!("cannot remove {}: {error}", staging.display()))?;
 
     let files = executable_records(&output)?;
     let mut receipt = json!({

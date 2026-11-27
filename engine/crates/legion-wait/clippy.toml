@@ -1,0 +1,2 @@
+# The owner of timer waits: the workspace ban on `std::thread::sleep` does not apply here.
+msrv = "1.89"
