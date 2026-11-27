@@ -390,7 +390,7 @@ fn broker_config_candidates() -> Vec<PathBuf> {
         legion_env::value_os("LOCALAPPDATA")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
-            .or_else(|| legion_env::home().map(|base| base.join(r"AppData\Local")))
+            .or_else(|| legion_env::existing_in_home(Path::new(r"AppData\Local")))
     } else {
         legion_env::home()
     };

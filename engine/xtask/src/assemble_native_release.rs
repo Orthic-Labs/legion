@@ -12,7 +12,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use regex::Regex;
-use rightkit_fs::{copy_tree, remove_tree, CopyOptions, RemoveOptions};
+use rightkit_fs::{copy_tree, CopyOptions};
+
+use crate::clear_tree::clear_tree;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -303,17 +305,6 @@ fn excluded_skill_artifact(path: &str) -> bool {
     let lower = path.to_lowercase();
     let excluded_segments = ["__pycache__", ".audit", ".cache", ".workbuddy-ai"];
     lower.split('/').any(|seg| excluded_segments.contains(&seg)) || lower.ends_with(".pyc")
-}
-
-/// Removes `path` and everything below it; a path that is already gone is success.
-/// A child the owner could not remove is an error, never a silent leftover.
-fn clear_tree(path: &Path) -> Result<(), String> {
-    let report = remove_tree(path, &RemoveOptions::new()).map_err(|e| e.to_string())?;
-    if report.retained == 0 {
-        Ok(())
-    } else {
-        Err(format!("{} entries could not be removed", report.retained))
-    }
 }
 
 fn copy_skill_tree(source: &Path, destination: &Path) -> Result<(), String> {

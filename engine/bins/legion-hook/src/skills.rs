@@ -36,7 +36,9 @@ fn catalog() -> Vec<String> {
     }
     let config = legion_env::claude_config_dir()
         .filter(|dir| !dir.as_os_str().is_empty())
-        .unwrap_or_else(|| legion_env::home().unwrap_or_default().join(".claude"));
+        .unwrap_or_else(|| {
+            legion_env::existing_in_home(std::path::Path::new(".claude")).unwrap_or_default()
+        });
     let cache = config.join("plugins/cache");
     for market in fs::read_dir(cache).into_iter().flatten().flatten() {
         for plugin in fs::read_dir(market.path()).into_iter().flatten().flatten() {

@@ -5149,7 +5149,8 @@ fn prepare_resume(args: &mut AuditArgs) -> Result<Option<ResumeContext>, Command
         .ok_or_else(|| refuse(format!("{JOURNAL_BINDING_FILE} names no plan digest")))?
         .to_owned();
     let plan_key = binding.get("planKey").cloned().unwrap_or(Value::Null);
-    let env_key = legion_env::value_os("AUDIT_PLAN_SIGNING_KEY").filter(|v| !v.is_empty());
+    let env_key = legion_env::plan_signing_key_checked()
+        .map_err(|error| CommandError::incomplete(error.to_string()))?;
     if plan_key.is_null() && env_key.is_none() {
         return Err(refuse(
             "the run was signed with a host-injected key; set AUDIT_PLAN_SIGNING_KEY".into(),

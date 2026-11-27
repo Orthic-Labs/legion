@@ -1,3 +1,4 @@
+use super::hooks::home_dir;
 use super::{CommandError, CommandResult};
 use clap::Args;
 use serde_json::{json, Value};
@@ -1420,9 +1421,6 @@ fn registrations_report(root: &Path) -> CommandResult {
         o["status"] = json!("policy-fail");
     }
     Ok(o)
-}
-fn home_dir() -> PathBuf {
-    legion_env::home().unwrap_or_else(|| PathBuf::from("."))
 }
 fn enumerate_registrations(home: &Path, root: Option<&Path>) -> Value {
     let mut r = Vec::new();

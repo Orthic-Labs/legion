@@ -1981,6 +1981,14 @@ pub(super) async fn execute(
 }
 
 fn remove_copy_dir(path: &Path) -> Option<String> {
+    // The copy holds cloned git objects, which are read-only on Windows and which the
+    // owner's delete would retain.
+    if let Err(error) = legion_host::read_only::clear_read_only(path) {
+        return Some(format!(
+            "{}: cannot clear read-only attributes: {error}",
+            path.display()
+        ));
+    }
     match rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new()) {
         Ok(report) if report.retained == 0 => None,
         Ok(report) => Some(format!(

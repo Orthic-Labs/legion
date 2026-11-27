@@ -19,7 +19,12 @@
 //! Resolution orders, each fixed in one place:
 //!
 //! - Home: on Windows `USERPROFILE` then `HOME`, elsewhere `HOME` then
-//!   `USERPROFILE`. An empty value counts as unset.
+//!   `USERPROFILE`. An empty value counts as unset. [`Env::home`] is the first
+//!   candidate, for something Legion creates. [`Env::home_dirs`] is every
+//!   distinct candidate and [`Env::existing_in_home`] finds a path a user may
+//!   already have under any of them, so a state file is found wherever it
+//!   already is when the two variables differ.
+//! - `Env` never prints its variables: its `Debug` shows only their count.
 //! - State root: [`Env::state_root`] is `LEGION_STATE_ROOT` as given;
 //!   [`Env::legacy_state_dir`] is `LEGION_STATE_DIR` as given;
 //!   [`Env::hook_state_root`] is `LEGION_STATE_DIR`, else
@@ -31,7 +36,7 @@
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// Session id variables, in the order they are tried.
@@ -80,6 +85,19 @@ impl fmt::Display for Secret {
     }
 }
 
+/// `AUDIT_PLAN_SIGNING_KEY` is set to a value that is not valid UTF-8. Every
+/// reader of the key refuses with this one error, never reading it as absent.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PlanKeyNotUtf8;
+
+impl fmt::Display for PlanKeyNotUtf8 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("AUDIT_PLAN_SIGNING_KEY is set but is not valid UTF-8")
+    }
+}
+
+impl std::error::Error for PlanKeyNotUtf8 {}
+
 /// The CI signals Legion reads. Each field is the variable's value when it is
 /// set and valid UTF-8.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -103,13 +121,23 @@ impl CiSignals {
 }
 
 /// A snapshot of an environment: the process's, or one a test supplies.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Env {
     windows: bool,
     // Normalized name -> (original name, value). Normalization is ASCII
     // upper-casing on Windows, where names are case-insensitive, and identity
     // elsewhere.
     vars: BTreeMap<OsString, (OsString, OsString)>,
+}
+
+impl fmt::Debug for Env {
+    /// Prints the number of variables and nothing else: the values can be
+    /// credentials.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Env")
+            .field("variables", &self.vars.len())
+            .finish()
+    }
 }
 
 impl Env {
@@ -200,12 +228,39 @@ impl Env {
     /// platforms try `HOME` then `USERPROFILE`. Empty values are skipped.
     #[must_use]
     pub fn home(&self) -> Option<PathBuf> {
+        self.home_dirs().into_iter().next()
+    }
+
+    /// Every distinct non-empty home candidate, in the platform order (Windows
+    /// `USERPROFILE` then `HOME`; elsewhere `HOME` then `USERPROFILE`).
+    #[must_use]
+    pub fn home_dirs(&self) -> Vec<PathBuf> {
         let order = if self.windows {
             ["USERPROFILE", "HOME"]
         } else {
             ["HOME", "USERPROFILE"]
         };
-        order.into_iter().find_map(|name| self.path(name))
+        let mut dirs: Vec<PathBuf> = Vec::new();
+        for candidate in order.into_iter().filter_map(|name| self.path(name)) {
+            if !dirs.contains(&candidate) {
+                dirs.push(candidate);
+            }
+        }
+        dirs
+    }
+
+    /// `relative` under the first home candidate that already holds it. When no
+    /// candidate holds it, `relative` under the first candidate, which is where
+    /// something new belongs. `None` when there is no home. Use it wherever the
+    /// path holds state a user may already have; use [`Env::home`] where Legion
+    /// only creates something.
+    #[must_use]
+    pub fn existing_in_home(&self, relative: &Path) -> Option<PathBuf> {
+        let dirs = self.home_dirs();
+        dirs.iter()
+            .map(|dir| dir.join(relative))
+            .find(|candidate| candidate.exists())
+            .or_else(|| dirs.first().map(|dir| dir.join(relative)))
     }
 
     /// `PATH`, as given.
@@ -236,7 +291,7 @@ impl Env {
                 self.path("LEGION_STATE_ROOT")
                     .map(|root| root.join("hook-state"))
             })
-            .or_else(|| self.home().map(|home| home.join(".legion")))
+            .or_else(|| self.existing_in_home(Path::new(".legion")))
     }
 
     /// `CODEX_HOME`, as given.
@@ -261,6 +316,23 @@ impl Env {
     #[must_use]
     pub fn plan_signing_key(&self) -> Option<Secret> {
         self.secret("AUDIT_PLAN_SIGNING_KEY")
+    }
+
+    /// `AUDIT_PLAN_SIGNING_KEY` for a caller that must fail closed: `Ok(None)`
+    /// when unset or empty, `Ok(Some(..))` when valid UTF-8, and
+    /// `Err(PlanKeyNotUtf8)` when it is set to a value that is not UTF-8.
+    ///
+    /// # Errors
+    /// [`PlanKeyNotUtf8`] when the variable is set, non-empty and not UTF-8.
+    pub fn plan_signing_key_checked(&self) -> Result<Option<Secret>, PlanKeyNotUtf8> {
+        match self.value_os("AUDIT_PLAN_SIGNING_KEY") {
+            None => Ok(None),
+            Some(value) if value.is_empty() => Ok(None),
+            Some(value) => value
+                .to_str()
+                .map(|text| Some(Secret::new(text.to_owned())))
+                .ok_or(PlanKeyNotUtf8),
+        }
     }
 
     /// The host session id: the first of `CODEX_THREAD_ID`,
@@ -350,6 +422,18 @@ pub fn home() -> Option<PathBuf> {
     global().home()
 }
 
+/// Every distinct home candidate; see [`Env::home_dirs`].
+#[must_use]
+pub fn home_dirs() -> Vec<PathBuf> {
+    global().home_dirs()
+}
+
+/// `relative` under the home that already holds it; see [`Env::existing_in_home`].
+#[must_use]
+pub fn existing_in_home(relative: &Path) -> Option<PathBuf> {
+    global().existing_in_home(relative)
+}
+
 /// `PATH`; see [`Env::path_os`].
 #[must_use]
 pub fn path_os() -> Option<&'static OsStr> {
@@ -396,6 +480,15 @@ pub fn arcane_key_dir() -> Option<PathBuf> {
 #[must_use]
 pub fn plan_signing_key() -> Option<Secret> {
     global().plan_signing_key()
+}
+
+/// `AUDIT_PLAN_SIGNING_KEY`, refusing a non-UTF-8 value; see
+/// [`Env::plan_signing_key_checked`].
+///
+/// # Errors
+/// [`PlanKeyNotUtf8`] when the variable is set, non-empty and not UTF-8.
+pub fn plan_signing_key_checked() -> Result<Option<Secret>, PlanKeyNotUtf8> {
+    global().plan_signing_key_checked()
 }
 
 /// The host session id; see [`Env::session_id`].
@@ -450,6 +543,72 @@ mod tests {
         assert_eq!(empty_first.home(), Some(PathBuf::from("/u")));
         assert_eq!(env(false, &[("HOME", "")]).home(), None);
         assert_eq!(env(false, &[]).home(), None);
+    }
+
+    #[test]
+    fn home_dirs_lists_distinct_candidates_in_platform_order() {
+        let both = env(false, &[("HOME", "/h"), ("USERPROFILE", "/u")]);
+        assert_eq!(
+            both.home_dirs(),
+            vec![PathBuf::from("/h"), PathBuf::from("/u")]
+        );
+        let windows = env(true, &[("HOME", "/h"), ("USERPROFILE", "C:\\u")]);
+        assert_eq!(
+            windows.home_dirs(),
+            vec![PathBuf::from("C:\\u"), PathBuf::from("/h")]
+        );
+        let same = env(false, &[("HOME", "/h"), ("USERPROFILE", "/h")]);
+        assert_eq!(same.home_dirs(), vec![PathBuf::from("/h")]);
+        let empty = env(false, &[("HOME", ""), ("USERPROFILE", "/u")]);
+        assert_eq!(empty.home_dirs(), vec![PathBuf::from("/u")]);
+        assert!(env(false, &[]).home_dirs().is_empty());
+    }
+
+    fn scratch_dir(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("legion-env-test-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("scratch directory is created");
+        dir
+    }
+
+    #[test]
+    fn existing_in_home_finds_the_candidate_that_holds_the_path() {
+        let first = scratch_dir("first");
+        let second = scratch_dir("second");
+        let relative = Path::new(".legion-state-test");
+        std::fs::write(second.join(relative), b"x").expect("fixture is written");
+        let e = Env::from_pairs_for(
+            false,
+            [
+                ("HOME", first.as_os_str().to_owned()),
+                ("USERPROFILE", second.as_os_str().to_owned()),
+            ],
+        );
+        assert_eq!(e.existing_in_home(relative), Some(second.join(relative)));
+        // Present under both: the platform order wins.
+        std::fs::write(first.join(relative), b"y").expect("fixture is written");
+        assert_eq!(e.existing_in_home(relative), Some(first.join(relative)));
+        // Present under neither: the first candidate, where it would be created.
+        let missing = Path::new("absent-entry");
+        assert_eq!(e.existing_in_home(missing), Some(first.join(missing)));
+        assert_eq!(env(false, &[]).existing_in_home(missing), None);
+        for dir in [first, second] {
+            std::fs::remove_file(dir.join(relative)).expect("fixture is removed");
+            std::fs::remove_dir(&dir).expect("scratch directory is removed");
+        }
+    }
+
+    #[test]
+    fn debug_prints_the_count_and_never_a_value() {
+        let e = env(
+            false,
+            &[("AUDIT_PLAN_SIGNING_KEY", "hunter2"), ("HOME", "/h")],
+        );
+        let printed = format!("{e:?}");
+        assert!(!printed.contains("hunter2"));
+        assert!(!printed.contains("AUDIT_PLAN_SIGNING_KEY"));
+        assert!(!printed.contains("/h"));
+        assert!(printed.contains('2'));
     }
 
     #[test]
@@ -524,6 +683,50 @@ mod tests {
         assert!(!format!("{:?}", e.secret("AUDIT_PLAN_SIGNING_KEY")).contains("hunter2"));
         let empty = env(false, &[("AUDIT_PLAN_SIGNING_KEY", "")]);
         assert!(empty.plan_signing_key().is_none());
+    }
+
+    #[test]
+    fn checked_plan_key_refuses_a_value_that_is_not_utf8() {
+        assert_eq!(
+            env(false, &[])
+                .plan_signing_key_checked()
+                .map(|k| k.is_some()),
+            Ok(false)
+        );
+        let empty = env(false, &[("AUDIT_PLAN_SIGNING_KEY", "")]);
+        assert!(matches!(empty.plan_signing_key_checked(), Ok(None)));
+        let set = env(false, &[("AUDIT_PLAN_SIGNING_KEY", "hunter2")]);
+        let key = set.plan_signing_key_checked().expect("valid key");
+        assert_eq!(key.expect("key present").expose(), "hunter2");
+        let mut bytes = b"k".to_vec();
+        bytes.push(0xff);
+        let invalid = Env::from_pairs_for(
+            false,
+            [(
+                OsString::from("AUDIT_PLAN_SIGNING_KEY"),
+                bytes_to_os(&bytes),
+            )],
+        );
+        assert!(invalid.plan_signing_key().is_none());
+        assert_eq!(
+            invalid.plan_signing_key_checked().err(),
+            Some(PlanKeyNotUtf8)
+        );
+    }
+
+    #[cfg(unix)]
+    fn bytes_to_os(bytes: &[u8]) -> OsString {
+        use std::os::unix::ffi::OsStringExt;
+        OsString::from_vec(bytes.to_vec())
+    }
+
+    #[cfg(windows)]
+    fn bytes_to_os(bytes: &[u8]) -> OsString {
+        use std::os::windows::ffi::OsStringExt;
+        // 0xD800 is an unpaired surrogate: valid WTF-8 for Windows, not UTF-8.
+        let mut units: Vec<u16> = bytes.iter().map(|byte| u16::from(*byte)).collect();
+        units.push(0xD800);
+        OsString::from_wide(&units)
     }
 
     #[test]

@@ -9,6 +9,7 @@
 //! each module for exact porting status.
 
 mod assemble_native_release;
+mod clear_tree;
 mod finalize_macos_candidate;
 mod native_installed_smoke;
 mod package_windows_release;

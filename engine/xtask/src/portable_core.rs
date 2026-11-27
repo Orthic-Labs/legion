@@ -6,7 +6,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use regex::Regex;
-use rightkit_fs::{copy_tree, remove_tree, CopyOptions, RemoveOptions};
+use rightkit_fs::{copy_tree, CopyOptions};
+
+use crate::clear_tree::clear_tree;
 use serde_json::{json, Value};
 use std::sync::LazyLock;
 
@@ -630,22 +632,8 @@ pub fn assemble_portable_core(params: AssembleParams) -> Result<Value, String> {
 
     let projections = normalize_client_projections(&params.client_projections)?;
 
-    match remove_tree(params.output_dir, &RemoveOptions::new()) {
-        Ok(report) if report.retained == 0 => {}
-        Ok(report) => {
-            return Err(format!(
-                "cannot clear {}: {} entries could not be removed",
-                params.output_dir.display(),
-                report.retained
-            ))
-        }
-        Err(error) => {
-            return Err(format!(
-                "cannot clear {}: {error}",
-                params.output_dir.display()
-            ))
-        }
-    }
+    clear_tree(params.output_dir)
+        .map_err(|error| format!("cannot clear {}: {error}", params.output_dir.display()))?;
     fs::create_dir_all(params.output_dir.join("skills")).map_err(|e| e.to_string())?;
     copy_tree(
         params.plugin_manifest_path,

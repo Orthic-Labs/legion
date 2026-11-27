@@ -1,3 +1,4 @@
+use super::hooks::home_dir;
 use super::{CommandError, CommandResult};
 use crate::cli::{installed_m1_composition, RootArgs};
 use rightkit_child_process::command_std;
@@ -82,10 +83,6 @@ fn absolute_root(path: &Path) -> PathBuf {
     // Node's resolve() performs lexical cleanup, including removing a trailing
     // `.`. Keep the caller's path semantics without requiring it to exist.
     joined.components().collect()
-}
-
-fn home_dir() -> PathBuf {
-    legion_env::home().unwrap_or_else(|| PathBuf::from("."))
 }
 
 pub(super) fn command_path(command: &str) -> Option<PathBuf> {

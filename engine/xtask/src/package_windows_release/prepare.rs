@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rightkit_fs::{remove_tree, RemoveOptions};
+use crate::clear_tree::clear_tree;
 use serde_json::{json, Value};
 
 use crate::windows_release_config::windows_architecture;
@@ -271,14 +271,8 @@ pub fn prepare_windows_archive(options: PrepareOptions) -> Result<Value, String>
     });
     assert_release_output_path(&output_dir, options.repository_root, &input_root)?;
     if output_dir.exists() && options.force {
-        let report = remove_tree(&output_dir, &RemoveOptions::new()).map_err(|e| e.to_string())?;
-        if report.retained > 0 {
-            return Err(format!(
-                "cannot clear {}: {} entries could not be removed",
-                output_dir.display(),
-                report.retained
-            ));
-        }
+        clear_tree(&output_dir)
+            .map_err(|error| format!("cannot clear {}: {error}", output_dir.display()))?;
     }
     fs::create_dir_all(&output_dir).map_err(|e| e.to_string())?;
     let archive_path = output_dir.join(format!("legion-{version}-windows-{architecture}.zip"));

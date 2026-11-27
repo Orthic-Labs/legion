@@ -324,6 +324,52 @@ pub struct PrepareArgs {
     pub created_at: Option<String>,
 }
 
+/// Lets the child inherit the jobserver pipe named by `--jobserver-auth=R,W` in
+/// `CARGO_MAKEFLAGS` (else `MAKEFLAGS`), when both descriptors are open here. A
+/// `fifo:` or named-semaphore jobserver has no descriptor and needs nothing.
+#[cfg(unix)]
+fn keep_jobserver_descriptors(cmd: &mut std::process::Command) {
+    use rightkit_child_process::SanitizeDescriptors;
+    let descriptors = jobserver_descriptors();
+    if !descriptors.is_empty() {
+        cmd.sanitize_descriptors(&descriptors);
+    }
+}
+
+#[cfg(unix)]
+fn jobserver_descriptors() -> Vec<std::os::fd::RawFd> {
+    for name in ["CARGO_MAKEFLAGS", "MAKEFLAGS"] {
+        let Some(flags) = legion_env::value(name) else {
+            continue;
+        };
+        for word in flags.split_whitespace() {
+            let Some(auth) = word
+                .strip_prefix("--jobserver-auth=")
+                .or_else(|| word.strip_prefix("--jobserver-fds="))
+            else {
+                continue;
+            };
+            let Some((read, write)) = auth.split_once(',') else {
+                continue;
+            };
+            let (Ok(read), Ok(write)) = (
+                read.parse::<std::os::fd::RawFd>(),
+                write.parse::<std::os::fd::RawFd>(),
+            ) else {
+                continue;
+            };
+            // A descriptor that is not open would fail the spawn with EBADF.
+            let open = |fd: std::os::fd::RawFd| {
+                fd >= 0 && std::fs::metadata(format!("/dev/fd/{fd}")).is_ok()
+            };
+            if open(read) && open(write) {
+                return vec![read, write];
+            }
+        }
+    }
+    Vec::new()
+}
+
 fn run_inherit(
     command: &str,
     args: &[&str],
@@ -346,6 +392,10 @@ fn run_inherit(
     for (k, v) in extra_env {
         cmd.env(k, v);
     }
+    // `command_std` closes every descriptor above stderr, which would take away the
+    // parent cargo's jobserver pipe from the child cargo and make it build serially.
+    #[cfg(unix)]
+    keep_jobserver_descriptors(&mut cmd);
     let status = cmd.status().map_err(|e| format!("{label} failed: {e}"))?;
     if !status.success() {
         return Err(format!(

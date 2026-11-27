@@ -527,7 +527,9 @@ pub fn run(args: SweepArgs) -> CommandResult {
     }
     let home = legion_env::home();
     let home = home.ok_or_else(|| CommandError::incomplete("HOME is not set"))?;
-    let state = legion_env::legacy_state_dir().unwrap_or_else(|| home.join(".legion"));
+    let state = legion_env::legacy_state_dir()
+        .or_else(|| legion_env::existing_in_home(std::path::Path::new(".legion")))
+        .unwrap_or_else(|| home.join(".legion"));
     let (dir, now, mut gaps) = (state.join("sweep"), time::now(), vec![]);
     let mut gap = |what: &str, e: String| gaps.push(format!("{what}: {e}"));
     let procs = processes().unwrap_or_else(|e| {

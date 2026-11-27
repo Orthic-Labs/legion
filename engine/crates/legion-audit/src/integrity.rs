@@ -250,11 +250,20 @@ fn read_private_key(path: &std::path::Path) -> Result<Vec<u8>, String> {
 /// `<run>/epoch.key` only for runs that predate host custody. A run that
 /// declares host custody never falls back to a run-dir key.
 pub fn resolve_plan_key(run_dir: &std::path::Path, plan: &serde_json::Value) -> PlanKeyResolution {
-    if let Some(secret) = legion_env::plan_signing_key() {
-        return PlanKeyResolution::Found {
-            key: secret.expose().as_bytes().to_vec(),
-            source: PlanKeySource::Environment,
-        };
+    match legion_env::plan_signing_key_checked() {
+        Ok(Some(secret)) => {
+            return PlanKeyResolution::Found {
+                key: secret.expose().as_bytes().to_vec(),
+                source: PlanKeySource::Environment,
+            };
+        }
+        Ok(None) => {}
+        // Fail closed: a key that is set but unreadable is never read as absent.
+        Err(error) => {
+            return PlanKeyResolution::Unverifiable {
+                reason: error.to_string(),
+            };
+        }
     }
     let unverifiable = |reason: String| PlanKeyResolution::Unverifiable { reason };
     if let Some(binding) = plan.get("planKey").filter(|value| !value.is_null()) {

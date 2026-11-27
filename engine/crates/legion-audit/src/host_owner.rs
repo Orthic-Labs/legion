@@ -171,15 +171,15 @@ pub fn default_policy_path() -> Option<PathBuf> {
     if let Some(root) = legion_env::state_root() {
         return Some(root.join(POLICY_FILE));
     }
-    let home = legion_env::home()?;
+    // An existing policy file is found under whichever home candidate holds it.
     let root = if cfg!(target_os = "macos") {
-        home.join("Library/Application Support/Orthic Labs/Legion/state")
+        "Library/Application Support/Orthic Labs/Legion/state"
     } else if cfg!(windows) {
-        home.join("AppData/Local/Orthic Labs/Legion/state")
+        "AppData/Local/Orthic Labs/Legion/state"
     } else {
-        home.join(".local/state/legion")
+        ".local/state/legion"
     };
-    Some(root.join(POLICY_FILE))
+    legion_env::existing_in_home(&Path::new(root).join(POLICY_FILE))
 }
 
 impl HostPolicyOwner {

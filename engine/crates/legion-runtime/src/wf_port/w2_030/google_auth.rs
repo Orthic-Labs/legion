@@ -137,7 +137,7 @@ pub fn load_config() -> GoogleApiConfig {
 }
 
 fn config_path() -> Option<std::path::PathBuf> {
-    legion_env::home().map(|home| home.join(CONFIG_PATH_SUFFIX))
+    legion_env::existing_in_home(std::path::Path::new(CONFIG_PATH_SUFFIX))
 }
 
 /// Accepts only public `http(s)` URLs, rejecting
@@ -434,7 +434,7 @@ pub fn detect_tier(cfg: &GoogleApiConfig, state: &CredentialState) -> TierInfo {
 }
 
 fn token_path() -> Option<PathBuf> {
-    legion_env::home().map(|home| home.join(TOKEN_PATH_SUFFIX))
+    legion_env::existing_in_home(std::path::Path::new(TOKEN_PATH_SUFFIX))
 }
 
 fn now_unix_secs() -> f64 {
@@ -446,8 +446,9 @@ fn now_unix_secs() -> f64 {
 
 pub fn expand_home(path: &str) -> String {
     if let Some(rest) = path.strip_prefix("~/") {
-        if let Some(home) = legion_env::value("HOME") {
-            return format!("{home}/{rest}");
+        // The same home resolution as `token_path` and `config_path`.
+        if let Some(expanded) = legion_env::existing_in_home(std::path::Path::new(rest)) {
+            return expanded.to_string_lossy().into_owned();
         }
     }
     path.to_string()

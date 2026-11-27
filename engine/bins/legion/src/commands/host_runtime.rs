@@ -160,10 +160,8 @@ pub fn inspect_ledger(session: Option<&str>, key_dir: Option<&str>) -> Result<Va
 }
 
 fn canonical_key_dir() -> PathBuf {
-    legion_env::home()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".codex")
-        .join("arcane-keys")
+    let relative = Path::new(".codex").join("arcane-keys");
+    legion_env::existing_in_home(&relative).unwrap_or_else(|| PathBuf::from(".").join(relative))
 }
 
 #[derive(Clone)]

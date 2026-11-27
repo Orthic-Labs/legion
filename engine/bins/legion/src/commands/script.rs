@@ -2807,7 +2807,7 @@ fn foundation_export_analytics(args: &[String]) -> i32 {
 // ---- seo/banana extension -------------------------------------------------
 
 fn banana_dir() -> std::path::PathBuf {
-    legion_env::home().unwrap_or_default().join(".banana")
+    legion_env::existing_in_home(std::path::Path::new(".banana")).unwrap_or_default()
 }
 
 /// `legion script seo/banana-presets <list|show|create|delete> ...`, port of
@@ -3204,10 +3204,9 @@ fn seo_banana_generate(args: &[String]) -> i32 {
     let google_key = legion_env::value("GOOGLE_API_KEY").map(str::to_owned);
     let transport = generate::ReqwestImageTransport::default();
     let fs = generate::StdFs;
-    let output_dir = legion_env::home()
-        .unwrap_or_default()
-        .join("Documents")
-        .join("nanobanana_generated");
+    let output_relative = std::path::Path::new("Documents").join("nanobanana_generated");
+    let output_dir =
+        legion_env::existing_in_home(&output_relative).unwrap_or_else(|| output_relative.clone());
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_micros())

@@ -7,8 +7,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rightkit_fs::{migrate_dir, remove_tree, CopyOptions, RemoveOptions};
+use rightkit_fs::{migrate_dir, CopyOptions};
 use sha2::{Digest, Sha256};
+
+use crate::clear_tree::clear_tree;
 
 static RUN_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
@@ -350,15 +352,7 @@ pub fn remove_exact(path: &Path, work_root: &Path, label: &str) -> Result<(), St
     assert_inside(work_root, path, label, "posix")?;
     if path.exists() {
         if path.is_dir() {
-            let report = remove_tree(path, &RemoveOptions::new())
-                .map_err(|e| format!("cannot remove {}: {e}", path.display()))?;
-            if report.retained > 0 {
-                return Err(format!(
-                    "cannot remove {}: {} entries could not be removed",
-                    path.display(),
-                    report.retained
-                ));
-            }
+            clear_tree(path).map_err(|e| format!("cannot remove {}: {e}", path.display()))?;
         } else {
             fs::remove_file(path).map_err(|e| format!("cannot remove {}: {e}", path.display()))?;
         }
@@ -366,20 +360,22 @@ pub fn remove_exact(path: &Path, work_root: &Path, label: &str) -> Result<(), St
     Ok(())
 }
 
-/// Moves the directory `from` to the absent path `to` through the owner. A move
-/// that left the source behind (a copy across volumes that could not clear it)
-/// is an error, so no caller proceeds with two live copies.
-fn move_dir(from: &Path, to: &Path) -> Result<(), String> {
+/// Moves the directory `from` to the absent path `to` through the owner.
+/// `Ok(true)`: `to` is complete and `from` is gone. `Ok(false)`: `to` is complete
+/// and populated, but a copy across volumes could not clear `from`, which still
+/// holds what remained. The caller decides what that means for its own state,
+/// so no caller proceeds as if there were one copy when there are two.
+fn move_dir(from: &Path, to: &Path) -> Result<bool, String> {
     let moved = migrate_dir(from, to).map_err(|e| e.to_string())?;
-    if moved.source_removed {
-        Ok(())
-    } else {
-        Err(format!(
-            "moved {} to {} but could not remove the source",
-            from.display(),
-            to.display()
-        ))
-    }
+    Ok(moved.source_removed)
+}
+
+fn source_retained(from: &Path, to: &Path) -> String {
+    format!(
+        "moved {} to {} but could not remove the source",
+        from.display(),
+        to.display()
+    )
 }
 
 #[derive(Debug, Clone)]
@@ -439,20 +435,31 @@ pub fn atomic_replace_product(
     let mut had_original = false;
     let mut backup_moved = false;
     let mut committed = false;
+    // The old product moved to the backup, but part of it is still at the product root.
+    let mut root_residue = false;
 
     let attempt = (|| -> Result<(), String> {
         copy_tree(source, &stage, work_root)?;
         if product_root.exists() {
             assert_extracted_tree(product_root, "existing product root")?;
-            move_dir(product_root, &backup)?;
+            let source_removed = move_dir(product_root, &backup)?;
+            // The backup is populated either way, so the original is backed up.
             had_original = true;
             backup_moved = true;
+            if !source_removed {
+                root_residue = true;
+                return Err(source_retained(product_root, &backup));
+            }
         }
         if let Some(inject) = inject_failure {
             inject()?;
         }
-        move_dir(&stage, product_root)?;
+        let stage_removed = move_dir(&stage, product_root)?;
+        // The product root is populated either way: the new product is in place.
         committed = true;
+        if !stage_removed {
+            return Err(source_retained(&stage, product_root));
+        }
         if had_original {
             remove_exact(&backup, work_root, "product backup")?;
         }
@@ -478,8 +485,14 @@ pub fn atomic_replace_product(
                 });
             }
             let restore = (|| -> Result<(), String> {
-                if had_original && backup.exists() && !product_root.exists() {
-                    move_dir(&backup, product_root)?;
+                if had_original && backup.exists() {
+                    if root_residue {
+                        remove_exact(product_root, work_root, "partly moved product root")?;
+                    }
+                    if !product_root.exists() && !move_dir(&backup, product_root)? {
+                        // The product root is whole again; only the backup leftovers remain.
+                        eprintln!("warning: {}", source_retained(&backup, product_root));
+                    }
                 }
                 if stage.exists() {
                     remove_exact(&stage, work_root, "failed product staging")?;

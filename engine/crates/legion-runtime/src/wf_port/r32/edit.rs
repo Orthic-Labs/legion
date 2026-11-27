@@ -354,10 +354,8 @@ pub fn edit_image(
 }
 
 pub fn default_output_dir() -> PathBuf {
-    legion_env::home()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("Documents")
-        .join("nanobanana_generated")
+    let relative = std::path::Path::new("Documents").join("nanobanana_generated");
+    legion_env::existing_in_home(&relative).unwrap_or_else(|| PathBuf::from(".").join(relative))
 }
 
 /// Returns `Err(message)` for a

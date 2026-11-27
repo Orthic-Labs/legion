@@ -761,13 +761,13 @@ fn stable_data_root() -> Option<PathBuf> {
     }
     #[cfg(target_os = "macos")]
     {
-        legion_env::home().map(|home| home.join("Library/Application Support"))
+        legion_env::existing_in_home(Path::new("Library/Application Support"))
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
         legion_env::value_os("XDG_DATA_HOME")
             .map(PathBuf::from)
-            .or_else(|| legion_env::home().map(|home| home.join(".local/share")))
+            .or_else(|| legion_env::existing_in_home(Path::new(".local/share")))
     }
 }
 

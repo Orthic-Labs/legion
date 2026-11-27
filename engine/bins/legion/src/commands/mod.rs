@@ -72,15 +72,9 @@ pub fn native_application_for(
 /// when set and non-empty. A value that is not valid UTF-8 is refused rather
 /// than treated as absent or converted lossily.
 pub fn injected_audit_signing_key() -> Result<Option<Vec<u8>>, CommandError> {
-    if let Some(key) = legion_env::plan_signing_key() {
-        return Ok(Some(key.expose().as_bytes().to_vec()));
-    }
-    if legion_env::value_os("AUDIT_PLAN_SIGNING_KEY").is_some_and(|value| !value.is_empty()) {
-        return Err(CommandError::incomplete(
-            "AUDIT_PLAN_SIGNING_KEY is set but is not valid UTF-8",
-        ));
-    }
-    Ok(None)
+    let key = legion_env::plan_signing_key_checked()
+        .map_err(|error| CommandError::incomplete(error.to_string()))?;
+    Ok(key.map(|key| key.expose().as_bytes().to_vec()))
 }
 
 pub fn audit_signing_key() -> Result<Vec<u8>, CommandError> {

@@ -103,9 +103,8 @@ fn api_key() -> Option<Secret> {
     if let Some(key) = keychain_key().and_then(clean) {
         return Some(Secret::new(key));
     }
-    let path = legion_env::home()?
-        .join(".legion")
-        .join("scaledown-api-key");
+    let path =
+        legion_env::existing_in_home(&std::path::Path::new(".legion").join("scaledown-api-key"))?;
     fs::read_to_string(path)
         .ok()
         .and_then(clean)

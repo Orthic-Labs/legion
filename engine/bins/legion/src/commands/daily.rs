@@ -260,7 +260,9 @@ pub fn run(args: DailyArgs) -> CommandResult {
     let home = home.ok_or_else(|| CommandError::incomplete("HOME is not set"))?;
     let until = time::now();
     let (since, today, apply) = (until - span, time::date(until), args.apply);
-    let state = legion_env::legacy_state_dir().unwrap_or_else(|| home.join(".legion"));
+    let state = legion_env::legacy_state_dir()
+        .or_else(|| legion_env::existing_in_home(Path::new(".legion")))
+        .unwrap_or_else(|| home.join(".legion"));
     let (dir, out) = (state.join("daily"), Path::new(OUT).join(&today));
     let mut col = Collect {
         window: (since, until),

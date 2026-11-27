@@ -19,6 +19,8 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use rightkit_fs::{migrate_dir, remove_tree, RemoveOptions};
+
+use crate::clear_tree::clear_tree;
 use serde_json::{json, Value};
 
 use super::paths::{
@@ -226,12 +228,7 @@ pub fn qualify_installed_windows(
         &workspace,
         development_install,
     );
-    let workspace_cleanup: Result<(), String> = match remove_tree(&workspace, &RemoveOptions::new())
-    {
-        Ok(report) if report.retained == 0 => Ok(()),
-        Ok(report) => Err(format!("{} entries could not be removed", report.retained)),
-        Err(error) => Err(error.to_string()),
-    };
+    let workspace_cleanup: Result<(), String> = clear_tree(&workspace);
     match (result, workspace_cleanup) {
         (Ok(value), Ok(())) => Ok(value),
         (Ok(value), Err(cleanup)) => {

@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-use rightkit_fs::{copy_tree, remove_tree, CopyOptions, RemoveOptions};
+use rightkit_fs::{copy_tree, CopyOptions};
+
+use crate::clear_tree::clear_tree;
 use serde_json::Value;
 
 use rightkit_child_process::OwnedCommand;
@@ -303,15 +305,8 @@ pub fn native_installed_smoke(
                 current_root.display()
             ));
         }
-        let report =
-            remove_tree(&current_root, &RemoveOptions::new()).map_err(|e| e.to_string())?;
-        if report.retained > 0 {
-            return Err(format!(
-                "cannot clear {}: {} entries could not be removed",
-                current_root.display(),
-                report.retained
-            ));
-        }
+        clear_tree(&current_root)
+            .map_err(|error| format!("cannot clear {}: {error}", current_root.display()))?;
     }
     fs::create_dir_all(&product_root).map_err(|e| e.to_string())?;
     copy_dir_recursive(&candidate_root, &current_root).map_err(|e| e.to_string())?;

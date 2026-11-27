@@ -446,6 +446,14 @@ impl Drop for AuditScratch {
             && !self.retained.load(Ordering::Acquire)
             && self.pending_attested.load(Ordering::Acquire) == 0
         {
+            // The scratch holds disposable repository copies; their read-only files
+            // (Windows git objects) would be retained by the owner's delete.
+            if let Err(error) = legion_host::read_only::clear_read_only(&self.root) {
+                eprintln!(
+                    "audit: could not clear read-only attributes under {}: {error}",
+                    self.root.display()
+                );
+            }
             match rightkit_fs::remove_tree(&self.root, &rightkit_fs::RemoveOptions::new()) {
                 Ok(report) if report.retained == 0 => {}
                 Ok(report) => eprintln!(

@@ -39,11 +39,12 @@ pub fn encode_path_segment(s: &str) -> String {
 }
 
 fn oauth_token_path() -> Option<PathBuf> {
-    legion_env::home().map(|home| home.join(google_auth::TOKEN_PATH_SUFFIX))
+    legion_env::existing_in_home(std::path::Path::new(google_auth::TOKEN_PATH_SUFFIX))
 }
 
 fn oauth_client_path_from_config() -> Option<String> {
-    let config_path = legion_env::home()?.join(google_auth::CONFIG_PATH_SUFFIX);
+    let config_path =
+        legion_env::existing_in_home(std::path::Path::new(google_auth::CONFIG_PATH_SUFFIX))?;
     let text = std::fs::read_to_string(config_path).ok()?;
     let cfg: Value = serde_json::from_str(&text).ok()?;
     cfg.get("oauth_client_path")

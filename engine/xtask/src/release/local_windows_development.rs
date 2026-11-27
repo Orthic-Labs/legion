@@ -15,7 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use rightkit_fs::{remove_tree, RemoveOptions};
+use crate::clear_tree::clear_tree;
 use serde_json::{json, Value};
 
 use super::paths::{
@@ -375,17 +375,8 @@ pub fn run_local_windows_development(
         "qualification output",
     )?;
     for path in [&installer_root, &qualification_root] {
-        match remove_tree(path, &RemoveOptions::new()) {
-            Ok(report) if report.retained == 0 => {}
-            Ok(report) => {
-                return Err(fail(format!(
-                    "cannot clear {}: {} entries could not be removed",
-                    path.display(),
-                    report.retained
-                )))
-            }
-            Err(error) => return Err(fail(format!("cannot clear {}: {error}", path.display()))),
-        }
+        clear_tree(path)
+            .map_err(|error| fail(format!("cannot clear {}: {error}", path.display())))?;
     }
     fs::create_dir_all(&installer_root).map_err(|e| fail(e.to_string()))?;
 

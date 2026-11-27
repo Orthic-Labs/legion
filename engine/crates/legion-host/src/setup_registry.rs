@@ -2397,8 +2397,11 @@ fn validate_development_projection(input: &ClientProjectionInput) -> Result<(), 
             "development client projection must use an isolated state root",
         ));
     }
-    let home = legion_env::home().and_then(|path| fs::canonicalize(path).ok());
-    if let Some(home) = home {
+    // Every home candidate guards global client configuration, not only the first.
+    for home in legion_env::home_dirs()
+        .into_iter()
+        .filter_map(|path| fs::canonicalize(path).ok())
+    {
         let target =
             fs::canonicalize(&input.target_root).unwrap_or_else(|_| input.target_root.clone());
         if path_starts_with(&target, &home) && !path_starts_with(&target, &state_root) {
@@ -2646,7 +2649,29 @@ fn host_config_home(input: &ClientProjectionInput) -> Option<PathBuf> {
     if let Some(root) = &input.host_config_root {
         return Some(root.clone());
     }
-    legion_env::home()
+    user_host_home()
+}
+
+/// Folders under a home that mark it as the one holding a user's host configuration.
+const HOST_CONFIG_MARKERS: [&str; 4] = [".claude", ".codex", ".cursor", ".legion"];
+
+/// The home directory that holds the user's host configuration: the first home
+/// candidate (`USERPROFILE`/`HOME`, in the platform order) under which a host
+/// configuration folder already exists, else the first candidate. When the two
+/// variables differ (MSYS, Cygwin, a custom `HOME`) an existing configuration is
+/// found where it already is, never in a folder it was not in.
+#[must_use]
+pub fn user_host_home() -> Option<PathBuf> {
+    let candidates = legion_env::home_dirs();
+    candidates
+        .iter()
+        .find(|dir| {
+            HOST_CONFIG_MARKERS
+                .iter()
+                .any(|marker| dir.join(marker).exists())
+        })
+        .or_else(|| candidates.first())
+        .cloned()
 }
 
 /// True when the client's host config is readable and definitively contains no
@@ -4699,8 +4724,10 @@ fn err(code: SetupErrorCode, remediation: impl Into<String>) -> SetupError {
 fn io(error: std::io::Error) -> SetupError {
     err(SetupErrorCode::StateSerializationFailed, error.to_string())
 }
-/// Remove a directory tree and fail when any entry in it survived.
+/// Remove a directory tree and fail when any entry in it survived. A read-only
+/// file (Windows) is made writable first, because the owner retains it.
 fn remove_tree_complete(path: &Path) -> Result<(), SetupError> {
+    crate::read_only::clear_read_only(path).map_err(io)?;
     let report = rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())
         .map_err(|error| io(std::io::Error::from(error)))?;
     if report.retained > 0 {

@@ -1323,7 +1323,7 @@ fn resolve_command(command: &str) -> Result<PathBuf, CommandError> {
     let mut directories = legion_env::path_os()
         .map(|path| std::env::split_paths(path).collect::<Vec<_>>())
         .unwrap_or_default();
-    if let Some(home) = legion_env::home() {
+    for home in legion_env::home_dirs() {
         directories.push(home.join(".local/bin"));
         if cfg!(windows) {
             directories.push(home.join("AppData/Roaming/npm"));
@@ -5128,13 +5128,13 @@ fn devin_config_root(home: &Path) -> PathBuf {
 
 fn installed_host_home() -> Result<PathBuf, CommandError> {
     let home = if cfg!(windows) {
-        legion_env::home().or_else(|| {
+        legion_host::setup_registry::user_host_home().or_else(|| {
             let drive = legion_env::value_os("HOMEDRIVE")?;
             let path = legion_env::value_os("HOMEPATH")?;
             Some(PathBuf::from(drive).join(path))
         })
     } else {
-        legion_env::home()
+        legion_host::setup_registry::user_host_home()
     }
     .ok_or_else(|| CommandError::incomplete("native host home directory is unavailable"))?;
     if !home.is_absolute()
@@ -5339,7 +5339,6 @@ fn installed_release() -> Result<legion_runtime::release_binding::InstalledRelea
 }
 
 fn discovered_client_evidence(selected: Option<&str>) -> Vec<legion_host::ClientEvidence> {
-    let home = legion_env::home();
     let clients = [
         (
             legion_host::setup_registry::CLIENT_CLAUDE,
@@ -5382,10 +5381,8 @@ fn discovered_client_evidence(selected: Option<&str>) -> Vec<legion_host::Client
             if selected.is_some_and(|value| value != client_id) {
                 return None;
             }
-            let detected = home
-                .as_ref()
-                .map(|path| path.join(relative).is_dir())
-                .unwrap_or(false);
+            let detected =
+                legion_env::existing_in_home(Path::new(relative)).is_some_and(|path| path.is_dir());
             if selected.is_none() && !detected {
                 return None;
             }
