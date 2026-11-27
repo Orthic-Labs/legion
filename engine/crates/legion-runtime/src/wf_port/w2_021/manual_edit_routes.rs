@@ -455,7 +455,7 @@ fn handle_commit(
             Some("chat".to_string())
         } else {
             let m = requested_mode.as_str();
-            if ["codex", "claude", "mock"].contains(&m) {
+            if ["codex", "claude"].contains(&m) {
                 Some(m.to_string())
             } else {
                 None

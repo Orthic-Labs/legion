@@ -11,8 +11,7 @@
 //! check / `impeccable:manual-edit-validate` package.json script runner),
 //! and the CLI subprocess orchestration that spawns the `codex`/`claude`
 //! coding agents (`runCopyEditBatchAgent`, `runCodex`/`runClaude`/
-//! `runAgentProcess`, the `mock` provider's `applyMockWrites`/
-//! `mockBatchResult`).
+//! `runAgentProcess`).
 //!
 //! All process/filesystem I/O in the orchestration and post-apply-check
 //! paths is behind the [`ProcessRunner`] trait (mirroring `child_process`)
@@ -344,7 +343,6 @@ pub fn parse_copy_edit_batch_result(text: &str) -> Option<Value> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
-    Mock,
     Chat,
     Codex,
     Claude,
@@ -353,7 +351,6 @@ pub enum Provider {
 impl Provider {
     pub fn as_str(&self) -> &'static str {
         match self {
-            Provider::Mock => "mock",
             Provider::Chat => "chat",
             Provider::Codex => "codex",
             Provider::Claude => "claude",
@@ -372,7 +369,6 @@ pub fn choose_copy_edit_agent(
     let mode = env_mode.unwrap_or("auto").trim().to_lowercase();
     match mode.as_str() {
         "0" | "false" | "off" | "none" => None,
-        "mock" => Some(Provider::Mock),
         "chat" => chat_available().then_some(Provider::Chat),
         "codex" => command_exists("codex").then_some(Provider::Codex),
         "claude" => command_exists("claude").then_some(Provider::Claude),
@@ -433,9 +429,7 @@ pub fn describe_no_provider_error(
     } else {
         lines.push("  • Chat: no Impeccable live session is currently polling on this server. Start Impeccable live in your chat to route Apply through the chat agent.".to_string());
     }
-    lines.push(
-        "Fix one of the above, or set IMPECCABLE_LIVE_COPY_AGENT=mock for tests.".to_string(),
-    );
+    lines.push("Fix one of the above.".to_string());
     lines.join("\n")
 }
 
@@ -727,68 +721,7 @@ fn run_agent_process(
     }
 }
 
-/// Mirrors `applyMockWrites(env, cwd)`: parses
-/// `IMPECCABLE_LIVE_COPY_AGENT_MOCK_WRITES` as a flat `{relativeFile:
-/// content}` JSON object and writes each file under `cwd`, refusing paths
-/// that escape it.
-pub fn apply_mock_writes(env: &HashMap<String, String>, cwd: &Path) -> Result<(), String> {
-    let Some(raw) = env.get("IMPECCABLE_LIVE_COPY_AGENT_MOCK_WRITES") else {
-        return Ok(());
-    };
-    let writes: Value = serde_json::from_str(raw)
-        .map_err(|_| "Invalid IMPECCABLE_LIVE_COPY_AGENT_MOCK_WRITES JSON".to_string())?;
-    let Some(obj) = writes.as_object() else {
-        return Err("Invalid IMPECCABLE_LIVE_COPY_AGENT_MOCK_WRITES JSON".to_string());
-    };
-    for (relative_file, content) in obj {
-        let Some(content) = content.as_str() else {
-            continue;
-        };
-        let absolute = cwd.join(relative_file);
-        if !is_path_inside_or_equal(cwd, &absolute) {
-            continue;
-        }
-        if let Some(parent) = absolute.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        std::fs::write(&absolute, content)
-            .map_err(|e| format!("failed to write {relative_file}: {e}"))?;
-    }
-    Ok(())
-}
-
-/// Mirrors `mockBatchResult(batch, env, cwd)`.
-pub fn mock_batch_result(
-    batch: &Value,
-    env: &HashMap<String, String>,
-    cwd: &Path,
-) -> Result<Value, String> {
-    apply_mock_writes(env, cwd)?;
-    if let Some(raw) = env.get("IMPECCABLE_LIVE_COPY_AGENT_MOCK_RESULT") {
-        return parse_copy_edit_batch_result(raw)
-            .ok_or_else(|| "Invalid IMPECCABLE_LIVE_COPY_AGENT_MOCK_RESULT JSON".to_string());
-    }
-    let applied_entry_ids: Vec<Value> = batch
-        .get("entries")
-        .and_then(Value::as_array)
-        .map(|entries| {
-            entries
-                .iter()
-                .filter_map(|e| e.get("id").cloned())
-                .filter(|v| v.is_string())
-                .collect()
-        })
-        .unwrap_or_default();
-    Ok(json!({
-        "status": "done",
-        "appliedEntryIds": applied_entry_ids,
-        "failed": [],
-        "files": [],
-        "notes": ["mock copy-edit batch result"],
-    }))
-}
-
-/// Mirrors `runCopyEditBatchAgent(batch, opts)` for the `mock`, `codex`, and
+/// Mirrors `runCopyEditBatchAgent(batch, opts)` for the `codex` and
 /// `claude` providers. The `chat` provider is the caller's concern (it takes
 /// an `applyBatchToSource` callback in the JS, which has no subprocess
 /// shape); pass [`Provider::Chat`] results in through your own callback and
@@ -802,13 +735,6 @@ pub fn run_copy_edit_batch_agent(
     result_path: &Path,
     timeout_ms: Option<u64>,
 ) -> Result<Value, String> {
-    if provider == Provider::Mock {
-        return mock_batch_result(batch, env, cwd);
-    }
-    if provider == Provider::Chat {
-        return Err("chat provider requires applyBatchToSource callback".to_string());
-    }
-
     let timeout_ms = timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS);
     let prompt = build_copy_edit_batch_prompt(batch, cwd);
 
@@ -826,7 +752,9 @@ pub fn run_copy_edit_batch_agent(
             // passed unmodified rather than via stdin.
             run_agent_process(runner, "claude", &args, None, cwd, env, timeout_ms)?
         }
-        Provider::Mock | Provider::Chat => unreachable!(),
+        Provider::Chat => {
+            return Err("chat provider requires applyBatchToSource callback".to_string());
+        }
     };
 
     parse_copy_edit_batch_result(&output).ok_or_else(|| {

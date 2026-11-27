@@ -72,7 +72,6 @@ fn live_dir(cwd: &Path) -> PathBuf {
 fn resolve_provider(provider: Option<&str>, env: &HashMap<String, String>) -> Option<Provider> {
     if let Some(p) = provider {
         return match p {
-            "mock" => Some(Provider::Mock),
             "chat" => Some(Provider::Chat),
             "codex" => Some(Provider::Codex),
             "claude" => Some(Provider::Claude),
@@ -1098,7 +1097,7 @@ pub fn run_cli(args: &[String], cwd: PathBuf, env: &HashMap<String, String>) -> 
     if args.iter().any(|a| a == "--help" || a == "-h") {
         return (
             0,
-            "Usage: legion-commit-manual-edits [--page-url=<url>] [--provider=auto|codex|claude|mock]"
+            "Usage: legion-commit-manual-edits [--page-url=<url>] [--provider=auto|codex|claude]"
                 .to_string(),
         );
     }
