@@ -1,5 +1,3 @@
-//! Port of `scripts/report-to-sarif.mjs`.
-
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
@@ -39,7 +37,6 @@ fn sanitize_rule_name(rule_id: &str) -> String {
         .join("_")
 }
 
-/// Faithful port of `reportToSarif(report)`.
 pub fn report_to_sarif(report: &Value) -> Value {
     let findings: Vec<Value> = report
         .get("findings")

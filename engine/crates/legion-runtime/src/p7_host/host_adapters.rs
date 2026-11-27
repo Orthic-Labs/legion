@@ -40,7 +40,7 @@ pub struct HarnessDescriptorError {
     pub message: String,
 }
 
-/// Port of `resolveGenericDescriptor`. `read_file` is injected so callers can
+/// `read_file` is injected so callers can
 /// supply real filesystem access; a missing candidate is skipped exactly as
 /// `existsSync` gates it in JS.
 pub fn resolve_generic_descriptor(

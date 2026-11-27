@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/insert-ui.mjs`.
-//!
 //! Pure geometry/state helpers for live-mode insert UI. `findInsertAnchorInDom`
 //! is ported behind a `DomQuery` trait (see below) so it stays testable
 //! without a live `Document`.

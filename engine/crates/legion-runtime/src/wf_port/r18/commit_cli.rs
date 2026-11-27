@@ -44,7 +44,7 @@ use crate::wf_port::w2_018::copy_edit_agent::{
 use crate::wf_port::w2_018::evidence::build_manual_edit_evidence;
 use crate::wf_port::w2_021::manual_edits_buffer::{self, count_by_page};
 
-/// Port of `commitManualEdits`'s options bag. `batch` mirrors the
+/// `batch` mirrors the
 /// `providedBatch` testing seam.
 pub struct CommitOptions<'a> {
     pub cwd: PathBuf,
@@ -65,8 +65,7 @@ fn live_dir(cwd: &Path) -> PathBuf {
     cwd.join(".impeccable").join("live")
 }
 
-/// Port of `chooseCopyEditAgent` resolution as `runCopyEditBatchAgent`
-/// performs it: `opts.provider || chooseCopyEditAgent({ env, chatAvailable
+/// `opts.provider || chooseCopyEditAgent({ env, chatAvailable
 /// })`. An explicit provider string is used as-is (matching the JS, which
 /// does not re-validate an explicitly supplied provider).
 fn resolve_provider(provider: Option<&str>, env: &HashMap<String, String>) -> Option<Provider> {
@@ -82,7 +81,6 @@ fn resolve_provider(provider: Option<&str>, env: &HashMap<String, String>) -> Op
     choose_copy_edit_agent(env_mode, command_exists, || false)
 }
 
-/// Port of `clearAppliedEntries(cwd, appliedEntryIds)`.
 fn clear_applied_entries(cwd: &Path, applied_entry_ids: &[String]) -> usize {
     let ids: HashSet<&str> = applied_entry_ids.iter().map(String::as_str).collect();
     if ids.is_empty() {
@@ -153,9 +151,6 @@ fn run_agent(
 
 static NEXT_TMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Port of `verifyEntriesAfterRepair` + `findUnappliedEntrySourceChanges`
-/// snapshot-comparison helper `snapshotTargetPasses`, reused inline by
-/// `repairPostApplyValidation`.
 fn verify_entries_after_repair_fs(
     cwd: &Path,
     batch: &Value,
@@ -185,7 +180,6 @@ struct RepairInput<'a> {
     repair_failures: &'a [Value],
 }
 
-/// Port of `repairPostApplyValidation`.
 fn repair_post_apply_validation(
     batch: &Value,
     ctx: AgentContext<'_, '_>,
@@ -408,8 +402,6 @@ fn merge_counts(out: &mut Value, counts: &Value) {
     }
 }
 
-/// Port of `commitManualEdits({ cwd, pageUrl, provider, env, timeoutMs,
-/// repairOnly, transactionId, batch })`.
 pub fn commit_manual_edits(opts: CommitOptions, runner: &dyn ProcessRunner) -> Value {
     commit_manual_edits_with_chat_apply(opts, runner, None)
 }
@@ -964,9 +956,6 @@ pub(crate) fn commit_manual_edits_with_chat_apply(
     out
 }
 
-/// Port of `findUnappliedEntrySourceChanges` and its `snapshotTargetPasses`
-/// helper, composed from [`super::verify`]'s pure target/verification
-/// helpers against the on-disk snapshot instead of the live file.
 fn find_unapplied_entry_source_changes(
     batch: &Value,
     entries: &[Value],

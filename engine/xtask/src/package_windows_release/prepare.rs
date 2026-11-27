@@ -1,7 +1,3 @@
-//! Native port of `prepareWindowsArchive` (package mode) and
-//! `createPortableArchive` from `@rightkit/release/direct-bootstrap.mjs`
-//! (itself a thin `tar` subprocess wrapper, faithfully reproduced here).
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -28,7 +24,6 @@ impl FileRecord {
     }
 }
 
-/// Mirrors `fileRecord`.
 pub fn file_record(path: &Path) -> Result<FileRecord, String> {
     assert_regular_file(path, "release artifact")?;
     let metadata = fs::metadata(path).map_err(|e| e.to_string())?;
@@ -42,8 +37,6 @@ pub fn file_record(path: &Path) -> Result<FileRecord, String> {
     })
 }
 
-/// Mirrors `windowsTargetIdentity` / `normalizeWindowsArchitecture` in
-/// `package-windows-release.mjs` (identical to the shared config helper).
 pub fn windows_target_identity(architecture: &str) -> Result<Value, String> {
     let normalized = crate::windows_release_config::normalize_windows_architecture(architecture)?;
     let configured = windows_architecture(&normalized)
@@ -58,7 +51,6 @@ pub fn windows_target_identity(architecture: &str) -> Result<Value, String> {
     }))
 }
 
-/// Mirrors `releaseVersion`.
 pub fn release_version(repository_root: &Path) -> Result<String, String> {
     let record = read_json(
         &repository_root.join("release").join("version.json"),
@@ -77,7 +69,7 @@ pub fn release_version(repository_root: &Path) -> Result<String, String> {
     Ok(version.to_string())
 }
 
-/// Mirrors `sourceRevision`: uses the supplied value if present, otherwise
+/// Uses the supplied value if present, otherwise
 /// shells out to `git rev-parse HEAD`.
 pub fn source_revision(repository_root: &Path, supplied: Option<&str>) -> Result<String, String> {
     if let Some(supplied) = supplied {
@@ -102,7 +94,6 @@ pub struct AssembledRelease {
     pub generation: String,
 }
 
-/// Mirrors `assembledRelease`.
 pub fn assembled_release(
     input_root: &Path,
     architecture: &str,
@@ -168,7 +159,7 @@ pub fn assembled_release(
     })
 }
 
-/// Mirrors `resolveInside`: resolves `relative_path` under `root`'s
+/// Resolves `relative_path` under `root`'s
 /// realpath, rejecting escapes.
 fn resolve_inside(root: &Path, relative_path: &str, label: &str) -> Result<PathBuf, String> {
     let base = fs::canonicalize(root)
@@ -182,7 +173,6 @@ fn resolve_inside(root: &Path, relative_path: &str, label: &str) -> Result<PathB
     Ok(candidate)
 }
 
-/// Mirrors `assertReleaseOutputPath`.
 fn assert_release_output_path(
     output_dir: &Path,
     repository_root: &Path,
@@ -208,8 +198,7 @@ fn assert_release_output_path(
     Ok(())
 }
 
-/// Mirrors `@rightkit/release/direct-bootstrap.mjs`'s `createPortableArchive`:
-/// shells out to `tar` (the Windows System32 `bsdtar` on Windows) to build a
+/// Shells out to `tar` (the Windows System32 `bsdtar` on Windows) to build a
 /// zip from `source_dir`.
 pub fn create_portable_archive(source_dir: &Path, output_path: &Path) -> Result<(), String> {
     let source = fs::canonicalize(source_dir)
@@ -256,7 +245,6 @@ pub struct PrepareOptions<'a> {
     pub repository_root: &'a Path,
 }
 
-/// Mirrors `prepareWindowsArchive`.
 pub fn prepare_windows_archive(options: PrepareOptions) -> Result<Value, String> {
     let input_root = crate::windows_release_support::canonical_path(options.input);
     let version = release_version(options.repository_root)?;

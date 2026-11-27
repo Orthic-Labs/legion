@@ -1,5 +1,3 @@
-//! Port of `src/registry/provider-registry.mjs`.
-//!
 //! `src/registry/providers.json` ships `schemaVersion: 2, kind:
 //! "legion-provider-registry"` (checked at port time), so `loadProviderRegistry`'s
 //! live path is `adaptProviderV2Registry` → `validateProviderRegistry`; that
@@ -36,16 +34,12 @@ fn arr_of(value: &Value) -> &[Value] {
     value.as_array().map(|a| a.as_slice()).unwrap_or(&[])
 }
 
-/// Faithful port of `normalizePath`.
 pub fn normalize_path(value: &str) -> String {
     let replaced = value.replace('\\', "/");
     let no_leading = replaced.strip_prefix("./").unwrap_or(&replaced);
     no_leading.trim_end_matches('/').to_string()
 }
 
-/// Faithful port of `globToRegExp` + `pathMatches`, implemented directly as
-/// a matcher (no regex crate dependency) since the grammar is a small,
-/// fixed glob subset (`**`, `*`, `?`, literal).
 fn glob_match(pattern: &str, path: &str) -> bool {
     let pat: Vec<char> = normalize_path(pattern).chars().collect();
     let text: Vec<char> = normalize_path(path).chars().collect();
@@ -117,7 +111,6 @@ pub fn path_matches(path: &str, patterns: &[String]) -> bool {
     patterns.iter().any(|p| glob_match(p, path))
 }
 
-/// Faithful port of `denominator(paths, projection)`.
 pub fn denominator(paths: &[String], projection: &Value) -> Value {
     let mut normalized: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for p in paths {
@@ -147,7 +140,7 @@ pub fn denominator(paths: &[String], projection: &Value) -> Value {
     }
 }
 
-/// Faithful port of `adaptProviderV2Registry(raw)`. `raw` is the parsed
+/// `raw` is the parsed
 /// `providers.json` document (`schemaVersion: 2, kind:
 /// "legion-provider-registry"`).
 pub fn adapt_provider_v2_registry(raw: &Value) -> Value {
@@ -298,7 +291,7 @@ pub enum RegistryValidationError {
 
 const RUNNER_KINDS: [&str; 3] = ["legacy-check", "runtime-script", "reasoning-contract"];
 
-/// Faithful port of `validateProviderRegistry(registry)`. Returns the same
+/// Returns the same
 /// `registry` (by reference) on success, mirroring the JS `return registry`.
 pub fn validate_provider_registry(registry: &Value) -> Result<(), RegistryValidationError> {
     if get(registry, "schemaVersion").and_then(|v| v.as_i64()) != Some(1)
@@ -403,12 +396,10 @@ pub struct CoverageResult {
     pub gaps: Vec<Value>,
 }
 
-/// Faithful port of `registryDigest(registry)`.
 pub fn registry_digest(registry: &Value) -> String {
     sha256_value(registry)
 }
 
-/// Faithful port of `renderManifest(registry)`.
 pub fn render_manifest(registry: &Value) -> Value {
     let providers_in = arr_of(get(registry, "providers").unwrap_or(&Value::Null));
     let checks: Vec<Value> = providers_in
@@ -469,8 +460,7 @@ pub fn render_manifest(registry: &Value) -> Value {
     })
 }
 
-/// Faithful port of `loadProviderRegistry`'s live (schemaVersion===2) path:
-/// adapt then validate. Callers own reading `providers.json` off disk; pass
+/// Adapt then validate. Callers own reading `providers.json` off disk; pass
 /// the parsed `Value` in as `raw`.
 pub fn load_provider_registry_v2(raw: &Value) -> Result<Value, RegistryValidationError> {
     let registry = adapt_provider_v2_registry(raw);

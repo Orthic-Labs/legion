@@ -1,4 +1,3 @@
-// Port of `scripts/check-native-cli-surface.mjs`.
 // Step 7 — hard gate: JavaScript may build/generate/lint/test-harness only.
 // Fails on Node Legion CLI entrypoints, semantic command handlers, and
 // product tests that invoke `src/bin/legion.mjs` once cutover phase allows.

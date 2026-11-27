@@ -1,5 +1,3 @@
-//! Port of src/lib/lenses/routing.mjs.
-//!
 //! `validateCommercialLenses` in JS composes lens-record checks with
 //! `loadRoutingGroups`/`validateRoutingGroups` from `../routing/index.mjs`,
 //! which belongs to another packet (routing/ is out of scope here per the
@@ -18,7 +16,6 @@ use std::sync::LazyLock;
 static SLASH_SKILL_RE: LazyLock<Regex> =
     LazyLock::new(|| legion_pattern::regex(r"(?i)(^|\s)/[a-z][a-z0-9-]*"));
 
-/// Port of `hasSlashSkill`.
 pub fn has_slash_skill(value: &Value) -> bool {
     match value {
         Value::String(s) => SLASH_SKILL_RE.is_match(s),
@@ -35,8 +32,7 @@ pub struct LensFinding {
     pub detail: String,
 }
 
-/// Port of the lens-record-local half of `validateCommercialLenses`
-/// (registry uniqueness + per-record checks). `registered_ids` is the
+/// `registered_ids` is the
 /// `index.lenses` array; `records` is each lens JSON in that order.
 pub fn validate_lens_records(
     registered_ids: &[String],

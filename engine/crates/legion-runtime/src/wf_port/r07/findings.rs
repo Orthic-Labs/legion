@@ -1,8 +1,3 @@
-//! Port of `finding()` (`detector/findings.mjs`) and `filterByProviders()`
-//! (`detector/registry/antipatterns.mjs`), the two pieces of
-//! `detect-url.mjs`/`detect-url-cdp.mjs` that shape raw browser findings into
-//! the detector's output format.
-//!
 //! Both JS functions look an antipattern id up in the full `ANTIPATTERNS`
 //! registry table (name/description/severity/gated-provider). That table is
 //! a large, separate, unported registry file (see the Q0/P8-designer gap
@@ -28,7 +23,7 @@ pub struct AntipatternRule {
 /// `finding()`) and the `GATED_PROVIDERS` set (used by `filterByProviders`).
 pub trait AntipatternLookup {
     fn get(&self, id: &str) -> Option<AntipatternRule>;
-    /// Mirrors `GATED_PROVIDERS.size`: true iff any registry rule declares a
+    /// True iff any registry rule declares a
     /// `gated` provider. `filterByProviders` short-circuits to "keep
     /// everything" when this is empty/false.
     fn has_gated_providers(&self) -> bool;
@@ -50,7 +45,7 @@ pub struct Finding {
     pub ignore_value: Option<String>,
 }
 
-/// Port of `finding(id, filePath, snippet, line = 0)`. JS calls
+/// JS calls
 /// `getAntipattern(id)` unguarded — a missing id throws (`ap.name` on
 /// `undefined`); the port returns `Err` for the same case rather than
 /// panicking, since callers can decide how to surface it.
@@ -86,7 +81,7 @@ pub fn finding_at_line(
     })
 }
 
-/// Port of `filterByProviders(findings, providers = [])`. Same short-circuit
+/// Same short-circuit
 /// as JS: if the registry has no gated providers at all, every finding
 /// passes through untouched (including ones whose id isn't in the
 /// registry — JS's `getAntipattern` returning falsy also passes through via

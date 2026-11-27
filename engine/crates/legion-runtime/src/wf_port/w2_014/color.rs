@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/detector/shared/color.mjs`
-//! (chunk w2_014).
-//!
 //! Faithful, full port of every exported function: `isNeutralColor`,
 //! `parseRgb`, `relativeLuminance`, `contrastRatio`, `parseGradientColors`,
 //! `hasChroma`, `getHue`, `colorToHex`. All regex-based parsing in the JS
@@ -8,7 +5,7 @@
 //! inputs classify identically (including the "unknown/unrecognized format
 //! defaults to non-neutral" behaviour the JS comments call out explicitly).
 
-/// Mirrors the JS `{r,g,b,a}` color record. `a` defaults to `1.0` when the
+/// `a` defaults to `1.0` when the
 /// source color string carries no alpha channel (matches `parseRgb`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rgba {
@@ -18,7 +15,6 @@ pub struct Rgba {
     pub a: f64,
 }
 
-/// Mirrors `isNeutralColor(color)`.
 pub fn is_neutral_color(color: Option<&str>) -> bool {
     let color = match color {
         None => return true,
@@ -215,7 +211,6 @@ fn take_signed_number_token(s: &str) -> Option<(f64, &str)> {
     Some((num, &s[end..]))
 }
 
-/// Mirrors `parseRgb(color)`.
 pub fn parse_rgb(color: Option<&str>) -> Option<Rgba> {
     let color = match color {
         None => return None,
@@ -261,7 +256,6 @@ pub fn parse_rgb(color: Option<&str>) -> Option<Rgba> {
     })
 }
 
-/// Mirrors `relativeLuminance({r,g,b})`.
 pub fn relative_luminance(c: Rgba) -> f64 {
     let f = |v: f64| {
         let s = v / 255.0;
@@ -274,14 +268,12 @@ pub fn relative_luminance(c: Rgba) -> f64 {
     0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
 }
 
-/// Mirrors `contrastRatio(c1, c2)`.
 pub fn contrast_ratio(c1: Rgba, c2: Rgba) -> f64 {
     let l1 = relative_luminance(c1);
     let l2 = relative_luminance(c2);
     (l1.max(l2) + 0.05) / (l1.min(l2) + 0.05)
 }
 
-/// Mirrors `parseGradientColors(bgImage)`.
 pub fn parse_gradient_colors(bg_image: Option<&str>) -> Vec<Rgba> {
     let Some(bg_image) = bg_image else {
         return Vec::new();
@@ -371,7 +363,6 @@ pub fn parse_gradient_colors(bg_image: Option<&str>) -> Vec<Rgba> {
     colors
 }
 
-/// Mirrors `hasChroma(c, threshold = 30)`.
 pub fn has_chroma(c: Option<Rgba>, threshold: f64) -> bool {
     match c {
         None => false,
@@ -379,7 +370,6 @@ pub fn has_chroma(c: Option<Rgba>, threshold: f64) -> bool {
     }
 }
 
-/// Mirrors `getHue(c)`.
 pub fn get_hue(c: Option<Rgba>) -> f64 {
     let Some(c) = c else { return 0.0 };
     let r = c.r / 255.0;
@@ -401,7 +391,6 @@ pub fn get_hue(c: Option<Rgba>) -> f64 {
     (h * 360.0).round()
 }
 
-/// Mirrors `colorToHex(c)`.
 pub fn color_to_hex(c: Option<Rgba>) -> String {
     let Some(c) = c else { return "?".to_string() };
     format!(

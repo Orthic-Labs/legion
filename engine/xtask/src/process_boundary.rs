@@ -1,5 +1,3 @@
-//! Rust port of `scripts/release/process-boundary.mjs`.
-//!
 //! Ported 1:1: constants, diagnostic clipping/summarization, and command
 //! evidence hashing. `releaseSpawnOptions` has no Rust analogue (Node
 //! `spawnSync` options); callers should apply the same `RELEASE_COMMAND_TIMEOUT_MS`
@@ -30,7 +28,7 @@ fn clipped(value: Option<&str>) -> String {
     format!("{truncated}… [truncated {omitted} chars]")
 }
 
-/// Mirrors `diagnosticOutput`: for long stdout that parses as a JSON object,
+/// For long stdout that parses as a JSON object,
 /// keep only `kind`/`status`/`remediation`; otherwise clip as plain text.
 fn diagnostic_output(value: Option<&str>) -> String {
     let normalized = text(value);

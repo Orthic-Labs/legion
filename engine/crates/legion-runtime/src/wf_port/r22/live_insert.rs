@@ -1,6 +1,4 @@
-//! Port of `skills/designer/engine/scripts/live-insert.mjs`, including
-//! `resolveElementMatch` and the `insertCli()` entry point (packet r22r24
-//! follow-up): `./live-wrap.mjs` is now ported at `wf_port::w2_020::wrap`
+//! `./live-wrap.mjs` is now ported at `wf_port::w2_020::wrap`
 //! and `./live/svelte-component.mjs` at `wf_port::w2_022::svelte_component`,
 //! so the two blockers noted in `finish-r22.md` are closed.
 
@@ -13,13 +11,10 @@ use crate::p8_designer::is_generated::{is_generated_file, IsGeneratedOptions};
 use crate::wf_port::w2_020::wrap as live_wrap;
 use crate::wf_port::w2_022::svelte_component as svelte;
 
-/// Mirrors the source's `INSERT_POSITIONS` `Set` + `isInsertPosition`.
 pub fn is_insert_position(value: &str) -> bool {
     matches!(value, "before" | "after")
 }
 
-/// Mirrors `computeInsertLine(startLine, endLine, position)`.
-///
 /// `position === 'before' ? startLine : endLine + 1`. The source does not
 /// validate `position` here (validation happens earlier via
 /// `isInsertPosition`), so any value other than `"before"` is treated as
@@ -32,7 +27,7 @@ pub fn compute_insert_line(start_line: usize, end_line: usize, position: &str) -
     }
 }
 
-/// Mirrors the source's `detectCommentSyntax` return shape: `{ open, close }`.
+/// `{ open, close }`.
 #[derive(Debug, Clone)]
 pub struct CommentSyntax {
     pub open: String,
@@ -49,8 +44,6 @@ pub struct InsertWrapperArgs<'a> {
     pub is_jsx: bool,
 }
 
-/// Mirrors `buildInsertWrapperLines({ id, count, indent, commentSyntax, isJsx })`.
-///
 /// Faithful line-for-line port, including the two different wrapper shapes
 /// for JSX vs. non-JSX targets and the exact attribute string construction
 /// (`data-impeccable-variants`, `data-impeccable-mode`,
@@ -117,7 +110,7 @@ pub fn build_insert_wrapper_lines(args: InsertWrapperArgs<'_>) -> Vec<String> {
     }
 }
 
-/// Mirrors `argVal(args, flag)`: returns the argument immediately following
+/// Returns the argument immediately following
 /// `flag` in `args`, or `None` if `flag` is absent or is the last element
 /// (matching the source's `idx !== -1 && idx + 1 < args.length` guard).
 pub fn arg_val<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
@@ -134,7 +127,6 @@ pub enum ElementMatchResult {
     Ambiguous(Vec<live_wrap::LineRange>),
 }
 
-/// Mirrors `resolveElementMatch({ lines, queries, tag, text })`.
 pub fn resolve_element_match(
     lines: &[String],
     queries: &[String],
@@ -202,7 +194,7 @@ Optional:\n  \
 Output (JSON):\n  \
 { mode: \"insert\", file, position, insertLine, commentSyntax, styleMode, styleTag, cssAuthoring }";
 
-/// Port of `insertCli()`. Mirrors argv parsing, filesystem I/O, and JSON
+/// Mirrors argv parsing, filesystem I/O, and JSON
 /// output/exit-code shape, minus the actual `process.exit`: callers get
 /// `(exit_code, output_text)`, exactly like sibling CLI ports
 /// (`w2_016::live_accept::run`).
@@ -388,8 +380,7 @@ pub fn run(args: &[String], cwd: &Path) -> (i32, String) {
         );
     }
 
-    // Mirrors `lines[spliceIndex]?.match(/^(\s*)/)?.[1] ?? lines[startLine]?.match(...)?.[1] ?? ''`:
-    // the optional-chain only falls through to `startLine` when `spliceIndex`
+    // The optional-chain only falls through to `startLine` when `spliceIndex`
     // is out of bounds (a `\s*` match always succeeds, even as `""`), not
     // when the matched indent happens to be empty.
     let leading_ws = |s: &str| -> String { s.chars().take_while(|c| c.is_whitespace()).collect() };

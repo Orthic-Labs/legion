@@ -1,6 +1,3 @@
-//! Port of the pure logic in
-//! `skills/designer/engine/scripts/live-status.mjs`.
-//!
 //! `statusCli` also performs the `fetch(.../status)` HTTP call, reads the
 //! live-server info file (`readLiveServerInfo`, from
 //! `lib/impeccable-paths.mjs`) and the durable session store
@@ -74,19 +71,16 @@ impl StatusEnv for HttpStatusEnv {
 /// the orchestration in [`run`] never touches the filesystem or network
 /// directly (per the port brief: I/O behind a trait, tested with fakes).
 pub trait StatusEnv {
-    /// Port of `readLiveServerInfo(cwd)?.info` — `None` when no live
-    /// server info file exists (or its pid is unreachable).
     fn server_info(&self) -> Option<(u16, String)>;
-    /// Port of `fetchServerStatus(info)`: a GET to
+    /// A GET to
     /// `http://localhost:{port}/status?token={token}`, returning the
     /// parsed JSON body, or `None` on any non-ok response or network
     /// error (mirrors the JS `try { ... } catch { return null; }`).
     fn fetch_server_status(&self, port: u16, token: &str) -> Option<Value>;
-    /// Port of `store.listActiveSessions()`.
     fn list_active_sessions(&self) -> Vec<Value>;
 }
 
-/// Port of `statusCli()`'s full body: gather server info, fetch server
+/// Gather server info, fetch server
 /// status, list active sessions, and assemble the printed JSON payload.
 /// Returns the same object `statusCli` serializes with
 /// `JSON.stringify(payload, null, 2)`.
@@ -98,9 +92,7 @@ pub fn run(env: &dyn StatusEnv) -> Value {
     build_status_payload(server.as_ref(), &active_sessions)
 }
 
-/// Port of `statusCli`'s payload assembly (everything after
-/// `fetchServerStatus`/`listActiveSessions` have already produced their
-/// results): the `liveServer` field subset, the `activeSessions`
+/// The `liveServer` field subset, the `activeSessions`
 /// fallback, and the `recoveryHint` three-way branch.
 pub fn build_status_payload(server: Option<&Value>, active_sessions: &[Value]) -> Value {
     let manual_apply = find_pending_manual_apply(
@@ -171,7 +163,7 @@ fn manual_apply_event_from_value(event: &Value) -> ManualApplyEvent {
     }
 }
 
-/// Port of `findPendingManualApply(server, activeSessions)`: prefer the
+/// Prefer the
 /// live server's own `pendingEvents` view; fall back to the durable
 /// session store's per-session `pendingEvent`. Returns the first
 /// `manual_edit_apply`-typed event found, or `None`.

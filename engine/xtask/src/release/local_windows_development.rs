@@ -1,4 +1,4 @@
-//! Rust port of `scripts/release/local-windows-development.mjs`: the
+//! The
 //! Windows-only inner-loop path from a dirty source tree to an installed,
 //! stable-current Legion, run entirely unsigned for local iteration.
 //!
@@ -52,7 +52,7 @@ fn assert_file(path: &Path, label: &str) -> ReleaseResult<PathBuf> {
     Ok(path.to_path_buf())
 }
 
-/// Mirrors `resolveInnoCompiler`: probes well-known Inno Setup 6 install
+/// Probes well-known Inno Setup 6 install
 /// locations before falling back to `where.exe iscc.exe`.
 pub fn resolve_inno_compiler(
     env: &HashMap<String, String>,
@@ -100,7 +100,7 @@ fn record(path: &Path, role: &'static str) -> ReleaseResult<Value> {
     )
 }
 
-/// Mirrors `localFinalization`: the unsigned finalization manifest shape for
+/// The unsigned finalization manifest shape for
 /// the internal-unsigned local development route (no signing evidence).
 pub fn local_finalization(
     installer: &Path,

@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/event-validation.mjs`.
-//!
 //! `VISUAL_ACTIONS` is re-exported from `./vocabulary.mjs` there (the
 //! `LIVE_COMMANDS` array's `value`s, in palette order); that file is outside
 //! this chunk's owned files, so the twelve values are inlined here verbatim
@@ -49,7 +47,6 @@ fn is_valid_variant_id(v: &Value) -> bool {
     }
 }
 
-/// Mirrors `canCreateInsert({ prompt, comments, strokes })`.
 pub fn can_create_insert(
     prompt: Option<&str>,
     comments: Option<&Value>,
@@ -239,7 +236,7 @@ fn validate_manual_edit_event(msg: &Value, label: &str) -> Option<String> {
     None
 }
 
-/// Mirrors `validateEvent(msg)`. Returns `None` when valid (JS: `null`), or
+/// Returns `None` when valid (JS: `null`), or
 /// `Some(error message)` matching the JS strings verbatim.
 pub fn validate_event(msg: Option<&Value>) -> Option<String> {
     let msg = match msg {

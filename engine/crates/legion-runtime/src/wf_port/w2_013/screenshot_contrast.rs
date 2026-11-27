@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/detector/engines/visual/screenshot-contrast.mjs`
-//! (packet `r10` closes out this file's remaining gap).
-//!
 //! `compareScreenshotContrast` decoded two `page.screenshot()` PNGs through
 //! `<canvas>`/`getImageData` in a live browser tab. That decode-and-diff
 //! step is now ported for real with the `image` crate in
@@ -24,7 +21,6 @@
 //!   (the `luminance`/`ratio` closures).
 //! - [`pick_percentile`], the `pick(pct)` helper from the same callback.
 
-/// Port of the `clip` shape (`{ x, y, width, height }`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Clip {
     pub x: i64,
@@ -33,7 +29,7 @@ pub struct Clip {
     pub height: i64,
 }
 
-/// Port of `sanitizeScreenshotClip(clip, viewport)`. `clip` is `None` when
+/// `clip` is `None` when
 /// the JS `clip` argument is falsy (`!clip`). `viewport_width` mirrors
 /// `viewport?.width || 1600`; pass `None` (or any non-positive value) to
 /// get the JS default of 1600.
@@ -64,8 +60,6 @@ pub struct Rgb {
     pub b: f64,
 }
 
-/// Port of the `luminance` closure inside `compareScreenshotContrast`'s
-/// `page.evaluate` callback (WCAG 2.x relative luminance).
 pub fn relative_luminance(c: Rgb) -> f64 {
     let convert = |v: f64| {
         let v = v / 255.0;
@@ -78,14 +72,13 @@ pub fn relative_luminance(c: Rgb) -> f64 {
     0.2126 * convert(c.r) + 0.7152 * convert(c.g) + 0.0722 * convert(c.b)
 }
 
-/// Port of the `ratio` closure inside the same callback.
 pub fn contrast_ratio(a: Rgb, b: Rgb) -> f64 {
     let l1 = relative_luminance(a);
     let l2 = relative_luminance(b);
     (l1.max(l2) + 0.05) / (l1.min(l2) + 0.05)
 }
 
-/// Port of the `pick(pct)` helper: `sorted_ratios` must already be sorted
+/// `sorted_ratios` must already be sorted
 /// ascending, matching the JS contract (`ratios.sort((a, b) => a - b)` is
 /// done by the caller before repeated `pick` calls).
 pub fn pick_percentile(sorted_ratios: &[f64], pct: f64) -> f64 {
@@ -98,11 +91,6 @@ pub fn pick_percentile(sorted_ratios: &[f64], pct: f64) -> f64 {
     sorted_ratios[idx]
 }
 
-/// Port of the `candidate` object's `textColor`/`preferRenderedForeground`
-/// fields used by `compareScreenshotContrast`'s `cssTextColor` computation,
-/// plus the metadata `captureVisualContrastCandidate` needs to build its
-/// finding (`threshold`, `text`, `reasons`, `selector`,
-/// `backgroundClipText`, `clip`).
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct ContrastCandidate {
     pub selector: String,
@@ -115,7 +103,6 @@ pub struct ContrastCandidate {
     pub reasons: Vec<String>,
 }
 
-/// Port of `compareScreenshotContrast`'s return shape.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct ContrastMetrics {
     pub glyph_pixels: u64,
@@ -133,8 +120,7 @@ pub struct ContrastFinding {
     pub snippet: String,
 }
 
-/// Port of `compareScreenshotContrast`'s `page.evaluate` callback body, now
-/// running natively over decoded PNG bytes instead of a `<canvas>`. Mirrors
+/// Mirrors
 /// the JS pixel loop exactly: RGBA delta per pixel, `delta < 10` skip,
 /// foreground from `candidate.textColor` (unless
 /// `preferRenderedForeground`) or the "before" pixel, background from the
@@ -212,34 +198,19 @@ pub fn compare_screenshot_contrast(
     })
 }
 
-/// Port of the browser side effects `captureVisualContrastCandidate` drives
-/// (`page.screenshot()` and the hide-style `page.evaluate()` toggle),
-/// abstracted so the orchestration in
-/// [`capture_visual_contrast_candidate`] is testable without a real
-/// browser. Mirrors `ChromeDeckStageBrowser`/`ChromeThumbBrowser` in
+/// Mirrors `ChromeDeckStageBrowser`/`ChromeThumbBrowser` in
 /// `wf_port::r00` and `RealChromeDriver` in `wf_port::r07`.
 pub trait PageCapture {
-    /// Port of `page.screenshot({ encoding: 'base64', clip, captureBeyondViewport: true })`,
-    /// returning raw PNG bytes (the base64 encoding step is JS-transport
-    /// only and adds nothing here).
     fn screenshot_png(&mut self, clip: Clip) -> Result<Vec<u8>, String>;
 
-    /// Port of the `page.evaluate` block that queries `selector`, appends
-    /// the shared `#impeccable-visual-contrast-hide-style` stylesheet if
-    /// missing, and sets `data-impeccable-visual-contrast-target`
-    /// (+ `data-impeccable-bgclip-text` when `background_clip_text`).
     /// Returns `false` when the selector is invalid or matches nothing,
     /// matching the JS `try { el = querySelector(selector) } catch { return
     /// false }` / `if (!el) return false`.
     fn apply_hide(&mut self, selector: &str, background_clip_text: bool) -> Result<bool, String>;
 
-    /// Port of the `finally`/cleanup `page.evaluate` block that removes the
-    /// two `data-impeccable-*` attributes, swallowing selector errors (the
-    /// JS `.catch(() => {})`).
     fn remove_hide(&mut self, selector: &str);
 }
 
-/// Port of `captureVisualContrastCandidate(page, candidate, viewport)`.
 /// `viewport_width` mirrors `viewport?.width`.
 ///
 /// Returns `Ok(None)` for "no finding" (unusable clip, hide target not found,

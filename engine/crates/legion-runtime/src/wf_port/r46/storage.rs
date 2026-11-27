@@ -1,6 +1,3 @@
-//! Port of `FORBIDDEN_STORAGE_PARTS` and `storage_errors()` from
-//! `validate-dispatch.py` (lines ~27-149).
-
 use super::route_scan::label_value;
 use crate::wf_port::w2_045::path_utils::{
     clean_path_value, in_platform_temp_dir, normalized_path, resolve_declared_path,
@@ -8,7 +5,6 @@ use crate::wf_port::w2_045::path_utils::{
 use std::collections::BTreeSet;
 use std::path::Path;
 
-/// Port of `FORBIDDEN_STORAGE_PARTS`.
 pub const FORBIDDEN_STORAGE_PARTS: &[&str] = &[
     "temp",
     "tmp",
@@ -29,7 +25,6 @@ fn forbidden_parts(normalized: &str) -> bool {
         || parts.iter().any(|p| p.starts_with(".validator-"))
 }
 
-/// Port of `storage_errors()`.
 pub fn storage_errors(
     text: &str,
     artifact: &Path,

@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/lib/impeccable-config.mjs`
-//! (chunk w2_016).
-//!
 //! CLI-side reader/writer for the unified `.impeccable` config. Schema
 //! (config.json shared / config.local.json gitignored, per-developer):
 //! ```json
@@ -444,7 +441,7 @@ fn parse_ignore_value_entries(entries: &[Value]) -> Vec<IgnoreValueEntry> {
 }
 
 pub fn normalize_ignore_value_entries(entries: &[IgnoreValueEntry]) -> Vec<IgnoreValueEntry> {
-    // Mirrors JS normalizeIgnoreValueEntries: entries are already normalized
+    // Entries are already normalized
     // structs in Rust, so this is effectively a pass-through/clone, kept for
     // API parity with the JS export.
     entries.to_vec()

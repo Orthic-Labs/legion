@@ -1,4 +1,4 @@
-//! Rust port of `scripts/release/windows/finalize-installer.mjs`: renders the
+//! Renders the
 //! Inno Setup script from the signed payload, builds it with `iscc.exe`, and
 //! (unless `unsigned`) signs + verifies it via the external `right-release`
 //! CLI (`@rightkit/release`, kept as a subprocess call per the packet brief).

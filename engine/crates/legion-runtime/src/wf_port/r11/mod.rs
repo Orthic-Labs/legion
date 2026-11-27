@@ -57,7 +57,6 @@ pub struct BorderSides<'a> {
 
 const SIDE_NAMES: [&str; 4] = ["Top", "Right", "Bottom", "Left"];
 
-/// Port of `checkBorders(tag, widths, colors, radius)`.
 pub fn check_borders(tag: &str, sides: &BorderSides, radius: f64) -> Vec<Finding> {
     if BORDER_SAFE_TAGS.contains(tag) {
         return vec![];
@@ -119,7 +118,7 @@ pub struct ColorsInput<'a> {
     pub bg_clip: Option<&'a str>,
     pub bg_image: Option<&'a str>,
     pub class_list: Option<&'a str>,
-    /// Mirrors the JS `DETECTOR_IS_BROWSER` module constant: `true` when
+    /// `true` when
     /// running against a real browser DOM, `false` in the Node/jsdom path.
     /// Callers that have no browser distinction should pass `true` (this
     /// port's tests exercise both).
@@ -163,7 +162,6 @@ fn tw_to_purple_re() -> &'static Regex {
     })
 }
 
-/// Port of `checkColors(opts)`.
 pub fn check_colors(opts: &ColorsInput) -> Vec<Finding> {
     if SAFE_TAGS.contains(opts.tag) {
         let is_styled_button = (opts.tag == "a" || opts.tag == "button")
@@ -330,7 +328,6 @@ pub struct IconTileInput<'a> {
     pub icon_child_width: Option<f64>,
 }
 
-/// Port of `checkIconTile(opts)`.
 pub fn check_icon_tile(opts: &IconTileInput) -> Vec<Finding> {
     if !is_heading_tag(opts.heading_tag) {
         return vec![];
@@ -420,7 +417,7 @@ pub struct HeroEyebrowInput<'a> {
     pub sibling_color: Option<&'a str>,
 }
 
-/// Port of `checkHeroEyebrow(opts)`. `isAccentColor` is
+/// `isAccentColor` is
 /// `l6_designer_checks::is_accent_color` — the same local parser the JS
 /// `checks.mjs` module uses for this check (not `shared/color.mjs`).
 pub fn check_hero_eyebrow(opts: &HeroEyebrowInput) -> Vec<Finding> {
@@ -483,7 +480,6 @@ pub struct KickerCandidate {
     pub heading_text: String,
 }
 
-/// Port of `checkRepeatedSectionKickers(opts)`.
 pub fn check_repeated_section_kickers(
     candidates: &[KickerCandidate],
     min_count: usize,
@@ -555,7 +551,6 @@ pub struct MotionInput<'a> {
     pub class_list: Option<&'a str>,
 }
 
-/// Port of `checkMotion(opts)`.
 pub fn check_motion(opts: &MotionInput) -> Vec<Finding> {
     if SAFE_TAGS.contains(opts.tag) {
         return vec![];
@@ -659,7 +654,6 @@ fn split_shadow_layers(box_shadow: &str) -> Vec<String> {
     parts
 }
 
-/// Port of `checkGlow(opts)`.
 pub fn check_glow(box_shadow: Option<&str>, effective_bg: Option<Rgba>) -> Vec<Finding> {
     let Some(box_shadow) = box_shadow else {
         return vec![];

@@ -1,8 +1,3 @@
-//! Rust port of `node_modules/@rightkit/ax/plugin/portable-core.mjs`.
-//!
-//! Faithful port of `assemblePortableCore` / `validatePortableCore` /
-//! `validateResourceClosure` / `normalizeClientProjections`, used by
-//! `scripts/assemble-native-release.mjs` (ported in `assemble_native_release.rs`).
 //! `@rightkit/ax` is an external npm package; this module ports the behaviour
 //! it performs so assembly needs no Node.
 
@@ -20,8 +15,6 @@ static PLUGIN_ROOT_PATH_RE: LazyLock<Regex> =
 pub const PORTABLE_CORE_SCHEMA_VERSION: i64 = 1;
 pub const PORTABLE_CORE_KIND: &str = "rightax-portable-core";
 
-/// Mirrors `CLIENT_PROJECTION_KINDS` exactly (insertion order preserved via a
-/// Vec of (name, object) pairs so JSON output key order matches).
 pub fn client_projection_kinds() -> Vec<(&'static str, Value)> {
     vec![
         (
@@ -582,7 +575,7 @@ pub struct AssembleParams<'a> {
     pub client_projections: Value,
 }
 
-/// Rust port of `assemblePortableCore`. Returns the written contract JSON.
+/// Returns the written contract JSON.
 pub fn assemble_portable_core(params: AssembleParams) -> Result<Value, String> {
     assert_regular_public_file(params.plugin_manifest_path, "plugin manifest")?;
     let plugin = read_json(params.plugin_manifest_path)?;

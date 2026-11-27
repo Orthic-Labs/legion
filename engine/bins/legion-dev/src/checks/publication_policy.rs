@@ -1,4 +1,4 @@
-// Port of `scripts/check-publication-policy.mjs`. Public channels require an
+// Public channels require an
 // explicit grant bound to current shipped surface (a policy digest of
 // `package.json#files` + `MANIFEST.package.json#allowlistedTopLevel`).
 

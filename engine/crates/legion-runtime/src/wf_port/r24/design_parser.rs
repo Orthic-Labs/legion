@@ -100,7 +100,7 @@ fn strip_quotes(text: &str) -> &str {
     }
 }
 
-/// Mirrors JS `Number(...)`: integer-valued numbers serialize as integers.
+/// Integer-valued numbers serialize as integers.
 fn js_number(n: f64) -> Value {
     if n.is_finite() && n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0 {
         return Value::from(n as i64);

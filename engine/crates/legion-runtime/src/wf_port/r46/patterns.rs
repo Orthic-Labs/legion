@@ -1,6 +1,3 @@
-//! Port of `BYPASS_PATTERNS`, `SECRET_PATTERNS`, and `PLACEHOLDER_RE` from
-//! `validate-dispatch.py` (lines ~815-833, ~832).
-//!
 //! The regex crate has no lookaround/backreferences; every pattern below is
 //! a direct, lookaround-free transliteration of the Python source (all of
 //! the Python patterns already avoid both features).
@@ -8,7 +5,7 @@
 use regex::Regex;
 use std::sync::OnceLock;
 
-/// Port of `BYPASS_PATTERNS`: `(name, pattern)` pairs, checked
+/// `(name, pattern)` pairs, checked
 /// case-insensitively.
 pub const BYPASS_PATTERNS: &[(&str, &str)] = &[
     (
@@ -43,7 +40,7 @@ pub const BYPASS_PATTERNS: &[(&str, &str)] = &[
     ("uncertain instruction", r"\b(probably|might|soon|later)\b"),
 ];
 
-/// Port of `SECRET_PATTERNS`. Case-sensitivity mirrors the Python source:
+/// Case-sensitivity mirrors the Python source:
 /// entries whose Python pattern carries `(?i)` are matched
 /// case-insensitively here too; the rest are case-sensitive.
 pub const SECRET_PATTERNS: &[(&str, &str, bool)] = &[
@@ -78,7 +75,6 @@ fn placeholder_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"\{\{[^{}\n]+\}\}"))
 }
 
-/// Port of `PLACEHOLDER_RE.search(text)`.
 pub fn has_unfilled_placeholder(text: &str) -> bool {
     placeholder_re().is_match(text)
 }
@@ -92,8 +88,6 @@ fn compiled(pattern: &str, case_insensitive: bool) -> Result<Regex, regex::Error
     Regex::new(&source)
 }
 
-/// Port of the `BYPASS_PATTERNS` loop in `validate()` (case-insensitive,
-/// first match per pattern only, exactly like Python's `re.search`).
 pub fn bypass_pattern_errors(text: &str) -> Vec<String> {
     let mut errors = Vec::new();
     for (name, pattern) in BYPASS_PATTERNS {
@@ -111,8 +105,6 @@ pub fn bypass_pattern_errors(text: &str) -> Vec<String> {
     errors
 }
 
-/// Port of the `SECRET_PATTERNS` loop in `validate()` (only run when
-/// `!allow_template`, per the Python source).
 pub fn secret_pattern_errors(text: &str) -> Vec<String> {
     let mut errors = Vec::new();
     for (name, pattern, case_insensitive) in SECRET_PATTERNS {

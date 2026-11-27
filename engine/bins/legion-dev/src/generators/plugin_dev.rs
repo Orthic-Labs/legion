@@ -1,5 +1,3 @@
-//! Port of `scripts/plugin-dev.mjs`.
-//!
 //! The JS version shells out to `node scripts/verify-plugin-parity.mjs
 //! --check` as a subprocess and relays its stdout/stderr. This port calls
 //! the in-process Rust port directly (`verify_plugin_parity::run_opts`)

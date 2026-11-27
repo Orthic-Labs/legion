@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/coverage.py`.
-//!
 //! Calculates SEO audit evidence coverage without hiding unknowns in a
 //! weighted score. N/A is excluded only with an explicit rationale.
 //! Not-testable remains in the applicable denominator and therefore
@@ -13,7 +11,7 @@ use serde_json::Value;
 
 const STATUSES: &[&str] = &["pass", "partial", "fail", "na", "not_testable"];
 
-/// Mirrors Python `rows(payload)`: accepts a JSON array, or an object with
+/// Accepts a JSON array, or an object with
 /// a `controls` array. Anything else is an error.
 pub fn rows(payload: &Value) -> Result<Vec<Value>, String> {
     if let Value::Array(a) = payload {
@@ -62,7 +60,6 @@ fn truthy_field(control: &Value, key: &str) -> bool {
     }
 }
 
-/// Mirrors Python `calculate(controls)`.
 pub fn calculate(controls: &[Value]) -> CoverageResult {
     let mut errors: Vec<String> = Vec::new();
     let mut counts: BTreeMap<String, i64> = BTreeMap::new();

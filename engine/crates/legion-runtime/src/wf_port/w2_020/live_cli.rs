@@ -1,6 +1,3 @@
-//! Port of the pure logic in `skills/designer/engine/scripts/live.mjs`, plus
-//! (packet r19) [`live_cli`]/`run` — the full `liveCli()` orchestration.
-//!
 //! `liveCli()` drives sibling scripts/modules that now have their own Rust
 //! ports elsewhere in `engine/`:
 //!   - argv `--target` parsing: `crate::p8_designer::target_args::parse_target_path`
@@ -61,7 +58,7 @@ use crate::wf_port::w2_018::inject::{
 use crate::wf_port::w2_019::live_target::resolve_live_target;
 use crate::wf_port::w2_022::sveltekit_adapter::project_mutation_target;
 
-/// Mirrors `missingLiveContext(ctx)`. `has_product`/`has_design` correspond
+/// `has_product`/`has_design` correspond
 /// to `ctx.hasProduct` / `ctx.hasDesign`.
 pub fn missing_live_context(has_product: bool, has_design: bool) -> Vec<&'static str> {
     let mut missing = Vec::new();
@@ -74,7 +71,7 @@ pub fn missing_live_context(has_product: bool, has_design: bool) -> Vec<&'static
     missing
 }
 
-/// Mirrors `globToRegex(pattern)`. Returns an anchored regex source string
+/// Returns an anchored regex source string
 /// (`^...$`) equivalent to the JS-built pattern; compile with `regex::Regex`.
 pub fn glob_to_regex_source(pattern: &str) -> String {
     let mut re = String::new();
@@ -154,8 +151,6 @@ pub struct DirEntry {
     pub is_dir: bool,
 }
 
-/// Mirrors `scanForDrift(rootDir, resolvedFiles, config)`.
-///
 /// `resolved_files` mirrors the JS's `resolvedFiles` (already forward-slash
 /// or platform-separated paths — the JS normalizes with
 /// `f.split(path.sep).join('/')`; callers should pass forward-slash paths
@@ -244,12 +239,11 @@ pub fn scan_for_drift(
 
 // ─── r19: liveCli() orchestration ───────────────────────────────────────
 
-/// Port of `runScript(name, args, options)`'s subprocess boundary: `live.mjs`
+/// `live.mjs`
 /// shells out to sibling scripts (`live-inject.mjs`, `live-server.mjs`) with
 /// `execSync`. Implementations return the child process's stdout (matching
 /// the JS's `err.stdout || err.message || ''` fallback on a non-zero exit).
 pub trait ProcessRunner {
-    /// Mirrors `runScript('live-server.mjs', ['--background'], { cwd })`.
     fn start_live_server(&self, cwd: &Path) -> String;
 }
 
@@ -257,7 +251,7 @@ fn safe_parse(out: &str) -> Option<Value> {
     serde_json::from_str(out.trim()).ok()
 }
 
-/// Port of `ensureServerRunning(cwd)`: reuse a running server if its PID is
+/// Reuse a running server if its PID is
 /// live (`read_live_server_info` already treats a stale PID as absent and
 /// deletes the file, matching the JS's `process.kill(pid, 0)` probe +
 /// `readLiveServerInfo` cleanup), otherwise start one via [`ProcessRunner`].
@@ -315,8 +309,7 @@ fn config_error_message(err: &ConfigError) -> &'static str {
     }
 }
 
-/// Port of `live-inject.mjs --check` (the non-SvelteKit path; SvelteKit
-/// detection is out of scope, see module docs). Always returns a value to
+/// Always returns a value to
 /// print, matching the JS's `console.log(JSON.stringify(...))` on every
 /// branch of `--check`.
 pub fn inject_check(cwd: &Path) -> Value {
@@ -357,7 +350,6 @@ pub fn inject_check(cwd: &Path) -> Value {
     json!({ "ok": true, "config": cfg, "path": config_path.to_string_lossy() })
 }
 
-/// Port of `live-inject.mjs --port PORT` (the non-SvelteKit insert path).
 /// Returns `None` when the config is missing or invalid — the JS crashes
 /// with an uncaught throw / `process.exit(1)` and no parseable stdout in
 /// that case, which is exactly what `runScript`'s caller sees as `null`
@@ -462,7 +454,7 @@ fn list_dir_real(dir: &str) -> Vec<DirEntry> {
         .collect()
 }
 
-/// Faithful port of `liveCli()`. `original_cwd` mirrors `process.cwd()`;
+/// `original_cwd` mirrors `process.cwd()`;
 /// `argv` mirrors `process.argv.slice(2)`. Returns `(exit_code, stdout)`,
 /// matching the JS's `console.log(JSON.stringify(...))` + `process.exit`
 /// pairs (the JS's `--help` branch prints plain text instead of JSON, kept

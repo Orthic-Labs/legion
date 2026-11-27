@@ -1,5 +1,3 @@
-//! Port of `skills/seo/extensions/banana/scripts/batch.py`.
-//!
 //! Parses a CSV of image-generation requests into a structured plan,
 //! matching Python's `csv.DictReader`-based row handling and per-row
 //! validation/defaulting. The CSV text is parsed with a small, dependency-

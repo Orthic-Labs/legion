@@ -43,7 +43,6 @@ fn oklch_re() -> &'static Regex {
     })
 }
 
-/// Port of `oklchToRgb(L, C, H)` (checks.mjs ~925-944).
 pub fn oklch_to_rgb(l: f64, c: f64, h: f64) -> Rgba {
     let h_rad = h * std::f64::consts::PI / 180.0;
     let a = c * h_rad.cos();
@@ -82,7 +81,7 @@ fn hex_single(c: char) -> Option<f64> {
     i64::from_str_radix(&s, 16).ok().map(|v| v as f64)
 }
 
-/// Port of `parseAnyColor(s)` (checks.mjs ~951-981). Returns `None` on no
+/// Returns `None` on no
 /// match, exactly mirroring the JS `null` return (including for
 /// `transparent`/`currentcolor`/`inherit`, which are treated as "no color"
 /// here, not as a parsed value).
@@ -159,7 +158,6 @@ pub fn parse_any_color(s: &str) -> Option<Rgba> {
     None
 }
 
-/// Port of `cssColorIsTransparent(value)` (checks.mjs ~1264-1272).
 pub fn css_color_is_transparent(value: &str) -> bool {
     let str_ = value.trim().to_ascii_lowercase();
     if str_.is_empty() || str_ == "transparent" || str_ == "rgba(0, 0, 0, 0)" {
@@ -178,7 +176,6 @@ fn fallback_zero_alpha_rgba_re() -> &'static Regex {
     })
 }
 
-/// Port of `colorsNearlyMatch(a, b)` (checks.mjs ~1273-1283).
 pub fn colors_nearly_match(a: &str, b: &str) -> bool {
     let (Some(ca), Some(cb)) = (parse_any_color(a), parse_any_color(b)) else {
         return false;
@@ -191,7 +188,6 @@ pub fn colors_nearly_match(a: &str, b: &str) -> bool {
     alpha_delta <= 0.03 && channel_delta <= 3.0
 }
 
-/// Port of `cssColorAlpha(value)` (checks.mjs ~2301-2305).
 pub fn css_color_alpha(value: &str) -> f64 {
     if css_color_is_transparent(value) {
         return 0.0;
@@ -206,7 +202,6 @@ fn css_color_token_re() -> &'static Regex {
     })
 }
 
-/// Port of `shadowLayerAlpha(layer)` (checks.mjs ~2278-2283).
 pub fn shadow_layer_alpha(layer: &str) -> f64 {
     let Some(m) = css_color_token_re().find(layer) else {
         return 1.0;
@@ -248,7 +243,6 @@ fn split_shadow_layers(box_shadow: &str) -> Vec<&str> {
     layers
 }
 
-/// Port of `shadowMaxBlurPx(boxShadow, { minAlpha })` (checks.mjs ~2284-2300).
 pub fn shadow_max_blur_px(box_shadow: &str, min_alpha: f64) -> f64 {
     if box_shadow.is_empty() || box_shadow == "none" {
         return 0.0;
@@ -296,7 +290,6 @@ fn accent_hsl_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)hsla?\(\s*[\d.]+\s*,\s*([\d.]+)%"))
 }
 
-/// Port of `isAccentColor(cssColor)` (checks.mjs ~261-297).
 pub fn is_accent_color_impl(css_color: Option<&str>) -> bool {
     let Some(s) = css_color.map(str::trim).filter(|s| !s.is_empty()) else {
         return false;

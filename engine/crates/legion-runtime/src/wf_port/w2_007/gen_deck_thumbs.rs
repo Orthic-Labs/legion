@@ -1,5 +1,4 @@
-//! Port of `skills/designer/engine/huashu/scripts/gen_deck_thumbs.mjs`
-//! (chunk w2_007): generates a JPEG thumbnail per slide HTML file for a
+//! Generates a JPEG thumbnail per slide HTML file for a
 //! deck's "infinite gallery" overview.
 //!
 //! The actual work — `page.screenshot()` through a real Chromium and
@@ -14,7 +13,7 @@
 
 use std::path::Path;
 
-/// Port of the `arg(n, d)` helper: `process.argv.indexOf('--' + n)`, then
+/// `process.argv.indexOf('--' + n)`, then
 /// the next element if present and non-empty, else `d`.
 pub fn arg<'a>(argv: &'a [String], name: &str, default: &'a str) -> &'a str {
     let flag = format!("--{name}");
@@ -27,7 +26,7 @@ pub fn arg<'a>(argv: &'a [String], name: &str, default: &'a str) -> &'a str {
     }
 }
 
-/// Port of the parsed-and-defaulted CLI options: `slides` (default
+/// `slides` (default
 /// `"slides"`), `out` (default `"thumbs"`), `width` (1600), `quality`
 /// (86), and the render canvas `W`/`H` (1920×1080).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,12 +41,10 @@ pub struct Options {
 
 impl Options {}
 
-/// Port of the per-file `[ok] <out>` / `[FAIL] <file>: <message>` log lines.
 pub fn ok_log_line(out_path: &Path) -> String {
     format!("[ok] {}", out_path.display())
 }
 
-/// Port of the final summary + MANIFEST-hint lines.
 pub fn summary_lines(ok_count: usize, total_count: usize, out_dir: &str) -> Vec<String> {
     vec![
         format!("\n=== {ok_count}/{total_count} 张缩略图 → {out_dir}/ ==="),

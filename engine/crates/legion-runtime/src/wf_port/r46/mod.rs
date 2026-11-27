@@ -1,6 +1,3 @@
-//! Port of `src/lib/dispatch-validator/validate-dispatch.py`'s
-//! `managed_rust_route_errors()` (packet r46).
-//!
 //! This closes one of the two remaining gaps chunk w2_044 documented as
 //! not ported (`wf_port::w2_044`'s module doc originally listed
 //! `managed_rust_route_errors` among the unported surface). It scans

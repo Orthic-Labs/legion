@@ -1,6 +1,3 @@
-//! Port of src/lib/design/{baselines,brand-context,context,geometry,
-//! runtime-spec,skill-compiler,surfaces,ux-flow}.mjs.
-
 // ---- baselines.mjs ----
 
 // ---- brand-context.mjs ----

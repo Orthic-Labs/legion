@@ -8,7 +8,6 @@
 //! `onlyWrapperProvidersCausedPriorIncomplete`, and `severityHint` — are
 //! ported faithfully below.
 
-/// Faithful port of `severityHint`.
 pub fn severity_hint(level: &str) -> &'static str {
     if level == "error" || level == "critical" {
         "high"

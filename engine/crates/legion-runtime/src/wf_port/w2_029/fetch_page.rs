@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/fetch_page.py`, packet r34.
-//!
 //! URL scheme validation, the default and Googlebot headers, the
 //! private/loopback/reserved-IP SSRF check, and the metadata formatting
 //! were ported first (pure, no I/O). This packet closes the remaining
@@ -24,8 +22,6 @@ pub const DEFAULT_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKi
 pub const GOOGLEBOT_USER_AGENT: &str =
     "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
 
-/// Mirrors Python `DEFAULT_HEADERS`, with `user_agent` substituted for
-/// `User-Agent` exactly as `fetch_page()` does when `user_agent` is given.
 pub fn default_headers(user_agent: Option<&str>) -> BTreeMap<&'static str, String> {
     let mut headers = BTreeMap::new();
     headers.insert(
@@ -42,7 +38,7 @@ pub fn default_headers(user_agent: Option<&str>) -> BTreeMap<&'static str, Strin
     headers
 }
 
-/// Mirrors the URL-scheme portion of `fetch_page()`: `urlparse(url)`
+/// `urlparse(url)`
 /// defaulting a schemeless URL to `https://`, then requiring
 /// `http`/`https`. Returns the normalized URL, or an error message
 /// matching `f"Invalid URL scheme: {parsed.scheme}"`.
@@ -59,7 +55,6 @@ pub fn normalize_and_validate_scheme(url: &str) -> Result<String, String> {
     Ok(normalized)
 }
 
-/// Mirrors the SSRF-prevention block in `fetch_page()`:
 /// `ip.is_private or ip.is_loopback or ip.is_reserved`. `resolved_ip` is
 /// the IP that DNS resolution of the URL's hostname returned; pass `None`
 /// when resolution fails (Python's `except (socket.gaierror, ValueError):
@@ -223,7 +218,7 @@ impl PageFetcher for ReqwestFetcher {
     }
 }
 
-/// Mirrors `socket.gethostbyname(hostname)`: resolves `hostname` and
+/// Resolves `hostname` and
 /// returns the first address, or `None` on failure (matching Python's
 /// `except (socket.gaierror, ValueError): pass`, which lets the request
 /// proceed).
@@ -337,8 +332,6 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(out)
 }
 
-/// Port of `fetch_page.py`'s `main()`, parameterized over the fetcher and
-/// stdout/stderr sinks so it is testable without touching real I/O.
 /// Returns the process exit code, matching `sys.exit(1)` on error and the
 /// implicit `0` otherwise.
 pub fn run(

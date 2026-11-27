@@ -1,4 +1,4 @@
-//! Port of `skills/designer/engine/scripts/context-signals.mjs`: a cheap,
+//! A cheap,
 //! deterministic (well, "cheap" — one part is a live TCP probe and one part
 //! shells out to `git`) signal gatherer for the bare `impeccable` no-argument
 //! path. Never scores or ranks; just surfaces raw signals for the caller to

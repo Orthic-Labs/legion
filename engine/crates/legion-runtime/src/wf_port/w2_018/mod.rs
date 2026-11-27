@@ -1,6 +1,3 @@
-//! Port of the `skills/designer/engine/scripts/live-*.mjs` CLI helpers
-//! (chunk w2_018).
-//!
 //! Ported from:
 //! - `live-copy-edit-agent.mjs` -> [`copy_edit_agent`]
 //! - `live-discard-manual-edits.mjs` -> `discard`

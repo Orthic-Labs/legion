@@ -1,4 +1,4 @@
-//! Port of `skills/foundation/scripts/validate_atom_report.py`: structural,
+//! Structural,
 //! contamination, and high-risk semantic checks for Atom reports (markdown
 //! pipe tables).
 //!
@@ -300,7 +300,7 @@ impl std::fmt::Display for ParseError {
     }
 }
 
-/// Port of `parse_table`: scans `|`-prefixed lines for the expected header,
+/// Scans `|`-prefixed lines for the expected header,
 /// skips the `---`/`:--:` divider row, then collects body rows until EOF.
 pub fn parse_table(text: &str, expected_header: &[&str]) -> Result<Vec<Row>, ParseError> {
     let mut rows = Vec::new();
@@ -444,7 +444,7 @@ pub fn py_tuple(items: &[&str]) -> String {
     format!("({})", body.join(", "))
 }
 
-/// Port of `load_manifest`'s cross-field checks. A declared `current_product_root` becomes the
+/// A declared `current_product_root` becomes the
 /// product's repo root, and then every scope repository (and the product, when a root is declared)
 /// needs a non-empty platform list under `repo_targets`.
 pub fn finish_manifest(
@@ -528,7 +528,7 @@ fn read_table_file(fs: &dyn ReportFs, path: &str, header: &[&str]) -> Result<Vec
     parse_table(&text, header).map_err(|e| e.to_string())
 }
 
-/// Port of `evidence_pairs`: `repo: \`path#symbol\`` citations, split on `;` boundaries.
+/// `repo: \`path#symbol\`` citations, split on `;` boundaries.
 fn evidence_pairs(cell: &str) -> Vec<(String, String)> {
     let pattern = legion_pattern::regex(r"(?:^|;\s*)([^:;]+):\s*`([^`]+)`");
     pattern
@@ -542,7 +542,7 @@ type CardBase = (String, String, String, String);
 /// `(scope, domain, atom, repo, platform)` expected or actual mechanism-card key.
 type CardExact = (String, String, String, String, String);
 
-/// Port of `expected_card_keys`: every canon atom needs a card for the product and for each
+/// Every canon atom needs a card for the product and for each
 /// scope repository, plus one per configured platform. `repository` narrows the set when given.
 fn expected_card_keys(
     canon_rows: &[Row],
@@ -594,8 +594,7 @@ fn contains_evidence_repo(evidence: &str, repo: &str) -> bool {
     evidence.contains(repo)
 }
 
-/// Port of `main()`'s per-row/per-column checks (everything after
-/// `parse_table` succeeds). `resolve_evidence_path` and `evidence_file_exists`
+/// `resolve_evidence_path` and `evidence_file_exists`
 /// close over the manifest's repo roots via `fs`.
 pub fn validate(
     rows: &[Row],
@@ -807,8 +806,7 @@ fn extract_backticked(text: &str) -> Vec<String> {
     out
 }
 
-/// Port of the regex `` r"(?:^|;\s*)([^:;]+):\s*`([^`]+)`" `` used to pull
-/// `repo: `path`` citations out of the Source evidence cell.
+/// `path`` citations out of the Source evidence cell.
 fn extract_evidence_citations(cell: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for segment in split_on_semicolon_boundaries(cell) {
@@ -939,7 +937,6 @@ fn cell(cells: &[String], index: &HashMap<&str, usize>, name: &str) -> String {
     cells[index[name]].trim().to_string()
 }
 
-/// Port of `ID_RE` (`[A-Za-z0-9][A-Za-z0-9._:-]*`, full match).
 fn is_stable_id(value: &str) -> bool {
     Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
         .map(|re| re.is_match(value))
@@ -954,7 +951,7 @@ fn manifest_root<'a>(opts: &'a ValidateOptions, repo: &str) -> Option<&'a str> {
         .map(String::as_str)
 }
 
-/// Port of `validate_citation`: `path#symbol` must name a non-prose, in-root evidence file
+/// `path#symbol` must name a non-prose, in-root evidence file
 /// that exists and whose contents contain `symbol`.
 fn validate_citation(
     errors: &mut Vec<String>,
@@ -1021,7 +1018,7 @@ fn validate_citation(
     }
 }
 
-/// Port of `require_repo_citations`: the cell must hold at least one backticked citation, and
+/// The cell must hold at least one backticked citation, and
 /// each one must pass [`validate_citation`].
 fn require_citations(
     errors: &mut Vec<String>,
@@ -1795,7 +1792,7 @@ fn bind_report_revisions(
     binding
 }
 
-/// Port of `main()`: parse the report, run `validate`, and format the
+/// Parse the report, run `validate`, and format the
 /// `FAIL: N issue(s)` / `PASS: ...` output. Receipt writing (`--write-receipt`)
 /// is left to the caller (it needs sha256 + an isolated-clock timestamp,
 /// which belong at the process boundary, not in this pure module).

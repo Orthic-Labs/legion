@@ -1,10 +1,5 @@
-//! Port of `REQUIRED_LABELS` from `validate-dispatch.py` (lines ~661-796)
-//! and the label-presence/emptiness/genericness loop at the top of
-//! `validate()` (lines ~3103-3117).
-
 use super::labels::{authority_label_value, is_generic_value};
 
-/// Port of `REQUIRED_LABELS`.
 pub const REQUIRED_LABELS: &[&str] = &[
     "**Dispatch ID:**",
     "**Requester:**",
@@ -139,7 +134,6 @@ const ALLOWED_EMPTY_LABELS: &[&str] = &[
     "**Canary / one-unit preflight:**",
 ];
 
-/// Port of the `REQUIRED_LABELS` loop in `validate()`.
 pub fn required_label_errors(text: &str, allow_template: bool) -> Vec<String> {
     let mut errors = Vec::new();
     for label in REQUIRED_LABELS {

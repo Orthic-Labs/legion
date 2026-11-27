@@ -1,6 +1,3 @@
-//! Rust port of `skills/seo/scripts/rank_tracker.py` (packet `r42` closes the
-//! filesystem/CLI gap this module used to defer).
-//!
 //! `rank_tracker.py` is a provider-neutral longitudinal rank observation store: it reads
 //! JSON/CSV observation rows, normalizes them, writes dated snapshot files under
 //! `.legion/seo/rank-tracking/`, and diffs the two most recent snapshots. The pure
@@ -61,7 +58,6 @@ fn trim_or_empty(v: Option<String>) -> String {
 #[error("rank observation missing keyword/query")]
 pub struct MissingKeywordError;
 
-/// Port of `normalize(row, defaults)`.
 pub fn normalize(
     row: &Value,
     defaults: &NormalizeDefaults,
@@ -146,8 +142,7 @@ pub struct CompareResult {
     pub intended_page_mismatches: usize,
 }
 
-/// Port of the diff loop inside `compare()` — given the previous and current snapshot's
-/// already-parsed observation lists, produce the same change records. The "fewer than two
+/// The "fewer than two
 /// snapshots exist" `not_testable` branch is filesystem-driven (snapshot discovery) and is
 /// the caller's responsibility.
 pub fn compare(prev: &[NormalizedObservation], curr: &[NormalizedObservation]) -> CompareResult {
@@ -221,7 +216,7 @@ pub fn compare(prev: &[NormalizedObservation], curr: &[NormalizedObservation]) -
     }
 }
 
-/// Port of `now()`: pure integer civil-from-days conversion, no external crate —
+/// Pure integer civil-from-days conversion, no external crate —
 /// same technique as the retired `wf065` audit store (`utc_now_from_unix`).
 pub fn now() -> String {
     let secs = SystemTime::now()
@@ -258,7 +253,7 @@ fn stamp_now() -> String {
     iso.replace(['-', ':'], "")
 }
 
-/// Port of `state_dir(root)`: `Path(root).resolve() / '.legion' / 'seo' / 'rank-tracking'`.
+/// `Path(root).resolve() / '.legion' / 'seo' / 'rank-tracking'`.
 pub fn state_dir(root: &Path) -> PathBuf {
     let resolved = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     resolved.join(".legion").join("seo").join("rank-tracking")
@@ -340,7 +335,7 @@ fn parse_csv(text: &str) -> Vec<Value> {
         .collect()
 }
 
-/// Port of `read_input(path)`: `.csv` via `csv.DictReader`, else JSON accepting a bare
+/// `.csv` via `csv.DictReader`, else JSON accepting a bare
 /// list, `{"rows": [...]}`, or `{"observations": [...]}`.
 pub fn read_input(path: &Path) -> Result<Vec<Value>, String> {
     let is_csv = path
@@ -368,7 +363,7 @@ pub fn read_input(path: &Path) -> Result<Vec<Value>, String> {
     }
 }
 
-/// Port of `snapshots(root)`: sorted `*.json` files under `state_dir(root)`.
+/// Sorted `*.json` files under `state_dir(root)`.
 pub fn snapshots(root: &Path) -> Vec<PathBuf> {
     let dir = state_dir(root);
     let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -383,7 +378,7 @@ pub fn snapshots(root: &Path) -> Vec<PathBuf> {
     paths
 }
 
-/// Port of `ingest(root, observations, defaults)`: normalizes every row, writes the
+/// Normalizes every row, writes the
 /// dated snapshot file, and returns its path.
 pub fn ingest(
     root: &Path,
@@ -421,8 +416,6 @@ fn load_observations(path: &Path) -> Result<Vec<NormalizedObservation>, String> 
     serde_json::from_value(obs).map_err(|e| e.to_string())
 }
 
-/// Port of `compare(root)`'s filesystem-driven wrapper around the pure [`compare`]
-/// diff, including the `not_testable` ("fewer than two snapshots") branch.
 pub fn compare_root(root: &Path) -> Result<Value, String> {
     let snaps = snapshots(root);
     let [.., prev_snap, curr_snap] = snaps.as_slice() else {
@@ -463,7 +456,7 @@ pub enum Command {
     Compare,
 }
 
-/// Port of `main()`: dispatches `ingest`/`compare` against `root`, printing the same
+/// Dispatches `ingest`/`compare` against `root`, printing the same
 /// pretty-JSON result and returning the same exit code (`0` for `ok`/`not_testable`,
 /// `1` otherwise).
 pub fn run(root: &Path, command: Command) -> (i32, String) {
@@ -505,7 +498,7 @@ pub fn run(root: &Path, command: Command) -> (i32, String) {
     (if status_ok { 0 } else { 1 }, text)
 }
 
-/// Port of `main()`'s `argparse` surface: `--root` global flag, then `ingest <input>
+/// `--root` global flag, then `ingest <input>
 /// --market M --language L [--device D] --provider P [--snapshot S]` or `compare`.
 /// Prints the same pretty-JSON `run()` produces and returns the same exit code; a
 /// missing/invalid argument prints `Error: <message>` to match the module's own

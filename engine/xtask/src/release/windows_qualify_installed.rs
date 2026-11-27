@@ -1,4 +1,4 @@
-//! Rust port of `scripts/release/windows/qualify-installed.mjs`: runs a
+//! Runs a
 //! finalized Windows installer through its qualification stages
 //! (install, version, same-version-upgrade, legacy junction migration, plugin-root transport,
 //! staged-validation-failure, mirror-sync-failure, forced-refresh-failure,
@@ -29,7 +29,7 @@ fn fail(message: impl Into<String>) -> String {
     format!("windows-installed-qualification: {}", message.into())
 }
 
-/// Mirrors `windowsEnvironment`: replaces keys of `base` with `overrides`,
+/// Replaces keys of `base` with `overrides`,
 /// matching case-insensitively (Windows env vars are case-insensitive; a
 /// stray `Path`/`LocalAppData` in the real environment must not survive
 /// alongside an isolated `PATH`/`LOCALAPPDATA`).
@@ -454,7 +454,7 @@ fn probe_plugin_root_transport(
     })
 }
 
-/// Mirrors `setupPayload`: parses a repair/status JSON response, asserts
+/// Parses a repair/status JSON response, asserts
 /// complete installed activation bound to the stable-current executable,
 /// structural client activation for `requiredClients`, and current-state
 /// projections for `requiredProjections`; returns the same trimmed summary

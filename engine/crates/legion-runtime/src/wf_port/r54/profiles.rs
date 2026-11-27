@@ -1,4 +1,4 @@
-//! Port of `qa.mjs`'s zombie-profile guard: `PROFILE_PREFIXES` and `sweepStaleProfiles`
+//! `PROFILE_PREFIXES` and `sweepStaleProfiles`
 //! (lines 149-196).
 
 pub const PROFILE_PREFIXES: [&str; 2] = ["qa-browser-profile-", "qa-cdp-profile-"];
@@ -20,7 +20,7 @@ pub trait ProfileDir {
     fn remove(&mut self, name: &str);
 }
 
-/// Port of `sweepStaleProfiles({ olderThanMs, now })` (qa.mjs lines 178-196). `active` mirrors
+/// `active` mirrors
 /// the in-process `_profiles` set: entries the current run still owns are never swept, matching
 /// `if (_profiles.has(target)) continue;`. Returns the count removed (0 on a missing `.cache`,
 /// matching the JS `catch { return 0; }`).

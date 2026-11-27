@@ -1,6 +1,3 @@
-//! Rust port of `scripts/assemble-native-release.mjs`.
-//!
-//! Ports the JS script's own logic plus what it calls out to:
 //! - `@rightkit/ax/plugin/portable-core.mjs` -> `portable_core.rs` (this crate).
 //! - `@rightkit/release/cargo-target.mjs` `resolveTargetRoot` -> `resolve_target_root`
 //!   below (shells out to `cargo metadata`, same as the JS did).
@@ -392,7 +389,6 @@ fn legion_source_revision(repository_root: &Path) -> Option<String> {
     (revision.len() == 40 && revision.bytes().all(|b| b.is_ascii_hexdigit())).then_some(revision)
 }
 
-/// Rust port of `assemble-native-release.mjs`'s top-level script.
 pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> {
     let host_platform = if cfg!(target_os = "windows") {
         "windows"

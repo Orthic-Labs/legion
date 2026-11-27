@@ -1,7 +1,3 @@
-//! Port of chunk `w2_011` (area `skills/designer/engine/scripts/detector`,
-//! files `browser/injected/index.mjs`, `cli/main.mjs`, `design-system.mjs`,
-//! `detect-antipatterns-browser.js`, `detect-antipatterns.mjs`).
-//!
 //! ## Scope
 //!
 //! `detect-antipatterns.mjs` is a pure re-export facade (it imports and

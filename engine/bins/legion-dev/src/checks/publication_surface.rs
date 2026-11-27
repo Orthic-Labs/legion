@@ -1,4 +1,4 @@
-// Port of `scripts/check-publication-surface.mjs`. `package.json#files` and
+// `package.json#files` and
 // `MANIFEST.package.json#allowlistedTopLevel` must be exactly equal, in
 // order and content, and every entry must exist.
 

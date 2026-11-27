@@ -1,5 +1,3 @@
-//! Port of src/lib/pr/scope.mjs.
-
 use serde_json::{json, Value};
 
 pub fn changed_files(

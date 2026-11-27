@@ -1,4 +1,3 @@
-//! Port of the Impeccable "Live Mode" Svelte scripts (chunk w2_022):
 //! `skills/designer/engine/scripts/live/{svelte-component,sveltekit-adapter,
 //! ui-core,vocabulary}.mjs`, plus the vendored
 //! `skills/designer/engine/scripts/modern-screenshot.umd.js`.

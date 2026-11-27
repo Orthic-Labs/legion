@@ -1,7 +1,6 @@
 // Structural gate for the skill-eval corpus (`skills/**/evals/*.json`).
 //
-// Port of the deterministic half of the deleted `scripts/run-skill-evals.mjs`
-// (removed in ebb349ae). It validates structure only. Routing and behaviour
+// It validates structure only. Routing and behaviour
 // grading needs a model and cannot run in CI, so every such case is reported
 // as `requires-model` and is never counted as passed.
 //

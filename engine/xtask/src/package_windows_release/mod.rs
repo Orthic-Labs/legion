@@ -1,5 +1,3 @@
-//! Rust port of `scripts/package-windows-release.mjs`.
-//!
 //! Package mode (`prepareWindowsArchive`, the default when `--finalize` is
 //! not passed) is fully native: it reads `release/version.json`, validates
 //! the assembled release tree, and shells out only to the system `tar` to

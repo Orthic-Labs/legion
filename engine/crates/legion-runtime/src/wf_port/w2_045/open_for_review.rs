@@ -1,8 +1,6 @@
 //! Entry point for `legion script designer/open-for-review`.
 //!
-//! Port of `skills/designer/scripts/open-for-review.mjs`, whose implementation
-//! is the historical `src/lib/open-for-review.mjs` (recovered from Legion history
-//! at `ebb349ae^`). The decision logic (filter to existing paths, one path opens
+//! The decision logic (filter to existing paths, one path opens
 //! itself, several open their common parent) is the existing
 //! `crate::p7_host::open_for_review::open_for_review`, reused unchanged. This
 //! module adds the missing argv entry point, the launch behind a trait, and the

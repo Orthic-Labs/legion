@@ -1,5 +1,4 @@
-//! Port of the `server.json` connection-record lifecycle from
-//! `lib/impeccable-paths.mjs`: `readLiveServerInfo`, `writeLiveServerInfo`,
+//! `readLiveServerInfo`, `writeLiveServerInfo`,
 //! `removeLiveServerInfo`, `isLiveServerPidReachable`. Path derivation is
 //! reused from the existing `q_q1::paths` port
 //! (`get_live_server_path`/`get_legacy_live_server_path`) rather than

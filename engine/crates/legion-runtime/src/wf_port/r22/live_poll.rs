@@ -1,5 +1,4 @@
-//! Port of `skills/designer/engine/scripts/live-poll.mjs`, now including
-//! the network/CLI half (packet r22r24 follow-up): the two timeout
+//! The two timeout
 //! constants, `buildPollReplyPayload`, `parseReplyArgs` (+ its
 //! `validateReplyArgs` helper), `requiresAgentReply`, `isEventPending`,
 //! `buildAcceptScriptArgs`, `manualApplyPollBanner`, `readServerInfo`,
@@ -32,15 +31,12 @@ use crate::wf_port::w2_020::completion::{
     completion_ack_for_accept_result, completion_type_for_accept_result,
 };
 
-/// Mirrors `PER_REQUEST_TIMEOUT_MS`.
 pub const PER_REQUEST_TIMEOUT_MS: u64 = 270_000;
-/// Mirrors `DEFAULT_EVENT_LEASE_MS`.
 pub const DEFAULT_EVENT_LEASE_MS: u64 = 600_000;
 
-/// Mirrors `EVENT_TYPES_NEEDING_AGENT_REPLY`.
 const EVENT_TYPES_NEEDING_AGENT_REPLY: [&str; 3] = ["generate", "steer", "manual_edit_apply"];
 
-/// Mirrors `requiresAgentReply(event)`. `event_type` is `event?.type`
+/// `event_type` is `event?.type`
 /// (absent/non-string types never require a reply, same as the source's
 /// `Set.has(undefined)` being `false`).
 pub fn requires_agent_reply(event_type: Option<&str>) -> bool {
@@ -50,7 +46,6 @@ pub fn requires_agent_reply(event_type: Option<&str>) -> bool {
     }
 }
 
-/// Mirrors `buildPollReplyPayload(token, { id, type, message, file, data })`.
 /// Fields absent in the source's optional destructure serialize as JSON
 /// `null`, matching `JSON.stringify` on an object with `undefined` fields
 /// dropped... note: the JS object literal keeps `undefined` keys out of
@@ -80,7 +75,6 @@ pub fn build_poll_reply_payload(
     Value::Object(obj)
 }
 
-/// Mirrors `isEventPending(status, eventId)`:
 /// `(status.pendingEvents || []).some((entry) => entry.id === eventId)`.
 pub fn is_event_pending(status: &Value, event_id: &str) -> bool {
     status
@@ -105,7 +99,6 @@ pub struct ReplyArgsError {
 const REPLY_USAGE: &str =
     "Usage: legion script designer/live-poll --reply <id> <status> [--file path] [--data '<json>'] [message]";
 
-/// Mirrors `validateReplyArgs({ id, status })`.
 /// Returns the validated `(id, status)` pair.
 fn validate_reply_args<'a>(
     id: Option<&'a str>,
@@ -149,7 +142,7 @@ pub struct ParsedReply {
     pub data: Option<Value>,
 }
 
-/// Mirrors `parseReplyArgs(args)`. Returns `Ok(None)` when `--reply` is
+/// Returns `Ok(None)` when `--reply` is
 /// absent (source returns `null`), `Ok(Some(parsed))` on success, and
 /// `Err` for `INVALID_REPLY_ARGS` / `INVALID_DATA_JSON`, exactly matching
 /// the source's thrown-`Error.code` values.
@@ -223,7 +216,6 @@ pub struct AcceptEvent {
     pub param_values: Option<serde_json::Map<String, Value>>,
 }
 
-/// Mirrors `buildAcceptScriptArgs(event)`.
 pub fn build_accept_script_args(event: &AcceptEvent) -> Vec<String> {
     let mut args = if event.event_type == "discard" {
         vec![
@@ -254,8 +246,6 @@ pub fn build_accept_script_args(event: &AcceptEvent) -> Vec<String> {
     args
 }
 
-/// Mirrors `manualApplyPollBanner(event = {})`; `event_id` is `event.id ||
-/// 'EVENT_ID'`.
 pub fn manual_apply_poll_banner(event_id: Option<&str>) -> String {
     let id = event_id.filter(|s| !s.is_empty()).unwrap_or("EVENT_ID");
     let lines = [
@@ -299,7 +289,7 @@ impl std::fmt::Display for PollError {
     }
 }
 
-/// Mirrors `readServerInfo()`: resolves the running live server's
+/// Resolves the running live server's
 /// connection record via `r24`'s port of `readLiveServerInfo`.
 pub fn read_server_info(cwd: &Path) -> Result<r24::ServerInfo, String> {
     r24::read_live_server_info(cwd)
@@ -321,7 +311,6 @@ fn http_client() -> reqwest::blocking::Client {
         .unwrap_or_else(|_| reqwest::blocking::Client::new())
 }
 
-/// Mirrors `postReply(base, token, reply)`.
 pub fn post_reply(base: &str, token: &str, reply: &ParsedReply) -> Result<(), PollError> {
     let client = http_client();
     let body = build_poll_reply_payload(
@@ -356,7 +345,6 @@ pub fn post_reply(base: &str, token: &str, reply: &ParsedReply) -> Result<(), Po
     Ok(())
 }
 
-/// Mirrors `fetchServerStatus(base, token)`.
 pub fn fetch_server_status(base: &str, token: &str) -> Result<Value, PollError> {
     let client = http_client();
     let res = client
@@ -378,7 +366,6 @@ pub fn fetch_server_status(base: &str, token: &str) -> Result<Value, PollError> 
         .map_err(|e| PollError::plain(e.to_string()))
 }
 
-/// Mirrors `waitForEventAck(base, token, eventId, { pollIntervalMs, maxWaitMs })`.
 pub fn wait_for_event_ack(
     base: &str,
     token: &str,
@@ -399,7 +386,6 @@ pub fn wait_for_event_ack(
         .unwrap_or(Ok(false))
 }
 
-/// Mirrors `fetchNextEvent(base, token, { totalDeadline })`.
 pub fn fetch_next_event(
     base: &str,
     token: &str,
@@ -456,7 +442,7 @@ pub fn fetch_next_event(
     }
 }
 
-/// Mirrors `augmentEventWithAcceptHandling(event, base, token)`: for
+/// For
 /// `accept`/`discard` events, runs `live-accept`'s logic in-process (see
 /// module doc comment) and stashes `_acceptResult`/`_completionAck` on the
 /// event object, exactly like the JS mutating `event._acceptResult` /
@@ -541,7 +527,6 @@ pub fn augment_event_with_accept_handling(
     event
 }
 
-/// Mirrors `writeCarbonizeBanner(event)`.
 pub fn write_carbonize_banner(event: &Value) {
     if event.get("type").and_then(Value::as_str) == Some("manual_edit_apply") {
         eprintln!(
@@ -562,12 +547,10 @@ pub fn write_carbonize_banner(event: &Value) {
     }
 }
 
-/// Mirrors `printPollEvent(event)`.
 pub fn print_poll_event(event: &Value) {
     println!("{event}");
 }
 
-/// Mirrors `runPollOnce(base, token, { totalTimeout })`.
 pub fn run_poll_once(
     base: &str,
     token: &str,
@@ -582,7 +565,6 @@ pub fn run_poll_once(
     Ok(event)
 }
 
-/// Mirrors `runPollStream(base, token, { ackTimeoutMs, ackPollIntervalMs })`.
 /// `shouldContinue` in JS is always `() => true` at every real call site;
 /// modeled here as a plain loop that returns on `type: "exit"` or an ack
 /// timeout, exactly like the JS's only reachable exit paths.
@@ -637,7 +619,7 @@ fn handle_poll_error(err: &PollError) -> i32 {
     }
 }
 
-/// Mirrors `pollCli()`. Prints directly to stdout/stderr (rather than
+/// Prints directly to stdout/stderr (rather than
 /// returning `(exit_code, text)` like sibling single-shot CLI ports)
 /// because `--stream` mode prints one JSON line per event as they arrive,
 /// which doesn't fit a single buffered return value without breaking the

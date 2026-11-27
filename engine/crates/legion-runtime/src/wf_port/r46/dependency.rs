@@ -1,11 +1,8 @@
-//! Port of `parse_dependency_contract()` from `validate-dispatch.py`
-//! (lines ~983-1010).
-
 use std::collections::BTreeSet;
 
 type DependencyContract = (BTreeSet<String>, BTreeSet<(String, String)>);
 
-/// Port of `parse_dependency_contract()`. Returns `(roots, edges)` or
+/// Returns `(roots, edges)` or
 /// `None` when the value is empty or malformed, matching the Python
 /// function's `None` return.
 pub fn parse_dependency_contract(value: &str) -> Option<DependencyContract> {

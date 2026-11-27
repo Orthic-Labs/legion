@@ -1,6 +1,3 @@
-//! Rust port of the Windows-relevant constants in `right-release.config.mjs`
-//! (`WINDOWS_ARCHITECTURES` and `WINDOWS_INSTALL_CONTRACT`).
-//!
 //! The JS module also computes a whole release-config object with
 //! environment-dependent side effects (reads `release/version.json`, reads
 //! `LEGION_WINDOWS_ARCH`, builds the `right-release` pipeline config used by
@@ -33,7 +30,6 @@ pub const WINDOWS_ARM64: WindowsArchitecture = WindowsArchitecture {
     artifact_id: "windows-arm64",
 };
 
-/// Mirrors `WINDOWS_ARCHITECTURES[normalized]` lookups.
 pub fn windows_architecture(normalized: &str) -> Option<WindowsArchitecture> {
     match normalized {
         "x86_64" => Some(WINDOWS_X86_64),
@@ -42,7 +38,6 @@ pub fn windows_architecture(normalized: &str) -> Option<WindowsArchitecture> {
     }
 }
 
-/// Mirrors `normalizeWindowsArchitecture` (identical in both scripts).
 pub fn normalize_windows_architecture(value: &str) -> Result<String, String> {
     let trimmed = value.trim().to_lowercase();
     let stripped = trimmed.strip_prefix("windows-").unwrap_or(&trimmed);
@@ -73,8 +68,6 @@ impl WindowsInstallContract {
     pub const EXECUTABLE_PATH: &'static str = "bin/legion.exe";
 }
 
-/// Mirrors `FORBIDDEN_BINDING_SEGMENTS` in both scripts (the contract's set
-/// plus `.git`).
 pub fn forbidden_binding_segments() -> [&'static str; 5] {
     ["repo", "dist", "target", "node_modules", ".git"]
 }

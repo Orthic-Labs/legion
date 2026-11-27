@@ -55,7 +55,6 @@ pub struct FinalizeOptions<'a> {
     pub created_at: String,
 }
 
-/// Mirrors `finalizeWindowsDirectRelease`.
 pub fn finalize_windows_direct_release(options: FinalizeOptions) -> Result<Value, String> {
     let input_root = crate::windows_release_support::canonical_path(options.input);
     let version = release_version(options.repository_root)?;

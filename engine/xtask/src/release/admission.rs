@@ -1,5 +1,4 @@
-//! Rust port of `scripts/release/admission.mjs` (Gate 0A — static source
-//! closure for the Legion release chain). Admission runs before any platform
+//! Admission runs before any platform
 //! fanout, without release credentials, and refuses a dispatch whose source
 //! identity, CI state, or version identity is not already closed. Every
 //! check here is deterministic: it reads committed state and completed CI

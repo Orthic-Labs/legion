@@ -59,8 +59,6 @@ impl RealChromeDriver {
 
 impl ChromeDriver for RealChromeDriver {
     fn navigate(&mut self, url: &str) -> Result<(), String> {
-        // Mirrors `Page.navigate` + the `document.readyState === 'complete'`
-        // poll loop's 30s timeout in `detectUrlCdp`.
         self.tab.navigate_to(url).map_err(|e| e.to_string())?;
         self.tab
             .wait_until_navigated()
@@ -69,7 +67,7 @@ impl ChromeDriver for RealChromeDriver {
     }
 
     fn evaluate(&mut self, expression: &str) -> Result<serde_json::Value, String> {
-        // Mirrors `runtimeEval`: `Runtime.evaluate` with `awaitPromise: true,
+        // `Runtime.evaluate` with `awaitPromise: true,
         // returnByValue: true`, surfacing an exception as `Err`.
         let remote_object = self
             .tab

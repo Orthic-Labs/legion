@@ -1,6 +1,3 @@
-//! Port of the pure logic in
-//! `skills/designer/engine/scripts/live-target.mjs`.
-//!
 //! `resolveLiveTarget` in JS also performs the argv parse
 //! (`parseTargetPath`, from `lib/target-args.mjs`) and project-root
 //! discovery (`resolveProjectRoot`, from `context.mjs`). Both of those
@@ -29,11 +26,11 @@ use crate::wf_port::w2_010::context::{resolve_project_root, TargetOptions};
 #[derive(Debug, Clone, PartialEq)]
 pub enum RunOutcome {
     Resolved(LiveTargetResolution),
-    /// Mirrors the argv-error exit path: `(stderr message, exit code 1)`.
+    /// `(stderr message, exit code 1)`.
     ArgError(String),
 }
 
-/// Port of `resolveLiveTarget(cwd, args)`'s full body: strict
+/// Strict
 /// `parseTargetPath`, then (only when a target path was given)
 /// `resolveProjectRoot(originalCwd, { targetPath: absoluteTargetPath })`,
 /// then this module's own tail computation.
@@ -70,25 +67,17 @@ pub fn run(cwd: &Path, args: &[String]) -> RunOutcome {
     ))
 }
 
-/// Port of `resolveLiveTarget`'s return shape (the parts this module
-/// computes; `originalCwd`/`projectRoot` are inputs here, not outputs,
-/// since their JS computation lives outside this chunk).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LiveTargetResolution {
     pub original_cwd: PathBuf,
     pub project_root: PathBuf,
     pub target_path: Option<String>,
     pub absolute_target_path: Option<PathBuf>,
-    /// Mirrors `targetOptions`: `{ targetPath: absoluteTargetPath }` when a
+    /// `{ targetPath: absoluteTargetPath }` when a
     /// target path was given, else `{}`.
     pub target_options: Value,
 }
 
-/// Port of the tail of `resolveLiveTarget(cwd, args)` starting from
-/// `const absoluteTargetPath = targetPath ? ... : null;`, given the caller
-/// has already run `parseTargetPath`/`resolveProjectRoot` (or the
-/// no-target-path defaults) upstream.
-///
 /// - `original_cwd` mirrors `path.resolve(cwd)`.
 /// - `target_path` mirrors the string `parseTargetPath` returned (or
 ///   `None` when no target was given).

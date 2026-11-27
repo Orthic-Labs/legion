@@ -1,8 +1,3 @@
-//! Port of `src/lib/providers/executor/external-process.mjs`, re-exported by
-//! `src/lib/providers/external-process.mjs` (this chunk's assigned file,
-//! which is itself a pure re-export: `export { blocked, pickEnvironment,
-//! runExternal } from './executor/external-process.mjs'`).
-//!
 //! Covers `pickEnvironment`, `blocked`, and `runExternal`'s allowlist /
 //! shell-forbidden / digest-pinning guard clauses and its terminal status
 //! machine. The full `runExternal` also threads an `artifactStore`,
@@ -46,8 +41,6 @@ fn raw_artifact(provider: &str, stream: &str, bytes: &[u8], immutable: bool) -> 
     }
 }
 
-/// Mirrors the JS `providerResult(provider, status, complete, coverageGaps)`
-/// helper's shape closely enough for the execution-result envelope below.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ProviderResultEnvelope {
     pub schema_version: u32,
@@ -79,8 +72,6 @@ fn provider_result(
     }
 }
 
-/// Mirrors the JS `legion-execution-result` envelope returned by `blocked`
-/// and `runExternal`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ExecutionResult {
     pub schema_version: u32,
@@ -102,7 +93,6 @@ pub struct ExecutionResult {
     pub provider_result: ProviderResultEnvelope,
 }
 
-/// Faithful port of `blocked(spec, reason, state='blocked')`.
 pub fn blocked(spec: &RunExternalSpec, reason: &str, state: &str) -> ExecutionResult {
     let provider = spec
         .provider

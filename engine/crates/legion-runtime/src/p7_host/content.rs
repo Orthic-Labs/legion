@@ -1,6 +1,3 @@
-//! Port of src/lib/content/{brief,claim-proof-ledger,extract,identity,
-//! inventory,lineage,skill-compiler,text-lock,voice-context}.mjs.
-
 use super::sha256_hex;
 
 // ---- identity.mjs ----

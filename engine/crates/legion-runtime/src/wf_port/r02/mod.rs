@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/huashu/scripts/render-video-seek.js`
-//! (packet R02).
-//!
 //! `render-video-seek.js` is the deterministic frame-by-frame HTML-animation
 //! renderer: it drives a headless Chromium tab (via Playwright in the
 //! original) through a fixed set of timestamps using a page-exposed

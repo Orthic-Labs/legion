@@ -1,7 +1,3 @@
-//! Port of chunk `w2_019` (area `skills/designer/engine/scripts`, files
-//! `live-poll.mjs`, `live-resume.mjs`, `live-server.mjs`, `live-status.mjs`,
-//! `live-target.mjs`).
-//!
 //! All five source files are CLI/HTTP-server entry points for the "live
 //! variant mode" agent protocol: they read `process.argv`, talk to a
 //! long-running Node `http` server over `fetch`/SSE, spawn sibling scripts

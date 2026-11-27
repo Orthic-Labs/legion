@@ -1,7 +1,3 @@
-//! Port of `src/lib/dispatch-validator/{enforce_cheap_review_routing.py,
-//! validate-dispatch.py (partial),validate-tasklist.py (partial)}` (chunk
-//! w2_044, extended by packet r46).
-//!
 //! `validate-dispatch.py` is a 3475-line fail-closed structural validator
 //! for zero-context agent dispatches. Its `authority_packet_errors` entry
 //! point (and the path/digest helpers it depends on) is ported **in full,

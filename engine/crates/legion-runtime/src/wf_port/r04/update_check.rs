@@ -1,8 +1,3 @@
-//! Port of `context.mjs`'s best-effort skill self-update check
-//! (`computeUpdateDirective`, `fetchLatestSkillVersion`, `compareSemver`,
-//! `buildUpdateDirective`, `readLocalSkillVersion`, `readUpdateCache`,
-//! `writeUpdateCache`, `updateCheckDisabledByConfig`).
-//!
 //! The original piggybacks a throttled, cached, anti-nagging poll of a
 //! remote version endpoint onto every CLI boot, entirely best-effort: any
 //! failure (offline, sandboxed, malformed cache, read-only home dir) must
@@ -64,7 +59,7 @@ pub fn update_check_disabled_by_config(reader: &dyn ConfigReader, cwd: &Path) ->
     reader.update_check_flag(cwd) == Some(false)
 }
 
-/// Port of `readLocalSkillVersion`. The JS resolves `../SKILL.md` relative
+/// The JS resolves `../SKILL.md` relative
 /// to `context.mjs`'s own directory (`<skill>/scripts/context.mjs` ->
 /// `<skill>/SKILL.md`); the Rust port takes that scripts directory
 /// explicitly rather than reading it from the running binary's own path.
@@ -93,7 +88,7 @@ fn version_from_frontmatter(content: &str) -> Option<String> {
     None
 }
 
-/// Port of `compareSemver`: compares dotted numeric versions, `>0` when
+/// Compares dotted numeric versions, `>0` when
 /// `a` is newer than `b`. Non-numeric segments parse as `0`, matching the
 /// JS `parseInt(n, 10) || 0`.
 pub fn compare_semver(a: &str, b: &str) -> i64 {
@@ -143,7 +138,7 @@ pub struct UpdateCheckContext<'a> {
     pub config: &'a dyn ConfigReader,
 }
 
-/// Port of `computeUpdateDirective`. Returns `None` on any early-out or
+/// Returns `None` on any early-out or
 /// failure, `Some(directive)` when a newer, not-recently-notified version
 /// is found.
 pub fn compute_update_directive(ctx: &UpdateCheckContext) -> Option<String> {

@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/hook-before-edit.mjs` (packet r13).
-//!
 //! This module ports the pure, unit-testable core of the Cursor preToolUse
 //! write gate: proposed file-path resolution, proposed-content projection
 //! from Write/Edit/shell tool inputs (heredocs, `python -c`, `cp`, `tee`,
@@ -134,7 +132,7 @@ fn normalize_absolute(path: &str) -> String {
     format!("/{}", stack.join("/"))
 }
 
-/// Mirrors `proposedFilePath`: prefer an explicit path field, else derive a
+/// Prefer an explicit path field, else derive a
 /// destination from a shell command (`shellWriteDestination`).
 pub fn proposed_file_path(event: &ToolEvent, cwd: &str) -> String {
     let raw = event
@@ -159,7 +157,7 @@ pub fn proposed_file_path(event: &ToolEvent, cwd: &str) -> String {
     resolve_path(cwd, &candidate)
 }
 
-/// Mirrors `isInsideProject`: true if `filePath` is `cwd` itself or a
+/// True if `filePath` is `cwd` itself or a
 /// descendant of it (no `..` escape).
 pub fn is_inside_project(file_path: &str, cwd: &str) -> bool {
     let cwd_norm = normalize_absolute(cwd);
@@ -175,7 +173,7 @@ pub fn is_inside_project(file_path: &str, cwd: &str) -> bool {
     file_norm.starts_with(&prefix)
 }
 
-/// Mirrors `relativePath`: a `/`-joined relative path, or the original
+/// A `/`-joined relative path, or the original
 /// (absolute) path if it falls outside `cwd`.
 pub fn relative_path(file_path: &str, cwd: &str) -> String {
     if !is_inside_project(file_path, cwd) {
@@ -210,7 +208,6 @@ fn shell_command(input: &ToolInput) -> String {
         .unwrap_or_default()
 }
 
-/// Mirrors `hasFragmentEditContent`.
 pub fn has_fragment_edit_content(input: &ToolInput) -> bool {
     if input.new_string.is_some() {
         return true;
@@ -223,7 +220,7 @@ pub fn has_fragment_edit_content(input: &ToolInput) -> bool {
     false
 }
 
-/// Mirrors `replaceOnce`: replace the first occurrence of `old` in
+/// Replace the first occurrence of `old` in
 /// `original` with `new`. Returns `None` if `old` is empty or not found
 /// (matching the JS `null` sentinel).
 pub fn replace_once(original: &str, old: &str, new: &str) -> Option<String> {
@@ -238,7 +235,7 @@ pub fn replace_once(original: &str, old: &str, new: &str) -> Option<String> {
     Some(out)
 }
 
-/// Mirrors `projectedEditContent`. Returns `None` when there is nothing to
+/// Returns `None` when there is nothing to
 /// project (no `old_string`/`edits` present at all), matching the JS
 /// `undefined` return used to fall through to shell-content extraction.
 pub fn projected_edit_content(
@@ -287,7 +284,7 @@ pub fn projected_edit_content(
     Some(ProposedContent::Content(projected))
 }
 
-/// Mirrors `readExistingProjectFile`: only files inside the project, not
+/// Only files inside the project, not
 /// matching the (caller-supplied) sensitive/generated predicate, capped at
 /// 1 MiB by the `FileReader` implementation.
 fn read_existing_project_file(
@@ -305,8 +302,7 @@ fn read_existing_project_file(
     reader.read_to_string(file_path)
 }
 
-/// Mirrors `proposedContent`'s top-level dispatch, given the shell-derived
-/// fallbacks already extracted (heredoc / python / cp). `edit_projection` is
+/// `edit_projection` is
 /// the result of [`projected_edit_content`]; `fragment_only` is
 /// [`has_fragment_edit_content`]; `shell_fallback` is whichever of
 /// `shellPythonWriteContent` / `shellHereDocContent` / `shellCopiedFileContent`
@@ -348,7 +344,7 @@ pub fn proposed_content(
 // `shellPythonWriteDestination`, `shellCopiedFileContent`)
 // ---------------------------------------------------------------------
 
-/// Mirrors `shellWords`: a minimal shell tokenizer handling single/double
+/// A minimal shell tokenizer handling single/double
 /// quoted words and backslash-escaped quotes within them.
 pub fn shell_words(command: &str) -> Vec<String> {
     let mut words = Vec::new();
@@ -392,7 +388,7 @@ pub fn shell_words(command: &str) -> Vec<String> {
 
 const SHELL_SEPARATORS: [&str; 4] = ["&&", "||", ";", "|"];
 
-/// Mirrors `shellRedirectPath`: the target of a trailing `>`/`>>`/`1>`/`1>>`
+/// The target of a trailing `>`/`>>`/`1>`/`1>>`
 /// redirect, honoring quoted paths.
 pub fn shell_redirect_path(command: &str) -> String {
     if command.is_empty() {
@@ -410,7 +406,6 @@ pub fn shell_redirect_path(command: &str) -> String {
     String::new()
 }
 
-/// Mirrors `shellTeeDestination`.
 pub fn shell_tee_destination(command: &str) -> String {
     let words = shell_words(command);
     let tee_index = words.iter().position(|w| basename(w) == "tee");
@@ -436,7 +431,7 @@ fn basename(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
-/// Mirrors `shellCopyPaths`: returns `(source, dest)` for a leading `cp`
+/// Returns `(source, dest)` for a leading `cp`
 /// invocation, or `None`.
 pub fn shell_copy_paths(command: &str) -> Option<(String, String)> {
     let words = shell_words(command);
@@ -471,7 +466,6 @@ fn first_match_group2(command: &str, re: &regex::Regex) -> String {
         .unwrap_or_default()
 }
 
-/// Mirrors `shellPythonWriteDestination`.
 pub fn shell_python_write_destination(command: &str) -> String {
     let py_re = legion_pattern::regex(r"\bpython(?:3)?\b");
     if !py_re.is_match(command) {
@@ -512,7 +506,6 @@ pub fn shell_python_write_destination(command: &str) -> String {
     first_match_group2(command, &open_re)
 }
 
-/// Mirrors `shellWriteDestination`.
 pub fn shell_write_destination(command: &str) -> String {
     let redirect = shell_redirect_path(command);
     if !redirect.is_empty() {
@@ -530,7 +523,7 @@ pub fn shell_write_destination(command: &str) -> String {
     shell_python_write_destination(command)
 }
 
-/// Mirrors `shellHereDocContent`: the body of a `<<MARKER ... MARKER`
+/// The body of a `<<MARKER ... MARKER`
 /// heredoc (also handles `<<-`/quoted markers), matching `[A-Za-z0-9_.-]+`
 /// marker names.
 pub fn shell_heredoc_content(command: &str) -> String {
@@ -558,7 +551,7 @@ pub fn shell_heredoc_content(command: &str) -> String {
     }
 }
 
-/// Mirrors `pythonStringArg`: extract the first string-literal argument
+/// Extract the first string-literal argument
 /// (single/double/triple quoted, with backslash-escape handling for the
 /// simple-quote case) following each match of `prefix_re` in `script`.
 fn python_string_arg(script: &str, prefix_re: &regex::Regex) -> String {
@@ -607,7 +600,6 @@ fn python_string_arg(script: &str, prefix_re: &regex::Regex) -> String {
     String::new()
 }
 
-/// Mirrors `shellPythonWriteContent`.
 pub fn shell_python_write_content(command: &str) -> String {
     let py_re = legion_pattern::regex(r"\bpython(?:3)?\b");
     if !py_re.is_match(command) {
@@ -629,7 +621,7 @@ pub fn shell_python_write_content(command: &str) -> String {
     python_string_arg(script, &write_re)
 }
 
-/// Mirrors `shellCopiedFileContent`. `is_readable` should encode the
+/// `is_readable` should encode the
 /// `SENSITIVE_PATH`/`GENERATED_PATH` exclusion (from `hook-lib.mjs`, not yet
 /// ported — see module docs) plus the 1 MiB regular-file cap; the size cap
 /// itself is enforced by the `FileReader` implementation.
@@ -765,7 +757,7 @@ fn tool_event_from_value(event: &Value) -> ToolEvent {
     }
 }
 
-/// Mirrors `cursorBlockMessage(findings, filePath, config, cwd)`: the
+/// The
 /// `renderTemplate` header rewritten to make explicit that the write is
 /// being blocked, truncated to 4000 chars.
 fn cursor_block_message(
@@ -787,7 +779,6 @@ fn cursor_block_message(
     }
 }
 
-/// Mirrors `findingSignature(findings)`.
 fn finding_signature(findings: &[Finding]) -> String {
     let mut parts: Vec<String> = findings
         .iter()
@@ -802,10 +793,6 @@ struct CursorDenial {
     count: u32,
 }
 
-/// Mirrors `bumpCursorDenial(cache, sessionId, filePath, findings)`,
-/// operating on the shared `hook-lib.mjs` cache shape (r14's [`Cache`]),
-/// including the `session.files[filePath].cursorDenials` map that only
-/// `hook-before-edit.mjs` populates.
 fn bump_cursor_denial(
     cache: &mut Cache,
     session_id: &str,
@@ -826,7 +813,7 @@ fn is_readable_predicate(path: &str, _cwd: &str) -> bool {
     !is_sensitive_path(path) && !is_generated_path(path)
 }
 
-/// Mirrors `hook-before-edit.mjs`'s `main()`: the full Cursor preToolUse
+/// The full Cursor preToolUse
 /// write-gate orchestration, threading the pure helpers in this module
 /// through `hook-lib.mjs`'s config/cache/detector/template plumbing ported
 /// in `wf_port::r14`. Never panics on malformed input (matching the JS

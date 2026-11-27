@@ -1,5 +1,4 @@
-//! Port of `skills/designer/engine/huashu/scripts/fetch_images.py` (chunk
-//! w2_007): a Wikimedia Commons image fetcher for huashu-design's "content
+//! A Wikimedia Commons image fetcher for huashu-design's "content
 //! design needs real photos" step.
 //!
 //! The script's actual network I/O (`urllib.request.urlopen` against the
@@ -16,14 +15,11 @@
 
 use std::path::{Path, PathBuf};
 
-/// Port of the `API` constant.
 pub const API_URL: &str = "https://commons.wikimedia.org/w/api.php";
 
-/// Port of the `UA` constant — the compliant User-Agent Wikimedia requires
-/// or it returns HTTP 429.
 pub const USER_AGENT: &str = "huashu-design-image-fetcher/1.0 (https://huasheng.ai; skill contact)";
 
-/// Port of `_safe(name)`: replace every character outside `[A-Za-z0-9_.-]`
+/// Replace every character outside `[A-Za-z0-9_.-]`
 /// with `_`, then truncate to 60 chars. Python's `\w` in a non-Unicode-flag
 /// regex on `str` matches Unicode word characters; `_safe` is always called
 /// on ASCII-ish query/title text in practice, so this port matches the
@@ -43,8 +39,6 @@ pub fn safe_name(name: &str) -> String {
     replaced.chars().take(60).collect()
 }
 
-/// Port of the `iiurlwidth`/`gsrlimit` query params `fetch()` sends, so a
-/// `Fetcher` implementation builds the exact same request `_api_get` does.
 pub fn search_params(query: &str, count: u32, width: u32) -> Vec<(&'static str, String)> {
     vec![
         ("action", "query".to_string()),
@@ -72,8 +66,6 @@ pub struct ImageCandidate {
     pub description_url: String,
 }
 
-/// Port of the `<[^>]+>` tag-strip used on the `Artist` extmetadata field
-/// (Commons often embeds an `<a href=...>` in it) plus the `.strip()`.
 pub fn strip_html_tags(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut in_tag = false;
@@ -88,7 +80,6 @@ pub fn strip_html_tags(s: &str) -> String {
     out.trim().to_string()
 }
 
-/// Port of the `[OK] ...` log line format.
 pub fn ok_log_line(candidate: &ImageCandidate) -> String {
     format!(
         "[OK] {}  | {} | {} | {}",
@@ -99,7 +90,6 @@ pub fn ok_log_line(candidate: &ImageCandidate) -> String {
     )
 }
 
-/// Port of the final summary + honesty-check reminder lines `main()` prints.
 pub fn summary_lines(out_dir: &Path, downloaded_count: usize) -> Vec<String> {
     vec![
         format!(
@@ -110,7 +100,7 @@ pub fn summary_lines(out_dir: &Path, downloaded_count: usize) -> Vec<String> {
     ]
 }
 
-/// Port of `main()`'s exit-code decision: `sys.exit(1)` iff nothing was
+/// `sys.exit(1)` iff nothing was
 /// downloaded across all queries, `0` (success, no explicit exit call)
 /// otherwise.
 pub fn exit_code(total_downloaded: usize) -> i32 {

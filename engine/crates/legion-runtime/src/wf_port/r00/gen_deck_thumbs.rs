@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/huashu/scripts/gen_deck_thumbs.mjs`.
-//!
 //! Screenshots every `*.html` slide in a directory and writes a resized
 //! JPEG thumbnail per slide (used by `deck_index.html`'s "infinite gallery"
 //! view). Faithful to the original:

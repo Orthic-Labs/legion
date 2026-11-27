@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/indexing_notify.py`.
-//!
 //! Google Indexing API v3 — notify Google of URL updates and removals.
 //! Publishes `URL_UPDATED`/`URL_DELETED` notifications, batch mode (up to
 //! 200 URLs/day), and quota tracking.
@@ -83,7 +81,7 @@ pub struct NotifyResult {
     pub error: Option<String>,
 }
 
-/// Mirrors the `except Exception as e` branch of `notify_url`: classifies
+/// Classifies
 /// the raw error string the same way Python does, by substring match on
 /// `"403"`, `"429"`, `"400"` in that order.
 pub fn categorize_publish_error(error_str: &str) -> String {

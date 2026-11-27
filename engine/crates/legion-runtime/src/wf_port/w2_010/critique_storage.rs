@@ -1,5 +1,4 @@
-//! Port of `skills/designer/engine/scripts/critique-storage.mjs`'s
-//! deterministic core: slug derivation, frontmatter (de)serialization, and
+//! Slug derivation, frontmatter (de)serialization, and
 //! snapshot read/write against `.impeccable/critique/`.
 //!
 //! Not ported: the CLI dispatcher (`main()`), since it is I/O plumbing
@@ -18,7 +17,6 @@ const SLUG_MAX: usize = 50;
 const IMPECCABLE_DIR: &str = ".impeccable";
 const CRITIQUE_DIR: &str = "critique";
 
-/// Port of `lib/impeccable-paths.mjs`'s `getCritiqueDir`.
 pub fn get_critique_dir(cwd: &Path, options: &TargetOptions) -> PathBuf {
     resolve_project_root(cwd, options)
         .join(IMPECCABLE_DIR)

@@ -1,4 +1,4 @@
-//! Rust port of `skills/seo/scripts/site_audit.py`: a deterministic owned-site SEO
+//! A deterministic owned-site SEO
 //! crawler.
 //!
 //! `site_audit.py` is a live HTTP crawler: it fetches robots.txt, sitemaps, and pages
@@ -24,12 +24,11 @@ fn asset_re() -> &'static Regex {
     })
 }
 
-/// Port of `ASSET_RE.search(url)` used to skip non-page link targets.
 pub fn is_asset_url(url: &str) -> bool {
     asset_re().is_match(url)
 }
 
-/// Port of `normalize(url)`: drops the fragment and appends a trailing `/` to a bare
+/// Drops the fragment and appends a trailing `/` to a bare
 /// path or an extensionless, query-less path.
 pub fn normalize(url: &str) -> String {
     let without_frag = url.split_once('#').map(|(base, _)| base).unwrap_or(url);
@@ -138,7 +137,7 @@ fn find_canonical_href(html: &str) -> Option<String> {
     None
 }
 
-/// Port of `parse(html)`. Returns the signals plus the raw `<img ...>` tags (matching
+/// Returns the signals plus the raw `<img ...>` tags (matching
 /// the Python function's `(sig, imgs)` return, where callers only need `imgs` for its
 /// length / alt-attribute scan, both already folded into `PageSignals`).
 pub fn parse(html: &str) -> PageSignals {
@@ -204,7 +203,7 @@ pub fn parse(html: &str) -> PageSignals {
     }
 }
 
-/// Port of `discover_sitemaps(origin, robots_text)`. `robots_text` mirrors the Python
+/// `robots_text` mirrors the Python
 /// `robots_text or ''` fallback for a `None`/failed fetch.
 pub fn discover_sitemaps(origin: &str, robots_text: Option<&str>) -> Vec<String> {
     static SITEMAP_LINE: OnceLock<Regex> = OnceLock::new();
@@ -238,7 +237,6 @@ pub fn extract_sitemap_locs(xml: &str) -> Vec<String> {
         .collect()
 }
 
-/// Port of the `'<sitemapindex' in xml.lower()` check.
 pub fn is_sitemap_index(xml: &str) -> bool {
     xml.to_lowercase().contains("<sitemapindex")
 }
@@ -253,7 +251,7 @@ pub struct FetchedPage {
     pub signals: Option<PageSignals>,
 }
 
-/// Port of the issue/severity half of `audit()`: given the already-crawled pages, the
+/// Given the already-crawled pages, the
 /// sitemap URL set, the site host, per-normalized-URL inlink counts, and the broken /
 /// redirect link classifications the host already computed from `checked`/`status_only`,
 /// produces the same `issues` and `severity` structure as the Python `audit()` return
@@ -304,8 +302,6 @@ const WARNING_KEYS: &[&str] = &[
     "missing_viewport",
 ];
 
-/// Port of the `ok`/`issues` reduction loop plus the sitemap-status and
-/// `broken_internal_links` steps at the end of `audit()`.
 pub fn build_report(
     pages: &HashMap<String, FetchedPage>,
     sitemap: &HashSet<String>,
@@ -479,7 +475,6 @@ pub fn build_report(
     IssuesReport { issues, severity }
 }
 
-/// Port of `UA = 'Mozilla/5.0 ...'`.
 pub const USER_AGENT: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/121 Safari/537.36";
 
@@ -500,13 +495,11 @@ fn urlsplit3(url: &str) -> (String, String, String) {
     }
 }
 
-/// Port of `urllib.parse.urlsplit(url).netloc`.
 pub fn netloc_of(url: &str) -> String {
     urlsplit3(url).1
 }
 
-/// Port of `urllib.parse.urljoin(base, href)`, covering the cases `site_audit.py`
-/// actually exercises: an absolute URL, a protocol-relative `//host/...` URL, an
+/// An absolute URL, a protocol-relative `//host/...` URL, an
 /// absolute path, a query-only reference, and a relative path (including `.`/`..`
 /// segments) resolved against the base URL's directory.
 pub fn urljoin(base: &str, href: &str) -> String {
@@ -573,7 +566,7 @@ pub struct GetResponse {
 /// goes through [`ReqwestFetcher`]; tests supply a fake.
 pub trait Fetcher {
     fn get(&self, url: &str) -> GetResponse;
-    /// Mirrors `status_only(url)`: HEAD then GET, redirects NOT followed (matches the
+    /// HEAD then GET, redirects NOT followed (matches the
     /// Python `NoRedirect` handler), returning `(status, location_header)`.
     fn status_only(&self, url: &str) -> (i32, Option<String>);
 }
@@ -661,7 +654,7 @@ fn href_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r#"(?is)<a\b[^>]*\bhref\s*=\s*["']([^"'#]+)"#))
 }
 
-/// Port of `sitemap_urls(url, seen)`: recursively fetches a sitemap (or sitemap index,
+/// Recursively fetches a sitemap (or sitemap index,
 /// capped at the Python `[:50]` nested entries per level) and returns the normalized page
 /// URL set.
 fn sitemap_urls(fetcher: &dyn Fetcher, url: &str, seen: &mut HashSet<String>) -> HashSet<String> {
@@ -699,7 +692,7 @@ pub struct AuditReport {
     pub report: IssuesReport,
 }
 
-/// Port of `audit(start, maxpages)`: the full crawl driver. Fetches robots.txt and
+/// The full crawl driver. Fetches robots.txt and
 /// sitemaps, BFS-crawls up to `maxpages` same-host URLs, checks every discovered link
 /// target's status, and reduces the crawl into the issues/severity report via
 /// [`build_report`].
@@ -892,7 +885,7 @@ pub fn audit(fetcher: &dyn Fetcher, start: &str, maxpages: usize) -> AuditReport
     }
 }
 
-/// Port of the `main()` CLI: `--url`, `--max` (default 300), `--json FILE`, `--summary`.
+/// `--url`, `--max` (default 300), `--json FILE`, `--summary`.
 /// `args` excludes the program name. Returns the same exit code as Python: `1` if any
 /// error-severity issue was found, else `0`.
 pub fn run(fetcher: &dyn Fetcher, args: &[String]) -> i32 {

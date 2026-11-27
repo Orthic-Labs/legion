@@ -1,5 +1,3 @@
-//! Port of `render-video-seek.js`'s pure frame/worker bucketing math.
-//!
 //! Mirrors:
 //! ```js
 //! const TOTAL_FRAMES = Math.round(FPS * DURATION);

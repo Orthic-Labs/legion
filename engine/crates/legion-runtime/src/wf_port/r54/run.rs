@@ -1,5 +1,4 @@
-//! Port of `qa.mjs`'s `main()` (lines 728-764) plus the small pure helpers it inlines
-//! (`abs`, `ensureParent`, `needsCdpShot`, URL assembly). The orchestration below wires the
+//! The orchestration below wires the
 //! traits from sibling modules to real I/O (`std::process::Command`, `std::net::TcpStream`,
 //! `ChromeSession`); the decision logic that JS inlines into `main()` is pulled out as pure,
 //! independently tested functions.
@@ -122,7 +121,6 @@ pub enum Plan {
     },
 }
 
-/// Port of the branch structure at the top of `main()` (qa.mjs lines 730-753).
 pub fn plan(args: &Args) -> Plan {
     if args.sweep {
         return Plan::Sweep {
@@ -225,7 +223,7 @@ fn now_ms() -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Port of `main()` (qa.mjs lines 728-764): parses argv, dispatches per `plan()`, and returns
+/// Parses argv, dispatches per `plan()`, and returns
 /// the process exit code (`0` on success, `1` on any error — mirrors the top-level
 /// `main().catch(...); process.exit(1)`).
 pub fn run(argv: &[String], repo_root: &str) -> i32 {

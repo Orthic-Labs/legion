@@ -1,7 +1,3 @@
-//! Port of `skills/seo/scripts/{ai_visibility_import,analyze_visual,
-//! bing_webmaster,capture_screenshot,checklist_compiler}.py` (chunk
-//! w2_028).
-//!
 //! - `ai_visibility_import`: fully ported (pure row normalization; see the
 //!   module doc for the CLI/file-I/O boundary that stays unported).
 //! - `checklist_compiler`: fully ported (pure text/JSON transformation).

@@ -1,5 +1,3 @@
-//! Faithful port of `skills/seo/scripts/gsc_query_v2.py`, packet r38.
-//!
 //! `normalize_result()` (the deterministic core the docstring calls out as "replayable so
 //! recorded provider fixtures can verify semantics without credentials") and `--device`/
 //! `--country` filter-building were already ported. This packet closes the remaining gap: the
@@ -239,7 +237,7 @@ fn round3(x: f64) -> f64 {
     (x * 1_000.0).round() / 1_000.0
 }
 
-/// Port of `normalize_result()`. Faithful to field names, rounding (`round(x, 4)` / `round(x,
+/// Faithful to field names, rounding (`round(x, 4)` / `round(x,
 /// 3)`), and the `query_click_coverage` / `query_impression_coverage` divide-by-zero -> `null`
 /// behavior.
 pub fn normalize_result(p: &NormalizeParams) -> Value {
@@ -315,7 +313,7 @@ pub fn normalize_result(p: &NormalizeParams) -> Value {
     })
 }
 
-/// Port of `main()`'s pure filter-building: `--device`/`--country` become GSC
+/// `--device`/`--country` become GSC
 /// `dimensionFilterGroups` filters, uppercased, same as the python CLI.
 pub fn build_filters(device: Option<&str>, country: Option<&str>) -> Vec<Value> {
     let mut filters = Vec::new();
@@ -332,7 +330,7 @@ pub fn build_filters(device: Option<&str>, country: Option<&str>) -> Vec<Value> 
     filters
 }
 
-/// Faithful port of `query()`: a dimensionless aggregate call (`rowLimit: 1`), then a paginated
+/// A dimensionless aggregate call (`rowLimit: 1`), then a paginated
 /// dimensioned-rows loop (`startRow` advancing by each response's row count, stopping when a
 /// page returns fewer rows than requested or `max_rows` is reached), fed into
 /// [`normalize_result`]. Matches python's `min(max(1, page_size), 25000)` page-size clamp and its
@@ -464,7 +462,7 @@ pub fn query_with<T: SearchAnalyticsTransport>(
     normalize_result(&params)
 }
 
-/// Faithful port of `gsc_query_v2.py`'s `main()`: real entry point wiring [`resolve_bearer_token`]
+/// Real entry point wiring [`resolve_bearer_token`]
 /// and [`ReqwestSearchAnalyticsTransport`]. Writes the same `json.dumps(result, indent=2)` to
 /// `out`, plus to `--out <path>` if given, and returns 1 if `result["error"]` is set (else 0),
 /// matching `return 1 if result.get('error') else 0`.

@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/detector/registry/antipatterns.mjs`
-//! (chunk w2_014).
-//!
 //! `ANTIPATTERNS` is a static data registry (id/category/name/description/
 //! severity/gated/skillSection/skillGuideline per rule) plus five small pure
 //! functions over it: `getAntipattern`, `getRulesForCategory`,
@@ -24,7 +21,6 @@ pub enum Severity {
     Advisory,
 }
 
-/// Mirrors one entry of the JS `ANTIPATTERNS` array.
 #[derive(Debug, Clone, Copy)]
 pub struct Antipattern {
     pub id: &'static str,
@@ -283,12 +279,10 @@ pub enum Engine {
     Visual,
 }
 
-/// Mirrors `getAntipattern(id)`.
 pub fn get_antipattern(id: &str) -> Option<&'static Antipattern> {
     ANTIPATTERNS.iter().find(|rule| rule.id == id)
 }
 
-/// Mirrors `GATED_PROVIDERS`.
 pub static GATED_PROVIDERS: LazyLock<HashSet<&'static str>> =
     LazyLock::new(|| ANTIPATTERNS.iter().filter_map(|rule| rule.gated).collect());
 
@@ -298,8 +292,6 @@ pub trait HasAntipatternId {
     fn antipattern_id(&self) -> &str;
 }
 
-/// Mirrors `filterByProviders(findings, providers = [])`.
-///
 /// Generic over any finding type implementing `HasAntipatternId` so callers
 /// can filter their own finding structs without an intermediate copy.
 pub fn filter_by_providers<T: HasAntipatternId>(findings: Vec<T>, providers: &[&str]) -> Vec<T> {

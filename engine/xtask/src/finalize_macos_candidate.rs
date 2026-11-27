@@ -1,7 +1,4 @@
-//! Rust port of `scripts/finalize-macos-candidate.mjs`, including the
-//! signed-runtime rebind (`packageMacosCandidate` re-invoking
-//! `assemble-native-release --finalize-signed` after codesign has rewritten
-//! `bin/legion`). `createPortableArchive` and the SBOM/provenance
+//! `createPortableArchive` and the SBOM/provenance
 //! materialization calls delegate to `@rightkit/release` via
 //! `rightkit_release_bridge` (external package, kept in place per the T4
 //! packet decision).

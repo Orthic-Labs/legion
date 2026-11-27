@@ -1,5 +1,3 @@
-//! Port of `scripts/refresh-local-skill-manifests.mjs`.
-
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use std::fs;

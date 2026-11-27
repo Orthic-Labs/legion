@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/manual-edit-routes.mjs`.
-//!
 //! `createManualEditRoutes` wires Node's raw HTTP `req`/`res` to five
 //! routes. Its own dependencies (`getToken`, `manualApply`,
 //! `recordManualEditActivity`, `getManualEditStatus`,
@@ -53,7 +51,7 @@ pub struct PendingManualEditBatchSummary {
     pub pending_op_count: usize,
 }
 
-/// Port of `summarizePendingManualEditBatch(cwd, pageUrl = null)`. The JS
+/// The JS
 /// version wraps the read in try/catch and returns
 /// `{ pendingSummaryError }` on failure; `read_buffer` here never errors
 /// (unreadable/invalid buffers degrade to empty, matching `readBuffer`, not
@@ -144,7 +142,6 @@ pub trait ManualEditRoutesDeps {
     fn record_manual_edit_activity(&self, event: &str, payload: Value);
     fn manual_edit_status(&self) -> PendingManualEditBatchSummaryTotals;
 
-    /// Port of `validateEvent({ ...msg, type: 'manual_edits' })`.
     fn validate_manual_edits_event(&self, msg: &Value) -> Option<String>;
 
     // -- `manualApply` controller (from `manual-apply.mjs`, stateful I/O) --
@@ -195,7 +192,7 @@ fn is_truthy_flag(v: Option<&str>) -> bool {
     )
 }
 
-/// Port of `handleManualEditRoute(req, res, url)`. Returns `None` when no
+/// Returns `None` when no
 /// route matched (JS `return false`, meaning the caller should try the next
 /// handler in the chain).
 pub fn handle_manual_edit_route(

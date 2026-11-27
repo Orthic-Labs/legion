@@ -1,6 +1,3 @@
-//! Port of the pure gating predicates and the eight page-level text-content
-//! analyzers from `detect-text.mjs` (chunk w2_012).
-//!
 //! Not ported in this chunk (remaining gap, flagged in this chunk's
 //! report): the 15-entry `REGEX_MATCHERS` line-scoped table (side-tab,
 //! border-accent-on-rounded, overused-font, gradient-text, gray-on-color,
@@ -28,7 +25,7 @@ fn ext_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"\.\w+$"))
 }
 
-/// Port of `extFromFilePath(filePath)`: lowercase trailing `.ext`, or `""`
+/// Lowercase trailing `.ext`, or `""`
 /// for an empty path or one with no extension.
 pub fn ext_from_file_path(file_path: &str) -> String {
     if file_path.is_empty() {
@@ -42,7 +39,7 @@ pub fn ext_from_file_path(file_path: &str) -> String {
 
 const PAGE_ANALYZER_EXTS: &[&str] = &[".html", ".htm", ".astro", ".vue", ".svelte"];
 
-/// Port of `shouldRunPageAnalyzers(content, filePath)`. `is_full_page` is
+/// `is_full_page` is
 /// the caller-supplied result of `isFullPage(content)` (from
 /// `shared/page.mjs`, not part of this chunk).
 pub fn should_run_page_analyzers(is_full_page: bool, file_path: &str) -> bool {
@@ -77,17 +74,14 @@ fn safe_element_re() -> &'static Regex {
     })
 }
 
-/// Port of `hasRounded(line)`.
 pub fn has_rounded(line: &str) -> bool {
     rounded_re().is_match(line)
 }
 
-/// Port of `hasBorderRadius(line)`.
 pub fn has_border_radius(line: &str) -> bool {
     border_radius_re().is_match(line)
 }
 
-/// Port of `isSafeElement(line)`.
 pub fn is_safe_element(line: &str) -> bool {
     safe_element_re().is_match(line)
 }
@@ -124,7 +118,7 @@ fn functional_color_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)^(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\("))
 }
 
-/// Port of `isNeutralBorderColor(str)`. The `oklch(...)`/`rgba(...)`/etc.
+/// The `oklch(...)`/`rgba(...)`/etc.
 /// branch delegates to the shared `isNeutralColor` in the JS source; this
 /// port treats any functional-color match it can't itself resolve to a hex
 /// spread as non-neutral, the same conservative default `isNeutralColor`
@@ -192,7 +186,6 @@ fn ws_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"\s+"))
 }
 
-/// Port of `stripHtmlToText(html)`.
 pub fn strip_html_to_text(html: &str) -> String {
     let s = script_re().replace_all(html, " ");
     let s = style_re().replace_all(&s, " ");
@@ -248,7 +241,6 @@ fn gf_re() -> &'static Regex {
     })
 }
 
-/// Port of the "Single font" `REGEX_ANALYZERS` entry.
 pub fn analyze_single_font(content: &str, generic_fonts: &[&str]) -> Option<TextFinding> {
     let mut fonts = std::collections::BTreeSet::new();
     for caps in font_family_re().captures_iter(content) {
@@ -324,7 +316,6 @@ fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
 }
 
-/// Port of the "Flat type hierarchy" `REGEX_ANALYZERS` entry.
 pub fn analyze_flat_type_hierarchy(content: &str) -> Option<TextFinding> {
     const REM: f64 = 16.0;
     let mut sizes = std::collections::BTreeSet::new();
@@ -414,7 +405,6 @@ fn tw_spacing_re() -> &'static Regex {
     })
 }
 
-/// Port of the "Monotonous spacing (regex)" `REGEX_ANALYZERS` entry.
 pub fn analyze_monotonous_spacing(content: &str) -> Option<TextFinding> {
     let mut vals: Vec<i64> = Vec::new();
     for caps in spacing_px_re().captures_iter(content) {
@@ -470,7 +460,7 @@ pub fn analyze_monotonous_spacing(content: &str) -> Option<TextFinding> {
     })
 }
 
-/// Port of the JS `/[—]|--(?=\S)/g` scan: counts em-dash characters plus
+/// Counts em-dash characters plus
 /// `--` runs immediately followed by a non-whitespace character. `regex`
 /// has no lookahead, so this walks the string manually rather than trying
 /// to encode the `(?=\S)` condition in the pattern.
@@ -499,7 +489,6 @@ fn count_em_dashes(text: &str) -> usize {
     count
 }
 
-/// Port of the "Em-dash overuse" `REGEX_ANALYZERS` entry.
 pub fn analyze_em_dash_overuse(content: &str) -> Option<TextFinding> {
     let text = strip_html_to_text(content);
     let count = count_em_dashes(&text);
@@ -545,7 +534,6 @@ const BUZZWORDS: &[&str] = &[
     "harness the power",
 ];
 
-/// Port of the "Marketing buzzwords" `REGEX_ANALYZERS` entry.
 pub fn analyze_marketing_buzzword(content: &str) -> Option<TextFinding> {
     let text = strip_html_to_text(content);
     let lower = text.to_lowercase();
@@ -598,7 +586,6 @@ fn numbered_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"\b(0[1-9]|1[0-2])\b"))
 }
 
-/// Port of the "Numbered section markers" `REGEX_ANALYZERS` entry.
 pub fn analyze_numbered_section_markers(content: &str) -> Option<TextFinding> {
     let text = strip_html_to_text(content);
     let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
@@ -652,7 +639,6 @@ fn short_rebuttal_re() -> &'static Regex {
     })
 }
 
-/// Port of the "Aphoristic cadence" `REGEX_ANALYZERS` entry.
 pub fn analyze_aphoristic_cadence(content: &str) -> Option<TextFinding> {
     let text = strip_html_to_text(content);
     let mut count = 0usize;
@@ -717,7 +703,6 @@ fn shadow_px_token_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(\d+)px|\b0\b"))
 }
 
-/// Port of the "Dark glow" `REGEX_ANALYZERS` entry.
 pub fn analyze_dark_glow(content: &str) -> Option<TextFinding> {
     let has_dark_bg = dark_bg_re().is_match(content) || tw_dark_bg_re().is_match(content);
     if !has_dark_bg {
@@ -795,8 +780,6 @@ pub fn run_page_level_analyzers(content: &str) -> Vec<TextFinding> {
     out
 }
 
-/// Port of `runTextContentAnalyzers`'s selection (the four analyzers only,
-/// gated on `should_run_page_analyzers`).
 pub fn run_text_content_analyzers(
     content: &str,
     is_full_page: bool,

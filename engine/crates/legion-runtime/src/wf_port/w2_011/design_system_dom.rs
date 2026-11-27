@@ -1,7 +1,3 @@
-//! Port of `collectStaticDesignSystemFindings` (plus its
-//! `shouldSkipStaticDesignElement` / `hasDirectText` / `sampleText`
-//! helpers) from `design-system.mjs` (packet r06).
-//!
 //! The JS walks a live `document` via `document.querySelectorAll('*')` and
 //! reads *computed* styles via `window.getComputedStyle(el)` — resolved
 //! after CSS cascade, inheritance, and the UA stylesheet. There is no CSS
@@ -142,9 +138,6 @@ fn snippet(tag: &str, sample: &str) -> String {
     }
 }
 
-/// Port of `collectStaticDesignSystemFindings(document, window, filePath, designSystem)`,
-/// driven off already-collected [`ElementStyleObservation`]s (see the
-/// module doc for why the DOM walk itself is behind [`DesignDomEvaluator`]).
 pub fn collect_static_design_system_findings(
     evaluator: &dyn DesignDomEvaluator,
     html: &str,

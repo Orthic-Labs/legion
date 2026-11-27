@@ -225,8 +225,6 @@ pub struct ViewerArgs {
     pub runs_dir: Option<String>,
 }
 
-/// Mirrors `main()`'s `--port`/`--runs-dir` argparse setup (defaults: port 8790, no
-/// `--runs-dir` override).
 pub fn parse_args(argv: &[String]) -> ViewerArgs {
     let mut port = 8790u16;
     let mut runs_dir = None;

@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live-commit-manual-edits.mjs`
-//! (packet r18).
-//!
 //! `wf_port::w2_017::commit_edits` already ports the fully pure helpers from
 //! this file (`argVal`, `countOps`, `summarizeAppliedEntries`,
 //! `normalizeFailedEntries`, `mergeFailedEntries`, `candidatesForEntry`,

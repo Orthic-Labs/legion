@@ -1,4 +1,4 @@
-// Port of `scripts/native-cli/gate.mjs`. Shared machinery for the native CLI
+// Shared machinery for the native CLI
 // installed-parity and Rust-characterization gates: manifest/fixture
 // hashing, source-tree identity, sandboxed bounded process execution,
 // filesystem snapshotting, and parity-row evaluation.

@@ -1,5 +1,3 @@
-//! Faithful port of `skills/seo/scripts/gsc_inspect.py`, packet r38.
-//!
 //! The `inspectionResult` JSON -> normalized-result mapping, HTTP-error-string classification,
 //! and `batch_inspect()`'s summary tallying were already ported. This packet closes the
 //! remaining gap: the live GSC URL Inspection API call ([`inspect_url_with`]/
@@ -18,7 +16,7 @@ pub const QPM_LIMIT: usize = 600;
 const INSPECT_ENDPOINT: &str =
     "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
 
-/// Port of the `except Exception as e:` branch in `inspect_url()`: classifies a raised error's
+/// Classifies a raised error's
 /// string representation into the same human-readable messages, by substring match on
 /// `"403"`/`"429"`/`"400"`, same as the python (first match wins, in the same order).
 pub fn classify_inspection_error(error_str: &str, inspection_url: &str, site_url: &str) -> String {
@@ -39,8 +37,7 @@ pub fn classify_inspection_error(error_str: &str, inspection_url: &str, site_url
     }
 }
 
-/// Port of the `inspectionResult` -> result-dict mapping in `inspect_url()` (the part after a
-/// successful API call). `raw_inspection_result` is the API response's `"inspectionResult"`
+/// `raw_inspection_result` is the API response's `"inspectionResult"`
 /// object (or `Value::Null`/an empty object if absent).
 pub fn parse_inspection_result(
     inspection_url: &str,
@@ -157,7 +154,7 @@ pub struct BatchSummary {
     pub error_count: usize,
 }
 
-/// Port of `batch_inspect()`'s summary tally: for each already-produced per-URL inspection
+/// For each already-produced per-URL inspection
 /// result (as returned by [`parse_inspection_result`], or one carrying an `"error"`), bump the
 /// matching counter. Order of checks matches python: error first, then verdict PASS/FAIL/other.
 pub fn tally_batch_summary(inspections: &[Value]) -> BatchSummary {
@@ -184,7 +181,7 @@ pub fn tally_batch_summary(inspections: &[Value]) -> BatchSummary {
     summary
 }
 
-/// Port of the `if len(urls) > DAILY_LIMIT:` truncation in `batch_inspect()`. Returns the
+/// Returns the
 /// (possibly truncated) URL list plus the warning error string, if any.
 pub fn apply_daily_limit(urls: Vec<String>) -> (Vec<String>, Option<String>) {
     if urls.len() > DAILY_LIMIT {
@@ -224,7 +221,7 @@ impl InspectionTransport for ReqwestInspectionTransport {
     }
 }
 
-/// Faithful port of `inspect_url()`, generalized over an [`InspectionTransport`]: builds the
+/// Builds the
 /// `{inspectionUrl, siteUrl, languageCode}` body, calls the transport, and either classifies a
 /// non-2xx / transport-level error via [`classify_inspection_error`] or maps a successful
 /// response's `"inspectionResult"` via [`parse_inspection_result`].
@@ -283,7 +280,7 @@ fn error_result(inspection_url: &str, site_url: &str, error: &str) -> Value {
     })
 }
 
-/// Faithful port of `batch_inspect()`, generalized over an [`InspectionTransport`]: applies
+/// Applies
 /// [`apply_daily_limit`], calls [`inspect_url_with`] per URL, and tallies via
 /// [`tally_batch_summary`]. The `time.sleep(delay)` pacing between requests is left to the
 /// caller's transport (matching how other `wf_port` HTTP ports in this crate treat pacing).
@@ -325,7 +322,7 @@ pub fn batch_inspect_with<T: InspectionTransport>(
     })
 }
 
-/// Faithful port of `gsc_inspect.py`'s `main()`: real entry point wiring
+/// Real entry point wiring
 /// [`resolve_bearer_token`] and [`ReqwestInspectionTransport`].
 pub fn run(args: &[String], out: &mut dyn std::io::Write, err: &mut dyn std::io::Write) -> i32 {
     match run_checked(args, out, err) {

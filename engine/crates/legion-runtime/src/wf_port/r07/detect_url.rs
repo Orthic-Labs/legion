@@ -1,6 +1,3 @@
-//! Port of `detectUrl`/`detectUrlCdp`/`createBrowserDetector` and
-//! `serializeDesignSystemForBrowser` from `detect-url.mjs`/`detect-url-cdp.mjs`.
-//!
 //! See the [`super`] module doc for why the Puppeteer-vs-CDP lane split in
 //! the JS collapses to a single [`ChromeDriver`]-backed path here, and for
 //! the visual-contrast gap.
@@ -32,7 +29,6 @@ pub fn unavailable_reason(err: &str) -> Option<&str> {
     err.strip_prefix(UNAVAILABLE_PREFIX)
 }
 
-/// Port of `options.viewport` default `{ width: 1280, height: 800 }`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Viewport {
     pub width: u32,
@@ -48,8 +44,7 @@ impl Default for Viewport {
     }
 }
 
-/// Mirrors the shape `designSystem` has when it's present, as read by
-/// `serializeDesignSystemForBrowser`. JS treats `allowedFonts` as a `Set`,
+/// JS treats `allowedFonts` as a `Set`,
 /// `allowedColorKeys` as a `Map` of entries with a `.color` `{r,g,b}`, and
 /// `allowedRadii` as `[{ px }, ...]`; the Rust shape mirrors that directly
 /// rather than waiting on `design-system.mjs`'s own (unported) types.
@@ -72,7 +67,7 @@ pub struct Rgb {
     pub b: f64,
 }
 
-/// Port of `serializeDesignSystemForBrowser(designSystem)`. JS: `if
+/// JS: `if
 /// (!designSystem?.present) return null;` then builds a plain object,
 /// filtering `allowedColorKeys` entries to ones with finite `r`/`g`/`b` and
 /// `allowedRadii` entries to finite `px` values (both already guaranteed by
@@ -98,7 +93,6 @@ pub fn serialize_design_system_for_browser(ds: Option<&DesignSystemInput>) -> Op
     }))
 }
 
-/// Port of the options object threaded through `detectUrl`/`detectUrlCdp`.
 /// `wait_until` and the Puppeteer-only `browser`/`waitUntil` semantics are
 /// kept as fields for fidelity even though this port has one driver lane
 /// (see the module doc); `quiet` mirrors the `!options?.quiet` stderr note
@@ -231,7 +225,7 @@ pub fn to_findings(
     filter_by_providers(registry, built, providers)
 }
 
-/// Port of `detectUrlCdp(url, options)`: navigate, configure
+/// Navigate, configure
 /// `window.__IMPECCABLE_CONFIG__`, inject `browser_script`, evaluate
 /// `impeccableDetect`, and collect findings. `driver` stands in for the
 /// launch+CDP-connect+navigate+evaluate sequence (`launchHeadless` +
@@ -300,7 +294,7 @@ pub fn visual_contrast_unavailable<D: ChromeDriver>(
     Err(unavailable_error(REASON_VISUAL_CONTRAST_NOT_IMPLEMENTED))
 }
 
-/// Port of `detectUrl(url, options)`'s post-import-resolution body: the
+/// The
 /// Puppeteer-specific `page.setViewport`/`page.goto`/lifecycle calls JS makes
 /// are the [`ChromeDriver`] trait's job here (see module doc), so this
 /// function performs the same inject/evaluate/collect sequence as

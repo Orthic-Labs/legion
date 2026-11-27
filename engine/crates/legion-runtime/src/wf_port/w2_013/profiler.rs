@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/detector/profile/profiler.mjs`.
-//!
 //! `profileNow()` (perf-timer selection between `performance.now()` and
 //! `Date.now()`) is a JS-runtime concern with no Rust equivalent needed;
 //! callers here pass elapsed milliseconds directly (as
@@ -44,7 +42,6 @@ impl ProfileMeta {
     }
 }
 
-/// Port of `createDetectorProfile()`.
 #[derive(Clone, Debug, Default)]
 pub struct DetectorProfile {
     pub events: Vec<ProfileEvent>,
@@ -56,7 +53,7 @@ impl DetectorProfile {
     }
 }
 
-/// Port of `recordProfileEvent(profile, event)`. The JS version accepts a
+/// The JS version accepts a
 /// function, an object with `.record`, an object with `.events`, or a bare
 /// array; `legion-runtime` only needs the `{ events: [] }` shape
 /// ([`DetectorProfile`]), which every call site in this port uses, so this
@@ -94,7 +91,7 @@ pub fn record_profile_event(
     profile.events.push(event);
 }
 
-/// Port of `extractFindingIds(findings)`: unique, order-preserving,
+/// Unique, order-preserving,
 /// non-empty ids extracted from a findings list. Callers supply the
 /// already-extracted id per finding (`f.id || f.type || f.antipattern` in
 /// JS); this takes `&[String]` of those already-resolved ids and dedupes
@@ -114,7 +111,7 @@ pub fn extract_finding_ids(ids: &[String]) -> Vec<String> {
     out
 }
 
-/// Port of `profileFindings(profile, meta, callback)`: runs `callback`,
+/// Runs `callback`,
 /// records elapsed time and finding count/ids against `profile` (when
 /// `Some`), and returns the callback's findings either way. `finding_ids`
 /// is supplied by the caller (already computed, e.g. via
@@ -162,7 +159,7 @@ impl<T, E> FindingsCount for Result<Vec<T>, E> {
     }
 }
 
-/// Port of `percentile(sortedValues, pct)`. `sorted_values` must already be
+/// `sorted_values` must already be
 /// sorted ascending, matching the JS contract.
 pub fn percentile(sorted_values: &[f64], pct: f64) -> f64 {
     if sorted_values.is_empty() {
@@ -195,7 +192,7 @@ fn round3(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0
 }
 
-/// Port of `summarizeDetectorProfile(profile)`: groups events by
+/// Groups events by
 /// `(engine, phase, ruleId, target)`, aggregates call count/total time/
 /// findings, and computes p50/p95 over per-call durations. Groups are
 /// returned sorted by `totalMs` descending, matching the JS `.sort((a, b)

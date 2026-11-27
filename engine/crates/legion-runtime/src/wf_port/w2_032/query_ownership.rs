@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/query_ownership.py`.
-//!
 //! Fully ported: classifies GSC query ownership and cannibalization from
 //! query/page/clicks/impressions/position/date rows. Pure data transform;
 //! preserves evidence and does not decide redirects itself.

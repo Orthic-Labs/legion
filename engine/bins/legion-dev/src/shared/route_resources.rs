@@ -1,4 +1,4 @@
-// Port of `src/lib/skills/route-resources.mjs`. Route/adapter-scoped
+// Route/adapter-scoped
 // resource tables: a bundle's `references/route-resources.json` declares
 // resources that bind only inside a named scope.
 
@@ -67,8 +67,6 @@ pub fn scoped_host_capabilities(skill_root: &Path) -> HashSet<String> {
 /// Scoped host requirements with their registry detail, one row per
 /// (scope, capability) pair. `scope` names the binding (`provider:notebooklm`,
 /// `adapter:demo-worker`); `scopeKind` is the section singular.
-///
-/// Faithful port of `scopedRequirementDetails(skillRoot, registry, { id })`.
 pub fn scoped_requirement_details(
     skill_root: &Path,
     registry: &Value,

@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/svelte-component.mjs`.
-//!
 //! This chunk ports the pure, testable parsing/rewriting core: mustache
 //! expression extraction, prop-contract derivation, `.svelte` file
 //! parsing, opening-tag/attribute merging, the accepted-variant CSS
@@ -41,7 +39,7 @@ pub struct PropContractEntry {
     pub placeholder: String,
 }
 
-/// Port of `extractMustacheExpressions`: ordered, unique `{expr}` mustache
+/// Ordered, unique `{expr}` mustache
 /// expressions found in markup, skipping lines that start with `<!--`
 /// after trimming.
 pub fn extract_mustache_expressions(text: &str) -> Vec<String> {
@@ -87,7 +85,6 @@ fn mustache_matches(line: &str) -> Vec<&str> {
     out
 }
 
-/// Port of `buildPropContract`.
 pub fn build_prop_contract(expressions: &[String]) -> Vec<PropContractEntry> {
     expressions
         .iter()
@@ -103,7 +100,7 @@ pub fn build_prop_contract(expressions: &[String]) -> Vec<PropContractEntry> {
         .collect()
 }
 
-/// Port of `derivePropName`: matches trailing `.ident` or `[ident]` (plain
+/// Matches trailing `.ident` or `[ident]` (plain
 /// identifier only — JS regex is `/(?:\.|\[)(\w+)\s*\]?$/` then validated
 /// against `/^[A-Za-z_$][\w$]*$/`).
 fn derive_prop_name(expr: &str, index: usize) -> String {
@@ -159,7 +156,6 @@ fn is_valid_ident(s: &str) -> bool {
     chars.all(|c| c.is_alphanumeric() || c == '_' || c == '$')
 }
 
-/// Port of `substituteExprsWithProps`.
 pub fn substitute_exprs_with_props(markup: &str, contract: &[PropContractEntry]) -> String {
     let mut out = markup.to_string();
     for entry in contract {
@@ -168,7 +164,6 @@ pub fn substitute_exprs_with_props(markup: &str, contract: &[PropContractEntry])
     out
 }
 
-/// Port of `substitutePropsWithExprs`.
 pub fn substitute_props_with_exprs(markup: &str, contract: &[PropContractEntry]) -> String {
     let mut out = markup.to_string();
     for entry in contract {
@@ -186,7 +181,6 @@ pub struct ParsedSvelteFile {
     pub style_block: String,
 }
 
-/// Port of `parseSvelteComponentFile`.
 pub fn parse_svelte_component_file(content: &str) -> ParsedSvelteFile {
     let script_re = script_block_regex();
     let without_script = if let Some(m) = script_re.find(content) {
@@ -244,7 +238,6 @@ fn strip_style_tags(style_block: &str) -> String {
     close_re.replace(&s, "").into_owned()
 }
 
-/// Port of the private `buildPropsScript` helper.
 pub fn build_props_script(contract: &[PropContractEntry]) -> String {
     if contract.is_empty() {
         return "<script>\n  /** @type {Record<string, never>} */\n  let {} = $props();\n</script>\n"
@@ -266,7 +259,6 @@ pub fn build_props_script(contract: &[PropContractEntry]) -> String {
     )
 }
 
-/// Port of `buildVariantStub`.
 pub fn build_variant_stub(
     variant_num: i64,
     original_with_props: &str,
@@ -291,7 +283,6 @@ pub fn build_variant_stub(
     )
 }
 
-/// Port of `buildInsertVariantStub`.
 pub fn build_insert_variant_stub(variant_num: i64) -> String {
     format!(
         "{}<div class=\"impeccable-insert-preview\">Insert variant {}</div>\n\n<style>\n  .impeccable-insert-preview {{ display: block; }}\n</style>\n",
@@ -311,7 +302,6 @@ pub struct OpeningTag {
     pub index: usize,
 }
 
-/// Port of `matchOpeningTag`.
 pub fn match_opening_tag(markup: &str) -> Option<OpeningTag> {
     let re = legion_pattern::regex(r"^(\s*<)([A-Za-z][\w:-]*)([^>]*?)(/?>)");
     let caps = re.captures(markup)?;
@@ -338,7 +328,7 @@ pub struct AttrSegment {
     pub end: usize,
 }
 
-/// Port of `parseAttrSegments`: ordered map keyed by attribute name (last
+/// Ordered map keyed by attribute name (last
 /// occurrence wins, matching JS `Map.set` semantics), values keep insertion
 /// order of first-seen positions via a parallel `Vec` for iteration.
 pub fn parse_attr_segments(attrs: &str) -> Vec<AttrSegment> {
@@ -374,7 +364,6 @@ fn find_attr<'a>(segs: &'a [AttrSegment], name: &str) -> Option<&'a AttrSegment>
     segs.iter().find(|s| s.name == name)
 }
 
-/// Port of `mergeStaticClassAttr`.
 pub fn merge_static_class_attr(
     original_class: &AttrSegment,
     variant_class: &AttrSegment,
@@ -408,7 +397,6 @@ pub fn merge_static_class_attr(
     Some(format!("class={}{}{}", quote, classes.join(" "), quote))
 }
 
-/// Port of `mergeOriginalTopLevelAttrs`.
 pub fn merge_original_top_level_attrs(markup: &str, original_markup: &str) -> String {
     let variant_open = match match_opening_tag(markup) {
         Some(v) => v,
@@ -471,7 +459,6 @@ pub fn merge_original_top_level_attrs(markup: &str, original_markup: &str) -> St
     )
 }
 
-/// Port of `svelteMarkupHasVisibleContent`.
 pub fn svelte_markup_has_visible_content(markup: &str) -> bool {
     let script_re = legion_pattern::regex(r"(?is)<script[\s\S]*?</script>");
     let style_re = legion_pattern::regex(r"(?is)<style[\s\S]*?</style>");
@@ -504,7 +491,7 @@ pub struct CssRule {
     pub body: String,
 }
 
-/// Port of `parseCssRules`: a hand-rolled brace-depth CSS rule splitter
+/// A hand-rolled brace-depth CSS rule splitter
 /// that respects quoted strings and `/* comments */`.
 pub fn parse_css_rules(css: &str) -> Vec<CssRule> {
     let chars: Vec<char> = css.chars().collect();
@@ -627,7 +614,6 @@ fn strip_exact_variant_selector(selector: &str, variant_num: i64) -> String {
     }
 }
 
-/// Port of `splitSelectorList`.
 pub fn split_selector_list(prelude: &str) -> Vec<String> {
     let chars: Vec<char> = prelude.chars().collect();
     let mut selectors = Vec::new();
@@ -671,7 +657,7 @@ struct ParamRewrite {
     selector: String,
 }
 
-/// Port of `rewriteParamSelectors`. `param_values` maps param key -> raw
+/// `param_values` maps param key -> raw
 /// JSON-ish string value (JS receives arbitrary JSON values coerced with
 /// `String(actual)`); callers pass the already-stringified value plus a
 /// `false_like` flag for the falsy-check branch.
@@ -757,7 +743,6 @@ impl ParamValue {
     }
 }
 
-/// Port of `rewriteAcceptedSvelteSelectorPart`.
 fn rewrite_accepted_svelte_selector_part(
     selector: &str,
     variant_num: i64,
@@ -802,7 +787,6 @@ fn rewrite_accepted_svelte_selector_part(
     out
 }
 
-/// Port of `rewriteAcceptedSvelteSelector`.
 fn rewrite_accepted_svelte_selector(
     prelude: &str,
     variant_num: i64,
@@ -834,7 +818,6 @@ fn format_css_rule(selector: &str, body: &str) -> String {
     format!("{} {{ {} }}", selector, body.trim())
 }
 
-/// Port of `appendSanitizedCssRule`.
 fn append_sanitized_css_rule(
     output: &mut Vec<String>,
     rule: &CssRule,
@@ -880,7 +863,6 @@ fn append_sanitized_css_rule(
     output.push(format_css_rule(&rewritten_prelude, body));
 }
 
-/// Port of `sanitizeAcceptedSvelteCss`.
 pub fn sanitize_accepted_svelte_css(
     css_lines: &[String],
     variant_num: i64,
@@ -906,7 +888,6 @@ pub fn sanitize_accepted_svelte_css(
         .collect()
 }
 
-/// Port of `bakeParamValuesInCss`.
 pub fn bake_param_values_in_css(
     css_lines: &[String],
     param_values: Option<&std::collections::HashMap<String, ParamValue>>,
@@ -934,13 +915,11 @@ pub fn bake_param_values_in_css(
         .collect()
 }
 
-/// Port of `findLastStyleCloseLine`.
 fn find_last_style_close_line(lines: &[String]) -> Option<usize> {
     let re = legion_pattern::regex(r"</style\s*>");
     lines.iter().rposition(|line| re.is_match(line))
 }
 
-/// Port of `appendCssToSvelteStyle`.
 pub fn append_css_to_svelte_style(lines: &[String], css_lines: &[String]) -> Vec<String> {
     let close_idx = find_last_style_close_line(lines);
     let mut prepared: Vec<String> = vec![String::new()];
@@ -981,7 +960,6 @@ pub struct SvelteComponentCssAuthoring {
     pub params_file: &'static str,
 }
 
-/// Port of `buildSvelteComponentCssAuthoring`.
 pub fn build_svelte_component_css_authoring(count: usize) -> SvelteComponentCssAuthoring {
     SvelteComponentCssAuthoring {
         mode: "svelte-component",
@@ -1012,7 +990,6 @@ pub fn build_svelte_component_css_authoring(count: usize) -> SvelteComponentCssA
 
 pub const SVELTE_RUNTIME_FILE: &str = "node_modules/.impeccable-live/__runtime.js";
 
-/// Port of `componentSessionDir`.
 /// Port of `shouldUseSvelteComponentInjection(filePath)`. `env` mirrors
 /// `process.env`; a truthy-looking `IMPECCABLE_LIVE_SVELTE_COMPONENT` of
 /// `"0"`/`"false"`/`"no"` (case-insensitive) disables the branch entirely.
@@ -1037,12 +1014,10 @@ pub fn component_session_dir(id: &str, cwd: &Path) -> PathBuf {
     cwd.join(SVELTE_COMPONENT_ROOT).join(id)
 }
 
-/// Port of `manifestPathForSession`.
 pub fn manifest_path_for_session(id: &str, cwd: &Path) -> PathBuf {
     component_session_dir(id, cwd).join("manifest.json")
 }
 
-/// Port of `ensureRuntimeHelper`.
 pub fn ensure_runtime_helper(cwd: &Path) -> io::Result<PathBuf> {
     let file = cwd.join(SVELTE_RUNTIME_FILE);
     if file.exists() {
@@ -1080,7 +1055,6 @@ pub struct ScaffoldSessionResult {
     pub prop_contract: Vec<PropContractEntry>,
 }
 
-/// Port of `scaffoldSvelteComponentSession`.
 pub fn scaffold_svelte_component_session(
     input: ScaffoldSessionInput,
     cwd: &Path,
@@ -1172,7 +1146,6 @@ pub struct ScaffoldInsertSessionInput<'a> {
     pub anchor_lines: &'a [String],
 }
 
-/// Port of `scaffoldSvelteComponentInsertSession`.
 pub fn scaffold_svelte_component_insert_session(
     input: ScaffoldInsertSessionInput,
     cwd: &Path,
@@ -1251,7 +1224,7 @@ pub fn scaffold_svelte_component_insert_session(
     })
 }
 
-/// Port of `readManifest`: parses the manifest JSON and stamps in
+/// Parses the manifest JSON and stamps in
 /// `manifestPath` (mirrors the JS spread `{ ...data, manifestPath }`).
 pub fn read_manifest(manifest_path: &Path) -> io::Result<Value> {
     let data = std::fs::read_to_string(manifest_path)?;
@@ -1266,7 +1239,6 @@ pub fn read_manifest(manifest_path: &Path) -> io::Result<Value> {
     Ok(value)
 }
 
-/// Port of `findSvelteComponentManifest`.
 pub fn find_svelte_component_manifest(id: &str, cwd: &Path) -> Option<Value> {
     let direct = manifest_path_for_session(id, cwd);
     if direct.exists() {
@@ -1295,7 +1267,6 @@ pub fn find_svelte_component_manifest(id: &str, cwd: &Path) -> Option<Value> {
     None
 }
 
-/// Port of `resolveSourceFile`.
 pub fn resolve_source_file(source_file: &str, cwd: &Path) -> Result<PathBuf, String> {
     if source_file.is_empty() || Path::new(source_file).is_absolute() {
         return Err("Invalid svelte-component source file".to_string());
@@ -1368,8 +1339,6 @@ fn manifest_prop_contract(manifest: &Value) -> Vec<PropContractEntry> {
         .unwrap_or_default()
 }
 
-/// Port of `inlineSvelteComponentAccept` (dispatches to the insert-mode
-/// variant when `manifest.mode === 'insert'`).
 pub fn inline_svelte_component_accept(
     manifest: &Value,
     variant_num: i64,
@@ -1529,7 +1498,6 @@ pub fn inline_svelte_component_accept(
     base
 }
 
-/// Port of `inlineSvelteComponentInsertAccept`.
 fn inline_svelte_component_insert_accept(
     manifest: &Value,
     parsed: &ParsedSvelteFile,
@@ -1657,7 +1625,6 @@ fn inline_svelte_component_insert_accept(
     base
 }
 
-/// Port of `removeSvelteComponentSession`.
 pub fn remove_svelte_component_session(id: &str, cwd: &Path) -> io::Result<()> {
     let dir = component_session_dir(id, cwd);
     match std::fs::remove_dir_all(dir) {
@@ -1667,7 +1634,6 @@ pub fn remove_svelte_component_session(id: &str, cwd: &Path) -> io::Result<()> {
     }
 }
 
-/// Port of `removeAllSvelteComponentSessions`.
 pub fn remove_all_svelte_component_sessions(cwd: &Path) {
     let root = cwd.join(SVELTE_COMPONENT_ROOT);
     let Ok(entries) = std::fs::read_dir(&root) else {
@@ -1694,7 +1660,7 @@ pub fn remove_all_svelte_component_sessions(cwd: &Path) {
     }
 }
 
-/// Port of `deferredAcceptsPath`. See module docs for the SHA-1 -> SHA-256
+/// See module docs for the SHA-1 -> SHA-256
 /// deviation (this is a private cache key, not a cross-process contract).
 pub fn deferred_accepts_path(cwd: &Path) -> PathBuf {
     let resolved = std::path::absolute(cwd).unwrap_or_else(|_| cwd.to_path_buf());
@@ -1712,14 +1678,12 @@ pub fn deferred_accepts_path(cwd: &Path) -> PathBuf {
         .join("deferred-svelte-component-accepts.json")
 }
 
-/// Port of the `{ accepts: [...] }` deferred-accepts document.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct DeferredAccepts {
     #[serde(default)]
     pub accepts: Vec<Value>,
 }
 
-/// Port of `readDeferredAccepts`.
 pub fn read_deferred_accepts(cwd: &Path) -> DeferredAccepts {
     let file = deferred_accepts_path(cwd);
     std::fs::read_to_string(&file)
@@ -1728,7 +1692,6 @@ pub fn read_deferred_accepts(cwd: &Path) -> DeferredAccepts {
         .unwrap_or_default()
 }
 
-/// Port of `writeDeferredAccept`.
 pub fn write_deferred_accept(entry: Value, cwd: &Path) -> io::Result<()> {
     let file = deferred_accepts_path(cwd);
     if let Some(parent) = file.parent() {
@@ -1788,7 +1751,6 @@ pub struct ApplyDeferredResult {
     pub failed: usize,
 }
 
-/// Port of `applyDeferredSvelteComponentAccepts`.
 pub fn apply_deferred_svelte_component_accepts(cwd: &Path) -> io::Result<ApplyDeferredResult> {
     let file = deferred_accepts_path(cwd);
     let data = read_deferred_accepts(cwd);

@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/huashu/scripts/export_deck_stage_pdf.mjs`
-//! (chunk w2_007).
-//!
 //! `export_deck_stage_pdf.mjs` drives a real Chromium via Playwright to
 //! render a single-file `<deck-stage>` HTML deck, flatten its shadow-DOM
 //! slides into a plain `<div>`, and print that to a paginated, vector PDF.
@@ -44,7 +41,7 @@ pub const USAGE: &str =
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MissingRequiredArgs;
 
-/// Port of `parseArgs()`. The JS reads `process.argv.slice(2)` two at a
+/// The JS reads `process.argv.slice(2)` two at a
 /// time (`--key value`); an odd-length tail with no paired value is simply
 /// dropped by the `a[i + 1]` `undefined` read landing on a key whose value
 /// is `undefined` — mirrored here by skipping a trailing unpaired flag.
@@ -94,10 +91,6 @@ pub fn parse_args(argv: &[String]) -> Result<Args, MissingRequiredArgs> {
     }
 }
 
-/// Port of `path.resolve(html)` / `path.resolve(out)` against a given
-/// current-working directory (Node resolves relative to `process.cwd()`;
-/// the caller supplies that explicitly here rather than this crate reading
-/// process-global state).
 pub fn resolve_paths(args: &Args, cwd: &Path) -> (PathBuf, PathBuf) {
     let html_abs = resolve_one(cwd, &args.html);
     let out_abs = resolve_one(cwd, &args.out);
@@ -113,8 +106,7 @@ fn resolve_one(cwd: &Path, p: &str) -> PathBuf {
     }
 }
 
-/// Port of the final `console.log` summary line, given the written PDF's
-/// byte size and the flattened section count. `(stat.size / 1024).toFixed(0)`
+/// `(stat.size / 1024).toFixed(0)`
 /// rounds half-away-from-zero the way `toFixed` does for positive inputs.
 pub fn summary_line(out_file: &Path, byte_size: u64, section_count: usize) -> String {
     let kb = ((byte_size as f64) / 1024.0).round() as u64;

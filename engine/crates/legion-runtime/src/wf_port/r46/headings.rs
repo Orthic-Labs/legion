@@ -1,6 +1,3 @@
-//! Port of `REQUIRED_HEADINGS` and `ordered_heading_errors()` from
-//! `validate-dispatch.py` (lines ~639-660, ~933-945).
-
 pub const REQUIRED_HEADINGS: &[&str] = &[
     "# DISPATCH:",
     "## 0. Dispatch Control",
@@ -23,7 +20,6 @@ pub const REQUIRED_HEADINGS: &[&str] = &[
     "## 11. Dispatcher Author Gate",
 ];
 
-/// Port of `ordered_heading_errors()`.
 pub fn ordered_heading_errors(text: &str) -> Vec<String> {
     let mut errors = Vec::new();
     let mut cursor: i64 = -1;

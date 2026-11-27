@@ -1,7 +1,3 @@
-//! Port of `google_report.py`'s "Chart Functions" section
-//! (`chart_lighthouse_gauges`, `chart_cwv_distributions`, `chart_cwv_timeline`,
-//! `chart_top_queries`, `chart_index_status`).
-//!
 //! Format note (deliberate, not a gap): the Python originals render PNGs with
 //! matplotlib. This packet's allowed-crate list has no charting library, so
 //! each function here renders the *same selected data* as a hand-built SVG
@@ -23,7 +19,7 @@ fn svg_open(width: u32, height: u32) -> String {
     )
 }
 
-/// Port of `chart_lighthouse_gauges`: 2x2 gauge grid for
+/// 2x2 gauge grid for
 /// performance/accessibility/best-practices/seo. Returns `None` where Python
 /// returned `""` (no `lighthouse_scores` data).
 pub fn chart_lighthouse_gauges(mobile_data: &Value) -> Option<String> {
@@ -96,7 +92,7 @@ fn polar(cx: f64, cy: f64, r: f64, deg: f64) -> (f64, f64) {
     (cx + r * rad.cos(), cy - r * rad.sin())
 }
 
-/// Port of `chart_cwv_distributions`: stacked horizontal bars over the fixed
+/// Stacked horizontal bars over the fixed
 /// `cwv_order` metric list, each split into good/needs-improvement/poor.
 pub fn chart_cwv_distributions(data_with_crux: &Value) -> Option<String> {
     let crux = obj(data_with_crux, "crux");
@@ -183,7 +179,7 @@ pub fn chart_cwv_distributions(data_with_crux: &Value) -> Option<String> {
     Some(svg)
 }
 
-/// Port of `chart_cwv_timeline`: one line-panel per CWV metric present in
+/// One line-panel per CWV metric present in
 /// `metrics` (from the fixed 3-metric list), each plotting `p75_values` over
 /// `collection_periods`, skipping `null` samples, with good/poor threshold bands.
 pub fn chart_cwv_timeline(history_data: &Value) -> Option<String> {
@@ -279,7 +275,7 @@ pub fn chart_cwv_timeline(history_data: &Value) -> Option<String> {
     Some(svg)
 }
 
-/// Port of `chart_top_queries`: top 12 rows by impressions (impressions > 0),
+/// Top 12 rows by impressions (impressions > 0),
 /// suppressed entirely when the max impressions value is below 3 -- matching
 /// the Python's `if not impressions or max(impressions) < 3: return ""` gate.
 pub fn chart_top_queries(gsc_data: &Value) -> Option<String> {
@@ -369,7 +365,7 @@ pub fn chart_top_queries(gsc_data: &Value) -> Option<String> {
     Some(svg)
 }
 
-/// Port of `chart_index_status`: donut chart of pass/fail/neutral/error counts,
+/// Donut chart of pass/fail/neutral/error counts,
 /// only including nonzero buckets, in the Python's fixed key/label/color order.
 pub fn chart_index_status(inspect_data: &Value) -> Option<String> {
     let summary = obj(inspect_data, "summary");

@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/ui-core.mjs`.
-//!
 //! `ui-core.mjs` is the framework-neutral Impeccable live chrome contract:
 //! mostly DOM-facing (`document`, `globalThis`, live-mounted elements), which
 //! has no meaningful Rust equivalent. This port keeps only the

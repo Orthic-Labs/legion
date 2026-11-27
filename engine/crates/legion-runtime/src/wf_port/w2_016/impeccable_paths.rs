@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/lib/impeccable-paths.mjs`
-//! (chunk w2_016).
-//!
 //! GAP vs. the JS source: every JS function takes `cwd` and resolves the
 //! project root itself via `resolveProjectRoot` from
 //! `skills/designer/engine/scripts/context.mjs` — a file outside this
@@ -28,7 +25,7 @@ pub fn get_design_sidecar_path(root: &Path) -> PathBuf {
     get_impeccable_dir(root).join("design.json")
 }
 
-/// Mirrors `getDesignSidecarCandidates(cwd, contextDir)`: the resolved
+/// The resolved
 /// sidecar path, the legacy `DESIGN.json` at the project root, and the
 /// legacy `DESIGN.json` in `context_dir` (deduped).
 pub fn get_design_sidecar_candidates(root: &Path, context_dir: &Path) -> Vec<PathBuf> {
@@ -56,7 +53,6 @@ pub fn get_legacy_live_config_path(scripts_dir: &Path) -> PathBuf {
     scripts_dir.join("config.json")
 }
 
-/// Mirrors `resolveLiveConfigPath({ cwd, scriptsDir, env, targetPath })`.
 /// `cwd` is used only to resolve a relative explicit live-config
 /// value, matching the JS (`path.resolve(cwd, configured)`); it is
 /// independent of `root` (the project root used for the default path).
@@ -104,7 +100,7 @@ pub struct LiveServerInfo {
     pub raw: serde_json::Value,
 }
 
-/// Mirrors `readLiveServerInfo(cwd)`: checks the modern then legacy path,
+/// Checks the modern then legacy path,
 /// treating a stale (unreachable) pid as absent and deleting that file, like
 /// the JS `fs.unlinkSync` best-effort cleanup.
 pub fn read_live_server_info(root: &Path) -> Option<LiveServerInfo> {
@@ -139,7 +135,7 @@ pub fn read_live_server_info(root: &Path) -> Option<LiveServerInfo> {
     None
 }
 
-/// Mirrors the JS `process.kill(pid, 0)` liveness probe: `ESRCH` (no such
+/// `ESRCH` (no such
 /// process) means unreachable; any other error (notably `EPERM`, process
 /// exists but not signalable by this user) is treated as reachable.
 #[cfg(unix)]

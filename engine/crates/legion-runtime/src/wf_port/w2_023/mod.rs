@@ -1,7 +1,3 @@
-//! Port of `skills/designer/engine/scripts/palette.mjs`
-//! (chunk w2_023, area `skills/designer/engine/scripts`, target crate
-//! `legion-runtime`).
-//!
 //! Coverage check: `git grep` across `engine/` for the source's distinctive
 //! names (`BRAND SEED`, `hueWord`, `weightedPick`, seed ids such as
 //! `seed-200`) turned up nothing outside `l6_designer_checks::css_color`
@@ -61,7 +57,7 @@ pub enum PaletteError {
     UnknownSeedId(String),
 }
 
-/// Mirrors the source's `parseArgs`: `--id <id>` and `--from <key>` are
+/// `--id <id>` and `--from <key>` are
 /// mutually exclusive selectors (id takes precedence if both are somehow
 /// supplied, matching `pickSeed`'s `if (id) { ... }` short-circuit).
 #[derive(Debug, Clone, Default)]
@@ -125,7 +121,7 @@ pub trait UnitRandom {
     fn next_unit(&mut self) -> f64;
 }
 
-/// Mirrors `pickSeed`: explicit `id` wins, then `from` (hashed via
+/// Explicit `id` wins, then `from` (hashed via
 /// [`hash_unit`]), then a caller-supplied uniform-random unit.
 pub fn pick_seed(
     seeds: &[Seed],

@@ -1,6 +1,3 @@
-//! Port of `authority_correction_errors()` from
-//! `src/lib/dispatch-validator/validate-dispatch.py` (lines ~2142-2434).
-
 use super::labels::authority_label_value;
 use super::route_scan::label_value;
 use super::tables::table_rows;
@@ -35,7 +32,6 @@ fn path_re() -> &'static Regex {
     super::labels::path_re()
 }
 
-/// Port of `authority_correction_errors()`.
 pub fn authority_correction_errors(text: &str, allow_template: bool) -> Vec<String> {
     if allow_template {
         return Vec::new();

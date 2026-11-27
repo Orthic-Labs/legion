@@ -77,7 +77,6 @@ fn direct_text(el: ElementRef) -> String {
         .join("")
 }
 
-/// Port of `el.textContent` (all descendant text, concatenated).
 fn text_content(el: ElementRef) -> String {
     el.text().collect::<Vec<_>>().join("")
 }
@@ -105,8 +104,6 @@ fn descendants(el: ElementRef) -> Vec<ElementRef> {
     el.descendants().filter_map(ElementRef::wrap).collect()
 }
 
-/// Port of `el.closest(selector)`, given a predicate instead of a CSS
-/// selector string (callers already know exactly what they're matching).
 fn closest_where<'a>(
     el: ElementRef<'a>,
     pred: impl Fn(&ElementRef<'a>) -> bool,
@@ -127,8 +124,7 @@ fn contains(ancestor: ElementRef, other: ElementRef) -> bool {
 
 // ─── resolveBackground / resolveGradientStops (checks.mjs ~637-729) ───────
 
-/// Port of `readOwnBackgroundColor`, `DETECTOR_IS_BROWSER = false` path:
-/// prefer the computed `background-color`, falling back to parsing the raw
+/// Prefer the computed `background-color`, falling back to parsing the raw
 /// inline `style=""` attribute the same way the JS jsdom fallback does.
 /// (`wf_port::r09`'s cascade already resolves declared values from `style=`
 /// into the computed map, but a background-image/gradient-bearing
@@ -160,7 +156,6 @@ fn read_own_background_color(el: ElementRef, style_bg: &str) -> Option<Rgba> {
 }
 
 fn raw_bg_declaration(raw_style: &str) -> Option<String> {
-    // Port of `/background(?:-color)?\s*:\s*([^;]+)/i`.
     let lower = raw_style.to_ascii_lowercase();
     let idx = lower
         .find("background-color")
@@ -191,8 +186,6 @@ fn has_gradient_or_url(bg_image: &str) -> bool {
             || bg_image.to_ascii_lowercase().contains("url("))
 }
 
-/// Port of `resolveBackground(el, win, customPropMap)` (`customPropMap`
-/// always `null` on this call path, see module doc).
 pub fn resolve_background<'a>(el: ElementRef<'a>, doc: &StaticDocument) -> Option<Rgba> {
     let mut current = Some(el);
     while let Some(cur) = current {
@@ -228,7 +221,6 @@ pub fn resolve_background<'a>(el: ElementRef<'a>, doc: &StaticDocument) -> Optio
     })
 }
 
-/// Port of `resolveGradientStops(el, win)`.
 pub fn resolve_gradient_stops(el: ElementRef, doc: &StaticDocument) -> Vec<Rgba> {
     let mut current = Some(el);
     while let Some(cur) = current {
@@ -269,7 +261,6 @@ fn raw_bg_image_declaration(raw_style: &str) -> Option<String> {
 
 // ─── resolveFontSizePx / resolveBorderRadiusPx (checks.mjs ~1226-1264, 745-755) ─
 
-/// Port of `resolveFontSizePx(el, win)`.
 pub fn resolve_font_size_px(el: ElementRef, doc: &StaticDocument) -> f64 {
     let mut chain: Vec<String> = Vec::new();
     let mut cur = Some(el);
@@ -309,7 +300,6 @@ fn leading_number(s: &str) -> Option<f64> {
     t[..end].parse::<f64>().ok()
 }
 
-/// Port of `resolveBorderRadiusPx(el, style, widthPx, win)`.
 pub fn resolve_border_radius_px(style: &crate::wf_port::r09::ComputedStyle, width_px: f64) -> f64 {
     let raw = style.get_property_value("border-radius");
     parse_radius_to_px(Some(&raw), Some(width_px)).unwrap_or(0.0)
@@ -735,7 +725,7 @@ fn full_percent_re() -> &'static regex::Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(^|[\s(])100(?:\.0+)?%"))
 }
 
-/// Port of `checkClippedOverflow(el, style, getStyle)`. Rects are never
+/// Rects are never
 /// available statically, so `positionedChildEscapesClip` always returns
 /// `null` here (its `elementRect` guard fails the same way it does in the
 /// static JS engine), and every candidate falls through to
@@ -812,8 +802,6 @@ fn has_visible_background_boundary(
     true
 }
 
-/// Port of `checkQuality(opts)` with `opts.rect = null` (the static-adapter
-/// path — see module doc for exactly which rect-gated branches that skips).
 pub fn check_element_quality(
     el: ElementRef,
     doc: &StaticDocument,
@@ -1304,7 +1292,6 @@ fn clean_inline_text(el: ElementRef) -> String {
     collapse_ws(&direct_text(el))
 }
 
-/// Port of `collectRepeatedSectionKickerCandidates` + `checkRepeatedSectionKickersFromDoc`.
 pub fn check_repeated_section_kickers_from_doc(doc: &StaticDocument) -> Vec<Finding> {
     let headings = doc
         .html
@@ -1454,7 +1441,6 @@ fn dropdown_like_re() -> &'static regex::Regex {
     })
 }
 
-/// Port of `checkPageLayout(doc, win)`.
 pub fn check_page_layout(doc: &StaticDocument) -> Vec<Finding> {
     let mut flagged: Vec<ElementRef> = Vec::new();
     for el in doc
@@ -1509,7 +1495,6 @@ pub fn check_page_layout(doc: &StaticDocument) -> Vec<Finding> {
     findings
 }
 
-/// Port of `checkCreamPalette(doc, win)`.
 pub fn check_cream_palette(doc: &StaticDocument) -> Vec<Finding> {
     let Some(body) = doc
         .html

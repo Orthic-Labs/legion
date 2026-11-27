@@ -1,6 +1,3 @@
-//! Port of `google_report.py`'s `BRAND` palette and the four color/class helpers
-//! (`_score_color`, `_rating_color`, `_score_class`, `_rating_css_class`).
-
 /// Verbatim port of the `BRAND` dict. Field names mirror the Python keys
 /// (`best_practices` stands in for the hyphenated `"best-practices"` key,
 /// which is not a valid Rust identifier; callers use `BRAND.best_practices`
@@ -33,7 +30,7 @@ pub const BRAND: Brand = Brand {
     muted: "#6b7280",
 };
 
-/// Port of `_score_color`: Lighthouse-style score thresholds.
+/// Lighthouse-style score thresholds.
 pub fn score_color(score: f64) -> &'static str {
     if score >= 90.0 {
         BRAND.success
@@ -44,7 +41,7 @@ pub fn score_color(score: f64) -> &'static str {
     }
 }
 
-/// Port of `_score_class`: CSS class for TOC score badges.
+/// CSS class for TOC score badges.
 pub fn score_class(score: f64) -> &'static str {
     if score >= 80.0 {
         "score-good"
@@ -55,7 +52,6 @@ pub fn score_class(score: f64) -> &'static str {
     }
 }
 
-/// Port of `_rating_css_class`.
 pub fn rating_css_class(rating: &str) -> &'static str {
     let r = rating.to_lowercase();
     if r.contains("good") || r.contains("pass") {

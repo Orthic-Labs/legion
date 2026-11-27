@@ -1,5 +1,3 @@
-//! Port of `scripts/verify-plugin-parity.mjs`.
-
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -89,7 +87,6 @@ fn executable_on_path(command: &str) -> Option<String> {
     None
 }
 
-/// Faithful port of `activeBootstrap(root)`.
 pub fn active_bootstrap(root: &Path) -> Option<String> {
     let contract = read_json(&root.join(DISTRIBUTION_CONTRACT)).ok();
     let channels = read_json(&root.join(CHANNELS_FILE)).ok();
@@ -339,7 +336,7 @@ pub fn collect_surface(root: &Path, check_installed_binaries: bool) -> Result<Su
     })
 }
 
-/// Faithful port of `surfaceDigest(surface)`. `JSON.stringify` (default,
+/// `JSON.stringify` (default,
 /// no whitespace) is matched by `serde_json::to_string` (compact).
 pub fn surface_digest(surface: &Surface) -> Result<String, serde_json::Error> {
     let agent_names: Vec<Value> = surface

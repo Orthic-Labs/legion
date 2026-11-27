@@ -1,6 +1,3 @@
-//! Rust port of `skills/seo/scripts/search_ops.py` (packet `r42` closes the
-//! load/save-to-disk and CLI gap this module used to defer).
-//!
 //! `search_ops.py` persists intervention/run state as JSON on disk. The schema-v1→v2
 //! migration and the `start`/`deploy`/`verify`/`outcome`/`run`/`brief` state transitions
 //! are pure functions over an in-memory state value, ported verbatim below.
@@ -133,7 +130,7 @@ pub fn utc_now() -> String {
     format!("{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}Z")
 }
 
-/// Port of `load_state(path)`: returns a fresh empty state (schema v2) for a missing file,
+/// Returns a fresh empty state (schema v2) for a missing file,
 /// otherwise parses and migrates it.
 pub fn load_state(path: &Path) -> Result<SearchOpsState, SearchOpsError> {
     if !path.exists() {
@@ -149,7 +146,7 @@ pub fn load_state(path: &Path) -> Result<SearchOpsState, SearchOpsError> {
     migrate(state)
 }
 
-/// Port of `save_state(path, state)`: write-to-temp-then-rename, matching
+/// Write-to-temp-then-rename, matching
 /// `tmp.write_text(...); tmp.replace(path)` (atomic on POSIX and Windows alike).
 pub fn save_state(path: &Path, state: &SearchOpsState) -> Result<(), SearchOpsError> {
     if let Some(parent) = path.parent() {
@@ -185,7 +182,7 @@ pub enum Command {
     Brief,
 }
 
-/// Port of `main()`: loads state from `path` (or [`DEFAULT_STATE_PATH`]), dispatches the
+/// Loads state from `path` (or [`DEFAULT_STATE_PATH`]), dispatches the
 /// command, saves state back for every command but `brief`, and returns
 /// `(exit_code, pretty_json)` — `main()` always returns `0` on success (errors are
 /// `SystemExit(message)`, i.e. exit code 1 with the message on stderr in Python's
@@ -262,8 +259,7 @@ pub fn run_cli(path: &Path, command: Command) -> Result<(i32, String), SearchOps
     Ok((0, text))
 }
 
-/// Port of `load_state`'s schema v1 → v2 migration, applied to a state value already
-/// parsed from JSON (whatever its `schema_version`). Returns an error for any schema other
+/// Returns an error for any schema other
 /// than 1 or 2, matching `raise SystemExit(f'unsupported state schema: {version}')`.
 pub fn migrate(mut state: SearchOpsState) -> Result<SearchOpsState, SearchOpsError> {
     if state.schema_version == 1 {
@@ -300,7 +296,6 @@ fn find_mut<'a>(
         .ok_or_else(|| SearchOpsError::UnknownIntervention(id.to_string()))
 }
 
-/// Port of `cmd_start`.
 pub fn start(state: &mut SearchOpsState, intervention: Intervention) -> Result<(), SearchOpsError> {
     if state.interventions.iter().any(|x| x.id == intervention.id) {
         return Err(SearchOpsError::AlreadyExists(intervention.id));
@@ -314,7 +309,6 @@ pub fn start(state: &mut SearchOpsState, intervention: Intervention) -> Result<(
     Ok(())
 }
 
-/// Port of `cmd_deploy`.
 pub fn deploy(
     state: &mut SearchOpsState,
     id: &str,
@@ -329,7 +323,6 @@ pub fn deploy(
     Ok(())
 }
 
-/// Port of `cmd_verify`.
 pub fn verify(
     state: &mut SearchOpsState,
     id: &str,
@@ -355,7 +348,6 @@ pub fn verify(
     Ok(())
 }
 
-/// Port of `cmd_outcome`.
 pub fn outcome(
     state: &mut SearchOpsState,
     id: &str,
@@ -373,7 +365,6 @@ pub fn outcome(
     Ok(())
 }
 
-/// Port of `cmd_run`.
 pub fn run(state: &mut SearchOpsState, run: Run) {
     state.runs.push(run);
 }
@@ -392,7 +383,7 @@ pub struct Brief {
     pub open_interventions: Vec<BriefOpenIntervention>,
 }
 
-/// Port of `cmd_brief`. Returns `None` for `{'status': 'no_runs'}`.
+/// Returns `None` for `{'status': 'no_runs'}`.
 pub fn brief(state: &SearchOpsState) -> Option<Brief> {
     let run = state.runs.last()?.clone();
     let open_interventions = state
@@ -441,7 +432,7 @@ impl<'a> ArgScanner<'a> {
     }
 }
 
-/// Port of `main()`'s `argparse` surface for `search_ops.py`: `--state` global flag,
+/// `--state` global flag,
 /// then one of `start`/`deploy`/`verify`/`outcome`/`run`/`brief` with that subcommand's
 /// flags. Prints the same pretty-JSON `run_cli` produces and returns the same exit
 /// code (`0` on success, `1` on any parse or state error).

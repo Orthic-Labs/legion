@@ -1,4 +1,4 @@
-//! Port of `main.mjs`'s output formatting: `formatFindingSummary` and
+//! `formatFindingSummary` and
 //! `formatFindings`.
 
 use serde::Serialize;
@@ -53,7 +53,6 @@ impl CliFinding {
     }
 }
 
-/// Port of `formatFindingSummary(count)`.
 pub fn format_finding_summary(count: usize) -> String {
     format!(
         "{count} anti-pattern{} found.",
@@ -61,7 +60,6 @@ pub fn format_finding_summary(count: usize) -> String {
     )
 }
 
-/// Port of `formatFindings(findings, jsonMode)`'s JSON branch:
 /// `JSON.stringify(findings, null, 2)`.
 pub fn format_findings_json(findings: &[CliFinding]) -> String {
     // serde's struct field order matches declaration order, mirroring the
@@ -86,7 +84,7 @@ fn findings_serialization_error(error: &serde_json::Error) -> String {
     serde_json::json!({ "error": format!("findings could not be serialized: {error}") }).to_string()
 }
 
-/// Port of `formatFindings(findings, jsonMode=false)`'s text branch: groups
+/// Groups
 /// by `file` (insertion order, matching JS `Object.entries` over a plain
 /// object populated in iteration order), prints an `(imported by ...)` note
 /// taken from the first item in each group, then each finding's
@@ -133,7 +131,7 @@ pub fn format_findings_text(findings: &[CliFinding]) -> String {
     out.join("\n")
 }
 
-/// Port of `formatFindings(findings, jsonMode)`: dispatches to the JSON or
+/// Dispatches to the JSON or
 /// text branch.
 pub fn format_findings(findings: &[CliFinding], json_mode: bool) -> String {
     if json_mode {

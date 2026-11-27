@@ -1,6 +1,3 @@
-//! Port of `topology_errors()` from
-//! `src/lib/dispatch-validator/validate-dispatch.py` (lines ~2435-3097).
-
 use super::labels::path_re;
 use super::route_scan::label_value;
 use super::tables::table_rows;
@@ -74,7 +71,6 @@ fn terminal_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)^TERMINAL:\s*\S"))
 }
 
-/// Port of `topology_errors()`.
 pub fn topology_errors(text: &str, allow_template: bool) -> Vec<String> {
     if allow_template {
         return Vec::new();

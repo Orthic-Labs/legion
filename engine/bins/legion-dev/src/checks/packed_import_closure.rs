@@ -1,4 +1,4 @@
-// Port of `scripts/check-packed-import-closure.mjs`. Validates static
+// Validates static
 // relative ESM imports against the actual packed payload: runs `pnpm pack`
 // (real tarball, not `--dry-run --json`, since there is no Node
 // `npm_execpath` to shell through from Rust) and reads the resulting

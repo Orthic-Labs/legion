@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 
 use crate::windows_release_config::forbidden_binding_segments;
 
-/// Mirrors `sha256File` from `@rightkit/release/direct-bootstrap.mjs`: a bare
+/// A bare
 /// lowercase hex digest, no `sha256:` prefix.
 pub fn sha256_file(path: &Path) -> Result<String, String> {
     let bytes = fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
@@ -25,12 +25,11 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(hasher.finalize())
 }
 
-/// Mirrors `qualify-windows-release.mjs`'s `sha256()`: `sha256:<hex>`.
+/// `sha256:<hex>`.
 pub fn sha256_prefixed(bytes: &[u8]) -> String {
     format!("sha256:{}", sha256_hex(bytes))
 }
 
-/// Mirrors `bareDigest`.
 pub fn bare_digest(value: &str) -> String {
     let lower = value.to_lowercase();
     lower.strip_prefix("sha256:").unwrap_or(&lower).to_string()
@@ -44,7 +43,6 @@ fn is_hex64(value: &str) -> bool {
     value.len() == 64 && value.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-/// Mirrors `digestMatches`.
 pub fn digest_matches(observed: Option<&str>, expected: Option<&str>) -> bool {
     let left = bare_digest_opt(observed);
     let right = bare_digest_opt(expected);
@@ -58,7 +56,7 @@ pub fn is_nonempty_digest(value: Option<&str>) -> bool {
     is_hex64(&digest) && digest != EMPTY_SHA256
 }
 
-/// Mirrors `releaseGeneration` (identical in both scripts): explicit
+/// Explicit
 /// generation wins, then declarative-assets digest, then `version:runtime`.
 pub fn release_generation(metadata: &Value, version: &str, runtime_sha256: &str) -> String {
     let explicit = metadata
@@ -84,7 +82,6 @@ pub fn release_generation(metadata: &Value, version: &str, runtime_sha256: &str)
     format!("{version}:{}", bare_digest(runtime_sha256))
 }
 
-/// Mirrors `hasForbiddenBindingSegment`.
 pub fn has_forbidden_binding_segment(value: &str) -> bool {
     let normalized = value.replace('\\', "/").to_lowercase();
     normalized
@@ -140,8 +137,7 @@ fn normalized_slashes_lower(path: &Path) -> String {
         .to_lowercase()
 }
 
-/// Mirrors `pathsEqual` in `package-windows-release.mjs` (lexical, not
-/// canonical): both values must be absolute-ish resolvable paths whose
+/// Both values must be absolute-ish resolvable paths whose
 /// normalized forms match.
 pub fn paths_equal(left: Option<&str>, right: Option<&str>) -> bool {
     match (left, right) {
@@ -152,7 +148,6 @@ pub fn paths_equal(left: Option<&str>, right: Option<&str>) -> bool {
     }
 }
 
-/// Mirrors `canonicalPathsEqual`.
 pub fn canonical_paths_equal(left: Option<&str>, right: Option<&str>) -> bool {
     match (left, right) {
         (Some(l), Some(r)) => {
@@ -174,8 +169,6 @@ pub fn canonical_paths_equal(left: Option<&str>, right: Option<&str>) -> bool {
     }
 }
 
-/// Mirrors `pathInside` (lexical relative-path containment check via the
-/// canonical form of both sides).
 pub fn path_inside(root: Option<&str>, candidate: Option<&str>) -> bool {
     let (root, candidate) = match (root, candidate) {
         (Some(r), Some(c)) => (r, c),
@@ -189,7 +182,6 @@ pub fn path_inside(root: Option<&str>, candidate: Option<&str>) -> bool {
     }
 }
 
-/// Mirrors `versionRootMatches`.
 pub fn version_root_matches(
     root: Option<&str>,
     version: Option<&str>,
@@ -244,7 +236,7 @@ pub fn assert_version(value: Option<&str>, label: &str) -> Result<String, String
     Ok(value.to_string())
 }
 
-/// Mirrors `SOURCE_REVISION`/`assertSourceRevision`: a 40-64 char hex git SHA.
+/// A 40-64 char hex git SHA.
 pub fn assert_source_revision(value: Option<&str>) -> Result<String, String> {
     let value = value.unwrap_or_default().trim();
     let ok = (40..=64).contains(&value.len()) && value.chars().all(|c| c.is_ascii_hexdigit());

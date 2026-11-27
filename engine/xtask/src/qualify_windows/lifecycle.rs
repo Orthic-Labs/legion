@@ -52,7 +52,6 @@ fn native_architecture_for(normalized: &str) -> Option<&'static str> {
     }
 }
 
-/// Mirrors `normalizeArchitecture` (the qualify script's own alias table).
 pub fn normalize_architecture(value: &str) -> Result<String, String> {
     let normalized = match value.trim().to_lowercase().as_str() {
         "x64" | "amd64" | "x86_64" | "windows-x86_64" => "x86_64",
@@ -134,7 +133,6 @@ pub struct ReleaseInfo {
     pub generation: String,
 }
 
-/// Mirrors `releaseMetadata`.
 fn release_metadata(root: &Path, architecture: &str, label: &str) -> Result<ReleaseInfo, String> {
     let release_path = root.join("share").join("legion").join("release.json");
     let metadata = read_json(&release_path, &format!("{label} release identity"))?;
@@ -195,7 +193,6 @@ fn release_metadata(root: &Path, architecture: &str, label: &str) -> Result<Rele
     })
 }
 
-/// Mirrors `validateProductRoot`.
 fn validate_product_root(
     root: &Path,
     architecture: &str,
@@ -222,7 +219,6 @@ fn assert_no_installed_history(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Mirrors `resolvePathCommand`.
 fn resolve_path_command(
     product_root: &Path,
     executable: &str,
@@ -277,10 +273,6 @@ fn all_gates_pass(gates: &Value) -> bool {
     })
 }
 
-/// Mirrors `versionOutputMatches` (word-boundary-ish match of the version
-/// string in stdout via a hand-escaped regex in JS; Rust does a plain
-/// substring check bounded by non-alphanumeric/start/end, which is
-/// equivalent for the `x.y.z` version strings this receives).
 fn version_output_matches(invocation: &Value, version: &str) -> bool {
     let stdout = invocation
         .get("stdout")
@@ -336,7 +328,7 @@ pub struct QualifyWindowsOptions {
     pub allow_downgrade: bool,
 }
 
-/// Mirrors `qualifyWindowsRelease`. Returns the receipt JSON with
+/// Returns the receipt JSON with
 /// `receiptPath` merged in, exactly as the JS function's return value.
 pub fn qualify_windows_release(options: QualifyWindowsOptions) -> Result<Value, String> {
     // Recorded before the defaults are applied: any override means a simulated run.

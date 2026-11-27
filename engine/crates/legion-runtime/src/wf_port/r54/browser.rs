@@ -1,5 +1,3 @@
-//! Port of `qa.mjs`'s `findBrowser()` and `defaultStartCommand()` (lines 254-298).
-
 /// Abstracts `existsSync` and `process.env` so browser discovery is testable without touching
 /// the real filesystem or environment.
 pub trait FsProbe {
@@ -37,7 +35,7 @@ pub fn candidate_browsers(
     }
 }
 
-/// Port of `findBrowser()`. `CHROME_PATH` env override wins and must exist or this
+/// `CHROME_PATH` env override wins and must exist or this
 /// errors (qa.mjs lines 258-264); otherwise the first existing platform candidate wins.
 pub fn find_browser(fs: &dyn FsProbe, platform_is_windows: bool) -> Result<String, String> {
     if let Some(over) = fs.env("CHROME_PATH") {
@@ -76,7 +74,7 @@ pub struct Launch {
     pub args: Vec<String>,
 }
 
-/// Port of `defaultStartCommand(port)` (qa.mjs lines 291-298): launches the repo's local Vite
+/// Launches the repo's local Vite
 /// via `node_modules/vite/bin/vite.js`, erroring if it is missing.
 pub fn default_start_command(
     node_exec_path: &str,

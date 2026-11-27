@@ -1,4 +1,4 @@
-//! Port of `_build_css`: the A4 report CSS, extracted verbatim (brace-for-brace)
+//! The A4 report CSS, extracted verbatim (brace-for-brace)
 //! from `google_report.py`'s f-string. The only interpolation the Python does
 //! is `{domain}` inside the `@bottom-right` page rule; ported as a
 //! `.replace("{domain}", domain)` pass over the raw template below rather than
@@ -531,7 +531,6 @@ const CSS_TEMPLATE: &str = r###"  @page {
     border-top: 1px solid #d6d3cc;
   }"###;
 
-/// Port of `_build_css(domain: str) -> str`.
 pub fn build_css(domain: &str) -> String {
     CSS_TEMPLATE.replace("{domain}", domain)
 }

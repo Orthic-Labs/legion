@@ -1,11 +1,7 @@
-//! Port of `skills/designer/engine/scripts/live/completion.mjs`.
-//!
 //! Fully self-contained pure logic; nothing dropped.
 
 use serde_json::Value;
 
-/// Mirrors `completionTypeForAcceptResult(eventType, acceptResult)`.
-///
 /// `acceptResult` is modeled as an optional JSON object so callers that
 /// already have a `serde_json::Value` (as most of this codebase's live-mode
 /// wiring will) can pass it straight through; field lookups use the same
@@ -38,7 +34,6 @@ pub fn completion_type_for_accept_result(
     "agent_done"
 }
 
-/// Mirrors `completionAckForAcceptResult(eventId, completionType, acceptResult)`.
 pub fn completion_ack_for_accept_result(
     event_id: &str,
     completion_type: &str,

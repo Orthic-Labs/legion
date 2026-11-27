@@ -1,13 +1,7 @@
-//! Port of the label/value helpers from `validate-dispatch.py`
-//! (`authority_label_value`, `is_concrete`, `fenced_value_after`,
-//! `LEGACY_AUTHORITY_LABELS`, `GENERIC_VALUES`, `ACTION_RE`, `PATH_RE`,
-//! `BOUND_RE`), lines ~952-980, ~815-825.
-
 use super::route_scan::label_value;
 use regex::Regex;
 use std::sync::OnceLock;
 
-/// Port of `LEGACY_AUTHORITY_LABELS`.
 pub fn legacy_authority_label(label: &str) -> Option<&'static str> {
     Some(match label {
         "**Alchemist gate:**" => "**Forge gate:**",
@@ -19,7 +13,6 @@ pub fn legacy_authority_label(label: &str) -> Option<&'static str> {
     })
 }
 
-/// Port of `authority_label_value()`.
 pub fn authority_label_value(text: &str, label: &str) -> Option<String> {
     if let Some(value) = label_value(text, label) {
         return Some(value);
@@ -28,7 +21,6 @@ pub fn authority_label_value(text: &str, label: &str) -> Option<String> {
     label_value(text, legacy)
 }
 
-/// Port of `GENERIC_VALUES`.
 pub fn is_generic_value(normalized: &str) -> bool {
     matches!(
         normalized,
@@ -43,13 +35,12 @@ pub fn is_generic_value(normalized: &str) -> bool {
     )
 }
 
-/// Port of `is_concrete()`.
 pub fn is_concrete(value: &str) -> bool {
     let normalized = value.trim().trim_matches('`').to_lowercase();
     normalized.chars().count() >= 8 && !is_generic_value(&normalized)
 }
 
-/// Port of `fenced_value_after()`: the body of the first fenced code block
+/// The body of the first fenced code block
 /// following `label` in `block`, trimmed.
 pub fn fenced_value_after(block: &str, label: &str) -> Option<String> {
     let pattern = format!(

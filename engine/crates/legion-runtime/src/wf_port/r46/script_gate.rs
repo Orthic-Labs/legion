@@ -1,6 +1,3 @@
-//! Port of `script_gate_values()` from `validate-dispatch.py` (lines
-//! ~1468-1486).
-
 use super::labels::fenced_value_after;
 use regex::Regex;
 use std::sync::OnceLock;
@@ -12,7 +9,7 @@ fn gate_line_re() -> &'static Regex {
     })
 }
 
-/// Port of `script_gate_values()`: parses `KEY: value` lines out of the
+/// Parses `KEY: value` lines out of the
 /// `**Gate evidence:**` fenced block within `## 5A. Script & Runner Gate`.
 pub fn script_gate_values(text: &str) -> std::collections::HashMap<String, String> {
     let start = match text.find("## 5A. Script & Runner Gate") {

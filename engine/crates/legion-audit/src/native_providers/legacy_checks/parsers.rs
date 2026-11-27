@@ -1,8 +1,6 @@
 //! Per-tool output parsing for the frozen legacy-check surface.
 //!
-//! Ports the `run:` closures of `tools/audit/collect-facts.mjs` (and its
-//! oldest ancestor, `52a90cf0^:tools/skills/audit/collect-facts.mjs`) into
-//! typed Rust. Each function here mirrors ONE JS check's parse logic —
+//! Each function here mirrors ONE JS check's parse logic —
 //! finding/summary counts, its severity mapping, and (where the JS source
 //! explicitly treats unparseable output as a failed scan rather than a clean
 //! one) the same "malformed output => not proven" rule. Deliberately NOT

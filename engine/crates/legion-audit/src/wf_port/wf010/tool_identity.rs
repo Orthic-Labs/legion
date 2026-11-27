@@ -1,5 +1,3 @@
-//! Port of `src/lib/providers/executor/tool-identity.mjs` (`qualifyTool`).
-//!
 //! Spawns `executable` with `version_args` (default `["--version"]`) and
 //! reports one of four statuses, exactly mirroring the JS state machine:
 //! - `missing-executable`: `spawn` itself threw synchronously (JS `catch`
@@ -16,7 +14,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Mirrors the JS `probe` object: `{command, outputDigest, exitCode?, signal?}`.
+/// `{command, outputDigest, exitCode?, signal?}`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Probe {
     pub command: Vec<String>,
@@ -36,7 +34,6 @@ pub enum ToolStatus {
     Available,
 }
 
-/// Mirrors the JS resolved value of `qualifyTool`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ToolQualification {
     pub status: ToolStatus,

@@ -1,4 +1,4 @@
-//! Rust port of `scripts/qualify-windows-release.mjs`: qualifies one Windows
+//! Qualifies one Windows
 //! portable release archive against the six installed-product lifecycle
 //! gates (install, command resolution, client integration, update,
 //! rollback, uninstall) without touching a developer machine, writing the

@@ -1,6 +1,3 @@
-//! Port of the pure logic in
-//! `skills/designer/engine/scripts/live-resume.mjs`.
-//!
 //! See [`crate::wf_port::w2_019`] for what is and isn't ported from this
 //! file.
 
@@ -14,7 +11,6 @@ use std::collections::BTreeSet;
 pub struct ManualApplyEvent {
     pub id: Option<String>,
     pub page_url: Option<String>,
-    /// Mirrors `event.chunk` (`{ index, total }` or absent).
     pub chunk: Option<ChunkRef>,
     pub batch: Option<Value>,
 }
@@ -25,7 +21,6 @@ pub struct ChunkRef {
     pub total: i64,
 }
 
-/// Port of `summarizeManualApplyEvent(event = {})`'s return shape.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ManualApplySummary {
     pub page_url: Option<String>,
@@ -35,7 +30,6 @@ pub struct ManualApplySummary {
     pub files: Vec<String>,
 }
 
-/// Port of `manualApplyReplyCommand(eventOrId = 'EVENT_ID')`.
 pub fn manual_apply_reply_command(event_id: Option<&str>) -> String {
     format!(
         "legion script designer/live-poll --reply {} done --data '<json>'",
@@ -43,7 +37,7 @@ pub fn manual_apply_reply_command(event_id: Option<&str>) -> String {
     )
 }
 
-/// Port of `collectManualApplyFiles(batch)`: gathers every `file` /
+/// Gathers every `file` /
 /// `relativeFile` string referenced by `batch.entries[].ops[].sourceHint`
 /// and `batch.candidates[].{sourceHint,textMatches,objectKeyMatches,
 /// locatorMatches,contextTextMatches}`, dedupes, and sorts.
@@ -110,7 +104,6 @@ pub fn collect_manual_apply_files(batch: Option<&Value>) -> Vec<String> {
     files.into_iter().collect()
 }
 
-/// Port of `summarizeManualApplyEvent(event = {})`.
 pub fn summarize_manual_apply_event(event: &ManualApplyEvent) -> ManualApplySummary {
     let entries = event
         .batch
@@ -139,7 +132,6 @@ pub fn summarize_manual_apply_event(event: &ManualApplyEvent) -> ManualApplySumm
     }
 }
 
-/// Port of `manualApplyResumeHint(event = {})`.
 pub fn manual_apply_resume_hint(event: &ManualApplyEvent) -> String {
     let summary = summarize_manual_apply_event(event);
     let mut parts: Vec<String> = Vec::new();
@@ -173,14 +165,12 @@ pub fn manual_apply_resume_hint(event: &ManualApplyEvent) -> String {
     )
 }
 
-/// Port of `--id`/`--id=...` argv parsing in `resumeCli`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ResumeArgs {
     pub id: Option<String>,
     pub help: bool,
 }
 
-/// Port of `parseArgs(argv)`.
 pub fn parse_args(argv: &[String]) -> ResumeArgs {
     let mut out = ResumeArgs::default();
     let mut i = 0;

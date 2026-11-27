@@ -1,5 +1,4 @@
-//! Native port of `package-windows-release.mjs`'s pure evidence-verification
-//! helpers: `qualificationEvidence`, `candidateSignatureEvidence`, and
+//! `qualificationEvidence`, `candidateSignatureEvidence`, and
 //! `assertPublicationPolicy`. These never touch `@rightkit/release`; they
 //! only read/compare JSON receipts already on disk, so they are fully
 //! native. `finalizationProvenanceEvidence` additionally needs
@@ -74,7 +73,6 @@ pub struct QualificationEvidenceArgs<'a> {
     pub generation: Option<&'a str>,
 }
 
-/// Mirrors `qualificationEvidence`.
 pub fn qualification_evidence(args: QualificationEvidenceArgs) -> Value {
     if !args.evidence_path.exists() {
         return json!({ "status": "missing", "reason": "native installed-product qualification is required" });
@@ -276,7 +274,6 @@ pub struct CandidateSignatureArgs<'a> {
     pub finalization_signed_artifacts: &'a Value,
 }
 
-/// Mirrors `candidateSignatureEvidence`.
 pub fn candidate_signature_evidence(args: CandidateSignatureArgs) -> Value {
     let receipt_path = match args.receipt_path.filter(|p| p.exists()) {
         Some(p) => p,
@@ -372,7 +369,6 @@ fn file_basename(item: &Value, key: &str) -> Option<String> {
     })
 }
 
-/// Mirrors `assertPublicationPolicy`.
 pub fn assert_publication_policy(repository_root: &Path, evidence: &Value) -> Result<(), String> {
     let contract = read_json(
         &repository_root
@@ -443,7 +439,7 @@ pub fn assert_publication_policy(repository_root: &Path, evidence: &Value) -> Re
     Ok(())
 }
 
-/// Mirrors `finalizationProvenanceEvidence`. Reads/validates the receipt
+/// Reads/validates the receipt
 /// through the `@rightkit/release/native-release-finalization.mjs` bridge,
 /// then does the identity/archive-bytes checks natively.
 pub fn finalization_provenance_evidence(

@@ -245,8 +245,7 @@ enum SourceRead {
     Found(String),
 }
 
-/// Port of the `/source` handler in `live-server.mjs`, the browser's no-HMR
-/// fallback. The JS restriction is kept: the request may not contain `..`,
+/// The JS restriction is kept: the request may not contain `..`,
 /// and the file must lie under the project root (JS `startsWith(cwd)`, here
 /// component-wise so `/proj-evil` does not pass for `/proj`). This port also
 /// resolves symlinks before the containment check, so a link inside the root

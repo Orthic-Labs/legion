@@ -31,7 +31,7 @@ pub struct CommandOptions {
     pub env: BTreeMap<String, String>,
 }
 
-/// Mirrors `nativeTool`: runs `command` with `args`, mapping a `spawnSync`
+/// Runs `command` with `args`, mapping a `spawnSync`
 /// result onto exit code/stdout/stderr/error, with a 60s timeout.
 pub fn native_tool(command: &str, args: &[String], options: &CommandOptions) -> CommandOutcome {
     let mut cmd = Command::new(command);
@@ -62,7 +62,6 @@ pub fn native_tool(command: &str, args: &[String], options: &CommandOptions) -> 
     }
 }
 
-/// Mirrors `safeArchiveEntry`.
 pub fn safe_archive_entry(name: &str) -> bool {
     let normalized = name.replace('\\', "/");
     if normalized.is_empty() || normalized.contains('\0') || normalized.starts_with('/') {
@@ -79,7 +78,7 @@ pub fn safe_archive_entry(name: &str) -> bool {
         || (!parts.contains(&"..") && parts.iter().all(|p| !p.is_empty() && *p != ".."))
 }
 
-/// Mirrors `extractWithNativeWindowsTar`: lists the archive with `tar.exe`,
+/// Lists the archive with `tar.exe`,
 /// rejects unsafe entries, then extracts. This shells out to the real
 /// Windows `tar.exe`; on non-Windows hosts the subprocess simply fails to
 /// spawn, which is the same failure mode the original script has outside a
@@ -141,7 +140,6 @@ pub fn extract_with_native_windows_tar(
     Ok(())
 }
 
-/// Mirrors `isSameOrInside`.
 pub fn is_same_or_inside(root: &Path, candidate: &Path, allow_equal: bool, platform: &str) -> bool {
     let root = crate::windows_release_support::canonical_path(root);
     // Mirror resolve() without requiring existence for the candidate side too.
@@ -223,7 +221,7 @@ pub fn assert_directory(path: &Path, label: &str, create: bool) -> Result<(), St
     Ok(())
 }
 
-/// Mirrors `walkFiles`: rejects symlinked entries/escapes, returns sorted
+/// Rejects symlinked entries/escapes, returns sorted
 /// relative POSIX-style paths.
 pub fn walk_files(root: &Path) -> Result<Vec<String>, String> {
     let mut output = Vec::new();
@@ -287,7 +285,6 @@ pub fn assert_extracted_tree(root: &Path, label: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Mirrors `copyTree`.
 pub fn copy_tree(source: &Path, destination: &Path, work_root: &Path) -> Result<(), String> {
     assert_inside(work_root, source, "copy source", "posix")?;
     assert_inside(work_root, destination, "copy destination", "posix")?;
@@ -326,7 +323,6 @@ pub fn copy_tree(source: &Path, destination: &Path, work_root: &Path) -> Result<
     Ok(())
 }
 
-/// Mirrors `treeDigest`.
 pub fn tree_digest(root: &Path) -> Result<String, String> {
     let mut files = walk_files(root)?;
     files.sort();
@@ -363,7 +359,7 @@ pub struct AtomicReplaceResult {
     pub rolled_back: bool,
 }
 
-/// Mirrors `atomicReplaceProduct`. `inject_failure` runs after the backup
+/// `inject_failure` runs after the backup
 /// rename (if any) but before the incoming stage is renamed into place,
 /// matching the JS test's `{ phase: "after-backup" }` injection point.
 ///
@@ -460,7 +456,7 @@ pub fn atomic_replace_product(
                 Ok(())
             })();
             if let Err(restore_error) = restore {
-                // Mirrors the JS throwing when rollback itself fails: this is
+                // This is
                 // a hard error, not a gate failure, so it propagates as `Err`
                 // and aborts qualification (see `qualify_windows_release`,
                 // which uses `?` on every `atomic_replace_product` call).

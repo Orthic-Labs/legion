@@ -1,5 +1,3 @@
-//! Port of src/lib/metrics/economics.mjs.
-
 use serde_json::{json, Value};
 
 pub fn run_summary(records: &[Value]) -> Value {

@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/question_inventory.py`.
-//!
 //! Fully ported: builds an AEO question inventory from first-party query
 //! evidence (GSC rows) plus optional supplied questions. Pure data
 //! transform.
@@ -32,7 +30,7 @@ pub fn rows_from_payload(payload: &Value) -> Result<Vec<Row>, String> {
     serde_json::from_value(arr).map_err(|e| e.to_string())
 }
 
-/// Mirrors `QUESTION_RE`: a leading interrogative word (case-insensitive).
+/// A leading interrogative word (case-insensitive).
 fn starts_with_question_word(s: &str) -> bool {
     const WORDS: &[&str] = &[
         "who", "what", "when", "where", "why", "how", "can", "could", "does", "do", "did", "is",

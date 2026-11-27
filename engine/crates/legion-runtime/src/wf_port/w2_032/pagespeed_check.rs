@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/pagespeed_check.py`.
-//!
 //! Packet r41 closes the remaining gap: the live PSI (`run_pagespeed`) and
 //! CrUX (`query_crux`) HTTP round trips, `combined_check`, and the CLI
 //! entry point (`main`), all behind a [`PsiClient`] trait so tests never
@@ -18,7 +16,6 @@ use serde_json::Value;
 const PSI_ENDPOINT: &str = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed";
 const CRUX_ENDPOINT: &str = "https://chromeuxreport.googleapis.com/v1/records:queryRecord";
 
-/// Mirrors `CWV_THRESHOLDS`.
 pub struct Threshold {
     pub metric: &'static str,
     pub good: f64,
@@ -69,7 +66,7 @@ fn threshold_for(metric: &str) -> Option<&'static Threshold> {
     CWV_THRESHOLDS.iter().find(|t| t.metric == metric)
 }
 
-/// Mirrors `PSI_METRIC_MAP`: PSI's `loadingExperience.metrics` key -> our metric name.
+/// PSI's `loadingExperience.metrics` key -> our metric name.
 pub const PSI_METRIC_MAP: &[(&str, &str)] = &[
     ("LARGEST_CONTENTFUL_PAINT_MS", "largest_contentful_paint"),
     ("INTERACTION_TO_NEXT_PAINT", "interaction_to_next_paint"),
@@ -81,7 +78,7 @@ pub const PSI_METRIC_MAP: &[(&str, &str)] = &[
     ),
 ];
 
-/// Mirrors `rate_metric`: "good" | "needs-improvement" | "poor" | "unknown".
+/// "good" | "needs-improvement" | "poor" | "unknown".
 pub fn rate_metric(metric_name: &str, value: f64) -> &'static str {
     match threshold_for(metric_name) {
         None => "unknown",
@@ -91,7 +88,7 @@ pub fn rate_metric(metric_name: &str, value: f64) -> &'static str {
     }
 }
 
-/// Mirrors `google_auth.validate_url`: http(s) scheme, non-empty hostname, not a
+/// Http(s) scheme, non-empty hostname, not a
 /// blocked loopback/metadata host, and not a private/loopback/link-local literal IP.
 /// (DNS resolution is not performed here, matching the Python, which only inspects
 /// the literal hostname string.)
@@ -163,7 +160,7 @@ fn parse_scheme_host(url: &str) -> Option<ParsedScheme> {
     Some(ParsedScheme { scheme, hostname })
 }
 
-/// Mirrors the `is_origin` decision in `query_crux`: path is empty or `/` and there is
+/// Path is empty or `/` and there is
 /// no query string.
 pub fn crux_target_is_origin(url: &str) -> bool {
     let parsed = match parse_scheme_host(url) {
@@ -987,8 +984,6 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(out)
 }
 
-/// Port of `pagespeed_check.py`'s `main()`, parameterized over the client
-/// and stdout/stderr sinks so it is testable without touching real I/O.
 /// Uses `google_auth::load_config().api_key` as the `get_api_key()`
 /// fallback when `--api-key` is not given. Returns the process exit code.
 pub fn run(

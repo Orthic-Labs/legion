@@ -1,5 +1,4 @@
-// Port of `src/lib/skills/skill-frontmatter.mjs` (== `scripts/lib/skill-frontmatter.mjs`,
-// a re-export in JS). Parses & validates the compact top-level YAML subset
+// Parses & validates the compact top-level YAML subset
 // used by packaged SKILL.md files.
 
 use regex::Regex;

@@ -1,4 +1,4 @@
-//! Port of `main.mjs`'s CLI: `printUsage`, `detectCli`'s argv parsing,
+//! `printUsage`, `detectCli`'s argv parsing,
 //! target dispatch (stdin / files / dirs / URLs), the framework-dev-server
 //! hint, the >50-file confirm prompt, and exit codes.
 //!
@@ -31,18 +31,15 @@ use super::output::{format_finding_summary, format_findings, CliFinding};
 pub trait Io {
     fn stdout(&mut self, s: &str);
     fn stderr(&mut self, s: &str);
-    /// Port of `!process.stdin.isTTY`.
     fn stdin_is_tty(&self) -> bool;
-    /// Port of `handleStdin`'s `for await (const chunk of process.stdin)`.
     fn read_stdin(&mut self) -> String;
-    /// Port of `confirm(question)`: prints `"{question} [Y/n] "` and reads
+    /// Prints `"{question} [Y/n] "` and reads
     /// one line, defaulting to `true` on empty/`y`/`yes` input (case
     /// insensitive), matching `!answer || /^y(es)?$/i.test(answer.trim())`.
     fn confirm(&mut self, question: &str) -> bool;
 }
 
-/// Port of `confirm(question)`'s answer parse, given the raw line already
-/// read (without the trailing newline). Exposed so [`Io`] implementations
+/// Exposed so [`Io`] implementations
 /// don't have to re-derive the JS regex.
 pub fn parse_confirm_answer(answer: &str) -> bool {
     let trimmed = answer.trim();
@@ -77,22 +74,16 @@ pub trait Detectors {
     fn sweep_site(&mut self, url: &str, site_type: Option<&str>) -> Vec<CliFinding>;
 }
 
-/// Port of the subset of `detectUrl`'s `options` the CLI itself builds
-/// (viewport + providers + design system); `settleMs`/`quiet`/
-/// `visualContrast` stay at [`super::super::r07::detect_url::DetectUrlOptions`]'s
-/// defaults since `main.mjs` never overrides them.
 #[derive(Debug, Clone, Default)]
 pub struct UrlScanOptions {
     pub viewport: Option<(u32, u32)>,
     pub providers: Vec<String>,
 }
 
-/// Port of `--site-type`'s allowed values (`app | ecommerce | content`).
 fn is_valid_site_type(s: &str) -> bool {
     matches!(s, "app" | "ecommerce" | "content")
 }
 
-/// Port of `printUsage()`'s help text, verbatim.
 pub const USAGE: &str = "Usage: impeccable detect [options] [file-or-dir-or-url...]
 
 Scan files or URLs for UI anti-patterns and design quality issues.
@@ -201,8 +192,6 @@ struct ParsedArgs {
 }
 
 fn parse_args(argv: &[String]) -> ParsedArgs {
-    // Port of the `-json`/`-fast` -> `--json`/`--fast` normalization and
-    // the optional leading `detect` subcommand strip.
     let mut args: Vec<String> = argv
         .iter()
         .map(|a| match a.as_str() {
@@ -280,7 +269,7 @@ fn parse_args(argv: &[String]) -> ParsedArgs {
     }
 }
 
-/// Port of `detectCli()`. `cwd` stands in for `process.cwd()`;
+/// `cwd` stands in for `process.cwd()`;
 /// `design_system` for `loadDesignSystemForCwd` already resolved by the
 /// caller when `--no-design-system`/config disables it, this is `None`
 /// regardless of what's passed (mirroring the JS gating), otherwise the
@@ -580,7 +569,7 @@ pub fn run<I: Io, D: Detectors>(
     exit_code
 }
 
-/// Port of `handleStdin(options)`: tries to parse stdin as the
+/// Tries to parse stdin as the
 /// `{ tool_input: { file_path } }` hook payload and read that file
 /// (dispatching HTML vs text the same way the directory loop does), else
 /// falls back to treating the raw input as `<stdin>` text content.
@@ -679,8 +668,7 @@ where
     )
 }
 
-/// Port of `detectCli`'s framework-dev-server hint block for a directory
-/// target. Every `FRAMEWORK_CONFIGS` entry declares a header and/or body
+/// Every `FRAMEWORK_CONFIGS` entry declares a header and/or body
 /// fingerprint, so this always probes via
 /// [`is_port_listening_http`] with that framework's own fingerprint
 /// (mirroring `isPortListening(fwConfig.port, fwConfig.fingerprint)`); the
@@ -756,7 +744,7 @@ fn emit_framework_hint<I: Io>(dir: &Path, io: &mut I) {
 }
 
 impl DetectionConfig {
-    /// Port of `detectCli`'s `--no-config` branch: `{ ignoreRules: [],
+    /// `{ ignoreRules: [],
     /// ignoreFiles: [], ignoreValues: [] }` (no `designSystem` field, so
     /// the CLI treats it as "not explicitly disabled" — but `--no-config`
     /// also unconditionally turns off design-system loading itself, see

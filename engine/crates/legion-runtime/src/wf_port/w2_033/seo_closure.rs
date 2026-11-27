@@ -1,4 +1,4 @@
-//! Rust port of the SEO closure gate (formerly `skills/seo/scripts/seo_closure.py`): the static
+//! The static
 //! closure gate for Legion SEO implementation coverage. Controls name `legion script seo/<stem>`
 //! entries; the gate checks those entries against [`NATIVE_ENTRIES`] (the `seo/*` rows of the
 //! `legion script` dispatch table) rather than any on-disk script files.
@@ -14,7 +14,7 @@ use serde::Serialize;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-/// Port of `headings(path)`: for each `## Heading Text` line, produce the same slug as
+/// For each `## Heading Text` line, produce the same slug as
 /// Python's `re.sub(r'[^a-z0-9]+', '-', match.group(1).lower()).strip('-')`.
 pub fn headings(markdown: &str) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
@@ -55,8 +55,7 @@ pub struct PhaseRange {
     pub has_owners: bool,
 }
 
-/// Port of the phase-id, status-vocabulary, critical-gate, and `source_lines` contiguity
-/// checks inside `check()`. Returns the same error strings the Python tool prints (prefixed
+/// Returns the same error strings the Python tool prints (prefixed
 /// `FAIL:` there; unprefixed here — the caller formats).
 pub fn validate_phases(
     phases: &[PhaseRange],
@@ -120,9 +119,6 @@ pub fn validate_phases(
     errors
 }
 
-/// Port of the "required set has entries not present in the discovered set" checks used
-/// repeatedly by `check()` (required scripts / refs / test fixtures / workflow packs), given
-/// the set of names already discovered on disk.
 pub fn missing_required<'a>(
     required: &BTreeSet<&'a str>,
     present: &BTreeSet<String>,
@@ -323,7 +319,7 @@ pub struct ClosureResult {
     pub warnings: Vec<String>,
 }
 
-/// Port of `check()`. `seo_root` is `skills/seo` (the Python `SEO_ROOT = Path(__file__)
+/// `seo_root` is `skills/seo` (the Python `SEO_ROOT = Path(__file__)
 /// .resolve().parent.parent`, i.e. two levels up from `scripts/seo_closure.py`);
 /// `repo_root` is `seo_root.parent().parent()` (the Python `REPO_ROOT`).
 pub fn check(seo_root: &Path) -> ClosureResult {
@@ -708,7 +704,7 @@ fn is_truthy(v: &serde_json::Value) -> bool {
     }
 }
 
-/// Port of `main()`. `args` excludes the program name; `--json` mirrors the Python flag.
+/// `args` excludes the program name; `--json` mirrors the Python flag.
 /// `seo_root` is the `skills/seo` directory the gate runs against (the Python script
 /// derives this from `__file__`; here the caller supplies it, defaulting to
 /// `<cwd>/skills/seo` in [`run`]).

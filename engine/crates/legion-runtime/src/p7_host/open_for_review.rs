@@ -1,11 +1,11 @@
-//! Port of src/lib/open-for-review.mjs. The actual OS-viewer spawn (`open` /
+//! The actual OS-viewer spawn (`open` /
 //! `xdg-open` / `start`) is a real side effect and is injected via `launch`
 //! so this module stays testable; `open_for_review` reproduces the pure
 //! decision logic (path filtering, common-parent-dir resolution) faithfully.
 
 use std::path::{Path, PathBuf};
 
-/// Port of `commonParentDir`. Paths are assumed already-resolved (absolute).
+/// Paths are assumed already-resolved (absolute).
 pub fn common_parent_dir(paths: &[PathBuf]) -> Option<PathBuf> {
     if paths.is_empty() {
         return None;
@@ -49,8 +49,7 @@ pub struct OpenForReviewOutcome {
     pub opened: Option<PathBuf>,
 }
 
-/// Port of `openForReview`'s decision logic, given already-resolved input
-/// paths and an `exists` probe. `launch` performs the actual OS-open call and
+/// `launch` performs the actual OS-open call and
 /// returns whether it succeeded (mirroring `openOne`'s resolved boolean).
 pub fn open_for_review(
     paths: &[PathBuf],

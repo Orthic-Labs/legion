@@ -1,7 +1,7 @@
 //! wf_port packet r05 (area `skills/designer/engine/scripts/detector/cli/
 //! main.mjs`, target crate `legion-runtime`).
 //!
-//! Ports the `impeccable detect` CLI's own orchestration: argv parsing,
+//! Argv parsing,
 //! usage text, the file/dir/URL dispatch loop, output formatting
 //! (`formatFindingSummary`/`formatFindings`), the stdin-hook JSON path
 //! (`handleStdin`), the framework-dev-server hint, the >50-file confirm

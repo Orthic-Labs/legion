@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/detector/findings.mjs`.
-//!
 //! The JS `finding(id, filePath, snippet, line = 0)` looks up antipattern
 //! metadata (`name`, `description`, `severity`) from the shared
 //! `registry/antipatterns.mjs` table and assembles a finding record. That
@@ -12,7 +10,6 @@
 //! `"warning"` when the registry entry's severity is empty, and the
 //! `line = 0` default).
 
-/// Mirrors the JS finding object shape:
 /// `{ antipattern, name, description, severity, file, line, snippet }`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Finding {
@@ -25,9 +22,7 @@ pub struct Finding {
     pub snippet: String,
 }
 
-/// Faithful port of `finding(id, filePath, snippet, line = 0)` given the
-/// antipattern's already-resolved `name`/`description`/`severity` (in JS,
-/// `ap.severity || 'warning'`). Pass an empty string for `severity` to get
+/// Pass an empty string for `severity` to get
 /// the same `"warning"` default the JS code falls back to.
 pub fn build_finding(
     antipattern_id: &str,

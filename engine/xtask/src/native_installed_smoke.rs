@@ -1,5 +1,3 @@
-//! Rust port of `scripts/ci/native-installed-smoke.mjs`.
-//!
 //! Copies an assembled native candidate into an isolated "installed" tree
 //! (mirroring the platform's real user-data root) and runs the resulting
 //! `legion` binary through the same probe invocations the JS script used,

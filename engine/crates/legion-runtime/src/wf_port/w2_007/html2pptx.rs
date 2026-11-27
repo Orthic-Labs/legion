@@ -1,5 +1,4 @@
-//! Port of `skills/designer/engine/huashu/scripts/html2pptx.js` (chunk
-//! w2_007): converts an HTML slide into positioned PptxGenJS elements.
+//! Converts an HTML slide into positioned PptxGenJS elements.
 //!
 //! `html2pptx` opens the HTML in a real Chromium (`playwright`), walks its
 //! live DOM (`document.querySelectorAll('*')`, `getComputedStyle`,
@@ -26,12 +25,11 @@ pub const PT_PER_PX: f64 = 0.75;
 pub const PX_PER_IN: f64 = 96.0;
 pub const EMU_PER_IN: f64 = 914_400.0;
 
-/// Port of `pxToInch`.
 pub fn px_to_inch(px: f64) -> f64 {
     px / PX_PER_IN
 }
 
-/// Port of `rgbToHex`. Handles the `rgba(0, 0, 0, 0)` / `"transparent"`
+/// Handles the `rgba(0, 0, 0, 0)` / `"transparent"`
 /// special case (defaults to white) and falls back to `"FFFFFF"` for any
 /// string that doesn't match `rgba?\((\d+),\s*(\d+),\s*(\d+)`.
 pub fn rgb_to_hex(rgb: &str) -> String {
@@ -44,7 +42,7 @@ pub fn rgb_to_hex(rgb: &str) -> String {
     }
 }
 
-/// Port of `extractAlpha`: only matches the 4-component `rgba(...)` form
+/// Only matches the 4-component `rgba(...)` form
 /// (a plain `rgb(...)` has no alpha group, matching the JS regex requiring
 /// a fourth captured group). Returns `Some(round((1 - alpha) * 100))`
 /// (PptxGenJS "transparency" percent) or `None` when there is no alpha.
@@ -126,7 +124,7 @@ pub fn body_overflow_errors(
     errors
 }
 
-/// Port of `validateDimensions`: body px dimensions vs. a PptxGenJS
+/// Body px dimensions vs. a PptxGenJS
 /// `presLayout` given in EMU, tolerating a 0.1" difference either way.
 pub fn validate_dimensions(
     body_width_px: f64,
@@ -160,7 +158,7 @@ pub struct TextBoxCheck<'a> {
     pub text_prefix: &'a str,
 }
 
-/// Port of `validateTextBoxPosition`. Only checks elements whose type is
+/// Only checks elements whose type is
 /// one of the text-bearing kinds; `min_bottom_margin` is `0.5`in as in the
 /// JS constant.
 pub const MIN_BOTTOM_MARGIN_IN: f64 = 0.5;
@@ -199,7 +197,6 @@ pub fn validate_text_box_position(slide_height_in: f64, elements: &[TextBoxCheck
     errors
 }
 
-/// Port of `_safe`-adjacent path resolution helper in `html2pptx()`:
 /// `path.isAbsolute(htmlFile) ? htmlFile : path.join(process.cwd(), htmlFile)`.
 pub fn resolve_html_file(html_file: &str, cwd: &std::path::Path) -> std::path::PathBuf {
     let p = std::path::Path::new(html_file);
@@ -210,8 +207,7 @@ pub fn resolve_html_file(html_file: &str, cwd: &std::path::Path) -> std::path::P
     }
 }
 
-/// Port of the combined-error message formatting at the end of
-/// `html2pptx()`: a single error's message verbatim, or a numbered list
+/// A single error's message verbatim, or a numbered list
 /// under `"Multiple validation errors found:"`.
 pub fn combined_error_message(errors: &[String]) -> Option<String> {
     match errors.len() {
@@ -229,7 +225,6 @@ pub fn combined_error_message(errors: &[String]) -> Option<String> {
     }
 }
 
-/// Port of the top-level `catch (error)` prefixing:
 /// `!error.message.startsWith(htmlFile) ? \`${htmlFile}: ${error.message}\` : error.message`.
 pub fn prefix_error_with_file(html_file: &str, message: &str) -> String {
     if message.starts_with(html_file) {
@@ -251,11 +246,9 @@ pub fn prefix_error_with_file(html_file: &str, message: &str) -> String {
 /// test launches a real browser or touches the network, matching the
 /// packet r01 rule.
 pub trait PageDriver {
-    /// Port of `page.goto(\`file://${filePath}\`)`.
     fn navigate_file(&mut self, path: &std::path::Path) -> Result<(), String>;
-    /// Port of `page.setViewportSize({ width, height })`.
     fn set_viewport(&mut self, width: u32, height: u32) -> Result<(), String>;
-    /// Port of `page.evaluate(fn)`: runs `script` (an IIFE that returns a
+    /// Runs `script` (an IIFE that returns a
     /// JSON-serializable value, exactly like the JS closures this module
     /// mirrors) and returns its result already parsed as JSON.
     fn evaluate_json(&mut self, script: &str) -> Result<serde_json::Value, String>;
@@ -296,8 +289,7 @@ pub struct BodyDimensions {
     pub scroll_height: f64,
 }
 
-/// Port of the `{ background, elements, placeholders, errors }` object
-/// `extractSlideData` returns. `elements` and `background` are kept as
+/// `elements` and `background` are kept as
 /// `serde_json::Value` (typed just enough to route each element by its
 /// `type` tag) because the JS itself is dynamically shaped per element
 /// type — mirroring that shape in Rust is more faithful than forcing it
@@ -311,8 +303,6 @@ pub struct RawSlideData {
     pub errors: Vec<String>,
 }
 
-/// Port of one `placeholders` entry (`{ id, x, y, w, h }`, already in
-/// inches).
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct RawPlaceholder {
     pub id: String,
@@ -322,7 +312,7 @@ pub struct RawPlaceholder {
     pub h: f64,
 }
 
-/// Port of `html2pptx()`'s outcome: the validated `slideData` plus the
+/// The validated `slideData` plus the
 /// `placeholders` array it returns to the caller (`{ slide, placeholders }`
 /// in the JS — `slide` there is a live `pptxgenjs` object; here it is the
 /// `.pptx` file this module writes instead, so the caller gets the
@@ -333,8 +323,7 @@ pub struct Html2PptxOutcome {
     pub placeholders: Vec<RawPlaceholder>,
 }
 
-/// Port of `html2pptx(htmlFile, pres, options)`'s browser-driving half:
-/// navigate, measure the body, set the viewport to match, walk the DOM,
+/// Navigate, measure the body, set the viewport to match, walk the DOM,
 /// and run every validation pass in the same order as the JS
 /// (`getBodyDimensions` overflow -> `validateDimensions` ->
 /// `validateTextBoxPosition` -> `slideData.errors`), combining and
@@ -454,8 +443,7 @@ struct OwnedTextBoxCheck {
     text_prefix: String,
 }
 
-/// Port of the JS `getText()` closure inside `validateTextBoxPosition`:
-/// string `text`, else first array-`text` run with non-empty `.text`,
+/// String `text`, else first array-`text` run with non-empty `.text`,
 /// else first `items` entry with non-empty `.text`, else `""`.
 fn extract_text_prefix(el: &serde_json::Value) -> String {
     if let Some(s) = el.get("text").and_then(|v| v.as_str()) {
@@ -491,8 +479,7 @@ pub struct HeadlessChromeDriver {
 }
 
 impl HeadlessChromeDriver {
-    /// Port of `chromium.launch({ env: { TMPDIR }, channel: 'chrome' on
-    /// darwin })`: launches a headless Chromium and opens one tab, the
+    /// Launches a headless Chromium and opens one tab, the
     /// Rust equivalent of `browser.newPage()`.
     pub fn launch() -> Result<Self, String> {
         let browser = headless_chrome::Browser::default().map_err(|e| e.to_string())?;
@@ -513,7 +500,7 @@ impl PageDriver for HeadlessChromeDriver {
     }
 
     fn set_viewport(&mut self, width: u32, height: u32) -> Result<(), String> {
-        // Port of `page.setViewportSize`: pin the CDP device-metrics
+        // Pin the CDP device-metrics
         // override to the measured body size, exactly as Playwright's
         // viewport resize does before the DOM is walked.
         self.tab
@@ -837,7 +824,7 @@ impl<'a> SlideBuilder<'a> {
         Ok(())
     }
 
-    /// Port of the `line` branch in `addElements`: a straight connector.
+    /// A straight connector.
     fn add_line(&mut self, x1: f64, y1: f64, x2: f64, y2: f64, color: Option<&str>, width_pt: f64) {
         let id = self.next_shape_id();
         let (x, y, cx, cy) = (
@@ -868,7 +855,7 @@ impl<'a> SlideBuilder<'a> {
         ));
     }
 
-    /// Port of the `shape` branch in `addElements`: a rect/roundRect with
+    /// A rect/roundRect with
     /// optional fill, line, rectRadius and shadow.
     fn add_shape(&mut self, frame: Frame, style: ShapeStyle<'_>, text_paragraphs: &[Vec<Run>]) {
         let Frame { x, y, w, h } = frame;
@@ -937,8 +924,7 @@ impl<'a> SlideBuilder<'a> {
         ));
     }
 
-    /// Port of the plain-text / list / merged-text branches of
-    /// `addElements`: a text-only `<p:sp>` with no visible outline/fill.
+    /// A text-only `<p:sp>` with no visible outline/fill.
     fn add_text_box(&mut self, frame: Frame, paragraphs: &[Vec<Run>], style: TextBoxStyle<'_>) {
         let Frame { x, y, w, h } = frame;
         let TextBoxStyle {
@@ -981,7 +967,6 @@ fn get_str<'v>(v: &'v serde_json::Value, key: &str) -> Option<&'v str> {
     v.get(key).and_then(|x| x.as_str())
 }
 
-/// Port of the `position` sub-object shared by every element type.
 fn get_position(el: &serde_json::Value) -> (f64, f64, f64, f64) {
     let p = el.get("position");
     (
@@ -1002,7 +987,7 @@ fn parse_shadow_from_json(v: &serde_json::Value) -> Option<ShadowSpec> {
     })
 }
 
-/// Port of `addElements`: dispatches each raw JSON element to the matching
+/// Dispatches each raw JSON element to the matching
 /// `SlideBuilder` call, one arm per `el.type` exactly like the JS
 /// `if/else if` chain.
 fn add_element(builder: &mut SlideBuilder<'_>, el: &serde_json::Value) -> Result<(), String> {
@@ -1099,7 +1084,7 @@ fn add_element(builder: &mut SlideBuilder<'_>, el: &serde_json::Value) -> Result
     Ok(())
 }
 
-/// Port of `addBackground`: sets the slide's background fill or picture.
+/// Sets the slide's background fill or picture.
 fn background_xml(
     background: &serde_json::Value,
     image_source: &mut dyn ImageSource,
@@ -1123,7 +1108,7 @@ fn background_xml(
     ))
 }
 
-/// Port of `html2pptx()`'s output half: `addBackground` + `addElements`
+/// `addBackground` + `addElements`
 /// followed by `pres.writeFile()`. Where the JS hands a live `pptxgenjs`
 /// slide object to those two helpers, this writes one complete, minimal
 /// but valid single-slide `.pptx` (a zip of OOXML parts) directly, using

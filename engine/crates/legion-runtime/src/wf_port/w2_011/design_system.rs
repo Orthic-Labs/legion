@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/detector/design-system.mjs`.
-//!
 //! Ported (pure, DOM-free):
 //! - `parseFrontmatter` / the private `parseYamlSubset` YAML-subset parser
 //!   → [`parse_frontmatter`] / [`FrontmatterValue`].
@@ -96,7 +94,7 @@ impl FrontmatterValue {
     }
 }
 
-/// Port of `parseFrontmatter(md)`: requires the document to start with a
+/// Requires the document to start with a
 /// `---` line, find the closing `---` line, and parse the block between
 /// them as the YAML subset. Returns `None` on a missing/unterminated
 /// fence or a parse failure (JS: `try { ... } catch { return null; }`
@@ -121,7 +119,6 @@ pub fn parse_frontmatter(md: &str) -> Option<HashMap<String, FrontmatterValue>> 
     Some(parse_yaml_subset(&block))
 }
 
-/// Port of the private `parseYamlSubset(yaml)`.
 fn parse_yaml_subset(yaml: &str) -> HashMap<String, FrontmatterValue> {
     struct Frame {
         indent: i64,
@@ -357,8 +354,6 @@ fn hsl_re() -> &'static Regex {
     })
 }
 
-/// Port of `parseAnyColor(s)` (rgb/rgba/hex/oklch subset actually used by
-/// this chunk).
 fn parse_any_color(s: &str) -> Option<Rgba> {
     let str_ = s.trim();
     if str_ == "transparent" || str_.eq_ignore_ascii_case("currentcolor") || str_ == "inherit" {
@@ -464,7 +459,6 @@ fn hsl_to_rgb(h: f64, s: f64, l: f64, alpha: f64) -> Rgba {
     }
 }
 
-/// Port of `parseDesignColor(value)`.
 pub(crate) fn parse_design_color(value: &str) -> Option<Rgba> {
     let text = value.trim();
     if let Some(c) = parse_any_color(text) {
@@ -485,7 +479,6 @@ pub(crate) fn parse_design_color(value: &str) -> Option<Rgba> {
     None
 }
 
-/// Port of `resolveLengthPx(value, fontSizePx)`.
 pub(crate) fn resolve_length_px(value: &str, font_size_px: f64) -> Option<f64> {
     if value.is_empty() || value == "normal" || value == "auto" || value == "inherit" {
         return None;
@@ -506,7 +499,7 @@ pub(crate) fn resolve_length_px(value: &str, font_size_px: f64) -> Option<f64> {
     Some(num * font_size_px)
 }
 
-/// Mirrors JS `parseFloat(value)`: parses a leading numeric prefix (with
+/// Parses a leading numeric prefix (with
 /// optional sign/decimal), ignoring trailing non-numeric characters (e.g.
 /// unit suffixes), and returns `None` where `parseFloat` would return `NaN`.
 fn leading_number(value: &str) -> Option<f64> {
@@ -563,7 +556,6 @@ pub struct ColorEntry {
     pub labels: Vec<String>,
 }
 
-/// Port of the object `normalizeDesignSystem` returns.
 #[derive(Debug, Clone, Default)]
 pub struct DesignSystem {
     pub present: bool,
@@ -752,8 +744,6 @@ fn add_rounded_scale(out: &mut DesignSystem, rounded: Option<&FrontmatterValue>)
     }
 }
 
-/// Port of `normalizeDesignSystem(input)`.
-///
 /// `frontmatter` is `input.frontmatter || {}`; `sidecar_color_meta` /
 /// `sidecar_rounded_meta` model `input.sidecar?.extensions?.colorMeta` and
 /// `...roundedMeta` respectively (the JSON `DESIGN.json` sidecar's shape),
@@ -783,7 +773,6 @@ pub fn normalize_design_system(
     out
 }
 
-/// Port of `isAllowedFont(font, designSystem)`.
 pub fn is_allowed_font(font: &str, ds: Option<&DesignSystem>) -> bool {
     if font.is_empty() || is_generic_font(font) {
         return true;
@@ -794,7 +783,6 @@ pub fn is_allowed_font(font: &str, ds: Option<&DesignSystem>) -> bool {
     }
 }
 
-/// Port of `isAllowedColorRaw(raw, designSystem)`.
 pub fn is_allowed_color_raw(raw: &str, ds: Option<&DesignSystem>) -> bool {
     let ds = match ds {
         Some(ds) if ds.has_colors => ds,
@@ -824,7 +812,6 @@ pub fn is_allowed_color_raw(raw: &str, ds: Option<&DesignSystem>) -> bool {
         .any(|entry| colors_close(&parsed, &entry.color))
 }
 
-/// Port of `isAllowedRadiusRaw(raw, designSystem)`.
 pub fn is_allowed_radius_raw(raw: &str, ds: Option<&DesignSystem>) -> bool {
     let ds = match ds {
         Some(ds) if ds.has_radii => ds,
@@ -1039,7 +1026,6 @@ fn check_font_stack(
 }
 
 fn titlecase_first_letters(s: &str) -> String {
-    // Port of `primary.replace(/\b\w/g, ch => ch.toUpperCase())`.
     let mut out = String::with_capacity(s.len());
     let mut prev_is_word = false;
     for ch in s.chars() {
@@ -1077,7 +1063,6 @@ fn check_radius_value(
     findings
 }
 
-/// Port of `checkSourceDesignSystem(content, filePath, options)`.
 /// `options.designSystem` maps to `ds`; `None` or `ds.present == false`
 /// returns `[]` immediately, matching `if (!designSystem?.present) return [];`.
 pub fn check_source_design_system(
@@ -1222,7 +1207,6 @@ fn canonical_design_finding_key(item: &DesignFinding) -> Option<String> {
     None
 }
 
-/// Port of `mergeDesignSystemFindings(...groups)`.
 pub fn merge_design_system_findings(groups: Vec<Vec<DesignFinding>>) -> Vec<DesignFinding> {
     let mut out: Vec<DesignFinding> = Vec::new();
     let mut seen: HashMap<String, usize> = HashMap::new();
@@ -1243,7 +1227,6 @@ pub fn merge_design_system_findings(groups: Vec<Vec<DesignFinding>>) -> Vec<Desi
     out
 }
 
-/// Port of `dedupeDesignFindings(findings)`.
 pub fn dedupe_design_findings(findings: Vec<DesignFinding>) -> Vec<DesignFinding> {
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();

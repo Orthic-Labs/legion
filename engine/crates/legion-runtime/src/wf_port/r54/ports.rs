@@ -1,4 +1,4 @@
-//! Port of `qa.mjs`'s `freePort()` and `waitForHttp()` (lines 218-252): pure retry/backoff logic
+//! Pure retry/backoff logic
 //! behind traits for the actual TCP connect / HTTP GET, so it is testable without real sockets.
 
 /// Abstracts "is something already listening on 127.0.0.1:`<port>`?" (the `createConnection`
@@ -7,7 +7,7 @@ pub trait PortProbe {
     fn is_taken(&mut self, port: u32) -> bool;
 }
 
-/// Port of `freePort(startAt)` (qa.mjs lines 218-236): scans `startAt..=startAt+200`, returning
+/// Scans `startAt..=startAt+200`, returning
 /// the first free port or erroring past the range.
 pub fn free_port(probe: &mut dyn PortProbe, start_at: u32) -> Result<u32, String> {
     let mut candidate = start_at;
@@ -43,7 +43,6 @@ pub trait HttpProbe {
     fn sleep(&mut self, ms: u64);
 }
 
-/// Port of `waitForHttp(url, timeoutMs = 30000)` (qa.mjs lines 238-252).
 pub fn wait_for_http(probe: &mut dyn HttpProbe, url: &str, timeout_ms: u64) -> Result<(), String> {
     loop {
         let last = match probe.attempt(url) {

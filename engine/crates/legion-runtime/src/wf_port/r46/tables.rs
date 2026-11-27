@@ -1,4 +1,3 @@
-//! Port of the Markdown table walk from `validate-dispatch.py`:
 //! `table_rows()`, `validate_table()`, `table_errors()`, and
 //! `FAILURE_CLASSES` (lines ~1158-1444, ~813-814).
 
@@ -28,7 +27,7 @@ fn separator_row_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"^:?-{3,}:?$"))
 }
 
-/// Port of `table_rows()`: the Markdown pipe-table rows found strictly
+/// The Markdown pipe-table rows found strictly
 /// between `start_heading` and `end_heading`, with the separator row
 /// dropped. Returns an empty vec when either heading is not found (`find`
 /// semantics match Python's `str.find`).
@@ -60,7 +59,6 @@ pub fn table_rows(text: &str, start_heading: &str, end_heading: &str) -> Vec<Vec
     rows
 }
 
-/// Port of `validate_table()`.
 pub fn validate_table(
     name: &str,
     rows: &[Vec<String>],
@@ -91,7 +89,7 @@ pub fn validate_table(
     errors
 }
 
-/// Port of `table_errors()`. This is a faithful, section-by-section port
+/// This is a faithful, section-by-section port
 /// of the Python function's table shape/vagueness/cross-reference checks.
 pub fn table_errors(text: &str, allow_template: bool) -> Vec<String> {
     let mut errors = Vec::new();

@@ -1,4 +1,4 @@
-//! Port of `google_report.py`'s `generate_xlsx`: an Excel workbook built with
+//! An Excel workbook built with
 //! `openpyxl` in the Python original. No spreadsheet crate is in this
 //! packet's allowed-crate list, so this port writes the `.xlsx` OOXML package
 //! directly with the `zip` crate already a dependency of this crate
@@ -42,7 +42,6 @@ enum Fill {
     Cream,
 }
 
-/// Port of `_severity_fill`.
 fn severity_fill(severity: &str) -> Fill {
     let s = severity.to_lowercase();
     if matches!(s.as_str(), "critical" | "fail" | "high") {
@@ -268,7 +267,7 @@ fn ctr_val(v: &Value) -> f64 {
     v.as_f64().unwrap_or(0.0)
 }
 
-/// Port of `generate_xlsx`. Returns `None` where the Python returned `None`
+/// Returns `None` where the Python returned `None`
 /// (there `openpyxl` missing; here `zip` is a hard dependency of this crate,
 /// so this port always writes the file when called -- `None` is unreachable
 /// in this port and kept only to preserve the signature's shape for callers

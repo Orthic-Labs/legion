@@ -1,4 +1,4 @@
-//! Rust port of `scripts/release/windows/finalize.mjs`: extracts the signed
+//! Extracts the signed
 //! RightRelease portable `.zip`, copies its SBOM/provenance evidence, and
 //! invokes the Windows installer worker (`windows_finalize_installer`,
 //! in-process here rather than as a `node` child process, now that both are

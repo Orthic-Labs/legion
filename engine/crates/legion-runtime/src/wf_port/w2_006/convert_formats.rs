@@ -1,5 +1,4 @@
-//! Port of `skills/designer/engine/huashu/scripts/convert-formats.sh`
-//! (chunk w2_006): converts an MP4 animation into a 60fps MP4 and a
+//! Converts an MP4 animation into a 60fps MP4 and a
 //! palette-optimized GIF via `ffmpeg`.
 //!
 //! As with the other ports in this chunk, the pure argument-resolution and
@@ -11,8 +10,6 @@ use std::path::{Path, PathBuf};
 /// Default GIF width, matching `GIF_WIDTH="960"`.
 pub const DEFAULT_GIF_WIDTH: &str = "960";
 
-/// Port of the `for arg in "$@"` case statement, including its
-/// `echo "Unknown flag: $arg" >&2; exit 1` path for any other `--*` flag.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ArgError {
     UnknownFlag(String),
@@ -37,7 +34,7 @@ pub struct ConvertFormatsArgs {
     pub use_minterpolate: bool,
 }
 
-/// Port of the argument-parsing loop: `--minterpolate` sets the flag, any
+/// `--minterpolate` sets the flag, any
 /// other `--*` token is a fatal unknown-flag error, and the first two bare
 /// positionals fill `input` then `gif_width` (`if [ -z "$INPUT" ]; then
 /// INPUT="$arg"; else GIF_WIDTH="$arg"; fi`) — a third bare positional
@@ -81,8 +78,6 @@ pub struct ConvertFormatsPaths {
     pub palette: PathBuf,
 }
 
-/// Port of `BASE=$(basename "$INPUT" .mp4)` (strips only a trailing
-/// `.mp4`) and the three output-path templates.
 pub fn resolve_paths(input: &Path) -> ConvertFormatsPaths {
     let dir = input.parent().unwrap_or_else(|| Path::new("."));
     let name = input
@@ -97,8 +92,6 @@ pub fn resolve_paths(input: &Path) -> ConvertFormatsPaths {
     }
 }
 
-/// Port of the `VFILTER` selection between `minterpolate=...` and plain
-/// `fps=60`.
 pub fn video_filter(use_minterpolate: bool) -> &'static str {
     if use_minterpolate {
         "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
@@ -107,8 +100,6 @@ pub fn video_filter(use_minterpolate: bool) -> &'static str {
     }
 }
 
-/// Port of the first `ffmpeg` invocation (60fps re-encode), excluding the
-/// `ffmpeg` binary name.
 pub fn ffmpeg_60fps_args(input: &Path, out_60fps: &Path, use_minterpolate: bool) -> Vec<String> {
     vec![
         "-y".into(),
@@ -136,7 +127,6 @@ pub fn ffmpeg_60fps_args(input: &Path, out_60fps: &Path, use_minterpolate: bool)
     ]
 }
 
-/// Port of the palettegen pass (pass 1 of the two-pass GIF pipeline).
 pub fn ffmpeg_palettegen_args(input: &Path, gif_width: &str, palette: &Path) -> Vec<String> {
     vec![
         "-y".into(),
@@ -150,8 +140,6 @@ pub fn ffmpeg_palettegen_args(input: &Path, gif_width: &str, palette: &Path) -> 
     ]
 }
 
-/// Port of the paletteuse pass (pass 2), which reads back the palette
-/// written by [`ffmpeg_palettegen_args`].
 pub fn ffmpeg_paletteuse_args(
     input: &Path,
     gif_width: &str,

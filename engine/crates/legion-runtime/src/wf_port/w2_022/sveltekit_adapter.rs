@@ -1,8 +1,4 @@
-//! Port of `skills/designer/engine/scripts/live/sveltekit-adapter.mjs`.
-//!
-//! Ports the pure string transforms (`patchSvelteLayout`,
-//! `unpatchSvelteLayout`, `buildSvelteLiveRootComponent`) AND the
-//! filesystem project-detection/orchestration layer: `detectSvelteKitProject`
+//! `detectSvelteKitProject`
 //! -> [`detect_sveltekit_project`], `applySvelteKitLiveAdapter` ->
 //! [`apply_sveltekit_live_adapter`], `removeSvelteKitLiveAdapter` ->
 //! [`remove_sveltekit_live_adapter`], `ensureSvelteLiveRootComponent` ->
@@ -108,7 +104,6 @@ fn escape_regexp(value: &str) -> String {
     out
 }
 
-/// Port of `patchSvelteLayout`.
 pub fn patch_svelte_layout(content: &str) -> String {
     let mut out = content.to_string();
 
@@ -151,7 +146,6 @@ pub fn patch_svelte_layout(content: &str) -> String {
     out
 }
 
-/// Port of `unpatchSvelteLayout`.
 pub fn unpatch_svelte_layout(content: &str) -> Result<String, regex::Error> {
     let mut out = content.to_string();
 
@@ -174,7 +168,6 @@ pub fn unpatch_svelte_layout(content: &str) -> Result<String, regex::Error> {
     Ok(blank_lines_re.replace_all(&out, "\n\n").into_owned())
 }
 
-/// Port of `buildSvelteLiveRootComponent`.
 pub fn build_svelte_live_root_component(port: i64) -> String {
     format!(
         r#"<script>
@@ -239,7 +232,7 @@ pub fn build_svelte_live_root_component(port: i64) -> String {
     )
 }
 
-/// Mirrors `findSvelteKitAppHtml(cwd, config)`. `config_files` mirrors
+/// `config_files` mirrors
 /// `config?.files` (an empty/`None` slice falls back to `['src/app.html']`,
 /// matching the JS default).
 fn find_sveltekit_app_html(cwd: &Path, config_files: Option<&[String]>) -> Option<String> {
@@ -267,7 +260,6 @@ fn find_sveltekit_app_html(cwd: &Path, config_files: Option<&[String]>) -> Optio
     }
 }
 
-/// Mirrors `findSvelteKitLayout(cwd)`.
 fn find_sveltekit_layout(cwd: &Path) -> String {
     let candidates = [
         "src/routes/+layout.svelte",
@@ -281,12 +273,10 @@ fn find_sveltekit_layout(cwd: &Path) -> String {
     "src/routes/+layout.svelte".to_string()
 }
 
-/// Mirrors `defaultSvelteLayout()`.
 fn default_svelte_layout() -> &'static str {
     "<script>\n  let { children } = $props();\n</script>\n\n{@render children?.()}\n"
 }
 
-/// Mirrors `packageHasSvelteKit(cwd)`.
 fn package_has_sveltekit(cwd: &Path) -> bool {
     let file = cwd.join("package.json");
     let Ok(raw) = fs::read_to_string(&file) else {
@@ -308,14 +298,12 @@ fn package_has_sveltekit(cwd: &Path) -> bool {
     false
 }
 
-/// Mirrors `fileIncludes(file, text)`.
 fn file_includes(file: &Path, text: &str) -> bool {
     fs::read_to_string(file)
         .map(|s| s.contains(text))
         .unwrap_or(false)
 }
 
-/// Mirrors `pruneEmptyDir(dir, stopDir)`.
 fn prune_empty_dir(dir: &Path, stop_relative: &Path, project_root: &Path) {
     let Ok(root) = project_root.canonicalize() else {
         return;
@@ -370,7 +358,6 @@ pub struct SvelteKitDetection {
     pub root_component: &'static str,
 }
 
-/// Mirrors `detectSvelteKitProject(cwd, config)`.
 pub fn detect_sveltekit_project(
     cwd: &Path,
     config_files: Option<&[String]>,
@@ -408,7 +395,6 @@ pub struct SvelteKitApplyResult {
     pub root_component: &'static str,
 }
 
-/// Mirrors `ensureSvelteLiveRootComponent(cwd, port)`.
 pub fn ensure_sveltekit_live_root_component(cwd: &Path, port: i64) -> io::Result<PathBuf> {
     let file = project_mutation_target(cwd, Path::new(SVELTE_LIVE_ROOT_COMPONENT))?;
     if let Some(parent) = file.parent() {
@@ -418,7 +404,7 @@ pub fn ensure_sveltekit_live_root_component(cwd: &Path, port: i64) -> io::Result
     Ok(file)
 }
 
-/// Mirrors `applySvelteKitLiveAdapter({ cwd, port, config })`. Returns
+/// Returns
 /// `Ok(None)` when the project isn't detected as SvelteKit (mirrors the JS
 /// returning `null`).
 pub fn apply_sveltekit_live_adapter(
@@ -460,7 +446,7 @@ pub struct SvelteKitRemoveResult {
     pub root_component: &'static str,
 }
 
-/// Mirrors `removeSvelteKitLiveAdapter({ cwd, config })`. Returns `Ok(None)`
+/// Returns `Ok(None)`
 /// when the project isn't detected as SvelteKit.
 pub fn remove_sveltekit_live_adapter(
     cwd: &Path,

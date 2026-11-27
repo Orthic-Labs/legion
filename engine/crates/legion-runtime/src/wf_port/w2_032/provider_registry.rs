@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/provider_registry.py`.
-//!
 //! Fully ported: discovers and selects SEO evidence providers from the
 //! governed registry JSON by capability, availability, first-party/local
 //! preference, and paid-provider authority constraints. Never reads or
@@ -34,7 +32,7 @@ pub struct Registry {
     pub selection_rules: Vec<Value>,
 }
 
-/// Mirrors `availability()`: 'available' | 'manual' | 'unknown' | 'partial' | 'unavailable'.
+/// 'available' | 'manual' | 'unknown' | 'partial' | 'unavailable'.
 pub fn availability(
     provider: &ProviderDef,
     host_tools: &std::collections::HashSet<String>,

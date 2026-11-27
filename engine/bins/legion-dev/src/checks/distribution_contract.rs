@@ -1,4 +1,4 @@
-// Port of `scripts/check-distribution-contract.mjs`. Cross-validates
+// Cross-validates
 // release/distribution-contract.json, release/publication-policy.json,
 // packaging/channels.json, package.json, and right-release.config.mjs
 // against the frozen distribution invariants.

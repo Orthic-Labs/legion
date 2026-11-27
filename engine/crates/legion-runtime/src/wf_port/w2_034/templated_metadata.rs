@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/templated_metadata.py`.
-//!
 //! Fully ported: `analyze()` is a pure function over already-parsed page rows
 //! (`url`/`title`/`meta_desc` or `meta_description`). Reading the input JSON file and
 //! writing `--json` output are host IO and are left to the caller.
@@ -33,7 +31,7 @@ fn whitespace_run() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"\s+"))
 }
 
-/// Port of `norm(text)`: casefold, strip punctuation to spaces, collapse whitespace, trim.
+/// Casefold, strip punctuation to spaces, collapse whitespace, trim.
 pub fn norm(text: &str) -> String {
     let stripped = punct_or_symbol_to_space().replace_all(text, " ");
     let collapsed = whitespace_run().replace_all(&stripped, " ");
@@ -95,7 +93,6 @@ pub struct AnalysisResult {
     pub findings: Vec<Finding>,
 }
 
-/// Port of `analyze(rows)`.
 pub fn analyze(rows: &[PageRow]) -> AnalysisResult {
     let mut findings = Vec::new();
     let mut cta_counts: HashMap<String, usize> = HashMap::new();
@@ -178,8 +175,7 @@ pub fn analyze(rows: &[PageRow]) -> AnalysisResult {
     }
 }
 
-/// Port of the `rows = payload.get("pages", []) if isinstance(payload, dict) else payload`
-/// input-shape handling in `main()`. Returns an error message matching
+/// Returns an error message matching
 /// `raise SystemExit("input must be a list or object with pages[]")` when neither shape
 /// matches.
 pub fn rows_from_payload(payload: &Value) -> Result<Vec<PageRow>, &'static str> {

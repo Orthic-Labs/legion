@@ -1,6 +1,3 @@
-//! Port of `skills/seo/scripts/{pagespeed_check,parse_html,provider_registry,
-//! query_ownership,question_inventory}.py` (chunk w2_032).
-//!
 //! - `provider_registry`: fully ported (pure registry discovery/selection
 //!   logic; no secret values are ever read or printed).
 //! - `query_ownership`: fully ported (pure GSC query/page evidence

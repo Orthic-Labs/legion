@@ -1,6 +1,3 @@
-//! Port of `skills/seo/extensions/banana/scripts/generate.py` (packet r33
-//! closes the previously-open HTTP/filesystem gap).
-//!
 //! The Python script is a stdlib-only Gemini REST fallback: it validates
 //! CLI input, builds a `generateContent` request body, performs the HTTP
 //! call with `urllib.request`, and extracts/saves the returned image.
@@ -199,9 +196,7 @@ pub struct ResponsePart {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExtractError {
-    /// Mirrors `"No candidates returned. Reason: {finish_reason}"`.
     NoCandidates { block_reason: String },
-    /// Mirrors `"No image in response. finishReason: {finish_reason}"`.
     NoImage { finish_reason: String },
 }
 

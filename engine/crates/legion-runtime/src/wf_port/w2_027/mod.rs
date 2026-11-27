@@ -1,6 +1,3 @@
-//! Port of `skills/seo/hooks/pre-commit-seo-check.sh` and
-//! `skills/seo/hooks/validate-schema.py` (chunk w2_027).
-//!
 //! Both scripts are Claude Code hooks that run other-process side effects
 //! (`git diff --cached`, reading files off disk, printing to stdout, and
 //! exiting the process with a specific code that the hook host interprets
@@ -52,14 +49,13 @@ const SEO_CHECK_EXTENSIONS: &[&str] = &["html", "htm", "php", "jsx", "tsx", "vue
 const SCHEMA_CHECK_EXTENSIONS: &[&str] =
     &["html", "htm", "jsx", "tsx", "vue", "svelte", "php", "ejs"];
 
-/// Port of the shell hook's staged-file filter: does `path` end in one of
+/// Does `path` end in one of
 /// the checked extensions? Matches `grep -E '\.(html|htm|php|jsx|tsx|vue|svelte)$'`
 /// (case-sensitive, like the Python's `str.endswith`).
 pub fn is_seo_checked_extension(path: &str) -> bool {
     has_one_of_extensions(path, SEO_CHECK_EXTENSIONS)
 }
 
-/// Port of `validate-schema.py`'s `filepath.endswith(valid_extensions)`.
 pub fn is_schema_checked_extension(path: &str) -> bool {
     has_one_of_extensions(path, SCHEMA_CHECK_EXTENSIONS)
 }
@@ -185,7 +181,7 @@ fn extract_first(content: &str, pattern: &Regex) -> Option<String> {
         .map(|m| m.as_str().to_string())
 }
 
-/// Port of `<img(?![^>]*alt=)`: a PCRE negative-lookahead the shell script
+/// A PCRE negative-lookahead the shell script
 /// uses via `grep -P`, matching any `<img` not followed (before the next
 /// `>`) by `alt=`. `regex` has no lookaround, so this walks each `<img`
 /// occurrence and checks whether `alt=` appears before the tag's closing
@@ -229,7 +225,6 @@ impl HookTotals {
     }
 }
 
-/// Port of the shell hook's final exit-code decision:
 /// `ERRORS -gt 0` → `2` (blocked); else `0` (warnings alone still pass).
 pub fn hook_exit_code(totals: HookTotals) -> i32 {
     if totals.errors > 0 {
@@ -285,14 +280,13 @@ const SCHEMA_PLACEHOLDERS: &[&str] = &[
     "[Email]",
 ];
 
-/// Port of the `<script type="application/ld+json">...</script>` extraction
-/// regex: `r'<script\s+type=["\']application/ld\+json["\']\s*>(.*?)</script>'`
+/// `r'<script\s+type=["\']application/ld\+json["\']\s*>(.*?)</script>'`
 /// with `re.DOTALL | re.IGNORECASE`.
 fn jsonld_block_regex() -> Regex {
     legion_pattern::regex(r#"(?is)<script\s+type=["']application/ld\+json["']\s*>(.*?)</script>"#)
 }
 
-/// Port of `validate_jsonld(content)`: extracts every JSON-LD `<script>`
+/// Extracts every JSON-LD `<script>`
 /// block from `content` and validates each one, returning every finding
 /// message across every block in extraction/object order (matching the
 /// Python's `errors.extend(...)` accumulation). Returns an empty vec both
@@ -342,8 +336,7 @@ pub fn validate_jsonld(content: &str) -> Vec<String> {
     errors
 }
 
-/// Port of `_validate_schema_object(obj, block_num)`, in the Python
-/// function's exact check order: `@context` presence/value, `@type`
+/// `@context` presence/value, `@type`
 /// presence, placeholder text, deprecated `@type`, restricted `@type`.
 pub fn validate_schema_object(
     obj: &serde_json::Map<String, Value>,
@@ -386,7 +379,7 @@ pub fn validate_schema_object(
     errors
 }
 
-/// Port of `main()`'s critical/warning split: a finding is "critical" iff
+/// A finding is "critical" iff
 /// its message contains `placeholder`, `deprecated`, or `retired`
 /// (case-insensitively) as a substring, matching Python's
 /// `any(kw in e.lower() for kw in critical_keywords)`.
@@ -397,7 +390,6 @@ pub fn is_critical_finding(message: &str) -> bool {
         .any(|kw| lower.contains(*kw))
 }
 
-/// Port of `validate-schema.py`'s `main()` exit-code decision:
 /// - no findings → `0`
 /// - any [`is_critical_finding`] → `2` (blocks the edit)
 /// - only non-critical findings → `1` (warnings only; proceeds)

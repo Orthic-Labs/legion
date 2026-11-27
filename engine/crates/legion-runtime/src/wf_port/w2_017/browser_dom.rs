@@ -6,7 +6,7 @@
 //! `defangOutsideHandlers`) reads or mutates a live DOM and has no Rust
 //! equivalent; it stays as in-page JS.
 
-/// Mirrors the shape `desc(el)` reads off a DOM element: tag name, id, and
+/// Tag name, id, and
 /// class list, in the order JS would read `el.tagName` / `el.id` /
 /// `el.classList`.
 #[derive(Debug, Clone, Default)]
@@ -47,8 +47,6 @@ pub fn desc(el: Option<&ElementShape>) -> String {
     s
 }
 
-/// Mirrors the fields `rectIsUsableAnchor` and `makeFrozenAnchor` read off
-/// `DOMRect` (`getBoundingClientRect()`).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Rect {
     pub width: f64,

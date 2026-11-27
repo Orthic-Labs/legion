@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live-copy-edit-agent.mjs`
-//! (chunk w2_018 / packet r20).
-//!
 //! Covers the prompt/result JSON marshaling (`buildCopyEditBatchPrompt`,
 //! `parseCopyEditBatchResult`/`parseCopyEditAgentResult`,
 //! `normalizeBatchResult`, `compactBatchForPrompt` family), the provider
@@ -30,7 +27,6 @@ const DEFAULT_TIMEOUT_MS: u64 = 60_000;
 
 // --- Prompt building -------------------------------------------------------
 
-/// Mirrors `buildCopyEditBatchPrompt(batch, { cwd })`.
 pub fn build_copy_edit_batch_prompt(batch: &Value, cwd: &Path) -> String {
     let repair = batch.get("repair").filter(|r| !r.is_null());
     let mut lines: Vec<String> = vec![
@@ -179,7 +175,6 @@ fn compact_batch_op(op: &Value) -> Value {
     })
 }
 
-/// Mirrors `compactBatchForPrompt(batch)`.
 pub fn compact_batch_for_prompt(batch: &Value) -> Value {
     let entries = batch
         .get("entries")
@@ -218,7 +213,6 @@ fn is_terminal_status(status: &str) -> bool {
     matches!(status, "done" | "partial" | "error")
 }
 
-/// Mirrors `parseCopyEditAgentResult(text)`.
 pub fn parse_copy_edit_agent_result(text: &str) -> Option<Value> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
@@ -247,7 +241,6 @@ pub fn parse_copy_edit_agent_result(text: &str) -> Option<Value> {
     }
 }
 
-/// Mirrors `normalizeBatchResult(result)`.
 pub fn normalize_batch_result(result: &Value) -> Value {
     let status = match result.get("status").and_then(Value::as_str) {
         Some("partial") => "partial",
@@ -326,7 +319,6 @@ pub fn normalize_batch_result(result: &Value) -> Value {
     })
 }
 
-/// Mirrors `parseCopyEditBatchResult(text)`.
 pub fn parse_copy_edit_batch_result(text: &str) -> Option<Value> {
     let parsed = parse_copy_edit_agent_result(text)?;
     let status = parsed.get("status").and_then(Value::as_str)?;
@@ -356,7 +348,7 @@ impl Provider {
     }
 }
 
-/// Mirrors `chooseCopyEditAgent({ env, authCheck, chatAvailable })`. The
+/// The
 /// caller supplies `auth_check`/`chat_available` as injectable predicates,
 /// mirroring the JS's default-arg testability seam.
 pub fn choose_copy_edit_agent(
@@ -385,7 +377,6 @@ pub fn choose_copy_edit_agent(
     }
 }
 
-/// Mirrors `commandExists(command)`.
 pub fn command_exists(command: &str) -> bool {
     Command::new(command)
         .arg("--version")
@@ -396,7 +387,6 @@ pub fn command_exists(command: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Mirrors `describeNoProviderError({ exists, chatAvailable, env })`.
 pub fn describe_no_provider_error(
     exists: impl Fn(&str) -> bool,
     chat_available: impl Fn() -> bool,
@@ -431,7 +421,6 @@ pub fn describe_no_provider_error(
     lines.join("\n")
 }
 
-/// Mirrors `extractRunnerErrorMessage(output, command)`.
 pub fn extract_runner_error_message(output: &str, command: &str) -> Option<String> {
     let text = output.trim();
     if text.is_empty() {
@@ -490,7 +479,7 @@ pub fn extract_runner_error_message(output: &str, command: &str) -> Option<Strin
 
 // --- Subprocess orchestration ------------------------------------------------
 //
-// Mirrors `child_process.spawn`/`spawnSync` usage: `runCodex`, `runClaude`,
+// `runCodex`, `runClaude`,
 // `runAgentProcess`, and `runManualEditValidationScript`'s `spawnSync(...,
 // { shell: true })`. Real process/timeout handling lives in
 // [`SystemProcessRunner`]; tests use a fake implementing [`ProcessRunner`].
@@ -648,9 +637,6 @@ fn kill_pid(pid: u32) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Mirrors `runCodex(prompt, { cwd, env, resultPath, logPath, timeoutMs })`'s
-/// argv construction (the `result_path` write and log streaming are the
-/// caller's concern in [`run_copy_edit_batch_agent`]).
 pub fn build_codex_args(
     env: &HashMap<String, String>,
     result_path: &Path,
@@ -679,8 +665,7 @@ pub fn build_codex_args(
     args
 }
 
-/// Mirrors `runClaude(prompt, { cwd, env, resultPath, logPath, timeoutMs })`'s
-/// argv construction. `prompt` is pushed as the final positional arg by the
+/// `prompt` is pushed as the final positional arg by the
 /// caller (mirroring `args.push(prompt)` in the JS).
 pub fn build_claude_args(env: &HashMap<String, String>) -> Vec<String> {
     let mut args = vec![
@@ -697,8 +682,7 @@ pub fn build_claude_args(env: &HashMap<String, String>) -> Vec<String> {
     args
 }
 
-/// Mirrors `runAgentProcess(command, args, stdin, { cwd, env, timeoutMs })`:
-/// spawns, feeds `stdin`, and on non-zero exit builds an error message via
+/// Spawns, feeds `stdin`, and on non-zero exit builds an error message via
 /// [`extract_runner_error_message`] (falling back to the generic "exited
 /// with N" message), on timeout raises the same timeout message shape.
 fn run_agent_process(
@@ -737,8 +721,7 @@ fn run_agent_process(
     }
 }
 
-/// Mirrors `runCopyEditBatchAgent(batch, opts)` for the `codex` and
-/// `claude` providers. The `chat` provider is the caller's concern (it takes
+/// The `chat` provider is the caller's concern (it takes
 /// an `applyBatchToSource` callback in the JS, which has no subprocess
 /// shape); pass [`Provider::Chat`] results in through your own callback and
 /// [`normalize_batch_result`] instead of calling this function.
@@ -792,7 +775,7 @@ pub struct PostApplyChecks {
     pub warnings: Vec<Value>,
 }
 
-/// Mirrors `checkFrameworkSourceSyntax(relativeFile, content)`: for
+/// For
 /// `.jsx`/`.tsx`/`.ts` files, shells out to Node + `@babel/parser` — the
 /// same checker the JS used (`require('@babel/parser')` in-process; here
 /// it's the identical package invoked from a short Node driver script so the
@@ -876,8 +859,7 @@ try {{
     }
 }
 
-/// Mirrors `readManualEditValidationScript(cwd)` + the calling half of
-/// `runManualEditValidationScript(cwd)`: reads `package.json`, and if
+/// Reads `package.json`, and if
 /// `scripts["impeccable:manual-edit-validate"]` is a non-empty string,
 /// returns it; the caller runs it as a shell command.
 fn read_manual_edit_validation_script(cwd: &Path) -> Option<String> {
@@ -895,7 +877,7 @@ fn read_manual_edit_validation_script(cwd: &Path) -> Option<String> {
     }
 }
 
-/// Mirrors `runManualEditValidationScript(cwd)`: runs
+/// Runs
 /// `package.json#scripts["impeccable:manual-edit-validate"]` (if present)
 /// via a shell, mirroring `spawnSync(script, { cwd, shell: true, timeout:
 /// 30_000 })`.
@@ -1031,7 +1013,6 @@ pub fn run_copy_edit_post_apply_checks(
     }
 }
 
-/// Mirrors `findLeftoverImpeccableMarker(content)`.
 pub fn find_leftover_impeccable_marker(content: &str) -> Option<String> {
     let comment_re = legion_pattern::regex(
         r"(?m)^\s*(?:<!--|\{/\*)\s*impeccable-carbonize-(?:start|end)\b|^\s*(?:<!--|\{/\*)\s*impeccable-variants-(?:start|end)\b",
@@ -1054,7 +1035,6 @@ pub fn find_leftover_impeccable_marker(content: &str) -> Option<String> {
     None
 }
 
-/// Mirrors `isInsideQuotedLiteral(line, index)`.
 pub fn is_inside_quoted_literal(line: &str, index: usize) -> bool {
     let chars: Vec<char> = line.chars().collect();
     let mut quote: Option<char> = None;

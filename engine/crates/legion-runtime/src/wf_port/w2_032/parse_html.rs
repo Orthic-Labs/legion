@@ -1,7 +1,3 @@
-//! Port of `skills/seo/scripts/parse_html.py` (packet `r42` closes the DOM-parsing
-//! gap this module used to defer, using `scraper` — already a `legion-runtime`
-//! dependency, see `w2_013::detect_html`).
-//!
 //! Everything in `parse_html.py`'s `parse_html()` is now ported: title, meta
 //! description/robots, canonical, hreflang, h1-h3, images (with `src` resolved
 //! against `base_url` when given), internal/external links, JSON-LD schema blocks,
@@ -25,7 +21,7 @@ use scraper::Html;
 use serde::Serialize;
 use serde_json::Value;
 
-/// Mirrors the word-count tail of `parse_html`: `re.findall(r"\b\w+\b", text)` over
+/// `re.findall(r"\b\w+\b", text)` over
 /// the page's visible text (script/style/nav/footer/header already removed).
 pub fn word_count(text: &str) -> usize {
     let re = legion_pattern::regex(r"\b\w+\b");
@@ -175,7 +171,7 @@ fn hostname_of(url: &str) -> Option<String> {
     Some(host_port.to_string())
 }
 
-/// Mirrors the link-classification loop in `parse_html`: resolves `href` against
+/// Resolves `href` against
 /// `base_url`, skips `#`/`javascript:` hrefs, and classifies by netloc match. Returns
 /// `None` for hrefs the Python loop also skips.
 pub fn classify_link(base_url: &str, href: &str) -> Option<(String, LinkClass)> {
@@ -193,7 +189,7 @@ pub fn classify_link(base_url: &str, href: &str) -> Option<(String, LinkClass)> 
     Some((full_url, class))
 }
 
-/// Mirrors the JSON-LD extraction loop: parses each `<script type="application/ld+json">`
+/// Parses each `<script type="application/ld+json">`
 /// body, silently skipping ones that fail to parse (matching the Python's
 /// `except (json.JSONDecodeError, TypeError): pass`).
 pub fn parse_json_ld<'a, I: IntoIterator<Item = &'a str>>(script_bodies: I) -> Vec<Value> {
@@ -203,7 +199,7 @@ pub fn parse_json_ld<'a, I: IntoIterator<Item = &'a str>>(script_bodies: I) -> V
         .collect()
 }
 
-/// Mirrors the Open Graph half of the meta-tag loop: keeps `property` values starting
+/// Keeps `property` values starting
 /// with `og:` (case-insensitive), keyed by the lowercased property name.
 pub fn extract_open_graph<'a, I>(meta_props: I) -> BTreeMap<String, String>
 where
@@ -219,7 +215,7 @@ where
     out
 }
 
-/// Mirrors the Twitter Card half of the meta-tag loop: keeps `name` values starting
+/// Keeps `name` values starting
 /// with `twitter:` (case-insensitive), keyed by the lowercased name.
 pub fn extract_twitter_card<'a, I>(meta_names: I) -> BTreeMap<String, String>
 where
@@ -466,7 +462,7 @@ pub fn parse_html(html: &str, base_url: Option<&str>) -> ParseResult {
     }
 }
 
-/// Port of `main()`: reads HTML from `file` (or `--url`-relative stdin when `file` is
+/// Reads HTML from `file` (or `--url`-relative stdin when `file` is
 /// `None`), parses it, and returns `(exit_code, stdout, stderr)` so a thin `fn main`
 /// can print/exit without this function doing process-global IO itself. Mirrors the
 /// `os.path.realpath` + `os.path.isfile` file-not-found check exactly.

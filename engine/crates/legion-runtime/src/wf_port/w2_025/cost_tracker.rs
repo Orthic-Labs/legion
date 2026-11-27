@@ -1,5 +1,3 @@
-//! Port of `skills/seo/extensions/banana/scripts/cost_tracker.py`.
-//!
 //! The Python CLI reads/writes a JSON ledger at `~/.banana/costs.json` and
 //! prints human text or JSON to stdout. This port keeps the ledger as a
 //! plain, serializable struct (`CostLedger`) and the pricing/estimation
@@ -60,7 +58,7 @@ pub struct CostLookup {
 
 /// Look up cost for a model+resolution combination.
 ///
-/// Faithful port of `_lookup_cost`: exact match first, then a substring
+/// Exact match first, then a substring
 /// partial match (`key in model or model in key`) over the pricing table's
 /// natural (insertion) order, then a fallback to 3.1 Flash pricing with a
 /// warning. An unknown resolution likewise warns and falls back to "1K".

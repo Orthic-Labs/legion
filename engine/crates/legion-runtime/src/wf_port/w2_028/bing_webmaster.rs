@@ -1,6 +1,3 @@
-//! Port of `skills/seo/scripts/bing_webmaster.py` (packet r33 closes the
-//! previously-open HTTP gap).
-//!
 //! `bing_webmaster.py` is primarily an HTTPS client for the Bing Webmaster
 //! Tools JSON API (`urllib.request` GET/POST calls to `ssl.bing.com`). The
 //! live `call()` request/response round trip now runs behind the
@@ -17,7 +14,6 @@ use serde_json::Value;
 
 pub const BASE: &str = "https://ssl.bing.com/webmaster/api.svc/json";
 
-/// Mirrors the `SUBCOMMANDS` dict.
 pub fn subcommand_method(command: &str) -> Option<&'static str> {
     match command {
         "traffic" => Some("GetRankAndTrafficStats"),
@@ -29,7 +25,7 @@ pub fn subcommand_method(command: &str) -> Option<&'static str> {
     }
 }
 
-/// Mirrors `_key()`'s missing-key path: `Err` carries the same message
+/// `Err` carries the same message
 /// printed to stderr before `sys.exit(2)`; the exit code the CLI used is
 /// documented on the caller, not modeled as a return value here.
 pub const MISSING_KEY_MESSAGE: &str = "Error: BING_API_KEY not set. Get a free key at Bing Webmaster Tools \u{2192} Settings \u{2192} API access, then set BING_API_KEY. See references/free-data-sources.md.";
@@ -59,7 +55,7 @@ pub fn url_encode_query_component(s: &str) -> String {
     out
 }
 
-/// Mirrors `call()`'s URL construction: `{BASE}/{method}?apikey=KEY[&params...]`,
+/// `{BASE}/{method}?apikey=KEY[&params...]`,
 /// with `None`-valued params dropped (matching the Python
 /// `{k: v for k, v in params.items() if v is not None}` filter). Params are
 /// encoded in insertion order.
@@ -103,7 +99,7 @@ impl CallResult {
     }
 }
 
-/// Mirrors `call()`'s success-path body handling: parse `raw` as JSON and
+/// Parse `raw` as JSON and
 /// unwrap `{"d": ...}` (`parsed.get("d", parsed)`); a non-JSON body becomes
 /// the `"non-JSON response"` error shape with `raw` truncated to 500 chars.
 pub fn parse_response_body(method: &str, raw: &str) -> CallResult {
@@ -129,7 +125,7 @@ pub fn parse_response_body(method: &str, raw: &str) -> CallResult {
     }
 }
 
-/// Mirrors the `HTTPError` branch: `{"error": f"HTTP {code}", "method":
+/// `{"error": f"HTTP {code}", "method":
 /// method, "detail": body[:500]}`.
 pub fn http_error_result(method: &str, code: u16, body: &str) -> CallResult {
     CallResult {
@@ -140,8 +136,7 @@ pub fn http_error_result(method: &str, code: u16, body: &str) -> CallResult {
     }
 }
 
-/// Mirrors main()'s dispatch validation (not the network call itself):
-/// resolves `(command, method_arg, site, url)` into the `(method,
+/// Resolves `(command, method_arg, site, url)` into the `(method,
 /// params/body)` `call()` would be invoked with, or an argparse-style usage
 /// error. `params` are query params (GET); `body` fields are the POST body
 /// for `submit`.

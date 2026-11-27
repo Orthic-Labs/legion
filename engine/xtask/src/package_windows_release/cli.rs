@@ -18,7 +18,7 @@ fn usage() {
     );
 }
 
-/// Mirrors `parseArguments`: boolean flags (`--force`, `--finalize`,
+/// Boolean flags (`--force`, `--finalize`,
 /// `--publish-github`, `--dry-run`, `--json`) plus `--flag value`/`--flag=value`.
 fn parse_arguments(argv: &[String]) -> Result<HashMap<String, String>, String> {
     const BOOLEAN_FLAGS: [&str; 5] = [

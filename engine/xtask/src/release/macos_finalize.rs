@@ -1,4 +1,4 @@
-//! Rust port of `scripts/release/macos/finalize.mjs`: extracts the signed
+//! Extracts the signed
 //! RightRelease portable `.tar.gz`, copies its SBOM/provenance evidence, and
 //! invokes the macOS installer worker (`macos_build_installer`, in-process
 //! here rather than as a `node` child process) to produce the finalized DMG

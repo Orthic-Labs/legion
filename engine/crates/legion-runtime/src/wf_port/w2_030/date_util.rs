@@ -58,8 +58,7 @@ pub fn civil_now() -> (i64, i64, i64) {
     civil_from_days((secs / 86_400) as i64)
 }
 
-/// Port of the shared `end`/`start` default-date-range computation used by `gsc_query.py`'s
-/// `main()` and `gsc_query_v2.py`'s `main()`: `end = end_date or now-3d`, `start = start_date or
+/// `end = end_date or now-3d`, `start = start_date or
 /// now-days`.
 pub fn default_date_range(
     now: (i64, i64, i64),

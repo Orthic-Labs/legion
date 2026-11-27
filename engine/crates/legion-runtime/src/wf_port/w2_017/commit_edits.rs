@@ -75,7 +75,6 @@ pub fn count_ops(entries: &[Value]) -> usize {
         .sum()
 }
 
-/// Port of `summarizeAppliedEntries(entries, appliedEntryIds)`.
 pub fn summarize_applied_entries(entries: &[Value], applied_entry_ids: &[String]) -> Vec<Value> {
     let ids: std::collections::HashSet<&str> =
         applied_entry_ids.iter().map(String::as_str).collect();
@@ -104,7 +103,7 @@ pub fn summarize_applied_entries(entries: &[Value], applied_entry_ids: &[String]
     out
 }
 
-/// Port of `uniqueStrings(values)`: keeps first-seen order, drops
+/// Keeps first-seen order, drops
 /// non-strings and blank/whitespace-only strings.
 pub fn unique_strings(values: &[Value]) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
@@ -122,13 +121,11 @@ pub fn unique_strings(values: &[Value]) -> Vec<String> {
     out
 }
 
-/// Port of `mergeUniqueStrings(...groups)`.
 pub fn merge_unique_strings(groups: &[&[Value]]) -> Vec<String> {
     let flat: Vec<Value> = groups.iter().flat_map(|g| g.iter().cloned()).collect();
     unique_strings(&flat)
 }
 
-/// Port of `allEntryIds(batch)`.
 pub fn all_entry_ids(batch: &Value) -> Vec<String> {
     batch
         .get("entries")
@@ -144,7 +141,7 @@ pub fn all_entry_ids(batch: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Port of `candidatesForEntry(batch, entryId)`: flattens
+/// Flattens
 /// `sourceHint`/`textMatches`/`objectKeyMatches`/`locatorMatches`/
 /// `contextTextMatches` across candidates for the entry, capped at 12.
 pub fn candidates_for_entry(batch: &Value, entry_id: &str) -> Vec<Value> {
@@ -176,7 +173,6 @@ pub fn candidates_for_entry(batch: &Value, entry_id: &str) -> Vec<Value> {
     out
 }
 
-/// Port of `normalizeFailedEntries(batch, result, fallbackReason)`.
 pub fn normalize_failed_entries(
     batch: &Value,
     result: &Value,
@@ -234,7 +230,7 @@ pub fn normalize_failed_entries(
     out
 }
 
-/// Port of `mergeFailedEntries(...groups)`: later groups win on conflict,
+/// Later groups win on conflict,
 /// merging `candidates`/`checks` from the earlier entry when the later one
 /// omits them (`item.candidates || out[existingIndex].candidates`), keeping
 /// first-seen order for new ids.
@@ -293,7 +289,7 @@ pub fn merge_failed_entries(groups: &[&[Value]]) -> Vec<Value> {
 
 const DEFAULT_REPAIR_ATTEMPTS: i64 = 3;
 
-/// Port of `repairAttemptLimit(env)`. `raw_env_value` is
+/// `raw_env_value` is
 /// `env.IMPECCABLE_LIVE_MANUAL_EDIT_REPAIR_ATTEMPTS` (or `None` if unset,
 /// mirroring `Number(undefined || DEFAULT_REPAIR_ATTEMPTS)`).
 pub fn repair_attempt_limit(raw_env_value: Option<&str>) -> i64 {
@@ -332,7 +328,6 @@ fn candidate_summary(candidate: &Value) -> Value {
     })
 }
 
-/// Port of `summarizeRepairFailures(failures = [])`.
 pub fn summarize_repair_failures(failures: &[Value]) -> Vec<Value> {
     failures
         .iter()
@@ -414,25 +409,21 @@ pub fn summarize_repair_failures(failures: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-/// Port of `buildRepairBatch(batch, repair)`.
 pub fn build_repair_batch(batch: &Value, repair: Value) -> Value {
     let mut out = batch.as_object().cloned().unwrap_or_default();
     out.insert("repair".to_string(), repair);
     Value::Object(out)
 }
 
-/// Port of `escapeRegExp(value)`.
 pub fn escape_regexp(value: &str) -> String {
     regex_escape(value)
 }
 
-/// Port of `normalizeVerificationText(text)`.
 pub fn normalize_verification_text(text: &str) -> String {
     let re = legion_pattern::regex(r"\s+");
     re.replace_all(text, " ").trim().to_string()
 }
 
-/// Mirrors the op fields `lineShowsAppliedOp` and friends read:
 /// `originalText`, `newText`, `deleted`.
 #[derive(Debug, Clone, Default)]
 pub struct Op {
@@ -475,14 +466,12 @@ pub fn line_shows_applied_op(line: &str, op: &Op) -> bool {
     true
 }
 
-/// Port of `opHasLocator(op)`.
 pub fn op_has_locator(op: &Op) -> bool {
     op.tag.as_ref().is_some_and(|t| !t.is_empty())
         || op.element_id.as_ref().is_some_and(|e| !e.is_empty())
         || op.classes.iter().any(|c| !c.is_empty())
 }
 
-/// Port of `lineMatchesManualEditLocator(line, op)`.
 pub fn line_matches_manual_edit_locator(line: &str, op: &Op) -> bool {
     if let Some(tag) = op.tag.as_deref().filter(|t| !t.is_empty()) {
         // JS uses a lookahead `(?=[\s>/]|$)` after the tag name; the `regex`
@@ -523,8 +512,6 @@ pub fn line_matches_manual_edit_locator(line: &str, op: &Op) -> bool {
     true
 }
 
-/// Port of `lineHasObjectKey(line, text)`.
-///
 /// The JS regex uses a backreference (`(['"\`])text\2\s*:`) to require the
 /// same quote character on both sides; the `regex` crate has no
 /// backreference support, so this expands that into an explicit alternation
@@ -551,7 +538,6 @@ pub fn line_has_object_key(line: &str, text: &str) -> bool {
     Regex::new(&bare_pattern).is_ok_and(|bare_re| bare_re.is_match(line))
 }
 
-/// Port of `windowShowsAppliedOp(lines, op)`.
 pub fn window_shows_applied_op(lines: &[&str], op: &Op) -> bool {
     let new_text = op.new_text.as_deref().unwrap_or("");
     if new_text.is_empty() {
@@ -574,9 +560,6 @@ pub fn window_shows_applied_op(lines: &[&str], op: &Op) -> bool {
     true
 }
 
-/// Mirrors the fields `verificationTargetPassesLines` reads off a
-/// verification target (`file` is not consulted by the pure line-matching
-/// portion, so it is omitted here; callers that need it keep it alongside).
 #[derive(Debug, Clone)]
 pub struct VerificationTarget {
     /// 1-based line number, matching the JS `target.line`.
@@ -585,7 +568,7 @@ pub struct VerificationTarget {
     pub reported: bool,
 }
 
-/// Port of `verificationTargetPassesLines(lines, target, op)`. `lines` is
+/// `lines` is
 /// 0-indexed, matching the JS `String.split('\n')` array; `target.line`
 /// stays 1-based as in JS.
 pub fn verification_target_passes_lines(

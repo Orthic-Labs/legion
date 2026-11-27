@@ -1,5 +1,3 @@
-//! Port of `scripts/generate-host-projection.mjs`.
-
 use serde_json::{Map, Value};
 use std::fs;
 use std::path::Path;
@@ -13,9 +11,6 @@ use crate::shared::skill_frontmatter::parse_skill_frontmatter_map as parse_skill
 const OUT: &str = "src/registry/host-projection.json";
 const SUPPORT_OUT: &str = "references/generated/support.md";
 
-/// Faithful port of the script's local `rosterFrontmatter(text)` (distinct
-/// from — and lighter than — `src/lib/roster/index.mjs`'s frontmatter
-/// parsing; only `description`/`modelTier` are read here).
 fn roster_frontmatter(text: &str) -> std::collections::HashMap<String, String> {
     let mut out = std::collections::HashMap::new();
     let normalized = text.replace("\r\n", "\n");

@@ -104,7 +104,6 @@ fn pathdiff(to: &Path, from: &Path) -> Option<String> {
     Some(out.to_string_lossy().to_string())
 }
 
-/// Port of `wrapCli()`.
 pub fn wrap_cli(args: &[String], cwd: &Path, env: &HashMap<String, String>) -> (i32, String) {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         return (0, HELP_TEXT.to_string());

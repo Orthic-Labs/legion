@@ -1,10 +1,5 @@
 //! P12 audit-lib port: plan sealing/authenticity and finding-id derivation.
 //!
-//! Faithful port of `tools/audit/audit-plan.mjs` (seal/verify functions) and
-//! `tools/audit/audit_store.py` (`derive_finding_id`) plus
-//! `src/registry/provider-registry.mjs` canonicalization helpers, which those
-//! functions depend on byte-for-byte.
-//!
 //! Scope: packet P12-audit-lib. Do not edit `plan.rs`, `inventory.rs`, or
 //! `lib.rs` in this crate, or `engine/bins/legion/**` — those are owned by a
 //! concurrent packet. This module is self-contained and only depends on
@@ -38,7 +33,7 @@ pub fn canonicalize(value: &Value) -> Value {
     }
 }
 
-/// Mirrors `canonicalJson()`: `JSON.stringify(canonicalize(value))`.
+/// `JSON.stringify(canonicalize(value))`.
 /// `serde_json::to_string` on a `Map` preserves insertion order, and we
 /// insert in sorted order above, so this matches Node's `JSON.stringify`
 /// key ordering. Node's `JSON.stringify` uses no extra whitespace, which
@@ -47,7 +42,7 @@ pub fn canonical_json(value: &Value) -> String {
     canonicalize(value).to_string()
 }
 
-/// Mirrors `sha256(value)`: hash the canonical JSON form (or the raw string,
+/// Hash the canonical JSON form (or the raw string,
 /// if `value` is already a JSON string) and prefix with `sha256:`.
 pub fn sha256_value(value: &Value) -> String {
     let bytes = match value {
@@ -59,8 +54,6 @@ pub fn sha256_value(value: &Value) -> String {
     format!("sha256:{}", hex::encode(hasher.finalize()))
 }
 
-/// Mirrors `sha256(string)` when the caller already has a raw string (Node's
-/// `sha256()` skips canonicalization for `typeof value === 'string'`).
 pub fn sha256_str(raw: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(raw.as_bytes());
@@ -95,7 +88,7 @@ impl SchemaLabel {
     }
 }
 
-/// Mirrors `assertSupportedSchemaVersion(version, label)`. Returns the
+/// Returns the
 /// version on success, or an error whose message matches the JS original.
 pub fn assert_supported_schema_version(version: u32, label: SchemaLabel) -> Result<u32, String> {
     let supported = label.supported_version();
@@ -110,7 +103,6 @@ pub fn assert_supported_schema_version(version: u32, label: SchemaLabel) -> Resu
     Ok(version)
 }
 
-/// Mirrors `planSignature(unsigned, signingKey)`:
 /// `hmac-sha256:<hex hmac-sha256(signingKey, canonicalJson(unsigned))>`.
 fn plan_signature(unsigned: &Value, signing_key: &str) -> Result<String, String> {
     let mut mac = HmacSha256::new_from_slice(signing_key.as_bytes())
@@ -122,7 +114,6 @@ fn plan_signature(unsigned: &Value, signing_key: &str) -> Result<String, String>
     ))
 }
 
-/// Mirrors `signingKeyId(signingKey)`:
 /// `sha256("audit-plan-key\0" + signingKey)`, then the first 16 hex chars
 /// after the `sha256:` prefix.
 fn signing_key_id(signing_key: &str) -> String {
@@ -132,7 +123,7 @@ fn signing_key_id(signing_key: &str) -> String {
     digest["sha256:".len().."sha256:".len() + 16].to_string()
 }
 
-/// Mirrors `sealPlan(plan, signingKey)`. `plan` must be a JSON object;
+/// `plan` must be a JSON object;
 /// any existing `seal` key is dropped before sealing, exactly as the JS
 /// spreads `{ ...plan }` and `delete unsigned.seal`.
 pub fn seal_plan(plan: &Value, signing_key: Option<&str>) -> Result<Value, String> {
@@ -175,7 +166,6 @@ pub fn seal_plan(plan: &Value, signing_key: Option<&str>) -> Result<Value, Strin
     Ok(Value::Object(result))
 }
 
-/// Mirrors `verifyPlanSeal(plan)`.
 pub fn verify_plan_seal(plan: &Value) -> bool {
     let seal = match plan.get("seal") {
         Some(Value::Object(s)) => s,
@@ -194,7 +184,6 @@ pub fn verify_plan_seal(plan: &Value) -> bool {
     &sha256_value(&Value::Object(unsigned)) == digest
 }
 
-/// Mirrors `verifyPlanSignature(plan, signingKey)`.
 pub fn verify_plan_signature(plan: &Value, signing_key: Option<&str>) -> bool {
     let signing_key = match signing_key {
         Some(k) => k,
@@ -226,8 +215,7 @@ pub fn verify_plan_signature(plan: &Value, signing_key: Option<&str>) -> bool {
         && plan_signature(&unsigned_value, signing_key).is_ok_and(|expected| signature == expected)
 }
 
-/// Mirrors `_locus_content_hash(path, start_line, end_line)` in
-/// `tools/audit/audit_store.py`: normalize `path` to forward slashes and
+/// Normalize `path` to forward slashes and
 /// strip a leading `/`, then `"sha256:" + sha256(f"{norm}:{start}-{end}")`
 /// (full hex digest, `sha256:`-prefixed).
 pub fn locus_content_hash(path: &str, start_line: i64, end_line: i64) -> String {
@@ -255,8 +243,7 @@ pub struct FindingLocus {
     pub end_line: i64,
 }
 
-/// Mirrors `derive_finding_id(repository_id, rule_id, evidence_loci)` in
-/// `tools/audit/audit_store.py`. Returns
+/// Returns
 /// `audit:rule:<7-hex-repo-digest>-<ruleId>:<normPath>:<7-hex-locus-digest>`.
 /// Errors mirror the Python `ValueError`s (empty repository id, empty rule
 /// id, or no evidence loci) verbatim in message shape, not text, since the

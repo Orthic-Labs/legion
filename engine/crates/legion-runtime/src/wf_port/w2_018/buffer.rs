@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/manual-edits-buffer.mjs`
-//! (chunk w2_018).
-//!
 //! Shared helpers for the pending-manual-edits buffer on disk at
 //! `.impeccable/live/pending-manual-edits.json`. Schema:
 //! `{ version: 1, entries: [{ id, pageUrl, element, ops, stagedAt }] }`.
@@ -63,7 +60,7 @@ pub fn get_buffer_path(live_dir: &Path) -> PathBuf {
     live_dir.join(BUFFER_FILENAME)
 }
 
-/// Mirrors `readBuffer(cwd)`: lenient — any read/parse failure or schema
+/// Lenient — any read/parse failure or schema
 /// mismatch yields an empty buffer, never an error.
 pub fn read_buffer(live_dir: &Path) -> Buffer {
     let file_path = get_buffer_path(live_dir);
@@ -95,7 +92,7 @@ pub fn write_buffer(live_dir: &Path, buffer: &Buffer) -> io::Result<()> {
 
 use std::io;
 
-/// Mirrors `removeEntries(cwd, predicate)`: removes entries matching
+/// Removes entries matching
 /// `predicate`, returns the count of removed *ops* (not entries), and prunes
 /// any surviving entry left with zero ops.
 pub fn remove_entries<F>(live_dir: &Path, predicate: F) -> io::Result<usize>
@@ -117,7 +114,7 @@ where
     Ok(removed_ops)
 }
 
-/// Mirrors `truncateBuffer(cwd)`: empties the buffer, returns the count of
+/// Empties the buffer, returns the count of
 /// removed ops.
 pub fn truncate_buffer(live_dir: &Path) -> io::Result<usize> {
     let buffer = read_buffer(live_dir);

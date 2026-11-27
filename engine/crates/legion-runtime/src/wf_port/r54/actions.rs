@@ -1,5 +1,3 @@
-//! Port of `qa.mjs`'s action-file schema and `runAction()` dispatch (lines 478-600).
-//!
 //! Actual page control (evaluate/click/hover/etc.) is delegated to the `BrowserSession` trait in
 //! `super::session_client`, so this module is pure dispatch/formatting logic, testable with a
 //! fake session.
@@ -103,7 +101,7 @@ fn action_type_name(a: &Action) -> &'static str {
     }
 }
 
-/// Port of `runAction(client, action, index)` (qa.mjs lines 504-600). Returns the `[qa] <label>
+/// Returns the `[qa] <label>
 /// ok` line on success (matching the trailing `console.log` every branch falls through to) or an
 /// `Err` message matching the JS `throw new Error(...)` text, prefixed with the `N:type` label.
 pub fn run_action(

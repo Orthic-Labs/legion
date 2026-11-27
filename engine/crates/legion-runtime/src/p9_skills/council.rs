@@ -69,7 +69,7 @@ pub fn request_digest(request: &Value) -> String {
     digest_value(&projection)
 }
 
-/// Mirrors `findForbiddenToken`: recursively scans strings for the forbidden authority tokens.
+/// Recursively scans strings for the forbidden authority tokens.
 pub fn find_forbidden_token(value: &Value) -> Option<&'static str> {
     match value {
         Value::String(s) => FORBIDDEN_AUTHORITY_TOKENS

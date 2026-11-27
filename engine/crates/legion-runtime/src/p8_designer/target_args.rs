@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/lib/target-args.mjs`.
-//!
 //! Same inputs/outputs and error semantics as the JS source: parses a
 //! `--target <path>` / `-t <path>` / `--target=<path>` argument out of an
 //! argv-style slice, optionally requiring a value in `strict` mode.
@@ -20,7 +18,6 @@ impl fmt::Display for TargetArgError {
 
 impl std::error::Error for TargetArgError {}
 
-/// Mirrors `parseTargetPath(args, { strict })`.
 pub fn parse_target_path(args: &[String], strict: bool) -> Result<Option<String>, TargetArgError> {
     let mut target_path: Option<String> = None;
     let mut i = 0usize;

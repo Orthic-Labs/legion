@@ -1,7 +1,3 @@
-//! Port of `skills/designer/engine/scripts/detector/rules/checks.mjs`'s
-//! `checkHtmlPatterns(html)` (source lines ~446-616) — pure regex/string
-//! scanning over the raw HTML source, no DOM needed.
-//!
 //! One adaptation: the JS `pxVals` extraction inside the dark-glow branch
 //! uses a negative lookbehind (`(?<![.\d])\b(0)\b(?![.\d])`), which the
 //! `regex` crate (no lookaround) cannot express. Ported as a small
@@ -189,7 +185,6 @@ fn img_hover_class_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)\bhover:(?:scale|rotate|translate|skew)-"))
 }
 
-/// Port of the dark-glow branch's `pxVals` extraction:
 /// `/(\d+)px|(?<![.\d])\b(0)\b(?![.\d])/g`. The regex crate has no
 /// lookaround, so this hand-scans for `\d+px` tokens and bare `0` tokens
 /// not adjacent to a digit or `.` on either side.
@@ -235,7 +230,6 @@ fn extract_shadow_px_values(val: &str) -> Vec<f64> {
     out
 }
 
-/// Port of `checkHtmlPatterns(html)`.
 pub fn check_html_patterns(html: &str) -> Vec<Finding> {
     let mut findings = Vec::new();
 

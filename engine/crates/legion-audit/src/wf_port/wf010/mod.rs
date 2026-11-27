@@ -1,7 +1,3 @@
-//! Port of `src/lib/providers/{executor/runtime-module.mjs,
-//! executor/tool-identity.mjs, external-process.mjs,
-//! provider-executor.mjs, registry.mjs}`.
-//!
 //! These five files form the generic provider-execution layer: qualifying
 //! an external tool's identity ([`tool_identity`]), spawning it under a
 //! sealed allowlist/digest/output-cap policy ([`external_process`]),

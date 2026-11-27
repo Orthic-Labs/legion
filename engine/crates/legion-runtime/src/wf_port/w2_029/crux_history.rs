@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/crux_history.py`, plus `validate_url` from
-//! `skills/seo/scripts/google_auth.py` (which `crux_history.py` imports).
 //! Packet r34 closes the remaining gap: the CrUX History HTTP call and the
 //! CLI entry point, both behind a [`CruxClient`] trait so tests never hit
 //! the network. [`parse_history_record`] ports the pure JSON-in/JSON-out
@@ -80,7 +78,7 @@ fn thresholds() -> &'static BTreeMap<&'static str, Threshold> {
     })
 }
 
-/// Mirrors Python `validate_url` from `google_auth.py`: only public
+/// Only public
 /// http/https URLs are accepted. Like the Python function, this checks
 /// the hostname against a blocklist and, when the hostname is itself an
 /// IP literal, against `is_private`/`is_loopback`/`is_link_local`; it does
@@ -134,8 +132,6 @@ fn validate_parsed_url(url: &str) -> Option<bool> {
     Some(true)
 }
 
-/// Mirrors `ip.is_private or ip.is_loopback or ip.is_link_local` from
-/// Python's `ipaddress` module.
 fn is_private_loopback_or_link_local(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => v4.is_private() || v4.is_loopback() || v4.is_link_local(),
@@ -188,7 +184,7 @@ fn ymd(date: &Value) -> String {
     format!("{year}-{month:02}-{day:02}")
 }
 
-/// Mirrors the `p75s` parsing loop in `query_history()`: for
+/// For
 /// `cumulative_layout_shift`, parse as float; otherwise try int, then
 /// float; `None`/unparsable becomes `None`.
 fn parse_p75(metric_name: &str, val: &Value) -> Option<f64> {
@@ -227,9 +223,7 @@ fn parse_density_pct(val: &Value) -> Option<f64> {
     }
 }
 
-/// Mirrors the body of `query_history()` from parsing the `record`
-/// response onward (i.e. everything after the HTTP call succeeds):
-/// collection periods, metrics timeseries, and trend analysis. `record`
+/// Collection periods, metrics timeseries, and trend analysis. `record`
 /// is the `data["record"]` object from the CrUX History API response.
 pub fn parse_history_record(
     record: &Value,
@@ -301,7 +295,7 @@ pub fn parse_history_record(
     (periods, metrics)
 }
 
-/// Mirrors Python `detect_trends(metrics)`: compares the average of the
+/// Compares the average of the
 /// last 4 valid p75 readings to the average of the first 4.
 pub fn detect_trends(metrics: &BTreeMap<String, MetricSeries>) -> BTreeMap<String, Trend> {
     let mut trends = BTreeMap::new();
@@ -519,8 +513,6 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(out)
 }
 
-/// Port of `crux_history.py`'s `main()`, parameterized over the client
-/// and stdout/stderr sinks so it is testable without touching real I/O.
 /// Uses `google_auth::load_config().api_key` as the `get_api_key()`
 /// fallback when `--api-key` is not given. Returns the process exit code.
 pub fn run(

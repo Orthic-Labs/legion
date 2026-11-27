@@ -1,10 +1,9 @@
-//! Port of `skills/seo/extensions/banana/scripts/edit.py` ("Claude Banana -
-//! Direct API Fallback: Image Editing"): a stdlib-only Python CLI that edits
+//! A stdlib-only Python CLI that edits
 //! an image via the Gemini REST API (`generateContent`, multimodal
 //! image+text -> image), used as a fallback when the Banana MCP server is
 //! unavailable.
 //!
-//! Ports the whole CLI: argv parsing (`--image`, `--prompt`, `--model`,
+//! Argv parsing (`--image`, `--prompt`, `--model`,
 //! `--api-key`), env-var API-key fallback (`GOOGLE_AI_API_KEY` /
 //! `GOOGLE_API_KEY`), MIME-type detection by extension, the Gemini REST
 //! request body, response parsing (`candidates[0].content.parts`, image vs.
@@ -46,7 +45,6 @@ pub struct EditResult {
 }
 
 impl EditResult {
-    /// Mirrors `print(json.dumps(result, indent=2))` for the success path.
     pub fn to_json(&self) -> Value {
         json!({
             "path": self.path,
@@ -57,7 +55,6 @@ impl EditResult {
     }
 }
 
-/// Mirrors every `print(json.dumps({"error": True, ...})); sys.exit(1)` site.
 #[derive(Debug, Clone)]
 pub enum EditError {
     /// `Image not found: {image_path}`
@@ -79,7 +76,6 @@ pub enum EditError {
 }
 
 impl EditError {
-    /// Mirrors the exact JSON object each Python error branch prints.
     pub fn to_json(&self) -> Value {
         match self {
             EditError::ImageNotFound(msg) => json!({"error": true, "message": msg}),
@@ -130,7 +126,6 @@ impl HttpBackend for ReqwestBackend {
     }
 }
 
-/// Mirrors the `mime_types` dict in `edit_image()`.
 fn mime_type_for(suffix: &str) -> &'static str {
     match suffix.to_ascii_lowercase().as_str() {
         ".png" => "image/png",
@@ -201,8 +196,7 @@ pub fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Mirrors the `timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")`
-/// filename component. Not timezone-aware (matches `datetime.now()`, which
+/// Not timezone-aware (matches `datetime.now()`, which
 /// uses local time); this port uses `SystemTime` (effectively UTC) since
 /// there is no local-timezone source available without a new dependency —
 /// this is a narrow, documented behavioral difference from the Python
@@ -238,7 +232,6 @@ fn civil_from_unix(unix_secs: i64) -> (i64, u32, u32, u32, u32, u32) {
     (y, m, d, h, mi, s)
 }
 
-/// Port of `edit_image(image_path, prompt, model, api_key)`.
 pub fn edit_image(
     image_path: &str,
     prompt: &str,
@@ -340,7 +333,7 @@ pub fn edit_image(
     let filename = format!("banana_edit_{timestamp}.png");
     let output_path = output_dir.join(&filename);
     let output_path = {
-        // Mirrors `.resolve()`: best-effort canonicalization; falls back to
+        // Best-effort canonicalization; falls back to
         // the joined path if the parent doesn't exist yet on this platform.
         fs::canonicalize(output_dir)
             .map(|abs| abs.join(&filename))
@@ -360,7 +353,6 @@ pub fn edit_image(
     })
 }
 
-/// Mirrors `OUTPUT_DIR = Path.home() / "Documents" / "nanobanana_generated"`.
 pub fn default_output_dir() -> PathBuf {
     let home = std::env::var("HOME")
         .or_else(|_| std::env::var("USERPROFILE"))
@@ -370,7 +362,7 @@ pub fn default_output_dir() -> PathBuf {
         .join("nanobanana_generated")
 }
 
-/// Mirrors `argparse` parsing in `main()`. Returns `Err(message)` for a
+/// Returns `Err(message)` for a
 /// missing required argument (argparse would print usage to stderr and exit
 /// 2; this port returns a simple message since the CLI-parity requirement
 /// here is the data/behavior contract, not argparse's exact usage text).
@@ -418,7 +410,7 @@ pub fn parse_args(args: &[String]) -> Result<EditArgs, String> {
     })
 }
 
-/// Mirrors `main()`: resolves the API key from `--api-key` then
+/// Resolves the API key from `--api-key` then
 /// `GOOGLE_AI_API_KEY` then `GOOGLE_API_KEY`, calls [`edit_image`], and
 /// prints the JSON result. Returns the process exit code (0 or 1), matching
 /// `sys.exit(1)` on every error path and the implicit 0 on success.

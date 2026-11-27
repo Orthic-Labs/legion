@@ -5218,7 +5218,7 @@ fn development_host_integration_inputs(
             true,
             false,
             repo_assets.clone(),
-            // Mirrors the installed target: a skills-directory plugin, the only
+            // A skills-directory plugin, the only
             // documented local-path install for Claude Code.
             home.join("claude/skills/legion"),
         ),

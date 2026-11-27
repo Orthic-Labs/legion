@@ -1,4 +1,4 @@
-//! Port of `skills/designer/scripts/design-gate.mjs`. The historical script was
+//! The historical script was
 //! a wrapper over `src/lib/design-gate.mjs` (Phase 5d deterministic design gate,
 //! recovered from Legion history at `ebb349ae^`).
 //!
@@ -670,7 +670,7 @@ fn absolutize(raw: &str, cwd: &Path) -> PathBuf {
     path_utils::resolve(&cwd.join(raw).to_string_lossy())
 }
 
-/// Mirrors the script's `at(flag, fallback)`: the first occurrence of the flag
+/// The first occurrence of the flag
 /// with a non-empty following value, otherwise the fallback. Unknown arguments
 /// are ignored, as in the script.
 pub fn parse_args(argv: &[String], cwd: &Path) -> GateArgs {

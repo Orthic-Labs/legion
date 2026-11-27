@@ -1,8 +1,4 @@
-//! Rust port of `scripts/verify-release.mjs`.
-//!
-//! Faithful port of `verifyReleaseManifestObject` (the schema/digest/path
-//! validation core) plus a `sha256_file` helper matching
-//! `src/lib/distribution/release-manifest.mjs`'s `fileDigest`. The CLI entry
+//! The CLI entry
 //! point (`verifyReleaseManifest` reading a manifest path) is exposed as
 //! `verify_release_manifest`.
 

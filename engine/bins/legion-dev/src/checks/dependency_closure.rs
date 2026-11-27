@@ -1,4 +1,3 @@
-// Port of `scripts/check-dependency-closure.mjs` + `src/lib/skills/dependency-closure.mjs`.
 // Every packaged semantic bundle owns one typed dependency declaration that
 // classifies package resources, host capabilities, project overlays, and
 // historical evidence before a host projects or invokes that bundle.

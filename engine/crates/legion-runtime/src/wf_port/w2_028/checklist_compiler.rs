@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/checklist_compiler.py`.
-//!
 //! Fully ported: this script is pure text/JSON transformation (regex
 //! parsing, sha256 digest, semantic diff). The Python CLI wraps three
 //! subcommands (`compile`, `verify`, `diff`) around file I/O; the file I/O
@@ -28,13 +26,13 @@ fn phase_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)^PHASE\s+(\d+)\b"))
 }
 
-/// Mirrors Python `digest`: sha256 hex digest of `text`.
+/// Sha256 hex digest of `text`.
 pub fn digest(text: &str) -> String {
     let hash = sha2::Sha256::digest(text.as_bytes());
     hex::encode(hash)
 }
 
-/// Mirrors Python `slug`: casefold, collapse non-`[a-z0-9]` runs to `-`,
+/// Casefold, collapse non-`[a-z0-9]` runs to `-`,
 /// trim `-`, truncate to `max_len` then trim trailing `-` again, default
 /// to `"control"` when empty.
 pub fn slug(text: &str, max_len: usize) -> String {
@@ -73,7 +71,6 @@ pub struct CompileResult {
     pub candidates: Vec<Candidate>,
 }
 
-/// Mirrors Python `compile_text`.
 pub fn compile_text(text: &str, source_name: &str) -> CompileResult {
     let lines: Vec<&str> = text.lines().collect();
     // Python's heading_stack is a dict keyed by level; BTreeMap keeps the
@@ -151,7 +148,6 @@ pub struct SemanticDiff {
     pub changed: Vec<Changed>,
 }
 
-/// Mirrors Python `semantic_diff`.
 pub fn semantic_diff(old: &CompileResult, new: &CompileResult) -> SemanticDiff {
     use std::collections::BTreeMap;
     let old_map: BTreeMap<&str, &Candidate> = old
@@ -195,7 +191,7 @@ pub fn semantic_diff(old: &CompileResult, new: &CompileResult) -> SemanticDiff {
     }
 }
 
-/// Mirrors the `verify` subcommand's check: does `text` match the recorded
+/// Does `text` match the recorded
 /// `sha256` and `line_count`. Returns `(matches, got_sha256, got_line_count)`.
 pub fn verify(
     text: &str,

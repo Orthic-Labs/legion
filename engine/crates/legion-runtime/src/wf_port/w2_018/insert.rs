@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live-insert.mjs` (chunk w2_018) —
-//! self-contained pure logic only.
-//!
 //! `live-insert.mjs`'s CLI driver (`insertCli`) additionally depends on
 //! `live-wrap.mjs` (`buildSearchQueries`, `findElement`, `findAllElements`,
 //! `filterByText`, `findFileWithQuery`, `detectCommentSyntax`,
@@ -21,13 +18,12 @@ pub struct CommentSyntax {
     pub close: String,
 }
 
-/// Mirrors `isInsertPosition(value)`: only `"before"` and `"after"` are
+/// Only `"before"` and `"after"` are
 /// valid insert positions.
 pub fn is_insert_position(value: &str) -> bool {
     matches!(value, "before" | "after")
 }
 
-/// Mirrors `computeInsertLine(startLine, endLine, position)`.
 pub fn compute_insert_line(start_line: usize, end_line: usize, position: &str) -> usize {
     if position == "before" {
         start_line
@@ -36,7 +32,6 @@ pub fn compute_insert_line(start_line: usize, end_line: usize, position: &str) -
     }
 }
 
-/// Mirrors `buildInsertWrapperLines({ id, count, indent, commentSyntax, isJsx })`.
 pub fn build_insert_wrapper_lines(
     id: &str,
     count: u32,

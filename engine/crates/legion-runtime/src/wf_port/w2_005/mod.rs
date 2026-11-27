@@ -1,6 +1,3 @@
-//! Rust port of `skills/council/scripts/validate-external-review-packet.py` and its
-//! engine dependency `skills/council/engine/packet-validator.py`.
-//!
 //! `validate-external-review-packet.py` is a thin wrapper: it checks the packet's
 //! `**Mode:**` label carries the canonical `PACKET_ONLY — DO_NOT_RUN_COUNCIL` marker
 //! before delegating to the engine validator's `validate()`. The engine validator does
@@ -25,13 +22,9 @@ use std::path::{Component, Path, PathBuf};
 
 use regex::Regex;
 
-/// Port of `skills/foundation/scripts/validate_atom_report.py`, appended
-/// here (rather than a fresh top-level `wf_port` packet) because it is the
-/// sibling "validate a markdown report" shape and the porting brief
-/// forbids editing `wf_port/mod.rs`.
 pub mod validate_atom_report;
 
-/// Port of `skills/foundation/scripts/export_foundation_analytics.py`: coverage and sole-provider
+/// Coverage and sole-provider
 /// CSV analytics over a validated canon table and mechanism-card tables.
 pub mod export_analytics;
 
@@ -126,7 +119,7 @@ const SECRET_PATTERNS: &[(&str, &str)] = &[
     ("AWS access key", r"\bAKIA[0-9A-Z]{16}\b"),
 ];
 
-/// Mirrors Python's `label_value(text, label)`: finds a line `- **Label:** value` and
+/// Finds a line `- **Label:** value` and
 /// returns the trimmed value, or `None` if the label line is absent.
 fn label_value(text: &str, label: &str) -> Result<Option<String>, regex::Error> {
     let pattern = format!(r"(?m)^-\s*{}\s*(.*)$", regex::escape(label));
@@ -184,7 +177,7 @@ fn resolve_lexical(raw: &str, base: &Path) -> PathBuf {
     out.into_iter().collect()
 }
 
-/// Mirrors Python's `normalized(value, platform_name=None)`. `platform_windows` stands
+/// `platform_windows` stands
 /// in for the Python code's `(platform_name or os.name) == "nt"` check (this port is
 /// exercised on the platforms Legion builds for; callers on Windows should pass `true`
 /// to get casefolded/Windows-drive comparison semantics, matching the Python original's
@@ -215,7 +208,7 @@ fn normalized(value: &str, platform_windows: bool) -> String {
     }
 }
 
-/// Mirrors Python's `table_rows(text, start, end)`: within `text[start_idx..end_idx]`,
+/// Within `text[start_idx..end_idx]`,
 /// collects pipe-delimited table rows, skipping the `|---|---|` separator row.
 fn table_rows(text: &str, start: &str, end: &str) -> Vec<Vec<String>> {
     let Some(a) = text.find(start) else {
@@ -249,8 +242,6 @@ fn sorted_dedup(mut errors: Vec<String>) -> Vec<String> {
     errors
 }
 
-/// Rust port of `packet-validator.py`'s `validate(text, path, inline, template=False)`.
-///
 /// `path` need not exist on disk — mirrors the Python `Path.resolve(strict=False)`
 /// behaviour used throughout. `platform_windows` selects the `os.name == "nt"` path-
 /// comparison semantics (see `normalized`); pass `false` on macOS/Linux.
@@ -424,8 +415,7 @@ pub fn validate_packet(
     sorted_dedup(errors)
 }
 
-/// Rust port of `validate-external-review-packet.py`'s `validate(text, path, inline,
-/// template=False)`: checks the canonical `PACKET_ONLY — DO_NOT_RUN_COUNCIL` mode
+/// Checks the canonical `PACKET_ONLY — DO_NOT_RUN_COUNCIL` mode
 /// marker is present anywhere in `text` before delegating to [`validate_packet`]. If the
 /// marker is absent, returns exactly `["Mode must be PACKET_ONLY — DO_NOT_RUN_COUNCIL"]`
 /// without running the deeper structural checks (matching the Python short-circuit).

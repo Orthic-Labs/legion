@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/source_freshness.py`.
-//!
 //! Fully ported: `assess()` is a pure function of the parsed `official-sources.json`
 //! register and an as-of date — it fails closed when any registered source is overdue
 //! for review or has an invalid `checked_at`/`review_interval_days`. Reading
@@ -49,7 +47,7 @@ fn opt_id(src: &Value) -> Option<String> {
         .map(|s| s.to_string())
 }
 
-/// Port of `assess(as_of=None)`. `as_of` mirrors the Python default of "today" — the
+/// `as_of` mirrors the Python default of "today" — the
 /// caller supplies it explicitly since this crate has no calendar/clock dependency.
 /// `register` is the parsed `official-sources.json` document (the Python `load()` return
 /// value); `register["sources"]` is iterated exactly like `load().get('sources', [])`,

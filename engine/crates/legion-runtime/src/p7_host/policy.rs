@@ -1,6 +1,3 @@
-//! Port of src/lib/policy/{accepted-risk,baseline,compliance,lineage,
-//! org/index}.mjs.
-
 use serde_json::Value;
 
 // ---- accepted-risk.mjs ----

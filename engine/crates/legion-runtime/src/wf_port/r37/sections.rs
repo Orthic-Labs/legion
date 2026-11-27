@@ -1,4 +1,3 @@
-//! Port of `google_report.py`'s HTML helpers and section builders:
 //! `_img_tag`, `_chart_html`, `_metric_card`, `_build_title_page`, `_build_toc`,
 //! `_build_executive_summary`, `_build_cwv_section`, `_build_gsc_section`,
 //! `_build_indexation_section`, `_build_recommendations`, `_build_methodology_footer`.
@@ -28,7 +27,6 @@ pub type ChartPaths<'a> = HashMap<&'a str, String>;
 
 // ─── HTML Helpers ────────────────────────────────────────────────────────────
 
-/// Port of `_chart_html`.
 pub fn chart_html(path: &str, caption: &str, fig_num: u32, alt: &str) -> String {
     if path.is_empty() {
         return String::new();
@@ -38,7 +36,7 @@ pub fn chart_html(path: &str, caption: &str, fig_num: u32, alt: &str) -> String 
     )
 }
 
-/// Port of `_metric_card`. `value` is pre-formatted by the caller (Python
+/// `value` is pre-formatted by the caller (Python
 /// interpolates whatever type it's handed, `int`/`str`/formatted string alike).
 pub fn metric_card(value: &str, label: &str, color: Option<&str>) -> String {
     let style = color
@@ -51,7 +49,6 @@ pub fn metric_card(value: &str, label: &str, color: Option<&str>) -> String {
 
 // ─── Section Builders ────────────────────────────────────────────────────────
 
-/// Port of `_build_title_page`.
 pub fn build_title_page(
     domain: &str,
     report_title: &str,
@@ -103,7 +100,6 @@ pub struct TocSection {
     pub subs: Vec<String>,
 }
 
-/// Port of `_build_toc`.
 pub fn build_toc(sections: &[TocSection]) -> String {
     let mut items = Vec::new();
     for sec in sections {
@@ -145,7 +141,6 @@ fn resolve_mobile(psi: &Value) -> Value {
         .unwrap_or_else(|| psi.clone())
 }
 
-/// Port of `_build_executive_summary`.
 pub fn build_executive_summary(domain: &str, timestamp: &str, data: &Value) -> String {
     let mut lines: Vec<String> = Vec::new();
     lines.push(format!(
@@ -329,7 +324,7 @@ pub fn build_executive_summary(domain: &str, timestamp: &str, data: &Value) -> S
     lines.join("\n")
 }
 
-/// Port of `_build_cwv_section`. Returns `(html, next_fig_num)` mirroring the
+/// Returns `(html, next_fig_num)` mirroring the
 /// Python's `(html, fig_counter[0])` return.
 pub fn build_cwv_section(
     psi_data: &Value,
@@ -732,7 +727,6 @@ pub fn build_cwv_section(
     (lines.join("\n"), fig)
 }
 
-/// Port of `_build_gsc_section`.
 pub fn build_gsc_section(
     gsc_data: &Value,
     chart_paths: &ChartPaths,
@@ -955,7 +949,6 @@ pub fn build_gsc_section(
     (lines.join("\n"), fig)
 }
 
-/// Port of `_build_indexation_section`.
 pub fn build_indexation_section(
     inspect_data: &Value,
     chart_paths: &ChartPaths,
@@ -1115,7 +1108,6 @@ pub fn build_indexation_section(
     (lines.join("\n"), fig)
 }
 
-/// Port of `_build_recommendations`.
 pub fn build_recommendations(data: &Value, section_num: u32) -> String {
     let mut lines: Vec<String> = Vec::new();
     lines.push(format!(
@@ -1366,7 +1358,7 @@ pub fn build_recommendations(data: &Value, section_num: u32) -> String {
     lines.join("\n")
 }
 
-/// Port of `_build_methodology_footer`. `domain` is accepted (matching the
+/// `domain` is accepted (matching the
 /// Python signature `_build_methodology_footer(domain, timestamp)`) but, like
 /// the Python original, never referenced in the body -- the footer's table is
 /// static and only `timestamp` is interpolated.

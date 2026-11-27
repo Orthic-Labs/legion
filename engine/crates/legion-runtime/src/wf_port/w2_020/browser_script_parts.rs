@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/browser-script-parts.mjs`.
-//!
 //! Filesystem access (`fs.existsSync`, `fs.readFileSync`) is modeled through
 //! injectable closures, same shape as the JS's default-parameter overrides
 //! (`exists = fs.existsSync`, `readFile = ...readFileSync`), so callers can
@@ -13,7 +11,6 @@ pub struct ScriptPart {
     pub file: &'static str,
 }
 
-/// Mirrors `LIVE_BROWSER_SCRIPT_PARTS`.
 pub const LIVE_BROWSER_SCRIPT_PARTS: &[ScriptPart] = &[
     ScriptPart {
         name: "session-state",
@@ -46,8 +43,6 @@ pub struct ScriptPartSource {
     pub source: String,
 }
 
-/// Mirrors `resolveLiveBrowserScriptParts(scriptsDir, parts)`.
-///
 /// The JS throws `Error('scriptsDir is required')` for a falsy `scriptsDir`;
 /// modeled here as `Err(&str)` since `scripts_dir` is a required, non-optional
 /// argument at the type level and callers who need the "was it empty" check
@@ -76,7 +71,6 @@ pub fn resolve_live_browser_script_parts(
         .collect())
 }
 
-/// Mirrors `readLiveBrowserScriptParts(parts, readFile)`.
 pub fn read_live_browser_script_parts(
     parts: &[ResolvedScriptPart],
     read_file: impl Fn(&Path) -> std::io::Result<String>,
@@ -95,8 +89,6 @@ pub fn read_live_browser_script_parts(
         .collect()
 }
 
-/// Mirrors `assembleLiveBrowserScript({ token, port, vocabulary, parts })`.
-///
 /// `vocabulary` is passed through as a pre-serialized JSON string (the JS
 /// does `JSON.stringify(vocabulary)`); callers own building that value with
 /// `serde_json::to_string`.

@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/manual-edits-buffer.mjs`.
-//!
 //! Shared helpers for the pending-manual-edits buffer on disk.
 //!
 //! Location: `.impeccable/live/pending-manual-edits.json` (project-local).
@@ -75,10 +73,6 @@ impl Default for ManualEditBuffer {
     }
 }
 
-/// Mirrors `new Date().toISOString()` closely enough for buffer bookkeeping
-/// (millisecond-precision UTC timestamp); exact JS `toISOString` formatting
-/// is not required by any caller in this chunk, which only round-trips the
-/// value through JSON.
 pub fn now_iso() -> String {
     let dur = SystemTime::now()
         .duration_since(UNIX_EPOCH)

@@ -1,8 +1,3 @@
-//! Port of `render-video.js`'s pure constants and trim-offset resolution
-//! logic.
-//!
-//! Mirrors [`HIDE_CHROME_CSS`] (the literal CSS injected to hide recording
-//! "chrome") and the trim-offset decision at the end of the script:
 //! ```js
 //! const resolvedTrim = TRIM_OVERRIDE !== null
 //!   ? parseFloat(TRIM_OVERRIDE)

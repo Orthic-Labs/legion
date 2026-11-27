@@ -314,7 +314,6 @@ fn expired(value: &str, now: Option<&str>) -> bool {
     expiry <= current
 }
 
-/// Port of `validateEvidenceRefs` from `evidence-authority.mjs`.
 /// Checks supplied bytes & receipt metadata, not the authenticity of caller JSON.
 pub fn validate_refs(refs: Option<&Value>, authority: &Value) -> Vec<String> {
     let Some(refs) = refs.and_then(Value::as_array) else {

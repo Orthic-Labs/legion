@@ -15,7 +15,6 @@
 use std::env;
 use std::path::{Component, Path, PathBuf};
 
-/// Port of `clean_path_value`.
 pub fn clean_path_value(value: &str) -> String {
     let trimmed = value.trim();
     let trimmed = trimmed.trim_matches('`');
@@ -23,7 +22,6 @@ pub fn clean_path_value(value: &str) -> String {
     trimmed.trim_matches('\'').to_string()
 }
 
-/// Port of `is_absolute_path`.
 pub fn is_absolute_path(value: &str) -> bool {
     let raw = clean_path_value(value).replace('\\', "/");
     is_windows_drive_absolute(&raw) || raw.starts_with('/')
@@ -94,7 +92,6 @@ fn resolve_at(raw: &str, cwd: &Path) -> PathBuf {
     lexical_resolve(raw, cwd)
 }
 
-/// Port of `in_platform_temp_dir`.
 pub fn in_platform_temp_dir(path: &Path) -> bool {
     let cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
     let temp_root = resolve_at(&env::temp_dir().to_string_lossy(), &cwd);
@@ -108,7 +105,7 @@ pub fn in_platform_temp_dir(path: &Path) -> bool {
         .any(|ancestor| ancestor == temp_root.as_path())
 }
 
-/// Port of `repository_root`: walk from `path` (or its parent, if `path`
+/// Walk from `path` (or its parent, if `path`
 /// is not itself a directory) upward looking for a `.git` entry.
 pub fn repository_root(path: &Path) -> Option<PathBuf> {
     let cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
@@ -123,7 +120,6 @@ pub fn repository_root(path: &Path) -> Option<PathBuf> {
         .find(|candidate| candidate.join(".git").exists())
 }
 
-/// Port of `canonical_locator`.
 pub fn canonical_locator(path: &Path) -> String {
     let cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
     let resolved = resolve_at(&path.to_string_lossy(), &cwd);
@@ -136,7 +132,6 @@ pub fn canonical_locator(path: &Path) -> String {
     }
 }
 
-/// Port of `resolve_declared_path`.
 pub fn resolve_declared_path(value: &str, artifact: &Path) -> PathBuf {
     let raw = clean_path_value(value).replace('\\', "/");
     if is_absolute_path(&raw) {
@@ -153,7 +148,7 @@ pub fn resolve_declared_path(value: &str, artifact: &Path) -> PathBuf {
     resolve_at(&base.join(&raw).to_string_lossy(), &cwd)
 }
 
-/// Port of `normalized_path`. `platform_name` mirrors the Python
+/// `platform_name` mirrors the Python
 /// function's optional override of `os.name` (pass `Some("nt")` to force
 /// Windows case-folding).
 pub fn normalized_path(value: &str, platform_name: Option<&str>) -> String {
@@ -175,8 +170,7 @@ pub fn normalized_path(value: &str, platform_name: Option<&str>) -> String {
     }
 }
 
-/// Port of `posixpath.normpath` (the subset used by `direct_scope_path`):
-/// collapse redundant separators and resolve `.`/`..` segments purely
+/// Collapse redundant separators and resolve `.`/`..` segments purely
 /// lexically, POSIX-style (no drive letters, no filesystem access).
 fn posix_normpath(path: &str) -> String {
     if path.is_empty() {
@@ -217,7 +211,6 @@ fn posix_normpath(path: &str) -> String {
     }
 }
 
-/// Port of `direct_scope_path`.
 pub fn direct_scope_path(value: &str) -> Option<String> {
     let path = value.trim().replace('\\', "/");
     if path.is_empty() || path.contains('\0') || is_absolute_path(&path) {
@@ -234,7 +227,6 @@ pub fn direct_scope_path(value: &str) -> Option<String> {
     })
 }
 
-/// Port of `direct_file_allowlist_path`.
 pub fn direct_file_allowlist_path(value: &str) -> Option<String> {
     let raw = value.trim().replace('\\', "/");
     let normalized = direct_scope_path(&raw)?;
@@ -244,7 +236,6 @@ pub fn direct_file_allowlist_path(value: &str) -> Option<String> {
     Some(normalized)
 }
 
-/// Port of `scope_static_prefix`.
 pub fn scope_static_prefix(value: &str) -> String {
     let mut concrete: Vec<&str> = Vec::new();
     for part in value.split('/') {
@@ -256,7 +247,6 @@ pub fn scope_static_prefix(value: &str) -> String {
     concrete.join("/")
 }
 
-/// Port of `scopes_overlap`.
 pub fn scopes_overlap(left: &str, right: &str) -> bool {
     if left == right {
         return true;

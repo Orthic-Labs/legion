@@ -22,7 +22,6 @@ pub struct IntegrationJournalInput<'a> {
     pub current_health: Option<&'a Value>,
 }
 
-/// Mirrors `integrationJournalRecord`.
 pub fn integration_journal_record(input: IntegrationJournalInput) -> Value {
     let install_root = input.current_path.parent().unwrap_or(Path::new("."));
     let executable = input.current_path.join("bin").join("legion.exe");
@@ -77,7 +76,6 @@ pub fn integration_journal_record(input: IntegrationJournalInput) -> Value {
     })
 }
 
-/// Mirrors `writeIntegrationJournal`.
 pub fn write_integration_journal(path: &Path, record: Value) -> Result<Value, String> {
     if has_forbidden_binding_segment(&path.to_string_lossy()) {
         return Err(format!(
@@ -96,7 +94,6 @@ pub fn write_integration_journal(path: &Path, record: Value) -> Result<Value, St
     read_json(path, "integration journal")
 }
 
-/// Mirrors `writeReceipt` (write-to-temp then rename).
 pub fn write_receipt(path: &Path, receipt: &Value) -> Result<PathBuf, String> {
     if path.exists() && path.is_dir() {
         return Err(format!(

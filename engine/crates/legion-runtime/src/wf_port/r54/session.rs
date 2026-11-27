@@ -1,4 +1,4 @@
-//! Port of `qa.mjs`'s `loadSession`/`saveSession` file I/O halves (lines 125-147): reading/
+//! Reading/
 //! writing the `--load-session`/`--save-session` JSON file. The CDP-side halves (setting cookies,
 //! injecting the localStorage bootstrap script, reading cookies/localStorage back) are
 //! `session_client::BrowserSession::load_session`/`save_session`.
@@ -14,7 +14,7 @@ pub trait SessionFile {
     fn write(&mut self, path: &str, contents: &str) -> Result<(), String>;
 }
 
-/// Port of `loadSession`'s file read (qa.mjs lines 126-128): `JSON.parse(readFileSync(...))`,
+/// `JSON.parse(readFileSync(...))`,
 /// erroring as `--load-session: cannot read <file>: <message>` on any failure.
 pub fn read_session_file(fs: &dyn SessionFile, file: &str) -> Result<SessionData, String> {
     let raw = fs
@@ -23,7 +23,7 @@ pub fn read_session_file(fs: &dyn SessionFile, file: &str) -> Result<SessionData
     serde_json::from_str(&raw).map_err(|e| format!("--load-session: cannot read {file}: {e}"))
 }
 
-/// Port of `saveSession`'s file write (qa.mjs lines 138-146): `JSON.stringify(data, null, 2)`
+/// `JSON.stringify(data, null, 2)`
 /// (2-space indent, matching Node's default) to `abs(file)`, after `ensureParent`.
 pub fn write_session_file(
     fs: &mut dyn SessionFile,
@@ -99,7 +99,6 @@ fn enum_field<T: serde::de::DeserializeOwned>(obj: &Map<String, Value>, key: &st
         .and_then(|v| serde_json::from_value(v.clone()).ok())
 }
 
-/// Port of `saveSession`'s capture-and-write (qa.mjs lines 138-146) through the session trait.
 /// `ChromeSession::save_session` returns an error when `Network.getCookies` fails, so a file
 /// written from a successful call records `"cookiesCaptured": true`.
 pub fn save_session_to_file(

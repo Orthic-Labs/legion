@@ -65,7 +65,7 @@ pub struct SeekArgs {
     pub keep_chrome: bool,
 }
 
-/// Mirrors `arg(name, def)`: finds a `--name=value` entry anywhere in
+/// Finds a `--name=value` entry anywhere in
 /// `argv[1..]` (JS scans full `process.argv`, which includes the node
 /// binary and script path — neither can start with `--name=`, so scanning
 /// from index 0 vs. 2 is behaviorally identical; this scans the whole
@@ -134,8 +134,6 @@ fn js_parse_int(s: &str) -> Option<i64> {
     m.as_str().trim().parse::<i64>().ok()
 }
 
-/// Mirrors `path.basename(HTML_FILE, path.extname(HTML_FILE))`, `DIR`,
-/// `MP4_OUT`.
 pub fn derive_paths(html_abs: &Path) -> (String, PathBuf, PathBuf) {
     let dir = html_abs
         .parent()
@@ -226,9 +224,7 @@ pub trait BrowserDriver {
 pub struct PageHandle(pub std::sync::Arc<dyn std::any::Any + Send + Sync>);
 
 pub trait FfmpegEncoder {
-    /// Mirrors the final `ffmpeg -framerate FPS -i frame-%06d.png -c:v
-    /// libx264 -pix_fmt yuv420p -crf 18 -preset medium -r FPS -movflags
-    /// +faststart MP4_OUT` call. Returns `Err(stderr tail)` on non-zero
+    /// Returns `Err(stderr tail)` on non-zero
     /// exit.
     fn encode(&self, frame_dir: &Path, fps: f64, out_path: &Path) -> Result<(), String>;
 }
@@ -260,10 +256,6 @@ impl BrowserDriver for HeadlessChromeDriver {
             .new_tab()
             .map_err(|e| DriverError::Other(e.to_string()))?;
 
-        // Mirrors `context.addInitScript(() => { window.__recording = true;
-        // window.__seekRender = true; })`, plus the chrome-hiding init
-        // script when `!KEEP_CHROME`, both applied before navigation via
-        // `Page.addScriptToEvaluateOnNewDocument`.
         let mut init_script =
             String::from("window.__recording = true; window.__seekRender = true;");
         if !keep_chrome {
@@ -325,11 +317,10 @@ impl BrowserDriver for HeadlessChromeDriver {
                 DriverError::Other("PageHandle did not hold a headless_chrome Tab".to_string())
             })?;
 
-        // Mirrors `await page.evaluate((tt) => window.__seek(tt), t)`.
         tab.evaluate(&format!("window.__seek({t})"), false)
             .map_err(|e| DriverError::Other(e.to_string()))?;
 
-        // Mirrors `waitRaf(page, SETTLE)`: wait `settle` requestAnimationFrame
+        // Wait `settle` requestAnimationFrame
         // callbacks before screenshotting, so React/Babel commits and layout
         // have settled.
         let raf_wait_js = format!(
@@ -447,7 +438,7 @@ fn seek_error(error: DriverError, note: &str) -> SeekError {
     }
 }
 
-/// Mirrors the whole async IIFE: makes `TMP_DIR`, launches the browser,
+/// Makes `TMP_DIR`, launches the browser,
 /// captures every bucket's frames in order (the JS runs buckets
 /// concurrently across workers; capture *order within a bucket* and the
 /// resulting frame set are what matter for output determinism, so this

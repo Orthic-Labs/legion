@@ -259,9 +259,7 @@ fn push(hits: &mut Vec<MatcherHit>, id: &'static str, snippet: String, line: u32
     });
 }
 
-/// Port of `runRegexMatchers(lines, filePath, lineOffset, blockContext)`
-/// (the `profile` instrumentation wrapper is not ported — no profiler in
-/// this crate; behavior is identical either way). `lines` are already
+/// `lines` are already
 /// split on `\n`; `line_offset` and `block_context` mirror the JS params.
 pub fn run_regex_matchers(
     lines: &[&str],
@@ -620,7 +618,7 @@ fn style_block_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)<style[^>]*>([\s\S]*?)</style>"))
 }
 
-/// Port of `extractStyleBlocks(content, ext)`. `ext` is matched
+/// `ext` is matched
 /// case-insensitively as the JS does (`ext.toLowerCase()`).
 pub fn extract_style_blocks(content: &str, ext: &str) -> Vec<ExtractedBlock> {
     let ext = ext.to_lowercase();
@@ -649,7 +647,6 @@ fn css_in_js_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?:styled(?:\.\w+|\([^)]+\))|css)\s*`([\s\S]*?)`"))
 }
 
-/// Port of `extractCSSinJS(content, ext)`.
 pub fn extract_css_in_js(content: &str, ext: &str) -> Vec<ExtractedBlock> {
     let ext = ext.to_lowercase();
     if !CSS_IN_JS_EXTS.contains(&ext.as_str()) {

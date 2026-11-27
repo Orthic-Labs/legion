@@ -1,4 +1,3 @@
-//! Port of the execution-step validator from `validate-dispatch.py`:
 //! `STEP_LABELS`, `STEP_RE`, `exact_action_validator_path_errors()`, and
 //! `step_errors()` (lines ~814, ~856, ~1012-1157).
 
@@ -83,7 +82,6 @@ fn route_step_re() -> &'static Regex {
     })
 }
 
-/// Port of `exact_action_validator_path_errors()`.
 pub fn exact_action_validator_path_errors(name: &str, action: &str) -> Vec<String> {
     let invocation_lines: Vec<&str> = action
         .lines()
@@ -120,7 +118,6 @@ pub fn exact_action_validator_path_errors(name: &str, action: &str) -> Vec<Strin
     }
 }
 
-/// Port of `step_errors()`.
 pub fn step_errors(text: &str, allow_template: bool) -> Vec<String> {
     let matches: Vec<regex::Match> = step_re().find_iter(text).collect();
     if matches.is_empty() {

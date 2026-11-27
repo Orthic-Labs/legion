@@ -1,4 +1,4 @@
-//! Rust port of `scripts/release/installer-release-chain.mjs`: the one
+//! The one
 //! deliberately narrow seam between RightRelease portable candidates and
 //! Legion's platform installer finalizers. It never guesses artifacts: every
 //! hand-off is a digest-bound manifest owned by its producing platform.
@@ -64,7 +64,7 @@ pub struct Record {
     pub sha256: String,
 }
 
-/// Mirrors `entryRecord`: validates a manifest-declared record against the
+/// Validates a manifest-declared record against the
 /// real file on disk (path containment, digest, size, role presence).
 fn entry_record(root: &Path, value: &Value, label: &str) -> ReleaseResult<Record> {
     if !value.is_object() {
@@ -109,7 +109,7 @@ fn entry_record(root: &Path, value: &Value, label: &str) -> ReleaseResult<Record
     })
 }
 
-/// Mirrors `copyRecord`: copies a validated staged record into the final
+/// Copies a validated staged record into the final
 /// output root at its visible basename (GitHub artifact transfer excludes
 /// dot-prefixed directories, so publish names are basenames, not the
 /// finalizer's private staging layout).
@@ -324,7 +324,7 @@ fn candidate_evidence(
     })
 }
 
-/// Mirrors `signedPortableEvidenceRoot`: stages the signed RightRelease
+/// Stages the signed RightRelease
 /// portable archive plus its SBOM/provenance into a fresh temp directory the
 /// platform finalizer reads from (and this function's caller removes when done).
 fn signed_portable_evidence_root(
@@ -421,7 +421,6 @@ pub struct FinalizationManifest {
     pub digest: String,
 }
 
-/// Mirrors `finalizationManifest`, shared by `finalize-windows`/`finalize-macos`.
 /// RightRelease is the exact signer/notarizer; no platform finalizer runs
 /// until `rightkit-gate --to package` (which runs `right-release build` inside
 /// its door run) succeeds.
@@ -660,7 +659,6 @@ pub struct ReadFinalization {
     pub records: Vec<Record>,
 }
 
-/// Mirrors `readFinalization`.
 pub fn read_finalization(root: &Path, platform: &str) -> ReleaseResult<ReadFinalization> {
     let manifest_path = root.join("installer-finalization.json");
     let manifest = read_json(&manifest_path, &format!("{platform} finalization manifest"))?;
@@ -723,7 +721,6 @@ pub fn read_finalization(root: &Path, platform: &str) -> ReleaseResult<ReadFinal
     })
 }
 
-/// Mirrors `qualifyInstalled`.
 pub fn qualify_installed(
     runner: CommandRunner,
     env: &HashMap<String, String>,
@@ -828,7 +825,7 @@ pub struct PublishQualifiedOptions<'a> {
     pub download_root: Option<&'a Path>,
 }
 
-/// Mirrors `publishQualified`: verifies the Windows+macOS finalizations and
+/// Verifies the Windows+macOS finalizations and
 /// Windows qualification are mutually consistent, creates (or reuses) the
 /// GitHub release for the tag, uploads every asset/evidence/qualification
 /// file, then re-downloads each one and checks its digest against the

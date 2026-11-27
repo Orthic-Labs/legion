@@ -1,5 +1,4 @@
-//! Port of the pending-event / long-poll queue state machine from
-//! `live-server.mjs`'s module-level `state` object: `state.pendingEvents`,
+//! `state.pendingEvents`,
 //! `state.pendingPolls`, `state.nextEventSeq`, and the functions
 //! `enqueueEvent`, `findAvailablePendingEvent`, `leaseEvent`,
 //! `acknowledgePendingEvent`, `findPendingEventById`,
@@ -420,9 +419,7 @@ impl QueueState {
             .len()
     }
 
-    /// Port of `summarizePendingEventForStatus` mapped over
-    /// `state.pendingEvents`, for the `/status` route's `pendingEvents`
-    /// field. Only the `id`/`type`/`leased`/`leaseUntil` fields are
+    /// Only the `id`/`type`/`leased`/`leaseUntil` fields are
     /// populated faithfully; the `manual_edit_apply`-only fields
     /// (`pageUrl`/`chunk`/`repair`/`evidencePath`/`agentAction`/
     /// `manualApplySummary`) depend on `live/manual-apply.mjs`'s

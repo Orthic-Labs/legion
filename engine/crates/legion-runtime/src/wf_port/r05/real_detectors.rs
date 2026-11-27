@@ -73,7 +73,7 @@ fn dedupe(findings: Vec<CliFinding>) -> Vec<CliFinding> {
     out
 }
 
-/// Port of `detectText(content, filePath, options)`: full-content regex
+/// Full-content regex
 /// matchers, `<style>` block extraction (Vue/Svelte), CSS-in-JS
 /// template-literal extraction, and design-system source checking, then
 /// the same 2-line dedup JS applies, then (when `shouldRunPageAnalyzers`
@@ -161,7 +161,7 @@ pub fn detect_text(
     deduped
 }
 
-/// Port of `detectHtml(filePath, options)`. Runs the reduced passes (regex
+/// Runs the reduced passes (regex
 /// broken-image and typography over the parsed document, design-system source
 /// check, text-content analyzers on full pages), then the full static pass:
 /// [`static_element_findings`] over every element, and on a full page
@@ -249,8 +249,7 @@ fn detect_html_contents(
 
     if is_full_page(html) {
         let stylesheet = StaticStylesheet::from_document(&document);
-        // Port of `shared/constants.mjs`'s `GENERIC_FONTS`/`OVERUSED_FONTS`
-        // sets. Neither is ported as a shared item anywhere in this tree
+        // Neither is ported as a shared item anywhere in this tree
         // yet (`wf_port::w2_013::detect_html::check_static_page_typography`'s
         // own doc comment says the caller supplies them from that file), so
         // they're inlined here verbatim from the JS source.
@@ -402,10 +401,7 @@ pub fn detect_url(
         .collect())
 }
 
-/// Port of `filterByProviders(findings, providers)` (`registry/antipatterns.mjs`)
-/// applied to [`CliFinding`]s, mirroring the final step of both
-/// `detectText` (`detect-text.mjs`) and `detectHtml` (`detect-html.mjs`):
-/// both call `filterByProviders(deduped/findings, options.providers)`
+/// Both call `filterByProviders(deduped/findings, options.providers)`
 /// before returning. Kept local (rather than reusing
 /// `r07::findings::filter_by_providers`, which operates on `r07::Finding`)
 /// since `CliFinding` is this crate's own output shape; the gating logic

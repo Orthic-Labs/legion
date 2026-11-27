@@ -1,5 +1,3 @@
-//! Port of `src/adapters/security-adjudication.mjs`.
-//!
 //! Enforces the independence rule for the security lens: no generator may
 //! close its own finding.  A candidate raised by provider P and context C
 //! must be adjudicated by a different provider in a different context, and

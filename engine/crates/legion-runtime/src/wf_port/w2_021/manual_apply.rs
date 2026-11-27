@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/manual-apply.mjs`.
-//!
 //! Packet r29 extends this module to close the w2_021 gap noted in its
 //! `mod.rs` header (and in `full-Q2.md`): `createManualApplyController`'s
 //! stateful queue/deferred-result wiring is now ported as
@@ -40,16 +38,14 @@ const DEFAULT_MANUAL_EDIT_APPLY_CHUNK_SIZE: i64 = 3;
 const MIN_MANUAL_EDIT_APPLY_CHUNK_SIZE: i64 = 1;
 const MAX_MANUAL_EDIT_APPLY_CHUNK_SIZE: i64 = 20;
 
-/// Port of `APPLY_EVENT_HARD_TIMEOUT_MS` default (150_000 ms).
 pub const APPLY_EVENT_HARD_TIMEOUT_MS_DEFAULT: u64 = 150_000;
-/// Port of `APPLY_EVENT_SOFT_DEADLINE_MS` default (120_000 ms).
 pub const APPLY_EVENT_SOFT_DEADLINE_MS_DEFAULT: u64 = 120_000;
 
 // ---------------------------------------------------------------------
 // Pure helpers (already-ported, unchanged)
 // ---------------------------------------------------------------------
 
-/// Port of `manualEditApplyChunkSize(env)`. `raw` is the parsed
+/// `raw` is the parsed
 /// `IMPECCABLE_LIVE_MANUAL_EDIT_CHUNK_SIZE` env value (`None` when unset or
 /// non-numeric, matching JS `Number.isFinite` on `Number(undefined)` = NaN).
 pub fn manual_edit_apply_chunk_size(raw: Option<f64>) -> i64 {
@@ -64,7 +60,7 @@ pub fn manual_edit_apply_chunk_size(raw: Option<f64>) -> i64 {
     )
 }
 
-/// Port of `countManualApplyOps(entriesOrBatch)`: accepts either a bare
+/// Accepts either a bare
 /// entries array or `{ entries }`.
 pub fn count_manual_apply_ops(batch: &Value) -> usize {
     let entries = if batch.is_array() {
@@ -88,7 +84,6 @@ pub fn count_manual_apply_ops(batch: &Value) -> usize {
         .sum()
 }
 
-/// Port of `truncateManualApplyText(value, max)`.
 pub fn truncate_manual_apply_text(value: Option<&str>, max: usize) -> Option<String> {
     value.map(|v| {
         if v.chars().count() > max {
@@ -99,7 +94,6 @@ pub fn truncate_manual_apply_text(value: Option<&str>, max: usize) -> Option<Str
     })
 }
 
-/// Port of `compactManualApplyContext(value)`.
 pub fn compact_manual_apply_context(value: Option<&Value>) -> Option<Value> {
     let value = value?;
     if !value.is_object() {
@@ -118,7 +112,7 @@ pub fn compact_manual_apply_context(value: Option<&Value>) -> Option<Value> {
     }))
 }
 
-/// Port of `summarizeManualLogFile(file, cwd)`. Returns `None` for
+/// Returns `None` for
 /// non-string/empty input, matching the JS `undefined` return.
 pub fn summarize_manual_log_file(file: Option<&str>, cwd: &Path) -> Option<String> {
     let file = file?;
@@ -147,7 +141,7 @@ pub fn summarize_manual_log_file(file: Option<&str>, cwd: &Path) -> Option<Strin
     }
 }
 
-/// Port of `compactManualLogText(value, max = 200)`. Collapses runs of
+/// Collapses runs of
 /// whitespace to single spaces and trims, then truncates with the same
 /// `"... [truncated N chars]"` suffix.
 pub fn compact_manual_log_text(value: Option<&str>, max: usize) -> Option<String> {
@@ -166,7 +160,6 @@ pub fn compact_manual_log_text(value: Option<&str>, max: usize) -> Option<String
 // r29: batch compaction (compactManualApplyBatch and friends)
 // ---------------------------------------------------------------------
 
-/// Port of `compactManualApplyBatch(batch, cwd)`.
 pub fn compact_manual_apply_batch(batch: &Value, cwd: &Path) -> Value {
     let raw_entries: Vec<Value> = batch
         .get("entries")
@@ -224,7 +217,6 @@ pub fn compact_manual_apply_batch(batch: &Value, cwd: &Path) -> Value {
     out
 }
 
-/// Port of `compactManualApplyCandidates(candidates, cwd)`.
 pub fn compact_manual_apply_candidates(candidates: Option<&Vec<Value>>, cwd: &Path) -> Vec<Value> {
     candidates
         .map(|c| c.as_slice())
@@ -259,7 +251,6 @@ fn compact_manual_apply_source_matches(
         .collect()
 }
 
-/// Port of `compactManualApplySourceMatch(match, cwd)`.
 fn compact_manual_apply_source_match(m: Option<&Value>, cwd: &Path) -> Option<Value> {
     let m = m?;
     if !m.is_object() {
@@ -283,7 +274,6 @@ fn compact_manual_apply_source_match(m: Option<&Value>, cwd: &Path) -> Option<Va
     }))
 }
 
-/// Port of `compactManualApplyEntry(entry)`.
 fn compact_manual_apply_entry(entry: &Value) -> Value {
     let ops: Vec<Value> = entry
         .get("ops")
@@ -302,7 +292,6 @@ fn compact_manual_apply_entry(entry: &Value) -> Value {
     })
 }
 
-/// Port of `compactManualApplyOp(op)`.
 fn compact_manual_apply_op(op: &Value) -> Value {
     let mut out = serde_json::json!({
         "entryId": op.get("entryId").cloned().unwrap_or(Value::Null),
@@ -328,7 +317,6 @@ fn compact_manual_apply_op(op: &Value) -> Value {
     out
 }
 
-/// Port of `compactNearbyManualEditTexts(items)`.
 fn compact_nearby_manual_edit_texts(items: Option<&Vec<Value>>) -> Vec<Value> {
     items
         .map(|i| i.as_slice())
@@ -354,7 +342,6 @@ fn compact_nearby_manual_edit_texts(items: Option<&Vec<Value>>) -> Vec<Value> {
 // r29: file collection / project-relative path guards
 // ---------------------------------------------------------------------
 
-/// Port of `normalizeProjectFile(file, cwd)`.
 pub fn normalize_project_file(file: Option<&str>, cwd: &Path) -> Option<String> {
     let file = file?;
     if file.is_empty() {
@@ -387,7 +374,6 @@ fn pathdiff_relative(absolute: &Path, cwd: &Path) -> Option<PathBuf> {
         .or_else(|| Some(absolute.to_path_buf()))
 }
 
-/// Port of `collectManualApplyFiles(batch, extraFiles, cwd)`.
 pub fn collect_manual_apply_files(
     batch: &Value,
     extra_files: &[String],
@@ -465,12 +451,10 @@ pub fn collect_manual_apply_files(
 // r29: evidence file I/O
 // ---------------------------------------------------------------------
 
-/// Port of `manualApplyEvidenceDir(cwd)`.
 pub fn manual_apply_evidence_dir(cwd: &Path) -> PathBuf {
     get_live_dir(cwd).join("manual-edit-evidence")
 }
 
-/// Port of `writeManualApplyEvidence(eventId, batch, cwd)`.
 pub fn write_manual_apply_evidence(
     event_id: &str,
     batch: &Value,
@@ -485,7 +469,6 @@ pub fn write_manual_apply_evidence(
     Ok(evidence_path)
 }
 
-/// Port of `normalizeManualApplyEvidencePath(evidencePath, cwd)`.
 pub fn normalize_manual_apply_evidence_path(
     evidence_path: Option<&str>,
     cwd: &Path,
@@ -513,7 +496,6 @@ pub fn normalize_manual_apply_evidence_path(
     Some(full_path)
 }
 
-/// Port of `removeManualApplyEvidence(evidencePath, cwd)`.
 pub fn remove_manual_apply_evidence(evidence_path: Option<&str>, cwd: &Path) -> bool {
     match normalize_manual_apply_evidence_path(evidence_path, cwd) {
         Some(full_path) => fs::remove_file(full_path).is_ok(),
@@ -531,7 +513,6 @@ pub struct SnapshotFile {
     pub content: String,
 }
 
-/// Port of `snapshotApplyEventFiles(batch, cwd)`.
 pub fn snapshot_apply_event_files(batch: &Value, cwd: &Path) -> HashMap<String, SnapshotFile> {
     let mut snapshot = HashMap::new();
     for relative_file in collect_manual_apply_files(batch, &[], cwd) {
@@ -553,7 +534,6 @@ pub struct RollbackResult {
     pub rollback_failures: Vec<Value>,
 }
 
-/// Port of `rollbackApplySnapshot(batch, rollbackSnapshot, extraFiles, reason, cwd)`.
 pub fn rollback_apply_snapshot(
     batch: &Value,
     rollback_snapshot: &HashMap<String, SnapshotFile>,
@@ -594,19 +574,16 @@ pub fn rollback_apply_snapshot(
 // r29: transaction file I/O
 // ---------------------------------------------------------------------
 
-/// Port of `manualApplyTransactionPath(cwd)`.
 pub fn manual_apply_transaction_path(cwd: &Path) -> PathBuf {
     get_live_dir(cwd).join("manual-edit-apply-transaction.json")
 }
 
-/// Port of `readManualApplyTransaction(cwd)`.
 pub fn read_manual_apply_transaction(cwd: &Path) -> Option<Value> {
     let file = manual_apply_transaction_path(cwd);
     let raw = fs::read_to_string(file).ok()?;
     serde_json::from_str(&raw).ok()
 }
 
-/// Port of `writeManualApplyTransaction({ cwd, pageUrl, batch })`.
 pub fn write_manual_apply_transaction(
     cwd: &Path,
     page_url: Option<&str>,
@@ -654,7 +631,6 @@ pub fn write_manual_apply_transaction(
     Ok(transaction)
 }
 
-/// Port of `clearManualApplyTransaction(cwd, transactionId)`.
 pub fn clear_manual_apply_transaction(cwd: &Path, transaction_id: Option<&str>) -> bool {
     let file = manual_apply_transaction_path(cwd);
     if !file.exists() {
@@ -674,7 +650,7 @@ pub fn clear_manual_apply_transaction(cwd: &Path, transaction_id: Option<&str>) 
 
 type RecordActivity<'a> = &'a mut dyn FnMut(&str, Value);
 
-/// Port of `rollbackManualApplyTransaction({ cwd, pageUrl, reason })`. The
+/// The
 /// `recordManualEditActivity` callback is invoked when supplied, mirroring
 /// the JS optional-callback (`recordManualEditActivity?.(...)`) pattern.
 pub fn rollback_manual_apply_transaction(
@@ -882,7 +858,6 @@ fn filter_manual_apply_chunk_candidates(
         .collect()
 }
 
-/// Port of `splitManualApplyBatch(batch, maxOps)`.
 pub fn split_manual_apply_batch(batch: &Value, max_ops: usize) -> Vec<ManualApplyChunk> {
     let total_op_count = count_manual_apply_ops(batch);
     let entries: Vec<Value> = batch
@@ -998,14 +973,12 @@ pub fn split_manual_apply_batch(batch: &Value, max_ops: usize) -> Vec<ManualAppl
 // r29: result validation
 // ---------------------------------------------------------------------
 
-/// Port of `manualApplyResultShapeHint(eventId)`.
 pub fn manual_apply_result_shape_hint(event_id: &str) -> String {
     format!(
         "Use legion script designer/live-poll --reply {event_id} done --data '{{\"status\":\"done\",\"appliedEntryIds\":[\"ENTRY_ID\"],\"failed\":[],\"files\":[\"src/page.html\"],\"notes\":[]}}'"
     )
 }
 
-/// Port of `invalidManualApplyResult(reason, eventId, extra)`.
 pub fn invalid_manual_apply_result(reason: &str, event_id: &str, extra: Value) -> Value {
     let mut body = serde_json::json!({
         "error": "invalid_manual_apply_result",
@@ -1020,7 +993,7 @@ pub fn invalid_manual_apply_result(reason: &str, event_id: &str, extra: Value) -
     serde_json::json!({ "ok": false, "body": body })
 }
 
-/// Port of `validateManualApplyResultMessage(msg, deferred)`. `deferred`'s
+/// `deferred`'s
 /// batch is passed as `deferred_batch` since the full deferred bookkeeping
 /// object is ported separately as `DeferredApply`.
 pub fn validate_manual_apply_result_message(
@@ -1188,7 +1161,6 @@ pub fn validate_manual_apply_result_message(
     }))
 }
 
-/// Port of `normalizeApplyChunkResult(result)`.
 pub fn normalize_apply_chunk_result(result: &Value) -> Value {
     let status = match result.get("status").and_then(Value::as_str) {
         Some("partial") => "partial",
@@ -1257,12 +1229,10 @@ fn first_failure_reason(result: &Value) -> Option<String> {
 // r29: agent-action / summary helpers
 // ---------------------------------------------------------------------
 
-/// Port of `manualApplyReplyCommand(eventOrId)`.
 pub fn manual_apply_reply_command(event_id: &str) -> String {
     format!("legion script designer/live-poll --reply {event_id} done --data '<json>'")
 }
 
-/// Port of `buildManualApplyAgentAction(eventOrId)`.
 pub fn build_manual_apply_agent_action(event_id: &str) -> Value {
     serde_json::json!({
         "kind": "manual_edit_apply",
@@ -1272,7 +1242,6 @@ pub fn build_manual_apply_agent_action(event_id: &str) -> Value {
     })
 }
 
-/// Port of `summarizeManualApplyEvent(event, batch, cwd)`.
 pub fn summarize_manual_apply_event(event: &Value, batch: &Value, cwd: &Path) -> Value {
     let entries = batch
         .get("entries")
@@ -1297,7 +1266,7 @@ pub fn summarize_manual_apply_event(event: &Value, batch: &Value, cwd: &Path) ->
     })
 }
 
-/// Port of `summarizeManualDiagnostics(items, cwd)`. Returns `None` for an
+/// Returns `None` for an
 /// empty/missing list, matching JS `undefined`.
 pub fn summarize_manual_diagnostics(items: &[Value], cwd: &Path) -> Option<Vec<Value>> {
     if items.is_empty() {
@@ -1325,7 +1294,6 @@ pub fn summarize_manual_diagnostics(items: &[Value], cwd: &Path) -> Option<Vec<V
     )
 }
 
-/// Port of `summarizeManualApplyFailures(failed, cwd)`.
 pub fn summarize_manual_apply_failures(failed: &[Value], cwd: &Path) -> Vec<Value> {
     failed
         .iter()
@@ -1374,14 +1342,11 @@ pub trait ManualApplyCallbacks: Send + Sync {
     fn record_manual_edit_activity(&self, kind: &str, data: Value);
 }
 
-/// Port of a `pendingEvents` queue slot (`{ event }`, mirroring the JS
-/// array-of-objects the original iterates with `.event`).
 #[derive(Debug, Clone)]
 pub struct PendingEventEntry {
     pub event: Value,
 }
 
-/// Port of one `pendingApplyDeferreds` map value.
 struct DeferredApply {
     sender: mpsc::Sender<DeferredOutcome>,
     deadline: Instant,
@@ -1397,7 +1362,6 @@ enum DeferredOutcome {
     Reject(String),
 }
 
-/// Port of `timedOutApplyIds` map values.
 #[derive(Debug, Clone)]
 pub struct TimedOutDetails {
     pub batch: Value,
@@ -1412,7 +1376,7 @@ struct ControllerState {
     timed_out_apply_ids: HashMap<String, TimedOutDetails>,
 }
 
-/// Port of `createManualApplyController({...})`. Construct with
+/// Construct with
 /// [`ManualApplyController::new`], supplying the project `cwd` (JS's
 /// `cwd = () => process.cwd()` option) and a [`ManualApplyCallbacks`] impl.
 pub struct ManualApplyController<C: ManualApplyCallbacks> {
@@ -1521,7 +1485,6 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
         }
     }
 
-    /// Port of `pushApplyEventAndWait(batch, pageUrl, chunk, repair)`.
     /// Blocks the calling thread until `resolve_deferred`/`reject_deferred`
     /// is called for this event from elsewhere, or the hard timeout elapses
     /// (see module docs for the JS `setTimeout`/`Promise` vs. Rust
@@ -1635,7 +1598,6 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
         }
     }
 
-    /// Port of `pushBatchInChunksAndWait(batch, pageUrl, context)`.
     pub fn push_batch_in_chunks_and_wait(
         &self,
         batch: &Value,
@@ -1829,9 +1791,6 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
         })
     }
 
-    /// Port of `getDeferred(eventId)` batch/page_url accessors (JS returns
-    /// the whole closure-captured object; here we hand back the pieces
-    /// downstream callers in the original file actually use).
     pub fn get_deferred_batch(&self, event_id: &str) -> Option<Value> {
         self.state
             .lock()
@@ -1841,7 +1800,6 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
             .map(|d| d.batch.clone())
     }
 
-    /// Port of `hasTimedOutId(eventId)`.
     pub fn has_timed_out_id(&self, event_id: &str) -> bool {
         self.state
             .lock()
@@ -1850,7 +1808,6 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
             .contains_key(event_id)
     }
 
-    /// Port of `resolveDeferred(eventId, body)`.
     pub fn resolve_deferred(&self, event_id: &str, body: Value) -> bool {
         self.resolve_deferred_inner(event_id, body, None)
     }
@@ -1920,7 +1877,6 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
         delivered
     }
 
-    /// Port of `rejectDeferred(eventId, reason)`.
     pub fn reject_deferred(&self, event_id: &str, reason: Option<&str>) -> bool {
         let (deferred, delivered) = {
             let mut state = self
@@ -1948,7 +1904,6 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
         delivered
     }
 
-    /// Port of `rollbackTimedOutReply(msg)`.
     pub fn rollback_timed_out_reply(&self, event_id: &str) -> RollbackResult {
         let details = {
             let mut state = self
@@ -1968,7 +1923,6 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
         )
     }
 
-    /// Port of `cancelPendingEvents(pageUrl, reason)`.
     pub fn cancel_pending_events(&self, page_url: Option<&str>, reason: &str) -> Vec<Value> {
         let mut canceled: HashMap<String, Value> = HashMap::new();
         let mut state = self

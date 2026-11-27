@@ -1,5 +1,4 @@
-//! Port of `skills/designer/engine/scripts/detector/engines/site/sweep.mjs`'s
-//! pure logic: `extractLinks` and the `REQUIRED_PAGES` profile match. The
+//! `extractLinks` and the `REQUIRED_PAGES` profile match. The
 //! live-network pieces (`checkStatus`'s `fetch`, `sweepSite`'s page fetch and
 //! request fan-out) are not ported — no return-value contract without a real
 //! network stack, and the decision logic they wrap around is what's ported
@@ -109,7 +108,7 @@ pub fn url_pathname(url: &str) -> String {
     }
 }
 
-/// Port of `extractLinks(html, baseUrl)`: same-document `<a href>` scrape,
+/// Same-document `<a href>` scrape,
 /// skipping empty/`#`-only/`mailto:`/`tel:`/`javascript:` hrefs and
 /// Cloudflare's `/cdn-cgi/` obfuscation endpoints, and dropping any href
 /// that fails to resolve against `baseUrl`.
@@ -247,8 +246,7 @@ pub const CONTENT_PAGES: &[RequiredPage] = &[RequiredPage {
     pattern: about_page_re,
 }];
 
-/// Port of the `REQUIRED_PAGES` lookup by site-type key (`"universal"` is
-/// always available; the rest match `siteType`). Returns `None` for an
+/// Returns `None` for an
 /// unknown key, mirroring `REQUIRED_PAGES[siteType]` being `undefined`.
 pub fn required_pages_for(site_type: &str) -> Option<&'static [RequiredPage]> {
     match site_type {
@@ -260,7 +258,7 @@ pub fn required_pages_for(site_type: &str) -> Option<&'static [RequiredPage]> {
     }
 }
 
-/// Port of the profile list `sweepSite` builds: `["universal", ...(siteType
+/// `["universal", ...(siteType
 /// present in REQUIRED_PAGES ? [siteType] : [])]`.
 pub fn profiles_for(site_type: Option<&str>) -> Vec<&'static str> {
     let mut out = vec!["universal"];
@@ -279,7 +277,6 @@ pub fn profiles_for(site_type: Option<&str>) -> Vec<&'static str> {
     out
 }
 
-/// Port of the `found` test inside `sweepSite`'s required-pages loop:
 /// `page.pattern.test(l.url.pathname) || page.pattern.test(l.text)`,
 /// case-insensitive.
 pub fn page_is_linked(page: &RequiredPage, links: &[ExtractedLink]) -> bool {
@@ -290,8 +287,7 @@ pub fn page_is_linked(page: &RequiredPage, links: &[ExtractedLink]) -> bool {
     })
 }
 
-/// Port of the "missing required page" scan across the given profiles:
-/// returns the `RequiredPage`s (and the profile they came from) that have
+/// Returns the `RequiredPage`s (and the profile they came from) that have
 /// no matching link among `internal` (same-origin) links. Callers turn
 /// each miss into a `missing-required-page` finding.
 pub fn missing_required_pages(

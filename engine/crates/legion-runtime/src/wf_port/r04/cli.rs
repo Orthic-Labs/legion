@@ -1,4 +1,4 @@
-//! Port of `context.mjs`'s CLI entry point: `cli()` and its helpers
+//! `cli()` and its helpers
 //! (`parseCliOptions`, `hasTargetOption`, `pathExistsForTarget`,
 //! `buildResolvedContextDirective`, `shouldWarnMissingTarget`,
 //! `buildMissingTargetDirective`, `buildTargetSelectionDirective`), plus the
@@ -26,15 +26,12 @@ use crate::wf_port::w2_010::context::{
     TargetSelection,
 };
 
-/// Port of the `TargetArgError` thrown by `parseTargetPath`/`parseTargetOptions`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TargetArgError {
     pub message: String,
     pub code: &'static str,
 }
 
-/// Port of `parseTargetPath` (from `lib/target-args.mjs`), always called
-/// with `strict: true` by `context.mjs`'s `parseCliOptions`.
 pub fn parse_target_path(args: &[String]) -> Result<Option<String>, TargetArgError> {
     let mut target_path: Option<String> = None;
     let mut i = 0;
@@ -68,7 +65,7 @@ pub fn parse_target_path(args: &[String]) -> Result<Option<String>, TargetArgErr
     Ok(target_path)
 }
 
-/// Port of `parseTargetOptions` with `{ strict: true }`, i.e. `parseCliOptions`.
+/// `parseCliOptions`.
 pub fn parse_cli_options(args: &[String]) -> Result<TargetOptions, TargetArgError> {
     let target_path = parse_target_path(args)?;
     Ok(match target_path {
@@ -77,7 +74,6 @@ pub fn parse_cli_options(args: &[String]) -> Result<TargetOptions, TargetArgErro
     })
 }
 
-/// Port of `hasTargetOption`.
 pub fn has_target_option(options: &TargetOptions) -> bool {
     options
         .target_path
@@ -86,7 +82,6 @@ pub fn has_target_option(options: &TargetOptions) -> bool {
         .unwrap_or(false)
 }
 
-/// Port of `pathExistsForTarget`.
 pub fn path_exists_for_target(cwd: &Path, target_path: &str) -> bool {
     let abs = if Path::new(target_path).is_absolute() {
         Path::new(target_path).to_path_buf()
@@ -96,7 +91,6 @@ pub fn path_exists_for_target(cwd: &Path, target_path: &str) -> bool {
     abs.exists()
 }
 
-/// Port of `shouldWarnMissingTarget`.
 pub fn should_warn_missing_target(
     ctx: &LoadedContext,
     target_provided: bool,
@@ -110,7 +104,6 @@ pub fn should_warn_missing_target(
         && ctx.project_root == ctx.repo_root
 }
 
-/// Port of `buildMissingTargetDirective`.
 pub fn build_missing_target_directive(script_display_name: &str) -> String {
     format!(
         "MONOREPO_TARGET_REQUIRED: This is a monorepo and legion script designer/context ran without --target. \
@@ -119,7 +112,7 @@ Rerun `legion script designer/{script_display_name} --target <path>` and answer 
     )
 }
 
-/// Port of `buildResolvedContextDirective`. `target_path`/`target_exists`
+/// `target_path`/`target_exists`
 /// mirror the JS `hasTargetOption(options) ? options.targetPath : null` /
 /// conditional `targetExists` spread.
 pub fn build_resolved_context_directive(
@@ -155,7 +148,6 @@ pub fn build_resolved_context_directive(
     format!("RESOLVED_CONTEXT:\n{}", lines.join("\n"))
 }
 
-/// Port of `buildTargetSelectionDirective`.
 pub fn build_target_selection_directive(selection: &TargetSelection) -> String {
     let mut lines = vec!["{".to_string()];
     lines.push(format!(
@@ -255,7 +247,7 @@ pub struct CliOutput {
     pub exit_code: i32,
 }
 
-/// Port of `cli()`. `update_directive` stands in for
+/// `update_directive` stands in for
 /// `await computeUpdateDirective()` — the caller runs the (network-backed,
 /// best-effort) update check via [`super::update_check::compute_update_directive`]
 /// and passes the result in, keeping this function synchronous and pure
@@ -294,9 +286,6 @@ pub fn run_cli(
     }
 
     let ctx = load_context(cwd, &cli_options);
-    // Mirrors the JS `hasTargetOption(options) ? options.targetPath : null`
-    // used when building RESOLVED_CONTEXT — a present-but-blank targetPath
-    // (which `hasTargetOption` treats as absent) must still report `null`.
     let target_path_for_output = if target_provided {
         cli_options.target_path.as_deref()
     } else {

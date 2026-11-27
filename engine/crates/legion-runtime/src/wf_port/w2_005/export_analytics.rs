@@ -1,4 +1,4 @@
-//! Port of `skills/foundation/scripts/export_foundation_analytics.py`: exports
+//! Exports
 //! request-only Foundation coverage and sole-provider analytics from a validated canon table and
 //! one or more mechanism-card tables.
 //!

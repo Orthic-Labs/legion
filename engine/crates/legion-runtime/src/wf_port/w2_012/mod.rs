@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/detector/engines/{browser,regex,
-//! site,static-html}/*` (chunk w2_012).
-//!
 //! Each source file mixes pure decision/parsing logic with process,
 //! network, and headless-browser side effects (Puppeteer, raw CDP over a
 //! spawned Chrome, `fetch`, jsdom). Per this chunk's scope, only the pure,

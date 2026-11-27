@@ -9,13 +9,9 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-/// Port of `TIERS`.
 pub const TIERS: [&str; 4] = ["FRONTIER", "MID", "CHEAP_STRICT", "NONE"];
-/// Port of `PROFILES`.
 pub const PROFILES: [&str; 3] = ["strict", "standard", "advanced"];
 
-/// Port of `routing_errors()`.
-///
 /// Inherits the `authority_packet_errors` scope note: for `packetType ==
 /// "direct"`/`"worker"` packets, the returned error set omits the
 /// packet-type-specific checks `validate-dispatch.py` also performs (see

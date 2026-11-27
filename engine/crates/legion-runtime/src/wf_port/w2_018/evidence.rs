@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live-manual-edit-evidence.mjs`
-//! (chunk w2_018).
-//!
 //! Collects evidence for pending live copy edits: staged browser edits,
 //! rendered context, and likely source candidates. Does not edit source
 //! files and does not choose a winner.
@@ -68,7 +65,6 @@ struct SearchFile {
     lines: Vec<String>,
 }
 
-/// Mirrors `buildManualEditEvidence({ cwd, pageUrl })`.
 pub fn build_manual_edit_evidence(cwd: &Path, live_dir: &Path, page_url: Option<&str>) -> Value {
     let buf = buffer::read_buffer(live_dir);
     let entries: Vec<&Entry> = match page_url {

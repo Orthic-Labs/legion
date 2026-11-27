@@ -1,8 +1,3 @@
-//! Port of `managed_rust_route_errors()`, `label_value()` (the label-lookup
-//! helper it depends on), and the `MANAGED_RUST_TOOL_RE` scanner from
-//! `src/lib/dispatch-validator/validate-dispatch.py` (lines ~837-930,
-//! ~947-949).
-//!
 //! **Pitfall note**: the Python source's `MANAGED_RUST_TOOL_RE` uses
 //! lookaround (`(?<!...)`/`(?!...)`) to assert that a matched tool name is
 //! not itself part of a larger dotted/hyphenated/word-joined token. The
@@ -38,8 +33,6 @@ fn rust_tool_plain_re() -> &'static Regex {
 
 fn rightkit_prefix_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    // Port of `(?:^|[\s;&|])(?:rustright|rightkit)\s+(?:build\s+)?$` (case-insensitive),
-    // tested against the text preceding a matched tool token.
     RE.get_or_init(|| {
         legion_pattern::regex(r"(?i)(?:^|[\s;&|])(?:rustright|rightkit)\s+(?:build\s+)?$")
     })
@@ -49,7 +42,7 @@ fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// Port of `label_value()`: the value on the first `- **{label}** ...` line
+/// The value on the first `- **{label}** ...` line
 /// (Markdown list item whose text starts with the bold label), trimmed.
 pub fn label_value(text: &str, label: &str) -> Option<String> {
     let pattern = format!(r"(?m)^-\s+{}\s*(.*)$", regex::escape(label));
@@ -82,7 +75,7 @@ fn find_tool_tokens(value: &str) -> Vec<(usize, String)> {
     out
 }
 
-/// Port of `managed_rust_route_errors()`: reject executable Rust-tool
+/// Reject executable Rust-tool
 /// routes in `text` that bypass `rightkit`. `artifact_path` mirrors the
 /// Python function's optional artifact path, used to resolve a
 /// `**Goal route artifact:**` label into a GoalRoute JSON document when

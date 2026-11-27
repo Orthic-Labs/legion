@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/keyword_planner.py`.
-//!
 //! Google Ads API — Keyword Planner for SEO keyword research (search
 //! volume, CPC, and competition data). Requires a Google Ads Manager
 //! account with a developer token.
@@ -591,8 +589,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
     })
 }
 
-/// Port of `keyword_planner.py`'s `main()`, parameterized over an
-/// [`AdsClient`] and stdout/stderr sinks. `client` and `customer_id` are
+/// `client` and `customer_id` are
 /// the result of [`build_ads_client`] in a real run (kept separate here
 /// so tests can pass a fake client with a fixed customer id, matching
 /// how `_build_ads_client()` is a distinct step before either command

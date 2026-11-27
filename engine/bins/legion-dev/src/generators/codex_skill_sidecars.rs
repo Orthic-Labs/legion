@@ -1,5 +1,3 @@
-//! Port of `scripts/generate-codex-skill-sidecars.mjs`.
-
 use serde_json::{Map, Value};
 use std::fs;
 use std::path::Path;

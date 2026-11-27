@@ -1,5 +1,3 @@
-//! Rust port of `scripts/prepare-windows-candidate-finalization.mjs`.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -214,9 +212,7 @@ pub fn prepare_windows_candidate_finalization(
     Ok(receipt)
 }
 
-// Rust port of "Windows finalization expands exact verified candidate bytes
-// and records pre-sign identity" (`tests/unsigned-release-candidate.test.mjs`,
-// itself gated `{ skip: process.platform !== "win32" }`). No injection seam
+// No injection seam
 // is needed here: unlike the macOS test, the JS test does not mock
 // `createArchive`/`commandRunner` either — both `prepareUnsignedCandidate`
 // and `prepareWindowsCandidateFinalization` run for real (real zip creation,

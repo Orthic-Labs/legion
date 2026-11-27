@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/huashu/scripts/fetch_images.py`.
-//!
 //! Closes the gap left by `wf_port::q_q0::fetch_images` (arg/shape parsing
 //! only, no HTTP layer): this module adds the actual Wikimedia Commons
 //! search + download round trip behind [`CommonsClient`], with a real
@@ -294,7 +292,7 @@ pub enum ParseArgsError {
     MissingOut,
 }
 
-/// Port of the `argparse.ArgumentParser` setup in `main()`. Accepts
+/// Accepts
 /// `--query` as one or more space-separated values up to the next `--flag`
 /// (mirroring `nargs="+"`), and `--count`/`--width` as `int` with the same
 /// defaults (`2`, `1600`) the Python declares.

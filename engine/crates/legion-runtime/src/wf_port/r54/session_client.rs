@@ -1,4 +1,4 @@
-//! Port of `qa.mjs`'s CDP page-control primitives: `elementPoint`, `runtimeEval`, `waitForEval`,
+//! `elementPoint`, `runtimeEval`, `waitForEval`,
 //! `capture`, `applyConditions`, `loadSession`, `saveSession` (lines 106-147, 454-502).
 //!
 //! The JS file hand-rolls a WebSocket + CDP client (`cdpConnect`, `makeFrame`, `readFrames`,
@@ -92,9 +92,6 @@ pub trait BrowserSession {
     }
 }
 
-/// Port of `elementPoint`'s polling body (lines 483-493), generic over any `eval`-capable
-/// session, so `element_point` implementations can share this instead of re-deriving the JS
-/// expression string.
 pub fn element_point_expression(selector_js_string: &str) -> String {
     format!(
         "(() => {{ const el = document.querySelector({sel}); if (!el) return {{ ok: false, reason: \"missing\" }}; const r = el.getBoundingClientRect(); if (!r.width || !r.height) return {{ ok: false, reason: \"empty rect\" }}; return {{ ok: true, x: r.left + r.width / 2, y: r.top + r.height / 2, rect: {{ left: r.left, top: r.top, width: r.width, height: r.height }} }}; }})()",

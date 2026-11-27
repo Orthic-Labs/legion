@@ -1,6 +1,3 @@
-//! Rust port of `skills/seo/scripts/youtube_search.py` (packet r44 closes the
-//! remaining gap over the pure shaping functions ported earlier).
-//!
 //! The script is almost entirely a thin wrapper over the YouTube Data API v3 client
 //! (`googleapiclient`): every code path that matters — `search_videos`,
 //! `get_video_details`, `get_channel_info` — makes a live network call and returns
@@ -78,11 +75,6 @@ pub fn video_stats_from_item(item: &Value) -> VideoStats {
     }
 }
 
-/// Port of the per-video shaping inside `search_videos()`'s final loop
-/// (`for vid in video_ids: ... result["videos"].append({...})`), given one search
-/// `items[]` snippet and its matched `VideoStats` (or `None` when the batched
-/// statistics call returned nothing for that id, matching `stats_map.get(vid, {})`
-/// defaulting every field to its zero value).
 pub fn shape_search_video(
     video_id: &str,
     snippet: &Value,
@@ -114,8 +106,7 @@ pub fn shape_search_video(
     }
 }
 
-/// Port of the `error_str` classification in `search_videos()`'s `except Exception as e`
-/// block: maps a raw API client error message to the same three cases. `None` input (no
+/// Maps a raw API client error message to the same three cases. `None` input (no
 /// error) yields `None`, matching `result["error"]` staying `None` on success.
 pub fn classify_search_error(raw_error: &str) -> String {
     if raw_error.contains("403") {
@@ -127,8 +118,6 @@ pub fn classify_search_error(raw_error: &str) -> String {
     }
 }
 
-/// Port of the `"No API key..."` short-circuit in every function when
-/// `_build_youtube_service` returns `None` (no configured key).
 pub const NO_API_KEY_ERROR_SEARCH: &str =
     "No API key. Set GOOGLE_API_KEY or add 'api_key' to config.";
 pub const NO_API_KEY_ERROR_OTHER: &str = "No API key configured.";
@@ -154,8 +143,6 @@ pub struct VideoDetails {
     pub url: String,
 }
 
-/// Port of the `result["details"] = {...}` shaping in `get_video_details()`, given one
-/// `items[0]` entry of `videos().list(part="snippet,statistics,contentDetails,topicDetails")`.
 pub fn shape_video_details(video_id: &str, item: &Value) -> VideoDetails {
     let snip = item.get("snippet").cloned().unwrap_or(Value::Null);
     let stats = item.get("statistics").cloned().unwrap_or(Value::Null);
@@ -217,8 +204,6 @@ pub struct VideoComment {
     pub published: String,
 }
 
-/// Port of the `result["comments"].append({...})` shaping in `get_video_details()`,
-/// given one `items[]` entry of `commentThreads().list(...)`.
 pub fn shape_comment(thread: &Value) -> VideoComment {
     let snippet = thread
         .get("snippet")
@@ -250,8 +235,6 @@ pub struct ChannelInfo {
     pub thumbnail: String,
 }
 
-/// Port of the `result["channel"] = {...}` shaping in `get_channel_info()`, given one
-/// `items[0]` entry of `channels().list(part="snippet,statistics,brandingSettings")`.
 pub fn shape_channel_info(item: &Value) -> ChannelInfo {
     let snip = item.get("snippet").cloned().unwrap_or(Value::Null);
     let stats = item.get("statistics").cloned().unwrap_or(Value::Null);
@@ -276,8 +259,6 @@ pub fn shape_channel_info(item: &Value) -> ChannelInfo {
     }
 }
 
-/// Port of `min(max_results, 50)` clamping used when building the `search().list(...)`
-/// request's `maxResults` (the request itself is host IO; the clamp is pure).
 pub fn clamp_max_results(max_results: i64) -> i64 {
     max_results.min(50)
 }
@@ -414,7 +395,7 @@ pub struct SearchResult {
     pub error: Option<String>,
 }
 
-/// Port of `search_videos(query, max_results, order, api_key)`. `api`
+/// `api`
 /// mirrors `_build_youtube_service(api_key)` returning `None` when
 /// `api is None` (no configured key).
 pub fn search_videos(
@@ -510,7 +491,6 @@ pub struct VideoDetailsResult {
     pub error: Option<String>,
 }
 
-/// Port of `get_video_details(video_id, api_key)`.
 pub fn get_video_details(api: Option<&dyn YouTubeApi>, video_id: &str) -> VideoDetailsResult {
     let mut result = VideoDetailsResult {
         video_id: video_id.to_string(),
@@ -568,7 +548,6 @@ pub struct ChannelResult {
     pub error: Option<String>,
 }
 
-/// Port of `get_channel_info(channel_id, api_key)`.
 pub fn get_channel_info(api: Option<&dyn YouTubeApi>, channel_id: &str) -> ChannelResult {
     let mut result = ChannelResult {
         channel_id: channel_id.to_string(),
@@ -635,7 +614,6 @@ pub enum CliParseError {
 
 const ORDER_CHOICES: [&str; 5] = ["relevance", "date", "rating", "viewCount", "title"];
 
-/// Port of `main()`'s `argparse.ArgumentParser` setup and parsing.
 pub fn parse_cli_args(args: &[String]) -> Result<CliArgs, CliParseError> {
     let mut positionals: Vec<String> = Vec::new();
     let mut limit: i64 = 10;
@@ -757,7 +735,7 @@ fn format_channel_text(result: &ChannelResult) -> String {
     out
 }
 
-/// Port of `main()`. `env_api_key` mirrors `google_auth.get_api_key()`
+/// `env_api_key` mirrors `google_auth.get_api_key()`
 /// (`load_config().api_key`); `client_for_key` builds the real
 /// [`ReqwestYouTubeApi`] for a resolved key — injected so tests never make
 /// a real HTTP call.

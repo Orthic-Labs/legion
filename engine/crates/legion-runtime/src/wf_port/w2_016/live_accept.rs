@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live-accept.mjs` (chunk w2_016,
-//! packet r17).
-//!
 //! Deterministic accept/discard of "live variant" wrapper markers written
 //! into a source file by `live-wrap` (not in this chunk). This port covers:
 //! - the pure marker/HTML-parsing core: finding a session's marker block,
@@ -44,7 +41,6 @@ pub struct MarkerBlock {
     pub end: usize,
 }
 
-/// Mirrors `findMarkerBlock(id, lines)`.
 pub fn find_marker_block(id: &str, lines: &[String]) -> Option<MarkerBlock> {
     let start_pattern = format!("impeccable-variants-start {id}");
     let end_pattern = format!("impeccable-variants-end {id}");
@@ -71,7 +67,6 @@ pub struct CommentSyntax {
     pub close: &'static str,
 }
 
-/// Mirrors `detectCommentSyntax(filePath)`.
 pub fn detect_comment_syntax(file_path: &Path) -> CommentSyntax {
     let ext = file_path
         .extension()
@@ -111,7 +106,6 @@ fn has_variant_wrapper_attr(line: &str, id: &str) -> Result<bool, regex::Error> 
     Ok(re.is_match(line))
 }
 
-/// Mirrors `expandReplaceRange(block, lines, isJsx)`.
 pub fn expand_replace_range(
     block: MarkerBlock,
     lines: &[String],
@@ -207,7 +201,6 @@ fn strip_style_and_join(lines: &[String], block: MarkerBlock) -> String {
     out.join("\n")
 }
 
-/// Mirrors `extractInnerByAttr(text, attrMatch)`.
 fn extract_inner_by_attr(text: &str, attr_match: &str) -> Option<String> {
     let opener_re = Regex::new(&format!(
         r"<([A-Za-z][A-Za-z0-9]*)\b[^>]*{attr_match}[^>]*>"
@@ -236,7 +229,6 @@ fn extract_inner_by_attr(text: &str, attr_match: &str) -> Option<String> {
     None
 }
 
-/// Mirrors `extractOriginal(lines, block)`.
 pub fn extract_original(lines: &[String], block: MarkerBlock) -> Vec<String> {
     let text = strip_style_and_join(lines, block);
     match extract_inner_by_attr(&text, r#"data-impeccable-variant="original""#) {
@@ -245,7 +237,6 @@ pub fn extract_original(lines: &[String], block: MarkerBlock) -> Vec<String> {
     }
 }
 
-/// Mirrors `extractVariant(lines, block, variantNum)`.
 pub fn extract_variant(
     lines: &[String],
     block: MarkerBlock,
@@ -268,7 +259,6 @@ pub fn extract_variant(
     }
 }
 
-/// Mirrors `extractCss(lines, block, id)`.
 pub fn extract_css(lines: &[String], block: MarkerBlock, id: &str) -> Option<Vec<String>> {
     let style_attr = format!(r#"data-impeccable-css="{id}""#);
     let mut in_style = false;
@@ -311,7 +301,6 @@ pub fn extract_css(lines: &[String], block: MarkerBlock, id: &str) -> Option<Vec
     }
 }
 
-/// Mirrors `stripJsxTemplateLines(content)`.
 fn strip_jsx_template_lines(content: &[String]) -> Option<Vec<String>> {
     let mut out: Vec<String> = content.to_vec();
     while out.first().map(|l| l.trim().is_empty()).unwrap_or(false) {
@@ -374,7 +363,6 @@ fn strip_jsx_template_wrap(text: &str) -> String {
     }
 }
 
-/// Mirrors `deindentContent(contentLines, baseIndent)`.
 pub fn deindent_content(content_lines: &[String], base_indent: &str) -> Vec<String> {
     let mut min_indent = usize::MAX;
     for line in content_lines {
@@ -431,7 +419,7 @@ pub struct AcceptResult {
     pub accepted_original_text: String,
 }
 
-/// Mirrors `handleDiscard(id, lines, targetFile)`. `file_path` is used only
+/// `file_path` is used only
 /// to pick comment syntax (extension-based), matching the JS.
 pub fn handle_discard(id: &str, lines: &[String], file_path: &Path) -> AcceptResult {
     let Some(block) = find_marker_block(id, lines) else {
@@ -554,7 +542,6 @@ fn build_carbonize_replacement(
     lines
 }
 
-/// Mirrors `handleAccept(id, variantNum, lines, targetFile, paramValues)`.
 pub fn handle_accept(
     id: &str,
     variant_num: &str,
@@ -670,8 +657,6 @@ const SEARCH_DIRS: [&str; 8] = [
     ".",
 ];
 
-/// Mirrors `findSessionFile(id, cwd)`, returning the matching file's path
-/// (relative-or-absolute, as passed in via `cwd`-joined search dirs).
 pub fn find_session_file(id: &str, cwd: &Path) -> Option<PathBuf> {
     let marker = format!("impeccable-variants-start {id}");
     let mut seen: HashSet<PathBuf> = HashSet::new();
@@ -787,8 +772,7 @@ fn manual_edit_op_appears_in_block(op: &ManualEditOp, original_block: &str) -> b
         .any(|text| original_block_has_exact_manual_text(original_block, text))
 }
 
-/// Mirrors `scrubManualEditsAgainstOriginalBlock`, minus the buffer I/O (see
-/// module GAP note): given the accepted wrapper's original-block text and a
+/// Given the accepted wrapper's original-block text and a
 /// mutable slice of ops for the matching page, filters out ops whose text
 /// appeared verbatim inside that original block. Returns `true` if any op
 /// was removed (i.e. the caller should persist the mutation).
@@ -813,7 +797,7 @@ fn manual_edits_buffer_path(root: &Path) -> PathBuf {
     get_live_dir(root).join("pending-manual-edits.json")
 }
 
-/// Mirrors `readBuffer(cwd)`: malformed/missing files fall back to an empty
+/// Malformed/missing files fall back to an empty
 /// `{ version: 1, entries: [] }`, matching the JS's non-strict reader.
 fn read_manual_edits_buffer(root: &Path) -> serde_json::Value {
     if let Ok(raw) = fs::read_to_string(manual_edits_buffer_path(root)) {
@@ -826,7 +810,6 @@ fn read_manual_edits_buffer(root: &Path) -> serde_json::Value {
     serde_json::json!({ "version": 1, "entries": [] })
 }
 
-/// Mirrors `writeBuffer(cwd, buffer)`.
 fn write_manual_edits_buffer(root: &Path, buffer: &serde_json::Value) -> std::io::Result<()> {
     let path = manual_edits_buffer_path(root);
     if let Some(parent) = path.parent() {
@@ -840,10 +823,6 @@ fn write_manual_edits_buffer(root: &Path, buffer: &serde_json::Value) -> std::io
     fs::write(path, serde_json::to_string_pretty(&out)?)
 }
 
-/// Mirrors `scrubManualEditsAgainstOriginalBlock`, with the on-disk buffer
-/// I/O this file's `acceptCli` call site needs (the pure filtering logic
-/// lives in [`scrub_manual_edits_against_original_block`] above; this wraps
-/// it with `readBuffer`/`writeBuffer`).
 pub fn scrub_manual_edits_against_original_block_on_disk(
     root: &Path,
     original_block_text: &str,
@@ -909,7 +888,7 @@ pub fn scrub_manual_edits_against_original_block_on_disk(
 // Deprecated source-shadow-preview detection (`readSourceShadowPreviewMeta`)
 // ---------------------------------------------------------------------------
 
-/// Mirrors `readHtmlAttr(tag, name)`. The JS regex captures the opening
+/// The JS regex captures the opening
 /// quote and backreferences it (`(["'])...\1`); `regex` has no
 /// backreference support, so this matches double- and single-quoted forms
 /// as separate alternatives instead (equivalent, since only the resulting
@@ -930,7 +909,7 @@ fn decode_html_attr(value: &str) -> String {
         .replace("&amp;", "&")
 }
 
-/// Mirrors `readSourceShadowPreviewMeta(content, id)`. The JS regex uses a
+/// The JS regex uses a
 /// `(["'])...\1` backreference to match either quote style around `id`; the
 /// `regex` crate has no backreference support, so this builds two literal
 /// (double-quote / single-quote) alternatives instead — equivalent because
@@ -992,8 +971,7 @@ fn carbonize_todo(file: &str) -> String {
     )
 }
 
-/// Mirrors `acceptCli()`'s argv parsing and dispatch, minus the `process.*`
-/// side effects: instead of `console.log` + `process.exit`, returns
+/// Instead of `console.log` + `process.exit`, returns
 /// `(exit_code, stdout_json_text)` for the caller to print/exit with.
 /// `--defer-source-write` is accepted (and ignored) for CLI compatibility,
 /// exactly as the JS help text documents it ("now write the real source

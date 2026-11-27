@@ -1,7 +1,3 @@
-//! Port of chunk `w2_025` (area `skills/seo/extensions/banana/scripts`,
-//! files `batch.py`, `cost_tracker.py`, `edit.py`, `generate.py`,
-//! `presets.py`).
-//!
 //! ## Scope
 //!
 //! `cost_tracker.py`, `presets.py`, and `batch.py` are fully pure,

@@ -1,9 +1,3 @@
-//! Port of chunk `w2_013` (area `skills/designer/engine/scripts`, files
-//! `detector/engines/static-html/detect-html.mjs`,
-//! `detector/engines/visual/screenshot-contrast.mjs`,
-//! `detector/findings.mjs`, `detector/node/file-system.mjs`,
-//! `detector/profile/profiler.mjs`).
-//!
 //! ## Scope
 //!
 //! `findings.mjs`, `node/file-system.mjs`, and `profile/profiler.mjs` are

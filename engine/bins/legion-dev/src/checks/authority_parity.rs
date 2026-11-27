@@ -1,4 +1,4 @@
-// Port of `scripts/check-authority-parity.mjs`. `agents/<role>.md`
+// `agents/<role>.md`
 // frontmatter description and model must match `src/roster/<role>.md`'s
 // description and the `claude-code` mapping for its declared model tier;
 // `doctrine/<role>.md` must declare no description at all. A tier variant of a

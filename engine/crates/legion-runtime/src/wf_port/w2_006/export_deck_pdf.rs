@@ -1,5 +1,4 @@
-//! Port of `skills/designer/engine/huashu/scripts/export_deck_pdf.mjs`
-//! (chunk w2_006): renders a directory of numbered slide `.html` files to a
+//! Renders a directory of numbered slide `.html` files to a
 //! single merged vector PDF via a headless Chromium (Playwright) and
 //! `pdf-lib`.
 //!
@@ -13,8 +12,6 @@
 //! in its own renderer and PDF writer reproduces the script's behavior
 //! exactly instead of re-deriving it.
 
-/// Port of `parseArgs`'s default `{ width: 1920, height: 1080 }` plus the
-/// generic `--key value` pair loop (`for (let i = 0; i < a.length; i += 2)`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeckPdfArgs {
     pub slides: Option<String>,
@@ -52,7 +49,7 @@ impl std::fmt::Display for ArgError {
 
 impl std::error::Error for ArgError {}
 
-/// Port of `parseArgs`. `args` is the raw argv tail (`process.argv.slice(2)`),
+/// `args` is the raw argv tail (`process.argv.slice(2)`),
 /// consumed two at a time as `--key value` pairs exactly like the JS loop —
 /// including its quirk that an odd-length list drops the trailing dangling
 /// key (JS `a[i+1]` is `undefined`, which `parseInt` maps to `NaN`; here a
@@ -94,7 +91,6 @@ where
     Ok(result)
 }
 
-/// Port of the slide-file discovery in `main`:
 /// `(await fs.readdir(slidesDir)).filter(f => f.endsWith('.html')).sort()`.
 /// Takes the already-listed directory entries (host performs the actual
 /// `readdir`) and returns them filtered and lexicographically sorted, which
@@ -109,12 +105,10 @@ pub fn select_and_sort_slides(entries: &[String]) -> Vec<String> {
     files
 }
 
-/// Port of the `if (!files.length)` fatal-error message.
 pub fn no_slides_error(slides_dir: &str) -> String {
     format!("No .html files found in {slides_dir}")
 }
 
-/// Port of the `page.pdf({...})` options object passed for every slide.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PagePdfOptions {
     pub width_px: i64,
@@ -127,8 +121,6 @@ pub struct PagePdfOptions {
     pub prefer_css_page_size: bool,
 }
 
-/// Port of the literal options passed to `page.pdf`, including the
-/// `${width}px`/`${height}px` string formatting.
 pub fn page_pdf_options(width: i64, height: i64) -> PagePdfOptions {
     PagePdfOptions {
         width_px: width,
@@ -144,7 +136,7 @@ pub fn page_pdf_options(width: i64, height: i64) -> PagePdfOptions {
 
 impl PagePdfOptions {}
 
-/// Port of the `file://` URL construction: `'file://' + path.join(slidesDir, f)`.
+/// `'file://' + path.join(slidesDir, f)`.
 ///
 /// The JS source always produces forward-slash paths for the URL regardless
 /// of host OS. `PathBuf::join` would use `\` as the separator on Windows, so
@@ -154,17 +146,15 @@ pub fn slide_file_url(slides_dir: &str, file: &str) -> String {
     format!("file://{trimmed}/{file}")
 }
 
-/// Port of the per-slide progress line: `` `  [${n}/${total}] ${f}` ``.
+/// `` `  [${n}/${total}] ${f}` ``.
 pub fn progress_line(rendered_count: usize, total: usize, file: &str) -> String {
     format!("  [{rendered_count}/{total}] {file}")
 }
 
-/// Port of `console.log(\`Found ${files.length} slides in ${slidesDir}\`)`.
 pub fn found_slides_line(count: usize, slides_dir: &str) -> String {
     format!("Found {count} slides in {slides_dir}")
 }
 
-/// Port of the final summary line:
 /// `` `\n✓ Wrote ${outFile}  (${kb} KB, ${files.length} pages, vector)` ``,
 /// where `kb` is `(bytes.byteLength / 1024).toFixed(0)`.
 pub fn wrote_summary_line(out_file: &str, byte_length: u64, page_count: usize) -> String {
@@ -212,7 +202,7 @@ pub struct RunOutcome {
     pub summary_line: String,
 }
 
-/// Port of `main()`'s full body: discover/sort slides, render each to a
+/// Discover/sort slides, render each to a
 /// single-page PDF via `printer`, merge the pages page-per-slide into one
 /// vector PDF, and write it via `fs`. Deterministic decision logic (arg
 /// parsing, slide selection, options, message formats) is delegated to the

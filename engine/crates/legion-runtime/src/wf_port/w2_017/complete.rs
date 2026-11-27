@@ -1,4 +1,4 @@
-//! Port of `live-complete.mjs`'s pure logic: CLI argument parsing and the
+//! CLI argument parsing and the
 //! durable completion event it appends.
 //!
 //! [`completion_cli`] (packet r19) is the full `completeCli()` orchestration:
@@ -11,8 +11,6 @@
 //! `live/session-store.mjs` port `live-complete.mjs` calls — exactly as the
 //! JS does.
 
-/// Port of the CLI status `parseArgs` derives from `--discarded`/`--discard`,
-/// `--error[=MESSAGE]`, or the default.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
     Complete,
@@ -20,8 +18,6 @@ pub enum Status {
     AgentError { message: String },
 }
 
-/// Port of the object `parseArgs(argv)` returns (`{ status, id, help,
-/// message }`, with `status` defaulting to `'complete'`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParsedArgs {
     pub status: Status,
@@ -81,7 +77,6 @@ pub fn parse_args(argv: &[String]) -> ParsedArgs {
     ParsedArgs { status, id, help }
 }
 
-/// Port of the usage-gate check:
 /// ```js
 /// if (args.help || !args.id) {
 ///   console.log(usage);
@@ -98,7 +93,6 @@ pub fn usage_exit_code(args: &ParsedArgs) -> Option<i32> {
     }
 }
 
-/// Port of the event object built from a resolved `ParsedArgs`:
 /// ```js
 /// const event = args.status === 'discarded'
 ///   ? { type: 'discarded', id: args.id }
@@ -131,8 +125,6 @@ pub fn build_event(id: &str, status: &Status) -> CompletionEvent {
     }
 }
 
-/// Port of the `/poll` request body's `type` field derivation in
-/// `completeThroughServer`:
 /// ```js
 /// const type = args.status === 'discarded' ? 'discarded' : args.status === 'agent_error' ? 'error' : 'complete';
 /// ```
@@ -154,8 +146,7 @@ use crate::wf_port::w2_021::session_store::LiveSessionStore;
 use serde_json::{json, Value};
 use std::path::Path;
 
-/// Port of the `fetch(http://localhost:${port}/poll, ...)` call in
-/// `completeThroughServer`. Implementations return `None` on any network
+/// Implementations return `None` on any network
 /// failure or non-OK response, mirroring the JS `try { ... } catch { return
 /// null; }` and `if (!res.ok) return null;` branches; `Some(body)` mirrors
 /// `await res.json()`.
@@ -198,8 +189,6 @@ impl HttpPoster for ReqwestPoster {
     }
 }
 
-/// Port of `completeThroughServer(info, args)`'s request body plus the
-/// `/poll` POST, using an injected [`HttpPoster`] in place of `fetch`.
 /// `server_info` mirrors `info` (the parsed contents of
 /// `.impeccable/live/server.json`, expected to carry `port` and `token`).
 fn complete_through_server(
@@ -222,7 +211,7 @@ fn complete_through_server(
     poster.post_poll(port, &body)
 }
 
-/// Port of `completeCli()`'s post-usage-gate body: the server round trip
+/// The server round trip
 /// then the durable session-store fallback. Returns the exact JSON value
 /// the JS `console.log(JSON.stringify(...))` would print; the caller decides
 /// how to emit it (stdout, etc.) and always exits 0 on this path, matching
@@ -284,10 +273,6 @@ pub fn complete_through_server_or_store(
     }
 }
 
-/// Port of `args.status` stringified back to the local-store `'complete'` /
-/// `'discarded'` / `'agent_error'` label the JS uses as `snapshot?.phase ||
-/// args.status` fallback when the server path succeeds but returns no
-/// snapshot.
 fn status_label(status: &Status) -> &'static str {
     match status {
         Status::Complete => "complete",
@@ -296,7 +281,7 @@ fn status_label(status: &Status) -> &'static str {
     }
 }
 
-/// Faithful port of `completeCli()`: parses `argv` (already
+/// Parses `argv` (already
 /// `process.argv.slice(2)`), applies the usage gate, and either returns the
 /// usage text (for the `--help`/missing-`--id` exit) or the JSON value to
 /// print. Mirrors the JS's `console.log` + `process.exit(code)` pair as

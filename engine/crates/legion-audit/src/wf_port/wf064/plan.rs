@@ -1,5 +1,3 @@
-//! Port of `tools/audit/audit-plan.mjs`.
-//!
 //! Scope note: `buildAuditPlan` composes `selectProviders` /
 //! `evaluateCoverageFamilies` / `registryDigest` from
 //! `src/registry/provider-registry.mjs`, which this chunk (wf064,
@@ -38,7 +36,7 @@ pub enum SchemaError {
     },
 }
 
-/// Faithful port of `assertSupportedSchemaVersion`. The JS `typeof version
+/// The JS `typeof version
 /// !== 'number'` guard is subsumed by `version: i64` in the Rust signature.
 pub fn assert_supported_schema_version(version: i64, label: &str) -> Result<i64, SchemaError> {
     let supported =
@@ -60,7 +58,7 @@ fn plan_signature(unsigned: &Value, signing_key: &str) -> Result<String, String>
     ))
 }
 
-/// Faithful port of `signingKeyId`: `sha256(\`audit-plan-key\0${key}\`)`
+/// `sha256(\`audit-plan-key\0${key}\`)`
 /// (`"sha256:" + 64 hex chars`), sliced to the first 16 hex chars after the
 /// `sha256:` prefix (`.slice(7, 23)`).
 fn signing_key_id(signing_key: &str) -> String {
@@ -74,7 +72,6 @@ fn without_seal(plan: &Map<String, Value>) -> Map<String, Value> {
     unsigned
 }
 
-/// Faithful port of `sealPlan`.
 pub fn seal_plan(
     plan: &Map<String, Value>,
     signing_key: Option<&str>,
@@ -105,7 +102,6 @@ pub fn seal_plan(
     Ok(sealed)
 }
 
-/// Faithful port of `verifyPlanSeal`.
 pub fn verify_plan_seal(plan: &Map<String, Value>) -> bool {
     let seal = plan.get("seal");
     let algorithm_ok = seal
@@ -120,7 +116,6 @@ pub fn verify_plan_seal(plan: &Map<String, Value>) -> bool {
     sha256_value(&Value::Object(unsigned)) == digest
 }
 
-/// Faithful port of `verifyPlanSignature`.
 pub fn verify_plan_signature(plan: &Map<String, Value>, signing_key: Option<&str>) -> bool {
     if !verify_plan_seal(plan) {
         return false;

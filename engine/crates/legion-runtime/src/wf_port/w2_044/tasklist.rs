@@ -1,7 +1,3 @@
-//! Port of `src/lib/dispatch-validator/validate-tasklist.py` (packet r47
-//! closes the `--receipt-mode verify` / `--packet-type worker` gap left by
-//! chunk w2_044).
-//!
 //! The Python script is a thin CLI that shells out to `validate-dispatch.py
 //! <packet> --packet-type <type> --<mode>-receipt <receipt>` and forwards
 //! its stdout/stderr/exit code unchanged.
@@ -29,8 +25,7 @@ use std::path::{Path, PathBuf};
 // ---------------------------------------------------------------------------
 // Legacy Markdown tasklist timing checks.
 //
-// Port of the timing checks in `skills/tasklist/engine/validate-tasklist-legacy.py`
-// (`validate()`): per-task time span and basis checks, the clock-gap and
+// Per-task time span and basis checks, the clock-gap and
 // total-minutes timeline checks, the lines-per-minute plausibility checks, and
 // the parallelizable-flag checks against span overlap. Thresholds, labels and
 // messages are the Python source's own.
@@ -81,7 +76,7 @@ struct LegacyTask {
     parallelizable: String,
 }
 
-/// Port of Python `field(text, label)`: the trimmed value of a
+/// The trimmed value of a
 /// `- **Label:** value` line, or empty when absent.
 fn legacy_field(text: &str, label: &str) -> String {
     let pattern = format!(r"(?m)^- \*\*{}:\*\* (.+)$", regex::escape(label));
@@ -92,7 +87,6 @@ fn legacy_field(text: &str, label: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Port of Python `marker(value, prefix)`.
 fn legacy_marker(value: &str, prefix: &str) -> String {
     value
         .strip_prefix(prefix)
@@ -100,7 +94,7 @@ fn legacy_marker(value: &str, prefix: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Port of Python `parse_tasks`: each block runs from its heading to the next
+/// Each block runs from its heading to the next
 /// task heading, or to `\n## 4.` (or end of text) for the last task.
 fn parse_legacy_tasks(text: &str) -> Vec<LegacyTask> {
     let Some(re) = compile_pattern(LEGACY_TASK_PATTERN) else {
@@ -152,8 +146,6 @@ fn py_repr(value: &str) -> String {
     format!("'{value}'")
 }
 
-/// Port of the Markdown timing checks in `validate-tasklist-legacy.py`.
-///
 /// Returns `None` when `text` is not the legacy format, so the current JSON
 /// format is never affected. For legacy input it returns the defects in the
 /// Python source's order (per-task checks, then lines and rate, then total
@@ -404,7 +396,7 @@ fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     }
 }
 
-/// Port of `Path(...).resolve()`: canonicalizes when the path exists (or
+/// Canonicalizes when the path exists (or
 /// its existing prefix resolves), and otherwise falls back to lexically
 /// joining onto the current working directory — `Path.resolve()` never
 /// raises merely because the target does not exist, and the subsequent
@@ -504,8 +496,6 @@ fn parse_args(args: &[String]) -> Result<CliArgs, String> {
     })
 }
 
-/// Faithful port of `validate-tasklist.py`'s `main()`.
-///
 /// `python` and `validator_path` stand in for `sys.executable` and
 /// `VALIDATOR` (`validate-dispatch.py`, resolved next to this module's own
 /// source file in the Python original); callers pass whatever resolves to

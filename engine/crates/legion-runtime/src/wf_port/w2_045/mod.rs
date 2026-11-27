@@ -1,6 +1,3 @@
-//! Port of `src/lib/dispatch-validator/{validate-dispatch.py,validate-tasklist.py}`
-//! (chunk w2_045).
-//!
 //! `validate-dispatch.py` is a ~3,500-line fail-closed structural validator for
 //! zero-context agent dispatch Markdown documents and typed JSON authority
 //! packets: heading/label/table shape checks, per-step execution contracts,

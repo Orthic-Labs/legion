@@ -57,7 +57,6 @@ fn step_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?m)^### Step\s+\d+\s+—\s+.+$"))
 }
 
-/// Port of `len(STEP_RE.findall(text))`, used in `main()`'s PASS message.
 pub fn step_count(text: &str) -> usize {
     step_re().find_iter(text).count()
 }
@@ -66,9 +65,6 @@ fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
-/// Port of the `## 5A. Script & Runner Gate` YES/NO branch inside
-/// `validate()` (lines ~3163-3252) plus the unconditional `/script gate
-/// marker` presence loop (lines ~3253-3271).
 fn script_section_errors(text: &str, allow_template: bool) -> Vec<String> {
     let mut errors = Vec::new();
     let script_involved = label_value(text, "**Script involved:**");
@@ -296,8 +292,6 @@ fn strip_prefix_ci<'a>(value: &'a str, prefix: &str) -> &'a str {
     }
 }
 
-/// Port of the `## 10. TRUE_BLOCKER Conditions` proof-token check (lines
-/// ~3291-3311).
 fn true_blocker_errors(text: &str) -> Vec<String> {
     let mut errors = Vec::new();
     let start = text.find("## 10. TRUE_BLOCKER Conditions");
@@ -321,9 +315,6 @@ fn true_blocker_errors(text: &str) -> Vec<String> {
     errors
 }
 
-/// Port of the `## 11. Dispatcher Author Gate` checklist check plus the
-/// unfilled-placeholder scan (lines ~3313-3320), both gated on
-/// `!allow_template`.
 fn author_gate_errors(text: &str, allow_template: bool) -> Vec<String> {
     let mut errors = Vec::new();
     if allow_template {

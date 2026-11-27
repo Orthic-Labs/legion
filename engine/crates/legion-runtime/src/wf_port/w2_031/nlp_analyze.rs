@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/nlp_analyze.py`.
-//!
 //! Google Cloud Natural Language API — entity, sentiment, and content
 //! analysis, enhancing E-E-A-T scoring with NLP entity coverage, sentiment
 //! analysis, and Google's own content classification taxonomy.
@@ -656,8 +654,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(out)
 }
 
-/// Port of `nlp_analyze.py`'s `main()`, parameterized over the transport
-/// and stdout/stderr sinks. Returns the process exit code.
+/// Returns the process exit code.
 pub fn run(
     args: &[String],
     transport: &dyn NlpTransport,

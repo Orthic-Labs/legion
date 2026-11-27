@@ -1,5 +1,4 @@
-//! Port of the pure string/CSS-value parsing helpers in
-//! `css-cascade.mjs` (chunk w2_012). The DOM/`csstree`-backed pieces
+//! The DOM/`csstree`-backed pieces
 //! (`buildBorderOverrideMap`, `StaticElement`/`StaticDocument`,
 //! `collectStaticCssRules`, `buildStaticStyleMap`, `collectStaticCssText`,
 //! `normalizeStaticCssValue`/`computeNode` which need
@@ -52,7 +51,7 @@ fn hex3_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)^#([0-9a-f])([0-9a-f])([0-9a-f])$"))
 }
 
-/// Port of `normalizeColorForCheck(value)`: hex/named colors become
+/// Hex/named colors become
 /// `rgb(r, g, b)`; anything else (already-functional colors, `var()`,
 /// unrecognized keywords) passes through unchanged.
 pub fn normalize_color_for_check(value: &str) -> String {
@@ -88,7 +87,7 @@ pub fn normalize_color_for_check(value: &str) -> String {
 // splitCssList / splitCssTokens
 // ---------------------------------------------------------------------------
 
-/// Port of `splitCssList(value)`: splits on top-level commas, respecting
+/// Splits on top-level commas, respecting
 /// quotes and `()`/`[]` nesting depth.
 pub fn split_css_list(value: &str) -> Vec<String> {
     let chars: Vec<char> = value.chars().collect();
@@ -128,7 +127,7 @@ pub fn split_css_list(value: &str) -> Vec<String> {
     parts
 }
 
-/// Port of `splitCssTokens(value)`: whitespace-separated tokens, respecting
+/// Whitespace-separated tokens, respecting
 /// quotes and `()` nesting depth (so `rgba(0, 0, 0, .5)` stays one token).
 pub fn split_css_tokens(value: &str) -> Vec<String> {
     let mut tokens = Vec::new();
@@ -236,7 +235,7 @@ fn static_prop_map() -> &'static HashMap<&'static str, &'static str> {
     })
 }
 
-/// Port of `cssPropToCamel(prop)`: the explicit `STATIC_PROP_MAP` lookup,
+/// The explicit `STATIC_PROP_MAP` lookup,
 /// falling back to generic kebab→camel conversion.
 pub fn css_prop_to_camel(prop: &str) -> String {
     if prop.is_empty() {
@@ -263,8 +262,7 @@ pub fn css_prop_to_camel(prop: &str) -> String {
     out
 }
 
-/// Port of `staticColorToCss(c)`, given `c` as `(r, g, b, a)` with `a` in
-/// `[0, 1]`. Renders `rgba(...)` (alpha rounded to 3 decimals, matching
+/// Renders `rgba(...)` (alpha rounded to 3 decimals, matching
 /// `Number(c.a.toFixed(3))` dropping trailing zeros) when `a < 1`, else
 /// `rgb(...)`.
 pub fn static_color_to_css(r: f64, g: f64, b: f64, a: f64) -> String {
@@ -296,7 +294,7 @@ const STATIC_NAMED_COLORS: &[(&str, StaticNamedRgba)] = &[
     ("blue", (0.0, 0.0, 255.0, 1.0)),
 ];
 
-/// Port of `parseStaticColor(value)`: tries the shared `parseAnyColor`
+/// Tries the shared `parseAnyColor`
 /// first, then the local `STATIC_NAMED_COLORS` keyword table.
 pub fn parse_static_color(value: &str) -> Option<(f64, f64, f64, f64)> {
     if let Some(rgba) = parse_any_color(value) {
@@ -315,7 +313,7 @@ fn color_like_re() -> &'static Regex {
     })
 }
 
-/// Port of `extractStaticColor(value)`: returns `value` unchanged (well,
+/// Returns `value` unchanged (well,
 /// the whole trimmed raw string) if it starts with `var(`, else the first
 /// color-like substring found, else `""`.
 pub fn extract_static_color(value: &str) -> String {
@@ -332,7 +330,7 @@ pub fn extract_static_color(value: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Port of `expandStaticBoxValues(tokens)`: CSS box shorthand
+/// CSS box shorthand
 /// (top/right/bottom/left) expansion from 0-4 tokens, defaulting to
 /// `"0px"` for all four sides when `tokens` is empty (mirrors the JS
 /// default for an empty `padding:`/`margin:` value, which would not
@@ -381,7 +379,6 @@ pub struct StaticBorder {
     pub color: String,
 }
 
-/// Port of `parseStaticBorder(value)`.
 pub fn parse_static_border(value: &str) -> StaticBorder {
     let tokens = split_css_tokens(value);
     let mut width = String::new();
@@ -412,7 +409,7 @@ fn font_italic_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)\bitalic\b"))
 }
 
-/// Port of `parseStaticFont(value)`: ordered `(prop, value)` pairs from
+/// Ordered `(prop, value)` pairs from
 /// the `font` shorthand, same order the JS pushes them in
 /// (`fontStyle`, `fontWeight`, `fontSize`, `lineHeight`, `fontFamily`).
 pub fn parse_static_font(value: &str) -> Vec<(&'static str, String)> {
@@ -472,7 +469,6 @@ pub struct TransitionParts {
     pub timing: String,
 }
 
-/// Port of `parseStaticTransition(value)`.
 pub fn parse_static_transition(value: &str) -> TransitionParts {
     let mut props = Vec::new();
     let mut timings = Vec::new();
@@ -507,7 +503,6 @@ fn animation_name_exclude_re() -> &'static Regex {
     })
 }
 
-/// Port of `parseStaticAnimation(value)`.
 pub fn parse_static_animation(value: &str) -> TransitionParts {
     let mut names = Vec::new();
     let mut timings = Vec::new();
@@ -544,7 +539,7 @@ pub struct DeclMeta {
     pub order: u32,
 }
 
-/// Port of `compareStaticPriority(a, b)`: returns `true` when `b` should
+/// Returns `true` when `b` should
 /// win over `a` (or `a` is absent). `!important` beats everything, then
 /// inline style, then specificity (ids, classes, types), then later
 /// source order wins ties (`>=`, matching the JS `b.order >= a.order`).
@@ -598,7 +593,7 @@ fn type_selector_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"\b[a-zA-Z][\w-]*\b"))
 }
 
-/// Port of `staticSpecificity(selector)`: `[ids, classes-or-attrs-or-
+/// `[ids, classes-or-attrs-or-
 /// pseudo-classes, type-selectors]`, with `:where(...)` contents stripped
 /// first (zero-specificity in real CSS).
 pub fn static_specificity(selector: &str) -> [u32; 3] {
@@ -634,7 +629,6 @@ fn important_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)!important\s*$"))
 }
 
-/// Port of `parseStaticStyleAttribute(styleText, orderBase)`.
 pub fn parse_static_style_attribute(style_text: &str, order_base: u32) -> Vec<InlineDecl> {
     let mut decls = Vec::new();
     for part in style_text.split(';') {

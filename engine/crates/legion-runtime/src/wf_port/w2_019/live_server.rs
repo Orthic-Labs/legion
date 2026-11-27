@@ -1,6 +1,3 @@
-//! Port of the pure pending-event-queue logic in
-//! `skills/designer/engine/scripts/live-server.mjs`.
-//!
 //! The source file is a stateful, self-contained Node `http`/SSE server;
 //! this ports its in-memory event-queue bookkeeping (`state.pendingEvents`
 //! / `state.pendingPolls` and the functions that mutate them) as a
@@ -22,7 +19,7 @@ pub fn now_ms() -> u64 {
         .as_millis() as u64
 }
 
-/// Mirrors one `state.pendingEvents` entry: `{ event, leaseUntil, seq }`.
+/// `{ event, leaseUntil, seq }`.
 /// `event_id`/`event_type` stand in for the full JS event object; callers
 /// that need the rest of the payload keep it alongside by `event_id`.
 #[derive(Debug, Clone, PartialEq)]
@@ -33,9 +30,7 @@ pub struct PendingEventEntry {
     pub seq: u64,
 }
 
-/// Port of `live-server.mjs`'s `state.{pendingEvents,pendingPolls,
-/// nextEventSeq,lastAgentPollingBroadcast}` plus the functions that operate
-/// on them: `enqueueEvent`, `findAvailablePendingEvent`, `leaseEvent`,
+/// `enqueueEvent`, `findAvailablePendingEvent`, `leaseEvent`,
 /// `acknowledgePendingEvent`, `findPendingEventById`,
 /// `cancelQueuedAnonymousExitEvents`, `agentPollingConnected`, and the
 /// "is a chat agent likely attached" freshness check from
@@ -69,7 +64,7 @@ impl EventQueue {
         &self.pending_events
     }
 
-    /// Port of `enqueueEvent(event)`. A `None` `event_id` (anonymous
+    /// A `None` `event_id` (anonymous
     /// event, e.g. a bare `exit`) is never deduped against existing
     /// entries, matching JS's `event.id &&` guard. Returns `true` when the
     /// event was actually queued (JS's early `return` on a duplicate
@@ -94,7 +89,7 @@ impl EventQueue {
         true
     }
 
-    /// Port of `findAvailablePendingEvent(now)`: the first entry whose
+    /// The first entry whose
     /// lease has expired (or was never leased), in queue order.
     pub fn find_available_pending_event(&self, now: u64) -> Option<&PendingEventEntry> {
         self.pending_events
@@ -102,7 +97,7 @@ impl EventQueue {
             .find(|entry| entry.lease_until == 0 || entry.lease_until <= now)
     }
 
-    /// Port of `acknowledgePendingEvent(id)`. Returns `true` iff an entry
+    /// Returns `true` iff an entry
     /// with that id was found and removed.
     pub fn acknowledge_pending_event(&mut self, id: &str) -> bool {
         let idx = self
@@ -118,14 +113,13 @@ impl EventQueue {
         }
     }
 
-    /// Port of `findPendingEventById(id)`.
     pub fn find_pending_event_by_id(&self, id: &str) -> Option<&PendingEventEntry> {
         self.pending_events
             .iter()
             .find(|entry| entry.event_id.as_deref() == Some(id))
     }
 
-    /// Port of `cancelQueuedAnonymousExitEvents()`: removes every
+    /// Removes every
     /// unleased-id (`event.id` falsy) `exit` entry. Returns the count
     /// removed.
     pub fn cancel_queued_anonymous_exit_events(&mut self) -> usize {
@@ -135,7 +129,7 @@ impl EventQueue {
         before - self.pending_events.len()
     }
 
-    /// Port of `agentPollingConnected()`: a poll is parked, or some entry
+    /// A poll is parked, or some entry
     /// is currently leased.
     pub fn agent_polling_connected(&self, now: u64) -> bool {
         self.pending_poll_count > 0
@@ -145,7 +139,6 @@ impl EventQueue {
                 .any(|entry| entry.lease_until > 0 && entry.lease_until > now)
     }
 
-    /// Port of `chatAgentLikelyActive()`.
     pub fn chat_agent_likely_active(&self, now: u64) -> bool {
         if self.pending_poll_count > 0 {
             return true;

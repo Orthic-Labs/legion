@@ -1,6 +1,4 @@
-//! Port of `resolveDesignMdPath` / `resolveDesignSidecarPath` /
-//! `safeReadJson` / `loadDesignSystemForCwd` from `design-system.mjs`
-//! (packet r06). These are the `fs`/`path` wrapper this chunk's header
+//! These are the `fs`/`path` wrapper this chunk's header
 //! previously left for an integrator; extended here to close that gap.
 //!
 //! Filesystem access is behind [`DesignFs`] so the resolution/loading
@@ -61,7 +59,6 @@ pub struct ResolvedDesignMd {
     pub context_dir: String,
 }
 
-/// Port of `resolveDesignMdPath(cwd)`.
 pub fn resolve_design_md_path(fs: &dyn DesignFs, cwd: &str) -> Option<ResolvedDesignMd> {
     if let Some(root) = first_existing(fs, cwd, &DESIGN_NAMES) {
         return Some(ResolvedDesignMd {
@@ -71,7 +68,7 @@ pub fn resolve_design_md_path(fs: &dyn DesignFs, cwd: &str) -> Option<ResolvedDe
     }
 
     for rel in FALLBACK_DIRS {
-        // Mirrors `path.resolve(cwd, rel)`: `rel` is always a relative
+        // `rel` is always a relative
         // fallback-dir literal here, so a plain join is equivalent.
         let dir = join(cwd, rel);
         if let Some(found) = first_existing(fs, &dir, &DESIGN_NAMES) {
@@ -85,7 +82,6 @@ pub fn resolve_design_md_path(fs: &dyn DesignFs, cwd: &str) -> Option<ResolvedDe
     None
 }
 
-/// Port of `resolveDesignSidecarPath(cwd, contextDir)`.
 pub fn resolve_design_sidecar_path(
     fs: &dyn DesignFs,
     cwd: &str,
@@ -108,15 +104,12 @@ pub fn resolve_design_sidecar_path(
     seen.into_iter().find(|c| fs.exists(c))
 }
 
-/// Port of `safeReadJson(filePath)`.
 pub fn safe_read_json(fs: &dyn DesignFs, path: Option<&str>) -> Option<serde_json::Value> {
     let path = path?;
     let text = fs.read_to_string(path)?;
     serde_json::from_str(&text).ok()
 }
 
-/// Port of `loadDesignSystemForCwd(cwd)`.
-///
 /// Returns `None` where the JS returns `null`: no `DESIGN.md` found, or it
 /// failed to read/stat, or its frontmatter did not parse to an object.
 pub fn load_design_system_for_cwd(fs: &dyn DesignFs, cwd: &str) -> Option<DesignSystem> {

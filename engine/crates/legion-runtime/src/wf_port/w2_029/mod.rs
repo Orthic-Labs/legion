@@ -1,6 +1,3 @@
-//! Port of `skills/seo/scripts/{contracts,coverage,crux_history,fetch_page,ga4_report}.py`
-//! (chunk w2_029, area `skills/seo/scripts`, target crate `legion-runtime`).
-//!
 //! Coverage check: `git grep` across `engine/` for `validate_bundle`,
 //! `coverage_state`, `evidence_tiers`, `detect_trends`, `query_history`,
 //! `CWV_THRESHOLDS`, `fetch_page`, `DEFAULT_USER_AGENT`,

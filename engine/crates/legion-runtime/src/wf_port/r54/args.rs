@@ -1,9 +1,6 @@
-//! Port of `qa.mjs`'s `usage()`, `parseArgs()`, `parseViewport()`, `VIEWPORTS`, and `THROTTLE`
-//! (packet r54, `src/lib/qa-engine/qa.mjs` lines 11-121).
-
 use std::collections::HashMap;
 
-/// Mirrors the `args` object built by `parseArgs`. Field names match the JS keys; `route`/`out`/
+/// Field names match the JS keys; `route`/`out`/
 /// `qaEnv`/`width`/`height`/`dpr` keep the same defaults as the JS initializer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Args {
@@ -97,7 +94,7 @@ pub fn viewport_presets() -> HashMap<&'static str, ViewportSpec> {
     m
 }
 
-/// Port of `parseViewport` (qa.mjs lines 92-98). `v` is the raw `--viewport` value; `None`
+/// `v` is the raw `--viewport` value; `None`
 /// mirrors the falsy-check `if (!v)`.
 pub fn parse_viewport(v: Option<&str>) -> Result<ViewportSpec, String> {
     let v = v.ok_or_else(|| "--viewport needs a value (desktop|tablet|mobile|WxH)".to_string())?;
@@ -192,7 +189,7 @@ pub fn usage() -> &'static str {
     USAGE
 }
 
-/// Port of `parseArgs` (qa.mjs lines 45-85). Returns `Err` on `Unknown argument: <a>`, matching
+/// Returns `Err` on `Unknown argument: <a>`, matching
 /// the JS `throw`. A flag consuming a following value (`argv[++i]`) that runs off the end yields
 /// `None`/`NaN`-equivalent, same as JS `argv[++i]` being `undefined`.
 pub fn parse_args(argv: &[String]) -> Result<Args, String> {

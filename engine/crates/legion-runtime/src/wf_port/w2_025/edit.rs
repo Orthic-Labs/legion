@@ -1,5 +1,3 @@
-//! Port of `skills/seo/extensions/banana/scripts/edit.py`.
-//!
 //! Same shape as [`super::generate`]: a stdlib-only Gemini REST fallback
 //! for image editing. This module ports the deterministic, side-effect-
 //! free pieces — MIME-type detection, request-body construction, response

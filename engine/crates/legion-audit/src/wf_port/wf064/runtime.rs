@@ -1,7 +1,3 @@
-//! Port of `tools/audit/audit-runtime.mjs`, including its CLI entrypoint
-//! ([`run_with_driver`]) and a `headless_chrome`-backed production driver
-//! ([`ChromeRuntimeDriver`]).
-//!
 //! The original file's browser/DOM work — raw CDP WebSocket framing,
 //! Chrome process spawn/free-port discovery, in-page instrumentation
 //! scripts, click/type/screenshot dispatch — sits behind the
@@ -44,7 +40,7 @@ pub struct ParsedSurfaces {
     pub targets: Vec<Value>,
 }
 
-/// Faithful port of `parseSurfacesInput`: the input must parse as JSON and
+/// The input must parse as JSON and
 /// be a top-level array; non-object entries are dropped (JS
 /// `.filter(t => t && typeof t === 'object')`).
 pub fn parse_surfaces_input(text: &str) -> Result<ParsedSurfaces, String> {
@@ -57,7 +53,7 @@ pub fn parse_surfaces_input(text: &str) -> Result<ParsedSurfaces, String> {
     Ok(ParsedSurfaces { targets })
 }
 
-/// Faithful port of `classifyRuntimeFailure`: maps a launch/connect/load
+/// Maps a launch/connect/load
 /// error message to one of four typed degradation kinds, in the same
 /// precedence order as the JS regex chain.
 pub fn classify_runtime_failure(message: &str) -> &'static str {
@@ -82,7 +78,7 @@ fn contains_ci(haystack: &str, needle: &str) -> bool {
         .contains(&needle.to_ascii_lowercase())
 }
 
-/// Faithful port of `buildDegradedReport`. `url` mirrors JS `URL_ ?? null`;
+/// `url` mirrors JS `URL_ ?? null`;
 /// `keys` mirrors the `KEYS` CLI flag folded into every report.
 pub fn build_degraded_report(
     gaps: &[Value],
@@ -179,7 +175,6 @@ pub const RUN_AXE_JS: &str = r##"(async()=>{ if(!window.axe) return null; try{
     return r.violations.map(v=>({ id:v.id, impact:v.impact, help:v.help, count:v.nodes.length, target:((v.nodes[0]||{}).target||[])[0]||'', helpUrl:v.helpUrl }));
   } catch(e){ return { axeError:String((e&&e.message)||e) }; } })()"##;
 
-/// Port of the `locate(spec)` template-literal builder.
 pub fn locate_js(selector: &str, text: &str) -> String {
     let sel_json = serde_json::to_string(selector).unwrap_or_else(|_| "\"\"".to_string());
     let txt_json =
@@ -248,8 +243,6 @@ pub struct ClickedMetrics {
     pub top_renderers: Vec<(String, i64)>,
 }
 
-/// Port of the typing-pass flags (`expensive-typing`, `long-tasks-while-typing`,
-/// `wide-rerender`) from `measureSurface`.
 pub fn typed_flags(typed: &TypedMetrics, keys: i64, t: &Thresholds) -> Vec<String> {
     let mut flags = Vec::new();
     if typed.per_key_ms > t.perkey_ms {
@@ -287,8 +280,6 @@ pub fn typed_flags(typed: &TypedMetrics, keys: i64, t: &Thresholds) -> Vec<Strin
     flags
 }
 
-/// Port of the click-pass flags (`expensive-click`, `long-tasks-while-clicking`,
-/// `heavy-click-rerender`) from `measureSurface`.
 pub fn clicked_flags(clicked: &ClickedMetrics, t: &Thresholds) -> Vec<String> {
     let mut flags = Vec::new();
     if clicked.avg_script_ms_per_click > t.click_ms {
@@ -338,7 +329,6 @@ pub struct AxeViolation {
     pub help_url: String,
 }
 
-/// Port of the `a11y: N axe violation(s)[, M serious+]` flag.
 pub fn a11y_flag(violations: &[AxeViolation]) -> Option<String> {
     if violations.is_empty() {
         return None;
@@ -360,7 +350,7 @@ pub fn a11y_flag(violations: &[AxeViolation]) -> Option<String> {
     }
 }
 
-/// Port of the console-errors flag: `${n} console error/exception(s)`.
+/// `${n} console error/exception(s)`.
 pub fn console_errors_flag(new_errors: &[String]) -> Option<String> {
     if new_errors.is_empty() {
         None
@@ -385,7 +375,7 @@ pub struct Finding {
     pub interactive: Option<i64>,
 }
 
-/// Port of the "Honesty #1"/"Honesty #2" checks: was anything actually
+/// Was anything actually
 /// tested?
 pub fn testing_honesty(
     tested_anything: bool,
@@ -410,7 +400,6 @@ pub struct SurfaceCoverage {
     pub keys: i64,
 }
 
-/// Port of the final `report` object assembly in `main`.
 pub fn assemble_report(
     inputs: ReportInputs<'_>,
     coverage: SurfaceCoverage,

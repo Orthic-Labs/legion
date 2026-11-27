@@ -1,6 +1,4 @@
-//! Port of `skills/designer/engine/scripts/detector/shared/page.mjs`.
-
-/// Mirrors `isFullPage(content)`: strips HTML comments, then checks for a
+/// Strips HTML comments, then checks for a
 /// doctype/html/head tag to decide whether `content` is a full page (as
 /// opposed to a component/partial).
 pub fn is_full_page(content: &str) -> bool {

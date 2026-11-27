@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/ai_visibility_import.py`.
-//!
 //! Fully ported: normalization of Google Search Console Generative AI and
 //! Bing Webmaster AI Performance exports is pure row-mapping logic. File
 //! I/O (reading the CSV/JSON export, writing the normalized JSON) and CLI
@@ -14,7 +12,7 @@
 
 use serde_json::{Map, Value};
 
-/// Mirrors Python `value`: case-insensitive lookup of `row` by any name in
+/// Case-insensitive lookup of `row` by any name in
 /// `names`, in order, returning the first hit.
 pub fn value<'a>(row: &'a Map<String, Value>, names: &[&str]) -> Option<&'a Value> {
     // Python folds the whole row into a casefold-keyed dict first; we walk
@@ -38,7 +36,7 @@ fn value_as_str(v: &Value) -> Option<String> {
     }
 }
 
-/// Mirrors Python `num`: parses a numeric-ish value after stripping `,` and
+/// Parses a numeric-ish value after stripping `,` and
 /// `%` and surrounding whitespace; `None`/`""` and unparsable values become
 /// `None`.
 pub fn num(v: Option<&Value>) -> Option<f64> {
@@ -90,7 +88,7 @@ pub struct ImportResult<T> {
     pub limitations: Vec<&'static str>,
 }
 
-/// Mirrors Python `google`. `imported_at` is intentionally omitted (it is a
+/// `imported_at` is intentionally omitted (it is a
 /// wall-clock timestamp, not decision logic — callers that need it stamp it
 /// themselves, matching `now()`'s isolation from the pure transform).
 pub fn google(rows: &[Map<String, Value>], source: &str) -> ImportResult<GoogleRow> {
@@ -122,7 +120,6 @@ pub fn google(rows: &[Map<String, Value>], source: &str) -> ImportResult<GoogleR
     }
 }
 
-/// Mirrors Python `bing`.
 pub fn bing(rows: &[Map<String, Value>], source: &str) -> ImportResult<BingRow> {
     let out = rows
         .iter()
@@ -155,7 +152,7 @@ pub fn bing(rows: &[Map<String, Value>], source: &str) -> ImportResult<BingRow> 
     }
 }
 
-/// Mirrors Python `load_rows` for the JSON branch: accepts a top-level JSON
+/// Accepts a top-level JSON
 /// array, or an object with a `rows`/`data`/`items` array field. Returns
 /// `Err` with the same message `SystemExit` used on a shape mismatch.
 pub fn load_rows_from_json(text: &str) -> Result<Vec<Map<String, Value>>, String> {
@@ -188,7 +185,7 @@ pub fn load_rows_from_json(text: &str) -> Result<Vec<Map<String, Value>>, String
     }
 }
 
-/// Mirrors Python `load_rows` for the CSV branch: a minimal RFC 4180 parser
+/// A minimal RFC 4180 parser
 /// (quoted fields, `""` escaping, `\n`/`\r\n` line endings) matching
 /// `csv.DictReader`'s field-per-header behavior. A row shorter than the
 /// header is padded with `null` values (Python's `DictReader` pads missing

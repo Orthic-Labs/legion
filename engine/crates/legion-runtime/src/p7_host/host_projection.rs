@@ -1,4 +1,4 @@
-//! Port of src/lib/host-projection.mjs. Read-only accessor over
+//! Read-only accessor over
 //! `src/registry/host-projection.json`; I/O is injected via `projection` so
 //! callers supply the parsed document (the JS file's own `readFileSync` +
 //! `JSON.parse` + existence check is the caller's concern in Rust, matching
@@ -24,7 +24,6 @@ pub fn public_capabilities(projection: &Value) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-/// Port of `capabilityCatalogBlock`.
 pub fn capability_catalog_block(projection: &Value) -> String {
     let capabilities = public_capabilities(projection);
     if capabilities.is_empty() {

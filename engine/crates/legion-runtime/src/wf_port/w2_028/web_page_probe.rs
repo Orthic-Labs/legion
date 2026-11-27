@@ -1,7 +1,3 @@
-//! Port of `skills/seo/scripts/capture_screenshot.py` and
-//! `skills/seo/scripts/analyze_visual.py` (packet r33 closes the
-//! previously-open browser-automation gap).
-//!
 //! Both scripts are thin CLIs around Playwright (launch headless Chromium,
 //! navigate, screenshot/query the DOM). URL scheme normalization/validation
 //! (`normalize_url`), the viewport preset table, the SSRF guard that
@@ -19,8 +15,6 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 
-/// Mirrors `VIEWPORTS` in `capture_screenshot.py` (used identically for the
-/// desktop/mobile splits in `analyze_visual.py`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Viewport {
     pub name: &'static str,
@@ -99,7 +93,7 @@ fn parse_url_minimal(url: &str) -> ParsedUrl {
     }
 }
 
-/// Mirrors `normalize_url`: prefix `https://` when there is no scheme,
+/// Prefix `https://` when there is no scheme,
 /// then validate scheme is `http`/`https` and a hostname is present.
 /// Returns `(normalized_url, parsed)` on success, or the same error message
 /// Python's `ValueError` carried on failure.
@@ -119,7 +113,7 @@ pub fn normalize_url(url: &str) -> Result<(String, ParsedUrl), String> {
     Ok((effective_url, parsed))
 }
 
-/// Mirrors the SSRF guard: resolve `hostname` and reject a private,
+/// Resolve `hostname` and reject a private,
 /// loopback, or reserved address. Python swallows `socket.gaierror`
 /// (unresolvable host) and lets the request proceed to fail later; this
 /// port does the same, returning `Ok(None)` when resolution fails.
@@ -145,8 +139,6 @@ pub fn check_ssrf(hostname: &str) -> Result<Option<IpAddr>, String> {
     Ok(Some(ip))
 }
 
-/// Mirrors `ip.is_private or ip.is_loopback or ip.is_reserved` from
-/// Python's `ipaddress` module.
 pub fn is_blocked_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => is_private_v4(v4) || v4.is_loopback() || is_reserved_v4(v4),
@@ -172,14 +164,13 @@ fn is_loopback_or_private_v6(ip: Ipv6Addr) -> bool {
     ip.is_loopback() || ip.is_unspecified() || (ip.segments()[0] & 0xfe00) == 0xfc00
 }
 
-/// Mirrors `capture_screenshot.py`'s output-path traversal guard: the
+/// The
 /// resolved output directory must start with either the current directory
 /// or the home directory.
 pub fn output_dir_allowed(resolved_output_dir: &str, cwd: &str, home: &str) -> bool {
     resolved_output_dir.starts_with(cwd) || resolved_output_dir.starts_with(home)
 }
 
-/// Mirrors the filename Python builds from the parsed URL's netloc:
 /// `{netloc.replace('.', '_')}_{viewport}.png`. `netloc` here is taken as
 /// `hostname` (the scripts never pass a URL with userinfo/port through this
 /// path), matching the common case.

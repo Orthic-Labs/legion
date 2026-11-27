@@ -1,4 +1,4 @@
-// Port of `src/lib/capabilities/registry.mjs`. Loading and structural
+// Loading and structural
 // validation of `src/registry/capabilities.json`, the canonical
 // host-capability registry. Shared by `check-dependency-closure` and the
 // generators packet.

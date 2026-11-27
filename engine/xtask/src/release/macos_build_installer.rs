@@ -1,4 +1,4 @@
-//! Rust port of `scripts/release/macos/build-installer.mjs`: builds the
+//! Builds the
 //! `.app`/DMG installer wrapper around a finalized portable macOS release,
 //! codesigns and notarizes it via `codesign`/`hdiutil`/`xcrun` (kept as
 //! subprocess calls — these are Apple platform tools, not `right-release`,

@@ -1,7 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live-browser-dom.js`,
-//! `live-browser-session.js`, `live-browser.js`, `live-commit-manual-edits.mjs`
-//! and `live-complete.mjs` (chunk w2_017).
-//!
 //! ## Scope note (read this before extending)
 //!
 //! `live-browser-dom.js` and `live-browser-session.js` are helper bundles that

@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/hook-lib.mjs` (chunk w2_015).
-//!
 //! This module ports the pure, unit-testable core of the Impeccable design
 //! hook's shared library: glob matching, ignore-value normalization/color
 //! parsing, finding filtering + cache-key computation, and the developer-role
@@ -21,7 +19,7 @@ pub const ENVELOPE_PREFIX: &str = "[impeccable@1]";
 /// `EDIT_COUNT_THRESHOLD` in hook-lib.mjs.
 pub const EDIT_COUNT_THRESHOLD: u32 = 6;
 
-/// Mirrors `TRUTHY` regex: `/^(1|true|yes|on)$/i`.
+/// `/^(1|true|yes|on)$/i`.
 pub fn truthy(value: &str) -> bool {
     matches!(
         value.to_ascii_lowercase().as_str(),
@@ -93,7 +91,6 @@ fn glob_to_regex(glob: &str) -> Option<regex::Regex> {
     regex::Regex::new(&re).ok()
 }
 
-/// Port of `matchesAnyGlob(filePath, globs)`.
 pub fn matches_any_glob(file_path: &str, globs: &[String]) -> bool {
     if globs.is_empty() {
         return false;
@@ -114,7 +111,6 @@ pub fn matches_any_glob(file_path: &str, globs: &[String]) -> bool {
 // Ignore-value normalization + color parsing
 // ---------------------------------------------------------------------
 
-/// Port of `normalizeIgnoreValue(value)`.
 pub fn normalize_ignore_value(value: &str) -> String {
     let trimmed = value.trim();
     let stripped = strip_matching_quotes(trimmed);
@@ -164,7 +160,6 @@ pub struct Rgba {
     pub a: f64,
 }
 
-/// Port of `colorIgnoreKey(value)`.
 pub fn color_ignore_key(value: &str) -> String {
     match parse_ignore_color(value) {
         Some(c) => format!("{},{},{},{}", c.r, c.g, c.b, (c.a * 255.0).round() as i64),
@@ -172,7 +167,7 @@ pub fn color_ignore_key(value: &str) -> String {
     }
 }
 
-/// Port of `parseIgnoreColor(value)`: hex, rgb()/rgba(), hsl()/hsla().
+/// Hex, rgb()/rgba(), hsl()/hsla().
 pub fn parse_ignore_color(value: &str) -> Option<Rgba> {
     let text = value.trim().to_lowercase();
     if text.is_empty() {
@@ -225,7 +220,6 @@ fn is_valid_hex(hex: &str) -> bool {
     matches!(hex.len(), 3 | 4 | 6 | 8) && hex.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-/// Port of `parseHexIgnoreColor(hex)`.
 fn parse_hex_color(hex: &str) -> Option<Rgba> {
     let nibble = |c: char| c.to_digit(16).map(|d| d as u8);
     let byte_from_pair = |a: char, b: char| -> Option<u8> { Some(nibble(a)? * 16 + nibble(b)?) };
@@ -479,7 +473,6 @@ const DIRECT_VALUE_RULES: [&str; 5] = [
     "design-system-radius",
 ];
 
-/// Port of `extractFindingIgnoreValueRaw` (display case preserved).
 pub fn extract_finding_ignore_value_raw(finding: &Finding) -> String {
     let rule = normalize_ignore_rule(&finding.antipattern);
     if let Some(direct) = finding.ignore_value.as_deref().or(finding.value.as_deref()) {
@@ -571,7 +564,6 @@ fn percent_decode(s: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-/// Port of `extractFindingIgnoreValue` (normalized, lowercase).
 pub fn extract_finding_ignore_value(finding: &Finding) -> String {
     let rule = normalize_ignore_rule(&finding.antipattern);
     if !DIRECT_VALUE_RULES.contains(&rule.as_str()) {
@@ -631,7 +623,7 @@ fn is_ignored_finding_value(finding: &Finding, ignore_values: &[IgnoreValueEntry
     })
 }
 
-/// Port of `filterFindings(findings, content, ext, config)`. `content`/`ext`
+/// `content`/`ext`
 /// are unused in the JS implementation too (kept for call-site parity).
 pub fn filter_findings(
     findings: &[Finding],
@@ -657,7 +649,6 @@ pub fn filter_findings(
         .collect()
 }
 
-/// Port of `findingCacheKey(finding)`.
 pub fn finding_cache_key(finding: &Finding) -> String {
     let line = finding.line;
     let value = extract_finding_ignore_value(finding);
@@ -685,7 +676,7 @@ pub fn finding_cache_key(finding: &Finding) -> String {
     }
 }
 
-/// Port of `dedupeAgainstCache`: given a session's already-known cache keys
+/// Given a session's already-known cache keys
 /// for this file, return only the findings whose cache key is new — and also
 /// return the updated known-key set (caller persists it), mirroring how the
 /// JS mutates `fileEntry.findings` via the `known` Set as it iterates.
@@ -706,7 +697,6 @@ pub fn dedupe_against_cache(
     (fresh, known)
 }
 
-/// Port of `formatFindingIgnoreCommand(finding)`.
 pub fn format_finding_ignore_command(finding: &Finding) -> String {
     let rule = normalize_ignore_rule(&finding.antipattern);
     if rule.is_empty() {
@@ -735,7 +725,6 @@ fn quote_command_arg(value: &str) -> String {
     format!("\"{escaped}\"")
 }
 
-/// Port of `formatFindingLine(f)`.
 pub fn format_finding_line(f: &Finding) -> String {
     let prefix = if f.line > 0 {
         format!("- L{}", f.line)
@@ -763,14 +752,12 @@ pub fn format_finding_line(f: &Finding) -> String {
     collapse_whitespace(&line).trim().to_string()
 }
 
-/// Port of `suppressionNotice(filePath)`.
 pub fn suppression_notice(file_path: &str) -> String {
     format!(
         "{ENVELOPE_PREFIX} Suppressing further design hints on {file_path}. More than {EDIT_COUNT_THRESHOLD} edits in this session reached. Run /designer audit to revisit."
     )
 }
 
-/// Port of `shouldEmitAckForFile(filePath)` — `ACK_EXTS`.
 pub fn should_emit_ack_for_file(file_path: &str) -> bool {
     const ACK_EXTS: [&str; 10] = [
         ".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte", ".astro", ".css", ".scss", ".sass",
@@ -782,7 +769,7 @@ pub fn should_emit_ack_for_file(file_path: &str) -> bool {
     ACK_EXTS.contains(&ext.as_str()) || ext == ".less"
 }
 
-/// Mirrors Node's `path.extname`: operates on the basename only, and a
+/// Operates on the basename only, and a
 /// leading dot with nothing before it (e.g. `.env`) is not an extension.
 fn file_ext_lower(file_path: &str) -> String {
     let normalized = file_path.replace('\\', "/");
@@ -803,7 +790,6 @@ pub enum Harness {
     Github,
 }
 
-/// Port of `payload(text, eventName, harness)`.
 pub fn payload(text: &str, event_name: &str, harness: Harness) -> String {
     match harness {
         Harness::Cursor => serde_json::json!({ "additional_context": text }).to_string(),

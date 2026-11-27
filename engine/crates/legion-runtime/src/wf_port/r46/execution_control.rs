@@ -1,6 +1,3 @@
-//! Port of `execution_control_errors()` from
-//! `src/lib/dispatch-validator/validate-dispatch.py` (lines ~1893-1955).
-
 use super::labels::{action_re, fenced_value_after, is_concrete, path_re};
 use super::route_scan::label_value;
 use regex::Regex;
@@ -33,7 +30,6 @@ fn rule_re(pattern: &str) -> Result<Regex, regex::Error> {
     Regex::new(&format!("(?is){pattern}"))
 }
 
-/// Port of `execution_control_errors()`.
 pub fn execution_control_errors(text: &str, allow_template: bool) -> Vec<String> {
     if allow_template {
         return Vec::new();

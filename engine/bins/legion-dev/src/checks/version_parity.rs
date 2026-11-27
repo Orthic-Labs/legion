@@ -1,4 +1,4 @@
-// Port of `scripts/check-version-parity.mjs`. `release/version.json` is the
+// `release/version.json` is the
 // canonical release version; every other version-bearing file must agree
 // with it exactly.
 

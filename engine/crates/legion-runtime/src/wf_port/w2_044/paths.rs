@@ -1,11 +1,6 @@
-//! Port of the path helpers in `src/lib/dispatch-validator/validate-dispatch.py`
-//! (`in_platform_temp_dir`, `clean_path_value`, `repository_root`,
-//! `canonical_locator`, `resolve_declared_path`, `normalized_path`,
-//! `is_absolute_path`).
-
 use std::path::{Path, PathBuf};
 
-/// Port of `clean_path_value()`: strip whitespace and a matched pair of
+/// Strip whitespace and a matched pair of
 /// surrounding backtick/quote characters (Python's `str.strip` on each of
 /// `` ` ``, `"`, `'` in turn — applied one character class at a time, not as
 /// a single pass over an arbitrary mix).
@@ -17,7 +12,6 @@ pub fn clean_path_value(value: &str) -> String {
     out
 }
 
-/// Port of `is_absolute_path()`.
 pub fn is_absolute_path(value: &str) -> bool {
     let raw = clean_path_value(value).replace('\\', "/");
     is_drive_absolute(&raw) || raw.starts_with('/')
@@ -28,7 +22,7 @@ fn is_drive_absolute(raw: &str) -> bool {
     bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && bytes[2] == b'/'
 }
 
-/// Port of `repository_root()`: walk upward from `path` (resolving to its
+/// Walk upward from `path` (resolving to its
 /// parent directory first when `path` is not itself a directory) until a
 /// `.git` entry is found.
 pub fn repository_root(path: &Path) -> Option<PathBuf> {
@@ -46,7 +40,6 @@ pub fn repository_root(path: &Path) -> Option<PathBuf> {
     }
 }
 
-/// Port of `canonical_locator()`.
 pub fn canonical_locator(path: &Path) -> String {
     let resolved = dunce_resolve(path);
     match repository_root(&resolved) {
@@ -58,7 +51,6 @@ pub fn canonical_locator(path: &Path) -> String {
     }
 }
 
-/// Port of `resolve_declared_path()`.
 pub fn resolve_declared_path(value: &str, artifact: &Path) -> PathBuf {
     let raw = clean_path_value(value).replace('\\', "/");
     if is_absolute_path(&raw) {

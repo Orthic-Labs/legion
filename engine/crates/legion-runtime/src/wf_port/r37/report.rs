@@ -1,4 +1,4 @@
-//! Port of `google_report.py`'s report assemblers: `generate_report` and
+//! `generate_report` and
 //! `_review_pdf`.
 //!
 //! PDF rendering is behind the [`PdfRenderer`] trait (mirroring the
@@ -107,7 +107,6 @@ fn write_chart(dir: &Path, name: &str, svg: Option<String>) -> Option<String> {
     Some(path.to_string_lossy().to_string())
 }
 
-/// Port of the "Generate Charts" block inside `generate_report`.
 pub fn generate_charts(
     report_type: ReportType,
     data: &Value,
@@ -190,8 +189,6 @@ pub fn generate_charts(
     chart_paths
 }
 
-/// Port of the HTML-section-assembly branch of `generate_report`
-/// (`report_type in {"cwv-audit", "gsc-performance", "indexation", "full"}`).
 /// Returns the full `<html>...</html>` document string.
 pub fn build_report_html(
     report_type: ReportType,
@@ -540,7 +537,7 @@ pub struct PdfReview {
     pub status: String,
 }
 
-/// Port of `_review_pdf`'s HTML-level checks and file-size read. `page_count`
+/// `page_count`
 /// is not ported: the Python's own value is `None` unless the optional
 /// `pypdf` import succeeds (`try: from pypdf import PdfReader ... except
 /// ImportError: pass`), and no PDF-parsing crate is in this packet's
@@ -638,7 +635,7 @@ pub struct ReportResult {
     pub review: Option<PdfReview>,
 }
 
-/// Port of `generate_report`. `renderer` is only consulted when the requested
+/// `renderer` is only consulted when the requested
 /// format wants a PDF; `timestamp`/`timestamp_short` are supplied by the
 /// caller (Python calls `datetime.now()` inline -- pushed to the boundary so
 /// this function is deterministic and testable).

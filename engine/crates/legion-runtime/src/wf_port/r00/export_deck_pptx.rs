@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/huashu/scripts/export_deck_pptx.mjs`.
-//!
 //! **PORTED.** This module ports the orchestration layer — arg parsing,
 //! slide-file discovery/sort, per-file conversion loop with its
 //! `[i/n] file ✓/✗` log lines, error aggregation, and the "all slides

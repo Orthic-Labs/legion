@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/hook-lib.mjs` (packet r14).
-//!
 //! `wf_port::w2_015` already ports the pure, filesystem-free half of
 //! hook-lib.mjs (glob matching, ignore-value normalization/color parsing,
 //! finding filtering + cache-key computation, and the low-level
@@ -39,7 +37,6 @@ use crate::wf_port::w2_015::{
 // Constants (ALLOWED_EXTS / SENSITIVE_PATH / GENERATED_PATH / TRUTHY)
 // ---------------------------------------------------------------------
 
-/// Mirrors `ALLOWED_EXTS` in hook-lib.mjs.
 pub fn allowed_exts() -> &'static [&'static str] {
     &[
         ".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte", ".astro", ".css", ".scss", ".sass",
@@ -48,7 +45,6 @@ pub fn allowed_exts() -> &'static [&'static str] {
 }
 
 fn sensitive_path_re() -> Regex {
-    // Mirrors `SENSITIVE_PATH` in hook-lib.mjs.
     legion_pattern::regex(
         r"(?ix)
         (?:^|[/\\])\.env(?:\.|$)
@@ -61,7 +57,6 @@ fn sensitive_path_re() -> Regex {
 }
 
 fn generated_path_re() -> Regex {
-    // Mirrors `GENERATED_PATH` in hook-lib.mjs.
     legion_pattern::regex(
         r"(?ix)
         (?:\.generated\.[a-z]+$
@@ -74,17 +69,14 @@ fn generated_path_re() -> Regex {
     )
 }
 
-/// Mirrors `SENSITIVE_PATH.test(filePath)`.
 pub fn is_sensitive_path(file_path: &str) -> bool {
     sensitive_path_re().is_match(file_path)
 }
 
-/// Mirrors `GENERATED_PATH.test(filePath)`.
 pub fn is_generated_path(file_path: &str) -> bool {
     generated_path_re().is_match(file_path)
 }
 
-/// Mirrors `TRUTHY` regex used by `truthy()` and `depthIsSet()`.
 pub fn truthy(value: Option<&str>) -> bool {
     match value {
         Some(v) => crate::wf_port::w2_015::truthy(v),
@@ -134,8 +126,6 @@ impl Default for DesignSystemConfig {
     }
 }
 
-/// Mirrors `DEFAULT_CONFIG` merged with `.impeccable/config.json` and
-/// `.impeccable/config.local.json` (local wins) in hook-lib.mjs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     pub enabled: bool,
@@ -179,7 +169,7 @@ pub fn get_pending_path(cwd: &Path) -> PathBuf {
     cwd.join(".impeccable").join("hook.pending.json")
 }
 
-/// Mirrors `envProjectDir(fallback)`: `$CURSOR_PROJECT_DIR` if set and
+/// `$CURSOR_PROJECT_DIR` if set and
 /// non-empty, else `fallback`.
 fn env_project_dir(env: &HashMap<String, String>, fallback: &str) -> String {
     match env.get("CURSOR_PROJECT_DIR") {
@@ -188,7 +178,7 @@ fn env_project_dir(env: &HashMap<String, String>, fallback: &str) -> String {
     }
 }
 
-/// Mirrors `resolveProjectCwd(event, fallback = process.cwd())`: prefer
+/// Prefer
 /// `event.cwd`, then the first `event.workspace_roots` entry, then
 /// `$CURSOR_PROJECT_DIR`, then `fallback`.
 pub fn resolve_project_cwd(event: &Value, env: &HashMap<String, String>, fallback: &str) -> String {
@@ -308,7 +298,7 @@ fn merge_ignore_values(
     existing: &[IgnoreValueEntry],
     incoming: Vec<IgnoreValueEntry>,
 ) -> Vec<IgnoreValueEntry> {
-    // Mirrors `mergeIgnoreValues`: last write per (rule, value, files) wins,
+    // Last write per (rule, value, files) wins,
     // insertion order otherwise preserved (JS `Map` iteration order).
     let key = |e: &IgnoreValueEntry| format!("{}\0{}\0{}", e.rule, e.value, e.files.join("\u{1f}"));
     let mut order: Vec<String> = Vec::new();
@@ -368,7 +358,7 @@ fn apply_config_source(config: &mut Config, raw: Option<&Value>) {
     }
 }
 
-/// Mirrors `readConfig(cwd)`: reads `config.json` then `config.local.json`,
+/// Reads `config.json` then `config.local.json`,
 /// applying `hook.*` and `detector.*` subtrees from each (local wins).
 pub fn read_config(cwd: &Path) -> Config {
     let mut config = Config::default();
@@ -395,7 +385,7 @@ pub struct FileEntry {
     pub edit_count: u32,
     #[serde(default)]
     pub findings: Vec<String>,
-    /// Mirrors `fileEntry.cursorDenials`: a map from finding-signature key
+    /// A map from finding-signature key
     /// (`bumpCursorDenial`'s `findingSignature`) to repeat-denial count,
     /// used only by `hook-before-edit.mjs`'s Cursor preToolUse gate.
     #[serde(
@@ -439,7 +429,6 @@ fn now_millis() -> i64 {
         .unwrap_or(0)
 }
 
-/// Mirrors `readCache(cwd)`.
 pub fn read_cache(cwd: &Path) -> Cache {
     match safe_read_json(&get_cache_path(cwd)) {
         Some(raw) if raw.get("version").and_then(|v| v.as_i64()) == Some(1) => {
@@ -449,7 +438,7 @@ pub fn read_cache(cwd: &Path) -> Cache {
     }
 }
 
-/// Mirrors `persistCache(cwd, cache)`: GCs sessions beyond
+/// GCs sessions beyond
 /// `CACHE_MAX_SESSIONS` (keeping the most-recently-updated), calls
 /// `ensureHookGitExcludes`, then writes the cache JSON. Returns `true` on
 /// success, matching the JS boolean return (errors are swallowed).
@@ -548,7 +537,7 @@ fn resolve_hook_git_exclude_target(cwd: &Path) -> Option<HookGitExcludeTarget> {
     }
 }
 
-/// Mirrors `ensureHookGitExcludes(cwd)`: idempotently maintains a marked
+/// Idempotently maintains a marked
 /// block of hook-local ignore patterns in `.git/info/exclude`.
 pub fn ensure_hook_git_excludes(cwd: &Path) -> ExcludeResult {
     let Some(target) = resolve_hook_git_exclude_target(cwd) else {
@@ -651,7 +640,6 @@ fn ensure_file<'a>(cache: &'a mut Cache, session_id: &str, file_path: &str) -> &
     session.files.entry(file_path.to_string()).or_default()
 }
 
-/// Mirrors `bumpEditCount(cache, sessionId, filePath)`.
 pub fn bump_edit_count(cache: &mut Cache, session_id: &str, file_path: &str) -> u32 {
     {
         let entry = ensure_file(cache, session_id, file_path);
@@ -661,7 +649,6 @@ pub fn bump_edit_count(cache: &mut Cache, session_id: &str, file_path: &str) -> 
     cache.sessions[session_id].files[file_path].edit_count
 }
 
-/// Mirrors `rememberFindings(cache, sessionId, filePath, findings)`.
 pub fn remember_findings(
     cache: &mut Cache,
     session_id: &str,
@@ -727,7 +714,6 @@ fn quote_command_arg(value: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-/// Mirrors `renderTemplate(findings, filePath, config, opts)`.
 pub fn render_template(
     findings: &[Finding],
     file_path: &str,
@@ -811,7 +797,6 @@ pub struct FindingGroup {
     pub findings: Vec<Finding>,
 }
 
-/// Mirrors `renderGroupedTemplate(groups, config, opts)`.
 pub fn render_grouped_template(groups: &[FindingGroup], config: &Config, cwd: &Path) -> String {
     let real_groups: Vec<&FindingGroup> =
         groups.iter().filter(|g| !g.findings.is_empty()).collect();
@@ -901,13 +886,11 @@ fn clamp_grouped_to_budget(
 const STEER_LINE: &str =
     "Keep typography hierarchy, spacing rhythm, and color contrast intentional on the next change.";
 
-/// Mirrors `renderCleanAck(filePath, opts)`.
 pub fn render_clean_ack(file_path: &str, cwd: &Path) -> String {
     let display = relativize(file_path, cwd);
     format!("{ENVELOPE_PREFIX} Design hook scanned {display}. No anti-patterns. {STEER_LINE}")
 }
 
-/// Mirrors `renderPendingAck(filePath, knownFindings, opts)`.
 pub fn render_pending_ack(file_path: &str, known_findings: &[String], cwd: &Path) -> String {
     let display = relativize(file_path, cwd);
     let count = known_findings.len();
@@ -927,7 +910,6 @@ pub fn render_pending_ack(file_path: &str, known_findings: &[String], cwd: &Path
     )
 }
 
-/// Mirrors `appendDesignSystemNote(text, scanOptions)`.
 pub fn append_design_system_note(text: String, md_newer_than_json: bool) -> String {
     if text.is_empty() || !md_newer_than_json {
         return text;
@@ -943,7 +925,6 @@ fn apply_patch_file_re() -> Regex {
     legion_pattern::regex(r"(?m)^\*\*\* (?:Update|Add) File: (.+)$")
 }
 
-/// Mirrors `parseApplyPatchPaths(command, projectCwd)`.
 pub fn parse_apply_patch_paths(command: &str, project_cwd: &Path) -> Vec<String> {
     let re = apply_patch_file_re();
     let mut out = Vec::new();
@@ -963,7 +944,7 @@ pub fn parse_apply_patch_paths(command: &str, project_cwd: &Path) -> Vec<String>
     out
 }
 
-/// Mirrors `resolveTargetFiles(event, projectCwd)`. `event` is the raw JSON
+/// `event` is the raw JSON
 /// event value (already harness-normalized by `normalize_hook_event`).
 pub fn resolve_target_files(event: &Value, project_cwd: &Path) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -996,7 +977,6 @@ pub fn resolve_target_files(event: &Value, project_cwd: &Path) -> Vec<String> {
     out
 }
 
-/// Mirrors `resolveHarness(env, event)`.
 pub fn resolve_harness(env: &HashMap<String, String>, event: Option<&Value>) -> Harness {
     match env.get("IMPECCABLE_HOOK_HARNESS").map(|s| s.as_str()) {
         Some("cursor") => return Harness::Cursor,
@@ -1026,7 +1006,6 @@ fn apply_patch_marker_re() -> Regex {
     legion_pattern::regex(r"\*\*\* (?:Begin Patch|Add File:|Update File:|Delete File:)")
 }
 
-/// Mirrors `parseGitHubToolArgs(toolArgs)`.
 pub fn parse_github_tool_args(tool_args: &Value) -> Value {
     if tool_args.is_object() {
         return tool_args.clone();
@@ -1147,7 +1126,6 @@ fn normalize_github_event(
     event
 }
 
-/// Mirrors `normalizeHookEvent(event, projectCwd, harness)`.
 pub fn normalize_hook_event(
     mut event: Value,
     project_cwd: &str,
@@ -1261,7 +1239,6 @@ fn normalize_target(p: &str, base_cwd: &Path) -> String {
     }
 }
 
-/// Mirrors `normalizeScanTargets(primaryTargets, projectCwd)`.
 pub fn normalize_scan_targets(primary_targets: &[String], project_cwd: &Path) -> Vec<String> {
     let mut ordered = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -1283,7 +1260,6 @@ fn static_style_import_re() -> Regex {
     )
 }
 
-/// Mirrors `parseStaticStyleImports(content, fromFile, projectCwd)`.
 pub fn parse_static_style_imports(
     content: &str,
     from_file: &str,
@@ -1312,7 +1288,6 @@ pub fn parse_static_style_imports(
     out
 }
 
-/// Mirrors `coLocatedStylesheets(filePath)`.
 pub fn co_located_stylesheets(file_path: &str) -> Vec<String> {
     let path = Path::new(file_path);
     let dir = path.parent().unwrap_or(Path::new(""));
@@ -1349,7 +1324,6 @@ pub fn co_located_stylesheets(file_path: &str) -> Vec<String> {
         .collect()
 }
 
-/// Mirrors `expandScanTargets(primaryTargets, projectCwd)`.
 pub fn expand_scan_targets(primary_targets: &[String], project_cwd: &Path) -> Vec<String> {
     let mut ordered = normalize_scan_targets(primary_targets, project_cwd);
     if ordered.is_empty() {
@@ -1399,7 +1373,7 @@ pub fn expand_scan_targets(primary_targets: &[String], project_cwd: &Path) -> Ve
 // Audit log
 // ---------------------------------------------------------------------
 
-/// Mirrors `writeAuditLog(env, entry, cwd)`. `entry_cwd` is `entry.cwd` when
+/// `entry_cwd` is `entry.cwd` when
 /// present (JS reads it off the audit object); callers pass `None` when the
 /// audit entry carries no `cwd` field.
 pub fn write_audit_log(
@@ -1565,14 +1539,12 @@ pub struct DesignSystemInfo {
     pub md_newer_than_json: bool,
 }
 
-/// Mirrors the `scanOptions` object built by `designSystemOptions` and
-/// threaded into `detector.detectText`/`detectHtml`.
 #[derive(Debug, Clone, Default)]
 pub struct ScanOptions {
     pub design_system: Option<DesignSystemInfo>,
 }
 
-/// Mirrors `designSystemOptions(config, detector, projectCwd)`: `{}` when
+/// `{}` when
 /// design-system scanning is disabled in config or the detector has no
 /// `loadDesignSystemForCwd`, else `{ designSystem }` when the detector finds
 /// one for `project_cwd` (swallowing detector errors, matching the JS
@@ -1590,7 +1562,7 @@ pub fn design_system_options(
     }
 }
 
-/// Mirrors the three-way return of `runHook`: `{ exitCode, stdout, audit }`.
+/// `{ exitCode, stdout, audit }`.
 #[derive(Debug, Clone, Default)]
 pub struct HookResult {
     pub exit_code: i32,
@@ -1619,7 +1591,7 @@ pub struct RunHookDeps<'a> {
     pub detector: &'a dyn Detector,
 }
 
-/// Mirrors `runHook(deps)`. Malformed input keeps the JS soft-skip behavior;
+/// Malformed input keeps the JS soft-skip behavior;
 /// detector failures propagate as typed errors so callers cannot mistake an
 /// unavailable HTML scan for a clean result.
 pub fn run_hook(deps: RunHookDeps<'_>) -> Result<HookResult, DetectorError> {

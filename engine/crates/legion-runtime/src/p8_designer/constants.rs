@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/detector/shared/constants.mjs`.
-//!
 //! `isBrandFontOnOwnDomain` read `location.hostname` implicitly in the
 //! browser-executed JS. The Rust port takes the hostname explicitly
 //! (`current_hostname: Option<&str>`); `None` mirrors the JS

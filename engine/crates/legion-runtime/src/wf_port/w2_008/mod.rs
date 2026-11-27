@@ -1,6 +1,3 @@
-//! Rust port of `skills/designer/engine/huashu/scripts/{render-video-seek.js,
-//! render-video.js}`.
-//!
 //! Both scripts are silent HTML-animation capture steps. Each drives a headless
 //! Chromium through Playwright and muxes the captured frames with `ffmpeg`, so
 //! the browser-capture and `ffmpeg` calls are process orchestration that this

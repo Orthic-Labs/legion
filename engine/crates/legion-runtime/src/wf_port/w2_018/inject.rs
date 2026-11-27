@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live-inject.mjs` (chunk w2_018 /
-//! packet r21).
-//!
 //! Inserts/removes the live variant mode `<script>` tag in a project's HTML
 //! entry point, and patches/reverts a Content-Security-Policy `<meta>` tag
 //! to allow the injected script's origin.
@@ -52,8 +49,6 @@ pub const LIVE_IGNORE_PATTERNS: &[&str] = &[
 
 const HARD_EXCLUDES: &[&str] = &["**/node_modules/**", "**/.git/**"];
 
-/// Mirrors `validateConfig(cfg)`, using an `InjectConfig` already parsed
-/// from JSON.
 #[derive(Debug, Clone)]
 pub struct InjectConfig {
     pub files: Vec<String>,
@@ -240,10 +235,6 @@ pub enum ConfigError {
     InvalidCommentSyntax,
 }
 
-/// Mirrors `validateConfig(cfg)`'s structural checks that survive once JSON
-/// has already been deserialized into `InjectConfig` (the JS's "must be a
-/// non-empty string array"/"must be an object" type checks are subsumed by
-/// Rust's type system at the deserialization boundary).
 pub fn validate_config(cfg: &InjectConfig) -> Result<(), ConfigError> {
     if cfg.files.is_empty() || cfg.files.iter().any(|f| f.is_empty()) {
         return Err(ConfigError::FilesRequired);
@@ -260,7 +251,6 @@ pub fn validate_config(cfg: &InjectConfig) -> Result<(), ConfigError> {
     Ok(())
 }
 
-/// Mirrors `globToRegex(pattern)`.
 pub fn glob_to_regex(pattern: &str) -> Result<Regex, regex::Error> {
     let mut re = String::new();
     let chars: Vec<char> = pattern.chars().collect();
@@ -299,7 +289,7 @@ fn is_glob(s: &str) -> bool {
     s.chars().any(|c| c == '*' || c == '?' || c == '[')
 }
 
-/// Mirrors `resolveFiles(rootDir, config)`. Expands `config.files` (literal
+/// Expands `config.files` (literal
 /// paths pass through unconditionally; globs are matched against files that
 /// actually exist under `root_dir`) into a de-duplicated, order-preserving
 /// list of paths relative to `root_dir` with forward slashes.
@@ -406,7 +396,6 @@ fn comment_close(syntax: &str) -> &'static str {
     }
 }
 
-/// Mirrors `buildTagBlock(syntax, port, filePath)`.
 pub fn build_tag_block(syntax: &str, port: u32, file_path: &str) -> String {
     let open = comment_open(syntax);
     let close = comment_close(syntax);
@@ -444,7 +433,7 @@ fn read_line_ending_at(bytes: &[u8], index: usize) -> &'static str {
     }
 }
 
-/// Mirrors `insertTag(content, config, port, filePath)`. Returns the
+/// Returns the
 /// unchanged content when the configured anchor cannot be found (mirrors the
 /// JS returning `content` unmodified in that case).
 pub fn insert_tag(content: &str, config: &InjectConfig, port: u32, file_path: &str) -> String {
@@ -482,7 +471,7 @@ pub fn insert_tag(content: &str, config: &InjectConfig, port: u32, file_path: &s
     }
 }
 
-/// Mirrors `removeTag(content, _syntax)`: strips either an HTML or JSX
+/// Strips either an HTML or JSX
 /// `impeccable-live-start`/`impeccable-live-end` block, preserving a
 /// captured leading indent so it hands back to whatever followed.
 pub fn remove_tag(content: &str) -> String {
@@ -635,7 +624,6 @@ fn append_origin_to_directive(csp: &str, directive: &str, origin: &str) -> Strin
     format!("{trimmed}; {directive} 'self' {origin}")
 }
 
-/// Mirrors `patchCspMeta(content, port)`.
 pub fn patch_csp_meta(content: &str, port: u32) -> String {
     let tags = find_csp_meta_tags(content);
     if tags.is_empty() {
@@ -688,7 +676,6 @@ pub fn patch_csp_meta(content: &str, port: u32) -> String {
     result
 }
 
-/// Mirrors `revertCspMeta(content)`.
 pub fn revert_csp_meta(content: &str) -> String {
     let tags = find_csp_meta_tags(content);
     if tags.is_empty() {
@@ -869,7 +856,6 @@ fn resolve_ignore_target(cwd: &Path) -> std::io::Result<(PathBuf, &'static str)>
     }
 }
 
-/// Mirrors `ensureLiveGitIgnores(cwd)`.
 pub fn ensure_live_gitignores(cwd: &Path) -> std::io::Result<GitIgnoreResult> {
     let canonical_cwd = cwd.canonicalize()?;
     let (target_path, mode) = resolve_ignore_target(&canonical_cwd)?;
@@ -988,7 +974,7 @@ fn gitignore_result_json(r: &GitIgnoreResult) -> serde_json::Value {
 
 const USAGE: &str = "Usage: legion script designer/live-inject [options]\n\nInsert or remove the live mode script tag in the project's HTML entry point.\nReads configuration from .impeccable/live/config.json.\n\nModes:\n  --port PORT   Insert script tag pointing at http://localhost:PORT/live.js\n  --remove      Remove the script tag (if present)\n  --check       Print whether .impeccable/live/config.json exists and its content\n\nOutput (JSON):\n  { ok, file, inserted|removed, config? }";
 
-/// Mirrors `injectCli()`: the full CLI entrypoint, argv handling, and
+/// The full CLI entrypoint, argv handling, and
 /// process orchestration of `live-inject.mjs`. `cwd` mirrors
 /// `process.cwd()`; `scripts_dir` mirrors the caller's `__dirname` (used
 /// only for the legacy config-path fallback); `env_live_config` is an explicit

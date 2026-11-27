@@ -25,7 +25,7 @@ pub fn sha256_file(path: &Path) -> ReleaseResult<String> {
     Ok(hex::encode(hasher.finalize()))
 }
 
-/// Mirrors `assertFile`: must exist, be a regular file, and not a symlink.
+/// Must exist, be a regular file, and not a symlink.
 pub fn assert_file(path: &Path, label: &str) -> ReleaseResult<()> {
     let meta = fs::symlink_metadata(path)
         .map_err(|_| format!("{label} is missing: {}", path.display()))?;
@@ -35,7 +35,7 @@ pub fn assert_file(path: &Path, label: &str) -> ReleaseResult<()> {
     Ok(())
 }
 
-/// Mirrors `inside`: resolves `candidate` and refuses to return it unless it
+/// Resolves `candidate` and refuses to return it unless it
 /// is strictly (or, with `allow_root`, exactly) below `root`.
 pub fn inside(
     root: &Path,

@@ -1,5 +1,4 @@
-//! Port of the output-formatting logic in
-//! `skills/designer/engine/scripts/detector/cli/main.mjs`: `formatFindingSummary`,
+//! `formatFindingSummary`,
 //! `formatFindings`, and `printUsage`. The rest of `main.mjs` (`detectCli`,
 //! `handleStdin`, `confirm`, framework-dev-server sniffing, browser/URL
 //! scanning, `fs`/`process` interaction) is CLI orchestration wired directly
@@ -8,7 +7,6 @@
 
 use std::collections::BTreeMap;
 
-/// Mirrors the JS finding object's fields actually read by `formatFindings`:
 /// `file`, `line`, `antipattern`, `snippet`, `description`, `importedBy`.
 /// Other fields (`name`, `severity`, `ignoreValue`, ...) are not read by
 /// this formatter and are therefore not modeled here.
@@ -24,7 +22,6 @@ pub struct Finding {
     pub imported_by: Vec<String>,
 }
 
-/// Port of `formatFindingSummary(count)`:
 /// `` `${count} anti-pattern${count === 1 ? '' : 's'} found.` ``
 pub fn format_finding_summary(count: usize) -> String {
     format!(
@@ -33,8 +30,6 @@ pub fn format_finding_summary(count: usize) -> String {
     )
 }
 
-/// Port of `formatFindings(findings, jsonMode)`.
-///
 /// `json_mode = true` returns a JSON array via `serde_json` (mirrors
 /// `JSON.stringify(findings, null, 2)` field-for-field, built explicitly
 /// per finding by `finding_to_json`, 2-space indented). Text mode groups
@@ -99,8 +94,7 @@ fn finding_to_json(f: &Finding) -> serde_json::Value {
     })
 }
 
-/// Port of `printUsage()`'s message body (the exact text written to
-/// stdout). The caller is responsible for the `console.log` / process-exit
+/// The caller is responsible for the `console.log` / process-exit
 /// side effects `printUsage()` itself does not perform (it only logs; the
 /// caller in `detectCli` calls `process.exit(0)` separately).
 pub fn usage_text() -> &'static str {

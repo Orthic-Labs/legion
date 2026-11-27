@@ -1,9 +1,3 @@
-//! Port of `design-system.mjs`'s `loadDesignSystemForCwd` (plus its
-//! `resolveDesignMdPath` helper), the one piece of that file `wf_port::w2_011`
-//! didn't already port (it ports the pure `parseFrontmatter`/
-//! `normalizeDesignSystem`/`checkSourceDesignSystem` logic; this is the
-//! filesystem-resolution glue `main.mjs` calls directly).
-//!
 //! The sidecar-JSON (`DESIGN.json`/`.impeccable/design.json`) merge that
 //! `normalizeDesignSystem` accepts in JS is not read here: `wf_port::w2_011::
 //! normalize_design_system`'s Rust signature takes only the parsed
@@ -34,7 +28,6 @@ fn first_existing(dir: &Path, names: &[&str]) -> Option<PathBuf> {
     None
 }
 
-/// Port of `resolveDesignMdPath(cwd)`.
 fn resolve_design_md_path(cwd: &Path) -> Option<PathBuf> {
     if let Some(root) = first_existing(cwd, &DESIGN_NAMES) {
         return Some(root);
@@ -48,7 +41,7 @@ fn resolve_design_md_path(cwd: &Path) -> Option<PathBuf> {
     None
 }
 
-/// Port of `loadDesignSystemForCwd(cwd)`. Returns `None` wherever JS
+/// Returns `None` wherever JS
 /// returns `null`: no `DESIGN.md` found, unreadable, or frontmatter absent.
 pub fn load_design_system_for_cwd(cwd: &Path) -> Option<DesignSystem> {
     let md_path = resolve_design_md_path(cwd)?;

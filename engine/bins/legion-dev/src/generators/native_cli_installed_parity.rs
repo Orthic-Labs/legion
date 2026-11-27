@@ -1,4 +1,4 @@
-// Port of `scripts/native-cli/run-installed-parity.mjs`. Installed parity
+// Installed parity
 // gate. The executable is intentionally not overrideable: only the
 // installer-owned stable current path (`%LOCALAPPDATA%\Orthic
 // Labs\Legion\current\bin\legion.exe`) can qualify installed behavior — so,

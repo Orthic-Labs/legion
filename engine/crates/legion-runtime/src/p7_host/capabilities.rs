@@ -1,5 +1,3 @@
-//! Port of src/lib/capabilities/{probe,registry}.mjs.
-//!
 //! Registry loading (`loadCapabilityRegistry`) reads a JSON file from disk at a
 //! package-relative path; that I/O is reproduced here as `validate_registry`
 //! plus a caller-supplied `serde_json::Value`, matching the JS split between
@@ -123,7 +121,6 @@ fn validate_probe(probe: Option<&Value>, path: &str) -> Result<(), RegistryError
     Ok(())
 }
 
-/// Port of `validateCapabilityRegistry`.
 pub fn validate_capability_registry(registry: &Value, path: &str) -> Result<(), RegistryError> {
     let obj = registry
         .as_object()
@@ -185,7 +182,6 @@ pub fn validate_capability_registry(registry: &Value, path: &str) -> Result<(), 
     Ok(())
 }
 
-/// Port of `commandCapabilityMap`.
 pub fn command_capability_map(registry: &Value) -> Result<BTreeMap<String, String>, RegistryError> {
     let mut commands: BTreeMap<String, String> = BTreeMap::new();
     let capabilities = registry

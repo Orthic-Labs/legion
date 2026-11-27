@@ -1,6 +1,4 @@
-//! Port of the GoalRoute v2 artifact/receipt validator,
-//! `src/lib/goalroute/scripts/validate-route.py` (`validate_route()`,
-//! `validate_receipt()`, and their helpers). `goal_route_errors()` in
+//! `goal_route_errors()` in
 //! `goal_route.rs` calls [`validate_route`] and [`validate_receipt`] the
 //! same way the Python `goal_route_errors()` dynamically loads and calls
 //! this sibling module.
@@ -70,12 +68,11 @@ fn uuid_re() -> &'static Regex {
     })
 }
 
-/// Port of `sha256_bytes()`.
 pub fn sha256_bytes(data: &[u8]) -> String {
     hex::encode(Sha256::digest(data))
 }
 
-/// Port of `validator_sha256()`. Hashes this Rust validator's own
+/// Hashes this Rust validator's own
 /// identity (crate name + [`VALIDATOR_VERSION`]) rather than the legacy
 /// Python script's bytes — see the module doc's "Resolved gap" note.
 /// `artifact` is accepted for call-site parity with the Python signature
@@ -87,12 +84,10 @@ pub fn validator_sha256(_artifact: &Path) -> std::io::Result<String> {
     ))
 }
 
-/// Port of `concrete()` with the default `minimum=12`.
 pub fn concrete(value: Option<&Value>) -> bool {
     concrete_min(value, 12)
 }
 
-/// Port of `concrete()` with an explicit `minimum`.
 pub fn concrete_min(value: Option<&Value>, minimum: usize) -> bool {
     let text = match value.and_then(Value::as_str) {
         Some(s) => s,
@@ -104,7 +99,6 @@ pub fn concrete_min(value: Option<&Value>, minimum: usize) -> bool {
         && !vague_re().is_match(trimmed)
 }
 
-/// Port of `locator()`.
 pub fn locator(value: Option<&Value>) -> bool {
     match value.and_then(Value::as_str) {
         Some(s) => !placeholder_re().is_match(s) && locator_re().is_match(s.trim()),
@@ -112,14 +106,13 @@ pub fn locator(value: Option<&Value>) -> bool {
     }
 }
 
-/// Port of `nonnegative_int()`. `serde_json` has no separate bool/int
+/// `serde_json` has no separate bool/int
 /// tagging pitfall the way Python's `bool` subclasses `int` does, so this
 /// only needs `Value::as_i64`.
 pub fn nonnegative_int(value: Option<&Value>) -> bool {
     matches!(value.and_then(Value::as_i64), Some(v) if v >= 0)
 }
 
-/// Port of `positive_int()`.
 pub fn positive_int(value: Option<&Value>) -> bool {
     matches!(value.and_then(Value::as_i64), Some(v) if v > 0)
 }
@@ -140,7 +133,7 @@ fn as_array(value: Option<&Value>) -> Option<&Vec<Value>> {
 /// (upper-cased) step id.
 pub type StepGraph = std::collections::BTreeMap<String, Value>;
 
-/// Port of `candidate_graph()`: validates `candidate.steps`, builds the
+/// Validates `candidate.steps`, builds the
 /// dependency graph, topologically checks for cycles, and returns
 /// `(steps, nominal_critical_path_ms)`. Errors are appended to `errors`,
 /// matching the Python function's side-effecting signature.
@@ -318,7 +311,6 @@ pub fn candidate_graph(candidate: &Value, errors: &mut Vec<String>) -> (StepGrap
     (steps, nominal)
 }
 
-/// Port of `has_dependency_path()`.
 pub fn has_dependency_path(ancestor: &str, descendant: &str, steps: &StepGraph) -> bool {
     let mut stack = vec![descendant.to_string()];
     let mut visited: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
@@ -348,7 +340,7 @@ pub fn has_dependency_path(ancestor: &str, descendant: &str, steps: &StepGraph) 
     false
 }
 
-/// Port of `expected_time_ms()`. Returns `-1` on the same "not all
+/// Returns `-1` on the same "not all
 /// nonnegative" bail-out the Python function uses.
 pub fn expected_time_ms(candidate: &Value, nominal_ms: i64) -> i64 {
     let probabilities = candidate.get("probabilities_bps");
@@ -371,7 +363,6 @@ pub fn expected_time_ms(candidate: &Value, nominal_ms: i64) -> i64 {
     nominal_ms + retry_component + terminal_component
 }
 
-/// Port of `validate_route()`.
 pub fn validate_route(data: &Value) -> Vec<String> {
     let mut errors: Vec<String> = Vec::new();
     let root = match data.as_object() {
@@ -976,7 +967,7 @@ pub fn validate_route(data: &Value) -> Vec<String> {
     errors
 }
 
-/// Port of `validate_receipt()`. `route_path` is the resolved path used to
+/// `route_path` is the resolved path used to
 /// compute its canonical locator; `raw` is the exact bytes read from
 /// `route_path`. `route_path` is accepted by [`validator_sha256`] for
 /// signature parity but no longer drives the digest — see that function's

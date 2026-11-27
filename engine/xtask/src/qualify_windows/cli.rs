@@ -15,7 +15,7 @@ fn usage() {
     );
 }
 
-/// Mirrors `parseArguments`: `--flag value` / `--flag=value`, plus the two
+/// `--flag value` / `--flag=value`, plus the two
 /// boolean flags `--help`/`-h` and `--allow-downgrade`.
 fn parse_arguments(argv: &[String]) -> Result<(bool, bool, HashMap<String, String>), String> {
     let mut options = HashMap::new();

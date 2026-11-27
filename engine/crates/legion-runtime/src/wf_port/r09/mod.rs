@@ -58,12 +58,8 @@ pub use crate::wf_port::w2_012::css_cascade::{
     TransitionParts, NAMED_COLORS,
 };
 
-/// Port of `resolveLengthPx`, reused verbatim from the packet that already
-/// ported it out of the same `checks.mjs` source (`pub(crate)` there, so
-/// re-exported at the same visibility here).
 pub(crate) use crate::wf_port::w2_011::design_system::resolve_length_px;
 
-/// Port of `BORDER_SHORTHAND_RE`.
 pub fn border_shorthand_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
@@ -71,7 +67,6 @@ pub fn border_shorthand_re() -> &'static Regex {
     })
 }
 
-/// Port of `STATIC_INHERITED_PROPS`.
 pub fn static_inherited_props() -> &'static HashSet<&'static str> {
     static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
     SET.get_or_init(|| {
@@ -91,7 +86,6 @@ pub fn static_inherited_props() -> &'static HashSet<&'static str> {
     })
 }
 
-/// Port of `STATIC_DEFAULT_STYLE`.
 pub fn static_default_style() -> &'static HashMap<&'static str, &'static str> {
     static MAP: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
     MAP.get_or_init(|| {
@@ -153,8 +147,7 @@ pub fn static_default_style() -> &'static HashMap<&'static str, &'static str> {
     })
 }
 
-/// Port of `STATIC_PROP_MAP` (kebab-case CSS property name -> camelCase
-/// computed-style key). Identical table to the private one already used
+/// Identical table to the private one already used
 /// internally by [`css_prop_to_camel`] in `w2_012::css_cascade`, exposed
 /// here as public data because the JS source exports it directly.
 pub fn static_prop_map() -> &'static HashMap<&'static str, &'static str> {
@@ -252,7 +245,7 @@ fn border_side_re() -> &'static Regex {
 /// `expandStaticDeclaration`.
 pub type ExpandedDecl = (String, String);
 
-/// Port of `expandStaticDeclaration(prop, value)`: expands CSS shorthands
+/// Expands CSS shorthands
 /// (`background`, `border[-side]`, `border-width`, `border-color`,
 /// `outline`, `padding`, `margin`, `font`, `transition`, `animation`) into
 /// their longhand computed-style keys, and passes through custom
@@ -418,10 +411,7 @@ pub struct SpecifiedDecl {
     pub value: String,
 }
 
-/// Port of `applyStaticDeclaration(specified, node, prop, value, meta)`,
-/// generalized over any hashable/equatable node-key type `N` in place of
-/// a live DOM node reference (the JS version keys a `Map` by the actual
-/// DOM node object). `specified` mirrors the JS `Map<node, Map<prop,
+/// `specified` mirrors the JS `Map<node, Map<prop,
 /// decl>>` two-level structure. Each `(prop, value)` pair is first run
 /// through [`expand_static_declaration`]; for each expanded longhand,
 /// [`compare_static_priority`] decides whether the new declaration wins
@@ -459,7 +449,6 @@ fn var_ref_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,\s*([^)]+))?\)"))
 }
 
-/// Port of `resolveVarRefs(raw, customPropMap, depth)`.
 pub fn resolve_var_refs(raw: &str, custom_props: &HashMap<String, String>, depth: u32) -> String {
     if !raw.contains("var(") || depth > 8 {
         return raw.to_string();
@@ -503,8 +492,6 @@ fn modern_color_fn_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)^(?:oklch|oklab|lch|lab|hsl|hwb)\("))
 }
 
-/// Port of `normalizeStaticCssValue(prop, value, customProps, parentStyle,
-/// currentStyle)`.
 pub fn normalize_static_css_value(
     prop: &str,
     value: &str,
@@ -753,8 +740,6 @@ fn collect_blocks(css: &str, order: &mut u32, out: &mut Vec<CssRule>) {
     }
 }
 
-/// Port of `collectStaticCssRules(cssText, csstree)`, using the
-/// hand-written block parser above in place of `csstree`.
 pub fn collect_static_css_rules(css_text: &str) -> Vec<CssRule> {
     let cleaned = comment_re().replace_all(css_text, "");
     let mut rules = Vec::new();
@@ -775,7 +760,6 @@ pub fn collect_static_css_rules(css_text: &str) -> Vec<CssRule> {
 pub struct ComputedStyle(pub HashMap<String, String>);
 
 impl ComputedStyle {
-    /// Port of the `getPropertyValue` closure `makeStaticStyle` attaches.
     pub fn get_property_value(&self, prop: &str) -> String {
         let key = css_prop_to_camel(prop);
         self.0
@@ -786,7 +770,7 @@ impl ComputedStyle {
     }
 }
 
-/// Port of `makeStaticStyle(values)`: `STATIC_DEFAULT_STYLE` merged with
+/// `STATIC_DEFAULT_STYLE` merged with
 /// `values`.
 pub fn make_static_style(values: HashMap<String, String>) -> ComputedStyle {
     let mut merged: HashMap<String, String> = static_default_style()
@@ -797,9 +781,6 @@ pub fn make_static_style(values: HashMap<String, String>) -> ComputedStyle {
     ComputedStyle(merged)
 }
 
-/// Port of `StaticDocument`'s computed-style-map responsibility (see the
-/// module-level doc comment for why its DOM/selector methods are delegated
-/// to `scraper` instead of being re-implemented).
 pub struct StaticDocument<'a> {
     pub html: &'a scraper::Html,
     elements: Vec<scraper::ElementRef<'a>>,
@@ -807,7 +788,6 @@ pub struct StaticDocument<'a> {
 }
 
 impl<'a> StaticDocument<'a> {
-    /// Port of `StaticDocument.getStyle(el)`.
     pub fn get_style(&self, el: &scraper::ElementRef<'a>) -> ComputedStyle {
         self.elements
             .iter()
@@ -817,14 +797,13 @@ impl<'a> StaticDocument<'a> {
     }
 }
 
-/// Port of `buildStaticWindow(staticDoc)`: `{ document, getComputedStyle }`.
+/// `{ document, getComputedStyle }`.
 pub struct StaticWindow<'a, 'b> {
     pub document: &'b StaticDocument<'a>,
 }
 
 impl<'a, 'b> StaticWindow<'a, 'b> {}
 
-/// Port of `buildStaticWindow(staticDoc)`.
 pub fn build_static_window<'a, 'b>(document: &'b StaticDocument<'a>) -> StaticWindow<'a, 'b> {
     StaticWindow { document }
 }
@@ -843,8 +822,7 @@ fn protocol_relative_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"(?i)^(https?:)?//"))
 }
 
-/// Port of `collectStaticCssText(root, fileDir, profile, filePath,
-/// modules)`. Profiling hooks (`profileStep`/`recordProfileEvent`) are
+/// Profiling hooks (`profileStep`/`recordProfileEvent`) are
 /// omitted — this repo's `wf_port` chunks don't port the JS profiler
 /// scaffolding, only the behavior it wraps; unreadable linked stylesheets
 /// are silently skipped, matching the JS `catch { /* skip unreadable */ }`.
@@ -878,8 +856,7 @@ pub fn collect_static_css_text(html: &scraper::Html, file_dir: &Path) -> String 
 // buildStaticStyleMap
 // ---------------------------------------------------------------------------
 
-/// Port of `buildStaticStyleMap(root, staticDoc, cssText, modules, profile,
-/// filePath)`: matches every collected CSS rule plus every inline
+/// Matches every collected CSS rule plus every inline
 /// `style=""` attribute against the document (via `scraper::Selector`,
 /// scraper's builtin css-select-equivalent), applies the cascade with
 /// [`apply_static_declaration`], then walks the tree top-down computing
@@ -1085,7 +1062,7 @@ fn parse_border_shorthand_side(text: &str) -> Option<BorderOverride> {
     Some(BorderOverride { width, color })
 }
 
-/// Port of `buildBorderOverrideMap(document, window)`. See the
+/// See the
 /// module-level doc comment for why this reads `:root`/`html` custom
 /// properties and border declarations from [`collect_static_css_rules`]'s
 /// AST rather than a live jsdom CSSOM. Returns, per matched element, the

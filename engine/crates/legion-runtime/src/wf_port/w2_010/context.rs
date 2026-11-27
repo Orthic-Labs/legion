@@ -1,5 +1,4 @@
-//! Port of `skills/designer/engine/scripts/context.mjs`'s deterministic
-//! context-resolution core: PRODUCT.md/DESIGN.md discovery, monorepo
+//! PRODUCT.md/DESIGN.md discovery, monorepo
 //! workspace-root detection, and the `## Register` extractor.
 //!
 //! Faithfully ported:

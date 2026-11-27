@@ -1,4 +1,4 @@
-// Port of `scripts/check-release-obligations.mjs`. Validates
+// Validates
 // `release/obligations.json`: every gate's obligations name a real evidence
 // producer (a package script, a file, or a recognized artifact-name
 // pattern), unimplemented obligations name a gap and no evidence, ids are

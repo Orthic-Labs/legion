@@ -1,7 +1,4 @@
-//! Port of `authority_packet_errors()` from
-//! `src/lib/dispatch-validator/validate-dispatch.py` (lines ~265-636),
-//! including every `packetType` branch (`direct`, `sage`, `oracle`/`seer`,
-//! `alchemist`, `worker`). Packet r46 closed the `direct`/`worker`
+//! Packet r46 closed the `direct`/`worker`
 //! structural-check gap this file's module doc previously described as
 //! unported (lines ~322-636 of the Python source): dispatch-wave/lane
 //! validation, worker OWN/READ/FORBIDDEN scope and collision checks,
@@ -38,7 +35,6 @@ const EXECUTOR_ESCALATION_OUTCOMES: [&str; 7] = [
     "observation_unavailable",
 ];
 
-/// Port of `packet_repository_root()`.
 fn packet_repository_root(
     packet: &Value,
     artifact: &Path,
@@ -58,8 +54,6 @@ fn packet_repository_root(
     }
 }
 
-/// Mirrors Python truthiness for a JSON value (`bool(value)`), used where
-/// the Python source relies on it (`not lens.get("id")`).
 fn json_truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
@@ -97,8 +91,6 @@ fn is_sha256_digest(s: &str) -> bool {
     }
 }
 
-/// Port of `authority_packet_errors()`.
-///
 /// **Scope note**: when `packet.packetType` is `"direct"` or `"worker"`,
 /// the Python validator raises many additional packet-type-specific
 /// structural errors (dispatch waves, lanes, worker allowlists, executor
@@ -255,7 +247,7 @@ pub fn authority_packet_errors(packet: &Value, artifact: &Path) -> (Vec<String>,
 
     let packet_type = packet.get("packetType").and_then(|v| v.as_str());
 
-    // Port of the local `reference()` closure (lines ~320-323): resolve a
+    // Resolve a
     // `{path, digest}` object via `digest_path`, then also append it to
     // `references` (unlike the bare `digest_path` call sites above, which
     // only validate).
@@ -440,8 +432,7 @@ pub fn authority_packet_errors(packet: &Value, artifact: &Path) -> (Vec<String>,
     (errors, references)
 }
 
-/// Port of the `packet_type == "direct"` branch of `authority_packet_errors`
-/// (validate-dispatch.py lines ~324-607): dispatch-wave/lane validation,
+/// Dispatch-wave/lane validation,
 /// worker OWN/READ/FORBIDDEN scope checks, `executorRequirement`/escalation
 /// policy validation, and the Oracle pre-execution audit + recovery
 /// contract checks.

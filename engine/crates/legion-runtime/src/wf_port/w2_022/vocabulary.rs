@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/vocabulary.mjs`.
-//!
 //! Pure data: the canonical design-command vocabulary for Live Mode. Each
 //! command carries its value, human label, and SVG icon markup. Faithful
 //! 1:1 port of the JS array; icon markup strings are copied verbatim.

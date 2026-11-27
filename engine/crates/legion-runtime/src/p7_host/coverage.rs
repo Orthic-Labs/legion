@@ -1,5 +1,3 @@
-//! Port of src/lib/coverage/index.mjs.
-//!
 //! `validateCoverageEvidence` is pure and ported directly. `validateCoverageRegistry`
 //! in JS reads corpus/artifact/qualification files off disk (`corpusDigest`,
 //! `readFileSync`) and a provider registry; those reads are injected here via

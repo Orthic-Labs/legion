@@ -2,11 +2,7 @@
 //! `live-commit-manual-edits.mjs` (packet R18R26, closing the gap
 //! documented in `super::mod` before this module existed).
 //!
-//! Ports `normalizeProjectSourcePath`'s real-fs composition (path
-//! arithmetic + `isGeneratedFile`), `normalizeRelativeFile`,
-//! `normalizeRollbackPath`, `snapshotRollbackFiles`, `collectRollbackFiles`,
-//! `scanRollbackDir`, `changedFilesSinceSnapshot`, `rollbackChangedFiles`,
-//! `collectApplyOwnedFiles` and `unreportedChangedFiles`. These all walk the
+//! These all walk the
 //! real project directory tree (`fs.readdirSync`/`fs.realpathSync`), so
 //! unlike `super::verify` (which reads only named files behind
 //! `SourceStore`) they operate directly on `std::fs` — tests use a real
@@ -21,13 +17,11 @@ use crate::p8_designer::is_generated::{is_generated_file, IsGeneratedOptions};
 use crate::wf_port::r18::verify::normalize_project_source_path;
 use crate::wf_port::w2_017::commit_edits::unique_strings;
 
-/// Mirrors `ROLLBACK_EXTENSIONS`.
 pub const ROLLBACK_EXTENSIONS: &[&str] = &[
     ".astro", ".cjs", ".css", ".htm", ".html", ".js", ".json", ".jsx", ".md", ".mdx", ".mjs",
     ".scss", ".svelte", ".svg", ".ts", ".tsx", ".txt", ".vue", ".yaml", ".yml",
 ];
 
-/// Mirrors `ROLLBACK_SKIP_DIRS`.
 pub const ROLLBACK_SKIP_DIRS: &[&str] = &[
     ".astro",
     ".git",
@@ -41,9 +35,6 @@ pub const ROLLBACK_SKIP_DIRS: &[&str] = &[
     "node_modules",
 ];
 
-/// Port of `normalizeProjectSourcePath(cwd, file, opts)` with real
-/// filesystem checks composed in (path arithmetic reused from
-/// [`crate::wf_port::r18::verify::normalize_project_source_path`]).
 pub fn normalize_project_source_path_fs(
     cwd: &Path,
     file: Option<&str>,
@@ -64,17 +55,14 @@ pub fn normalize_project_source_path_fs(
     Some(relative)
 }
 
-/// Port of `normalizeRelativeFile(cwd, file)`.
 pub fn normalize_relative_file(cwd: &Path, file: Option<&str>) -> Option<String> {
     normalize_project_source_path_fs(cwd, file, true)
 }
 
-/// Port of `normalizeRollbackPath(cwd, file)`.
 pub fn normalize_rollback_path(cwd: &Path, file: Option<&str>) -> Option<String> {
     normalize_project_source_path_fs(cwd, file, false)
 }
 
-/// Port of `scanRollbackDir(dir, cwd, out, seenDirs, seenFiles, depth)`.
 fn scan_rollback_dir(
     dir: &Path,
     cwd: &Path,
@@ -173,7 +161,6 @@ fn pathdiff_relative(to: &Path, from: &Path) -> Option<String> {
     Some(out.to_string_lossy().replace('\\', "/"))
 }
 
-/// Port of `collectRollbackFiles(cwd)`.
 pub fn collect_rollback_files(cwd: &Path) -> Vec<String> {
     let mut out = Vec::new();
     let mut seen_dirs = HashSet::new();
@@ -190,10 +177,8 @@ pub enum SnapshotEntry {
     Missing,
 }
 
-/// Port of the `Map` returned by `snapshotRollbackFiles`.
 pub type RollbackSnapshot = HashMap<String, SnapshotEntry>;
 
-/// Port of `snapshotRollbackFiles(cwd, files)`.
 pub fn snapshot_rollback_files(cwd: &Path, files: Option<&[String]>) -> RollbackSnapshot {
     let mut snapshot = RollbackSnapshot::new();
     let rollback_files: Vec<String> = match files {
@@ -231,7 +216,6 @@ pub struct ChangedFile {
     pub kind: &'static str,
 }
 
-/// Port of `changedFilesSinceSnapshot(cwd, snapshot, scopeFiles)`.
 pub fn changed_files_since_snapshot(
     cwd: &Path,
     snapshot: &RollbackSnapshot,
@@ -330,7 +314,6 @@ pub struct RollbackResult {
     pub rollback_failures: Vec<Value>,
 }
 
-/// Port of `rollbackChangedFiles(cwd, snapshot, extraFiles, scopeFiles)`.
 pub fn rollback_changed_files(
     cwd: &Path,
     snapshot: &RollbackSnapshot,
@@ -414,7 +397,6 @@ pub fn rollback_changed_files(
     }
 }
 
-/// Port of `collectApplyOwnedFiles(batch, cwd, extraFiles)`.
 pub fn collect_apply_owned_files(batch: &Value, cwd: &Path, extra_files: &[String]) -> Vec<String> {
     let mut files: Vec<Value> = Vec::new();
     if let Some(entries) = batch.get("entries").and_then(Value::as_array) {
@@ -461,7 +443,6 @@ pub fn collect_apply_owned_files(batch: &Value, cwd: &Path, extra_files: &[Strin
         .collect()
 }
 
-/// Port of `unreportedChangedFiles(cwd, snapshot, reportedFiles, scopeFiles)`.
 pub fn unreported_changed_files(
     cwd: &Path,
     snapshot: &RollbackSnapshot,

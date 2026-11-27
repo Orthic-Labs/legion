@@ -26,7 +26,6 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const STRUCTURE_FACTS_VERSION: u32 = 1;
 pub const METRIC_SUITE_VERSION: &str = "structure-metrics/1";
 pub const TOKEN_NORMALIZER_VERSION: &str = "token-normalize/1";
-/// Mirrors the decomposition workspace default review trigger (LOC).
 pub const DEFAULT_REVIEW_LOC_THRESHOLD: u64 = 400;
 pub const DEFAULT_DUPLICATE_MIN_TOKENS: usize = 40;
 

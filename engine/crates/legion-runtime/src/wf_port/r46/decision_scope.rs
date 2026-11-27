@@ -1,6 +1,3 @@
-//! Port of `decision_scope_errors()` from
-//! `src/lib/dispatch-validator/validate-dispatch.py` (lines ~1957-2140).
-
 use super::labels::authority_label_value;
 use super::route_scan::label_value;
 use super::tables::table_rows;
@@ -107,7 +104,6 @@ fn scope_items(value: &str, prefix: &str) -> Vec<String> {
         .collect()
 }
 
-/// Port of `decision_scope_errors()`.
 pub fn decision_scope_errors(text: &str, allow_template: bool) -> Vec<String> {
     if allow_template {
         return Vec::new();

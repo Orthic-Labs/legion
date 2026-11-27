@@ -1,4 +1,4 @@
-// Port of `scripts/native-cli/run-rust-characterization.mjs`. Native
+// Native
 // characterization gate. By default this is a current-tree gate and
 // requires build evidence binding the exact executable, source tree, and
 // frozen manifest. `--diagnostic` deliberately produces non-qualifying

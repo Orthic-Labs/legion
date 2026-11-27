@@ -1,4 +1,4 @@
-// Port of `scripts/native-cli/inventory.mjs`. Freezes the Node/Rust CLI
+// Freezes the Node/Rust CLI
 // command and nested-route inventory. The frozen Node surface
 // (`tests/native-cli-characterization/node-surface.json`) is read as data —
 // only the Rust side (`engine/bins/legion/src/cli.rs` and

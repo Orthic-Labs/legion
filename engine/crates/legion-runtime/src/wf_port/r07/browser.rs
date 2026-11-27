@@ -1,6 +1,4 @@
-//! Port of `findBrowserExecutable` from `detect-url-cdp.mjs`, plus the
-//! [`ChromeDriver`] trait standing in for the rest of that file's job
-//! (`launchHeadless` + `cdpConnect` + `runtimeEval`): given a URL, drive a
+//! Given a URL, drive a
 //! real page load and evaluate JS in it, without this crate's tests ever
 //! needing a real browser or network access.
 
@@ -9,8 +7,7 @@ use std::path::PathBuf;
 use super::detect_url::unavailable_error;
 use crate::wf_port::w2_013::screenshot_contrast::Clip;
 
-/// Mirrors the `process.platform === 'win32'` branch in
-/// `findBrowserExecutable`. JS reads this from the live process; the port
+/// JS reads this from the live process; the port
 /// takes it as a parameter so both branches are unit-testable on any host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Platform {
@@ -48,7 +45,7 @@ impl FsLookup for RealFs {
     }
 }
 
-/// Port of `findBrowserExecutable()`. Same override/candidate-list/error
+/// Same override/candidate-list/error
 /// behaviour as the JS: `CHROME_PATH` wins outright (and a
 /// missing override path is a hard error, exactly like JS's
 /// `if (!fs.existsSync(override)) throw ...`), otherwise the first existing
@@ -122,7 +119,7 @@ pub fn find_browser_executable(
 }
 
 fn join(base: &str, rest: &str) -> String {
-    // Mirrors `path.join(home, ...)`: a trailing separator on `base` is
+    // A trailing separator on `base` is
     // collapsed, matching Node's `path.join` normalization.
     let trimmed = base.trim_end_matches(['/', '\\']);
     if trimmed.is_empty() {
@@ -161,23 +158,21 @@ pub trait ChromeDriver {
     /// `returnByValue: true`, surfacing `exceptionDetails` as an `Err`).
     fn evaluate(&mut self, expression: &str) -> Result<serde_json::Value, String>;
 
-    /// Port of `page.screenshot({ encoding: 'base64', clip, captureBeyondViewport: true })`
-    /// for the visual-contrast lane: raw PNG bytes of `clip` in page
+    /// Raw PNG bytes of `clip` in page
     /// coordinates. Drivers without screenshot support return a typed
     /// `unavailable:` error (never an empty image, which would read as clean).
     fn screenshot_png(&mut self, _clip: Clip) -> Result<Vec<u8>, String> {
         Err(unavailable_error(REASON_SCREENSHOT_NOT_SUPPORTED))
     }
 
-    /// Port of the `page.evaluate` that tags `selector` with the hide attribute
-    /// and installs the shared hide stylesheet. `Ok(false)` when the selector is
+    /// `Ok(false)` when the selector is
     /// invalid or matches nothing. Unsupported drivers return a typed
     /// `unavailable:` error.
     fn apply_hide(&mut self, _selector: &str, _background_clip_text: bool) -> Result<bool, String> {
         Err(unavailable_error(REASON_SCREENSHOT_NOT_SUPPORTED))
     }
 
-    /// Port of the `finally` cleanup that removes the hide attributes. Errors are
+    /// Errors are
     /// swallowed like the JS `.catch(() => {})`.
     fn remove_hide(&mut self, _selector: &str) {}
 }

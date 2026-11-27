@@ -1,5 +1,4 @@
-//! Port of `skills/designer/engine/huashu/scripts/export_deck_pptx.mjs`
-//! (chunk w2_006): converts a directory of numbered slide `.html` files into
+//! Converts a directory of numbered slide `.html` files into
 //! an editable `.pptx` by delegating each file to `html2pptx.js`.
 //!
 //! `html2pptx.js` itself is a large DOM-to-PowerPoint translator that is not
@@ -12,8 +11,6 @@
 //! generalized so a host can plug in either the real HTML→PPTX translator or
 //! a test double.
 
-/// Port of `parseArgs`'s `{ slides, out }` shape (no defaults besides
-/// presence).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeckPptxArgs {
     pub slides: String,
@@ -37,8 +34,6 @@ impl std::fmt::Display for ArgError {
 
 impl std::error::Error for ArgError {}
 
-/// Port of `parseArgs`'s generic `--key value` pair loop, requiring both
-/// `slides` and `out` to be present afterward.
 pub fn parse_args<I, S>(args: I) -> Result<DeckPptxArgs, ArgError>
 where
     I: IntoIterator<Item = S>,
@@ -78,7 +73,6 @@ pub fn select_and_sort_slides(entries: &[String]) -> Vec<String> {
     files
 }
 
-/// Port of the `if (!files.length)` fatal-error message.
 pub fn no_slides_error(slides_dir: &str) -> String {
     format!("No .html files found in {slides_dir}")
 }
@@ -113,7 +107,7 @@ pub enum DeckOutcome {
     AllFailed,
 }
 
-/// Port of the post-loop error-summary logic: the `⚠️ N 张 slide 转换失败`
+/// The `⚠️ N 张 slide 转换失败`
 /// warning when `errors.len() > 0`, and the `AllFailed` branch when every
 /// slide errored.
 pub fn summarize(outcomes: &[SlideOutcome]) -> DeckOutcome {
@@ -142,7 +136,6 @@ pub fn summarize(outcomes: &[SlideOutcome]) -> DeckOutcome {
     }
 }
 
-/// Port of the final summary line:
 /// `` `\n✓ Wrote ${outFile}  (${succeeded}/${total} slides, 可编辑 PPTX)` ``.
 pub fn wrote_summary_line(out_file: &str, succeeded: usize, total: usize) -> String {
     format!("\n\u{2713} Wrote {out_file}  ({succeeded}/{total} slides, 可编辑 PPTX)")

@@ -1,6 +1,3 @@
-//! Port of `skills/designer/engine/scripts/detector/{registry,rules,shared}`
-//! (chunk w2_014, area `skills/designer/engine/scripts`).
-//!
 //! Per-file status (see the chunk report for detail):
 //! - `shared/constants.mjs` — already ported at `p8_designer::constants`
 //!   (verified equivalent; not duplicated here).

@@ -1,20 +1,16 @@
-//! Port of the pure logic in `skills/designer/engine/scripts/live-poll.mjs`.
-//!
 //! See [`crate::wf_port::w2_019`] for what is and isn't ported from this
 //! file.
 
 use serde_json::{json, Value};
 
-/// Mirrors `EVENT_TYPES_NEEDING_AGENT_REPLY` in `live-poll.mjs`: event
+/// Event
 /// types for which stream mode blocks on a `--reply` before continuing.
 const EVENT_TYPES_NEEDING_AGENT_REPLY: [&str; 3] = ["generate", "steer", "manual_edit_apply"];
 
-/// Port of `requiresAgentReply(event)`.
 pub fn requires_agent_reply(event_type: &str) -> bool {
     EVENT_TYPES_NEEDING_AGENT_REPLY.contains(&event_type)
 }
 
-/// Port of `buildPollReplyPayload(token, { id, type, message, file, data })`.
 /// Fields that were `undefined` in JS (and so dropped from the JSON body)
 /// are omitted here as `null`, matching `JSON.stringify`'s behavior for an
 /// object literal with `undefined`-valued keys being sent through
@@ -48,8 +44,6 @@ pub struct PollReply {
     pub data: Option<Value>,
 }
 
-/// Mirrors the `code`-tagged `Error`s `parseReplyArgs`/`validateReplyArgs`
-/// throw.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReplyArgsError {
     pub code: &'static str,
@@ -66,7 +60,6 @@ impl std::error::Error for ReplyArgsError {}
 const USAGE: &str =
     "Usage: legion script designer/live-poll --reply <id> <status> [--file path] [--data '<json>'] [message]";
 
-/// Port of `validateReplyArgs({ id, status })`.
 fn validate_reply_args<'a>(
     id: Option<&'a str>,
     status: Option<&'a str>,
@@ -94,7 +87,7 @@ fn validate_reply_args<'a>(
     Ok((id, status))
 }
 
-/// Port of `parseReplyArgs(args)`. Returns `Ok(None)` when `--reply` is
+/// Returns `Ok(None)` when `--reply` is
 /// absent (JS returns `null`), mirroring the "not a reply invocation" case.
 pub fn parse_reply_args(args: &[String]) -> Result<Option<PollReply>, ReplyArgsError> {
     let Some(reply_idx) = args.iter().position(|a| a == "--reply") else {
@@ -148,7 +141,6 @@ pub fn parse_reply_args(args: &[String]) -> Result<Option<PollReply>, ReplyArgsE
     }))
 }
 
-/// Port of `manualApplyPollBanner(event = {})`.
 pub fn manual_apply_poll_banner(event_id: Option<&str>) -> String {
     let id = event_id.unwrap_or("EVENT_ID");
     format!(
@@ -159,7 +151,7 @@ pub fn manual_apply_poll_banner(event_id: Option<&str>) -> String {
     )
 }
 
-/// Port of `isEventPending(status, eventId)`: does `pendingEvents` (an
+/// Does `pendingEvents` (an
 /// array of `{ id, ... }` entries, taken here as a slice of ids for
 /// simplicity) contain `eventId`?
 pub fn is_event_pending(pending_event_ids: &[String], event_id: &str) -> bool {
@@ -178,7 +170,6 @@ pub struct AcceptEvent {
     pub param_values: Option<Value>,
 }
 
-/// Port of `buildAcceptScriptArgs(event)`.
 pub fn build_accept_script_args(event: &AcceptEvent) -> Vec<String> {
     let mut args = if event.event_type == "discard" {
         vec![

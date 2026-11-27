@@ -1,7 +1,3 @@
-//! Port of the digest/reference helpers in
-//! `src/lib/dispatch-validator/validate-dispatch.py` (`digest_path`,
-//! `content_reference`).
-
 use super::paths::{canonical_locator, resolve_declared_path};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -14,8 +10,6 @@ pub struct Reference {
     pub sha256: String,
 }
 
-/// Port of `hashlib.sha256(...).hexdigest()`, prefixed `sha256:`, as used
-/// throughout `validate-dispatch.py`.
 pub fn sha256_digest(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
@@ -34,7 +28,7 @@ fn is_sha256_digest(value: &str) -> bool {
     }
 }
 
-/// Port of `digest_path()`: `value` must be a JSON object with a string
+/// `value` must be a JSON object with a string
 /// `path` and a `sha256:<64 lowercase hex>` `digest`; the referenced file's
 /// actual digest must match.
 pub fn digest_path(
@@ -67,7 +61,6 @@ pub fn digest_path(
     Some(candidate)
 }
 
-/// Port of `content_reference()`.
 pub fn content_reference(
     value: Option<&str>,
     packet: &Path,

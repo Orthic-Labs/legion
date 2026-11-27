@@ -4,7 +4,6 @@ use super::{
 };
 use serde_json::Value;
 
-/// Port of `frameworks/data/index.mjs::analyzeData`.
 pub fn analyze(input: &Value) -> Result<Analysis, String> {
     analyze_with_source(input, None)
 }

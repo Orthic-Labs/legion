@@ -1,6 +1,3 @@
-//! Port of `src/lib/providers/registry.mjs`'s pure `resolve`/`select`
-//! methods on the object `loadProviderRegistry` returns.
-//!
 //! GAP: `loadProviderRegistry` itself reads
 //! `src/registry/providers.json` + `src/registry/provider-aliases.json`,
 //! JSON-schema-validates each provider against
@@ -16,7 +13,6 @@
 //! future loader can compose with whatever reads the JSON files.
 use std::collections::BTreeMap;
 
-/// Faithful port of `registry.resolve(id)`:
 /// `aliases[id] ?? id`, then a required lookup by that canonical id.
 pub fn resolve<'a, P>(
     by_id: &'a BTreeMap<String, P>,
@@ -35,7 +31,6 @@ pub enum RegistryError {
     UnknownProvider { id: String },
 }
 
-/// Faithful port of `registry.select(ids)`:
 /// `ids.map(resolve).filter(({selectable}) => selectable !== false)`.
 ///
 /// `is_selectable` stands in for reading `provider.selectable` off the

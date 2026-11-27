@@ -89,7 +89,7 @@ pub struct IgnoreValueEntry {
     pub created_at: Option<String>,
 }
 
-/// Mirrors `hook-lib.mjs`'s `readConfig()` result: the merged `hook` +
+/// The merged `hook` +
 /// `detector` view used by `statusReport`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReadConfig {
@@ -729,7 +729,6 @@ impl AdminFs for RealFs {
 // Hook manifest install/repair (`repairHookManifests` and its helpers)
 // ---------------------------------------------------------------------
 
-/// Mirrors `IMPECCABLE_HOOK_COMMAND_MARKERS`.
 const IMPECCABLE_HOOK_COMMAND_MARKERS: [&str; 7] = [
     "skills/designer/engine/scripts/hook-probe.mjs",
     "skills/designer/engine/scripts/hook.mjs",
@@ -856,7 +855,6 @@ fn hook_manifest_targets() -> Vec<ManifestTarget> {
     ]
 }
 
-/// Mirrors `valueHasImpeccableHookMarker(value)`.
 fn value_has_impeccable_hook_marker(value: &Value) -> bool {
     match value {
         Value::String(s) => IMPECCABLE_HOOK_COMMAND_MARKERS
@@ -868,7 +866,6 @@ fn value_has_impeccable_hook_marker(value: &Value) -> bool {
     }
 }
 
-/// Mirrors `fileHasImpeccableHookMarker(filePath)`.
 fn file_has_impeccable_hook_marker(fs_: &dyn AdminFs, path: &Path) -> bool {
     if !fs_.exists(path) {
         return false;
@@ -888,7 +885,6 @@ fn file_has_impeccable_hook_marker(fs_: &dyn AdminFs, path: &Path) -> bool {
     }
 }
 
-/// Mirrors `stripImpeccableHookEntry(entry)`.
 fn strip_impeccable_hook_entry(entry: &Value) -> Option<Value> {
     let Some(obj) = entry.as_object() else {
         return Some(entry.clone());
@@ -929,7 +925,6 @@ fn strip_impeccable_hook_entry(entry: &Value) -> Option<Value> {
     Some(Value::Object(next))
 }
 
-/// Mirrors `stripImpeccableHookEntries(entries)`.
 fn strip_impeccable_hook_entries(entries: Option<&Value>) -> Vec<Value> {
     let Some(arr) = entries.and_then(Value::as_array) else {
         return Vec::new();
@@ -937,7 +932,6 @@ fn strip_impeccable_hook_entries(entries: Option<&Value>) -> Vec<Value> {
     arr.iter().filter_map(strip_impeccable_hook_entry).collect()
 }
 
-/// Mirrors `mergeHookManifests(existing, fresh)`.
 fn merge_hook_manifests(existing: &Value, fresh: &Value) -> Value {
     let existing_obj = existing.as_object().cloned().unwrap_or_default();
     let fresh_obj = fresh.as_object().cloned().unwrap_or_default();
@@ -986,7 +980,7 @@ fn merge_hook_manifests(existing: &Value, fresh: &Value) -> Value {
     Value::Object(merged)
 }
 
-/// Mirrors `pruneImpeccableHookFromManifest(manifestPath)`. Returns
+/// Returns
 /// whether the manifest was found to carry the marker (matching the JS
 /// boolean return); a failed write or remove that follows is returned as
 /// an error.
@@ -1049,7 +1043,7 @@ pub struct RepairHookManifestsResult {
     pub errors: Vec<String>,
 }
 
-/// Mirrors `repairHookManifests(cwd)`: for each provider whose skill
+/// For each provider whose skill
 /// folder is installed, either prunes a stale Impeccable hook entry from
 /// that provider's shared/committed manifest (when present) or installs
 /// (merging with any existing manifest, backing up an unparseable one)

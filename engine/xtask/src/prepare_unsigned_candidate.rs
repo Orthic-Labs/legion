@@ -1,5 +1,3 @@
-//! Rust port of `scripts/ci/prepare-unsigned-candidate.mjs`.
-//!
 //! `createPortableArchive` and the CycloneDX/in-toto materialize/validate
 //! calls delegate to the external `@rightkit/release` npm package via
 //! `rightkit_release_bridge` (see that module's doc comment for why).

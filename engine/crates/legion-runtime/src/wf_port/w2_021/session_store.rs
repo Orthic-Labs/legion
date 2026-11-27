@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/session-store.mjs`.
-//!
 //! `resolveProjectRoot`'s project-root-walk (`../context.mjs`, outside this
 //! chunk) is not reimplemented: callers pass the resolved project root
 //! directly as `cwd`. The CLI/JS `getLegacyLiveSessionsDir`/`getLiveSessionsDir`
@@ -140,7 +138,7 @@ fn upsert_artifact(artifacts: &mut Vec<Value>, artifact: Value) {
     }
 }
 
-/// Port of `applyEvent`. `entry` is `{ seq, id, type, ts, event }`; `event` is
+/// `entry` is `{ seq, id, type, ts, event }`; `event` is
 /// looked up as `entry.event` falling back to `entry` itself (mirrors
 /// `const event = entry.event || entry;`).
 fn apply_event(
@@ -395,7 +393,7 @@ fn write_snapshot(path: &Path, snapshot: &Value) -> std::io::Result<()> {
     )
 }
 
-/// Faithful port of `createLiveSessionStore`. Owns its own in-memory
+/// Owns its own in-memory
 /// snapshot cache, matching the JS closure's `Map`.
 pub struct LiveSessionStore {
     pub root_dir: PathBuf,

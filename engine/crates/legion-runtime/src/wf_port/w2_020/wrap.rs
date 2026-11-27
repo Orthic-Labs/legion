@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live-wrap.mjs` (packet r26).
-//!
 //! `live-wrap.mjs` is a ~900-line CLI: `wrapCli()` parses `process.argv`,
 //! walks the project filesystem (`findFileWithQuery`/`searchDir`, using
 //! `./lib/is-generated.mjs`'s `isGeneratedFile`), reads/writes source files,
@@ -35,7 +33,7 @@
 
 use std::path::Path;
 
-/// Mirrors `argVal(args, flag)`: supports both `--flag value` and
+/// Supports both `--flag value` and
 /// `--flag=value` forms, first match wins for the `=` form (JS `find`
 /// wouldn't be first-match for the two-token form since `indexOf` also picks
 /// the first occurrence — this mirrors that exactly).
@@ -50,7 +48,6 @@ pub fn arg_val<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     args.get(idx + 1).map(String::as_str)
 }
 
-/// Mirrors `replaceOnce(value, needle, replacement)`.
 pub fn replace_once(value: &str, needle: &str, replacement: &str) -> String {
     match value.find(needle) {
         Some(idx) => format!(
@@ -63,7 +60,6 @@ pub fn replace_once(value: &str, needle: &str, replacement: &str) -> String {
     }
 }
 
-/// Mirrors `countOccurrences(value, needle)`.
 pub fn count_occurrences(value: &str, needle: &str) -> usize {
     if needle.is_empty() {
         return 0;
@@ -77,7 +73,6 @@ pub fn count_occurrences(value: &str, needle: &str) -> usize {
     count
 }
 
-/// Mirrors `escapeRegExp(value)`.
 pub fn escape_regexp(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for c in value.chars() {
@@ -97,7 +92,6 @@ pub struct ManualEditLocator<'a> {
     pub classes: &'a [String],
 }
 
-/// Mirrors `lineMatchesManualEditLocator(line, op)`.
 pub fn line_matches_manual_edit_locator(line: &str, op: &ManualEditLocator) -> bool {
     if let Some(tag) = op.tag {
         let pattern = format!(r"(?i)<\s*{}(?:[\s>/]|$)", escape_regexp(tag));
@@ -125,7 +119,6 @@ pub fn line_matches_manual_edit_locator(line: &str, op: &ManualEditLocator) -> b
     true
 }
 
-/// Mirrors `splitClassList(classes)`.
 pub fn split_class_list(classes: &str) -> Vec<String> {
     classes
         .split(|c: char| c == ',' || c.is_whitespace())
@@ -141,7 +134,6 @@ pub struct CommentSyntax {
     pub close: &'static str,
 }
 
-/// Mirrors `detectCommentSyntax(filePath)`.
 pub fn detect_comment_syntax(file_path: &str) -> CommentSyntax {
     let ext = Path::new(file_path)
         .extension()
@@ -166,7 +158,6 @@ pub struct StyleMode {
     pub style_tag: String,
 }
 
-/// Mirrors `detectStyleMode(filePath)`.
 pub fn detect_style_mode(file_path: &str) -> StyleMode {
     let ext = Path::new(file_path)
         .extension()
@@ -185,7 +176,7 @@ pub fn detect_style_mode(file_path: &str) -> StyleMode {
     }
 }
 
-/// Mirrors `buildCssSelectorPrefixExamples(styleMode, count)`. Takes the
+/// Takes the
 /// mode string (JS calls this with `styleMode` as the *string* `'astro-global-prefixed'`
 /// or `'scoped'`, not the object — matched here by taking `mode: &str`).
 pub fn build_css_selector_prefix_examples(mode: &str, count: u32) -> Vec<String> {
@@ -197,7 +188,6 @@ pub fn build_css_selector_prefix_examples(mode: &str, count: u32) -> Vec<String>
         .collect()
 }
 
-/// Mirrors `buildSearchQueries(elementId, classes, tag, query)`.
 pub fn build_search_queries(
     element_id: Option<&str>,
     classes: Option<&str>,
@@ -244,7 +234,6 @@ pub fn build_search_queries(
     queries
 }
 
-/// Mirrors `minLeadingSpaces(lines)`.
 pub fn min_leading_spaces(lines: &[String]) -> usize {
     let mut min = usize::MAX;
     for line in lines {
@@ -278,7 +267,7 @@ pub struct LineRange {
     pub end_line: usize,
 }
 
-/// Mirrors `findOpenerLine(lines, matchLine, tag)`. Returns `None` for `-1`.
+/// Returns `None` for `-1`.
 pub fn find_opener_line(lines: &[String], match_line: usize, tag: Option<&str>) -> Option<usize> {
     if let Some((_, opener_tag)) = find_opener_match(&lines[match_line]) {
         return if tag.is_none() || tag == Some(opener_tag.as_str()) {
@@ -303,7 +292,6 @@ pub fn find_opener_line(lines: &[String], match_line: usize, tag: Option<&str>) 
     None
 }
 
-/// Mirrors `findClosingLine(lines, start)`.
 pub fn find_closing_line(lines: &[String], start: usize) -> usize {
     let tag_name = match find_opener_match(&lines[start]) {
         Some((_, t)) => t,
@@ -330,7 +318,6 @@ pub fn find_closing_line(lines: &[String], start: usize) -> usize {
     (start + 50).min(lines.len().saturating_sub(1))
 }
 
-/// Mirrors `findElement(lines, query, tag)`.
 pub fn find_element(lines: &[String], query: &str, tag: Option<&str>) -> Option<LineRange> {
     for i in 0..lines.len() {
         if !lines[i].contains(query) {
@@ -357,7 +344,6 @@ pub fn find_element(lines: &[String], query: &str, tag: Option<&str>) -> Option<
     None
 }
 
-/// Mirrors `findAllElements(lines, query, tag)`.
 pub fn find_all_elements(lines: &[String], query: &str, tag: Option<&str>) -> Vec<LineRange> {
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -389,7 +375,6 @@ pub fn find_all_elements(lines: &[String], query: &str, tag: Option<&str>) -> Ve
     out
 }
 
-/// Mirrors `filterByText(candidates, lines, text)`.
 pub fn filter_by_text(candidates: &[LineRange], lines: &[String], text: &str) -> Vec<LineRange> {
     let trimmed: String = {
         let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -419,7 +404,6 @@ pub fn filter_by_text(candidates: &[LineRange], lines: &[String], text: &str) ->
         .collect()
 }
 
-/// Mirrors `buildCssAuthoring(styleMode, count)`.
 pub struct CssAuthoring {
     pub mode: &'static str,
     pub style_tag: String,
@@ -490,7 +474,7 @@ fn strip_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
 /// File extensions `findFileWithQuery`/`searchDir` will look inside.
 pub const SEARCH_EXTENSIONS: &[&str] = &[".html", ".jsx", ".tsx", ".vue", ".svelte", ".astro"];
 
-/// Mirrors `findFileWithQuery(query, cwd, genOpts)`. Walks a fixed set of
+/// Walks a fixed set of
 /// project subdirectories (falls back to `cwd` itself) looking for a file
 /// whose content contains `query`, skipping generated files unless
 /// `include_generated` is set (mirrors `genOpts.includeGenerated`).
@@ -522,7 +506,6 @@ pub fn find_file_with_query(
     None
 }
 
-/// Mirrors `searchDir(dir, query, seen, depth, genOpts)`.
 fn search_dir(
     dir: &Path,
     query: &str,
@@ -626,8 +609,6 @@ fn op_classes(op: &crate::wf_port::w2_021::manual_edits_buffer::ManualEditOp) ->
         .unwrap_or_default()
 }
 
-/// Mirrors `lineMatchesManualEditLocator(line, op)`, reading `tag`/`elementId`
-/// (via `op_tag`) and `classes` (via `op_classes`) off the opaque op blob.
 pub fn line_matches_manual_edit_locator_op(
     line: &str,
     op: &crate::wf_port::w2_021::manual_edits_buffer::ManualEditOp,
@@ -643,7 +624,6 @@ pub fn line_matches_manual_edit_locator_op(
     line_matches_manual_edit_locator(line, &locator)
 }
 
-/// Mirrors `manualEditHintFallsInsideSelection(op, targetAbs, originalLines, selectionStartLine, cwd)`.
 pub fn manual_edit_hint_falls_inside_selection(
     op: &crate::wf_port::w2_021::manual_edits_buffer::ManualEditOp,
     target_abs: &Path,
@@ -682,7 +662,6 @@ pub fn manual_edit_hint_falls_inside_selection(
     }
 }
 
-/// Mirrors `manualEditLocatorMatchesSelection(op, originalLines)`.
 pub fn manual_edit_locator_matches_selection(
     op: &crate::wf_port::w2_021::manual_edits_buffer::ManualEditOp,
     original_lines: &[String],
@@ -698,7 +677,6 @@ pub fn manual_edit_locator_matches_selection(
         .any(|line| line.contains(original_text) && line_matches_manual_edit_locator_op(line, op))
 }
 
-/// Mirrors `manualEditMayAffectWrap(op, targetFile, originalLines, selectionStartLine, cwd)`.
 pub fn manual_edit_may_affect_wrap(
     op: &crate::wf_port::w2_021::manual_edits_buffer::ManualEditOp,
     target_file: &Path,
@@ -731,7 +709,6 @@ pub fn manual_edit_may_affect_wrap(
     }
 }
 
-/// Mirrors `pendingEntriesThatMayAffectWrap(entries, targetFile, originalLines, selectionStartLine, cwd)`.
 pub fn pending_entries_that_may_affect_wrap<'a>(
     entries: &'a [crate::wf_port::w2_021::manual_edits_buffer::ManualEditEntry],
     target_file: &Path,
@@ -760,7 +737,6 @@ pub fn pending_entries_that_may_affect_wrap<'a>(
         .collect()
 }
 
-/// Mirrors `applyBufferedManualEditToLines(originalLines, selectionStartLine, op)`.
 pub fn apply_buffered_manual_edit_to_lines(
     original_lines: &[String],
     selection_start_line: i64,

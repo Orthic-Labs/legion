@@ -1,13 +1,9 @@
-//! Port of the pure pieces of `detect-url.mjs` (`serializeDesignSystemForBrowser`)
-//! and `detect-url-cdp.mjs` (the CDP WebSocket frame codec, and the
-//! Chrome/Edge executable candidate-path list). `detectUrl`/`detectUrlCdp`
+//! `detectUrl`/`detectUrlCdp`
 //! themselves launch a browser process, open a page, and inject a script —
 //! process/network side effects with no return-value contract to assert
 //! against without a real browser, so they stay unported.
 
-/// Mirror of the JS `designSystem` shape after
-/// `serializeDesignSystemForBrowser` strips it down to what
-/// `window.__IMPECCABLE_CONFIG__.designSystem` needs in-page. `None` when
+/// `None` when
 /// the input design system is absent/`present !== true`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SerializedDesignSystem {
@@ -38,7 +34,6 @@ pub struct DesignSystemInput {
     pub has_pill_radius: bool,
 }
 
-/// Port of `serializeDesignSystemForBrowser(designSystem)`.
 pub fn serialize_design_system_for_browser(
     ds: &DesignSystemInput,
 ) -> Option<SerializedDesignSystem> {
@@ -80,7 +75,7 @@ pub fn serialize_design_system_for_browser(
 // so this stays testable without touching the real filesystem).
 // ---------------------------------------------------------------------------
 
-/// Port of `findBrowserExecutable`'s selection: the env override when set
+/// The env override when set
 /// (`Err` when it's set but `exists` says it's missing, matching the JS
 /// `throw`), else the first candidate `exists` reports true for, else the
 /// "neither was found" error. `exists` stands in for `fs.existsSync`.

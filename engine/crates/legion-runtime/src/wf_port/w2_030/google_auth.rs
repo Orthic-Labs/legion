@@ -1,5 +1,3 @@
-//! Faithful port of `skills/seo/scripts/google_auth.py`, packet r36.
-//!
 //! Ported: the `SCOPES` / `SERVICE_AUTH` / `SERVICE_NAMES` tables, `OAUTH_SCOPES` /
 //! `OAUTH_REDIRECT_URI`, `load_config`'s file+env merge (`merge_config` is the pure core,
 //! `load_config` is the real-filesystem/env entry point), `validate_url`, the branching logic of
@@ -69,7 +67,6 @@ pub const OAUTH_BACKED_SERVICES: &[&str] = &["gsc", "indexing", "ga4"];
 pub const CONFIG_PATH_SUFFIX: &str = ".config/claude-seo/google-api.json";
 pub const TOKEN_PATH_SUFFIX: &str = ".config/claude-seo/oauth-token.json";
 
-/// Mirrors the four keys `load_config()` in `google_auth.py` populates.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GoogleApiConfig {
     pub service_account_path: Option<String>,
@@ -145,7 +142,7 @@ fn config_path() -> Option<std::path::PathBuf> {
         .map(|home| std::path::Path::new(&home).join(CONFIG_PATH_SUFFIX))
 }
 
-/// Faithful port of `validate_url()`: accepts only public `http(s)` URLs, rejecting
+/// Accepts only public `http(s)` URLs, rejecting
 /// loopback/private/link-local/metadata hosts. Implemented with hand-rolled URL parsing since
 /// no URL-parsing crate is a dependency of this crate (see the report's dependency-patch note).
 pub fn validate_url(url: &str) -> bool {
@@ -248,8 +245,6 @@ pub struct CredentialCheck {
     pub client_email: Option<String>,
 }
 
-/// Faithful port of `check_credentials()`'s branching, taking an already-resolved
-/// [`CredentialState`] in place of the python function's own file/OAuth I/O.
 pub fn check_credentials(
     service: &str,
     cfg: &GoogleApiConfig,
@@ -367,7 +362,6 @@ pub struct TierInfo {
     pub missing: Option<String>,
 }
 
-/// Faithful port of `detect_tier()`'s branching, over an already-resolved [`CredentialState`].
 pub fn detect_tier(cfg: &GoogleApiConfig, state: &CredentialState) -> TierInfo {
     let has_api_key = cfg.api_key.as_deref().is_some_and(|s| !s.is_empty());
 
@@ -454,7 +448,6 @@ fn now_unix_secs() -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Faithful port of `os.path.expanduser()` for the `~/` prefix used by `sa_path`.
 pub fn expand_home(path: &str) -> String {
     if let Some(rest) = path.strip_prefix("~/") {
         if let Ok(home) = std::env::var("HOME") {
@@ -504,13 +497,11 @@ pub fn resolve_service_account(path: &str) -> ServiceAccountState {
     }
 }
 
-/// Faithful port of `_load_oauth_token()`.
 pub fn load_oauth_token_file(path: &Path) -> Option<Value> {
     let text = std::fs::read_to_string(path).ok()?;
     serde_json::from_str(&text).ok()
 }
 
-/// Faithful port of `_save_oauth_token()`.
 pub fn save_oauth_token_file(path: &Path, token: &Value) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -834,7 +825,7 @@ pub struct OauthClient {
     pub token_uri: String,
 }
 
-/// Faithful port of `_load_oauth_client()`'s JSON shape: pulls the `web` or `installed` object
+/// Pulls the `web` or `installed` object
 /// out of a parsed client_secret document.
 pub fn parse_oauth_client(doc: &Value) -> Option<OauthClient> {
     let obj = doc
@@ -861,7 +852,6 @@ pub fn parse_oauth_client(doc: &Value) -> Option<OauthClient> {
     })
 }
 
-/// Faithful port of `_load_oauth_client()`'s file I/O.
 pub fn load_oauth_client_file(path: &Path) -> Result<OauthClient, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("Error reading OAuth client file: {e}"))?;
@@ -907,7 +897,6 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Faithful port of the `auth_url` construction in `run_oauth_flow()`.
 pub fn build_auth_url(client: &OauthClient) -> String {
     format!(
         "{}?client_id={}&redirect_uri={}&response_type=code&scope={}&access_type=offline&prompt=consent",
@@ -918,8 +907,7 @@ pub fn build_auth_url(client: &OauthClient) -> String {
     )
 }
 
-/// Faithful port of the redirect-callback query-string parsing done inline by `run_oauth_flow()`'s
-/// local `http.server.BaseHTTPRequestHandler.do_GET`: pulls `code` out of a `GET <path>?code=...`
+/// Pulls `code` out of a `GET <path>?code=...`
 /// request line's path.
 pub fn extract_auth_code(request_path: &str) -> Option<String> {
     let query = request_path.split_once('?')?.1;
@@ -995,7 +983,6 @@ pub fn apply_refresh_response(mut token: Value, response: &Value) -> Option<Valu
     Some(token)
 }
 
-/// Faithful port of `_refresh_oauth_token()`, over the [`TokenHttpClient`] abstraction.
 pub fn refresh_oauth_token(
     http: &dyn TokenHttpClient,
     client: &OauthClient,
@@ -1025,8 +1012,6 @@ pub fn refresh_oauth_token(
     Ok(apply_refresh_response(token, &response))
 }
 
-/// Faithful port of `_exchange_code()`'s token-shaping (`expires_at`/`client_id` injection,
-/// `client_secret` scrub before persisting), over the [`TokenHttpClient`] abstraction.
 pub fn exchange_code(
     http: &dyn TokenHttpClient,
     client: &OauthClient,
@@ -1095,7 +1080,7 @@ impl BrowserOpener for SystemBrowserOpener {
     }
 }
 
-/// Faithful port of `run_oauth_flow()`: builds the auth URL, opens it via [`BrowserOpener`], and
+/// Builds the auth URL, opens it via [`BrowserOpener`], and
 /// blocks (up to `timeout`, matching python's `server.timeout = 300`) on a local TCP listener
 /// bound to [`OAUTH_REDIRECT_URI`]'s port for the OAuth redirect carrying `?code=...`, then
 /// exchanges it for a token. Returns the raw token JSON on success (callers persist it with
@@ -1232,7 +1217,6 @@ fn print_check_text(
     Ok(())
 }
 
-/// Faithful port of `print_setup_instructions()`.
 pub const SETUP_INSTRUCTIONS: &str = r#"
 Google SEO API Setup Instructions
 =================================
@@ -1285,9 +1269,7 @@ ENVIRONMENT VARIABLE ALTERNATIVES:
    GSC_PROPERTY                - Default Search Console property
 "#;
 
-/// Faithful port of `main()`'s argument dispatch (minus `--auth`/`--exchange`'s real network
-/// calls, which the caller wires via [`run_with_io`]; this convenience wrapper uses the real
-/// `reqwest`/OS-process backends). Returns the process exit code, matching python's
+/// Returns the process exit code, matching python's
 /// `sys.exit(1)` calls (0 otherwise, matching a bare `return`).
 pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     run_with_io(args, &ReqwestTokenClient, &SystemBrowserOpener, out, err)

@@ -46,8 +46,6 @@ impl<'a, D: ChromeDriver> PageCapture for DriverCapture<'a, D> {
     }
 }
 
-/// Port of `serializedGroups.filter(g => g.findings?.some(f => f.type ===
-/// 'low-contrast')).map(g => g.selector).filter(Boolean)`.
 fn existing_low_contrast_selectors(groups: &Value) -> HashSet<String> {
     let mut out = HashSet::new();
     let Some(groups) = groups.as_array() else {
@@ -143,8 +141,6 @@ fn parse_candidate(value: &Value) -> ContrastCandidate {
     }
 }
 
-/// Port of `runVisualContrastFallback(page, serializedGroups, options, ...)`.
-///
 /// Returns raw findings for [`super::detect_url::detect_url`] to append before
 /// registry mapping and provider filtering, exactly as the JS appends
 /// `visualFindings` to `results`.

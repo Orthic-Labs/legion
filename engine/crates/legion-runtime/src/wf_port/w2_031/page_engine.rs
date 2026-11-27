@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/page_engine.py`.
-//!
 //! Legion-native Page Engine contract helper. Validates page-family,
 //! page-type, query-ownership, information-gain and claim-control inputs.
 //! It identifies structural blockers before prose changes. It does not
@@ -19,7 +17,6 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-/// Mirrors the `config/page-engine.json` schema read by `cfg()` in Python.
 #[derive(Debug, Clone, Deserialize)]
 pub struct PageEngineConfig {
     pub verdicts: Vec<String>,

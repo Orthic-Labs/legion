@@ -1,6 +1,3 @@
-//! Port of src/lib/host/{capabilities,fs,process,fixed-host,index,
-//! sandbox-policy,surfaces}.mjs and src/lib/host/arcane/stop-disposition.mjs.
-
 use serde_json::{json, Value};
 
 // ---- host/capabilities.mjs ----
@@ -33,7 +30,6 @@ pub fn process_run_allowed(
 
 pub const SURFACES: [&str; 5] = ["instructions", "skills", "agents", "mcp", "hooks"];
 
-/// Port of `enforcementFidelity`.
 pub fn enforcement_fidelity(mechanism: Option<&Value>) -> &'static str {
     match mechanism {
         None => "unsupported",

@@ -1,5 +1,3 @@
-//! Port of `skills/designer/engine/huashu/scripts/export_deck_stage_pdf.mjs`.
-//!
 //! Single-file `<deck-stage>` deck -> PDF export. Faithful to the original:
 //! - same CLI args/defaults (`--html`, `--out`, `--width 1920`, `--height 1080`)
 //! - same "HTML file not found" pre-check and the same page-flatten trick:

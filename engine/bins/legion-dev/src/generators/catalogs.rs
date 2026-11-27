@@ -1,5 +1,3 @@
-//! Port of `scripts/generate-catalogs.mjs`.
-//!
 //! Rebuilds `qualification/generated-catalogs.json` from
 //! `src/registry/providers.json` and `src/registry/coverage/index.json`.
 //! `--check` fails (and prints the same drift message) when the checked-in

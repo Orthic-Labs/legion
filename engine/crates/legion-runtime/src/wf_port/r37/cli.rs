@@ -1,5 +1,3 @@
-//! Port of `google_report.py`'s CLI (`main()` and its `argparse` setup).
-//!
 //! Same flags (`--type`/`-t`, `--data`/`-d`, `--domain`, `--output-dir`/`-o`,
 //! `--format`/`-f`, `--json`/`-j`), same choices, same defaults
 //! (`--output-dir` defaults to `"."`, `--format` defaults to `"pdf"`), same
@@ -35,7 +33,7 @@ pub enum ParseArgsError {
     InvalidFormat(String),
 }
 
-/// Port of the `argparse.ArgumentParser` setup. Accepts both the long
+/// Accepts both the long
 /// (`--type`) and short (`-t`) forms exactly like `argparse` does.
 pub fn parse_args(argv: &[String]) -> Result<Args, ParseArgsError> {
     let mut report_type: Option<String> = None;
@@ -120,7 +118,6 @@ impl DataSource for RealDataSource {
     }
 }
 
-/// Port of the "Load data" block of `main()`.
 pub fn load_data(args: &Args, source: &dyn DataSource) -> Result<Value, String> {
     let raw = if let Some(path) = &args.data_path {
         source
@@ -134,8 +131,7 @@ pub fn load_data(args: &Args, source: &dyn DataSource) -> Result<Value, String> 
     serde_json::from_str(&raw).map_err(|e| format!("Error parsing JSON: {e}"))
 }
 
-/// Port of `main()`'s body from "Load data" onward, given already-parsed
-/// `Args` and already-loaded `data`. Returns the same lines `main()` prints
+/// Returns the same lines `main()` prints
 /// (stdout lines, then optionally a JSON blob) plus the process exit code.
 pub fn run_with_data(
     args: &Args,

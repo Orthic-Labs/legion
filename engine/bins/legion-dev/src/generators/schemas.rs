@@ -1,5 +1,3 @@
-//! Port of `scripts/generate-schemas.mjs`.
-//!
 //! Generates the three committed JSON schemas from the code-owned contract
 //! enums in `rightkit_evidence_contracts::enums` so runtime validators and generated
 //! JSON schemas can never drift. `--check` fails when a committed schema

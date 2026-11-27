@@ -1,7 +1,3 @@
-//! Port of `skills/designer/engine/scripts/live/svelte-component.mjs`
-//! (chunk w2_016, packet r17), closing the Svelte-component-accept gap that
-//! `live_accept.rs`'s module doc previously flagged as not ported.
-//!
 //! Only the functions `live-accept.mjs`'s CLI path actually calls are
 //! ported: `findSvelteComponentManifest`, `inlineSvelteComponentAccept`,
 //! `removeSvelteComponentSession`, and `applyDeferredSvelteComponentAccepts`
@@ -42,9 +38,6 @@ pub struct PropContractEntry {
     pub placeholder: String,
 }
 
-/// Mirrors the JSON shape written by `scaffoldSvelteComponentSession` /
-/// `scaffoldSvelteComponentInsertSession` and read back by
-/// `findSvelteComponentManifest`.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SvelteComponentManifest {
     pub id: String,
@@ -90,7 +83,6 @@ pub fn read_manifest(manifest_path: &Path) -> std::io::Result<SvelteComponentMan
     Ok(manifest)
 }
 
-/// Mirrors `findSvelteComponentManifest(id, cwd)`.
 pub fn find_svelte_component_manifest(id: &str, cwd: &Path) -> Option<SvelteComponentManifest> {
     let direct = manifest_path_for_session(id, cwd);
     if direct.exists() {
@@ -118,7 +110,6 @@ pub fn find_svelte_component_manifest(id: &str, cwd: &Path) -> Option<SvelteComp
     None
 }
 
-/// Mirrors `resolveSourceFile(sourceFile, cwd)`.
 pub fn resolve_source_file(source_file: &str, cwd: &Path) -> Result<PathBuf, String> {
     if source_file.is_empty() || Path::new(source_file).is_absolute() {
         return Err("Invalid svelte-component source file".to_string());
@@ -160,7 +151,7 @@ fn pathdiff_relative(full: &Path, cwd: &Path) -> Option<PathBuf> {
     Some(rel)
 }
 
-/// Mirrors `parseSvelteComponentFile(content)`: returns `(markup, cssLines)`.
+/// Returns `(markup, cssLines)`.
 pub fn parse_svelte_component_file(content: &str) -> (String, Vec<String>) {
     static SCRIPT_RE: LazyLock<Regex> = LazyLock::new(|| {
         legion_pattern::regex(r"(?is)^([\s\S]*?)<script\b[^>]*>[\s\S]*?</script>")
@@ -212,7 +203,6 @@ struct OpeningTag {
     index: usize,
 }
 
-/// Mirrors `matchOpeningTag(markup)`.
 fn match_opening_tag(markup: &str) -> Option<OpeningTag> {
     static RE: LazyLock<Regex> =
         LazyLock::new(|| legion_pattern::regex(r"^(\s*<)([A-Za-z][\w:-]*)([^>]*?)(/?>)"));
@@ -237,7 +227,6 @@ struct AttrSegment {
     end: usize,
 }
 
-/// Mirrors `parseAttrSegments(attrs)`.
 fn parse_attr_segments(attrs: &str) -> Vec<(String, AttrSegment)> {
     static RE: LazyLock<Regex> = LazyLock::new(|| {
         legion_pattern::regex(
@@ -262,7 +251,6 @@ fn parse_attr_segments(attrs: &str) -> Vec<(String, AttrSegment)> {
     out
 }
 
-/// Mirrors `mergeStaticClassAttr(originalClass, variantClass)`.
 fn merge_static_class_attr(original_raw: &str, variant_raw: &str) -> Option<String> {
     static DQ: LazyLock<Regex> =
         LazyLock::new(|| legion_pattern::regex(r#"class\s*=\s*"([^"]*)""#));
@@ -293,7 +281,6 @@ fn merge_static_class_attr(original_raw: &str, variant_raw: &str) -> Option<Stri
     Some(format!("class={quote}{}{quote}", classes.join(" ")))
 }
 
-/// Mirrors `mergeOriginalTopLevelAttrs(markup, originalMarkup)`.
 fn merge_original_top_level_attrs(markup: &str, original_markup: &str) -> String {
     let Some(variant_open) = match_opening_tag(markup) else {
         return markup.to_string();
@@ -364,7 +351,6 @@ fn merge_original_top_level_attrs(markup: &str, original_markup: &str) -> String
     )
 }
 
-/// Mirrors `substitutePropsWithExprs(markup, contract)`.
 pub fn substitute_props_with_exprs(markup: &str, contract: &[PropContractEntry]) -> String {
     let mut out = markup.to_string();
     for entry in contract {
@@ -389,7 +375,7 @@ struct CssRule {
     body: String,
 }
 
-/// Mirrors `parseCssRules(css)`: a small brace-depth/quote/comment-aware
+/// A small brace-depth/quote/comment-aware
 /// tokenizer (not a full CSS parser), matching the JS one rule for rule.
 fn parse_css_rules(css: &str) -> Vec<CssRule> {
     let chars: Vec<char> = css.chars().collect();
@@ -467,7 +453,6 @@ fn parse_css_rules(css: &str) -> Vec<CssRule> {
     rules
 }
 
-/// Mirrors `splitSelectorList(prelude)`.
 fn split_selector_list(prelude: &str) -> Vec<String> {
     let chars: Vec<char> = prelude.chars().collect();
     let mut selectors = Vec::new();
@@ -546,7 +531,6 @@ fn strip_variant_selector(selector: &str, variant_num: &str) -> String {
     ANY_RE.replace_all(&out, "").to_string()
 }
 
-/// Mirrors `rewriteParamSelectors(selector, paramValues)`.
 fn rewrite_param_selectors(
     selector: &str,
     param_values: Option<&serde_json::Map<String, serde_json::Value>>,
@@ -595,7 +579,6 @@ fn json_value_to_selector_string(v: &serde_json::Value) -> String {
     }
 }
 
-/// Mirrors `rewriteAcceptedSvelteSelectorPart`.
 fn rewrite_selector_part(
     selector: &str,
     variant_num: &str,
@@ -666,7 +649,6 @@ fn format_css_rule(selector: &str, body: &str) -> String {
     format!("{selector} {{ {} }}", body.trim())
 }
 
-/// Mirrors `sanitizeAcceptedSvelteCss(cssLines, variantNum, paramValues, rootTag)`.
 pub fn sanitize_accepted_svelte_css(
     css_lines: &[String],
     variant_num: &str,
@@ -734,7 +716,6 @@ pub fn sanitize_accepted_svelte_css(
         .collect()
 }
 
-/// Mirrors `bakeParamValuesInCss(cssLines, paramValues)`.
 pub fn bake_param_values_in_css(
     css_lines: &[String],
     param_values: Option<&serde_json::Map<String, serde_json::Value>>,
@@ -769,7 +750,6 @@ fn find_last_style_close_line(lines: &[String]) -> Option<usize> {
     lines.iter().rposition(|l| RE.is_match(l))
 }
 
-/// Mirrors `appendCssToSvelteStyle(lines, cssLines)`.
 pub fn append_css_to_svelte_style(lines: &[String], css_lines: &[String]) -> Vec<String> {
     let mut prepared: Vec<String> = vec![String::new()];
     prepared.extend(css_lines.iter().map(|l| {
@@ -799,7 +779,6 @@ pub fn append_css_to_svelte_style(lines: &[String], css_lines: &[String]) -> Vec
     }
 }
 
-/// Mirrors `svelteMarkupHasVisibleContent(markup)`.
 fn svelte_markup_has_visible_content(markup: &str) -> bool {
     static SCRIPT_RE: LazyLock<Regex> =
         LazyLock::new(|| legion_pattern::regex(r"(?is)<script[\s\S]*?</script>"));
@@ -855,7 +834,6 @@ fn result_base(manifest: &SvelteComponentManifest) -> SvelteAcceptResult {
     }
 }
 
-/// Mirrors `inlineSvelteComponentAccept(manifest, variantNum, paramValues, cwd)`.
 pub fn inline_svelte_component_accept(
     manifest: &SvelteComponentManifest,
     variant_num: &str,
@@ -976,7 +954,6 @@ fn leading_ws(line: &str) -> String {
     line.chars().take_while(|c| c.is_whitespace()).collect()
 }
 
-/// Mirrors `inlineSvelteComponentInsertAccept`.
 fn inline_svelte_component_insert_accept(
     manifest: &SvelteComponentManifest,
     markup: &str,
@@ -1073,7 +1050,6 @@ fn inline_svelte_component_insert_accept(
     base
 }
 
-/// Mirrors `removeSvelteComponentSession(id, cwd)`.
 pub fn remove_svelte_component_session(id: &str, cwd: &Path) -> std::io::Result<()> {
     let dir = component_session_dir(id, cwd);
     match fs::remove_dir_all(dir) {
@@ -1104,7 +1080,7 @@ struct DeferredAcceptsFile {
     accepts: Vec<DeferredAcceptEntry>,
 }
 
-/// Mirrors `deferredAcceptsPath(cwd)`. See module doc: uses SHA-256 (not
+/// See module doc: uses SHA-256 (not
 /// SHA-1, unavailable in this workspace) truncated to 16 hex chars as the
 /// cwd-derived cache-key; the value itself is never compared against JS
 /// output, only used to name a private per-project temp dir.
@@ -1121,7 +1097,6 @@ pub fn deferred_accepts_path(cwd: &Path) -> PathBuf {
         .join("deferred-svelte-component-accepts.json")
 }
 
-/// Mirrors `readDeferredAccepts(cwd)`.
 pub fn read_deferred_accepts(cwd: &Path) -> Vec<DeferredAcceptEntry> {
     let file = deferred_accepts_path(cwd);
     match fs::read_to_string(&file) {
@@ -1132,7 +1107,6 @@ pub fn read_deferred_accepts(cwd: &Path) -> Vec<DeferredAcceptEntry> {
     }
 }
 
-/// Mirrors `writeDeferredAccept(entry, cwd)`.
 pub fn write_deferred_accept(entry: DeferredAcceptEntry, cwd: &Path) -> std::io::Result<()> {
     let file = deferred_accepts_path(cwd);
     if let Some(parent) = file.parent() {
@@ -1173,7 +1147,6 @@ pub struct DeferredApplySummary {
     pub persist_error: Option<String>,
 }
 
-/// Mirrors `applyDeferredSvelteComponentAccepts(cwd)`.
 pub fn apply_deferred_svelte_component_accepts(cwd: &Path) -> DeferredApplySummary {
     let file = deferred_accepts_path(cwd);
     let pending = read_deferred_accepts(cwd);

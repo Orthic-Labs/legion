@@ -20,7 +20,7 @@ pub trait PageFetcher {
     /// `Err` carries a message equivalent to JS's caught `e.message`.
     fn fetch_text(&self, url: &str) -> Result<String, String>;
 
-    /// Port of `checkStatus(url, timeoutMs)`: HEAD first, GET retry on any
+    /// HEAD first, GET retry on any
     /// non-404 4xx/5xx, `None` on network failure/abort (JS status `0`).
     fn check_status(&self, url: &str) -> Option<u16>;
 }
@@ -43,7 +43,7 @@ fn f(antipattern: &'static str, file: &str, detail: String) -> SweepFinding {
     }
 }
 
-/// Port of `sweepSite(url, options)`. `site_type` mirrors
+/// `site_type` mirrors
 /// `options.siteType`; request fan-out is sequential rather than
 /// `Promise.all`-concurrent (the trait boundary makes both equally
 /// deterministic to a fake — order matches the JS `results` array either

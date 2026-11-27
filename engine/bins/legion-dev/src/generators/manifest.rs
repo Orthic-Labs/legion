@@ -1,5 +1,3 @@
-//! Port of `scripts/generate-manifest.mjs`.
-//!
 //! `src/registry/providers.json` ships `schemaVersion: 2, kind:
 //! "legion-provider-registry"`, so `loadProviderRegistry`'s live path is
 //! `adaptProviderV2Registry` → `validateProviderRegistry` (the extension

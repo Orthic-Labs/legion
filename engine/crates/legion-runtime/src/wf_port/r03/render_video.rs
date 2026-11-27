@@ -218,8 +218,6 @@ pub fn hide_chrome_js() -> String {
 /// `window.__ready === true`, mirrors `page.waitForFunction(() =>
 /// window.__ready === true, { timeout })`.
 pub const READY_PROBE_JS: &str = "window.__ready === true";
-/// Mirrors the `page.evaluate` block that calls `window.__seek(0)` when
-/// present.
 pub const SEEK_ZERO_JS: &str =
     "(function(){ if (typeof window.__seek === 'function') { window.__seek(0); return true; } return false; })()";
 

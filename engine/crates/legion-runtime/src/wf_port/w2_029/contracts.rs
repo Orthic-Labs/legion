@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/contracts.py`.
-//!
 //! Structural validator for SEO evidence/finding/recommendation/action/
 //! outcome objects, against the same rules read from `config()` in the
 //! Python source (mirrored here as a static [`ContractsConfig`] equal to
@@ -10,7 +8,6 @@
 
 use serde_json::Value;
 
-/// Mirrors the shape of `skills/seo/config/contracts.json`.
 #[derive(Debug, Clone)]
 pub struct ContractsConfig {
     pub statuses: &'static [&'static str],
@@ -23,7 +20,7 @@ pub struct ContractsConfig {
     pub outcome_required: &'static [&'static str],
 }
 
-/// Mirrors Python `config()`: the values read from
+/// The values read from
 /// `skills/seo/config/contracts.json`.
 pub fn config() -> ContractsConfig {
     ContractsConfig {
@@ -112,7 +109,7 @@ fn required_fields<'a>(cfg: &'a ContractsConfig, kind: &str) -> Option<&'a [&'st
     }
 }
 
-/// Mirrors Python `obj.get(key) in (None, '')`: missing key, JSON null, or
+/// Missing key, JSON null, or
 /// an empty string all count as "not present".
 fn is_missing(obj: &Value, key: &str) -> bool {
     match obj.get(key) {
@@ -138,7 +135,6 @@ fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
-/// Mirrors Python `validate(kind, obj)`.
 pub fn validate(kind: &str, obj: &Value) -> Vec<String> {
     let cfg = config();
     let Some(required) = required_fields(&cfg, kind) else {
@@ -253,7 +249,7 @@ fn array_of<'a>(payload: &'a Value, key: &str) -> &'a [Value] {
         .unwrap_or(&EMPTY)
 }
 
-/// Mirrors Python `validate_bundle(payload)`. Returns
+/// Returns
 /// `{"status": "pass" | "fail", "errors": [...]}`.
 pub fn validate_bundle(payload: &Value) -> Value {
     let mut errors: Vec<String> = Vec::new();

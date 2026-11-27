@@ -1,4 +1,4 @@
-//! Port of `skills/designer/engine/scripts/detect-csp.mjs`: scan a project
+//! Scan a project
 //! tree for Content-Security-Policy signals and classify the shape so the
 //! agent knows which patch template to propose. Mechanical (regex over file
 //! contents) — no network, no dev server, no JS evaluation.

@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/ga4_report.py` (packet r35).
-//!
 //! `_resolve_property`, the `datetime.now() - timedelta(days=...)`
 //! date-range computation (pure civil-calendar arithmetic, since this
 //! crate carries no date/time crate), the totals/slimming logic, and now
@@ -17,7 +15,6 @@
 use serde::Serialize;
 use serde_json::Value;
 
-/// Mirrors Python `_resolve_property(property_id)`.
 pub fn resolve_property(property_id: &str) -> String {
     if property_id.is_empty() {
         return String::new();
@@ -73,12 +70,10 @@ impl CivilDate {
         CivilDate { year, month, day }
     }
 
-    /// Mirrors `date - timedelta(days=n)`.
     pub fn minus_days(self, n: i64) -> Self {
         Self::from_days(self.to_days() - n)
     }
 
-    /// Mirrors `date.strftime("%Y-%m-%d")`.
     pub fn to_iso(self) -> String {
         format!("{:04}-{:02}-{:02}", self.year, self.month, self.day)
     }
@@ -90,8 +85,6 @@ pub struct DateRange {
     pub end: String,
 }
 
-/// Mirrors the date-range computation shared by `organic_traffic_report`,
-/// `device_breakdown`, and `country_breakdown`:
 /// `start = today - timedelta(days=days)`, `end = today - timedelta(days=1)`,
 /// both formatted `%Y-%m-%d`. `today` is caller-supplied (this crate does
 /// not read the system clock).
@@ -114,8 +107,7 @@ fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
 }
 
-/// Mirrors the totals block at the end of `organic_traffic_report`:
-/// summed from each daily row's `sessions`/`users`/`pageviews`, with
+/// Summed from each daily row's `sessions`/`users`/`pageviews`, with
 /// `avg_daily_sessions = round(total_sessions / len(daily_data), 1)`.
 /// Returns `None` when `daily_data` is empty, matching Python's
 /// `if result["daily_data"]:` guard (an empty `{}` totals object).
@@ -138,8 +130,7 @@ pub fn compute_totals(
     })
 }
 
-/// Mirrors `top_pages_report()`'s slimming of an already-built
-/// `organic_traffic_report()` result down to just the pages view. `report`
+/// `report`
 /// is the JSON object `organic_traffic_report` would have returned;
 /// `property_id` is passed through as-is (Python re-uses its own
 /// argument, not the report's `property` field).
@@ -184,8 +175,6 @@ pub struct Ga4HttpError {
     pub message: String,
 }
 
-/// Mirrors the `except Exception as e:` classification in
-/// `organic_traffic_report`'s daily-request block.
 pub fn classify_error(property_id: &str, err: &Ga4HttpError) -> String {
     let s = &err.message;
     if err.status == 403 || s.contains("403") || s.contains("PERMISSION_DENIED") {
@@ -261,8 +250,6 @@ fn organic_filter() -> Value {
     })
 }
 
-/// Mirrors the `daily_request` `RunReportRequest` built in
-/// `organic_traffic_report`.
 fn daily_request_body(start: &str, end: &str, days: i64) -> Value {
     serde_json::json!({
         "dimensions": [dim("date")],
@@ -275,7 +262,6 @@ fn daily_request_body(start: &str, end: &str, days: i64) -> Value {
     })
 }
 
-/// Mirrors `pages_request`.
 fn pages_request_body(start: &str, end: &str, limit: i64) -> Value {
     serde_json::json!({
         "dimensions": [dim("landingPage")],
@@ -287,7 +273,6 @@ fn pages_request_body(start: &str, end: &str, limit: i64) -> Value {
     })
 }
 
-/// Mirrors the `device_breakdown` request.
 fn device_request_body(start: &str, end: &str) -> Value {
     serde_json::json!({
         "dimensions": [dim("deviceCategory")],
@@ -298,7 +283,6 @@ fn device_request_body(start: &str, end: &str) -> Value {
     })
 }
 
-/// Mirrors the `country_breakdown` request.
 fn country_request_body(start: &str, end: &str, limit: i64) -> Value {
     serde_json::json!({
         "dimensions": [dim("country")],
@@ -351,7 +335,6 @@ fn quota_from_response(resp: &Value) -> Value {
     }
 }
 
-/// Mirrors `organic_traffic_report(property_id, days, limit)`.
 pub fn organic_traffic_report(
     client: &dyn Ga4Http,
     property_id: &str,
@@ -460,7 +443,6 @@ pub fn organic_traffic_report(
     out
 }
 
-/// Mirrors `top_pages_report(property_id, days, limit)`.
 pub fn top_pages_report(
     client: &dyn Ga4Http,
     property_id: &str,
@@ -472,7 +454,6 @@ pub fn top_pages_report(
     slim_to_top_pages(property_id, &report)
 }
 
-/// Mirrors `device_breakdown(property_id, days)`.
 pub fn device_breakdown(
     client: &dyn Ga4Http,
     property_id: &str,
@@ -511,7 +492,6 @@ pub fn device_breakdown(
     }
 }
 
-/// Mirrors `country_breakdown(property_id, days, limit)`.
 pub fn country_breakdown(
     client: &dyn Ga4Http,
     property_id: &str,
@@ -575,9 +555,7 @@ impl Default for CliArgs {
     }
 }
 
-/// Mirrors argparse's flag handling for `--property/-p`, `--days/-d`,
-/// `--report/-r` (choices: organic/top-pages/device/country),
-/// `--limit`, `--json/-j`. Returns `Err(message)` for a bad `--report`
+/// Returns `Err(message)` for a bad `--report`
 /// choice or a missing value, matching argparse's exit-2-with-stderr
 /// behaviour closely enough for this CLI's purposes.
 pub fn parse_args(args: &[String]) -> Result<CliArgs, String> {
@@ -643,7 +621,7 @@ pub struct CliOutcome {
     pub stderr: String,
 }
 
-/// Mirrors `main()`: resolves the property (from `--property` or
+/// Resolves the property (from `--property` or
 /// `config.ga4_property_id`, stripping a `properties/` prefix), dispatches
 /// to the right report function, and formats text or JSON output.
 /// `config_ga4_property_id` stands in for `load_config().get("ga4_property_id")`

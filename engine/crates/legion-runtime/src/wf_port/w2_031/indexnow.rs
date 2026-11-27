@@ -1,5 +1,3 @@
-//! Port of `skills/seo/scripts/indexnow.py`.
-//!
 //! IndexNow lets you ping search engines the moment a URL changes; Bing,
 //! Yandex, Seznam, Naver (and others) honor it. Google does NOT — it
 //! ignores IndexNow — so this COMPLEMENTS Google Search Console, it does

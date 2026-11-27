@@ -1,12 +1,9 @@
-//! Port of `skills/designer/engine/scripts/detector/node/file-system.mjs`.
-
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Port of `SKIP_DIRS`.
 pub fn skip_dirs() -> HashSet<&'static str> {
     [
         "node_modules",
@@ -25,7 +22,6 @@ pub fn skip_dirs() -> HashSet<&'static str> {
     .collect()
 }
 
-/// Port of `SCANNABLE_EXTENSIONS`.
 pub fn scannable_extensions() -> HashSet<&'static str> {
     [
         ".html", ".htm", ".css", ".scss", ".sass", ".less", ".jsx", ".tsx", ".js", ".ts", ".vue",
@@ -35,7 +31,6 @@ pub fn scannable_extensions() -> HashSet<&'static str> {
     .collect()
 }
 
-/// Port of `HTML_EXTENSIONS`.
 pub fn html_extensions() -> HashSet<&'static str> {
     [".html", ".htm"].into_iter().collect()
 }
@@ -46,7 +41,7 @@ fn ext_of(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// Port of `walkDir(dir)`: recursively lists scannable files, skipping
+/// Recursively lists scannable files, skipping
 /// `SKIP_DIRS` directories. Unreadable directories are silently skipped
 /// (matching the JS `try { ... } catch { return files; }`).
 pub fn walk_dir(dir: &Path) -> Vec<PathBuf> {
@@ -81,7 +76,6 @@ pub fn walk_dir(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// Port of `resolveImport(specifier, fromDir, fileSet)`.
 pub fn resolve_import(
     specifier: &str,
     from_dir: &Path,
@@ -128,7 +122,7 @@ fn normalize_path(path: &Path) -> PathBuf {
     out
 }
 
-/// Port of `buildImportGraph(files)`. Files that fail to read (matching
+/// Files that fail to read (matching
 /// JS's unhandled `fs.readFileSync` throw not being a concern in this
 /// synchronous helper's contract) are skipped with an empty import set
 /// rather than propagating an error, since callers pass an already
@@ -173,7 +167,6 @@ pub fn build_import_graph(files: &[PathBuf]) -> HashMap<PathBuf, HashSet<PathBuf
     graph
 }
 
-/// Port of one entry in `FRAMEWORK_CONFIGS`.
 #[derive(Clone, Debug)]
 pub struct FrameworkConfig {
     pub name: &'static str,
@@ -185,7 +178,6 @@ pub struct FrameworkConfig {
     pub fingerprint_body: Option<&'static str>,
 }
 
-/// Port of `FRAMEWORK_CONFIGS`.
 pub fn framework_configs() -> Vec<FrameworkConfig> {
     vec![
         FrameworkConfig {
@@ -240,7 +232,6 @@ pub fn framework_configs() -> Vec<FrameworkConfig> {
     ]
 }
 
-/// Port of `detectFrameworkConfig(dir)`'s result shape.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DetectedFramework {
     pub name: String,
@@ -248,7 +239,7 @@ pub struct DetectedFramework {
     pub config_path: PathBuf,
 }
 
-/// Port of `detectFrameworkConfig(dir)`. The `portRe` capture
+/// The `portRe` capture
 /// (`/port\s*[:=]\s*(\d+)/`) is applied to the config file's content; on
 /// parse failure or missing match, `default_port` is kept (matching JS's
 /// `catch { /* use default */ }`).
@@ -283,7 +274,6 @@ pub fn detect_framework_config(dir: &Path) -> Option<DetectedFramework> {
     None
 }
 
-/// Port of `isPortListening(port, fingerprint)`'s result shape.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PortListenStatus {
     pub listening: bool,
@@ -292,8 +282,7 @@ pub struct PortListenStatus {
     pub matched: Option<bool>,
 }
 
-/// Port of `isPortListening(port, fingerprint = null)`'s plain-TCP-probe
-/// fallback branch (`fingerprint` is `None`): connects with a 500ms
+/// Connects with a 500ms
 /// timeout, matching the JS `sock.setTimeout(500)`.
 pub fn is_port_listening_tcp(port: u16) -> PortListenStatus {
     let addr = format!("127.0.0.1:{port}");
@@ -315,8 +304,7 @@ pub fn is_port_listening_tcp(port: u16) -> PortListenStatus {
     }
 }
 
-/// Port of `isPortListening(port, fingerprint)`'s HTTP-fingerprint branch:
-/// issues a plain `GET / HTTP/1.1` to `127.0.0.1:port`, with a 2s overall
+/// Issues a plain `GET / HTTP/1.1` to `127.0.0.1:port`, with a 2s overall
 /// timeout (matching the JS `AbortController` timeout of 2000ms), and
 /// checks the header/body fingerprint the same way the JS does (header
 /// checked first; body checked only if the header check didn't match).

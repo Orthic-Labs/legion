@@ -1,5 +1,3 @@
-//! Port of `skills/seo/extensions/banana/scripts/presets.py`.
-//!
 //! The Python CLI persists each preset as `~/.banana/presets/<name>.json`.
 //! This port keeps the pure logic — name sanitization, preset construction,
 //! and listing/formatting — as filesystem-agnostic functions; callers own
@@ -11,13 +9,9 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PresetError {
-    /// Mirrors `_sanitize_name` exiting when nothing safe remains.
     EmptyName,
-    /// Mirrors `cmd_create` refusing to overwrite an existing preset.
     AlreadyExists(String),
-    /// Mirrors `_load_preset` / `cmd_delete` on a missing file.
     NotFound(String),
-    /// Mirrors `cmd_delete` requiring `--confirm`.
     ConfirmRequired,
 }
 

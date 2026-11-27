@@ -24,7 +24,6 @@ pub fn qualification_mcp_args() -> Vec<&'static str> {
     vec!["serve", "--stdio"]
 }
 
-/// Mirrors `resolveCodexExecutable`.
 pub fn resolve_codex_executable(path_value: &str, platform: &str) -> Option<PathBuf> {
     let separator = if platform == "win32" { ';' } else { ':' };
     let names: Vec<&str> = if platform == "win32" {
@@ -58,7 +57,7 @@ pub struct EnvResult {
     pub environment: BTreeMap<String, String>,
 }
 
-/// Mirrors `commandEnvironment`: builds an isolated HOME/USERPROFILE tree and
+/// Builds an isolated HOME/USERPROFILE tree and
 /// scrubs `LEGION_M1_CONFIG`/`LEGION_NATIVE_APPLICATION_CONFIG`/`PATH` from
 /// the inherited environment.
 pub fn command_environment(
@@ -122,7 +121,6 @@ pub fn command_environment(
     Ok(EnvResult { state, environment })
 }
 
-/// Mirrors `proofReleaseMatches`.
 fn proof_release_matches(proof: &Value, release_version: &str, runtime_sha256: &str) -> bool {
     match proof.get("release") {
         Some(release) if release.is_object() => {
@@ -136,7 +134,6 @@ fn proof_release_matches(proof: &Value, release_version: &str, runtime_sha256: &
     }
 }
 
-/// Mirrors `proofClientRecord`.
 pub fn proof_client_record(payload: Option<&Value>, execution: bool) -> Option<Value> {
     let payload = payload?;
     let clients = if execution {
@@ -156,7 +153,6 @@ pub fn proof_client_record(payload: Option<&Value>, execution: bool) -> Option<V
     }
 }
 
-/// Mirrors `proofRecordComplete`.
 pub fn proof_record_complete(record: Option<&Value>) -> bool {
     match record {
         Some(record) => {
@@ -168,7 +164,6 @@ pub fn proof_record_complete(record: Option<&Value>) -> bool {
     }
 }
 
-/// Mirrors `codexProjectionCurrent`.
 pub fn codex_projection_current(payload: &Value) -> bool {
     payload
         .pointer("/liveIdentity/projections/codexSkills/state")
@@ -176,7 +171,6 @@ pub fn codex_projection_current(payload: &Value) -> bool {
         == Some("current")
 }
 
-/// Mirrors `liveExecutableMatches`.
 pub fn live_executable_matches(
     payload: &Value,
     installed_launcher: &Path,
@@ -309,7 +303,6 @@ pub fn live_executable_matches(
             == Some(architecture)
 }
 
-/// Mirrors `lexicalPathsEqual`.
 fn lexical_paths_equal(left: Option<&str>, right: Option<&str>) -> bool {
     match (left, right) {
         (Some(l), Some(r)) => {
@@ -327,7 +320,6 @@ fn lexical_paths_equal(left: Option<&str>, right: Option<&str>) -> bool {
     }
 }
 
-/// Mirrors `proofRefsMatch`.
 pub fn proof_refs_match(
     record: Option<&Value>,
     command_path: &Path,
@@ -356,7 +348,6 @@ pub struct CurrentRelease<'a> {
     pub generation: &'a str,
 }
 
-/// Mirrors `validateLiveCodexProofs`.
 pub fn validate_live_codex_proofs(
     state: &Path,
     installed_launcher: &Path,
@@ -510,7 +501,6 @@ pub fn validate_live_codex_proofs(
     })
 }
 
-/// Mirrors `invocationRecord`.
 pub fn invocation_record(command: &str, args: &[String], result: CommandOutcome) -> Value {
     let stdout_sha = sha256_prefixed(result.stdout.as_bytes());
     let stderr_sha = sha256_prefixed(result.stderr.as_bytes());
@@ -549,7 +539,6 @@ pub fn parse_json_output(invocation: &Value) -> Option<Value> {
     serde_json::from_str(stdout).ok()
 }
 
-/// Mirrors `exactCompleteJson`.
 pub fn exact_complete_json(invocation: &Value, kind: &str) -> Option<Value> {
     let stdout = invocation
         .get("stdout")

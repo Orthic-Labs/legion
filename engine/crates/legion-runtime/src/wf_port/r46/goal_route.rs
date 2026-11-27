@@ -1,5 +1,3 @@
-//! Port of `goal_route_errors()` from
-//! `src/lib/dispatch-validator/validate-dispatch.py` (lines ~1489-1789).
 //! Validates the `## 1C. Goal Route & Critical Path` section of a dispatch
 //! document, cross-referencing a declared GoalRoute JSON artifact and
 //! receipt via [`super::goal_route_validator`].
@@ -72,7 +70,7 @@ struct RouteRow {
     status: String,
 }
 
-/// Port of `goal_route_errors()`. `artifact_path` mirrors the Python
+/// `artifact_path` mirrors the Python
 /// parameter of the same name: the dispatch document's own path, used to
 /// resolve `route_path_value`/`receipt_path_value` relative to its
 /// repository root. Pass `None` when no artifact path is available (the

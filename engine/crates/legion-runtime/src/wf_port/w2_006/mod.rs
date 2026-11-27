@@ -1,5 +1,3 @@
-//! Port of the `skills/designer/engine/huashu` deck-authoring surface
-//! (chunk w2_006):
 //! - `scripts/convert-formats.sh` — 60fps MP4 + palette GIF via ffmpeg
 //! - `scripts/export_deck_pdf.mjs` — deck → merged vector PDF (Playwright + pdf-lib)
 //! - `scripts/export_deck_pptx.mjs` — deck → editable PPTX (via `html2pptx.js`)

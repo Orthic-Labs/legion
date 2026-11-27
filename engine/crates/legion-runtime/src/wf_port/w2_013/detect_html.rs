@@ -1,7 +1,3 @@
-//! Port of `skills/designer/engine/scripts/detector/engines/static-html/detect-html.mjs`
-//! (packet `r10` extends this file with a real HTML parser, closing the
-//! DOM-dependent gap this module used to defer).
-//!
 //! `detectHtml`'s full pipeline drives `htmlparser2` + `css-select` +
 //! `css-tree` + `domutils` through `detector/engines/static-html/
 //! css-cascade.mjs`'s hand-rolled `StaticDocument`/`buildStaticStyleMap`/
@@ -56,10 +52,6 @@
 /// `STATIC_ELEMENT_RULES`'s `{ id: 'broken-image', ... }` entry.
 pub const BROKEN_IMAGE_ANTIPATTERN_ID: &str = "broken-image";
 
-/// Port of `checkElementBrokenImage(el)`'s classification logic, given the
-/// already-resolved `src` attribute value (`None` when the attribute is
-/// absent, matching JS's `src === undefined || src === null`).
-///
 /// Returns `Some(snippet)` when the element should be flagged as
 /// `broken-image`, `None` otherwise — mirroring the JS function's return
 /// of `[{ id: 'broken-image', snippet }]` vs `[]`.
@@ -77,7 +69,7 @@ pub fn classify_img_src(src: Option<&str>) -> Option<String> {
     }
 }
 
-/// Port of `shared/page.mjs`'s `isFullPage(content)`: strips HTML comments,
+/// Strips HTML comments,
 /// then tests for a leading `<!doctype`, `<html>`, or `<head>` tag.
 pub fn is_full_page(content: &str) -> bool {
     static COMMENT_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
@@ -99,9 +91,6 @@ pub struct RawFinding {
     pub snippet: String,
 }
 
-/// Port of the `broken-image` `STATIC_ELEMENT_RULES` entry
-/// (`document.querySelectorAll('img')` + `checkElementBrokenImage`), now
-/// driven over a real parsed document.
 pub fn find_broken_images(document: &scraper::Html) -> Vec<RawFinding> {
     document
         .root_element()
@@ -360,7 +349,7 @@ pub fn resolve_px_literal(value: &str) -> Option<f64> {
     None
 }
 
-/// Port of `checkStaticPageTypography(document, window)`: walks every
+/// Walks every
 /// text-bearing element in the selector list, resolves its primary
 /// (non-generic) font, and flags overused/single/flat-hierarchy fonts.
 /// `GENERIC_FONTS`/`OVERUSED_FONTS` are passed in (they live in
@@ -522,10 +511,6 @@ use crate::l6_designer_checks::pure_checks::Finding;
 use crate::wf_port::r09::StaticDocument;
 use crate::wf_port::r11::static_adapters as sa;
 
-/// Port of `STATIC_ELEMENT_RULES`, run over an already-built
-/// `wf_port::r09::StaticDocument` (the caller builds it via
-/// `collect_static_css_text` + `build_static_style_map`, same as
-/// `detectHtml` does with `collectStaticCssText`/`buildStaticStyleMap`).
 pub fn static_element_findings(doc: &StaticDocument) -> Vec<Finding> {
     let mut findings = Vec::new();
     for el in doc
@@ -573,12 +558,6 @@ pub fn static_element_findings(doc: &StaticDocument) -> Vec<Finding> {
     findings
 }
 
-/// Port of the `isFullPage(html)` page-check block's five `checks.mjs`
-/// calls (`checkStaticPageTypography` is ported separately above, and
-/// `checkHtmlPatterns` filters out `bounce-easing`/`layout-transition`
-/// exactly as `detectHtml` does — those two ids are also reachable via the
-/// element-level `motion-rules` rule, so the page pass suppresses the
-/// duplicate).
 pub fn page_findings(doc: &StaticDocument, html: &str) -> Vec<Finding> {
     let mut findings = Vec::new();
     findings.extend(sa::check_repeated_section_kickers_from_doc(doc));

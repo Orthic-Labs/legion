@@ -1,5 +1,3 @@
-//! Port of `tools/audit/audit-complete.mjs`.
-//!
 //! Scope note: `runCompleteAudit`'s deep provider-suite calls
 //! (`runNativeFamilies`, `runFrameworkSuite`, `runDataSuite`,
 //! `runInfrastructureSuite`, `generateSecurityCandidates`,
@@ -20,12 +18,10 @@
 
 use serde_json::Value;
 
-/// Mirrors `selected(plan, id)`.
 pub fn selected(plan: &Value, id: &str) -> bool {
     provider_plan(plan, id).is_some()
 }
 
-/// Mirrors `frozenFiles(plan, id, fallback)`.
 pub fn frozen_files(plan: &Value, id: &str, fallback: &[String]) -> Vec<String> {
     match provider_plan(plan, id) {
         None => Vec::new(),

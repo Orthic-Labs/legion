@@ -1,4 +1,4 @@
-// Port of `scripts/check-blueprint-config.mjs`. `.agent/config.json` must be
+// `.agent/config.json` must be
 // a regular file, valid JSON, and declare `ignoredPrefixes` including every
 // required prefix.
 

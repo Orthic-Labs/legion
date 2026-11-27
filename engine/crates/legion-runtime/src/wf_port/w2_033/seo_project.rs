@@ -1,4 +1,4 @@
-//! Rust port of `skills/seo/scripts/seo_project.py`: Legion SEO project state, provider
+//! Legion SEO project state, provider
 //! doctor, budget preflight, and cache helpers.
 //!
 //! `seo_project.py` reads/writes `.legion/seo/site.yaml` (JSON written to a `.yaml` path,
@@ -15,8 +15,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Port of `cache_key(provider, capability, target, *, country, language, device,
-/// freshness_class)`. Mirrors Python's `json.dumps(..., sort_keys=True,
+/// Mirrors Python's `json.dumps(..., sort_keys=True,
 /// separators=(',', ':'))` followed by `hashlib.sha256(...).hexdigest()`: the six fields are
 /// serialized as a JSON object with keys in alphabetical order and no extra whitespace.
 pub fn cache_key(
@@ -43,7 +42,6 @@ pub fn cache_key(
     hex::encode(digest)
 }
 
-/// Port of the `PlannedCall` dataclass.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PlannedCall {
     pub provider: String,
@@ -86,7 +84,6 @@ pub struct PreflightResult {
     pub calls: Vec<PlannedCallSummary>,
 }
 
-/// Port of `preflight(calls, ceiling_usd)`.
 pub fn preflight(calls: &[PlannedCall], ceiling_usd: Option<f64>) -> PreflightResult {
     let total = round6(calls.iter().map(PlannedCall::estimated_cost_usd).sum());
     let status = match ceiling_usd {
@@ -113,7 +110,7 @@ pub fn preflight(calls: &[PlannedCall], ceiling_usd: Option<f64>) -> PreflightRe
     }
 }
 
-/// Port of `env_state(names)`: classifies presence of a provider's required environment
+/// Classifies presence of a provider's required environment
 /// variables given their already-read values (`None` for an unset variable), instead of
 /// reading `os.environ` directly.
 pub fn env_state(values: &[Option<&str>]) -> &'static str {
@@ -126,11 +123,8 @@ pub fn env_state(values: &[Option<&str>]) -> &'static str {
     }
 }
 
-/// Port of the module-level `STATE_DIR = Path('.legion') / 'seo'`.
 pub const STATE_DIR_COMPONENTS: [&str; 2] = [".legion", "seo"];
-/// Port of `SITE_FILE = 'site.yaml'`.
 pub const SITE_FILE: &str = "site.yaml";
-/// Port of `REQUIRED_STATE_DIRS`.
 pub const REQUIRED_STATE_DIRS: &[&str] = &[
     "strategy",
     "baselines",
@@ -148,7 +142,7 @@ pub const REQUIRED_STATE_DIRS: &[&str] = &[
     "reports",
     "cache",
 ];
-/// Port of `PROVIDER_ENV`: provider name -> required environment variable names, in the
+/// Provider name -> required environment variable names, in the
 /// same iteration order as the Python dict literal (used by [`doctor`]'s output).
 pub const PROVIDER_ENV: &[(&str, &[&str])] = &[
     ("google_api", &["GOOGLE_API_KEY"]),
@@ -163,7 +157,7 @@ pub const PROVIDER_ENV: &[(&str, &[&str])] = &[
     ("dataforseo", &["DATAFORSEO_LOGIN", "DATAFORSEO_PASSWORD"]),
 ];
 
-/// Port of `utc_now()`: an ISO-8601 UTC timestamp with `Z` suffix and no fractional
+/// An ISO-8601 UTC timestamp with `Z` suffix and no fractional
 /// seconds, matching `datetime.now(timezone.utc).replace(microsecond=0).isoformat()`
 /// with `+00:00` swapped for `Z`. No chrono dependency (not in this packet's allowed
 /// crates), so the civil date is computed with Howard Hinnant's days-from-civil algorithm,
@@ -189,7 +183,7 @@ pub fn utc_now() -> String {
     format!("{y:04}-{m:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
 }
 
-/// Port of `root_path(root) = Path(root).resolve()`. `resolve()` in Python performs a
+/// `resolve()` in Python performs a
 /// filesystem-touching canonicalization; `std::fs::canonicalize` matches this closely
 /// enough for a directory that already exists, and this port falls back to a lexical
 /// absolutization (matching Python's behavior on a path that does not yet exist, where
@@ -226,7 +220,6 @@ fn normalize_lexically(path: &Path) -> PathBuf {
     out
 }
 
-/// Port of `state_path(root) = root_path(root) / STATE_DIR`.
 pub fn state_path(root: &Path) -> PathBuf {
     let mut p = root_path(root);
     for c in STATE_DIR_COMPONENTS {
@@ -235,7 +228,7 @@ pub fn state_path(root: &Path) -> PathBuf {
     p
 }
 
-/// Port of `load_site(root)`. Returns `{}` when the file is absent, matching the Python
+/// Returns `{}` when the file is absent, matching the Python
 /// early-return, and an error string (matching the wrapped `ValueError` message shape)
 /// when the file exists but is unreadable/invalid JSON.
 pub fn load_site(root: &Path) -> Result<Map<String, Value>, String> {
@@ -255,7 +248,6 @@ pub fn load_site(root: &Path) -> Result<Map<String, Value>, String> {
     }
 }
 
-/// Port of `save_site(data, root)`.
 pub fn save_site(data: &Map<String, Value>, root: &Path) -> std::io::Result<PathBuf> {
     let path = state_path(root).join(SITE_FILE);
     if let Some(parent) = path.parent() {
@@ -268,8 +260,7 @@ pub fn save_site(data: &Map<String, Value>, root: &Path) -> std::io::Result<Path
     Ok(path)
 }
 
-/// Port of `setup_project(root, *, domain, market, language, gsc_property, ga4_property,
-/// bing_site, currency, devices)`. Creates the state directory tree, merges the new
+/// Creates the state directory tree, merges the new
 /// fields over any existing `site.yaml`, and writes the result back.
 pub struct ProjectSetup<'a> {
     pub domain: &'a str,
@@ -368,15 +359,12 @@ pub fn setup_project(root: &Path, setup: ProjectSetup<'_>) -> Result<Map<String,
     Ok(project)
 }
 
-/// Port of `env_state(names)` reading directly from `std::env`, mirroring
-/// `os.environ.get(name)`.
 fn env_state_from_process(names: &[&str]) -> &'static str {
     let values: Vec<Option<String>> = names.iter().map(|n| std::env::var(n).ok()).collect();
     let refs: Vec<Option<&str>> = values.iter().map(|v| v.as_deref()).collect();
     env_state(&refs)
 }
 
-/// Port of `doctor(root)`.
 pub fn doctor(root: &Path) -> Value {
     let site = load_site(root).unwrap_or_default();
     let mut providers = Map::new();
@@ -449,7 +437,7 @@ pub fn doctor(root: &Path) -> Value {
 
 #[cfg(unix)]
 fn is_writable(path: &Path) -> bool {
-    // Mirrors `os.access(path, os.W_OK)` closely enough for the doctor check: a
+    // A
     // best-effort probe rather than a full permission-bit evaluation.
     std::fs::metadata(path)
         .map(|m| !m.permissions().readonly())
@@ -463,7 +451,6 @@ fn is_writable(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Port of `cache_put(root, key, value)`.
 pub fn cache_put(root: &Path, key: &str, value: &Value) -> std::io::Result<PathBuf> {
     let path = state_path(root).join("cache").join(format!("{key}.json"));
     if let Some(parent) = path.parent() {
@@ -478,14 +465,13 @@ pub fn cache_put(root: &Path, key: &str, value: &Value) -> std::io::Result<PathB
     Ok(path)
 }
 
-/// Port of `cache_get(root, key)`.
 pub fn cache_get(root: &Path, key: &str) -> Option<Value> {
     let path = state_path(root).join("cache").join(format!("{key}.json"));
     let text = std::fs::read_to_string(path).ok()?;
     serde_json::from_str(&text).ok()
 }
 
-/// Port of the `argparse` CLI in `main()`. `args` excludes the program name (matches
+/// `args` excludes the program name (matches
 /// `sys.argv[1:]`). Writes the same pretty-printed JSON envelope to stdout that Python's
 /// `main()` prints, and returns the process exit code.
 pub fn run(args: &[String]) -> i32 {

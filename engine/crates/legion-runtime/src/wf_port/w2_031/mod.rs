@@ -1,6 +1,3 @@
-//! Port of `skills/seo/scripts/{indexing_notify,indexnow,keyword_planner,
-//! nlp_analyze,page_engine}.py` (chunk w2_031).
-//!
 //! `page_engine` is a full, faithful port (pure logic, no network, no
 //! external client). `indexnow` and `indexing_notify` (packet r39) are
 //! full ports including the real HTTP transport (`reqwest::blocking`) and

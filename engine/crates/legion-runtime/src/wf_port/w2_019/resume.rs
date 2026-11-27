@@ -1,6 +1,4 @@
-//! Port of `resumeCli()` in
-//! `skills/designer/engine/scripts/live-resume.mjs`, the piece
-//! [`super::live_resume`] left unported: loading the durable session-store
+//! Loading the durable session-store
 //! journal via `createLiveSessionStore`/`getSnapshot`/`listActiveSessions`
 //! (ported as [`crate::wf_port::w2_021::session_store::LiveSessionStore`])
 //! and deriving `nextAction` from the resulting snapshot, then printing the
@@ -36,7 +34,6 @@ fn to_manual_apply_event(pending: &Value) -> ManualApplyEvent {
     }
 }
 
-/// Port of the `nextAction` derivation inside `resumeCli()`.
 pub fn compute_next_action(snapshot: &Value) -> String {
     let pending = snapshot.get("pendingEvent").filter(|v| !v.is_null());
     if let Some(pending) = pending {
@@ -68,7 +65,7 @@ pub fn compute_next_action(snapshot: &Value) -> String {
     }
 }
 
-/// Port of `resumeCli()`'s snapshot lookup: `args.id ? store.getSnapshot(args.id)
+/// `args.id ? store.getSnapshot(args.id)
 /// : store.listActiveSessions()[0] || null`.
 pub fn load_snapshot(cwd: &Path, id: Option<&str>) -> Result<Option<Value>, String> {
     let mut store =
@@ -80,7 +77,7 @@ pub fn load_snapshot(cwd: &Path, id: Option<&str>) -> Result<Option<Value>, Stri
     }
 }
 
-/// Port of `resumeCli()`. Returns the JSON that would be printed via
+/// Returns the JSON that would be printed via
 /// `console.log(JSON.stringify(..., null, 2))`; printing itself is left to
 /// the caller (see [`run`]).
 pub fn resume_output(cwd: &Path, id: Option<&str>) -> Result<Value, String> {
@@ -101,8 +98,7 @@ pub fn resume_output(cwd: &Path, id: Option<&str>) -> Result<Value, String> {
     }))
 }
 
-/// Port of `resumeCli()` including the `--help` branch and argv parsing,
-/// suitable for a CLI `main`. Mirrors `console.log` by returning the text to
+/// Mirrors `console.log` by returning the text to
 /// print, and mirrors the implicit exit code 0 (this script never sets
 /// `process.exitCode`).
 pub fn run(cwd: &Path, argv: &[String]) -> (i32, String) {

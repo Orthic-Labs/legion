@@ -29,7 +29,6 @@ fn emoji_char_re() -> &'static Regex {
     })
 }
 
-/// Port of `isEmojiOnlyText(text)` (checks.mjs ~59-64).
 pub fn is_emoji_only_text(text: &str) -> bool {
     if text.is_empty() {
         return false;
@@ -42,7 +41,6 @@ pub fn is_emoji_only_text(text: &str) -> bool {
 
 // ─── isCardLikeFromProps (checks.mjs ~160-163) ──────────────────────────────
 
-/// Port of `isCardLikeFromProps(hasShadow, hasBorder, hasRadius, hasBg)`.
 pub fn is_card_like_from_props(
     has_shadow: bool,
     has_border: bool,
@@ -63,7 +61,6 @@ pub struct ResolvedSerif {
     pub is_serif: bool,
 }
 
-/// Port of `resolveSerif(fontFamily)`.
 pub fn resolve_serif(font_family: Option<&str>) -> ResolvedSerif {
     let Some(font_family) = font_family.filter(|s| !s.is_empty()) else {
         return ResolvedSerif {
@@ -117,7 +114,6 @@ pub struct ItalicSerifInput<'a> {
     pub heading_text: &'a str,
 }
 
-/// Port of `checkItalicSerif(opts)`.
 pub fn check_italic_serif(opts: ItalicSerifInput) -> Vec<Finding> {
     if opts.font_style != "italic" {
         return vec![];
@@ -147,7 +143,6 @@ pub fn check_italic_serif(opts: ItalicSerifInput) -> Vec<Finding> {
 
 // ─── isAccentColor (checks.mjs ~261-297) ────────────────────────────────────
 
-/// Port of `isAccentColor(cssColor)`.
 pub fn is_accent_color(css_color: Option<&str>) -> bool {
     is_accent_color_impl(css_color)
 }
@@ -167,7 +162,6 @@ fn js_parse_float(s: &str) -> Option<f64> {
     m.as_str().parse::<f64>().ok()
 }
 
-/// Port of `parseRadiusToPx(value, widthPx)`.
 pub fn parse_radius_to_px(value: Option<&str>, width_px: Option<f64>) -> Option<f64> {
     let value = value?;
     let trimmed = value.trim();
@@ -188,7 +182,7 @@ pub fn parse_radius_to_px(value: Option<&str>, width_px: Option<f64>) -> Option<
 
 // ─── isCreamColor / creamFromClassList (checks.mjs ~2162-2195) ─────────────
 
-/// Port of `isCreamColor(rgb)`. Takes 0-255 channels.
+/// Takes 0-255 channels.
 pub fn is_cream_color(r: f64, g: f64, b: f64) -> bool {
     if r.min(g).min(b) < 209.0 {
         return false;
@@ -218,7 +212,6 @@ fn arbitrary_bg_re() -> &'static Regex {
     RE.get_or_init(|| legion_pattern::regex(r"\bbg-\[([^\]]+)\]"))
 }
 
-/// Port of `creamFromClassList(cls)`.
 pub fn cream_from_class_list(cls: Option<&str>) -> Option<String> {
     let cls = cls?;
     if let Some(m) = arbitrary_bg_re().captures(cls) {
@@ -260,7 +253,6 @@ pub struct OversizedH1Input<'a> {
     pub viewport_height: f64,
 }
 
-/// Port of `checkOversizedH1(opts)`.
 pub fn check_oversized_h1(opts: OversizedH1Input) -> Vec<Finding> {
     if opts.tag != "h1" {
         return vec![];
@@ -297,7 +289,7 @@ pub fn check_oversized_h1(opts: OversizedH1Input) -> Vec<Finding> {
 
 // ─── checkGptThinBorderWideShadow + style adapters (checks.mjs ~2307-2336) ──
 
-/// Port of `borderWidthsFromStyle(style)`. `style` here is the four
+/// `style` here is the four
 /// pre-parsed border widths (top/right/bottom/left) in caller order — the
 /// caller does the `parseFloat(style.borderXWidth) || 0` equivalent, since a
 /// live computed-style object has no Rust representation here yet.
@@ -315,7 +307,6 @@ pub fn border_widths_from_style(
     ]
 }
 
-/// Port of `borderColorsFromStyle(style)`.
 pub fn border_colors_from_style<'a>(
     top: Option<&'a str>,
     right: Option<&'a str>,
@@ -330,7 +321,6 @@ pub fn border_colors_from_style<'a>(
     ]
 }
 
-/// Port of `checkGptThinBorderWideShadow({ borderWidths, borderColors, boxShadow })`.
 pub fn check_gpt_thin_border_wide_shadow(
     border_widths: &[f64],
     border_colors: &[&str],

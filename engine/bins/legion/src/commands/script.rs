@@ -945,7 +945,7 @@ fn read_stdin_to_string() -> String {
     buf
 }
 
-/// Port of `hook.mjs`: PostToolUse stdin/stdout adapter over
+/// PostToolUse stdin/stdout adapter over
 /// `wf_port::r14::run_hook`. Snapshots the inherited env *before* setting
 /// the `IMPECCABLE_HOOK_DEPTH` re-entrancy guard, same ordering as the JS
 /// (the guard must reflect the parent's value, not the value this process
@@ -994,7 +994,7 @@ fn designer_hook(_args: &[String]) -> i32 {
     }
 }
 
-/// Port of `hook-before-edit.mjs`: Cursor `preToolUse` write gate over
+/// Cursor `preToolUse` write gate over
 /// `wf_port::r13::run`. Denies only when the real detector finds an issue
 /// in the proposed content; any malformed input or internal error allows
 /// the tool, matching the JS "never break a turn accidentally" contract.
@@ -1048,7 +1048,6 @@ fn today_ymd() -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-/// Port of `skills/handoff/scripts/validate-handoff.py`'s `main()`.
 fn handoff_validate_handoff(args: &[String]) -> i32 {
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
@@ -1077,7 +1076,7 @@ fn handoff_transcript_handoff(args: &[String]) -> i32 {
     print_cli_outcome(code, &String::from_utf8_lossy(&stdout), "")
 }
 
-/// Port of `context.mjs`'s CLI: argv parse -> target selection -> load
+/// Argv parse -> target selection -> load
 /// context -> directive block. The `computeUpdateDirective` self-update
 /// network poll is intentionally skipped.
 fn designer_context(args: &[String]) -> i32 {
@@ -1086,7 +1085,7 @@ fn designer_context(args: &[String]) -> i32 {
     print_cli_outcome(out.exit_code, &out.stdout, "")
 }
 
-/// Port of `context-signals.mjs`'s `cli()`: gather signals for `cwd` and
+/// Gather signals for `cwd` and
 /// print them as JSON, matching `JSON.stringify(signals, null, 2)`.
 fn designer_context_signals(_args: &[String]) -> i32 {
     let cwd = cwd();
@@ -1125,8 +1124,6 @@ fn designer_context_signals(_args: &[String]) -> i32 {
     0
 }
 
-/// Port of `critique-storage.mjs`'s CLI dispatcher (`slug|write|latest|trend`),
-/// wired directly to the deterministic core already ported in `w2_010`.
 fn designer_critique_storage(args: &[String]) -> i32 {
     let cwd = cwd();
     let options = w2_010::context::TargetOptions::none();
@@ -1221,7 +1218,7 @@ fn designer_critique_storage(args: &[String]) -> i32 {
     }
 }
 
-/// Port of `detect-csp.mjs`'s CLI mode: scan `cwd` and print the detection
+/// Scan `cwd` and print the detection
 /// as JSON.
 fn designer_detect_csp(_args: &[String]) -> i32 {
     let cwd = cwd();
@@ -1234,7 +1231,7 @@ fn designer_detect_csp(_args: &[String]) -> i32 {
     0
 }
 
-/// Port of `palette.mjs`'s CLI: `--id <id>` / `--from <key>` /
+/// `--id <id>` / `--from <key>` /
 /// `IMPECCABLE_PALETTE_SEED` env / uniform random, then the full
 /// instructional report. `--id "unknown"` exits 2 with a stderr message,
 /// matching the source.

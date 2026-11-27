@@ -1,5 +1,3 @@
-//! Faithful port of `skills/seo/scripts/gsc_query.py`, packet r38.
-//!
 //! `gsc_query.py` is a thin compatibility CLI: its `query` command delegates entirely to
 //! `gsc_query_v2.query()` (already ported as [`super::gsc_query_v2::query_with`]/
 //! [`super::gsc_query_v2::run`]); `sites`/`sitemaps` are simple GSC `sites().list()`/
@@ -40,7 +38,6 @@ impl SitesTransport for ReqwestSitesTransport {
     }
 }
 
-/// Faithful port of `list_sites()`.
 pub fn list_sites_with<T: SitesTransport>(transport: &T, bearer: &str) -> Value {
     let url = format!("{WEBMASTERS_ENDPOINT}/sites");
     let (status, body) = match transport.get_json(&url, bearer) {
@@ -70,7 +67,6 @@ pub fn list_sites_with<T: SitesTransport>(transport: &T, bearer: &str) -> Value 
     json!({"sites": sites, "error": Value::Null})
 }
 
-/// Faithful port of `list_sitemaps()`.
 pub fn list_sitemaps_with<T: SitesTransport>(transport: &T, bearer: &str, site_url: &str) -> Value {
     let url = format!(
         "{WEBMASTERS_ENDPOINT}/sites/{}/sitemaps",
@@ -109,7 +105,7 @@ pub fn list_sitemaps_with<T: SitesTransport>(transport: &T, bearer: &str, site_u
     json!({"property": site_url, "sitemaps": sitemaps, "error": Value::Null})
 }
 
-/// Faithful port of `gsc_query.py`'s `main()`: parses the `command` positional
+/// Parses the `command` positional
 /// (`query`/`sitemaps`/`sites`, default `query`) plus the shared flag set, and dispatches to
 /// [`list_sites_with`]/[`list_sitemaps_with`] or delegates to
 /// [`super::gsc_query_v2::query_with`] (mirroring the python script's own delegation to

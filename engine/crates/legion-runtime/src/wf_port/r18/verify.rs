@@ -127,7 +127,6 @@ fn str_field<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str)
 }
 
-/// Port of `siblingCandidatesForEntry(batch, op)`.
 pub fn sibling_candidates_for_entry<'a>(
     batch: &'a Value,
     entry_id: &str,
@@ -142,7 +141,6 @@ pub fn sibling_candidates_for_entry<'a>(
         .collect()
 }
 
-/// Port of `objectKeyCandidatesForOp(batch, op)`.
 pub fn object_key_candidates_for_op<'a>(
     batch: &'a Value,
     entry_id: &str,
@@ -160,7 +158,6 @@ pub fn object_key_candidates_for_op<'a>(
         .collect()
 }
 
-/// Port of `objectKeyMatchStillUsesOriginal(cwd, match, op)`.
 pub fn object_key_match_still_uses_original(
     store: &dyn SourceStore,
     m: &Value,
@@ -179,9 +176,6 @@ pub fn object_key_match_still_uses_original(
         Some(l) => l,
         None => return false,
     };
-    // Port of `const start = Math.max(0, lineNumber - 4); const end =
-    // Math.min(lines.length, lineNumber + 3);` (both 1-based `lineNumber`
-    // indexing directly into the 0-based `lines` array, matching JS).
     let start = (line_number - 4).max(0) as usize;
     let end = (line_number + 3).min(lines.len() as i64).max(0) as usize;
     if start >= end || start >= lines.len() {
@@ -194,7 +188,7 @@ pub fn object_key_match_still_uses_original(
     window.iter().any(|l| line_has_object_key(l, original_text))
 }
 
-/// Port of `coupledObjectKeyFailuresForOp(batch, op, cwd)`. Returns one
+/// Returns one
 /// failure `Value` per still-original object-key match.
 ///
 /// Named `..._ref` because [`Op`] (from `w2_017::commit_edits`) does not
@@ -233,7 +227,6 @@ pub fn coupled_object_key_failures_for_op_ref(
         .collect()
 }
 
-/// Port of `sourceHintWindowFailure(cwd, op)`.
 pub fn source_hint_window_failure(
     store: &dyn SourceStore,
     op: &Op,
@@ -260,7 +253,6 @@ pub fn source_hint_window_failure(
     None
 }
 
-/// Port of `locatorTargetsInFile(cwd, relativeFile, op)`.
 pub fn locator_targets_in_file(
     store: &dyn SourceStore,
     relative_file: &str,
@@ -320,8 +312,6 @@ fn push_target(
     }));
 }
 
-/// Port of `verificationTargetsForOp(batch, op, reportedFiles, cwd)`.
-///
 /// `op_json` is the raw op `Value` (needs `sourceHint`), `entry_id`/`op_ref`
 /// identify the op for candidate lookup (mirrors the JS `{ ...rawOp,
 /// entryId: entry.id }` spread), and `reported_files` mirrors the JS
@@ -435,7 +425,6 @@ pub fn verification_targets_for_op(
     out
 }
 
-/// Port of `verificationTargetPasses(cwd, target, op)`.
 pub fn verification_target_passes(store: &dyn SourceStore, target: &Value, op: &Op) -> bool {
     let file = match target.get("file").and_then(Value::as_str) {
         Some(f) => f,
@@ -461,8 +450,7 @@ pub fn verification_target_passes(store: &dyn SourceStore, target: &Value, op: &
     verification_target_passes_lines(&line_refs, &vt, op)
 }
 
-/// Port of `verifyAppliedEntry({ batch, entry, reportedFiles, cwd })` for a
-/// single op (callers loop `entry.ops`). `op_json` supplies `sourceHint`;
+/// `op_json` supplies `sourceHint`;
 /// `op` is the already-typed [`Op`] for the same operation.
 pub fn verify_applied_entry_op(
     store: &dyn SourceStore,
@@ -521,7 +509,6 @@ pub fn verify_applied_entry_op(
     })]
 }
 
-/// Port of `verifyAppliedEntry` looped over an entry's `ops`.
 pub fn verify_applied_entry(
     store: &dyn SourceStore,
     batch: &Value,
@@ -584,7 +571,6 @@ fn op_from_json(v: &Value) -> Op {
     }
 }
 
-/// Port of `verificationFailuresForEntries(batch, entries, reason, extra)`.
 pub fn verification_failures_for_entries(entries: &[Value], reason: &str) -> Vec<Value> {
     entries
         .iter()
@@ -597,7 +583,6 @@ pub fn verification_failures_for_entries(entries: &[Value], reason: &str) -> Vec
         .collect()
 }
 
-/// Port of `verifyEntriesAfterRepair({ batch, appliedEntryIds, files, cwd })`.
 /// Returns `(verified_ids, failed)`.
 pub fn verify_entries_after_repair(
     store: &dyn SourceStore,
@@ -632,7 +617,6 @@ pub fn verify_entries_after_repair(
     (verified_ids, failed)
 }
 
-/// Port of `escapeRegExp` re-export for callers that only need this module.
 pub fn escape(value: &str) -> String {
     escape_regexp(value)
 }

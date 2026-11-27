@@ -1,4 +1,4 @@
-// Port of `scripts/check-portability.mjs`. Scans every tracked file for
+// Scans every tracked file for
 // developer-local path fragments (a workspace drive, a home directory, a
 // bare username) that must either be absent or explicitly allowlisted in
 // `src/config/portability-allowlist.json` with an exact occurrence count.

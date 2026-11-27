@@ -125,7 +125,6 @@ fn diff_numeric(
     }
 }
 
-/// Ports `render_gap.mjs`'s diff + summary section given both signal sets already extracted.
 pub fn diff_signals(url: &str, raw: SeoSignals, rendered: SeoSignals) -> RenderGapDiff {
     let mut client_only = Vec::new();
     let mut server_only = Vec::new();
@@ -240,7 +239,7 @@ fn first_capture(re: &regex::Regex, html: &str) -> Option<String> {
         .map(|m| m.as_str().trim().to_string())
 }
 
-/// Ports `render_gap.mjs`'s `extractRaw(html)`: pulls the 8 SEO signals out of raw HTML via
+/// Pulls the 8 SEO signals out of raw HTML via
 /// regex, the same way a non-rendering crawler / Googlebot text-pass would see the page.
 pub fn extract_raw(html: &str, url: &str) -> SeoSignals {
     let title_re = legion_pattern::regex(r"(?is)<title[^>]*>(.*?)</title>");
@@ -460,7 +459,6 @@ pub struct RenderGapArgs {
     pub help: bool,
 }
 
-/// Mirrors `render_gap.mjs`'s flag parsing (`flag(name, default)` / `args.includes(...)`).
 pub fn parse_args(argv: &[String]) -> Result<RenderGapArgs, String> {
     if argv.iter().any(|a| a == "--help" || a == "-h") {
         return Ok(RenderGapArgs {
