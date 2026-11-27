@@ -15,7 +15,6 @@
 //! matching JS `isAbsolute(executable) && existsSync(executable)`.
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 /// Mirrors the JS `probe` object: `{command, outputDigest, exitCode?, signal?}`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
