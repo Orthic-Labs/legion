@@ -9,7 +9,6 @@ license.workspace = true
 directories-next = "2"
 rightkit-evidence-contracts = "=0.1.1"
 legion-catalog = { path = "../legion-catalog" }
-rightkit-policy-rules = "=0.1.1"
 serde_json.workspace = true
 serde.workspace = true
 toml.workspace = true

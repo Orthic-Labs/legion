@@ -2232,7 +2232,6 @@ checksum = "7a79a3332a6609480d7d0c9eab957bca6b455b91bb84e66d19f5ff66294b85b8"
 name = "legion"
 version = "0.3.23"
 dependencies = [
- "async-trait",
  "clap",
  "hex",
  "hmac 0.13.0",
@@ -2272,7 +2271,6 @@ name = "legion-apple"
 version = "0.3.23"
 dependencies = [
  "brotli",
- "futures-util",
  "hex",
  "jsonwebtoken",
  "legion-pattern",
@@ -2281,7 +2279,6 @@ dependencies = [
  "regex",
  "reqwest",
  "rusqlite",
- "serde",
  "serde_json",
  "sha2 0.11.1",
  "tokio",
@@ -2318,7 +2315,6 @@ dependencies = [
  "hmac 0.13.0",
  "image",
  "legion-host",
- "legion-identity",
  "legion-pattern",
  "legion-wait",
  "regex",
@@ -2333,7 +2329,6 @@ dependencies = [
  "rightkit-evidence-report",
  "rightkit-fs 0.5.2",
  "rightkit-ownership",
- "rightkit-policy-rules",
  "serde",
  "serde_json",
  "serde_yaml",
@@ -2416,7 +2411,6 @@ dependencies = [
  "hex",
  "legion-catalog",
  "rightkit-evidence-contracts",
- "rightkit-policy-rules",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -2454,10 +2448,8 @@ name = "legion-runtime"
 version = "0.3.23"
 dependencies = [
  "async-trait",
- "flate2",
  "headless_chrome",
  "hex",
- "hmac 0.13.0",
  "image",
  "jsonwebtoken",
  "legion-catalog",
@@ -2469,7 +2461,6 @@ dependencies = [
  "reqwest",
  "rightkit-code-audit-provider-sdk",
  "rightkit-evidence-contracts",
- "rightkit-policy-rules",
  "scraper",
  "serde",
  "serde_json",
@@ -2487,7 +2478,6 @@ dependencies = [
  "hex",
  "legion-pattern",
  "regex",
- "serde",
  "serde_json",
  "sha2 0.11.1",
  "walkdir",

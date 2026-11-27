@@ -14,7 +14,6 @@ rightkit-evidence-contracts = "=0.1.1"
 legion-host = { path = "../legion-host" }
 rightkit-evidence-report = "=0.1.1"
 rightkit-code-audit-provider-sdk = "=0.1.1"
-rightkit-policy-rules = "=0.1.1"
 rightkit-evidence-effects = "=0.1.1"
 headless_chrome.workspace = true
 hmac.workspace = true
@@ -39,9 +38,6 @@ rightkit-fs = { version = "=0.5.2", default-features = false, features = ["fs", 
 rightkit-cache = "=0.2.4"
 rightkit-agents = { version = "=0.2.8", features = ["claude"] }
 rightkit-agent-tools = { version = "=0.4.4", default-features = false }
-
-[dev-dependencies]
-legion-identity = { path = "../legion-identity" }
 
 
 [lints]
