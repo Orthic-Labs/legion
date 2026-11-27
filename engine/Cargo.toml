@@ -11,6 +11,7 @@ members = [
     "crates/legion-pattern",
     "crates/legion-runtime",
     "crates/legion-topology",
+    "crates/legion-wait",
 
     "bins/legion",
     "bins/legion-dev",
@@ -68,6 +69,7 @@ scraper = "0.29.0"
 
 [workspace.lints.rust]
 unused_must_use = "deny"
+unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 allow_attributes = "deny"
@@ -80,6 +82,7 @@ panic = "deny"
 todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
+disallowed_methods = "deny"
 
 [profile.release]
 panic = "unwind"

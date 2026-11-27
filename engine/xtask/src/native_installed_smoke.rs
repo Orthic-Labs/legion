@@ -150,25 +150,29 @@ fn smoke_mcp_transport(
     let write_error = stdin.write_all(input.as_bytes()).err();
     drop(stdin);
     let started = Instant::now();
-    let (status, timed_out) = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break (status, false),
-            Ok(None) if started.elapsed() < Duration::from_secs(30) => {
-                std::thread::sleep(Duration::from_millis(25))
+    let waited = legion_wait::named("MCP smoke child process exit").poll_until(
+        started + Duration::from_secs(30),
+        Duration::from_millis(25),
+        || match child.try_wait() {
+            Ok(Some(status)) => Some(Ok(status)),
+            Ok(None) => None,
+            Err(error) => Some(Err(error)),
+        },
+    );
+    let (status, timed_out) = match waited {
+        Some(Ok(status)) => (status, false),
+        other => {
+            let kill_error = child.kill().err();
+            let status = child
+                .wait()
+                .map_err(|e| format!("MCP smoke wait failed: {e}"))?;
+            if let Some(error) = kill_error {
+                return Err(format!("MCP smoke kill failed: {error}"));
             }
-            result => {
-                let kill_error = child.kill().err();
-                let status = child
-                    .wait()
-                    .map_err(|e| format!("MCP smoke wait failed: {e}"))?;
-                if let Some(error) = kill_error {
-                    return Err(format!("MCP smoke kill failed: {error}"));
-                }
-                if let Err(error) = result {
-                    return Err(format!("MCP smoke poll failed: {error}"));
-                }
-                break (status, true);
+            if let Some(Err(error)) = other {
+                return Err(format!("MCP smoke poll failed: {error}"));
             }
+            (status, true)
         }
     };
     let stdout = out_reader

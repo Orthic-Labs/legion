@@ -600,7 +600,8 @@ impl BrowserDriver for ChromeBrowserDriver {
     }
 
     fn wait_ms(&mut self, ms: u64) {
-        std::thread::sleep(std::time::Duration::from_millis(ms));
+        legion_wait::named("verified page settling after a scripted wait")
+            .settle(std::time::Duration::from_millis(ms));
     }
 
     fn screenshot(&mut self, full_page: bool) -> Result<Vec<u8>, String> {

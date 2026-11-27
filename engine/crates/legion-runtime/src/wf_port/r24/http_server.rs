@@ -338,25 +338,29 @@ fn stream_sse<W: Write>(
     }
     let started = Instant::now();
     let mut last_write = Instant::now();
-    loop {
-        if queue.is_shutdown() || started.elapsed() >= max_duration {
-            return;
-        }
-        for (seq, msg) in queue.sse_messages_after(cursor) {
-            cursor = seq;
-            if write_sse_data(stream, &msg).is_err() {
-                return;
+    legion_wait::named("SSE client to disconnect or a new browser message").poll_until(
+        started + max_duration,
+        step,
+        || {
+            if queue.is_shutdown() || started.elapsed() >= max_duration {
+                return Some(());
             }
-            last_write = Instant::now();
-        }
-        if last_write.elapsed() >= keepalive {
-            if stream.write_all(b": keepalive\n\n").is_err() || stream.flush().is_err() {
-                return;
+            for (seq, msg) in queue.sse_messages_after(cursor) {
+                cursor = seq;
+                if write_sse_data(stream, &msg).is_err() {
+                    return Some(());
+                }
+                last_write = Instant::now();
             }
-            last_write = Instant::now();
-        }
-        thread::sleep(step);
-    }
+            if last_write.elapsed() >= keepalive {
+                if stream.write_all(b": keepalive\n\n").is_err() || stream.flush().is_err() {
+                    return Some(());
+                }
+                last_write = Instant::now();
+            }
+            None
+        },
+    );
 }
 
 /// The SSE message the JS `POST /poll` handler forwards to the browser after
@@ -824,21 +828,26 @@ fn handle_request<'a>(
             }
             let deadline = std::time::Instant::now() + DEFAULT_POLL_TIMEOUT;
             let mut parked = false;
-            let reply: Value = loop {
-                if let Some(entry) = queue.find_available_pending_event() {
-                    break queue
-                        .lease_event(entry.seq, POLL_LEASE_MS)
-                        .unwrap_or(entry.event);
-                }
-                if queue.is_shutdown() || std::time::Instant::now() >= deadline {
-                    break json!({ "type": "timeout" });
-                }
-                if !parked {
-                    queue.poll_started();
-                    parked = true;
-                }
-                thread::sleep(POLL_SLEEP_STEP);
-            };
+            let reply: Value =
+                legion_wait::named("an available pending event for the polling agent")
+                    .poll_until(deadline, POLL_SLEEP_STEP, || {
+                        if let Some(entry) = queue.find_available_pending_event() {
+                            return Some(
+                                queue
+                                    .lease_event(entry.seq, POLL_LEASE_MS)
+                                    .unwrap_or(entry.event),
+                            );
+                        }
+                        if queue.is_shutdown() {
+                            return Some(json!({ "type": "timeout" }));
+                        }
+                        if !parked {
+                            queue.poll_started();
+                            parked = true;
+                        }
+                        None
+                    })
+                    .unwrap_or_else(|| json!({ "type": "timeout" }));
             if parked {
                 queue.poll_finished();
             } else {

@@ -554,13 +554,14 @@ impl<'a> Scheduler<'a> {
     ) -> ProviderExecution {
         let provider_cancellation = context.cancellation().clone();
         let mut task = tokio::spawn(async move { provider.execute(&context).await });
+        let provider_deadline = tokio::time::Instant::now() + remaining;
         tokio::select! {
             biased;
             _ = cancellation.cancelled() => {
                 provider_cancellation.cancel();
                 Self::finish_after_signal(&mut task, ProviderSignal::Cancelled).await
             }
-            _ = tokio::time::sleep(remaining) => {
+            _ = tokio::time::sleep_until(provider_deadline) => {
                 provider_cancellation.cancel();
                 Self::finish_after_signal(&mut task, ProviderSignal::Deadline).await
             }

@@ -1608,26 +1608,29 @@ pub fn run_bounded(
     let timeout = Duration::from_millis(timeout_ms);
     let mut timed_out = false;
     let mut failures: Vec<String> = Vec::new();
-    let exit_status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) => {
-                if start.elapsed() >= timeout {
-                    timed_out = true;
-                    if let Err(e) = kill_child(&mut child) {
-                        failures.push(format!("killing timed-out child failed: {e}"));
-                    }
-                    if let Err(e) = child.wait() {
-                        failures.push(format!("reaping timed-out child failed: {e}"));
-                    }
-                    break None;
-                }
-                std::thread::sleep(Duration::from_millis(20));
-            }
+    let waited = legion_wait::named("gate child process exit").poll_until(
+        start + timeout,
+        Duration::from_millis(20),
+        || match child.try_wait() {
+            Ok(Some(status)) => Some(Some(status)),
+            Ok(None) => None,
             Err(e) => {
                 failures.push(format!("waiting for child failed: {e}"));
-                break None;
+                Some(None)
             }
+        },
+    );
+    let exit_status = match waited {
+        Some(status) => status,
+        None => {
+            timed_out = true;
+            if let Err(e) = kill_child(&mut child) {
+                failures.push(format!("killing timed-out child failed: {e}"));
+            }
+            if let Err(e) = child.wait() {
+                failures.push(format!("reaping timed-out child failed: {e}"));
+            }
+            None
         }
     };
 

@@ -355,32 +355,36 @@ fn probe_plugin_root_transport(
     let write_error = stdin.write_all(input.as_bytes()).err();
     drop(stdin);
     let started = Instant::now();
-    let (status, timed_out) = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break (status, false),
-            Ok(None) if started.elapsed() < Duration::from_secs(30) => {
-                std::thread::sleep(Duration::from_millis(25))
+    let waited = legion_wait::named("plugin-root MCP child process exit").poll_until(
+        started + Duration::from_secs(30),
+        Duration::from_millis(25),
+        || match child.try_wait() {
+            Ok(Some(status)) => Some(Ok(status)),
+            Ok(None) => None,
+            Err(error) => Some(Err(error)),
+        },
+    );
+    let (status, timed_out) = match waited {
+        Some(Ok(status)) => (status, false),
+        None => {
+            let kill_error = child.kill().err();
+            let status = child
+                .wait()
+                .map_err(|e| fail(format!("plugin-root MCP wait failed: {e}")))?;
+            if let Some(error) = kill_error {
+                return Err(fail(format!("plugin-root MCP kill failed: {error}")));
             }
-            Ok(None) => {
-                let kill_error = child.kill().err();
-                let status = child
-                    .wait()
-                    .map_err(|e| fail(format!("plugin-root MCP wait failed: {e}")))?;
-                if let Some(error) = kill_error {
-                    return Err(fail(format!("plugin-root MCP kill failed: {error}")));
-                }
-                break (status, true);
+            (status, true)
+        }
+        Some(Err(error)) => {
+            let mut message = format!("plugin-root MCP poll failed: {error}");
+            if let Err(kill) = child.kill() {
+                message.push_str(&format!("; kill failed: {kill}"));
             }
-            Err(error) => {
-                let mut message = format!("plugin-root MCP poll failed: {error}");
-                if let Err(kill) = child.kill() {
-                    message.push_str(&format!("; kill failed: {kill}"));
-                }
-                if let Err(wait) = child.wait() {
-                    message.push_str(&format!("; wait failed: {wait}"));
-                }
-                return Err(fail(message));
+            if let Err(wait) = child.wait() {
+                message.push_str(&format!("; wait failed: {wait}"));
             }
+            return Err(fail(message));
         }
     };
     let stdout = out_reader
@@ -755,10 +759,11 @@ fn disappears_but_uninstaller(path: &Path, timeout: Duration) -> bool {
         })
     };
     let deadline = Instant::now() + timeout;
-    while path.exists() && !only_uninstaller(path) && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    !path.exists() || only_uninstaller(path)
+    legion_wait::named("install root removed")
+        .poll_until(deadline, Duration::from_millis(100), || {
+            (!path.exists() || only_uninstaller(path)).then_some(())
+        })
+        .is_some()
 }
 
 /// Installed-tree inventory captured before cleanup. Stable-pointer defects

@@ -1122,38 +1122,40 @@ fn wait_for_redirect_code(timeout: std::time::Duration) -> Result<String, String
     let listener = std::net::TcpListener::bind(("127.0.0.1", 8085)).map_err(|e| e.to_string())?;
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let deadline = std::time::Instant::now() + timeout;
-    loop {
-        match listener.accept() {
-            Ok((mut stream, _)) => {
-                let mut buf = [0u8; 4096];
-                let n = stream.read(&mut buf).unwrap_or(0);
-                let request = String::from_utf8_lossy(&buf[..n]);
-                let request_line = request.lines().next().unwrap_or("");
-                let path = request_line.split_whitespace().nth(1).unwrap_or("");
-                if let Some(code) = extract_auth_code(path) {
-                    let body = "<h1>Authentication successful!</h1><p>Close this tab.</p>";
-                    let response =
-                        format!("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n{}", body.len(), body);
-                    if let Err(error) = stream.write_all(response.as_bytes()) {
-                        eprintln!("could not send the success page to the browser: {error}");
+    let redirect = legion_wait::named("OAuth redirect on the local listener").poll_until(
+        deadline,
+        std::time::Duration::from_millis(100),
+        || loop {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    let mut buf = [0u8; 4096];
+                    let n = stream.read(&mut buf).unwrap_or(0);
+                    let request = String::from_utf8_lossy(&buf[..n]);
+                    let request_line = request.lines().next().unwrap_or("");
+                    let path = request_line.split_whitespace().nth(1).unwrap_or("");
+                    if let Some(code) = extract_auth_code(path) {
+                        let body = "<h1>Authentication successful!</h1><p>Close this tab.</p>";
+                        let response =
+                            format!("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n{}", body.len(), body);
+                        if let Err(error) = stream.write_all(response.as_bytes()) {
+                            eprintln!("could not send the success page to the browser: {error}");
+                        }
+                        return Some(Ok(code));
                     }
-                    return Ok(code);
+                    if let Err(error) = stream.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n") {
+                        eprintln!("could not send the 400 response to the browser: {error}");
+                    }
                 }
-                if let Err(error) = stream.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n") {
-                    eprintln!("could not send the 400 response to the browser: {error}");
-                }
+                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => return None,
+                Err(e) => return Some(Err(e.to_string())),
             }
-            Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                if std::time::Instant::now() >= deadline {
-                    return Err(
-                        "\nAuthentication failed or timed out.\nIf the browser showed 'localhost refused to connect', copy the full URL\nfrom the browser address bar and run:\n  python scripts/google_auth.py --exchange --creds <creds> --code 'THE_CODE'".to_string(),
-                    );
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            Err(e) => return Err(e.to_string()),
-        }
-    }
+        },
+    );
+    redirect.unwrap_or_else(|| {
+        Err(
+            "\nAuthentication failed or timed out.\nIf the browser showed 'localhost refused to connect', copy the full URL\nfrom the browser address bar and run:\n  python scripts/google_auth.py --exchange --creds <creds> --code 'THE_CODE'".to_string(),
+        )
+    })
 }
 
 fn tier_to_json(info: &TierInfo) -> Value {

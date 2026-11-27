@@ -196,7 +196,8 @@ impl DeckStageBrowser for ChromeDeckStageBrowser {
     fn navigate(&mut self, file_url: &str, _width: u32, _height: u32) -> Result<(), String> {
         self.tab.navigate_to(file_url).map_err(|e| e.to_string())?;
         self.tab.wait_until_navigated().map_err(|e| e.to_string())?;
-        std::thread::sleep(std::time::Duration::from_millis(2500));
+        legion_wait::named("deck page fonts and layout after navigation")
+            .settle(std::time::Duration::from_millis(2500));
         Ok(())
     }
 
@@ -205,7 +206,8 @@ impl DeckStageBrowser for ChromeDeckStageBrowser {
             .tab
             .evaluate(script, false)
             .map_err(|e| e.to_string())?;
-        std::thread::sleep(std::time::Duration::from_millis(800));
+        legion_wait::named("deck page repaint after the flatten script")
+            .settle(std::time::Duration::from_millis(800));
         remote
             .value
             .and_then(|v| v.as_u64())

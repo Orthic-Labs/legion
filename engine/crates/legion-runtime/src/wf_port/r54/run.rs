@@ -177,7 +177,7 @@ impl HttpProbe for ReqwestHttpProbe {
         self.started.elapsed().as_millis() as u64
     }
     fn sleep(&mut self, ms: u64) {
-        std::thread::sleep(Duration::from_millis(ms));
+        legion_wait::named("dev server answering the HTTP probe").settle(Duration::from_millis(ms));
     }
 }
 

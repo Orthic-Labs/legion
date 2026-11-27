@@ -247,26 +247,33 @@ fn bounded(command: &mut Command, limit: Duration) -> Result<Vec<u8>, String> {
         out
     });
     let end = Instant::now() + limit;
-    loop {
-        match child.try_wait().map_err(|e| e.to_string())? {
-            Some(status) => {
-                let out = reader.join().unwrap_or_default();
-                return if status.success() {
-                    Ok(out)
-                } else {
-                    Err(format!("exit {status}"))
-                };
+    let waited = legion_wait::named("probed command exit").poll_until(
+        end,
+        Duration::from_millis(50),
+        || match child.try_wait() {
+            Ok(Some(status)) => Some(Ok(status)),
+            Ok(None) => None,
+            Err(error) => Some(Err(error.to_string())),
+        },
+    );
+    match waited {
+        Some(status) => {
+            let status = status?;
+            let out = reader.join().unwrap_or_default();
+            if status.success() {
+                Ok(out)
+            } else {
+                Err(format!("exit {status}"))
             }
-            None if Instant::now() >= end => {
-                if let Err(error) = child.kill() {
-                    eprintln!("probe: could not kill the timed-out command: {error}");
-                }
-                if let Err(error) = child.wait() {
-                    eprintln!("probe: could not reap the timed-out command: {error}");
-                }
-                return Err("timed out".into());
+        }
+        None => {
+            if let Err(error) = child.kill() {
+                eprintln!("probe: could not kill the timed-out command: {error}");
             }
-            None => thread::sleep(Duration::from_millis(50)),
+            if let Err(error) = child.wait() {
+                eprintln!("probe: could not reap the timed-out command: {error}");
+            }
+            Err("timed out".into())
         }
     }
 }
@@ -913,15 +920,13 @@ fn broker_refs(leases: &BTreeMap<String, Value>) -> Value {
 }
 
 fn wait_bounded(child: &mut Child, until: Instant) -> Option<i32> {
-    loop {
-        if let Ok(Some(status)) = child.try_wait() {
-            return Some(status.code().unwrap_or(-1));
-        }
-        if Instant::now() >= until {
-            return None;
-        }
-        thread::sleep(Duration::from_millis(100));
-    }
+    legion_wait::named("child process exit").poll_until(until, Duration::from_millis(100), || {
+        child
+            .try_wait()
+            .ok()
+            .flatten()
+            .map(|status| status.code().unwrap_or(-1))
+    })
 }
 
 /// Run one cell and write its record; the record's `status` decides whether the next cell runs.
@@ -1007,14 +1012,17 @@ fn run_cell(cell: &Cell, commit: &str, out: &Path, before: Value) -> Value {
     if cancelled && child.is_some() {
         tracker.signal("INT");
         let grace_end = cleanup_end.min(Instant::now() + Duration::from_secs(cell.grace_seconds));
-        while Instant::now() < grace_end {
-            match tracker.observe() {
-                Some(rows) if tracker.alive(&rows).is_empty() => break,
-                _ => thread::sleep(Duration::from_secs(1)),
-            }
-        }
+        legion_wait::named("owned processes gone after INT").poll_until(
+            grace_end,
+            Duration::from_secs(1),
+            || match tracker.observe() {
+                Some(rows) if tracker.alive(&rows).is_empty() => Some(()),
+                _ => None,
+            },
+        );
         tracker.signal("TERM");
-        thread::sleep(Duration::from_secs(1).min(cleanup_end - Instant::now().min(cleanup_end)));
+        legion_wait::named("owned processes exiting after TERM")
+            .settle(Duration::from_secs(1).min(cleanup_end - Instant::now().min(cleanup_end)));
         // The root through the handle this probe holds, then the descendants by identity.
         if let Some(root) = child.as_mut() {
             if let Err(error) = root.kill() {
@@ -1033,39 +1041,45 @@ fn run_cell(cell: &Cell, commit: &str, out: &Path, before: Value) -> Value {
         }
         code
     });
-    while streams.iter().any(|s| !s.is_finished()) && Instant::now() < cleanup_end {
-        thread::sleep(Duration::from_millis(100));
-    }
+    legion_wait::named("output streams finishing").poll_until(
+        cleanup_end,
+        Duration::from_millis(100),
+        || streams.iter().all(|s| s.is_finished()).then_some(()),
+    );
     let streams_open = streams.iter().any(|s| !s.is_finished());
     let remaining: Value = match tracker.observe() {
         Some(rows) => json!(tracker.alive(&rows)),
         None => json!("unknown"),
     };
     let mut leases = BTreeMap::new();
-    while !tracker.owners.is_empty() && Instant::now() < cleanup_end {
-        leases.clear();
-        for (handle, owner) in &tracker.owners {
-            let left = cleanup_end.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                break;
+    legion_wait::named("owned work leases reaped").poll_until(
+        cleanup_end,
+        Duration::from_secs(1),
+        || {
+            if tracker.owners.is_empty() || Instant::now() >= cleanup_end {
+                return Some(());
             }
-            leases.insert(
-                handle.clone(),
-                lease(owner, left.min(Duration::from_secs(2))),
-            );
-        }
-        let reaped = leases.len() == tracker.owners.len()
-            && leases.values().all(|l| {
-                l["ok"] == true
-                    && l["members"]
-                        .as_array()
-                        .is_some_and(|members| members.iter().all(|m| m["state"] == "REAPED"))
-            });
-        if reaped {
-            break;
-        }
-        thread::sleep(Duration::from_secs(1).min(cleanup_end - Instant::now().min(cleanup_end)));
-    }
+            leases.clear();
+            for (handle, owner) in &tracker.owners {
+                let left = cleanup_end.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    break;
+                }
+                leases.insert(
+                    handle.clone(),
+                    lease(owner, left.min(Duration::from_secs(2))),
+                );
+            }
+            let reaped = leases.len() == tracker.owners.len()
+                && leases.values().all(|l| {
+                    l["ok"] == true
+                        && l["members"]
+                            .as_array()
+                            .is_some_and(|members| members.iter().all(|m| m["state"] == "REAPED"))
+                });
+            reaped.then_some(())
+        },
+    );
     // No active owned work, proven only by all four checks together.
     let broker_after = broker_jobs();
     let broker_idle = broker_after

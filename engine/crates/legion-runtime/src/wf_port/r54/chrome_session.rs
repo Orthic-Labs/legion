@@ -199,7 +199,8 @@ fn printable_text(key: &str) -> Option<String> {
 
 impl BrowserSession for ChromeSession {
     fn wait(&mut self, ms: u64) {
-        std::thread::sleep(std::time::Duration::from_millis(ms));
+        legion_wait::named("browser page settling between scripted steps")
+            .settle(std::time::Duration::from_millis(ms));
     }
 
     fn wait_for_eval(&mut self, expression: &str, timeout_ms: u64) -> Result<Value, String> {

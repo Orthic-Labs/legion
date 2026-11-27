@@ -4,7 +4,7 @@ use std::{
         atomic::{AtomicU8, AtomicUsize, Ordering},
         Arc, Mutex,
     },
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use rightkit_code_audit_provider_sdk::ProviderRegistry;
@@ -100,6 +100,7 @@ struct RuntimeAdmissionInner {
     state: AtomicU8,
     active: AtomicUsize,
     tokens: Mutex<Vec<tokio_util::sync::CancellationToken>>,
+    drained: tokio::sync::Notify,
 }
 
 #[derive(Clone)]
@@ -118,6 +119,7 @@ impl RuntimeAdmission {
                 state: AtomicU8::new(RuntimeState::Running as u8),
                 active: AtomicUsize::new(0),
                 tokens: Mutex::new(Vec::new()),
+                drained: tokio::sync::Notify::new(),
             }),
         }
     }
@@ -142,6 +144,7 @@ impl RuntimeAdmission {
         self.inner.active.fetch_add(1, Ordering::SeqCst);
         if self.state() != RuntimeState::Running {
             self.inner.active.fetch_sub(1, Ordering::SeqCst);
+            self.inner.drained.notify_waiters();
             return Err(RuntimeError::Scheduler(
                 "runtime admission closed during submission".into(),
             ));
@@ -161,8 +164,19 @@ impl RuntimeAdmission {
         self.inner
             .state
             .store(RuntimeState::Quiescing as u8, Ordering::SeqCst);
-        while self.inner.active.load(Ordering::SeqCst) > 0 && Instant::now() < deadline {
-            tokio::time::sleep(Duration::from_millis(10)).await;
+        loop {
+            let released = self.inner.drained.notified();
+            tokio::pin!(released);
+            released.as_mut().enable();
+            if self.inner.active.load(Ordering::SeqCst) == 0 {
+                break;
+            }
+            if tokio::time::timeout_at(tokio::time::Instant::from_std(deadline), released)
+                .await
+                .is_err()
+            {
+                break;
+            }
         }
         let forced = self.inner.active.load(Ordering::SeqCst);
         if forced > 0 {
@@ -196,6 +210,7 @@ impl Default for RuntimeAdmission {
 impl Drop for ActiveOperation {
     fn drop(&mut self) {
         self.admission.inner.active.fetch_sub(1, Ordering::SeqCst);
+        self.admission.inner.drained.notify_waiters();
     }
 }
 

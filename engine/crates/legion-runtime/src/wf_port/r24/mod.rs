@@ -467,18 +467,18 @@ fn stop_server(project_root: &Path) -> StopServerState {
         }
     };
     let deadline = std::time::Instant::now() + STOP_CONFIRM_TIMEOUT;
-    while std::time::Instant::now() < deadline {
-        match stop_http_request(port, "/health", &info.token) {
-            Err(err) if err.kind() == io::ErrorKind::ConnectionRefused => {
-                return StopServerState::Confirmed { port };
+    legion_wait::named("live server confirming its stop")
+        .poll_until(deadline, std::time::Duration::from_millis(100), || {
+            match stop_http_request(port, "/health", &info.token) {
+                Err(err) if err.kind() == io::ErrorKind::ConnectionRefused => {
+                    Some(StopServerState::Confirmed { port })
+                }
+                Ok(response) if stop_metadata_matches(&response, &info) => None,
+                Ok(_) => Some(StopServerState::Confirmed { port }),
+                Err(_) => None,
             }
-            Ok(response) if stop_metadata_matches(&response, &info) => {}
-            Ok(_) => return StopServerState::Confirmed { port },
-            Err(_) => {}
-        }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
-    StopServerState::AcceptedUnconfirmed { port }
+        })
+        .unwrap_or(StopServerState::AcceptedUnconfirmed { port })
 }
 
 /// Stop the server and, unless requested otherwise, remove the live injection
@@ -608,21 +608,24 @@ fn run_background(args: &[String], project_root: &Path) -> RunOutcome {
     drop(child);
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while std::time::Instant::now() < deadline {
-        if let Some((info, _path)) = read_live_server_info(project_root) {
-            if info.pid != parent_pid {
-                println!(
-                    "{}",
-                    serde_json::json!({ "pid": info.pid, "port": info.port, "token": info.token })
-                );
-                return RunOutcome::BackgroundStarted {
-                    port: info.port,
-                    pid: info.pid,
-                    ready: true,
-                };
-            }
-        }
-        std::thread::sleep(std::time::Duration::from_millis(200));
+    let started = legion_wait::named("background live server publishing its info").poll_until(
+        deadline,
+        std::time::Duration::from_millis(200),
+        || {
+            let (info, _path) = read_live_server_info(project_root)?;
+            (info.pid != parent_pid).then_some(info)
+        },
+    );
+    if let Some(info) = started {
+        println!(
+            "{}",
+            serde_json::json!({ "pid": info.pid, "port": info.port, "token": info.token })
+        );
+        return RunOutcome::BackgroundStarted {
+            port: info.port,
+            pid: info.pid,
+            ready: true,
+        };
     }
     eprintln!("Timed out waiting for live server to start.");
     RunOutcome::BackgroundStarted {

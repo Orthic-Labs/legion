@@ -489,7 +489,8 @@ impl Recorder for ChromeRecorder {
         Self::set_bounds(&tab, width, height)?;
         tab.navigate_to(file_url).map_err(|e| e.to_string())?;
         tab.wait_until_navigated().map_err(|e| e.to_string())?;
-        std::thread::sleep(std::time::Duration::from_secs_f64(font_wait_secs));
+        legion_wait::named("recording page fonts loading")
+            .settle(std::time::Duration::from_secs_f64(font_wait_secs));
         tab.close(true).map_err(|e| e.to_string())?;
         Ok(())
     }
@@ -519,18 +520,18 @@ impl Recorder for ChromeRecorder {
 
         let deadline =
             std::time::Instant::now() + std::time::Duration::from_secs_f64(ready_timeout_secs);
-        let mut has_ready = false;
-        while std::time::Instant::now() < deadline {
-            if let Ok(remote) = tab.evaluate(READY_PROBE_JS, false) {
-                if remote.value.and_then(|v| v.as_bool()).unwrap_or(false) {
-                    has_ready = true;
-                    break;
-                }
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
+        let has_ready = legion_wait::named("recording page ready probe")
+            .poll_until(deadline, std::time::Duration::from_millis(50), || {
+                let remote = tab.evaluate(READY_PROBE_JS, false).ok()?;
+                remote
+                    .value
+                    .and_then(|v| v.as_bool())
+                    .filter(|ready| *ready)
+            })
+            .is_some();
         if !has_ready {
-            std::thread::sleep(std::time::Duration::from_secs_f64(1.5));
+            legion_wait::named("recording page animation start without a ready signal")
+                .settle(std::time::Duration::from_secs_f64(1.5));
         } else {
             tab.evaluate(SEEK_ZERO_JS, false)
                 .map_err(|e| e.to_string())?;
@@ -552,7 +553,8 @@ impl Recorder for ChromeRecorder {
             }
             let elapsed = frame_start.elapsed();
             if elapsed < frame_interval {
-                std::thread::sleep(frame_interval - elapsed);
+                legion_wait::named("next video capture frame interval")
+                    .settle(frame_interval - elapsed);
             }
         }
         tab.close(true).map_err(|e| e.to_string())?;

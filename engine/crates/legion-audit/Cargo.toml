@@ -6,6 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+legion-wait = { path = "../legion-wait" }
 legion-pattern = { path = "../legion-pattern" }
 regex.workspace = true
 async-trait.workspace = true

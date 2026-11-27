@@ -119,13 +119,16 @@ fn sweep_error_fails(rechecks: impl IntoIterator<Item = Recheck>) -> bool {
 /// always observing at least once. An observation error is retried: a process that is
 /// still exiting can refuse to be opened for a moment.
 fn recheck_identity(identity: &AdoptedIdentity, deadline: Instant) -> Recheck {
-    loop {
-        let verdict = recheck_observation(&identity.confirmed_gone());
-        if verdict == Recheck::Gone || Instant::now() >= deadline {
-            return verdict;
-        }
-        std::thread::sleep(FAILED_RECHECK_POLL);
-    }
+    let mut verdict = Recheck::Unobserved;
+    legion_wait::named("remembered process confirmed gone").poll_until(
+        deadline,
+        FAILED_RECHECK_POLL,
+        || {
+            verdict = recheck_observation(&identity.confirmed_gone());
+            (verdict == Recheck::Gone).then_some(())
+        },
+    );
+    verdict
 }
 
 fn recheck_pid(descendants: &[AdoptedIdentity], pid: u32, deadline: Instant) -> Recheck {

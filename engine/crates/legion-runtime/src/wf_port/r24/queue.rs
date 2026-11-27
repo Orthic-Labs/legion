@@ -13,7 +13,6 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
-use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
@@ -315,13 +314,11 @@ impl QueueState {
     /// caller owns; returns when the window elapses or shutdown begins.
     pub fn run_exit_grace(&self, started_generation: u64) {
         let deadline = Instant::now() + self.exit_grace;
-        while !self.is_shutdown() {
-            let now = Instant::now();
-            if now >= deadline {
-                break;
-            }
-            thread::sleep((deadline - now).min(EXIT_GRACE_STEP));
-        }
+        legion_wait::named("exit grace window or server shutdown").poll_until(
+            deadline,
+            EXIT_GRACE_STEP,
+            || self.is_shutdown().then_some(()),
+        );
         let mut inner = self
             .inner
             .lock()

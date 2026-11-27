@@ -1,0 +1,13 @@
+[package]
+name = "legion-wait"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+# This crate is the one owner of timer waits. It does not take the workspace
+# lint table: `std::thread::sleep` is banned everywhere else and lives here.
+[lints.clippy]
+allow_attributes = "deny"

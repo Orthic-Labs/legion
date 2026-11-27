@@ -904,23 +904,20 @@ pub mod chrome_driver {
             tab.wait_until_navigated().map_err(|e| e.to_string())?;
             // App-readiness poll: interactive-element count present & stable,
             // bounded at 15s (mirrors `waitForAppReady`).
-            let start = std::time::Instant::now();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
             let mut prev = -1i64;
-            loop {
-                if start.elapsed() > std::time::Duration::from_secs(15) {
-                    return Err("timed out waiting for app load".to_string());
-                }
-                let n = self
-                    .eval(INTERACTIVE_COUNT_JS)
-                    .ok()
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(0);
-                if n >= 1 && n == prev {
-                    return Ok(());
-                }
-                prev = n;
-                std::thread::sleep(std::time::Duration::from_millis(300));
-            }
+            legion_wait::named("app interactive element count to stabilise")
+                .poll_until(deadline, std::time::Duration::from_millis(300), || {
+                    let n = self
+                        .eval(INTERACTIVE_COUNT_JS)
+                        .ok()
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(0);
+                    let stable = n >= 1 && n == prev;
+                    prev = n;
+                    stable.then_some(())
+                })
+                .ok_or_else(|| "timed out waiting for app load".to_string())
         }
 
         fn measure_surface(&mut self, name: &str, keys: i64, t: &Thresholds) -> SurfaceRaw {
@@ -974,7 +971,8 @@ pub mod chrome_driver {
                     raw.driver_errors
                         .push(format!("focus-input click: {error}"));
                 }
-                std::thread::sleep(std::time::Duration::from_millis(120));
+                legion_wait::named("focused input after the click")
+                    .settle(std::time::Duration::from_millis(120));
                 let t0 = std::time::Instant::now();
                 let sample: String = "the quick brown fox".chars().take(keys as usize).collect();
                 let mut typing_error: Option<String> = None;
@@ -986,12 +984,14 @@ pub mod chrome_driver {
                     if let Err(error) = self.eval(&js) {
                         typing_error.get_or_insert(error);
                     }
-                    std::thread::sleep(std::time::Duration::from_millis(15));
+                    legion_wait::named("page handling a typed character")
+                        .settle(std::time::Duration::from_millis(15));
                 }
                 if let Some(error) = typing_error {
                     raw.driver_errors.push(format!("type-input: {error}"));
                 }
-                std::thread::sleep(std::time::Duration::from_millis(350));
+                legion_wait::named("page finishing renders after typing")
+                    .settle(std::time::Duration::from_millis(350));
                 let per_key_ms = (t0.elapsed().as_secs_f64() * 1000.0) / (keys.max(1) as f64);
                 let long_tasks: Vec<f64> = self
                     .eval("window.__lt || []")
@@ -1059,7 +1059,8 @@ pub mod chrome_driver {
                         raw.driver_errors
                             .push(format!("click target {label}: {error}"));
                     }
-                    std::thread::sleep(std::time::Duration::from_millis(300));
+                    legion_wait::named("page committing after a click")
+                        .settle(std::time::Duration::from_millis(300));
                     let after_commits = self
                         .eval("window.__commits || 0")
                         .ok()

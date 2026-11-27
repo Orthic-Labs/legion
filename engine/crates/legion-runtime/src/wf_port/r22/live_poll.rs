@@ -387,14 +387,16 @@ pub fn wait_for_event_ack(
     max_wait_ms: u64,
 ) -> Result<bool, PollError> {
     let deadline = std::time::Instant::now() + Duration::from_millis(max_wait_ms);
-    while std::time::Instant::now() < deadline {
-        let status = fetch_server_status(base, token)?;
-        if !is_event_pending(&status, event_id) {
-            return Ok(true);
-        }
-        std::thread::sleep(Duration::from_millis(poll_interval_ms));
-    }
-    Ok(false)
+    legion_wait::named("agent acknowledging the event")
+        .poll_until(
+            deadline,
+            Duration::from_millis(poll_interval_ms),
+            || match fetch_server_status(base, token) {
+                Err(err) => Some(Err(err)),
+                Ok(status) => (!is_event_pending(&status, event_id)).then_some(Ok(true)),
+            },
+        )
+        .unwrap_or(Ok(false))
 }
 
 /// Mirrors `fetchNextEvent(base, token, { totalDeadline })`.

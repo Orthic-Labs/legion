@@ -228,11 +228,18 @@ fn run_probe(exe: &Path, args: &[&str], retain: &Path, label: &str) -> Result<Pr
             .map_err(|e| e.to_string())
     });
     let started = Instant::now();
-    let status = loop {
-        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-            break status;
-        }
-        if started.elapsed() > PROBE_TIMEOUT {
+    let waited = legion_wait::named("lint probe process exit").poll_until(
+        started + PROBE_TIMEOUT,
+        Duration::from_millis(25),
+        || match child.try_wait() {
+            Ok(Some(status)) => Some(Ok(status)),
+            Ok(None) => None,
+            Err(e) => Some(Err(e.to_string())),
+        },
+    );
+    let status = match waited {
+        Some(polled) => polled?,
+        None => {
             let mut message = format!("{label}: probe timed out");
             if let Err(e) = child.kill() {
                 message.push_str(&format!("; kill failed: {e}"));
@@ -242,7 +249,6 @@ fn run_probe(exe: &Path, args: &[&str], retain: &Path, label: &str) -> Result<Pr
             }
             return Err(message);
         }
-        std::thread::sleep(Duration::from_millis(25));
     };
     let stdout = out_thread
         .join()

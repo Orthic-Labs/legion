@@ -128,22 +128,23 @@ fn keychain_key() -> Option<String> {
         .spawn()
         .ok()?;
     let started = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if started.elapsed() < KEYCHAIN_CAP => {
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            _ => {
-                if let Err(error) = child.kill() {
-                    eprintln!("legion-hook: cannot kill keychain probe: {error}");
-                }
-                if let Err(error) = child.wait() {
-                    eprintln!("legion-hook: cannot reap keychain probe: {error}");
-                }
-                return None;
-            }
+    let waited = legion_wait::named("keychain probe process exit").poll_until(
+        started + KEYCHAIN_CAP,
+        Duration::from_millis(10),
+        || match child.try_wait() {
+            Ok(Some(status)) => Some(Some(status)),
+            Ok(None) => None,
+            Err(_) => Some(None),
+        },
+    );
+    let Some(Some(status)) = waited else {
+        if let Err(error) = child.kill() {
+            eprintln!("legion-hook: cannot kill keychain probe: {error}");
         }
+        if let Err(error) = child.wait() {
+            eprintln!("legion-hook: cannot reap keychain probe: {error}");
+        }
+        return None;
     };
     let mut key = String::new();
     child.stdout.take()?.read_to_string(&mut key).ok()?;

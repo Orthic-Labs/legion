@@ -289,25 +289,21 @@ impl BrowserDriver for HeadlessChromeDriver {
 
         let deadline =
             std::time::Instant::now() + std::time::Duration::from_secs_f64(ready_timeout.max(0.0));
-        loop {
-            let ready = tab
-                .evaluate(
+        let ready = legion_wait::named("page exposing window.__ready and window.__seek")
+            .poll_until(deadline, std::time::Duration::from_millis(50), || {
+                tab.evaluate(
                     "window.__ready === true && typeof window.__seek === 'function'",
                     false,
                 )
                 .ok()
                 .and_then(|r| r.value)
                 .and_then(|v| v.as_bool())
-                .unwrap_or(false);
-            if ready {
-                break;
-            }
-            if std::time::Instant::now() >= deadline {
-                return Err(DriverError::SeekNotReady(
-                    "timed out waiting for window.__ready/window.__seek".to_string(),
-                ));
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
+                .filter(|ready| *ready)
+            });
+        if ready.is_none() {
+            return Err(DriverError::SeekNotReady(
+                "timed out waiting for window.__ready/window.__seek".to_string(),
+            ));
         }
 
         Ok(PageHandle(tab))

@@ -427,17 +427,21 @@ impl RenderedFetcher for ChromeRenderedFetcher {
         // matching the JS source's polling loop instead of relying on a single evaluate
         // timeout.
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
-        while std::time::Instant::now() < deadline {
-            if let Ok(remote) = tab.evaluate("document.readyState === 'complete'", false) {
-                if remote.value.and_then(|v| v.as_bool()).unwrap_or(false) {
-                    break;
-                }
-            }
-            std::thread::sleep(std::time::Duration::from_millis(200));
-        }
+        legion_wait::named("page document.readyState complete").poll_until(
+            deadline,
+            std::time::Duration::from_millis(200),
+            || {
+                tab.evaluate("document.readyState === 'complete'", false)
+                    .ok()
+                    .and_then(|remote| remote.value)
+                    .and_then(|v| v.as_bool())
+                    .filter(|complete| *complete)
+            },
+        );
         // Allow JS frameworks (Qwik, React, Vue) to hydrate, matching the 1500ms sleep in the
         // JS source.
-        std::thread::sleep(std::time::Duration::from_millis(1500));
+        legion_wait::named("page framework hydration")
+            .settle(std::time::Duration::from_millis(1500));
         let remote = tab
             .evaluate(DOM_EXTRACT_JS, false)
             .map_err(|e| e.to_string())?;

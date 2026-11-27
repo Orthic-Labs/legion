@@ -563,7 +563,8 @@ impl PageBrowser for ChromePageBrowser {
     }
 
     fn wait_ms(&mut self, ms: u64) {
-        std::thread::sleep(std::time::Duration::from_millis(ms));
+        legion_wait::named("probed page settling after a scripted wait")
+            .settle(std::time::Duration::from_millis(ms));
     }
 
     fn bounding_box(&mut self, selector: &str) -> Option<BoundingBox> {

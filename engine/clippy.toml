@@ -3,3 +3,7 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-dbg-in-tests = true
+disallowed-methods = [
+    { path = "std::thread::sleep", reason = "do not sleep to wait for state: use legion_wait::named(..).poll_until with a deadline, or .settle for an outside system that gives no signal" },
+    { path = "tokio::time::sleep", reason = "wait on the signal, or use tokio::time::timeout / sleep_until with a stated deadline" },
+]

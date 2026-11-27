@@ -249,7 +249,8 @@ impl ThumbBrowser for ChromeThumbBrowser {
     ) -> Result<Vec<u8>, String> {
         self.tab.navigate_to(file_url).map_err(|e| e.to_string())?;
         self.tab.wait_until_navigated().map_err(|e| e.to_string())?;
-        std::thread::sleep(std::time::Duration::from_millis(2800));
+        legion_wait::named("deck thumbnail page fonts and layout after navigation")
+            .settle(std::time::Duration::from_millis(2800));
         self.tab
             .capture_screenshot(
                 headless_chrome::protocol::cdp::Page::CaptureScreenshotFormatOption::Png,
