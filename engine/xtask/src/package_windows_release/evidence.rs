@@ -21,7 +21,7 @@ use crate::windows_release_support::{
     read_json, sha256_file, version_root_matches,
 };
 
-const REQUIRED_BINARIES: [&str; 3] = ["legion.exe", "legion-hook.exe", "legion-mcp.exe"];
+const REQUIRED_BINARIES: [&str; 2] = ["legion.exe", "legion-hook.exe"];
 const REQUIRED_QUALIFICATION_GATES: [&str; 6] = [
     "installed-product",
     "command-resolution",

@@ -164,7 +164,7 @@ pub fn prepare_windows_candidate_finalization(
     let _ = fs::remove_dir_all(&staging);
     result?;
 
-    let files: Result<Vec<Value>, String> = ["legion.exe", "legion-hook.exe", "legion-mcp.exe"]
+    let files: Result<Vec<Value>, String> = ["legion.exe", "legion-hook.exe"]
         .iter()
         .map(|name| {
             let path = output.join("bin").join(name);

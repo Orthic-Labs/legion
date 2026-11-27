@@ -237,7 +237,7 @@ fn preassembled_input(
     if binary_root.file_name().and_then(|name| name.to_str()) != Some("debug") {
         return Err(fail("CI xtask must be the already-built dev executable"));
     }
-    for name in ["legion.exe", "legion-hook.exe", "legion-mcp.exe"] {
+    for name in ["legion.exe", "legion-hook.exe"] {
         let assembled = assert_file(&input.join("bin").join(name), "CI payload binary")?;
         let built = assert_file(&binary_root.join(name), "CI dev binary")?;
         if sha256_file(&assembled)? != sha256_file(&built)? {
@@ -419,8 +419,6 @@ pub fn run_local_windows_development(
                     "legion",
                     "-p",
                     "legion-hook",
-                    "-p",
-                    "legion-mcp",
                     "--target",
                     TARGET,
                 ]

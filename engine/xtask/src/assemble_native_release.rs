@@ -519,7 +519,7 @@ pub fn run(repository_root: &Path, args: AssembleArgs) -> Result<Value, String> 
         ));
     }
 
-    let binary_names: Vec<String> = ["legion", "legion-hook", "legion-mcp"]
+    let binary_names: Vec<String> = ["legion", "legion-hook"]
         .iter()
         .map(|name| format!("{name}{executable_suffix}"))
         .collect();

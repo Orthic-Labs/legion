@@ -14,7 +14,7 @@ use crate::windows_release_support::{
     release_generation, sha256_file,
 };
 
-const REQUIRED_BINARIES: [&str; 3] = ["legion.exe", "legion-hook.exe", "legion-mcp.exe"];
+const REQUIRED_BINARIES: [&str; 2] = ["legion.exe", "legion-hook.exe"];
 
 pub struct FileRecord {
     pub name: String,

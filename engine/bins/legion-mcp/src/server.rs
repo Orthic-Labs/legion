@@ -61,27 +61,6 @@ where
     }
 }
 
-/// Safe placeholder for a composition that has no release verifier yet.
-/// It prevents accidental tools exposure while preserving the exact repair
-/// instruction that a real verifier would return.
-pub struct RejectingBindingGate {
-    failure: BindingFailure,
-}
-
-impl RejectingBindingGate {
-    pub fn new(repair: impl Into<String>) -> Self {
-        Self {
-            failure: BindingFailure::new(repair),
-        }
-    }
-}
-
-impl ReleaseBindingGate for RejectingBindingGate {
-    fn verify_binding(&self) -> Result<VerifiedReleaseBinding, BindingFailure> {
-        Err(self.failure.clone())
-    }
-}
-
 enum SessionState {
     AwaitingInitialization,
     Ready(VerifiedReleaseBinding),

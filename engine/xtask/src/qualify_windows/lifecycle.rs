@@ -28,7 +28,7 @@ use super::tree::{
     CommandOutcome,
 };
 
-pub const REQUIRED_BINARIES: [&str; 3] = ["legion.exe", "legion-hook.exe", "legion-mcp.exe"];
+pub const REQUIRED_BINARIES: [&str; 2] = ["legion.exe", "legion-hook.exe"];
 
 type ArchiveExtractor = Box<dyn Fn(&Path, &Path) -> Result<(), String>>;
 type CommandRunner = Box<dyn Fn(&str, &[String], &CommandOptions) -> CommandOutcome>;

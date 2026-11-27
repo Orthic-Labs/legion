@@ -66,7 +66,7 @@ def require(condition, message):
 def payload(path, generation, native=True):
     for directory in ("bin", "plugin/skills/sage", "share/legion"):
         (path / directory).mkdir(parents=True, exist_ok=True)
-    for name in ("legion", "legion-hook", "legion-mcp"):
+    for name in ("legion", "legion-hook"):
         binary = path / "bin" / name
         binary.write_text(STUB.replace("__PYTHON__", sys.executable))
         binary.chmod(0o755)
@@ -313,7 +313,7 @@ def scenario(output, executable, name, *, legacy=False, fresh=False, native=True
         require(not previous.exists() and not previous.is_symlink(),
                 f"{name}: staging cleanup failed before old backup was removed")
     if not rejected:
-        for name_ in ("legion", "legion-hook", "legion-mcp"):
+        for name_ in ("legion", "legion-hook"):
             link = home / ".local/bin" / name_
             require(link.is_symlink() and link.resolve() == current / "bin" / name_, f"{name}: unstable launcher {name_}")
     if failed and not staging_cleanup_failure:

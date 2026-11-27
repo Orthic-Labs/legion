@@ -132,13 +132,19 @@ final class LegionInstaller: NSObject, NSApplicationDelegate {
 
       let localBin = home.appendingPathComponent(".local/bin", isDirectory: true)
       try fileManager.createDirectory(at: localBin, withIntermediateDirectories: true)
-      for executable in ["legion", "legion-hook", "legion-mcp"] {
+      for executable in ["legion", "legion-hook"] {
         let link = localBin.appendingPathComponent(executable)
         let replacementLink = localBin.appendingPathComponent(".\(executable)-\(UUID().uuidString)")
         try? fileManager.removeItem(at: replacementLink)
         try fileManager.createSymbolicLink(at: replacementLink, withDestinationURL: URL(fileURLWithPath: "../../Library/Application Support/Orthic Labs/Legion/current/bin/\(executable)", relativeTo: localBin))
         try? fileManager.removeItem(at: link)
         try fileManager.moveItem(at: replacementLink, to: link)
+      }
+      // `legion-mcp` was retired; an earlier install left a launcher link that now dangles.
+      let retiredLink = localBin.appendingPathComponent("legion-mcp")
+      if let destination = try? fileManager.destinationOfSymbolicLink(atPath: retiredLink.path),
+         destination.hasSuffix("Orthic Labs/Legion/current/bin/legion-mcp") {
+        try? fileManager.removeItem(at: retiredLink)
       }
       let binary = current.appendingPathComponent("bin/legion")
 #if !LEGION_DEVELOPMENT_INSTALL
@@ -296,7 +302,7 @@ final class LegionInstaller: NSObject, NSApplicationDelegate {
         throw InstallerError.transactionFailed("payload is missing directory \(directory)")
       }
     }
-    for executable in ["legion", "legion-hook", "legion-mcp"] {
+    for executable in ["legion", "legion-hook"] {
       guard manifest["bin/\(executable)"]?.hasPrefix("file:") == true,
             fileManager.isExecutableFile(atPath: root.appendingPathComponent("bin/\(executable)").path) else {
         throw InstallerError.transactionFailed("payload is missing executable bin/\(executable)")

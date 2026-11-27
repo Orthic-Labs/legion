@@ -196,7 +196,7 @@ export default {
 					{
 						name: "unsigned native Legion binaries",
 						cmd: "rustright",
-						args: ["cargo", "build", "--locked", "--manifest-path", "engine/Cargo.toml", "--profile", "release", "--target", selectedMac.targetTriple, "-p", "legion", "-p", "legion-hook", "-p", "legion-mcp", "-p", "xtask", "--message-format=json-render-diagnostics"],
+						args: ["cargo", "build", "--locked", "--manifest-path", "engine/Cargo.toml", "--profile", "release", "--target", selectedMac.targetTriple, "-p", "legion", "-p", "legion-hook", "-p", "xtask", "--message-format=json-render-diagnostics"],
 					},
 					{
 						name: "assemble unsigned development payload",
@@ -279,7 +279,6 @@ export default {
 				prePackageFiles: [
 					`${selectedWindows.assemblyRoot}/bin/legion.exe`,
 					`${selectedWindows.assemblyRoot}/bin/legion-hook.exe`,
-					`${selectedWindows.assemblyRoot}/bin/legion-mcp.exe`,
 				],
 				receipt: selectedReceipt,
 				requiredEnvironment: [
@@ -361,7 +360,6 @@ export default {
 				prePackageFiles: [
 					`${macAssemblyRoot}/bin/legion`,
 					`${macAssemblyRoot}/bin/legion-hook`,
-					`${macAssemblyRoot}/bin/legion-mcp`,
 				],
 				receipt: macSigningReceipt,
 			},

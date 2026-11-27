@@ -13,7 +13,7 @@ use serde_json::json;
 use super::paths::{is_stable_semver, sha256_file, CommandOptions, CommandRunner, ReleaseResult};
 use crate::process_boundary::command_diagnostic;
 
-const EXECUTABLES: &[&str] = &["legion", "legion-hook", "legion-mcp"];
+const EXECUTABLES: &[&str] = &["legion", "legion-hook"];
 const APP_NAME: &str = "Legion Installer.app";
 const APP_IDENTIFIER: &str = "com.orthiclabs.legion.installer";
 

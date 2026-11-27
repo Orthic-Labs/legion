@@ -36,7 +36,6 @@ import tomllib
 expected = {
     "engine/bins/legion/Cargo.toml": ("legion", "legion"),
     "engine/bins/legion-hook/Cargo.toml": ("legion-hook", "legion-hook"),
-    "engine/bins/legion-mcp/Cargo.toml": ("legion-mcp", "legion-mcp"),
     "engine/xtask/Cargo.toml": ("xtask", "xtask"),
 }
 for path, (package_name, binary_name) in expected.items():
@@ -52,7 +51,7 @@ PY
 export CARGO_INCREMENTAL=1
 export CARGO_PROFILE_DEV_DEBUG=0
 (cd "$GITHUB_WORKSPACE/engine" && cargo build --locked \
-  --bin legion --bin legion-hook --bin legion-mcp --bin xtask)
+  --bin legion --bin legion-hook --bin xtask)
 
 target_root="$(cd "$GITHUB_WORKSPACE/engine" && cargo metadata --locked --no-deps --format-version 1 \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"

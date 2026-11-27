@@ -165,7 +165,8 @@ begin
     a running executable, so an upgrade aborted with the previous version left
     in place. Stop the product's own processes first; clients restart the MCP
     server on their next request. Failure here is not fatal: the file-copy step
-    reports anything still locked. }
+    reports anything still locked. `legion-mcp.exe` is no longer shipped; it is
+    named here only to stop a copy left running by an earlier version. }
   Exec(ExpandConstant('{cmd}'),
        '/c taskkill /F /IM legion.exe /IM legion-hook.exe /IM legion-mcp.exe >nul 2>&1',
        '', SW_HIDE, ewWaitUntilTerminated, ResultCode);

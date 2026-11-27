@@ -877,7 +877,6 @@ fn installed_payload_identity(workspace: &Path, current: &Path) -> ReleaseResult
         "runtimeSha256": {
             "legion": digest("bin/legion.exe")?,
             "legion-hook": digest("bin/legion-hook.exe")?,
-            "legion-mcp": digest("bin/legion-mcp.exe")?,
         },
         "releaseManifestSha256": digest("share/legion/release.json")?,
         "capabilityBodySha256": {

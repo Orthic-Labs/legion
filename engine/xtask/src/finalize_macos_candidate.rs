@@ -21,7 +21,7 @@ use crate::rightkit_release_bridge;
 
 static WINDOWS_DRIVE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z]:").unwrap());
 
-const EXECUTABLES: [&str; 3] = ["legion", "legion-hook", "legion-mcp"];
+const EXECUTABLES: [&str; 2] = ["legion", "legion-hook"];
 
 fn sha256_file(path: &Path) -> Result<String, String> {
     let bytes = fs::read(path).map_err(|e| e.to_string())?;

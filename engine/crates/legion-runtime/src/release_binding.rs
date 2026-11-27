@@ -1631,7 +1631,6 @@ pub mod right_release_config {
                 "prePackageFiles": [
                     format!("{windows_assembly_root}/bin/legion.exe"),
                     format!("{windows_assembly_root}/bin/legion-hook.exe"),
-                    format!("{windows_assembly_root}/bin/legion-mcp.exe"),
                 ],
                 "receipt": selected_receipt,
                 "requiredEnvironment": [
@@ -1686,7 +1685,6 @@ pub mod right_release_config {
                 "prePackageFiles": [
                     format!("{mac_assembly_root}/bin/legion"),
                     format!("{mac_assembly_root}/bin/legion-hook"),
-                    format!("{mac_assembly_root}/bin/legion-mcp"),
                 ],
                 "receipt": mac_signing_receipt,
             },

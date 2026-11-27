@@ -11,10 +11,6 @@
       "identifier": "com.orthiclabs.legion.hook"
     },
     {
-      "file": "Legion Installer.app/Contents/Resources/payload/bin/legion-mcp",
-      "identifier": "com.orthiclabs.legion.mcp"
-    },
-    {
       "file": "Legion Installer.app",
       "identifier": "com.orthiclabs.legion.installer"
     }

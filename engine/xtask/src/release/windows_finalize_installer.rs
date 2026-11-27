@@ -21,7 +21,7 @@ const REQUIRED_DIRECTORIES: &[&str] = &[
     ".claude-plugin",
     ".agents/plugins",
 ];
-const REQUIRED_BINARIES: &[&str] = &["legion.exe", "legion-hook.exe", "legion-mcp.exe"];
+const REQUIRED_BINARIES: &[&str] = &["legion.exe", "legion-hook.exe"];
 
 fn fail(message: impl Into<String>) -> String {
     format!("windows-installer: {}", message.into())
