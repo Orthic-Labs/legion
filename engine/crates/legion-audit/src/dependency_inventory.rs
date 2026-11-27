@@ -12,7 +12,6 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const DEPENDENCY_INVENTORY_SCHEMA_VERSION: u32 = 1;
-pub const DEPENDENCY_INVENTORY_BOUND: &str = "dependencyInventoryV1";
 
 const UNRECORDED: &str = "unrecorded";
 const LOCAL: &str = "local";

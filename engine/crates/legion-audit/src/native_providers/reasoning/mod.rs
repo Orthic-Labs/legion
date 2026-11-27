@@ -704,37 +704,6 @@ fn trigger_evidence_with_source(
     Ok(Some(evidence))
 }
 
-/// Every scanner candidate belongs to one domain partition. Only security
-/// uses threat adjudication; other domains use their existing lens contracts.
-pub fn candidate_domain_partitions(candidates: &[ScannerCandidate]) -> Value {
-    let mut partitions: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for candidate in candidates {
-        let actual_domain = security_adjudication::effective_candidate_domain(candidate);
-        let domain = if candidate_routing::target_lens(actual_domain).is_some() {
-            actual_domain
-        } else {
-            "unknown"
-        };
-        partitions
-            .entry(domain)
-            .or_default()
-            .push(candidate.finding_id.as_str());
-    }
-    let partitions = partitions.into_iter().map(|(domain, mut ids)| {
-        ids.sort_unstable();
-        let lens = candidate_routing::target_lens(domain);
-        json!({
-            "domain": domain,
-            "candidateIds": ids,
-            "targetLens": lens,
-            "semanticReviewContract": lens.and_then(lens_plan::semantic_review_contract),
-            "status": if domain == "security" { "candidate-adjudication" } else if lens.is_some() { "pending-lens-review" } else { "domain-review-unavailable" },
-            "adjudicationDomainContract": if domain == "security" { json!(["threatModel", "attackerControl", "reachability", "impact", "proof", "evidence", "devilsAdvocate"]) } else { Value::Null },
-        })
-    }).collect::<Vec<_>>();
-    json!({"schemaVersion": 1, "candidateCount": candidates.len(), "partitions": partitions})
-}
-
 /// Gaps packet construction can establish without claiming host delivery.
 /// Ingest & direct host execution must carry these into terminal state.
 pub fn required_packet_gaps(request: &ReasoningInvocation) -> Vec<String> {

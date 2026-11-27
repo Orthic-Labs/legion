@@ -16,12 +16,6 @@ use crate::{
 
 const ROOTS: &[&str] = &["skills", "agents", "lenses", "recipes", "roster"];
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DiscoveryInput {
-    pub root: PathBuf,
-    pub relative_paths: Vec<PathBuf>,
-}
-
 pub fn discover(root: impl AsRef<Path>) -> Result<Catalog, CatalogError> {
     let root = root.as_ref();
     let mut paths = Vec::new();

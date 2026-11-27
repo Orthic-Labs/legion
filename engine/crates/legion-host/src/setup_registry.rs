@@ -1953,61 +1953,6 @@ impl<S: SetupStore> SetupRegistry<S> {
             ownership_proof: None,
         })
     }
-    pub fn acquire_runtime_lease(
-        &mut self,
-        client_id: String,
-        generation: String,
-    ) -> Result<RuntimeLease, SetupError> {
-        let current = self
-            .store
-            .load_state()?
-            .map_or_else(|| "0".into(), |state| state.migration_generation);
-        if generation != current {
-            return Err(err(
-                SetupErrorCode::RuntimeLeaseActive,
-                "runtime lease generation is not active",
-            ));
-        }
-        let lease = RuntimeLease {
-            lease_id: format!("{client_id}-{}", nonce()),
-            client_id,
-            generation,
-        };
-        let path = self
-            .store
-            .platform_state_root()
-            .join("leases")
-            .join(format!("{}.json", lease.lease_id));
-        let bytes = serde_json::to_vec(&lease).map_err(|_| {
-            err(
-                SetupErrorCode::StateSerializationFailed,
-                "cannot encode runtime lease",
-            )
-        })?;
-        write_new(&path, &bytes)?;
-        Ok(lease)
-    }
-    pub fn release_runtime_lease(&mut self, lease: RuntimeLease) -> Result<(), SetupError> {
-        let path = self
-            .store
-            .platform_state_root()
-            .join("leases")
-            .join(format!("{}.json", lease.lease_id));
-        require_contained(self.store.platform_state_root(), &path)?;
-        let found: RuntimeLease = serde_json::from_slice(&read(&path)?).map_err(|_| {
-            err(
-                SetupErrorCode::StateMetadataInvalid,
-                "runtime lease is corrupt",
-            )
-        })?;
-        if found != lease {
-            return Err(err(
-                SetupErrorCode::ConfigOwnershipConflict,
-                "runtime lease ownership does not match",
-            ));
-        }
-        fs::remove_file(path).map_err(io)
-    }
     fn execute_locked(&mut self, preview: &SetupPreview) -> Result<SetupExecution, SetupError> {
         if matches!(
             preview.request.action,

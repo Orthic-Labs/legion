@@ -405,23 +405,6 @@ impl QueueState {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
-
-    /// Pure half of `scheduleLeaseFlush`: the earliest future `leaseUntil`
-    /// across all pending events (`Math.min` over non-zero leases), or
-    /// `None` when nothing is leased (JS: no timer scheduled). The
-    /// effectful half — actually waking a parked long-poll when that
-    /// deadline passes — is the long-poll wait loop in `http_server`, which
-    /// re-checks on each short sleep rather than porting `setTimeout`
-    /// 1:1 (there is no async runtime driving this synchronous server).
-    pub fn next_lease_deadline_ms(&self) -> Option<u64> {
-        let inner = self.inner.lock().unwrap();
-        inner
-            .pending_events
-            .iter()
-            .map(|e| e.lease_until_ms)
-            .filter(|&t| t > 0)
-            .min()
-    }
 }
 
 impl Default for QueueState {

@@ -76,23 +76,6 @@ pub fn resolve_live_browser_script_parts(
         .collect())
 }
 
-/// Mirrors `assertLiveBrowserScriptParts(parts, exists)`.
-pub fn assert_live_browser_script_parts(
-    parts: &[ResolvedScriptPart],
-    exists: impl Fn(&Path) -> bool,
-) -> Result<(), String> {
-    for part in parts {
-        if !exists(&part.path) {
-            return Err(format!(
-                "Live browser script part missing: {} ({})",
-                part.name,
-                part.path.display()
-            ));
-        }
-    }
-    Ok(())
-}
-
 /// Mirrors `readLiveBrowserScriptParts(parts, readFile)`.
 pub fn read_live_browser_script_parts(
     parts: &[ResolvedScriptPart],

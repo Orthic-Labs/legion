@@ -237,45 +237,6 @@ impl SubjectIdentity {
     }
 }
 
-/// Named differences between expected and observed subject; empty = equal.
-pub fn subject_mismatches(expected: &SubjectIdentity, observed: &SubjectIdentity) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut check = |name: &str, same: bool| {
-        if !same {
-            out.push(format!("{name}-mismatch"));
-        }
-    };
-    check(
-        "artifact-digest",
-        expected.artifact_digest == observed.artifact_digest,
-    );
-    check(
-        "build-config",
-        expected.build_config_digest == observed.build_config_digest,
-    );
-    check("target", expected.target == observed.target);
-    check("variant", expected.variant == observed.variant);
-    check("scheme", expected.scheme == observed.scheme);
-    check("destination", expected.destination == observed.destination);
-    check(
-        "application-id",
-        expected.application_id == observed.application_id,
-    );
-    check(
-        "server-revision",
-        expected.server_revision == observed.server_revision,
-    );
-    check(
-        "features",
-        expected.normalized_features() == observed.normalized_features(),
-    );
-    check(
-        "environment",
-        expected.environment_id == observed.environment_id,
-    );
-    out
-}
-
 // ---------------------------------------------------------------------------
 // Journey declarations
 // ---------------------------------------------------------------------------
@@ -384,18 +345,6 @@ pub fn journey_candidates(
 // Journey evaluation
 // ---------------------------------------------------------------------------
 
-/// What the qualified owner / receipt says it ran. Bound to an
-/// authenticated [`ImportedEvidenceRecord`] by `evidence_id`.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct JourneyObserved {
-    pub evidence_id: String,
-    pub journey_id: String,
-    pub axis: OutcomeAxis,
-    pub subject: SubjectIdentity,
-    pub steps_examined: Vec<String>,
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum JourneyStatus {
@@ -405,14 +354,6 @@ pub enum JourneyStatus {
 }
 
 impl JourneyStatus {
-    pub fn to_obligation_status(self) -> ObligationStatus {
-        match self {
-            Self::Satisfied => ObligationStatus::Satisfied,
-            Self::Findings => ObligationStatus::Findings,
-            Self::Unmet => ObligationStatus::Unmet,
-        }
-    }
-
     fn rank(self) -> u8 {
         match self {
             Self::Satisfied => 0,
@@ -452,185 +393,9 @@ fn unmet(
     }
 }
 
-/// Evaluate one declared journey against authenticated evidence.
-///
-/// `expected` is the frozen subject; `observed` is what the evidence claims.
-/// Every mismatch is named; any reason leaves the journey `Unmet` unless the
-/// bound evidence authentically reports a failed outcome (`Findings`).
-pub fn evaluate_journey(
-    declaration: &JourneyDeclaration,
-    expected: &SubjectIdentity,
-    record: Option<&ImportedEvidenceRecord>,
-    observed: Option<&JourneyObserved>,
-    now_rfc3339_utc: &str,
-) -> JourneyOutcome {
-    if let Err(error) = declaration.validate() {
-        return unmet(
-            declaration,
-            vec![format!("invalid-declaration: {error}")],
-            record,
-        );
-    }
-    let mut reasons: Vec<String> = Vec::new();
-    if declaration.producer.is_gap() {
-        reasons.push(match &declaration.producer {
-            EvidenceProducer::Gap { reason } => format!("producer-gap: {reason}"),
-            _ => "producer-unqualified".into(),
-        });
-    }
-    let Some(record) = record else {
-        reasons.push("missing-authenticated-evidence".into());
-        return unmet(declaration, reasons, None);
-    };
-    let Some(observed) = observed else {
-        reasons.push("missing-journey-observation".into());
-        return unmet(declaration, reasons, Some(record));
-    };
-
-    if !record.authenticated {
-        reasons.push("evidence-unauthenticated".into());
-    }
-    match declaration.axis.import_kind() {
-        Some(kind) if record.kind == kind => {}
-        _ => reasons.push("evidence-kind-mismatch".into()),
-    }
-    if observed.evidence_id != record.evidence_id {
-        reasons.push("observation-not-bound-to-record".into());
-    }
-    if observed.journey_id != declaration.id || observed.axis != declaration.axis {
-        reasons.push("observation-journey-mismatch".into());
-    }
-    reasons.extend(subject_mismatches(expected, &observed.subject));
-    if record.target != expected.target {
-        reasons.push("record-target-mismatch".into());
-    }
-    if record.variant != expected.variant {
-        reasons.push("record-variant-mismatch".into());
-    }
-    if !is_rfc3339_utc_second(&record.fresh_until) || !is_rfc3339_utc_second(now_rfc3339_utc) {
-        reasons.push("invalid-freshness-timestamp".into());
-    } else if record.fresh_until.as_str() <= now_rfc3339_utc {
-        reasons.push("stale-evidence".into());
-    }
-    if !record.newly_executed && !declaration.allow_replay {
-        reasons.push("replayed-evidence-not-permitted".into());
-    }
-    let examined: BTreeSet<&str> = record.examined_scope.iter().map(String::as_str).collect();
-    for item in declaration.scope_items() {
-        if !examined.contains(item.as_str()) {
-            reasons.push(format!("scope-not-examined:{item}"));
-        }
-    }
-    let observed_steps: BTreeSet<&str> =
-        observed.steps_examined.iter().map(String::as_str).collect();
-    for step in &declaration.steps {
-        if !observed_steps.contains(step.as_str()) {
-            reasons.push(format!("step-not-observed:{step}"));
-        }
-    }
-    for missing in &record.missing_scope {
-        reasons.push(format!("scope-missing:{missing}"));
-    }
-
-    let status = if !reasons.is_empty() {
-        JourneyStatus::Unmet
-    } else {
-        match record.outcome {
-            EvidenceOutcome::Passed => JourneyStatus::Satisfied,
-            EvidenceOutcome::Failed | EvidenceOutcome::Findings => {
-                reasons.push("journey-failed".into());
-                JourneyStatus::Findings
-            }
-            EvidenceOutcome::Error => {
-                reasons.push("owner-reported-error".into());
-                JourneyStatus::Unmet
-            }
-        }
-    };
-    JourneyOutcome {
-        journey_id: declaration.id.clone(),
-        axis: declaration.axis,
-        status,
-        reasons,
-        evidence_id: Some(record.evidence_id.clone()),
-        replayed: !record.newly_executed,
-        pair: declaration.pair.clone(),
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Paired scenarios
 // ---------------------------------------------------------------------------
-
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PairMember {
-    pub journey_id: String,
-    pub role: String,
-    pub status: JourneyStatus,
-    pub reasons: Vec<String>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PairOutcome {
-    pub pair_id: String,
-    pub status: JourneyStatus,
-    pub members: Vec<PairMember>,
-}
-
-/// Group declared pair members. Every declared member must have its own
-/// satisfied outcome; a missing member is `Unmet`, never inferred from its
-/// sibling. The pair status is the weakest member.
-pub fn evaluate_pairs(
-    declarations: &[JourneyDeclaration],
-    outcomes: &[JourneyOutcome],
-) -> Vec<PairOutcome> {
-    let by_id: BTreeMap<&str, &JourneyOutcome> = outcomes
-        .iter()
-        .map(|o| (o.journey_id.as_str(), o))
-        .collect();
-    let mut grouped: BTreeMap<String, Vec<PairMember>> = BTreeMap::new();
-    for declaration in declarations {
-        let Some(pair) = &declaration.pair else {
-            continue;
-        };
-        let member = match by_id.get(declaration.id.as_str()) {
-            Some(outcome) => PairMember {
-                journey_id: declaration.id.clone(),
-                role: pair.role.clone(),
-                status: outcome.status,
-                reasons: outcome.reasons.clone(),
-            },
-            None => PairMember {
-                journey_id: declaration.id.clone(),
-                role: pair.role.clone(),
-                status: JourneyStatus::Unmet,
-                reasons: vec!["pair-member-not-evaluated".into()],
-            },
-        };
-        grouped
-            .entry(pair.pair_id.clone())
-            .or_default()
-            .push(member);
-    }
-    grouped
-        .into_iter()
-        .map(|(pair_id, members)| {
-            let mut status = JourneyStatus::Satisfied;
-            for member in &members {
-                if member.status.rank() > status.rank() {
-                    status = member.status;
-                }
-            }
-            PairOutcome {
-                pair_id,
-                status,
-                members,
-            }
-        })
-        .collect()
-}
 
 // ---------------------------------------------------------------------------
 // Required stack catalog and inventory
@@ -1010,12 +775,6 @@ impl AxisReport {
         state.reasons.extend(reasons.iter().cloned());
     }
 
-    pub fn record_outcomes(&mut self, outcomes: &[JourneyOutcome]) {
-        for outcome in outcomes {
-            self.record(outcome.axis, outcome.status, &outcome.reasons);
-        }
-    }
-
     /// Complete only when every applicable axis is satisfied.
     pub fn is_complete(&self) -> bool {
         self.axes
@@ -1033,16 +792,6 @@ impl AxisReport {
 pub enum WarmState {
     Cold,
     Warm,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Percentile {
-    P50,
-    P90,
-    P95,
-    P99,
-    Max,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -1087,104 +836,7 @@ pub struct PerformanceWorkload {
     pub sample_count: u32,
 }
 
-impl PerformanceWorkload {
-    /// Names of required fields that are empty/zero. Empty = fully described.
-    pub fn missing_fields(&self) -> Vec<&'static str> {
-        let mut out = Vec::new();
-        let blank = |s: &str| s.trim().is_empty();
-        if blank(&self.workload_id) {
-            out.push("workloadId");
-        }
-        if !self.workload_digest.starts_with("sha256:") {
-            out.push("workloadDigest");
-        }
-        if !self.dataset_digest.starts_with("sha256:") {
-            out.push("datasetDigest");
-        }
-        if !self.traffic_mix_digest.starts_with("sha256:") {
-            out.push("trafficMixDigest");
-        }
-        if self.concurrency == 0 {
-            out.push("concurrency");
-        }
-        if blank(&self.environment_id) {
-            out.push("environmentId");
-        }
-        if blank(&self.hardware.cpu_model) {
-            out.push("hardware.cpuModel");
-        }
-        if self.hardware.logical_cores == 0 {
-            out.push("hardware.logicalCores");
-        }
-        if self.hardware.memory_mb == 0 {
-            out.push("hardware.memoryMb");
-        }
-        if blank(&self.hardware.os) {
-            out.push("hardware.os");
-        }
-        if blank(&self.hardware.os_version) {
-            out.push("hardware.osVersion");
-        }
-        if blank(&self.measurement_method) {
-            out.push("measurementMethod");
-        }
-        if self.sample_count == 0 {
-            out.push("sampleCount");
-        }
-        out
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PerformanceMeasurement {
-    pub target: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub variant: Option<String>,
-    pub metric: String,
-    pub unit: String,
-    pub percentile: Percentile,
-    /// Integer in `unit` (no floats, so equality is exact).
-    pub value: u64,
-    pub workload: PerformanceWorkload,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PerformanceBaseline {
-    /// Evidence id / revision the baseline came from.
-    pub baseline_ref: String,
-    pub measurement: PerformanceMeasurement,
-}
-
-/// Product-declared budget. Nothing here has a default: no universal 10x or
-/// 100-user target exists, and an absent budget is never invented.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PerformanceBudget {
-    pub metric: String,
-    pub unit: String,
-    pub percentile: Percentile,
-    #[serde(default = "default_direction")]
-    pub direction: Direction,
-    /// Upper bound (lower-is-better) or lower bound (higher-is-better).
-    pub limit: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub min_samples: Option<u32>,
-    /// Allowed regression vs a comparable baseline, parts per million.
-    /// Absent: trend is reported but never gates.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub regression_tolerance_ppm: Option<u32>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case", tag = "state")]
-pub enum BudgetState {
-    NotDeclared,
-    Within,
-    Exceeded,
-    Unevaluable,
-}
+impl PerformanceWorkload {}
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", tag = "state")]
@@ -1198,178 +850,6 @@ pub enum Trend {
     Improved,
     Unchanged,
     Regressed,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PerformanceOutcome {
-    pub status: JourneyStatus,
-    pub budget: BudgetState,
-    pub trend: Trend,
-    pub reasons: Vec<String>,
-}
-
-/// Dimensions in which two measurements are not comparable. Empty means
-/// the workload, data, traffic mix, hardware and method all match.
-pub fn comparison_mismatches(
-    baseline: &PerformanceMeasurement,
-    current: &PerformanceMeasurement,
-) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut check = |name: &str, same: bool| {
-        if !same {
-            out.push(name.to_string());
-        }
-    };
-    check("target", baseline.target == current.target);
-    check("variant", baseline.variant == current.variant);
-    check("metric", baseline.metric == current.metric);
-    check("unit", baseline.unit == current.unit);
-    check("percentile", baseline.percentile == current.percentile);
-    let (b, c) = (&baseline.workload, &current.workload);
-    check("workload-id", b.workload_id == c.workload_id);
-    check("workload-digest", b.workload_digest == c.workload_digest);
-    check("warm-state", b.warm_state == c.warm_state);
-    check("dataset", b.dataset_digest == c.dataset_digest);
-    check("traffic-mix", b.traffic_mix_digest == c.traffic_mix_digest);
-    check("concurrency", b.concurrency == c.concurrency);
-    let be: BTreeSet<&String> = b.excluded_routes.iter().collect();
-    let ce: BTreeSet<&String> = c.excluded_routes.iter().collect();
-    check("excluded-routes", be == ce);
-    check("environment", b.environment_id == c.environment_id);
-    check("hardware", b.hardware == c.hardware);
-    check(
-        "measurement-method",
-        b.measurement_method == c.measurement_method,
-    );
-    out
-}
-
-/// Evaluate one measurement. The load obligation is `Satisfied` only with a
-/// complete workload record, a product-declared budget it meets, and enough
-/// samples; a regression is a finding only against a comparable baseline.
-pub fn evaluate_performance(
-    current: &PerformanceMeasurement,
-    baseline: Option<&PerformanceBaseline>,
-    budget: Option<&PerformanceBudget>,
-) -> PerformanceOutcome {
-    let mut reasons: Vec<String> = Vec::new();
-    let mut finding = false;
-    let mut blocked = false;
-
-    let missing = current.workload.missing_fields();
-    if !missing.is_empty() {
-        blocked = true;
-        reasons.push(format!("incomplete-workload-record:{}", missing.join(",")));
-    }
-
-    let budget_state = match budget {
-        None => {
-            blocked = true;
-            reasons.push("performance-budget-not-declared".into());
-            BudgetState::NotDeclared
-        }
-        Some(b) => {
-            if b.metric != current.metric
-                || b.unit != current.unit
-                || b.percentile != current.percentile
-            {
-                blocked = true;
-                reasons.push("budget-measurement-mismatch".into());
-                BudgetState::Unevaluable
-            } else if b
-                .min_samples
-                .is_some_and(|min| current.workload.sample_count < min)
-            {
-                blocked = true;
-                reasons.push("insufficient-samples".into());
-                BudgetState::Unevaluable
-            } else {
-                let within = match b.direction {
-                    Direction::LowerIsBetter => current.value <= b.limit,
-                    Direction::HigherIsBetter => current.value >= b.limit,
-                };
-                if within {
-                    BudgetState::Within
-                } else {
-                    finding = true;
-                    reasons.push("budget-exceeded".into());
-                    BudgetState::Exceeded
-                }
-            }
-        }
-    };
-
-    let trend = match baseline {
-        None => Trend::NoBaseline,
-        Some(base) => {
-            let mismatches = comparison_mismatches(&base.measurement, current);
-            if !mismatches.is_empty() {
-                reasons.push(format!("incomparable-baseline:{}", mismatches.join(",")));
-                Trend::Incomparable { mismatches }
-            } else if base.measurement.workload.sample_count == 0 || !missing.is_empty() {
-                reasons.push("incomparable-baseline:samples".into());
-                Trend::Incomparable {
-                    mismatches: vec!["samples".into()],
-                }
-            } else {
-                let direction = budget
-                    .map(|b| b.direction)
-                    .unwrap_or(Direction::LowerIsBetter);
-                let (b, c) = (base.measurement.value as u128, current.value as u128);
-                let worse = match direction {
-                    Direction::LowerIsBetter => c > b,
-                    Direction::HigherIsBetter => c < b,
-                };
-                let better = match direction {
-                    Direction::LowerIsBetter => c < b,
-                    Direction::HigherIsBetter => c > b,
-                };
-                if better {
-                    Trend::Improved
-                } else if worse {
-                    match budget.and_then(|x| x.regression_tolerance_ppm) {
-                        Some(ppm) => {
-                            let scale = 1_000_000u128;
-                            let beyond = match direction {
-                                Direction::LowerIsBetter => c * scale > b * (scale + ppm as u128),
-                                Direction::HigherIsBetter => {
-                                    c * scale < b * scale.saturating_sub(ppm as u128)
-                                }
-                            };
-                            if beyond {
-                                finding = true;
-                                reasons.push("regression-vs-comparable-baseline".into());
-                                Trend::Regressed
-                            } else {
-                                Trend::Unchanged
-                            }
-                        }
-                        None => {
-                            reasons.push("regression-tolerance-not-declared".into());
-                            Trend::Unchanged
-                        }
-                    }
-                } else {
-                    Trend::Unchanged
-                }
-            }
-        }
-    };
-
-    let status = if finding {
-        JourneyStatus::Findings
-    } else if blocked {
-        JourneyStatus::Unmet
-    } else {
-        JourneyStatus::Satisfied
-    };
-    PerformanceOutcome {
-        status,
-        budget: budget_state,
-        trend,
-        reasons,
-    }
 }
 
 // ---------------------------------------------------------------------------

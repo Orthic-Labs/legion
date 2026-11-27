@@ -208,18 +208,6 @@ impl Engagement {
         }
         Ok(())
     }
-
-    /// Expiry check against a caller-supplied clock. Implicit read-only
-    /// packages never expire.
-    pub fn check_unexpired(&self, now_unix: u64) -> Result<(), AuditError> {
-        match (self.authority.mode, self.authority.expires_at_unix) {
-            (AuthorityMode::ImplicitReadOnly, _) => Ok(()),
-            (AuthorityMode::Explicit, Some(expiry)) if now_unix < expiry => Ok(()),
-            _ => Err(AuditError::Invalid(
-                "engagement authority is expired or has no expiry".into(),
-            )),
-        }
-    }
 }
 
 /// A conditional-lens provider excluded from a frozen plan because its
@@ -749,35 +737,6 @@ impl AuditPlan {
             }),
         );
         Ok(())
-    }
-
-    /// Public form of the objective-graph freeze: computes the graph (failing
-    /// closed on a missing producer or a cycle) and binds its digest.
-    pub fn with_objective_graph(mut self) -> Result<Self, AuditError> {
-        self.refresh_objective_graph()?;
-        Ok(self)
-    }
-
-    /// Freeze the engagement package into `bounds` (schema 2 only). Call
-    /// before `freeze`; narrowing scope is only possible before sealing.
-    pub fn with_engagement(mut self, engagement: &Engagement) -> Result<Self, AuditError> {
-        if self.schema_version < PLAN_SCHEMA_V2 {
-            return Err(AuditError::Invalid(
-                "engagement requires plan schema 2".into(),
-            ));
-        }
-        engagement.validate()?;
-        if self.bounds.contains_key(ENGAGEMENT_BOUND) {
-            return Err(AuditError::Invalid(
-                "audit plan already carries a frozen engagement".into(),
-            ));
-        }
-        self.bounds.insert(
-            ENGAGEMENT_BOUND.into(),
-            serde_json::to_value(engagement)
-                .map_err(|error| AuditError::Invalid(error.to_string()))?,
-        );
-        Ok(self)
     }
 
     /// The frozen engagement, `None` for legacy plans. Present but malformed

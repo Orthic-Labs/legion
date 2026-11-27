@@ -541,17 +541,6 @@ pub fn country_breakdown(
     }
 }
 
-/// System-clock `today()`, used by the real CLI entry point (tests pass an
-/// explicit [`CivilDate`] instead, matching how `date_range` above takes
-/// `today` as a parameter rather than reading the clock itself).
-pub fn today_from_system_clock() -> CivilDate {
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0) as i64;
-    CivilDate::from_days(secs.div_euclid(86_400))
-}
-
 // ---------------------------------------------------------------------
 // CLI (`main()` in ga4_report.py)
 // ---------------------------------------------------------------------

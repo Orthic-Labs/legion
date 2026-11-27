@@ -103,23 +103,6 @@ pub fn parse_marker(text: &str) -> Option<OwnershipMark> {
     })
 }
 
-pub fn replace_owned_block(
-    existing: &str,
-    block: &str,
-    mark: &OwnershipMark,
-) -> Result<String, HostError> {
-    if let Some(existing_mark) = parse_marker(existing) {
-        let payload = marker_payload(existing).unwrap_or_default();
-        if existing_mark.owner != mark.owner || !existing_mark.owns(payload.as_bytes()) {
-            return Err(HostError::HarnessConflict {
-                path: "config".into(),
-                reason: "existing marker is not an owned generation".into(),
-            });
-        }
-    }
-    Ok(format!("{}{}\n", existing.trim_end(), block))
-}
-
 pub fn remove_owned_block(existing: &str, owner: &str) -> (String, bool) {
     let Some(mark) = parse_marker(existing) else {
         return (existing.to_owned(), false);

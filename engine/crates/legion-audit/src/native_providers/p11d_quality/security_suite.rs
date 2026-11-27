@@ -971,13 +971,6 @@ fn rules_for_pack(pack: &str) -> Result<Vec<&'static Rule>, String> {
     Ok(RULES.iter().filter(|r| r.pack == pack).collect())
 }
 
-/// The rule ids a pack runs (for registry and test assertions).
-pub fn pack_rule_ids(pack: &str) -> Vec<&'static str> {
-    rules_for_pack(pack)
-        .map(|rules| rules.iter().map(|r| r.id).collect())
-        .unwrap_or_default()
-}
-
 // ---------------------------------------------------------------------
 // candidates
 // ---------------------------------------------------------------------
@@ -1143,15 +1136,6 @@ fn safe_relative(path: &str) -> bool {
             .all(|c| matches!(c, std::path::Component::Normal(_)))
 }
 
-pub fn generate_security_candidates(
-    root: &Path,
-    files: &[String],
-    pack: &str,
-    provider: Option<&str>,
-) -> Result<Value, String> {
-    generate_security_candidates_bounded(root, files, pack, provider, &Limits::default())
-}
-
 pub fn generate_security_candidates_bounded(
     root: &Path,
     files: &[String],
@@ -1304,55 +1288,4 @@ pub fn generate_security_candidates_bounded(
         "candidates": unique,
         "coverageGaps": gaps,
     }))
-}
-
-pub fn merge_security_candidate_reports(reports: &[Value]) -> Value {
-    let mut seen = std::collections::HashSet::new();
-    let candidates: Vec<Value> = reports
-        .iter()
-        .flat_map(|r| {
-            r.get("candidates")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default()
-        })
-        .filter(|c| seen.insert(c["id"].as_str().unwrap_or_default().to_string()))
-        .collect();
-    let complete = reports
-        .iter()
-        .all(|r| r.get("complete").and_then(Value::as_bool).unwrap_or(true));
-    let provider_reports: Vec<Value> = reports
-        .iter()
-        .map(|r| {
-            json!({
-                "provider": r.get("provider").cloned().unwrap_or(Value::Null),
-                "rulePack": r.get("rulePack").cloned().unwrap_or(Value::Null),
-                "expectedFiles": r["coverage"]["expectedFiles"].clone(),
-                "scannedFiles": r["coverage"]["scannedFiles"].clone(),
-                "rules": r["coverage"]["rules"].clone(),
-            })
-        })
-        .collect();
-    let coverage_gaps: Vec<Value> = reports
-        .iter()
-        .flat_map(|r| {
-            let provider = r.get("provider").cloned().unwrap_or(Value::Null);
-            r.get("coverageGaps")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default()
-                .into_iter()
-                .map(move |mut gap| {
-                    if let Value::Object(obj) = &mut gap {
-                        obj.insert("provider".into(), provider.clone());
-                    }
-                    gap
-                })
-        })
-        .collect();
-    json!({
-        "schemaVersion": 1, "kind": "audit-security-candidates", "provider": "security.multi-provider",
-        "complete": complete, "coverage": { "providerReports": provider_reports },
-        "candidates": candidates, "coverageGaps": coverage_gaps,
-    })
 }

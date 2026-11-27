@@ -146,11 +146,6 @@ impl OwnerRequestContext {
     pub fn sandbox_receipt(&self) -> SandboxReceipt {
         self.receipt.clone()
     }
-    /// The exec/socket policy the sandbox enforces for this containment
-    /// (recorded beside the receipt; includes any explicit gaps).
-    pub fn enforced_exec_policy(&self) -> &EnforcedExecPolicy {
-        &self.exec_policy
-    }
     /// The policy entry for a canonical executable path and provider id.
     pub fn pin_for(&self, provider_id: &str, executable: &Path) -> Option<&ToolPin> {
         self.tools

@@ -1929,53 +1929,6 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
         delivered
     }
 
-    /// Port of `referencedManualApplyEvidencePaths(cwd)`.
-    pub fn referenced_manual_apply_evidence_paths(&self) -> std::collections::HashSet<PathBuf> {
-        let state = self.state.lock().unwrap();
-        let mut referenced = std::collections::HashSet::new();
-        let mut add = |event: &Value| {
-            if let Some(p) = normalize_manual_apply_evidence_path(
-                event.get("evidencePath").and_then(Value::as_str),
-                &self.cwd,
-            ) {
-                referenced.insert(p);
-            }
-        };
-        for entry in &state.pending_events {
-            add(&entry.event);
-        }
-        for deferred in state.pending_apply_deferreds.values() {
-            add(&deferred.event);
-        }
-        referenced
-    }
-
-    /// Port of `pruneStaleEvidence(cwd)`.
-    pub fn prune_stale_evidence(&self) -> Vec<PathBuf> {
-        let dir = manual_apply_evidence_dir(&self.cwd);
-        if !dir.exists() {
-            return Vec::new();
-        }
-        let referenced = self.referenced_manual_apply_evidence_paths();
-        let mut removed = Vec::new();
-        let Ok(read_dir) = fs::read_dir(&dir) else {
-            return removed;
-        };
-        for entry in read_dir.flatten() {
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("json") {
-                continue;
-            }
-            if referenced.contains(&path) {
-                continue;
-            }
-            if fs::remove_file(&path).is_ok() {
-                removed.push(path);
-            }
-        }
-        removed
-    }
-
     /// Port of `rollbackTimedOutReply(msg)`.
     pub fn rollback_timed_out_reply(&self, event_id: &str) -> RollbackResult {
         let details = {
@@ -2086,16 +2039,6 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
         canceled.into_values().collect()
     }
 
-    /// Port of pushing a plain (non-apply-and-wait) event onto
-    /// `pendingEvents`, the one queue this controller owns.
-    pub fn push_pending_event(&self, event: Value) {
-        self.state
-            .lock()
-            .unwrap()
-            .pending_events
-            .push(PendingEventEntry { event });
-    }
-
     pub fn clear_transaction(&self, transaction_id: Option<&str>) -> bool {
         clear_manual_apply_transaction(&self.cwd, transaction_id)
     }
@@ -2121,18 +2064,5 @@ impl<C: ManualApplyCallbacks> ManualApplyController<C> {
 
     pub fn count_ops(&self, batch: &Value) -> usize {
         count_manual_apply_ops(batch)
-    }
-
-    pub fn summarize_event(&self, event: &Value, batch: &Value) -> Value {
-        summarize_manual_apply_event(event, batch, &self.cwd)
-    }
-
-    pub fn build_agent_action(&self, event_id: &str) -> Value {
-        build_manual_apply_agent_action(event_id)
-    }
-
-    pub fn validate_result_message(&self, msg: &Value, event_id: &str) -> Result<Value, Value> {
-        let batch = self.get_deferred_batch(event_id);
-        validate_manual_apply_result_message(msg, Some(event_id), batch.as_ref())
     }
 }

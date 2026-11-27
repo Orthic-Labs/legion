@@ -31,11 +31,6 @@ pub struct ImportedSarif {
 }
 
 impl ImportedSarif {
-    pub fn with_authentication(mut self, authentication: SarifAuthentication) -> Self {
-        self.authentication = authentication;
-        self
-    }
-
     /// Execution provenance exists only after independent authentication.
     pub fn has_execution_provenance(&self) -> bool {
         matches!(

@@ -138,24 +138,6 @@ impl HostDescriptor {
         descriptor.validate()?;
         Ok(descriptor)
     }
-
-    pub fn contract_view(&self) -> Result<ContractHostDescriptor, HostError> {
-        let host_id = self
-            .id
-            .parse::<rightkit_evidence_contracts::id::HostId>()
-            .map_err(|error| HostError::InvalidDescriptor {
-                path: "id".into(),
-                reason: error.to_string(),
-            })?;
-        Ok(ContractHostDescriptor {
-            schema_version: 1,
-            host_id,
-            platform: self.id.clone(),
-            version: self.schema_version.to_string(),
-            surfaces: Vec::new(),
-            capabilities: Vec::new(),
-        })
-    }
 }
 
 #[derive(Clone, Debug, Default)]

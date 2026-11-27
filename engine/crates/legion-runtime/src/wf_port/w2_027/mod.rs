@@ -235,16 +235,6 @@ pub fn hook_exit_code(totals: HookTotals) -> i32 {
     }
 }
 
-/// Port of the shell hook's very first gate: `git diff --cached --quiet`
-/// exits non-zero (there ARE staged changes) to proceed, zero (no staged
-/// changes) to `exit 0` immediately. `has_staged_changes` is the boolean a
-/// caller supplies from its own git integration; `true` means "proceed
-/// with checks", matching the script's `if ! git diff --cached --quiet;
-/// then : ; else exit 0; fi`.
-pub fn should_run_pre_commit_checks(has_staged_changes: bool) -> bool {
-    has_staged_changes
-}
-
 // ---------------------------------------------------------------------
 // validate-schema.py
 // ---------------------------------------------------------------------

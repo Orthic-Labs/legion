@@ -2,31 +2,6 @@
 
 use serde_json::{json, Value};
 
-#[derive(Debug, Clone, Default)]
-pub struct EconomicsInputs {
-    pub provider: String,
-    pub duration_ms: f64,
-    pub cpu_ms: f64,
-    pub memory_mb: f64,
-    pub tool_cost: f64,
-    pub model_tokens: f64,
-    pub model_cost: f64,
-}
-
-pub fn economics_receipt(input: &EconomicsInputs) -> Value {
-    json!({
-        "schemaVersion": 1,
-        "kind": "legion-economics",
-        "provider": input.provider,
-        "durationMs": input.duration_ms,
-        "cpuMs": input.cpu_ms,
-        "memoryMb": input.memory_mb,
-        "toolCost": input.tool_cost,
-        "modelTokens": input.model_tokens,
-        "modelCost": input.model_cost,
-    })
-}
-
 pub fn run_summary(records: &[Value]) -> Value {
     let total = |field: &str| -> f64 {
         records

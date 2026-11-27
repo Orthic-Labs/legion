@@ -83,18 +83,6 @@ pub fn command_contract(
     }
 }
 
-pub fn rewrite_preview(rule_id: &str, file: &str, edits: &[Value]) -> Value {
-    let edits=edits.iter().map(|edit|json!({"startLine":edit.get("startLine"),"endLine":edit.get("endLine"),"replacement":edit.get("replacement"),"digest":digest(edit.get("replacement").and_then(Value::as_str).unwrap_or_default().as_bytes())})).collect::<Vec<_>>();
-    json!({"schemaVersion":1,"kind":"legion-ast-grep-rewrite-preview","ruleId":rule_id,"file":file,"edits":edits,"applied":false,"note":"preview only; application is governed by isolated-worktree remediation"})
-}
-
-pub fn capability_receipt(executable: &str, version: Option<&str>, languages: &[String]) -> Value {
-    let mut langs = languages.to_vec();
-    langs.sort();
-    langs.dedup();
-    json!({"schemaVersion":1,"kind":"legion-ast-grep-capability","executable":executable,"version":version,"languages":langs})
-}
-
 pub fn analyze(input: &Value) -> Value {
     let mut paths = files(input.get("projection"))
         .into_iter()

@@ -16,18 +16,7 @@ pub enum QaVerb {
     QaFunctional,
 }
 
-impl QaVerb {
-    /// The engine script each dispatcher script forwards to, relative to the repo root
-    /// (`resolve(dirname(fileURLToPath(import.meta.url)), "../../..")` from
-    /// `skills/qa/scripts/<name>.mjs`, i.e. the repo root, then `src/lib/qa-engine/<name>.mjs`).
-    pub fn engine_relative_path(self) -> &'static str {
-        match self {
-            QaVerb::Qa => "src/lib/qa-engine/qa.mjs",
-            QaVerb::QaShot => "src/lib/qa-engine/qa-shot.mjs",
-            QaVerb::QaFunctional => "src/lib/qa-engine/qa-functional.mjs",
-        }
-    }
-}
+impl QaVerb {}
 
 /// The command a caller should spawn to reproduce `spawnSync(process.execPath, [enginePath,
 /// ...args], { stdio: "inherit", shell: false })`, given the repo root.
@@ -35,24 +24,4 @@ impl QaVerb {
 pub struct EngineDispatch {
     pub program: String,
     pub args: Vec<String>,
-}
-
-pub fn build_dispatch(verb: QaVerb, repo_root: &str, extra_args: &[String]) -> EngineDispatch {
-    let engine_path = format!(
-        "{}/{}",
-        repo_root.trim_end_matches('/'),
-        verb.engine_relative_path()
-    );
-    let mut args = vec![engine_path];
-    args.extend(extra_args.iter().cloned());
-    EngineDispatch {
-        program: "node".to_string(),
-        args,
-    }
-}
-
-/// Mirrors `process.exit(result.status ?? 1)`: an engine process that exits without a status
-/// (e.g. killed by a signal) is reported as exit code 1.
-pub fn resolve_exit_code(child_status: Option<i32>) -> i32 {
-    child_status.unwrap_or(1)
 }

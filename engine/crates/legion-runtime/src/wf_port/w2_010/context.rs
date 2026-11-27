@@ -128,10 +128,6 @@ pub struct TargetSelection {
 
 // ─── public entry points ────────────────────────────────────────────────
 
-pub fn resolve_context_dir(cwd: &Path, options: &TargetOptions) -> PathBuf {
-    resolve_context(cwd, options).context_dir
-}
-
 pub fn load_context(cwd: &Path, options: &TargetOptions) -> LoadedContext {
     let resolved = resolve_context(cwd, options);
     let abs_cwd = absolute(cwd);

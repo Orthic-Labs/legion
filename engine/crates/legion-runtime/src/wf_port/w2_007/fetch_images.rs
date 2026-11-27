@@ -26,28 +26,6 @@ pub const API_URL: &str = "https://commons.wikimedia.org/w/api.php";
 /// or it returns HTTP 429.
 pub const USER_AGENT: &str = "huashu-design-image-fetcher/1.0 (https://huasheng.ai; skill contact)";
 
-/// Port of the proxy environment variables `fetch_images.py` unsets at
-/// import time (`for _k in (...)`) because a local proxy makes `urllib`'s
-/// TLS handshake fail.
-pub const PROXY_ENV_VARS: &[&str] = &[
-    "ALL_PROXY",
-    "all_proxy",
-    "HTTP_PROXY",
-    "http_proxy",
-    "HTTPS_PROXY",
-    "https_proxy",
-];
-
-/// Removes every variable in [`PROXY_ENV_VARS`] from the process
-/// environment, mirroring the module-level `os.environ.pop(_k, None)`
-/// loop. A host embedding this port calls it once at startup, the same
-/// place the Python script runs it (import time, unconditionally).
-pub fn strip_proxy_env() {
-    for key in PROXY_ENV_VARS {
-        std::env::remove_var(key);
-    }
-}
-
 /// Port of `_safe(name)`: replace every character outside `[A-Za-z0-9_.-]`
 /// with `_`, then truncate to 60 chars. Python's `\w` in a non-Unicode-flag
 /// regex on `str` matches Unicode word characters; `_safe` is always called
@@ -66,47 +44,6 @@ pub fn safe_name(name: &str) -> String {
         })
         .collect();
     replaced.chars().take(60).collect()
-}
-
-/// One `imageinfo` entry's `extmetadata`, as read out of the Commons API
-/// JSON. Mirrors the ad hoc dict digging `fetch()` does: any missing field
-/// degrades to a documented default rather than an error.
-#[derive(Debug, Clone, Deserialize)]
-pub struct CommonsPage {
-    #[serde(default)]
-    pub title: Option<String>,
-    #[serde(default)]
-    pub imageinfo: Vec<CommonsImageInfo>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct CommonsImageInfo {
-    #[serde(default)]
-    pub thumburl: Option<String>,
-    #[serde(default)]
-    pub url: Option<String>,
-    #[serde(default)]
-    pub descriptionurl: Option<String>,
-    #[serde(default)]
-    pub extmetadata: HashMap<String, ExtMetaValue>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct ExtMetaValue {
-    #[serde(default)]
-    pub value: String,
-}
-
-#[derive(Debug, Clone, Deserialize, Default)]
-pub struct CommonsQueryResponse {
-    #[serde(default)]
-    pub query: Option<CommonsQuery>,
-}
-
-#[derive(Debug, Clone, Deserialize, Default)]
-pub struct CommonsQuery {
-    #[serde(default)]
-    pub pages: HashMap<String, CommonsPage>,
 }
 
 /// Port of the `iiurlwidth`/`gsrlimit` query params `fetch()` sends, so a
@@ -154,66 +91,6 @@ pub fn strip_html_tags(s: &str) -> String {
     out.trim().to_string()
 }
 
-/// Port of the per-page body inside `fetch()`'s `for p in list(pages.values())[:count]`
-/// loop, up to (not including) the actual download — filename derivation,
-/// license/artist extraction, `[FAIL search]`/skip-if-no-thumb behavior.
-/// `out_dir` mirrors the `--out` directory.
-pub fn build_candidates(
-    query: &str,
-    out_dir: &Path,
-    pages: &[CommonsPage],
-    count: usize,
-) -> Vec<ImageCandidate> {
-    let mut candidates = Vec::new();
-    for p in pages.iter().take(count) {
-        let ii = p.imageinfo.first().cloned().unwrap_or_default();
-        let thumb = ii.thumburl.clone().or_else(|| ii.url.clone());
-        let Some(thumb) = thumb else { continue };
-
-        let license = ii
-            .extmetadata
-            .get("LicenseShortName")
-            .map(|v| v.value.clone())
-            .unwrap_or_else(|| "?".to_string());
-        let artist_raw = ii
-            .extmetadata
-            .get("Artist")
-            .map(|v| v.value.clone())
-            .unwrap_or_else(|| "?".to_string());
-        let artist = strip_html_tags(&artist_raw);
-
-        let ext = extension_of(&thumb);
-        let title = p
-            .title
-            .clone()
-            .unwrap_or_else(|| "img".to_string())
-            .replace("File:", "");
-        let mut fn_base = format!("{}_{}", safe_name(query), safe_name(&title));
-        // Python: os.path.splitext(fn)[0][:55] + ext — strip any extension
-        // `safe_name`'s truncation may have left, cap the stem to 55 chars,
-        // then append the derived extension.
-        if let Some(dot) = fn_base.rfind('.') {
-            fn_base.truncate(dot);
-        }
-        let stem: String = fn_base.chars().take(55).collect();
-        let filename = format!("{stem}{ext}");
-
-        // Python's `os.path.join` on the forward-slash `out_dir` string this
-        // port is always called with stays forward-slash; `Path::join`
-        // would introduce `\` on Windows, so join as a string instead.
-        let out_dir_str = out_dir.to_string_lossy();
-        let out_dir_str = out_dir_str.trim_end_matches(['/', '\\']);
-        candidates.push(ImageCandidate {
-            thumb_url: thumb,
-            dest_path: PathBuf::from(format!("{out_dir_str}/{filename}")),
-            license,
-            artist,
-            description_url: ii.descriptionurl.clone().unwrap_or_default(),
-        });
-    }
-    candidates
-}
-
 /// Port of `ext = os.path.splitext(thumb)[1].split("?")[0] or ".jpg"`.
 fn extension_of(url: &str) -> String {
     let without_query = url.split('?').next().unwrap_or(url);
@@ -244,11 +121,6 @@ pub fn ok_log_line(candidate: &ImageCandidate) -> String {
     )
 }
 
-/// Port of the `[EMPTY] ...` stderr line when a query yields nothing.
-pub fn empty_log_line(query: &str) -> String {
-    format!("[EMPTY] 「{query}」没抓到——换关键词，或走 Phase 3.5 兜底")
-}
-
 /// Port of the final summary + honesty-check reminder lines `main()` prints.
 pub fn summary_lines(out_dir: &Path, downloaded_count: usize) -> Vec<String> {
     vec![
@@ -259,11 +131,6 @@ pub fn summary_lines(out_dir: &Path, downloaded_count: usize) -> Vec<String> {
         "⚠️ 诚实性核对：去掉每张图信息是否有损？许可是否允许用途？不合适的删掉。".to_string(),
     ]
 }
-
-/// Port of the `[FAIL] 全部失败 → ...` stderr line printed before `sys.exit(1)`
-/// when nothing was downloaded across every query.
-pub const ALL_FAILED_MESSAGE: &str =
-    "❌ 全部失败 → 走 Phase 3.5 取图三级兜底（Unsplash/Pexels → 生图 → 诚实 placeholder，不卡流程）";
 
 /// Port of `main()`'s exit-code decision: `sys.exit(1)` iff nothing was
 /// downloaded across all queries, `0` (success, no explicit exit call)

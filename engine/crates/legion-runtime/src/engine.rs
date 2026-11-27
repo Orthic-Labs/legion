@@ -296,27 +296,8 @@ impl LegionEngine {
         self.execute(invocation).await
     }
 
-    pub fn authorize_effect(&self, request: &EffectRequest) -> Result<(), RuntimeError> {
-        self.policy
-            .as_ref()
-            .ok_or_else(|| RuntimeError::Policy("no injected effect policy".into()))?
-            .authorize(request)
-    }
-
-    pub fn can_escalate(
-        &self,
-        target: &AgentId,
-        grant: &crate::escalation::EscalationGrant,
-    ) -> Result<(), RuntimeError> {
-        crate::escalation::validate_target(self.profile.definition(), target, grant)
-    }
-
     pub fn policy(&self) -> Option<&Arc<dyn EffectPolicy>> {
         self.policy.as_ref()
-    }
-
-    pub fn runtime_state(&self) -> RuntimeState {
-        self.admission.state()
     }
 
     pub async fn quiesce(&self, deadline: Instant) -> DrainReport {

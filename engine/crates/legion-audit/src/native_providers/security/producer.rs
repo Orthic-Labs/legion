@@ -188,16 +188,6 @@ impl ArtifactProducer {
         self
     }
 
-    /// In-process SDK seam for explicit authorizers (e.g. scanner fixtures).
-    /// Public CLI/MCP composition never accepts a caller-supplied authorizer.
-    pub fn with_policy_authorizer(
-        mut self,
-        authorizer: Arc<dyn rightkit_evidence_effects::PolicyAuthorizer>,
-    ) -> Self {
-        self.authorizer = Some(authorizer);
-        self
-    }
-
     pub fn with_osv_database(mut self, dir: impl Into<PathBuf>) -> Self {
         self.osv_database = Some(dir.into());
         self
@@ -206,12 +196,6 @@ impl ArtifactProducer {
     /// Immutable scope snapshot used for exact diff-bound policy checks.
     pub fn with_snapshot_manifest(mut self, path: impl Into<PathBuf>) -> Self {
         self.snapshot_manifest = Some(path.into());
-        self
-    }
-
-    pub fn with_bounds(mut self, timeout_ms: u64, output_limit: usize) -> Self {
-        self.timeout_ms = timeout_ms;
-        self.output_limit = output_limit;
         self
     }
 
@@ -2054,33 +2038,6 @@ fn lockfile_kind(path: &str) -> Option<&'static str> {
 
 fn purl(kind: &str, name: &str, version: &str) -> String {
     format!("pkg:{kind}/{}@{version}", name.replace('@', "%40"))
-}
-
-/// Package-URL inventory (`pkg:<type>/<name>@<version>`) of every recognised
-/// lockfile among `paths` (relative to `root`): Cargo.lock, poetry.lock,
-/// package-lock.json, npm-shrinkwrap.json, pnpm-lock.yaml, yarn.lock, go.sum
-/// and requirements*.txt. Sorted and unique. Parsing is shallow by design:
-/// names and versions only, no resolution and no vulnerability knowledge.
-pub fn lockfile_inventory(root: &Path, paths: &[String]) -> Vec<String> {
-    let mut packages = BTreeSet::new();
-    for path in paths {
-        let Some(kind) = lockfile_kind(path) else {
-            continue;
-        };
-        let Ok(text) = fs::read_to_string(root.join(path)) else {
-            continue;
-        };
-        match kind {
-            "cargo" => packages.extend(toml_packages(&text, "cargo", false)),
-            "poetry" => packages.extend(toml_packages(&text, "pypi", true)),
-            "npm-lock" => packages.extend(npm_lock_packages(&text)),
-            "pnpm" => packages.extend(pnpm_packages(&text)),
-            "yarn" => packages.extend(yarn_packages(&text)),
-            "go" => packages.extend(go_sum_packages(&text)),
-            _ => packages.extend(requirements_packages(&text)),
-        }
-    }
-    packages.into_iter().collect()
 }
 
 fn pypi_name(name: &str) -> String {

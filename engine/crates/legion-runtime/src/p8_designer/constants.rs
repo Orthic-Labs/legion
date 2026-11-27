@@ -85,54 +85,6 @@ pub static OVERUSED_FONTS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     .collect()
 });
 
-pub static GOOGLE_DOMAINS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
-    vec![
-        "google.com",
-        "youtube.com",
-        "android.com",
-        "chromium.org",
-        "chrome.com",
-        "web.dev",
-        "gstatic.com",
-        "firebase.google.com",
-    ]
-});
-
-pub static VERCEL_DOMAINS: LazyLock<Vec<&'static str>> =
-    LazyLock::new(|| vec!["vercel.com", "nextjs.org", "v0.app"]);
-
-pub static GITHUB_DOMAINS: LazyLock<Vec<&'static str>> =
-    LazyLock::new(|| vec!["github.com", "githubnext.com"]);
-
-pub static BRAND_FONT_DOMAINS: LazyLock<HashMap<&'static str, &'static Vec<&'static str>>> =
-    LazyLock::new(|| {
-        let mut m: HashMap<&'static str, &'static Vec<&'static str>> = HashMap::new();
-        m.insert("roboto", &GOOGLE_DOMAINS);
-        m.insert("google sans", &GOOGLE_DOMAINS);
-        m.insert("product sans", &GOOGLE_DOMAINS);
-        m.insert("geist", &VERCEL_DOMAINS);
-        m.insert("geist sans", &VERCEL_DOMAINS);
-        m.insert("geist mono", &VERCEL_DOMAINS);
-        m.insert("mona sans", &GITHUB_DOMAINS);
-        m
-    });
-
-/// Mirrors `isBrandFontOnOwnDomain(font)`. `current_hostname` is `None` when
-/// there is no notion of a "current page" (mirrors `typeof location ===
-/// 'undefined'`).
-pub fn is_brand_font_on_own_domain(font: &str, current_hostname: Option<&str>) -> bool {
-    let Some(host) = current_hostname else {
-        return false;
-    };
-    let Some(allowed) = BRAND_FONT_DOMAINS.get(font) else {
-        return false;
-    };
-    let host = host.to_ascii_lowercase();
-    allowed
-        .iter()
-        .any(|suffix| host == *suffix || host.ends_with(&format!(".{suffix}")))
-}
-
 pub static GENERIC_FONTS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     [
         "serif",

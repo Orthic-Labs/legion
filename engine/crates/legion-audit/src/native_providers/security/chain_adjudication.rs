@@ -44,20 +44,6 @@ pub const NEGATIVE_CONTROL_KINDS: [&str; 4] = [
 /// The negative control must show the chain failing when the join is broken.
 pub const NEGATIVE_CONTROL_OUTCOME: &str = "chain-broken-as-expected";
 
-pub const REQUIRED_ANALYSIS: [&str; 11] = [
-    "step usability",
-    "identity compatibility",
-    "environment compatibility",
-    "tenant compatibility",
-    "timing and workflow state",
-    "join validity",
-    "inter-step controls",
-    "terminal impact",
-    "safe proof",
-    "negative control",
-    "strongest benign explanation",
-];
-
 const SEVERITIES: [&str; 4] = ["critical", "high", "medium", "low"];
 const COMPAT_KEYS: [&str; 4] = ["identity", "environment", "tenant", "timing"];
 
@@ -86,24 +72,6 @@ impl Strength {
             Self::Verified => "verified",
         }
     }
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum ChainAdjudicationError {
-    #[error("{0} must be an object")]
-    NotAnObject(String),
-    #[error("{0} must be a non-empty string")]
-    NotANonEmptyString(String),
-    #[error("{0} must be an array")]
-    NotAnArray(String),
-    #[error("{0} binding does not match the frozen audit plan")]
-    BindingMismatch(String),
-    #[error("attack-path synthesizer cannot adjudicate its own path")]
-    SelfSynthesis,
-    #[error("chain adjudication requires a distinct, present adjudicating context")]
-    SameContext,
-    #[error("missing candidate or verdict for {0}")]
-    MissingCandidateOrVerdict(String),
 }
 
 /// Inputs to [`adjudicate_chain`].
@@ -746,99 +714,6 @@ fn slice_model_for_path(model: &Value, step_packets: &[Value]) -> Value {
         })
         .collect();
     json!({ "entities": entities, "relations": relations, "evidence": evidence })
-}
-
-/// Build the fresh-context packet handed to the chain adjudicator. Fails
-/// closed on binding mismatch, self-synthesis, or a missing/identical context.
-pub fn build_adjudication_packet(
-    hypothesis: &Value,
-    candidates: &[Value],
-    member_verdicts: &[Value],
-    model: &Value,
-    expected_binding: &Value,
-    synthesizer: &Value,
-    adjudicator: &Value,
-) -> Result<Value, ChainAdjudicationError> {
-    if !hypothesis.is_object() {
-        return Err(ChainAdjudicationError::NotAnObject("hypothesis".into()));
-    }
-    let path_id = non_empty(hypothesis, "id")
-        .ok_or_else(|| ChainAdjudicationError::NotANonEmptyString("hypothesis.id".into()))?;
-    if !binding_matches(hypothesis, expected_binding) {
-        return Err(ChainAdjudicationError::BindingMismatch("hypothesis".into()));
-    }
-    if model.get("binding").is_some() && !model_binding_matches(model, expected_binding) {
-        return Err(ChainAdjudicationError::BindingMismatch("model".into()));
-    }
-    let syn_provider = non_empty(synthesizer, "provider")
-        .ok_or_else(|| ChainAdjudicationError::NotANonEmptyString("synthesizer.provider".into()))?;
-    let adj_provider = non_empty(adjudicator, "provider")
-        .ok_or_else(|| ChainAdjudicationError::NotANonEmptyString("adjudicator.provider".into()))?;
-    if syn_provider == adj_provider {
-        return Err(ChainAdjudicationError::SelfSynthesis);
-    }
-    match (
-        non_empty(synthesizer, "contextId"),
-        non_empty(adjudicator, "contextId"),
-    ) {
-        (Some(s), Some(a)) if s != a => {}
-        _ => return Err(ChainAdjudicationError::SameContext),
-    }
-
-    let (members, _) = member_ids(hypothesis);
-    let candidate_by_id: HashMap<&str, &Value> = candidates
-        .iter()
-        .filter_map(|c| c.get("id").and_then(Value::as_str).map(|id| (id, c)))
-        .collect();
-    let verdict_by_id: HashMap<&str, &Value> = member_verdicts
-        .iter()
-        .filter_map(|v| {
-            v.get("candidateId")
-                .and_then(Value::as_str)
-                .map(|id| (id, v))
-        })
-        .collect();
-    let mut step_packets = Vec::with_capacity(members.len());
-    for id in &members {
-        match (
-            candidate_by_id.get(id.as_str()),
-            verdict_by_id.get(id.as_str()),
-        ) {
-            (Some(candidate), Some(verdict)) => step_packets.push(json!({
-                "candidateId": id,
-                "candidate": candidate,
-                "verdict": verdict,
-            })),
-            _ => {
-                return Err(ChainAdjudicationError::MissingCandidateOrVerdict(
-                    id.clone(),
-                ))
-            }
-        }
-    }
-
-    let context_id = adjudicator["contextId"].clone();
-    let packet_id = {
-        let seed =
-            json!({ "pathId": path_id, "contextId": context_id, "binding": expected_binding });
-        let bytes = canonical_json_bytes(&seed).unwrap_or_default();
-        format!("sha256:{}", hex::encode(Sha256::digest(bytes)))
-    };
-    let model_slice = slice_model_for_path(model, &step_packets);
-    Ok(json!({
-        "schemaVersion": 1,
-        "kind": "security-chain-adjudication-packet",
-        "packetId": packet_id,
-        "providerId": PROVIDER_ID,
-        "pathId": path_id,
-        "binding": expected_binding,
-        "synthesizer": synthesizer,
-        "adjudicator": adjudicator,
-        "hypothesis": hypothesis,
-        "steps": step_packets,
-        "modelSlice": model_slice,
-        "requiredAnalysis": REQUIRED_ANALYSIS,
-    }))
 }
 
 /// Registry entry (providers.json) proposed for this adjudicator. Documented

@@ -28,7 +28,6 @@ use crate::native_providers::legacy_checks::AttestedRunsEnrollment;
 use crate::native_providers::security::imported_sarif::{ImportedSarif, SarifAuthentication};
 
 pub const ARTIFACT_EVIDENCE_SCHEMA_VERSION: u32 = 1;
-pub const ARTIFACT_EVIDENCE_BOUND: &str = "artifactEvidenceV1";
 pub const MAX_ENROLLMENT_BYTES: usize = 1024 * 1024;
 pub const MAX_RAW_ARTIFACT_BYTES: usize = 64 * 1024 * 1024;
 
@@ -324,76 +323,6 @@ impl TrustEnrollment {
             .iter()
             .find(|issuer| issuer.issuer_id == issuer_id)
     }
-
-    /// Enroll the pinned RustRight broker as an issuer from the existing
-    /// attested-runs enrollment (host + key fingerprint). Verification still
-    /// requires a root-supplied verifier wrapping the pinned client.
-    pub fn from_attested_runs(
-        enrollment: &AttestedRunsEnrollment,
-        trust_root_id: impl Into<String>,
-        verifier_id: impl Into<String>,
-    ) -> Result<Self, AuditError> {
-        enrollment
-            .validate()
-            .map_err(|error| AuditError::Invalid(error.to_string()))?;
-        let trust = Self {
-            schema_version: ARTIFACT_EVIDENCE_SCHEMA_VERSION,
-            issuers: vec![TrustedIssuer {
-                issuer_id: enrollment.host.clone(),
-                trust_root_id: trust_root_id.into(),
-                key_id: enrollment.key_id.clone(),
-                attestation_format: "rustright-receipt".into(),
-                verifier_id: verifier_id.into(),
-            }],
-        };
-        trust.validate()?;
-        Ok(trust)
-    }
-}
-
-/// Load trust enrollment from an absolute regular file outside every
-/// forbidden root (scanned repository, scratch, run dir). Symlinks, relative
-/// paths, oversized files and any secret-shaped field are rejected; there is
-/// no caller override.
-pub fn load_trust_enrollment(
-    path: &Path,
-    forbidden_roots: &[&Path],
-) -> Result<TrustEnrollment, AuditError> {
-    let invalid = |reason: String| AuditError::Invalid(format!("trust enrollment: {reason}"));
-    if !path.is_absolute() {
-        return Err(invalid("path must be absolute".into()));
-    }
-    let canonical = fs::canonicalize(path).map_err(|error| invalid(error.to_string()))?;
-    for root in forbidden_roots {
-        if let Ok(root) = fs::canonicalize(root) {
-            if canonical.starts_with(&root) {
-                return Err(invalid("path is inside a scanned or scratch root".into()));
-            }
-        } else if path.starts_with(root) {
-            return Err(invalid("path is inside a scanned or scratch root".into()));
-        }
-    }
-    let metadata = fs::symlink_metadata(path).map_err(|error| invalid(error.to_string()))?;
-    if metadata.file_type().is_symlink() || !metadata.is_file() {
-        return Err(invalid("must be a regular file".into()));
-    }
-    if metadata.len() as usize > MAX_ENROLLMENT_BYTES {
-        return Err(invalid("exceeds 1 MiB".into()));
-    }
-    let bytes = fs::read(path).map_err(|error| invalid(error.to_string()))?;
-    if bytes.len() > MAX_ENROLLMENT_BYTES {
-        return Err(invalid("exceeds 1 MiB".into()));
-    }
-    let raw: Value = serde_json::from_slice(&bytes).map_err(|error| invalid(error.to_string()))?;
-    if contains_secret_field(&raw) {
-        return Err(invalid(
-            "secret-shaped field present; enrollment holds fingerprints only".into(),
-        ));
-    }
-    let enrollment: TrustEnrollment =
-        serde_json::from_value(raw).map_err(|error| invalid(error.to_string()))?;
-    enrollment.validate()?;
-    Ok(enrollment)
 }
 
 fn secret_shaped_key(key: &str) -> bool {
@@ -903,13 +832,6 @@ pub fn redact_export(value: &Value) -> Value {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ArchiveMember {
-    pub name: String,
-    pub expanded_bytes: u64,
-    pub is_link: bool,
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ArchiveLimits {
     pub max_members: usize,
@@ -925,56 +847,4 @@ impl Default for ArchiveLimits {
             max_member_bytes: 128 * 1024 * 1024,
         }
     }
-}
-
-/// Pre-unpack gate for the rare case root must unpack a retained archive.
-/// Pure validation over the member table: links, absolute/escaping paths,
-/// duplicates and bombs (count/total/member bounds) are rejected before any
-/// byte is written. Verification itself never needs unpacking.
-pub fn validate_archive_members(
-    members: &[ArchiveMember],
-    limits: ArchiveLimits,
-) -> Result<(), String> {
-    if members.len() > limits.max_members {
-        return Err("archive-member-count-exceeded".into());
-    }
-    let mut seen = BTreeSet::new();
-    let mut total = 0u64;
-    for member in members {
-        if member.is_link {
-            return Err("archive-link-member".into());
-        }
-        if !safe_artifact_path(&member.name) || !seen.insert(member.name.clone()) {
-            return Err("archive-path-unsafe-or-duplicate".into());
-        }
-        if member.expanded_bytes > limits.max_member_bytes {
-            return Err("archive-member-too-large".into());
-        }
-        total = total.saturating_add(member.expanded_bytes);
-        if total > limits.max_total_expanded_bytes {
-            return Err("archive-expansion-bomb".into());
-        }
-    }
-    Ok(())
-}
-
-/// Upgrade a parsed local SARIF only when an authenticated verdict's
-/// retained artifacts include the exact SARIF bytes (same digest). Parser
-/// success alone stays candidate evidence and proves no execution.
-pub fn authenticate_sarif(sarif: ImportedSarif, verdict: &ImportVerdict) -> ImportedSarif {
-    let Some(record) = &verdict.record else {
-        return sarif;
-    };
-    if !verdict.authenticated
-        || !record
-            .artifacts
-            .iter()
-            .any(|artifact| artifact.digest == sarif.digest)
-    {
-        return sarif;
-    }
-    sarif.with_authentication(SarifAuthentication::Authenticated {
-        evidence_digest: record.claims_digest.clone(),
-        attestor: record.attestor.clone(),
-    })
 }

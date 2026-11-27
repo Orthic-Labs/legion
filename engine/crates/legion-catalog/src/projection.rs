@@ -92,16 +92,3 @@ pub fn project(
 pub fn canonical_bytes(entry: &CatalogEntry) -> &[u8] {
     &entry.source_bytes
 }
-
-pub fn projection_metadata(projection: &HostProjection) -> BTreeMap<String, String> {
-    [
-        ("host_id".into(), projection.host_id.clone()),
-        ("source_path".into(), projection.source_path.clone()),
-        ("source_hash".into(), projection.source_hash.clone()),
-        ("format".into(), projection.format.clone()),
-        ("provenance".into(), projection.provenance.clone()),
-        ("lossy".into(), projection.lossy.to_string()),
-    ]
-    .into_iter()
-    .collect()
-}

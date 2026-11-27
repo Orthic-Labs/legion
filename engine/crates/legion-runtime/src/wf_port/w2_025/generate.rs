@@ -279,17 +279,6 @@ pub fn output_filename(timestamp: &str) -> String {
     format!("banana_{timestamp}.png")
 }
 
-/// The final JSON-able result Python prints, matching the dict
-/// `generate_image` returns (minus `path`, which is filesystem-dependent
-/// and constructed by the caller as `OUTPUT_DIR / output_filename(...)`).
-#[derive(Debug, Clone, PartialEq)]
-pub struct GenerateResult {
-    pub model: String,
-    pub aspect_ratio: String,
-    pub resolution: String,
-    pub text: String,
-}
-
 type ParsedCandidates = Vec<(Option<String>, Vec<ResponsePart>)>;
 
 /// Parses the raw Gemini `generateContent` JSON response into the shape

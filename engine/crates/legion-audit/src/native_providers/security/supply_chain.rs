@@ -7,20 +7,6 @@ use super::{
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
-/// Inventory observation only; presence is never attestation verification.
-pub fn reconcile_sbom(
-    lock_packages: &[String],
-    sbom_packages: &[String],
-    provenance: Option<&Value>,
-) -> Value {
-    let present = sbom_packages.iter().collect::<BTreeSet<_>>();
-    let missing = lock_packages
-        .iter()
-        .filter(|p| !present.contains(p))
-        .cloned()
-        .collect::<Vec<_>>();
-    json!({"complete":missing.is_empty(),"missing":missing,"provenance":if provenance.is_some(){"unverified"}else{"absent"}})
-}
 fn bound_native_document(
     document: &Value,
     format: &str,

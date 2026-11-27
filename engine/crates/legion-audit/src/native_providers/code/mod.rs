@@ -112,11 +112,6 @@ impl ProviderExecutorAdapter {
         self
     }
 
-    pub fn with_limits(mut self, limits: evidence::EvidenceLimits) -> Self {
-        self.limits = limits;
-        self
-    }
-
     /// Search these directories (in order) for tools instead of `PATH`; the
     /// same list becomes the tool's `PATH`.
     pub fn with_search_path(mut self, dirs: Vec<PathBuf>) -> Self {
@@ -135,21 +130,6 @@ impl ProviderExecutorAdapter {
     /// Inject the host-owner wiring (adapter-scoped; no process-global state).
     pub fn with_host_owner(mut self, wiring: HostOwnerWiring) -> Self {
         self.owner = wiring;
-        self
-    }
-
-    /// Inject only an Apple bridge (tests and hosts with a prebuilt bridge).
-    pub fn with_apple_bridge(
-        mut self,
-        bridge: Arc<dyn xcode_targets::AppleTargetBridge + Send + Sync>,
-    ) -> Self {
-        self.owner.apple_bridge = Some(bridge);
-        self
-    }
-
-    pub fn with_tool_bounds(mut self, per_tool_timeout_ms: u64, total_budget_ms: u64) -> Self {
-        self.tool_timeout_ms = Some(per_tool_timeout_ms);
-        self.tool_budget_ms = Some(total_budget_ms);
         self
     }
 

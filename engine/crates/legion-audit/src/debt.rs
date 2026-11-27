@@ -311,34 +311,6 @@ pub fn assess(record: &DebtRecord, now: &str, policy: DebtPolicy) -> DebtAssessm
     }
 }
 
-/// Carries first-seen evidence from the prior ledger onto freshly harvested
-/// records. A record keeps the earliest known date; a history date replaces
-/// an observed one (it is the stronger evidence) but never the reverse.
-/// `history_dates` maps id -> history-derived RFC 3339 date.
-pub fn merge_first_seen(
-    prior: &[DebtRecord],
-    mut current: Vec<DebtRecord>,
-    history_dates: &BTreeMap<String, String>,
-    run_at: &str,
-    run_digest: &str,
-) -> Vec<DebtRecord> {
-    let prior: BTreeMap<&str, &FirstSeen> = prior
-        .iter()
-        .map(|r| (r.id.as_str(), &r.first_seen))
-        .collect();
-    for record in &mut current {
-        record.first_seen = match (history_dates.get(&record.id), prior.get(record.id.as_str())) {
-            (Some(at), _) => FirstSeen::History { at: at.clone() },
-            (None, Some(FirstSeen::Unknown)) | (None, None) => FirstSeen::Observed {
-                at: run_at.to_owned(),
-                run_digest: run_digest.to_owned(),
-            },
-            (None, Some(existing)) => (*existing).clone(),
-        };
-    }
-    current
-}
-
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DebtDiff {

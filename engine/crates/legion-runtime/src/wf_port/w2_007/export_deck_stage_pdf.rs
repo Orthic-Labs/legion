@@ -113,26 +113,6 @@ fn resolve_one(cwd: &Path, p: &str) -> PathBuf {
     }
 }
 
-/// Port of the `<style>` text block `page.evaluate` injects into
-/// `document.head`, verbatim (the `${W}`/`${H}` template substitution).
-pub fn print_style(width: u32, height: u32) -> String {
-    format!(
-        "@page {{ size: {w}px {h}px; margin: 0; }}\n      html, body {{ margin: 0 !important; padding: 0 !important; background: #fff; }}\n      deck-stage {{ display: none !important; }}\n    ",
-        w = width,
-        h = height
-    )
-}
-
-/// Port of the inline `cssText` each flattened `<section>` gets, before the
-/// last section's `pageBreakAfter`/`breakAfter` are reset to `auto`.
-pub fn section_css_text(width: u32, height: u32) -> String {
-    format!(
-        "width: {w}px !important;\n        height: {h}px !important;\n        display: block !important;\n        position: relative !important;\n        overflow: hidden !important;\n        page-break-after: always !important;\n        break-after: page !important;\n        margin: 0 !important;\n        padding: 0 !important;\n      ",
-        w = width,
-        h = height
-    )
-}
-
 /// Port of the final `console.log` summary line, given the written PDF's
 /// byte size and the flattened section count. `(stat.size / 1024).toFixed(0)`
 /// rounds half-away-from-zero the way `toFixed` does for positive inputs.
@@ -143,13 +123,5 @@ pub fn summary_line(out_file: &Path, byte_size: u64, section_count: usize) -> St
         out_file.display(),
         kb,
         section_count
-    )
-}
-
-/// Port of the verification hint line printed after the summary.
-pub fn verify_hint(out_file: &Path) -> String {
-    format!(
-        "  验证页数：mdimport \"{p}\" && pdfinfo \"{p}\" | grep Pages",
-        p = out_file.display()
     )
 }

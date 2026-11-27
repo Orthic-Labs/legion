@@ -1973,13 +1973,6 @@ pub(crate) fn native_author_has_verifier_reserve(
             <= budget.total)
 }
 
-/// Idempotently reconcile one trusted provider receipt. Conflicting receipts
-/// are errors. Unknown actuals retain admission charge; unknowns & overruns
-/// prohibit further transport without erasing any findings/receipts.
-pub fn reconcile_usage(run_dir: &Path, receipt: &UsageReceipt) -> Result<Value, AuditError> {
-    reconcile_usage_inner(run_dir, receipt, false, None)
-}
-
 /// Native invocations require exact provider-reported cost before another call.
 pub(crate) fn reconcile_native_usage(
     run_dir: &Path,

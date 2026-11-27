@@ -165,16 +165,6 @@ pub fn minimize(input: &MinimizeInput) -> Result<MinimizeResult, MinimizeError> 
     })
 }
 
-pub fn verify_protected(result: &MinimizeResult) -> bool {
-    result.protected_ids.iter().all(|id| !id.trim().is_empty())
-        && result.minimized_bytes <= result.original_bytes
-        && result.minimized_tokens <= result.original_tokens
-        && result
-            .removals
-            .iter()
-            .all(|item| item.byte_delta > 0 && !item.recoverability.trim().is_empty())
-}
-
 fn token_count(value: &str) -> usize {
     value.split_whitespace().count()
 }

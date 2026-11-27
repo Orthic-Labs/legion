@@ -67,18 +67,6 @@ pub fn object(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value
     ))
 }
 
-pub fn option_number(value: Option<&Value>, default: i64) -> Value {
-    value.cloned().unwrap_or_else(|| Value::from(default))
-}
-
-pub fn bool_value(value: Option<&Value>, default: bool) -> bool {
-    value.and_then(Value::as_bool).unwrap_or(default)
-}
-
-pub fn u64_value(value: Option<&Value>, default: u64) -> u64 {
-    value.and_then(Value::as_u64).unwrap_or(default)
-}
-
 pub fn array(value: Option<&Value>) -> Vec<Value> {
     value.and_then(Value::as_array).cloned().unwrap_or_default()
 }

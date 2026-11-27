@@ -348,19 +348,6 @@ impl CatalogEntry {
             frontmatter,
         })
     }
-
-    pub fn agent_definition(
-        &self,
-    ) -> Result<rightkit_evidence_contracts::AgentDefinition, CatalogError> {
-        if self.kind != CatalogKind::Agent {
-            return Err(CatalogError::InvalidCatalog {
-                path: self.source_path.clone(),
-                reason: "entry is not an agent".into(),
-            });
-        }
-        let (definition, _) = parse_agent(&self.source_bytes)?;
-        definition.to_v2(&self.canonical_id)
-    }
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]

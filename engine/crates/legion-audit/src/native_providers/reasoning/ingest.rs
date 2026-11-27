@@ -1144,11 +1144,6 @@ pub fn epoch_digest(key: &[u8]) -> String {
     format!("sha256:{}", hex::encode(hasher.finalize()))
 }
 
-/// A fresh 32-byte key for one audit run (plan signing or receipt MACs).
-pub fn ephemeral_key() -> Vec<u8> {
-    random_key()
-}
-
 fn random_key() -> Vec<u8> {
     #[cfg(unix)]
     {
@@ -4909,20 +4904,6 @@ pub(crate) fn physical_planning_input_bytes(per_call: u64) -> u64 {
     physical_planning_limit(per_call)
         .saturating_sub(minimum_output_tokens(dispatch_output_tokens(per_call), 1))
         .saturating_mul(crate::next::MODEL_INPUT_BYTES_PER_TOKEN)
-}
-
-pub fn lens_dispatch_plan(work: &[PendingLensWork], limits: &DispatchLimits) -> Value {
-    lens_dispatch_plan_checked(work, limits).unwrap_or_else(|error| {
-        json!({
-            "schemaVersion": 1,
-            "kind": "legion-lens-dispatch",
-            "status": "incomplete",
-            "withinLimits": false,
-            "error": error.to_string(),
-            "violations": [format!("source admission failed: {error}")],
-            "seats": [],
-        })
-    })
 }
 
 /// Integrity failures are errors, never budget violations an override can waive.

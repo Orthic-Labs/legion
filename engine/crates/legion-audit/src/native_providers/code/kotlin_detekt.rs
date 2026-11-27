@@ -40,8 +40,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const SOURCE_PROVIDER_ID: &str = "code.kotlin.detekt-source";
 pub const TYPED_PROVIDER_ID: &str = "code.kotlin.detekt-typed";
-/// Generic provider whose diagnostics overlap; both execution records stay.
-pub const GENERIC_JVM_PROVIDER_ID: &str = "code.jvm";
 pub const TOOL_ID: &str = "detekt";
 /// Proposed root pin-catalog entry; not an installed/qualified claim.
 pub const PINNED_DETEKT_VERSION: &str = "1.23.8";
@@ -99,32 +97,6 @@ style:
 
 pub fn owned_config_digest() -> String {
     sha256_hex(OWNED_CONFIG_YAML.as_bytes())
-}
-
-/// Analyzer accounting for source mode. `required_context` is empty on
-/// purpose: no `legion-jvm-sdk.json`, wrapper or source-set contract.
-pub const SOURCE_CONFIG: LanguageConfig = LanguageConfig::new(
-    "kotlin.detekt-source",
-    &["kt"],
-    &[("kotlin", &["kt"])],
-    &[TOOL_ID],
-    &[],
-);
-/// Typed mode demands `typedClasspath` context proven outside this module.
-pub const TYPED_CONFIG: LanguageConfig = LanguageConfig::new(
-    "kotlin.detekt-typed",
-    &["kt"],
-    &[("kotlin", &["kt"])],
-    &[TOOL_ID],
-    &["typedClasspath"],
-);
-
-pub fn analyze_source(input: &Value) -> Value {
-    super::common::analyze_language(&SOURCE_CONFIG, input)
-}
-
-pub fn analyze_typed(input: &Value) -> Value {
-    super::common::analyze_language(&TYPED_CONFIG, input)
 }
 
 /// Independent frozen-denominator selector shared by both modes; mode
@@ -1154,51 +1126,4 @@ fn rule_family(rule_id: &str) -> String {
         "printstacktrace" | "println" => "debug-leftover".into(),
         other => other.to_string(),
     }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DuplicateLink {
-    pub detekt_evidence_identity: String,
-    pub detekt_rule_id: String,
-    /// Generic provider's rule id (`code.jvm` execution record is kept).
-    pub generic_rule_id: String,
-    pub path: String,
-    pub line: usize,
-}
-
-#[derive(Clone, Debug)]
-pub struct DedupOutcome {
-    /// Detekt candidates kept as individual candidates.
-    pub kept: Vec<DetektCandidate>,
-    /// Detekt candidates proven duplicates of a generic JVM diagnostic by
-    /// evidence/rule identity + path + line. Both provider execution
-    /// records remain; only candidate double-counting is suppressed.
-    pub duplicates: Vec<DuplicateLink>,
-}
-
-pub fn dedupe_against_jvm(
-    candidates: Vec<DetektCandidate>,
-    jvm_findings: &[NativeFinding],
-) -> DedupOutcome {
-    let mut kept = Vec::new();
-    let mut duplicates = Vec::new();
-    for candidate in candidates {
-        let family = rule_family(&candidate.rule_id);
-        let duplicate = jvm_findings.iter().find(|finding| {
-            finding.path == candidate.path
-                && finding.line == candidate.line
-                && rule_family(&finding.rule) == family
-        });
-        match duplicate {
-            Some(finding) => duplicates.push(DuplicateLink {
-                detekt_evidence_identity: candidate.evidence_identity.clone(),
-                detekt_rule_id: candidate.rule_id.clone(),
-                generic_rule_id: finding.rule.clone().into_owned(),
-                path: candidate.path.clone(),
-                line: candidate.line,
-            }),
-            None => kept.push(candidate),
-        }
-    }
-    DedupOutcome { kept, duplicates }
 }

@@ -33,14 +33,6 @@ pub fn get_f64_or(v: &Value, key: &str, default: f64) -> f64 {
     get_f64(v, key).unwrap_or(default)
 }
 
-pub fn get_i64_or(v: &Value, key: &str, default: i64) -> i64 {
-    v.get(key).and_then(|x| x.as_i64()).unwrap_or(default)
-}
-
-pub fn get_bool(v: &Value, key: &str) -> bool {
-    v.get(key).and_then(|x| x.as_bool()).unwrap_or(false)
-}
-
 pub fn arr<'a>(v: &'a Value, key: &str) -> Vec<&'a Value> {
     v.get(key)
         .and_then(|x| x.as_array())

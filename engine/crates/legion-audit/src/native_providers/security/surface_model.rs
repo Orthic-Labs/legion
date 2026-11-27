@@ -190,17 +190,6 @@ impl SecurityModel {
     pub fn to_value(&self) -> Value {
         serde_json::to_value(self).expect("security model serialization is infallible")
     }
-
-    pub fn entities_of(&self, kind: &str, subkind: &str) -> Vec<&ModelEntity> {
-        self.entities
-            .iter()
-            .filter(|e| e.kind == kind && e.subkind == subkind)
-            .collect()
-    }
-
-    pub fn has_blocking_gap(&self) -> bool {
-        self.gaps.iter().any(|g| g.blocking)
-    }
 }
 
 /// Inputs. `files` are the frozen bytes keyed by repository-relative path; any

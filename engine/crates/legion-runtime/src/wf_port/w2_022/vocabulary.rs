@@ -77,8 +77,3 @@ pub fn live_commands() -> Vec<LiveCommand> {
         },
     ]
 }
-
-/// `VISUAL_ACTIONS` in vocabulary.mjs: action values in palette order.
-pub fn visual_actions() -> Vec<&'static str> {
-    live_commands().into_iter().map(|c| c.value).collect()
-}

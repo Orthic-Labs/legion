@@ -8,74 +8,6 @@ use crate::dependency_inventory::{
 use crate::{inventory::InventoryEnvelope, source_cache::bytes_digest};
 use std::path::{Component, Path};
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DependencyReceipt {
-    pub schema_version: u32,
-    pub package: Value,
-    pub advisory: Value,
-    pub path: Vec<Value>,
-    pub database: Value,
-    pub reachability: String,
-    pub fixed_versions: Vec<Value>,
-    pub complete: bool,
-    pub coverage_gaps: Vec<Value>,
-}
-
-pub fn normalize_dependency_receipt(
-    package: &Value,
-    advisory: &Value,
-    database: &Value,
-    path: &[Value],
-) -> Result<DependencyReceipt, String> {
-    if package
-        .get("name")
-        .and_then(Value::as_str)
-        .is_none_or(str::is_empty)
-        || package
-            .get("version")
-            .and_then(Value::as_str)
-            .is_none_or(str::is_empty)
-        || advisory
-            .get("id")
-            .and_then(Value::as_str)
-            .is_none_or(str::is_empty)
-    {
-        return Err("dependency receipt requires package version and advisory".into());
-    }
-    let mut gaps = Vec::new();
-    if database
-        .get("status")
-        .and_then(Value::as_str)
-        .unwrap_or("unknown")
-        == "unknown"
-    {
-        gaps.push(json!({"kind":"advisory-database-unknown"}));
-    }
-    if database
-        .get("version")
-        .and_then(Value::as_str)
-        .is_none_or(str::is_empty)
-        || !valid_digest(database.get("digest"))
-    {
-        gaps.push(json!({"kind":"advisory-database-identity-unproven"}));
-    }
-    if path.is_empty() {
-        gaps.push(json!({"kind":"dependency-path-unproven"}));
-    }
-    Ok(DependencyReceipt {
-        schema_version: 1,
-        package: package.clone(),
-        advisory: advisory.clone(),
-        path: path.to_vec(),
-        database: database.clone(),
-        reachability: "unknown".into(),
-        fixed_versions: array(advisory.get("fixedVersions")),
-        complete: gaps.is_empty(),
-        coverage_gaps: gaps,
-    })
-}
-
 pub fn inventory_manifests(projection: &Value) -> Vec<Value> {
     let mut paths = files(Some(projection))
         .into_iter()
@@ -104,32 +36,6 @@ pub fn inventory_manifests(projection: &Value) -> Vec<Value> {
 // Distinguishes direct/transitive/reachable-unknown and preserves
 // package/lockfile evidence. The vulnerability database is never updated
 // during an offline audit.
-
-pub fn osv_command(
-    resolved_osv_scanner: impl Into<String>,
-    output_path: impl Into<String>,
-    repository_root: impl Into<String>,
-    policy: Option<&Value>,
-    offline_db: Option<&str>,
-) -> Value {
-    let repository_root = repository_root.into();
-    let mut env = serde_json::Map::new();
-    if let Some(db) = offline_db {
-        env.insert(
-            "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY".into(),
-            Value::String(db.into()),
-        );
-    }
-    json!({
-        "executable": resolved_osv_scanner.into(),
-        "args": ["scan", "source", "--offline", "--format", "json", "--all-packages", "--output", output_path.into(), "-r", repository_root.clone()],
-        "cwd": repository_root,
-        "timeoutMs": policy.and_then(|p| p.get("providerTimeoutMs")).and_then(Value::as_u64).unwrap_or(120_000),
-        "maxOutputBytes": policy.and_then(|p| p.get("maxOutputBytes")).and_then(Value::as_u64).unwrap_or(8_388_608),
-        "environmentKeys": ["PATH", "HOME", "USERPROFILE", "TEMP", "TMP", "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY"],
-        "env": Value::Object(env),
-    })
-}
 
 pub fn normalize_vulnerability(
     vuln: &Value,
@@ -166,54 +72,6 @@ pub fn normalize_vulnerability(
         "references": source_slice,
         "reachability": "unknown",
         "evidenceRefs": [],
-    })
-}
-
-pub fn normalize_scan_result(
-    raw: &Value,
-    provider: Option<&str>,
-    provider_version: Option<&str>,
-    offline_db: Option<&str>,
-    db_digest: Option<&str>,
-) -> Value {
-    let provider = provider.unwrap_or("osv.scanner");
-    let provider_version = provider_version.unwrap_or("2.0.0");
-    let mut vulnerabilities = Vec::new();
-    let mut examined = Vec::new();
-    for result in array(raw.get("results")) {
-        for source in array(result.get("packages")) {
-            let package_id = source
-                .get("package")
-                .and_then(|p| p.get("purl"))
-                .or_else(|| source.get("package").and_then(|p| p.get("name")))
-                .cloned()
-                .unwrap_or(Value::Null);
-            examined.push(package_id);
-            for vuln in array(source.get("vulnerabilities")) {
-                vulnerabilities.push(normalize_vulnerability(
-                    &vuln,
-                    Some(provider),
-                    Some(provider_version),
-                ));
-            }
-        }
-    }
-    let coverage_gaps: Vec<Value> = array(raw.get("scan_incomplete_reasons"))
-        .into_iter()
-        .map(|reason| json!({"kind": "osv-incomplete", "reason": reason}))
-        .collect();
-    json!({
-        "schemaVersion": 1,
-        "kind": "legion-osv-result",
-        "provider": provider,
-        "providerVersion": provider_version,
-        "offline": offline_db.is_some(),
-        "databaseDigest": db_digest.map(Value::from).unwrap_or(Value::Null),
-        "packageCount": examined.len(),
-        "vulnerabilities": vulnerabilities,
-        "examined": examined,
-        "complete": raw.get("scan_complete").and_then(Value::as_bool).unwrap_or(true),
-        "coverageGaps": coverage_gaps,
     })
 }
 

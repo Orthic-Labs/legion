@@ -260,10 +260,3 @@ fn is_sha256_digest(value: Option<&Value>) -> bool {
             .bytes()
             .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
 }
-
-/// Convert a source-style analysis object into the stable fields consumed by
-/// a `ProviderExecutor` adapter. This deliberately does not invent findings,
-/// candidates, errors, or coverage gaps beyond those emitted by analysis.
-pub fn provider_details(analysis: Value) -> BTreeMap<String, Value> {
-    BTreeMap::from([("analysis".into(), analysis)])
-}

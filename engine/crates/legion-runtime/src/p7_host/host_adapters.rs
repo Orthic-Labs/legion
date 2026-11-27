@@ -6,34 +6,6 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub fn claude_code_descriptor() -> Value {
-    json!({
-        "id": "claude-code", "displayName": "Claude Code", "installOwner": "plugin",
-        "detect": {"anyOf": [".claude", ".claude-plugin/plugin.json", "CLAUDE.md"]},
-        "surfaces": {
-            "instructions": {"fidelity": "strong", "mechanism": {"kind": "plugin"}, "note": "CLAUDE.md + plugin doctrine"},
-            "skills": {"fidelity": "strong", "mechanism": {"kind": "plugin"}, "note": "plugin ships skills/ natively"},
-            "agents": {"fidelity": "strong", "mechanism": {"kind": "plugin"}, "note": "plugin ships agents/ natively"},
-            "mcp": {"fidelity": "strong", "mechanism": {"kind": "plugin"}, "note": "legion MCP server in plugin.json"},
-            "hooks": {"fidelity": "strong", "mechanism": {"kind": "blocking-hook"}, "note": "Guard pre/post-tool hooks in hooks.json"},
-        },
-    })
-}
-
-pub fn cline_descriptor() -> Value {
-    json!({
-        "id": "cline", "displayName": "Cline", "installOwner": "adapter",
-        "detect": {"anyOf": [".clinerules"], "env": ["CLINE_ACTIVE"]},
-        "surfaces": {
-            "instructions": {"fidelity": "strong", "mechanism": {"kind": "native-file", "path": ".clinerules/legion.md"}},
-            "skills": {"fidelity": "degraded", "mechanism": {"kind": "skills-dir", "path": ".agents/skills"}, "note": "no native skill discovery; canonical packages projected to .agents/skills and referenced from .clinerules"},
-            "agents": {"fidelity": "unsupported", "mechanism": {"kind": "none"}, "note": "no native subagent primitive"},
-            "mcp": {"fidelity": "unsupported", "mechanism": {"kind": "none"}, "note": "MCP registry is extension-managed (cline_mcp_settings.json), outside the repo; Legion does not install it"},
-            "hooks": {"fidelity": "unsupported", "mechanism": {"kind": "none"}, "note": "no blocking effect gate"},
-        },
-    })
-}
-
 pub fn codex_descriptor() -> Value {
     json!({
         "id": "codex", "displayName": "Codex", "installOwner": "plugin",
@@ -44,34 +16,6 @@ pub fn codex_descriptor() -> Value {
             "agents": {"fidelity": "strong", "mechanism": {"kind": "agent-config", "path": ".codex/agents", "registration": ".codex/config.toml"}, "note": "bind projects roster roles and native registrations; verify effective config and runtime launch separately"},
             "mcp": {"fidelity": "strong", "mechanism": {"kind": "plugin"}, "note": "native Agent Plugin MCP configuration; plugin enablement controls bundled servers"},
             "hooks": {"fidelity": "degraded", "mechanism": {"kind": "plugin-hook"}, "note": "native Agent Plugin lifecycle hooks include UserPromptSubmit, PostToolUse and Stop; Codex skips bundled hooks until the user trusts the current definition; the hook enforces only the Stop decision and records post-tool evidence for Bash, apply_patch and exec_command"},
-        },
-    })
-}
-
-pub fn command_code_descriptor() -> Value {
-    json!({
-        "id": "command-code", "displayName": "Command Code", "installOwner": "adapter",
-        "detect": {"anyOf": [".commandcode", ".command-code"], "env": ["COMMAND_CODE_HOME"]},
-        "surfaces": {
-            "instructions": {"fidelity": "strong", "mechanism": {"kind": "agents-md", "path": "AGENTS.md"}},
-            "skills": {"fidelity": "degraded", "mechanism": {"kind": "skills-dir", "path": ".agents/skills"}, "note": "no verified native skill discovery; canonical packages projected to .agents/skills and referenced from AGENTS.md"},
-            "agents": {"fidelity": "unsupported", "mechanism": {"kind": "none"}, "note": "native subagent support unconfirmed for this harness"},
-            "mcp": {"fidelity": "unsupported", "mechanism": {"kind": "none"}, "note": "MCP registration path unconfirmed for this harness"},
-            "hooks": {"fidelity": "unsupported", "mechanism": {"kind": "none"}},
-        },
-    })
-}
-
-pub fn pi_descriptor() -> Value {
-    json!({
-        "id": "pi", "displayName": "Pi", "installOwner": "adapter",
-        "detect": {"anyOf": [".pi", ".pi/config"], "env": ["PI_HOME", "PI_SESSION"]},
-        "surfaces": {
-            "instructions": {"fidelity": "strong", "mechanism": {"kind": "agents-md", "path": "AGENTS.md"}},
-            "skills": {"fidelity": "degraded", "mechanism": {"kind": "skills-dir", "path": ".agents/skills"}, "note": "no verified native skill discovery; canonical packages projected to .agents/skills and referenced from AGENTS.md"},
-            "agents": {"fidelity": "unsupported", "mechanism": {"kind": "none"}, "note": "native subagent support unconfirmed for this harness"},
-            "mcp": {"fidelity": "unsupported", "mechanism": {"kind": "none"}, "note": "MCP registration path unconfirmed for this harness"},
-            "hooks": {"fidelity": "unsupported", "mechanism": {"kind": "none"}},
         },
     })
 }
@@ -153,10 +97,4 @@ pub fn resolve_generic_descriptor(
     let mut default = generic_default();
     default["source"] = json!("built-in default");
     Ok(default)
-}
-
-pub fn generic_descriptor() -> Value {
-    let mut d = generic_default();
-    d["detect"] = json!({"env": ["LEGION_HARNESS", "LEGION_HARNESS_DESCRIPTOR"]});
-    d
 }

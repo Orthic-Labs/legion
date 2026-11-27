@@ -464,28 +464,3 @@ pub(crate) fn evaluate_with_head(
         _ => None,
     }
 }
-
-/// Evaluates every conditional lens's trigger at once (the plan-freeze use
-/// case: decide, for each conditional lens, whether it belongs in the run).
-pub fn evaluate_all_conditional_triggers(root: &Path, paths: &[String]) -> Vec<TriggerEvaluation> {
-    let lenses = [
-        "a11y",
-        "data-safety",
-        "resilience",
-        "platform-parity",
-        "release-readiness",
-    ];
-    if let Ok(source) = TriggerSource::new(root) {
-        let evaluations = lenses
-            .iter()
-            .filter_map(|lens| source.evaluate(lens, paths))
-            .collect();
-        if source.revalidate().is_ok() {
-            return evaluations;
-        }
-    }
-    lenses
-        .iter()
-        .filter_map(|lens| evaluate_with_head(lens, paths, &|_| Err(())))
-        .collect()
-}

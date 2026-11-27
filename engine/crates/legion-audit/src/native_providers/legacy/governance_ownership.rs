@@ -27,8 +27,6 @@ use crate::error::AuditError;
 
 /// Environment variable carrying the host-declared scan command (JSON argv).
 pub const COMMAND_ENV: &str = "AUDIT_OWNERSHIP_SCAN_CMD";
-/// Set to `1`/`true` by the host to make the provider required for a clean claim.
-pub const REQUIRED_ENV: &str = "AUDIT_OWNERSHIP_SCAN_REQUIRED";
 
 /// Parse a declared command into argv. `None` means not declared or malformed.
 pub fn parse_argv(raw: &str) -> Option<Vec<String>> {

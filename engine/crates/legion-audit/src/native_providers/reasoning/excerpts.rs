@@ -1168,13 +1168,6 @@ pub fn build_excerpt(root: &Path, path: &str, mode: ExcerptMode) -> Option<Excer
     Some(first)
 }
 
-/// Builds first-chunk excerpts for every path in `paths`, in order, applying
-/// the total byte cap deterministically. Unreadable files are skipped rather
-/// than aborting the whole batch. Packets use `partition_excerpts`.
-pub fn build_excerpts(root: &Path, paths: &[String], mode: ExcerptMode) -> Vec<Excerpt> {
-    build_excerpt_set(root, paths, mode).excerpts
-}
-
 /// A denominator path the packet carries no excerpt for.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1364,26 +1357,6 @@ pub(crate) fn partition_excerpts_with_source(
         &FlaggedRegions::new(),
         budget,
     )
-}
-
-/// Serialized bytes `partition_review_set_budgeted` charges for `item`: every
-/// chunk's JSON plus the per-copy path listings. It reads the file exactly as
-/// the partition does (same mode, flagged regions and changed hunks), so
-/// findings promotion can price promoted and displaced files in the cost the
-/// dispatch estimator will see. An unreadable file costs only its listings.
-pub fn review_item_cost(
-    root: &Path,
-    item: &ReviewItem,
-    hunks: &ChangedHunks,
-    flags: &FlaggedRegions,
-    listing_copies: usize,
-) -> usize {
-    let source = SourceReader::bounded(root);
-    let cost = review_item_cost_with_source(&source, item, hunks, flags, listing_copies);
-    if source.revalidate().is_err() {
-        return listing_copies * (2 * item.path.len() + 32);
-    }
-    cost
 }
 
 pub(crate) fn review_item_cost_with_source(

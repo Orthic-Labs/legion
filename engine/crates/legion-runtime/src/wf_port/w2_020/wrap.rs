@@ -131,14 +131,6 @@ pub fn split_class_list(classes: &str) -> Vec<String> {
         .collect()
 }
 
-/// Mirrors `attrEscapeDouble(str)`.
-pub fn attr_escape_double(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('"', "&quot;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CommentSyntax {
     pub open: &'static str,

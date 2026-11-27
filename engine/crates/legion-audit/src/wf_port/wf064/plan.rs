@@ -53,28 +53,6 @@ pub fn assert_supported_schema_version(version: i64, label: &str) -> Result<i64,
     Ok(version)
 }
 
-/// Faithful port of `normalizedScope`. `scope` is the raw, possibly-partial
-/// input object; every field defaults exactly as the JS `??` chain does,
-/// including the `base_commit` snake_case fallback the JS also accepts.
-pub fn normalized_scope(scope: &Value) -> Value {
-    let mode = scope.get("mode").cloned().filter(|v| !v.is_null());
-    let kind = scope.get("type").cloned().filter(|v| !v.is_null());
-    let base = scope.get("base").cloned().filter(|v| !v.is_null());
-    let base_commit = scope
-        .get("baseCommit")
-        .cloned()
-        .filter(|v| !v.is_null())
-        .or_else(|| scope.get("base_commit").cloned().filter(|v| !v.is_null()));
-    let dir = scope.get("dir").cloned().filter(|v| !v.is_null());
-    json!({
-        "mode": mode.unwrap_or_else(|| json!("whole-repo")),
-        "type": kind.unwrap_or_else(|| json!("all")),
-        "base": base.unwrap_or(Value::Null),
-        "baseCommit": base_commit.unwrap_or(Value::Null),
-        "dir": dir.unwrap_or(Value::Null),
-    })
-}
-
 fn plan_signature(unsigned: &Value, signing_key: &str) -> String {
     format!(
         "hmac-sha256:{}",
@@ -162,121 +140,6 @@ pub fn verify_plan_signature(plan: &Map<String, Value>, signing_key: Option<&str
     let expected_signature = plan_signature(&Value::Object(unsigned), signing_key);
     key_id == Some(signing_key_id(signing_key).as_str())
         && signature == Some(expected_signature.as_str())
-}
-
-/// Faithful port of `verifyPlanBinding`. Returns `{valid, drift}` exactly as
-/// the JS object shape does, so callers already reading JSON facts need no
-/// remapping.
-pub fn verify_plan_binding(
-    plan: &Map<String, Value>,
-    current_repository_binding: &Value,
-    current_blueprint_binding: &Value,
-    signing_key: Option<&str>,
-) -> Value {
-    let mut drift: Vec<Value> = Vec::new();
-    let plan_value = Value::Object(plan.clone());
-    let seal_digest = plan_value
-        .pointer("/seal/digest")
-        .cloned()
-        .unwrap_or(Value::Null);
-    if !verify_plan_seal(plan) {
-        drift.push(json!({"field": "seal", "expected": seal_digest, "observed": "invalid"}));
-    }
-    if !verify_plan_signature(plan, signing_key) {
-        let authenticity = plan_value
-            .pointer("/seal/authenticity")
-            .cloned()
-            .unwrap_or(json!("missing"));
-        drift.push(json!({"field": "signature", "expected": "valid hmac-sha256", "observed": authenticity}));
-    }
-
-    let binding = plan_value.get("binding").cloned().unwrap_or(Value::Null);
-    let field_eq = |field: &str, plan_ptr: &str, cur: &Value, drift: &mut Vec<Value>| {
-        let expected = binding.pointer(plan_ptr).cloned().unwrap_or(Value::Null);
-        if &expected != cur {
-            drift.push(json!({"field": field, "expected": expected, "observed": cur}));
-        }
-    };
-    let cur_rev = current_repository_binding
-        .get("repositoryRevision")
-        .cloned()
-        .unwrap_or(Value::Null);
-    field_eq(
-        "repositoryRevision",
-        "/repositoryRevision",
-        &cur_rev,
-        &mut drift,
-    );
-    let cur_dirty = current_repository_binding
-        .get("dirty")
-        .cloned()
-        .unwrap_or(Value::Null);
-    field_eq("dirty", "/dirty", &cur_dirty, &mut drift);
-    let cur_digest = current_repository_binding
-        .get("dirtyPatchDigest")
-        .cloned()
-        .unwrap_or(Value::Null);
-    field_eq(
-        "dirtyPatchDigest",
-        "/dirtyPatchDigest",
-        &cur_digest,
-        &mut drift,
-    );
-
-    let current_state = current_blueprint_binding
-        .get("state")
-        .and_then(|v| v.as_str());
-    if current_state != Some("ready") {
-        let observed = current_state
-            .map(Value::from)
-            .unwrap_or_else(|| json!("unproven"));
-        drift.push(json!({"field": "blueprint", "expected": "ready", "observed": observed}));
-    } else {
-        let plan_gen_id = binding
-            .pointer("/blueprint/generationId")
-            .cloned()
-            .unwrap_or(Value::Null);
-        let cur_gen_id = current_blueprint_binding
-            .get("generationId")
-            .cloned()
-            .unwrap_or(Value::Null);
-        if plan_gen_id != cur_gen_id {
-            drift.push(json!({"field": "blueprint.generationId", "expected": plan_gen_id, "observed": cur_gen_id}));
-        }
-        let plan_manifest_digest = binding.pointer("/blueprint/manifestDigest");
-        let cur_manifest_digest = current_blueprint_binding.get("manifestDigest");
-        if let (Some(p), Some(c)) = (plan_manifest_digest, cur_manifest_digest) {
-            if !p.is_null() && !c.is_null() && p != c {
-                drift.push(
-                    json!({"field": "blueprint.manifestDigest", "expected": p, "observed": c}),
-                );
-            }
-        }
-        let plan_status_digest = binding
-            .pointer("/blueprint/sourceStatusDigest")
-            .cloned()
-            .unwrap_or(Value::Null);
-        let cur_status_digest = current_blueprint_binding
-            .pointer("/sourceObservation/statusDigest")
-            .cloned()
-            .unwrap_or(Value::Null);
-        if plan_status_digest != cur_status_digest {
-            drift.push(json!({"field": "blueprint.sourceStatusDigest", "expected": plan_status_digest, "observed": cur_status_digest}));
-        }
-        let plan_source_head = binding
-            .pointer("/blueprint/sourceHead")
-            .cloned()
-            .unwrap_or(Value::Null);
-        let cur_source_head = current_blueprint_binding
-            .pointer("/sourceObservation/head")
-            .cloned()
-            .unwrap_or(Value::Null);
-        if plan_source_head != cur_source_head {
-            drift.push(json!({"field": "blueprint.sourceHead", "expected": plan_source_head, "observed": cur_source_head}));
-        }
-    }
-
-    json!({"valid": drift.is_empty(), "drift": drift})
 }
 
 /// Faithful port of `reconcilePlanWithFacts`.
@@ -368,12 +231,4 @@ pub fn reconcile_plan_with_facts(plan: &Map<String, Value>, facts: &Value) -> Va
         "unplannedChecks": unplanned,
         "providerResults": provider_results,
     })
-}
-
-/// Faithful port of `stablePlanDigest`: `sha256(canonicalJson(plan))`. `sha256`
-/// receives a string here (already-canonicalized JSON), so it hashes those
-/// bytes directly rather than re-canonicalizing — same result either way
-/// since the input is already canonical.
-pub fn stable_plan_digest(plan: &Map<String, Value>) -> String {
-    sha256_str(&canonical_json(&Value::Object(plan.clone())))
 }

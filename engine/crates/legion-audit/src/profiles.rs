@@ -146,17 +146,6 @@ impl FrozenProfile {
         }
         Ok(())
     }
-
-    pub fn to_bound_value(&self) -> Result<Value, AuditError> {
-        serde_json::to_value(self).map_err(|e| AuditError::Invalid(format!("profile: {e}")))
-    }
-
-    pub fn from_bound_value(value: &Value) -> Result<Self, AuditError> {
-        let parsed: Self = serde_json::from_value(value.clone())
-            .map_err(|e| AuditError::Invalid(format!("profile: {e}")))?;
-        parsed.validate("profile")?;
-        Ok(parsed)
-    }
 }
 
 /// Runtime class of one step in a launch closure.
@@ -250,23 +239,4 @@ pub fn validate_runtime_closure(
         }
     }
     violations
-}
-
-/// Convenience for registries describing a runner as free-form strings:
-/// map a runner kind/module string to a runtime class conservatively.
-/// Recognizes common Node/Python spellings; anything unrecognized is
-/// `Unknown`, never `Native`.
-pub fn classify_runtime(runner_kind: &str) -> RuntimeClass {
-    let normalized = runner_kind.trim().to_ascii_lowercase();
-    match normalized.as_str() {
-        // `runtime-script` is the registry's legacy name for in-process native
-        // provider modules; plan.rs maps it to ProviderKind::RustAlgorithm.
-        "native" | "rust" | "rust-algorithm" | "binary" | "runtime-script" => RuntimeClass::Native,
-        "jvm" | "java" | "kotlin" | "gradle" | "detekt" => RuntimeClass::Jvm,
-        "swift" | "swiftpm" | "xcode" => RuntimeClass::Swift,
-        "node" | "nodejs" | "node.js" | "npm" | "npx" | "pnpm" | "yarn" | "bun" | "deno"
-        | "javascript" | "typescript" => RuntimeClass::Node,
-        "python" | "python3" | "pip" | "uv" => RuntimeClass::Python,
-        _ => RuntimeClass::Unknown,
-    }
 }

@@ -122,28 +122,7 @@ pub struct ReuseKey {
     pub dependency_closure: ClosureState,
 }
 
-impl ReuseKey {
-    /// Binds the dependency digests/freshness of a frozen inventory.
-    pub fn bind_dependencies(&mut self, inventory: &DependencyInventory) {
-        self.dependency_graph_digest = Some(inventory.graph_digest.clone());
-        self.dependency_source_digest = Some(inventory.source_digest.clone());
-        self.dependency_metadata_digest = inventory.metadata_digest.clone();
-        self.advisory_freshness = Some(inventory.freshness.advisory.label().to_owned());
-        self.registry_freshness = Some(inventory.freshness.registry.label().to_owned());
-        self.dependency_closure = if inventory.complete {
-            ClosureState::Known
-        } else {
-            ClosureState::Unknown
-        };
-    }
-
-    /// Binds the domain contract set and the digest scoped to `term_ids`.
-    pub fn bind_domain(&mut self, set: &DomainContractSet, term_ids: &[String]) {
-        self.contract_set_digest = Some(set.set_digest.clone());
-        self.contract_scoped_digest = Some(set.scoped_digest(term_ids));
-        self.domain_binding = Some(set.binding());
-    }
-}
+impl ReuseKey {}
 
 fn opt_changed(label: &str, a: &Option<String>, b: &Option<String>, out: &mut Vec<String>) {
     if a != b {
@@ -445,11 +424,7 @@ pub struct Assessment {
     pub reasons: Vec<String>,
 }
 
-impl Assessment {
-    pub fn verified_fixed(&self) -> bool {
-        self.disposition == Disposition::VerifiedFixed
-    }
-}
+impl Assessment {}
 
 fn norm(path: &str) -> String {
     path.replace('\\', "/").trim_start_matches('/').to_owned()
@@ -663,12 +638,6 @@ pub fn assurance_patch(assessment: &Assessment, reuse_key: Option<&ReuseKey>) ->
             "reuseKey": reuse_key,
         }
     })
-}
-
-/// The only legacy transition an assessment may suggest: `resolved` for a
-/// verified fix. Everything else returns `None` (status is left as is).
-pub fn suggested_legacy_status(assessment: &Assessment) -> Option<&'static str> {
-    assessment.verified_fixed().then_some("resolved")
 }
 
 // ------------------------------------------------------------------ index

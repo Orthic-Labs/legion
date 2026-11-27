@@ -32,7 +32,6 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 pub const SVELTE_COMPONENT_ROOT: &str = "node_modules/.impeccable-live";
-pub const DEFERRED_ACCEPTS_FILE: &str = ".impeccable/live/deferred-svelte-component-accepts.json";
 
 /// One entry of a prop contract: `{ prop, expr, placeholder }` in the JS.
 #[derive(Debug, Clone, PartialEq, Eq)]

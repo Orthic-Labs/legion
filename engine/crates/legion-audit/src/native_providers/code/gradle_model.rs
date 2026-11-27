@@ -69,12 +69,7 @@ pub struct ExtractedAndroidModel {
     pub runner_argv_prefix: Vec<String>,
 }
 
-impl ExtractedAndroidModel {
-    /// Typed detekt input for the variant Lint covers.
-    pub fn typed_classpath(&self, module: &str, variant: &str) -> Option<&TypedClasspathEvidence> {
-        self.typed.get(&format!("{module}:{variant}"))
-    }
-}
+impl ExtractedAndroidModel {}
 
 fn gap(kind: impl AsRef<str>) -> String {
     format!("{PROVIDER_ID}:{}", kind.as_ref())

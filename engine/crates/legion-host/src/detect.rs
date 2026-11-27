@@ -138,20 +138,7 @@ impl CommandResolutionEvidence {
     }
 }
 
-impl HostEvidence {
-    pub fn with_files(files: impl IntoIterator<Item = String>) -> Self {
-        Self {
-            files: files.into_iter().collect(),
-            ..Self::default()
-        }
-    }
-    pub fn with_environment(environment: impl IntoIterator<Item = (String, String)>) -> Self {
-        Self {
-            environment: environment.into_iter().collect(),
-            ..Self::default()
-        }
-    }
-}
+impl HostEvidence {}
 
 pub fn detect(descriptor: &HostDescriptor, evidence: &HostEvidence) -> Result<bool, HostError> {
     descriptor.validate()?;

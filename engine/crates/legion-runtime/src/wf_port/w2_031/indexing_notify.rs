@@ -34,11 +34,7 @@
 
 use serde_json::{json, Value};
 
-pub const INDEXING_SCOPE: &str = "https://www.googleapis.com/auth/indexing";
 pub const DAILY_QUOTA: u32 = 200;
-
-pub const SCOPE_WARNING: &str = "NOTE: The Indexing API is officially for JobPosting and \
-BroadcastEvent/VideoObject pages only. Google may process other page types but provides no guarantees.";
 
 /// `'URL_UPDATED' | 'URL_DELETED'` action enum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

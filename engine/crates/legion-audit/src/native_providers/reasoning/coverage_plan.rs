@@ -587,17 +587,6 @@ fn select_for_bundle(
     }
 }
 
-/// Plans coverage for every coverage-planned lens in `lenses` and returns the
-/// `configuration.coverage` value to freeze per provider id.
-pub fn plan_coverage(
-    seed_basis: &Value,
-    facts: &BTreeMap<String, FileFacts>,
-    lenses: &[LensInput],
-    request: &CoverageRequest,
-) -> Result<BTreeMap<String, Value>, AuditError> {
-    plan_coverage_with_witnesses(seed_basis, facts, lenses, request, &BTreeMap::new())
-}
-
 /// Conditional trigger witnesses are fixed before sampling & join mandatory
 /// work in their bundle. Declared unsampled paths retain their existing policy.
 pub fn plan_coverage_with_witnesses(

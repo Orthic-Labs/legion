@@ -143,30 +143,6 @@ where
     }
 }
 
-/// Port of `profileStep(profile, meta, callback)`: like
-/// [`profile_findings`] but always records `findings: 0` (no finding-count
-/// tracking), matching the JS `finally` block that always fires even on
-/// callback error/panic being out of scope for a pure Rust closure.
-pub fn profile_step<T, F>(
-    profile: Option<&mut DetectorProfile>,
-    meta: &ProfileMeta,
-    callback: F,
-) -> T
-where
-    F: FnOnce() -> T,
-{
-    match profile {
-        None => callback(),
-        Some(profile) => {
-            let started = std::time::Instant::now();
-            let result = callback();
-            let ms = started.elapsed().as_secs_f64() * 1000.0;
-            record_profile_event(profile, meta, ms, 0, Vec::new());
-            result
-        }
-    }
-}
-
 /// Anything a `profile_findings` callback can return that we can count
 /// findings for. Implemented for `Vec<T>` (the common case, mirroring
 /// `Array.isArray(findings) ? findings.length : 0`).

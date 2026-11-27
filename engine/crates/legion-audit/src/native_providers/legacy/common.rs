@@ -234,11 +234,6 @@ pub struct ProviderExecutorAdapter {
     now: Option<String>,
 }
 
-/// Stable aliases used by integration owners while composing the package's
-/// public native-provider module.
-pub type LegacyProviderExecutor = ProviderExecutorAdapter;
-pub type NativeLegacyProviderExecutor = ProviderExecutorAdapter;
-
 impl ProviderExecutorAdapter {
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self {
@@ -246,11 +241,6 @@ impl ProviderExecutorAdapter {
             artifacts: Value::Object(Default::default()),
             now: None,
         }
-    }
-
-    pub fn with_artifacts(mut self, artifacts: Value) -> Self {
-        self.artifacts = artifacts;
-        self
     }
 
     pub fn with_now(mut self, now: impl Into<String>) -> Self {

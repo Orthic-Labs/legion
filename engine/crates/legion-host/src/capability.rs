@@ -24,25 +24,7 @@ pub enum ClientFidelity {
     Unavailable,
 }
 
-impl ClientFidelity {
-    pub fn from_evidence(
-        instructions_or_skills: bool,
-        executable: bool,
-        lifecycle: bool,
-        release_binding: bool,
-        command_resolution: bool,
-    ) -> Self {
-        if executable && lifecycle && release_binding && command_resolution {
-            Self::Full
-        } else if executable || lifecycle || release_binding || command_resolution {
-            Self::Degraded
-        } else if instructions_or_skills {
-            Self::Baseline
-        } else {
-            Self::Unavailable
-        }
-    }
-}
+impl ClientFidelity {}
 
 impl Fidelity {
     pub fn parse(value: &str) -> Result<Self, HostError> {

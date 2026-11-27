@@ -24,60 +24,6 @@ pub fn redact(value: Option<&Value>) -> Value {
     }
 }
 
-pub fn gitleaks_command(
-    resolved: impl Into<String>,
-    root: impl Into<String>,
-    mode: &str,
-    policy: Option<&Value>,
-    report: impl Into<String>,
-) -> CommandContract {
-    let root = root.into();
-    let report = report.into();
-    let args = if mode == "history" {
-        vec![
-            "git".into(),
-            root.clone(),
-            "--log-opts=--full-history --all".into(),
-            "--report-format".into(),
-            "json".into(),
-            "--report-path".into(),
-            report,
-            "--no-banner".into(),
-        ]
-    } else {
-        vec![
-            "detect".into(),
-            "--source".into(),
-            root.clone(),
-            "--report-format".into(),
-            "json".into(),
-            "--report-path".into(),
-            report,
-            "--no-banner".into(),
-        ]
-    };
-    CommandContract {
-        executable: resolved.into(),
-        args,
-        cwd: root,
-        timeout_ms: policy
-            .and_then(|p| p.get("providerTimeoutMs"))
-            .and_then(Value::as_u64)
-            .unwrap_or(120_000),
-        max_output_bytes: policy
-            .and_then(|p| p.get("maxOutputBytes"))
-            .and_then(Value::as_u64)
-            .unwrap_or(8_388_608),
-        environment_keys: vec![
-            "PATH".into(),
-            "HOME".into(),
-            "USERPROFILE".into(),
-            "TEMP".into(),
-            "TMP".into(),
-        ],
-    }
-}
-
 pub fn normalize_finding(
     finding: &Value,
     provider: Option<&str>,

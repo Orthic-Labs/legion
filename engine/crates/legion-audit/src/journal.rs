@@ -695,17 +695,6 @@ pub fn verify_dir(dir: &Path, plan_digest: &str, expect: &Expectation) -> Journa
     out
 }
 
-/// Compare two journals of the same run. Returns the length of the shared
-/// prefix and whether they diverge (a fork) rather than one extending the other.
-pub fn compare_histories(a: &[AuditEvent], b: &[AuditEvent]) -> (usize, bool) {
-    let common = a
-        .iter()
-        .zip(b.iter())
-        .take_while(|(x, y)| x.digest == y.digest)
-        .count();
-    (common, common < a.len() && common < b.len())
-}
-
 struct LockGuard {
     path: PathBuf,
 }

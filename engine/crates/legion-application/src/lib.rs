@@ -325,17 +325,6 @@ pub struct M1Application {
 }
 
 impl M1Application {
-    pub fn from_inputs(inputs: M1ApplicationInputs) -> Result<Self, M1ApplicationError> {
-        let executable = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("<current_exe>"));
-        let origin =
-            legion_runtime::release_binding::detect_runtime_origin().unwrap_or_else(|_| {
-                legion_runtime::release_binding::RuntimeOriginEvidence::development(
-                    executable.clone(),
-                )
-            });
-        Self::from_inputs_with_origin(inputs, origin)
-    }
-
     pub fn from_inputs_with_origin(
         inputs: M1ApplicationInputs,
         mut origin: legion_runtime::release_binding::RuntimeOriginEvidence,
@@ -930,155 +919,6 @@ pub struct NativeApplicationConfig {
 impl NativeApplicationConfig {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// Compose native audit, policy, catalog, and report dependencies from one
-    /// schema-versioned JSON document. RunSource remains optional and is
-    /// required only by the separate `Run` operation.
-    pub fn from_versioned_json(input: &str) -> Result<Self, NativeApplicationError> {
-        let document: VersionedApplicationConfig = serde_json::from_str(input)
-            .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?;
-        document.into_runtime_config()
-    }
-
-    /// Load a versioned configuration from inline JSON or an explicit file
-    /// path. Installed adapters use the file form so packaging never depends
-    /// on shell-sized environment payloads or source-tree symlinks.
-    pub fn from_versioned_source(source: &str) -> Result<Self, NativeApplicationError> {
-        if source.trim_start().starts_with('{') {
-            return Self::from_versioned_json(source);
-        }
-        let input = std::fs::read_to_string(source).map_err(|error| {
-            NativeApplicationError::Configuration(format!(
-                "could not read native application config {source}: {error}"
-            ))
-        })?;
-        Self::from_versioned_json(&input)
-    }
-
-    /// Build the installed CLI's safe default composition. The default run is
-    /// a real bounded native invocation backed by one deterministic provider;
-    /// no external process, Node runtime, or Python runtime is required.
-    pub fn default_for_repository(
-        repository_id: impl Into<String>,
-    ) -> Result<NativeApplication, NativeApplicationError> {
-        let repository_id = repository_id.into();
-        let profile = legion_runtime::AgentProfile::new(
-            AgentDefinition::new(
-                AgentId::new("legion")
-                    .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?,
-                "Legion",
-                "native standalone Legion application",
-                BudgetCeiling {
-                    max_active_time_ms: 30_000,
-                    max_cost_micros: 1,
-                    max_output_bytes: 1_024,
-                },
-                ToolCeiling::default(),
-                RoutingCeiling::default(),
-            )
-            .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?,
-        )
-        .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?;
-        let provider_id = ProviderId::new("native-default")
-            .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?;
-        let default_result = ProviderResult {
-            schema_version: 1,
-            provider: provider_id.clone(),
-            applicable: true,
-            required: true,
-            status: ProviderStatus::Complete,
-            complete: true,
-            coverage: Some(Coverage {
-                denominator_digest: "native-default".into(),
-                expected: 1,
-                examined: 1,
-                gaps: Vec::new(),
-            }),
-            findings: Vec::new(),
-            coverage_gaps: Vec::new(),
-            degradation: Vec::new(),
-            details: BTreeMap::new(),
-        };
-        let provider_definition = ProviderDefinition {
-            schema_version: 1,
-            id: provider_id.clone(),
-            provider_version: "1".into(),
-            implementation_key: "native-default".into(),
-            capabilities: Vec::new(),
-            depends_on: Vec::new(),
-            required: true,
-            permissions: Vec::new(),
-            source_provenance: BTreeMap::new(),
-        };
-        let mut implementations = ImplementationRegistry::new();
-        let configured_result = default_result.clone();
-        implementations
-            .register("native-default", "1", move |definition| {
-                Ok(Arc::new(ConfiguredProvider {
-                    definition: definition.clone(),
-                    result: configured_result.clone(),
-                }) as Arc<dyn Provider>)
-            })
-            .map_err(|error| NativeApplicationError::Provider(error.to_string()))?;
-        let registry = ProviderRegistry::load(
-            ProviderRegistryDocument {
-                schema_version: 1,
-                providers: vec![provider_definition],
-            },
-            &implementations,
-        )
-        .map_err(|error| NativeApplicationError::Provider(error.to_string()))?;
-        let inventory =
-            InventoryEnvelope::new(repository_id.clone(), "native-default", Vec::new())?;
-        let catalog = Catalog::new(Vec::new())?;
-        let report = ReportV1 {
-            schema_version: 1,
-            report_id: ReportId::new("native-default")
-                .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?,
-            status: ReportStatus::Incomplete,
-            findings: Vec::new(),
-            gaps: Vec::new(),
-            claims: BTreeMap::new(),
-            targets: Vec::new(),
-            extensions: BTreeMap::new(),
-        };
-        NativeApplicationConfig::new()
-            .with_profile(profile)
-            .with_registry(Arc::new(registry))
-            .with_policy(Arc::new(CanonicalEffectPolicy {
-                pack: {
-                    let pack = rightkit_evidence_contracts::canonical_default_policy_pack();
-                    pack.validate().map_err(|error| {
-                        NativeApplicationError::Configuration(format!(
-                            "canonical default policy pack failed validation: {error}"
-                        ))
-                    })?;
-                    pack
-                },
-            }))
-            .with_inventory_source(Arc::new(StaticInventorySource {
-                snapshots: vec![inventory],
-            }))
-            .with_provider_executor(Arc::new(StaticProviderExecutor {
-                results: [(provider_id.to_string(), default_result.clone())]
-                    .into_iter()
-                    .collect(),
-            }))
-            .with_catalog_source(Arc::new(StaticCatalogSource { catalog }))
-            .with_report_source(Arc::new(StaticReportSource { report }))
-            .with_run_source(Arc::new(DefaultRunSource {
-                repository_id,
-                agent_id: AgentId::new("legion")
-                    .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?,
-                provider_id,
-                budget: BudgetCeiling {
-                    max_active_time_ms: 30_000,
-                    max_cost_micros: 1,
-                    max_output_bytes: 1_024,
-                },
-            }))
-            .build()
     }
 
     /// Compose one standalone Audit from an inventory source, an exact selected
@@ -2039,23 +1879,6 @@ pub struct NativeApplication {
 }
 
 impl NativeApplication {
-    /// Authorize one typed effect through the injected policy boundary.
-    pub fn authorize_hook(
-        &self,
-        request: &EffectRequest,
-        actor: HookActorContext,
-    ) -> Result<(), NativeApplicationError> {
-        if !actor.permits_effect(request.effect_class) {
-            return Err(RuntimeError::Policy(
-                "authenticated Sage/Oracle actor is restricted to positively identified read-only effects".into(),
-            )
-            .into());
-        }
-        self.engine
-            .authorize_effect(request)
-            .map_err(NativeApplicationError::from)
-    }
-
     fn verify_operation(
         &self,
         repository_id: String,

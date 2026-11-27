@@ -28,14 +28,6 @@ pub type ChartPaths<'a> = HashMap<&'a str, String>;
 
 // ─── HTML Helpers ────────────────────────────────────────────────────────────
 
-/// Port of `_img_tag`.
-pub fn img_tag(path: &str, alt: &str) -> String {
-    if path.is_empty() {
-        return String::new();
-    }
-    format!(r#"<img src="file://{path}" style="max-width: 100%;" alt="{alt}">"#)
-}
-
 /// Port of `_chart_html`.
 pub fn chart_html(path: &str, caption: &str, fig_num: u32, alt: &str) -> String {
     if path.is_empty() {

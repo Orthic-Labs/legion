@@ -70,13 +70,6 @@ pub enum Severity {
 /// The file extensions the hook filters staged files to (`\.(html|htm|php|jsx|tsx|vue|svelte)$`).
 pub const HTML_LIKE_EXTENSIONS: &[&str] = &["html", "htm", "php", "jsx", "tsx", "vue", "svelte"];
 
-pub fn is_html_like_path(path: &str) -> bool {
-    let lower = path.to_ascii_lowercase();
-    HTML_LIKE_EXTENSIONS
-        .iter()
-        .any(|ext| lower.ends_with(&format!(".{ext}")))
-}
-
 /// Check one file's content and return every finding, in the same order the shell script would
 /// print them for that file.
 pub fn check_file(path: &str, content: &str) -> Vec<Finding> {

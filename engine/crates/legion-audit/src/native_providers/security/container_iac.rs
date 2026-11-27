@@ -17,46 +17,6 @@ pub struct CommandContract {
     pub environment_keys: Vec<String>,
 }
 
-pub fn trivy_command(
-    resolved_trivy: impl Into<String>,
-    repository_root: impl Into<String>,
-    policy: Option<&Value>,
-    output_path: impl Into<String>,
-    scoped: Option<&str>,
-) -> CommandContract {
-    let root = repository_root.into();
-    let output = output_path.into();
-    let scope = scoped.unwrap_or("fs");
-    CommandContract {
-        executable: resolved_trivy.into(),
-        args: vec![
-            scope.into(),
-            "--format".into(),
-            "json".into(),
-            "--output".into(),
-            output,
-            root.clone(),
-        ],
-        cwd: root,
-        timeout_ms: policy
-            .and_then(|p| p.get("providerTimeoutMs"))
-            .and_then(Value::as_u64)
-            .unwrap_or(120_000),
-        max_output_bytes: policy
-            .and_then(|p| p.get("maxOutputBytes"))
-            .and_then(Value::as_u64)
-            .unwrap_or(8_388_608),
-        environment_keys: vec![
-            "PATH".into(),
-            "HOME".into(),
-            "USERPROFILE".into(),
-            "TEMP".into(),
-            "TMP".into(),
-            "TRIVY_OFFLINE_DB".into(),
-        ],
-    }
-}
-
 pub fn normalize_iac_finding(
     finding: &Value,
     provider: Option<&str>,
@@ -75,18 +35,6 @@ pub fn normalize_iac_finding(
         "toolDb": finding.get("db").cloned().unwrap_or(Value::Null),
         "evidenceRefs": [],
     })
-}
-
-pub fn offline_state(
-    offline: bool,
-    database_digest: Option<&str>,
-    database_version: Option<&str>,
-) -> Value {
-    json!({"schemaVersion": 1, "kind": "legion-iac-offline-state", "offline": offline, "databaseDigest": database_digest, "databaseVersion": database_version})
-}
-
-pub fn infrastructure_denominator(source: &[String], rendered: &[Value]) -> Value {
-    json!({"schemaVersion": 1, "source": source, "rendered": rendered, "gaps": if rendered.is_empty() { vec!["rendered-resources-absent"] } else { Vec::<&str>::new() }, "complete": !source.is_empty() && !rendered.is_empty()})
 }
 
 /// Existing supported source predicate; selection remains the frozen provider scope.

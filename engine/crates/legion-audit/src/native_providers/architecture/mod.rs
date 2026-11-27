@@ -38,8 +38,6 @@ pub struct ProviderExecutorAdapter {
     report_observation: Option<Arc<report_compatibility::NativeReportObservation>>,
 }
 
-pub type NativeAuditProviderExecutor = ProviderExecutorAdapter;
-
 impl ProviderExecutorAdapter {
     pub fn new() -> Self {
         Self::default()
@@ -57,16 +55,6 @@ impl ProviderExecutorAdapter {
 
     pub fn with_input(mut self, provider: impl Into<String>, input: Value) -> Self {
         self.inputs.insert(provider.into(), input);
-        self
-    }
-
-    /// Opaque native report-protocol observation; caller JSON cannot mint this.
-    /// Generic runtime compatibility remains unproven.
-    pub fn with_report_compatibility(
-        mut self,
-        observation: report_compatibility::NativeReportObservation,
-    ) -> Self {
-        self.report_observation = Some(Arc::new(observation));
         self
     }
 

@@ -736,35 +736,3 @@ pub fn run(args: &[String], project_root: &Path) -> RunOutcome {
     let _ = std::fs::remove_dir_all(&session_dir);
     RunOutcome::ServerExited
 }
-
-/// Read `env::args()` and the current directory the way the JS source reads
-/// `process.argv.slice(2)` / `process.cwd()`, then delegate to [`run`]. Not
-/// itself unit-tested (it is a thin OS-args adapter); [`run`] is the tested
-/// entry point.
-pub fn main_cli() -> i32 {
-    let args: Vec<String> = env::args().skip(1).collect();
-    let cwd = env::current_dir().unwrap_or_else(|_| Path::new(".").to_path_buf());
-    match run(&args, &cwd) {
-        RunOutcome::HelpPrinted | RunOutcome::ServerExited => 0,
-        RunOutcome::Stopped { server, injection } => {
-            let server_ok = matches!(
-                server,
-                StopServerState::Confirmed { .. } | StopServerState::NotRunning { .. }
-            );
-            let injection_ok = !matches!(injection, InjectionCleanupState::Failed(_));
-            if server_ok && injection_ok {
-                0
-            } else {
-                1
-            }
-        }
-        RunOutcome::AlreadyRunning { .. } => 1,
-        RunOutcome::BackgroundStarted { ready, .. } => {
-            if ready {
-                0
-            } else {
-                1
-            }
-        }
-    }
-}

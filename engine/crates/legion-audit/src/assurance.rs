@@ -24,11 +24,6 @@ use crate::profiles::{AuditProfile, FrozenProfile, RuntimeConstraint};
 /// canonical constant lives with the report contract.
 pub use rightkit_evidence_contracts::report::AUDIT_ASSURANCE_EXTENSION_KEY;
 
-/// The frozen plan form (profile, runtime constraint, obligations). At
-/// freeze every applicable obligation is `unmet`; the same type, reconciled,
-/// is the projected report extension.
-pub type AssurancePlan = AuditAssuranceV1;
-
 /// Evaluation instant used only where no waiver can exist (frozen plans).
 const FROZEN_NOW: &str = "9999-12-31T23:59:59Z";
 /// `AuditPlan::bounds` key under which root freezes obligations + profile.
@@ -74,11 +69,6 @@ impl ObligationStatus {
     /// Only executed-and-clean or executed-with-findings count as examined.
     pub fn was_examined(self) -> bool {
         matches!(self, Self::Satisfied | Self::Findings)
-    }
-    /// States that keep a run from being complete. `Inapplicable` does not:
-    /// inapplicability must have been proven when the inventory froze.
-    pub fn blocks_completion(self) -> bool {
-        matches!(self, Self::Unmet | Self::Deferred | Self::Waived)
     }
 }
 
@@ -815,17 +805,6 @@ pub fn summarize(profile: AuditProfile, obligations: &[ProductionObligation]) ->
     summary
 }
 
-/// Extension entries root merges into `Report.extensions` (renderers keep
-/// every partial obligation visible; nothing is dropped on failure).
-pub fn assurance_extensions(
-    assurance: &AuditAssuranceV1,
-) -> Result<BTreeMap<String, Value>, AuditError> {
-    Ok(BTreeMap::from([(
-        AUDIT_ASSURANCE_EXTENSION_KEY.to_owned(),
-        assurance.to_value()?,
-    )]))
-}
-
 impl AuditAssuranceV1 {
     /// Resolve the mandatory inventory for `profile` and build the frozen
     /// plan form. Every applicable obligation starts `unmet`.
@@ -1221,30 +1200,7 @@ fn blocking_count<'i>(
     ids.filter(|id| !advisory.contains(id)).count()
 }
 
-impl<'a> GateSubject<'a> {
-    pub fn from_v1(report: &'a ReportV1) -> Self {
-        Self {
-            status: report.status,
-            finding_count: blocking_count(
-                report.findings.iter().map(|f| f.id.as_str()),
-                &report.extensions,
-            ),
-            gaps: &report.gaps,
-            extensions: &report.extensions,
-        }
-    }
-    pub fn from_v2(report: &'a ReportV2) -> Self {
-        Self {
-            status: report.status,
-            finding_count: blocking_count(
-                report.findings.iter().map(|f| f.id.as_str()),
-                &report.extensions,
-            ),
-            gaps: &report.gaps,
-            extensions: &report.extensions,
-        }
-    }
-}
+impl<'a> GateSubject<'a> {}
 
 /// Pure gate for a report/run against `required` strength. Eligible only
 /// when the frozen-bound assurance is present, valid, recomputes, covers the
@@ -1344,36 +1300,6 @@ pub fn gate(
     }
 }
 
-/// Gate over a v1 report (convenience).
-pub fn gate_report_v1(
-    report: &ReportV1,
-    frozen: Option<&AuditAssuranceV1>,
-    required: AuditProfile,
-    now_rfc3339_utc: &str,
-) -> GateDecision {
-    gate(
-        &GateSubject::from_v1(report),
-        frozen,
-        required,
-        now_rfc3339_utc,
-    )
-}
-
-/// Gate over a v2 report (convenience).
-pub fn gate_report_v2(
-    report: &ReportV2,
-    frozen: Option<&AuditAssuranceV1>,
-    required: AuditProfile,
-    now_rfc3339_utc: &str,
-) -> GateDecision {
-    gate(
-        &GateSubject::from_v2(report),
-        frozen,
-        required,
-        now_rfc3339_utc,
-    )
-}
-
 // ---------------------------------------------------------------------------
 // Frozen selection scope
 // ---------------------------------------------------------------------------
@@ -1458,10 +1384,6 @@ impl SelectionScope {
             out.push(format!("providers-omitted={}", omitted.join(",")));
         }
         out
-    }
-
-    pub fn is_full(&self) -> bool {
-        self.filter_reasons().is_empty()
     }
 }
 

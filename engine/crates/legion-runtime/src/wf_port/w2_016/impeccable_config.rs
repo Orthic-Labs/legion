@@ -198,60 +198,6 @@ pub fn read_detection_config(root: &Path) -> DetectionConfig {
     config
 }
 
-pub fn read_raw_detection_config(root: &Path, local: bool) -> RawDetectionConfig {
-    let path = if local {
-        get_local_config_path(root)
-    } else {
-        get_config_path(root)
-    };
-    let raw = safe_read_json(&path);
-    let mut config = RawDetectionConfig::default();
-    apply_raw_detection_config_source(&mut config, hook_section(raw.as_ref()).as_ref());
-    apply_raw_detection_config_source(&mut config, detector_section(raw.as_ref()).as_ref());
-    config
-}
-
-pub fn write_detection_config(
-    root: &Path,
-    detector_config: &RawDetectionConfig,
-    local: bool,
-) -> io::Result<PathBuf> {
-    let file_path = if local {
-        get_local_config_path(root)
-    } else {
-        get_config_path(root)
-    };
-    if local {
-        ensure_config_git_exclude(root);
-    }
-    let existing = safe_read_json(&file_path).unwrap_or_default();
-    let existing_hook = hook_section(Some(&existing));
-    let next_hook = strip_detector_keys(existing_hook.as_ref());
-
-    let mut next_detector = detector_section(Some(&existing)).unwrap_or_default();
-    for (k, v) in normalize_detection_config_for_write(detector_config) {
-        next_detector.insert(k, v);
-    }
-
-    let mut next = existing;
-    next.insert("detector".to_string(), Value::Object(next_detector));
-    match next_hook {
-        Some(hook) if !hook.is_empty() => {
-            next.insert("hook".to_string(), Value::Object(hook));
-        }
-        _ => {
-            next.remove("hook");
-        }
-    }
-
-    if let Some(parent) = file_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let serialized = serde_json::to_string_pretty(&Value::Object(next)).unwrap();
-    fs::write(&file_path, format!("{serialized}\n"))?;
-    Ok(file_path)
-}
-
 fn normalize_detection_config_for_write(config: &RawDetectionConfig) -> Map<String, Value> {
     let mut out = Map::new();
     let rules: Vec<String> = unique_strings(
@@ -960,89 +906,9 @@ fn clean_ignore_value_display(value: &str) -> String {
     re_ws.replace_all(&plus_replaced, " ").to_string()
 }
 
-/// The recorded design-hook decision: `Some("accepted"|"declined")` |
-/// `None`. `config.local.json` (per-developer) overrides `config.json`.
-pub fn get_hook_consent(root: &Path) -> Option<String> {
-    let mut consent = None;
-    for file_path in [get_config_path(root), get_local_config_path(root)] {
-        let raw = safe_read_json(&file_path);
-        if let Some(hook) = hook_section(raw.as_ref()) {
-            if let Some(Value::String(c)) = hook.get("consent") {
-                if c == "accepted" || c == "declined" {
-                    consent = Some(c.clone());
-                }
-            }
-        }
-    }
-    consent
-}
-
-/// Persist the per-developer decision to `config.local.json`, preserving any
-/// sibling keys, and ensure the file is gitignored.
-pub fn set_hook_consent(root: &Path, value: &str) -> io::Result<PathBuf> {
-    let file_path = get_local_config_path(root);
-    let mut existing = safe_read_json(&file_path).unwrap_or_default();
-    let mut hook = hook_section(Some(&existing)).unwrap_or_default();
-    hook.insert("consent".to_string(), Value::String(value.to_string()));
-    existing.insert("hook".to_string(), Value::Object(hook));
-    if let Some(parent) = file_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let serialized = serde_json::to_string_pretty(&Value::Object(existing)).unwrap();
-    fs::write(&file_path, format!("{serialized}\n"))?;
-    ensure_config_git_exclude(root);
-    Ok(file_path)
-}
-
 const EXCLUDE_OPEN: &str = "# impeccable-config-ignore-start";
 const EXCLUDE_CLOSE: &str = "# impeccable-config-ignore-end";
 const EXCLUDE_PATTERNS: [&str; 1] = [".impeccable/config.local.json"];
-
-/// Add `config.local.json` to `.git/info/exclude` so a developer's decision
-/// is never committed. Idempotent via marker comments. Best-effort; returns
-/// `false` when there is no resolvable git dir.
-pub fn ensure_config_git_exclude(root: &Path) -> bool {
-    let Some(git_dir) = resolve_git_dir(root) else {
-        return false;
-    };
-    let target = git_dir.join("info").join("exclude");
-    let existing = fs::read_to_string(&target).unwrap_or_default();
-    let block = format!(
-        "{}\n{}\n{}",
-        EXCLUDE_OPEN,
-        EXCLUDE_PATTERNS.join("\n"),
-        EXCLUDE_CLOSE
-    );
-    let marker_re = Regex::new(&format!(
-        "(?s){}.*?{}",
-        regex::escape(EXCLUDE_OPEN),
-        regex::escape(EXCLUDE_CLOSE)
-    ))
-    .unwrap();
-    let updated = if marker_re.is_match(&existing) {
-        marker_re.replace(&existing, block.as_str()).to_string()
-    } else {
-        let prefix = if existing.is_empty() {
-            String::new()
-        } else if existing.ends_with('\n') {
-            existing.clone()
-        } else {
-            format!("{existing}\n")
-        };
-        format!("{prefix}{block}\n")
-    };
-    if updated != existing {
-        if let Some(parent) = target.parent() {
-            if fs::create_dir_all(parent).is_err() {
-                return false;
-            }
-        }
-        if fs::write(&target, updated).is_err() {
-            return false;
-        }
-    }
-    true
-}
 
 fn resolve_git_dir(root: &Path) -> Option<PathBuf> {
     let dot_git = root.join(".git");

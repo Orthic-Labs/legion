@@ -103,15 +103,6 @@ impl AmendmentBody {
     pub fn digest(&self) -> Result<String, AuditError> {
         digest(self)
     }
-
-    /// Stable amendment id derived from the body digest.
-    pub fn amendment_id(&self) -> Result<String, AuditError> {
-        let digest = self.digest()?;
-        Ok(format!(
-            "amd_{}",
-            &digest.strip_prefix("sha256:").unwrap_or(&digest)[..16]
-        ))
-    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

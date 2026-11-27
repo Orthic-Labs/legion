@@ -635,13 +635,6 @@ fn provenance_gaps(provenance: &TypedProvenance) -> Vec<String> {
     gaps
 }
 
-/// Binding values for the A04 typed detekt provider so Lint and typed
-/// detekt cover the identical variant: `(compilation_target, variant)`.
-pub fn detekt_typed_binding(model: &AndroidBuildModel, variant: &str) -> Option<(String, String)> {
-    let sdk = model.sdk.as_ref()?;
-    Some((format!("android-{}", sdk.compile_sdk), variant.to_string()))
-}
-
 /// Digest of the inventory files under a source-set directory.
 pub fn compute_source_set_digest(entries: &[InventoryEntry], dir: &str) -> Option<String> {
     let prefix = format!("{}/", dir.trim_end_matches('/'));
@@ -754,12 +747,6 @@ impl LintObligation {
 
     pub fn concern(&self) -> &'static str {
         CONCERN
-    }
-
-    /// Scope items an examined-scope claim (A03 `required_scope`) or a
-    /// local receipt must contain verbatim.
-    pub fn expected_scope(&self) -> Vec<String> {
-        self.scope_items.clone()
     }
 }
 
@@ -2154,124 +2141,3 @@ const COMPONENT_TAGS: &[&str] = &[
     "receiver",
     "provider",
 ];
-
-/// Extract exported-component, permission, cleartext, debuggable, backup
-/// and deep-link facts from one manifest.
-pub fn manifest_facts(path: &str, bytes: &[u8]) -> Result<Vec<PlatformFact>, String> {
-    let root = parse_xml(bytes)?;
-    if root.name != "manifest" {
-        return Err("root-not-manifest".into());
-    }
-    let mut facts = Vec::new();
-    for tag in ["uses-permission", "uses-permission-sdk-23"] {
-        for permission in root.children_named(tag) {
-            if let Some(name) = permission.attr("android:name") {
-                facts.push(fact("permission-requested", name, "", path, "security"));
-            }
-        }
-    }
-    for application in root.children_named("application") {
-        for (attr, kind) in [
-            ("android:usesCleartextTraffic", "cleartext-traffic"),
-            ("android:debuggable", "debuggable"),
-            ("android:allowBackup", "backup"),
-        ] {
-            if let Some(value) = application.attr(attr) {
-                facts.push(fact(kind, "application", value, path, "security"));
-            }
-        }
-        for component in application
-            .children
-            .iter()
-            .filter(|child| COMPONENT_TAGS.contains(&child.name.as_str()))
-        {
-            let name = component.attr("android:name").unwrap_or("");
-            let has_filter = component.children_named("intent-filter").next().is_some();
-            let exported = component.attr("android:exported");
-            match exported {
-                Some("true") => {
-                    facts.push(fact(
-                        "exported-component",
-                        name,
-                        &component.name,
-                        path,
-                        "security",
-                    ));
-                    if component.attr("android:permission").is_none() {
-                        facts.push(fact(
-                            "exported-without-permission",
-                            name,
-                            &component.name,
-                            path,
-                            "security",
-                        ));
-                    }
-                }
-                None if has_filter => facts.push(fact(
-                    "implicit-export-undeclared",
-                    name,
-                    &component.name,
-                    path,
-                    "platform",
-                )),
-                _ => {}
-            }
-            for filter in component.children_named("intent-filter") {
-                let browsable = filter.children_named("category").any(|category| {
-                    category.attr("android:name") == Some("android.intent.category.BROWSABLE")
-                });
-                let view = filter.children_named("action").any(|action| {
-                    action.attr("android:name") == Some("android.intent.action.VIEW")
-                });
-                if browsable && view {
-                    for data in filter.children_named("data") {
-                        let scheme = data.attr("android:scheme").unwrap_or("");
-                        let host = data.attr("android:host").unwrap_or("");
-                        facts.push(fact(
-                            "deep-link",
-                            name,
-                            &format!(
-                                "{scheme}://{host} autoVerify={}",
-                                filter.attr("android:autoVerify").unwrap_or("false")
-                            ),
-                            path,
-                            "security",
-                        ));
-                    }
-                }
-            }
-        }
-    }
-    Ok(facts)
-}
-
-/// Line-level WebView facts from Kotlin/Java source text.
-pub fn webview_source_facts(path: &str, text: &str) -> Vec<PlatformFact> {
-    const MARKERS: &[(&str, &str)] = &[
-        ("setJavaScriptEnabled(true)", "webview-javascript-enabled"),
-        ("javaScriptEnabled = true", "webview-javascript-enabled"),
-        ("addJavascriptInterface", "webview-javascript-interface"),
-        ("setAllowFileAccess(true)", "webview-file-access"),
-        ("allowFileAccess = true", "webview-file-access"),
-        (
-            "setAllowUniversalAccessFromFileURLs(true)",
-            "webview-universal-file-access",
-        ),
-        ("loadUrl(\"http://", "webview-cleartext-url"),
-        (
-            "MIXED_CONTENT_ALWAYS_ALLOW",
-            "webview-mixed-content-allowed",
-        ),
-    ];
-    let mut facts = Vec::new();
-    for (index, line) in text.lines().enumerate() {
-        for (marker, kind) in MARKERS {
-            if line.contains(marker) {
-                let mut found = fact(kind, "WebView", line.trim(), path, "security");
-                found.line = Some(index + 1);
-                facts.push(found);
-            }
-        }
-    }
-    facts
-}

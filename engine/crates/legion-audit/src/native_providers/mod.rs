@@ -94,33 +94,12 @@ impl NativeProviderRegistry {
         }
     }
 
-    /// The application owner supplies an authenticated host; absence remains
-    /// an explicit unavailable result rather than a locally manufactured pass.
-    pub fn with_reasoning(mut self, executor: reasoning::ReasoningProviderExecutor) -> Self {
-        self.reasoning = executor;
-        self
-    }
-
     /// Route legacy-check scratch (sandbox profiles, artifacts, reports, temp
     /// and cache files) into a directory outside the audited root. The
     /// external tool's artifact sink must be rooted at the same
     /// `scratch.artifacts_dir()`.
     pub fn with_scratch(mut self, scratch: Arc<legacy_checks::AuditScratch>) -> Self {
         self.legacy_checks = self.legacy_checks.clone().with_scratch(scratch);
-        self
-    }
-
-    /// Replace the `code.*` adapter (search path, sandbox policy and tool
-    /// bounds for its tool runs). The root is re-applied.
-    pub fn with_code(mut self, code: code::ProviderExecutorAdapter) -> Self {
-        self.code = code.with_root(self.root.clone());
-        self
-    }
-
-    /// Enroll a pinned native owner transport. The frozen plan must independently
-    /// bind its identity; the injected SDK authorizer still decides every effect.
-    pub fn with_ownership_owner(mut self, owner: legacy::ownership_sdk::NativeOwner) -> Self {
-        self.ownership_owner = Some(owner);
         self
     }
 

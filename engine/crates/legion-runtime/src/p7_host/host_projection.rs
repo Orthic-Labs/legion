@@ -6,10 +6,6 @@
 
 use serde_json::Value;
 
-#[derive(Debug, thiserror::Error)]
-#[error("host projection missing; run: node scripts/generate-host-projection.mjs")]
-pub struct HostProjectionMissing;
-
 /// Publicly discoverable domain capabilities, in catalog order. Port of
 /// `publicCapabilities`.
 pub fn public_capabilities(projection: &Value) -> Vec<Value> {
@@ -44,15 +40,4 @@ pub fn capability_catalog_block(projection: &Value) -> String {
         lines.push(format!("- **{name}** — {description}"));
     }
     lines.join("\n")
-}
-
-/// Port of `harnessFidelity`.
-pub fn harness_fidelity<'a>(projection: &'a Value, id: &str) -> Option<&'a Value> {
-    projection
-        .get("harnesses")
-        .and_then(Value::as_array)
-        .and_then(|hs| {
-            hs.iter()
-                .find(|h| h.get("id").and_then(Value::as_str) == Some(id))
-        })
 }

@@ -290,12 +290,6 @@ impl OwnerPolicyConfig {
         })
     }
 
-    /// Host-frozen runtime constraint enforced at process admission.
-    pub fn with_runtime_constraint(mut self, constraint: RuntimeConstraint) -> Self {
-        self.runtime_constraint = constraint;
-        self
-    }
-
     pub fn runtime_constraint(&self) -> RuntimeConstraint {
         self.runtime_constraint
     }

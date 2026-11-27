@@ -29,16 +29,6 @@ pub const FETCH_TIMEOUT_MS: u64 = 1200;
 
 const DEFAULT_UPDATE_HOST: &str = "https://designer.style";
 
-/// The update-check host: always the default.
-pub fn default_update_host() -> String {
-    DEFAULT_UPDATE_HOST.trim_end_matches('/').to_string()
-}
-
-/// The update-check cache file.
-pub fn default_update_cache_path() -> PathBuf {
-    dirs_home().join(".impeccable").join("update-check.json")
-}
-
 fn dirs_home() -> PathBuf {
     // Mirrors Node's `os.homedir()` for the platforms this product ships on.
     std::env::var_os("HOME")

@@ -1689,15 +1689,7 @@ pub struct ObligationAssessment {
     pub evidence_id: Option<String>,
 }
 
-impl ObligationAssessment {
-    pub fn obligation_status(&self) -> ObligationStatus {
-        match self.status.as_str() {
-            "satisfied" => ObligationStatus::Satisfied,
-            "findings" => ObligationStatus::Findings,
-            _ => ObligationStatus::Unmet,
-        }
-    }
-}
+impl ObligationAssessment {}
 
 fn required_kind(concern: &str) -> Option<ImportKind> {
     match concern {

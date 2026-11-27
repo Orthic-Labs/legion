@@ -83,11 +83,6 @@ pub fn no_slides_error(slides_dir: &str) -> String {
     format!("No .html files found in {slides_dir}")
 }
 
-/// Port of `console.log(\`Converting ${n} slides via html2pptx...\`)`.
-pub fn converting_line(count: usize) -> String {
-    format!("Converting {count} slides via html2pptx...")
-}
-
 /// One slide's outcome, port of the `errors.push({ file, error })` entries
 /// plus the success case's `` `  [${i+1}/${files.length}] ${f} ✓` `` line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,27 +95,6 @@ pub enum SlideOutcome {
         error: String,
         line: String,
     },
-}
-
-/// Port of the per-slide try/catch inside the `for` loop over `files`,
-/// generalized over an injected converter (the role `html2pptx(fullPath,
-/// pres)` plays in the original). `convert` returns `Ok(())` on success or
-/// `Err(message)` mirroring `e.message` from a thrown JS error.
-pub fn convert_slide<F>(index: usize, total: usize, file: &str, convert: F) -> SlideOutcome
-where
-    F: FnOnce(&str) -> Result<(), String>,
-{
-    let n = index + 1;
-    match convert(file) {
-        Ok(()) => SlideOutcome::Ok {
-            line: format!("  [{n}/{total}] {file} \u{2713}"),
-        },
-        Err(error) => SlideOutcome::Err {
-            file: file.to_string(),
-            line: format!("  [{n}/{total}] {file} \u{2717}  {error}"),
-            error,
-        },
-    }
 }
 
 /// Result of running the whole deck: whether the PPTX should be written at
@@ -172,9 +146,4 @@ pub fn summarize(outcomes: &[SlideOutcome]) -> DeckOutcome {
 /// `` `\n✓ Wrote ${outFile}  (${succeeded}/${total} slides, 可编辑 PPTX)` ``.
 pub fn wrote_summary_line(out_file: &str, succeeded: usize, total: usize) -> String {
     format!("\n\u{2713} Wrote {out_file}  ({succeeded}/{total} slides, 可编辑 PPTX)")
-}
-
-/// Port of the `all failed` fatal line.
-pub fn all_failed_line() -> &'static str {
-    "\u{2717} 全部失败，不生成 PPTX。"
 }

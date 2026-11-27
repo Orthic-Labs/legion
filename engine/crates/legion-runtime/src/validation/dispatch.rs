@@ -12,14 +12,6 @@ pub struct ArtifactRef {
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ModelRouting {
-    pub model_tier: String,
-    pub worker_profile: String,
-    pub routing_rationale: String,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct WorkerScope {
     pub id: String,
     pub executor: String,
@@ -39,118 +31,6 @@ pub struct Recovery {
     pub max_retries: u8,
     pub stop_conditions: Vec<String>,
     pub return_fields: Vec<String>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DispatchDocument {
-    pub schema_version: u32,
-    pub kind: String,
-    pub packet_type: String,
-    pub source_revision: String,
-    pub prompt_digest: String,
-    pub model_routing: ModelRouting,
-    pub repository_root: String,
-    pub prompt_artifact: ArtifactRef,
-    #[serde(default)]
-    pub source_artifact: Option<ArtifactRef>,
-    pub objective: String,
-    pub integration_owner: String,
-    pub authority: Vec<String>,
-    pub workers: Vec<WorkerScope>,
-    pub recovery: Recovery,
-}
-
-pub fn validate_dispatch(document: &DispatchDocument) -> ValidationReport {
-    let mut errors = Vec::new();
-    let source = document.objective.as_str();
-    if document.schema_version != 1 || document.kind != "legion-authority-dispatch" {
-        errors.push(Diagnostic::error(
-            source,
-            0,
-            "schema_version/kind",
-            "INVALID_INPUT_OR_SCHEMA",
-            "schema version 1 and legion-authority-dispatch kind are required",
-        ));
-    }
-    if !matches!(
-        document.packet_type.as_str(),
-        "direct" | "sage" | "seer" | "alchemist" | "worker"
-    ) {
-        errors.push(Diagnostic::error(
-            source,
-            0,
-            "packet_type",
-            "INVALID_INPUT_OR_SCHEMA",
-            "unsupported authority packet type",
-        ));
-    }
-    if document.source_revision.trim().is_empty() || !valid_digest(&document.prompt_digest) {
-        errors.push(Diagnostic::error(
-            source,
-            0,
-            "source_revision/prompt_digest",
-            "INTEGRITY_OR_HASH_MISMATCH",
-            "immutable source and SHA-256 prompt binding are required",
-        ));
-    }
-    if document.repository_root.trim().is_empty()
-        || document.objective.trim().is_empty()
-        || document.integration_owner.trim().is_empty()
-    {
-        errors.push(Diagnostic::error(
-            source,
-            0,
-            "objective",
-            "INVALID_INPUT_OR_SCHEMA",
-            "repository root, objective, and integration owner are required",
-        ));
-    }
-    if document.authority.is_empty() || document.authority.iter().any(|item| item.trim().is_empty())
-    {
-        errors.push(Diagnostic::error(
-            source,
-            0,
-            "authority",
-            "REFERENCE_RESOLUTION_FAILED",
-            "at least one non-empty authority source is required",
-        ));
-    }
-    validate_artifact(
-        &document.prompt_artifact,
-        source,
-        "prompt_artifact",
-        &mut errors,
-    );
-    if let Some(artifact) = &document.source_artifact {
-        validate_artifact(artifact, source, "source_artifact", &mut errors);
-    }
-    if document.model_routing.model_tier.trim().is_empty()
-        || document.model_routing.worker_profile.trim().is_empty()
-        || document.model_routing.routing_rationale.trim().is_empty()
-    {
-        errors.push(Diagnostic::error(
-            source,
-            0,
-            "model_routing",
-            "INVALID_INPUT_OR_SCHEMA",
-            "model tier, worker profile, and rationale are required",
-        ));
-    }
-    validate_workers(&document.workers, source, &mut errors);
-    if document.recovery.max_retries > 2
-        || document.recovery.stop_conditions.is_empty()
-        || document.recovery.return_fields.is_empty()
-    {
-        errors.push(Diagnostic::error(
-            source,
-            0,
-            "recovery",
-            "SEMANTIC_BOUNDS_FAILED",
-            "recovery must be bounded with stop and return fields",
-        ));
-    }
-    ValidationReport::from_diagnostics(errors)
 }
 
 fn validate_workers(workers: &[WorkerScope], source: &str, errors: &mut Vec<Diagnostic>) {

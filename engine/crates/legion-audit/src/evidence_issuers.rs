@@ -90,26 +90,6 @@ pub fn default_issuers_path() -> Option<PathBuf> {
     crate::host_owner::default_policy_path().map(|p| p.with_file_name(ISSUERS_FILE))
 }
 
-/// Read a host-state enrollment file with the issuer-file hardening: canonical
-/// non-symlink path, outside every audited root, owner-only 0600 regular file
-/// in a non-group/world-writable owner-controlled directory. `Ok(None)`: no
-/// file. `Err`: present but untrustworthy (including repository-located).
-pub fn read_host_enrollment(
-    path: &Path,
-    audited_roots: &[PathBuf],
-) -> Result<Option<Vec<u8>>, String> {
-    match std::fs::symlink_metadata(path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(format!("{}: {e}", path.display())),
-        Ok(_) => {}
-    }
-    let roots = audited_roots
-        .iter()
-        .map(|r| std::fs::canonicalize(r).map_err(|e| format!("{}: {e}", r.display())))
-        .collect::<Result<Vec<_>, _>>()?;
-    read_trusted(path, &roots).map(Some)
-}
-
 /// Host-enrolled Ed25519 verifier. Holds the in-run replay seen-set.
 pub struct HostEvidenceVerifier {
     issuers: BTreeMap<String, IssuerEntry>,

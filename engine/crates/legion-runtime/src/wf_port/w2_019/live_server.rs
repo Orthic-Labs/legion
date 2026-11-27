@@ -151,25 +151,6 @@ impl EventQueue {
         before - self.pending_events.len()
     }
 
-    /// Port of `scheduleLeaseFlush`'s "next wakeup" computation: the
-    /// soonest `leaseUntil` strictly in the future, or `None` when nothing
-    /// is currently leased (JS: no timer is scheduled).
-    pub fn next_lease_wakeup(&self, now: u64) -> Option<u64> {
-        self.pending_events
-            .iter()
-            .map(|entry| entry.lease_until)
-            .filter(|&lease_until| lease_until > now)
-            .min()
-    }
-
-    pub fn set_pending_poll_count(&mut self, count: usize) {
-        self.pending_poll_count = count;
-    }
-
-    pub fn record_poll_at(&mut self, now: u64) {
-        self.last_poll_at = Some(now);
-    }
-
     /// Port of `agentPollingConnected()`: a poll is parked, or some entry
     /// is currently leased.
     pub fn agent_polling_connected(&self, now: u64) -> bool {

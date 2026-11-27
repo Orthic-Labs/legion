@@ -31,13 +31,6 @@ pub fn px_to_inch(px: f64) -> f64 {
     px / PX_PER_IN
 }
 
-/// Port of `pxToPoints`: `parseFloat(pxStr) * PT_PER_PX`. The caller
-/// supplies the already-parsed pixel value (this port takes `f64` rather
-/// than re-parsing a CSS string, since Rust callers hold typed values).
-pub fn px_to_points(px: f64) -> f64 {
-    px * PT_PER_PX
-}
-
 /// Port of `rgbToHex`. Handles the `rgba(0, 0, 0, 0)` / `"transparent"`
 /// special case (defaults to white) and falls back to `"FFFFFF"` for any
 /// string that doesn't match `rgba?\((\d+),\s*(\d+),\s*(\d+)`.
@@ -84,16 +77,6 @@ fn parse_rgb_components(rgb: &str) -> Option<(u8, u8, u8, Option<f64>)> {
     Some((r, g, b, alpha))
 }
 
-/// Port of `applyTextTransform`.
-pub fn apply_text_transform(text: &str, transform: &str) -> String {
-    match transform {
-        "uppercase" => text.to_uppercase(),
-        "lowercase" => text.to_lowercase(),
-        "capitalize" => capitalize_words(text),
-        _ => text.to_string(),
-    }
-}
-
 /// Port of `text.replace(/\b\w/g, c => c.toUpperCase())`: uppercase the
 /// first word character following a word boundary (i.e. the first
 /// alphanumeric/underscore char of each run of such chars).
@@ -110,31 +93,6 @@ fn capitalize_words(text: &str) -> String {
         prev_is_word = is_word;
     }
     out
-}
-
-/// Port of `getRotation`'s writing-mode base angle.
-pub fn writing_mode_angle(writing_mode: &str) -> f64 {
-    match writing_mode {
-        "vertical-rl" => 90.0,
-        "vertical-lr" => 270.0,
-        _ => 0.0,
-    }
-}
-
-/// Port of `getRotation`'s `transform` contribution: a `rotate(Ndeg)`
-/// match, else a `matrix(a, b, c, d, e, f)` match reduced via
-/// `atan2(b, a)`, else `0`.
-pub fn transform_rotation_delta(transform: &str) -> f64 {
-    if transform.is_empty() || transform == "none" {
-        return 0.0;
-    }
-    if let Some(deg) = extract_rotate_deg(transform) {
-        return deg;
-    }
-    if let Some((a, b)) = extract_matrix_ab(transform) {
-        return (b.atan2(a) * 180.0 / std::f64::consts::PI).round();
-    }
-    0.0
 }
 
 fn extract_rotate_deg(transform: &str) -> Option<f64> {
@@ -159,22 +117,6 @@ fn extract_matrix_ab(transform: &str) -> Option<(f64, f64)> {
     Some((values[0], values[1]))
 }
 
-/// Port of `getRotation` end-to-end: writing-mode base + transform delta,
-/// normalized into `[0, 360)`, with `0` mapped to `None` (the JS returns
-/// `null` for "no rotation").
-pub fn get_rotation(transform: &str, writing_mode: &str) -> Option<f64> {
-    let mut angle = writing_mode_angle(writing_mode) + transform_rotation_delta(transform);
-    angle %= 360.0;
-    if angle < 0.0 {
-        angle += 360.0;
-    }
-    if angle == 0.0 {
-        None
-    } else {
-        Some(angle)
-    }
-}
-
 /// Parsed `box-shadow` in PptxGenJS `shadow` shape, port of
 /// `parseBoxShadow`. `blur` is already `* 0.75` (points); `offset` is the
 /// hypotenuse distance in points; `opacity` defaults to `0.5` when the
@@ -186,55 +128,6 @@ pub struct ShadowSpec {
     pub color: String,
     pub offset: f64,
     pub opacity: f64,
-}
-
-/// Port of `parseBoxShadow`. Returns `None` for `"none"`/empty, for an
-/// `inset` shadow (PptxGenJS doesn't support it — same early return as the
-/// JS), or when fewer than two numeric px/pt values are found.
-pub fn parse_box_shadow(box_shadow: &str) -> Option<ShadowSpec> {
-    if box_shadow.is_empty() || box_shadow == "none" {
-        return None;
-    }
-    if box_shadow.contains("inset") {
-        return None;
-    }
-
-    let color_match = find_rgba_substring(box_shadow);
-    let parts = find_length_values(box_shadow);
-    if parts.len() < 2 {
-        return None;
-    }
-
-    let offset_x = parts[0];
-    let offset_y = parts[1];
-    let blur = if parts.len() > 2 { parts[2] } else { 0.0 };
-
-    let mut angle = 0.0;
-    if offset_x != 0.0 || offset_y != 0.0 {
-        angle = offset_y.atan2(offset_x) * 180.0 / std::f64::consts::PI;
-        if angle < 0.0 {
-            angle += 360.0;
-        }
-    }
-
-    let offset = (offset_x * offset_x + offset_y * offset_y).sqrt() * PT_PER_PX;
-
-    let mut opacity = 0.5;
-    if let Some(color_str) = &color_match {
-        if let Some(a) = trailing_alpha(color_str) {
-            opacity = a;
-        }
-    }
-
-    Some(ShadowSpec {
-        angle: angle.round() as i64,
-        blur: blur * 0.75,
-        color: color_match
-            .map(|c| rgb_to_hex(&c))
-            .unwrap_or_else(|| "000000".to_string()),
-        offset,
-        opacity,
-    })
 }
 
 /// Port of `boxShadow.match(/rgba?\([^)]+\)/)`: the first `rgb(...)` or
@@ -291,27 +184,6 @@ fn find_length_values(s: &str) -> Vec<f64> {
         i = start + 1;
     }
     out
-}
-
-/// Port of the `rectRadius` IIFE shared by the DIV-shape and
-/// `data-pptx-merge` branches: `%` → fraction of the min box dimension
-/// (or `1` for a full circle at `>=50%`), `pt` → `/72`, else px → `/96`.
-pub fn border_radius_to_rect_radius(radius_css: &str, box_w_px: f64, box_h_px: f64) -> f64 {
-    let value = leading_number(radius_css);
-    if value == 0.0 {
-        return 0.0;
-    }
-    if radius_css.contains('%') {
-        if value >= 50.0 {
-            return 1.0;
-        }
-        let min_dim = box_w_px.min(box_h_px);
-        return (value / 100.0) * px_to_inch(min_dim);
-    }
-    if radius_css.contains("pt") {
-        return value / 72.0;
-    }
-    value / PX_PER_IN
 }
 
 fn leading_number(s: &str) -> f64 {
@@ -431,21 +303,6 @@ pub fn validate_text_box_position(slide_height_in: f64, elements: &[TextBoxCheck
         }
     }
     errors
-}
-
-/// Port of the manual-bullet-symbol validation regex
-/// `/^[•\-\*▪▸○●◆◇■□]\s/` applied to `text.trimStart()`.
-pub fn starts_with_manual_bullet(text: &str) -> bool {
-    const BULLETS: &[char] = &[
-        '\u{2022}', '-', '*', '\u{25aa}', '\u{25b8}', '\u{25cb}', '\u{25cf}', '\u{25c6}',
-        '\u{25c7}', '\u{25a0}', '\u{25a1}',
-    ];
-    let trimmed = text.trim_start();
-    let mut chars = trimmed.chars();
-    match chars.next() {
-        Some(c) if BULLETS.contains(&c) => matches!(chars.next(), Some(w) if w.is_whitespace()),
-        _ => false,
-    }
 }
 
 /// Port of `_safe`-adjacent path resolution helper in `html2pptx()`:

@@ -190,17 +190,6 @@ impl ExecutionJournal {
             .collect())
     }
 
-    pub fn unfinished_work(
-        &self,
-        planned: impl IntoIterator<Item = String>,
-    ) -> Result<BTreeSet<String>, RuntimeError> {
-        let completed = self.completed_work()?;
-        Ok(planned
-            .into_iter()
-            .filter(|work_unit| !completed.contains(work_unit))
-            .collect())
-    }
-
     pub fn submit_trajectory(&self, record: &TrajectoryRecord) -> Result<(), RuntimeError> {
         self.append(&[
             "trajectory",
@@ -214,17 +203,6 @@ impl ExecutionJournal {
 
     pub fn terminal(&self, work_unit: &str, state: &str) -> Result<(), RuntimeError> {
         self.append(&["terminal", work_unit, state, &now_ms().to_string()])
-    }
-
-    pub fn record_effect_once(&self, effect_id: &str) -> Result<bool, RuntimeError> {
-        if self.records()?.iter().any(|record| {
-            record.first().map(String::as_str) == Some("effect")
-                && record.get(1).map(String::as_str) == Some(effect_id)
-        }) {
-            return Ok(false);
-        }
-        self.append(&["effect", effect_id, &now_ms().to_string()])?;
-        Ok(true)
     }
 
     pub fn ledger(&self, entry: &RunLedgerEntry) -> Result<(), RuntimeError> {
@@ -262,28 +240,6 @@ impl ExecutionJournal {
         })
     }
 
-    pub fn bind_response(
-        &self,
-        receipt: &PauseDecisionReceipt,
-        response_digest: &str,
-    ) -> Result<PauseDecisionReceipt, RuntimeError> {
-        if response_digest.trim().is_empty() {
-            return Err(RuntimeError::Scheduler(
-                "operator response digest is required".into(),
-            ));
-        }
-        self.append(&[
-            "resume",
-            &receipt.decision_id,
-            &receipt.work_unit,
-            &receipt.prompt_digest,
-            response_digest,
-        ])?;
-        let mut bound = receipt.clone();
-        bound.response_digest = Some(response_digest.into());
-        Ok(bound)
-    }
-
     pub fn enqueue_observation(&self, event_id: &str, payload: &str) -> Result<bool, RuntimeError> {
         if self.records()?.iter().any(|record| {
             matches!(
@@ -295,103 +251,6 @@ impl ExecutionJournal {
         }
         self.append(&["observation", event_id, payload, "0"])?;
         Ok(true)
-    }
-
-    pub fn observation_batch(
-        &self,
-        max_count: usize,
-        max_bytes: usize,
-    ) -> Result<Vec<(String, String)>, RuntimeError> {
-        let mut terminal = BTreeSet::new();
-        let records = self.records()?;
-        for record in &records {
-            if matches!(
-                record.first().map(String::as_str),
-                Some("observation-acked") | Some("dead-letter")
-            ) {
-                if let Some(id) = record.get(1) {
-                    terminal.insert(id.clone());
-                }
-            } else if record.first().map(String::as_str) == Some("observation-redrive") {
-                if let Some(id) = record.get(1) {
-                    terminal.remove(id);
-                }
-            }
-        }
-        let mut bytes = 0usize;
-        let mut batch = Vec::new();
-        let mut seen = BTreeSet::new();
-        for record in records {
-            if record.first().map(String::as_str) != Some("observation") {
-                continue;
-            }
-            let Some(id) = record.get(1) else { continue };
-            let Some(payload) = record.get(2) else {
-                continue;
-            };
-            if terminal.contains(id) || !seen.insert(id.clone()) || batch.len() >= max_count {
-                continue;
-            }
-            if bytes.saturating_add(payload.len()) > max_bytes {
-                continue;
-            }
-            bytes = bytes.saturating_add(payload.len());
-            batch.push((id.clone(), payload.clone()));
-        }
-        Ok(batch)
-    }
-
-    pub fn acknowledge_observation(&self, event_id: &str) -> Result<(), RuntimeError> {
-        self.append(&["observation-acked", event_id, &now_ms().to_string()])
-    }
-
-    pub fn dead_letter_observation(
-        &self,
-        event_id: &str,
-        reason: &str,
-    ) -> Result<(), RuntimeError> {
-        self.append(&["dead-letter", event_id, reason, &now_ms().to_string()])
-    }
-
-    pub fn retry_observation(
-        &self,
-        event_id: &str,
-        attempt: u32,
-        max_attempts: u32,
-        reason: &str,
-    ) -> Result<bool, RuntimeError> {
-        if attempt >= max_attempts {
-            self.dead_letter_observation(event_id, reason)?;
-            return Ok(false);
-        }
-        self.append(&[
-            "observation-retry",
-            event_id,
-            &attempt.to_string(),
-            reason,
-            &now_ms().to_string(),
-        ])?;
-        Ok(true)
-    }
-
-    pub fn redrive_observation(&self, event_id: &str) -> Result<(), RuntimeError> {
-        let payload = self
-            .records()?
-            .into_iter()
-            .rev()
-            .find(|record| {
-                record.first().map(String::as_str) == Some("observation")
-                    && record.get(1).map(String::as_str) == Some(event_id)
-            })
-            .and_then(|record| record.get(2).cloned())
-            .ok_or_else(|| RuntimeError::Scheduler("dead-letter observation is unknown".into()))?;
-        self.append(&[
-            "observation-redrive",
-            event_id,
-            &payload,
-            &now_ms().to_string(),
-        ])?;
-        self.append(&["observation", event_id, &payload, "redrive"])
     }
 }
 

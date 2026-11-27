@@ -142,15 +142,7 @@ pub fn page_pdf_options(width: i64, height: i64) -> PagePdfOptions {
     }
 }
 
-impl PagePdfOptions {
-    /// The `${width}px` / `${height}px` strings Playwright receives.
-    pub fn width_css(&self) -> String {
-        format!("{}px", self.width_px)
-    }
-    pub fn height_css(&self) -> String {
-        format!("{}px", self.height_px)
-    }
-}
+impl PagePdfOptions {}
 
 /// Port of the `file://` URL construction: `'file://' + path.join(slidesDir, f)`.
 ///

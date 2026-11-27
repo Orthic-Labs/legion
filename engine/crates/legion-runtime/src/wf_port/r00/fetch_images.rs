@@ -32,14 +32,6 @@ const PROXY_VARS: [&str; 6] = [
     "https_proxy",
 ];
 
-/// Removes proxy env vars, mirroring the `os.environ.pop` loop at the top of
-/// `fetch_images.py` (local curl/urllib through a proxy TLS-fails).
-pub fn clear_proxy_env() {
-    for k in PROXY_VARS {
-        std::env::remove_var(k);
-    }
-}
-
 /// `_safe()`: keep `[\w.-]`, replace everything else with `_`, cap at 60 chars.
 pub fn safe_slug(name: &str) -> String {
     let re = Regex::new(r"[^\w\-.]").expect("static regex");

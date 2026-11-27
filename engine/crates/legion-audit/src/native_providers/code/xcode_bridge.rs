@@ -114,33 +114,6 @@ impl OwnedXcodeBridge {
         })
     }
 
-    /// Select a specific Xcode's `xcodebuild`. Only `/usr/bin/xcodebuild` or a
-    /// `Contents/Developer/usr/bin/xcodebuild` inside an `.app` bundle is
-    /// accepted; the host policy must still pin it by digest.
-    pub fn with_xcodebuild(mut self, path: impl Into<PathBuf>) -> Result<Self, Gap> {
-        let path = path.into();
-        let shaped = path.is_absolute()
-            && (path == Path::new(DEFAULT_XCODEBUILD)
-                || (path.file_name().is_some_and(|n| n == "xcodebuild")
-                    && path.ends_with("Contents/Developer/usr/bin/xcodebuild")
-                    && path
-                        .components()
-                        .any(|c| c.as_os_str().to_string_lossy().ends_with(".app"))));
-        if !shaped {
-            return Err(gap(
-                "xcodebuild-path-not-admitted",
-                path.to_string_lossy().into_owned(),
-            ));
-        }
-        self.xcodebuild = path;
-        Ok(self)
-    }
-
-    pub fn with_cancellation(mut self, token: CancellationToken) -> Self {
-        self.cancellation = token;
-        self
-    }
-
     fn pin(&self, executable: &Path) -> Result<crate::host_owner::ToolPin, Gap> {
         match self.owner.pin_for(PROVIDER_ID, executable) {
             Some(pin) if pin.class == InvocationClass::ProjectExecuting => Ok(pin.clone()),

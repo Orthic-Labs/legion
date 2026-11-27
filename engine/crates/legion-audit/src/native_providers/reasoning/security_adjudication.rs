@@ -266,16 +266,6 @@ impl SecurityCandidateV2 {
         }
         Ok(())
     }
-
-    /// Required controls with no observed counterpart: the unproven
-    /// control surface a chain adjudicator must still evaluate.
-    pub fn unobserved_controls(&self) -> Vec<&str> {
-        self.required_controls
-            .iter()
-            .filter(|control| !self.observed_controls.contains(control))
-            .map(String::as_str)
-            .collect()
-    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -634,16 +624,6 @@ pub struct SecurityVerdict {
     pub cluster_id: Option<String>,
     pub variant_analysis_required: bool,
     pub verdict_digest: String,
-}
-
-/// Close a candidate. Requires an independently-verified packet
-/// (`verify_adjudication_packet`) and enforces the same evidentiary bar the
-/// JS `finalizeSecurityVerdict` enforced for a surviving verdict.
-pub fn finalize_security_verdict(
-    packet: &SecurityAdjudicationPacket,
-    result: SecurityVerdictInput,
-) -> Result<SecurityVerdict, SecurityAdjudicationError> {
-    finalize_with_evidence(packet, result, Vec::new())
 }
 
 fn non_blank(text: &Option<String>) -> bool {
@@ -1309,17 +1289,6 @@ pub fn adjudication_item_id(
         "candidateId": candidate_id,
     }))
     .map_err(|error| SecurityAdjudicationError::Digest(error.to_string()))
-}
-
-/// The adjudicator context id issued for `candidate_id` in the batch.
-pub fn adjudication_context_id(
-    packet_digest: &str,
-    candidate_id: &str,
-) -> Result<String, SecurityAdjudicationError> {
-    Ok(format!(
-        "adjudicator:{}",
-        adjudication_item_id(packet_digest, candidate_id)?
-    ))
 }
 
 /// One candidate's isolated adjudication work item: its own packet, holding
@@ -3978,13 +3947,4 @@ pub fn spot_check_items(
     submitted: &[Value],
 ) -> Result<Vec<StageItem>, SecurityAdjudicationError> {
     items_of_stage(STAGE_SPOT_CHECK, plan, candidates, submitted)
-}
-
-/// Individual review: high-risk or uncertain dismissals and voided-batch reruns.
-pub fn individual_review_items(
-    plan: &AdjudicationPlan,
-    candidates: &[ScannerCandidate],
-    submitted: &[Value],
-) -> Result<Vec<StageItem>, SecurityAdjudicationError> {
-    items_of_stage(STAGE_INDIVIDUAL, plan, candidates, submitted)
 }

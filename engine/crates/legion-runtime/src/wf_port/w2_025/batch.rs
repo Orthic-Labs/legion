@@ -58,26 +58,6 @@ pub fn estimate_cost(model: &str, resolution: &str) -> f64 {
         })
 }
 
-/// One validated/defaulted CSV row, matching the Python `rows` dict shape.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct BatchRow {
-    pub row: usize,
-    pub prompt: String,
-    pub ratio: String,
-    pub resolution: String,
-    pub model: String,
-    pub preset: Option<String>,
-}
-
-/// The structured plan Python prints as JSON at the end of `main()`.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct BatchPlan {
-    pub rows: Vec<BatchRow>,
-    pub total_count: usize,
-    pub estimated_cost: f64,
-    pub errors: Vec<String>,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BatchCsvError {
     /// Mirrors `"CSV must have a 'prompt' column header"`.
@@ -155,87 +135,4 @@ fn parse_csv(text: &str) -> Vec<Vec<String>> {
     }
 
     rows
-}
-
-/// Parse CSV text into a [`BatchPlan`], matching `main()`'s row-processing
-/// loop: line numbers start at 2 (1 is the header), a blank/whitespace-only
-/// prompt is an error for that row (not fatal to the whole batch as long as
-/// at least one valid row remains), and unset optional columns fall back to
-/// the module defaults.
-///
-/// Returns [`BatchCsvError::MissingPromptColumn`] when the header has no
-/// `prompt` column (Python exits 1 immediately in that case).
-pub fn parse_batch_csv(text: &str) -> Result<BatchPlan, BatchCsvError> {
-    let raw_rows = parse_csv(text);
-    let mut iter = raw_rows.into_iter();
-    let header = iter.next().unwrap_or_default();
-
-    let prompt_idx = header
-        .iter()
-        .position(|h| h == "prompt")
-        .ok_or(BatchCsvError::MissingPromptColumn)?;
-    let ratio_idx = header.iter().position(|h| h == "ratio");
-    let resolution_idx = header.iter().position(|h| h == "resolution");
-    let model_idx = header.iter().position(|h| h == "model");
-    let preset_idx = header.iter().position(|h| h == "preset");
-
-    let mut rows = Vec::new();
-    let mut errors = Vec::new();
-
-    for (offset, record) in iter.enumerate() {
-        let line = offset + 2; // header is line 1, first data row is line 2
-        let get = |idx: Option<usize>| -> String {
-            idx.and_then(|i| record.get(i))
-                .map(|s| s.trim().to_string())
-                .unwrap_or_default()
-        };
-
-        let prompt = get(Some(prompt_idx));
-        if prompt.is_empty() {
-            errors.push(format!("Row {line}: missing prompt"));
-            continue;
-        }
-
-        let ratio = get(ratio_idx);
-        let resolution = get(resolution_idx);
-        let model = get(model_idx);
-        let preset = get(preset_idx);
-
-        rows.push(BatchRow {
-            row: line,
-            prompt,
-            ratio: if ratio.is_empty() {
-                DEFAULT_RATIO.to_string()
-            } else {
-                ratio
-            },
-            resolution: if resolution.is_empty() {
-                DEFAULT_RESOLUTION.to_string()
-            } else {
-                resolution
-            },
-            model: if model.is_empty() {
-                DEFAULT_MODEL.to_string()
-            } else {
-                model
-            },
-            preset: if preset.is_empty() {
-                None
-            } else {
-                Some(preset)
-            },
-        });
-    }
-
-    let total_cost: f64 = rows
-        .iter()
-        .map(|r| estimate_cost(&r.model, &r.resolution))
-        .sum();
-
-    Ok(BatchPlan {
-        total_count: rows.len(),
-        estimated_cost: (total_cost * 1000.0).round() / 1000.0,
-        rows,
-        errors,
-    })
 }

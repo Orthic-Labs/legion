@@ -69,6 +69,3 @@ pub use uninstall::{
     plan_uninstall, uninstall, uninstall_transactional, OwnedTarget, UninstallResult,
 };
 pub use verify::{verify, verify_client_identity, Verification};
-
-/// Stable ownership identifier used by generated projections and mutation receipts.
-pub const OWNER: &str = "legion-host";

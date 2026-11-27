@@ -373,66 +373,10 @@ impl ObjectiveGraph {
         crate::integrity::digest(self)
     }
 
-    pub fn objective_for_provider(&self, provider_id: &str) -> Option<&Objective> {
-        self.objectives
-            .iter()
-            .find(|objective| objective.provider_id == provider_id)
-    }
-
     pub fn objective(&self, objective_id: &str) -> Option<&Objective> {
         self.objectives
             .iter()
             .find(|objective| objective.objective_id == objective_id)
-    }
-
-    /// Derive lifecycle state from observations. A failed or blocked
-    /// dependency blocks its dependents (never silently skipped); `Done`
-    /// observed before every dependency is `Done` is inconsistent and fails
-    /// closed to `Blocked`. Only a `Done` objective may carry any proof state
-    /// other than `Unproven`.
-    pub fn derive_status(
-        &self,
-        observed: &BTreeMap<String, Observation>,
-    ) -> Result<BTreeMap<String, ObjectiveStatus>, AuditError> {
-        for id in observed.keys() {
-            if self.objective(id).is_none() {
-                return Err(AuditError::Invalid(format!(
-                    "observation for unknown objective {id}"
-                )));
-            }
-        }
-        let mut status: BTreeMap<String, ObjectiveStatus> = BTreeMap::new();
-        for objective in &self.objectives {
-            let dep_states: Vec<ExecutionState> = objective
-                .dependencies
-                .iter()
-                .map(|dep| status[dep].execution)
-                .collect();
-            let broken = dep_states
-                .iter()
-                .any(|s| matches!(s, ExecutionState::Failed | ExecutionState::Blocked));
-            let all_done = dep_states.iter().all(|s| *s == ExecutionState::Done);
-            let state = if broken {
-                ObjectiveStatus::unproven(ExecutionState::Blocked)
-            } else {
-                match observed.get(&objective.objective_id) {
-                    None => ObjectiveStatus::unproven(ExecutionState::Pending),
-                    Some(Observation::Running) if all_done => {
-                        ObjectiveStatus::unproven(ExecutionState::Running)
-                    }
-                    Some(Observation::Done { proof }) if all_done => ObjectiveStatus {
-                        execution: ExecutionState::Done,
-                        proof: *proof,
-                    },
-                    Some(Observation::Failed) if all_done => {
-                        ObjectiveStatus::unproven(ExecutionState::Failed)
-                    }
-                    Some(_) => ObjectiveStatus::unproven(ExecutionState::Blocked),
-                }
-            };
-            status.insert(objective.objective_id.clone(), state);
-        }
-        Ok(status)
     }
 
     /// Pending objectives whose dependencies are all `Done`.
@@ -473,18 +417,7 @@ pub enum ExecutionState {
     Failed,
 }
 
-impl ExecutionState {
-    pub fn can_transition_to(self, next: Self) -> bool {
-        matches!(
-            (self, next),
-            (Self::Pending, Self::Running)
-                | (Self::Pending, Self::Blocked)
-                | (Self::Running, Self::Done)
-                | (Self::Running, Self::Failed)
-                | (Self::Running, Self::Blocked)
-        )
-    }
-}
+impl ExecutionState {}
 
 /// Proof state is independent of execution state: a `Done` objective can still
 /// be `Unproven` (degraded) or `NotApplicable`.

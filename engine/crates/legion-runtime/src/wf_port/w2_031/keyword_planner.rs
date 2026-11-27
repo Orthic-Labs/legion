@@ -491,30 +491,6 @@ fn parse_keyword_volume(kw: &Value) -> KeywordIdea {
     }
 }
 
-/// Resolves an [`AdsError`] into the `Err(GoogleAdsException)` vs.
-/// `Err(Exception)` branch it should classify as, when the transport
-/// layer above hasn't already done so (used by callers building an
-/// [`AdsClient`] on top of a raw transport, e.g. tests).
-pub fn ads_error_from_status(status: u16, body: &Value) -> AdsError {
-    if let Some(errors) = body
-        .get("error")
-        .and_then(|e| e.get("details"))
-        .and_then(Value::as_array)
-    {
-        let messages: Vec<String> = errors
-            .iter()
-            .filter_map(|d| d.get("errors").and_then(Value::as_array))
-            .flatten()
-            .filter_map(|e| e.get("message").and_then(Value::as_str))
-            .map(str::to_string)
-            .collect();
-        if !messages.is_empty() {
-            return AdsError::GoogleAds(messages);
-        }
-    }
-    AdsError::Other(format!("HTTP {status}"))
-}
-
 /// Resolves the OAuth access token + developer/login/customer identifiers
 /// needed to build a [`ReqwestAdsClient`], mirroring `_build_ads_client()`
 /// end to end (config + oauth-token.json + client-secret file + live

@@ -355,37 +355,6 @@ impl AuditScratch {
         )))
     }
 
-    /// Use a caller-chosen directory (for example the run's `--out`
-    /// directory). It is created if absent, must lie outside `audited_root`,
-    /// and is never removed by this value.
-    pub fn with_scratch_dir(
-        audited_root: &Path,
-        dir: impl Into<PathBuf>,
-    ) -> Result<Self, AuditError> {
-        let root = dir.into();
-        if path_inside(&root, audited_root) {
-            return Err(AuditError::Provider(format!(
-                "audit-scratch-unavailable: scratch dir {} lies inside the audited root {}",
-                root.display(),
-                audited_root.display()
-            )));
-        }
-        Self::prepare(&root).map_err(|error| {
-            AuditError::Provider(format!(
-                "audit-scratch-unavailable: cannot create {}: {error}",
-                root.display()
-            ))
-        })?;
-        Ok(Self {
-            root,
-            remove_on_drop: false,
-            retained: std::sync::atomic::AtomicBool::new(false),
-            pending_attested: std::sync::atomic::AtomicUsize::new(0),
-            owner: OnceLock::new(),
-            owner_authorizer: OnceLock::new(),
-        })
-    }
-
     fn prepare(root: &Path) -> std::io::Result<()> {
         make_private_dir(root)?;
         for child in ["sandbox", "artifacts", "reports", "tmp", "cache"] {
@@ -604,15 +573,6 @@ impl LegacyCheckDispatcher {
             projection: request.projection,
             artifacts: request.artifacts,
         })
-    }
-
-    pub fn request_for_path(
-        &self,
-        provider: &AuditProvider,
-        inventory: &InventoryEnvelope,
-        root: &Path,
-    ) -> Result<LegacyCheckProcessRequest, LegacyCheckError> {
-        self.request(provider, inventory, root, None, None, &Value::Null)
     }
 
     /// Project terminal process metadata into the validated common result.
@@ -989,16 +949,6 @@ impl NativeLegacyCheckExecutor {
 
     pub fn with_external_project_tool(mut self, tool: Arc<dyn ExternalProjectTool>) -> Self {
         self.external_project_tool = Some(tool);
-        self
-    }
-
-    /// Explicit trusted in-process SDK fixture/managed-preparation seam;
-    /// never exposed by CLI/MCP.
-    pub fn with_fixture_policy_authorizer(
-        mut self,
-        authorizer: Arc<dyn rightkit_evidence_effects::PolicyAuthorizer>,
-    ) -> Self {
-        self.fixture_policy_authorizer = Some(authorizer);
         self
     }
 

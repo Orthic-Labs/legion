@@ -218,27 +218,6 @@ pub fn static_prop_map() -> &'static HashMap<&'static str, &'static str> {
     })
 }
 
-/// STATIC_NAMED_COLORS: `{r, g, b, a}` keyword table (this file's local
-/// copy, distinct from `buildBorderOverrideMap`'s smaller `NAMED_COLORS`).
-/// Kept as a fresh symbol here because the JS module exports both tables.
-pub fn static_named_colors() -> &'static HashMap<&'static str, (u8, u8, u8, f64)> {
-    type NamedColorTable = HashMap<&'static str, (u8, u8, u8, f64)>;
-    static MAP: OnceLock<NamedColorTable> = OnceLock::new();
-    MAP.get_or_init(|| {
-        HashMap::from([
-            ("black", (0, 0, 0, 1.0)),
-            ("white", (255, 255, 255, 1.0)),
-            ("transparent", (0, 0, 0, 0.0)),
-            ("gray", (128, 128, 128, 1.0)),
-            ("grey", (128, 128, 128, 1.0)),
-            ("silver", (192, 192, 192, 1.0)),
-            ("red", (255, 0, 0, 1.0)),
-            ("green", (0, 128, 0, 1.0)),
-            ("blue", (0, 0, 255, 1.0)),
-        ])
-    })
-}
-
 fn zero_len_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| Regex::new(r"^0(?:px|rem|em|%)?$").unwrap())
@@ -841,12 +820,7 @@ pub struct StaticWindow<'a, 'b> {
     pub document: &'b StaticDocument<'a>,
 }
 
-impl<'a, 'b> StaticWindow<'a, 'b> {
-    /// Port of the `getComputedStyle` closure `buildStaticWindow` returns.
-    pub fn get_computed_style(&self, el: &scraper::ElementRef<'a>) -> ComputedStyle {
-        self.document.get_style(el)
-    }
-}
+impl<'a, 'b> StaticWindow<'a, 'b> {}
 
 /// Port of `buildStaticWindow(staticDoc)`.
 pub fn build_static_window<'a, 'b>(document: &'b StaticDocument<'a>) -> StaticWindow<'a, 'b> {

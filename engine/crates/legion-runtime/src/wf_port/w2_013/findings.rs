@@ -53,24 +53,3 @@ pub fn build_finding(
         snippet: snippet.to_string(),
     }
 }
-
-/// Convenience wrapper matching the JS default-parameter call site
-/// `finding(id, filePath, snippet)` (line defaults to 0).
-pub fn build_finding_default_line(
-    antipattern_id: &str,
-    name: &str,
-    description: &str,
-    severity: &str,
-    file_path: &str,
-    snippet: &str,
-) -> Finding {
-    build_finding(
-        antipattern_id,
-        name,
-        description,
-        severity,
-        file_path,
-        snippet,
-        0,
-    )
-}

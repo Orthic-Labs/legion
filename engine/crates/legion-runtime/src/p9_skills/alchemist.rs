@@ -77,16 +77,6 @@ pub fn default_event_log_path(run_dir: &str, timestamp: &str, profile: &str) -> 
     )
 }
 
-/// Path to a Codex profile's config file, given the Codex home directory and profile name:
-/// `${CODEX_HOME:-$HOME/.codex}/<profile>.config.toml`.
-pub fn profile_config_path(codex_home_dir: &str, profile: &str) -> String {
-    format!(
-        "{}/{}.config.toml",
-        codex_home_dir.trim_end_matches('/'),
-        profile
-    )
-}
-
 // ---------------------------------------------------------------------------
 // JSONL event classification and summary helpers shared by Alchemist surfaces.
 //

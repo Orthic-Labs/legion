@@ -287,18 +287,6 @@ pub fn detect(
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CapabilityMetadata {
-    pub id: String,
-    pub kind: String,
-    /// `None` == unknown (no probe declared).
-    pub available: Option<bool>,
-    pub summary: String,
-    pub degradation: String,
-    pub remedy: Option<String>,
-    pub message: Option<String>,
-}
-
 fn unavailable_message(
     id: &str,
     degradation: &str,
@@ -313,76 +301,4 @@ fn unavailable_message(
         .map(|r| format!(" To enable it: {r}"))
         .unwrap_or_default();
     format!("{id} {state}. {degradation}{remedy_text}")
-}
-
-/// Port of `probeCapability`. Signing/identity attestation is intentionally
-/// out of scope here (the JS `sign`/`identity` hooks are caller-supplied and
-/// belong to whatever crypto authority is wired up at the call site); this
-/// returns the metadata plus a deterministic digest so a caller can attest.
-pub fn probe_capability(
-    id: &str,
-    registry: &Value,
-    env: &BTreeMap<String, String>,
-    command_exists: &dyn Fn(&str) -> bool,
-    path_exists: &dyn Fn(&str) -> bool,
-) -> Result<CapabilityMetadata, RegistryError> {
-    let entry = registry
-        .get("capabilities")
-        .and_then(|c| c.get(id))
-        .ok_or_else(|| {
-            RegistryError(format!("capability is not declared in the registry: {id}"))
-        })?;
-    let available = detect(entry.get("probe"), env, command_exists, path_exists);
-    let degradation = entry
-        .get("degradation")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_string();
-    let remedy = entry
-        .get("remedy")
-        .and_then(Value::as_str)
-        .map(String::from);
-    let message = if available == Some(true) {
-        None
-    } else {
-        Some(unavailable_message(
-            id,
-            &degradation,
-            remedy.as_deref(),
-            available,
-        ))
-    };
-    Ok(CapabilityMetadata {
-        id: id.to_string(),
-        kind: entry
-            .get("kind")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string(),
-        available,
-        summary: entry
-            .get("summary")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string(),
-        degradation,
-        remedy,
-        message,
-    })
-}
-
-pub fn probe_all(
-    registry: &Value,
-    env: &BTreeMap<String, String>,
-    command_exists: &dyn Fn(&str) -> bool,
-    path_exists: &dyn Fn(&str) -> bool,
-) -> Result<Vec<CapabilityMetadata>, RegistryError> {
-    let ids: Vec<String> = registry
-        .get("capabilities")
-        .and_then(Value::as_object)
-        .map(|m| m.keys().cloned().collect())
-        .unwrap_or_default();
-    ids.iter()
-        .map(|id| probe_capability(id, registry, env, command_exists, path_exists))
-        .collect()
 }

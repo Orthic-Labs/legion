@@ -283,43 +283,9 @@ pub enum Engine {
     Visual,
 }
 
-/// Mirrors `RULE_ENGINE_SUPPORT`'s value sets (rule-scope tags, not this
-/// crate's own type — kept as plain strings since the JS source never
-/// enumerates a closed set for them).
-pub fn rule_engine_support(engine: Engine) -> HashSet<&'static str> {
-    match engine {
-        Engine::Regex => ["source", "page-analyzer"].into_iter().collect(),
-        Engine::StaticHtml => ["element", "page"].into_iter().collect(),
-        Engine::Browser => ["element", "page", "layout"].into_iter().collect(),
-        Engine::Visual => ["visual-contrast"].into_iter().collect(),
-    }
-}
-
-/// Mirrors `getRuleEngineSupport(engine)`: an unrecognized engine name
-/// returns the empty set. Since `Engine` is a closed enum here, callers
-/// parsing an external string should map unknown names to `None` before
-/// calling; this helper mirrors the by-name lookup directly.
-pub fn get_rule_engine_support(engine: &str) -> HashSet<&'static str> {
-    match engine {
-        "regex" => rule_engine_support(Engine::Regex),
-        "static-html" => rule_engine_support(Engine::StaticHtml),
-        "browser" => rule_engine_support(Engine::Browser),
-        "visual" => rule_engine_support(Engine::Visual),
-        _ => HashSet::new(),
-    }
-}
-
 /// Mirrors `getAntipattern(id)`.
 pub fn get_antipattern(id: &str) -> Option<&'static Antipattern> {
     ANTIPATTERNS.iter().find(|rule| rule.id == id)
-}
-
-/// Mirrors `getRulesForCategory(category)`.
-pub fn get_rules_for_category(category: Category) -> Vec<&'static Antipattern> {
-    ANTIPATTERNS
-        .iter()
-        .filter(|rule| rule.category == category)
-        .collect()
 }
 
 /// Mirrors `GATED_PROVIDERS`.

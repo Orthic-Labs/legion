@@ -47,16 +47,6 @@ pub fn allowed_exts() -> &'static [&'static str] {
     ]
 }
 
-/// Mirrors `ACK_EXTS` in hook-lib.mjs (re-exported here for callers that
-/// only depend on r14; `w2_015::should_emit_ack_for_file` is the source of
-/// truth and is used internally).
-pub fn ack_exts() -> &'static [&'static str] {
-    &[
-        ".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte", ".astro", ".css", ".scss", ".sass",
-        ".less",
-    ]
-}
-
 fn sensitive_path_re() -> Regex {
     // Mirrors `SENSITIVE_PATH` in hook-lib.mjs.
     Regex::new(
