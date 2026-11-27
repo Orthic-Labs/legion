@@ -1,8 +1,7 @@
 //! Port of src/lib/policy/{accepted-risk,baseline,compliance,lineage,
 //! org/index}.mjs.
 
-use super::sha256_prefixed;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 // ---- accepted-risk.mjs ----
 

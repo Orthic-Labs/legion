@@ -373,21 +373,6 @@ pub struct ProcessOutput {
     pub code: i32,
 }
 
-/// Runner that actually spawns `sys.executable str(VALIDATOR) ...`, i.e.
-/// the real `program` (normally the Python interpreter) with `args`.
-pub struct RealCommandRunner;
-
-impl CommandRunner for RealCommandRunner {
-    fn run(&self, program: &str, args: &[String]) -> std::io::Result<ProcessOutput> {
-        let output = std::process::Command::new(program).args(args).output()?;
-        Ok(ProcessOutput {
-            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-            code: output.status.code().unwrap_or(i32::MIN),
-        })
-    }
-}
-
 /// Parsed form of `validate-tasklist.py`'s `argparse` surface.
 #[derive(Debug, Clone)]
 struct CliArgs {

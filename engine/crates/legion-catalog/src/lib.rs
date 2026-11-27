@@ -11,7 +11,7 @@ pub use catalog::{
     ExplicitCommandResolver, HostRequirementDetail, ResolvedExplicitCommand,
     ScopedRequirementDetail,
 };
-pub use discovery::{discover, discover_paths, load_compact};
+pub use discovery::{discover, load_compact};
 pub use error::{CatalogError, FailureCode};
 pub use frontmatter::{
     hex_digest, parse, parse as parse_frontmatter, parse_agent,

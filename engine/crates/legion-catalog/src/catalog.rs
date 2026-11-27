@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     error::CatalogError,
-    frontmatter::{parse, parse_agent, source_hash},
+    frontmatter::{parse, source_hash},
 };
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]

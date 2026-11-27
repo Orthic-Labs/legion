@@ -5,7 +5,7 @@
 //! (`current_hostname: Option<&str>`); `None` mirrors the JS
 //! `typeof location === 'undefined'` early-return of `false`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
 pub static SAFE_TAGS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {

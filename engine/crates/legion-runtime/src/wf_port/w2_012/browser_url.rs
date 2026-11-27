@@ -5,8 +5,6 @@
 //! process/network side effects with no return-value contract to assert
 //! against without a real browser, so they stay unported.
 
-use std::collections::BTreeMap;
-
 /// Mirror of the JS `designSystem` shape after
 /// `serializeDesignSystemForBrowser` strips it down to what
 /// `window.__IMPECCABLE_CONFIG__.designSystem` needs in-page. `None` when

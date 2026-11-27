@@ -630,14 +630,6 @@ fn non_blank(text: &Option<String>) -> bool {
     text.as_deref().is_some_and(|text| !text.trim().is_empty())
 }
 
-fn finalize_with_evidence(
-    packet: &SecurityAdjudicationPacket,
-    result: SecurityVerdictInput,
-    cited_evidence: Vec<Value>,
-) -> Result<SecurityVerdict, SecurityAdjudicationError> {
-    finalize_for_domain(packet, result, cited_evidence, None)
-}
-
 fn finalize_for_domain(
     packet: &SecurityAdjudicationPacket,
     result: SecurityVerdictInput,

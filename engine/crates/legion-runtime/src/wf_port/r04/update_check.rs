@@ -24,18 +24,6 @@ use serde::{Deserialize, Serialize};
 pub const CHECK_INTERVAL_MS: i64 = 24 * 60 * 60 * 1000;
 /// `7 * 24 * 60 * 60 * 1000` — don't re-surface the same version for a week.
 pub const RENOTIFY_INTERVAL_MS: i64 = 7 * 24 * 60 * 60 * 1000;
-/// Network fetch timeout, matching the JS `AbortSignal.timeout(1200)`.
-pub const FETCH_TIMEOUT_MS: u64 = 1200;
-
-const DEFAULT_UPDATE_HOST: &str = "https://designer.style";
-
-fn dirs_home() -> PathBuf {
-    // Mirrors Node's `os.homedir()` for the platforms this product ships on.
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."))
-}
-
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UpdateCache {
     #[serde(rename = "lastCheck", skip_serializing_if = "Option::is_none")]
@@ -56,56 +44,12 @@ pub trait CacheStore {
     fn write(&self, cache: &UpdateCache);
 }
 
-pub struct FsCacheStore {
-    pub path: PathBuf,
-}
-
-impl CacheStore for FsCacheStore {
-    fn read(&self) -> UpdateCache {
-        std::fs::read_to_string(&self.path)
-            .ok()
-            .and_then(|body| serde_json::from_str(&body).ok())
-            .unwrap_or_default()
-    }
-
-    fn write(&self, cache: &UpdateCache) {
-        let Some(parent) = self.path.parent() else {
-            return;
-        };
-        if std::fs::create_dir_all(parent).is_err() {
-            return;
-        }
-        if let Ok(body) = serde_json::to_vec(cache) {
-            let _ = std::fs::write(&self.path, body);
-        }
-    }
-}
-
 /// Behind-a-trait network fetch: `fetchLatestSkillVersion`.
 pub trait VersionFetcher {
     /// Returns `Some(version)` on a well-formed `{ "skills": "<version>" }`
     /// 2xx response, `None` on any other outcome (network error, timeout,
     /// non-2xx, malformed JSON, wrong shape) — all non-fatal in the JS.
     fn fetch_latest(&self, host: &str) -> Option<String>;
-}
-
-pub struct HttpVersionFetcher;
-
-impl VersionFetcher for HttpVersionFetcher {
-    fn fetch_latest(&self, host: &str) -> Option<String> {
-        let client = reqwest::blocking::Client::builder()
-            .timeout(Duration::from_millis(FETCH_TIMEOUT_MS))
-            .build()
-            .ok()?;
-        let res = client.get(format!("{host}/api/version")).send().ok()?;
-        if !res.status().is_success() {
-            return None;
-        }
-        let data: serde_json::Value = res.json().ok()?;
-        data.get("skills")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string())
-    }
 }
 
 /// Behind-a-trait `.impeccable/config.json` + `config.local.json` read:
@@ -115,25 +59,6 @@ pub trait ConfigReader {
     /// `config.json` then `config.local.json` (local overrides shared,
     /// matching the JS loop order); `None` when neither file sets it.
     fn update_check_flag(&self, cwd: &Path) -> Option<bool>;
-}
-
-pub struct FsConfigReader;
-
-impl ConfigReader for FsConfigReader {
-    fn update_check_flag(&self, cwd: &Path) -> Option<bool> {
-        let mut value = None;
-        for name in ["config.json", "config.local.json"] {
-            let path = cwd.join(".impeccable").join(name);
-            if let Ok(raw) = std::fs::read_to_string(&path) {
-                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) {
-                    if let Some(b) = json.get("updateCheck").and_then(|v| v.as_bool()) {
-                        value = Some(b);
-                    }
-                }
-            }
-        }
-        value
-    }
 }
 
 pub fn update_check_disabled_by_config(reader: &dyn ConfigReader, cwd: &Path) -> bool {

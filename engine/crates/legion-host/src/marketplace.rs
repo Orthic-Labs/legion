@@ -743,12 +743,6 @@ fn write_config_atomically(path: &Path, contents: &[u8]) -> Result<(), String> {
     result
 }
 
-/// Extract Legion's native entry from a host's JSON plugin list. An absent
-/// entry is a valid readback; malformed JSON is handled by the caller.
-pub fn native_plugin_entry(value: &Value) -> NativePluginEntry {
-    native_plugin_entry_scoped(value, None)
-}
-
 /// Extract Legion's native plugin record, optionally requiring a host scope.
 /// Records without a scope remain compatible with older CLI JSON variants.
 pub fn native_plugin_entry_scoped(

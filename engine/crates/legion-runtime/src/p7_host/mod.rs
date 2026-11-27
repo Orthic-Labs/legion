@@ -33,12 +33,3 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
     format!("sha256:{}", hex::encode(digest))
 }
-
-pub(crate) fn sha256_prefixed(namespace: &str, value: &serde_json::Value) -> String {
-    let body = serde_json::to_string(value).unwrap_or_default();
-    let mut bytes = Vec::with_capacity(namespace.len() + 1 + body.len());
-    bytes.extend_from_slice(namespace.as_bytes());
-    bytes.push(0);
-    bytes.extend_from_slice(body.as_bytes());
-    sha256_hex(&bytes)
-}

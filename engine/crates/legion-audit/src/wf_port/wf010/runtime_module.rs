@@ -14,25 +14,3 @@
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
-
-fn sha256_digest(bytes: &[u8]) -> String {
-    format!("sha256:{}", hex::encode(Sha256::digest(bytes)))
-}
-
-/// Lexical `..`/`.` normalization (no filesystem access, so it also works
-/// for paths that do not exist yet), matching `node:path`'s `resolve`
-/// enough to detect escape via `..` segments the way JS `relative(...)
-/// .startsWith('..')` does.
-fn normalize_path(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for component in path.components() {
-        match component {
-            std::path::Component::ParentDir => {
-                out.pop();
-            }
-            std::path::Component::CurDir => {}
-            other => out.push(other.as_os_str()),
-        }
-    }
-    out
-}

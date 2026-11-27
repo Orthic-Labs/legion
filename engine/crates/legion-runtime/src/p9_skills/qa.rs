@@ -9,15 +9,6 @@
 //! `qa-functional.mjs`) live outside `skills/**` and are out of this packet's scope — see the
 //! packet report.
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum QaVerb {
-    Qa,
-    QaShot,
-    QaFunctional,
-}
-
-impl QaVerb {}
-
 /// The command a caller should spawn to reproduce `spawnSync(process.execPath, [enginePath,
 /// ...args], { stdio: "inherit", shell: false })`, given the repo root.
 #[derive(Debug, Clone, PartialEq, Eq)]

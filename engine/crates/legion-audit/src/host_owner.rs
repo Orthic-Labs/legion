@@ -135,7 +135,6 @@ pub struct ToolPin {
 pub struct OwnerRequestContext {
     plan: PlanBinding,
     receipt: SandboxReceipt,
-    exec_policy: EnforcedExecPolicy,
     tools: Vec<(BTreeSet<String>, ToolPin)>,
 }
 
@@ -362,7 +361,6 @@ impl HostPolicyOwner {
         OwnerRequestContext {
             plan: config.plan_binding(),
             receipt,
-            exec_policy: exec_hardening(config).enforced(),
             tools: self
                 .tools
                 .iter()

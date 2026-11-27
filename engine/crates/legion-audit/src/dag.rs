@@ -436,14 +436,7 @@ pub struct ObjectiveStatus {
     pub proof: ProofState,
 }
 
-impl ObjectiveStatus {
-    fn unproven(execution: ExecutionState) -> Self {
-        Self {
-            execution,
-            proof: ProofState::Unproven,
-        }
-    }
-}
+impl ObjectiveStatus {}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Observation {

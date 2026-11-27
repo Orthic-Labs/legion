@@ -23,4 +23,4 @@ pub mod target_args;
 pub use constants::*;
 pub use is_generated::{is_generated_file, IsGeneratedOptions};
 pub use page::is_full_page;
-pub use target_args::{parse_target_options, parse_target_path, TargetArgError};
+pub use target_args::{parse_target_path, TargetArgError};
