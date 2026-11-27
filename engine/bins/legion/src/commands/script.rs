@@ -314,7 +314,10 @@ fn alchemist_parse_events(args: &[String]) -> i32 {
     let stdin = std::io::stdin();
     for line in std::io::BufRead::lines(stdin.lock()) {
         let Ok(line) = line else { break };
-        p9_skills::alchemist::run_stream(&line, &mut stdout, &mut stderr);
+        if let Err(error) = p9_skills::alchemist::run_stream(&line, &mut stdout, &mut stderr) {
+            eprintln!("could not write the event stream: {error}");
+            return 1;
+        }
         if let Err(error) = stdout.flush() {
             eprintln!("could not flush stdout: {error}");
             return 1;
