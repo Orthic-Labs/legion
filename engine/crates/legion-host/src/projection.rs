@@ -137,7 +137,9 @@ pub fn project_mcp(
                         }
                     })?;
                 let mut payload = current.clone();
-                payload.as_object_mut().unwrap().remove("_legionOwnership");
+                if let Some(object) = payload.as_object_mut() {
+                    object.remove("_legionOwnership");
+                }
                 let payload_bytes = serde_json::to_vec(&payload)?;
                 // Same reasoning as the TOML path: our own stale entry is what
                 // repair updates; only a foreign owner is a conflict.
@@ -154,10 +156,13 @@ pub fn project_mcp(
                 generation,
                 &serde_json::to_vec(&server)?,
             )?;
-            server
-                .as_object_mut()
-                .unwrap()
-                .insert("_legionOwnership".into(), serde_json::to_value(mark)?);
+            let Some(server_object) = server.as_object_mut() else {
+                return Err(HostError::HarnessConflict {
+                    path: path.into(),
+                    reason: "the Legion MCP server entry is not a JSON object".into(),
+                });
+            };
+            server_object.insert("_legionOwnership".into(), serde_json::to_value(mark)?);
             servers.insert("legion".into(), server);
             serde_json::to_vec_pretty(&value)
                 .map(|mut bytes| {

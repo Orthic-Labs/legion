@@ -3231,7 +3231,9 @@ fn remove_claude_mcp_registration(home: &Path) -> Result<(), SetupError> {
         return Ok(());
     };
     let mut payload = entry.clone();
-    payload.as_object_mut().unwrap().remove("_legionOwnership");
+    if let Some(object) = payload.as_object_mut() {
+        object.remove("_legionOwnership");
+    }
     let Ok(payload_bytes) = serde_json::to_vec(&payload) else {
         return Ok(());
     };
@@ -3492,7 +3494,9 @@ fn remove_devin_mcp_registration(home: &Path) -> Result<(), SetupError> {
         return Ok(());
     };
     let mut payload = entry.clone();
-    payload.as_object_mut().unwrap().remove("_legionOwnership");
+    if let Some(object) = payload.as_object_mut() {
+        object.remove("_legionOwnership");
+    }
     let Ok(payload_bytes) = serde_json::to_vec(&payload) else {
         return Ok(());
     };

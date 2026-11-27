@@ -68,7 +68,9 @@ pub fn plan_uninstall<E: FileEffects>(
                 }
             };
             let mut payload = current.clone();
-            payload.as_object_mut().unwrap().remove("_legionOwnership");
+            if let Some(object) = payload.as_object_mut() {
+                object.remove("_legionOwnership");
+            }
             let payload_bytes = serde_json::to_vec(&payload)?;
             if mark.owner != target.owner || !mark.owns(&payload_bytes) {
                 result.kept.push(target.path.clone());

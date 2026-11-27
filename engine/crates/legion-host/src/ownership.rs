@@ -74,7 +74,9 @@ pub fn remove_owned_block(existing: &str, owner: &str) -> (String, bool) {
     if mark.owner != owner || !mark.owns(payload.as_bytes()) {
         return (existing.to_owned(), false);
     }
-    let start = existing.find("<!-- legion-owned ").unwrap();
+    let Some(start) = existing.find("<!-- legion-owned ") else {
+        return (existing.to_owned(), false);
+    };
     let end = existing[start..]
         .find(" -->")
         .map(|offset| start + offset + 4)
