@@ -6,8 +6,8 @@
 //! an external tool's identity ([`tool_identity`]), spawning it under a
 //! sealed allowlist/digest/output-cap policy ([`external_process`]),
 //! dispatching a sealed plan's providers by runner kind
-//! ([`provider_executor`]), verifying a sealed runtime module before it
-//! would be dynamically loaded ([`runtime_module`]), and resolving a
+//! (`provider_executor`), verifying a sealed runtime module before it
+//! would be dynamically loaded (`runtime_module`), and resolving a
 //! provider registry's aliases ([`registry`]).
 //!
 //! No existing native Rust coverage was found for any of these five files

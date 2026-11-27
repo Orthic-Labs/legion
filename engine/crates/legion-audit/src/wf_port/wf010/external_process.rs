@@ -11,13 +11,11 @@
 //! so completeness there is `false` unless a caller supplies those receipts.
 
 use std::collections::BTreeMap;
-use std::path::Path;
-use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::tool_identity::{ToolQualification, ToolStatus};
+use super::tool_identity::ToolQualification;
 
 fn sha256_digest(bytes: &[u8]) -> String {
     format!("sha256:{}", hex::encode(Sha256::digest(bytes)))
@@ -147,40 +145,6 @@ pub fn blocked(spec: &RunExternalSpec, reason: &str, state: &str) -> ExecutionRe
             }],
         ),
     }
-}
-
-const DEFAULT_ALLOWED: &[&str] = &[
-    "node",
-    "git",
-    "tsc",
-    "eslint",
-    "python3",
-    "python",
-    "ruff",
-    "cargo",
-    "go",
-    "dotnet",
-    "opengrep",
-    "ast-grep",
-    "sg",
-    "osv-scanner",
-    "gitleaks",
-    "syft",
-    "trivy",
-    "swift",
-    "clang",
-    "gcc",
-    "cmake",
-    "mvn",
-    "gradle",
-    "php",
-    "composer",
-    "ruby",
-    "bundle",
-];
-
-fn bounded_probe_timeout(value: Option<u64>) -> u64 {
-    value.map(|timeout| timeout.clamp(1, 5000)).unwrap_or(5000)
 }
 
 /// Host capabilities `runExternal` threads through. Unset fields degrade the

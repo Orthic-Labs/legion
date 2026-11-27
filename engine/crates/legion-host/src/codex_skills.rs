@@ -493,119 +493,6 @@ fn finish_apply(
     })
 }
 
-fn execute_write(
-    input: &CodexSkillsInput,
-    operation: &CodexSkillOperation,
-) -> Result<bool, HostError> {
-    let fresh = preview_codex_skills(input)?;
-    let Some(current) = fresh
-        .operations
-        .iter()
-        .find(|candidate| candidate.id == operation.id && candidate.kind == operation.kind)
-    else {
-        return Ok(false);
-    };
-    let expected_state = match current.kind {
-        CodexSkillOperationKind::Install => CodexSkillState::Missing,
-        CodexSkillOperationKind::Update => CodexSkillState::Stale,
-        CodexSkillOperationKind::Remove => return Ok(false),
-    };
-    let status = fresh
-        .inspection
-        .statuses
-        .iter()
-        .find(|status| status.id == current.id)
-        .ok_or_else(|| HostError::HarnessConflict {
-            path: current.path.display().to_string(),
-            reason: "Codex skill status disappeared during apply".into(),
-        })?;
-    if status.state != expected_state {
-        return Ok(false);
-    }
-    let tree = source_tree(&input.assets_skills_root.join(&current.id))?;
-    let source_digest = tree.digest()?;
-    if current.source_digest.as_deref() != Some(source_digest.as_str()) {
-        return Ok(false);
-    }
-    let root = ensure_destination_root(&input.home)?;
-    let destination = root.join(&current.id);
-    if destination != current.path {
-        return Ok(false);
-    }
-    let ledger_path = ledger_path(&input.platform_state_root);
-    let mut ledger = load_mutable_ledger(&ledger_path)?;
-    let existing = ledger.entries.get(&current.id).cloned();
-    let (replacing, expected_existing_digest) = if current.kind == CodexSkillOperationKind::Install
-    {
-        let replacing = match destination_tree(&destination, Some(source_digest.as_str()))? {
-            DestinationTree::Absent => false,
-            DestinationTree::CanonicalSymlink(digest) if digest == source_digest => true,
-            _ => return Ok(false),
-        };
-        if existing.is_some()
-            && existing.as_ref().map(|entry| entry.digest.as_str())
-                != current.expected_digest.as_deref()
-        {
-            return Ok(false);
-        }
-        let expected = if replacing {
-            Some(source_digest.clone())
-        } else {
-            None
-        };
-        (replacing, expected)
-    } else {
-        let Some(existing) = existing.as_ref() else {
-            return Ok(false);
-        };
-        if current.expected_digest.as_deref() != Some(existing.digest.as_str()) {
-            return Ok(false);
-        }
-        let replacing = match destination_tree(&destination, Some(source_digest.as_str()))? {
-            DestinationTree::Digest(digest) if digest == existing.digest => true,
-            DestinationTree::CanonicalSymlink(digest)
-                if digest == existing.digest && digest == source_digest =>
-            {
-                true
-            }
-            _ => return Ok(false),
-        };
-        (replacing, Some(existing.digest.clone()))
-    };
-
-    let stage = create_stage_directory(&root, &current.id, "stage")?;
-    if let Err(error) = materialize_tree(&stage, &tree) {
-        let _ = fs::remove_dir_all(&stage);
-        return Err(error);
-    }
-    if package_digest_at(&stage)? != source_digest {
-        let _ = fs::remove_dir_all(&stage);
-        return Err(HostError::Verification {
-            reason: format!(
-                "staged Codex skill {} does not match canonical package",
-                current.id
-            ),
-        });
-    }
-
-    ledger.entries.insert(
-        current.id.clone(),
-        CodexSkillsLedgerEntry {
-            digest: source_digest.clone(),
-            generation: input.generation.clone(),
-        },
-    );
-    replace_with_stage(
-        &destination,
-        &stage,
-        replacing,
-        expected_existing_digest.as_deref(),
-        Some(source_digest.as_str()),
-        &ledger_path,
-        &ledger,
-    )
-}
-
 fn execute_remove(
     input: &CodexSkillsInput,
     operation: &CodexSkillOperation,
@@ -671,75 +558,6 @@ fn execute_remove(
     }
 }
 
-fn replace_with_stage(
-    destination: &Path,
-    stage: &Path,
-    replacing: bool,
-    expected_existing_digest: Option<&str>,
-    expected_source_digest: Option<&str>,
-    ledger_path: &Path,
-    ledger: &CodexSkillsLedger,
-) -> Result<bool, HostError> {
-    if !replacing {
-        fs::rename(stage, destination).map_err(|error| io_error(destination, error))?;
-        if let Err(error) = write_ledger(ledger_path, ledger) {
-            let _ = fs::remove_dir_all(destination);
-            return Err(error);
-        }
-        return Ok(true);
-    }
-    let root = destination.parent().ok_or_else(|| HostError::PathEscape {
-        path: destination.display().to_string(),
-        reason: "Codex skill destination has no parent".into(),
-    })?;
-    let id = destination
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| HostError::PathEscape {
-            path: destination.display().to_string(),
-            reason: "Codex skill destination has no safe id".into(),
-        })?;
-    let backup = create_stage_directory(root, id, "backup")?;
-    fs::remove_dir(&backup).map_err(|error| io_error(&backup, error))?;
-    fs::rename(destination, &backup).map_err(|error| io_error(destination, error))?;
-    let backup_tree = match destination_tree(&backup, expected_source_digest) {
-        Ok(tree) => tree,
-        Err(error) => {
-            rollback_rename(&backup, destination)?;
-            let _ = fs::remove_dir_all(stage);
-            return Err(error);
-        }
-    };
-    let backup_is_expected = match backup_tree {
-        DestinationTree::Digest(digest) => expected_existing_digest == Some(digest.as_str()),
-        DestinationTree::CanonicalSymlink(digest) => {
-            expected_source_digest == Some(digest.as_str())
-                && expected_existing_digest == Some(digest.as_str())
-        }
-        DestinationTree::Absent | DestinationTree::Invalid => false,
-    };
-    if !backup_is_expected {
-        rollback_rename(&backup, destination)?;
-        fs::remove_dir_all(stage).map_err(|error| io_error(stage, error))?;
-        return Ok(false);
-    }
-    if let Err(error) = fs::rename(stage, destination).map_err(|error| io_error(destination, error))
-    {
-        rollback_rename(&backup, destination)?;
-        return Err(error);
-    }
-    if let Err(error) = write_ledger(ledger_path, ledger) {
-        let rollback_stage = create_stage_directory(root, id, "rollback")?;
-        fs::remove_dir(&rollback_stage).map_err(|io| io_error(&rollback_stage, io))?;
-        fs::rename(destination, &rollback_stage).map_err(|io| io_error(destination, io))?;
-        rollback_rename(&backup, destination)?;
-        let _ = fs::remove_dir_all(&rollback_stage);
-        return Err(error);
-    }
-    fs::remove_dir_all(&backup).map_err(|error| io_error(&backup, error))?;
-    Ok(true)
-}
-
 fn rollback_rename(from: &Path, to: &Path) -> Result<(), HostError> {
     fs::rename(from, to).map_err(|error| HostError::Rollback {
         reason: format!(
@@ -802,22 +620,6 @@ fn safe_plain_id(id: &str) -> bool {
                     || (*byte == b'-' && index > 0 && index + 1 < id.len())
             })
             && !id.contains("--")
-}
-
-/// Is any of this release's skills already projected under the Codex root?
-/// Judged per entry rather than by the root's existence: the root is shared,
-/// so it exists whether or not Legion ever wrote into it.
-fn codex_projection_present(input: &CodexSkillsInput) -> Result<bool, HostError> {
-    let normalized = normalized_input(input)?;
-    let root = codex_destination_root(&input.home);
-    for id in normalized.current.iter().chain(normalized.retired.iter()) {
-        match fs::symlink_metadata(root.join(id)) {
-            Ok(_) => return Ok(true),
-            Err(error) if error.kind() == ErrorKind::NotFound => {}
-            Err(error) => return Err(io_error(&root.join(id), error)),
-        }
-    }
-    Ok(false)
 }
 
 fn codex_destination_root(home: &Path) -> PathBuf {
@@ -1205,50 +1007,6 @@ fn normalized_relative(path: &Path) -> Result<String, String> {
         return Err("package path is empty".into());
     }
     Ok(components.join("/"))
-}
-
-fn materialize_tree(root: &Path, tree: &PackageTree) -> Result<(), HostError> {
-    for directory in &tree.directories {
-        let path = contained_child(root, directory)?;
-        fs::create_dir_all(&path).map_err(|error| io_error(&path, error))?;
-    }
-    for file in &tree.files {
-        let path = contained_child(root, &file.path)?;
-        let parent = path.parent().ok_or_else(|| HostError::PathEscape {
-            path: path.display().to_string(),
-            reason: "Codex skill file has no parent".into(),
-        })?;
-        fs::create_dir_all(parent).map_err(|error| io_error(parent, error))?;
-        let mut output = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-            .map_err(|error| io_error(&path, error))?;
-        output
-            .write_all(&file.bytes)
-            .map_err(|error| io_error(&path, error))?;
-        output.sync_all().map_err(|error| io_error(&path, error))?;
-    }
-    Ok(())
-}
-
-fn contained_child(root: &Path, relative: &str) -> Result<PathBuf, HostError> {
-    let candidate = Path::new(relative);
-    if relative.trim().is_empty()
-        || candidate.is_absolute()
-        || candidate.components().any(|component| {
-            matches!(
-                component,
-                Component::ParentDir | Component::RootDir | Component::Prefix(_)
-            )
-        })
-    {
-        return Err(HostError::PathEscape {
-            path: relative.into(),
-            reason: "Codex package entry escapes destination".into(),
-        });
-    }
-    Ok(root.join(candidate))
 }
 
 fn create_stage_directory(root: &Path, id: &str, label: &str) -> Result<PathBuf, HostError> {

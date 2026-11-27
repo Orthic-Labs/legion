@@ -20,7 +20,7 @@
 //! `selectProviders`, `evaluateCoverageFamilies`, `registryDigest`,
 //! `renderManifest` — is ported below.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 
 use serde_json::{json, Map, Value};
 

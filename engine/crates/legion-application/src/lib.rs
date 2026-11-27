@@ -4,7 +4,6 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     sync::Arc,
-    time::{Duration, Instant},
 };
 
 use async_trait::async_trait;
@@ -14,20 +13,14 @@ use legion_audit::{
     FrozenPlan, InventoryEnvelope, InventorySource, ProviderExecutor,
 };
 use legion_catalog::{Catalog, CatalogError};
-use legion_runtime::{
-    ContextRequest, EffectPolicy, EngineOutcome, Invocation, LegionEngine, RouteCandidate,
-    RuntimeError,
-};
+use legion_runtime::{EffectPolicy, EngineOutcome, Invocation, LegionEngine, RuntimeError};
 use rightkit_code_audit_provider_sdk::{
-    EffectInterface, ExternalProjectTool, ImplementationRegistry, Provider, ProviderContext,
-    ProviderDefinition, ProviderError, ProviderErrorKind, ProviderRegistry,
-    ProviderRegistryDocument, SourceInterface,
+    ExternalProjectTool, ImplementationRegistry, Provider, ProviderContext, ProviderDefinition,
+    ProviderError, ProviderErrorKind, ProviderRegistry, ProviderRegistryDocument,
 };
-use rightkit_evidence_contracts::task::RequestEnvelope;
 use rightkit_evidence_contracts::{
-    AgentDefinition, AgentId, BudgetCeiling, EffectRequest, InvocationGrant, InvocationId,
-    Latitude, PolicyPack, ProviderResult, ProviderSpec, ProviderStatus, ReportId, ReportStatus,
-    ReportV1, RequestId, RoutingCeiling, TaskSpec, TaskStatus, ToolCeiling,
+    AgentDefinition, AgentId, BudgetCeiling, EffectRequest, PolicyPack, ProviderResult,
+    ProviderSpec, ProviderStatus, ReportId, ReportStatus, ReportV1, RoutingCeiling, ToolCeiling,
 };
 use rightkit_evidence_report::ReportError;
 use thiserror::Error;

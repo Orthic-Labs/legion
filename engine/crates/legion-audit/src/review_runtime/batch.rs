@@ -227,35 +227,6 @@ pub enum Completion {
     },
 }
 
-/// Split an over-budget bundle on lens boundaries only. A single lens that
-/// still does not fit is returned as `oversized` with a gap, never truncated.
-pub struct BundleSplit<T> {
-    pub bundles: Vec<Vec<T>>,
-    pub oversized: Vec<T>,
-    pub gaps: Vec<String>,
-}
-fn split_into<T>(
-    mut items: Vec<T>,
-    fits: &mut dyn FnMut(&[T]) -> bool,
-    label: &dyn Fn(&T) -> String,
-    out: &mut BundleSplit<T>,
-) {
-    if items.is_empty() {
-        return;
-    }
-    if fits(&items) {
-        out.bundles.push(items);
-    } else if items.len() == 1 {
-        out.gaps
-            .push(format!("oversized-source:{}", label(&items[0])));
-        out.oversized.append(&mut items);
-    } else {
-        let right = items.split_off(items.len() / 2);
-        split_into(items, fits, label, out);
-        split_into(right, fits, label, out);
-    }
-}
-
 /// Missing, truncated, stale or unknown graph context stays an explicit gap;
 /// a context receipt is never semantic proof of cross-layer behaviour.
 pub fn graph_gap_labels(packet: &Value) -> Vec<String> {

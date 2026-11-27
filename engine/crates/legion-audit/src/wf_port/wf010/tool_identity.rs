@@ -14,19 +14,8 @@
 //! bytes only when `executable` is an absolute path that exists on disk,
 //! matching JS `isAbsolute(executable) && existsSync(executable)`.
 
-use std::path::Path;
-use std::process::Stdio;
-use std::time::Duration;
-
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tokio::io::AsyncReadExt;
-use tokio::process::Command;
-use tokio::time::timeout;
-
-fn sha256_digest(bytes: &[u8]) -> String {
-    format!("sha256:{}", hex::encode(Sha256::digest(bytes)))
-}
 
 /// Mirrors the JS `probe` object: `{command, outputDigest, exitCode?, signal?}`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

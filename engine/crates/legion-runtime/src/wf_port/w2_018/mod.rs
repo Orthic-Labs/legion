@@ -3,7 +3,7 @@
 //!
 //! Ported from:
 //! - `live-copy-edit-agent.mjs` -> [`copy_edit_agent`]
-//! - `live-discard-manual-edits.mjs` -> [`discard`]
+//! - `live-discard-manual-edits.mjs` -> `discard`
 //! - `live-inject.mjs` -> [`inject`]
 //! - `live-insert.mjs` -> [`insert`]
 //! - `live-manual-edit-evidence.mjs` -> [`evidence`]
