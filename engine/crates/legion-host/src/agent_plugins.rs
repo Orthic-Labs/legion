@@ -20,7 +20,3 @@ pub struct ExternalQualification {
     pub status: ExternalQualificationStatus,
     pub missing_prerequisites: Vec<String>,
 }
-
-fn non_empty_evidence(value: Option<&str>) -> bool {
-    value.is_some_and(|value| !value.trim().is_empty())
-}

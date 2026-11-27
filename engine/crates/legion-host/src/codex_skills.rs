@@ -471,39 +471,6 @@ pub fn remove_codex_skills(input: &CodexSkillsInput) -> Result<CodexSkillsApply,
     finish_apply(input, applied, remediation)
 }
 
-fn reconcile_codex_skills(input: &CodexSkillsInput) -> Result<CodexSkillsApply, HostError> {
-    let initial = preview_codex_skills(input)?;
-    if input.explicit_only && !codex_projection_present(input)? {
-        return Ok(CodexSkillsApply {
-            preview: CodexSkillsPreview {
-                operations: Vec::new(),
-                ..initial
-            },
-            applied: Vec::new(),
-            kept: Vec::new(),
-            remediation: Vec::new(),
-        });
-    }
-    let mut applied = Vec::new();
-    let mut remediation = initial.remediation.clone();
-    for operation in initial.operations {
-        let changed = match operation.kind {
-            CodexSkillOperationKind::Install | CodexSkillOperationKind::Update => {
-                execute_write(input, &operation)?
-            }
-            CodexSkillOperationKind::Remove => execute_remove(input, &operation)?,
-        };
-        if changed {
-            applied.push(operation);
-        } else {
-            remediation.push(
-                "Codex skill projection changed while repair was pending; it was preserved.".into(),
-            );
-        }
-    }
-    finish_apply(input, applied, remediation)
-}
-
 fn finish_apply(
     input: &CodexSkillsInput,
     mut applied: Vec<CodexSkillOperation>,

@@ -30,8 +30,6 @@
 //! each module's doc comment rather than silently dropped.
 
 pub mod external_process;
-pub mod provider_executor;
 pub mod provider_registry;
 pub mod registry;
-pub mod runtime_module;
 pub mod tool_identity;

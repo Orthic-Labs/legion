@@ -26,8 +26,8 @@ use rightkit_code_audit_provider_sdk::{
 use rightkit_evidence_contracts::task::RequestEnvelope;
 use rightkit_evidence_contracts::{
     AgentDefinition, AgentId, BudgetCeiling, EffectRequest, InvocationGrant, InvocationId,
-    Latitude, PolicyPack, ProviderId, ProviderResult, ProviderSpec, ProviderStatus, ReportId,
-    ReportStatus, ReportV1, RequestId, RoutingCeiling, TaskSpec, TaskStatus, ToolCeiling,
+    Latitude, PolicyPack, ProviderResult, ProviderSpec, ProviderStatus, ReportId, ReportStatus,
+    ReportV1, RequestId, RoutingCeiling, TaskSpec, TaskStatus, ToolCeiling,
 };
 use rightkit_evidence_report::ReportError;
 use thiserror::Error;
@@ -1342,8 +1342,6 @@ impl NativeApplicationConfig {
     }
 }
 
-impl VersionedApplicationConfig {}
-
 fn validate_verify_artifacts(
     facts: &serde_json::Value,
     plan: &serde_json::Value,
@@ -1468,20 +1466,6 @@ fn validate_verify_artifacts(
     Ok(())
 }
 
-impl InventorySource for StaticInventorySource {
-    fn inventory(&self, repository_id: &str) -> Result<InventoryEnvelope, AuditError> {
-        self.snapshots
-            .iter()
-            .find(|snapshot| snapshot.repository_id == repository_id)
-            .cloned()
-            .ok_or_else(|| {
-                AuditError::SourceDrift(format!(
-                    "no configured inventory for repository {repository_id}"
-                ))
-            })
-    }
-}
-
 #[derive(Clone)]
 struct StaticProviderExecutor {
     results: BTreeMap<String, ProviderResult>,
@@ -1516,101 +1500,6 @@ struct StaticReportSource {
 impl ReportSource for StaticReportSource {
     fn report(&self) -> Result<ReportV1, ReportError> {
         Ok(self.report.clone())
-    }
-}
-
-impl RunSource for DefaultRunSource {
-    fn invocation(&self) -> Result<Invocation, RuntimeError> {
-        self.invocation_for(&serde_json::json!({}))
-    }
-
-    fn invocation_for(&self, request: &serde_json::Value) -> Result<Invocation, RuntimeError> {
-        let agent_id = self.agent_id.clone();
-        let request_id = RequestId::new("native-run")
-            .map_err(|error| RuntimeError::InvalidTask(error.to_string()))?;
-        let task_id = "native-run"
-            .parse::<rightkit_evidence_contracts::TaskId>()
-            .map_err(|error| RuntimeError::InvalidTask(error.to_string()))?;
-        let invocation_id = InvocationId::new("native-run")
-            .map_err(|error| RuntimeError::InvalidTask(error.to_string()))?;
-        let grant = InvocationGrant::new(agent_id.clone(), task_id.clone(), self.budget.clone())
-            .map_err(|error| RuntimeError::GrantExceedsCeiling(error.to_string()))?;
-        let task = TaskSpec {
-            schema_version: 1,
-            task_id: task_id.clone(),
-            request_id: request_id.clone(),
-            title: "native Legion run".into(),
-            description: Some("bounded native CLI run request".into()),
-            own_scope: vec![self.repository_id.clone()],
-            read_scope: vec![self.repository_id.clone()],
-            depends_on: Vec::new(),
-            implements_decisions: Vec::new(),
-            latitude: Latitude::Bounded,
-            declared_checks: vec!["native-provider".into()],
-            evidence_requirements: vec!["provider-result".into()],
-            status: TaskStatus::Complete,
-            assigned_authority: agent_id,
-        };
-        let cli_fields: Vec<_> = std::env::args()
-            .skip_while(|argument| argument != "run")
-            .skip(1)
-            .collect();
-        let envelope = RequestEnvelope {
-            schema_version: 1,
-            request_id,
-            task_id: Some(task_id),
-            payload: serde_json::json!({
-                "command": "run",
-                "repository": &self.repository_id,
-                "provider": &self.provider_id,
-                "request": request,
-                "cliFields": cli_fields,
-            }),
-            extensions: BTreeMap::new(),
-        };
-        let context = ContextRequest::new(
-            envelope,
-            self.repository_id.clone(),
-            0,
-            Instant::now() + Duration::from_millis(self.budget.max_active_time_ms),
-            tokio_util::sync::CancellationToken::new(),
-            Arc::new(DefaultSourceInterface),
-            Arc::new(DefaultEffectInterface),
-        )?;
-        Ok(Invocation {
-            invocation_id,
-            task,
-            grant,
-            context,
-            routes: vec![RouteCandidate {
-                id: "native-default".into(),
-                providers: vec![self.provider_id.clone()],
-                required_capabilities: Vec::new(),
-                worst_case_cost_micros: 1,
-            }],
-        })
-    }
-}
-
-impl SourceInterface for DefaultSourceInterface {
-    fn read(
-        &self,
-        _source: &str,
-        _query: &serde_json::Value,
-    ) -> Result<serde_json::Value, ProviderError> {
-        Err(ProviderError::new(
-            ProviderErrorKind::MissingTool,
-            "default run has no external source access",
-        ))
-    }
-}
-
-impl EffectInterface for DefaultEffectInterface {
-    fn request(&self, _effect: &EffectRequest) -> Result<serde_json::Value, ProviderError> {
-        Err(ProviderError::new(
-            ProviderErrorKind::PolicyDenied,
-            "default run has no effect authority",
-        ))
     }
 }
 

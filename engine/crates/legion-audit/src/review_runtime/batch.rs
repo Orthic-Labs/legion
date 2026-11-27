@@ -217,13 +217,6 @@ impl Controller<'_> {
 // consume the same required obligations exactly once. It is not a scheduler.
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ObligationState {
-    Pending,
-    Reserved,
-    Authored,
-    Incomplete,
-}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Completion {
     Complete,

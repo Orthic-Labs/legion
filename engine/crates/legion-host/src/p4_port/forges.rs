@@ -6,7 +6,6 @@
 //! routing, capability, workflow, receipt, and report semantics belong to
 //! Legion core.
 
-use serde::Serialize;
 use serde_json::{json, Value};
 
 /// Mirrors `mcpInstallConfig({ command, args })` from

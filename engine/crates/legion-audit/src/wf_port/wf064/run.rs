@@ -8,9 +8,6 @@
 //! `onlyWrapperProvidersCausedPriorIncomplete`, and `severityHint` — are
 //! ported faithfully below.
 
-use crate::wf_port::wf064::common::sha256_str;
-use std::path::{Path, PathBuf};
-
 /// Faithful port of `severityHint`.
 pub fn severity_hint(level: &str) -> &'static str {
     if level == "error" || level == "critical" {

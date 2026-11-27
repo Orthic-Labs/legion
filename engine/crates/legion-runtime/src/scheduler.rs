@@ -11,8 +11,8 @@ use rightkit_code_audit_provider_sdk::{
     normalize_result, Provider, ProviderContext, ProviderError, ProviderErrorKind, ProviderRegistry,
 };
 use rightkit_evidence_contracts::{
-    ExecutionRequirementV1, InvocationId, InvocationReceipt, InvocationStatus, NodeId, Plan,
-    PlanNode, ProviderId, ProviderResult, ProviderStatus, TaskSpec,
+    ExecutionRequirementV1, InvocationId, InvocationReceipt, InvocationStatus, NodeId, PlanNode,
+    ProviderId, ProviderResult, ProviderStatus, TaskSpec,
 };
 use tokio_util::sync::CancellationToken;
 

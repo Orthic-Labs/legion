@@ -18,7 +18,7 @@
 //! process/filesystem I/O pushed behind traits so the logic is testable
 //! with fakes (per the port brief's subprocess-orchestration rule).
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
 /// Mirrors `selected(plan, id)`.
 pub fn selected(plan: &Value, id: &str) -> bool {

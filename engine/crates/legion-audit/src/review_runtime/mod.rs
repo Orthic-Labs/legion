@@ -19,7 +19,7 @@ use crate::{
     snapshot::FrozenSnapshot,
 };
 #[doc(hidden)]
-pub use batch::{graph_gap_labels, BundleSplit, Completion, ObligationState};
+pub use batch::{graph_gap_labels, BundleSplit, Completion};
 pub(crate) use model::validate_metadata as validate_execution_metadata;
 use native::Observation;
 pub use partial::{project_runtime_state, recompute_with_partial_results};

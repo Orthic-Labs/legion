@@ -117,39 +117,6 @@ pub fn path_matches(path: &str, patterns: &[String]) -> bool {
     patterns.iter().any(|p| glob_match(p, path))
 }
 
-fn union_paths(parts: &[Vec<String>]) -> Vec<String> {
-    let mut set: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    for part in parts {
-        for p in part {
-            set.insert(p.clone());
-        }
-    }
-    set.into_iter().collect()
-}
-
-/// Faithful port of `buildSelectionContext(projection)`.
-#[derive(Debug, Default, Clone)]
-pub struct SelectionContext {
-    pub ready: bool,
-    pub files: Vec<String>,
-    pub file_set: HashSet<String>,
-    pub source_files: Vec<String>,
-    pub source_file_count: usize,
-    pub extension_to_paths: BTreeMap<String, Vec<String>>,
-    pub dependencies: HashSet<String>,
-    pub dependency_evidence: BTreeMap<String, Vec<String>>,
-    pub package_scripts: HashSet<String>,
-    pub script_evidence: BTreeMap<String, Vec<String>>,
-}
-
-fn source_denominator(context: &SelectionContext, evidence_paths: &[String]) -> Vec<String> {
-    if !context.source_files.is_empty() {
-        context.source_files.clone()
-    } else {
-        evidence_paths.to_vec()
-    }
-}
-
 /// Faithful port of `denominator(paths, projection)`.
 pub fn denominator(paths: &[String], projection: &Value) -> Value {
     let mut normalized: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();

@@ -4,7 +4,7 @@
 //! are *declared* here, discharged only by evidence that a qualified
 //! execution owner (browser / native UI / Android / Apple / isolated HTTP or
 //! database) produced and that A03 authenticated into an
-//! [`ImportedEvidenceRecord`]. Missing, stale, replayed (when denied),
+//! `ImportedEvidenceRecord`. Missing, stale, replayed (when denied),
 //! fixture-only, differently-bound or incomplete evidence leaves the
 //! obligation `unmet`; nothing here converts absence into a pass.
 //!
@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::artifact_evidence::{ImportKind, ImportedEvidenceRecord};
+use crate::artifact_evidence::ImportKind;
 use crate::assurance::{EvidenceKind, ObligationCandidate};
 use crate::error::AuditError;
 use crate::profiles::AuditProfile;

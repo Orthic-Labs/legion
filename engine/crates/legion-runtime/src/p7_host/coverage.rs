@@ -7,8 +7,6 @@
 //! without a real repository tree. `accountCoverage` is pure and ported
 //! directly.
 
-use serde_json::{Map, Value};
-
 pub const TIERS: [&str; 7] = [
     "inventory",
     "parser",

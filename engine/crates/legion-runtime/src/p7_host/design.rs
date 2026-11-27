@@ -1,9 +1,6 @@
 //! Port of src/lib/design/{baselines,brand-context,context,geometry,
 //! runtime-spec,skill-compiler,surfaces,ux-flow}.mjs.
 
-use regex::Regex;
-use std::sync::LazyLock;
-
 // ---- baselines.mjs ----
 
 // ---- brand-context.mjs ----

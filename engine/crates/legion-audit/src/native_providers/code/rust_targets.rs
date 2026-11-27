@@ -15,7 +15,7 @@
 //! * No declared matrix means an explicit gap, never an implied pass.
 //!
 //! Pure planning/evaluation: nothing here runs cargo, Miri or any tool. The
-//! evidence it consumes is an authenticated A03 [`ImportedEvidenceRecord`].
+//! evidence it consumes is an authenticated A03 `ImportedEvidenceRecord`.
 
 use std::collections::{BTreeMap, BTreeSet};
 

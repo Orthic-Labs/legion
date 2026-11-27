@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
-use super::{canonicalize, derive_finding_id, locus_content_hash, FindingLocus};
+use super::{canonicalize, locus_content_hash};
 
 pub const SCHEMA_VERSION: i64 = 1;
 pub const ACTIVE_STATUSES: [&str; 1] = ["open"];

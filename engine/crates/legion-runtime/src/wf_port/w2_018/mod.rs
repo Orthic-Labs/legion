@@ -22,7 +22,6 @@
 
 pub mod buffer;
 pub mod copy_edit_agent;
-pub mod discard;
 pub mod evidence;
 pub mod inject;
 pub mod insert;

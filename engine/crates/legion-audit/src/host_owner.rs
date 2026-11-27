@@ -37,7 +37,7 @@ use std::{
 
 use rightkit_evidence_effects::{
     owner_process::{InvocationClass, OwnerProcess},
-    sandbox_runtime::{EnforcedExecPolicy, ExecHardening, RightKitSandboxRuntime},
+    sandbox_runtime::{ExecHardening, RightKitSandboxRuntime},
     EffectError,
 };
 use serde::Deserialize;

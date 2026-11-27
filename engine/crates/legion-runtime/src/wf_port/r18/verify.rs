@@ -6,7 +6,7 @@
 //! `verificationTargetPassesLines`, ...) is not re-implemented here — it is
 //! reused from `wf_port::w2_017::commit_edits`, which already ports it.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use serde_json::Value;
 

@@ -4,7 +4,6 @@ pub mod budget;
 pub mod delivery;
 pub mod engine;
 pub mod error;
-pub mod escalation;
 pub mod l6_designer_checks;
 pub mod p7_host;
 pub mod p8_designer;

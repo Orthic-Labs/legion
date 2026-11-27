@@ -2,7 +2,6 @@ use crate::error::HostError;
 use rightkit_evidence_contracts::canonical_digest;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::{Component, Path};
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -2,9 +2,6 @@
 //! inventory,lineage,skill-compiler,text-lock,voice-context}.mjs.
 
 use super::sha256_hex;
-use regex::Regex;
-use serde_json::{json, Value};
-use std::sync::LazyLock;
 
 // ---- identity.mjs ----
 

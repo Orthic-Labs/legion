@@ -26,11 +26,6 @@ use crate::l6_designer_checks::css_color::parse_any_color;
 // @layer unwrapping
 // ---------------------------------------------------------------------------
 
-fn at_layer_open_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"@layer\b[^{;]*\{").unwrap())
-}
-
 // ---------------------------------------------------------------------------
 // Named-color normalization (buildBorderOverrideMap's local NAMED_COLORS)
 // ---------------------------------------------------------------------------

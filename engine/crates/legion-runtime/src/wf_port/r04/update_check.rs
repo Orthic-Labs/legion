@@ -15,8 +15,7 @@
 //! cache, and anti-nag logic can be unit-tested without touching a real
 //! filesystem or network.
 
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
