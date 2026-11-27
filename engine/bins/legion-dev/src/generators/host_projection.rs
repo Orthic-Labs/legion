@@ -8,7 +8,6 @@ use super::host_adapters::host_adapters;
 use crate::shared::capabilities::load_capability_registry;
 use crate::shared::read_dir_entries;
 use crate::shared::route_resources::scoped_requirement_details;
-use crate::shared::skill_frontmatter::parse_skill_frontmatter_map as parse_skill_frontmatter;
 
 const OUT: &str = "src/registry/host-projection.json";
 const SUPPORT_OUT: &str = "references/generated/support.md";

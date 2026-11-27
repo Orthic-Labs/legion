@@ -12,9 +12,6 @@
 //! `appendStyleToLiveUiRoot`, `activeElementDeep` — all operate on a live
 //! `document`/`window` and have no meaning outside a browser.
 
-/// `LIVE_CHROME_MOUNT_CONTRACT` in ui-core.mjs.
-pub const LIVE_CHROME_MOUNT_CONTRACT: [&str; 4] = ["root", "transport", "state", "actions"];
-
 /// One entry of `LIVE_UI_SURFACES` in ui-core.mjs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveUiSurface {

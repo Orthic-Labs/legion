@@ -20,14 +20,4 @@
 //! carries over `resolveRepositoryModule`'s path-safety check, which is
 //! reusable by such a lookup.
 
-use std::path::{Path, PathBuf};
-
 use serde_json::Value;
-
-fn gap(kind: &str) -> Value {
-    serde_json::json!({ "kind": kind })
-}
-
-fn gap_with(kind: &str, key: &str, value: &str) -> Value {
-    serde_json::json!({ "kind": kind, key: value })
-}

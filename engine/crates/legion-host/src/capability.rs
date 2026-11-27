@@ -12,20 +12,6 @@ pub enum Fidelity {
     Unsupported,
 }
 
-/// Released client fidelity.  This is deliberately separate from a host
-/// descriptor's per-surface fidelity: package conformance alone must never
-/// promote a client to Full.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
-#[serde(rename_all = "PascalCase")]
-pub enum ClientFidelity {
-    Full,
-    Degraded,
-    Baseline,
-    Unavailable,
-}
-
-impl ClientFidelity {}
-
 impl Fidelity {
     pub fn parse(value: &str) -> Result<Self, HostError> {
         match value {

@@ -769,39 +769,6 @@ fn normalize_executor_action(
     Ok(envelope)
 }
 
-/// Replace only unfinished graph nodes. Completed nodes & their output-bearing
-/// identities remain intact, while normal plan validation rejects dependency
-/// drift or cycles in replacement graph.
-pub fn replan_remaining(
-    current: &Plan,
-    completed: &BTreeSet<NodeId>,
-    replacement: Vec<PlanNode>,
-) -> Result<Plan, RuntimeError> {
-    let mut nodes: Vec<PlanNode> = current
-        .nodes
-        .iter()
-        .filter(|node| completed.contains(&node.id))
-        .cloned()
-        .collect();
-    if replacement.iter().any(|node| completed.contains(&node.id)) {
-        return Err(RuntimeError::Plan(
-            "replacement graph may not rewrite completed work".into(),
-        ));
-    }
-    nodes.extend(replacement);
-    let providers = nodes
-        .iter()
-        .filter_map(|node| node.provider.clone())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
-    let mut plan =
-        Plan::new(1, current.id.clone(), nodes, providers).map_err(RuntimeError::from)?;
-    plan.resources = current.resources.clone();
-    plan.validate().map_err(RuntimeError::from)?;
-    Ok(plan)
-}
-
 fn now_ms() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

@@ -11,11 +11,10 @@ pub use catalog::{
     ExplicitCommandResolver, HostRequirementDetail, ResolvedExplicitCommand,
     ScopedRequirementDetail,
 };
-pub use discovery::{discover, discover_paths, load_compact};
+pub use discovery::{discover, load_compact};
 pub use error::{CatalogError, FailureCode};
 pub use frontmatter::{
-    hex_digest, parse, parse as parse_frontmatter, parse_agent,
-    parse_agent as parse_agent_definition, source_hash, AgentFrontmatter, FrontmatterDocument,
+    hex_digest, parse, parse as parse_frontmatter, source_hash, FrontmatterDocument,
 };
 pub use projection::{canonical_bytes, project, HostProjection, ProjectionRequest};
 /// JSON support is re-exported for native crates that consume catalog-owned

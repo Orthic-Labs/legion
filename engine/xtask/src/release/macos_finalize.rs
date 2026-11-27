@@ -9,9 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use super::macos_build_installer::{
-    macos_installer_plan, materialize_macos_installer, AppleSigningCredentials,
-};
+use super::macos_build_installer::AppleSigningCredentials;
 use super::paths::{
     is_revision_hex, is_stable_semver, sha256_file, CommandOptions, CommandRunner, ReleaseResult,
 };
@@ -133,92 +131,4 @@ pub struct FinalizeMacosInput {
     pub source_revision: String,
     pub version: String,
     pub architecture: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct FinalizeMacosResult {
-    #[serde(rename = "schemaVersion")]
-    pub schema_version: u32,
-    pub kind: &'static str,
-    pub status: &'static str,
-    pub product: &'static str,
-    pub version: String,
-    #[serde(rename = "sourceRevision")]
-    pub source_revision: String,
-    pub architecture: String,
-    pub assets: Vec<FinalizeRecord>,
-    pub evidence: Vec<FinalizeRecord>,
-}
-
-pub fn finalize_macos(
-    runner: CommandRunner,
-    swift_source: &Path,
-    input: FinalizeMacosInput,
-    credentials: &AppleSigningCredentials<'_>,
-    now: impl Fn() -> String,
-) -> ReleaseResult<FinalizeMacosResult> {
-    if !is_stable_semver(&input.version) {
-        return Err(fail("stable version is required"));
-    }
-    if !is_revision_hex(&input.source_revision) {
-        return Err(fail("source revision is invalid"));
-    }
-    if !is_architecture(&input.architecture) {
-        return Err(fail("architecture must be x86_64 or arm64"));
-    }
-    let portable = input
-        .portable_root
-        .clone()
-        .ok_or_else(|| fail("--portable-root is required"))?;
-    let output = input
-        .output_root
-        .clone()
-        .ok_or_else(|| fail("--output-root is required"))?;
-    if !portable.is_dir() {
-        return Err(fail("portable root is missing or unsafe"));
-    }
-    fs::create_dir_all(&output).map_err(|e| fail(e.to_string()))?;
-    if fs::read_dir(&output)
-        .map_err(|e| fail(e.to_string()))?
-        .next()
-        .is_some()
-    {
-        return Err(fail("output root must be empty"));
-    }
-    let portable_input = portable_evidence(&portable)?;
-    let copied_evidence = copy_evidence(&portable_input, &output)?;
-    let payload = output.join(".payload");
-    extract(runner, &portable_input.archive, &payload)?;
-    let installer_output = output.join(".installer");
-
-    let plan = macos_installer_plan(
-        swift_source,
-        Some(&payload),
-        Some(&installer_output),
-        &input.version,
-        credentials,
-    )
-    .map_err(|e| fail(format!("macOS installer worker failed: {e}")))?;
-    let response = materialize_macos_installer(runner, &plan, now)
-        .map_err(|e| fail(format!("macOS installer worker failed: {e}")))?;
-    if response.status != "verified" || response.version != input.version {
-        return Err(fail("macOS installer worker response is invalid"));
-    }
-
-    Ok(FinalizeMacosResult {
-        schema_version: 1,
-        kind: "legion-macos-installer-finalization",
-        status: "finalized",
-        product: "legion",
-        version: input.version,
-        source_revision: input.source_revision.to_lowercase(),
-        architecture: input.architecture,
-        assets: vec![record(&response.installer, "installer")?],
-        evidence: vec![
-            record(&copied_evidence.archive, "portable-archive")?,
-            record(&copied_evidence.sbom, "sbom")?,
-            record(&copied_evidence.provenance, "provenance")?,
-            record(&response.receipt, "notarization-receipt")?,
-        ],
-    })
 }

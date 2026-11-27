@@ -48,8 +48,6 @@ pub const BIOME_CONFIG_FILE: &str = "biome.json";
 const MAX_MESSAGE_CHARS: usize = 300;
 const MAX_SOURCE_BYTES: u64 = 512 * 1024;
 const MAX_FILES_PER_UNIT: usize = 2000;
-const MAX_QWIK_FILES: usize = 4000;
-const MAX_LEAD_TEXT_CHARS: usize = 120;
 const BIOME_MAX_DIAGNOSTICS: usize = 1000;
 const JS_EXTENSIONS: &[&str] = &["js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts"];
 /// Generated, vendored, or build-output segments. Never denominator sources.
@@ -163,8 +161,6 @@ impl NativeLinterPin {
 // ---------------------------------------------------------------------------
 // Pin catalog (src/registry/native-lint-pins.json)
 // ---------------------------------------------------------------------------
-
-const PIN_CATALOG_JSON: &str = include_str!("../../../../../../src/registry/native-lint-pins.json");
 
 fn gap(kind: &str) -> String {
     format!("{PROVIDER_ID}:{kind}")

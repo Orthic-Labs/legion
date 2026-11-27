@@ -22,7 +22,6 @@ pub use engine::{
     Invocation, LegionEngine, RuntimeAdmission, RuntimeState,
 };
 pub use error::RuntimeError;
-pub use escalation::{validate_target, EscalationGrant};
 pub use plan::{compile_plan, FrozenPlan};
 pub use profile::AgentProfile;
 pub use release_binding::{
@@ -35,8 +34,8 @@ pub use rightkit_evidence_contracts::{
 };
 pub use route::{select_route, RouteCandidate, SelectedRoute};
 pub use scheduler::{
-    replan_remaining, ExecutionJournal, ExecutorActionEnvelope, PauseDecisionReceipt,
-    RunLedgerEntry, Scheduler, SchedulerEvent, SchedulerOutput, SchedulerPolicy, TrajectoryRecord,
+    ExecutionJournal, ExecutorActionEnvelope, PauseDecisionReceipt, RunLedgerEntry, Scheduler,
+    SchedulerEvent, SchedulerOutput, SchedulerPolicy, TrajectoryRecord,
 };
 pub use task::{validate_task, ContextRequest};
 

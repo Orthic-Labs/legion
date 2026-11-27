@@ -77,46 +77,6 @@ fn parse_rgb_components(rgb: &str) -> Option<(u8, u8, u8, Option<f64>)> {
     Some((r, g, b, alpha))
 }
 
-/// Port of `text.replace(/\b\w/g, c => c.toUpperCase())`: uppercase the
-/// first word character following a word boundary (i.e. the first
-/// alphanumeric/underscore char of each run of such chars).
-fn capitalize_words(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut prev_is_word = false;
-    for c in text.chars() {
-        let is_word = c.is_alphanumeric() || c == '_';
-        if is_word && !prev_is_word {
-            out.extend(c.to_uppercase());
-        } else {
-            out.push(c);
-        }
-        prev_is_word = is_word;
-    }
-    out
-}
-
-fn extract_rotate_deg(transform: &str) -> Option<f64> {
-    let start = transform.find("rotate(")? + "rotate(".len();
-    let rest = &transform[start..];
-    let end = rest.find("deg)")?;
-    rest[..end].trim().parse::<f64>().ok()
-}
-
-fn extract_matrix_ab(transform: &str) -> Option<(f64, f64)> {
-    let start = transform.find("matrix(")? + "matrix(".len();
-    let rest = &transform[start..];
-    let end = rest.find(')')?;
-    let values: Vec<f64> = rest[..end]
-        .split(',')
-        .map(|s| s.trim().parse::<f64>())
-        .collect::<Result<_, _>>()
-        .ok()?;
-    if values.len() < 2 {
-        return None;
-    }
-    Some((values[0], values[1]))
-}
-
 /// Parsed `box-shadow` in PptxGenJS `shadow` shape, port of
 /// `parseBoxShadow`. `blur` is already `* 0.75` (points); `offset` is the
 /// hypotenuse distance in points; `opacity` defaults to `0.5` when the
@@ -128,72 +88,6 @@ pub struct ShadowSpec {
     pub color: String,
     pub offset: f64,
     pub opacity: f64,
-}
-
-/// Port of `boxShadow.match(/rgba?\([^)]+\)/)`: the first `rgb(...)` or
-/// `rgba(...)` substring.
-fn find_rgba_substring(s: &str) -> Option<String> {
-    let start_rgba = s.find("rgba(");
-    let start_rgb = s.find("rgb(");
-    let start = match (start_rgba, start_rgb) {
-        (Some(a), Some(b)) => a.min(b),
-        (Some(a), None) => a,
-        (None, Some(b)) => b,
-        (None, None) => return None,
-    };
-    let rest = &s[start..];
-    let end = rest.find(')')?;
-    Some(rest[..=end].to_string())
-}
-
-/// Port of `/[\d.]+\)$/` applied to the matched color string, i.e. the
-/// alpha component of an `rgba(r, g, b, a)` string.
-fn trailing_alpha(rgba: &str) -> Option<f64> {
-    let (_, _, _, alpha) = parse_rgb_components(rgba)?;
-    alpha
-}
-
-/// Port of `boxShadow.match(/([-\d.]+)(px|pt)/g)`: every `<number>(px|pt)`
-/// token, in order, converted to a plain `f64` (unit is not distinguished,
-/// matching the JS which parses both with `parseFloat` and never adjusts
-/// for `pt` vs `px` here).
-fn find_length_values(s: &str) -> Vec<f64> {
-    let bytes = s.as_bytes();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        let start = i;
-        let mut j = i;
-        if bytes[j] == b'-' {
-            j += 1;
-        }
-        let mut saw_digit = false;
-        while j < bytes.len() && (bytes[j].is_ascii_digit() || bytes[j] == b'.') {
-            if bytes[j].is_ascii_digit() {
-                saw_digit = true;
-            }
-            j += 1;
-        }
-        if saw_digit && (s[j..].starts_with("px") || s[j..].starts_with("pt")) {
-            if let Ok(v) = s[start..j].parse::<f64>() {
-                out.push(v);
-            }
-            i = j + 2;
-            continue;
-        }
-        i = start + 1;
-    }
-    out
-}
-
-fn leading_number(s: &str) -> f64 {
-    let trimmed = s.trim();
-    let end = trimmed
-        .char_indices()
-        .find(|(_, c)| !(c.is_ascii_digit() || *c == '.' || *c == '-'))
-        .map(|(i, _)| i)
-        .unwrap_or(trimmed.len());
-    trimmed[..end].parse().unwrap_or(0.0)
 }
 
 /// Body-dimension overflow check, port of `getBodyDimensions`'s error

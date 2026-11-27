@@ -217,43 +217,12 @@ impl Controller<'_> {
 // consume the same required obligations exactly once. It is not a scheduler.
 // ---------------------------------------------------------------------------
 
-/// Reserve held back for the one fresh verifier before any author executes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct VerifierReserve {
-    pub tokens: u64,
-    pub candidate_capacity: usize,
-}
-impl VerifierReserve {
-    /// One fresh verifier call carries every candidate up to the output cap;
-    /// its per-call allowance is withheld from author spend up front.
-    pub fn plan(per_call_allowance: u64, output_token_ceiling: u64) -> Self {
-        Self {
-            tokens: per_call_allowance,
-            candidate_capacity: super::verification::candidate_capacity(output_token_ceiling),
-        }
-    }
-    /// Deterministic split; overflow persists unverified and is never dropped.
-    pub fn partition<T>(&self, mut items: Vec<T>) -> (Vec<T>, Vec<T>) {
-        let overflow = items.split_off(self.candidate_capacity.min(items.len()));
-        (items, overflow)
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ObligationState {
     Pending,
     Reserved,
     Authored,
     Incomplete,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LedgerRefusal {
-    NotRequired(String),
-    /// Already reserved, authored or spent: a second dispatch would double-charge.
-    AlreadyDispatched(String),
-    AuthorBudgetExhausted(String),
-    NotReserved(String),
-    RetryNotPermitted(String),
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Completion {
@@ -264,88 +233,6 @@ pub enum Completion {
         gaps: Vec<String>,
     },
 }
-#[derive(Default)]
-struct LedgerState {
-    required: BTreeMap<String, ObligationState>,
-    holds: BTreeMap<String, u64>,
-    held: u64,
-    charged: u64,
-    verifier_charged: u64,
-    candidates: BTreeSet<String>,
-    verified: BTreeSet<String>,
-    gaps: BTreeSet<String>,
-    attempts: BTreeMap<String, u32>,
-}
-pub struct ReviewLedger {
-    total: u64,
-    reserve: VerifierReserve,
-    state: std::sync::Mutex<LedgerState>,
-}
-impl ReviewLedger {
-    pub fn new(total: u64, reserve: VerifierReserve, required: &[String]) -> Self {
-        let mut state = LedgerState::default();
-        for id in required {
-            state
-                .required
-                .entry(id.clone())
-                .or_insert(ObligationState::Pending);
-        }
-        Self {
-            total,
-            reserve,
-            state: std::sync::Mutex::new(state),
-        }
-    }
-    // A poisoned lock still holds consistent counters: every mutation below is
-    // a single pass with no early exit between related writes.
-    fn lock(&self) -> std::sync::MutexGuard<'_, LedgerState> {
-        self.state.lock().unwrap_or_else(|e| e.into_inner())
-    }
-    fn author_room(&self, state: &LedgerState) -> u64 {
-        self.total
-            .saturating_sub(self.reserve.tokens)
-            .saturating_sub(state.charged)
-            .saturating_sub(state.held)
-    }
-    pub fn completion(&self) -> Completion {
-        let state = self.lock();
-        let missing_authors: Vec<_> = state
-            .required
-            .iter()
-            .filter(|(_, s)| **s != ObligationState::Authored)
-            .map(|(id, _)| id.clone())
-            .collect();
-        let unverified: Vec<_> = state
-            .candidates
-            .difference(&state.verified)
-            .cloned()
-            .collect();
-        if missing_authors.is_empty() && unverified.is_empty() && state.gaps.is_empty() {
-            Completion::Complete
-        } else {
-            Completion::Incomplete {
-                missing_authors,
-                unverified,
-                gaps: state.gaps.iter().cloned().collect(),
-            }
-        }
-    }
-}
-
-/// Order-preserving, duplicate-free waves. `concurrency` is the admitted
-/// configured width (1 = sequential); every id lands in exactly one wave.
-pub fn plan_waves(ids: &[String], concurrency: usize) -> Vec<Vec<String>> {
-    let mut seen = BTreeSet::new();
-    let unique: Vec<_> = ids
-        .iter()
-        .filter(|id| seen.insert((*id).clone()))
-        .cloned()
-        .collect();
-    unique
-        .chunks(concurrency.max(1))
-        .map(<[String]>::to_vec)
-        .collect()
-}
 
 /// Split an over-budget bundle on lens boundaries only. A single lens that
 /// still does not fit is returned as `oversized` with a gap, never truncated.
@@ -353,19 +240,6 @@ pub struct BundleSplit<T> {
     pub bundles: Vec<Vec<T>>,
     pub oversized: Vec<T>,
     pub gaps: Vec<String>,
-}
-pub fn split_bundle<T>(
-    items: Vec<T>,
-    fits: &mut dyn FnMut(&[T]) -> bool,
-    label: &dyn Fn(&T) -> String,
-) -> BundleSplit<T> {
-    let mut out = BundleSplit {
-        bundles: Vec::new(),
-        oversized: Vec::new(),
-        gaps: Vec::new(),
-    };
-    split_into(items, fits, label, &mut out);
-    out
 }
 fn split_into<T>(
     mut items: Vec<T>,

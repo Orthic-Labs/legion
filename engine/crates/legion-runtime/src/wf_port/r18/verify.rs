@@ -25,33 +25,6 @@ pub trait SourceStore {
     fn read_lines(&self, relative_file: &str) -> Option<Vec<String>>;
 }
 
-/// Test/fake implementation: an in-memory map of relative path -> content.
-#[derive(Debug, Default, Clone)]
-pub struct InMemorySourceStore(pub HashMap<String, String>);
-
-impl InMemorySourceStore {
-    pub fn new() -> Self {
-        Self(HashMap::new())
-    }
-
-    pub fn with_file(
-        mut self,
-        relative_file: impl Into<String>,
-        content: impl Into<String>,
-    ) -> Self {
-        self.0.insert(relative_file.into(), content.into());
-        self
-    }
-}
-
-impl SourceStore for InMemorySourceStore {
-    fn read_lines(&self, relative_file: &str) -> Option<Vec<String>> {
-        self.0
-            .get(relative_file)
-            .map(|c| c.split('\n').map(str::to_string).collect())
-    }
-}
-
 /// Real-filesystem [`SourceStore`], for production callers (the CLI entry
 /// point). Mirrors `fs.readFileSync(path.resolve(cwd, relativeFile),
 /// 'utf-8').split('\n')`, returning `None` on any read failure exactly like

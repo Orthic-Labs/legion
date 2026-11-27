@@ -2,7 +2,7 @@ use crate::{
     capability::Fidelity,
     descriptor::HostDescriptor,
     error::HostError,
-    ownership::{digest_bytes, owned_block, OwnershipMark},
+    ownership::{digest_bytes, OwnershipMark},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -23,23 +23,6 @@ pub struct ProjectionItem {
     pub collision: CollisionPolicy,
     #[serde(default)]
     pub before_digest: Option<String>,
-}
-
-pub fn project_instructions(
-    descriptor: &HostDescriptor,
-    path: &str,
-    content: &[u8],
-    generation: &str,
-) -> Result<ProjectionItem, HostError> {
-    let payload = owned_block(&descriptor.id, generation, content)?;
-    Ok(ProjectionItem {
-        path: path.into(),
-        bytes: payload,
-        owner: descriptor.id.clone(),
-        generation: generation.into(),
-        collision: CollisionPolicy::MergeOwned,
-        before_digest: None,
-    })
 }
 
 pub fn project_skills(

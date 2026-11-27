@@ -1195,13 +1195,6 @@ pub struct RecoveryReport {
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RuntimeLease {
-    pub lease_id: String,
-    pub client_id: String,
-    pub generation: String,
-}
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct StateLock {
     pub lock_path: PathBuf,
 }
@@ -5022,24 +5015,6 @@ fn atomic_write(root: &Path, path: &Path, bytes: &[u8]) -> Result<(), SetupError
         file.sync_all().map_err(io)?;
     }
     fs::rename(temporary, path).map_err(io)
-}
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), SetupError> {
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(|error| {
-            if error.kind() == std::io::ErrorKind::AlreadyExists {
-                err(
-                    SetupErrorCode::StateLockUnavailable,
-                    "duplicate runtime lease",
-                )
-            } else {
-                io(error)
-            }
-        })?;
-    file.write_all(bytes).map_err(io)?;
-    file.sync_all().map_err(io)
 }
 fn journal_path(root: &Path) -> PathBuf {
     root.join("journal/pending.json")

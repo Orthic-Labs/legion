@@ -384,17 +384,6 @@ pub fn preview_codex_skills(input: &CodexSkillsInput) -> Result<CodexSkillsPrevi
     })
 }
 
-/// Apply safe current projections plus safe retirement cleanup.  Every mutation
-/// rechecks ledger ownership immediately before it changes a destination.
-pub fn apply_codex_skills(input: &CodexSkillsInput) -> Result<CodexSkillsApply, HostError> {
-    reconcile_codex_skills(input)
-}
-
-/// Repair is an idempotent alias for current-release reconciliation.
-pub fn repair_codex_skills(input: &CodexSkillsInput) -> Result<CodexSkillsApply, HostError> {
-    reconcile_codex_skills(input)
-}
-
 /// Preview removal of every intact ledger-owned Codex projection. Modified,
 /// foreign, or otherwise unproven trees remain conflicts/kept entries.
 pub fn preview_remove_codex_skills(

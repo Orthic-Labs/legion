@@ -25,10 +25,9 @@ use rightkit_code_audit_provider_sdk::{
 };
 use rightkit_evidence_contracts::task::RequestEnvelope;
 use rightkit_evidence_contracts::{
-    AgentDefinition, AgentId, BudgetCeiling, Coverage, EffectRequest, HookActorContext,
-    InvocationGrant, InvocationId, Latitude, PolicyPack, ProviderId, ProviderResult, ProviderSpec,
-    ProviderStatus, ReportId, ReportStatus, ReportV1, RequestId, RoutingCeiling, TaskSpec,
-    TaskStatus, ToolCeiling,
+    AgentDefinition, AgentId, BudgetCeiling, EffectRequest, InvocationGrant, InvocationId,
+    Latitude, PolicyPack, ProviderId, ProviderResult, ProviderSpec, ProviderStatus, ReportId,
+    ReportStatus, ReportV1, RequestId, RoutingCeiling, TaskSpec, TaskStatus, ToolCeiling,
 };
 use rightkit_evidence_report::ReportError;
 use thiserror::Error;
@@ -1283,11 +1282,6 @@ impl NativeApplicationConfig {
         self
     }
 
-    pub fn with_run_source(mut self, source: Arc<dyn RunSource>) -> Self {
-        self.run_source = Some(source);
-        self
-    }
-
     pub fn with_external_project_tool(mut self, tool: Arc<dyn ExternalProjectTool>) -> Self {
         self.external_project_tool = Some(tool);
         self
@@ -1348,170 +1342,7 @@ impl NativeApplicationConfig {
     }
 }
 
-#[derive(Clone, Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct VersionedApplicationConfig {
-    schema_version: u32,
-    profile: AgentDefinition,
-    policy: PolicyPack,
-    provider_specs: Vec<ProviderSpec>,
-    providers: Vec<ConfiguredProviderDocument>,
-    #[serde(default)]
-    inventory: Vec<InventoryEnvelope>,
-    /// Repository root, when known, threaded into `AuditPlan::compile_with_root`
-    /// for conditional-lens trigger gating. Optional and additive.
-    #[serde(default)]
-    root: Option<String>,
-    catalog: Catalog,
-    report: ReportV1,
-}
-
-#[derive(Clone, Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ConfiguredProviderDocument {
-    definition: ProviderDefinition,
-    result: ProviderResult,
-}
-
-impl VersionedApplicationConfig {
-    fn into_runtime_config(self) -> Result<NativeApplicationConfig, NativeApplicationError> {
-        // Bumped from schema 1: the Blueprint packet inventory source
-        // (`blueprintPacketPath`/`blueprintExpectedGeneration`) was removed.
-        // Legion (Rust) has no dependency on an external context engine;
-        // `inventory` (the static fixture source) is now the only accepted
-        // inventory input. A schema-1 document with those fields now fails
-        // this version check rather than being silently reinterpreted.
-        if self.schema_version != 2 {
-            return Err(NativeApplicationError::Configuration(format!(
-                "unsupported application schema version {}",
-                self.schema_version
-            )));
-        }
-        self.policy
-            .validate()
-            .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?;
-        self.catalog
-            .validate()
-            .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?;
-        self.report
-            .validate()
-            .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?;
-        if self.inventory.is_empty() {
-            return Err(NativeApplicationError::Configuration(
-                "configure at least one static inventory snapshot".into(),
-            ));
-        }
-        for inventory in &self.inventory {
-            inventory
-                .validate()
-                .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?;
-        }
-        for provider in &self.provider_specs {
-            provider
-                .validate()
-                .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?;
-        }
-
-        let mut implementations = ImplementationRegistry::new();
-        let mut definitions = Vec::with_capacity(self.providers.len());
-        let mut registered_keys = BTreeSet::new();
-        let configured_results: BTreeMap<_, _> = self
-            .providers
-            .iter()
-            .map(|provider| (provider.definition.id.clone(), provider.result.clone()))
-            .collect();
-        for configured in &self.providers {
-            if configured.definition.id != configured.result.provider {
-                return Err(NativeApplicationError::Configuration(format!(
-                    "provider result identity does not match {}",
-                    configured.definition.id
-                )));
-            }
-            let key = configured.definition.implementation_key.clone();
-            let version = configured.definition.provider_version.clone();
-            if registered_keys.insert(key.clone()) {
-                let configured_results = configured_results.clone();
-                implementations
-                    .register(key, version, move |definition| {
-                        let result =
-                            configured_results
-                                .get(&definition.id)
-                                .cloned()
-                                .ok_or_else(|| {
-                                    ProviderError::new(
-                                        ProviderErrorKind::MissingTool,
-                                        format!(
-                                            "no configured result for provider {}",
-                                            definition.id
-                                        ),
-                                    )
-                                })?;
-                        Ok(Arc::new(ConfiguredProvider {
-                            definition: definition.clone(),
-                            result,
-                        }) as Arc<dyn Provider>)
-                    })
-                    .map_err(|error| NativeApplicationError::Provider(error.to_string()))?;
-            }
-            definitions.push(configured.definition.clone());
-        }
-        let registry = ProviderRegistry::load(
-            ProviderRegistryDocument {
-                schema_version: 1,
-                providers: definitions,
-            },
-            &implementations,
-        )
-        .map_err(|error| NativeApplicationError::Provider(error.to_string()))?;
-        let profile_id = self.profile.id.clone();
-        let profile_budget = self.profile.budget.clone();
-        let configured_repository = self
-            .inventory
-            .first()
-            .map(|inventory| inventory.repository_id.clone())
-            .unwrap_or_else(|| ".".into());
-        let configured_provider = self
-            .providers
-            .first()
-            .map(|provider| provider.definition.id.clone());
-        let profile = legion_runtime::AgentProfile::new(self.profile)
-            .map_err(|error| NativeApplicationError::Configuration(error.to_string()))?;
-        let inventory_source: Arc<dyn InventorySource> = Arc::new(StaticInventorySource {
-            snapshots: self.inventory,
-        });
-        let results = self
-            .providers
-            .iter()
-            .map(|provider| (provider.definition.id.to_string(), provider.result.clone()))
-            .collect();
-        let executor = StaticProviderExecutor { results };
-        let mut config = NativeApplicationConfig::new()
-            .with_profile(profile)
-            .with_registry(Arc::new(registry))
-            .with_policy(Arc::new(CanonicalEffectPolicy { pack: self.policy }))
-            .with_inventory_source(inventory_source)
-            .with_provider_executor(Arc::new(executor))
-            .with_catalog_source(Arc::new(StaticCatalogSource {
-                catalog: self.catalog,
-            }))
-            .with_report_source(Arc::new(StaticReportSource {
-                report: self.report,
-            }))
-            .with_provider_specs(self.provider_specs);
-        if let Some(root) = self.root {
-            config = config.with_root(root);
-        }
-        if let Some(provider_id) = configured_provider {
-            config = config.with_run_source(Arc::new(DefaultRunSource {
-                repository_id: configured_repository,
-                agent_id: profile_id,
-                provider_id,
-                budget: profile_budget,
-            }));
-        }
-        Ok(config)
-    }
-}
+impl VersionedApplicationConfig {}
 
 fn validate_verify_artifacts(
     facts: &serde_json::Value,
@@ -1637,11 +1468,6 @@ fn validate_verify_artifacts(
     Ok(())
 }
 
-#[derive(Clone)]
-struct StaticInventorySource {
-    snapshots: Vec<InventoryEnvelope>,
-}
-
 impl InventorySource for StaticInventorySource {
     fn inventory(&self, repository_id: &str) -> Result<InventoryEnvelope, AuditError> {
         self.snapshots
@@ -1691,14 +1517,6 @@ impl ReportSource for StaticReportSource {
     fn report(&self) -> Result<ReportV1, ReportError> {
         Ok(self.report.clone())
     }
-}
-
-#[derive(Clone)]
-struct DefaultRunSource {
-    repository_id: String,
-    agent_id: AgentId,
-    provider_id: ProviderId,
-    budget: BudgetCeiling,
 }
 
 impl RunSource for DefaultRunSource {
@@ -1774,8 +1592,6 @@ impl RunSource for DefaultRunSource {
     }
 }
 
-struct DefaultSourceInterface;
-
 impl SourceInterface for DefaultSourceInterface {
     fn read(
         &self,
@@ -1788,8 +1604,6 @@ impl SourceInterface for DefaultSourceInterface {
         ))
     }
 }
-
-struct DefaultEffectInterface;
 
 impl EffectInterface for DefaultEffectInterface {
     fn request(&self, _effect: &EffectRequest) -> Result<serde_json::Value, ProviderError> {

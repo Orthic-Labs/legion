@@ -1,4 +1,3 @@
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::common::{array, files, same_binding, valid_digest};

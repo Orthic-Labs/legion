@@ -1,6 +1,5 @@
 //! Port of src/lib/pr/scope.mjs.
 
-use super::sha256_prefixed;
 use serde_json::{json, Value};
 
 pub fn changed_files(

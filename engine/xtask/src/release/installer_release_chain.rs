@@ -18,12 +18,12 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use super::macos_build_installer::AppleSigningCredentials;
-use super::macos_finalize::{finalize_macos as run_finalize_macos, FinalizeMacosInput};
+use super::macos_finalize::FinalizeMacosInput;
 use super::paths::{
     inside, is_revision_hex, is_stable_semver, read_json, sha256_file, write_json_pretty,
     CommandOptions, CommandRunner, ReleaseResult,
 };
-use super::windows_finalize::{finalize_windows as run_finalize_windows, FinalizeWindowsInput};
+use super::windows_finalize::FinalizeWindowsInput;
 use super::windows_qualify_installed::{qualify_installed_windows, QualifyInstalledWindowsInput};
 use crate::process_boundary::command_diagnostic;
 

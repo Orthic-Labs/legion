@@ -6,7 +6,6 @@ use std::path::Path;
 
 use crate::shared::read_dir_entries;
 use crate::shared::route_resources::scoped_requirement_details;
-use crate::shared::skill_frontmatter::parse_skill_frontmatter_map as parse_skill_frontmatter;
 
 const OUT_INDEX: &str = "src/registry/skills/index.json";
 const OUT_DOMAINS: &str = "src/registry/routing/domains.json";

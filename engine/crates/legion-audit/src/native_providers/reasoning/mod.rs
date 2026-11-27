@@ -42,7 +42,6 @@ pub mod pattern_cards;
 pub mod security_adjudication;
 pub mod triggers;
 
-pub use candidate_routing::pending_review_gaps as pending_candidate_review_gaps;
 pub use security_adjudication::{ScannerCandidate, ADJUDICATOR_PROVIDER_ID};
 
 /// Run-relative path of the inventory artifact that lens packets reference

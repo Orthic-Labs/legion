@@ -102,22 +102,6 @@ impl EventQueue {
             .find(|entry| entry.lease_until == 0 || entry.lease_until <= now)
     }
 
-    /// Port of `leaseEvent(entry, leaseMs)` for an id-bearing entry: sets
-    /// `leaseUntil = now + leaseMs` and returns the leased event's id.
-    /// Anonymous (no-id) entries are removed outright on lease, mirroring
-    /// JS's `if (!entry.event?.id) { ...splice...; return entry.event; }`
-    /// branch — callers should check [`Self::enqueue_event`]'s `event_id`
-    /// separately for that case since there is nothing left to look up
-    /// afterward; use [`Self::lease_by_seq`] to drive both branches.
-    pub fn lease_by_seq(&mut self, seq: u64, lease_ms: u64, now: u64) -> Option<PendingEventEntry> {
-        let idx = self.pending_events.iter().position(|e| e.seq == seq)?;
-        if self.pending_events[idx].event_id.is_none() {
-            return Some(self.pending_events.remove(idx));
-        }
-        self.pending_events[idx].lease_until = now + lease_ms;
-        Some(self.pending_events[idx].clone())
-    }
-
     /// Port of `acknowledgePendingEvent(id)`. Returns `true` iff an entry
     /// with that id was found and removed.
     pub fn acknowledge_pending_event(&mut self, id: &str) -> bool {

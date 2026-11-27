@@ -59,12 +59,10 @@ pub use integrity::{
 };
 pub use inventory::{
     FilesystemInventorySource, InventoryDenominator, InventoryEntry, InventoryEnvelope,
-    InventorySnapshot, InventorySource,
+    InventorySource,
 };
 pub use native_providers::NativeProviderRegistry;
-pub use normalize::{
-    normalize, normalize_all, replay_differences, replay_digest, replay_normalize,
-};
+pub use normalize::{normalize, replay_differences, replay_digest, replay_normalize};
 pub use plan::{
     AuditPlan, AuditProvider, AuthorityMode, Engagement, EngagementAuthority, EngagementScope,
     FrozenPlan, ProviderKind, StopConditions, ENGAGEMENT_BOUND, FOLLOWUP_RUNS_BOUND, LINEAGE_BOUND,

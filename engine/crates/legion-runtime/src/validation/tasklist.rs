@@ -1,7 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
-
-use super::{goalroute::GoalRoute, Diagnostic, ValidationReport};
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
