@@ -123,7 +123,7 @@ fn status_value(home: &Path, client: Option<&str>) -> Value {
 }
 
 pub(super) fn home_dir() -> PathBuf {
-    legion_host::setup_registry::user_host_home().unwrap_or_else(|| PathBuf::from("."))
+    legion_env::home().unwrap_or_else(|| PathBuf::from("."))
 }
 
 fn read_json(path: &Path) -> Option<Value> {

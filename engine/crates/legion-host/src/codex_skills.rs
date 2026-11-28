@@ -552,7 +552,7 @@ fn execute_remove(
                 rollback_rename(&backup, &destination)?;
                 return Err(error);
             }
-            crate::read_only::clear_read_only(&backup).map_err(|error| io_error(&backup, error))?;
+            legion_readonly::clear_read_only(&backup).map_err(|error| io_error(&backup, error))?;
             let removed = rightkit_fs::remove_tree(&backup, &rightkit_fs::RemoveOptions::new())
                 .map_err(|error| io_error(&backup, std::io::Error::from(error)))?;
             if removed.retained > 0 {

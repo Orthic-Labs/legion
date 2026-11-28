@@ -621,17 +621,8 @@ pub fn finalization_manifest(
         .iter()
         .map(|r| copy_record(&staged, &final_root, r))
         .collect::<ReleaseResult<Vec<_>>>()?;
-    match remove_tree(&staged, &RemoveOptions::new()) {
-        Ok(report) if report.retained == 0 => {}
-        Ok(report) => {
-            return Err(fail(format!(
-                "cannot remove {}: {} entries could not be removed",
-                staged.display(),
-                report.retained
-            )))
-        }
-        Err(e) => return Err(fail(format!("cannot remove {}: {e}", staged.display()))),
-    }
+    crate::clear_tree::clear_tree(&staged)
+        .map_err(|error| fail(format!("cannot remove {}: {error}", staged.display())))?;
 
     let asset_names: std::collections::HashSet<String> =
         response_assets.iter().map(|r| r.name.clone()).collect();

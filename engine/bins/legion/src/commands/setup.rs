@@ -3493,15 +3493,28 @@ fn clear_marketplace_refresh(
 
 /// Remove a rollback snapshot tree; entries the removal could not delete are an error.
 fn remove_snapshot_tree(path: &Path) -> std::io::Result<()> {
-    let report = rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())
-        .map_err(std::io::Error::from)?;
-    if report.retained > 0 {
-        return Err(std::io::Error::other(format!(
-            "{} entries could not be removed",
-            report.retained
-        )));
+    // The snapshot keeps its source's permissions, so a read-only entry (Windows) would
+    // be retained by the owner's delete. A failed clear does not skip the removal.
+    let cleared = legion_readonly::clear_read_only(path);
+    let removed = rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())
+        .map_err(std::io::Error::from)
+        .and_then(|report| {
+            if report.retained > 0 {
+                Err(std::io::Error::other(format!(
+                    "{} entries could not be removed",
+                    report.retained
+                )))
+            } else {
+                Ok(())
+            }
+        });
+    match (cleared, removed) {
+        (Ok(()), removed) => removed,
+        (Err(error), Ok(())) => Err(error),
+        (Err(cleared), Err(removed)) => Err(std::io::Error::other(format!(
+            "cannot clear read-only attributes: {cleared}; {removed}"
+        ))),
     }
-    Ok(())
 }
 
 async fn inspect_host_integrations(
@@ -5128,13 +5141,13 @@ fn devin_config_root(home: &Path) -> PathBuf {
 
 fn installed_host_home() -> Result<PathBuf, CommandError> {
     let home = if cfg!(windows) {
-        legion_host::setup_registry::user_host_home().or_else(|| {
+        legion_env::home().or_else(|| {
             let drive = legion_env::value_os("HOMEDRIVE")?;
             let path = legion_env::value_os("HOMEPATH")?;
             Some(PathBuf::from(drive).join(path))
         })
     } else {
-        legion_host::setup_registry::user_host_home()
+        legion_env::home()
     }
     .ok_or_else(|| CommandError::incomplete("native host home directory is unavailable"))?;
     if !home.is_absolute()
@@ -5339,6 +5352,7 @@ fn installed_release() -> Result<legion_runtime::release_binding::InstalledRelea
 }
 
 fn discovered_client_evidence(selected: Option<&str>) -> Vec<legion_host::ClientEvidence> {
+    let client_home = installed_host_home().ok();
     let clients = [
         (
             legion_host::setup_registry::CLIENT_CLAUDE,
@@ -5381,8 +5395,9 @@ fn discovered_client_evidence(selected: Option<&str>) -> Vec<legion_host::Client
             if selected.is_some_and(|value| value != client_id) {
                 return None;
             }
-            let detected =
-                legion_env::existing_in_home(Path::new(relative)).is_some_and(|path| path.is_dir());
+            let detected = client_home
+                .as_ref()
+                .is_some_and(|home| home.join(relative).is_dir());
             if selected.is_none() && !detected {
                 return None;
             }

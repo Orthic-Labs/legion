@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 directories-next = "2"
 legion-env = { path = "../legion-env" }
+legion-readonly = { path = "../legion-readonly" }
 rightkit-fs = { version = "=0.5.2", default-features = false, features = ["fs"] }
 rightkit-child-process = "=0.5.17"
 rightkit-evidence-contracts = "=0.1.1"

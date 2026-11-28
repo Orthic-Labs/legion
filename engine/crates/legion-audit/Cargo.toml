@@ -9,6 +9,7 @@ license.workspace = true
 legion-wait = { path = "../legion-wait" }
 legion-pattern = { path = "../legion-pattern" }
 legion-env = { path = "../legion-env" }
+legion-readonly = { path = "../legion-readonly" }
 regex.workspace = true
 async-trait.workspace = true
 rightkit-evidence-contracts = "=0.1.1"

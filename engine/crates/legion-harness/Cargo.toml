@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 legion-pattern = { path = "../legion-pattern" }
 legion-env = { path = "../legion-env" }
+legion-readonly = { path = "../legion-readonly" }
 rightkit-fs = { version = "=0.5.2", default-features = false, features = ["fs"] }
 legion-runtime = { path = "../legion-runtime" }
 regex.workspace = true

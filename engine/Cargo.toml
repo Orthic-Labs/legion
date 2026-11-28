@@ -10,6 +10,7 @@ members = [
     "crates/legion-identity",
     "crates/legion-harness",
     "crates/legion-pattern",
+    "crates/legion-readonly",
     "crates/legion-runtime",
     "crates/legion-topology",
     "crates/legion-wait",

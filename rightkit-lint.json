@@ -3,7 +3,8 @@
   "owners": {
     "engine/crates/legion-pattern": ["expect_used"],
     "engine/crates/legion-wait": ["disallowed_methods"],
-    "engine/crates/legion-env": ["disallowed_methods"]
+    "engine/crates/legion-env": ["disallowed_methods"],
+    "engine/crates/legion-readonly": ["permissions_set_readonly_false"]
   },
   "ffi": [],
   "adopting": []

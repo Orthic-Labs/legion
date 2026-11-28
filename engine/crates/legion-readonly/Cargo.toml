@@ -1,0 +1,31 @@
+[package]
+name = "legion-readonly"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+# This crate is the one owner of clearing the read-only attribute. It does not
+# take the workspace lint table: `Permissions::set_readonly(false)` trips clippy's
+# `permissions_set_readonly_false` (it makes a file world-writable on Unix), and
+# the call lives here, compiled on Windows only. The one entry it owns is declared
+# in rightkit-lint.json. Every other lint the workspace denies is denied here too.
+[lints.rust]
+unused_must_use = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+allow_attributes = "deny"
+let_underscore_must_use = "deny"
+let_underscore_future = "deny"
+unused_result_ok = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"
+permissions_set_readonly_false = "allow"

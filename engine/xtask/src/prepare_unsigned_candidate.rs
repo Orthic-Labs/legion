@@ -325,7 +325,7 @@ pub struct PrepareArgs {
 }
 
 /// Lets the child inherit the jobserver pipe named by `--jobserver-auth=R,W` in
-/// `CARGO_MAKEFLAGS` (else `MAKEFLAGS`), when both descriptors are open here. A
+/// `CARGO_MAKEFLAGS` (else `MAKEFLAGS`), when both descriptors are open pipes here. A
 /// `fifo:` or named-semaphore jobserver has no descriptor and needs nothing.
 #[cfg(unix)]
 fn keep_jobserver_descriptors(cmd: &mut std::process::Command) {
@@ -358,11 +358,16 @@ fn jobserver_descriptors() -> Vec<std::os::fd::RawFd> {
             ) else {
                 continue;
             };
-            // A descriptor that is not open would fail the spawn with EBADF.
-            let open = |fd: std::os::fd::RawFd| {
-                fd >= 0 && std::fs::metadata(format!("/dev/fd/{fd}")).is_ok()
+            // A descriptor that is not open would fail the spawn with EBADF, and a stale
+            // `MAKEFLAGS` can name an unrelated open descriptor: keep both only when
+            // both are pipes.
+            let is_pipe = |fd: std::os::fd::RawFd| {
+                use std::os::unix::fs::FileTypeExt;
+                fd >= 0
+                    && std::fs::metadata(format!("/dev/fd/{fd}"))
+                        .is_ok_and(|metadata| metadata.file_type().is_fifo())
             };
-            if open(read) && open(write) {
+            if is_pipe(read) && is_pipe(write) {
                 return vec![read, write];
             }
         }

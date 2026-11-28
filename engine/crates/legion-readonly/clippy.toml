@@ -1,0 +1,24 @@
+# The one owner of Permissions::set_readonly(false) (see src/lib.rs). A crate-level clippy.toml
+# replaces the workspace one, so the workspace list is repeated here unchanged.
+msrv = "1.89"
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-dbg-in-tests = true
+disallowed-methods = [
+    { path = "std::thread::sleep", reason = "do not sleep to wait for state: use legion_wait::named(..).poll_until with a deadline, or .settle for an outside system that gives no signal" },
+    { path = "tokio::time::sleep", reason = "wait on the signal, or use tokio::time::timeout / sleep_until with a stated deadline" },
+    { path = "std::fs::rename", reason = "use rightkit_fs: atomic_write / atomic_write_with for a temp-then-rename write, publish_file for a finished file, migrate_dir for a folder" },
+    { path = "std::fs::copy", reason = "use rightkit_fs::copy_tree(src, dst, CopyOptions::new(false, keep_symlinks)): it never writes through a destination symlink" },
+    { path = "std::fs::remove_dir_all", reason = "use rightkit_fs::remove_tree and turn report.retained > 0 into the error: a child it could not remove is counted, not returned" },
+    { path = "std::env::var", reason = "read the environment through legion_env: a typed accessor (home, state_root, session_id, ...) or value / value_os / non_empty / secret" },
+    { path = "std::env::var_os", reason = "read the environment through legion_env: a typed accessor or value_os" },
+    { path = "std::env::vars", reason = "forward the environment with legion_env::all_utf8()" },
+    { path = "std::env::vars_os", reason = "forward the environment with legion_env::all()" },
+    { path = "std::process::Command::new", reason = "launch through rightkit_child_process::command_std (or run_command with a deadline); a child that writes to the user's terminal keeps its console with creation_flags(0) on Windows until bogusyogi/rightkit#1849" },
+    { path = "tokio::fs::rename", reason = "use the rightkit_fs call from a blocking task (tokio::task::spawn_blocking): atomic_write / publish_file / migrate_dir" },
+    { path = "tokio::fs::copy", reason = "use rightkit_fs::copy_tree from a blocking task (tokio::task::spawn_blocking)" },
+    { path = "tokio::fs::remove_dir_all", reason = "use rightkit_fs::remove_tree from a blocking task and turn report.retained > 0 into the error" },
+    { path = "std::env::home_dir", reason = "use legion_env::home (or legion_env::existing_in_home for a path the user may already have)" },
+    { path = "tokio::process::Command::new", reason = "launch through rightkit_child_process::tokio_support::command" },
+]

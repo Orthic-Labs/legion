@@ -12,7 +12,6 @@ pub mod marketplace;
 pub mod ownership;
 pub mod p4_port;
 pub mod projection;
-pub mod read_only;
 pub mod reasoning;
 pub mod setup_registry;
 pub mod uninstall;

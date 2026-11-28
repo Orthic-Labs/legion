@@ -84,10 +84,10 @@ struct IssuerEntry {
     not_after: Option<String>,
 }
 
-/// `<LEGION state root>/audit-evidence-issuers.json` (same resolution as
-/// `host_owner::default_policy_path`).
+/// `<audit state dir>/audit-evidence-issuers.json`, from the same folder as the
+/// policy file (`host_owner::audit_state_dir`).
 pub fn default_issuers_path() -> Option<PathBuf> {
-    crate::host_owner::default_policy_path().map(|p| p.with_file_name(ISSUERS_FILE))
+    crate::host_owner::audit_state_dir().map(|dir| dir.join(ISSUERS_FILE))
 }
 
 /// Host-enrolled Ed25519 verifier. Holds the in-run replay seen-set.

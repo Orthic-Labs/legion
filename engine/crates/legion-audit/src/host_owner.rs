@@ -164,14 +164,16 @@ pub struct HostPolicyOwner {
     clock: fn() -> u64,
 }
 
-/// `<LEGION state root>/audit-owner-policy.json`, using the same state-root
-/// resolution as the host receipts (`LEGION_STATE_ROOT`, else the per-user
-/// platform default). `None` when no home can be resolved.
-pub fn default_policy_path() -> Option<PathBuf> {
+/// The one folder holding the audit owner's state (the policy file and the
+/// evidence issuers file): `LEGION_STATE_ROOT`, else the per-user platform
+/// default under the first home candidate (platform order) that already holds
+/// that folder, else under the first candidate. Both files come from this one
+/// resolution, so they can never come from different folders. `None` when no
+/// home can be resolved.
+pub fn audit_state_dir() -> Option<PathBuf> {
     if let Some(root) = legion_env::state_root() {
-        return Some(root.join(POLICY_FILE));
+        return Some(root);
     }
-    // An existing policy file is found under whichever home candidate holds it.
     let root = if cfg!(target_os = "macos") {
         "Library/Application Support/Orthic Labs/Legion/state"
     } else if cfg!(windows) {
@@ -179,7 +181,12 @@ pub fn default_policy_path() -> Option<PathBuf> {
     } else {
         ".local/state/legion"
     };
-    legion_env::existing_in_home(&Path::new(root).join(POLICY_FILE))
+    legion_env::existing_in_home(Path::new(root))
+}
+
+/// `<audit state dir>/audit-owner-policy.json`; see [`audit_state_dir`].
+pub fn default_policy_path() -> Option<PathBuf> {
+    audit_state_dir().map(|dir| dir.join(POLICY_FILE))
 }
 
 impl HostPolicyOwner {

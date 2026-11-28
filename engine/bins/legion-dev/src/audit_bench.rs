@@ -2213,7 +2213,7 @@ fn run_inner(root: &Path, opts: &Options) -> Result<bool, String> {
     if !opts.keep {
         // The work directory holds git clones; their object files are read-only on
         // Windows and the owner's delete retains a read-only file.
-        if let Err(error) = clear_read_only(&work) {
+        if let Err(error) = legion_readonly::clear_read_only(&work) {
             eprintln!(
                 "cannot clear read-only attributes under {}: {error}",
                 work.display()
@@ -2230,44 +2230,4 @@ fn run_inner(root: &Path, opts: &Options) -> Result<bool, String> {
         }
     }
     Ok(errors.is_empty())
-}
-
-/// Clears the read-only attribute of every regular file below `path`; links are
-/// never followed. A path that is already gone is success.
-#[cfg(windows)]
-fn clear_read_only(path: &Path) -> std::io::Result<()> {
-    let mut pending = vec![path.to_path_buf()];
-    while let Some(current) = pending.pop() {
-        let metadata = match fs::symlink_metadata(&current) {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(error),
-        };
-        let kind = metadata.file_type();
-        if kind.is_symlink() {
-            continue;
-        }
-        if kind.is_dir() {
-            for entry in fs::read_dir(&current)? {
-                pending.push(entry?.path());
-            }
-        } else if metadata.permissions().readonly() {
-            // Windows only: the attribute is a flag here, not a Unix mode.
-            let writable = false;
-            let mut permissions = metadata.permissions();
-            permissions.set_readonly(writable);
-            match fs::set_permissions(&current, permissions) {
-                Ok(()) => {}
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                Err(error) => return Err(error),
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Nothing to clear off Windows: a delete does not depend on a file's own mode.
-#[cfg(not(windows))]
-fn clear_read_only(_path: &Path) -> std::io::Result<()> {
-    Ok(())
 }

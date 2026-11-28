@@ -2244,6 +2244,7 @@ dependencies = [
  "legion-host",
  "legion-identity",
  "legion-mcp",
+ "legion-readonly",
  "legion-runtime",
  "legion-topology",
  "legion-wait",
@@ -2322,6 +2323,7 @@ dependencies = [
  "legion-env",
  "legion-host",
  "legion-pattern",
+ "legion-readonly",
  "legion-wait",
  "regex",
  "rightkit-agent-tools",
@@ -2372,6 +2374,7 @@ dependencies = [
  "legion-env",
  "legion-identity",
  "legion-pattern",
+ "legion-readonly",
  "legion-wait",
  "regex",
  "rightkit-child-process",
@@ -2396,6 +2399,7 @@ version = "0.3.23"
 dependencies = [
  "legion-env",
  "legion-pattern",
+ "legion-readonly",
  "legion-runtime",
  "regex",
  "rightkit-fs 0.5.2",
@@ -2428,6 +2432,7 @@ dependencies = [
  "hex",
  "legion-catalog",
  "legion-env",
+ "legion-readonly",
  "rightkit-child-process",
  "rightkit-evidence-contracts",
  "rightkit-fs 0.5.2",
@@ -2462,6 +2467,10 @@ version = "0.3.23"
 dependencies = [
  "regex",
 ]
+
+[[package]]
+name = "legion-readonly"
+version = "0.3.23"
 
 [[package]]
 name = "legion-runtime"
@@ -5679,6 +5688,7 @@ dependencies = [
  "hex",
  "legion-env",
  "legion-pattern",
+ "legion-readonly",
  "legion-wait",
  "regex",
  "rightkit-child-process",

@@ -448,7 +448,7 @@ impl Drop for AuditScratch {
         {
             // The scratch holds disposable repository copies; their read-only files
             // (Windows git objects) would be retained by the owner's delete.
-            if let Err(error) = legion_host::read_only::clear_read_only(&self.root) {
+            if let Err(error) = legion_readonly::clear_read_only(&self.root) {
                 eprintln!(
                     "audit: could not clear read-only attributes under {}: {error}",
                     self.root.display()
