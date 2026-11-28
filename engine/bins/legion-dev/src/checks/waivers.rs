@@ -4,16 +4,9 @@
 // level of "allow", and rustflags that disable lints. This scan closes those
 // holes over git-tracked files under `engine/`. Rust attributes are matched on
 // code only: string literals, char literals and comments are masked first.
-//
-// The one exemption is an owner crate. `rightkit-lint.json` at the repository
-// root lists each owner crate and the lints it owns; a manifest of a listed crate
-// may set exactly those lints to "allow" in its own `[lints]` table, as a plain
-// `name = "allow"` entry. Nothing else is exempt: not another lint in an owner
-// crate, not an undeclared crate, not `workspace.lints`, and never an attribute.
 
-use super::{read_json, read_text_checked, tracked_files};
+use super::{read_text_checked, tracked_files};
 use regex::Regex;
-use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 const SCOPE_PREFIX: &str = "engine/";
@@ -21,7 +14,6 @@ const FIXTURE_MARK: &str = "/tests/fixtures/";
 const WAIVER_REASON: &str = "lint waiver attribute (allow/expect) is not permitted";
 const CFG_ATTR_REASON: &str = "cfg_attr applies a lint waiver (allow/expect) and is not permitted";
 const LINT_LEVEL_REASON: &str = "lint level set to allow";
-const OWNERS_FILE: &str = "rightkit-lint.json";
 const FLAG_REASON: &str =
     "rustflags disable lints (-A, --allow or --cap-lints) and are not permitted";
 
@@ -35,38 +27,6 @@ pub struct Report {
     pub status: &'static str,
     pub files_scanned: usize,
     pub issues: Vec<Issue>,
-}
-
-/// Owner crate directory (repository-relative, no trailing slash) to the lints it
-/// owns, from the `owners` object of `rightkit-lint.json`.
-type Owners = BTreeMap<String, BTreeSet<String>>;
-
-/// Reads the owners. A missing, unreadable or malformed file, or an entry that is
-/// not a list of lint names, grants no exemption.
-fn load_owners(root: &Path) -> Owners {
-    let Ok(document) = read_json(&root.join(OWNERS_FILE)) else {
-        return Owners::new();
-    };
-    let Some(owners) = document.get("owners").and_then(|value| value.as_object()) else {
-        return Owners::new();
-    };
-    owners
-        .iter()
-        .filter_map(|(dir, lints)| {
-            let lints = lints.as_array()?;
-            let names: BTreeSet<String> = lints
-                .iter()
-                .filter_map(|lint| lint.as_str().map(str::to_string))
-                .collect();
-            Some((dir.trim_end_matches('/').to_string(), names))
-        })
-        .collect()
-}
-
-/// The lints a manifest path may set to "allow": those its crate owns.
-fn owned_lints<'a>(manifest_path: &str, owners: &'a Owners) -> Option<&'a BTreeSet<String>> {
-    let dir = manifest_path.strip_suffix("/Cargo.toml")?;
-    owners.get(dir)
 }
 
 #[derive(Clone, Copy)]
@@ -108,7 +68,6 @@ fn compile(pattern: &str) -> Result<Regex, String> {
 
 pub fn check_waivers(root: &Path) -> Result<Report, String> {
     let patterns = Patterns::new()?;
-    let owners = load_owners(root);
     let mut issues = Vec::new();
     let mut files_scanned = 0usize;
     for path in tracked_files(root)? {
@@ -120,7 +79,7 @@ pub fn check_waivers(root: &Path) -> Result<Report, String> {
         };
         files_scanned += 1;
         match read_text_checked(&root.join(&path)) {
-            Ok(Some(text)) => issues.extend(scan(&path, kind, &text, &patterns, &owners)),
+            Ok(Some(text)) => issues.extend(scan(&path, kind, &text, &patterns)),
             Ok(None) => {}
             Err(e) => issues.push(mk(&path, None, e)),
         }
@@ -149,15 +108,10 @@ fn kind_of(path: &str) -> Option<Kind> {
     }
 }
 
-fn scan(path: &str, kind: Kind, text: &str, patterns: &Patterns, owners: &Owners) -> Vec<Issue> {
+fn scan(path: &str, kind: Kind, text: &str, patterns: &Patterns) -> Vec<Issue> {
     match kind {
         Kind::Rust => rust_issues(path, &mask_rust(text), patterns),
-        Kind::Manifest => manifest_issues(
-            path,
-            &mask_toml_comments(text),
-            patterns,
-            owned_lints(path, owners),
-        ),
+        Kind::Manifest => manifest_issues(path, &mask_toml_comments(text), patterns),
         Kind::Config => config_issues(path, &mask_toml_comments(text), patterns),
     }
 }
@@ -398,23 +352,13 @@ fn cfg_attr_waives(masked: &str, args_start: usize, nested: &Regex) -> bool {
     nested.is_match(&masked[args_start..end])
 }
 
-fn manifest_issues(
-    path: &str,
-    masked: &str,
-    patterns: &Patterns,
-    owned: Option<&BTreeSet<String>>,
-) -> Vec<Issue> {
-    let mut issues = lint_level_issues(path, masked, patterns, owned);
+fn manifest_issues(path: &str, masked: &str, patterns: &Patterns) -> Vec<Issue> {
+    let mut issues = lint_level_issues(path, masked, patterns);
     issues.extend(rustflags_issues(path, masked, patterns));
     issues
 }
 
-fn lint_level_issues(
-    path: &str,
-    masked: &str,
-    patterns: &Patterns,
-    owned: Option<&BTreeSet<String>>,
-) -> Vec<Issue> {
+fn lint_level_issues(path: &str, masked: &str, patterns: &Patterns) -> Vec<Issue> {
     let mut issues = Vec::new();
     let mut table = String::new();
     for (index, line) in masked.lines().enumerate() {
@@ -430,10 +374,7 @@ fn lint_level_issues(
         } else {
             format!("{table}.{}", &caps[1])
         };
-        if is_lints_path(&key_path)
-            && value_allows(&caps[2], patterns)
-            && !owner_allows(&key_path, &caps[2], owned)
-        {
+        if is_lints_path(&key_path) && value_allows(&caps[2], patterns) {
             issues.push(mk(
                 path,
                 Some(index + 1),
@@ -442,22 +383,6 @@ fn lint_level_issues(
         }
     }
     issues
-}
-
-/// An owner crate may set one of its declared lints to a plain "allow" in its own
-/// `[lints.<tool>]` table. An inline table, a `lints.<tool>.<lint>` sub-table, the
-/// `workspace.lints` tables and any other lint stay refused.
-fn owner_allows(key_path: &str, value: &str, owned: Option<&BTreeSet<String>>) -> bool {
-    let Some(owned) = owned else {
-        return false;
-    };
-    let mut parts = key_path.split('.');
-    let (Some("lints"), Some(_tool), Some(lint), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return false;
-    };
-    !value.trim().starts_with('{') && owned.contains(lint)
 }
 
 fn is_lints_path(key_path: &str) -> bool {
@@ -581,29 +506,12 @@ mod tests {
     use std::path::PathBuf;
 
     fn hits(path: &str, kind: Kind, text: &str) -> Vec<usize> {
-        hits_with(path, kind, text, &Owners::new())
-    }
-
-    fn hits_with(path: &str, kind: Kind, text: &str, owners: &Owners) -> Vec<usize> {
         let patterns = Patterns::new().unwrap();
-        scan(path, kind, text, &patterns, owners)
+        scan(path, kind, text, &patterns)
             .iter()
             .filter_map(|i| i.line)
             .collect()
     }
-
-    fn owners(dir: &str, lints: &[&str]) -> Owners {
-        let mut owners = Owners::new();
-        owners.insert(
-            dir.to_string(),
-            lints.iter().map(|lint| (*lint).to_string()).collect(),
-        );
-        owners
-    }
-
-    const OWNER_DIR: &str = "engine/crates/legion-readonly";
-    const OWNER_MANIFEST: &str = "engine/crates/legion-readonly/Cargo.toml";
-    const OWNER_ALLOW: &str = "[lints.clippy]\npermissions_set_readonly_false = \"allow\"\n";
 
     fn rust(text: &str) -> Vec<usize> {
         hits("src/lib.rs", Kind::Rust, text)
@@ -673,124 +581,6 @@ mod tests {
             hits("engine/.cargo/config.toml", Kind::Config, text),
             vec![2, 4]
         );
-    }
-
-    #[test]
-    fn owner_crate_may_allow_its_declared_lint() {
-        let owners = owners(OWNER_DIR, &["permissions_set_readonly_false"]);
-        assert!(hits_with(OWNER_MANIFEST, Kind::Manifest, OWNER_ALLOW, &owners).is_empty());
-    }
-
-    #[test]
-    fn owner_crate_may_not_allow_another_lint() {
-        let owners = owners(OWNER_DIR, &["permissions_set_readonly_false"]);
-        let text =
-            "[lints.clippy]\npermissions_set_readonly_false = \"allow\"\nunwrap_used = \"allow\"\n";
-        assert_eq!(
-            hits_with(OWNER_MANIFEST, Kind::Manifest, text, &owners),
-            vec![3]
-        );
-    }
-
-    #[test]
-    fn undeclared_crate_may_not_allow_an_owned_lint() {
-        let owners = owners(OWNER_DIR, &["permissions_set_readonly_false"]);
-        assert_eq!(
-            hits_with(
-                "engine/crates/other/Cargo.toml",
-                Kind::Manifest,
-                OWNER_ALLOW,
-                &owners
-            ),
-            vec![2]
-        );
-        assert_eq!(
-            hits(
-                "engine/crates/legion-readonly/Cargo.toml",
-                Kind::Manifest,
-                OWNER_ALLOW
-            ),
-            vec![2]
-        );
-    }
-
-    #[test]
-    fn owner_crate_may_not_allow_through_a_table_or_the_workspace() {
-        let owners = owners(OWNER_DIR, &["permissions_set_readonly_false"]);
-        let inline = "[lints.clippy]\npermissions_set_readonly_false = { level = \"allow\", priority = 1 }\n";
-        assert_eq!(
-            hits_with(OWNER_MANIFEST, Kind::Manifest, inline, &owners),
-            vec![2]
-        );
-        let sub_table = "[lints.clippy.permissions_set_readonly_false]\nlevel = \"allow\"\n";
-        assert_eq!(
-            hits_with(OWNER_MANIFEST, Kind::Manifest, sub_table, &owners),
-            vec![2]
-        );
-        let workspace = "[workspace.lints.clippy]\npermissions_set_readonly_false = \"allow\"\n";
-        assert_eq!(
-            hits_with(OWNER_MANIFEST, Kind::Manifest, workspace, &owners),
-            vec![2]
-        );
-    }
-
-    #[test]
-    fn owner_crate_attributes_stay_refused() {
-        let owners = owners(OWNER_DIR, &["permissions_set_readonly_false"]);
-        let text =
-            "#[allow(clippy::permissions_set_readonly_false)]\nfn a() {}\n#![expect(unused)]\n";
-        assert_eq!(
-            hits_with(
-                "engine/crates/legion-readonly/src/lib.rs",
-                Kind::Rust,
-                text,
-                &owners
-            ),
-            vec![1, 3]
-        );
-    }
-
-    #[test]
-    fn missing_or_unreadable_owners_file_means_no_exemptions() {
-        let root = temp_tree("owners-missing");
-        assert!(load_owners(&root).is_empty());
-        write(&root, OWNERS_FILE, "{ not json");
-        assert!(load_owners(&root).is_empty());
-        write(
-            &root,
-            OWNERS_FILE,
-            "{\"owners\": {\"engine/crates/a\": \"expect_used\"}}",
-        );
-        assert!(load_owners(&root).is_empty());
-        write(
-            &root,
-            OWNERS_FILE,
-            "{\"owners\": {\"engine/crates/a\": [\"expect_used\"]}}",
-        );
-        let loaded = load_owners(&root);
-        remove_temp_tree(&root);
-        assert_eq!(loaded, owners("engine/crates/a", &["expect_used"]));
-    }
-
-    #[test]
-    fn tree_with_an_owner_allow_passes_only_when_declared() {
-        let root = temp_tree("owner-tree");
-        write(
-            &root,
-            "engine/Cargo.toml",
-            "[workspace.lints.clippy]\nallow_attributes = \"deny\"\n",
-        );
-        write(&root, OWNER_MANIFEST, OWNER_ALLOW);
-        let undeclared = check_waivers(&root).unwrap();
-        write(
-            &root,
-            OWNERS_FILE,
-            "{\"owners\": {\"engine/crates/legion-readonly\": [\"permissions_set_readonly_false\"]}}",
-        );
-        let declared = check_waivers(&root).unwrap();
-        remove_temp_tree(&root);
-        assert_eq!(undeclared.status, "fail");
-        assert_eq!(declared.status, "pass");
     }
 
     fn temp_tree(name: &str) -> PathBuf {
