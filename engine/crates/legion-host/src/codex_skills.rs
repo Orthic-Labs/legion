@@ -552,18 +552,7 @@ fn execute_remove(
                 rollback_rename(&backup, &destination)?;
                 return Err(error);
             }
-            legion_readonly::clear_read_only(&backup).map_err(|error| io_error(&backup, error))?;
-            let removed = rightkit_fs::remove_tree(&backup, &rightkit_fs::RemoveOptions::new())
-                .map_err(|error| io_error(&backup, std::io::Error::from(error)))?;
-            if removed.retained > 0 {
-                return Err(io_error(
-                    &backup,
-                    std::io::Error::other(format!(
-                        "{} entries could not be removed",
-                        removed.retained
-                    )),
-                ));
-            }
+            legion_readonly::remove_tree(&backup).map_err(|error| io_error(&backup, error))?;
             Ok(true)
         }
         _ => Ok(false),

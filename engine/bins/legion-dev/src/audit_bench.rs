@@ -2211,22 +2211,8 @@ fn run_inner(root: &Path, opts: &Options) -> Result<bool, String> {
         }
     }
     if !opts.keep {
-        // The work directory holds git clones; their object files are read-only on
-        // Windows and the owner's delete retains a read-only file.
-        if let Err(error) = legion_readonly::clear_read_only(&work) {
-            eprintln!(
-                "cannot clear read-only attributes under {}: {error}",
-                work.display()
-            );
-        }
-        match rightkit_fs::remove_tree(&work, &rightkit_fs::RemoveOptions::new()) {
-            Ok(report) if report.retained == 0 => {}
-            Ok(report) => eprintln!(
-                "cannot remove {}: {} entries retained",
-                work.display(),
-                report.retained
-            ),
-            Err(error) => eprintln!("cannot remove {}: {error}", work.display()),
+        if let Err(error) = legion_readonly::remove_tree(&work) {
+            eprintln!("cannot remove {}: {error}", work.display());
         }
     }
     Ok(errors.is_empty())

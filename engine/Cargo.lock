@@ -2471,6 +2471,9 @@ dependencies = [
 [[package]]
 name = "legion-readonly"
 version = "0.3.23"
+dependencies = [
+ "rightkit-fs 0.5.2",
+]
 
 [[package]]
 name = "legion-runtime"

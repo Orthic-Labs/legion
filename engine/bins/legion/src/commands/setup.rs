@@ -3377,7 +3377,7 @@ fn snapshot_claude_cache(
     );
     let snapshot_root = marketplace_refresh_root(request).join(transaction_id);
     if let Err(error) = copy_plugin_tree(&source, &snapshot_root.join("plugin")) {
-        if let Err(cleanup) = remove_snapshot_tree(&snapshot_root) {
+        if let Err(cleanup) = legion_readonly::remove_tree(&snapshot_root) {
             eprintln!(
                 "could not remove the rollback snapshot {}: {cleanup}",
                 snapshot_root.display()
@@ -3401,7 +3401,7 @@ fn snapshot_claude_cache(
         .map_err(CommandError::incomplete)?
         != prior_plugin_sha256
     {
-        if let Err(cleanup) = remove_snapshot_tree(&snapshot_root) {
+        if let Err(cleanup) = legion_readonly::remove_tree(&snapshot_root) {
             eprintln!(
                 "could not remove the rollback snapshot {}: {cleanup}",
                 snapshot_root.display()
@@ -3426,7 +3426,7 @@ fn snapshot_claude_cache(
         stage: "snapshot-ready".into(),
     };
     if let Err(error) = persist_marketplace_refresh(&transaction) {
-        if let Err(cleanup) = remove_snapshot_tree(&snapshot_root) {
+        if let Err(cleanup) = legion_readonly::remove_tree(&snapshot_root) {
             eprintln!(
                 "could not remove the rollback snapshot {}: {cleanup}",
                 snapshot_root.display()
@@ -3488,33 +3488,7 @@ fn clear_marketplace_refresh(
     };
     // Remove marker first: interruption can leave an orphan snapshot, but can
     // never leave recovery pointing at an already-deleted snapshot.
-    remove_snapshot_tree(&snapshot_root).map_err(io_error)
-}
-
-/// Remove a rollback snapshot tree; entries the removal could not delete are an error.
-fn remove_snapshot_tree(path: &Path) -> std::io::Result<()> {
-    // The snapshot keeps its source's permissions, so a read-only entry (Windows) would
-    // be retained by the owner's delete. A failed clear does not skip the removal.
-    let cleared = legion_readonly::clear_read_only(path);
-    let removed = rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())
-        .map_err(std::io::Error::from)
-        .and_then(|report| {
-            if report.retained > 0 {
-                Err(std::io::Error::other(format!(
-                    "{} entries could not be removed",
-                    report.retained
-                )))
-            } else {
-                Ok(())
-            }
-        });
-    match (cleared, removed) {
-        (Ok(()), removed) => removed,
-        (Err(error), Ok(())) => Err(error),
-        (Err(cleared), Err(removed)) => Err(std::io::Error::other(format!(
-            "cannot clear read-only attributes: {cleared}; {removed}"
-        ))),
-    }
+    legion_readonly::remove_tree(&snapshot_root).map_err(io_error)
 }
 
 async fn inspect_host_integrations(
@@ -5140,26 +5114,11 @@ fn devin_config_root(home: &Path) -> PathBuf {
 }
 
 fn installed_host_home() -> Result<PathBuf, CommandError> {
-    let home = if cfg!(windows) {
-        legion_env::home().or_else(|| {
-            let drive = legion_env::value_os("HOMEDRIVE")?;
-            let path = legion_env::value_os("HOMEPATH")?;
-            Some(PathBuf::from(drive).join(path))
-        })
-    } else {
-        legion_env::home()
-    }
-    .ok_or_else(|| CommandError::incomplete("native host home directory is unavailable"))?;
-    if !home.is_absolute()
-        || home
-            .components()
-            .any(|component| matches!(component, Component::ParentDir | Component::CurDir))
-    {
-        return Err(CommandError::incomplete(
-            "native host home directory is not an absolute platform path",
-        ));
-    }
-    Ok(home)
+    legion_env::host_client_home().ok_or_else(|| {
+        CommandError::incomplete(
+            "native host home directory is unavailable or not an absolute platform path",
+        )
+    })
 }
 
 fn development_host_integration_inputs(

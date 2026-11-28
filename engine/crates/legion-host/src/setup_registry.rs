@@ -2644,13 +2644,13 @@ fn projection_missing_surfaces(
 }
 
 /// Home directory used for host-registration inspection: the explicit override
-/// when provided, otherwise the platform home the clients themselves read
-/// (`legion_env::home()`: `USERPROFILE` first on Windows, `HOME` first elsewhere).
+/// when provided, otherwise the home the clients themselves read and write
+/// (`legion_env::host_client_home()`, the one rule shared with setup).
 fn host_config_home(input: &ClientProjectionInput) -> Option<PathBuf> {
     if let Some(root) = &input.host_config_root {
         return Some(root.clone());
     }
-    legion_env::home()
+    legion_env::host_client_home()
 }
 
 /// True when the client's host config is readable and definitively contains no
@@ -4704,19 +4704,9 @@ fn io(error: std::io::Error) -> SetupError {
     err(SetupErrorCode::StateSerializationFailed, error.to_string())
 }
 /// Remove a directory tree and fail when any entry in it survived. A read-only
-/// file (Windows) is made writable first, because the owner retains it.
+/// file (Windows) is made writable first.
 fn remove_tree_complete(path: &Path) -> Result<(), SetupError> {
-    legion_readonly::clear_read_only(path).map_err(io)?;
-    let report = rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())
-        .map_err(|error| io(std::io::Error::from(error)))?;
-    if report.retained > 0 {
-        return Err(io(std::io::Error::other(format!(
-            "{} entries under {} could not be removed",
-            report.retained,
-            path.display()
-        ))));
-    }
-    Ok(())
+    legion_readonly::remove_tree(path).map_err(io)
 }
 fn read(path: &Path) -> Result<Vec<u8>, SetupError> {
     fs::read(path).map_err(io)

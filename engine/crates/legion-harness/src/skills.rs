@@ -402,23 +402,7 @@ fn remove_projection(path: &Path) -> std::io::Result<()> {
         }
         Ok(_) => {}
     }
-    // A copied projection keeps its source's permission bits, so a read-only entry
-    // (Windows) would be retained by the owner's delete. A failed clear does not
-    // skip the removal; the retained count below reports what is left.
-    let cleared = legion_readonly::clear_read_only(path);
-    let report = rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())
-        .map_err(std::io::Error::from)?;
-    if report.retained > 0 {
-        let reason = match cleared {
-            Ok(()) => String::new(),
-            Err(error) => format!(" (clearing read-only attributes failed: {error})"),
-        };
-        return Err(std::io::Error::other(format!(
-            "{} entries could not be removed{reason}",
-            report.retained
-        )));
-    }
-    Ok(())
+    legion_readonly::remove_tree(path)
 }
 
 fn copy_dir_recursive(source: &Path, dest: &Path) -> Result<(), HarnessError> {

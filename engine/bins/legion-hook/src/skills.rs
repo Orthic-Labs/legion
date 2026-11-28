@@ -37,7 +37,7 @@ fn catalog() -> Vec<String> {
     let config = legion_env::claude_config_dir()
         .filter(|dir| !dir.as_os_str().is_empty())
         .unwrap_or_else(|| {
-            legion_env::home()
+            legion_env::host_client_home()
                 .map(|home| home.join(".claude"))
                 .unwrap_or_default()
         });

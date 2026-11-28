@@ -446,25 +446,11 @@ impl Drop for AuditScratch {
             && !self.retained.load(Ordering::Acquire)
             && self.pending_attested.load(Ordering::Acquire) == 0
         {
-            // The scratch holds disposable repository copies; their read-only files
-            // (Windows git objects) would be retained by the owner's delete.
-            if let Err(error) = legion_readonly::clear_read_only(&self.root) {
+            if let Err(error) = legion_readonly::remove_tree(&self.root) {
                 eprintln!(
-                    "audit: could not clear read-only attributes under {}: {error}",
-                    self.root.display()
-                );
-            }
-            match rightkit_fs::remove_tree(&self.root, &rightkit_fs::RemoveOptions::new()) {
-                Ok(report) if report.retained == 0 => {}
-                Ok(report) => eprintln!(
-                    "audit: could not remove scratch directory {}: {} entries retained",
-                    self.root.display(),
-                    report.retained
-                ),
-                Err(error) => eprintln!(
                     "audit: could not remove scratch directory {}: {error}",
                     self.root.display()
-                ),
+                );
             }
         }
     }

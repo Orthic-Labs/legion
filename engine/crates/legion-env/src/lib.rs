@@ -231,6 +231,31 @@ impl Env {
         self.home_dirs().into_iter().next()
     }
 
+    /// The home directory the host clients (Claude, Codex, Devin) read and
+    /// write under: [`Env::home`], else on Windows `HOMEDRIVE` joined with
+    /// `HOMEPATH`. `None` when neither exists, or when the result is not an
+    /// absolute path free of `.` and `..` components, so detection and writing
+    /// of a client's files can never resolve against the working directory.
+    #[must_use]
+    pub fn host_client_home(&self) -> Option<PathBuf> {
+        let home = self.home().or_else(|| {
+            if !self.windows {
+                return None;
+            }
+            let drive = self.value_os("HOMEDRIVE").filter(|v| !v.is_empty())?;
+            let path = self.value_os("HOMEPATH").filter(|v| !v.is_empty())?;
+            Some(PathBuf::from(drive).join(path))
+        })?;
+        let plain = home.is_absolute()
+            && !home.components().any(|component| {
+                matches!(
+                    component,
+                    std::path::Component::ParentDir | std::path::Component::CurDir
+                )
+            });
+        plain.then_some(home)
+    }
+
     /// Every distinct non-empty home candidate, in the platform order (Windows
     /// `USERPROFILE` then `HOME`; elsewhere `HOME` then `USERPROFILE`).
     #[must_use]
@@ -422,6 +447,12 @@ pub fn home() -> Option<PathBuf> {
     global().home()
 }
 
+/// The home directory the host clients use; see [`Env::host_client_home`].
+#[must_use]
+pub fn host_client_home() -> Option<PathBuf> {
+    global().host_client_home()
+}
+
 /// Every distinct home candidate; see [`Env::home_dirs`].
 #[must_use]
 pub fn home_dirs() -> Vec<PathBuf> {
@@ -527,6 +558,45 @@ mod tests {
         assert_eq!(both.home(), Some(PathBuf::from("C:\\u")));
         let only_home = env(true, &[("HOME", "/h")]);
         assert_eq!(only_home.home(), Some(PathBuf::from("/h")));
+    }
+
+    fn absolute(unix: &str, windows: &str) -> String {
+        let chosen = if cfg!(windows) { windows } else { unix };
+        chosen.to_string()
+    }
+
+    #[test]
+    fn host_client_home_is_home_when_absolute() {
+        let home = absolute("/u", "C:\\u");
+        let e = env(
+            cfg!(windows),
+            &[("HOME", home.as_str()), ("USERPROFILE", home.as_str())],
+        );
+        assert_eq!(e.host_client_home(), Some(PathBuf::from(&home)));
+    }
+
+    #[test]
+    fn host_client_home_refuses_a_relative_or_dotted_home() {
+        for bad in ["relative/home", ".", "..", "rel"] {
+            let e = env(false, &[("HOME", bad)]);
+            assert_eq!(e.host_client_home(), None, "{bad}");
+        }
+        let dotted = absolute("/u/../v", "C:\\u\\..\\v");
+        let e = env(cfg!(windows), &[("HOME", dotted.as_str())]);
+        assert_eq!(e.host_client_home(), None);
+        assert_eq!(env(false, &[]).host_client_home(), None);
+    }
+
+    #[test]
+    fn host_client_home_falls_back_to_homedrive_on_windows_only() {
+        let drive = absolute("/d", "C:");
+        let path = absolute("/p", "\\Users\\a");
+        let pairs = [("HOMEDRIVE", drive.as_str()), ("HOMEPATH", path.as_str())];
+        let expected = PathBuf::from(&drive).join(&path);
+        assert_eq!(env(true, &pairs).host_client_home(), Some(expected));
+        assert_eq!(env(false, &pairs).host_client_home(), None);
+        let missing_path = [("HOMEDRIVE", drive.as_str())];
+        assert_eq!(env(true, &missing_path).host_client_home(), None);
     }
 
     #[test]
