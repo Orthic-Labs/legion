@@ -174,8 +174,8 @@ importers:
         specifier: 0.3.2
         version: 0.3.2
       '@rightkit/ci':
-        specifier: 0.3.3
-        version: 0.3.3
+        specifier: 0.3.4
+        version: 0.3.4
       '@rightkit/qa-chrome':
         specifier: 0.1.12
         version: 0.1.12
@@ -189,8 +189,8 @@ packages:
     resolution: {integrity: sha512-1EHizjm7qz9oiv/M68Ro77iaX5BHUNJP3PcZasQ9b25nUbxS2GvhMMlSCUCk3vJIk4oGSNF80xEYsjr8zme1uA==}
     hasBin: true
 
-  '@rightkit/ci@0.3.3':
-    resolution: {integrity: sha512-HCRsWgA/zHESWV448Jm5TDz80xZhumW4t9qNuuSZjNKgEo7ZeVr9sj2VaTAVPTzDj2gipo/SSY+2Wf9nYCUEhg==}
+  '@rightkit/ci@0.3.4':
+    resolution: {integrity: sha512-94bzcAO/0p3gc4dP2eM1D1vQ5ClIOQkK3JRNeIi9Gn3uS3yRk/4dKRT6U4UvnnoFgb7udSrUb6hX/kwSHHGESA==}
     hasBin: true
 
   '@rightkit/hooks@0.1.2':
@@ -218,13 +218,13 @@ snapshots:
 
   '@rightkit/ax@0.3.2': {}
 
-  '@rightkit/ci@0.3.3': {}
+  '@rightkit/ci@0.3.4': {}
 
   '@rightkit/hooks@0.1.2': {}
 
   '@rightkit/outdated@0.3.0':
     dependencies:
-      '@rightkit/ci': 0.3.3
+      '@rightkit/ci': 0.3.4
       smol-toml: 1.9.1
 
   '@rightkit/qa-chrome@0.1.12': {}
