@@ -390,9 +390,13 @@ fn run_inherit(
     } else {
         rightkit_child_process::command_std(command)
     };
-    // The child writes to the user's terminal; keep its console on Windows (bogusyogi/rightkit#1849).
+    // The child writes to the user's terminal: on Windows it shares this process's console
+    // when there is one (bogusyogi/rightkit#1849). Without a console it keeps
+    // CREATE_NO_WINDOW, so no window ever opens.
     #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0);
+    if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
+        std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0);
+    }
     cmd.args(args).current_dir(cwd);
     for (k, v) in extra_env {
         cmd.env(k, v);

@@ -3889,9 +3889,13 @@ fn designer_convert_formats(args: &[String]) -> i32 {
     ];
     for pass in &passes {
         let mut ffmpeg = rightkit_child_process::command_std("ffmpeg");
-        // The child writes to the user's terminal; keep its console on Windows (bogusyogi/rightkit#1849).
+        // The child writes to the user's terminal: on Windows it shares this process's console
+        // when there is one (bogusyogi/rightkit#1849). Without a console it keeps
+        // CREATE_NO_WINDOW, so no window ever opens.
         #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut ffmpeg, 0);
+        if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
+            std::os::windows::process::CommandExt::creation_flags(&mut ffmpeg, 0);
+        }
         match ffmpeg.args(pass).status() {
             Ok(status) if status.success() => {}
             Ok(status) => return status.code().unwrap_or(1),

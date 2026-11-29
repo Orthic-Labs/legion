@@ -216,9 +216,13 @@ pub fn create_portable_archive(source_dir: &Path, output_path: &Path) -> Result<
         .file_name()
         .ok_or("output path has no file name")?;
     let mut tar = rightkit_child_process::command_std(&tar_program);
-    // The child writes to the user's terminal; keep its console on Windows (bogusyogi/rightkit#1849).
+    // The child writes to the user's terminal: on Windows it shares this process's console
+    // when there is one (bogusyogi/rightkit#1849). Without a console it keeps
+    // CREATE_NO_WINDOW, so no window ever opens.
     #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut tar, 0);
+    if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
+        std::os::windows::process::CommandExt::creation_flags(&mut tar, 0);
+    }
     let status = tar
         .args(["-a", "-c", "-f"])
         .arg(output_name)
