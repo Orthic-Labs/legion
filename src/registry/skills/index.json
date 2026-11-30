@@ -650,6 +650,43 @@
       "manifest": "skills/manifests/debugger.json"
     },
     {
+      "id": "delete-comment",
+      "name": "delete-comment",
+      "description": "Use when asked to delete comments, shrink the comment baseline, adopt the no-comments rule in a repository, or run /delete-comment on a path. Reads every comment in one part of the code, moves a real decision into an ADR, files an issue for each shortcut a comment excuses, deletes the rest, proves only comments changed, and lowers the ratchet baseline. Not for writing documentation or for adding comments.",
+      "kind": "capability",
+      "capabilityClass": "workflow",
+      "discoverability": "public",
+      "domain": "engineering",
+      "operations": [
+        "analyze",
+        "decide",
+        "execute",
+        "produce"
+      ],
+      "effects": [
+        "source-read",
+        "repository-write",
+        "process-exec"
+      ],
+      "hostRequirements": [
+        "legion"
+      ],
+      "hostRequirementDetails": [
+        {
+          "id": "legion",
+          "degradation": "The legion MCP server fails to start and legion_m1_invoke/legion_m1_status are absent from the tool list. Skills that shell out to `legion` must treat it as unavailable, never as returning an empty result.",
+          "remedy": "Install the Legion native release so `legion` is on PATH, or run against a host that provides it.",
+          "probe": {
+            "kind": "command",
+            "command": "legion"
+          }
+        }
+      ],
+      "scopedRequirementDetails": [],
+      "source": "skills/delete-comment/SKILL.md",
+      "manifest": "skills/manifests/delete-comment.json"
+    },
+    {
       "id": "delivery",
       "name": "delivery",
       "description": "Carry an engineering change to its requested delivery state: branch pushed, pull request ready for user handoff, or merge when explicitly authorized. Use for end-to-end PR delivery, bounded CI/review follow-through, modernizing a change against a new base, or taking over an existing change with attribution.",

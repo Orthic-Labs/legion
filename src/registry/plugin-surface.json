@@ -4,7 +4,7 @@
   "version": "0.3.23",
   "digest": "sha256:14a6ff70e244475fddb16dfa197642e2bc429711bf9dfc54038ebf35891dc94b",
   "counts": {
-    "skills": 39,
+    "skills": 40,
     "agents": 6,
     "mcpServers": 1,
     "hookEvents": 9
@@ -26,6 +26,7 @@
       "council",
       "daily-briefing",
       "debugger",
+      "delete-comment",
       "delivery",
       "designer",
       "dispatch",

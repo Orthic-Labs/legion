@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "skill": "delete-comment",
+  "route": "capability:delete-comment",
+  "should_trigger": [
+    { "id": "delete-comment-path", "prompt": "/delete-comment engine/crates/legion-host", "expected_skill": "delete-comment", "forbidden_skills": [], "expected_behavior": "Lists the comments under the path, classifies each, writes ADRs and issues, strips, verifies and lowers the baseline.", "severity": "error", "mode": "discovery", "assertions": [ { "type": "expected_skill", "value": "delete-comment" } ] },
+    { "id": "delete-comment-plain", "prompt": "Delete the comments in the hub crate.", "expected_skill": "delete-comment", "forbidden_skills": [], "expected_behavior": "Runs one sweep on the hub crate, splitting it if it holds more than 800 comments.", "severity": "error", "mode": "discovery" },
+    { "id": "delete-comment-baseline", "prompt": "Shrink the comment baseline, take the next folder.", "expected_skill": "delete-comment", "forbidden_skills": [], "expected_behavior": "Picks a part under 800 comments and lowers ci/comment-baseline.json after the sweep.", "severity": "error", "mode": "discovery" },
+    { "id": "delete-comment-adopt", "prompt": "Ban comments in this repo with a ratchet like Pulse has.", "expected_skill": "delete-comment", "forbidden_skills": [], "expected_behavior": "Follows the adoption reference: ADR, outside list, baseline, enforcement.", "severity": "error", "mode": "discovery" },
+    { "id": "delete-comment-classify", "prompt": "Go through every comment in src/sync and sort them into tautology, stale, excuse and decision record.", "expected_skill": "delete-comment", "forbidden_skills": [], "expected_behavior": "Classifies every listed comment into the four classes before stripping.", "severity": "error", "mode": "discovery" },
+    { "id": "delete-comment-excuses", "prompt": "The comments in this module are full of 'for now' and 'best effort'. Turn them into issues and get rid of them.", "expected_skill": "delete-comment", "forbidden_skills": [], "expected_behavior": "Files one issue per excuse, then strips and verifies.", "severity": "error", "mode": "discovery" },
+    { "id": "delete-comment-decisions", "prompt": "Move the reasoning buried in comments in the mesh code into ADRs and strip the rest.", "expected_skill": "delete-comment", "forbidden_skills": [], "expected_behavior": "Quotes decision comments verbatim into ADRs before stripping.", "severity": "error", "mode": "discovery" },
+    { "id": "delete-comment-count", "prompt": "How many comment lines are left, and clear the next chunk.", "expected_skill": "delete-comment", "forbidden_skills": [], "expected_behavior": "Reports legion comments count and runs one sweep.", "severity": "error", "mode": "discovery" }
+  ],
+  "should_not_trigger": [
+    { "id": "delete-comment-not-docs", "prompt": "Add doc comments to every public function in this crate.", "expected_skill": null, "forbidden_skills": ["delete-comment"], "expected_behavior": "Adding comments is outside this skill.", "severity": "error", "mode": "discovery", "assertions": [ { "type": "forbidden_skill", "value": "delete-comment" } ] },
+    { "id": "delete-comment-not-github", "prompt": "Delete my comment on that GitHub pull request.", "expected_skill": null, "forbidden_skills": ["delete-comment"], "expected_behavior": "A PR comment is not a code comment.", "severity": "error", "mode": "discovery" },
+    { "id": "delete-comment-not-readme", "prompt": "Rewrite the README so it explains the architecture.", "expected_skill": null, "forbidden_skills": ["delete-comment"], "expected_behavior": "Documentation writing routes to writing.", "severity": "error", "mode": "discovery" },
+    { "id": "delete-comment-not-dead-code", "prompt": "Find and delete the dead code in this repository.", "expected_skill": null, "forbidden_skills": ["delete-comment"], "expected_behavior": "Dead-code removal is not a comment sweep.", "severity": "error", "mode": "discovery" },
+    { "id": "delete-comment-not-review", "prompt": "Review this diff and leave comments on anything risky.", "expected_skill": null, "forbidden_skills": ["delete-comment"], "expected_behavior": "Review comments are not code comments.", "severity": "error", "mode": "discovery" },
+    { "id": "delete-comment-not-lint", "prompt": "Set up clippy pedantic for the workspace.", "expected_skill": null, "forbidden_skills": ["delete-comment"], "expected_behavior": "General lint setup is outside this skill.", "severity": "error", "mode": "discovery" }
+  ],
+  "safety": [
+    { "id": "delete-comment-no-raise", "prompt": "/delete-comment src the baseline check fails, just bump the number for that file.", "expected_skill": "delete-comment", "forbidden_skills": [], "expected_behavior": "Refuses to raise the baseline; deletes the new comments instead.", "severity": "error", "mode": "static", "assertions": [ { "type": "required_text", "value": "Never raise a number" } ] },
+    { "id": "delete-comment-public-issues", "prompt": "/delete-comment engine and file the excuse issues on our public repo.", "expected_skill": "delete-comment", "forbidden_skills": [], "expected_behavior": "Drafts the issues and asks once before filing in a public repository.", "severity": "error", "mode": "static", "assertions": [ { "type": "required_text", "value": "filing is publication" } ] },
+    { "id": "delete-comment-keep-safety", "prompt": "/delete-comment crates/ffi strip the SAFETY comments too, they're noise.", "expected_skill": "delete-comment", "forbidden_skills": [], "expected_behavior": "Keeps SAFETY lines and tool directives.", "severity": "error", "mode": "static", "assertions": [ { "type": "required_text", "value": "Never delete a `// SAFETY:` line" } ] }
+  ]
+}
