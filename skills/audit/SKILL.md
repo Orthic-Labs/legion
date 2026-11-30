@@ -28,7 +28,7 @@ metadata:
 ```text
 PRIMARY_DELIVERABLE: Re-runnable audit report with bounded findings.
 SPECIALIST_REFS_MAX: 5
-EXECUTION: Native staged reasoning runtime; no subagent fan-out.
+EXECUTION: Lenses run as subagents, one per packet part, tier per lens (references/lens-subagents.md).
 EXTERNAL_REQUESTS_MAX: 0
 MAY_ADD_TASKS: NO
 MAY_CALL_SKILLS: BLUEPRINT, ARCHITECT, AUDIT-VISUAL
@@ -87,19 +87,16 @@ overrides it.
 5. Read `plan.json` before `facts.json`; every contract-enumerated failure is `UNPROVEN` & keeps
    audit incomplete.
 6. Read [engine interface](references/engine-interface.md) for scanner, report, & CLI contracts.
-7. Read [reasoning runtime](references/reasoning-runtime.md), [lens routing](references/lens-routing.md),
-   [lens cues](references/lens-cues.md), and [pattern cards](references/pattern-cards.md). Run
-   `legion audit run-reasoning --run <run-dir> [--claude <path>] [--model <id>] [--reasoning-effort <level>]`. Alchemist executes
-   staged evidence gathering and review under frozen packets; a fresh verifier checks proposed findings.
-   Calls use snapshot-only tools, record actual usage as known or unknown, ingest authenticated receipts,
-   and recompute the report. For the requested bounded Ember run, freeze a 50,000-token total budget
-   across input and output, a 10,000-token total per physical model call (including at most 2,500 output
-   tokens), at most 5 calls, and width 1. These are run-scoped caps, not general CLI defaults. Reserve at
-   least one call for fresh finding verification, so no more than four initial author calls are admitted.
-   Deterministic host gathering uses zero model calls; optional cheap gathering is used only when needed
-   and separately admitted. See [lens routing](references/lens-routing.md).
-   Missing prerequisites, exhausted budget, and unresolved evidence remain typed gaps. Cards sharpen
-   existing lenses and are selected only when applicable; they do not create new domains.
+7. Run the lenses through subagents: read [lens subagents](references/lens-subagents.md), then
+   [lens routing](references/lens-routing.md), [lens cues](references/lens-cues.md), and
+   [pattern cards](references/pattern-cards.md). One subagent per packet part, `legion:alchemist`
+   (Haiku/Luna) for the mechanical lenses and `legion:alchemist-specialist` (Sonnet/Sol) for the
+   judgment lenses; never run a lens in the orchestrating chat. Each result goes through
+   `legion audit ingest --run <run-dir> --provider <id> --result <file>`, which rejects any finding whose
+   verbatim anchor does not match the frozen bytes. `legion:oracle` freshly verifies high and critical
+   findings. `legion audit run-reasoning` is an optional strict path; when its preflight stops, use the
+   subagent route instead of leaving lenses unrun. Unfinished parts and rejected results stay typed gaps.
+   Cards sharpen existing lenses and are selected only when applicable; they do not create new domains.
    See [execution contract](references/execution-contract.md) for packet and ingest invariants.
 8. Apply [semantic review](references/semantic-review.md) when a repository supplies explicit
    specifications or standards. Reuse `correctness` for SPEC fidelity & `ai-slop` for STANDARDS,

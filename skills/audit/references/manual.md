@@ -3,7 +3,7 @@
 ```text
 PRIMARY_DELIVERABLE: Re-runnable audit report plus bounded findings.
 SPECIALIST_REFS_MAX: 5
-EXECUTION: Native staged reasoning runtime; no subagent fan-out.
+EXECUTION: Lenses run as subagents, one per packet part, tier per lens (lens-subagents.md).
 EXTERNAL_REQUESTS_MAX: 0
 MAY_ADD_TASKS: NO
 MAY_CALL_SKILLS: BLUEPRINT, ARCHITECT, AUDIT-VISUAL
@@ -166,14 +166,12 @@ Local-review scope/diff flags (`--doctor`, `--dir`, `--type all|local|committed|
 metadata is advisory context; scanner coverage remains honest — a scoped report must not claim
 unscanned checks were clean, and none of this turns `/audit` into single-PR review.
 
-2. **Run reasoning:** `legion audit run-reasoning --run <run-dir> [--claude <path>] [--model <id>] [--reasoning-effort <level>]`
-   executes applicable lens packets through a fresh native Claude process per bounded turn. The
-   host grants only snapshot read/search/list/diff/caller tools; it grants no shell, edit, MCP, or
-   subagent tools. Findings admitted within the run budget go through a separate fresh verifier before
-   ingest; overflow findings remain persisted as unverified. For the requested bounded Ember run, use
-   50,000 total tokens across input and output, 10,000 total tokens per physical model call (including
-   at most 2,500 output tokens), five calls maximum, and width one. These are run-scoped caps, not general
-   CLI defaults; admit at most four author calls and reserve at least one verification call. See
+2. **Run reasoning:** run each lens packet part in a fresh subagent and ingest its result, per
+   [lens subagents](lens-subagents.md): `legion:alchemist` for mechanical lenses,
+   `legion:alchemist-specialist` for judgment lenses, `legion:oracle` for fresh verification of high and
+   critical findings. The optional strict path
+   `legion audit run-reasoning --run <run-dir> [--claude <path>] [--model <id>] [--reasoning-effort <level>]`
+   runs packets through native Claude processes when its preflight passes. See
    [execution contract](execution-contract.md).
    See [reasoning runtime](reasoning-runtime.md) for scope, usage, and prerequisite semantics.
    Pattern cards sharpen existing lenses; they do not create new audit domains. Each lens must

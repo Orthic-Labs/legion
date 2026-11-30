@@ -1,8 +1,9 @@
 # Audit reasoning runtime
 
 `legion audit run-reasoning --run <run-dir> [--claude <path>] [--model <id>]` runs frozen reasoning
-packets with native Claude. It is the current Stage 2 interface; `legion audit` freezes and scans,
-then this command runs lenses, verifies findings, ingests receipts, and recomputes the report.
+packets with native Claude. It is an optional strict Stage 2 path; the default is
+[lens subagents](lens-subagents.md). When its model-authorization preflight stops (for example
+`incomplete:model-policy:native model authorization failed`), run the lenses through subagents.
 
 ## Scope and source
 
@@ -30,9 +31,7 @@ bounded size, lines, file count, elapsed time, and snapshot identity. Caller res
 evidence, not a semantic call graph. Missing safe controls or native executable produces a typed
 incomplete result; no API provider fallback is used.
 
-For the requested bounded Ember run, freeze a 50,000-token total budget across input and output, a
-10,000-token total per physical model call (including at most 2,500 output tokens), at most 5 calls,
-and width 1. These are run-scoped caps, not general CLI defaults. Each call reserves budget before
+Each call reserves budget before
 transport; observed usage and cost are reconciled afterward. Estimates govern admission and are not
 actual usage or spend. Missing usage/cost remains unknown, never zero; every additional call requires
 its own reservation. Planning admits at most four initial author calls and reserves at least one fresh

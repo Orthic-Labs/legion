@@ -29,7 +29,7 @@ metadata:
 ```text
 PRIMARY_DELIVERABLE: Bounded fixes plus reconciled rerun evidence.
 SPECIALIST_REFS_MAX: 0
-EXECUTION: Native staged reasoning runtime; no subagent fan-out.
+EXECUTION: Lenses rerun as subagents, one per packet part, tier per lens (../audit/references/lens-subagents.md).
 EXTERNAL_REQUESTS_MAX: 0
 MAY_ADD_TASKS: NO
 MAY_CALL_SKILLS: NONE
@@ -57,9 +57,9 @@ under host permissions.
    or visual findings lacking acceptance evidence.
 4. Do not install tools, fetch mutable rules, or alter provider selection.
 5. After each bounded batch, rerun `legion audit <root> --out <run-dir>` with identical scope & evidence,
-   then rerun applicable reasoning through `legion audit run-reasoning --run <run-dir>`. The native
-   staged runtime executes planned seats sequentially under Audit's Alchemist model routing; it is not
-   subagent fan-out. `incomplete:<reasons>` or `budget-exhausted` keeps the fix unverified. Then run
+   then rerun applicable lenses as subagents per [lens subagents](../audit/references/lens-subagents.md),
+   ingesting each result with `legion audit ingest`. `legion audit run-reasoning` is an optional strict
+   path. A lens part left unrun or a rejected result keeps the fix unverified. Then run
    `legion verify <run-dir>`; only ingested receipts count as a lens having run, and the CLI rejects
    any finding whose anchor text does not match the file at the frozen revision. Read the audit
    skill's `references/lens-routing.md` and `references/execution-contract.md` before every iteration.

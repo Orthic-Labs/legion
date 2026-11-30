@@ -65,10 +65,8 @@ selected paths, and every deferred path. Deterministic provider inventories rema
 - Coverage mode preserves deterministic providers' full frozen inventories. Actual coverage still requires applicable, completed execution receipts.
 - Deterministic findings can promote files into the review set, never remove them.
 
-For the requested bounded Ember run, freeze admission at 50,000 total tokens across input and output,
-10,000 total tokens per physical model call (including at most 2,500 output tokens), at most 5 calls,
-and width 1. These are run-scoped caps, not general CLI defaults; each other run freezes its selected
-limits. Admit at most four initial author calls and reserve at least one call for fresh verification.
+Lenses run as subagents per [lens subagents](lens-subagents.md); the native runner's call caps apply
+only when the optional `run-reasoning` path is used, and each run freezes its selected limits.
 Deterministic host-side evidence gathering costs zero model calls. Cheap model gathering is optional: use
 it only when source selection needs it and the call fits admission; never require one gather call per lens
 or author call. Multiple lenses may share a call only when they receive the exact same RAW source bytes

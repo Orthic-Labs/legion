@@ -259,22 +259,22 @@ These skills lived at `tools/skills/<name>/` in the parent workspace, not in thi
 | `tools/skills/token-audit/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
 | `tools/skills/transcribe/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
 | `tools/skills/video-downloader/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
-| `tools/skills/test-author/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/file-search/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/script/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/status/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/init/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/brief/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/context-hygiene/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/hooks-automation/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/workflow-automation/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/writing-skills/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/doc-coauthoring/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/internal-comms/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/brainstorming/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/writing-plans/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/hardeningscan/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
-| `tools/skills/review-frontend/` | pre-package (workspace) | none yet; no decision recorded | dropped, restoration pending |
+| `tools/skills/test-author/` | pre-package (workspace) | `skills/qa` (tests-only mode) | successor |
+| `tools/skills/file-search/` | pre-package (workspace) | `skills/session` (file-search mode) | successor |
+| `tools/skills/script/` | pre-package (workspace) | `skills/tasklist` (execution preflight) | successor |
+| `tools/skills/status/` | pre-package (workspace) | `skills/session` (status mode) | successor |
+| `tools/skills/init/` | pre-package (workspace) | `skills/session` (init mode) | successor |
+| `tools/skills/brief/` | pre-package (workspace) | `skills/session` (brief mode) | successor |
+| `tools/skills/context-hygiene/` | pre-package (workspace) | `skills/session` (context-hygiene mode) | successor |
+| `tools/skills/hooks-automation/` | pre-package (workspace) | none; hooks are registered by `hooks/hooks.json` and run by `legion-hook` | intentionally dropped (Adrian 2026-11-30) |
+| `tools/skills/workflow-automation/` | pre-package (workspace) | none; recurring work uses the host scheduler through `skills/wake` and `skills/watchdog` | intentionally dropped (Adrian 2026-11-30) |
+| `tools/skills/writing-skills/` | pre-package (workspace) | none | intentionally dropped (Adrian 2026-11-30: "Every agent knows how to create skills. It is why it was removed.") |
+| `tools/skills/doc-coauthoring/` | pre-package (workspace) | `skills/writing/references/document-coauthoring.md` | successor |
+| `tools/skills/internal-comms/` | pre-package (workspace) | `skills/writing/references/internal-comms.md` | successor |
+| `tools/skills/brainstorming/` | pre-package (workspace) | `skills/architect` | successor |
+| `tools/skills/writing-plans/` | pre-package (workspace) | `skills/tasklist` | successor |
+| `tools/skills/hardeningscan/` | pre-package (workspace) | none in this package; the release hardening scan belongs to RightKit Release | intentionally dropped (Adrian 2026-11-30) |
+| `tools/skills/review-frontend/` | pre-package (workspace) | `skills/audit-visual` and the critique mode of `skills/designer` | successor |
 | `engine/crates/legion-audit/src/native_providers/p10_runtime/external.rs` | 2026-10-11 unused audit port removal | none — port had no production caller; no wired successor identified | intentionally dropped |
 | `engine/crates/legion-audit/src/native_providers/p10_runtime/mobile.rs` | 2026-10-11 unused audit port removal | none — port had no production caller; no wired successor identified | intentionally dropped |
 | `engine/crates/legion-audit/src/native_providers/p11b_frameworks/mod.rs` | 2026-10-11 unused audit port removal | none — port had no production caller; no wired successor identified | intentionally dropped |

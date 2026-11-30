@@ -4,11 +4,11 @@ Read this file before Stage 2 of `/audit` or every iteration of `/audit-fix`.
 
 ## Execution boundary
 
-Reasoning runs through `legion audit run-reasoning`, which launches fresh, one-turn native Claude
-processes under host-enforced settings. Audit is the method; Alchemist owns execution. It is not a
-subagent fan-out. Each call receives a bounded snapshot-only toolbox; shell, edits, MCP, plugins, and
-subagents are disabled. Runtime lifecycle, scope, usage, and prerequisites live in
-[reasoning runtime](reasoning-runtime.md).
+Lenses run as fresh subagents, one per packet part, launched by the orchestrating chat; results are
+accepted only through `legion audit ingest`. The steps, brief and result format live in
+[lens subagents](lens-subagents.md). Audit is the method; Alchemist owns execution. The optional
+strict path `legion audit run-reasoning` launches native Claude processes itself; its lifecycle lives
+in [reasoning runtime](reasoning-runtime.md).
 
 ## Staged execution and model routing
 
@@ -22,9 +22,9 @@ cheap, single-stage survey.
 
 | Work | Role | Tier |
 |---|---|---|
-| Mechanical `dead-file` survey and optional cheap gathering | `alchemist` | `mechanical-cheap` (Haiku / Luna) |
-| Semantic, architecture, correctness, and security review | `alchemist-specialist` | `balanced-executor` (Sonnet / Sol) |
-| Independent finding verification | `oracle` | `balanced-executor` |
+| `ai-slop`, `naming`, `dead-file`, `performance`, `a11y`, `platform-parity` | `alchemist` | `mechanical-cheap` (Haiku / Luna) |
+| `architecture`, `security`, `schema`, `correctness`, `minimize`, `doc-drift`, `data-safety`, `resilience`, `release-readiness`, security adjudication | `alchemist-specialist` | `balanced-executor` (Sonnet / Sol) |
+| Fresh verification of high and critical findings | `oracle` | `frontier-judgment` |
 
 These are per-call assignments; Oracle is used for independent finding verification, not as the bulk
 Audit executor. The orchestrator may separately validate findings with Astra, Fable, or Opus; that
@@ -34,14 +34,6 @@ Alchemist execution models, cannot downgrade semantic/security review, and rejec
 `--reasoning-effort low|medium|high` defaults to `high`. If the native host lacks required model or
 effort control, keep the run incomplete; do not inherit a host setting or silently substitute.
 
-For the requested bounded Ember run, use a 50,000-token total budget across input and output, a
-10,000-token total per physical model call (including at most 2,500 output tokens), at most 5 calls,
-and width 1. These are run-scoped caps, not general CLI defaults. Admit at most four initial author calls
-and reserve at least one fresh balanced-tier call for finding verification. Optional gathering and
-follow-ups need their own admission within those limits. Estimates are admission inputs, never actual
-usage or cost. Keep authenticated actual usage/cost or `unknown` across calls; an overrun stops later
-calls without resetting the persistent budget. Findings that do not fit verifier admission remain
-present as unverified.
 
 The read-only lenses are `doc-drift`, `architecture`, `correctness`, `ai-slop`, `naming`,
 `dead-file`, `schema`, `security`, `minimize`, and `performance`, plus conditional `a11y`,
@@ -110,12 +102,11 @@ plan, and a pack that matches no scoped file is simply not loaded.
 
 ## Finding verification
 
-Every proposed finding admitted for verification is sent to an independent, fresh balanced-tier verifier
-context without the author's conversation or tools. It must uphold with frozen-source anchors and a
-concrete case, contradict with anchored counterevidence, or remain unresolved. Unresolved and
-unverified findings are retained; they are not silently withdrawn. When the five-call budget cannot
-verify every finding, preserve overflow findings as unverified. This verifier is separate from any later
-product-level reproduction.
+Every high or critical finding is sent to a fresh `legion:oracle` subagent with only the finding, its
+anchor and the source file, never the author's conversation. It must uphold with frozen-source anchors and
+a concrete case, contradict with anchored counterevidence, or remain unresolved. Unresolved and
+unverified findings are retained; they are not silently withdrawn. This verifier is separate from any
+later product-level reproduction.
 
 ## Reconciliation
 
