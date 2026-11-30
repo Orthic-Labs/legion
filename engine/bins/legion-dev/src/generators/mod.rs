@@ -12,4 +12,5 @@ pub mod refresh_local_skill_manifests;
 pub mod report_to_sarif;
 pub mod schemas;
 pub mod skill_catalog;
+pub mod skill_export;
 pub mod verify_plugin_parity;

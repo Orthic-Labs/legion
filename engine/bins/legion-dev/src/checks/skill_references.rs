@@ -6,7 +6,9 @@
 //   3. every `scripts/<x>.(py|mjs|sh|js)` mention, `node <path>.mjs|js` and
 //      `python3 <path>.py` command points at a file that exists in the bundle;
 //   4. every `hostRequirements` id in SKILL.md frontmatter is declared in
-//      `src/registry/capabilities.json`.
+//      `src/registry/capabilities.json`;
+//   5. `legion-skill://` links, backticked document paths, program calls and
+//      unused `hostRequirements` entries pass `dangling_paths::check`.
 // Failures print as `file:line: message`.
 
 use super::{read_json, read_text_checked, tracked_files};
@@ -231,7 +233,7 @@ fn check_host_requirements(root: &Path, rel: &str, text: &str) -> Vec<Failure> {
 /// True when the sibling `<stem>.receipt.json` records the SHA-256 of this
 /// markdown file's current bytes, in a `sha256` or `*_sha256` field. Missing,
 /// unreadable, or non-matching receipts do not seal the file.
-fn sealed_by_receipt(root: &Path, rel: &str) -> bool {
+pub fn sealed_by_receipt(root: &Path, rel: &str) -> bool {
     let md_path = root.join(rel);
     let receipt_path = md_path.with_extension("receipt.json");
     let Ok(receipt_text) = std::fs::read_to_string(&receipt_path) else {
@@ -297,7 +299,14 @@ pub fn run(root: &Path) -> bool {
         }
     };
     let checked = files.iter().filter(|f| is_skill_markdown(f)).count();
-    let failures = check_files(root, &files, &table);
+    let mut failures = check_files(root, &files, &table);
+    match super::dangling_paths::check(root, &files) {
+        Ok(extra) => failures.extend(extra),
+        Err(e) => {
+            eprintln!("check-skill-references: {e}");
+            return false;
+        }
+    }
     if failures.is_empty() {
         println!(
             "skill references ok: {checked} markdown files, {} dispatch entries",

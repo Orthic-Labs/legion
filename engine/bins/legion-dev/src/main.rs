@@ -180,6 +180,33 @@ enum Command {
         #[arg(long)]
         check: bool,
     },
+    /// Export the skills listed in `src/registry/skill-export.json` for a host as plain skill
+    /// folders plus a plugin folder; fails on any private link, slash command, budget key or
+    /// program call without a declared alternative.
+    ExportSkills {
+        #[arg(long)]
+        host: String,
+        /// Output directory (default: the host's `defaultOut`).
+        #[arg(long)]
+        out: Option<std::path::PathBuf>,
+        /// Export only this skill id; repeatable.
+        #[arg(long = "skill")]
+        skills: Vec<String>,
+        /// Also export skills not yet marked ready.
+        #[arg(long)]
+        include_pending: bool,
+    },
+    /// Fail when a committed skill export was edited, is stale, or no longer matches `skills/`.
+    CheckExport {
+        #[arg(long, default_value = "grok-bot")]
+        host: String,
+        #[arg(long)]
+        out: Option<std::path::PathBuf>,
+        #[arg(long = "skill")]
+        skills: Vec<String>,
+        #[arg(long)]
+        include_pending: bool,
+    },
     /// Generate the skill catalog; `--check` fails on drift.
     GenerateSkillCatalog {
         #[arg(long)]
@@ -378,6 +405,30 @@ fn main() -> ExitCode {
         Command::NativeCliInventory => generators::native_cli_inventory::run(&root),
         Command::CheckNativeCliSurface { phase } => checks::native_cli_surface::run(&root, &phase),
         Command::GenerateHostProjection { check } => generators::host_projection::run(&root, check),
+        Command::ExportSkills {
+            host,
+            out,
+            skills,
+            include_pending,
+        } => generators::skill_export::run_export(
+            &root,
+            &host,
+            out.as_deref(),
+            &skills,
+            include_pending,
+        ),
+        Command::CheckExport {
+            host,
+            out,
+            skills,
+            include_pending,
+        } => generators::skill_export::run_check(
+            &root,
+            &host,
+            out.as_deref(),
+            &skills,
+            include_pending,
+        ),
         Command::GenerateSkillCatalog { check } => generators::skill_catalog::run(&root, check),
         Command::GenerateCodexSkillSidecars { check } => {
             generators::codex_skill_sidecars::run(&root, check)

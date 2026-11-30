@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "kind": "legion-skill-export",
+  "description": "Which skills `legion-dev export-skills` exports to each host, and how a host's tools stand in for Legion's. `skills/` stays the only place skills are written; an export is generated and checked for drift by `legion-dev check-export`. Per-capability provider and fallback sentences live in src/registry/capabilities.json under the host's column.",
+  "hosts": {
+    "grok-bot": {
+      "defaultOut": "references/generated/skill-export/grok-bot",
+      "pluginName": "legion-skills",
+      "pluginDescription": "Legion skills for writing, marketing, social, brand and search work, as plain skill folders for a Grok bot.",
+      "skills": [
+        { "id": "writing", "ready": true },
+        { "id": "marketing", "ready": false },
+        { "id": "social", "ready": false },
+        { "id": "brand", "ready": false },
+        { "id": "brand-identity", "ready": false },
+        { "id": "research", "ready": false },
+        { "id": "seo", "ready": false }
+      ],
+      "programAlternatives": [
+        {
+          "call": "legion script seo/gsc_query_v2",
+          "replacement": "the Google Search Console app (if it is absent, ask the user for an export)"
+        },
+        {
+          "call": "legion script seo/gsc_query",
+          "replacement": "the Google Search Console app (if it is absent, ask the user for an export)"
+        },
+        {
+          "call": "legion script seo/gsc_inspect",
+          "replacement": "the Google Search Console app (if it is absent, ask the user for an export)"
+        },
+        {
+          "call": "legion script seo/ga4_report",
+          "replacement": "the Google Analytics app (if it is absent, ask the user for an export)"
+        },
+        {
+          "call": "legion script seo/google_report",
+          "replacement": "the Google Search Console and Analytics apps (if they are absent, ask the user for an export)"
+        }
+      ]
+    }
+  }
+}
