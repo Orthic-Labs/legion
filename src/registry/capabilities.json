@@ -58,6 +58,12 @@
       "degradation": "Skip the media step and state that it was skipped.",
       "remedy": "Wire a video/rich-media generation tool into the host. This package ships no media generator."
     },
+    "egm": {
+      "kind": "plugin",
+      "summary": "Google's Elephant-Goldfish Model plugin (google/elephant-goldfish-model, Apache-2.0): egm-brainstorm, egm-draft, egm-review (fresh-subagent zoom-out, comprehension, critique and readiness review of a design document) and egm-drift-report. Architect uses egm-review as its fresh-reader review step and egm-brainstorm for vague ideas; Audit may use egm-drift-report as doc-drift input.",
+      "degradation": "Without the plugin, Architect runs one fresh read-only legion:oracle reader over the written design document; Audit's doc-drift lens runs without drift-report input. No EGM content ships in this package.",
+      "remedy": "Install the plugin in the host (claude plugin marketplace add google/elephant-goldfish-model; claude plugin install egm@egm)."
+    },
     "web-search": {
       "kind": "tool",
       "summary": "Live web search and page fetch used by Research browser and domain-default providers.",

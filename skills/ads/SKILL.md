@@ -59,3 +59,8 @@ Creative may proceed as a **provisional draft** when a missing input does not pr
 4. Separate observed facts, calculations, assumptions, & recommendations.
 5. Return prioritized actions with owner, expected effect, confidence, & verification.
 6. Require explicit current-build authority before spend, publication, or live account mutation.
+
+## Approval and access
+
+- **Approval:** Analysis and drafts need no approval. Creating, launching, pausing or editing a live campaign, changing a budget or bid, uploading creative, or any spend needs the user's yes for that exact change, with the amount stated.
+- **Access:** Name the account or connection used for each step (for example the Search Console property, the ad account, the X account, the mailbox). Logins, passwords, API keys and tokens stay in the host's vault, password manager or secret store; never ask for them in chat, never print them, never put them in files or URLs. If a needed connection is missing, say which one and continue with what does not need it.

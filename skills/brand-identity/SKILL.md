@@ -36,3 +36,8 @@ TERMINAL: Identity decisions, assets, restrictions, & QA evidence exist.
 7. Test contrast, scale, reproduction, accessibility, platform fit, & banned defaults.
 8. Separate approved identity from exploration; never overwrite locked assets or rules.
 9. Deliver decisions, tokens, assets, application examples, restrictions, provenance, & QA evidence.
+
+## Approval and access
+
+- **Approval:** Proposals need no approval. Replacing a brand's approved assets, rules or files, or publishing them, needs the user's yes.
+- **Access:** Name the account or connection used for each step (for example the Search Console property, the ad account, the X account, the mailbox). Logins, passwords, API keys and tokens stay in the host's vault, password manager or secret store; never ask for them in chat, never print them, never put them in files or URLs. If a needed connection is missing, say which one and continue with what does not need it.

@@ -77,5 +77,24 @@ TERMINAL: Receipt records route, effects, evidence, gaps, checks, verdict.
    hunks. Create the key file from OS cryptographic randomness before invoking the CLI.
    This receipt is CLI integrity evidence, not hook attestation.
 
+## Without the `legion` program
+
+When `legion research` is not installed on this host (for example a Linux bot computer before the Linux
+release), the evidence rules still apply and the route record is skipped, not the research:
+
+1. Search with the host's web search; a search result is a lead, never evidence.
+2. Open the two or three most authoritative sources from different domains (official docs, primary data,
+   peer-reviewed or regulator pages before blogs and aggregators).
+3. For every claim, quote the located passage (under 15 words), the URL, the page's date or "undated",
+   and today's date.
+4. Keep contradictions and scope limits; a claim with one source is marked single-source, a claim with
+   none is marked unverified.
+5. Say in the answer that the route was not validated by `legion research` on this host.
+
 Routing: `references/router.md`; source-record contract: `references/source-record.example.json`
 (`legion research --help` lists flags only, not record fields; do not run it to learn them).
+
+## Approval and access
+
+- **Approval:** Searching and reading public sources needs no approval. Submitting forms, creating accounts, uploading private material to a service (including NotebookLM), or contacting anyone needs the user's yes.
+- **Access:** Name the account or connection used for each step (for example the Search Console property, the ad account, the X account, the mailbox). Logins, passwords, API keys and tokens stay in the host's vault, password manager or secret store; never ask for them in chat, never print them, never put them in files or URLs. If a needed connection is missing, say which one and continue with what does not need it.

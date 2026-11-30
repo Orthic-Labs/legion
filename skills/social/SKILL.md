@@ -1,6 +1,6 @@
 ---
 name: social
-description: "Route Instagram, Pinterest, YouTube, Twitter or X, LinkedIn, Reels, Shorts, pins, threads, calendars, distribution, analytics, and social growth. Use /social or when social strategy or content is the deliverable."
+description: "Use when the deliverable is for a social platform: an X or Twitter post or thread, an Instagram post or Reel, a YouTube title, description or Short, a Pinterest pin, a content calendar, a repurposing plan, or social analytics and growth. Platform guides cover X, Instagram, YouTube and Pinterest; LinkedIn and TikTok get the shared content rules only. Drafts only: posting needs the user's yes."
 kind: capability
 capabilityClass: domain
 discoverability: public
@@ -43,3 +43,8 @@ TERMINAL: Platform-native artifact or strategy meets frozen scope.
 7. Never invent engagement, reach, testimonials, audience evidence, or performance.
 8. Return platform-native outputs plus assumptions, publishing order, & measurement plan.
 9. Require explicit current authority before posting, scheduling, account mutation, or spend.
+
+## Approval and access
+
+- **Approval:** Drafts, calendars and analysis need no approval. Posting, scheduling, replying, following, deleting, or changing an account needs the user's yes for that specific action.
+- **Access:** Name the account or connection used for each step (for example the Search Console property, the ad account, the X account, the mailbox). Logins, passwords, API keys and tokens stay in the host's vault, password manager or secret store; never ask for them in chat, never print them, never put them in files or URLs. If a needed connection is missing, say which one and continue with what does not need it.

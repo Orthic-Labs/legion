@@ -88,3 +88,8 @@ SEO owns search diagnosis and search-specific methods. Legion owns orchestration
 14. Require explicit current authority before indexing submission, external mutation, spend, outreach, publication, deletion, redirect/consolidation, or other consequential effect.
 
 Never treat `llms.txt`, AI crawler training access, schema markup, prompt samples, or third-party visibility estimates as proof of Google/Bing AI citation performance. Never conflate training crawlers with search/citation crawlers.
+
+## Approval and access
+
+- **Approval:** Diagnosis and drafts need no approval. Publishing or changing a live page, sitemap, robots file, redirect or schema, submitting URLs for indexing, or contacting a site for links needs the user's yes for that change.
+- **Access:** Name the account or connection used for each step (for example the Search Console property, the ad account, the X account, the mailbox). Logins, passwords, API keys and tokens stay in the host's vault, password manager or secret store; never ask for them in chat, never print them, never put them in files or URLs. If a needed connection is missing, say which one and continue with what does not need it.

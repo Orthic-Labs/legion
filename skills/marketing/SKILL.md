@@ -45,3 +45,8 @@ Load `/brand` when branded. Route one decision:
 - Growth or analytics: `specialists/growth/GUIDE.md`; conversion or retention: `specialists/cro/GUIDE.md`; ideation: `specialists/ideas/GUIDE.md`.
 
 Read one branch plus its REQUIRED_READS. Read `references/manual.md` for mixed or unfamiliar strategy. Freeze product, market, audience, proof, economics, constraints, decision, & evidence. Separate facts from assumptions. Route evidence to Research, paid execution to Ads, search to SEO, distribution to Social, prose to Writing, & design to Designer. Never invent proof or performance.
+
+## Approval and access
+
+- **Approval:** Strategy and drafts need no approval. Launching anything, spending money, changing prices, emailing or posting to real audiences, or contacting people needs the user's yes for that specific action.
+- **Access:** Name the account or connection used for each step (for example the Search Console property, the ad account, the X account, the mailbox). Logins, passwords, API keys and tokens stay in the host's vault, password manager or secret store; never ask for them in chat, never print them, never put them in files or URLs. If a needed connection is missing, say which one and continue with what does not need it.

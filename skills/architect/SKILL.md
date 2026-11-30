@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Software and system architecture capability for architecture decisions, ADRs, quality attributes, invariants, migrations, and architecture-significant planning.
+description: "Use before building something whose shape is not settled: a new feature, service, module or integration; splitting, merging or restructuring code; choosing a technology, library, model or data store; a migration; or when asked whether the current design is right, how to structure X, or for an ADR or design doc. Produces a recommendation with alternatives and trade-offs, and a written design reviewed by fresh readers. Not for fixing a failure (debugger) or reviewing finished code (audit)."
 kind: capability
 capabilityClass: domain
 discoverability: public
@@ -23,43 +23,37 @@ architecture craft and routine architecture judgment; it does not route through 
 decisions. Sage attaches only when a material unresolved decision cannot safely close under
 Architect's routine mandate.
 
-## Owns
+## Core method (mandatory; detail in `doctrine/architecture/**`)
 
-- context and boundaries;
-- architecture-significant requirements;
-- quality attributes and quality scenarios;
-- responsibility allocation;
-- invariants;
-- state/data authority;
-- consistency and lifecycle;
-- runtime and deployment topology;
-- alternatives and trade-offs;
-- ADRs where warranted;
-- migration and evolution;
-- architectural risk;
-- simplest-sufficient architecture;
-- technology or model selection studies that commit an integration shape (Research supplies the evidence; Architect owns the decision).
+1. **Is it architecture?** Only when the decision affects quality, ownership, data authority, trust,
+   failure or deployment, a durable contract, broad impact, or is hard to reverse. Otherwise answer
+   directly (D0) with no record. Cross-boundary, migration, platform, system-wide or "best shape" work is
+   D2; other significant work is D1. Safety, security, privacy, irreversible data or destructive
+   migration needs critical rigor. State the result (depth, objective, rigor) before answering.
+2. **Frame:** the problem in one paragraph, who is affected, what must stay true (invariants), and what
+   is out of scope. Read current reality first (Blueprint or the code); never design from memory.
+3. **Shared platform and prior art** (the two sections below) before any candidate.
+4. **Drivers:** the two to five quality attributes that decide this (latency, cost, reliability,
+   security, simplicity, change speed), each as a concrete scenario with a number where one exists.
+5. **Candidates:** at least two real options plus "do nothing or the smallest change". For each: how it
+   meets each driver, what it costs, what it makes hard later, how it fails.
+6. **Choose and minimize:** pick against the drivers, then cut every part the drivers do not need.
+   Load `doctrine/architecture/methods/add.md` when the choice reshapes modules or interfaces.
+7. **Write it down** (D1/D2): a design doc or ADR with context, drivers, options, decision,
+   consequences, and the first verifiable step.
+8. **Fresh-reader review** (D1/D2): hand the written doc to `egm-review` (Elephant-Goldfish: zoom-out,
+   comprehension, critique, readiness by fresh subagents) when the EGM plugin is installed; otherwise
+   one fresh `legion:oracle` reader with only the document. Fix what it finds before recommending.
+   For a vague idea that is not yet a design, start with `egm-brainstorm`.
 
-## Method
+Load the current workflow phase in `doctrine/architecture/workflow/` only when a step needs more than
+this; resume a recorded phase instead of restarting. Brainstorming
+(`doctrine/architecture/methods/brainstorming.md`) is for real uncertainty between different directions,
+not a gate on routine work.
 
-Method lives in `doctrine/architecture/**` (workflow, controls, methods, reviews, templates,
-schemas) and `references/manual.md`. Progressive loading: load the current workflow phase plus the
-triggered method only. At entry, read `references/manual.md`, apply
-`doctrine/architecture/00-charter-significance-tailoring.md`
-before creating an architecture record or choosing depth: insignificant questions get a direct D0
-answer with no architecture record; significant work follows the charter's D1/D2 routing and
-objective rules. State the charter result (significance, depth, objective) before answering; assessing or
-improving the shape of an existing subsystem is significant, not D0. For D1/D2 work that reshapes modules,
-interfaces, or ownership, load `doctrine/architecture/methods/add.md` before recommending. Start new significant work at
-`doctrine/architecture/workflow/01-frame.md`; for continuing work, resume the recorded current
-phase instead of restarting. D2 `best_shape` means complete the relevant
-architecture reasoning to a defensible recommendation, not invoke every specialist framework.
-Reopen an earlier phase only for a material delta with cause, scope, and affected IDs.
-
-When intent or constraints leave materially different architecture directions open, load
-`doctrine/architecture/methods/brainstorming.md` across the frame/context/candidate/selection
-phases. Skip it for clear, routine work; it resolves meaningful uncertainty, not a universal
-design gate or a requirement to obtain approval before ordinary execution.
+Owns: boundaries, quality attributes, responsibility allocation, invariants, data authority,
+consistency, runtime and deployment topology, alternatives, ADRs, migration, architectural risk, and
+technology or model selection that commits an integration shape (Research supplies evidence).
 
 ## Shared platform first
 
