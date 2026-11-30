@@ -48,16 +48,24 @@ PY
 
 # The managed workflow provisions pnpm before invoking this script. Cargo is
 # intentionally run directly on the GitHub runner and remains lockfile-bound.
+# Release profile by default (the Linux release target, D3 of the Grok plan);
+# LEGION_LINUX_PROFILE=debug keeps the faster qualification build.
+profile="${LEGION_LINUX_PROFILE:-release}"
+case "$profile" in
+  release) cargo_profile=release; profile_dir=release ;;
+  debug) cargo_profile=dev; profile_dir=debug ;;
+  *) fail "LEGION_LINUX_PROFILE must be release or debug, got $profile" ;;
+esac
 export CARGO_INCREMENTAL=1
 export CARGO_PROFILE_DEV_DEBUG=0
-(cd "$GITHUB_WORKSPACE/engine" && cargo build --locked \
+(cd "$GITHUB_WORKSPACE/engine" && cargo build --locked --profile "$cargo_profile" \
   --bin legion --bin legion-hook --bin xtask)
 
 target_root="$(cd "$GITHUB_WORKSPACE/engine" && cargo metadata --locked --no-deps --format-version 1 \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
-binary_root="$target_root/debug"
+binary_root="$target_root/$profile_dir"
 xtask="$binary_root/xtask"
-[[ -x "$xtask" ]] || fail "debug xtask binary is missing or not executable"
+[[ -x "$xtask" ]] || fail "$profile xtask binary is missing or not executable"
 
 artifact_root="$GITHUB_WORKSPACE/dist/linux-audit"
 payload="$RUNNER_TEMP/legion-linux-audit-payload"
@@ -66,7 +74,7 @@ extraction_root="$RUNNER_TEMP/legion-linux-audit-extracted"
 rm -rf "$artifact_root" "$assembly_tmp" "$extraction_root"
 mkdir -p "$artifact_root"
 "$xtask" assemble-native-release \
-  --profile debug --platform linux --architecture x86_64 \
+  --profile "$profile" --platform linux --architecture x86_64 \
   --bin-dir "$binary_root" --out "$payload" --force
 if ! timeout 5m "$xtask" native-installed-smoke "$payload" "$RUNNER_TEMP/legion-linux-audit-installed" \
   > "$artifact_root/assembly-smoke.log" 2>&1; then
@@ -112,6 +120,7 @@ fi
 
 GITHUB_SHA="$GITHUB_SHA" \
 CHECKOUT_HEAD="$actual_sha" \
+LEGION_LINUX_PROFILE_NAME="$profile" \
 RUSTC_VERSION="$rust_version" \
 MACHINE_ARCH="$(uname -m)" \
 PAYLOAD_PATH="$payload" \
@@ -123,7 +132,7 @@ import sys
 
 provenance = {
     "schemaVersion": 1,
-    "kind": "legion-linux-debug-audit-artifact",
+    "kind": "legion-linux-audit-artifact",
     "source": {
         "repository": os.environ.get("GITHUB_REPOSITORY", ""),
         "commit": os.environ["GITHUB_SHA"],
@@ -138,7 +147,7 @@ provenance = {
         "runnerArchitecture": os.environ["MACHINE_ARCH"],
         "ubuntuVersion": "24.04",
         "rustc": os.environ["RUSTC_VERSION"],
-        "cargoProfile": "debug",
+        "cargoProfile": os.environ["LEGION_LINUX_PROFILE_NAME"],
     },
     "payload": {
         "path": os.path.basename(os.environ["PAYLOAD_PATH"]),
@@ -155,4 +164,4 @@ provenance = {
 pathlib.Path(sys.argv[1]).write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
 PY
 
-echo "Linux debug audit payload ready: $artifact_root"
+echo "Linux $profile payload ready: $artifact_root"
