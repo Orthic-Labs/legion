@@ -1,6 +1,6 @@
 ---
 name: architect
-description: "Use before building something whose shape is not settled: a new feature, service, module or integration; splitting, merging or restructuring code; choosing a technology, library, model or data store; a migration; or when asked whether the current design is right, how to structure X, or for an ADR or design doc. Produces a recommendation with alternatives and trade-offs, and a written design reviewed by fresh readers. Not for fixing a failure (debugger) or reviewing finished code (audit)."
+description: "Use before building something whose shape is not settled: a new feature, service, module or integration; splitting, merging, restructuring or refactoring code across module boundaries, including an implementation plan for such a refactor; choosing a technology, library, model or data store; a migration; or when asked whether the current design is right, how to structure X, or for an ADR or design doc. Produces a recommendation with alternatives and trade-offs, and a written design reviewed by fresh readers. Not for fixing a failure (debugger) or reviewing finished code (audit)."
 kind: capability
 capabilityClass: domain
 discoverability: public

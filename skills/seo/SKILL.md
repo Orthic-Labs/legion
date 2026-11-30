@@ -1,6 +1,6 @@
 ---
 name: seo
-description: "Operate SEO, AEO, GEO and AI-search visibility: diagnose, prioritize, improve, verify and measure crawl/indexation, query ownership, SERP fit, content, entities, citations, Google generative visibility, Bing AI citations, CWV, schema, links, local/international/ecommerce search, and traffic or visibility changes."
+description: "Use when search visibility is the question: a site or page is not indexed or ranking, traffic or visibility changed, a page needs on-page, schema or Core Web Vitals work, keyword or competitor data must be pulled (Search Console, Ahrefs, Semrush or similar exports), or AI-search visibility (AEO, GEO, Google generative results, Bing AI citations) needs measuring. Diagnoses, prioritizes, improves, verifies and measures crawl, indexation, query ownership, SERP fit, content, entities, citations, links and local, international or ecommerce search."
 kind: capability
 capabilityClass: domain
 discoverability: public

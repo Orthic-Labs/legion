@@ -1,6 +1,6 @@
 ---
 name: social
-description: "Use when the deliverable is for a social platform: an X or Twitter post or thread, an Instagram post or Reel, a YouTube title, description or Short, a Pinterest pin, a content calendar, a repurposing plan, or social analytics and growth. Platform guides cover X, Instagram, YouTube and Pinterest; LinkedIn and TikTok get the shared content rules only. Drafts only: posting needs the user's yes."
+description: "Use when the deliverable is for a social platform: an X or Twitter post or thread, an Instagram post or Reel, a YouTube title, description or Short, a Pinterest pin, a content calendar, a repurposing plan, or growth and per-platform analytics. Platform guides cover X, Instagram, YouTube and Pinterest; LinkedIn and TikTok get the shared content rules only. Not for a script or voiceover on its own (writing) or cross-channel tracking, UTMs and attribution (marketing). Drafts only: posting needs the user's yes."
 kind: capability
 capabilityClass: domain
 discoverability: public

@@ -1,6 +1,6 @@
 ---
 name: marketing
-description: "Decide positioning, offers, pricing, packaging, launches, and go-to-market for a product or business: who it is for, why they would buy, how to reach them, and the cheapest way to validate the idea. Use for any request about how to position, sell, price, or launch something; route paid, search, social, research, and copy execution to Ads, SEO, Social, Research, or Writing."
+description: "Use when the question is how to position, sell, price, launch or grow something: who it is for, why they would buy, the offer and pricing, packaging, go-to-market, and the cheapest way to validate the idea; also conversion work (signup, onboarding, paywall, pricing-page or checkout drop-off) and growth channels such as PR, influencers, events, referrals, SMS and app stores. Route paid, search, social, research and copy execution to Ads, SEO, Social, Research or Writing."
 kind: capability
 capabilityClass: domain
 discoverability: public
