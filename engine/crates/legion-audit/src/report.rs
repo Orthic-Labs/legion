@@ -154,17 +154,24 @@ pub fn canonical_report(
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();
+            // Providers that record no title or message still carry the rule and
+            // its message in their evidence; show those instead of a placeholder.
+            let evidence_rule = evidence
+                .get("ruleId")
+                .or_else(|| evidence.get("rule"))
+                .and_then(Value::as_str);
+            let evidence_message = evidence.get("message").and_then(Value::as_str);
             let title = detail_string(
                 &provider.result.details,
                 "findingTitles",
                 &finding.id,
-                "Audit finding",
+                evidence_rule.unwrap_or("Audit finding"),
             );
             let message = detail_string(
                 &provider.result.details,
                 "findingMessages",
                 &finding.id,
-                "Provider reported a finding",
+                evidence_message.unwrap_or("Provider reported a finding"),
             );
             if provider.provider == OWNERSHIP_PROVIDER_ID && !provider.result.required {
                 advisory_ids.insert(finding.id.to_string());
