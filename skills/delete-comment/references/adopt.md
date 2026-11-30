@@ -46,9 +46,9 @@ These stay, are not counted, and are the only ones a new file may have: `// SAFE
 Rust and a `# Safety` doc section on an unsafe item (Clippy), `// swift-tools-version:` (SwiftPM),
 linter and compiler directives (`swiftlint:`, `@ts-expect-error`, `eslint-`, `shellcheck`, and the
 like), JSDoc blocks with `@type`, `@param`, `@returns` or `@typedef` (the type checker), and `///`
-doc comments in a Rust file that derives clap's `Parser`, `Subcommand`, `Args` or `ValueEnum` or
-schemars' `JsonSchema` (CLI help and schema text). The list lives in `legion comments`; a new entry
-needs the tool that reads it.
+doc comments inside an item that derives clap's `Parser`, `Subcommand`, `Args` or `ValueEnum`, or
+directly above that derive (`--help` text). The list lives in `legion comments`; a new entry needs
+the tool that reads it.
 
 ## How the ratchet works
 

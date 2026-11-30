@@ -29,10 +29,10 @@ These stay, are not counted, and are the only ones a new file may have: `// SAFE
 Rust and a `# Safety` doc section on an unsafe item (Clippy), `// swift-tools-version:` (SwiftPM),
 linter and compiler directives (`swiftlint:`, `@ts-expect-error`, `eslint-`, `shellcheck`, and the
 like), JSDoc blocks with `@type`, `@param`, `@returns` or `@typedef` (the type checker), and `///`
-doc comments in a Rust file that derives clap's `Parser`, `Subcommand`, `Args` or `ValueEnum` or
-schemars' `JsonSchema` (the derive turns them into CLI help and schema descriptions; 27 Legion files
-on 1 December 2026). The list lives in `engine/bins/legion/src/commands/comments`; a new entry needs
-the tool that reads it.
+doc comments inside an item that derives clap's `Parser`, `Subcommand`, `Args` or `ValueEnum`, or
+directly above that derive (clap prints them as `--help` text; Pulse f3528e9fa). Legion has no
+schemars, specta or argh derives. The list lives in `engine/bins/legion/src/commands/comments`; a
+new entry needs the tool that reads it.
 
 ## How the ratchet works
 
@@ -44,9 +44,8 @@ the tool that reads it.
   (audit and runtime test inputs carry comments on purpose), and `bench/` (benchmark corpora).
 - Covered: Rust, TypeScript and JavaScript, shell, PowerShell, Python, Swift, Kotlin, C and
   Objective-C. Not covered: TOML, YAML, CSS, HTML, Markdown.
-- Starting size, 1 December 2026: 23,242 comment lines in 655 files (21,484 Rust, 1,630 JavaScript,
-  104 shell and Python, 24 Swift), not counting the clap and schemars doc comments the derives
-  read.
+- Starting size, 1 December 2026: 23,782 comment lines in 655 files (22,024 Rust, 1,630 JavaScript,
+  104 shell and Python, 24 Swift), not counting the clap doc comments.
 
 ## Removing more
 

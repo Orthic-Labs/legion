@@ -54,11 +54,12 @@ pub(super) struct Rules {
     required: Vec<Required>,
     opens_required: Regex,
     outside: Vec<Regex>,
-    derive_marker: Regex,
+    clap_derive: Regex,
+    clap_names: Regex,
     doc_line: Regex,
 }
 
-const DERIVE_DOC_WHY: &str = "clap or schemars derive reads doc comments as help or schema text";
+const DERIVE_DOC_WHY: &str = "clap derive prints the doc comment as --help text";
 
 fn compile(pattern: &str) -> Result<Regex, CommandError> {
     Regex::new(pattern)
@@ -145,15 +146,15 @@ impl Rules {
         for pattern in extra_outside {
             outside.push(compile(pattern)?);
         }
-        let derive_marker = compile(
-            r"derive\([^)]*(?-u:\b)(Parser|Subcommand|Args|ValueEnum|JsonSchema)(?-u:\b)",
-        )?;
+        let clap_derive = compile(r"#\[derive\(([^)]*)\)\]")?;
+        let clap_names = compile(r"(?-u:\b)(Parser|Subcommand|Args|ValueEnum)(?-u:\b)")?;
         let doc_line = compile(r"^///([^/]|$)")?;
         Ok(Self {
             required,
             opens_required,
             outside,
-            derive_marker,
+            clap_derive,
+            clap_names,
             doc_line,
         })
     }
@@ -330,14 +331,115 @@ pub(super) struct Analysis {
     pub lines: usize,
 }
 
+fn clap_items(rules: &Rules, chars: &[char], comments: &[Comment]) -> Vec<(usize, usize)> {
+    let mut code: Vec<char> = chars.to_vec();
+    for c in comments {
+        for ch in code.iter_mut().take(c.end).skip(c.start) {
+            if *ch != '\n' {
+                *ch = ' ';
+            }
+        }
+    }
+    let text: String = code.iter().collect();
+    let mut char_at: Vec<usize> = Vec::with_capacity(text.len() + 1);
+    for (i, ch) in code.iter().enumerate() {
+        for _ in 0..ch.len_utf8() {
+            char_at.push(i);
+        }
+    }
+    char_at.push(code.len());
+    let mut items = Vec::new();
+    for caps in rules.clap_derive.captures_iter(&text) {
+        let (Some(whole), Some(inner)) = (caps.get(0), caps.get(1)) else {
+            continue;
+        };
+        if !rules.clap_names.is_match(inner.as_str()) {
+            continue;
+        }
+        let derive = char_at[whole.start()];
+        let after = char_at[whole.end()];
+        let open = code[after..].iter().position(|&c| c == '{').map(|p| p + after);
+        let semi = code[after..].iter().position(|&c| c == ';').map(|p| p + after);
+        let Some(open) = open else {
+            continue;
+        };
+        if matches!(semi, Some(s) if s < open) {
+            continue;
+        }
+        let mut depth = 0i64;
+        let mut i = open;
+        while i < code.len() {
+            let ch = code[i];
+            if ch == '"' {
+                i += 1;
+                while i < code.len() && code[i] != '"' {
+                    i += if code[i] == '\\' { 2 } else { 1 };
+                }
+            } else if ch == '{' {
+                depth += 1;
+            } else if ch == '}' {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            i += 1;
+        }
+        items.push((derive, i));
+    }
+    items
+}
+
+fn mark_clap(
+    rules: &Rules,
+    chars: &[char],
+    starts: &[usize],
+    comments: &[Comment],
+    groups: &mut [Group],
+) {
+    let items = clap_items(rules, chars, comments);
+    if items.is_empty() {
+        return;
+    }
+    for g in groups.iter_mut() {
+        if !rules.doc_line.is_match(&g.text) {
+            continue;
+        }
+        let Some(first) = g.members.first() else {
+            continue;
+        };
+        let at = first.start;
+        if items.iter().any(|&(d, e)| at > d && at < e) {
+            g.derive_doc = true;
+            continue;
+        }
+        let mut n = g.last_line + 1;
+        while n < starts.len() {
+            let line = line_slice(chars, starts, n);
+            let full: String = line.iter().collect();
+            if trim_js(line).starts_with(&['#', '[']) && !full.contains("#[derive(") {
+                n += 1;
+            } else {
+                break;
+            }
+        }
+        let Some(&here) = starts.get(n) else {
+            continue;
+        };
+        let width = line_slice(chars, starts, n).len() + 1;
+        if items.iter().any(|&(d, _)| d >= here && d < here + width) {
+            g.derive_doc = true;
+        }
+    }
+}
+
 pub(super) fn analyse(rules: &Rules, lang: Lang, ps1: bool, text: &str) -> Analysis {
     let chars: Vec<char> = text.chars().collect();
     let starts = line_starts(&chars);
-    let mut groups = group_of(comments_of(&chars, &starts, lang, ps1), &chars, &starts, rules);
-    if lang == Lang::Rust && rules.derive_marker.is_match(text) {
-        for g in &mut groups {
-            g.derive_doc = rules.doc_line.is_match(&g.text);
-        }
+    let comments = comments_of(&chars, &starts, lang, ps1);
+    let mut groups = group_of(comments.clone(), &chars, &starts, rules);
+    if lang == Lang::Rust && text.contains("#[derive(") {
+        mark_clap(rules, &chars, &starts, &comments, &mut groups);
     }
     let mut lines = 0usize;
     for g in &groups {

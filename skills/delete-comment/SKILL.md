@@ -79,9 +79,10 @@ file.
    `rustfmt --edition <crate edition>` then `rustfmt --check`). Where the language has no formatter
    on the host, the strip already removes the blank lines it opens up.
 7. **Verify.** `legion comments verify <path>` must print `0 with a change that is not a comment or
-   layout`. A file it names had a token change: read that diff. The formatter removing braces around
-   a one-expression closure is the known harmless case; anything else is a wrong strip, so restore
-   the file from `HEAD` and report the tool fault.
+   layout`. A file it names had a token change: read that diff. Two cases are known and harmless,
+   both the formatter's doing once a comment is gone: it removes the braces around a one-expression
+   closure or match arm, and it re-sorts `use` lines that a comment used to keep apart. Anything
+   else is a wrong strip, so restore the file from `HEAD` and report the tool fault.
 8. **Lower the baseline.** `legion comments check --update`, then `legion comments check`.
 9. **Commit locally,** citing the tracking issue. No build, no push.
 
@@ -91,12 +92,13 @@ file.
   refuses both.
 - Never delete a `// SAFETY:` line or a linter or compiler directive. The tool keeps them; do not
   work around it.
-- In a Rust file that derives clap's `Parser`, `Subcommand`, `Args` or `ValueEnum`, or schemars'
-  `JsonSchema`, `///` doc comments are CLI help or schema text, so the tool keeps them. To remove
-  them, move the text into `#[command(about = "...")]`, `#[arg(help = "...")]` or
-  `#[schemars(description = "...")]` in its own commit first, check that the help or schema output
-  is unchanged, then sweep; `verify` compares against `HEAD` and would report the new attributes as
-  a code change.
+- Before the first run on a crate, check what reads its doc comments:
+  `git grep -nE "derive\([^)]*\b(Parser|Subcommand|Args|ValueEnum|JsonSchema|FromArgs)\b"` and the
+  crate's `Cargo.toml` for clap, schemars, specta or argh. A doc comment such a macro prints is
+  program text. The tool keeps clap's (`///` inside a `Parser`, `Subcommand`, `Args` or `ValueEnum`
+  item, or directly above its derive); any other reader needs its rule added to `legion comments`
+  first. To retire clap's, move the text into `#[command(about = "...")]` or
+  `#[arg(help = "...")]` in its own commit, check `--help` is unchanged, then sweep.
 - Do not ask for a new required pattern to keep a comment you like. A pattern needs the tool that
   reads it.
 - Do not reword a comment into a longer function name to keep its text. If the name was wrong,

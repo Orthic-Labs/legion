@@ -319,22 +319,26 @@ fn list_line_fields_are_in_order() {
 }
 
 #[test]
-fn derive_doc_comments_are_required_only_in_derive_files() {
+fn clap_doc_comments_are_required_only_on_clap_items() {
     let r = rules();
-    let src = "#[derive(Parser)]\nstruct Cli {\n    /// Root folder.\n    root: String,\n    // plain\n    //// banner\n}\n";
+    let why = Some("clap derive prints the doc comment as --help text");
+    let src = "#[derive(Parser)]\nstruct Cli {\n    /// Root folder.\n    root: String,\n    // plain\n    //// banner\n}\n\n/// Adds.\nfn add() {}\n";
     let a = analyse(&r, Lang::Rust, false, src);
-    assert_eq!(a.groups.len(), 2);
-    assert_eq!(
-        r.required_by(Lang::Rust, &a.groups[0]),
-        Some("clap or schemars derive reads doc comments as help or schema text")
-    );
+    assert_eq!(a.groups.len(), 3);
+    assert_eq!(r.required_by(Lang::Rust, &a.groups[0]), why);
     assert!(r.required_by(Lang::Rust, &a.groups[1]).is_none());
-    assert_eq!(a.lines, 2);
+    assert!(r.required_by(Lang::Rust, &a.groups[2]).is_none());
+    assert_eq!(a.lines, 3);
     let (out, removed) = strip_text(&r, Lang::Rust, false, src);
-    assert_eq!(removed, 2);
     assert!(out.contains("/// Root folder."));
+    assert!(!out.contains("/// Adds."));
+    assert!(removed >= 3);
+    let above = analyse(&r, Lang::Rust, false, "/// The CLI.\n#[command(name = \"x\")]\n#[derive(Debug, Parser)]\nstruct Cli {\n}\n");
+    assert_eq!(r.required_by(Lang::Rust, &above.groups[0]), why);
+    let unit = analyse(&r, Lang::Rust, false, "/// Unit.\n#[derive(Parser)]\nstruct Unit;\n");
+    assert!(r.required_by(Lang::Rust, &unit.groups[0]).is_none());
+    let schema = analyse(&r, Lang::Rust, false, "#[derive(Debug, JsonSchema)]\nstruct Row {\n    /// A cell.\n    cell: u8,\n}\n");
+    assert!(r.required_by(Lang::Rust, &schema.groups[0]).is_none());
     let plain = analyse(&r, Lang::Rust, false, "/// Adds.\nfn add() {}\n");
     assert!(r.required_by(Lang::Rust, &plain.groups[0]).is_none());
-    let schema = analyse(&r, Lang::Rust, false, "#[derive(Debug, JsonSchema)]\n/// A row.\nstruct Row;\n");
-    assert!(r.required_by(Lang::Rust, &schema.groups[0]).is_some());
 }
