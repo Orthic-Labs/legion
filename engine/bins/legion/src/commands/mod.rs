@@ -6,6 +6,7 @@ pub mod authority;
 pub mod bind;
 pub mod budget;
 pub mod catalog;
+pub mod comments;
 pub mod completion;
 pub mod contract;
 pub mod coverage;

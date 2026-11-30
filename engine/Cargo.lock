@@ -2248,6 +2248,7 @@ dependencies = [
  "legion-runtime",
  "legion-topology",
  "legion-wait",
+ "regex",
  "reqwest",
  "rightkit-agent-orchestration-handoff",
  "rightkit-child-process",
