@@ -243,13 +243,13 @@ These skills lived at `tools/skills/<name>/` in the parent workspace, not in thi
 | `tools/skills/dictate/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
 | `tools/skills/doctor/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
 | `tools/skills/fable/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
-| `tools/skills/file-organizer/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
+| `tools/skills/file-organizer/` | pre-package (workspace) | `skills/file-organization/` (rewritten, not copied) | restored 2026-11-30 as a new Legion skill |
 | `tools/skills/hatch-pet/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
 | `tools/skills/illustrate/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
 | `tools/skills/image-enhancer/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
-| `tools/skills/invoice-organizer/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
+| `tools/skills/invoice-organizer/` | pre-package (workspace) | `skills/invoice-filing/` (rewritten, not copied) | restored 2026-11-30 as a new Legion skill |
 | `tools/skills/kdp/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
-| `tools/skills/meeting-insights-analyzer/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
+| `tools/skills/meeting-insights-analyzer/` | pre-package (workspace) | `skills/meeting-notes/` (rewritten, not copied; the speaking-style coaching is not carried over) | restored 2026-11-30 as a new Legion skill |
 | `tools/skills/mem-recency/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
 | `tools/skills/raffle-winner-picker/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |
 | `tools/skills/remotion-best-practices/` | pre-package (workspace) | none; workspace-only, never part of this package | intentionally dropped |

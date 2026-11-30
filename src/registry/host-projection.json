@@ -710,6 +710,22 @@
       "source": "skills/dispatch/SKILL.md"
     },
     {
+      "id": "file-organization",
+      "name": "file-organization",
+      "description": "Use when the user's files or folders are a mess and they want them tidied: \"clean up my Downloads\", \"organise these folders\", \"find duplicates\", \"what can I archive\", \"rename these files properly\", \"suggest a better folder structure\". Surveys a named folder, proposes a move and rename plan, and acts only on the user's yes. Nothing is deleted without an explicit yes and the Trash is used, never permanent deletion. Not for invoices and receipts (use invoice-filing) or for source-code repositories.",
+      "kind": "domain-capability",
+      "discoverability": "public",
+      "invocation": {
+        "user": true,
+        "model": true
+      },
+      "domain": null,
+      "hostRequirements": [],
+      "hostRequirementDetails": [],
+      "scopedRequirements": [],
+      "source": "skills/file-organization/SKILL.md"
+    },
+    {
       "id": "foundation",
       "name": "foundation",
       "description": "Create, audit, normalize, reconcile, or compare a product's atomic capability foundation. Use for atom inventories, cross-repository implementation bakeoffs, feature ledgers, closure counts, parent-child hierarchies, evidence rows, qualification gates, donor dispositions, or cross-canon standardization. `canon` & `compshop` are retired aliases; `/foundation compare` replaces CompShop.",
@@ -784,6 +800,22 @@
       ],
       "scopedRequirements": [],
       "source": "skills/handoff/SKILL.md"
+    },
+    {
+      "id": "invoice-filing",
+      "name": "invoice-filing",
+      "description": "Use when the user has a pile of invoices, receipts or bills to file and wants them read, named consistently and sorted for tax, bookkeeping or an accountant: \"sort these receipts\", \"file my invoices\", \"get these ready for tax\", \"list what I spent by vendor\". Extracts vendor, date, number and amount, proposes names and folders, files on a yes and writes a ledger. Never pays, approves or submits anything. Not for reconciling bank feeds or giving tax advice.",
+      "kind": "domain-capability",
+      "discoverability": "public",
+      "invocation": {
+        "user": true,
+        "model": true
+      },
+      "domain": null,
+      "hostRequirements": [],
+      "hostRequirementDetails": [],
+      "scopedRequirements": [],
+      "source": "skills/invoice-filing/SKILL.md"
     },
     {
       "id": "ios-development",
@@ -1085,6 +1117,22 @@
       ],
       "scopedRequirements": [],
       "source": "skills/marketing/SKILL.md"
+    },
+    {
+      "id": "meeting-notes",
+      "name": "meeting-notes",
+      "description": "Use when the user has a meeting transcript, recording summary, call notes or chat thread and wants the notes written up: \"turn this meeting into actions\", \"what did we decide\", \"who owns what\", \"summarise this call\", \"write the follow-up\". Produces decisions, action items with owner and due date, open questions and a draft follow-up message from the source, and never sends or posts anything. Not for live transcription or for coaching a speaker's style.",
+      "kind": "domain-capability",
+      "discoverability": "public",
+      "invocation": {
+        "user": true,
+        "model": true
+      },
+      "domain": null,
+      "hostRequirements": [],
+      "hostRequirementDetails": [],
+      "scopedRequirements": [],
+      "source": "skills/meeting-notes/SKILL.md"
     },
     {
       "id": "oracle",
