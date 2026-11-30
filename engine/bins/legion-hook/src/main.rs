@@ -17,6 +17,7 @@ use serde_json::{Map, Value};
 mod approvals;
 mod classify;
 mod codex;
+mod designer;
 mod error;
 mod evidence;
 mod progress;
@@ -89,9 +90,17 @@ fn dispatch_inner(request: HookRequest) -> HookResponse {
         return HookResponse::allowed(request.event_type, "lifecycle observation accepted");
     }
     if request.is_post_effect() {
-        if let Some(context) = routing::post_tool_context(&request) {
+        // The designer call records capture and UI-edit facts, so it runs before the routing nudge.
+        let notes: Vec<String> = [
+            designer::post_tool_context(&request),
+            routing::post_tool_context(&request),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !notes.is_empty() {
             return HookResponse::allowed(request.event_type, "post-effect observation accepted")
-                .with_additional_context(context);
+                .with_additional_context(notes.join("\n"));
         }
         return HookResponse::allowed(request.event_type, "post-effect observation accepted");
     }
@@ -179,6 +188,8 @@ fn stop_response(request: &HookRequest) -> HookResponse {
     // records that this turn marker was evaluated; its result is kept only when it blocks.
     let mut denials: Vec<HookResponse> = Vec::new();
     denials.extend(skills::stop_check(request));
+    // UI files edited with no rendered capture, screenshot or audit-visual/qa run: designer work is partial.
+    denials.extend(designer::stop_check(request));
     // A completion claim with no matching successful command after the last
     // edit may reopen the turn once (never while `stop_hook_active`); in shadow
     // mode the check only logs.
