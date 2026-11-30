@@ -18,6 +18,7 @@ hostRequirements:
   - media-production
   - blueprint-graph
   - morph
+  - legion
 ---
 
 # Marketing

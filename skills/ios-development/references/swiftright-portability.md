@@ -2,7 +2,7 @@
 
 Use when SwiftUI must render on Windows through SwiftRight, the pipeline that runs SwiftUI
 outside Apple platforms (for example RightKitHub and RightKitEngine in RightKitSwift).
-Skip for Apple-only targets. `references/macos-workflows/windows.md` covers macOS app
+Skip for Apple-only targets. `skills/macos-development/references/macos-workflows/windows.md` covers macOS app
 windows, not this.
 
 ## Rules

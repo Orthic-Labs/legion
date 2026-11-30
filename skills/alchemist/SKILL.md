@@ -10,8 +10,7 @@ effects:
   - source-read
   - repository-write
   - process-exec
-hostRequirements:
-  - rightkit-owns
+hostRequirements: []
 ---
 
 # Alchemist

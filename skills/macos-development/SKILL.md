@@ -18,7 +18,8 @@ effects:
   - artifact-write
   - process-exec
   - network-request
-hostRequirements: []
+hostRequirements:
+  - legion
 ---
 
 # macOS Development

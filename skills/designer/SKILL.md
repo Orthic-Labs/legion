@@ -16,6 +16,7 @@ effects:
 hostRequirements:
   - banana-image
   - web-search
+  - legion
 ---
 
 # Designer

@@ -2,7 +2,7 @@
 
 Read when comparing, reconciling or totalling results from more than one source: ad platforms, GA4, mobile measurement partners (AppsFlyer, Adjust, Branch, Singular), Apple AdServices or AdAttributionKit, offline or CRM conversions. Platform-specific setup lives in `conversion-tracking.md`.
 
-Adapted from the claude-ads attribution skill (`skills/ads-attribution/SKILL.md`, AgriciDaniel/claude-ads v2.1.0, MIT), rewritten for Legion.
+Adapted from the claude-ads attribution skill (upstream `ads-attribution`, AgriciDaniel/claude-ads v2.1.0, MIT), rewritten for Legion.
 
 ## Procedure
 

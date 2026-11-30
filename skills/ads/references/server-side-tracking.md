@@ -2,7 +2,7 @@
 
 Read when auditing or planning server-side measurement: server-side tag management (sGTM), platform conversion APIs (Meta CAPI, TikTok Events API, Pinterest, Snap, Reddit, X, LinkedIn), event taxonomy, browser/server deduplication, consent, hashing and data loss. Platform stacks and per-platform fields live in `conversion-tracking.md`.
 
-Adapted from the claude-ads server-side tracking skill (`skills/ads-server-side-tracking/SKILL.md`, AgriciDaniel/claude-ads v2.1.0, MIT), rewritten for Legion. An audit never changes production tracking.
+Adapted from the claude-ads server-side tracking skill (upstream `ads-server-side-tracking`, AgriciDaniel/claude-ads v2.1.0, MIT), rewritten for Legion. An audit never changes production tracking.
 
 ## Audit steps
 

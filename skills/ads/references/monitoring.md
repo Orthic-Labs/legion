@@ -2,7 +2,7 @@
 
 Read for daily or weekly account checks, anomaly review, budget pacing, creative fatigue and post-launch verification. For one-off health scoring use the platform audit reference instead.
 
-Adapted from the claude-ads monitoring skill (`skills/ads-monitor/SKILL.md`, AgriciDaniel/claude-ads v2.1.0, MIT), rewritten for Legion. Monitoring observes; it changes nothing.
+Adapted from the claude-ads monitoring skill (upstream `ads-monitor`, AgriciDaniel/claude-ads v2.1.0, MIT), rewritten for Legion. Monitoring observes; it changes nothing.
 
 ## Procedure
 

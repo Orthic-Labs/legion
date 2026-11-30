@@ -1,6 +1,6 @@
 ---
 name: optimize-retention
-description: "When the user wants to reduce churn, build cancellation flows, set up save offers, recover failed payments, or implement retention strategies. Also use when the user mentions 'churn,' 'cancel flow,' 'offboarding,' 'save offer,' 'dunning,' 'failed payment recovery,' 'win-back,' 'retention,' 'exit survey,' 'pause subscription,' 'involuntary churn,' 'people keep canceling,' 'churn rate is too high,' 'how do I keep users,' or 'customers are leaving.' Use this whenever someone is losing subscribers or wants to build systems to prevent it. For post-cancel win-back email sequences, route to `/writing`. For in-app upgrade paywalls, see `references/paywall.md`."
+description: "When the user wants to reduce churn, build cancellation flows, set up save offers, recover failed payments, or implement retention strategies. Also use when the user mentions 'churn,' 'cancel flow,' 'offboarding,' 'save offer,' 'dunning,' 'failed payment recovery,' 'win-back,' 'retention,' 'exit survey,' 'pause subscription,' 'involuntary churn,' 'people keep canceling,' 'churn rate is too high,' 'how do I keep users,' or 'customers are leaving.' Use this whenever someone is losing subscribers or wants to build systems to prevent it. For post-cancel win-back email sequences, route to `/writing`. For in-app upgrade paywalls, see `./paywall.md`."
 metadata:
   version: 1.1.0
 ---
@@ -252,7 +252,7 @@ Health Score = (
 | Trigger | Intervention |
 |---------|-------------|
 | Usage drop >50% for 2 weeks | "We noticed you haven't used [feature]. Need help?" email |
-| Approaching plan limit | Upgrade nudge (not a wall — see `references/paywall.md`) |
+| Approaching plan limit | Upgrade nudge (not a wall — see `./paywall.md`) |
 | No login for 14 days | Re-engagement email with recent product updates |
 | NPS detractor (0-6) | Personal follow-up within 24 hours |
 | Support ticket unresolved >48h | Escalation + proactive status update |
@@ -415,9 +415,9 @@ Use whatever the project already runs. None of these are required:
 ## Related Skills
 
 - **Writing** (`/writing`): For win-back email sequences after cancellation
-- **Paywall** (`references/paywall.md`): For in-app upgrade moments and trial expiration
+- **Paywall** (`./paywall.md`): For in-app upgrade moments and trial expiration
 - **Growth pricing** (`/marketing growth`): For plan structure and annual discount strategy
-- **Onboarding** (`references/onboarding.md`): For activation to prevent early churn
+- **Onboarding** (`./onboarding.md`): For activation to prevent early churn
 - **Growth analytics** (`/marketing growth`): For setting up churn signal events
 - **Growth ab-test** (`/marketing growth`): For testing cancel flow variations with statistical rigor
 

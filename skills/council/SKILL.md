@@ -12,7 +12,6 @@ effects:
   - source-read
 hostRequirements:
   - legion
-  - web-search
 ---
 
 # Council

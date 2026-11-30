@@ -254,7 +254,7 @@ use case 分配（按平台和受众）：
 
 ## 相关文档
 
-- 完整方法论：`references/launch-film-director-notes.md`
+- 完整方法论：`./launch-film-director-notes.md`
 - 单视角样本（v5 基线）：未随本包发布
 - 实战项目位置：作者本地 demos 目录（含 6 + 1 视角全套文件，未随仓库分发）
 - 审校 review：作者本地 REVIEW.md（未随仓库分发）

@@ -16,5 +16,5 @@ domain-specific palette, token architecture, elevation system, interaction state
 
 The only design-router-specific note: when `/designer static` is invoked for a static ad creative that must
 *depict* an app UI (e.g. an OG image showing a screenshot mock), render the screen as a soft glow or blurred
-background rather than a faithful recreation. See `references/marketing.md` and the video-pipeline rule on
+background rather than a faithful recreation. See `./marketing.md` and the video-pipeline rule on
 `compose_with.screenComposite` for the compositing pattern.

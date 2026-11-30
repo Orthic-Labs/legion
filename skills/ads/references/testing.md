@@ -2,7 +2,7 @@
 
 Read to design or read out an A/B or split test: creative, audience, bid, landing page.
 
-Adapted from the claude-ads experiment skill (`skills/ads-test/SKILL.md`, AgriciDaniel/claude-ads v2.1.0, MIT), rewritten for Legion.
+Adapted from the claude-ads experiment skill (upstream `ads-test`, AgriciDaniel/claude-ads v2.1.0, MIT), rewritten for Legion.
 
 ## Design
 

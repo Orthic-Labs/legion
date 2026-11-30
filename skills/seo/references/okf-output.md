@@ -1,7 +1,7 @@
 # OKF output + structure-safe compression for doc-heavy skills
 
 Canonical pattern for skills that emit **many agent-facing documents + one human doc**
-(`blueprint`, `audit`, `architecture`, `seo`). Tool: the host `okf` capability (not shipped in this package). Sibling of SampleApp's
+(blueprint, `audit`, `architecture`, `seo`). Tool: the host `okf` capability (not shipped in this package). Sibling of SampleApp's
 Rust `okf` module — identical on-disk format, so output is portable into SampleApp and any
 OKF-aware agent.
 

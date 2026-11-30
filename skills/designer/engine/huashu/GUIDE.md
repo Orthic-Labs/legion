@@ -573,7 +573,7 @@ Screen 组件接 callback props（`onTabChange`、`onOpen`、`onClose`、`onTogg
 - **没有 `window.claude.complete` 免配置 helper**：若 HTML 里要调 LLM，用一个可复用的 mock 或让用户填自己的 API key，详见 `references/react-setup.md`
 - **没有结构化问题 UI**：在对话里用 markdown 清单问问题，参考 `references/workflow.md` 的模板
 
-Skill 路径引用均采用**相对本 skill 根目录**的形式（`references/xxx.md`、`assets/xxx.jsx`、`scripts/<name>`）——agent 或用户按自身安装位置解析，不依赖任何绝对路径。
+Skill 路径引用均采用**相对本 skill 根目录**的形式（`references/<name>.md`、`assets/xxx.jsx`、`scripts/<name>`）——agent 或用户按自身安装位置解析，不依赖任何绝对路径。
 
 ## 产出要求
 

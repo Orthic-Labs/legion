@@ -2,7 +2,7 @@
 
 Read when drafting a launch plan or when asked to create, publish, activate or upload a campaign. The default output is a draft.
 
-Adapted from the claude-ads launch skill (`skills/ads-launch/SKILL.md`, AgriciDaniel/claude-ads v2.1.0, MIT), rewritten for Legion.
+Adapted from the claude-ads launch skill (upstream `ads-launch`, AgriciDaniel/claude-ads v2.1.0, MIT), rewritten for Legion.
 
 ## Draft requirements
 
