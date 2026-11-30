@@ -4,7 +4,7 @@
   "version": "0.3.23",
   "digest": "sha256:14a6ff70e244475fddb16dfa197642e2bc429711bf9dfc54038ebf35891dc94b",
   "counts": {
-    "skills": 38,
+    "skills": 39,
     "agents": 6,
     "mcpServers": 1,
     "hookEvents": 8
@@ -33,6 +33,7 @@
       "foundation",
       "gotchas",
       "handoff",
+      "image-generation",
       "inbox-triage",
       "invoice-filing",
       "ios-development",

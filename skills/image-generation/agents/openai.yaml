@@ -1,0 +1,6 @@
+interface:
+  display_name: "Image Generation"
+  short_description: "Freeze an image brief, write the prompt, generate through the host's image tool, check the result and deliver it with the prompt; never publishes or uploads."
+  default_prompt: "Use $image-generation when the user wants an image made or edited, such as a post image, product shot, article illustration or photo edit."
+policy:
+  allow_implicit_invocation: true

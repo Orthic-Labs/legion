@@ -17,7 +17,8 @@
         { "id": "seo", "ready": false },
         { "id": "inbox-triage", "ready": false },
         { "id": "daily-briefing", "ready": false },
-        { "id": "calendar-work", "ready": false }
+        { "id": "calendar-work", "ready": false },
+        { "id": "image-generation", "ready": false }
       ],
       "programAlternatives": [
         {

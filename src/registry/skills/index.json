@@ -887,6 +887,37 @@
       "manifest": "skills/manifests/handoff.json"
     },
     {
+      "id": "image-generation",
+      "name": "image-generation",
+      "description": "Use when the user wants an image made or changed: \"make an image for this post\", \"generate a product shot\", \"illustrate this article\", \"edit this photo\", \"remove the background\", \"give me a header image\". Freezes a brief, writes the prompt, generates through the host's image tool, checks the result against the brief and delivers the image with the prompt used. Never publishes or uploads. Not for UI or layout design, brand identity work, or video.",
+      "kind": "capability",
+      "capabilityClass": "workflow",
+      "discoverability": "public",
+      "domain": null,
+      "operations": [
+        "produce",
+        "analyze"
+      ],
+      "effects": [
+        "source-read",
+        "artifact-write"
+      ],
+      "hostRequirements": [
+        "banana-image"
+      ],
+      "hostRequirementDetails": [
+        {
+          "id": "banana-image",
+          "degradation": "The skill reports the image-generation step unavailable and continues without it. This package ships no fallback generator.",
+          "remedy": "Wire a nano-banana image-generation MCP server into the host. This package ships no generator and no fallback.",
+          "probe": null
+        }
+      ],
+      "scopedRequirementDetails": [],
+      "source": "skills/image-generation/SKILL.md",
+      "manifest": "skills/manifests/image-generation.json"
+    },
+    {
       "id": "inbox-triage",
       "name": "inbox-triage",
       "description": "Use when the user wants their email inbox sorted and answered: \"go through my inbox\", \"what needs a reply\", \"triage my email\", \"draft replies to these\", \"what can I ignore\", \"find the emails I owe a response\". Reads the mailbox the user names, ranks messages by what needs action, and writes reply drafts into the drafts folder. Never sends, archives, deletes or labels anything without the user's yes. Not for writing a newsletter or for managing someone else's mailbox.",
