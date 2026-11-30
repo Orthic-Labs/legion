@@ -14,7 +14,10 @@
         { "id": "brand", "ready": false },
         { "id": "brand-identity", "ready": false },
         { "id": "research", "ready": false },
-        { "id": "seo", "ready": false }
+        { "id": "seo", "ready": false },
+        { "id": "inbox-triage", "ready": false },
+        { "id": "daily-briefing", "ready": false },
+        { "id": "calendar-work", "ready": false }
       ],
       "programAlternatives": [
         {

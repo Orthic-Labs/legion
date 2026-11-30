@@ -492,6 +492,28 @@
       "manifest": "skills/manifests/brand-identity.json"
     },
     {
+      "id": "calendar-work",
+      "name": "calendar-work",
+      "description": "Use when the user wants help with their calendar: \"when am I free\", \"find a time with them\", \"what's my week look like\", \"book this\", \"move my meeting\", \"block time for focus\", \"clear Friday afternoon\", \"any conflicts\". Reads the calendar the user names, finds free time and conflicts, and prepares event changes. Anything that creates, changes or cancels an event with other people, or answers an invitation, waits for the user's yes. Not for taking meeting notes or running a recurring briefing.",
+      "kind": "capability",
+      "capabilityClass": "workflow",
+      "discoverability": "public",
+      "domain": null,
+      "operations": [
+        "analyze",
+        "produce"
+      ],
+      "effects": [
+        "source-read",
+        "artifact-write"
+      ],
+      "hostRequirements": [],
+      "hostRequirementDetails": [],
+      "scopedRequirementDetails": [],
+      "source": "skills/calendar-work/SKILL.md",
+      "manifest": "skills/manifests/calendar-work.json"
+    },
+    {
       "id": "commit",
       "name": "commit",
       "description": "Review, verify, commit, & push one frozen diff through Legion's guarded Commit workflow. Use for /commit, review and commit, or commit and push.",
@@ -578,6 +600,28 @@
       "scopedRequirementDetails": [],
       "source": "skills/council/SKILL.md",
       "manifest": "skills/manifests/council.json"
+    },
+    {
+      "id": "daily-briefing",
+      "name": "daily-briefing",
+      "description": "Use when the user wants a short read on their day or week: \"what's on today\", \"morning briefing\", \"what did the bots do overnight\", \"what do I need to know before my first meeting\", \"catch me up\", \"weekly rundown\". Reads the calendar, the mailbox and other agents' work logs the user names, and returns one page of what is scheduled, what needs attention and what changed. Read only; changes and sends nothing. Not for acting on the items it finds.",
+      "kind": "capability",
+      "capabilityClass": "workflow",
+      "discoverability": "public",
+      "domain": null,
+      "operations": [
+        "analyze",
+        "produce"
+      ],
+      "effects": [
+        "source-read",
+        "artifact-write"
+      ],
+      "hostRequirements": [],
+      "hostRequirementDetails": [],
+      "scopedRequirementDetails": [],
+      "source": "skills/daily-briefing/SKILL.md",
+      "manifest": "skills/manifests/daily-briefing.json"
     },
     {
       "id": "debugger",
@@ -841,6 +885,28 @@
       "scopedRequirementDetails": [],
       "source": "skills/handoff/SKILL.md",
       "manifest": "skills/manifests/handoff.json"
+    },
+    {
+      "id": "inbox-triage",
+      "name": "inbox-triage",
+      "description": "Use when the user wants their email inbox sorted and answered: \"go through my inbox\", \"what needs a reply\", \"triage my email\", \"draft replies to these\", \"what can I ignore\", \"find the emails I owe a response\". Reads the mailbox the user names, ranks messages by what needs action, and writes reply drafts into the drafts folder. Never sends, archives, deletes or labels anything without the user's yes. Not for writing a newsletter or for managing someone else's mailbox.",
+      "kind": "capability",
+      "capabilityClass": "workflow",
+      "discoverability": "public",
+      "domain": null,
+      "operations": [
+        "analyze",
+        "produce"
+      ],
+      "effects": [
+        "source-read",
+        "artifact-write"
+      ],
+      "hostRequirements": [],
+      "hostRequirementDetails": [],
+      "scopedRequirementDetails": [],
+      "source": "skills/inbox-triage/SKILL.md",
+      "manifest": "skills/manifests/inbox-triage.json"
     },
     {
       "id": "invoice-filing",
