@@ -3357,7 +3357,14 @@ fn native_decomposition(
 
 fn native_negative_space(files: &[(InventoryEntry, String)], output: &mut LegacyCheckOutput) {
     for (entry, text) in files {
-        if text.trim().is_empty() {
+        // Binary assets are read as empty text; package markers and keep
+        // files are empty on purpose. Neither is an empty source file.
+        let name = entry.path.rsplit('/').next().unwrap_or(&entry.path);
+        let intentionally_empty = matches!(
+            name,
+            "__init__.py" | "py.typed" | ".gitkeep" | ".keep" | ".gitignore" | ".npmignore"
+        );
+        if entry.source_file && !intentionally_empty && text.trim().is_empty() {
             push_finding(
                 output,
                 "quality.empty-source-file",

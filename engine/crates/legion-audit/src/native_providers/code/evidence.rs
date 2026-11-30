@@ -439,6 +439,8 @@ type Significant = (usize, u64, usize);
 
 struct DuplicateIndex {
     seen: HashMap<u64, (String, usize, usize)>,
+    /// (duplicate path, first path) pairs already reported.
+    reported_pairs: HashSet<(String, String)>,
     cap: usize,
     truncated: bool,
 }
@@ -462,15 +464,23 @@ impl DuplicateIndex {
                 Some((first_path, first_line, first_index))
                     if first_path.as_str() != path || first_index + DUP_WINDOW <= i =>
                 {
-                    out.push(NativeFinding {
-                        rule: "duplicate-block".into(),
-                        severity: "low",
-                        path: path.to_string(),
-                        line: window[0].0,
-                        message: format!(
-                            "{DUP_WINDOW}-line block duplicates {first_path}:{first_line}"
-                        ),
-                    });
+                    // One finding per file pair: the first shared block names
+                    // the pair; further blocks between the same two files add
+                    // nothing a reviewer would act on separately.
+                    if self
+                        .reported_pairs
+                        .insert((path.to_string(), first_path.clone()))
+                    {
+                        out.push(NativeFinding {
+                            rule: "duplicate-block".into(),
+                            severity: "low",
+                            path: path.to_string(),
+                            line: window[0].0,
+                            message: format!(
+                                "{DUP_WINDOW}-line block duplicates {first_path}:{first_line}"
+                            ),
+                        });
+                    }
                     i += DUP_WINDOW;
                     continue;
                 }
@@ -843,6 +853,7 @@ pub fn produce(
     let long_tail = provider_id == "code.long-tail";
     let mut duplicates = DuplicateIndex {
         seen: HashMap::new(),
+        reported_pairs: HashSet::new(),
         cap: limits.max_duplicate_windows,
         truncated: false,
     };
