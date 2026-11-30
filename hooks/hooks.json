@@ -46,6 +46,18 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|shell|shell_command|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "legion-hook",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostCompact": [
       {
         "matcher": "manual|auto",

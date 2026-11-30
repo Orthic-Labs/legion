@@ -22,6 +22,7 @@ mod evidence;
 mod progress;
 mod protocol;
 mod review;
+mod routing;
 mod skills;
 mod state;
 mod transcript;
@@ -88,10 +89,18 @@ fn dispatch_inner(request: HookRequest) -> HookResponse {
         return HookResponse::allowed(request.event_type, "lifecycle observation accepted");
     }
     if request.is_post_effect() {
+        if let Some(context) = routing::post_tool_context(&request) {
+            return HookResponse::allowed(request.event_type, "post-effect observation accepted")
+                .with_additional_context(context);
+        }
         return HookResponse::allowed(request.event_type, "post-effect observation accepted");
     }
     // Legion no longer gates tool calls: permissions live in the host's
-    // settings. A stale PreToolUse registration is accepted and does nothing.
+    // settings. PreToolUse only adds routing context (a `git commit` names legion:commit).
+    if let Some(context) = routing::pre_tool_context(&request) {
+        return HookResponse::allowed(request.event_type, "tool call not gated by Legion")
+            .with_additional_context(context);
+    }
     HookResponse::allowed(request.event_type, "tool call not gated by Legion")
 }
 
@@ -1663,6 +1672,7 @@ fn main() {
                     codex::normalize_request(&mut request);
                 }
                 evidence::observe_post_tool(&request);
+                routing::record_skill_start(&request);
                 progress::observe_post_tool(&request);
                 evidence::mark_turn_start(&request);
                 parsed_request = Some(request.clone());

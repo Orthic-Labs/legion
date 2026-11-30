@@ -359,6 +359,7 @@ fn hook_registrations_with_codex_home(home: &Path, codex_home: &Path) -> Vec<Val
             "PostCompact",
             "PostToolUse",
             "PostToolUseFailure",
+            "PreToolUse",
             "Stop",
         ]),
         claude_events,

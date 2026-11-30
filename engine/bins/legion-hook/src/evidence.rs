@@ -42,7 +42,7 @@ fn tail_chars(text: &str, max: usize) -> String {
         .collect()
 }
 
-fn failed(payload: &Payload, failure_event: bool) -> bool {
+pub fn failed(payload: &Payload, failure_event: bool) -> bool {
     let response = payload.get("tool_response");
     let flag = |key: &str| response.and_then(|r| r.get(key)) == Some(&Value::Bool(true));
     let code = response.and_then(|r| r.get("exit_code").or(r.get("exitCode")));

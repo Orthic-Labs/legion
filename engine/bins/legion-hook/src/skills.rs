@@ -20,7 +20,7 @@ fn frontmatter(text: &str) -> &str {
 }
 
 /// Installed skills as `plugin:name`: the installed assets, and the legion, pulse and egm plugins.
-fn catalog() -> Vec<String> {
+pub fn catalog() -> Vec<String> {
     let mut found = Vec::new();
     let mut add = |plugin: &str, skills: PathBuf| {
         for dir in fs::read_dir(skills).into_iter().flatten().flatten() {
