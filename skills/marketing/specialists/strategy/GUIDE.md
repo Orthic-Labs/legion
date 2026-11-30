@@ -6,7 +6,7 @@ description: >
   strategy/structure, visual storytelling. Use when user says "/marketing strategy", "plan a campaign", "plan a
   launch", "content plan", "SEO plan", "site structure", "validate this idea", "go-to-market".
   Engineering/code planning → Architect.
-argument-hint: "ad-campaign | content | free-tool | graham | launch | seo | seo-structure | visual-story | <freeform>"
+argument-hint: "ad-campaign | content | free-tool | graham | launch | seo | seo-structure | visual-story | video | <freeform>"
 ---
 
 # Strategy and Decision Guide
@@ -25,6 +25,7 @@ Single entry for all STRATEGIC PLANNING (decision before build). The skill's ref
 | SEO strategy, content roadmap, competitive SEO | `../../references/seo.md` |
 | Site hierarchy, URL structure, navigation, internal linking | `../../references/seo-structure.md` |
 | Visual storytelling - shot-by-shot, art direction, image/video prompts | `../../references/visual-story.md` |
+| Marketing video production: demo, explainer, programmatic, AI generation, avatar | `../../references/video.md` |
 
 When invoked, decide which reference matches, Read it, follow its instructions.
 
@@ -44,6 +45,7 @@ Run a short self-council before drafting the plan. This is an internal planning 
 | `seo.md` | Technical SEO, content strategist, GEO/AEO lead, authority/link strategist |
 | `seo-structure.md` | Information architect, crawl/internal-linking strategist, UX navigator, maintenance skeptic |
 | `visual-story.md` | Narrative director, visual director, production operator, audience advocate |
+| `video.md` | Video producer, approach picker, cost watcher, disclosure guard |
 
 Output standard: decision, rejected alternatives, assumptions, risks, validation path, and the smallest next move.
 

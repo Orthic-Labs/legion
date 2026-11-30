@@ -1,6 +1,6 @@
 ---
 name: ads
-description: "Audit, plan, create, or optimize paid campaigns across Google, Meta, YouTube, LinkedIn, TikTok, Microsoft, or Apple. Use for PPC, ROAS, CPA, targeting, bidding, retargeting, budgets, creative, or ad-spend questions."
+description: "Use when paid ads are the question: a campaign underperforms, a budget or bid needs deciding, a launch or test is planned, tracking or attribution disagrees, or an ad account needs an audit or report. Covers Google, Meta, YouTube, LinkedIn, TikTok, Microsoft, Apple, Amazon, Pinterest, Reddit, Snapchat and X: PPC, ROAS, CPA, targeting, bidding, retargeting, creative, server-side tracking and reporting. Drafts and recommendations by default; spend, bid and launch changes need a yes."
 kind: capability
 capabilityClass: domain
 discoverability: public
@@ -33,6 +33,9 @@ Work only within granted accounts, URLs, files, dates, platforms, & spend.
 
 - Platform audit: read `references/google-audit.md`, `references/meta-audit.md`, `references/linkedin-audit.md`, `references/tiktok-audit.md`, or `references/microsoft-audit.md` for the matching platform; use `references/scoring-system.md`. YouTube and Apple have no audit reference: read `references/youtube.md` or `references/apple.md` instead.
 - Platform strategy: read `references/<platform>.md` plus only relevant targeting, bidding, budget, tracking, compliance, or benchmark reference.
+- Amazon, Pinterest, Reddit, Snapchat, or X: read `references/amazon.md`, `references/pinterest.md`, `references/reddit.md`, `references/snapchat.md`, or `references/x.md` (strategy and audit controls in one file); use `references/scoring-system.md` only if a bound scoring profile exists, otherwise report findings without a health score.
+- Attribution or cross-platform reconciliation: read `references/attribution.md`. Server-side tracking, sGTM, or conversion APIs: read `references/server-side-tracking.md` plus `references/conversion-tracking.md`.
+- Monitoring, pacing, or anomaly checks: read `references/monitoring.md`. Experiments or A/B tests: read `references/testing.md`. Launch plans or going live: read `references/launch.md`. Client, executive or exported reports: read `references/reporting.md`.
 - Creative: read `references/create.md`; add exact platform creative spec & `references/compliance.md`.
 - Landing page: read `references/landing.md`.
 - Competitor or brand DNA: read `references/competitor.md` or `references/dna.md`.

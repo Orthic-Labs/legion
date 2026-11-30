@@ -96,3 +96,15 @@ These concepts do not replace Legion's canonical orchestration, Oracle assurance
 challenge, or the Guard Stop decision. Native observations and imported diagnostic assessments
 remain separate from authorized host mutations. No upstream perpetual execution loop, automatic
 merge permission, hosted service or agent topology is imported.
+
+### Skill content upstreams (2026-11-30)
+
+Reference material in these skills was rewritten in Legion's words from the method and structure of
+the projects below. No upstream text, code, scripts or data are vendored; figures without a dated
+source were left out.
+
+| Source and inspected pin | License | Idea absorbed | Lands in |
+|---|---|---|---|
+| [AgriciDaniel/claude-ads](https://github.com/AgriciDaniel/claude-ads/tree/v2.1.0) — `v2.1.0` | MIT | Control lists and verify-first rules for Amazon, Pinterest, Reddit, Snapchat and X ads; attribution comparability; server-side tracking audit; monitoring, testing, launch and reporting methods. | `skills/ads/references/{amazon,pinterest,reddit,snapchat,x,attribution,server-side-tracking,monitoring,testing,launch,reporting}.md` |
+| [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills/tree/2bf95edb4ebd37198ab7fd18b99ba95c2145ec64) — `2bf95edb4ebd37198ab7fd18b99ba95c2145ec64` | MIT | Public relations, influencer, events, SMS, marketing psychology, competitor profiling, app-store optimisation, attribution, directory submissions, prospecting, video, reverse-engineering a competitor's marketing. | `skills/marketing/**` |
+| [AgriciDaniel/claude-blog](https://github.com/AgriciDaniel/claude-blog/tree/4f9c2cb8fd17f594e868d6c2ce0e8fb2c971f987) — `4f9c2cb8fd17f594e868d6c2ce0e8fb2c971f987` | MIT | Content decay, keyword cannibalisation and fact-check passes. | `skills/writing/specialists/blogs/references/{content-decay,cannibalisation,fact-check}-pass.md` |

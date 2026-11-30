@@ -7,11 +7,12 @@ description: >
   and telemetry/instrumentation audits. Use when user says "/marketing growth",
   "A/B test", "experiment", "analytics", "lead magnet", "pricing", "referral", "revops",
   "sales collateral", "community", "co-marketing", "partnerships",
+  "press", "PR", "influencer", "events", "SMS", "WhatsApp", "app store", "ASO", "attribution", "directory submissions", "prospecting", "competitor profile", "reverse engineer",
   "conversion system", "content performance", "content machine", "operator OS", "media team",
   "content leverage", "GTM audit", "launch readiness", "launch strategy", "go-to-market audit",
   "distribution strategy", "telemetry audit", "instrumentation review", "activation funnel audit",
   "are we tracking the right things", or "event hygiene".
-argument-hint: "ab-test | analytics | lead-magnets | pricing | referral | community | partnerships | revops | sales-enablement | content-performance | operator-content-os | gtm-audit | telemetry-audit | <freeform>"
+argument-hint: "ab-test | analytics | lead-magnets | pricing | referral | community | partnerships | revops | sales-enablement | content-performance | operator-content-os | gtm-audit | telemetry-audit | public-relations | influencer | events | sms | attribution | directory-submissions | prospecting | aso | competitor-profiling | reverse-engineer | <freeform>"
 ---
 
 # Growth - revenue and experiment router
@@ -35,6 +36,18 @@ Single entry for measurable growth work. Load only the matching reference.
 | Operator content OS, media team, content machine, leverage/systems for creator-led growth | `references/operator-content-os/reference.md` |
 | GTM-readiness audit, launch strategy, distribution audit, why-now narrative, channel strategy, fatal flaw | `references/gtm-audit.md` |
 | Telemetry / instrumentation audit, activation funnel coverage, event hygiene, PII scan, vanity metric flags | `references/telemetry-audit.md` |
+| Press, podcasts, newsletters, press release, crisis statement | `references/public-relations/reference.md` |
+| Creator, influencer, ambassador, sponsorship, UGC program | `references/influencer/reference.md` |
+| Webinar, conference, booth, sponsorship ROI, speaking, event follow-up | `references/events/reference.md` |
+| SMS, MMS, WhatsApp, text consent and registration | `references/sms/reference.md` |
+| Which channel caused the sale, conflicting dashboards, attribution models, self-reported attribution | `references/attribution/reference.md` |
+| Directory and listing submissions, AI-tool and agent registries | `references/directory-submissions/reference.md` |
+| Prospect lists, ICP qualification, enrichment, account research | `references/prospecting/reference.md` |
+| App Store or Google Play listing audit | `references/aso/reference.md` |
+| Dated competitor profiles (what they are today) | `references/competitor-profiling/reference.md` |
+| How a competitor grew, a dated moves log, plays to copy | `references/reverse-engineer/reference.md` |
+
+Draft-only rule for this group: contacting press, creators, prospects or subscribers, sending messages, submitting listings, and spend all need the user's yes for that action.
 
 ## Internal Growth Council
 
@@ -53,6 +66,16 @@ Run this internally after the growth lever is identified and before producing th
 | `references/sales-enablement/reference.md` | Sales manager, buyer skeptic, proof builder, enablement operator |
 | `references/content-performance/reference.md` | Analyst, editor, SEO/social strategist, repurposing lead |
 | `references/operator-content-os/reference.md` | Operator, media-team lead, systems designer, leverage skeptic |
+| `references/public-relations/reference.md` | Story editor, journalist skeptic, spokesperson, crisis lead |
+| `references/influencer/reference.md` | Creator strategist, audience-fit vetter, compliance guard, ROI skeptic |
+| `references/events/reference.md` | Event portfolio planner, pipeline operator, follow-up owner, cost skeptic |
+| `references/sms/reference.md` | Lifecycle marketer, consent and compliance guard, cost watcher, recipient advocate |
+| `references/attribution/reference.md` | Measurement analyst, model skeptic, reconciliation lead, experiment designer |
+| `references/directory-submissions/reference.md` | Distribution operator, positioning editor, destination-page owner, safety gate |
+| `references/prospecting/reference.md` | ICP definer, researcher, data-quality verifier, compliance guard |
+| `references/aso/reference.md` | Store-listing auditor, conversion analyst, brand-maturity judge, localization lead |
+| `references/competitor-profiling/reference.md` | Competitive analyst, evidence auditor, fairness checker, positioning lead |
+| `references/reverse-engineer/reference.md` | Growth historian, evidence skeptic, gap analyst, play router |
 | `references/gtm-audit.md` | GTM strategist, distribution skeptic, narrative critic, channel prioritizer |
 | `references/telemetry-audit.md` | Data architect, activation auditor, PII watchdog, dashboard designer |
 

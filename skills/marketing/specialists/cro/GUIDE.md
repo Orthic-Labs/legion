@@ -25,6 +25,7 @@ Single entry for all CONVERSION OPTIMIZATION work (improving an existing flow fo
 | Popup, modal, overlay, slide-in, banner, exit intent | `references/popup.md` |
 | Churn reduction, cancellation flow, save offer, failed payment recovery | `references/retention.md` |
 | Signup / registration / account creation / trial activation | `references/signup.md` |
+| Behavioral psychology, mental models, "why do buyers do this", is this tactic honest | `references/psychology.md` |
 
 When invoked, decide which reference matches, Read it, follow its instructions.
 
@@ -41,6 +42,7 @@ Run this internally after identifying the flow and metric. It improves the test 
 | `popup.md` | Timing/intent strategist, annoyance skeptic, offer quality lead, accessibility guard |
 | `retention.md` | Churn analyst, customer-success advocate, save-offer skeptic, dunning/payment operator |
 | `signup.md` | Activation designer, account-friction auditor, trust/privacy skeptic, experimentation lead |
+| `psychology.md` | Behavioral analyst, honesty guard, test designer, manipulation skeptic |
 
 Output standard: measurable hypothesis, proposed change, expected impact, risk, instrumentation, and decision rule.
 

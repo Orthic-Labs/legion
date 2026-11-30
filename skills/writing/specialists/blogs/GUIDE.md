@@ -260,6 +260,18 @@ After publish, hand indexing and monitoring to `seo`. This guide owns the conten
 - If CTR is below 2% with meaningful impressions, revise title/meta
 - Refresh modified_time when materially updated
 
+## Maintenance Passes
+
+Run these on request, inside Audit Mode, or at the trigger shown. Each reports and proposes; none publishes, redirects, or deletes without the user's yes.
+
+| Pass | Run when | Reference |
+|---|---|---|
+| Content decay | The user shares Search Console exports, asks which posts lost traffic, or Phase 9 review shows a sustained fall in clicks or impressions | `references/content-decay-pass.md` |
+| Cannibalisation | Phase 2 or 3 finds more than one post on the target query, two of your URLs swap rankings, or the decay pass points to a split query | `references/cannibalisation-pass.md` |
+| Fact-check | Before publishing any post with factual claims, before refreshing a post with dated facts, and whenever Phase 7's Fact Gate is in doubt | `references/fact-check-pass.md` |
+
+The Fact Gate in Phase 7 is not passed until the fact-check pass has graded every claim; "unverified" claims are cited, softened, or cut.
+
 ## Audit Mode
 
 When auditing an existing post, report:

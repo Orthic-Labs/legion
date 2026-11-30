@@ -39,10 +39,10 @@ TERMINAL: One bounded commercial decision or specialist route exists.
 Load `/brand` when branded. Route one decision:
 
 - Product context or positioning: `specialists/product-context/GUIDE.md`.
-- Strategy or launch: `specialists/strategy/GUIDE.md` plus one reference.
+- Strategy or launch: `specialists/strategy/GUIDE.md` plus one reference (marketing video production is `references/video.md`).
 - Validation: `references/graham.md`; rapid MVP: `specialists/daily-mvp/GUIDE.md`.
 - Offer, packaging, price, bonus, or guarantee: `specialists/offer-design/GUIDE.md`.
-- Growth or analytics: `specialists/growth/GUIDE.md`; conversion or retention: `specialists/cro/GUIDE.md`; ideation: `specialists/ideas/GUIDE.md`.
+- Growth or analytics: `specialists/growth/GUIDE.md` (also press, creators, events, SMS, attribution, directory submissions, prospecting, app-store listings, competitor profiles, reverse-engineering a rival's growth); conversion, retention or buyer psychology: `specialists/cro/GUIDE.md`; ideation: `specialists/ideas/GUIDE.md`.
 
 Read one branch plus its REQUIRED_READS. Read `references/manual.md` for mixed or unfamiliar strategy. Freeze product, market, audience, proof, economics, constraints, decision, & evidence. Separate facts from assumptions. Route evidence to Research, paid execution to Ads, search to SEO, distribution to Social, prose to Writing, & design to Designer. Never invent proof or performance.
 
