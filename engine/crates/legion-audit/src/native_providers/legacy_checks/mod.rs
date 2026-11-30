@@ -3364,11 +3364,14 @@ fn native_negative_space(files: &[(InventoryEntry, String)], output: &mut Legacy
             name,
             "__init__.py" | "py.typed" | ".gitkeep" | ".keep" | ".gitignore" | ".npmignore"
         );
+        // A truly empty file has no line 1, so this file-level finding can
+        // never anchor; at `warning` its failed anchor forced the whole report
+        // incomplete (coderight 2026-11-30, a `.gitkeep`). It is a nit: `note`.
         if entry.source_file && !intentionally_empty && text.trim().is_empty() {
             push_finding(
                 output,
                 "quality.empty-source-file",
-                "warning",
+                "note",
                 &entry.path,
                 1,
                 "denominator contains an empty source file",
