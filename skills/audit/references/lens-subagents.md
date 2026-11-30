@@ -23,9 +23,9 @@ Model IDs come from `src/config/model-tiers.json`.
 
 ## Steps
 
-1. Read `<run-dir>/lens-packets/<provider>.index.json` for every lens provider in
-   `execution.json` `pendingHost`. Each index lists parts with `file`, `packetDigest` and `paths`, and
-   carries `planDigest`.
+1. For every lens provider in `execution.json` `pendingHost`, read `<run-dir>/lens-packets/<provider>.index.json`
+   (parts with `file` and `paths`, plus `planDigest`), or `<provider>.json` when the lens has a single
+   part and no index.
 2. Launch one subagent per part, in parallel up to the host's subagent limit; queue the rest. Never
    run a lens in the orchestrating chat.
 3. Give each subagent this brief, filled in:
@@ -60,7 +60,7 @@ Model IDs come from `src/config/model-tiers.json`.
   "schemaVersion": 1,
   "kind": "legion-lens-result",
   "provider": "reasoning.correctness",
-  "packetDigest": "<packetDigest from the index for this part>",
+  "packetDigest": "<see note below>",
   "planDigest": "<planDigest from the index>",
   "complete": true,
   "findings": [
@@ -81,6 +81,10 @@ Model IDs come from `src/config/model-tiers.json`.
 }
 ```
 
+- `packetDigest`: ingest compares it with its own digest of the packet, which can differ from the
+  index's `packetDigest` (seen 2026-11-30 for `legacy.security.adjudication` and `reasoning.platform-parity`).
+  Use the index value first; if ingest answers `packetDigest does not match the lens packet (expected X)`,
+  set it to X and ingest again. That retry does not count as the correction round.
 - `severity`: critical, high, medium, low or info. `confidence`: confirmed, likely or speculative.
   `verifyStatus`: verified, unverified or not-applicable; `correctness` allows only verified or
   unverified, and verified needs `verificationMethod` (`deterministic-reproduction` or
@@ -90,6 +94,14 @@ Model IDs come from `src/config/model-tiers.json`.
 - `complete: true` attests every listed path was examined. A subagent that could not finish leaves
   the part pending and says why; it never submits a partial result as complete.
 - Optional `details` may carry only `semanticReview`, `changeRisk` or `candidateDispositions`.
+
+## What the gate still reports
+
+An ingested part records `examined` against the lens's whole `expected` denominator, and the installed
+engine adds `delivery-unverified` and `verification-unverified` gaps because subagent results carry no
+host transport or verification receipt. So a run with every lens ingested stays `incomplete` at the gate
+until the engine accepts ingest receipts as delivery (Orthic-Labs/legion#154). Report those gaps as they
+are; the findings themselves are anchor-verified.
 
 ## Cost
 
