@@ -54,8 +54,11 @@ Model IDs come from `src/config/model-tiers.json`.
    once to correct its file, then ingest again. A second rejection stays a recorded gap.
 5. For each ingested high or critical finding, launch `legion:oracle` with only the finding, its anchor
    and the source file. It upholds with anchored evidence, contradicts with anchored counterevidence,
-   or leaves it unresolved. Record the verdict in the final report; unresolved findings stay visible as
-   unverified.
+   or leaves it unresolved. Apply the verdict to that part's result file and ingest it again: upheld
+   sets `verifyStatus` to `verified` (correctness also sets `verificationMethod` to
+   `adversarial-skeptic-pass`); contradicted moves the finding to `withdrawn` with its `disproof`
+   anchor; unresolved leaves it `unverified`. Change no other field. Unresolved findings stay visible
+   as unverified and keep their `verification-pending` gap.
 6. After all parts are ingested or recorded as gaps, run `legion verify <run-dir>`,
    `legion audit gate --run <run-dir>`, and `legion report <run-dir>/report.json --format md`.
 
@@ -122,11 +125,12 @@ Model IDs come from `src/config/model-tiers.json`.
 
 ## What the gate still reports
 
-An ingested part records `examined` against the lens's whole `expected` denominator, and the installed
-engine adds `delivery-unverified` and `verification-unverified` gaps because subagent results carry no
-host transport or verification receipt. So a run with every lens ingested stays `incomplete` at the gate
-until the engine accepts ingest receipts as delivery (Orthic-Labs/legion#154). Report those gaps as they
-are; the findings themselves are anchor-verified.
+An ingested part records `examined` against the lens's whole `expected` denominator. On the subagent
+route the accepted ingest is the delivery evidence (`packetCoverage.deliveryMode: subagent-ingest`) and
+verification is single-pass (`verificationMode: subagent-single-pass`): only a high or critical finding
+without an upheld verdict leaves a `verification-pending:<provider>:<id>` gap. A lens is complete when
+every part is ingested and no such gap is left. Engine builds before the Orthic-Labs/legion#154 fix
+still add `delivery-unverified` and `verification-unverified` to every part; report those as they are.
 
 ## Cost
 

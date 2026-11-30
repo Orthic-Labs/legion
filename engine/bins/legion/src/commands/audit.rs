@@ -4407,8 +4407,17 @@ fn host_owned_external_tool(
     use legion_audit::host_owner::{default_policy_path, HostPolicyOwner};
     let frozen = std::fs::canonicalize(root).ok()?;
     let output = std::fs::canonicalize(scratch.root()).ok()?;
-    let owner = HostPolicyOwner::load(&default_policy_path()?, &[frozen.clone(), output.clone()])
-        .ok()??;
+    // A policy file is the strict option; without one, only the well-known
+    // scanners found on PATH are admitted. A malformed file denies everything.
+    let roots = [frozen.clone(), output.clone()];
+    let owner = match default_policy_path() {
+        Some(path) => match HostPolicyOwner::load(&path, &roots) {
+            Ok(Some(owner)) => owner,
+            Ok(None) => HostPolicyOwner::discover_on_path(&roots).ok()??,
+            Err(_) => return None,
+        },
+        None => HostPolicyOwner::discover_on_path(&roots).ok()??,
+    };
     // The run's frozen plan digest does not exist yet when the executor is
     // built: the plan binds once, from the host's frozen plan, when the first
     // request is built. Until then (and for any other digest afterwards)

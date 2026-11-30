@@ -178,9 +178,18 @@ pub fn analyze(input: &Value) -> Value {
     }
     let mut outside = BTreeSet::new();
     let mut valid_sources = BTreeSet::new();
+    // With no scanner dispositions at all (scanner absent or failed), one
+    // summary gap replaces a per-path flood; examined stays empty either way.
+    if dispositions.is_empty() && !selected_set.is_empty() {
+        gaps.push(json!({"kind": "iac-source-dispositions-absent", "count": selected_set.len()}));
+    }
     for path in &selected_set {
         let Some(rows) = by_path.get(path).filter(|rows| rows.len() == 1) else {
-            gaps.push(json!({"kind": "iac-source-disposition-missing-or-duplicate", "path": path}));
+            if !dispositions.is_empty() {
+                gaps.push(
+                    json!({"kind": "iac-source-disposition-missing-or-duplicate", "path": path}),
+                );
+            }
             continue;
         };
         let row = rows[0];

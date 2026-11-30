@@ -2927,6 +2927,46 @@ fn empty_output(gaps: Vec<String>) -> LegacyCheckOutput {
     }
 }
 
+/// Read order for the source budget: 0 source, 1 other text, 2 generated.
+fn read_priority(entry: &InventoryEntry) -> u8 {
+    if entry.source_file {
+        0
+    } else if generated_artifact_path(&entry.path) {
+        2
+    } else {
+        1
+    }
+}
+
+/// Lock files, minified bundles, source maps, logs and JSON-lines dumps:
+/// generated, rarely worth review, often large. Migrations are never matched.
+pub(crate) fn generated_artifact_path(path: &str) -> bool {
+    let name = path
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(path)
+        .to_ascii_lowercase();
+    matches!(
+        name.as_str(),
+        "cargo.lock"
+            | "pnpm-lock.yaml"
+            | "package-lock.json"
+            | "npm-shrinkwrap.json"
+            | "yarn.lock"
+            | "bun.lockb"
+            | "poetry.lock"
+            | "uv.lock"
+            | "pipfile.lock"
+            | "gemfile.lock"
+            | "composer.lock"
+            | "podfile.lock"
+            | "package.resolved"
+            | "go.sum"
+    ) || [".min.js", ".min.css", ".map", ".log", ".jsonl", ".ndjson"]
+        .iter()
+        .any(|suffix| name.ends_with(suffix))
+}
+
 fn read_denominator(input: &LegacyCheckInput) -> (Vec<(InventoryEntry, String)>, Vec<String>) {
     let mut files = Vec::new();
     let mut gaps = Vec::new();
@@ -2937,7 +2977,13 @@ fn read_denominator(input: &LegacyCheckInput) -> (Vec<(InventoryEntry, String)>,
         Err(error) => return (files, vec![format!("source-root-unavailable:{error}")]),
     };
     let mut total = 0_u64;
-    for entry in &input.denominator.entries {
+    // Source files take the byte budget first and generated artefacts (lock
+    // files, minified bundles, source maps, logs, JSON-lines dumps) last, so
+    // committed evidence or logs never starve the repository's own source.
+    // The sort is stable: order within each class is unchanged.
+    let mut ordered: Vec<&InventoryEntry> = input.denominator.entries.iter().collect();
+    ordered.sort_by_key(|entry| read_priority(entry));
+    for entry in ordered {
         let read = (|| -> Result<String, String> {
             let relative = entry.path.replace('\\', "/");
             if relative.contains(':')

@@ -443,7 +443,7 @@ impl ReasoningProviderExecutor {
                 return failure_result(provider, &denominator, gap, degradation);
             }
         };
-        verify_response(&request, &denominator, &response, key)
+        verify_response(&request, &denominator, &response, key, false)
             .map_err(|error| AuditError::Provider(format!("reasoning receipt rejected: {error}")))
     }
 }
@@ -2353,6 +2353,7 @@ pub(crate) fn verify_response(
     denominator: &InventoryDenominator,
     response: &ReasoningHostResponse,
     key: &[u8],
+    subagent_route: bool,
 ) -> Result<ProviderResult, String> {
     request.validate()?;
     response
@@ -2479,7 +2480,17 @@ pub(crate) fn verify_response(
             return Err("adjudication result omits stage evidence gaps".into());
         }
     }
-    if response.result.complete && staged_gaps.is_none() {
+    // Only `legion audit ingest` passes `subagent_route`; there the accepted
+    // ingest itself is the delivery evidence, recorded as `deliveryMode`.
+    let subagent_delivery = subagent_route
+        && response
+            .result
+            .details
+            .get("packetCoverage")
+            .and_then(|coverage| coverage.get("deliveryMode"))
+            .and_then(Value::as_str)
+            == Some("subagent-ingest");
+    if response.result.complete && staged_gaps.is_none() && !subagent_delivery {
         let evidence = response
             .result
             .details
@@ -2583,13 +2594,26 @@ pub(crate) fn verify_response(
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
-        let gaps = ingest::verification_projection_gaps(
-            &request.provider_id,
-            proof,
-            &findings,
-            &withdrawn,
-        )
-        .map_err(|error| error.to_string())?;
+        let single_pass = subagent_route
+            && proof.is_none()
+            && response
+                .result
+                .details
+                .get("packetCoverage")
+                .and_then(|coverage| coverage.get("verificationMode"))
+                .and_then(Value::as_str)
+                == Some("subagent-single-pass");
+        let gaps = if single_pass {
+            ingest::subagent_verification_gaps(&request.provider_id, &findings)
+        } else {
+            ingest::verification_projection_gaps(
+                &request.provider_id,
+                proof,
+                &findings,
+                &withdrawn,
+            )
+            .map_err(|error| error.to_string())?
+        };
         if response.result.complete && !gaps.is_empty() {
             return Err("complete reasoning result lacks resolved independent verification".into());
         }

@@ -1091,14 +1091,25 @@ fn packet_receipt_complete(receipt: &Value) -> bool {
     }
     // A numbered part carries the deliberate provider-scope gap until every
     // other part lands. It is finished only if that is its sole gap & trusted
-    // host delivery/verification evidence exists for its own bytes.
+    // host delivery/verification evidence exists for its own bytes, or ingest
+    // recorded the subagent route for both (see ingest.rs).
+    let coverage_mode = |field: &str| {
+        receipt
+            .pointer(&format!("/result/details/packetCoverage/{field}"))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    };
+    let delivered = receipt
+        .pointer("/result/details/deliveryEvidence")
+        .is_some()
+        || coverage_mode("deliveryMode").as_deref() == Some("subagent-ingest");
+    let verified = receipt
+        .pointer("/result/details/verificationEvidence")
+        .is_some()
+        || coverage_mode("verificationMode").as_deref() == Some("subagent-single-pass");
     receipt.get("part").is_some()
-        && receipt
-            .pointer("/result/details/deliveryEvidence")
-            .is_some()
-        && receipt
-            .pointer("/result/details/verificationEvidence")
-            .is_some()
+        && delivered
+        && verified
         && receipt
             .pointer("/result/coverage_gaps")
             .and_then(Value::as_array)

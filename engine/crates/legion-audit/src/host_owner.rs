@@ -59,6 +59,23 @@ pub const SANDBOX_PROVENANCE_LABEL: &str = "crates-io:rightkit-sandbox@0.6.1";
 /// in `engine/Cargo.lock`; checked against the lock file by a unit test.
 pub const SANDBOX_LOCK_CHECKSUM: &str =
     "cc88dcb8ce6b88b80a715edc73a889b082b732abccdf419d2e2b76d7bc677976";
+/// Scanners [`HostPolicyOwner::discover_on_path`] may admit without a policy
+/// file: executable name, the providers it serves, and its invocation class.
+/// `network-metadata` only where the provider's own receipt requires network
+/// (advisory or check-bundle lookups); everything else reads source only.
+pub const DISCOVERED_TOOLS: &[(&str, &[&str], InvocationClass)] = &[
+    ("opengrep", &["security.opengrep"], InvocationClass::ReadOnlyStatic),
+    ("semgrep", &["security.opengrep"], InvocationClass::ReadOnlyStatic),
+    ("ast-grep", &["structural.ast-grep"], InvocationClass::ReadOnlyStatic),
+    ("gitleaks", &["secrets.current-history"], InvocationClass::ReadOnlyStatic),
+    ("syft", &["supply-chain.license-sbom-provenance"], InvocationClass::ReadOnlyStatic),
+    ("shellcheck", &["security.scanner-shellcheck"], InvocationClass::ReadOnlyStatic),
+    ("zizmor", &["security.scanner-zizmor"], InvocationClass::ReadOnlyStatic),
+    ("squawk", &["security.scanner-squawk"], InvocationClass::ReadOnlyStatic),
+    ("sqlfluff", &["security.scanner-sqlfluff"], InvocationClass::ReadOnlyStatic),
+    ("osv-scanner", &["dependency.osv"], InvocationClass::NetworkMetadata),
+    ("trivy", &["container.iac"], InvocationClass::NetworkMetadata),
+];
 pub const GRANT_TTL_MS: u64 = 60_000;
 pub const MAX_TIMEOUT_MS: u64 = 30 * 60 * 1000;
 pub const MAX_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
@@ -285,6 +302,66 @@ impl HostPolicyOwner {
             tools,
             toolchain_roots,
             gradle,
+            clock: system_now_ms,
+        }))
+    }
+
+    /// No policy file: admit only the well-known scanners in
+    /// [`DISCOVERED_TOOLS`] found on `PATH`, each pinned to the sha256 of the
+    /// file found now and required to sit outside every audited root. The
+    /// policy file stays the strict option, and a malformed file still denies
+    /// everything (`load` returns `Err`, which callers never fall back from).
+    /// `Ok(None)` when none of the scanners is installed.
+    pub fn discover_on_path(audited_roots: &[PathBuf]) -> Result<Option<Self>, String> {
+        let roots = audited_roots
+            .iter()
+            .map(|root| std::fs::canonicalize(root).map_err(|e| format!("{}: {e}", root.display())))
+            .collect::<Result<Vec<_>, _>>()?;
+        let outside = |candidate: &Path| {
+            !roots
+                .iter()
+                .any(|root| candidate.starts_with(root) || root.starts_with(candidate))
+        };
+        let dirs: Vec<PathBuf> = legion_env::path_os()
+            .map(|path| std::env::split_paths(path).collect())
+            .unwrap_or_default();
+        let mut tools = Vec::new();
+        let mut listing = Vec::new();
+        for (name, providers, class) in DISCOVERED_TOOLS {
+            let file_name = if cfg!(windows) {
+                format!("{name}.exe")
+            } else {
+                (*name).to_owned()
+            };
+            let Some(found) = dirs.iter().find_map(|dir| {
+                let canonical = std::fs::canonicalize(dir.join(&file_name)).ok()?;
+                (canonical.is_file() && outside(&canonical)).then_some(canonical)
+            }) else {
+                continue;
+            };
+            let Ok(bytes) = std::fs::read(&found) else {
+                continue;
+            };
+            let digest = format!("sha256:{}", hex::encode(Sha256::digest(&bytes)));
+            listing.push(format!("{name}={}@{digest}", found.display()));
+            tools.push(HostTool {
+                providers: providers.iter().map(|id| (*id).to_owned()).collect(),
+                executable: found,
+                digest,
+                class: *class,
+                environment_names: BTreeSet::new(),
+                version: None,
+            });
+        }
+        if tools.is_empty() {
+            return Ok(None);
+        }
+        let listed = hex::encode(Sha256::digest(listing.join("\n").as_bytes()));
+        Ok(Some(Self {
+            revision: format!("discovered-on-path:sha256:{listed}"),
+            tools,
+            toolchain_roots: Vec::new(),
+            gradle: None,
             clock: system_now_ms,
         }))
     }

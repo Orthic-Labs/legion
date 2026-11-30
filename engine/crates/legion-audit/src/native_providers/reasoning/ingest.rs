@@ -886,6 +886,27 @@ pub(super) fn verification_projection_gaps(
     Ok(gaps)
 }
 
+/// Without a host verification receipt, each high or critical finding still
+/// needs an independent verdict before the lens counts as complete: upheld
+/// findings come back `verified`, contradicted ones move to `withdrawn`.
+pub(super) fn subagent_verification_gaps(provider_id: &str, findings: &[Value]) -> Vec<String> {
+    findings
+        .iter()
+        .filter(|finding| {
+            matches!(
+                finding.get("severity").and_then(Value::as_str),
+                Some("high" | "critical")
+            ) && finding.get("verifyStatus").and_then(Value::as_str) != Some("verified")
+        })
+        .map(|finding| {
+            format!(
+                "verification-pending:{provider_id}:{}",
+                finding.get("id").and_then(Value::as_str).unwrap_or("unknown")
+            )
+        })
+        .collect()
+}
+
 fn verification_result_gaps(
     provider_id: &str,
     proof: Option<&Value>,
@@ -2831,22 +2852,31 @@ pub fn ingest_lens_result(
     }
     let verification = runtime_verification(run_dir, request, &key, &digest)?;
     if stage_observations.is_empty() {
-        coverage.gaps.extend(verification_result_gaps(
-            provider_id,
-            verification.as_ref(),
-            &findings,
-            &withdrawn,
-            &frozen,
-        )?);
+        match verification.as_ref() {
+            Some(_) => coverage.gaps.extend(verification_result_gaps(
+                provider_id,
+                verification.as_ref(),
+                &findings,
+                &withdrawn,
+                &frozen,
+            )?),
+            None => {
+                // Subagent route: no host verification receipt exists. Only high
+                // and critical findings need an independent verdict, recorded by
+                // re-ingesting the part with the verdict applied.
+                coverage.detail["verificationMode"] = json!("subagent-single-pass");
+                coverage
+                    .gaps
+                    .extend(subagent_verification_gaps(provider_id, &findings));
+            }
+        }
     }
     let delivery = runtime_delivery(run_dir, request, &key, &digest)?;
     if delivery.is_none() && stage_observations.is_empty() {
-        coverage.gaps.push(format!(
-            "delivery-unverified:{provider_id}:missing authenticated host transport receipt"
-        ));
-        coverage.examined = 0;
-        coverage.detail["examined"] = json!(0);
-        coverage.detail["examinedPaths"] = json!([]);
+        // Subagent route: this accepted ingest (packet and plan digests, the
+        // complete attestation, every anchor checked against the frozen bytes)
+        // is the delivery evidence. Recorded, not hidden.
+        coverage.detail["deliveryMode"] = json!("subagent-ingest");
     }
     // Trigger witnesses are frozen before sampling; packets cannot replace
     // them with model-authored or post-freeze trigger claims.
@@ -3070,7 +3100,7 @@ pub fn ingest_lens_result(
     };
     // The same reconciliation the in-process host path runs: receipt binding,
     // MAC, lens schema, semantic-review and change-risk validation.
-    let accepted = verify_response(request, &denominator, &response, &key)
+    let accepted = verify_response(request, &denominator, &response, &key, true)
         .map_err(|error| invalid(format!("{who} rejected: {error}")))?;
 
     let mut stored = json!({
@@ -5384,7 +5414,9 @@ pub fn write_lens_packets(
     packet_dir: &Path,
     work: &[PendingLensWork],
 ) -> Result<Vec<Value>, AuditError> {
-    let items = lens_packet_items(work, Some(packet_dir))?;
+    // Index and status digests come from the packet files as written, the
+    // same bytes `ingest` reads and digests, never from the in-memory packet.
+    let mut written: Vec<PendingLensWork> = Vec::with_capacity(work.len());
     let mut providers: Vec<&str> = Vec::new();
     for item in work {
         if !providers.contains(&item.provider_id.as_str()) {
@@ -5413,12 +5445,20 @@ pub fn write_lens_packets(
             let bytes = serde_json::to_vec(item).map_err(|error| invalid(error.to_string()))?;
             write_atomic(packet_dir, &item.packet_file_name(), &bytes)?;
         }
-        if let Some(index) = part_index(&group)? {
+        let mut reread = Vec::with_capacity(group.len());
+        for item in &group {
+            let mut again = parse_packet(&packet_dir.join(item.packet_file_name()))?;
+            again.promotion = item.promotion.clone();
+            reread.push(again);
+        }
+        let reread_refs: Vec<&PendingLensWork> = reread.iter().collect();
+        if let Some(index) = part_index(&reread_refs)? {
             let bytes = serde_json::to_vec(&index).map_err(|error| invalid(error.to_string()))?;
             write_atomic(packet_dir, &format!("{provider}.index.json"), &bytes)?;
         }
+        written.extend(reread);
     }
-    Ok(items)
+    lens_packet_items(&written, Some(packet_dir))
 }
 
 /// Validate persisted execution prerequisites without acquiring a budget lock,
