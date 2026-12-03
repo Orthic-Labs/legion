@@ -208,3 +208,58 @@ fn claude_stop_blocks_once_for_a_named_skill_that_was_never_called() {
         Err(error) => eprintln!("cannot remove {}: {error}", root.display()),
     }
 }
+
+#[test]
+fn claude_user_prompt_records_only_typed_words_as_standing_orders() {
+    let root = std::env::temp_dir().join(format!("legion-hook-words-{}", std::process::id()));
+    let clear = || match rightkit_fs::remove_tree(&root, &rightkit_fs::RemoveOptions::new()) {
+        Ok(report) if report.retained > 0 => eprintln!(
+            "cannot remove {}: {} entries retained",
+            root.display(),
+            report.retained
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("cannot remove {}: {error}", root.display()),
+    };
+    clear();
+    let send = |prompt: &str| {
+        let mut child = rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion-hook"))
+            .env_remove("LEGION_M1_CONFIG")
+            .env_remove("LEGION_STATE_DIR")
+            .env_remove("LEGION_HOOK_OFF")
+            .env("LEGION_STATE_ROOT", &root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let payload = json!({"hook_event_name":"UserPromptSubmit", "session_id":"words-a",
+            "prompt":prompt});
+        let stdin = child.stdin.as_mut().unwrap();
+        stdin.write_all(payload.to_string().as_bytes()).unwrap();
+        let output = child.wait_with_output().unwrap();
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    let lines = |name: &str| {
+        let text = std::fs::read_to_string(root.join("hook-state").join(name));
+        text.map(|text| text.lines().count()).unwrap_or(0)
+    };
+    for not_typed in [
+        "<scheduled-task name=\"rk-pipeline-watchdog\" file=\"/x/SKILL.md\">\nThis is an automated \
+         run of a scheduled task. Never claim anything you did not read.",
+        "<cross-session-message from=\"uds:/tmp/cc-socks/a.sock\" from-session=\"pulse-x\">\n[Pulse \
+         Chat from Claude chat \"x\"] Always reply with the file and its hash.\n</cross-session-message>",
+        "Another Claude session sent a message:\n<cross-session-message from=\"uds:/tmp/a.sock\">\n\
+         From now on send every plan to the lead.\n</cross-session-message>",
+        "[Pulse Chat from Claude chat \"x\" on y; id 1] Never run the gate before the check.",
+        "<task-notification>\nAlways rerun the failed job.\n</task-notification>",
+        "Generate 0 to 3 hyperpersonalized suggestions for this user. Never repeat a suggestion.",
+    ] {
+        assert_eq!(send(not_typed)["allowed"], true);
+        assert_eq!(lines("standing-orders.jsonl"), 0, "{not_typed}");
+        assert_eq!(lines("words/words-a.jsonl"), 0, "{not_typed}");
+    }
+    assert_eq!(send("from now on answer in one line")["allowed"], true);
+    assert_eq!(lines("standing-orders.jsonl"), 1);
+    assert_eq!(lines("words/words-a.jsonl"), 1);
+    clear();
+}
