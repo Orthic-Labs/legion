@@ -2606,13 +2606,8 @@ pub(crate) fn verify_response(
         let gaps = if single_pass {
             ingest::subagent_verification_gaps(&request.provider_id, &findings)
         } else {
-            ingest::verification_projection_gaps(
-                &request.provider_id,
-                proof,
-                &findings,
-                &withdrawn,
-            )
-            .map_err(|error| error.to_string())?
+            ingest::verification_projection_gaps(&request.provider_id, proof, &findings, &withdrawn)
+                .map_err(|error| error.to_string())?
         };
         if response.result.complete && !gaps.is_empty() {
             return Err("complete reasoning result lacks resolved independent verification".into());

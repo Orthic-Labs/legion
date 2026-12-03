@@ -125,8 +125,8 @@ struct Budget {
 // ---------------------------------------------------------------- reading
 
 fn read_source(root: &Path, rel: &str) -> Result<String, String> {
-    let text = read_text_checked(&root.join(rel))?
-        .ok_or_else(|| format!("{rel}: not a text file"))?;
+    let text =
+        read_text_checked(&root.join(rel))?.ok_or_else(|| format!("{rel}: not a text file"))?;
     Ok(text.replace("\r\n", "\n"))
 }
 
@@ -210,11 +210,7 @@ fn list_files(root: &Path, rel_dir: &str, out: &mut Vec<String>) -> Result<(), S
     Ok(())
 }
 
-fn read_tree(
-    dir: &Path,
-    rel_dir: &str,
-    out: &mut BTreeMap<String, Vec<u8>>,
-) -> Result<(), String> {
+fn read_tree(dir: &Path, rel_dir: &str, out: &mut BTreeMap<String, Vec<u8>>) -> Result<(), String> {
     for (name, file_type) in read_dir_entries(dir)? {
         let rel = format!("{rel_dir}{name}");
         let path = dir.join(&name);
@@ -439,12 +435,7 @@ fn rewrite_token(ctx: &Ctx, unit: &Unit, cur_src: &str, cur_dest: &str, token: &
         )),
         Target::Shared(rest) => Rewrite::Path(format!(
             "{}{anchor}",
-            relative_link(
-                &unit.name,
-                cur_dest,
-                &unit.name,
-                &format!("_shared/{rest}")
-            )
+            relative_link(&unit.name, cur_dest, &unit.name, &format!("_shared/{rest}"))
         )),
         Target::Outside(skill, file) => Rewrite::Pointer(skill, file),
         Target::Missing => Rewrite::Missing,
@@ -713,10 +704,7 @@ fn capability_lines(ctx: &Ctx, unit: &Unit, errors: &mut Vec<String>) -> Vec<Str
             continue;
         };
         let provider = column.get("provider").and_then(Value::as_str);
-        let fallback = column
-            .get("fallback")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let fallback = column.get("fallback").and_then(Value::as_str).unwrap_or("");
         lines.push(match provider {
             Some(p) => format!("- {id} ({p}): {fallback}"),
             None => format!("- {id}: {fallback}"),
@@ -732,8 +720,8 @@ fn build_entry(
     warnings: &mut Vec<String>,
 ) -> Result<String, String> {
     let text = read_source(ctx.root, &unit.entry)?;
-    let (_, body) = split_frontmatter(&text)
-        .ok_or_else(|| format!("{}: missing frontmatter", unit.entry))?;
+    let (_, body) =
+        split_frontmatter(&text).ok_or_else(|| format!("{}: missing frontmatter", unit.entry))?;
     let description = apply_alternatives(ctx, &replace_slash(ctx, &unit.description));
     let transformed = transform_text(ctx, unit, &unit.entry, "SKILL.md", body, errors, warnings);
     let (rest, title) = take_title(&transformed, &unit.name);
@@ -800,16 +788,25 @@ fn validate_text(ctx: &Ctx, label: &str, text: &str, is_entry: bool) -> Vec<Stri
     }
     let private = legion_pattern::regex(r"\bskills/[A-Za-z0-9_-]+/");
     if let Some(m) = private.find(text) {
-        errors.push(format!("{label}: a private path remains (`{}`)", m.as_str()));
+        errors.push(format!(
+            "{label}: a private path remains (`{}`)",
+            m.as_str()
+        ));
     }
     for caps in slash_regex().captures_iter(text) {
         if caps["tail"].is_empty() && ctx.slash_names.contains(&caps["name"]) {
-            errors.push(format!("{label}: a slash command remains (`/{}`)", &caps["name"]));
+            errors.push(format!(
+                "{label}: a slash command remains (`/{}`)",
+                &caps["name"]
+            ));
         }
     }
     for (idx, line) in text.lines().enumerate() {
         if let Some(key) = budget_key(line) {
-            errors.push(format!("{label}:{}: a budget key remains (`{key}`)", idx + 1));
+            errors.push(format!(
+                "{label}:{}: a budget key remains (`{key}`)",
+                idx + 1
+            ));
         }
     }
     errors.extend(scan_calls(ctx, label, text));
@@ -844,7 +841,9 @@ fn check_links(unit: &str, path: &str, text: &str, tree: &BTreeSet<String>) -> V
         let joined = format!("{unit}/{dir}/{file}");
         match normalize(&joined) {
             Some(norm) if tree.contains(&norm) => {}
-            _ => errors.push(format!("{unit}/{path}: link `{target}` does not resolve inside the export")),
+            _ => errors.push(format!(
+                "{unit}/{path}: link `{target}` does not resolve inside the export"
+            )),
         }
     }
     errors
@@ -919,13 +918,17 @@ fn build_export(
     } else {
         for id in selected {
             if !cfg.skills.iter().any(|(s, _)| s == id) {
-                return Err(vec![format!("{CONFIG}: `{id}` is not listed for host `{host}`")]);
+                return Err(vec![format!(
+                    "{CONFIG}: `{id}` is not listed for host `{host}`"
+                )]);
             }
         }
         selected.to_vec()
     };
     if chosen.is_empty() {
-        return Err(vec![format!("no skill is ready to export for host `{host}`")]);
+        return Err(vec![format!(
+            "no skill is ready to export for host `{host}`"
+        )]);
     }
     let registry = load_capability_registry(root).map_err(|e| vec![e])?;
     let commands = command_capability_map(&registry).map_err(|e| vec![e])?;
@@ -946,7 +949,10 @@ fn build_export(
     let mut seen = BTreeSet::new();
     for unit in &units {
         if !seen.insert(unit.name.clone()) {
-            return Err(vec![format!("two exported skills are named `{}`", unit.name)]);
+            return Err(vec![format!(
+                "two exported skills are named `{}`",
+                unit.name
+            )]);
         }
     }
 
@@ -1032,8 +1038,8 @@ fn build_export(
         ("plugin/.cursor-plugin/plugin.json", &plugin),
         ("manifest.json", &manifest),
     ] {
-        let rendered = serde_json::to_string_pretty(value)
-            .map_err(|e| vec![format!("{path}: {e}")])?;
+        let rendered =
+            serde_json::to_string_pretty(value).map_err(|e| vec![format!("{path}: {e}")])?;
         out.insert(path.to_string(), format!("{rendered}\n").into_bytes());
     }
     Ok((out, warnings))
@@ -1172,9 +1178,9 @@ pub fn run_check(
     for (path, bytes) in &expected {
         match actual.get(path) {
             None => problems.push(format!("{path}: missing from the export (stale)")),
-            Some(found) if found != bytes => {
-                problems.push(format!("{path}: differs from the generated copy (edited or stale)"))
-            }
+            Some(found) if found != bytes => problems.push(format!(
+                "{path}: differs from the generated copy (edited or stale)"
+            )),
             Some(_) => {}
         }
     }

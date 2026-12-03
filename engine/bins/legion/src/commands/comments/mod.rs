@@ -30,7 +30,9 @@ pub struct CommentsArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum CommentsCommand {
-    #[command(about = "Fail when a file has more comment lines than ci/comment-baseline.json allows")]
+    #[command(
+        about = "Fail when a file has more comment lines than ci/comment-baseline.json allows"
+    )]
     Check {
         #[arg(
             long,
@@ -174,8 +176,14 @@ fn measure(root: &Path, rules: &Rules, file: &str) -> Result<Option<Measured>, C
 
 fn list_line(file: &str, group: &Group, required: Option<&str>) -> Result<String, CommandError> {
     let mut object = Map::new();
-    object.insert("id".into(), json!(format!("{file}:{}", group.first_line + 1)));
-    object.insert("lines".into(), json!(group.last_line - group.first_line + 1));
+    object.insert(
+        "id".into(),
+        json!(format!("{file}:{}", group.first_line + 1)),
+    );
+    object.insert(
+        "lines".into(),
+        json!(group.last_line - group.first_line + 1),
+    );
     object.insert("ownLine".into(), json!(group.own_line));
     object.insert(
         "required".into(),
@@ -295,7 +303,10 @@ fn gather(root: &Path, rules: &Rules) -> Result<Counts, CommandError> {
         if lines > 0 {
             files.push((file.clone(), lines));
         }
-        match by_language.iter_mut().find(|(name, _)| *name == lang.name()) {
+        match by_language
+            .iter_mut()
+            .find(|(name, _)| *name == lang.name())
+        {
             Some(entry) => entry.1 += lines,
             None => by_language.push((lang.name(), lines)),
         }

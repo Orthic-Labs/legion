@@ -124,10 +124,7 @@ fn hash_comments_need_whitespace_or_line_start() {
         found(Lang::Hash, "#!/bin/sh\n# yes"),
         vec!["# yes".to_string()]
     );
-    assert_eq!(
-        found(Lang::Hash, "x\n#!y"),
-        vec!["#!y".to_string()]
-    );
+    assert_eq!(found(Lang::Hash, "x\n#!y"), vec!["#!y".to_string()]);
 }
 
 #[test]
@@ -315,7 +312,8 @@ fn list_line_fields_are_in_order() {
     let safety = analyse(&r, Lang::Rust, false, "// SAFETY: a\nunsafe {}");
     let why = r.required_by(Lang::Rust, &safety.groups[0]);
     let line = list_line("a.rs", &safety.groups[0], why).unwrap();
-    assert!(line.contains("\"required\":\"clippy::undocumented_unsafe_blocks is denied in five crates\""));
+    assert!(line
+        .contains("\"required\":\"clippy::undocumented_unsafe_blocks is denied in five crates\""));
 }
 
 #[test]
@@ -333,11 +331,26 @@ fn clap_doc_comments_are_required_only_on_clap_items() {
     assert!(out.contains("/// Root folder."));
     assert!(!out.contains("/// Adds."));
     assert!(removed >= 3);
-    let above = analyse(&r, Lang::Rust, false, "/// The CLI.\n#[command(name = \"x\")]\n#[derive(Debug, Parser)]\nstruct Cli {\n}\n");
+    let above = analyse(
+        &r,
+        Lang::Rust,
+        false,
+        "/// The CLI.\n#[command(name = \"x\")]\n#[derive(Debug, Parser)]\nstruct Cli {\n}\n",
+    );
     assert_eq!(r.required_by(Lang::Rust, &above.groups[0]), why);
-    let unit = analyse(&r, Lang::Rust, false, "/// Unit.\n#[derive(Parser)]\nstruct Unit;\n");
+    let unit = analyse(
+        &r,
+        Lang::Rust,
+        false,
+        "/// Unit.\n#[derive(Parser)]\nstruct Unit;\n",
+    );
     assert!(r.required_by(Lang::Rust, &unit.groups[0]).is_none());
-    let schema = analyse(&r, Lang::Rust, false, "#[derive(Debug, JsonSchema)]\nstruct Row {\n    /// A cell.\n    cell: u8,\n}\n");
+    let schema = analyse(
+        &r,
+        Lang::Rust,
+        false,
+        "#[derive(Debug, JsonSchema)]\nstruct Row {\n    /// A cell.\n    cell: u8,\n}\n",
+    );
     assert!(r.required_by(Lang::Rust, &schema.groups[0]).is_none());
     let plain = analyse(&r, Lang::Rust, false, "/// Adds.\nfn add() {}\n");
     assert!(r.required_by(Lang::Rust, &plain.groups[0]).is_none());

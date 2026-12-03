@@ -77,8 +77,9 @@ fn is_capture(payload: &Payload) -> bool {
     };
     let lower = tool.to_lowercase();
     if lower == "skill" {
-        return skill_arg(payload)
-            .is_some_and(|name| name.ends_with("audit-visual") || name == "qa" || name.ends_with(":qa"));
+        return skill_arg(payload).is_some_and(|name| {
+            name.ends_with("audit-visual") || name == "qa" || name.ends_with(":qa")
+        });
     }
     if lower.contains("screenshot") {
         return true;
@@ -86,11 +87,17 @@ fn is_capture(payload: &Payload) -> bool {
     let Some(input) = tool_input(payload) else {
         return false;
     };
-    if str_field(input, &["action"]).is_some_and(|action| action.eq_ignore_ascii_case("screenshot")) {
+    if str_field(input, &["action"]).is_some_and(|action| action.eq_ignore_ascii_case("screenshot"))
+    {
         return true;
     }
-    if matches!(lower.as_str(), "bash" | "shell" | "shell_command" | "powershell") {
-        let command = crate::command_text(input).unwrap_or_default().to_lowercase();
+    if matches!(
+        lower.as_str(),
+        "bash" | "shell" | "shell_command" | "powershell"
+    ) {
+        let command = crate::command_text(input)
+            .unwrap_or_default()
+            .to_lowercase();
         return command.contains("screencapture") || command.contains("screenshot");
     }
     false
@@ -171,9 +178,9 @@ pub fn post_tool_context(request: &HookRequest) -> Option<String> {
         return None;
     }
     write_record(&session, &json!({"k": "ui", "path": path_text}));
-    let file = path
-        .file_name()
-        .map_or(path_text.clone(), |name| name.to_string_lossy().into_owned());
+    let file = path.file_name().map_or(path_text.clone(), |name| {
+        name.to_string_lossy().into_owned()
+    });
     Some(reminder(&file, has_kind(&records, "designer")))
 }
 
@@ -204,7 +211,9 @@ fn stop_reason(records: &[Value]) -> Option<String> {
         .map(|path| {
             Path::new(path)
                 .file_name()
-                .map_or((*path).to_owned(), |name| name.to_string_lossy().into_owned())
+                .map_or((*path).to_owned(), |name| {
+                    name.to_string_lossy().into_owned()
+                })
         })
         .collect();
     let more = files.len().saturating_sub(MAX_NAMED_FILES);
@@ -254,7 +263,9 @@ mod tests {
 
     #[test]
     fn web_and_style_extensions_are_ui() {
-        for name in ["a.tsx", "a.JSX", "a.vue", "a.svelte", "a.css", "a.scss", "a.html"] {
+        for name in [
+            "a.tsx", "a.JSX", "a.vue", "a.svelte", "a.css", "a.scss", "a.html",
+        ] {
             assert!(is_ui_file(Path::new(name)), "{name}");
         }
         for name in ["a.rs", "a.ts", "a.md", "a.json", "Makefile", "a.png"] {
@@ -264,7 +275,10 @@ mod tests {
 
     #[test]
     fn swift_needs_a_view_and_kotlin_needs_composable() {
-        assert!(ui_by_text("swift", "struct Home: View { var body: some View { Text(\"x\") } }"));
+        assert!(ui_by_text(
+            "swift",
+            "struct Home: View { var body: some View { Text(\"x\") } }"
+        ));
         assert!(!ui_by_text("swift", "struct Store { var count = 0 }"));
         assert!(ui_by_text("kt", "@Composable\nfun Home() {}"));
         assert!(!ui_by_text("kt", "class Repo { fun load() {} }"));
@@ -275,30 +289,52 @@ mod tests {
     #[test]
     fn screenshot_tools_actions_and_skills_are_captures() {
         let capture = |value: Value| is_capture(&payload(value));
-        assert!(capture(json!({"tool_name": "mcp__chrome__browser_take_screenshot", "tool_input": {}})));
-        assert!(capture(json!({"tool_name": "mcp__Claude_Browser__computer",
-                               "tool_input": {"action": "screenshot"}})));
+        assert!(capture(
+            json!({"tool_name": "mcp__chrome__browser_take_screenshot", "tool_input": {}})
+        ));
+        assert!(capture(
+            json!({"tool_name": "mcp__Claude_Browser__computer",
+                               "tool_input": {"action": "screenshot"}})
+        ));
         assert!(capture(json!({"tool_name": "Bash",
                                "tool_input": {"command": "screencapture -x /tmp/a.png"}})));
-        assert!(capture(json!({"tool_name": "Skill", "tool_input": {"skill": "legion:audit-visual"}})));
-        assert!(capture(json!({"tool_name": "Skill", "tool_input": {"skill": "legion:qa"}})));
-        assert!(capture(json!({"tool_name": "Skill", "tool_input": {"skill": "qa"}})));
+        assert!(capture(
+            json!({"tool_name": "Skill", "tool_input": {"skill": "legion:audit-visual"}})
+        ));
+        assert!(capture(
+            json!({"tool_name": "Skill", "tool_input": {"skill": "legion:qa"}})
+        ));
+        assert!(capture(
+            json!({"tool_name": "Skill", "tool_input": {"skill": "qa"}})
+        ));
     }
 
     #[test]
     fn other_tool_calls_are_not_captures() {
         let capture = |value: Value| is_capture(&payload(value));
-        assert!(!capture(json!({"tool_name": "Bash", "tool_input": {"command": "ls"}})));
-        assert!(!capture(json!({"tool_name": "Edit", "tool_input": {"file_path": "/a/screenshot.css"}})));
-        assert!(!capture(json!({"tool_name": "Skill", "tool_input": {"skill": "legion:designer"}})));
-        assert!(!capture(json!({"tool_name": "mcp__x__computer", "tool_input": {"action": "left_click"}})));
-        assert!(!capture(json!({"tool_name": "Skill", "tool_input": {"skill": "legion:qa-extra"}})));
+        assert!(!capture(
+            json!({"tool_name": "Bash", "tool_input": {"command": "ls"}})
+        ));
+        assert!(!capture(
+            json!({"tool_name": "Edit", "tool_input": {"file_path": "/a/screenshot.css"}})
+        ));
+        assert!(!capture(
+            json!({"tool_name": "Skill", "tool_input": {"skill": "legion:designer"}})
+        ));
+        assert!(!capture(
+            json!({"tool_name": "mcp__x__computer", "tool_input": {"action": "left_click"}})
+        ));
+        assert!(!capture(
+            json!({"tool_name": "Skill", "tool_input": {"skill": "legion:qa-extra"}})
+        ));
     }
 
     #[test]
     fn designer_skill_call_is_recognised() {
         let load = |skill: &str| {
-            loads_designer(&payload(json!({"tool_name": "Skill", "tool_input": {"skill": skill}})))
+            loads_designer(&payload(
+                json!({"tool_name": "Skill", "tool_input": {"skill": skill}}),
+            ))
         };
         assert!(load("legion:designer"));
         assert!(load("/designer"));
@@ -336,15 +372,22 @@ mod tests {
     fn stop_is_silent_without_ui_or_with_a_capture() {
         assert_eq!(stop_reason(&[]), None);
         assert_eq!(stop_reason(&[json!({"k": "designer"})]), None);
-        assert_eq!(stop_reason(&[ui("/a/Card.tsx"), json!({"k": "capture"})]), None);
-        assert_eq!(stop_reason(&[json!({"k": "capture"}), ui("/a/Card.tsx")]), None);
+        assert_eq!(
+            stop_reason(&[ui("/a/Card.tsx"), json!({"k": "capture"})]),
+            None
+        );
+        assert_eq!(
+            stop_reason(&[json!({"k": "capture"}), ui("/a/Card.tsx")]),
+            None
+        );
     }
 
     #[test]
     fn stop_reports_each_set_of_edits_once() {
         let blocked = json!({"k": "blocked"});
         assert_eq!(stop_reason(&[ui("/a/Card.tsx"), blocked.clone()]), None);
-        let reason = stop_reason(&[ui("/a/Card.tsx"), blocked, ui("/a/New.vue")]).unwrap_or_default();
+        let reason =
+            stop_reason(&[ui("/a/Card.tsx"), blocked, ui("/a/New.vue")]).unwrap_or_default();
         assert!(reason.contains("New.vue"));
         assert!(!reason.contains("Card.tsx"));
     }

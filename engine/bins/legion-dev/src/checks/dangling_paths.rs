@@ -95,7 +95,9 @@ fn path_resolves(root: &Path, rel: &str, token: &str) -> bool {
     }
     let full = root.join(rel);
     let file_dir = full.parent().unwrap_or(root).to_path_buf();
-    let bundle = root.join("skills").join(rel.split('/').nth(1).unwrap_or(""));
+    let bundle = root
+        .join("skills")
+        .join(rel.split('/').nth(1).unwrap_or(""));
     [file_dir.join(path), bundle.join(path), root.join(path)]
         .iter()
         .any(|candidate| candidate.exists())
@@ -121,7 +123,10 @@ fn scan_paths(root: &Path, rel: &str, text: &str, out: &mut Vec<Failure>) {
                 out.push(failure(
                     rel,
                     line_no,
-                    format!("`legion-skill://{}` does not resolve to `{target}`", &cap[1]),
+                    format!(
+                        "`legion-skill://{}` does not resolve to `{target}`",
+                        &cap[1]
+                    ),
                 ));
             }
         }
@@ -176,10 +181,7 @@ pub fn check(root: &Path, files: &[String]) -> Result<Vec<Failure>, String> {
         };
         scan_paths(root, rel, &text, &mut failures);
         let bundle = rel.split('/').nth(1).unwrap_or("").to_string();
-        bundles
-            .entry(bundle)
-            .or_default()
-            .push((rel.clone(), text));
+        bundles.entry(bundle).or_default().push((rel.clone(), text));
     }
 
     for (bundle, docs) in &bundles {

@@ -901,7 +901,10 @@ pub(super) fn subagent_verification_gaps(provider_id: &str, findings: &[Value]) 
         .map(|finding| {
             format!(
                 "verification-pending:{provider_id}:{}",
-                finding.get("id").and_then(Value::as_str).unwrap_or("unknown")
+                finding
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("unknown")
             )
         })
         .collect()

@@ -25,9 +25,7 @@ impl Baseline {
             return Ok(None);
         }
         let raw = fs::read_to_string(&file).map_err(io_error)?;
-        let bad = |why: &str| {
-            CommandError::incomplete(format!("{}: {why}", file.display()))
-        };
+        let bad = |why: &str| CommandError::incomplete(format!("{}: {why}", file.display()));
         let value: Value = serde_json::from_str(&raw).map_err(|error| bad(&error.to_string()))?;
         let object = value
             .get("files")
@@ -92,7 +90,8 @@ pub(super) fn render(
         );
     }
     let mut buffer = Vec::new();
-    let mut serializer = Serializer::with_formatter(&mut buffer, PrettyFormatter::with_indent(b" "));
+    let mut serializer =
+        Serializer::with_formatter(&mut buffer, PrettyFormatter::with_indent(b" "));
     Value::Object(map)
         .serialize(&mut serializer)
         .map_err(io_error)?;

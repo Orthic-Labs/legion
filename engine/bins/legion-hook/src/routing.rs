@@ -76,11 +76,7 @@ fn started_skill(
 }
 
 /// The log line for a load, or `None` when the event loads no Legion skill.
-fn start_record(
-    request: &HookRequest,
-    ts: u64,
-    known: &dyn Fn(&str) -> bool,
-) -> Option<Value> {
+fn start_record(request: &HookRequest, ts: u64, known: &dyn Fn(&str) -> bool) -> Option<Value> {
     let payload = request.payload.as_object()?;
     let skill = started_skill(request, payload, known)?;
     let codex = payload.get("legion_host").and_then(Value::as_str) == Some("codex");
@@ -280,8 +276,10 @@ mod tests {
         let record = start_record(&req, 42, &none);
         assert_eq!(
             record,
-            Some(json!({"ts": 42, "skill": "legion:debugger", "host": "claude",
-                        "cwd": "/repo", "session": "s-1"}))
+            Some(
+                json!({"ts": 42, "skill": "legion:debugger", "host": "claude",
+                        "cwd": "/repo", "session": "s-1"})
+            )
         );
     }
 
@@ -394,7 +392,11 @@ mod tests {
             "git -C /repo commit --amend",
         ] {
             let req = bash("PreToolUse", command, json!({}));
-            assert_eq!(pre_tool_context(&req).as_deref(), Some(COMMIT_NUDGE), "{command}");
+            assert_eq!(
+                pre_tool_context(&req).as_deref(),
+                Some(COMMIT_NUDGE),
+                "{command}"
+            );
         }
     }
 

@@ -64,17 +64,61 @@ pub const SANDBOX_LOCK_CHECKSUM: &str =
 /// `network-metadata` only where the provider's own receipt requires network
 /// (advisory or check-bundle lookups); everything else reads source only.
 pub const DISCOVERED_TOOLS: &[(&str, &[&str], InvocationClass)] = &[
-    ("opengrep", &["security.opengrep"], InvocationClass::ReadOnlyStatic),
-    ("semgrep", &["security.opengrep"], InvocationClass::ReadOnlyStatic),
-    ("ast-grep", &["structural.ast-grep"], InvocationClass::ReadOnlyStatic),
-    ("gitleaks", &["secrets.current-history"], InvocationClass::ReadOnlyStatic),
-    ("syft", &["supply-chain.license-sbom-provenance"], InvocationClass::ReadOnlyStatic),
-    ("shellcheck", &["security.scanner-shellcheck"], InvocationClass::ReadOnlyStatic),
-    ("zizmor", &["security.scanner-zizmor"], InvocationClass::ReadOnlyStatic),
-    ("squawk", &["security.scanner-squawk"], InvocationClass::ReadOnlyStatic),
-    ("sqlfluff", &["security.scanner-sqlfluff"], InvocationClass::ReadOnlyStatic),
-    ("osv-scanner", &["dependency.osv"], InvocationClass::NetworkMetadata),
-    ("trivy", &["container.iac"], InvocationClass::NetworkMetadata),
+    (
+        "opengrep",
+        &["security.opengrep"],
+        InvocationClass::ReadOnlyStatic,
+    ),
+    (
+        "semgrep",
+        &["security.opengrep"],
+        InvocationClass::ReadOnlyStatic,
+    ),
+    (
+        "ast-grep",
+        &["structural.ast-grep"],
+        InvocationClass::ReadOnlyStatic,
+    ),
+    (
+        "gitleaks",
+        &["secrets.current-history"],
+        InvocationClass::ReadOnlyStatic,
+    ),
+    (
+        "syft",
+        &["supply-chain.license-sbom-provenance"],
+        InvocationClass::ReadOnlyStatic,
+    ),
+    (
+        "shellcheck",
+        &["security.scanner-shellcheck"],
+        InvocationClass::ReadOnlyStatic,
+    ),
+    (
+        "zizmor",
+        &["security.scanner-zizmor"],
+        InvocationClass::ReadOnlyStatic,
+    ),
+    (
+        "squawk",
+        &["security.scanner-squawk"],
+        InvocationClass::ReadOnlyStatic,
+    ),
+    (
+        "sqlfluff",
+        &["security.scanner-sqlfluff"],
+        InvocationClass::ReadOnlyStatic,
+    ),
+    (
+        "osv-scanner",
+        &["dependency.osv"],
+        InvocationClass::NetworkMetadata,
+    ),
+    (
+        "trivy",
+        &["container.iac"],
+        InvocationClass::NetworkMetadata,
+    ),
 ];
 pub const GRANT_TTL_MS: u64 = 60_000;
 pub const MAX_TIMEOUT_MS: u64 = 30 * 60 * 1000;

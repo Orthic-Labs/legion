@@ -358,8 +358,14 @@ fn clap_items(rules: &Rules, chars: &[char], comments: &[Comment]) -> Vec<(usize
         }
         let derive = char_at[whole.start()];
         let after = char_at[whole.end()];
-        let open = code[after..].iter().position(|&c| c == '{').map(|p| p + after);
-        let semi = code[after..].iter().position(|&c| c == ';').map(|p| p + after);
+        let open = code[after..]
+            .iter()
+            .position(|&c| c == '{')
+            .map(|p| p + after);
+        let semi = code[after..]
+            .iter()
+            .position(|&c| c == ';')
+            .map(|p| p + after);
         let Some(open) = open else {
             continue;
         };
@@ -501,7 +507,10 @@ pub(super) fn strip_text(rules: &Rules, lang: Lang, ps1: bool, text: &str) -> (S
             for l in c.first_line..=c.last_line {
                 let line_start = a.starts[l];
                 let from = c.start.max(line_start) - line_start;
-                let to = c.end.min(line_start + lines[l].len()).saturating_sub(line_start);
+                let to = c
+                    .end
+                    .min(line_start + lines[l].len())
+                    .saturating_sub(line_start);
                 edits.entry(l).or_default().push((from, to));
             }
         }
