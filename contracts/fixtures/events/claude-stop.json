@@ -1,0 +1,8 @@
+{
+  "session_id": "2f3c9e58-1a4b-4c7d-9e21-5b8f0a6d3c14",
+  "transcript_path": "C:\\Users\\a\\.claude\\projects\\C--Users-a-repo\\2f3c9e58-1a4b-4c7d-9e21-5b8f0a6d3c14.jsonl",
+  "cwd": "C:\\Users\\a\\repo",
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "Fixed the empty-input case in src/parser.py."
+}

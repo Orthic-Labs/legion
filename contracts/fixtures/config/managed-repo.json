@@ -1,0 +1,81 @@
+{
+  "verify": {
+    "autodetect": false,
+    "commands": [],
+    "ignore": [
+      "*.md",
+      "docs/**",
+      ".gate/**"
+    ]
+  },
+  "ladder": {
+    "mode": "managed",
+    "freshness_s": 86400,
+    "R0": {
+      "source": "verdict",
+      "cmd": "rightkit-host-gate --to check",
+      "verdict_file": ".gate/verdicts/{commit}.json"
+    },
+    "R1": {
+      "source": "seam"
+    },
+    "R2": {
+      "source": "receipt"
+    },
+    "R3": {
+      "source": "receipt",
+      "cmd": "rightkit-host-gate --to compile",
+      "ci_cmd": null
+    }
+  },
+  "push": {
+    "policy": "by_depth",
+    "qualification": "local"
+  },
+  "receipt": {
+    "verify_cmd": [
+      "rustright",
+      "verify-receipt",
+      "--receipt",
+      "{receipt}",
+      "--public-key",
+      "{public_key}",
+      "--key-id",
+      "{key_id}",
+      "--host",
+      "{host}",
+      "--broker-digest",
+      "{broker_digest}",
+      "--nonce",
+      "{nonce}",
+      "--request-digest",
+      "{request_digest}",
+      "--job-id",
+      "{job_id}"
+    ],
+    "pins": {
+      "public_key": "04e774074b1e4492de7162cc29e325986a882d88d7a8c1ffe22a50f16afac87fc817935dd80c9cf647690733c309d6f12d04f81cb876ccb9349b7fb5b3b9579437",
+      "key_id": "216d2f52f3c924f1dcee0c5a2148168e0c85687002b4a5ef1af3ce7ae154234f",
+      "host": "legion-mac",
+      "broker_digest": "f7323860d0046083f85ffcdd44d76fb504251e2bd1ee1a5bf0852d4d87d9e685"
+    },
+    "glob": ".gate/receipts/*.json"
+  },
+  "gate": {
+    "raw_build_owner": "build-control-policy",
+    "rules": []
+  },
+  "run_halt": {
+    "scope": "repo_kind",
+    "enforced_by": "legion"
+  },
+  "budget": {
+    "dedupe": true,
+    "dedupe_inputs": [],
+    "dedupe_env": []
+  },
+  "signer": {
+    "command": null,
+    "mode": "unsigned"
+  }
+}

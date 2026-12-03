@@ -1,0 +1,12 @@
+{
+  "type": "after_failure",
+  "repo_key": "300c04d49d55304f",
+  "kind": "gate:compile",
+  "failure_run_id": 212,
+  "failed_commit": "c098aec5f7ec618ed02105db47d0726cf87eaabd",
+  "issue": "bogusyogi/rightkit#2014",
+  "root_cause": "AA18 reads a path the gate does not copy into the snapshot",
+  "class": "static",
+  "static_check_id": "AA18",
+  "status": "accepted"
+}

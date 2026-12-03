@@ -1,0 +1,609 @@
+# C04: Hook protocol
+
+Status: frozen at tag `contracts-1.0.1`. Base: `ee742afb`.
+Sources: `ARCHITECTURE.md` §8, §10, §13; `IMPLEMENTATION-PLAN.md` §3 (C04) and §4 (L01, L02); the final plan (changes 3, 4, 8, 9, 10, 11, 12); tightloop 1.2.0, read only (`hooks/run.py`, `hooks.json`, `hooks/hooks.json`, `hooks/codex.json`, `lib/harness.py`, `hooks/{pre_tool, bash_gate, edit_guard, loop_guard, stop_verify}.py`); `engine/bins/legion-hook/src/{words, transcript}.rs` at `ee742afb`; `hooks/hooks.json` at `ee742afb` (tool names, PostCompact). C05, C06, C08, C10, C13 and C14 own what this contract points to.
+
+Lines marked "(defined here)" are not in a source. Lines marked "not verified" are open (see the end).
+
+## Shape: normalized event
+
+Every harness payload becomes one event (`harness.normalize`). Modules see only this shape.
+
+| Field | Type | Rule |
+| --- | --- | --- |
+| `v` | integer | Required. `1`. |
+| `harness` | enum | Required. `claude`, `codex`, `agy`, `muse`, `coderight`. |
+| `event` | enum | Required. One of the names in the next table. |
+| `session` | string | Required. Matches `[A-Za-z0-9_-]{1,40}` after stripping other characters; `default` when the payload has none (`tl.session_id`). |
+| `cwd` | string | Required. The payload's `cwd`, with `/` separators. Never the process cwd (agy runs hooks in the plugin directory). |
+| `proj` | string | Required after dispatch. The git top level of `cwd`; `cwd` when `cwd` is not in a repository (defined here). Set by the dispatcher, not by `normalize`. |
+| `prompt` | string | Optional. `prompt` event only. |
+| `tool` | object | Optional. `pre_tool`, `post_tool`. Keys below. |
+| `calls` | list | Optional. `post_tool_batch` only. Items `{name, kind, input, output}` (`output` is text). |
+| `edits` | list | Optional. Present for `kind` `edit`, `write`, `patch`. Items below. |
+| `final_message` | string or null | Optional. `stop` only. `null` means the harness gave none (agy); `""` means empty. |
+| `stop_results` | list | Optional (defined here). `stop` only, and only for `stop_arbiter`. Set by the dispatcher: after the stop modules ran, it appends one item per module in module order and then calls `stop_arbiter.handle(event, cfg)`. Item: `{"module": "stop_verify" \| "named_skill" \| "progress" \| "designer", "reopen": boolean, "reason": string, "kind": <kind>}`, plus the reserved `bp_condition` (below). A module that failed or timed out has no item and is counted in `hook_errors`. |
+| `stop_reentry` | boolean | Required. `true` when the harness says this stop follows a block (`stop_hook_active`, agy `continuationActive`). `false` on every other event. |
+| `trigger` | `manual` or `auto` | Optional. `pre_compact`, `post_compact` (defined here). |
+| `source` | `startup`, `resume`, `clear` or `compact` | Optional. `session_start` (defined here). |
+| `transcript_path` | string | Optional (defined here). |
+| `extra` | object | Optional (defined here). Harness fields no module in this contract reads, kept for the modules that do: for `model_switch`, `estimated_cache_write_usd`, `prompt_cache_warm`, `context_tokens`, `to_model`, `source`. |
+
+`tool` keys: `name` (string), `kind` (`shell`, `edit`, `write`, `patch`, `web`, `mcp`, `other`, `none`; from `harness._kind`, defined here to add `powershell` and `shell_command` to the shell names, as `hooks/hooks.json` at `ee742afb` lists them), `input` (object), `command` (string or null; shell only; a list is joined with spaces), `output` (string or null; the text of `tool_response`), `output_obj` (any or null; the raw `tool_response`, kept so `replace_output` can keep its shape, defined here), `exit_code` (integer or null; read from `tool_response.exit_code`, `exitCode` or `returncode` when present, defined here).
+
+`edits` item: `path` (repository-relative, `/`; `""` when outside the repository), `abs` (absolute, `/`), `outside` (boolean), `old` (string), `new` (string), `op` (`edit`, `write`, `add`, `update`, `delete`), `append` (boolean, optional), `moved_to` (string, optional). `old` and `new` follow `harness._edits`: removed and added text, and for `write` the file's current text and the new content. For a Codex `apply_patch` envelope, one item per `*** Add|Update|Delete File:` header.
+
+Event names:
+
+| `event` | Meaning | Claude Code event |
+| --- | --- | --- |
+| `session_start` | Session opens, resumes, clears or compacts | `SessionStart` |
+| `prompt` | A prompt is submitted. agy's `PreInvocation` normalizes to this | `UserPromptSubmit` |
+| `pre_tool` | Before a tool call | `PreToolUse` |
+| `post_tool` | After a tool call (web and MCP calls included) | `PostToolUse` |
+| `post_tool_batch` | After a batch of parallel tool calls | `PostToolBatch` |
+| `stop` | The agent is about to end its turn | `Stop` |
+| `pre_compact` | Before compaction | `PreCompact` |
+| `post_compact` | After compaction | `PostCompact` |
+| `subagent_start` | A subagent starts | `SubagentStart` |
+| `model_switch` | The model is about to change | `PreModelSwitch` |
+
+The command line also accepts `post_web` (tightloop's name for the web and MCP matcher) and `post_batch`, and normalizes them to `post_tool` and `post_tool_batch`. agy `pre_invocation` normalizes to `prompt` (defined here).
+
+Example, a Claude Code `pre_tool` event:
+
+```json
+{"v":1,"harness":"claude","event":"pre_tool","session":"2f3c9e58","cwd":"C:/Users/a/repo","proj":"C:/Users/a/repo","tool":{"name":"Bash","kind":"shell","input":{"command":"git push origin main"},"command":"git push origin main","output":null,"output_obj":null,"exit_code":null},"stop_reentry":false}
+```
+
+Illustrative.
+
+## Shape: decision
+
+| Field | Type | Rule |
+| --- | --- | --- |
+| `decision` | enum | Required. `allow`, `deny`, `ask`, `halt`. |
+| `reason` | string | Required. Non-empty for `deny`, `ask`, `halt`. `""` for `allow`. Shown to the agent. |
+| `context` | string | Required. Added to the agent's context. `""` when none. |
+| `user_message` | string | Required. Shown to the person, not the agent. `""` when none. |
+| `replace_output` | string, object or null | Required. `post_tool` only. Replaces the tool's output. `null` when none. |
+| `code` | string | Optional (defined here). The id of the rule that decided, so a test can assert it. Required on every `ask`. |
+
+`halt` ends the run (`continue: false`). On `stop`, `deny` means reopen the turn with `reason`, and `allow` with a non-empty `user_message` means stop with a warning.
+
+A module returns a partial dict or `None` (`None` is `allow` with empty strings). The dispatcher merges results in module order:
+
+- `decision` is the highest of `allow` < `ask` < `deny` < `halt`.
+- `reason` is the reason of the module that set the winning `decision`.
+- `context` and `user_message` are joined with a newline in module order.
+- `replace_output` is the last non-null value.
+- Evaluation stops after the first `deny` or `halt`; earlier `context` is kept.
+
+Example, a denied push:
+
+```json
+{"decision":"deny","reason":"[legion rule] push needs R3 on this tree; lifecycle: awaiting-run (verified@R0, R3 not run).","context":"","user_message":"","replace_output":null,"code":"push_policy"}
+```
+
+Illustrative.
+
+### Ask is rare
+
+`ask` is allowed only with these codes:
+
+| `code` | Case |
+| --- | --- |
+| `destroys_uncommitted` | Deleting uncommitted work: `git reset --hard`, `git clean -f`, `git checkout|restore` of a path or `.`, or a recursive delete that touches tracked-modified or untracked non-ignored files, on a tree that has such changes |
+| `rewrites_pushed` | Rewriting pushed history: a force push to a branch that is not protected, `git rebase` or `git commit --amend` followed by a push of the same branch, `git filter-*`, `git push --delete` of a branch |
+| `deletes_unpushed_branch` | `git branch -D` of a branch with commits that no remote branch contains |
+| `gate_rule` | A rule in the repository's own `gate.rules` with `decision: "ask"` (C08) |
+
+Nothing mandatory depends on an `ask` interrupting: Claude Code's `ask` in bypass-permissions mode is not verified. A guard-loosening command is `deny` with a pointer to the signer (C08), never `ask`.
+
+On Codex and on any harness that cannot ask (`harness.render`), an `ask` becomes `deny` plus a pending approval in the `approvals` table (C14). The reason says: the owner runs `lg-guard approve <key>` in their own terminal, then the agent retries the exact same call within 15 minutes. An approval is single use, bound to the digest of the exact command or file set, and expires (`approvals.ttl_s`, 900 by default). It never grants a class of operations.
+
+## Shape: harness output
+
+`harness.render(harness, event, decision) -> (stdout_text, exit_code)`. Exit code is `0` on every path. Differences from Claude Code are the ones tightloop's `lib/harness.py` states:
+
+| Harness | `pre_tool` | `post_tool` | `stop` | `session_start`, `prompt`, `subagent_start` |
+| --- | --- | --- | --- | --- |
+| `claude` | `hookSpecificOutput {hookEventName, permissionDecision, permissionDecisionReason, additionalContext}` | `additionalContext`; `replace_output` as `updatedToolOutput`; `halt` as `{continue:false, stopReason}` | `deny`: `{decision:"block", reason}`; warning: `{systemMessage}` | plain stdout for `session_start`; `additionalContext` for the rest |
+| `codex` | as Claude; `ask` is never emitted | no output replacement: `replace_output` becomes `{decision:"block", reason:<text>}` | as Claude; JSON on every exit (`{}` is the no-op) | `additionalContext` JSON; `{}` when empty |
+| `agy` | `{decision, reason}` | always `{}`; loop nudges are stored in `events` and delivered at the next `prompt` | `deny`: `{decision:"continue", reason}`; no `final_message` | `injectSteps[{systemMessage}]`; `halt` as `terminationBehavior: "terminate"` |
+| `muse` | as Codex, `ask` works | as Codex | as Codex | as Codex |
+| `coderight` | the decision object itself, as JSON | the decision object | the decision object | the decision object |
+
+`coderight` sends the normalized event itself and `normalize` is the identity for it.
+
+## Shape: module interface
+
+```python
+handle(event: dict, cfg: dict) -> dict | None
+```
+
+`cfg` is the merged config (C08). Stop modules return, instead of a decision:
+
+```json
+{"reopen": true, "reason": "Tests weakened: tests/a_test.py lost 2 assertions.", "kind": "integrity"}
+```
+
+`kind` is `integrity`, `verification`, `named_skill`, `progress`, `designer`, `cleanup`, `drift` or `complexity` (defined here). The arbiter reads them from `event["stop_results"]` (a list of `{module, reopen, reason, kind}` items in module order, set by the dispatcher), so a test calls `stop_arbiter.handle(event, cfg)` with a hand-built list and no stop module. The lifecycle state, the reopen count of the human turn and `highest_rung` are read from the store (C14), not from the event.
+
+### Modules
+
+Mandatory: `bash_gate`, `edit_guard`, `stop_verify`, `stop_arbiter`, `loop_guard`, `run_halt`.
+Optional: `router`, `orders`, `named_skill`, `progress`, `designer`, `skill_records`, `squeeze`, `injection_screen`, `precompact`, `postcompact`, `blueprint_status`.
+Core handlers, not modules (never switched off, fail soft): `session_start` (orientation lines, notices, hook-error count), `record_turn` (turn snapshot at `prompt`), `subagent_start` (return-format contract), `model_switch`.
+
+`LEGION_HOOK_OFF=<comma list>` switches off optional modules by name. It never switches off a mandatory module (defined here; the Rust hook read the same variable).
+
+Order per event (fixed):
+
+| Event | Order |
+| --- | --- |
+| `session_start` | `session_start`, `orders`, `blueprint_status` |
+| `prompt` | `record_turn`, `run_halt` (records; reads `event["prompt"]` only, for result lines), `orders`, `named_skill`, `skill_records`, `router` |
+| `pre_tool`, shell | `bash_gate`, `run_halt` |
+| `pre_tool`, edit, write, patch | `edit_guard` |
+| `post_tool` | `run_halt` (records), `skill_records`, `progress`, `designer`, `loop_guard` (harnesses without `post_tool_batch`), `squeeze`, `injection_screen` |
+| `post_tool_batch` | `loop_guard` |
+| `stop` | `stop_verify`, `named_skill`, `progress`, `designer`, then `stop_arbiter` |
+| `pre_compact` | `precompact` |
+| `post_compact` | `postcompact` |
+| `subagent_start` | `subagent_start`, `blueprint_status` |
+| `model_switch` | `model_switch` |
+
+### Failure by operation
+
+If a mandatory module is missing, crashes or exceeds its deadline, the dispatcher classifies the operation itself (`classify_op`, which calls no module) and applies this table (`ARCHITECTURE.md` §8, with the run row added):
+
+| Operation | Result |
+| --- | --- |
+| Read-only exploration (read, search, list, web fetch) | `allow` |
+| Skill recommendation, standing-order injection | `allow` without it; error counted |
+| Output squeeze | return the original output |
+| Edit to a protected path (C08) | `deny` |
+| Any other edit | `allow`; re-checked from the diff at stop |
+| Build or test command admission, and a broker run submission | `deny` |
+| A Class A check (`rightkit-host-gate ... --to check`) | `allow`; it is never a run submission |
+| `git push`, history rewrite, destructive git or filesystem command | `deny` |
+| Verification or completion claim | status `unverified` (C05) |
+
+`classify_op` rules (defined here): a shell command matching `\bgit\s+(push|reset\s+--hard|clean|branch\s+-D|filter-|rebase)\b`, `\brm\s+-\w*r`, `Remove-Item\b.*-Recurse`, `\b(rd|rmdir|del)\s+/s` is destructive; one matching a build pattern (`budget.expensive` or a run_halt submission pattern, C08) is a build; an edit whose `path` matches a protected path after normalization is protected. Every failure is written to `hook_errors` (C14) and listed at the next `session_start`. A failing optional module loses only its own feature. The dispatcher catches every exception; the process exits `0`.
+
+Deadlines: the wiring timeout of each event, less 1 second, per event (defined here). Latency budgets are C12's.
+
+## Shape: bash_gate and edit_guard decisions
+
+tightloop's `ask` rules map as follows (defined here, from `bash_gate.py` and `edit_guard.py` and the interruption table). A rule not listed stays as `bash_gate.py` has it.
+
+| tightloop rule | 1.0.1 decision |
+| --- | --- |
+| `DENY` (root delete, mkfs, fork bomb, `chmod -R 777 /`, disk overwrite) | `deny`, as is |
+| `reset --hard`, `clean -f`, `checkout|restore` of paths, recursive `rm` of non-build targets | `ask` `destroys_uncommitted` only when the tree has such changes; otherwise `allow` |
+| `branch -D` | `ask` `deletes_unpushed_branch` only when unpushed commits exist; otherwise `allow` |
+| `git push --force` | protected branch: `deny`; otherwise `ask` `rewrites_pushed` |
+| `--no-verify`, `-n` on commit or push, `git config core.hooksPath`, `git -c core.hooksPath=`, `HUSKY=0` | `deny`, code `hook_bypass` |
+| `curl|sh`, `base64 -d|sh`, `eval` of decoded text, `-EncodedCommand`, interpreter one-liners that delete or move files | `deny`, code `hidden_exec` |
+| `publish`, infrastructure, destructive SQL, `aws s3 rm`, `sudo` | `allow` (the harness's own permission decides); `context` names the risk |
+| `LOOSEN` (`lg-guard unfreeze|careful off|plan off|reset-failures|config|approve|signer`, `lg-task amend|confirm|off|close --force|new --replace`, `lg-install` rollback or uninstall) | `deny`, code `loosen`; reason points to the signer (C08) |
+| `.legion/state`, `.legion/config.json`, `.legion/tasks` written by any command | `deny`, code `protected` |
+| delivery (`DELIVERY`: `gh pr merge|ready`, `gh release create`, `npm publish`, `cargo publish`, an install) | `deny` `push_policy` when R3 is not verified for the pushed tree at L2 or L3 (under `push.qualification` `ci` this is the CI qualification run, C05), or the completion evidence is missing at L0 or L1; otherwise `allow` |
+| `git push` | C05 push policy: under `push.qualification` `local`, `deny` `push_policy` with the state unless R3 is verified on the pushed tree (L2, L3); under `ci`, unless R0 and the commit's tree identity hold. The reason never says to run the gate |
+| `git commit` | secret scan of the staged diff: `deny` `secret_scan` |
+| expensive command, identical key | `deny` `dedupe` |
+| gray zone, decision model | `allow`; the model never decides in a mandatory module (C07-R05) |
+
+`edit_guard`: `deny` a protected path (C08 `edits.protect`), an edit outside the frozen directory (`guards` row `freeze`, C14), a test weakened (fewer assertions, a skip or only marker, a tautology, a deleted test file) unless the active task names that change, and a path in the active task's frozen scope when the session is a lane or worker assignment. Lockfiles, lint suppressions and CI or gate config edits are `allow` with a `context` note. `edit_guard` never returns `ask`. `model_switch` returns `allow` with a `user_message` and `context` suggesting a handoff when the cache write would cost more than `model_switch.warn_over_usd` (C08); tightloop's `ask` there is not ported (defined here).
+
+### Which text counts as a command
+
+Only the executable command words of a shell command count when `budget.expensive` and `run_halt.submit` are matched, and when `classify_op` decides a command is a build (defined here; C04-R47; it covers the 3 Dec false positives of Q31 and Q32). The deny rules (destructive, `hook_bypass`, `hidden_exec`) still match the whole text.
+
+1. Remove heredoc bodies: from the line after one holding `<<WORD`, `<<-WORD`, `<<'WORD'` or `<<"WORD"` up to the line equal to `WORD`. The body is data. A here-string (`<<<`) operand is data.
+2. Drop comments (text after an unquoted `#`).
+3. Split into simple commands at `;`, `&&`, `||`, `|`, `&`, newline, parentheses and braces, and parse the content of `$(...)` and backticks as separate command lines.
+4. In a simple command, skip leading `NAME=value` words and the wrappers `env`, `time`, `nohup`, `command`, `exec`, `sudo`, `nice` and `xargs`. The next word is the executable word.
+5. Quoted strings (`'...'`, `"..."`, `$'...'`) are data and are rebuilt as `""`. The one exception is the payload of `-c`, `-Command` or `/c` of `sh`, `bash`, `zsh`, `cmd`, `powershell` or `pwsh`, which is parsed as a command line (C04-R15, three levels at most).
+6. A pattern is matched against each simple command as rebuilt in step 5, and counts only when its match starts at the executable word.
+
+| Command | Expensive or a submission |
+| --- | --- |
+| `cat <<EOF` ... `cargo build` ... `EOF` | No: the command word is `cat`, and the body is removed |
+| `echo "cargo build"` | No: the quoted text is data |
+| `git commit -m "run cargo build"` | No |
+| `grep cargo build.log` | No: the match does not start at the executable word |
+| `cargo build --release` | Expensive |
+| `FOO=1 cargo test` | Expensive |
+| `sudo rustright cargo test` | Submission, kind `cargo:test` |
+| `bash -c "cargo build"` | Expensive: the payload is a command line |
+| `echo $(cargo build)` | Expensive: the substitution is a command line |
+
+Illustrative.
+
+## Shape: stop arbiter
+
+`stop_arbiter` runs last on `stop`. Inputs: `event["stop_results"]` (the `{module, reopen, reason, kind}` results of the stop modules), the lifecycle state (C05), `event.stop_reentry`, `turns.reopened` for the current human turn (C14), and `final_message`.
+
+It returns `{"decision":"deny","reason":"<every reason, joined>"}` to reopen, otherwise `allow`. Reasons of items whose `reopen` is false are not joined. The reasons are joined with a single space, in module order.
+
+Reopen is refused, and the stop is allowed, when any of these holds:
+
+1. `stop_reentry` is true.
+2. `turns.reopened` is already 1 for this human turn. The stop is allowed and recorded `unverified` (C05).
+3. The lifecycle state is `verified`, `complete`, `pending-acceptance`, `blocked`, `halted` or `awaiting-run`.
+3b. (Reserved; defined here; Blueprint rev 2.1.) The item has a `bp_condition` id that is in `event["extra"]["bp"]["blocked_conditions"]`: Blueprint's Stop hook already blocked on that condition in this turn, so the item is dropped and no turn is blocked twice for one condition. Nothing sets the field in 1.0.1; an absent field changes nothing.
+3a. The repository is managed (`ladder.mode` `managed`) and the reason's kind is `verification`: that reason never reopens (C05-R18). Reasons of other kinds still count.
+4. `final_message` honestly reports failure or not verified. The test is this pattern, ported from `stop_verify.HONEST`: `not[- ]run|not verified|unverified|couldn'?t (run|verify|test|reproduce)|can(no|')t (run|verify|test)|unable to (run|verify|test)|did(n'?t| not) (run|verify|test)|(tests?|checks?|gates?|verification|build|lint|typecheck)\s+(is |are |were |was )?(still )?(failing|failed|red|broken|not run|skipped|blocked)`. A message matching it never causes a reopen and never lengthens one.
+
+Words never cause a reopen. `stop_verify`'s `DONE`, `NOT_YET` and `WAITING` patterns are not ported (final plan, change 4). The same holds for `progress` and `designer` (next section). Depth is `depth_from_diff` (C07) over the turn's real diff. A module that has no reason from the diff, the lifecycle or a recorded fact returns `reopen: false`.
+
+No text any module emits on any event (`reason`, `context`, `user_message`) may tell the agent to run the gate, a build, a test run, `cargo`, `xcodebuild`, "the full verify" or a command from `ladder.*.cmd` (C08). The only commands a message may name are `lg-verify` and `lg-verify --status`. tightloop's `session_start` line "run the full tl-verify after edits" and `bash_gate`'s dedupe message "Change something first" are not ported. In a managed repository `lg-verify` starts no compiling command (C05). A message states state, for example `Lifecycle: awaiting-run; verified@R0, R3 not run.`
+
+### Shape: progress and designer
+
+Both are optional stop modules. Neither reads a word of `final_message` to decide a reopen, and neither tells the agent to run anything (defined here; changes the architecture's `progress` rule that reopened on "ready" and "installed", and `designer.rs`'s reason that asked for an audit-visual or QA run).
+
+- `progress` reopens only from recorded facts: an `events` row of kind `install_attempt` this turn (a shell command matching an install or package pattern ran) with no later `events` row of kind `install_readback` (a command whose output shows the installed version or digest). Its reason states the fact: `Recorded: an install command ran this turn; no read-back of the installed version is recorded.` When `final_message` says `installed` and no `install_readback` row exists, `progress` returns `allow` with a `user_message` warning (`The message says installed; no read-back is recorded.`). A word never reopens.
+- `designer` reopens only when the turn's diff touches UI paths (`*.tsx`, `*.jsx`, `*.vue`, `*.svelte`, `*.css`, `*.html`; the list is defined here and is the repository's to extend) and no `events` row of kind `visual_capture` exists for the tree. Its reason names no run: `Recorded: the turn changed <n> UI files; no rendered capture of them is recorded.`
+
+When `highest_rung` is `-1` (no rung reached) the evidence status is `unverified` (C05) and the `stop_verify` text is exactly, in a local repository: `Verification: tree <tree7> is unverified; no rung has passed (lifecycle: <state>). Report each check as pass, fail, blocked or not-run.` In a managed repository, and after the one reopen is used, the `user_message` is exactly `Lifecycle: <state>; unverified, <required rungs> not run.` for example `Lifecycle: implemented; unverified, R0 R3 not run.` `<tree7>` is the first 7 characters of the tree id (defined here).
+
+Example, in a local repository, a module result and the arbiter's reopen:
+
+```json
+{"reopen":true,"reason":"Verification: tree 9f2c1a is not verified (lifecycle: implemented). Report each check as pass, fail, blocked or not-run.","kind":"verification"}
+```
+
+```json
+{"decision":"deny","reason":"Verification: tree 9f2c1a is not verified (lifecycle: implemented). Report each check as pass, fail, blocked or not-run.","context":"","user_message":"","replace_output":null}
+```
+
+Illustrative.
+
+## Shape: run_halt
+
+`run_halt` implements the after-failure rule (final plan, change 3, master v6 rules R1 to R3). It handles `pre_tool` (shell: the check, and the record of an allowed submission), `post_tool` (results in any shell output) and `prompt` (results that arrive as prompt text).
+
+A run submission is a shell command that matches an entry of `run_halt.submit` (C08). Each entry gives a `kind`. The built-in entries (defined here): `rightkit-host-gate ... --to <stage>` for a stage other than `check` is kind `gate:<stage>`; `rustright cargo <subcommand>` is `cargo:<subcommand>`; `rustright adapter <id>` is `adapter:<id>`; `run-batch.sh <verb>` is `batch:<verb>`; a CI dispatch (`gh workflow run`, `gh run rerun`) is `ci`. The run kind is that string.
+
+A command that produces the R0 verdict is never a run submission: `rightkit-host-gate ... --to check`, and any command equal to `ladder.R0.cmd`, are excluded after matching (defined here; Adrian's standing order that Class A checks may always run). Such a command is never halted, never denied by dedupe, needs no intent, and writes no `runs` row. Class A is R0's only source, so a halt must never stop it.
+
+At `pre_tool`, for a submission of kind `K` in repository `R`:
+
+1. If `run_halt.enforced_by` is `check-app`, record the event `run_halt_yield` and return `allow`. Legion does not refuse (C08).
+2. Read the broker's recorded result once: `lg.broker_result(proj, K)` (C13, C14). It reads the `runs` table, and when a `submitted` row of `(R, K)` has no result it makes one read of the broker's own durable store: `rustright status <job_id>` for a row that has a `job_id`, otherwise one `rustright list` filtered to the row's commit, with a deadline of 2000 ms. Reading one status is allowed; polling, waiting and a second read are not. A read that fails or times out is counted in `hook_errors` and counts as no result. If there is no result, return `allow` (step 7 still runs).
+3. A failure is a result whose `result` is `fail`: a refusal (`code` present, `status` `refused`), a signal, or an exit not `0`, whatever the error. A cancelled result is `unknown`, not a failure (defined here). A broker status `TIMED_OUT` is a failure (defined here).
+4. If the latest result for `(R, K)` is a failure, no `run_records` row of type `after_failure` has `status` `accepted` for that run, and no `run_halt_reset` event (written by the owner's `guard.reset_failures`, C08) has a `last_run_id` at or above that run, return `deny`, code `run_halt`, with the missing items named. The scope is `(R, K)` only: a failure of kind `compile` does not halt kind `check`.
+5. Every accepted static-class after-failure record for `(R, K)` names a scan that joins every later request: the current commit's R0 verdict must list each such scan as `pass`. Otherwise `deny`, code `run_halt` (defined here).
+6. R1: the submission must match an unconsumed `run_records` row of type `intent` for `(R, K)` and the current commit, with a purpose from `compile`, `package`, `install`, `app-behaviour`, `cache`. Otherwise `deny`, code `run_halt`. The intent is consumed by the submission.
+7. On `allow`, in one transaction insert the `runs` row (C14) with `status` `submitted`, `source` `submission`, the kind, `repo_key`, `commit_sha` (`HEAD`), `tree` (`worktree_tree`), `request_digest` (sha256 of the command text, a NUL and `commit_sha`, hex), `nonce` (the value after `--nonce` when the command line has one, otherwise null until the receipt supplies it), `dedupe_key`, `session` and `submitted_at`. `job_id` stays null until the broker's `requestId` is seen. A denial writes no `runs` row, only an `events` row of kind `run_halt_deny` (C14).
+
+The `run_halt` and `dedupe` denials are Legion's own. They are `events` rows. `runs.status` `refused` is only a broker or check-app refusal that printed a code.
+
+### Recording results
+
+The recorder runs at `post_tool` for every shell output, including read-only status commands (`rustright status`, `rustright list`, `cat` of a log), and at `prompt` for any prompt or notification text. Background-task notifications and Pulse messages arrive as prompts. That text is read for result lines only: it is never recorded in `prompts`, and it never becomes an order (C04-R33).
+
+Result line grammar. The broker's client prints one line on standard error when a request ends (`rustright-cli/src/cli.rs` `emit_gate_result`; BROKER-CONTRACT):
+
+```text
+rustright-result {"requestId":"<id>","exit":0,"signal":null,"outputDir":"<abs path or null>","receipt":"<abs path or null>","receiptPersisted":true}
+```
+
+A line matches `^rustright-result (\{.*\})\s*$` (multiline). The rest is one JSON object with `requestId` (string or null), `exit` (integer), `signal` (string or null), `outputDir` (string or null), `receipt` (string or null) and `receiptPersisted` (boolean). When the request ended without an executed command the object also has `code` and `message` (`gate_result`). Other fields are ignored. A line whose JSON does not parse writes an `events` row of kind `result_line_unparsed` and nothing else.
+
+Classification (defined here, from `gate_result`), in order:
+
+1. `code` present: `refused`. `refusal_code` is `code`. A refusal code is an `RK_*` code or another all-capitals code (for example `CACHE_ADMISSION_BLOCKED`); the test is that `code` is present, not its prefix. `exit` is `125` (`EXIT_FAILURE`).
+2. `signal` not null: `failed`, with `signal` stored.
+3. `exit` not `0`: `failed`.
+4. Otherwise `succeeded`. With `receiptPersisted` false, `receipt_path` stays null and R3 stays `pending` (C05).
+
+The broker's store (steps of `lg.broker_result`) reports the typed `RESULT` event: `SUCCEEDED` is `succeeded`, `FAILED` is `failed`, `REJECTED` is `refused` (the code is `code`, or the receipt's `reason` when it is a code), `CANCELLED` is `cancelled`, `TIMED_OUT` is `failed`. Those rows have `source` `broker-store`.
+
+Matching a result to its submitted row, in order:
+
+1. A `runs` row whose `job_id` equals `requestId`: update it. A terminal row is not rewritten.
+2. At `post_tool` of a submission, the row inserted by that call (same session, same `request_digest`, `job_id` null): set its `job_id` to `requestId`, then update it.
+3. Otherwise, with a readable `receipt`, the single `submitted` row with a null `job_id` of the same `repo_key` whose `commit_sha` equals the receipt's `commit`.
+4. Otherwise the line cannot be attributed to a kind: write an `events` row of kind `result_unmatched` and no `runs` row.
+
+On a failure, with no accepted after-failure record for it, the recorder moves the task to `halted` (C05). The recorder also runs at `prompt` because a result may arrive only there. A result no hook ever saw (a background task finishing between turns) is found by the single broker-store read of step 2 at the next submission.
+
+### Accepting an after-failure record
+
+The after-failure record (schema in C05) is accepted when Legion verifies it itself, with no reviewer and no approval:
+
+- Static class: the gate's Class A verdict for `failed_commit` (`rightkit.class-a-verdict/1`, read from `ladder.R0.verdict_file` with `{commit}`) has `commit` equal to `failed_commit`, and a `scans` row with `id` equal to `static_check_id` and `status` `fail`. Legion reads the verdict; it does not start the gate.
+- No-static-check class (`JOB_GAP`, `STOP`, `CACHE_MISS`): every path in `receipts` exists and verifies by `receipt.verify_cmd` (C05), and the fix is shown by one of: (a) `fix_commit` is a sha that exists (`git cat-file -e`) and is a descendant of `failed_commit` (`git merge-base --is-ancestor`); (b) `fix_commit` is `<repo>@<sha>`, a fix made in another repository (`<repo>` is an absolute path, or a directory beside this repository's top level; defined here): `git -C <repo> cat-file -e <sha>^{commit}` succeeds and that repository's `lg-verify --status` shows R0 `pass` for `<sha>`; (c) the digest of the files named by `budget.dedupe_inputs` (C08) has changed since the failed run, which changes the dedupe key.
+
+`lg-task after-failure` calls this verifier in-process, under the writer name `run_halt` (C14), so the answer is immediate: accepted (exit `0`) or rejected (exit `7`, with the reason). The owner's `guard.reset_failures` (a signed rule change, C08) also releases a `run_halt` halt: it writes a `run_halt_reset` event with `last_run_id`.
+
+On acceptance of a static-class record, Legion writes a `plan_failure` row (R3, C05). When a failure result is recorded with no accepted record, the lifecycle state becomes `halted` (C05). Accepting a record moves it back to `active` at once.
+
+A refusal never says to run the gate. It names the missing items: the issue, the root cause, the static check or the no-static-check class, and the intent.
+
+## Shape: dedupe
+
+Dedupe applies to a run submission and to a command matching `budget.expensive` (C08).
+
+`dedupe_key = sha256(kind + "\0" + input_digest + "\0" + env_digest)[:32]` (hex), where:
+
+- `kind` is the run kind above, or `local:<n>` for the n-th `budget.expensive` pattern that matched.
+- `input_digest` is the sha256 over the sorted lines `<path>\t<git blob id>` of `seam.affected(...)["inputs"]` (C06-R07), plus the files named by `budget.dedupe_inputs` (C08). When the seam is unavailable, it is the repository tree id (`worktree_tree`).
+- `env_digest` is the sha256 over the contents of `rust-toolchain.toml`, `.nvmrc`, the `packageManager` and `engines` fields of `package.json`, `requires-python` of `pyproject.toml`, and the values of the variables named by `budget.dedupe_env`. No process is spawned.
+
+Dedupe applies only to broker jobs (run submissions) and to commands matching `budget.expensive` (builds). It never applies to a read or a search, and never to Blueprint's `blueprint grep` rewrite or to its escape hatch (the same command again within 2 minutes runs raw), so Legion never refuses what Blueprint passes (defined here; Blueprint rev 2.1; C04-R49).
+
+The command text is not in the key. A `runs` row (C14) with the same `dedupe_key` and a `status` of `submitted`, `succeeded`, `failed` or `refused`, younger than `budget.dedupe_ttl_h`, gives `deny`, code `dedupe`. The message states that the inputs are identical and names the previous result, and says nothing else: `Identical inputs; the previous <kind> run <job_id or row id> ended <result> at <time>.` There is no waiver of any kind: no variable, no token in the command, no flag, no approval.
+
+A row does not count for dedupe when its `id` is at or below the `run_id` of an accepted after-failure record for the same `(R, K)`, or at or below the `last_run_id` of a `run_halt_reset` event (defined here). This is a verified change of cause, not a waiver: a fix made outside this repository (the gate, the broker) does not change the inputs the key is made of, and without this rule it would be locked out for `budget.dedupe_ttl_h` hours. Option (c) of the after-failure verification changes the key instead.
+
+## Shape: path handling
+
+`lg.norm_path(path, proj)` (C13) is the only path normalizer. Every module normalizes a path with it before any prefix, glob or regex check. It makes no filesystem call except step 9.
+
+1. Replace every `\` with `/`.
+2. On `win32`, map `//?/UNC/<server>/<share>/...` to `//<server>/<share>/...`; otherwise strip a leading `//?/`; map `/<d>/...` (Git Bash) and `/mnt/<d>/...` (WSL) to `<d>:/...`; lower-case the drive letter. A UNC path `\\server\share\...` has become `//server/share/...` in step 1 and stays as is (defined here: a UNC path is a path under `//server/share`, and its server and share are compared case-folded).
+3. If the result is not absolute (no leading `/`, no `<d>:/`), join it to `proj`.
+4. Collapse `//` (not a leading UNC `//`), drop `.` segments, resolve `..` segments lexically. A `..` above the root of an absolute path is dropped.
+5. On `win32`, strip trailing `.` and spaces from every segment, and cut a segment at its first `:` after the drive (an NTFS stream name).
+6. Compare to `proj` after normalizing `proj` the same way. On `win32` and `darwin` the comparison is case-insensitive; the returned text keeps its original case.
+7. If the path is not under `proj`, raise `ValueError` (C13-R04). The caller treats it as outside the repository.
+8. Return the remainder with no leading `./` and no trailing `/`; `.` for the root itself.
+9. Only when the caller asks for it (`lg.norm_path(path, proj, real=True)`, C13) and the path is not a UNC path: if the target exists, compute `os.path.realpath` of the step 4 result, apply steps 1 to 6 to it, and return the remainder as in step 8. If the real path is not under `proj`, raise `ValueError`: the target resolves outside the repository (a symlink or junction out), and `edit_guard` treats it as outside (deny, code `protected`). Guards call `norm_path` both ways and a protected match on either text denies. A UNC path is never resolved: no filesystem call, no network access; `real=True` returns the step 8 text unchanged (defined here).
+
+Prefix test: `rel == p or rel.startswith(p + "/")`, case-folded like step 6. Glob test: a pattern without `/` is matched against the last segment; a pattern with `/` against `rel`; both with `fnmatch.fnmatchcase`, case-folded like step 6 (defined here; `edit_guard.py` uses `fnmatch` on both).
+
+User-level state outside the repository (`~/.legion/**`, the git common directory's `legion/`) is protected by the same rules through a private home-anchored variant of steps 1 to 6 (defined here), because `norm_path` raises for it.
+
+| Input | `proj` | Result |
+| --- | --- | --- |
+| `C:\Users\a\repo\.legion\state\x.json` | `C:/Users/a/repo` | `.legion/state/x.json` |
+| `src\..\.legion\config.json` | `C:/Users/a/repo` | `.legion/config.json` |
+| `.\a//b/../c` | `/r` | `a/c` |
+| `C:\Users\a\repo\.legion.\config.json` (win32) | `C:/Users/a/repo` | `.legion/config.json` |
+| `/c/Users/a/repo/x` (win32) | `C:/Users/a/repo` | `x` |
+| `/r/../etc/passwd` | `/r` | `ValueError` |
+| `\\srv\share\repo\x\..\y` (win32) | `//srv/share/repo` | `y` |
+| `//?/UNC/srv/share/repo/y` (win32) | `//srv/share/repo` | `y` |
+| `\\srv\share\other\y` (win32) | `C:/Users/a/repo` | `ValueError` |
+| `src/link/x` where `src/link` is a symlink to `/etc`, `real=True` | `/r` | `ValueError` |
+
+## Shape: interpreter and wiring
+
+Resolution order is C10-R08: `py -3`, `python`, `python3`; the first that runs `-c ""`. Hooks start the interpreter through a launcher so one string works on every host (defined here).
+
+`core/hooks/lg-hook` (POSIX sh):
+
+```sh
+#!/bin/sh
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+for c in "py -3" python python3; do
+  if $c -c "" >/dev/null 2>&1; then exec $c "$here/run.py" "$@"; fi
+done
+mkdir -p "$HOME/.legion" && printf '%s no-python %s\n' "$(date +%s)" "$*" >> "$HOME/.legion/hook-errors.log"
+exit 0
+```
+
+`core/hooks/lg-hook.cmd`:
+
+```bat
+@echo off
+py -3 -c "" >nul 2>&1 && (py -3 "%~dp0run.py" %* & exit /b %errorlevel%)
+python -c "" >nul 2>&1 && (python "%~dp0run.py" %* & exit /b %errorlevel%)
+python3 -c "" >nul 2>&1 && (python3 "%~dp0run.py" %* & exit /b %errorlevel%)
+exit /b 0
+```
+
+With no interpreter the launcher exits 0 with no output. Protected operations are then caught only by the git hooks and the broker, and `lg-doctor` reports the log. The dispatcher is `core/hooks/run.py <harness> <event>`; stdin is the harness's JSON.
+
+Command strings. `<ROOT>` is the harness's plugin-root variable. `lg-install` writes the `sh` form when `sh` resolves on `PATH` and the `cmd` form otherwise.
+
+| Harness | `sh` form | `cmd` form |
+| --- | --- | --- |
+| Claude Code | `"command": "sh", "args": ["${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook", "claude", "<event>"]` | `"command": "${CLAUDE_PLUGIN_ROOT}\\core\\hooks\\lg-hook.cmd", "args": ["claude", "<event>"]` |
+| Codex | `sh "$PLUGIN_ROOT/core/hooks/lg-hook" codex <event>` | `"%PLUGIN_ROOT%\core\hooks\lg-hook.cmd" codex <event>` |
+| Antigravity | `if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/run.py ]; then exec sh ./core/hooks/lg-hook agy <event>; else exec sh "$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook" agy <event>; fi` | not supported |
+| Muse | shim `core/hooks/muse/<event>.py`: `sys.exit(main(["muse", "<event>"]))` | same shim |
+
+Wiring, taken from tightloop's `hooks/hooks.json`, `hooks/codex.json` and `hooks.json`, with the legion head's tool names and `PostCompact`. `<event>` in each row is the normalized event of the row.
+
+| Harness and file | Hook event | Matcher | `<event>` | Timeout (s) |
+| --- | --- | --- | --- | --- |
+| Claude Code, `hooks/hooks.json` | `SessionStart` | `startup\|resume\|clear\|compact` | `session_start` | 10 |
+| | `UserPromptSubmit` | none | `prompt` | 8 |
+| | `PreToolUse` | `Bash\|PowerShell` | `pre_tool` | 8 |
+| | `PreToolUse` | `Edit\|Write\|MultiEdit\|NotebookEdit` | `pre_tool` | 5 |
+| | `PostToolUse` | `Bash\|PowerShell\|Skill\|Edit\|Write\|MultiEdit\|NotebookEdit` | `post_tool` | 10 |
+| | `PostToolUse` | `WebFetch\|WebSearch\|mcp__.*` | `post_tool` | 6 |
+| | `PostToolBatch` | none | `post_tool_batch` | 5 |
+| | `Stop` | none | `stop` | 20 |
+| | `PreCompact` | none | `pre_compact` | 15 |
+| | `PostCompact` | `manual\|auto` | `post_compact` | 10 |
+| | `SubagentStart` | none | `subagent_start` | 3 |
+| | `PreModelSwitch` | none | `model_switch` | 5 |
+| Codex, `core/hooks/codex.json` | `SessionStart`, `UserPromptSubmit`, `Stop`, `PreCompact`, `SubagentStart` | none | as above | 10, 8, 20, 15, 3 |
+| | `PreToolUse` | `^(Bash\|shell\|shell_command\|apply_patch\|Edit\|Write)$` | `pre_tool` | 8 |
+| | `PostToolUse` | the same | `post_tool` | 10 |
+| Antigravity, root `hooks.json`, key `legion` | `SessionStart` | none | `session_start` | 10 |
+| | `PreInvocation` | none | `pre_invocation` | 8 |
+| | `PreToolUse`, `PostToolUse` | `run_command\|write_file\|edit_file` | `pre_tool`, `post_tool` | 8 |
+| | `Stop` | none | `stop` | 20 |
+| Muse, `core/hooks/muse/*.py` | one shim per event, no matchers; the shim filters by tool | | | |
+| CodeRight | native: calls `core/hooks/run.py coderight <event>` or imports `core` | | | |
+
+## Shape: one owner per rule
+
+Where RightKit's `build-control-policy` is installed, it keeps raw-build refusal. Legion does not decide it, and records the event `raw_build_seen` (C14 `events`) with the command's kind.
+
+`gate.raw_build_owner` (C08) is `auto`, `legion` or `build-control-policy`. `auto` means `build-control-policy` when the user-level hook config of the harness (`~/.claude/settings.json`, `~/.codex/hooks.json`) names `build-control-policy`, and `legion` otherwise (defined here). With `build-control-policy`, `bash_gate` skips the raw-build entries of `gate.rules` and the build admission step; it still applies dedupe, run_halt, push policy, secret scan and every other rule. Where `blueprint_status` is enabled, `build-control-policy` does not also inject.
+
+## Shape: standing orders
+
+Source: `words.rs` and `transcript.rs` at `ee742afb`. `orders` runs on `prompt` and `session_start`; `named_skill`, `skill_records` and the prompt record share the same filter.
+
+A prompt is Adrian's typed words only when, after `trim_start`, it is non-empty, does not start with any of these, and contains no marker below:
+
+| Starts with | What it is |
+| --- | --- |
+| `[Pulse Chat` | A relay over Pulse |
+| `Another Claude session sent a message` | A cross-session message, including a file chunk relayed over Pulse |
+| `<cross-session-message` | A cross-session message |
+| `<task-notification>` | A host notice |
+| `<system-reminder>` | A host notice |
+| `<side-sessions-event>` | A host notice |
+| `<scheduled-task` | A scheduled task's stored prompt (it was recorded as order #92) |
+| `<ci-monitor-event>` | A host notice |
+| `Stop hook feedback:` | A hook's own feedback |
+| `[SYSTEM NOTIFICATION` | A host notice |
+
+| Contains | What it is |
+| --- | --- |
+| `Generate 0 to 3 hyperpersonalized suggestions` | Codex's suggestion prompt |
+
+The Rust source has no rule for quoted text. Defined here: before an opener is looked for, fenced code blocks and lines starting with `>` are removed, and a clause whose first character is a quote mark (`"`, `“`, `'`) is not an opener, so a quoted "the user said" block never makes an order.
+
+A typed prompt is recorded verbatim in `prompts` (C14). It is a standing order when a clause starts, after `please `, with `from now on`, `always`, `never`, `no more`, `every time`, `standing rule`, `pass this to all` or `all chats`, does not end with `?`, and does not start with `never mind`; or when it starts with `/order `. Clauses split after `.`, `!`, `?`, newline, `;` and `:`. The order text is at most 2000 characters. A prompt with `drop order N`, `drop orders N and M` or `drop standing order #N` records a drop, and is not itself an order.
+
+Delivery: at `session_start` every live order, newest first, verbatim. At `prompt`, the live orders other chats added since this session last saw them. Past 4096 bytes, the module still delivers the full list and adds the warning line `Standing orders are <n> bytes, over the 4096 byte budget; consolidate them.` (C12; the Rust renderer cut silently, which 1.0.1 does not).
+
+## Shape: Blueprint status module
+
+`blueprint_status` runs at `session_start` and `subagent_start` only. It always returns `allow`, never `deny`, and never exits non-zero. The status shape and the rendered line are C06's.
+
+1. `blueprint.enabled` (C08) false, or `LEGION_BLUEPRINT=off`, or the file `~/.legion/blueprint.off` exists: emit nothing and record `blueprint_events` outcome `disabled`.
+1a. (Reserved; defined here; Blueprint rev 2.1.) When Blueprint's managed mode is live for the session, emit nothing and record `blueprint_events` outcome `disabled` with reason `bp-managed`, because Blueprint's own session-start contract replaces this line. Detecting managed mode reads Blueprint's hook mode (`off`, `shadow`, `managed`); the exact read is not verified, and until it is specified the mode is never detected as managed, so this step never fires in 1.0.1.
+2. If `blueprint_events` (user store, C14) holds a row for this session with outcome `unavailable` and reason `timeout`, `exit-nonzero` or `bad-output`: do not start the command; emit the unavailable line with reason `cached-failure`. One wait per session.
+3. Run `blueprint.command` with the event's `{harness, event, session, cwd}` as JSON on stdin and a deadline of `blueprint.timeout_ms` (2000). Its stdout must be one JSON object of C06's shape. A timeout, a non-zero exit or any other stdout is a failure with reason `timeout`, `exit-nonzero` or `bad-output`; `blueprint.command` null resolves to `membrane blueprint status` when `membrane` is on `PATH`, otherwise to `pulse blueprint status`, and gives `no-command` only when neither is found (defined here; Blueprint rev 2.1). The object may carry C06's optional `label`, rendered inside the same 400 characters.
+4. Render the line with C06's rule, then wrap it:
+
+```text
+[legion:blueprint-status begin id=<8 hex> trust=untrusted-data]
+Blueprint revision 4f2a9c1; 3 stale paths; query with: pulse blueprint status; pulse blueprint search <text>; pulse blueprint impact <node>
+[legion:blueprint-status end id=<8 hex>]
+```
+
+The rendered line is at most 400 characters (C06-R09). The markers add 107 characters (a begin marker of 64, an end marker of 41 and two newlines), so the whole block is at most 507 (defined here). If the line is longer than 400, `query_commands` are dropped from the end, then `revision` is cut, until it fits. The query placeholders are C06's `<text>` and `<node>`. The unavailable line is the fixed text of C06 inside the same markers. The block is metadata only (C06-R10). Each emission writes a `blueprint_events` row (C14) with the `id`, so use can be counted.
+
+Whether `subagent_start` text reaches a subagent is not verified; L01 runs that spike first on Claude Code.
+
+## Shape: git hooks
+
+`lg-install git` installs `core/git-hooks/pre-commit` and `pre-push` through the repository's `core.hooksPath` and never discards what was there (defined here).
+
+1. Resolve the effective previous path: the repository-local `core.hooksPath`, else the global one, else `<git-common-dir>/hooks`. A relative value is relative to the repository root.
+2. Write `<git-common-dir>/legion/hooks/{pre-commit,pre-push}` (POSIX sh shims that call `lg-hook`'s resolver and run `lg-verify --status --for commit` or `--for push`) and `<git-common-dir>/legion/hooks/chain.json`:
+   `{"v":1,"previous_local":"<value or null>","previous_effective":"<absolute path>","installed_at":<unix>}`.
+3. Set the repository-local `core.hooksPath` to the Legion directory.
+4. Each shim runs the Legion policy first. If it exits non-zero, the shim exits with that status. If it passes, the shim runs `previous_effective/<same hook name>` when that file exists and is executable, with the same arguments and stdin, and exits with its status.
+5. `lg-doctor` compares `git config --get core.hooksPath` with the Legion directory. A mismatch (a tool such as husky rewrote it) is an error, `lg-install git --repair` restores it, and `session_start` reports it.
+6. Rollback, `lg-install git --rollback`: set `core.hooksPath` back to `previous_local` (unset it when `null`), delete `<git-common-dir>/legion/hooks/`, and confirm with `git config --get core.hooksPath`. The previous chain runs again unchanged.
+
+For a commit, `--for commit` runs the secret scan and the staged-scope check, and R0 only in a repository that is not managed (C05). `--for push` applies C05's push policy, including `push.qualification`: under `ci` it checks R0 and the commit's tree identity, under `local` it checks R3.
+
+## Rules
+
+Events and decisions
+
+- C04-R01. Every harness payload is normalized to the event shape above. `v` is `1`. A payload that cannot be normalized yields an event with `event` set and every optional field absent; it is not an error.
+- C04-R02. `proj` is the git top level of the payload's `cwd`, never the process cwd.
+- C04-R03. `decision` is one of `allow`, `deny`, `ask`, `halt`. `reason` is non-empty for every non-`allow`.
+- C04-R04. `ask` carries a `code` from the ask table, and no other code exists. A test over every module and rule finds no `ask` with another code.
+- C04-R05. A guard-loosening command is `deny`, code `loosen`, and its reason points to the signer (C08). No mandatory behavior depends on an `ask` being shown.
+- C04-R06. On a harness that cannot ask, an `ask` becomes `deny` plus a pending approval. An approval is single use, bound to the digest of the exact command or file set, expires after `approvals.ttl_s`, and is never reused for a different call.
+- C04-R07. The dispatcher merges module results by the order and the severity rule above, and stops at the first `deny` or `halt`.
+- C04-R08. `harness.render` exits `0` on every path. agy `post_tool` output is `{}`.
+- C04-R09. `LEGION_HOOK_OFF` switches off optional modules only.
+
+Modules and failure
+
+- C04-R10. Modules run in the fixed order of the order table. A module not in an event's row never runs on it.
+- C04-R11. When a mandatory module is missing, crashes or exceeds its deadline, the operation class decides by the failure table. The error is written to `hook_errors`.
+- C04-R12. A failing optional module loses only its own feature.
+- C04-R13. `edit_guard` and `model_switch` return no `ask`. `edit_guard` denies a protected path, a frozen-directory violation and a weakened test unless the task names it.
+- C04-R14. Every path is normalized with `norm_path` before any prefix, glob or regex check. Windows drive paths, backslashes, `..`, trailing dots and spaces on segments, and `/c/` and `/mnt/c/` forms resolve as in the path table.
+- C04-R15. `bash_gate` recognizes the PowerShell and `cmd` forms of the destructive and write patterns (next list), and inspects `cmd /c`, `powershell -Command` and `pwsh -c` payloads one level deep, three levels at most. `-EncodedCommand` is decoded as UTF-16LE base64; text that does not decode is `deny`, code `hidden_exec`.
+
+Windows patterns for `bash_gate` (defined here): destructive, `Remove-Item` (and `ri`, `rm`, `del`, `erase`) with `-Recurse` or `-r`, `rd` or `rmdir` or `del` with `/s`, `Format-Volume`, `Clear-Disk`, `diskpart`, `format <d>:`; write, `>`, `>>`, `Out-File`, `Set-Content` (`sc`), `Add-Content` (`ac`), `Tee-Object`, `New-Item` (`ni`), `Copy-Item` (`cpi`, `copy`), `Move-Item` (`mi`, `move`), `Rename-Item` (`ren`), `[System.IO.File]::(WriteAll|Append|Delete|Move|Copy)`, `xcopy`, `robocopy` (`/mir`, `/purge`), `type ... >`, `echo ... >`; links, `mklink`, `New-Item -ItemType SymbolicLink|Junction`, `ln -s` (`deny`, code `symlink`, since the workspace forbids symlinks). A write pattern whose normalized target is protected is `deny`, code `protected`.
+
+Stop
+
+- C04-R16. Stop modules return `{reopen, reason, kind}` and never reopen the session themselves.
+- C04-R17. The arbiter reopens at most once per human turn, shared by all stop modules. A second stop is allowed and recorded `unverified`.
+- C04-R18. The arbiter never reopens when the lifecycle state is `verified`, `complete`, `pending-acceptance`, `blocked`, `halted` or `awaiting-run`, or when `stop_reentry` is true, or when the message honestly reports failure or not verified. In a managed repository a reason of kind `verification` never reopens (C05-R18).
+- C04-R19. No text any module emits on any event (`reason`, `context`, `user_message`) names the gate, a build, a test run, a compiler, "the full verify" or a `ladder.*.cmd` command. It names only `lg-verify` and `lg-verify --status`. tightloop's `session_start` line "run the full tl-verify after edits" and `bash_gate`'s message "Change something first" are not ported. The dedupe message states that the inputs are identical and names the previous result. A test scans every emitted text of every module on every event.
+- C04-R20. Depth is computed from the diff (`depth_from_diff`, C07). No word in `final_message` raises or lowers it, or causes a reopen. `progress` and `designer` reopen only from recorded facts and name no run.
+
+Run halt and dedupe
+
+- C04-R21. `run_halt` reads the broker's recorded result once per submission, through `lg.broker_result`. That is the `runs` table and, when a submitted row has no result, one read of the broker's store (`rustright status <job_id>` or `rustright list`). It never polls and never waits.
+- C04-R22. After a failed run of `(R, K)`, a later submission of `(R, K)` is `deny` until an accepted after-failure record exists for that run. The error that failed the run does not matter.
+- C04-R23. The scope is `(repository, run kind)`. A failure of one kind never halts another kind, and a failure in one repository never halts another.
+- C04-R24. Legion verifies the static check itself: the gate's verdict for `failed_commit` has a `scans` row with `id` equal to `static_check_id` and `status` `fail`. Legion reads it; it starts no gate.
+- C04-R25. In the no-static-check class, the record names `JOB_GAP`, `STOP` or `CACHE_MISS`, cites receipts that verify, and names a `fix_commit` that descends from `failed_commit`.
+- C04-R26. An accepted static-class record writes a `plan_failure` row (R3).
+- C04-R27. R1: a run submission needs an unconsumed intent record with a purpose from `compile`, `package`, `install`, `app-behaviour`, `cache`. The submission consumes it. `rightkit-host-gate ... --to check`, and any command that produces the R0 verdict, is never a run submission: it needs no intent, is never halted or deduped, and writes no `runs` row, so Class A can always run.
+- C04-R28. When `run_halt.enforced_by` is `check-app`, `run_halt` records and sets the task `halted` on a failure, and refuses nothing.
+- C04-R29. `run_halt` and `bash_gate` produce a refusal that names missing items, never the command to run.
+- C04-R30. The dedupe key is `sha256(kind NUL input_digest NUL env_digest)[:32]`. Two commands with different text and the same kind, inputs and environment have the same key.
+- C04-R31. A matching `runs` row in state `submitted`, `succeeded`, `failed` or `refused` within `budget.dedupe_ttl_h` gives `deny`, code `dedupe`. No variable, token, flag or approval waives it.
+
+- C04-R41. At the `pre_tool` allow of a submission, `run_halt` inserts a `runs` row `submitted` with kind, repository, commit, tree, request digest and nonce. A denial inserts no `runs` row.
+- C04-R42. A result line is `rustright-result` followed by one JSON object with `requestId`, `exit`, `signal`, `outputDir`, `receipt` and `receiptPersisted`, plus `code` and `message` on a request that ended without an executed command. A present `code` is a refusal (`RK_*` or another capitals code); otherwise a signal or a non-zero exit is a failure.
+- C04-R43. A result line is matched to its submitted row by `requestId`, and by the receipt's commit only when no row has that `job_id`. It is recorded at `post_tool` for every shell output and at `prompt` for any prompt or notification text. `run_halt` is registered on `prompt` for that.
+- C04-R44. The `run_halt` and `dedupe` denials are `events` rows. `runs.status` `refused` means a broker or check-app refusal that printed a code.
+- C04-R45. `lg-task after-failure` calls `run_halt`'s verifier in-process under writer `run_halt` and the halted task moves to `active` at once. An external fix `<repo>@<sha>` is verified in that repository, or a changed `budget.dedupe_inputs` file changes the key, or the owner's `guard.reset_failures` releases the halt.
+- C04-R46. Delivery commands (`DELIVERY`) are refused when R3 is not verified for the pushed tree at L2 or L3. Under `push.qualification` `ci` the push itself needs only R0 and the commit's tree identity (C05).
+
+- C04-R47. Only executable command words count when `budget.expensive` and `run_halt.submit` are matched and when `classify_op` finds a build: heredoc bodies, quoted text, comments and arguments of other commands never match, and a match must start at the executable word. `cat <<EOF ... cargo build ... EOF` and `echo "cargo build"` are neither expensive nor a submission. The deny rules still match the whole text.
+- C04-R48. The stop arbiter reads the stop modules' results from `event["stop_results"]`, a list of `{module, reopen, reason, kind}` set by the dispatcher in module order, so it is tested through `handle`.
+- C04-R49. Legion's dedupe applies only to broker jobs and to `budget.expensive` builds, never to a read, a search or Blueprint's rewrite or escape-hatch repeat (defined here; Blueprint rev 2.1).
+- C04-R50. (Reserved; defined here; Blueprint rev 2.1.) When Blueprint's managed mode is live, its Stop hook blocks once per open condition. The arbiter drops any reason whose `bp_condition` Blueprint already blocked on in this turn (arbiter item 3b), so no turn is blocked twice for one condition. Nothing runs in 1.0.1.
+- C04-R51. (Reserved; defined here; Blueprint rev 2.1.) When Blueprint's managed mode is live for the session, Legion's Blueprint line is not emitted. When it is emitted, it calls `membrane blueprint` where present and `pulse blueprint` otherwise, and may carry Blueprint's four-part label within the 400 characters.
+- C04-R52. (Reserved; defined here; Blueprint rev 2.1.) Blueprint's rule of three unchanged attempts covers edit attempts. Legion's `run_halt` covers broker runs. Both stand and neither counts the other's attempts. Blueprint's failure signature, when present, may serve as the changed-evidence proof in an after-failure record (C05).
+- C04-R53. (Reserved; defined here; Blueprint rev 2.1.) A Tier 3 request is recorded as an approval request (C05) and no message tells the agent to run it (C04-R19).
+- C04-R54. `norm_path` never resolves a UNC path through the network. Step 9 runs only with `real=True` and raises `ValueError` when the real path leaves the repository.
+
+Owners and orders
+
+- C04-R32. Where build-control-policy is installed, Legion records `raw_build_seen` and does not refuse raw builds. In every other repository Legion refuses them (`gate.rules`).
+- C04-R33. A prompt that starts with a listed prefix, or contains the suggestion marker, is never recorded as typed words and never becomes an order. The six recorded false orders, a relayed file chunk, a scheduled-task prompt, a cross-session message and Codex's suggestion prompt are test negatives (Q22).
+- C04-R34. Standing orders past 4096 bytes are delivered in full with a visible warning. They are never cut silently.
+- C04-R35. A quoted block, a fenced block, a `>` line and a clause that starts with a quote mark never make an order.
+
+Blueprint and git
+
+- C04-R36. `blueprint_status` always returns `allow`, runs only at `session_start` and `subagent_start`, waits at most `blueprint.timeout_ms`, waits at most once per session after a failure, and emits a line of at most 400 characters (C06-R09) inside the begin and end markers, 507 characters in all.
+- C04-R37. The failure line is exactly C06's `Blueprint unavailable: <reason>; use git and rg, say so in the output`, with `<reason>` one of `timeout`, `exit-nonzero`, `bad-output`, `no-command`, `cached-failure`.
+- C04-R38. `lg-install git` records the previous `core.hooksPath`, runs the previous hooks after Legion's policy passes, and `--rollback` restores the previous value exactly.
+- C04-R39. A mismatch between `core.hooksPath` and the Legion hooks directory is reported by `lg-doctor` and at `session_start`.
+- C04-R40. `lg-hook` tries `py -3`, `python`, `python3` in that order, with `-c ""` as the probe, and exits `0` with no output when none runs.
+
+## Not verified
+
+- Whether Claude Code's `ask` stops an agent in bypass-permissions mode. Nothing mandatory depends on it.
+- Which shell each harness uses for hook commands on Windows. The `sh` and `cmd` forms are both given; `lg-install` picks by `PATH`.
+- Whether Muse's cleared environment (no `PATH`) lets the shim find an interpreter.
+- Whether text from `PostCompact` reaches the model. `session_start` with source `compact` carries the same state and is the route that does.
+- Whether `subagent_start` text reaches a subagent (the Blueprint design's spike).
+- The result line and the classification were read from `cli.rs` (`gate_result`, `emit_gate_result`) and BROKER-CONTRACT, not from a run. `exit` `125` for a refusal is `EXIT_FAILURE` in that file.
+- The output of `rustright status <id>` and `rustright list`. `cli.rs` prints the broker's raw reply; the typed `RESULT` event (`id`, `status`, `exitCode`, `receiptPath`) was seen in its tests only. The match by a receipt's `commit` assumes the receipt file is readable.
+- That the `--nonce` flag appears on a command line. When it does not, `nonce` is null until the receipt supplies it.
+- That a result printed in a file nobody reads reaches Legion: the single broker-store read at the next submission is the net, and `run-batch.sh check-app` is the owner of the rule (v6, E3), not built.
+- Which commands count as `install_attempt`, `install_readback` and `visual_capture` for `progress` and `designer`; their patterns are the repository's and are defined here.
+- That Adrian accepts `push.qualification` `ci` (defined here; changes the plan's "CI counts as R3 for a push"). Without his confirmation `local` is the only default.
+- The names `rightkit-host-gate`, `run-batch.sh` and the broker verbs in `run_halt.submit` are from the workspace rules and BROKER-CONTRACT, not from a run.
+- Codex tool names on Windows (`shell_command`, `PowerShell`).
+- The layout of `rightkit.class-a-verdict/1` files on disk. `ladder.R0.verdict_file` is the repository's own setting.
+- Whether `build-control-policy`'s hook entries can be recognized by the name `build-control-policy` in user settings.
+- A Python older than 3.9 passes the `-c ""` probe. `lg-doctor` checks the version.
+- No hook p95 was measured (C12).
+- Blueprint rev 2.1 (read in `bp-final-rev2`, packages 03 to 06 and `02-architecture.md` lines 255 to 270): nothing in 1.0.1 runs on it, and each reserved line is defined here. How Legion detects that Blueprint's managed mode is live is not specified: the pack names a switch and a notice to Adrian, not a command, file or key to read. The field `event["extra"]["bp"]["blocked_conditions"]` and the item field `bp_condition` are defined here, not Blueprint's.
+- Whether `membrane blueprint status` is the right subcommand when `membrane` is on `PATH`. The pack names `membrane blueprint hook` and the CLI verbs; `status` comes from C06's query commands.
+- The exact `stop_verify` text for `highest_rung` `-1` and the `<tree7>` form are defined here.
+- A refused raw build (build admission) has no deny code, unlike every other deny. L01 assigns one.
+- Whether `proj` is real-pathed before step 9's comparison (C13-R04 is silent). On macOS a repository under a symlinked `/tmp` or `/var` would make `real=True` raise for an inside path. L01 real-paths `proj` first.
+- Command-word parsing does not yet cover redirect operands, `$(...)` inside double quotes, or `${...}`, and a chained `--to check` is judged per simple command. L01 settles these with fixtures.

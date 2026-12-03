@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "harness": "claude",
+  "event": "subagent_start",
+  "session": "2f3c9e58-1a4b-4c7d-9e21-5b8f0a6d3c14",
+  "cwd": "C:/Users/a/repo",
+  "proj": "C:/Users/a/repo",
+  "stop_reentry": false
+}

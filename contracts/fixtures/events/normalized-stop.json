@@ -1,0 +1,31 @@
+{
+  "v": 1,
+  "harness": "claude",
+  "event": "stop",
+  "session": "2f3c9e58-1a4b-4c7d-9e21-5b8f0a6d3c14",
+  "cwd": "C:/Users/a/repo",
+  "proj": "C:/Users/a/repo",
+  "final_message": "Fixed the empty-input case in src/parser.py.",
+  "stop_reentry": false,
+  "stop_results": [
+    {
+      "module": "stop_verify",
+      "reopen": true,
+      "reason": "Verification: tree 4be1d0c is unverified; no rung has passed (lifecycle: implemented). Report each check as pass, fail, blocked or not-run.",
+      "kind": "verification"
+    },
+    {
+      "module": "named_skill",
+      "reopen": false,
+      "reason": "The skill legion:writing was named and has no recorded use.",
+      "kind": "named_skill"
+    },
+    {
+      "module": "progress",
+      "reopen": true,
+      "reason": "Recorded: an install command ran this turn; no read-back of the installed version or digest is recorded.",
+      "kind": "progress",
+      "bp_condition": "bp-cond-install"
+    }
+  ]
+}
