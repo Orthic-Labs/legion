@@ -16,8 +16,13 @@ const NOT_HUMAN: [&str; 10] = [
     "[SYSTEM NOTIFICATION",
 ];
 
-/// Whether text was typed by a person, not sent by the host, a relay or a notice.
+/// Text found inside an automation prompt a person did not type.
+const AUTOMATION: [&str; 1] = ["Generate 0 to 3 hyperpersonalized suggestions"];
+
+/// Whether text was typed by a person, not sent by the host, a relay, a notice or an automation.
 pub fn human(text: &str) -> bool {
     let text = text.trim_start();
-    !text.is_empty() && !NOT_HUMAN.iter().any(|prefix| text.starts_with(prefix))
+    !text.is_empty()
+        && !NOT_HUMAN.iter().any(|prefix| text.starts_with(prefix))
+        && !AUTOMATION.iter().any(|marker| text.contains(marker))
 }
