@@ -1,8 +1,10 @@
 //! Claude Code transcript helpers: what counts as text a person typed.
 
 /// Text that starts a user record a person did not type.
-const NOT_HUMAN: [&str; 8] = [
+const NOT_HUMAN: [&str; 10] = [
     "[Pulse Chat",
+    "Another Claude session sent a message",
+    "<cross-session-message",
     "<task-notification>",
     "<system-reminder>",
     "<side-sessions-event>",
