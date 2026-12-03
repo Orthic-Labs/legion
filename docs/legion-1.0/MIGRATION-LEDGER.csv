@@ -66,6 +66,9 @@ contracts/tools/build_ledger.py,new,L00,create,,,
 contracts/tools/check_budgets.py,new,L00,create,,,
 contracts/tools/check_ledger.py,new,L00,create,,,
 contracts/tools/contract_tests.py,new,L00,create,,,
+docs/architecture/unified-agent-architecture-evidence.md,new,L00,create,,,"Unified Agent Architecture R5.2 proposal, byte-identical copy; not ratified"
+docs/architecture/unified-agent-architecture-handoff.md,new,L00,create,,,"Unified Agent Architecture R5.2 proposal, byte-identical copy; not ratified"
+docs/architecture/unified-agent-architecture.md,new,L00,create,,,"Unified Agent Architecture R5.2 proposal, byte-identical copy; not ratified"
 docs/legion-1.0/ARCHITECTURE.md,new,L00,create,,,
 docs/legion-1.0/CAPABILITIES.md,new,L00,create,,,
 docs/legion-1.0/IMPLEMENTATION-PLAN.md,new,L00,create,,,

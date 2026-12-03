@@ -41,7 +41,7 @@ ETA: unmeasured. No comparable run exists. The critical path's first step is L00
 
 | Source | Change |
 | --- | --- |
-| Repository state | Base is `ee742afb` (0.3.23 plus 26 local commits), not `ac994eb`. The ledger is rebuilt on it: 3,134 rows over 2,911 base files. The 74 files those commits add have rows (the new skills go to their lane by domain; the SEO carry-over is L10, not L06 or L12). The edits to the 10 files the ledger deletes are carried into their successors: the standing-order filters into `orders.py`, the skill edits into `debug`, `plan` and the SEO skill (L10; C01) |
+| Repository state | Base is `ee742afb` (0.3.23 plus 26 local commits), not `ac994eb`. The ledger is rebuilt on it: 3,137 rows over 2,911 base files. The 74 files those commits add have rows (the new skills go to their lane by domain; the SEO carry-over is L10, not L06 or L12). The edits to the 10 files the ledger deletes are carried into their successors: the standing-order filters into `orders.py`, the skill edits into `debug`, `plan` and the SEO skill (L10; C01) |
 | tightloop source, rightkit-fe audit | R0 is the gate's Class A (`rightkit-host-gate --to check`) and R3 is the full gate run. In a managed repository Legion runs no static scans of its own; it reads the gate's verdict. The example config stops naming its verify command `classA` (C05, C08) |
 | Loop-exit plan v5 and v6 (E3, rule R2) | A failed broker run halts further runs for that repository and run kind until an after-failure record exists. New module `core/hooks/run_halt.py`; one owner at a time (ARCH §8) (C04, C05, C14) |
 | Base plan and ledger disagree on `topology` (C09) | The base plan kept `inspect`, `targets`, `components`, `stacks` and `controls` in C09, while its ledger deleted their module and the `legion-topology` crate. The commands are kept, because no retirement was recorded for them. The ledger keeps `engine/bins/legion/src/commands/topology.rs` and `engine/crates/legion-topology/` |
@@ -113,7 +113,7 @@ risk. This is also the maximum parallelism you asked for.
 
 | Lane | Rows | Actions |
 | --- | ---: | --- |
-| L00 Contracts | 49 | create 49 |
+| L00 Contracts | 52 | create 52 |
 | L01 Guard engine | 49 | create 48, edit 1 |
 | L02 Legion ports | 7 | create 7 |
 | L03 Verification, lifecycle, seam | 11 | create 11 |
@@ -129,9 +129,9 @@ risk. This is also the maximum parallelism you asked for.
 | L13 Docs | 163 | edit 60, move 51, keep 48, delete 1, create 3 |
 | L14 Tooling, CI, qualification harness | 53 | edit 47, create 6 |
 | INT | 26 | generate 21, edit 5 |
-| **Total** | **3,134** | keep 1,132 · move 1,073 · delete 572 · create 202 · edit 134 · generate 21 |
+| **Total** | **3,137** | keep 1,132 · move 1,073 · delete 572 · create 205 · edit 134 · generate 21 |
 
-That covers 2,911 files at `ee742afb` plus 223 new or generated files. `build_ledger.py` regenerates the ledger
+That covers 2,911 files at `ee742afb` plus 226 new or generated files. `build_ledger.py` regenerates the ledger
 byte-for-byte, and fails if any of these appears:
 
 - an unassigned file

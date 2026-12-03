@@ -191,6 +191,8 @@ for d in ["ARCHITECTURE.md", "IMPLEMENTATION-PLAN.md", "MIGRATION-LEDGER.csv", "
     new(f"docs/legion-1.0/{d}", "L00")
 for d in ["2026-12-03-gate-broker-loop-audit-leggy.md", "2026-12-04-legion-1.0.1-decision.md", "2026-12-04-legion-1.0.1-final-plan.md", "2026-12-04-legion-1.0.1-handoff.md"]:
     new(f"docs/plans/{d}", "L00", "", "1.0.1 planning record")
+for d in ["unified-agent-architecture.md", "unified-agent-architecture-handoff.md", "unified-agent-architecture-evidence.md"]:
+    new(f"docs/architecture/{d}", "L00", "", "Unified Agent Architecture R5.2 proposal, byte-identical copy; not ratified")
 
 for src, dst in [("lib/tl.py", "core/lib/lg.py"), ("lib/harness.py", "core/lib/harness.py"), ("lib/checks.py", "core/lib/checks.py")]:
     new(dst, "L01", TL + src)
