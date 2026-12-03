@@ -8,6 +8,9 @@
       "affectedVersions": [
         "0.9.10"
       ],
+      "unaffectedVersions": [
+        "0.10.0"
+      ],
       "dependents": [
         "rightkit-ownership 0.4.6"
       ],
