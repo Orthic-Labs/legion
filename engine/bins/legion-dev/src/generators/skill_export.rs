@@ -276,7 +276,7 @@ fn load_config(root: &Path, host: &str) -> Result<HostConfig, String> {
         }
     }
     // Longest call first so `gsc_query_v2` is replaced before `gsc_query`.
-    alternatives.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+    alternatives.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
     Ok(HostConfig {
         default_out: text("defaultOut")?,
         plugin_name: text("pluginName")?,
@@ -900,6 +900,8 @@ fn build_unit(
     Ok(files)
 }
 
+type Export = (BTreeMap<String, Vec<u8>>, Vec<String>);
+
 /// The full expected export, path (relative to the export root) to bytes, plus
 /// non-fatal warnings. `Err` carries every reason the export cannot be built.
 fn build_export(
@@ -907,7 +909,7 @@ fn build_export(
     host: &str,
     selected: &[String],
     include_pending: bool,
-) -> Result<(BTreeMap<String, Vec<u8>>, Vec<String>), Vec<String>> {
+) -> Result<Export, Vec<String>> {
     let cfg = load_config(root, host).map_err(|e| vec![e])?;
     let chosen: Vec<String> = if selected.is_empty() {
         cfg.skills

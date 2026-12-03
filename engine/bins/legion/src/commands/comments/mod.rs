@@ -323,7 +323,7 @@ fn count(root: &Path, rules: &Rules) -> Result<Report, CommandError> {
     let counts = gather(root, rules)?;
     let mut report = Report::default();
     let mut languages = counts.by_language;
-    languages.sort_by(|a, b| b.1.cmp(&a.1));
+    languages.sort_by_key(|a| std::cmp::Reverse(a.1));
     for (name, n) in languages {
         report.out_line(&format!("{n}\t{name}"));
     }

@@ -504,12 +504,17 @@ pub(super) fn strip_text(rules: &Rules, lang: Lang, ps1: bool, text: &str) -> (S
                 }
                 continue;
             }
-            for l in c.first_line..=c.last_line {
+            for (l, text) in lines
+                .iter()
+                .enumerate()
+                .take(c.last_line + 1)
+                .skip(c.first_line)
+            {
                 let line_start = a.starts[l];
                 let from = c.start.max(line_start) - line_start;
                 let to = c
                     .end
-                    .min(line_start + lines[l].len())
+                    .min(line_start + text.len())
                     .saturating_sub(line_start);
                 edits.entry(l).or_default().push((from, to));
             }
@@ -527,7 +532,7 @@ pub(super) fn strip_text(rules: &Rules, lang: Lang, ps1: bool, text: &str) -> (S
         let mut current: Vec<char> = line.to_vec();
         if let Some(list) = edits.get(&l) {
             let mut list = list.clone();
-            list.sort_by(|x, y| y.0.cmp(&x.0));
+            list.sort_by_key(|x| std::cmp::Reverse(x.0));
             for (from, to) in list {
                 let from = from.min(current.len());
                 let to = to.clamp(from, current.len());
