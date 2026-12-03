@@ -5,6 +5,8 @@ node_modules/
 .audit/
 .audit
 .legion/
+.legion/logs/
+.legion/handoff/
 .right-release/
 .agent/*
 !.agent/config.json
