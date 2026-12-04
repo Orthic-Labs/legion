@@ -380,11 +380,7 @@ fn missing_tools(provider: &Value) -> Vec<String> {
                     .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
         })
         .collect::<Vec<&str>>();
-    if candidates.is_empty()
-        || candidates
-            .iter()
-            .any(|name| command_path(name).is_some())
-    {
+    if candidates.is_empty() || candidates.iter().any(|name| command_path(name).is_some()) {
         return Vec::new();
     }
     candidates.into_iter().map(str::to_owned).collect()
