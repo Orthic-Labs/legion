@@ -169,11 +169,12 @@ for p in ["README.md", "AGENTS.md", "gotchas.md", "decisions.md", "tasks/"]:
     rule(p, "L13", "edit", "", "")
 rule("LICENSE", "L13", "keep", "", "")
 
-for p in [".github/", "scripts/", "ci/", "tests/", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
-          "right-release.config.mjs", "rightkit-lint.json", "rightkit-mandatory.json", ".rightkit/",
-          ".rightkit-local-build.json", ".rightkit-local-development.json", ".rightgit.json", "action.yml",
-          ".gitignore", ".gitattributes", ".gitleaksignore"]:
-    rule(p, "L14", "edit", "", "path-scoped CI, contract checks, qualification harness")
+for p in [".github/", "scripts/", "ci/", "tests/", "pnpm-lock.yaml", "pnpm-workspace.yaml", "rightkit-lint.json",
+          "rightkit-mandatory.json", ".rightkit/", ".rightkit-local-build.json", ".rightkit-local-development.json",
+          ".rightgit.json", "action.yml", ".gitleaksignore", ".gitattributes"]:
+    rule(p, "L14", "keep", "", "unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally")
+for p in ["package.json", "right-release.config.mjs", ".gitignore"]:
+    rule(p, "L14", "edit", "", "version and qualification outputs")
 
 NEW = []
 

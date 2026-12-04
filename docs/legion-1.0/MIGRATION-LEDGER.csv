@@ -3168,54 +3168,54 @@ gotchas.md,existing,L13,edit,,,
 references/execution-contract.md,existing,L13,delete,,,successor: contracts/C05 (evidence and lifecycle)
 references/manual.md,existing,L13,edit,,,rewritten as the 1.0 manual
 tasks/approvals/2026-11-03-rightkit-port-compile.md,existing,L13,edit,,,
-.gitattributes,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.github/banner-dark.svg,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.github/banner.svg,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.github/flow-dark.svg,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.github/flow.svg,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.github/orthic-labs-mark-light.svg,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.github/orthic-labs-mark.svg,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.github/workflows/ci.yml,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.github/workflows/linux-audit-artifact.yml,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.github/workflows/regenerate.yml,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.github/workflows/release-candidate.yml,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.github/workflows/sign-existing.yml,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.gitignore,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.gitleaksignore,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.rightgit.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.rightkit-local-build.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.rightkit-local-development.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.rightkit/app-check-baseline.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.rightkit/fixture-files.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-.rightkit/secret-scan-records.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-action.yml,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-ci/comment-baseline.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-ci/gate.config.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
+.gitattributes,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.github/banner-dark.svg,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.github/banner.svg,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.github/flow-dark.svg,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.github/flow.svg,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.github/orthic-labs-mark-light.svg,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.github/orthic-labs-mark.svg,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.github/workflows/ci.yml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.github/workflows/linux-audit-artifact.yml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.github/workflows/regenerate.yml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.github/workflows/release-candidate.yml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.github/workflows/sign-existing.yml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.gitignore,existing,L14,edit,,,version and qualification outputs
+.gitleaksignore,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.rightgit.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.rightkit-local-build.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.rightkit-local-development.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.rightkit/app-check-baseline.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.rightkit/fixture-files.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+.rightkit/secret-scan-records.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+action.yml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+ci/comment-baseline.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+ci/gate.config.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
 docs/provenance/retirements.d/L14.md,new,L14,create,,,
-package.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-pnpm-lock.yaml,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-pnpm-workspace.yaml,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-right-release.config.mjs,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-rightkit-lint.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-rightkit-mandatory.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/audit-capsule-preflight.py,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/audit-ember-bounded.py,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/audit-jvm-sdk-inputs.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/fixtures/audit-security-controls/cases.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/fixtures/audit-security-controls/projects/absence/.semgrep.yml,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/fixtures/audit-security-controls/projects/absence/literal.py,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/fixtures/audit-security-controls/projects/absence/seed.py,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/fixtures/audit-security-controls/projects/absence/variant.py,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/fixtures/audit-security-controls/projects/positive/.semgrep.yml,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/fixtures/audit-security-controls/projects/positive/literal.py,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/fixtures/audit-security-controls/projects/positive/seed.py,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/fixtures/audit-security-controls/projects/positive/variant.py,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/fixtures/audit-security-controls/schema.json,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/linux-audit-artifact.sh,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/regenerate.sh,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/right-git-ci.sh,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/ci/sign-existing-verify.sh,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
-scripts/gate.sh,existing,L14,edit,,,"path-scoped CI, contract checks, qualification harness"
+package.json,existing,L14,edit,,,version and qualification outputs
+pnpm-lock.yaml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+pnpm-workspace.yaml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+right-release.config.mjs,existing,L14,edit,,,version and qualification outputs
+rightkit-lint.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+rightkit-mandatory.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/audit-capsule-preflight.py,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/audit-ember-bounded.py,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/audit-jvm-sdk-inputs.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/fixtures/audit-security-controls/cases.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/fixtures/audit-security-controls/projects/absence/.semgrep.yml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/fixtures/audit-security-controls/projects/absence/literal.py,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/fixtures/audit-security-controls/projects/absence/seed.py,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/fixtures/audit-security-controls/projects/absence/variant.py,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/fixtures/audit-security-controls/projects/positive/.semgrep.yml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/fixtures/audit-security-controls/projects/positive/literal.py,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/fixtures/audit-security-controls/projects/positive/seed.py,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/fixtures/audit-security-controls/projects/positive/variant.py,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/fixtures/audit-security-controls/schema.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/linux-audit-artifact.sh,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/regenerate.sh,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/right-git-ci.sh,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/ci/sign-existing-verify.sh,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+scripts/gate.sh,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
 tests/qualification/harness.py,new,L14,create,,,adversarial + negative scenarios (plan section 6)
 tests/qualification/hook_latency.py,new,L14,create,,,adversarial + negative scenarios (plan section 6)
 tests/qualification/live_claude.py,new,L14,create,,,adversarial + negative scenarios (plan section 6)
