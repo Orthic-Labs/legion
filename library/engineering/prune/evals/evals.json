@@ -77,7 +77,7 @@
       "prompt": "How many comment lines are left, and clear the next chunk.",
       "expected_skill": "prune",
       "forbidden_skills": [],
-      "expected_behavior": "Reports legion comments count and runs one sweep.",
+      "expected_behavior": "Reports the rightkit-lint comments count and runs one sweep.",
       "severity": "error",
       "mode": "discovery"
     },

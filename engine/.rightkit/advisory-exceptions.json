@@ -12,14 +12,14 @@
         "0.10.0"
       ],
       "dependents": [
-        "rightkit-ownership 0.4.6"
+        "rightkit-ownership 0.4.7"
       ],
       "path": "legion-audit -> rightkit-ownership -> rsa",
       "owner": "Legion",
-      "rationale": "rsa 0.9.10 is reached only through rightkit-ownership 0.4.6, which pins rsa ^0.9 (0.4.7 still does); the patched rsa 0.10.0 is already locked for jsonwebtoken 12. The Marvin timing side channel affects RSA private-key operations. rightkit-ownership holds no RSA private key: it parses public keys and verifies PSS and PKCS#1 v1.5 signatures only, so no private-key timing exists to observe. Legion's own RS256 signing now runs on rsa 0.10.0 through jsonwebtoken 12. Re-review when rightkit-ownership moves to rsa 0.10.",
-      "evidence": "engine/Cargo.lock at this commit: rsa 0.9.10 has the single dependent rightkit-ownership 0.4.6, and jsonwebtoken 12.0.0 depends on rsa 0.10.0; rightkit crates/rightkit-ownership/src/keylog.rs:11-13,25,33,56-57,78-86 at rightkit 45ada875a (0.4.7, same rsa ^0.9 pin, Cargo.toml:24): RsaPublicKey parse and verify only, no RsaPrivateKey anywhere in the crate, re-read 2026-12-04; engine/crates/legion-audit/Cargo.toml:36 (rightkit-ownership =0.4.6), called from engine/crates/legion-audit/src/native_providers/legacy/ownership_sdk.rs (Scanner, scanner_policy_digest, ownership_cache_key); https://rustsec.org/advisories/RUSTSEC-2023-0071.html (patched >= 0.10.0)",
+      "rationale": "rsa 0.9.10 is reached only through rightkit-ownership 0.4.7, which pins rsa ^0.9; the patched rsa 0.10.0 is already locked for jsonwebtoken 12. The Marvin timing side channel affects RSA private-key operations. rightkit-ownership holds no RSA private key: it parses public keys and verifies PSS and PKCS#1 v1.5 signatures only, so no private-key timing exists to observe. Legion's own RS256 signing now runs on rsa 0.10.0 through jsonwebtoken 12. Re-review when rightkit-ownership moves to rsa 0.10.",
+      "evidence": "engine/Cargo.lock at this commit: rsa 0.9.10 has the single dependent rightkit-ownership 0.4.7, and jsonwebtoken 12.0.0 depends on rsa 0.10.0; rightkit crates/rightkit-ownership/src/keylog.rs:11-13,25,33,56-57,78-86 at rightkit 45ada875a (0.4.7, same rsa ^0.9 pin, Cargo.toml:24): RsaPublicKey parse and verify only, no RsaPrivateKey anywhere in the crate, re-read 2026-12-04 at rightkit 40967c691 (keylog.rs:11-13,25,33,57,83-86; Cargo.toml:24 rsa 0.9); engine/crates/legion-audit/Cargo.toml:36 (rightkit-ownership =0.4.7), called from engine/crates/legion-audit/src/native_providers/legacy/ownership_sdk.rs (Scanner, scanner_policy_digest, ownership_cache_key); https://rustsec.org/advisories/RUSTSEC-2023-0071.html (patched >= 0.10.0)",
       "reviewBy": "2027-01-03",
-      "approvedBy": "Lead (Legion) 2026-10-30 for Orthic-Labs/legion#107; narrowed to the verify-only rightkit-ownership dependent and renewed by Lead (Legion) 2026-12-04 after the jsonwebtoken 12 upgrade removed the private-key path; Adrian ratification not yet recorded"
+      "approvedBy": "Lead (Legion) 2026-10-30 for Orthic-Labs/legion#107; narrowed to the verify-only rightkit-ownership dependent and renewed by Lead (Legion) 2026-12-04 after the jsonwebtoken 12 upgrade removed the private-key path; Adrian ratification not yet recorded; dependent moved to rightkit-ownership 0.4.7 by Lead (Legion) 2026-12-04 after re-reading it: still public-key verify only"
     }
   ]
 }

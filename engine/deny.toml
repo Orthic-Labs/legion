@@ -3,7 +3,7 @@ version = 2
 yanked = "deny"
 unmaintained = "workspace"
 ignore = [
-    { id = "RUSTSEC-2023-0071", reason = "rsa 0.9.10 is reached only through rightkit-ownership 0.4.6, which pins rsa ^0.9 (0.4.7 still does); the patched rsa 0.10.0 is already locked for jsonwebtoken 12. The Marvin timing side channel affects RSA private-key operations. rightkit-ownership holds no RSA private key: it parses public keys and verifies PSS and PKCS#1 v1.5 signatures only, so no private-key timing exists to observe. Legion's own RS256 signing now runs on rsa 0.10.0 through jsonwebtoken 12. Re-review when rightkit-ownership moves to rsa 0.10." },
+    { id = "RUSTSEC-2023-0071", reason = "rsa 0.9.10 is reached only through rightkit-ownership 0.4.7, which pins rsa ^0.9; the patched rsa 0.10.0 is already locked for jsonwebtoken 12. The Marvin timing side channel affects RSA private-key operations. rightkit-ownership holds no RSA private key: it parses public keys and verifies PSS and PKCS#1 v1.5 signatures only, so no private-key timing exists to observe. Legion's own RS256 signing now runs on rsa 0.10.0 through jsonwebtoken 12. Re-review when rightkit-ownership moves to rsa 0.10." },
 ]
 
 [bans]

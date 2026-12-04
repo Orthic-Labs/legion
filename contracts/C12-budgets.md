@@ -25,7 +25,7 @@ Amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (assumed, pack rec
 | Background processes | 0 | CI |
 | Python dependencies (pip) | 0 | CI |
 | MCP servers, monitors | 0 | CI |
-| Comments in new files | 0 lines per new file (defined here) | The no-comments ratchet, `legion comments` (C09-R05) |
+| Comments in new files | 0 lines per new file (defined here) | The no-comments ratchet, `rightkit-lint comments` (C09-R05) |
 
 ## Shape: hook latency measurement
 

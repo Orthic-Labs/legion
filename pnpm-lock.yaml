@@ -174,14 +174,17 @@ importers:
         specifier: 0.3.2
         version: 0.3.2
       '@rightkit/ci':
-        specifier: 0.3.7
-        version: 0.3.7
+        specifier: 0.4.0
+        version: 0.4.0
+      '@rightkit/lint':
+        specifier: 0.2.0
+        version: 0.2.0
       '@rightkit/qa-chrome':
         specifier: 0.1.12
         version: 0.1.12
       '@rightkit/release':
-        specifier: 0.6.93
-        version: 0.6.93
+        specifier: 0.6.98
+        version: 0.6.98
 
 packages:
 
@@ -193,8 +196,16 @@ packages:
     resolution: {integrity: sha512-or8Fr/aZfCrumHGWjR4k2KHl4QBan+/wWiTKek0tkyyx/zq7w3wgnQOLok3HnRHADjYUi/qCXrlatj0tioLUpQ==}
     hasBin: true
 
+  '@rightkit/ci@0.4.0':
+    resolution: {integrity: sha512-xFfsYFH09dETEZOP1PXwgoKbeecaQHmOuBlDz9IvO27BR4f5VWChmitVl8+Y1g9b/zx7/P1YkJ8q1Xmk0snz8g==}
+    hasBin: true
+
   '@rightkit/hooks@0.1.2':
     resolution: {integrity: sha512-0Fl5URRectgZEoJ6XYKme1x+rb/+LmW96rN4M7vT+E3mdNfWhfNt3MZsxbDC/A2g7Toz28nJakYteogVo+GuYg==}
+    hasBin: true
+
+  '@rightkit/lint@0.2.0':
+    resolution: {integrity: sha512-lonP2K9XZMlTpQnZCH4weV3rqODDmoRuPnybgdQhYcwo4obZbBN+H1qgOPY/eLfMaZuvIjIko76mlFck+O43mw==}
     hasBin: true
 
   '@rightkit/outdated@0.3.0':
@@ -206,8 +217,8 @@ packages:
     resolution: {integrity: sha512-ZyjFSo3duHHLkshk40kvFYNJq6jwz5lcMEIL+TQsepHKh9Oz1mQ6uiybQTtJX64/bULtd7X4zA5kYYkWmaOI5w==}
     hasBin: true
 
-  '@rightkit/release@0.6.93':
-    resolution: {integrity: sha512-7Ze0+egM19q+ddkwGXQCfBHNCRD755TcOat3IUH9HuFMTP58O3KlLQfm2RaBvV6GuEc1VWJzN3OOYqPDt/7pRQ==}
+  '@rightkit/release@0.6.98':
+    resolution: {integrity: sha512-ug0Rt6IEaFfs8He2mMlvaceCeXtVLPC3djxgBM4CJzeCGh/KZedK/3bKPNeZS/FKrbrftf8VqkV6NoT7lVMUuA==}
     hasBin: true
 
   smol-toml@1.9.1:
@@ -220,7 +231,13 @@ snapshots:
 
   '@rightkit/ci@0.3.7': {}
 
+  '@rightkit/ci@0.4.0': {}
+
   '@rightkit/hooks@0.1.2': {}
+
+  '@rightkit/lint@0.2.0':
+    dependencies:
+      smol-toml: 1.9.1
 
   '@rightkit/outdated@0.3.0':
     dependencies:
@@ -229,7 +246,7 @@ snapshots:
 
   '@rightkit/qa-chrome@0.1.12': {}
 
-  '@rightkit/release@0.6.93':
+  '@rightkit/release@0.6.98':
     dependencies:
       '@rightkit/outdated': 0.3.0
       smol-toml: 1.9.1

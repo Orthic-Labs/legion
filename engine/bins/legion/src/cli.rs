@@ -42,8 +42,6 @@ enum Command {
     Controls(RootArgs),
     /// List the languages this Legion release can qualify.
     Languages(CommonArgs),
-    /// Count, list, strip and verify code comments under the no-comments ratchet.
-    Comments(commands::comments::CommentsArgs),
     /// List the audit providers this Legion release composes.
     Providers(CommonArgs),
     /// Render the workspace and package rule set.
@@ -480,7 +478,6 @@ async fn dispatch(cli: Cli, cancellation: CancellationToken) -> commands::Comman
         Command::Setup(args) => commands::setup::run(args, cancellation.clone()).await,
         Command::Providers(args) => commands::providers::run(args),
         Command::Languages(args) => commands::languages::run(args),
-        Command::Comments(args) => commands::comments::run(args),
         Command::Inspect(args) => commands::topology::run_inspect(args),
         Command::Targets(args) => commands::topology::run_targets(args),
         Command::Components(args) => commands::topology::run_components(args),

@@ -1915,14 +1915,13 @@ dependencies = [
  "legion-runtime",
  "legion-topology",
  "legion-wait",
- "regex",
  "rightkit-child-process",
  "rightkit-code-audit-provider-sdk",
  "rightkit-evidence-contracts",
  "rightkit-evidence-effects",
  "rightkit-evidence-governance",
  "rightkit-evidence-report",
- "rightkit-fs 0.5.2",
+ "rightkit-fs",
  "rightkit-policy-rules",
  "rightkit-research",
  "serde",
@@ -1999,7 +1998,7 @@ dependencies = [
  "rightkit-evidence-contracts",
  "rightkit-evidence-effects",
  "rightkit-evidence-report",
- "rightkit-fs 0.5.2",
+ "rightkit-fs",
  "rightkit-ownership",
  "serde",
  "serde_json",
@@ -2043,7 +2042,7 @@ dependencies = [
  "regex",
  "rightkit-child-process",
  "rightkit-evidence-contracts",
- "rightkit-fs 0.5.2",
+ "rightkit-fs",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -2066,7 +2065,7 @@ dependencies = [
  "legion-wait",
  "rightkit-child-process",
  "rightkit-evidence-contracts",
- "rightkit-fs 0.5.2",
+ "rightkit-fs",
  "rightkit-http",
  "serde_json",
  "tokio",
@@ -2083,7 +2082,7 @@ dependencies = [
  "legion-readonly",
  "rightkit-child-process",
  "rightkit-evidence-contracts",
- "rightkit-fs 0.5.2",
+ "rightkit-fs",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -2111,7 +2110,7 @@ dependencies = [
 name = "legion-readonly"
 version = "1.0.1"
 dependencies = [
- "rightkit-fs 0.5.2",
+ "rightkit-fs",
 ]
 
 [[package]]
@@ -3153,7 +3152,7 @@ checksum = "d04a6c5361417b26f196c6b14de4bbf3f65630321c2852f7207ca70e8108ab3b"
 dependencies = [
  "object",
  "rightkit-daemon",
- "rightkit-fs 0.5.2",
+ "rightkit-fs",
  "rightkit-logs",
  "serde",
  "serde_json",
@@ -3161,9 +3160,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-agents"
-version = "0.2.8"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d168ee7537ac84f4a92519bd2495194e7d2472822985b78eb6c32d3aecab7e32"
+checksum = "021104b1f0df2cb42c02497d959fceb035a4e030bd78192f70859dcd86060012"
 dependencies = [
  "rightkit-child-process",
  "serde",
@@ -3172,16 +3171,17 @@ dependencies = [
 
 [[package]]
 name = "rightkit-browser"
-version = "0.3.12"
+version = "0.3.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea7fe52b0c386f328d25d890a67e8d58e74e7978e6db0422d4932a8ab2c9d3fb"
+checksum = "b119d57db05fbc8bf46c61e84f2871e2d075a396e62a2974e6564117788d5633"
 dependencies = [
  "async-tungstenite 0.35.0",
  "chromiumoxide",
  "futures",
  "getrandom 0.4.3",
+ "libc 0.2.191",
  "rightkit-child-process",
- "rightkit-sandbox 0.7.0",
+ "rightkit-sandbox",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -3193,12 +3193,12 @@ dependencies = [
 
 [[package]]
 name = "rightkit-cache"
-version = "0.2.4"
+version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9fdb5dcdcb6dee032b165f57353be4afa706012b4bee5c8c878d23544e7548ca"
+checksum = "c89ad371ca2b284841c47d306c80e7c35f9f1d30cdd0bdcdb322904f85435b69"
 dependencies = [
  "rightkit-child-process",
- "rightkit-fs 0.4.19",
+ "rightkit-fs",
  "sha2 0.11.1",
 ]
 
@@ -3244,7 +3244,7 @@ dependencies = [
  "core-foundation",
  "getrandom 0.4.3",
  "rightkit-child-process",
- "rightkit-fs 0.5.2",
+ "rightkit-fs",
  "rightkit-roots",
  "rightkit-sidecar",
  "security-framework",
@@ -3270,14 +3270,14 @@ dependencies = [
 
 [[package]]
 name = "rightkit-evidence-effects"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb753640eddf3b705797b5c6b22a1d8f462b52e19dead37e152dcd889ab1adb7"
+checksum = "dccee78b8c717c4dffec7e884c365bb50cfedb043b08aaa81579034d3d5be472"
 dependencies = [
  "hex",
  "libc 1.0.0-alpha.5",
  "rightkit-evidence-contracts",
- "rightkit-sandbox 0.6.4",
+ "rightkit-sandbox",
  "sha2 0.11.1",
  "thiserror 2.0.21",
  "tokio",
@@ -3313,20 +3313,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-fs"
-version = "0.4.19"
+version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c50c1ba13de42984ca66a2dc8a09ba4d8de32ab4822c69d82d6fb2b84cdc6ec"
-dependencies = [
- "libc 0.2.191",
- "thiserror 2.0.21",
- "zeroize",
-]
-
-[[package]]
-name = "rightkit-fs"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca5c43c845e2544ff49f846831a18120d2be3e5e7ef057f3ca58b81a9dd7c47d"
+checksum = "0371c26396e93b4f4ff605864f3b76fb0d5a9873f2b17e37a84e30e137cad92f"
 dependencies = [
  "libc 0.2.191",
  "serde",
@@ -3337,9 +3326,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-http"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "267072d33f7a5cd2ab1cf3ad3e9089ee2745465597338fb8e62184f4284b8caa"
+checksum = "e67f024a49531003eb6202119c310147bdc58f05bfa77d846d8fdfe1550226d9"
 dependencies = [
  "getrandom 0.4.3",
  "serde",
@@ -3356,7 +3345,7 @@ dependencies = [
  "getrandom 0.4.3",
  "libc 0.2.191",
  "rightkit-child-process",
- "rightkit-fs 0.5.2",
+ "rightkit-fs",
  "serde",
  "serde_json",
  "windows-sys 0.61.2",
@@ -3364,9 +3353,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-ownership"
-version = "0.4.6"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12c4406ceb9edc9fb3abfab3c11bb76bad87a1fda09b95a9635f8af40373d935"
+checksum = "1ff7fe751690ce977c998772c52e9dc68533d6a8f8a6a2f0b663e38d6f2331c1"
 dependencies = [
  "base64 0.23.1",
  "fancy-regex 0.20.0",
@@ -3435,21 +3424,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d945d18e039c15ca4d2825746ebc4ab943b3ae0686cc735ab9192ddcfe6b7629"
 dependencies = [
  "getrandom 0.4.3",
- "rightkit-fs 0.5.2",
+ "rightkit-fs",
  "serde_json",
- "windows",
-]
-
-[[package]]
-name = "rightkit-sandbox"
-version = "0.6.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc5400e462070cdcaabeb063457cec5a3f57aaeddc3c07164698d695de4853c4"
-dependencies = [
- "libc 0.2.191",
- "rightkit-child-process",
- "rightkit-pty",
- "tokio",
  "windows",
 ]
 
@@ -3461,6 +3437,8 @@ checksum = "214eac77b64d92355d39d97abdf1b55a537ea763eec5f1058ceee083f58daa86"
 dependencies = [
  "libc 0.2.191",
  "rightkit-child-process",
+ "rightkit-pty",
+ "tokio",
  "windows",
 ]
 
@@ -5028,7 +5006,7 @@ dependencies = [
  "legion-wait",
  "regex",
  "rightkit-child-process",
- "rightkit-fs 0.5.2",
+ "rightkit-fs",
  "serde",
  "serde_json",
  "sha2 0.11.1",
