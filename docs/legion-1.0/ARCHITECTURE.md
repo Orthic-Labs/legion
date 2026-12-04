@@ -8,10 +8,17 @@ Companion files:
 - `CAPABILITIES.md`: every old capability and its successor
 
 Legion stays one product, one repo and one plugin. Its engineering core becomes tightloop's Python code, hardened
-and renamed. All of Legion's role identities stay, with their doctrine turned into short role cards that every
-harness and bot reads. Skills are grouped by domain, and a router offers the right ones for each task. Hooks
-enforce rules when the event happens, and the git hooks and your build broker enforce them again at the real
-boundaries. Legion is self-contained: anything optional reports "unavailable" instead of pretending to pass.
+and renamed. All of Legion's role identities stay, each written as three files (a manifest, a soul and a doctrine)
+that every harness and bot reads through a generated card. Skills are grouped by domain in a skill library, and a
+router reports the task's role, intent, risk and conditions. Hooks enforce rules when the event happens, and the git
+hooks and your build broker enforce them again at the real boundaries. Legion is self-contained: anything optional
+reports "unavailable" instead of pretending to pass.
+
+**Amended 4 Dec 2026 for Unified Agent Architecture R5.2** (`docs/architecture/unified-agent-architecture.md` and its
+handoff LG-1 to LG-9). Legion is the agent system: domain-neutral roles, the router, the review processes, Guard and
+the tools. The skill library and skill selection are Membrane's. Every line below that depends on a section 18 ruling
+of the R5.2 pack carries "(assumed, pack recommendation; ruling pending)" and a `[ruling N]` tag. The amendment is a
+proposal until Adrian rules.
 
 ---
 
@@ -22,7 +29,7 @@ boundaries. Legion is self-contained: anything optional reports "unavailable" in
 3. **The model never has to remember a procedure.** Events trigger procedures. Skills hold method, not obligations.
 4. **Evidence proportional to the task.** A typo needs R0. A substantial feature needs R0–R3. Never the same build twice on the same code.
 5. **Nothing stays running.** Hooks start, decide and exit (a Python start measured about 25 ms and 13 MB). No MCP server, no monitors.
-6. **Every role has one job and a short card.** Personality and doctrine are kept. Their cost on every dispatch is not.
+6. **Every role has one job and three short files.** Personality and doctrine are kept, in `SOUL.md` and `DOCTRINE.md`. Their cost on every dispatch is not. A role knows no domain: engineering rules live in engineering skills.
 7. **The harness is an adapter.** Claude Code, Codex, Antigravity, Muse, CodeRight and bot systems all get the same behavior, at whatever fidelity their hooks allow.
 8. **Budgets are tests.** Total injected context, hook overhead and "no background process" are checked in CI.
 9. **Self-contained.** No other product is needed for normal operation. Optional inputs (Blueprint, decision model, owner signer) report "unavailable" when absent.
@@ -39,7 +46,7 @@ flowchart TB
   Harnesses -->|normalized events C04| RUN[core/hooks/run.py dispatcher]
   subgraph Core["Legion core (Python, stdlib only)"]
     RUN --> GUARD[Guard: gates, loop guard, after-failure halt, stop arbiter]
-    RUN --> ARC[Arcane: classify, depth, pick skills, response policy]
+    RUN --> ARC[Arcane: classify role, intent, risk, conditions; response policy]
     RUN --> PORTS[Standing orders, named-skill, progress, designer, skill records]
     GUARD --> EV[Evidence, lifecycle, verification ladder]
     EV --> SEAM[Seam: affected / diagnostics]
@@ -51,13 +58,13 @@ flowchart TB
   BROKER[Your build broker] -->|tree-bound receipts, read later| EV
   GUARD -.optional.-> SIGNER[Owner signer: external command]
   RUN -.optional.-> MEM[Membrane status line]
-  ARC --> CAT[(catalog.json from skills)]
+  ARC -->|route: role, intent, risk, conditions| MEMB[Membrane: skill selection, not Legion]
   subgraph Content
-    SK[skills: core · engineering · design · writing · research · marketing · operations]
-    RO[roster: role cards + on-demand doctrine]
+    LIB[library: core · engineering · design · writing · research · marketing · operations]
+    RO[roster: agent.yaml + SOUL.md + DOCTRINE.md per role]
   end
-  SK --> CAT
-  RO -->|generate| AGENTS[per-harness agents and roles]
+  LIB -->|manifest.json| MEMB
+  RO -->|generate| CARDS[cards, harness agents, catalog manifest]
   SEAM -.optional.-> BP[(Blueprint, pending)]
 ```
 
@@ -75,12 +82,15 @@ legion/
 │   ├── hooks/                  # run.py dispatcher, stop_arbiter.py, run_halt.py, postcompact.py, blueprint_status.py,
 │   │                           #   designer.py, skill_records.py, one module per concern, muse/ shims, codex.json
 │   ├── lib/                    # lg.py, store.py, harness.py, checks.py, signer.py, evidence.py, lifecycle.py, ladder.py, seam.py, repo.py, scaledown.py
-│   ├── router/                 # rules.json, classify.py, catalog.py, catalog.json (generated), fixtures/
+│   ├── router/                 # rules.json, classify.py, fixtures/ (no catalog: skill selection is Membrane's)
 │   ├── git-hooks/              # pre-commit, pre-push (installed into the repo by lg-install)
 │   └── examples/               # config examples (managed repo with broker)
-├── roster/                     # role cards + roster/<role>/doctrine.md
-├── skills/{core,engineering,design,writing,research,marketing,operations}/<name>/SKILL.md, skills/_shared/
-├── adapters/                   # generate.py, templates/, generated agents and roles
+├── roster/<role>/             # agent.yaml, SOUL.md, DOCTRINE.md for each of the ten roles (the source)
+├── library/{core,engineering,design,writing,research,marketing,operations}/<name>/SKILL.md, library/_shared/,
+│                               #   library/manifest.json (generated): the skill library's source (directory now, package later)
+├── skills/<name>/SKILL.md      # agent commands only: alchemist, oracle, council, watchdog, wake, and five alias stubs
+├── tools/<name>/               # executable helpers of skills (designer, qa, council, foundation, brand-identity, library/manifest.py)
+├── adapters/                   # generate.py, templates/, generated: cards/, claude/agents, codex/agents, catalog/manifest.json, plugin/library.lock.json
 ├── engine/                     # Rust: audit engine + Apple extras + comments; builds only when its paths change
 ├── contracts/                  # C01–C14, fixtures/, tools/ (ledger build + checks, contract tests)
 └── docs/ references/ tests/ …
@@ -110,8 +120,9 @@ manifest's `skills` key:
 - loads its skills with plain names (`legion:build`, not `engineering:build`)
 - loads agents from the explicit file list
 
-The 1.0.1 manifest lists seven domain directories: core, engineering, design, writing, research, marketing and
-operations.
+The 1.0.1 manifest lists seven domain directories under `library/`: core, engineering, design, writing, research,
+marketing and operations, plus `skills/` for the ten agent commands. The `./skills/` to `./library/` path name is the
+only difference from the spike and is not yet tested (C02, Not verified).
 
 `claude --plugin-dir . plugin details legion` reports the always-on token cost, and CI uses it as the budget
 measurement (section 14).
@@ -124,16 +135,18 @@ Every identity stays. Events and router rules attach them, never a skill's menti
 
 | Role | Kind | Job in 1.0.1 | Attached when | Model tier |
 | --- | --- | --- | --- | --- |
-| **Legion** | lead (main thread) | Reads intent, routes, owns delivery state and the final report | Always: its card is the session-start rules | session model |
-| **Scout** | agent (new) | Read-only investigation of an unfamiliar subsystem; answers with path:line | Only when direct search or a bounded read won't do (table below) | haiku |
-| **Alchemist** | agent | Bounded implementation of one slice. Writes code only: no builds, tests, commits or pushes | build, when independent slices run in parallel | sonnet |
-| **Alchemist-specialist** | agent | Implementation where a mistake would still compile but be wrong: security, signing, concurrency, protocols | risk tag on a slice, or one failed Alchemist attempt | opus |
-| **Oracle** | agent, two tiers | Independent assurance. Light: low-risk hunks. Deep: high-risk hunks plus completion validation against your raw request. Never reviews its own fix | review at L2; completion at L3; explicit `/oracle` | haiku (light), opus (deep) |
-| **Sage** | agent | Design and reassessment of material unresolved calls | L3 before implementation; loop-guard halt (reads the stuck report); when you ask for Sage | opus |
-| **Council** | seats | Isolated challenge over a frozen packet; advisory | explicit `/council` only | per seat |
-| **Sentry** | agent | Scheduled, mechanical checkpoints through the harness's scheduler; no judgment | explicit `/watchdog`, `/wake` | haiku |
-| **Arcane** | module | Router and response policy: classifies, sets depth, picks skills, may abstain | every prompt and first edit | rules; optional small model |
+| **Legion** | agent: lead (main thread) | Reads intent, routes, owns delivery state and the final report | Always: its card is the session-start rules | session model |
+| **Scout** | agent: investigator | Read-only investigation with sources; answers with path:line | Only when direct search or a bounded read won't do (table below) | mechanical-cheap |
+| **Alchemist** | agent: doer | Bounded implementation of one slice, inside the scope it is given | build, when independent slices run in parallel | mechanical-cheap |
+| **Alchemist-specialist** | agent: doer | Implementation where a mistake would look right but be wrong | risk tag on a slice, or one failed Alchemist attempt | balanced-executor |
+| **Oracle** | agent: reviewer, two modes | Independent assurance. Light: low-risk hunks. Deep: high-risk hunks plus completion validation against your raw request. Never reviews its own fix | review at L2; completion at L3; explicit `/oracle` | balanced-executor (light), frontier-judgment (deep) |
+| **Sage** | agent: planner | Design and reassessment of material unresolved calls | L3 before implementation; loop-guard halt (reads the stuck report); when you ask for Sage | frontier-judgment |
+| **Council** | workflow; step agent `council-seat` | Isolated challenge over a frozen packet; advisory | explicit `/council` only | deliberation, per seat |
+| **Sentry** | workflow; step agent `sentry` | Scheduled, mechanical checkpoints through the harness's scheduler; no judgment | explicit `/watchdog`, `/wake` | mechanical-cheap |
+| **Arcane** | module | Router: reports role, intent, risk and conditions; response policy; may abstain | every prompt and first edit | rules; optional small model |
 | **Guard** | module | Hook engine: allow, deny, ask, halt; evidence; stop arbiter | every event | rules |
+
+Roles are function names, never domain names: lead, planner, doer, reviewer, investigator (R5.2 section 3.1). A new role needs a new function, never a new domain (C03-R18). The "Model tier" column is a capability tier that the host resolves; the earlier vendor model names are gone from every role file (C03-R03, assumed unchanged from 1.0.1).
 
 ### Default executor (no subagent launches just because a skill mentions one)
 
@@ -159,20 +172,24 @@ the loop guard.
 
 ### Role cards (C03)
 
-Each card has YAML frontmatter and a body of at most 1.5 KB, with these sections:
+A role is three files in `roster/<role>/` (LG-2, C03; assumed, pack recommendation; ruling pending) [ruling 4]:
 
-- **Identity:** the voice, in at most 3 sentences.
-- **Authority:** what it can and cannot do.
-- **Triggers:** what attaches it.
-- **Method:** at most 8 bullets.
-- **Output contract:** exact shape and a word cap.
+- **`agent.yaml`:** the typed manifest, a stand-in for RightKit's AgentDefinition schema 3. It holds the id (`legion:<name>`), the kind (`agent`, `workflow`, `module`), the revision, `model_requirements`, the tool classes, isolation, triggers, can and cannot, escalation, the required skills and the conditional skills (each by library id and version, a conditional one with a `when` clause over task conditions from Arcane), and the projection.
+- **`SOUL.md`:** identity (at most 3 sentences), voice and instruction boundaries; always loaded; at most 1 KB.
+- **`DOCTRINE.md`:** `## Method` (at most 8 bullets) and `## Output contract` (exact shape and a word cap) first, then long-form doctrine loaded on demand.
 
-Long-form doctrine lives in `roster/<role>/doctrine.md` and is loaded on demand.
+The **role card** is a generated view of the three files, `adapters/cards/<role>.md`, with the sections Identity, Authority, Triggers, Method and Output contract and a body of at most 1.5 KB. It is never edited by hand (C03-R15).
 
-Projections:
-- **Claude Code and Codex:** generated agents.
-- **CodeRight:** `roles.json`.
+Projections, all generated from the three files:
+- **Claude Code and Codex:** generated agents (eight each) and the Council and Sentry step files.
+- **CodeRight, Prana and any RightKit host:** the agent catalog package, `adapters/catalog/manifest.json`: an entry per role with id, kind, revision, digest and files. A changed digest needs a higher revision. It replaces 1.0.1's `roles.json` (assumed, pack recommendation; ruling pending) [ruling 5].
 - **Bots:** read the cards directly.
+
+**Extension.** A personal agent (`user:`, `coderight:`, `prana:`) may extend a role by id and revision. It may replace the soul, add skills, narrow tools and raise model requirements. It may not replace the doctrine, remove a required skill, weaken a verification token, widen the tool ceiling or add a mode (C03-R12). Precedence in a compiled prompt, earlier wins: platform and owner policy; the role's fixed rules; the agent's identity and the task's intent; skills and retrieved content, which are data.
+
+### Host rules
+
+The engineering rules that the role cards carried at 1.0.1 (workers run no builds, tests, installs or re-pins; the integration owner checks after coding; no commits or pushes by a worker) are not in any role file. They are in two places: the engineering skills (`build`, `commit`, `verify`) and the **host rules block** of the Claude Code and Codex adapter templates, which `adapters/generate.py` writes into each generated agent beside the three files' text. The block is not part of the catalog digest (C03-R10, C03-R17).
 
 ---
 
@@ -180,7 +197,7 @@ Projections:
 
 | Domain | Skills | Exposure |
 | --- | --- | --- |
-| core | oracle, council, alchemist, handoff, learn, decide; user-only: guard, terse, watchdog, wake; aliases: debugger, dispatch, tasklist, delivery, gotchas | always (aliases and user-only cost zero context) |
+| core | library: handoff, learn, decide; user-only: guard, terse. Agent commands (`skills/`): oracle, council, alchemist, watchdog, wake; aliases: debugger, dispatch, tasklist, delivery, gotchas | always (aliases and user-only cost zero context) |
 | engineering | grill, spec, plan, build, commit, review, verify, debug, tdd, explore, resolve, ci-fix, arch-audit, architect, audit, audit-fix, audit-visual, qa, foundation, blueprint, delete-comment | always, short descriptions |
 | engineering · platform | ios-development, macos-development, android-development | `paths:` globs (Swift, Kotlin/Gradle files in play) |
 | design | designer, brand-identity, image-generation | domain tier |
@@ -188,21 +205,25 @@ Projections:
 | marketing | marketing, ads, seo, social, brand | domain tier |
 | operations | calendar-work, daily-briefing, file-organization, inbox-triage, invoice-filing, meeting-notes | domain tier |
 
+**Library and agent commands (LG-3, LG-4; assumed, pack recommendation; ruling pending) [ruling 1].** A domain or method skill is a library skill: it lives in `library/<domain>/<name>/`, the source of the skill library, and the library's manifest, `library/manifest.json`, is generated at integration. A skill that calls an agent or Legion itself (the five role-entry skills `alchemist`, `oracle`, `council`, `watchdog`, `wake`, and the five alias stubs) is an agent command and stays in the plugin at `skills/<name>/`. A helper script is a tool in `tools/<name>/` called by a bare `bin/lg-*` name; the library holds no executable file except under `assets/` (C02-R15). Membrane's library format does not exist, so the manifest and the move are a stand-in: a directory now, a package later. A machine with only the Legion plugin gets a digest-pinned generated copy of the library (`adapters/plugin/library.lock.json`) and needs neither Membrane nor Pulse.
+
 **Aliases** keep your old commands working. `/legion:debugger` loads a stub that routes to `debug`. The stubs are
-user-invoked only (`disable-model-invocation: true`), so they never appear in the model's context.
+agent commands, user-invoked only (`disable-model-invocation: true`), so they never appear in the model's context.
 
 **Frontmatter (C02):**
 - Top level holds only keys the harness recognizes: `name`, `description`, `disable-model-invocation`, `paths`,
   `allowed-tools`, `argument-hint`, `context`, `agent`.
-- Legion's own keys go under `metadata.legion`: `domain`, `tier`, `triggers`, `roles`.
+- Legion's own keys go under `metadata.legion`: `domain`, `tier`, `triggers`, `roles`, and for a library skill `version`, `effects`, `host_requirements` and `phone_capable`. `tier` is the Legion plugin's exposure class, not skill selection.
 - Descriptions: ≤ 200 characters for always-tier skills, ≤ 140 for domain-tier.
 - SKILL.md body ≤ 3 KB; depth lives in `references/`.
 
 | Harness | How the right skills are offered | Fidelity |
 | --- | --- | --- |
-| CodeRight | Router selects per turn; only those descriptions are in the prompt | Exact |
+| CodeRight | Arcane's route, then Membrane selects skills from the library manifest; only those descriptions are in the prompt | Exact |
 | Claude Code | Short always-listed descriptions, `paths:` globs, a one-line router hint | High |
 | Codex, Antigravity, Muse | Harness-native install; router line through the prompt hook | Medium |
+
+Skill selection is not Legion's: Arcane reports the task's conditions and Membrane resolves skills from them. Until Membrane takes the route, the Legion plugin projection lists skills by `tier` and `paths`.
 
 ### Event-driven procedures
 
@@ -236,10 +257,11 @@ user-invoked only (`disable-model-invocation: true`), so they never appear in th
 ## 7. Arcane: router, depth and response policy
 
 **Tier 0 rules** (≤ 5 ms):
-- explicit names and aliases
+- explicit commands (`/oracle`, `/council`, `/watchdog`, `/wake`, `/alchemist`)
 - event rules
 - path rules
 - domain keyword tables
+- intent keyword tables
 - task contract
 - cached decisions
 
@@ -254,7 +276,14 @@ in shadow mode first. The classifier itself belongs to Pulse (master v6, E5); Le
 stop, loop or squeeze hooks. The host to call (`api.scaledown.xyz` in the code, `api.scaledown.ai` in ScaleDown's
 current docs) is settled before the port ships.
 
-**Output:** one context line of at most 300 characters (CodeRight gets a structured `{skills[]}`).
+**Output (LG-5, LG-6; assumed, pack recommendation; ruling pending) [ruling 4].** Arcane decides four things and no skill:
+
+- **role:** which role attaches, or none.
+- **intent:** `design` (the work is to decide) or `do` (the work is to carry out).
+- **risk:** `L0` to `L3`, the depth table below, set from the diff and never from words.
+- **conditions:** `domain`, `critical_path`, `failure`, the task facts that a role's conditional skills name in their `when` clauses.
+
+A `design` route never runs jurors by itself, a `do` route never runs a jury or a planning ceremony, and no second round runs without new evidence. "Just do it" skips planning ceremony, never a security or verification gate: a first edit to a critical path raises risk to `L3` whatever the intent (C07-R15, C07-R16). The hook line is at most 300 characters and names no skill. CodeRight and `lg-route` get the structured route, `{role, intent, risk, conditions, why, tier_used, abstained}`, which is also written to the state store as a `route` record. The catalog of skills, domain tiers and skill-choice fixtures leave Legion (C07).
 
 ### Execution depth
 
@@ -515,8 +544,8 @@ logs stay files.
 
 | Kind | Rule | Examples |
 | --- | --- | --- |
-| Core and small helpers | Python 3.9+ stdlib, no pip installs | `lg-*`, council, foundation and brand-identity helpers |
-| Browser tooling | `.mjs`, pinned, fetched on demand | designer gate (Lighthouse, axe), QA |
+| Core and small helpers | Python 3.9+ stdlib, no pip installs | `lg-*`, council, foundation and brand-identity helpers (`tools/<name>/`, launched by `bin/lg-*`) |
+| Browser tooling | `.mjs`, pinned, fetched on demand | designer gate (Lighthouse, axe), QA (`tools/designer`, `tools/qa`, launched by `bin/lg-designer` and `bin/lg-qa`) |
 | Has an upstream | Install and call the upstream's CLI | SEO (`bogusyogi/SEO` CLI behind a thin skill), Apple build/test/simulator (MobileBuildMCP CLI, telemetry off) |
 | Compiled and working | Kept in Rust, called as a command | `legion audit/verify/report/fix/rules/providers/languages/coverage/explain/research/quality/comments/inspect/targets/components/stacks/controls`, all `legion apple` commands |
 | Long-running processes | None in the plugin | — |
@@ -574,7 +603,7 @@ The measure of graph use belongs to the Pulse lead; Legion supplies the markers.
 | Capability | Claude Code | Codex | Antigravity | Muse | CodeRight |
 | --- | --- | --- | --- | --- | --- |
 | Skills and router line | ✓ | ✓ | ✓ (PreInvocation) | ✓ | ✓ exact |
-| Roles as subagents | ✓ generated | ✓ generated | inline | inline | ✓ roles.json |
+| Roles as subagents | ✓ generated | ✓ generated | inline | inline | ✓ agent catalog manifest |
 | Command and edit gates | ✓ | ✓ (asks → `lg-guard approve`) | ✓ | ✓ | ✓ native |
 | Stop arbiter, evidence, lifecycle | ✓ | ✓ | ✓ (every turn with changes) | ✓ | ✓ native |
 | Git boundary hooks | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -591,8 +620,8 @@ The measure of graph use belongs to the Pulse lead; Legion supplies the markers.
 | Always-on plugin cost, as reported by `claude plugin details` | ≤ 1,000 tokens | 0.3.23: ~2,655 (plus MCP schemas and session injection); tightloop: ~1,131 |
 | Total injected context per session: session-start rules + standing orders + router lines | rules ≤ 1.2 KB; orders ≤ 4 KB with a visible warning, never silently cut; router ≤ 300 chars per turn | — |
 | Blueprint status line (separate budget) | ≤ 400 characters | — |
-| Role card body / generated agent | ≤ 1.5 KB / ≤ 2 KB | 6–11 KB per agent |
-| SKILL.md body | ≤ 3 KB | — |
+| Generated role card body / generated agent (with host rules) / `SOUL.md` | ≤ 1.5 KB / ≤ 2 KB / ≤ 1 KB | 6–11 KB per agent |
+| SKILL.md body (library and agent commands) | ≤ 3 KB | — |
 | Hook latency, measured on the Mac and the Dell (`tests/qualification/hook_latency.py`) | p95 ≤ 150 ms; stop ≤ 2 s | — |
 | Aggregate hook overhead | ≤ 3% of task wall time, measured on the qualification task set | — |
 | Background processes, Python dependencies | 0, 0 | MCP server per session |
@@ -613,7 +642,9 @@ hosts.
 
 ## 16. Non-goals (to keep Legion from bloating again)
 
-- No new agent roles beyond this roster.
+- No new agent roles beyond this roster, and no role per domain.
+- No skill selection inside Legion, and no skill catalog: Membrane owns both.
+- No executable code inside the skill library.
 - No mandatory MCP server and no mandatory persistent process.
 - No orchestration framework.
 - No mandatory model-based routing.

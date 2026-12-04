@@ -5,6 +5,8 @@ Sources: `IMPLEMENTATION-PLAN.md` §3 (C11) and §1 (rule 5), `CAPABILITIES.md`,
 
 Lines marked "(defined here)" are not in the base plan.
 
+Amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (assumed, pack recommendation; ruling pending) [ruling 4]: skills move to the library `library/<domain>/<name>/`, helper code to `tools/<name>/` with a launcher in `bin/`, roles to `roster/<name>/` (three files). The successor column names those paths.
+
 ## Shape: fragment
 
 Each lane writes one file, `docs/provenance/retirements.d/<lane>.md`. Content:
@@ -31,11 +33,13 @@ Each lane writes one file, `docs/provenance/retirements.d/<lane>.md`. Content:
 | path | action | successor or reason |
 | --- | --- | --- |
 | `engine/bins/legion/src/commands/budget.rs` | `delete` | `CAPABILITIES #18` |
-| `skills/commit/` | `delete` | `skills/engineering/commit (push policy); CAPABILITIES #3` |
+| `skills/commit/` | `delete` | `library/engineering/commit (push policy); CAPABILITIES #3` |
 | `engine/bins/legion/src/commands/topology.rs` | `delete` | `none: command dropped (C09); conflict open, see C09` |
+| `skills/designer/engine/scripts/` | `move` | `tools/designer/engine/scripts/; CAPABILITIES #22` |
+| `doctrine/oracle.md` | `move` | `roster/oracle/DOCTRINE.md` |
 ```
 
-The first two rows are real ledger successors. The third is illustrative only and reflects an open conflict.
+The first two rows, and the last two, are real ledger successors. The third is illustrative only and reflects an open conflict.
 
 ## Rules
 
@@ -45,6 +49,7 @@ The first two rows are real ledger successors. The third is illustrative only an
 - C11-R04. L13 writes `docs/provenance/retirements.md` once, as the index of the fragments.
 - C11-R05. The repository rule applies (`legion/AGENTS.md`): every skill file, script, hook, doctrine file, agent-rule file or native CLI module deleted after `c1d80c9d` has a row naming its path, a parent, or a glob, and its successor or why it was dropped. `legion-dev check-retirements` enforces it (defined here: the rule is carried over to these fragments).
 - C11-R06. A fragment row is not a substitute for its ledger row. The ledger decides what is deleted; the fragment says why.
+- C11-R07. A skill folder that moves to the library has a row naming `library/<domain>/<name>/`; code that leaves a skill folder names `tools/<name>/` and its `bin/` launcher; a role file that becomes the three agent files names `roster/<name>/` (defined here; R5.2 LG-2, LG-4). A rule that L05 removes from a role file because it is domain specific is listed in `docs/provenance/retirements.d/L05.md` with the skill, host rule or preset that now carries it, as a row with action `move` and path `roster/<name>/<file>`.
 
 ## Not verified
 

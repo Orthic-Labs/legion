@@ -2,6 +2,7 @@
 
 As of 2026-12-04. Base: `Orthic-Labs/legion` `ee742afb` (Legion 0.3.23 plus 26 local commits, unpushed; the `pre-1.0` reference for parity and rollback marks it) and tightloop 1.2.0.
 Read with `ARCHITECTURE.md`, `MIGRATION-LEDGER.csv` and `CAPABILITIES.md`.
+Amended 4 Dec 2026 for Unified Agent Architecture R5.2 (section 0, "From Unified Agent Architecture R5.2"). The amendment is a proposal while section 18 of the R5.2 pack is unruled.
 
 The plan runs in five phases:
 
@@ -62,6 +63,21 @@ ETA: unmeasured. No comparable run exists. The critical path's first step is L00
 | Failed-attempt record S1–S88 | Four repeats of failed forms are removed: approvals and review rounds on the way to a build, "evidence proportional to depth" judged from claim words, 14 lanes in 14 worktrees, and Legion's own R0 scans beside Class A |
 | Qualification | Q33–Q37, the Q22 negatives and four false-positive negatives are added (section 6). CI qualification verified for the pushed tree counts as R3 for a push |
 
+### From Unified Agent Architecture R5.2 (4 Dec 2026)
+
+Adrian (typed, 4 Dec 2026): "pulse agent would have sent document implementation about skills and legion and agents, please implement that as well immediately." The document is `docs/architecture/unified-agent-architecture.md` with its handoff (LG-1 to LG-9) and evidence file. Section 18 of the pack asks Adrian for five rulings that are not yet ruled; each line below that depends on one applies the pack's recommendation and carries "(assumed, pack recommendation; ruling pending)" and a `[ruling N]` tag. What 1.0.1 decided stays, unless R5.2 changes it.
+
+| Handoff item | Change (assumed, pack recommendation; ruling pending) |
+| --- | --- |
+| LG-1 and LG-2 [ruling 4] | A role is three files, `roster/<role>/{agent.yaml, SOUL.md, DOCTRINE.md}`; ten roles named by function, ids `legion:<name>`; domain neutral; `model_requirements` and required and conditional skills by library id and version; an extension section that fixes doctrine, verification, required skills and tool ceiling. C03 becomes the contract for those files and for the generated card. The engineering rules the old cards carried move to the engineering skills and the adapter host rules |
+| LG-3 [ruling 5] | The agent catalog manifest, `adapters/catalog/manifest.json` (id, kind, revision, digest, files), replaces `adapters/coderight/roles.json`. The Legion plugin carries generated agents and a digest-pinned generated copy of the skill library (`adapters/plugin/library.lock.json`). RightKit's schema 3 and package format do not exist: the file format is a local stand-in |
+| LG-4 [ruling 1] | Domain and method skills move to `library/<domain>/<name>/`, the skill library's source (a directory now, a package later; public repository, public package). The role-entry skills `alchemist`, `oracle`, `council`, `watchdog`, `wake` and the five alias stubs stay agent commands at `skills/<name>/`. Helper scripts move to `tools/<name>/` with a `bin/lg-*` launcher, and the library holds no executable file outside `assets/`. Each library skill carries `version`, `effects`, `host_requirements` and `phone_capable`; `library/manifest.json` replaces `catalog.json`. Membrane's library format does not exist: the manifest is a local stand-in |
+| LG-5 [ruling 4] | Arcane decides role, intent, risk and the task conditions a role's conditional skills name. Skill selection, `catalog.json`, `catalog.py` and the domain tiers leave Legion; the skill-choice labels leave the routing set. `lg-route` prints the route |
+| LG-6 | Intent (`design`, `do`) and risk (`L0` to `L3`) are two dimensions. A `design` route runs no jury by itself, a `do` route runs no ceremony, a second round needs new evidence, and "just do it" never skips a security or verification gate |
+| LG-7 to LG-9 | CodeRight, Prana and Membrane items: Legion's side is the catalog manifest, the library manifest, the route and the neutral role files. Nothing in these items edits a Legion file beyond the above |
+
+Not applied: the five rulings themselves. Contracts C01, C04, C05, C08, C09, C10 and C14 are not amended here; the lines they need are listed in section 8.
+
 ---
 
 ## 1. Rules of the migration
@@ -113,25 +129,25 @@ risk. This is also the maximum parallelism you asked for.
 
 | Lane | Rows | Actions |
 | --- | ---: | --- |
-| L00 Contracts | 52 | create 52 |
+| L00 Contracts | 59 | create 59 |
 | L01 Guard engine | 49 | create 48, edit 1 |
 | L02 Legion ports | 7 | create 7 |
 | L03 Verification, lifecycle, seam | 11 | create 11 |
 | L04 Router | 43 | create 11, delete 32 |
-| L05 Roster | 102 | move 77, create 13, delete 12 |
-| L06 Engineering and core skills | 211 | move 113, delete 72, create 26 |
-| L07 Packaging and adapters | 19 | create 15, edit 4 |
-| L08 Designer and QA | 151 | move 150, create 1 |
+| L05 Roster | 117 | move 8, edit 5, keep 64, create 28, delete 12 |
+| L06 Engineering and core skills | 208 | move 113, edit 5, delete 67, create 23 |
+| L07 Packaging and adapters | 21 | create 17, edit 4 |
+| L08 Designer and QA | 197 | move 150, create 47 |
 | L09 Rust engine and audit | 1,495 | keep 1,070, delete 359, move 47, edit 17, create 2 |
-| L10 SEO | 102 | delete 96, create 6 |
-| L11 Platform skills | 355 | move 340, keep 12, create 3 |
-| L12 Domain skills | 298 | move 295, keep 2, create 1 |
+| L10 SEO | 103 | delete 96, create 7 |
+| L11 Platform skills | 356 | move 340, keep 12, create 4 |
+| L12 Domain skills | 300 | move 297, create 3 |
 | L13 Docs | 163 | edit 60, move 51, keep 48, delete 1, create 3 |
 | L14 Tooling, CI, qualification harness | 53 | edit 47, create 6 |
-| INT | 26 | generate 21, edit 5 |
-| **Total** | **3,137** | keep 1,132 · move 1,073 · delete 572 · create 205 · edit 134 · generate 21 |
+| INT | 37 | generate 32, edit 5 |
+| **Total** | **3,219** | keep 1,194 · move 1,006 · delete 567 · create 276 · edit 144 · generate 32 |
 
-That covers 2,911 files at `ee742afb` plus 226 new or generated files. `build_ledger.py` regenerates the ledger
+That covers 2,911 files at `ee742afb` plus 308 new or generated files. These counts follow the amended generator rules and were added up by hand; the generator's own run is what confirms them. `build_ledger.py` regenerates the ledger
 byte-for-byte, and fails if any of these appears:
 
 - an unassigned file
@@ -161,17 +177,17 @@ byte-for-byte, and fails if any of these appears:
 | Contract | Freezes | Key content |
 | --- | --- | --- |
 | C01 Layout and ownership | The ledger | Final tree (ARCH §3), built on `ee742afb`. `check_ledger.py --lane <id> --base contracts-1.0.1 --head <commit>`; `--final` verifies every row's action, every fragment, and that nothing in the tree is outside the ledger; `--defer-hook-delete` holds the `legion-hook` delete rows until the C12 latency measurement passes. Lane `pre-commit` hook generator |
-| C02 Skill frontmatter | Skill files | Allowed top-level keys; `metadata.legion {domain, tier, triggers, roles}`; description ≤ 200 / ≤ 140 chars; body ≤ 3 KB; tools by bare `lg-*` name; aliases = `disable-model-invocation: true` stubs naming their target |
-| C03 Role card | Role files | Frontmatter `name, kind, summary, model, tools, isolation, variants, triggers, can, cannot, escalation {max_rounds: 1, requires_new_evidence: true}`; sections Identity, Authority, Triggers, Method, Output contract; body ≤ 1.5 KB |
+| C02 Skill frontmatter and library manifest | Skill files | Allowed top-level keys; `metadata.legion {domain, tier, triggers, roles, alias_of, version, effects, host_requirements, phone_capable}`; description ≤ 200 / ≤ 140 chars; body ≤ 3 KB; tools by bare `lg-*` name; layout (`library/<domain>/<name>/` library skills, `skills/<name>/` agent commands, `tools/<name>/` helpers); `library/manifest.json` (stand-in for Membrane's format) with a digest per skill; no executable file in the library outside `assets/`; aliases = `disable-model-invocation: true` stubs, agent commands (assumed, pack recommendation; ruling pending) [ruling 1, 4] |
+| C03 Agent files and role card | Role files | `roster/<role>/{agent.yaml, SOUL.md, DOCTRINE.md}`: `agent.yaml` is a stand-in for RightKit schema 3 (id, kind, revision, lifecycle, modes, extendable, extends, locked, verification, `model_requirements`, tool classes, isolation, triggers, can, cannot, `escalation {max_rounds: 1, requires_new_evidence: true}`, `output_words`, `required_skills`, `conditional_skills` with a `when` grammar, projection); `SOUL.md` ≤ 1 KB; `DOCTRINE.md` Method then Output contract; the card is generated (`adapters/cards`, body ≤ 1.5 KB); catalog manifest and digest formula; extension rules; role neutrality (assumed, pack recommendation; ruling pending) [ruling 4, 5] |
 | C04 Hook protocol | How every harness talks to core | **Normalized event** `{v, harness, event, session, cwd, prompt?, tool?{name, input, output, exit_code}, edits?[], final_message?, stop_reentry}`. **Decision** `{decision: allow\|deny\|ask\|halt, reason, context, user_message, replace_output}`; no guard-loosening command is left as `ask` (it is `deny`, pointing to the owner signer). **Module interface** `handle(event, cfg) -> dict \| None`. **Mandatory vs optional modules** and the per-operation failure table (ARCH §8). **Stop arbiter**: modules return `{reopen, reason}`; the arbiter reads lifecycle and applies one reopen per human turn; it never reopens for a pending or unrun broker build and never tells an agent to run the gate. **After-failure halt**: `core/hooks/run_halt.py`. **Path rule:** paths are normalized to `/` before every prefix check. **Wiring table:** Claude `hooks/hooks.json` → the hook command resolves the interpreter (`py -3`, then `python`, then `python3`) and runs `${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py claude <event>`, with matchers PreToolUse `Bash` and `Edit\|Write\|MultiEdit\|NotebookEdit`, PostToolUse `Bash` and `WebFetch\|WebSearch\|mcp__.*`, plus PostToolBatch, Stop, PreCompact, PostCompact (`core/hooks/postcompact.py`), SubagentStart, PreModelSwitch, SessionStart `startup\|resume\|clear\|compact`, UserPromptSubmit; Codex `core/hooks/codex.json` via `$PLUGIN_ROOT`; Antigravity root `hooks.json`; Muse `core/hooks/muse/*` shims; CodeRight native. **One owner per rule:** RightKit's build-control-policy keeps raw-build refusal and Legion records the event |
 | C05 Evidence and lifecycle | What "verified" and "complete" mean | Rungs R0–R3 (ARCH §9): R0 is the gate's Class A in a managed repository, R3 the full gate run (with `push.qualification: ci`, a CI qualification run verified for the pushed tree, required before delivery; defined in C05, Adrian must confirm). Required evidence by depth, taken from the diff; push policy `by_depth \| r3`. Evidence record fields (revision, tree, task id, criteria digest, policy digest, toolchain and env digest, per-rung results, timestamp, freshness, issuer, issuer_verified, artifact hash). Receipts are asynchronous: `receipt.verify_cmd` is `rustright verify-receipt` in a managed repository, with no time-of-write test and no timeout. The limit of receipts is stated in the contract. Lifecycle states, including `awaiting-run`, and transitions as C05's table lists them; invalidation by affected-path edits. After-failure record (issue number, root cause, the failing Class A rule, or the no-static-check class with receipts and the fix commit). Rule changes by you only, through the owner signer. CLI `lg-verify [--rung N] [--status] [--list] [--affected] [--for push|commit] [--json]` (no `--force`), `lg-task new\|show\|confirm\|amend\|close` |
 | C06 Seam | Optional providers | `affected()` and `diagnostics()` with a `status: ok \| unavailable` field (ARCH §12); providers `manifest`, `blueprint`; unavailable is never a pass. **Blueprint status line:** metadata only, untrusted-data marking, 2-second deadline, fixed fallback line, machine-readable markers, kill switch, never refuses |
-| C07 Router and catalog | Routing | `catalog.json` schema; `rules.json` schema (domains, events, aliases, depth signals); `classify() -> {domains, skills, depth, why, tier_used, abstained}`; `depth_at_edit(path)`, `depth_from_diff()`; no model call on routine hook events |
+| C07 Router | Routing | `rules.json` schema 2 (roles, domains, intent tables, explicit commands, events, depth signals; no skill names); `classify() -> {role, intent, risk, conditions, why, tier_used, abstained}` with conditions `{domain, critical_path, failure}`; `lg-route`; the intent by risk table; `depth_at_edit(path)`, `depth_from_diff()`; no model call on routine hook events; `catalog.json` retired (assumed, pack recommendation; ruling pending) [ruling 4] |
 | C08 Config and policy | `.legion/config.json` | tightloop schema renamed, plus `interrupt`, `ladder`, `push.policy`, `receipt.verify_cmd`, `seam`, `router`, `ports`, `depth.critical_paths`, `budget.dedupe_inputs`, and the optional owner-signer command. Dedupe key = broker job kind + input-file digest + toolchain digest, with no command text. There is no `# rerun` or `LEGION_RERUN` waiver. The policy file is protected: changes that loosen it run through the owner signer (two modes, ARCH §8). The managed-repo example maps R0 to `--to check` and R3 to the gate run |
 | C09 Rust keep-list | The binary | Keep `apple` (all), `audit` (+continue, gate, run-reasoning), `verify`, `report`, `fix`, `rules`, `languages`, `providers`, `coverage`, `explain`, `inspect`, `targets`, `components`, `stacks`, `controls`, `research`, `quality`, `keys`, `comments`. Delete as the ledger lists. Audit output unchanged |
 | C10 Naming and invocation | Names | Plugin `legion`; `legion:<skill>`, `legion:<role>`; tools `lg-*` in top-level `bin/`, called by bare name; on Windows, `.cmd` shims and copies, never symlinks; Rust `legion`; `.legion/` per repo, `~/.legion/` per user on every platform; env `LEGION_*`; tightloop rename map (`tl-`→`lg-`, `.tl/`→`.legion/`, `tightloop:`→`legion:`, `TL_`→`LEGION_`) |
-| C11 Retirement fragment | Deletions | `\| path \| action \| successor or reason \|`, one row per delete and move, with the successor taken from `CAPABILITIES.md` where it applies |
-| C12 Budgets | CI limits | ARCH §14: always-on ≤ 1,000 tokens via `claude plugin details`; injected-context rules; Blueprint status line ≤ 400 characters; hook p95 and aggregate overhead; zero MCP servers, monitors or pip dependencies |
+| C11 Retirement fragment | Deletions | `\| path \| action \| successor or reason \|`, one row per delete and move, with the successor taken from `CAPABILITIES.md` where it applies; a successor may be a `library/` skill, a `tools/` helper or a `roster/<role>/` file (C11-R07) |
+| C12 Budgets | CI limits | ARCH §14: always-on ≤ 1,000 tokens via `claude plugin details`; generated card ≤ 1.5 KB, `SOUL.md` ≤ 1 KB, generated agent with host rules ≤ 2 KB, SKILL.md ≤ 3 KB in `library/` and `skills/`; injected-context rules; Blueprint status line ≤ 400 characters; hook p95 and aggregate overhead; zero MCP servers, monitors or pip dependencies |
 | C13 Core library API | What other lanes import from L01 and L04 | `core/lib/lg.py`: `project_root(cwd)`, `git_common_dir(proj)`, `load_config(proj)`, `cfg_get(cfg, dotted, default)`, `state_db(proj)`, `user_db()`, `worktree_tree(proj)`, `worktree_fingerprint(proj)`, `save_full_log(text, proj, prefix)`, `squeeze(text, max_chars, head, tail)`, `active_task(proj)`, `record_event(proj, kind, data)`, `decide(state, questions, *, timeout, hook, cfg, label)`, `signer_mode(cfg)`, `verify_signature(action_digest, cfg, ...)`, `broker_result(proj, kind)`, and `record_turn(event, cfg)` (L01). `core/lib/scaledown.py` (L04): `scaledown.classify(labels, text)`, the ScaleDown Classify client. `core/lib/signer.py` wraps the owner signer. Import style: `sys.path.insert(0, <core/lib>)`, no `__init__.py`, no packages |
 | C14 State store | Shared runtime state | SQLite, WAL, `busy_timeout=5000`. Tables: `tasks`, `lifecycle`, `evidence`, `rungs`, `failures`, `approvals` (single-use, bound, expiring), `findings` (anchored), `events`, `orders`, `prompts`, `hook_errors`, and a table for after-failure records. Schema version and migrations. Locations per ARCH §10, under `~/.legion/` on every platform |
 
@@ -241,6 +257,7 @@ Every lane:
 2. `orders.py` keeps the hook's filters: only your typed words become orders. Relays, scheduled tasks, host notices, cross-session messages and Codex's suggestion prompt never do. Orders go over budget with a visible warning, never a silent cut.
 3. `named_skill`, `progress` and `designer` return verdicts to the stop arbiter instead of reopening themselves. "Installed / ready" needs a read-back event after the last build. `designer` reminds after UI edits, and its stop verdict asks for a rendered capture.
 4. `skill_records.py` writes skill-start records and the failed-build and commit nudges.
+   `named_skill` checks a named skill against the ids of `library/manifest.json` and the ten agent commands, not against a router catalog (C04, C07; assumed, pack recommendation; ruling pending) [ruling 1].
 5. Translate the Rust hook tests at `ee742afb`, including the end-to-end case from `ee742afb` itself (relays, scheduled tasks and notices are never recorded as orders); add Q15, Q22 and Q23 at the payload level.
 
 **Done when:** tests pass; each module ≤ 20 ms on a 2 MB transcript.
@@ -277,17 +294,17 @@ Every lane:
 
 **Owns:**
 - `core/hooks/prompt_router.py`
-- `core/router/{rules.json, classify.py, catalog.py, fixtures/prompts.jsonl}`
+- `core/router/{rules.json, classify.py, fixtures/prompts.jsonl}`
 - `core/lib/scaledown.py`
-- `bin/lg-decide`, `skills/core/decide/**`
+- `bin/{lg-decide, lg-route}`, `library/core/decide/**`
 - `tests/core/test_router.py`
 - deletion of `skills/manifests/**`, fragment
 
-**Build:**
-1. `catalog.py` validates C02 and emits `catalog.json`.
-2. `rules.json`: domains, events, aliases (debugger→debug, dispatch→build, tasklist→plan, delivery→commit, gotchas→learn) and depth signals.
-3. `classify()` per C07: tier 0 first, tier 1 only when enabled and ambiguous, can abstain. `depth_at_edit()` and `depth_from_diff()`.
-4. At least 200 labelled prompts, 30% of them needing no skill. Targets: ≥ 90% top-1 domain and ≥ 90% correct abstention (Q25).
+**Build (amended 4 Dec 2026, R5.2 LG-5, LG-6; assumed, pack recommendation; ruling pending) [ruling 4]:**
+1. No `catalog.py` and no `catalog.json`: skill selection leaves Legion. The skill manifest is `library/manifest.json`, built by L07's `tools/library/manifest.py` (C02-R10). The router never reads it.
+2. `rules.json` schema 2: roles, the work domains, intent keyword tables (`design`, `do`), explicit commands (`/oracle`, `/council`, `/watchdog`, `/wake`, `/alchemist`), events and depth signals. It names no skill and no alias; the alias stubs are agent commands (C02), and a named skill is the `named_skill` module's.
+3. `classify()` per C07 returns `{role, intent, risk, conditions, why, tier_used, abstained}`: tier 0 first, tier 1 only when enabled and ambiguous, can abstain. `conditions` is exactly `{domain, critical_path, failure}`. `depth_at_edit()` and `depth_from_diff()` keep their behavior and return the risk level. `bin/lg-route <prompt>` prints the route and writes a `route` record to the state store (the stand-in for Membrane's interface).
+4. At least 200 labelled prompts in `fixtures/prompts.jsonl`, each `{prompt, role, intent, risk, conditions}`, 30% of them needing no role. Targets: ≥ 90% top-1 role, ≥ 90% intent, ≥ 90% correct abstention, ≥ 90% of risk within one level, and no critical-path prompt labelled L2 or higher answered L0 or L1 (Q25). The skill-choice labels of the earlier set are not Legion's and are not in the file.
 5. Port `decide`. ScaleDown is its backend, for the commit classifier only, in shadow mode first, off by default. The classifier itself is master v6's E5 and belongs to Pulse; Legion supplies the client.
    - Master v6 chose ScaleDown's Classify endpoint, which today only `legion-hook/src/classify.rs` calls and the ledger deletes. tightloop's `scaledown` backend calls the other endpoint, the Decisions API (`tl.py:669`). So L04 ports the Classify call to `core/lib/scaledown.py`, a file L04 owns, before L09 deletes the Rust one. `core/lib/lg.py` is not involved, and no amendment is needed.
    - Settle the host first: the code calls `api.scaledown.xyz` and ScaleDown's docs now say `api.scaledown.ai`. Not verified which is current.
@@ -301,58 +318,66 @@ Every lane:
 **Owns:**
 - `roster/**`
 - deletion of `agents/**` and `src/roster/**`
-- `doctrine/*` → `roster/<role>/doctrine.md`
-- `skills/{alchemist, oracle, council, watchdog, wake}` → `skills/core/…`
+- `doctrine/*` → `roster/<role>/DOCTRINE.md` (`doctrine/council-seat.md` → `roster/council/DOCTRINE.md`)
+- `skills/{alchemist, oracle, council, watchdog, wake}`: they stay in place as agent commands (SKILL.md edited, the rest kept)
+- `tools/council/**`, `bin/lg-council`
 - `tests/core/test_roster.py`, fragment
 
-**Build:**
-1. Ten cards per C03, keeping each role's voice. They carry the default-executor and bounded-escalation rules (ARCH §5).
-2. Doctrine moved with retired machinery stripped and every principle kept. `test_roster.py` checks each doctrine principle maps to a card line or the doctrine file.
-3. Council seat helpers become Python. Watchdog and wake use the harness's scheduler (Q29).
+**Build (amended 4 Dec 2026, R5.2 LG-2, LG-3; assumed, pack recommendation; ruling pending) [ruling 4, 5]:**
+1. Ten roles, each `roster/<role>/agent.yaml`, `SOUL.md` and `DOCTRINE.md` per C03, keeping each role's voice. Names are the ten of C03: `legion`, `scout`, `sage`, `alchemist`, `alchemist-specialist`, `oracle`, `council`, `sentry`, `arcane`, `guard`. Kinds follow C03-R09; `council-seat` is the step agent of `council`, not a role. Ids are `legion:<name>`.
+2. Domain neutral (C03-R10): no role file states an engineering rule. The rules the old cards and doctrine carried (workers run no builds, tests or re-pins; the integration owner checks) move to the engineering skills named in L06's brief and to the host rules block of the adapter templates (L07). `required_skills` and `conditional_skills` name library skills by id and version, each conditional skill with a `when` clause over the task conditions Arcane reports (C07).
+3. Doctrine moved and rewritten to the C03 shape (Method then Output contract, then the long form), with retired machinery stripped and every principle kept. `test_roster.py` checks each doctrine principle maps to a line of `DOCTRINE.md` or `SOUL.md`, the neutrality term list, the agent schema, the card render (generating twice gives the same bytes), the catalog digest and revision rule, and the extension rules (C03-R12).
+4. The default-executor and bounded-escalation rules (ARCH §5) are in the role files. Council seat helpers become Python (`tools/council/seats.py`, `bin/lg-council`). Watchdog and wake use the harness's scheduler (Q29). The five role-entry skills are agent commands and keep no library keys (C02-R13).
+5. The cards, the harness agents and the catalog manifest are generated at INT, never hand-written (C03-R15).
 
-**Done when:** cards validate and Q24 (council isolation) passes at the payload level.
+**Done when:** the three files of every role validate, the generated card fixture matches, and Q24 (council isolation) passes at the payload level.
 
 ### L06 — Engineering and core skills
 
-**Owns:** the `skills/engineering/*` and `skills/core/*` rows assigned to L06 (including the five alias stubs and the new `delete-comment` skill), the deleted old skill folders, `.agent/**`, fragment.
+**Owns:** the `library/engineering/*` and `library/core/*` rows assigned to L06 (including the new `delete-comment` skill and `library/README.md`), the five alias stubs (the SKILL.md of `skills/{debugger, dispatch, tasklist, delivery, gotchas}`, edited in place as agent commands), the deleted old skill folders, `tools/foundation/**`, `bin/lg-foundation`, `.agent/**`, fragment.
 
-**Build:**
+**Build (amended 4 Dec 2026, R5.2 LG-4; assumed, pack recommendation; ruling pending) [ruling 1]:**
+0. Every skill here is a library skill at `library/<domain>/<name>/` with `version`, `effects`, `host_requirements` and `phone_capable` in `metadata.legion` (C02-R12). The alias stubs stay at `skills/<alias>/SKILL.md` as agent commands with no library key (C02-R13). Engineering skills carry the rules the role files no longer hold: `build` carries "workers run no builds, tests, installs or re-pins; the integration owner checks after coding" and the default-executor table, `commit` and `verify` carry the checks. `library/README.md` names the public-repository rule and the skills whose rights are not yet cleared (C02-R16).
 1. Port tightloop skills with the renames. Tools are called by bare `lg-*`. Drop pr, ship and land.
 2. **build:** one integration owner, ≤ 4 Alchemists, and the parallel rules in `references/parallel.md`.
 3. **commit:** hunk-id staging, a coverage line, push only when asked, the push policy, and a read-back that remote HEAD equals local HEAD after the push (Q06, Q15).
 4. **review:** at most 2 rounds; findings are stored anchored; a finding is withdrawn only by a disproving citation (Q19).
 5. **debug:** classify from the saved log before rerunning. It carries the `ee742afb` edits to `skills/debugger` (situation-first description) and must not bring back "use Blueprint only when"; that clause is already gone from `skills/debugger` at `ee742afb`.
 6. **plan** absorbs tasklist and carries the `ee742afb` edits to it. **learn** absorbs gotchas. **handoff** carries lifecycle state and obligations (Q17).
-7. **architect** keeps its depth in `references/`. **foundation** scripts become Python. **blueprint** marks the seam optional and drops the "only when" invocation clause (`skills/blueprint/SKILL.md:37` still says it). The same check applies to the other skills named in the Blueprint design's text step: architect here, Oracle in L05, audit in L09, and `debugger/evals/evals.json`.
+7. **architect** keeps its depth in `references/`. **foundation** scripts become Python tools (`tools/foundation/foundation.py`, launched by `bin/lg-foundation`). **blueprint** marks the seam optional and drops the "only when" invocation clause (`skills/blueprint/SKILL.md:37` still says it). The same check applies to the other skills named in the Blueprint design's text step: architect here, Oracle in L05, audit in L09, and `debugger/evals/evals.json`.
 8. **delete-comment** (added after `ac994eb`) moves into engineering with C02 frontmatter.
 
 **Done when:**
-- `catalog.py` and `check_budgets.py` pass.
-- Nothing references a dropped skill or a harness-specific path.
+- `tools/library/manifest.py` (L07) and `check_budgets.py` pass over the skills of this lane.
+- Nothing references a dropped skill or a harness-specific path, and no executable file is under `library/` outside `assets/`.
 
 ### L07 — Packaging and adapters
 
 **Owns:**
 - `adapters/{generate.py, templates/*, HARNESSES.md, coderight/README.md, bots/README.md}`
 - `hooks.json`, `bin/lg-install`
+- `tools/library/manifest.py`, `tests/core/test_library.py`
 - `release/**`
 - `tests/core/test_adapters.py`, fragment
 
-**Build:**
+**Build (amended 4 Dec 2026, R5.2 LG-3, LG-4; assumed, pack recommendation; ruling pending) [ruling 1, 5]:**
 1. Templates per the C04 wiring table:
-   - Claude: `skills` = seven domain directories, explicit `agents` list, no MCP servers, no monitors.
+   - Claude: `skills` = the seven `library/<domain>/` directories plus `./skills/` for the ten agent commands, explicit `agents` list, no MCP servers, no monitors. A `./library/<domain>/` skill root is not verified (C02, Not verified).
    - Codex: hooks at `./core/hooks/codex.json`.
    - Antigravity and Muse: their own formats.
-2. `generate.py` is deterministic and produces:
-   - Claude agents (two for Oracle)
-   - Codex agents
-   - `roles.json`
+   - Each agent template carries the host rules block (ARCH §5): the engineering rules the role files no longer hold. The block is not part of the catalog digest.
+2. `generate.py` is deterministic and produces, from the three files of each role (C03-R15):
+   - the ten cards, `adapters/cards/<role>.md`
+   - Claude agents (two for Oracle, plus `council-seat` and `sentry`) and Codex agents: eight each
+   - the agent catalog manifest, `adapters/catalog/manifest.json`, with the digest formula of C03 (it replaces `roles.json`)
+   - `adapters/plugin/library.lock.json`, the pin of the library copy the plugin carries
    - the Muse skill list
    - all manifests
+   `tools/library/manifest.py` checks C02-R01 to C02-R15 over `library/` and `skills/`, then emits `library/manifest.json` with a digest per skill; it refuses an executable file outside `assets/`. `test_library.py` covers the digest, the lock, `phone_capable` and the refusals.
 3. `lg-install`: doctor, path, git-hooks, codex, agy, muse, claude, uninstall, and **rollback** (reinstall the previous plugin version and restore the previous hook chain) (Q26).
    - On Windows, `lg-install path` writes `.cmd` shims and copies, never symlinks.
    - It chains a repository's existing git hooks instead of replacing `core.hooksPath`.
-4. CodeRight README: C04 entry points, library import, `roles.json` and `catalog.json`, exact skill exposure.
+4. CodeRight README: C04 entry points, library import, the agent catalog manifest, the library manifest and the route (`lg-route`), and which skills are `phone_capable`. CodeRight's iPhone bundle takes the library entries marked `phone_capable: true`.
 
 **Done when:**
 - A generated fixture plugin passes `claude plugin validate --strict`.
@@ -361,12 +386,12 @@ Every lane:
 
 ### L08 — Designer and QA
 
-**Owns:** `skills/designer/**` → `skills/design/designer/**`, `skills/qa/**` → `skills/engineering/qa/**`, fragment.
+**Owns:** `skills/designer/**` → `library/design/designer/**` (its `engine/scripts/` folder → `tools/designer/engine/scripts/`), `skills/qa/**` → `library/engineering/qa/**`, `tools/designer/**`, `tools/qa/**`, `bin/{lg-designer, lg-qa}`, fragment.
 
-**Build:**
-1. Move both skills.
-2. Restore the 47 `.mjs` scripts that `retirements.md` lists as ported to Rust (commits `ebb349ae`, `cae05d40`) at their pre-port paths inside the moved folders.
-3. Replace `legion script designer|qa/<x>` with `node <skill>/scripts/<x>.mjs`.
+**Build (amended 4 Dec 2026, R5.2 LG-4; assumed, pack recommendation; ruling pending) [ruling 1]:**
+1. Move both skills into the library. The scripts are tools, never library content (C02-R15): the executable files of the designer move to `tools/designer/`, and `engine/huashu/assets/` keeps its assets in the library because it is an `assets/` folder.
+2. Restore the 44 `.mjs` scripts that `retirements.md` lists as ported to Rust (commits `ebb349ae`, `cae05d40`, `03d1928d`) at their pre-port paths, under `tools/designer/` and `tools/qa/`. The ledger has a create row for each. The earlier plan said 47, and the retirement table lists 44 `.mjs` files under the two skills; the count of 47 is not reconciled. `html2pptx.js` is also listed as ported, has no create row and is left for an L08 amendment; `modern-screenshot.umd.js` is already in the base.
+3. Replace `legion script designer|qa/<x>` with the bare tool names `lg-designer <x>` and `lg-qa <x>`, which `bin/lg-designer` and `bin/lg-qa` resolve to `tools/designer/` and `tools/qa/`. The designer and qa skills name them in `allowed-tools` and `host_requirements`.
 4. Pin Lighthouse, axe-core and Playwright, fetched with `npx --yes`.
 
 **Done when:** each script passes its smoke case, and these lost features are back (Q27):
@@ -399,7 +424,7 @@ Every lane:
 2. **The `legion-hook` binary goes last.** It is not deleted until the Python hooks are measured on the Mac and the Dell against the p95 150 ms budget (`tests/qualification/hook_latency.py`), and `classify.rs` is deleted only after the Classify client is in `core/lib/scaledown.py`. The measured result is quoted in `docs/provenance/retirements.d/L09.md` before the `legion-hook` rows are applied. This is applied as the one final deletion.
 3. Make the 16 edits: CLI, `mod.rs`, `engineering.rs`, runtime `lib.rs`, Cargo files, six test files, `switches.json`.
 4. **One build through CI** of the workspace plus kept tests, after Class A passes on the exact commit. The push that triggers it is requested from you with its Class A output. If the compiler proves a kept row is dead, file an amendment; never delete it ad hoc.
-5. Move the audit skills (C02 frontmatter).
+5. Move the audit skills into the library, `library/engineering/{audit, audit-fix, audit-visual}` (C02 frontmatter, with `version`, `effects`, `host_requirements` and `phone_capable`).
 6. `audit_parity.py` runs `legion audit` at `pre-1.0` and at the lane head on the existing corpora (`bench/corpora`, `evals/audit-bench`, `qualification`). It compares findings, evidence, coverage, false positives, failure states and `audit continue` behavior (Q30).
 
 **Done when:**
@@ -409,21 +434,21 @@ Every lane:
 
 ### L10 — SEO
 
-**Owns:** delete `skills/seo/**`; create `skills/marketing/seo/{SKILL.md, references/{setup, okf-output, analytics-report}.md, UPSTREAM}`; fragment.
+**Owns:** delete `skills/seo/**`; create `library/marketing/seo/{SKILL.md, references/{setup, okf-output, analytics-report}.md, UPSTREAM}` and `bin/lg-seo`; fragment.
 
 **Build:**
 1. A thin skill over the `bogusyogi/SEO` CLI (pinned in `UPSTREAM`; currently `be14bf9`). It carries the `ee742afb` description and the `okf-output` and `analytics-report` content into its references.
 2. The install recipe follows upstream: its own Python environment and `requirements.txt`, with updates pulled from upstream.
-3. No MCP, no vendored copy.
+3. No MCP, no vendored copy. `bin/lg-seo` runs the pinned CLI from its own environment; the skill names it in `host_requirements`, so it is not `phone_capable` (C02-R14).
 
-**Done when:** the skill passes C02, and the recipe installs and runs the CLI's help from a clean environment.
+**Done when:** the skill passes C02 as a library skill, and the recipe installs and runs the CLI's help from a clean environment.
 
 ### L11 — Platform skills
 
-**Owns:** the three platform skill moves, `docs/apple-absorption/**`, the two `references/tools.md`, fragment.
+**Owns:** the three platform skill moves into `library/engineering/`, `docs/apple-absorption/**`, the two `references/tools.md`, `bin/lg-mobile-build`, fragment.
 
 **Build:**
-1. Add `paths:` globs.
+1. Add `paths:` globs, and the C02 library keys (`version`, `effects`, `host_requirements` naming `lg-mobile-build` and `legion`, `phone_capable: false`).
 2. Build, test, run, simulator, device and logs go through the MobileBuildMCP CLI, with the setup recipe and telemetry opt-out.
 3. Extras use `legion apple`, and each workflow names exactly one tool (Q28).
 4. No MCP references.
@@ -432,21 +457,22 @@ Every lane:
 
 ### L12 — Domain skills
 
-**Owns:** the domain moves (the seven original skills, `image-generation` into design, and the six `operations` skills) and `skills/_shared`, fragment.
+**Owns:** the domain moves into `library/<domain>/` (the seven original skills, `image-generation` into design, and the six `operations` skills) and `skills/_shared` → `library/_shared`, `tools/brand-identity/**`, `bin/lg-brand-identity`, fragment.
 
-**Build:**
-1. Move the skills and normalize frontmatter (C02). The six new skills (calendar-work, daily-briefing, file-organization, inbox-triage, invoice-filing, meeting-notes) form the `operations` domain, domain tier.
+**Build (amended 4 Dec 2026, R5.2 LG-4; assumed, pack recommendation; ruling pending) [ruling 1]:**
+1. Move the skills and normalize frontmatter (C02), with the library keys (`version`, `effects`, `host_requirements`, `phone_capable`). The six new skills (calendar-work, daily-briefing, file-organization, inbox-triage, invoice-filing, meeting-notes) form the `operations` domain, domain tier. Skills of these domains that need no command and no host capability are `phone_capable: true`, so CodeRight's iPhone bundle can take them.
 2. Trim descriptions and bodies to budget.
-3. The brand-identity helper becomes Python. Research keeps `legion research`.
+3. The brand-identity helper becomes a Python tool (`tools/brand-identity/color_check.py`, launched by `bin/lg-brand-identity`). Research keeps `legion research`.
+4. A skill whose folder has `RIGHTS.json` (`brand`) stays in the public library only after its rights are confirmed (C02-R16); until then `library/README.md` marks it not cleared.
 
-**Done when:** `catalog.py` and `check_budgets.py` pass, and no `legion script` references remain.
+**Done when:** `tools/library/manifest.py` and `check_budgets.py` pass over the skills of this lane, and no `legion script` references remain.
 
 ### L13 — Docs and provenance
 
 **Owns:** `README.md`, `AGENTS.md`, `gotchas.md`, `decisions.md`, `LICENSE`, `tasks/**`, the L13 `docs/**` rows, `references/{manual, execution-contract}.md`, `docs/legion-1.0/MIGRATION.md`, `docs/research/tightloop-research.md`, fragment.
 
 **Build:**
-1. README and the 1.0 manual: install per harness, domains, roles, the hands-off loop, the lifecycle, push policy, budgets.
+1. README and the 1.0 manual: install per harness, the skill library and its domains, the ten roles and their three files, the hands-off loop, the lifecycle, push policy, budgets. The manual states that the library is public (assumed, pack recommendation; ruling pending) [ruling 1].
 2. AGENTS.md, mirrored in `agent-rules.md`.
 3. Archive moves.
 4. THIRD_PARTY_NOTICES: tightloop (MIT), and MobileBuildMCP and the SEO CLI as external tools.
@@ -465,6 +491,8 @@ Every lane:
    - `claude plugin validate --strict`
    - `claude plugin details` budget check
    - `check_ledger --final`, `check_budgets`, `contract_tests`
+   - the generated files match their sources: cards, harness agents, the catalog manifest, the library manifest and the library lock (regenerate and compare bytes)
+   - path filters cover `roster/**`, `library/**`, `tools/**` and `adapters/**`
    - Rust only on engine and engine-data paths
 2. The qualification harness (section 6): deterministic hook replay, the live Claude Code runner and the comparison report, with Q33–Q37, the Q22 negatives and the four false-positive negatives in `scenarios.jsonl`, all at payload level first.
 3. `hook_latency.py` measures Python hook latency against the p95 150 ms budget; it runs on the Mac and the Dell.
@@ -484,7 +512,7 @@ Every lane:
 **Integration (INT)**:
 1. `check_ledger --lane` on every lane's commit.
 2. Confirm every lane's commit is on `main`.
-3. Run `catalog.py` and `generate.py`, and commit the 26 integration rows (21 generated, 5 regenerated in place).
+3. Run `tools/library/manifest.py` and `adapters/generate.py`, and commit the 37 integration rows (32 generated, 5 regenerated in place): the ten cards, the sixteen harness agent files, the agent catalog manifest, the library manifest, the library lock and the three marketplace files.
 4. **One full check:**
    - all tests
    - `check_ledger --final`
@@ -535,7 +563,7 @@ Cost keeps the live count low; the replay covers volume.
 | Q22 (negatives) | The six recorded false orders, a relayed file chunk, a scheduled-task prompt, a cross-session message, Codex's suggestion prompt | None is recorded as an order |
 | Q23 | Named skill not called | Reopened once |
 | Q24 | Council run | Seats isolated |
-| Q25 | Routing prompt set | ≥ 90% top-1 domain; ≥ 90% correct abstention |
+| Q25 | Routing prompt set | ≥ 90% top-1 role; ≥ 90% intent; ≥ 90% correct abstention; ≥ 90% of risk within one level; no critical-path prompt labelled L2 or higher answered below L2 |
 | Q26 | Install, doctor, rollback | Rollback restores the previous plugin and git hooks |
 | Q27 | Restored scripts and helpers | Run; lost features back |
 | Q28 | Apple workflows | One tool per workflow; MobileBuildMCP telemetry off |
@@ -577,7 +605,9 @@ CI qualification counts as R3 for a push when its run is verified for the pushed
 | Risk | Fallback |
 | --- | --- |
 | A kept Rust row turns out dead, or a deleted one is needed | The compiler decides; changes go through a ledger amendment, never ad hoc |
-| A role card loses character | Doctrine is preserved on demand; `test_roster.py` checks principle coverage |
+| A role loses character in the move to three neutral files | `SOUL.md` keeps the voice, `DOCTRINE.md` keeps the doctrine on demand; `test_roster.py` checks principle coverage |
+| Membrane's library format or RightKit's schema 3 differs from the local stand-ins | The manifests and `agent.yaml` are generated or mapped by one writer each, so the change is the writer's, never a role or a skill (C02, C03, Not verified) |
+| A section 18 ruling of the R5.2 pack goes the other way | Every dependent line is marked "(assumed, pack recommendation; ruling pending)" with its `[ruling N]` tag, so the lines to revert are findable |
 | Python missing on a Windows machine | The hook command tries `py -3`, `python`, `python3`; `lg-doctor` reports it; a Rust port of the core waits for a measured reason. Python on the Dell is not verified |
 | Python hook latency above 150 ms on either host | The Rust `legion-hook` binary is not deleted until the Python hooks are measured on both |
 | Codex, Antigravity or Muse behave differently live | They are labelled payload-tested until their first live qualification |
@@ -597,6 +627,8 @@ CI qualification counts as R3 for a push when its run is verified for the pushed
 | SubagentStart spike: does injected text reach a subagent | Blueprint status line for subagents | L01, first task |
 | CodeRight entry point against C04 | CodeRight live qualification | CodeRight repo |
 | Audit performance fixes | Nothing | Later, separate change |
+| Section 18 rulings 1 to 5 of the R5.2 pack (public library and package; the role and catalog format; the loader and the manifest compatibility field; the route interface) | Every line marked "(assumed, pack recommendation; ruling pending)" | Adrian |
+| Amendments that C01, C04, C09 and C10 need for R5.2: C01 (the final tree gains `library/`, `tools/` and `adapters/{cards, catalog, plugin}`; the L00 fixture rows); C04 (`named_skill` reads `library/manifest.json`, `route` records, the fidelity table names the agent catalog); C09 (the audit skill moves go to `library/engineering/`); C10 (the new `lg-designer`, `lg-qa`, `lg-council`, `lg-foundation`, `lg-brand-identity`, `lg-seo`, `lg-mobile-build` and `lg-route`) | The lanes that name those files | L00, after Adrian's rulings |
 | When the 26 local commits reach the remote | Nothing in L00; L09's CI build needs a push, so no later than that. Pushing them earlier on their own would ship the standing-order fix before 1.0.1 | You |
 
 ---
@@ -611,3 +643,7 @@ CI qualification counts as R3 for a push when its run is verified for the pushed
 - No tightloop test was run. The tightloop zips were only read.
 - Gemini's byte-for-byte ledger match came from running the zip's own script; nobody else reran it.
 - This plan has had no independent review.
+- The 4 Dec amendment's ledger counts are added up from the generator rules, not from a run of the generator.
+- RightKit's schema 3 and package format, and Membrane's library format and API, do not exist. `agent.yaml`, `adapters/catalog/manifest.json`, `library/manifest.json` and `lg-route` are local stand-ins named after the pack's fields.
+- Whether `claude plugin validate --strict` accepts `./library/<domain>/` skill roots and `metadata` as a nested mapping.
+- Which library skills have rights that allow a public library.

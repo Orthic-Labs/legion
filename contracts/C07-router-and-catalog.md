@@ -1,73 +1,106 @@
-# C07: Router and catalog
+# C07: Router (Arcane): role, intent, risk and conditions
 
-Status: frozen at tag `contracts-1.0.1`. Base: `ee742afb`.
-Sources: `ARCHITECTURE.md` §6, §7, §15, `IMPLEMENTATION-PLAN.md` §3 (C07) and §4 (L04), and `docs/plans/2026-12-04-legion-1.0.1-final-plan.md` (section 4, L04; section 8). The ScaleDown rules are the final plan's.
+Status: frozen at tag `contracts-1.0.1`; amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (`docs/architecture/unified-agent-architecture-handoff.md` LG-5, LG-6; pack sections 4.5 and 8). The amendment is a proposal (assumed, pack recommendation; ruling pending) [ruling 4]. Base: `ee742afb`.
+Sources: `ARCHITECTURE.md` §6, §7, §15, `IMPLEMENTATION-PLAN.md` §3 (C07) and §4 (L04), `docs/plans/2026-12-04-legion-1.0.1-final-plan.md` (section 4, L04; section 8), and the R5.2 pack. The ScaleDown rules are the final plan's and are unchanged.
 
-Lines marked "(defined here)" are not in the base plan. Two keys of `catalog.json` and `rules.json` are shaped here because the base plan names the schemas without fields.
+Lines marked "(defined here)" are not in the base plan or the pack.
 
-## Shape: catalog.json (defined here)
+C07 changes what the router decides. Before R5.2 Arcane classified a prompt into domains and offered skills from `catalog.json`. Now Arcane decides four things and nothing else (LG-5):
+
+1. the **role** to attach,
+2. the **intent**: `design` or `do`,
+3. the **risk**: `L0` to `L3`,
+4. the **task conditions** that switch on the conditional skills of an agent (C03).
+
+Membrane resolves skills from those conditions (pack section 4.5). Skill selection, `catalog.json` and domain tiers stop being Legion's: the router never reads a skill description or `library/manifest.json`, and never names a skill.
+
+## Shape: the route
+
+`classify` returns the route, a JSON object:
 
 ```json
 {
-  "schema": 1,
-  "skills": [
-    {
-      "name": "debug",
-      "domain": "engineering",
-      "tier": "always",
-      "description": "<C02 description>",
-      "paths": [],
-      "triggers": [],
-      "roles": [],
-      "disable_model_invocation": false,
-      "alias_of": null
-    }
-  ]
+  "role": "alchemist",
+  "intent": "do",
+  "risk": "L1",
+  "conditions": {"domain": "engineering", "critical_path": false, "failure": false},
+  "why": "imperative edit request; path rule core/**",
+  "tier_used": 0,
+  "abstained": false
 }
 ```
 
-One entry per skill, sorted by `name`. Values copy the SKILL.md frontmatter (C02). `alias_of` is non-null only when `tier` is `alias`.
+| Key | Type | Rule |
+| --- | --- | --- |
+| `role` | role name or `null` | One of `legion`, `scout`, `sage`, `alchemist`, `alchemist-specialist`, `oracle`, `council`, `sentry` (never `arcane` or `guard`; C03-R09). `null` when `abstained` is true: the lead handles it inline |
+| `intent` | `"design"` or `"do"` | Required, also when abstained (defined here) |
+| `risk` | `"L0"`, `"L1"`, `"L2"` or `"L3"` | Provisional at the prompt. This is the depth dimension of 1.0.1 under R5.2's name; `depth_at_edit` and `depth_from_diff` keep their names and values |
+| `conditions` | object | Exactly the keys `domain`, `critical_path`, `failure` (below) |
+| `why` | string, at most 200 characters | The rule that matched |
+| `tier_used` | `0` or `1` | Which tier decided |
+| `abstained` | boolean | True when no role is attached |
+
+Task conditions, the closed vocabulary that C03's `when` grammar uses together with `intent` and `risk`:
+
+| Key | Values | Set from |
+| --- | --- | --- |
+| `domain` | `engineering`, `design`, `writing`, `research`, `marketing`, `operations`, `other` | The domain keyword tables and the path rules of `rules.json` (defined here). A fact about the work, not a skill choice |
+| `critical_path` | boolean | A path of `depth.critical_paths` (C08) is named or edited |
+| `failure` | boolean | A build or test failure is in the turn (`loop_guard` and `skill_records` record it) |
+
+A new task condition is a C07 amendment. The route is printed by the tool `lg-route <prompt>` and written to the state store `events` as a `route` record, so that Membrane or any host can read the conditions without importing Legion code (defined here: the smallest local stand-in, because Membrane's interface for receiving conditions does not exist yet).
+
+## Shape: intent and risk, two dimensions
+
+Two separate questions decide the process (pack section 8). What the user asked for decides planning; what the change touches decides verification.
+
+| Request | Intent | Planning | Verification (risk) |
+| --- | --- | --- | --- |
+| Fix a spelling error | `do` | None | `L0`: mechanical checks (R0) |
+| Add a settings option | `do` | None | `L1`: Oracle light, R0 to R2 on the affected scope |
+| Design a new subsystem | `design` | The design process | Deep when it is built |
+| Fix a payment-processing bug | `do` | One Sage round before further edits (critical path) | `L3`: Oracle deep, R0 to R3 |
+| Change the authentication architecture | `design` | The design process | `L3` |
+
+- **The design process.** Sage is the design authority for the scope it is given: a frozen plan, isolated jurors once (the `council` workflow), the arbiter once if they disagree, and a decision record. The root lead stays the agent the user opened.
+- **Doing.** No jury and no planning ceremony. One Oracle check sized to risk: none for trivial work, light for ordinary changes, deep for critical paths.
+- **Invariant.** "Just do it" skips planning ceremony, never security or verification gates. A first edit to a critical path (migrations, auth, signing, entitlements, data deletion, payments, concurrency) raises the task to `L3`: one Sage round before more edits, Oracle deep and R0 to R3 (the 1.0.1 critical-path rule, unchanged). A `do` task that hits a material design question raises Sage once.
+- **No loops.** Each step runs one round. A second round needs new evidence: a changed plan, a new failure, a new requirement (the 1.0.1 bounded escalation and loop guard, unchanged).
+- **Override.** The user can override intent, never risk. Explicit wording ("design this", "just do it", "no jury") sets `intent`. No wording lowers `risk`; risk comes from the diff and the paths (C07-R04).
+
+The router reports and does not run a process. `ARCHITECTURE.md` §7 states the processes. Outside engineering, risk follows the task contract's effect classes (reversible, irreversible destruction, spend, publication): work that publishes, spends or destroys irreversibly is not `L0` or `L1` whatever the wording (pack section 8; defined here as a floor of `L2`; the effect classes belong to the host's task contract and are not specified in Legion).
 
 ## Shape: rules.json (defined here)
 
 ```json
 {
-  "schema": 1,
-  "domains": ["core", "engineering", "design", "writing", "research", "marketing", "operations"],
-  "aliases": {"debugger": "debug", "dispatch": "build", "tasklist": "plan", "delivery": "commit", "gotchas": "learn"},
-  "events": {"UserPromptSubmit": ["router"], "PostCompact": ["handoff"]},
+  "schema": 2,
+  "roles": ["legion", "scout", "sage", "alchemist", "alchemist-specialist", "oracle", "council", "sentry"],
+  "domains": ["engineering", "design", "writing", "research", "marketing", "operations", "other"],
+  "intent": {"design": ["design", "architect", "propose"], "do": ["fix", "add", "rename"]},
+  "explicit": {"/oracle": "oracle", "/council": "council", "/watchdog": "sentry", "/wake": "sentry", "/alchemist": "alchemist"},
+  "events": {"UserPromptSubmit": ["router"]},
   "depth": {"l0_max_files": 1, "l0_max_changed_lines": 19, "l2_min_packages": 2, "l3_min_packages": 3}
 }
 ```
 
-The `events` values above are an example only. The event-to-procedure map is L04's, built from `ARCHITECTURE.md` §6.
+The word lists and the `events` values above are examples only; the tables are L04's, built from `ARCHITECTURE.md` §5, §7 and the C03 triggers. `explicit` maps the commands a user types to a role. There are no `aliases` and no skill names in `rules.json`: the alias stubs are agent commands (C02), and a prompt that names a skill is the `named_skill` module's (C04).
 
 ## Shape: functions
 
 ```python
-classify(prompt: str, cfg: dict, catalog: dict, rules: dict) -> dict
+classify(prompt: str, cfg: dict, rules: dict) -> dict
 depth_at_edit(path: str, cfg: dict) -> str
 depth_from_diff(paths: list[str], changed_lines: int, packages: list[str],
                 new_dependency: bool, public_api: bool, cfg: dict) -> str
 ```
 
-`classify` returns:
-
-| Key | Type | Rule |
-| --- | --- | --- |
-| `domains` | list of string | Domain enum values only. |
-| `skills` | list of string | Skill names from the catalog. |
-| `depth` | `"L0"`, `"L1"`, `"L2"` or `"L3"` | Provisional at the prompt (defined here). |
-| `why` | string, at most 200 characters | The rule that matched. |
-| `tier_used` | `0` or `1` | Which tier decided. |
-| `abstained` | boolean | True when no skill is offered. |
-
-`depth_at_edit` and `depth_from_diff` return one depth value (defined here).
+`classify` returns the route above. `depth_at_edit` and `depth_from_diff` return one risk level (`"L0"` to `"L3"`); their names and behavior are the 1.0.1 ones, so the Guard modules that call them need no change.
 
 Example:
 
 ```json
-{"domains":["engineering"],"skills":["debug"],"depth":"L1","why":"failing test output; path rule core/**","tier_used":0,"abstained":false}
+{"role":"alchemist","intent":"do","risk":"L1","conditions":{"domain":"engineering","critical_path":false,"failure":true},"why":"failing test output; path rule core/**","tier_used":0,"abstained":false}
 ```
 
 Illustrative.
@@ -85,20 +118,23 @@ The thresholds are in `rules.json.depth`. `critical_paths` comes from the config
 
 ## Rules
 
-- C07-R01. `catalog.py` emits `catalog.json` only after C02-R10 passes, and sorts it by `name`.
-- C07-R02. `rules.json` has the keys above. An alias target that is not a catalog skill fails the build.
-- C07-R03. `classify` runs tier 0 first: explicit names and aliases, event rules, path rules, domain keyword tables, task contract, cached decisions (`ARCHITECTURE.md` §7).
-- C07-R04. Depth comes from the diff and the paths: `depth_at_edit` and `depth_from_diff`. Words in the agent's message are never a depth signal. The prompt sets only the provisional depth (defined here).
+- C07-R01. (Retired by R5.2.) `catalog.json` and `catalog.py` no longer exist. The skill manifest is `library/manifest.json`, built by `tools/library/manifest.py` (C02-R10). The router never reads it.
+- C07-R02. `rules.json` has the keys above, `schema` is `2`, every `explicit` target is in `roles`, and no skill name or alias appears in it. A violation fails the build.
+- C07-R03. `classify` runs tier 0 first: explicit commands, event rules, path rules, domain keyword tables, intent keyword tables, task contract, cached decisions (`ARCHITECTURE.md` §7).
+- C07-R04. Risk comes from the diff and the paths: `depth_at_edit` and `depth_from_diff`. Words in the agent's message are never a risk signal, and a user's wording never lowers risk. The prompt sets only the provisional risk (defined here).
 - C07-R05. Tier 1, the small model, is off by default. It starts in shadow mode, runs only when tier 0 is ambiguous, may abstain, never runs on routine hook events, and never grants permission or certifies work (`ARCHITECTURE.md` §7).
 - C07-R06. No model call happens on any hook event, except the three opt-in paths C08 defines, each off by default: router tier 1 on `prompt` (`router.use_model`, `router.shadow`, `router.min_p`; C07-R05), the gray-zone model of `bash_gate` (`gate.use_model`, inert while `decide.backend` is `off`; it never decides in a mandatory module, C04's decision table) and the injection screen (`screen.enabled`, `screen.min_chars`, `screen.flag_p`) on `post_tool`. No other hook event calls a model, and the commit classifier is not a hook event (C07-R14).
 - C07-R07. The ScaleDown backend of `decide` serves the commit classifier only. The stop, loop and squeeze hooks never call it.
 - C07-R08. The commit classifier starts in shadow mode. It turns on only after the accuracy test passes: 40 labelled commits, 20 repeats and 20 non-repeats. Pass means at least 18 of the 20 repeats flagged and at most 2 of the 20 non-repeats flagged.
 - C07-R09. Tier 1 and the ScaleDown backend are separate settings. The ScaleDown backend is not a tier-1 router model (defined here).
-- C07-R10. The router output is one context line of at most 300 characters per turn (`ARCHITECTURE.md` §7).
-- C07-R11. The routing test set has at least 200 labelled prompts, 30% of them needing no skill. Pass means at least 90% top-1 domain and at least 90% correct abstention (Q25).
+- C07-R10. The router output on a hook is one context line of at most 300 characters per turn (`ARCHITECTURE.md` §7), of the form `legion route: role=<role or none>; intent=<design|do>; risk=<L0..L3>; domain=<domain>`, with `critical_path` and `failure` appended only when true. It names no skill. CodeRight and `lg-route` get the structured route.
+- C07-R11. The routing test set has at least 200 labelled prompts, 30% of them needing no role (`role` null). Each row is `{"prompt", "role", "intent", "risk", "conditions"}`. Pass means at least 90% top-1 role, at least 90% intent, at least 90% correct abstention, at least 90% of risk within one level of the label, and no prompt that names a critical-path term labelled `L2` or higher is answered `L0` or `L1` (Q25, amended). The skill-choice labels of the 1.0.1 set are not Legion's and are not in the file; they go to Membrane (LG-5).
 - C07-R12. The router function is `classify.classify` in `core/router/classify.py`. The ScaleDown client is `scaledown.classify` in `core/lib/scaledown.py` (C13). The two are never imported under one name.
 - C07-R13. The `decide` ScaleDown backend uses the Classify call (C13). The Decisions endpoint that tightloop's `scaledown` backend calls (`tl.py:669`) is not carried into the commit classifier (defined here).
 - C07-R14. The commit classifier is not a hook. It is the tool `lg-decide`, which a person or a run tool starts explicitly. It is opt-in and starts in shadow mode. When it is on, it sends the commit's diff (cut at a stated size) and the matching corpus rows to ScaleDown (defined here; ARCH §15).
+- C07-R15. The router attaches a role and reports conditions; it starts no process. A `design` route never runs jurors by itself, and a `do` route never runs a jury or a planning ceremony. No second round runs without new evidence (LG-6).
+- C07-R16. "Just do it" skips planning ceremony and never a security or verification gate: a first edit to a critical path raises risk to `L3` whatever the intent.
+- C07-R17. The route is the only interface to skill resolution. A condition key outside the three above, or a route that names a skill, is an error.
 
 ## Not verified
 
@@ -107,3 +143,6 @@ The thresholds are in `rules.json.depth`. `critical_paths` comes from the config
 - What counts as a repeat is not defined in this repository. The labels come from the HR chat and the corpus (master v6, E5).
 - Whether `decide` keeps the Decisions endpoint. The final plan says L04 ports the Classify call. It does not say the Decisions call is dropped.
 - The event-to-procedure map in `rules.json.events` (L04 builds it).
+- How Membrane takes the task conditions. The pack says Membrane resolves skills "when Legion's router reports the condition" and gives no interface. `lg-route` and the `route` event record are the smallest local stand-in.
+- The effect-class floor of `L2` for work outside engineering. The pack says such work gets a deep check and an exact-payload approval but names no router rule.
+- Whether `tier` (C02) can stay in the library skills' frontmatter. The pack says domain tiers leave Legion; they are kept here only as the plugin projection's exposure class, because the 1.0.1 skills already carry them. Adrian or Membrane may remove them.

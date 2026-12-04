@@ -40,14 +40,54 @@ TOP_KEYS = (
     "name", "description", "disable-model-invocation", "paths", "allowed-tools",
     "argument-hint", "context", "agent", "metadata",
 )
-LEGION_KEYS = ("domain", "tier", "triggers", "roles", "alias_of")
+LEGION_KEYS = (
+    "domain", "tier", "triggers", "roles", "alias_of", "version", "effects", "host_requirements", "phone_capable",
+)
+LIBRARY_KEYS = ("version", "effects", "host_requirements", "phone_capable")
 ALIASES = {"debugger": "debug", "dispatch": "build", "tasklist": "plan", "delivery": "commit", "gotchas": "learn"}
 ROLE_IDS = (
-    "legion", "scout", "alchemist", "alchemist-specialist", "oracle",
-    "sage", "council-seat", "sentry", "arcane", "guard",
+    "legion", "scout", "sage", "alchemist", "alchemist-specialist", "oracle",
+    "council", "sentry", "arcane", "guard",
 )
-LG_TOOLS = ("lg-verify", "lg-task", "lg-install", "lg-guard", "lg-orders", "lg-decide", "lg-doctor")
-KIND_OF_ROLE = {"legion": "lead", "arcane": "module", "guard": "module", "council-seat": "seat"}
+LG_TOOLS = (
+    "lg-verify", "lg-task", "lg-install", "lg-guard", "lg-orders", "lg-decide", "lg-doctor",
+    "lg-designer", "lg-qa", "lg-council", "lg-foundation", "lg-brand-identity", "lg-seo", "lg-mobile-build", "lg-route",
+)
+KIND_OF_ROLE = {"council": "workflow", "sentry": "workflow", "arcane": "module", "guard": "module"}
+AGENT_KINDS = ("agent", "workflow", "module")
+ROUTE_ROLES = ("legion", "scout", "sage", "alchemist", "alchemist-specialist", "oracle", "council", "sentry")
+WORK_DOMAINS = ("engineering", "design", "writing", "research", "marketing", "operations", "other")
+CONDITION_KEYS = ("domain", "critical_path", "failure")
+INTENTS = ("design", "do")
+RISKS = ("L0", "L1", "L2", "L3")
+TOOL_CLASSES = ("read", "search", "edit", "shell", "git_read", "git_write", "web", "delegate")
+TOOL_NAMES = {
+    "read": ["Read"], "search": ["Grep", "Glob"], "edit": ["Edit", "Write"], "shell": ["Bash"],
+    "git_read": ["Bash"], "git_write": ["Bash"], "web": ["WebFetch", "WebSearch"], "delegate": ["Agent"],
+}
+VERIFY_TOKENS = ("independent-review", "evidence-before-completion", "scope-bound", "risk-gate")
+LOCKED = ["doctrine", "verification", "required_skills", "ceiling"]
+SCHEMA_ROLE_KEYS = (
+    "schema", "id", "kind", "revision", "name", "summary", "lifecycle", "modes", "extendable", "extends", "locked",
+    "verification", "model_requirements", "tools", "isolation", "triggers", "can", "cannot", "escalation",
+    "output_words", "required_skills", "conditional_skills", "projection",
+)
+MODEL_REQ_KEYS = ("reasoning", "tier", "vision", "context_tokens", "tool_schema")
+TOOL_SCHEMAS = ("basic", "standard", "advanced")
+NEUTRAL_TERMS = (
+    "build", "builds", "compile", "test", "tests", "cargo", "git", "commit", "push", "merge", "branch",
+    "install", "lint", "repository", "diff", "patch", "worktree", "rustright", "npm", "pytest",
+)
+VENDOR_RE = re.compile(
+    r"\b(claude|gpt|gemini|opus|sonnet|haiku|kimi|glm|qwen|deepseek|llama|mistral|mimo|minimax|grok)\b", re.I,
+)
+VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+KEBAB_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+CLAUSE_RE = re.compile(
+    r"^(intent=(design|do)|risk(=|>=)L[0-3]|domain=(engineering|design|writing|research|marketing|operations|other)"
+    r"|critical_path=(true|false)|failure=(true|false))$"
+)
+CODE_EXT = (".js", ".mjs", ".cjs", ".ts", ".py", ".sh", ".ps1", ".cmd")
 MODELS = ("frontier-judgment", "balanced-executor", "mechanical-cheap", "deliberation")
 ISOLATIONS = ("none", "fresh-context", "seat")
 CARD_SECTIONS = ("Identity", "Authority", "Triggers", "Method", "Output contract")
@@ -460,7 +500,7 @@ def add_to(v, rule, msg):
     v.setdefault(rule, []).append(msg)
 
 
-def check_skill(text, folder):
+def check_skill(text, folder, kind="library"):
     v = {}
     front, body = split_doc(text)
     if not front.strip():
@@ -545,6 +585,26 @@ def check_skill(text, folder):
             add_to(v, "C02-R08", "path %s has a leading slash" % p)
     if tier == "user-only" and dmi is not True:
         add_to(v, "C02-R09", "user-only without disable-model-invocation")
+    if kind == "library":
+        for key in LIBRARY_KEYS:
+            if key not in legion:
+                add_to(v, "C02-R12", "metadata.legion.%s missing" % key)
+        if "version" in legion and not (isinstance(legion["version"], str) and VERSION_RE.match(legion["version"])):
+            add_to(v, "C02-R12", "version is not MAJOR.MINOR.PATCH")
+        for key in ("effects", "host_requirements"):
+            vals = legion.get(key)
+            if key in legion and not (is_str_list(vals) and all(KEBAB_RE.match(x) for x in vals)):
+                add_to(v, "C02-R12", "%s is not a list of lowercase hyphenated strings" % key)
+        if "phone_capable" in legion and not isinstance(legion["phone_capable"], bool):
+            add_to(v, "C02-R12", "phone_capable is not a boolean")
+        if legion.get("phone_capable") is True and (
+            "process-exec" in (legion.get("effects") or []) or legion.get("host_requirements")
+        ):
+            add_to(v, "C02-R14", "phone_capable with process-exec or a host requirement")
+    else:
+        for key in LIBRARY_KEYS:
+            if key in legion:
+                add_to(v, "C02-R13", "agent command carries metadata.legion.%s" % key)
     return v
 
 
@@ -554,7 +614,7 @@ def card_frontmatter(fm, stem):
     if name not in ROLE_IDS or name != stem:
         add_to(v, "C03-R01", "name %r is not role id %r" % (name, stem))
     required = (
-        "name", "kind", "summary", "model", "tools", "isolation", "variants",
+        "name", "kind", "summary", "model", "tools", "isolation", "modes",
         "triggers", "can", "cannot", "escalation",
     )
     for key in required:
@@ -568,12 +628,12 @@ def card_frontmatter(fm, stem):
         add_to(v, "C03-R02", "summary is not a string of at most 200 characters")
     if "isolation" in fm and fm["isolation"] not in ISOLATIONS:
         add_to(v, "C03-R02", "isolation %r" % (fm["isolation"],))
-    for key in ("tools", "variants", "triggers", "can", "cannot"):
+    for key in ("tools", "modes", "triggers", "can", "cannot"):
         if key in fm and not is_str_list(fm[key]):
             add_to(v, "C03-R02", "%s is not a list of strings" % key)
-    expect_variants = ["light", "deep"] if name == "oracle" else []
-    if "variants" in fm and fm["variants"] != expect_variants:
-        add_to(v, "C03-R08", "variants %r, expected %r" % (fm["variants"], expect_variants))
+    expect_modes = ["light", "deep"] if name == "oracle" else []
+    if "modes" in fm and fm["modes"] != expect_modes:
+        add_to(v, "C03-R08", "modes %r, expected %r" % (fm["modes"], expect_modes))
     if "model" in fm and fm["model"] not in MODELS:
         add_to(v, "C03-R03", "model %r is not a capability tier" % (fm["model"],))
     esc = fm.get("escalation")
@@ -612,6 +672,438 @@ def check_card(text, stem):
         add_to(v, "C03-R05", "method has %d bullets" % len(bullets))
     if not re.search(r"\b[0-9]+\s+words\b", sections["Output contract"]):
         add_to(v, "C03-R04", "output contract has no word cap")
+    return v
+
+
+def sha_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def manifest_digest(files):
+    text = ""
+    for f in sorted(files, key=lambda f: f["path"].encode("utf-8")):
+        text += f["path"] + "\0" + f["sha256"] + "\n"
+    return sha(text)
+
+
+def version_tuple(s):
+    return tuple(int(x) for x in s.split("."))
+
+
+def section_text(text, title):
+    m = re.search(r"^## " + re.escape(title) + r"\s*$", text, re.M)
+    if not m:
+        return None
+    rest = text[m.end():]
+    nxt = re.search(r"^## ", rest, re.M)
+    return (rest[:nxt.start()] if nxt else rest).strip()
+
+
+def when_ok(s):
+    return isinstance(s, str) and bool(s) and all(CLAUSE_RE.match(c) for c in s.split(" and "))
+
+
+def escalation_ok(esc):
+    return (
+        isinstance(esc, dict)
+        and set(esc) == set(("max_rounds", "requires_new_evidence"))
+        and is_int(esc.get("max_rounds"))
+        and esc.get("max_rounds") == 1
+        and esc.get("requires_new_evidence") is True
+    )
+
+
+def neutral_hits(texts):
+    hits = []
+    for text in texts:
+        for term in NEUTRAL_TERMS:
+            if re.search(r"\b" + re.escape(term) + r"\b", text, re.I):
+                hits.append(term)
+    return sorted(set(hits))
+
+
+def neutral_texts(fm, soul, doctrine):
+    texts = [soul or "", doctrine or "", str(fm.get("summary") or "")]
+    for key in ("triggers", "can", "cannot"):
+        value = fm.get(key)
+        if isinstance(value, list):
+            texts.extend(x for x in value if isinstance(x, str))
+    return texts
+
+
+def check_skill_refs(fm, known):
+    v = {}
+    req = fm.get("required_skills") or {}
+    cond = fm.get("conditional_skills") or {}
+    if not isinstance(req, dict) or not isinstance(cond, dict):
+        add_to(v, "C03-R11", "the skill references are not maps")
+        return v
+    for sid, ver in req.items():
+        if not (isinstance(ver, str) and VERSION_RE.match(ver)):
+            add_to(v, "C03-R11", "required %s has version %r" % (sid, ver))
+        elif known is not None and (sid not in known or version_tuple(ver) > version_tuple(known[sid])):
+            add_to(v, "C03-R11", "required %s %s is not in the library" % (sid, ver))
+    for sid, spec in cond.items():
+        if not isinstance(spec, dict) or set(spec) != set(("version", "when")):
+            add_to(v, "C03-R11", "conditional %s needs version and when" % sid)
+            continue
+        if not (isinstance(spec["version"], str) and VERSION_RE.match(spec["version"])):
+            add_to(v, "C03-R11", "conditional %s has version %r" % (sid, spec["version"]))
+        elif known is not None and (sid not in known or version_tuple(spec["version"]) > version_tuple(known[sid])):
+            add_to(v, "C03-R11", "conditional %s %s is not in the library" % (sid, spec["version"]))
+        if not when_ok(spec["when"]):
+            add_to(v, "C03-R11", "conditional %s has the when clause %r" % (sid, spec["when"]))
+        if sid in req:
+            add_to(v, "C03-R11", "%s is both required and conditional" % sid)
+    if fm.get("kind") == "module" and (req or cond):
+        add_to(v, "C03-R11", "a module has no skills")
+    return v
+
+
+def check_agent(fm, name):
+    v = {}
+    for key in SCHEMA_ROLE_KEYS:
+        if key not in fm:
+            add_to(v, "C03-R02", "missing key %s" % key)
+    for key in fm:
+        if key not in SCHEMA_ROLE_KEYS:
+            add_to(v, "C03-R02", "unknown key %s" % key)
+    if fm.get("schema") != 3 or not is_int(fm.get("schema")):
+        add_to(v, "C03-R02", "schema is not 3")
+    if name not in ROLE_IDS or fm.get("id") != "legion:%s" % name:
+        add_to(v, "C03-R01", "id %r is not legion:%s" % (fm.get("id"), name))
+    expect_kind = KIND_OF_ROLE.get(name, "agent")
+    if fm.get("kind") != expect_kind:
+        add_to(v, "C03-R09", "kind %r, expected %r" % (fm.get("kind"), expect_kind))
+    rev = fm.get("revision")
+    if not is_int(rev) or rev < 1:
+        add_to(v, "C03-R02", "revision is not an integer of at least 1")
+    for key, limit in (("name", 60), ("summary", 200)):
+        val = fm.get(key)
+        if not isinstance(val, str) or not val or len(val) > limit:
+            add_to(v, "C03-R02", "%s is not a string of at most %d characters" % (key, limit))
+    if fm.get("lifecycle") not in ("task", "persistent", "both"):
+        add_to(v, "C03-R02", "lifecycle %r" % (fm.get("lifecycle"),))
+    expect_modes = ["light", "deep"] if name == "oracle" else []
+    if fm.get("modes") != expect_modes:
+        add_to(v, "C03-R08", "modes %r, expected %r" % (fm.get("modes"), expect_modes))
+    if fm.get("extendable") is not (expect_kind == "agent"):
+        add_to(v, "C03-R12", "extendable is not %r" % (expect_kind == "agent",))
+    if fm.get("extends") is not None:
+        add_to(v, "C03-R12", "a catalog role extends nothing")
+    expect_locked = LOCKED if expect_kind == "agent" else []
+    if fm.get("locked") != expect_locked:
+        add_to(v, "C03-R12", "locked is %r, expected %r" % (fm.get("locked"), expect_locked))
+    ver = fm.get("verification")
+    if not (is_str_list(ver) and all(x in VERIFY_TOKENS for x in ver)):
+        add_to(v, "C03-R02", "verification has a token outside the vocabulary")
+    mr = fm.get("model_requirements")
+    if not isinstance(mr, dict) or set(mr) != set(MODEL_REQ_KEYS):
+        add_to(v, "C03-R02", "model_requirements has the wrong keys")
+    else:
+        if not is_int(mr["reasoning"]) or not 0 <= mr["reasoning"] <= 3:
+            add_to(v, "C03-R02", "reasoning is not 0 to 3")
+        if mr["tier"] not in MODELS:
+            add_to(v, "C03-R03", "tier %r is not a capability tier" % (mr["tier"],))
+        if not isinstance(mr["vision"], bool):
+            add_to(v, "C03-R02", "vision is not a boolean")
+        if not is_int(mr["context_tokens"]) or mr["context_tokens"] < 1:
+            add_to(v, "C03-R02", "context_tokens is not a positive integer")
+        if mr["tool_schema"] not in TOOL_SCHEMAS:
+            add_to(v, "C03-R02", "tool_schema %r" % (mr["tool_schema"],))
+    tools = fm.get("tools")
+    if not (is_str_list(tools) and all(x in TOOL_CLASSES for x in tools)):
+        add_to(v, "C03-R02", "tools has a class outside the list")
+    if fm.get("isolation") not in ISOLATIONS:
+        add_to(v, "C03-R02", "isolation %r" % (fm.get("isolation"),))
+    for key in ("triggers", "can", "cannot"):
+        if key in fm and not is_str_list(fm[key]):
+            add_to(v, "C03-R02", "%s is not a list of strings" % key)
+    if "escalation" in fm and not escalation_ok(fm["escalation"]):
+        add_to(v, "C03-R06", "escalation is not the fixed value")
+    if not is_int(fm.get("output_words")) or fm.get("output_words", 0) < 1:
+        add_to(v, "C03-R02", "output_words is not a positive integer")
+    proj = fm.get("projection")
+    if not isinstance(proj, dict) or set(proj) != set(("harness_agents",)) or not is_str_list(proj.get("harness_agents")):
+        add_to(v, "C03-R09", "projection is not {harness_agents: [...]}")
+    elif expect_kind == "module" and proj["harness_agents"]:
+        add_to(v, "C03-R09", "a module projects as a harness agent")
+    return v
+
+
+def check_soul(text):
+    v = {}
+    heads = re.findall(r"^## (.+?)\s*$", text, re.M)
+    if heads != ["Identity", "Voice", "Boundaries"]:
+        add_to(v, "C03-R13", "sections %r" % (heads,))
+    size = len(text.encode("utf-8"))
+    if size > BUDGETS.LIMITS["soul"]:
+        add_to(v, "C03-R13", "SOUL.md is %d bytes" % size)
+    sentences = re.findall(r"[^.!?]+[.!?]", section_text(text, "Identity") or "")
+    if len(sentences) > 3:
+        add_to(v, "C03-R05", "identity has %d sentences" % len(sentences))
+    return v
+
+
+def check_doctrine(text, words):
+    v = {}
+    heads = re.findall(r"^## (.+?)\s*$", text, re.M)
+    if heads[:2] != ["Method", "Output contract"]:
+        add_to(v, "C03-R14", "sections start %r" % (heads[:2],))
+    bullets = [l for l in (section_text(text, "Method") or "").split("\n") if re.match(r"^\s*[-*] ", l)]
+    if len(bullets) > 8:
+        add_to(v, "C03-R05", "method has %d bullets" % len(bullets))
+    m = re.search(r"\b([0-9]+)\s+words\b", section_text(text, "Output contract") or "")
+    if not m:
+        add_to(v, "C03-R14", "output contract has no word cap")
+    elif int(m.group(1)) != words:
+        add_to(v, "C03-R14", "word cap %s differs from output_words %s" % (m.group(1), words))
+    return v
+
+
+def flow_list(items):
+    return "[" + ", ".join(items) + "]"
+
+
+def render_card(fm, soul, doctrine):
+    name = fm["id"].split(":", 1)[1]
+    tools = []
+    for cls in fm["tools"]:
+        for tool in TOOL_NAMES[cls]:
+            if tool not in tools:
+                tools.append(tool)
+    front = [
+        "name: " + name, "kind: " + fm["kind"], "summary: " + fm["summary"],
+        "model: " + fm["model_requirements"]["tier"], "tools: " + flow_list(tools),
+        "isolation: " + fm["isolation"], "modes: " + flow_list(fm["modes"]),
+        "triggers: " + flow_list(fm["triggers"]), "can: " + flow_list(fm["can"]),
+        "cannot: " + flow_list(fm["cannot"]),
+        "escalation:", "  max_rounds: 1", "  requires_new_evidence: true",
+    ]
+    body = [
+        "## Identity\n" + section_text(soul, "Identity"),
+        "## Authority\nCan: " + "; ".join(fm["can"]) + ". Cannot: " + "; ".join(fm["cannot"]) + ".",
+        "## Triggers\nAttach when: " + "; ".join(fm["triggers"]) + ".",
+        "## Method\n" + section_text(doctrine, "Method"),
+        "## Output contract\n" + section_text(doctrine, "Output contract"),
+    ]
+    return "---\n" + "\n".join(front) + "\n---\n" + "\n\n".join(body) + "\n"
+
+
+def extends_cycle(defs, start):
+    seen = []
+    cur = start
+    while cur is not None:
+        if cur in seen:
+            return True
+        seen.append(cur)
+        ref = (defs.get(cur) or {}).get("extends")
+        cur = ref.split("@", 1)[0] if isinstance(ref, str) else None
+    return False
+
+
+def check_extension(base, ext, base_digest, revisions):
+    v = {}
+    ref = ext.get("extends")
+    m = re.match(r"^([a-z]+:[A-Za-z0-9._-]+)@([0-9]+)$", ref) if isinstance(ref, str) else None
+    if not m:
+        add_to(v, "C03-R12", "extends is not <base id>@<revision>")
+        return v
+    if m.group(1) != base.get("id") or revisions.get(m.group(1)) != int(m.group(2)):
+        add_to(v, "C03-R12", "extends names a base or a revision the catalog does not list")
+    if ext.get("kind") != base.get("kind"):
+        add_to(v, "C03-R12", "kind differs from the base")
+    if ext.get("doctrine") not in ("inherit", base_digest):
+        add_to(v, "C03-R12", "the doctrine is replaced")
+    base_req = base.get("required_skills") or {}
+    ext_req = ext.get("required_skills") or {}
+    for sid, ver in base_req.items():
+        if sid not in ext_req or version_tuple(ext_req[sid]) < version_tuple(ver):
+            add_to(v, "C03-R12", "required skill %s removed or lowered" % sid)
+    if not set(base.get("verification") or []) <= set(ext.get("verification") or []):
+        add_to(v, "C03-R12", "a verification requirement is dropped")
+    if not set(ext.get("tools") or []) <= set(base.get("tools") or []):
+        add_to(v, "C03-R12", "the tool ceiling is widened")
+    if not set(base.get("locked") or []) <= set(ext.get("locked") or []):
+        add_to(v, "C03-R12", "a locked item is unlocked")
+    if not set(ext.get("modes") or []) <= set(base.get("modes") or []):
+        add_to(v, "C03-R12", "a mode is added")
+    bm = base.get("model_requirements") or {}
+    em = ext.get("model_requirements") or {}
+    if em.get("reasoning", -1) < bm.get("reasoning", 0) or em.get("context_tokens", 0) < bm.get("context_tokens", 0):
+        add_to(v, "C03-R12", "model requirements are lowered")
+    if bm.get("vision") and not em.get("vision"):
+        add_to(v, "C03-R12", "vision is dropped")
+    rank = {"basic": 0, "standard": 1, "advanced": 2}
+    if rank.get(em.get("tool_schema"), -1) < rank.get(bm.get("tool_schema"), 0):
+        add_to(v, "C03-R12", "the tool-schema class is lowered")
+    return v
+
+
+def check_catalog_manifest(m, sources):
+    v = {}
+    if not isinstance(m, dict) or set(m) != set(("schema", "package", "compat", "entries")) or m.get("schema") != 1:
+        add_to(v, "C03-R16", "manifest keys")
+        return v
+    pkg = m["package"]
+    if set(pkg) != set(("kind", "name", "version", "source_commit", "stand_in")) or pkg.get("kind") != "agent-catalog":
+        add_to(v, "C03-R16", "package keys")
+    if set(m["compat"]) != set(("manifest_schema", "min_host_schema")):
+        add_to(v, "C03-R16", "compat keys")
+    ids = []
+    for e in m["entries"]:
+        if set(e) != set(("id", "kind", "revision", "digest", "modes", "files")):
+            add_to(v, "C03-R16", "entry keys")
+            continue
+        ids.append(e["id"])
+        name = e["id"].split(":", 1)[1] if ":" in e["id"] else ""
+        if not e["id"].startswith("legion:") or name not in ROLE_IDS:
+            add_to(v, "C03-R01", "entry id %r" % (e["id"],))
+        if e["kind"] != KIND_OF_ROLE.get(name, "agent"):
+            add_to(v, "C03-R09", "entry %s has kind %r" % (e["id"], e["kind"]))
+        if not is_int(e["revision"]) or e["revision"] < 1:
+            add_to(v, "C03-R16", "entry %s revision" % e["id"])
+        if [f.get("role") for f in e["files"]] != ["agent", "soul", "doctrine"]:
+            add_to(v, "C03-R16", "entry %s files are not agent, soul, doctrine" % e["id"])
+        for f in e["files"]:
+            if set(f) != set(("role", "path", "sha256", "size")) or not is_hex(f["sha256"], 64) or not is_int(f["size"]):
+                add_to(v, "C03-R16", "file keys of %s" % e["id"])
+                continue
+            data = sources.get(f["path"]) if sources else None
+            if data is not None and (sha_bytes(data) != f["sha256"] or len(data) != f["size"]):
+                add_to(v, "C03-R16", "file %s does not match its hash" % f["path"])
+        if e["digest"] != manifest_digest(e["files"]):
+            add_to(v, "C03-R16", "entry %s digest does not follow the formula" % e["id"])
+    if ids != sorted(ids):
+        add_to(v, "C03-R16", "entries are not sorted by id")
+    return v
+
+
+def check_revisions(prev, new):
+    v = {}
+    old = dict((e["id"], e) for e in prev.get("entries") or [])
+    for e in new.get("entries") or []:
+        o = old.get(e["id"])
+        if o is None:
+            continue
+        if e["revision"] < o["revision"]:
+            add_to(v, "C03-R16", "%s revision is lowered" % e["id"])
+        if e["revision"] == o["revision"] and e["digest"] != o["digest"]:
+            add_to(v, "C03-R16", "%s changed with the same revision" % e["id"])
+    return v
+
+
+LIB_ENTRY_KEYS = (
+    "id", "version", "path", "digest", "domain", "tier", "description", "paths", "triggers", "roles",
+    "disable_model_invocation", "effects", "host_requirements", "phone_capable", "files",
+)
+
+
+def library_entry(text, folder, files):
+    front, body = split_doc(text)
+    fm = parse_yaml(front)
+    lg = fm["metadata"]["legion"]
+    return {
+        "id": fm["name"], "version": lg["version"], "path": "library/%s/%s" % (lg["domain"], folder),
+        "digest": manifest_digest(files), "domain": lg["domain"], "tier": lg["tier"],
+        "description": fm["description"], "paths": fm.get("paths", []), "triggers": lg.get("triggers", []),
+        "roles": lg.get("roles", []), "disable_model_invocation": fm.get("disable-model-invocation", False),
+        "effects": lg["effects"], "host_requirements": lg["host_requirements"],
+        "phone_capable": lg["phone_capable"], "files": files,
+    }
+
+
+def check_library_manifest(m):
+    v = {}
+    if not isinstance(m, dict) or set(m) != set(("schema", "package", "compat", "skills")) or m.get("schema") != 1:
+        add_to(v, "C02-R10", "manifest keys")
+        return v
+    pkg = m["package"]
+    if set(pkg) != set(("kind", "name", "version", "source_commit", "visibility", "stand_in")) or pkg.get("kind") != "skill-library":
+        add_to(v, "C02-R10", "package keys")
+    if set(m["compat"]) != set(("manifest_schema", "min_host_schema")):
+        add_to(v, "C02-R10", "compat keys")
+    ids = []
+    for s in m["skills"]:
+        if set(s) != set(LIB_ENTRY_KEYS):
+            add_to(v, "C02-R10", "skill entry keys")
+            continue
+        ids.append(s["id"])
+        if s["domain"] not in DOMAINS or s["tier"] not in TIERS:
+            add_to(v, "C02-R04", "%s domain or tier" % s["id"])
+        if s["path"] != "library/%s/%s" % (s["domain"], s["id"]):
+            add_to(v, "C02-R10", "%s path" % s["id"])
+        if s["digest"] != manifest_digest(s["files"]):
+            add_to(v, "C02-R10", "%s digest does not follow the formula" % s["id"])
+        if s["phone_capable"] and ("process-exec" in s["effects"] or s["host_requirements"]):
+            add_to(v, "C02-R14", "%s is phone capable with process-exec or a host requirement" % s["id"])
+        for f in s["files"]:
+            rel = f["path"]
+            if os.path.splitext(rel)[1] in CODE_EXT and not (rel.startswith("assets/") or "/assets/" in rel):
+                add_to(v, "C02-R15", "%s holds the executable file %s" % (s["id"], rel))
+    if ids != sorted(ids) or len(set(ids)) != len(ids):
+        add_to(v, "C02-R01", "skills are not sorted and unique")
+    return v
+
+
+def check_route(r):
+    v = {}
+    if not isinstance(r, dict) or set(r) != set(("role", "intent", "risk", "conditions", "why", "tier_used", "abstained")):
+        add_to(v, "C07-R17", "route keys")
+        return v
+    if r["role"] is not None and r["role"] not in ROUTE_ROLES:
+        add_to(v, "C07-R17", "role %r" % (r["role"],))
+    if (r["role"] is None) is not (r["abstained"] is True):
+        add_to(v, "C07-R17", "role null and abstained disagree")
+    if r["intent"] not in INTENTS or r["risk"] not in RISKS:
+        add_to(v, "C07-R17", "intent or risk")
+    c = r["conditions"]
+    if not isinstance(c, dict) or set(c) != set(CONDITION_KEYS):
+        add_to(v, "C07-R17", "conditions are not exactly %r" % (CONDITION_KEYS,))
+    elif c["domain"] not in WORK_DOMAINS or not isinstance(c["critical_path"], bool) or not isinstance(c["failure"], bool):
+        add_to(v, "C07-R17", "condition values")
+    if not isinstance(r["why"], str) or len(r["why"]) > 200:
+        add_to(v, "C07-R17", "why")
+    if r["tier_used"] not in (0, 1) or not isinstance(r["abstained"], bool):
+        add_to(v, "C07-R17", "tier_used or abstained")
+    return v
+
+
+def check_route_row(row):
+    v = {}
+    if not isinstance(row, dict) or set(row) != set(("prompt", "role", "intent", "risk", "conditions")):
+        add_to(v, "C07-R11", "row keys")
+        return v
+    probe = dict(row)
+    probe.update({"why": "label", "tier_used": 0, "abstained": row.get("role") is None})
+    probe.pop("prompt")
+    for rule, errs in check_route(probe).items():
+        add_to(v, rule, "; ".join(errs))
+    c = row["conditions"]
+    if isinstance(c, dict) and c.get("critical_path") is True and row["risk"] not in ("L2", "L3"):
+        add_to(v, "C07-R11", "a critical-path prompt labelled below L2")
+    return v
+
+
+def check_rules_json(r):
+    v = {}
+    if not isinstance(r, dict) or r.get("schema") != 2 or set(r) != set(
+        ("schema", "roles", "domains", "intent", "explicit", "events", "depth")
+    ):
+        add_to(v, "C07-R02", "rules keys")
+        return v
+    roles = r["roles"]
+    if not (is_str_list(roles) and all(x in ROUTE_ROLES for x in roles)):
+        add_to(v, "C07-R02", "roles")
+    if r["domains"] != list(WORK_DOMAINS):
+        add_to(v, "C07-R02", "domains")
+    for cmd, role in r["explicit"].items():
+        if role not in (roles or []):
+            add_to(v, "C07-R02", "explicit %s targets %r" % (cmd, role))
+    if set(r["intent"]) != set(INTENTS):
+        add_to(v, "C07-R02", "intent tables")
+    if set(r["depth"]) != set(("l0_max_files", "l0_max_changed_lines", "l2_min_packages", "l3_min_packages")):
+        add_to(v, "C07-R02", "depth keys")
     return v
 
 
@@ -1538,7 +2030,7 @@ def part_a_ledger(lane):
 def part_a_skills():
     valid = load("C02-R02", "skills/valid-skill.md", "text")
     invalid = load("C02-R02", "skills/invalid-skill.md", "text")
-    rules = ["C02-R%02d" % i for i in range(1, 10)]
+    rules = ["C02-R%02d" % i for i in range(1, 10)] + ["C02-R12", "C02-R14"]
     if valid is not None:
         report_validation("skills/valid-skill.md", check_skill(valid, "example-skill"), rules, None)
         m = re.search(r"^description: (.*)$", valid, re.M)
@@ -1550,17 +2042,91 @@ def part_a_skills():
             ("paths tier without paths", "tier: always", "tier: paths", "C02-R08"),
             ("user-only without disable", "tier: always", "tier: user-only", "C02-R09"),
             ("missing tier", "    tier: always\n", "", "C02-R02"),
+            ("missing version", "    version: 1.0.1\n", "", "C02-R12"),
+            ("version of two parts", "version: 1.0.1", "version: 1.0", "C02-R12"),
+            ("effects not lowercase hyphenated", "effects: [source-read]", "effects: [Source_Read]", "C02-R12"),
+            ("phone capable with a host requirement", "phone_capable: false", "phone_capable: true", "C02-R14"),
         ):
             R.check(rule, "mutation %s is refused" % label, rule in check_skill(valid.replace(old, new, 1), "example-skill"))
+        R.check("C02-R13", "an agent command that carries a library key is refused", "C02-R13" in check_skill(valid, "example-skill", "command"))
     if invalid is not None:
-        expected = ["C02-R01", "C02-R03", "C02-R04", "C02-R05", "C02-R06", "C02-R08"]
+        expected = ["C02-R01", "C02-R03", "C02-R04", "C02-R05", "C02-R06", "C02-R08", "C02-R12"]
         report_validation("skills/invalid-skill.md", check_skill(invalid, "bad-skill"), rules, expected)
     stubs = [b for b in md_fences(contract_text("C02"), "yaml") if "name: debugger" in b]
     if stubs:
-        R.check("C02-R07", "the C02 alias stub example is valid", check_skill(stubs[0], "debugger") == {}, str(check_skill(stubs[0], "debugger")))
+        R.check("C02-R07", "the C02 alias stub example is valid", check_skill(stubs[0], "debugger", "command") == {}, str(check_skill(stubs[0], "debugger", "command")))
+        with_key = stubs[0].replace("    alias_of: debug\n", "    alias_of: debug\n    version: 1.0.1\n", 1)
+        R.check("C02-R13", "an alias stub that carries a library key is refused", "C02-R13" in check_skill(with_key, "debugger", "command"))
     R.check(
         "C02-R06", "skill body limit is 3072 bytes in check_budgets",
         BUDGETS.LIMITS["skill_body"] == 3072,
+    )
+
+
+def part_a_library():
+    manifest = load("C02-R10", "skills/library-manifest.json", "json")
+    valid = load("C02-R10", "skills/valid-skill.md", "text")
+    if manifest is None:
+        return
+    errs = check_library_manifest(manifest)
+    R.check("C02-R10", "the library manifest fixture is valid", errs == {}, str(errs))
+    entry = manifest["skills"][0]
+    if valid is not None:
+        data = valid.encode("utf-8")
+        R.check(
+            "C02-R10", "the fixture entry lists the skill file with its hash and size",
+            entry["files"] == [{"path": "SKILL.md", "sha256": sha_bytes(data), "size": len(data)}],
+        )
+        R.check(
+            "C02-R10", "the fixture entry is the entry derived from the skill file",
+            entry == library_entry(valid, "example-skill", entry["files"]),
+        )
+    blocks = md_fences(md_section(contract_text("C02"), "Shape: library manifest"), "json")
+    if blocks:
+        example = json.loads(blocks[0])
+        R.check(
+            "C02-R10", "the C02 manifest example has the keys of the fixture",
+            set(example) == set(manifest) and set(example["package"]) == set(manifest["package"])
+            and set(example["compat"]) == set(manifest["compat"]) and set(example["skills"][0]) == set(entry),
+            "differ",
+        )
+    else:
+        R.fail("C02-R10", "the C02 manifest example is found")
+    def mutate(fn):
+        copy_m = copy.deepcopy(manifest)
+        fn(copy_m)
+        return check_library_manifest(copy_m)
+    def bad_digest(m):
+        m["skills"][0]["digest"] = sha("other")
+    def executable(m):
+        files = m["skills"][0]["files"] + [{"path": "scripts/run.py", "sha256": sha("x"), "size": 1}]
+        m["skills"][0]["files"] = files
+        m["skills"][0]["digest"] = manifest_digest(files)
+    def asset_script(m):
+        files = m["skills"][0]["files"] + [{"path": "assets/run.py", "sha256": sha("x"), "size": 1}]
+        m["skills"][0]["files"] = files
+        m["skills"][0]["digest"] = manifest_digest(files)
+    def phone(m):
+        m["skills"][0]["phone_capable"] = True
+    def duplicate(m):
+        m["skills"].append(copy.deepcopy(m["skills"][0]))
+    def bad_path(m):
+        m["skills"][0]["path"] = "library/design/example-skill"
+    def extra_key(m):
+        m["skills"][0]["provenance"] = "imported"
+    for label, fn, rule in (
+        ("a digest off the formula", bad_digest, "C02-R10"),
+        ("an executable outside assets", executable, "C02-R15"),
+        ("a phone-capable skill with a host requirement", phone, "C02-R14"),
+        ("a duplicate skill id", duplicate, "C02-R01"),
+        ("a path off the domain folder", bad_path, "C02-R10"),
+        ("an unknown entry key", extra_key, "C02-R10"),
+    ):
+        R.check(rule, "mutation %s is refused" % label, rule in mutate(fn))
+    R.check("C02-R15", "a script under assets is allowed", "C02-R15" not in mutate(asset_script))
+    R.check(
+        "C02-R10", "the manifest digest follows the formula: sorted by path, NUL, hash, line feed",
+        manifest_digest([{"path": "b", "sha256": "2"}, {"path": "a", "sha256": "1"}]) == sha("a\x001\nb\x002\n"),
     )
 
 
@@ -1574,22 +2140,217 @@ def part_a_roles():
             ("missing key", "isolation: fresh-context\n", "", "C03-R02"),
             ("wrong name", "name: alchemist", "name: mage", "C03-R01"),
             ("escalation two rounds", "max_rounds: 1", "max_rounds: 2", "C03-R06"),
-            ("variants on a non-oracle", "variants: []", "variants: [light]", "C03-R08"),
+            ("modes on a non-oracle", "modes: []", "modes: [light]", "C03-R08"),
             ("section order", "## Authority", "## Method", "C03-R04"),
             ("long body", "## Triggers", "## Triggers\n" + ("padding line for the size limit\n" * 50), "C03-R04"),
             ("four sentences", "Reports what changed and nothing more.", "Reports. One. Two. Three.", "C03-R05"),
         ):
             changed = card.replace(old, new, 1)
-            if label == "four sentences":
-                changed = card.replace("Reports what changed and nothing more.", "Reports. One. Two. Three.", 1)
             R.check(rule, "mutation %s is refused" % label, rule in check_card(changed, "alchemist"))
-        bullets = card.replace("- Re-read each changed file after editing.", "\n".join("- extra bullet %d" % i for i in range(6)), 1)
+        bullets = card.replace("- Re-read each change after making it.", "\n".join("- extra bullet %d" % i for i in range(6)), 1)
         R.check("C03-R05", "mutation nine method bullets is refused", "C03-R05" in check_card(bullets, "alchemist"))
-    blocks = [b for b in md_fences(contract_text("C03"), "yaml") if "name: alchemist" in b]
-    if blocks:
-        fm = parse_yaml(blocks[0])
-        R.check("C03-R02", "the C03 example frontmatter is valid", card_frontmatter(fm, "alchemist") == {}, str(card_frontmatter(fm, "alchemist")))
     R.check("C03-R04", "role card body limit is 1536 bytes in check_budgets", BUDGETS.LIMITS["role_card_body"] == 1536)
+    R.check("C03-R13", "SOUL.md limit is 1024 bytes in check_budgets", BUDGETS.LIMITS["soul"] == 1024)
+    agent_t = load("C03-R02", "roles/valid-agent.yaml", "text")
+    soul = load("C03-R13", "roles/valid-soul.md", "text")
+    doctrine = load("C03-R14", "roles/valid-doctrine.md", "text")
+    ext_t = load("C03-R12", "roles/extension-valid.yaml", "text")
+    cat = load("C03-R16", "roles/catalog-manifest.json", "json")
+    lib = load("C02-R10", "skills/library-manifest.json", "json")
+    known = dict((s["id"], s["version"]) for s in (lib or {}).get("skills", []))
+    known["build"] = "1.0.1"
+    known["meeting-notes"] = "1.0.1"
+    if agent_t is None or soul is None or doctrine is None:
+        return
+    fm = parse_yaml(agent_t)
+    arules = ["C03-R01", "C03-R02", "C03-R03", "C03-R06", "C03-R08", "C03-R09", "C03-R11", "C03-R12"]
+    found = check_agent(fm, "alchemist")
+    for rule, errs in check_skill_refs(fm, known).items():
+        found.setdefault(rule, []).extend(errs)
+    report_validation("roles/valid-agent.yaml", found, arules, None)
+    for label, old, new, rule in (
+        ("schema 2", "schema: 3", "schema: 2", "C03-R02"),
+        ("wrong id", "id: legion:alchemist", "id: legion:mage", "C03-R01"),
+        ("vendor tier", "tier: mechanical-cheap", "tier: sonnet", "C03-R03"),
+        ("reasoning out of range", "reasoning: 1", "reasoning: 9", "C03-R02"),
+        ("a tool class outside the list", "tools: [read, search, edit]", "tools: [read, Bash]", "C03-R02"),
+        ("escalation two rounds", "max_rounds: 1", "max_rounds: 2", "C03-R06"),
+        ("modes on a non-oracle", "modes: []", "modes: [light]", "C03-R08"),
+        ("kind workflow on an agent", "kind: agent", "kind: workflow", "C03-R09"),
+        ("not extendable", "extendable: true", "extendable: false", "C03-R12"),
+        ("fewer locked items", "locked: [doctrine, verification, required_skills, ceiling]", "locked: [doctrine]", "C03-R12"),
+        ("unknown top-level key", "schema: 3", "schema: 3\nrole_color: red", "C03-R02"),
+    ):
+        changed = parse_yaml(agent_t.replace(old, new, 1))
+        R.check(rule, "mutation %s is refused" % label, rule in check_agent(changed, "alchemist"))
+    for label, old, new in (
+        ("a when clause outside the grammar", 'when: "domain=engineering"', 'when: "mood=happy"'),
+        ("a skill outside the library", "  build:", "  unknown-skill:"),
+        ("a version above the library", "version: 1.0.1", "version: 9.0.0"),
+    ):
+        changed = parse_yaml(agent_t.replace(old, new, 1))
+        R.check("C03-R11", "mutation %s is refused" % label, "C03-R11" in check_skill_refs(changed, known))
+    both = copy.deepcopy(fm)
+    both["required_skills"] = {"build": "1.0.1"}
+    R.check("C03-R11", "mutation a skill both required and conditional is refused", "C03-R11" in check_skill_refs(both, known))
+    R.check("C03-R11", "a when clause with an and is accepted", when_ok("domain=engineering and risk>=L2"))
+    R.check("C03-R11", "a when clause with a bad level is refused", not when_ok("risk>=L9"))
+    R.check("C03-R13", "valid-soul.md is valid", check_soul(soul) == {}, str(check_soul(soul)))
+    R.check("C03-R13", "a SOUL.md with a further section is refused", "C03-R13" in check_soul(soul + "\n## Extra\nx\n"))
+    R.check("C03-R13", "a SOUL.md over 1024 bytes is refused", "C03-R13" in check_soul(soul + ("padding line for the limit\n" * 40)))
+    R.check(
+        "C03-R05", "a SOUL.md identity of four sentences is refused",
+        "C03-R05" in check_soul(soul.replace("Reports what changed and nothing more.", "Reports. One. Two.", 1)),
+    )
+    R.check("C03-R14", "valid-doctrine.md is valid", check_doctrine(doctrine, fm["output_words"]) == {}, str(check_doctrine(doctrine, fm["output_words"])))
+    R.check("C03-R14", "a word cap that differs from output_words is refused", "C03-R14" in check_doctrine(doctrine, 150))
+    R.check("C03-R14", "a doctrine that does not start with Method is refused", "C03-R14" in check_doctrine(doctrine.replace("## Method", "## Intro", 1), 120))
+    R.check(
+        "C03-R05", "a doctrine method of eleven bullets is refused",
+        "C03-R05" in check_doctrine(doctrine.replace("- Re-read each change after making it.", "\n".join("- extra %d" % i for i in range(6)), 1), 120),
+    )
+    texts = neutral_texts(fm, soul, doctrine)
+    R.check("C03-R10", "the valid role files hold no engineering term", neutral_hits(texts) == [], str(neutral_hits(texts)))
+    R.check("C03-R10", "a doctrine that says to run the build is refused", "build" in neutral_hits(neutral_texts(fm, soul, doctrine.replace("Change only what the assignment owns.", "Run the build.", 1))))
+    R.check("C03-R10", "a skill id or a when clause is not read as role text", "build" not in neutral_hits(neutral_texts(fm, soul, doctrine)))
+    R.check("C03-R03", "no role file names a vendor or a model", not any(VENDOR_RE.search(x) for x in (agent_t, soul, doctrine)))
+    if card is not None:
+        rendered = render_card(fm, soul, doctrine)
+        R.check("C03-R15", "the card fixture is the card rendered from the three files", rendered == card, "differs")
+        R.check("C03-R15", "rendering twice gives the same bytes", render_card(fm, soul, doctrine) == rendered)
+        R.check("C03-R04", "the rendered card is valid", check_card(rendered, "alchemist") == {}, str(check_card(rendered, "alchemist")))
+    blocks = [b for b in md_fences(contract_text("C03"), "yaml") if b.startswith("schema: 3")]
+    if blocks:
+        example = parse_yaml(blocks[0])
+        R.check("C03-R02", "the C03 agent.yaml example is valid", check_agent(example, "alchemist") == {}, str(check_agent(example, "alchemist")))
+        R.check("C03-R02", "the C03 agent.yaml example is the agent.yaml fixture", example == fm)
+    cards = [b for b in md_fences(contract_text("C03"), "yaml") if b.startswith("name: alchemist")]
+    if cards:
+        cfm = parse_yaml(cards[0])
+        R.check("C03-R02", "the C03 card example is valid", card_frontmatter(cfm, "alchemist") == {}, str(card_frontmatter(cfm, "alchemist")))
+    if cat is not None:
+        sources = {}
+        for entry in cat["entries"]:
+            for f in entry["files"]:
+                sources[f["path"]] = {
+                    "agent": agent_t, "soul": soul, "doctrine": doctrine,
+                }[f["role"]].encode("utf-8")
+        errs = check_catalog_manifest(cat, sources)
+        R.check("C03-R16", "the catalog manifest fixture is valid", errs == {}, str(errs))
+        def cmut(fn):
+            m = copy.deepcopy(cat)
+            fn(m)
+            return check_catalog_manifest(m, sources)
+        def cdigest(m):
+            m["entries"][0]["digest"] = sha("other")
+        def chash(m):
+            m["entries"][0]["files"][1]["sha256"] = sha("other")
+        def corder(m):
+            m["entries"][0]["files"].reverse()
+        def ckind(m):
+            m["entries"][0]["kind"] = "module"
+        def cdup(m):
+            m["entries"].append(copy.deepcopy(m["entries"][0]))
+            m["entries"][1]["id"] = "legion:alchemist-specialist"
+            m["entries"][0], m["entries"][1] = m["entries"][1], m["entries"][0]
+        def cid(m):
+            m["entries"][0]["id"] = "legion:mage"
+        for label, fn, rule in (
+            ("a digest off the formula", cdigest, "C03-R16"),
+            ("a file hash that differs from the file", chash, "C03-R16"),
+            ("files out of order", corder, "C03-R16"),
+            ("a kind off the table", ckind, "C03-R09"),
+            ("entries out of order", cdup, "C03-R16"),
+            ("an id outside the ten", cid, "C03-R01"),
+        ):
+            R.check(rule, "mutation %s is refused" % label, rule in cmut(fn))
+        same = copy.deepcopy(cat)
+        same["entries"][0]["digest"] = sha("changed")
+        R.check("C03-R16", "a changed digest with an unchanged revision is refused", "C03-R16" in check_revisions(cat, same))
+        bumped = copy.deepcopy(same)
+        bumped["entries"][0]["revision"] = 2
+        R.check("C03-R16", "a changed digest with a higher revision is allowed", check_revisions(cat, bumped) == {})
+        lowered = copy.deepcopy(bumped)
+        lowered["entries"][0]["revision"] = 0
+        R.check("C03-R16", "a lowered revision is refused", "C03-R16" in check_revisions(cat, lowered))
+        if ext_t is not None:
+            base = fm
+            ext = parse_yaml(ext_t)
+            revs = dict((e["id"], e["revision"]) for e in cat["entries"])
+            digest = cat["entries"][0]["digest"]
+            errs = check_extension(base, ext, digest, revs)
+            for rule, more in check_skill_refs(ext, known).items():
+                errs.setdefault(rule, []).extend(more)
+            R.check("C03-R12", "the extension fixture is valid", errs == {}, str(errs))
+            R.check("C03-R12", "an extension that names the base digest as its doctrine is valid", check_extension(base, dict(ext, doctrine=digest), digest, revs) == {})
+            for label, old, new in (
+                ("a revision the catalog does not list", "legion:alchemist@1", "legion:alchemist@2"),
+                ("a base the catalog does not list", "legion:alchemist@1", "legion:mage@1"),
+                ("a replaced doctrine", "doctrine: inherit", "doctrine: abc"),
+                ("a widened tool ceiling", "tools: [read, search]", "tools: [read, search, edit, shell]"),
+                ("a dropped verification token", "verification: [scope-bound, evidence-before-completion, independent-review]", "verification: [scope-bound]"),
+                ("an added mode", "modes: []", "modes: [light]"),
+                ("a lowered reasoning requirement", "reasoning: 2", "reasoning: 0"),
+                ("a lowered context requirement", "context_tokens: 64000", "context_tokens: 1000"),
+                ("a changed kind", "kind: agent", "kind: workflow"),
+                ("an unlocked item", "locked: [doctrine, verification, required_skills, ceiling]", "locked: [doctrine]"),
+            ):
+                changed = parse_yaml(ext_t.replace(old, new, 1))
+                R.check("C03-R12", "mutation %s is refused" % label, "C03-R12" in check_extension(base, changed, digest, revs))
+            lowered_req = copy.deepcopy(base)
+            lowered_req["required_skills"] = {"build": "1.0.1"}
+            R.check("C03-R12", "a removed base required skill is refused", "C03-R12" in check_extension(lowered_req, ext, digest, revs))
+            R.check("C03-R12", "an extends chain that returns to an agent is refused", extends_cycle({"a": {"extends": "b@1"}, "b": {"extends": "a@1"}}, "a"))
+            R.check("C03-R12", "an extends chain that ends is accepted", not extends_cycle({"a": {"extends": "b@1"}, "b": {"extends": None}}, "a"))
+
+
+def part_a_router():
+    rows = load("C07-R11", "router/prompts-sample.jsonl", "jsonl")
+    if rows is not None:
+        bad = []
+        for i, row in enumerate(rows):
+            for rule, errs in check_route_row(row).items():
+                bad.append("row %d %s %s" % (i + 1, rule, "; ".join(errs)))
+        R.check("C07-R11", "the labelled prompt sample is valid", not bad, "; ".join(bad[:3]))
+        R.check("C07-R11", "the sample has no skill key", all("skill" not in json.dumps(r) for r in rows))
+        R.check("C07-R11", "the sample has every routed role", set(r["role"] for r in rows if r["role"]) == set(ROUTE_ROLES))
+        R.check("C07-R11", "the sample has both intents and every risk", set(r["intent"] for r in rows) == set(INTENTS) and set(r["risk"] for r in rows) == set(RISKS))
+        R.check("C07-R11", "the sample has a row that needs no role", any(r["role"] is None for r in rows))
+        sample = copy.deepcopy(rows[1])
+        sample["conditions"]["critical_path"] = True
+        R.check("C07-R11", "a critical-path prompt labelled below L2 is refused", "C07-R11" in check_route_row(sample))
+        sample = copy.deepcopy(rows[1])
+        sample["skill"] = "build"
+        R.check("C07-R11", "a labelled row that names a skill is refused", "C07-R11" in check_route_row(sample))
+        sample = copy.deepcopy(rows[1])
+        sample["conditions"]["mood"] = "happy"
+        R.check("C07-R17", "a condition outside the three is refused", "C07-R17" in check_route_row(sample))
+    blocks = md_fences(contract_text("C07"), "json")
+    if len(blocks) >= 3:
+        route = json.loads(blocks[0])
+        R.check("C07-R17", "the C07 route example is valid", check_route(route) == {}, str(check_route(route)))
+        R.check("C07-R17", "the C07 function example route is valid", check_route(json.loads(blocks[2])) == {}, str(check_route(json.loads(blocks[2]))))
+        rj = json.loads(blocks[1])
+        R.check("C07-R02", "the C07 rules.json example is valid", check_rules_json(rj) == {}, str(check_rules_json(rj)))
+        bad_rules = copy.deepcopy(rj)
+        bad_rules["explicit"]["/build"] = "build"
+        R.check("C07-R02", "an explicit command that targets a skill is refused", "C07-R02" in check_rules_json(bad_rules))
+        old_schema = copy.deepcopy(rj)
+        old_schema["schema"] = 1
+        R.check("C07-R02", "rules.json schema 1 is refused", "C07-R02" in check_rules_json(old_schema))
+        for label, fn in (
+            ("a skill key", lambda r: r.update({"skill": "build"})),
+            ("a condition key outside the three", lambda r: r["conditions"].update({"mood": "x"})),
+            ("a role outside the list", lambda r: r.update({"role": "arcane"})),
+            ("an intent outside the two", lambda r: r.update({"intent": "plan"})),
+            ("a risk outside L0 to L3", lambda r: r.update({"risk": "L4"})),
+            ("a null role that did not abstain", lambda r: r.update({"role": None, "abstained": False})),
+        ):
+            changed = copy.deepcopy(route)
+            fn(changed)
+            R.check("C07-R17", "mutation %s is refused" % label, "C07-R17" in check_route(changed))
+    else:
+        R.fail("C07-R17", "the C07 contract holds three json examples")
 
 
 def part_a_events():
@@ -3209,7 +3970,9 @@ def main():
     if args.lane and rows is not None and args.lane not in set(r["lane"] for r in rows):
         sys.exit("unknown lane: %s" % args.lane)
     part_a_skills()
+    part_a_library()
     part_a_roles()
+    part_a_router()
     part_a_events()
     part_a_examples()
     part_a_paths()

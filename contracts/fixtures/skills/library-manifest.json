@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "package": {
+    "kind": "skill-library",
+    "name": "legion-skills",
+    "version": "1.0.1",
+    "source_commit": null,
+    "visibility": "public",
+    "stand_in": "membrane-library-format"
+  },
+  "compat": {
+    "manifest_schema": 1,
+    "min_host_schema": null
+  },
+  "skills": [
+    {
+      "id": "example-skill",
+      "version": "1.0.1",
+      "path": "library/engineering/example-skill",
+      "digest": "77acdd111166ace9cc6c54e28034df17ad8766c5c77db30dfe0263250fca391f",
+      "domain": "engineering",
+      "tier": "always",
+      "description": "Use when a change touches several packages and needs a plan before any edit. Names the packages, the order and the checks, and keeps the plan to one page.",
+      "paths": [],
+      "triggers": [
+        "plan",
+        "multi-package"
+      ],
+      "roles": [
+        "alchemist"
+      ],
+      "disable_model_invocation": false,
+      "effects": [
+        "source-read"
+      ],
+      "host_requirements": [
+        "lg-verify"
+      ],
+      "phone_capable": false,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "541b2de82b0f2e304ddb27e612f6796544dc356b0693221bba1fe3faa96b4ea8",
+          "size": 712
+        }
+      ]
+    }
+  ]
+}

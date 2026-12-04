@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "package": {
+    "kind": "agent-catalog",
+    "name": "legion-agents",
+    "version": "1.0.1",
+    "source_commit": null,
+    "stand_in": "rightkit-schema-3"
+  },
+  "compat": {
+    "manifest_schema": 1,
+    "min_host_schema": null
+  },
+  "entries": [
+    {
+      "id": "legion:alchemist",
+      "kind": "agent",
+      "revision": 1,
+      "digest": "029ddf418e1d2be64eb1f2ba7d081ff02b79f34325fa94137bfa8d22c0b981fd",
+      "modes": [],
+      "files": [
+        {
+          "role": "agent",
+          "path": "roster/alchemist/agent.yaml",
+          "sha256": "a376e425199beddb6e1962ae22adcc38742ff22773b1d0e32ffffa58acdc3fa8",
+          "size": 867
+        },
+        {
+          "role": "soul",
+          "path": "roster/alchemist/SOUL.md",
+          "sha256": "7b4f1cc4c22d0c3055980adeff122f0a7ffe51843d58bd6aabe5ff00a732f4c2",
+          "size": 285
+        },
+        {
+          "role": "doctrine",
+          "path": "roster/alchemist/DOCTRINE.md",
+          "sha256": "09f34f127fcaabc59440298bfdd347786fa746f019a45564d6ea99da2d8865e8",
+          "size": 663
+        }
+      ]
+    }
+  ]
+}

@@ -15,7 +15,11 @@ LIMITS = {
     "role_card_body": 1536,
     "generated_agent": 2048,
     "skill_body": 3072,
+    "soul": 1024,
 }
+
+COMMANDS = ("alchemist", "oracle", "council", "watchdog", "wake", "debugger", "dispatch", "tasklist", "delivery", "gotchas")
+LIBRARY_DOMAINS = ("core", "engineering", "design", "writing", "research", "marketing", "operations")
 
 
 def split_frontmatter(text):
@@ -36,31 +40,40 @@ def walk(root, suffix=None, name=None):
 
 
 def check_skills(errors):
-    for p in walk("skills", name="SKILL.md"):
-        rel = os.path.relpath(p, REPO)
-        if not rel.startswith(("skills/core/", "skills/engineering/", "skills/design/", "skills/writing/",
-                               "skills/research/", "skills/marketing/", "skills/operations/")):
-            continue
-        with open(p, encoding="utf-8") as f:
-            front, body = split_frontmatter(f.read())
-        n = len(body.encode("utf-8"))
-        if n > LIMITS["skill_body"]:
-            errors.append(f"{rel}: body {n} bytes, limit {LIMITS['skill_body']}")
+    for root in ("library", "skills"):
+        for p in walk(root, name="SKILL.md"):
+            rel = os.path.relpath(p, REPO).replace(os.sep, "/")
+            parts = rel.split("/")
+            if root == "library" and not (len(parts) == 4 and parts[1] in LIBRARY_DOMAINS):
+                continue
+            if root == "skills" and not (len(parts) == 3 and parts[1] in COMMANDS):
+                continue
+            with open(p, encoding="utf-8") as f:
+                front, body = split_frontmatter(f.read())
+            n = len(body.encode("utf-8"))
+            if n > LIMITS["skill_body"]:
+                errors.append(f"{rel}: body {n} bytes, limit {LIMITS['skill_body']}")
 
 
 def check_roster(errors):
     root = os.path.join(REPO, "roster")
-    if not os.path.isdir(root):
-        return
-    for name in sorted(os.listdir(root)):
-        p = os.path.join(root, name)
-        if not name.endswith(".md") or name == "README.md" or not os.path.isfile(p):
-            continue
-        with open(p, encoding="utf-8") as f:
-            front, body = split_frontmatter(f.read())
-        n = len(body.encode("utf-8"))
-        if n > LIMITS["role_card_body"]:
-            errors.append(f"roster/{name}: body {n} bytes, limit {LIMITS['role_card_body']}")
+    if os.path.isdir(root):
+        for name in sorted(os.listdir(root)):
+            p = os.path.join(root, name, "SOUL.md")
+            if os.path.isfile(p):
+                n = os.path.getsize(p)
+                if n > LIMITS["soul"]:
+                    errors.append(f"roster/{name}/SOUL.md: {n} bytes, limit {LIMITS['soul']}")
+    cards = os.path.join(REPO, "adapters", "cards")
+    if os.path.isdir(cards):
+        for name in sorted(os.listdir(cards)):
+            if not name.endswith(".md"):
+                continue
+            with open(os.path.join(cards, name), encoding="utf-8") as f:
+                front, body = split_frontmatter(f.read())
+            n = len(body.encode("utf-8"))
+            if n > LIMITS["role_card_body"]:
+                errors.append(f"adapters/cards/{name}: body {n} bytes, limit {LIMITS['role_card_body']}")
 
 
 def check_generated_agents(errors):

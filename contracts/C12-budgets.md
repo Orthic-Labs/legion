@@ -5,6 +5,8 @@ Sources: `ARCHITECTURE.md` §14, `IMPLEMENTATION-PLAN.md` §3 (C12), the final p
 
 Lines marked "(defined here)" are not in the base plan.
 
+Amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (assumed, pack recommendation; ruling pending) [ruling 4]: the role card is a generated view in `adapters/cards/`, and `SOUL.md` is the always-loaded short file.
+
 ## Shape: budgets
 
 | Budget | Limit | Checked by |
@@ -14,9 +16,10 @@ Lines marked "(defined here)" are not in the base plan.
 | Standing orders | at most 4 KB. Over it: a visible warning, never a silent cut | Q22 |
 | Router line | at most 300 characters per turn | `check_budgets.py` |
 | Blueprint status line (rendered) | at most 400 characters. A separate budget from the router line (final plan, change 12) | `check_budgets.py` (C06-R09) |
-| Role card body | at most 1.5 KB | `check_budgets.py` (C03) |
-| Generated agent | at most 2 KB | `check_budgets.py` |
-| SKILL.md body | at most 3 KB | `check_budgets.py` (C02-R06) |
+| Role card body (generated, `adapters/cards/<name>.md`) | at most 1.5 KB | `check_budgets.py` (C03) |
+| `SOUL.md` | at most 1 KB (1,024 bytes) (defined here) | `check_budgets.py` (C03-R13) |
+| Generated agent, including the host rules block | at most 2 KB | `check_budgets.py` |
+| SKILL.md body, in `library/` and in `skills/` | at most 3 KB | `check_budgets.py` (C02-R06) |
 | Hook latency, per host | p95 at most 150 ms; a single stop at most 2 s | Measurement, below |
 | Aggregate hook overhead | at most 3% of task wall time, on the qualification task set | Qualification |
 | Background processes | 0 | CI |
@@ -44,9 +47,12 @@ The Rust hook's delete rows are applied only after both hosts meet the limits ab
 - C12-R04. The hook latency measurement in the shape above is recorded for both hosts before the Rust hook's delete rows are applied (C01-R09).
 - C12-R05. A budget that fails stops the build. It is not waived by a token in a command, a variable or an approval (final plan, change 8; C10-R11).
 - C12-R06. `ARCHITECTURE.md` §14's baselines are historical. They are not budgets.
+- C12-R07. The always-on plugin cost is measured on the plugin as released, which lists `skills/` (agent commands) and the seven `library/<domain>/` directories. The library's generated copy adds no cost beyond the descriptions the harness lists (defined here).
+- C12-R08. `SOUL.md` is at most 1,024 bytes. `DOCTRINE.md` has no byte cap because it loads on demand (C03-R13, C03-R14; defined here).
 
 ## Not verified
 
 - Python hook latency on either host. `ARCHITECTURE.md` §1 states a Python start "measured about 25 ms and 13 MB". No measurement on the Mac or the Dell was made for this contract.
 - How `stop` latency is taken: one invocation, or the worst of several. The shape above picks the worst, and that choice is defined here.
-- Whether `check_budgets.py` already implements the router, orders and role-card checks. The file is named by the base plan; this repository has only `build_ledger.py` and `check_ledger.py` under `contracts/tools/`.
+- Whether `check_budgets.py` already implements the router, orders and role-card checks. The file is named by the base plan; this repository has only `build_ledger.py` and `check_ledger.py` under `contracts/tools/`. (The file exists now; L00's R5.2 amendment extends it with the `soul` limit and the new roots `library/`, `skills/`, `roster/<name>/SOUL.md` and `adapters/cards/`.)
+- Whether `claude plugin details` counts skills listed from `./library/<domain>/` the same as from `./skills/<domain>/`. Not tested.

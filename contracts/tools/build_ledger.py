@@ -88,52 +88,62 @@ rule("references/manual.md", "L13", "edit", "", "rewritten as the 1.0 manual")
 rule("references/execution-contract.md", "L13", "delete", "", "successor: contracts/C05 (evidence and lifecycle)")
 rule("references/", "L09", "keep", "", "audit lens references")
 for s in ["audit", "audit-fix", "audit-visual"]:
-    rule(f"skills/{s}/", "L09", "move", f"skills/engineering/{s}/", "frontmatter normalised (C02)")
+    rule(f"skills/{s}/", "L09", "move", f"library/engineering/{s}/", "library skill; frontmatter normalised (C02)")
 
-rule("src/roster/", "L05", "delete", "", "successor: roster/<role>.md role cards")
+rule("src/roster/", "L05", "delete", "", "successor: roster/<role>/ (agent.yaml, SOUL.md, DOCTRINE.md; C03)")
 rule("src/", "L09", "keep", "", "engine data; removal of unreferenced data needs a ledger amendment")
-rule("agents/", "L05", "delete", "", "successor: roster/ cards; Claude agents generated at INT")
-for role in ["alchemist", "arcane", "council-seat", "guard", "legion", "oracle", "sage", "sentry"]:
-    rule(f"doctrine/{role}.md", "L05", "move", f"roster/{role}/doctrine.md", "kept as on-demand doctrine")
+rule("agents/", "L05", "delete", "", "successor: roster/<role>/ source files; Claude agents generated at INT")
+for role, dst in [("alchemist", "alchemist"), ("arcane", "arcane"), ("council-seat", "council"), ("guard", "guard"),
+                  ("legion", "legion"), ("oracle", "oracle"), ("sage", "sage"), ("sentry", "sentry")]:
+    note = "becomes the role's DOCTRINE.md; rewritten to the C03 shape, domain neutral, every principle kept"
+    if role == "council-seat":
+        note = "becomes the council workflow's DOCTRINE.md (council-seat is its step agent, not a role); rewritten to the C03 shape"
+    rule(f"doctrine/{role}.md", "L05", "move", f"roster/{dst}/DOCTRINE.md", note)
 for s in ["alchemist", "oracle", "council", "watchdog", "wake"]:
-    rule(f"skills/{s}/", "L05", "move", f"skills/core/{s}/", "role entry point")
+    rule(f"skills/{s}/SKILL.md", "L05", "edit", "", "agent command (C02): stays in the plugin at skills/<name>/; frontmatter normalised, no library keys")
+    rule(f"skills/{s}/", "L05", "keep", "", "agent command folder; stays in the plugin, not in the library")
 
-rule("skills/manifests/", "L04", "delete", "", "successor: core/router/catalog.json (generated)")
+rule("skills/manifests/", "L04", "delete", "", "successor: library/manifest.json (generated at INT by tools/library/manifest.py; C02-R10)")
 
-rule("skills/architect/SKILL.md", "L06", "move", "skills/engineering/architect/SKILL.md", "rewritten: short checklist on top")
-rule("skills/architect/", "L06", "move", "skills/engineering/architect/", "depth kept, loaded on demand")
+rule("skills/architect/SKILL.md", "L06", "move", "library/engineering/architect/SKILL.md", "rewritten: short checklist on top")
+rule("skills/architect/", "L06", "move", "library/engineering/architect/", "depth kept, loaded on demand")
 CARRY = {
-    "debugger": "; carry the ee742afb edits (situation-first description, no Blueprint 'only when' clause) into skills/engineering/debug",
-    "tasklist": "; carry the ee742afb edits into skills/engineering/plan",
+    "debugger": "; carry the ee742afb edits (situation-first description, no Blueprint 'only when' clause) into library/engineering/debug",
+    "tasklist": "; carry the ee742afb edits into library/engineering/plan",
 }
-for s, succ in [("commit", "skills/engineering/commit"), ("debugger", "skills/engineering/debug"),
-                ("delivery", "skills/engineering/commit (push policy)"), ("dispatch", "skills/engineering/build"),
-                ("tasklist", "skills/engineering/plan"), ("handoff", "skills/core/handoff"),
-                ("gotchas", "skills/core/learn"), ("session", "bin/lg-ctx")]:
+for s, succ in [("commit", "library/engineering/commit"), ("handoff", "library/core/handoff"), ("session", "bin/lg-ctx")]:
+    rule(f"skills/{s}/", "L06", "delete", "", f"successor: {succ}{CARRY.get(s, '')}")
+for s, target, succ in [("debugger", "debug", "library/engineering/debug"), ("delivery", "commit", "library/engineering/commit (push policy)"),
+                        ("dispatch", "build", "library/engineering/build"), ("tasklist", "plan", "library/engineering/plan"),
+                        ("gotchas", "learn", "library/core/learn")]:
+    rule(f"skills/{s}/SKILL.md", "L06", "edit", "",
+         f"becomes the alias stub for legion:{target}: an agent command (C02-R07), zero context, user-invoked only{CARRY.get(s, '')}")
     rule(f"skills/{s}/", "L06", "delete", "", f"successor: {succ}{CARRY.get(s, '')}")
 rule(".agent/", "L06", "delete", "", "used only by /session")
-rule("skills/foundation/", "L06", "move", "skills/engineering/foundation/", "scripts become Python")
-rule("skills/blueprint/", "L06", "move", "skills/engineering/blueprint/",
+rule("skills/foundation/", "L06", "move", "library/engineering/foundation/", "scripts become Python tools (tools/foundation, bin/lg-foundation)")
+rule("skills/blueprint/", "L06", "move", "library/engineering/blueprint/",
      "seam optional; drop the 'only when' invocation clause (ADR-BP-0001 step 1b)")
-rule("skills/delete-comment/", "L06", "move", "skills/engineering/delete-comment/", "added after ac994eb; frontmatter normalised (C02)")
+rule("skills/delete-comment/", "L06", "move", "library/engineering/delete-comment/", "added after ac994eb; frontmatter normalised (C02)")
 
-rule("skills/designer/", "L08", "move", "skills/design/designer/", "original .mjs restored from git history")
-rule("skills/qa/", "L08", "move", "skills/engineering/qa/", "qa.mjs restored from git history")
+rule("skills/designer/engine/scripts/", "L08", "move", "tools/designer/engine/scripts/",
+     "executable helper: a tool, never library content (C02-R15); called through bin/lg-designer")
+rule("skills/designer/", "L08", "move", "library/design/designer/", "library skill; original .mjs restored as tools/designer from git history")
+rule("skills/qa/", "L08", "move", "library/engineering/qa/", "library skill; qa.mjs restored as tools/qa from git history")
 
 rule("skills/seo/", "L10", "delete", "",
-     "successor: skills/marketing/seo (thin skill over the bogusyogi/SEO CLI); carry the ee742afb description, okf-output and analytics-report content into its references")
+     "successor: library/marketing/seo (thin skill over the bogusyogi/SEO CLI); carry the ee742afb description, okf-output and analytics-report content into its references")
 
 for s in ["ios-development", "macos-development", "android-development"]:
-    rule(f"skills/{s}/", "L11", "move", f"skills/engineering/{s}/", "paths: globs; MobileBuildMCP CLI for build/test")
+    rule(f"skills/{s}/", "L11", "move", f"library/engineering/{s}/", "library skill; paths: globs; MobileBuildMCP CLI for build/test")
 rule("docs/apple-absorption/", "L11", "keep", "", "provenance for the Apple skills")
 
 for s, d in [("marketing", "marketing"), ("ads", "marketing"), ("social", "marketing"), ("brand", "marketing"),
              ("brand-identity", "design"), ("writing", "writing"), ("research", "research")]:
-    rule(f"skills/{s}/", "L12", "move", f"skills/{d}/{s}/", "frontmatter normalised (C02)")
-rule("skills/image-generation/", "L12", "move", "skills/design/image-generation/", "added after ac994eb; frontmatter normalised (C02)")
+    rule(f"skills/{s}/", "L12", "move", f"library/{d}/{s}/", "library skill; frontmatter normalised (C02)")
+rule("skills/image-generation/", "L12", "move", "library/design/image-generation/", "added after ac994eb; frontmatter normalised (C02)")
 for s in ["calendar-work", "daily-briefing", "file-organization", "inbox-triage", "invoice-filing", "meeting-notes"]:
-    rule(f"skills/{s}/", "L12", "move", f"skills/operations/{s}/", "added after ac994eb; domain tier; frontmatter normalised (C02)")
-rule("skills/_shared/", "L12", "keep", "", "shared references")
+    rule(f"skills/{s}/", "L12", "move", f"library/operations/{s}/", "added after ac994eb; domain tier; frontmatter normalised (C02)")
+rule("skills/_shared/", "L12", "move", "library/_shared/", "shared references of the library skills")
 
 rule("release/", "L07", "edit", "", "1.0.1; native release = legion audit/apple binary only")
 
@@ -167,8 +177,11 @@ def new(path, lane, source="", note="", status="new"):
 
 TL = "tightloop-1.2.0:"
 HOOK = "engine/bins/legion-hook/src/"
-ROLES = ["legion", "scout", "alchemist", "alchemist-specialist", "oracle", "sage", "council-seat", "sentry", "arcane", "guard"]
+ROLES = ["legion", "scout", "sage", "alchemist", "alchemist-specialist", "oracle", "council", "sentry", "arcane", "guard"]
+MOVED_DOCTRINE = ["legion", "sage", "alchemist", "oracle", "council", "sentry", "arcane", "guard"]
 AGENT_ROLES = ["scout", "alchemist", "alchemist-specialist", "oracle-light", "oracle", "sage", "council-seat", "sentry"]
+AGENT_SOURCE = {"oracle-light": "oracle", "council-seat": "council"}
+RESTORED = ['designer/engine/scripts/detector/browser/injected/index.mjs', 'designer/engine/scripts/detector/cli/main.mjs', 'designer/engine/scripts/detector/design-system.mjs', 'designer/engine/scripts/detector/detect-antipatterns.mjs', 'designer/engine/scripts/detector/engines/browser/detect-url-cdp.mjs', 'designer/engine/scripts/detector/engines/browser/detect-url.mjs', 'designer/engine/scripts/detector/engines/regex/detect-text.mjs', 'designer/engine/scripts/detector/engines/site/sweep.mjs', 'designer/engine/scripts/detector/engines/static-html/css-cascade.mjs', 'designer/engine/scripts/detector/engines/static-html/detect-html.mjs', 'designer/engine/scripts/detector/engines/visual/screenshot-contrast.mjs', 'designer/engine/scripts/detector/findings.mjs', 'designer/engine/scripts/detector/node/file-system.mjs', 'designer/engine/scripts/detector/profile/profiler.mjs', 'designer/engine/scripts/detector/registry/antipatterns.mjs', 'designer/engine/scripts/detector/rules/checks.mjs', 'designer/engine/scripts/detector/shared/color.mjs', 'designer/engine/scripts/detector/shared/constants.mjs', 'designer/engine/scripts/detector/shared/page.mjs', 'designer/engine/scripts/detector/tests/structure/run-structure-smoke.mjs', 'designer/engine/scripts/hook-lib.mjs', 'designer/engine/scripts/lib/design-parser.mjs', 'designer/engine/scripts/lib/impeccable-config.mjs', 'designer/engine/scripts/lib/impeccable-paths.mjs', 'designer/engine/scripts/lib/is-generated.mjs', 'designer/engine/scripts/lib/target-args.mjs', 'designer/engine/scripts/live-copy-edit-agent.mjs', 'designer/engine/scripts/live-discard-manual-edits.mjs', 'designer/engine/scripts/live-manual-edit-evidence.mjs', 'designer/engine/scripts/live/browser-script-parts.mjs', 'designer/engine/scripts/live/completion.mjs', 'designer/engine/scripts/live/event-validation.mjs', 'designer/engine/scripts/live/insert-ui.mjs', 'designer/engine/scripts/live/manual-apply.mjs', 'designer/engine/scripts/live/manual-edit-routes.mjs', 'designer/engine/scripts/live/manual-edits-buffer.mjs', 'designer/engine/scripts/live/session-store.mjs', 'designer/engine/scripts/live/svelte-component.mjs', 'designer/engine/scripts/live/sveltekit-adapter.mjs', 'designer/engine/scripts/live/vocabulary.mjs', 'designer/scripts/design-gate.mjs', 'designer/scripts/open-for-review.mjs', 'qa/legacy-source/qa/scripts/qa.mjs', 'qa/scripts/qa.mjs']
 
 for c in ["C01-layout-and-ownership", "C02-skill-frontmatter", "C03-role-card", "C04-hook-protocol",
           "C05-evidence-and-lifecycle", "C06-seam", "C07-router-and-catalog", "C08-config-and-policy",
@@ -179,7 +192,9 @@ for f in ["events/claude-pre-tool.json", "events/claude-stop.json", "events/code
           "events/normalized-stop.json", "events/normalized-pre-tool.json", "events/normalized-prompt.json",
           "events/normalized-subagent-start.json", "events/normalized-post-compact.json",
           "events/normalized-stop-awaiting-run.json", "events/windows-edit.json",
-          "skills/valid-skill.md", "skills/invalid-skill.md", "roles/valid-card.md",
+          "skills/valid-skill.md", "skills/invalid-skill.md", "skills/library-manifest.json",
+          "roles/valid-card.md", "roles/valid-agent.yaml", "roles/valid-soul.md", "roles/valid-doctrine.md",
+          "roles/extension-valid.yaml", "roles/catalog-manifest.json", "router/prompts-sample.jsonl",
           "evidence/valid.json", "evidence/self-issued.json", "evidence/receipt-async.json",
           "runs/broker-failed.json", "runs/after-failure-record.json", "runs/after-failure-no-static-check.json",
           "orders/not-orders.jsonl", "orders/orders.jsonl", "gate/false-positives.jsonl",
@@ -238,38 +253,47 @@ new("tests/core/test_verify.py", "L03", TL + "tests/test_tightloop.py")
 new("docs/provenance/retirements.d/L03.md", "L03")
 
 new("core/hooks/prompt_router.py", "L04", TL + "hooks/prompt_router.py")
-for f in ["rules.json", "classify.py", "catalog.py", "fixtures/prompts.jsonl"]:
+for f in ["rules.json", "classify.py"]:
     new(f"core/router/{f}", "L04")
+new("core/router/fixtures/prompts.jsonl", "L04", "", "labelled by role, intent, risk and conditions (C07-R11); skill-choice labels are Membrane's")
+new("bin/lg-route", "L04", "", "prints the route and records a route event (C07); how Membrane or any host reads the task conditions")
 new("bin/lg-decide", "L04", TL + "bin/decide")
 new("core/lib/scaledown.py", "L04", HOOK + "classify.rs", "ScaleDown Classify client for the commit classifier; ported before the Rust one is deleted")
-new("skills/core/decide/SKILL.md", "L04", TL + "skills/decide/SKILL.md")
-new("skills/core/decide/references/question-design.md", "L04", TL + "skills/decide/references/question-design.md")
+new("library/core/decide/SKILL.md", "L04", TL + "skills/decide/SKILL.md", "library skill")
+new("library/core/decide/references/question-design.md", "L04", TL + "skills/decide/references/question-design.md")
 new("tests/core/test_router.py", "L04")
 new("docs/provenance/retirements.d/L04.md", "L04")
 
 for r in ROLES:
-    new(f"roster/{r}.md", "L05", "", "role card (C03)")
+    new(f"roster/{r}/agent.yaml", "L05", "", "typed manifest, schema 3 stand-in (C03)")
+    new(f"roster/{r}/SOUL.md", "L05", "", "identity, voice and boundaries (C03)")
+    if r not in MOVED_DOCTRINE:
+        new(f"roster/{r}/DOCTRINE.md", "L05", "", "method and output contract; domain neutral (C03)")
 new("roster/README.md", "L05")
+new("tools/council/seats.py", "L05", "", "council seat helpers in Python; called through bin/lg-council")
+new("bin/lg-council", "L05", "", "named tool the council command calls (C10)")
 new("tests/core/test_roster.py", "L05")
 new("docs/provenance/retirements.d/L05.md", "L05")
 
 for s in ["grill", "spec", "plan", "build", "commit", "review", "verify", "debug", "tdd", "explore", "resolve",
           "ci-fix", "arch-audit"]:
-    new(f"skills/engineering/{s}/SKILL.md", "L06", TL + f"skills/{s}/SKILL.md")
-new("skills/engineering/build/references/parallel.md", "L06", "skills/dispatch/references/manual.md")
-new("skills/engineering/debug/references/method.md", "L06", "skills/debugger/references/manual.md")
-new("skills/engineering/commit/references/review.md", "L06", "skills/commit/references/manual.md")
+    new(f"library/engineering/{s}/SKILL.md", "L06", TL + f"skills/{s}/SKILL.md", "library skill")
+new("library/engineering/build/references/parallel.md", "L06", "skills/dispatch/references/manual.md")
+new("library/engineering/debug/references/method.md", "L06", "skills/debugger/references/manual.md")
+new("library/engineering/commit/references/review.md", "L06", "skills/commit/references/manual.md")
 for s in ["handoff", "learn", "guard", "terse"]:
-    new(f"skills/core/{s}/SKILL.md", "L06", TL + f"skills/{s}/SKILL.md")
-for alias, target in [("debugger", "debug"), ("dispatch", "build"), ("tasklist", "plan"), ("delivery", "commit"),
-                      ("gotchas", "learn")]:
-    new(f"skills/core/{alias}/SKILL.md", "L06", "", f"alias to legion:{target}; user-invoked only, zero context")
+    new(f"library/core/{s}/SKILL.md", "L06", TL + f"skills/{s}/SKILL.md", "library skill")
+new("library/README.md", "L06", "", "what the library is, its domains, the public-repository rule and the skills whose rights are not yet cleared (C02-R16)")
+new("tools/foundation/foundation.py", "L06", "", "foundation helpers in Python; called through bin/lg-foundation")
+new("bin/lg-foundation", "L06", "", "named tool the foundation skill calls (C10)")
 new("docs/provenance/retirements.d/L06.md", "L06")
 
 new("hooks.json", "L07", TL + "hooks.json", "Antigravity hook wiring")
 new("bin/lg-install", "L07", TL + "bin/tl-install",
     "rollback to the previous plugin version; Windows .cmd shims and copies, never symlinks; chains existing git hooks")
 new("adapters/generate.py", "L07")
+new("tools/library/manifest.py", "L07", "", "validates C02-R01 to C02-R15 and emits library/manifest.json (replaces catalog.py)")
+new("tests/core/test_library.py", "L07")
 for t in ["claude-plugin.json", "claude-marketplace.json", "codex-plugin.json", "agents-marketplace.json",
           "antigravity-plugin.json", "muse-plugin.json", "package-manifest.json"]:
     new(f"adapters/templates/{t}", "L07")
@@ -278,19 +302,28 @@ for f in ["HARNESSES.md", "coderight/README.md", "bots/README.md"]:
 new("tests/core/test_adapters.py", "L07")
 new("docs/provenance/retirements.d/L07.md", "L07")
 
+new("bin/lg-designer", "L08", "", "named tool the designer skill calls: design gate, review, detector, live browser (C10)")
+new("bin/lg-qa", "L08", "", "named tool the qa skill calls (C10)")
+for rel in RESTORED:
+    dest = "tools/" + rel.replace("designer/", "designer/", 1) if rel.startswith("designer/") else "tools/" + rel
+    new(dest, "L08", "git history: skills/" + rel + " at ebb349ae or cae05d40", "restored from git history; an executable helper, so a tool and never library content (C02-R15)")
 new("docs/provenance/retirements.d/L08.md", "L08")
 
 new("docs/provenance/retirements.d/L09.md", "L09")
 new("tests/qualification/audit_parity.py", "L09", "", "corpus-wide parity vs pre-1.0")
 
 for f in ["SKILL.md", "references/setup.md", "references/okf-output.md", "references/analytics-report.md", "UPSTREAM"]:
-    new(f"skills/marketing/seo/{f}", "L10", "bogusyogi/SEO@be14bf9")
+    new(f"library/marketing/seo/{f}", "L10", "bogusyogi/SEO@be14bf9")
+new("bin/lg-seo", "L10", "", "named tool the seo skill calls: runs the pinned SEO CLI from its own environment (C10)")
 new("docs/provenance/retirements.d/L10.md", "L10")
 
-new("skills/engineering/ios-development/references/tools.md", "L11", "", "which tool owns each workflow")
-new("skills/engineering/macos-development/references/tools.md", "L11")
+new("library/engineering/ios-development/references/tools.md", "L11", "", "which tool owns each workflow")
+new("library/engineering/macos-development/references/tools.md", "L11")
+new("bin/lg-mobile-build", "L11", "", "named tool the platform skills call: preflight and the MobileBuildMCP CLI (C10)")
 new("docs/provenance/retirements.d/L11.md", "L11")
 
+new("tools/brand-identity/color_check.py", "L12", "", "the brand-identity colour helper in Python; called through bin/lg-brand-identity")
+new("bin/lg-brand-identity", "L12", "", "named tool the brand-identity skill calls (C10)")
 new("docs/provenance/retirements.d/L12.md", "L12")
 
 new("docs/legion-1.0/MIGRATION.md", "L13")
@@ -302,10 +335,14 @@ for f in ["harness.py", "scenarios.jsonl", "live_claude.py", "report.py", "hook_
 new("docs/provenance/retirements.d/L14.md", "L14")
 
 for r in AGENT_ROLES:
-    new(f"adapters/claude/agents/{r}.md", "INT", f"roster/{r.replace('-light', '')}.md", "", "generated")
-    new(f"adapters/codex/agents/{r}.toml", "INT", f"roster/{r.replace('-light', '')}.md", "", "generated")
-new("adapters/coderight/roles.json", "INT", "roster/", "", "generated")
-new("core/router/catalog.json", "INT", "skills/", "", "generated")
+    src = f"roster/{AGENT_SOURCE.get(r, r)}/"
+    new(f"adapters/claude/agents/{r}.md", "INT", src, "generated from the role's three files (C03-R17)", "generated")
+    new(f"adapters/codex/agents/{r}.toml", "INT", src, "generated from the role's three files (C03-R17)", "generated")
+for r in ROLES:
+    new(f"adapters/cards/{r}.md", "INT", f"roster/{r}/", "generated card, a view of the three files (C03-R15)", "generated")
+new("adapters/catalog/manifest.json", "INT", "roster/", "generated agent catalog manifest (C03-R16); replaces adapters/coderight/roles.json", "generated")
+new("library/manifest.json", "INT", "library/", "generated skill library manifest (C02-R10); replaces core/router/catalog.json", "generated")
+new("adapters/plugin/library.lock.json", "INT", "library/manifest.json", "generated pin of the library the plugin carries (C02)", "generated")
 for p in [".agents/plugins/marketplace.json", ".antigravity-plugin/plugin.json", ".muse-plugin/plugin.json"]:
     new(p, "INT", "adapters/templates/", "", "generated")
 

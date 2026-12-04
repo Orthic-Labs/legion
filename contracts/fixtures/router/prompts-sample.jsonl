@@ -1,0 +1,12 @@
+{"prompt":"fix the typo in the README heading","role":null,"intent":"do","risk":"L0","conditions":{"domain":"engineering","critical_path":false,"failure":false}}
+{"prompt":"add a dark mode option to the settings page","role":"alchemist","intent":"do","risk":"L1","conditions":{"domain":"engineering","critical_path":false,"failure":false}}
+{"prompt":"design the sync subsystem for offline edits","role":"sage","intent":"design","risk":"L2","conditions":{"domain":"engineering","critical_path":false,"failure":false}}
+{"prompt":"just do it: the payments webhook drops retries, fix it","role":"alchemist-specialist","intent":"do","risk":"L3","conditions":{"domain":"engineering","critical_path":true,"failure":false}}
+{"prompt":"redesign the authentication architecture","role":"sage","intent":"design","risk":"L3","conditions":{"domain":"engineering","critical_path":true,"failure":false}}
+{"prompt":"the build is failing on the lint step, find out why","role":"legion","intent":"do","risk":"L1","conditions":{"domain":"engineering","critical_path":false,"failure":true}}
+{"prompt":"/oracle check the last change against my request","role":"oracle","intent":"do","risk":"L1","conditions":{"domain":"engineering","critical_path":false,"failure":false}}
+{"prompt":"/council review the launch plan","role":"council","intent":"design","risk":"L2","conditions":{"domain":"marketing","critical_path":false,"failure":false}}
+{"prompt":"find where the invoice total is calculated","role":"scout","intent":"do","risk":"L0","conditions":{"domain":"engineering","critical_path":false,"failure":false}}
+{"prompt":"summarise last week's meeting notes","role":null,"intent":"do","risk":"L0","conditions":{"domain":"operations","critical_path":false,"failure":false}}
+{"prompt":"plan the campaign strategy for the spring launch","role":"sage","intent":"design","risk":"L2","conditions":{"domain":"marketing","critical_path":false,"failure":false}}
+{"prompt":"check the CI status every hour","role":"sentry","intent":"do","risk":"L0","conditions":{"domain":"engineering","critical_path":false,"failure":false}}

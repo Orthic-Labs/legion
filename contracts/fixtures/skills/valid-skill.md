@@ -9,6 +9,10 @@ metadata:
     tier: always
     triggers: [plan, multi-package]
     roles: [alchemist]
+    version: 1.0.1
+    effects: [source-read]
+    host_requirements: [lg-verify]
+    phone_capable: false
 ---
 Plan a change before editing.
 
