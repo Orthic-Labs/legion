@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "name": "legion",
+  "version": "@VERSION@",
+  "description": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence. Skills and hooks for Muse.",
+  "compat": {
+    "source": "native",
+    "manifestDir": ".muse-plugin"
+  },
+  "capabilities": {
+    "skills": "@MUSE_SKILLS@",
+    "commands": [],
+    "mcpServers": [],
+    "reminders": [],
+    "hooks": [
+      {"id": "session-start", "event": "SessionStart", "command": ["python3", "core/hooks/muse/session_start.py"], "timeoutMs": 10000},
+      {"id": "prompt", "event": "UserPromptSubmit", "command": ["python3", "core/hooks/muse/prompt.py"], "timeoutMs": 8000},
+      {"id": "pre-tool", "event": "PreToolUse", "command": ["python3", "core/hooks/muse/pre_tool.py"], "timeoutMs": 8000},
+      {"id": "post-tool", "event": "PostToolUse", "command": ["python3", "core/hooks/muse/post_tool.py"], "timeoutMs": 10000},
+      {"id": "stop", "event": "Stop", "command": ["python3", "core/hooks/muse/stop.py"], "timeoutMs": 20000},
+      {"id": "pre-compact", "event": "PreCompact", "command": ["python3", "core/hooks/muse/pre_compact.py"], "timeoutMs": 15000},
+      {"id": "subagent-start", "event": "SubagentStart", "command": ["python3", "core/hooks/muse/subagent_start.py"], "timeoutMs": 3000}
+    ]
+  }
+}

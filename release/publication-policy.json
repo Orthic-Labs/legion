@@ -2,7 +2,20 @@
   "schemaVersion": 2,
   "kind": "legion-publication-policy",
   "contract": "release/distribution-contract.json",
-  "note": "Node package stays private development tooling. GitHub Releases host immutable payloads and bootstrap; GitHub Pages serves the custom-domain stable wrapper.",
+  "note": "Node package stays private development tooling. GitHub Releases host immutable payloads and bootstrap; GitHub Pages serves the custom-domain stable wrapper. Legion 1.0.1: the native release is the legion audit and apple binary only.",
+  "nativeScope": {
+    "binary": "legion",
+    "contents": "audit and apple commands only",
+    "excludes": [
+      "plugin",
+      "hooks",
+      "skills",
+      "agents",
+      "library",
+      "roster"
+    ],
+    "pluginRelease": "separate: the Legion plugin carries Python hooks, tools, roster and the pinned library (adapters/generate.py), never the native binary"
+  },
   "publisher": "rightkit-release",
   "authority": {
     "payload": "immutable-github-release",

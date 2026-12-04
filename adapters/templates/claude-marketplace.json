@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-marketplace.json",
+  "name": "orthic-labs",
+  "owner": {
+    "name": "Orthic Labs"
+  },
+  "plugins": [
+    {
+      "name": "legion",
+      "source": "./",
+      "description": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence.",
+      "version": "@VERSION@"
+    }
+  ]
+}

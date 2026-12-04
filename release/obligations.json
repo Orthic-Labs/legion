@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "legion-release-obligations",
   "product": "legion",
-  "note": "Deterministic obligations a Legion release must close, in gate order. Each obligation names the gate that owns it and the evidence that closes it. A verifier computes state transitions from these receipts; no model or reviewer may assert an obligation closed.",
+  "note": "Deterministic obligations a Legion release must close, in gate order. Each obligation names the gate that owns it and the evidence that closes it. A verifier computes state transitions from these receipts; no model or reviewer may assert an obligation closed. Legion 1.0.1: the native release is the legion audit and apple binary only; the plugin, hooks, skills, agents and library are not part of it.",
   "gates": [
     {
       "id": "0A",
@@ -36,7 +36,7 @@
         },
         {
           "id": "generated-state-clean",
-          "requirement": "no drift in schemas, skill catalog, host projection, skill manifests, manifest, catalogs or plugin parity",
+          "requirement": "no drift in schemas, host projection, the generated adapter files, the agent catalog manifest, the library manifest and library lock, manifest or catalogs",
           "evidence": "pnpm legion:check"
         },
         {

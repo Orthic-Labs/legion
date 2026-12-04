@@ -1,0 +1,28 @@
+{
+  "name": "legion",
+  "version": "@VERSION@",
+  "description": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence. Agent commands and hooks for Codex.",
+  "author": {
+    "name": "Orthic Labs"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": [
+    "legion",
+    "agents",
+    "verification",
+    "hooks"
+  ],
+  "skills": "./skills/",
+  "hooks": "./core/hooks/codex.json",
+  "interface": {
+    "displayName": "Legion",
+    "shortDescription": "Role routing, evidence-based completion and scope guards",
+    "longDescription": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence. Install the library skills and the generated agents with lg-install codex.",
+    "developerName": "Orthic Labs",
+    "category": "Coding",
+    "capabilities": [
+      "Read",
+      "Write"
+    ]
+  }
+}

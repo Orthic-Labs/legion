@@ -1,0 +1,50 @@
+{
+  "legion": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "timeout": 10,
+        "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/run.py ]; then exec sh ./core/hooks/lg-hook agy session_start; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook\" agy session_start; fi"
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "timeout": 8,
+        "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/run.py ]; then exec sh ./core/hooks/lg-hook agy pre_invocation; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook\" agy pre_invocation; fi"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 8,
+            "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/run.py ]; then exec sh ./core/hooks/lg-hook agy pre_tool; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook\" agy pre_tool; fi"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 8,
+            "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/run.py ]; then exec sh ./core/hooks/lg-hook agy post_tool; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook\" agy post_tool; fi"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "timeout": 20,
+        "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/run.py ]; then exec sh ./core/hooks/lg-hook agy stop; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook\" agy stop; fi"
+      }
+    ]
+  }
+}

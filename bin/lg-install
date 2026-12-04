@@ -1,0 +1,906 @@
+#!/usr/bin/env python3
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+SHIM_MARK = "LG_SHIM=legion"
+GIT_HOOKS_OWN = ("pre-commit", "pre-push")
+GIT_HOOK_NAMES = (
+    "applypatch-msg", "pre-applypatch", "post-applypatch", "pre-commit", "pre-merge-commit", "prepare-commit-msg",
+    "commit-msg", "post-commit", "pre-rebase", "post-checkout", "post-merge", "pre-push", "pre-receive", "update",
+    "proc-receive", "post-receive", "post-update", "reference-transaction", "push-to-checkout", "pre-auto-gc",
+    "post-rewrite", "sendemail-validate", "fsmonitor-watchman", "p4-changelist", "p4-prepare-changelist",
+    "p4-post-changelist", "p4-pre-submit", "post-index-change",
+)
+HISTORY_LIMIT = 20
+
+
+def slash(path):
+    return (path or "").replace("\\", "/")
+
+
+def native(path):
+    return path.replace("/", "\\")
+
+
+def user_home():
+    return os.path.expanduser("~")
+
+
+def install_dir():
+    return os.path.join(user_home(), ".legion", "install")
+
+
+def state_path():
+    return os.path.join(install_dir(), "state.json")
+
+
+def load_json(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return default
+    except ValueError as exc:
+        raise SystemExit("%s does not parse: %s" % (slash(path), exc))
+
+
+def write_atomic(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, path)
+
+
+def json_bytes(obj):
+    return (json.dumps(obj, indent=2) + "\n").encode("utf-8")
+
+
+def release_version():
+    value = load_json(os.path.join(ROOT, "release", "version.json"), {}) or {}
+    return value.get("version") or "unknown"
+
+
+def load_state():
+    state = load_json(state_path(), None)
+    if not isinstance(state, dict) or not isinstance(state.get("history"), list):
+        state = {"v": 1, "history": []}
+    return state
+
+
+def save_state(state):
+    write_atomic(state_path(), json_bytes(state))
+
+
+class Txn:
+    def __init__(self, kind, label, dry=False):
+        self.kind = kind
+        self.label = label
+        self.dry = dry
+        self.id = str(time.time_ns())
+        self.actions = []
+        self.meta = {}
+        self.count = 0
+
+    def backup_dir(self):
+        return os.path.join(install_dir(), "backups", self.id)
+
+    def stash(self, path):
+        self.count += 1
+        rel = str(self.count)
+        dest = os.path.join(self.backup_dir(), rel)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        return rel, dest
+
+    def write_file(self, path, data, mode=None):
+        if self.dry:
+            sys.stdout.write("would write %s\n" % slash(path))
+            return
+        backup = None
+        if os.path.islink(path):
+            os.remove(path)
+        elif os.path.isfile(path):
+            backup, dest = self.stash(path)
+            shutil.copyfile(path, dest)
+        elif os.path.exists(path):
+            raise SystemExit("%s exists and is not a file" % slash(path))
+        write_atomic(path, data)
+        if mode is not None:
+            os.chmod(path, mode)
+        self.actions.append({"op": "file", "path": slash(path), "backup": backup})
+        sys.stdout.write("wrote %s\n" % slash(path))
+
+    def remove_file(self, path):
+        if self.dry:
+            sys.stdout.write("would remove %s\n" % slash(path))
+            return
+        if not os.path.isfile(path):
+            return
+        backup, dest = self.stash(path)
+        shutil.copyfile(path, dest)
+        os.remove(path)
+        self.actions.append({"op": "file", "path": slash(path), "backup": backup})
+        sys.stdout.write("removed %s\n" % slash(path))
+
+    def install_dir(self, src, dest, fix=None):
+        if self.dry:
+            sys.stdout.write("would copy %s -> %s\n" % (slash(src), slash(dest)))
+            return
+        backup = None
+        if os.path.lexists(dest):
+            backup, held = self.stash(dest)
+            shutil.move(dest, held)
+        shutil.copytree(src, dest, symlinks=False)
+        if fix:
+            fix(dest)
+        self.actions.append({"op": "dir", "path": slash(dest), "backup": backup})
+        sys.stdout.write("copied %s\n" % slash(dest))
+
+    def remove_dir(self, dest):
+        if self.dry:
+            sys.stdout.write("would remove %s\n" % slash(dest))
+            return
+        if not os.path.isdir(dest):
+            return
+        backup, held = self.stash(dest)
+        shutil.move(dest, held)
+        self.actions.append({"op": "dir", "path": slash(dest), "backup": backup})
+        sys.stdout.write("removed %s\n" % slash(dest))
+
+    def note_git(self, repo):
+        self.actions.append({"op": "git", "repo": slash(repo)})
+
+    def commit(self):
+        if self.dry:
+            return
+        state = load_state()
+        entry = {
+            "id": self.id,
+            "at": int(time.time()),
+            "kind": self.kind,
+            "label": self.label,
+            "version": release_version(),
+            "root": slash(ROOT),
+            "actions": self.actions,
+        }
+        entry.update(self.meta)
+        state["history"].append(entry)
+        while len(state["history"]) > HISTORY_LIMIT:
+            dropped = state["history"].pop(0)
+            shutil.rmtree(os.path.join(install_dir(), "backups", dropped.get("id", "")), ignore_errors=True)
+        save_state(state)
+
+
+def undo_actions(entry):
+    skip = []
+    for action in entry.get("actions", []):
+        if action.get("op") == "git":
+            try:
+                git_rollback(action["repo"], quiet=True)
+                skip.append(slash(hooks_dir(repo_top(action["repo"]))) + "/")
+            except SystemExit as exc:
+                sys.stderr.write("lg-install: git rollback skipped: %s\n" % exc)
+    for action in reversed(entry.get("actions", [])):
+        op = action.get("op")
+        if op == "git":
+            continue
+        path = action["path"]
+        if any(slash(path).startswith(prefix) for prefix in skip):
+            continue
+        held = None
+        if action.get("backup") is not None:
+            held = os.path.join(install_dir(), "backups", entry["id"], action["backup"])
+        if op == "file":
+            if held is not None:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                shutil.copyfile(held, path)
+            elif os.path.isfile(path):
+                os.remove(path)
+        elif op == "dir":
+            if os.path.isdir(path):
+                shutil.rmtree(path)
+            if held is not None and os.path.exists(held):
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                shutil.move(held, path)
+
+
+def run(args, cwd=None):
+    try:
+        r = subprocess.run(args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    except OSError as exc:
+        return 127, "", str(exc)
+    return r.returncode, r.stdout, r.stderr
+
+
+def git_out(args, cwd):
+    code, out, _err = run(["git"] + args, cwd)
+    return out.strip() if code == 0 else None
+
+
+def repo_top(start):
+    top = git_out(["rev-parse", "--show-toplevel"], start)
+    if not top:
+        raise SystemExit("%s is not inside a git repository" % slash(start))
+    return os.path.normpath(top)
+
+
+def common_dir(top):
+    raw = git_out(["rev-parse", "--git-common-dir"], top)
+    if not raw:
+        raise SystemExit("git common directory not found in %s" % slash(top))
+    return os.path.normpath(raw if os.path.isabs(raw) else os.path.join(top, raw))
+
+
+def hooks_dir(top):
+    return os.path.join(common_dir(top), "legion", "hooks")
+
+
+def config_value(top, scope, path_type=False):
+    args = ["config", scope, "--get", "core.hooksPath"]
+    if path_type:
+        args.insert(1, "--path")
+    return git_out(args, top)
+
+
+def resolve_previous(top):
+    local_raw = config_value(top, "--local")
+    for value in (config_value(top, "--local", True), config_value(top, "--global", True)):
+        if value:
+            path = value if os.path.isabs(value) else os.path.join(top, value)
+            return local_raw, slash(os.path.normpath(path))
+    return local_raw, slash(os.path.join(common_dir(top), "hooks"))
+
+
+def sh_quote(text):
+    return "'" + text.replace("'", "'\\''") + "'"
+
+
+def git_shim(hook, previous):
+    return "\n".join([
+        "#!/bin/sh",
+        "LG_ROOT=" + sh_quote(slash(ROOT)),
+        "LG_PREVIOUS=" + sh_quote(previous),
+        "LG_HOOK=" + hook,
+        "here=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)",
+        "if [ -f \"$LG_ROOT/bin/lg-verify\" ]; then",
+        "  ran=0",
+        "  for c in \"py -3\" python python3; do",
+        "    if $c -c \"\" >/dev/null 2>&1; then",
+        "      $c \"$LG_ROOT/bin/lg-verify\" --status --for %s </dev/null" % ("commit" if hook == "pre-commit" else "push"),
+        "      code=$?",
+        "      if [ \"$code\" -ne 0 ]; then exit \"$code\"; fi",
+        "      ran=1",
+        "      break",
+        "    fi",
+        "  done",
+        "  if [ \"$ran\" -eq 0 ]; then",
+        "    mkdir -p \"$HOME/.legion\" && printf '%s no-python git-hook %s\\n' \"$(date +%s)\" \"$LG_HOOK\" >> \"$HOME/.legion/hook-errors.log\"",
+        "  fi",
+        "fi",
+        "if [ -n \"$LG_PREVIOUS\" ] && [ \"$LG_PREVIOUS\" != \"$here\" ] && [ -x \"$LG_PREVIOUS/$LG_HOOK\" ]; then",
+        "  exec \"$LG_PREVIOUS/$LG_HOOK\" \"$@\"",
+        "fi",
+        "exit 0",
+        "",
+    ])
+
+
+def passthrough_shim(hook, previous):
+    return "\n".join([
+        "#!/bin/sh",
+        "LG_PREVIOUS=" + sh_quote(previous),
+        "LG_HOOK=" + hook,
+        "here=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)",
+        "if [ -n \"$LG_PREVIOUS\" ] && [ \"$LG_PREVIOUS\" != \"$here\" ] && [ -x \"$LG_PREVIOUS/$LG_HOOK\" ]; then",
+        "  exec \"$LG_PREVIOUS/$LG_HOOK\" \"$@\"",
+        "fi",
+        "exit 0",
+        "",
+    ])
+
+
+def previous_hook_names(previous):
+    names = []
+    if os.path.isdir(previous):
+        for name in sorted(os.listdir(previous)):
+            if name in GIT_HOOK_NAMES and name not in GIT_HOOKS_OWN and os.path.isfile(os.path.join(previous, name)):
+                names.append(name)
+    return names
+
+
+def read_chain(top):
+    return load_json(os.path.join(hooks_dir(top), "chain.json"), None)
+
+
+def git_install(top, repair, dry, txn):
+    legion_dir = hooks_dir(top)
+    legion_slash = slash(legion_dir)
+    chain = read_chain(top)
+    local_now = config_value(top, "--local", True)
+    inside = bool(local_now) and slash(os.path.normpath(local_now if os.path.isabs(local_now) else os.path.join(top, local_now))) == legion_slash
+    if repair and chain is None:
+        raise SystemExit("legion git hooks are not installed in %s; run lg-install git first" % slash(top))
+    if inside and chain is None:
+        raise SystemExit("core.hooksPath already points at %s but chain.json is missing; nothing was changed" % legion_slash)
+    if chain is not None and (inside or repair):
+        previous_local = chain.get("previous_local")
+        previous = chain.get("previous_effective", "")
+    else:
+        previous_local, previous = resolve_previous(top)
+        if slash(previous) == legion_slash:
+            raise SystemExit("the previous hook directory resolves to the legion directory; nothing was changed")
+    installed_at = chain.get("installed_at") if chain else int(time.time())
+    info = {"v": 1, "previous_local": previous_local, "previous_effective": previous, "installed_at": installed_at}
+    chained = previous_hook_names(previous)
+    for hook in GIT_HOOKS_OWN:
+        txn.write_file(os.path.join(legion_dir, hook), git_shim(hook, previous).encode("utf-8"), 0o755)
+    for hook in chained:
+        txn.write_file(os.path.join(legion_dir, hook), passthrough_shim(hook, previous).encode("utf-8"), 0o755)
+    txn.write_file(os.path.join(legion_dir, "chain.json"), json_bytes(info))
+    if dry:
+        sys.stdout.write("would set core.hooksPath to %s (previous: %s)\n" % (legion_slash, previous_local if previous_local is not None else "unset"))
+        return
+    code, _out, err = run(["git", "config", "--local", "core.hooksPath", legion_slash], top)
+    if code != 0:
+        raise SystemExit("git config failed: %s" % err.strip())
+    txn.note_git(top)
+    sys.stdout.write("core.hooksPath -> %s\n" % legion_slash)
+    sys.stdout.write("previous core.hooksPath: %s\n" % (previous_local if previous_local is not None else "unset"))
+    sys.stdout.write("previous hooks run after legion passes: %s\n" % slash(previous))
+    if chained:
+        sys.stdout.write("chained hooks: %s\n" % ", ".join(chained))
+
+
+def git_rollback(repo, quiet=False):
+    top = repo_top(repo)
+    chain = read_chain(top)
+    if chain is None:
+        if quiet:
+            return
+        raise SystemExit("legion git hooks are not installed in %s" % slash(top))
+    previous_local = chain.get("previous_local")
+    if previous_local is None:
+        run(["git", "config", "--local", "--unset-all", "core.hooksPath"], top)
+    else:
+        code, _out, err = run(["git", "config", "--local", "core.hooksPath", previous_local], top)
+        if code != 0:
+            raise SystemExit("git config failed: %s" % err.strip())
+    shutil.rmtree(hooks_dir(top), ignore_errors=True)
+    after = config_value(top, "--local")
+    if after != previous_local:
+        raise SystemExit("core.hooksPath is %r after rollback, expected %r" % (after, previous_local))
+    effective = git_out(["config", "--get", "core.hooksPath"], top)
+    if not quiet:
+        sys.stdout.write("core.hooksPath restored: %s\n" % (previous_local if previous_local is not None else "unset"))
+        sys.stdout.write("effective core.hooksPath: %s\n" % (effective if effective is not None else "unset"))
+
+
+def cmd_git(a):
+    top = repo_top(os.path.abspath(a.repo or os.getcwd()))
+    if a.rollback:
+        git_rollback(top)
+        return 0
+    txn = Txn("git", slash(top), a.dry_run)
+    git_install(top, a.repair, a.dry_run, txn)
+    txn.commit()
+    return 0
+
+
+def shell_available():
+    return shutil.which("sh") is not None
+
+
+def use_sh_form(choice):
+    if choice == "sh":
+        return True
+    if choice == "cmd":
+        return False
+    return os.name != "nt" or shell_available()
+
+
+SH_FORM = re.compile(r'^sh "\$PLUGIN_ROOT/core/hooks/lg-hook" (.+)$')
+CMD_FORM = re.compile(r'^"%PLUGIN_ROOT%\\core\\hooks\\lg-hook\.cmd" (.+)$')
+
+
+def convert_command(command, use_sh):
+    root_slash = slash(ROOT)
+    m = SH_FORM.match(command) or CMD_FORM.match(command)
+    if m:
+        if use_sh:
+            return 'sh "%s/core/hooks/lg-hook" %s' % (root_slash, m.group(1))
+        return '"%s\\core\\hooks\\lg-hook.cmd" %s' % (native(root_slash), m.group(1))
+    return command.replace("$PLUGIN_ROOT", root_slash).replace("%PLUGIN_ROOT%", native(root_slash))
+
+
+def is_ours(group):
+    return "lg-hook" in json.dumps(group)
+
+
+def codex_base(project):
+    if project:
+        return os.path.join(project, ".codex")
+    return os.environ.get("CODEX_HOME") or os.path.join(user_home(), ".codex")
+
+
+def codex_hooks_data(path):
+    data = load_json(path, {})
+    if not isinstance(data, dict):
+        raise SystemExit("%s is not a JSON object" % slash(path))
+    data.setdefault("hooks", {})
+    return data
+
+
+def strip_ours(hooks):
+    for ev in list(hooks):
+        hooks[ev] = [g for g in hooks[ev] if not is_ours(g)]
+        if not hooks[ev]:
+            del hooks[ev]
+
+
+def skill_sources():
+    out = []
+    lib = os.path.join(ROOT, "library")
+    if os.path.isdir(lib):
+        for domain in sorted(os.listdir(lib)):
+            base = os.path.join(lib, domain)
+            if domain.startswith("_") or not os.path.isdir(base):
+                continue
+            for name in sorted(os.listdir(base)):
+                if os.path.isfile(os.path.join(base, name, "SKILL.md")):
+                    out.append((name, os.path.join(base, name)))
+    cmds = os.path.join(ROOT, "skills")
+    if os.path.isdir(cmds):
+        for name in sorted(os.listdir(cmds)):
+            if os.path.isfile(os.path.join(cmds, name, "SKILL.md")):
+                out.append((name, os.path.join(cmds, name)))
+    return sorted(out)
+
+
+def rename_skill(name):
+    def fix(dest):
+        path = os.path.join(dest, "SKILL.md")
+        with open(path, "rb") as f:
+            text = f.read().decode("utf-8")
+        text = re.sub(r"(?m)^name: %s[ \t]*$" % re.escape(name), "name: legion-%s" % name, text, count=1)
+        text = text.replace("${CLAUDE_PLUGIN_ROOT}", slash(ROOT))
+        with open(path, "wb") as f:
+            f.write(text.encode("utf-8"))
+    return fix
+
+
+def codex_agent_files():
+    base = os.path.join(ROOT, "adapters", "codex", "agents")
+    if not os.path.isdir(base):
+        return []
+    return [n for n in sorted(os.listdir(base)) if n.endswith(".toml")]
+
+
+def codex_skills_root(project):
+    return os.path.join(project, ".agents", "skills") if project else os.path.join(user_home(), ".agents", "skills")
+
+
+def cmd_codex(a):
+    project = os.path.abspath(a.project) if a.project else None
+    path = os.path.join(codex_base(project), "hooks.json")
+    txn = Txn("codex", slash(path), a.dry_run)
+    data = codex_hooks_data(path)
+    hooks = data["hooks"]
+    strip_ours(hooks)
+    source = load_json(os.path.join(ROOT, "core", "hooks", "codex.json"), None)
+    if not source or "hooks" not in source:
+        raise SystemExit("core/hooks/codex.json is missing or has no hooks")
+    use_sh = use_sh_form(a.shell)
+    for ev, groups in source["hooks"].items():
+        for g in groups:
+            g = json.loads(json.dumps(g))
+            for h in g.get("hooks", []):
+                h["command"] = convert_command(h["command"], use_sh)
+            hooks.setdefault(ev, []).append(g)
+    txn.write_file(path, json_bytes(data))
+    if a.skills:
+        dest_root = codex_skills_root(project)
+        for name, src in skill_sources():
+            txn.install_dir(src, os.path.join(dest_root, "legion-" + name), rename_skill(name))
+    if a.agents:
+        agents_dir = os.path.join(codex_base(project), "agents")
+        for fname in codex_agent_files():
+            with open(os.path.join(ROOT, "adapters", "codex", "agents", fname), "rb") as f:
+                txn.write_file(os.path.join(agents_dir, fname), f.read())
+    txn.commit()
+    if not a.dry_run:
+        sys.stdout.write("next: start Codex, run /hooks, review and trust the Legion hooks.\n")
+    return 0
+
+
+def uninstall_codex(a):
+    project = os.path.abspath(a.project) if a.project else None
+    path = os.path.join(codex_base(project), "hooks.json")
+    txn = Txn("uninstall-codex", slash(path), a.dry_run)
+    if os.path.isfile(path):
+        data = codex_hooks_data(path)
+        strip_ours(data["hooks"])
+        txn.write_file(path, json_bytes(data))
+    for name, _src in skill_sources():
+        txn.remove_dir(os.path.join(codex_skills_root(project), "legion-" + name))
+    for fname in codex_agent_files():
+        txn.remove_file(os.path.join(codex_base(project), "agents", fname))
+    txn.commit()
+    return 0
+
+
+def agy_path(project):
+    if project:
+        return os.path.join(project, ".agents", "hooks.json")
+    return os.path.join(user_home(), ".gemini", "config", "hooks.json")
+
+
+def agy_command(command):
+    m = re.search(r" agy ([a-z_]+)", command)
+    if not m:
+        raise SystemExit("cannot read the event of %r" % command)
+    return 'exec sh "%s/core/hooks/lg-hook" agy %s' % (slash(ROOT), m.group(1))
+
+
+def cmd_agy(a):
+    project = os.path.abspath(a.project) if a.project else None
+    path = agy_path(project)
+    txn = Txn("agy", slash(path), a.dry_run)
+    data = load_json(path, {})
+    data.pop("legion", None)
+    source = load_json(os.path.join(ROOT, "hooks.json"), None)
+    if not source or "legion" not in source:
+        raise SystemExit("hooks.json has no legion block")
+    block = json.loads(json.dumps(source["legion"]))
+    for ev, groups in block.items():
+        if not isinstance(groups, list):
+            continue
+        for g in groups:
+            for h in g.get("hooks") if "hooks" in g else [g]:
+                h["command"] = agy_command(h["command"])
+    data["legion"] = block
+    txn.write_file(path, json_bytes(data))
+    txn.commit()
+    if not a.dry_run:
+        sys.stdout.write("next: in agy, type /hooks to confirm the legion hooks are listed.\n")
+    return 0
+
+
+def uninstall_agy(a):
+    project = os.path.abspath(a.project) if a.project else None
+    path = agy_path(project)
+    txn = Txn("uninstall-agy", slash(path), a.dry_run)
+    if os.path.isfile(path):
+        data = load_json(path, {})
+        data.pop("legion", None)
+        txn.write_file(path, json_bytes(data))
+    txn.commit()
+    return 0
+
+
+def tool_scripts():
+    base = os.path.join(ROOT, "bin")
+    out = []
+    if os.path.isdir(base):
+        for name in sorted(os.listdir(base)):
+            full = os.path.join(base, name)
+            if name.startswith("lg-") and os.path.isfile(full) and not name.endswith(".cmd"):
+                out.append(name)
+    return out
+
+
+def shebang_runner(script):
+    try:
+        with open(script, "rb") as f:
+            first = f.readline().decode("utf-8", "replace").strip()
+    except OSError:
+        return "python"
+    if re.search(r"\b(ba)?sh\b", first):
+        return "sh"
+    if "node" in first:
+        return "node"
+    return "python"
+
+
+def sh_wrapper(name):
+    script = slash(os.path.join(ROOT, "bin", name))
+    runner = shebang_runner(os.path.join(ROOT, "bin", name))
+    head = ["#!/bin/sh", SHIM_MARK]
+    if runner == "python":
+        body = [
+            "for c in \"py -3\" python python3; do",
+            "  if $c -c \"\" >/dev/null 2>&1; then exec $c %s \"$@\"; fi" % sh_quote(script),
+            "done",
+            "echo \"%s: no python interpreter found\" >&2" % name,
+            "exit 127",
+        ]
+    else:
+        body = ["exec %s %s \"$@\"" % (runner, sh_quote(script))]
+    return "\n".join(head + body + [""])
+
+
+def cmd_wrapper(name):
+    script = native(slash(os.path.join(ROOT, "bin", name)))
+    runner = shebang_runner(os.path.join(ROOT, "bin", name))
+    lines = ["@echo off", "set " + SHIM_MARK]
+    if runner == "python":
+        lines += [
+            "py -3 -c \"\" >nul 2>&1",
+            "if not errorlevel 1 goto run1",
+            "python -c \"\" >nul 2>&1",
+            "if not errorlevel 1 goto run2",
+            "python3 -c \"\" >nul 2>&1",
+            "if not errorlevel 1 goto run3",
+            "echo %s: no python interpreter found 1>&2" % name,
+            "exit /b 127",
+            ":run1",
+            "py -3 \"%s\" %%*" % script,
+            "exit /b %errorlevel%",
+            ":run2",
+            "python \"%s\" %%*" % script,
+            "exit /b %errorlevel%",
+            ":run3",
+            "python3 \"%s\" %%*" % script,
+            "exit /b %errorlevel%",
+        ]
+    else:
+        lines += ["%s \"%s\" %%*" % (runner, script), "exit /b %errorlevel%"]
+    return "\r\n".join(lines) + "\r\n"
+
+
+def path_dir(a):
+    return os.path.abspath(os.path.expanduser(a.dir or os.path.join("~", ".local", "bin")))
+
+
+def path_style(a):
+    return a.style or ("cmd" if os.name == "nt" else "sh")
+
+
+def cmd_path(a):
+    d = path_dir(a)
+    style = path_style(a)
+    txn = Txn("path", slash(d), a.dry_run)
+    names = tool_scripts()
+    for name in names:
+        if style == "cmd":
+            txn.write_file(os.path.join(d, name + ".cmd"), cmd_wrapper(name).encode("utf-8"))
+        else:
+            txn.write_file(os.path.join(d, name), sh_wrapper(name).encode("utf-8"), 0o755)
+    txn.commit()
+    if not a.dry_run:
+        on_path = d in os.environ.get("PATH", "").split(os.pathsep)
+        sys.stdout.write("wrote %d tools into %s%s\n" % (len(names), slash(d), "" if on_path else " (add it to your PATH)"))
+    return 0
+
+
+def uninstall_path(a):
+    d = path_dir(a)
+    txn = Txn("uninstall-path", slash(d), a.dry_run)
+    if os.path.isdir(d):
+        for name in sorted(os.listdir(d)):
+            full = os.path.join(d, name)
+            if not os.path.isfile(full) or not (name.startswith("lg-")):
+                continue
+            with open(full, "rb") as f:
+                if SHIM_MARK.encode("utf-8") in f.read(4096):
+                    txn.remove_file(full)
+    txn.commit()
+    return 0
+
+
+def cmd_muse(a):
+    sys.stdout.write(
+        "export MUSE_EXPERIMENTAL_PLUGINS=1\n"
+        "muse plugins validate %s\n"
+        "muse plugins install %s --scope user\n"
+        "muse plugins approve legion\n" % (slash(ROOT), slash(ROOT))
+    )
+    return 0
+
+
+def claude_commands(root):
+    return (
+        "/plugin marketplace add %s\n"
+        "/plugin install legion@orthic-labs\n"
+        "claude --plugin-dir %s\n"
+        "claude plugin validate %s\n" % (root, root, root)
+    )
+
+
+def cmd_claude(a):
+    sys.stdout.write(claude_commands(slash(ROOT)))
+    if not a.dry_run:
+        txn = Txn("claude", slash(ROOT), False)
+        txn.commit()
+    return 0
+
+
+def format_entry(entry):
+    return "%s  %s  %s  %s  v%s  %s" % (
+        entry.get("id"), time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(entry.get("at", 0))),
+        entry.get("kind"), entry.get("label"), entry.get("version"), entry.get("root"),
+    )
+
+
+def cmd_rollback(a):
+    state = load_state()
+    history = state["history"]
+    if a.list:
+        for entry in history:
+            sys.stdout.write(format_entry(entry) + "\n")
+        if not history:
+            sys.stdout.write("no recorded installs\n")
+        return 0
+    if not history:
+        sys.stderr.write("lg-install: nothing to roll back\n")
+        return 1
+    if a.id:
+        picked = [i for i, e in enumerate(history) if e.get("id") == a.id]
+        if not picked:
+            sys.stderr.write("lg-install: no install with id %s\n" % a.id)
+            return 1
+        index = picked[0]
+    else:
+        index = len(history) - 1
+    entry = history[index]
+    sys.stdout.write("rolling back: %s\n" % format_entry(entry))
+    undo_actions(entry)
+    if entry.get("kind") == "claude":
+        earlier = [e for e in history[:index] if e.get("kind") == "claude"]
+        if earlier:
+            sys.stdout.write("reinstall the previous plugin version (v%s):\n" % earlier[-1].get("version"))
+            sys.stdout.write(claude_commands(earlier[-1].get("root")))
+        else:
+            sys.stdout.write("no earlier Claude Code install is recorded; run: claude plugin uninstall legion\n")
+    history.pop(index)
+    save_state(state)
+    shutil.rmtree(os.path.join(install_dir(), "backups", entry["id"]), ignore_errors=True)
+    return 0
+
+
+def cmd_uninstall(a):
+    target = a.target
+    if target == "codex":
+        return uninstall_codex(a)
+    if target == "agy":
+        return uninstall_agy(a)
+    if target == "path":
+        return uninstall_path(a)
+    git_rollback(a.repo or os.getcwd())
+    return 0
+
+
+def which_interpreter():
+    for label, argv in (("py -3", ["py", "-3"]), ("python", ["python"]), ("python3", ["python3"])):
+        code, _out, _err = run(argv + ["-c", ""])
+        if code == 0:
+            return label
+    return None
+
+
+def cmd_doctor(a):
+    state = {"ok": True}
+
+    def line(good, msg):
+        state["ok"] = state["ok"] and good
+        sys.stdout.write(("ok   " if good else "FAIL ") + msg + "\n")
+
+    line(sys.version_info >= (3, 9), "python %s (3.9 or newer needed)" % sys.version.split()[0])
+    interp = which_interpreter()
+    line(interp is not None, "interpreter resolves as %s" % (interp or "none of py -3, python, python3"))
+    line(shutil.which("git") is not None, "git on PATH")
+    for rel in (
+        ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", ".codex-plugin/plugin.json",
+        ".antigravity-plugin/plugin.json", ".muse-plugin/plugin.json", ".agents/plugins/marketplace.json",
+        "hooks/hooks.json", "core/hooks/codex.json", "hooks.json",
+        "adapters/catalog/manifest.json", "adapters/plugin/library.lock.json", "library/manifest.json",
+    ):
+        full = os.path.join(ROOT, *rel.split("/"))
+        try:
+            value = load_json(full, None)
+            line(value is not None, "%s parses" % rel)
+        except SystemExit as exc:
+            line(False, str(exc))
+    for rel in ("core/hooks/run.py", "core/hooks/lg-hook", "core/hooks/lg-hook.cmd"):
+        line(os.path.isfile(os.path.join(ROOT, *rel.split("/"))), "%s exists" % rel)
+    lock = load_json(os.path.join(ROOT, "adapters", "plugin", "library.lock.json"), None)
+    manifest_path = os.path.join(ROOT, "library", "manifest.json")
+    if lock and os.path.isfile(manifest_path):
+        with open(manifest_path, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+        line(digest == lock.get("manifest_sha256"), "library.lock.json matches library/manifest.json")
+    muse = load_json(os.path.join(ROOT, ".muse-plugin", "plugin.json"), {}) or {}
+    for h in muse.get("capabilities", {}).get("hooks", []):
+        line(os.path.isfile(os.path.join(ROOT, *h["command"][1].split("/"))), "muse hook %s -> %s" % (h["id"], h["command"][1]))
+    for name in tool_scripts():
+        line(os.path.isfile(os.path.join(ROOT, "bin", name)), "tool %s" % name)
+    run_py = os.path.join(ROOT, "core", "hooks", "run.py")
+    if interp and os.path.isfile(run_py):
+        argv = ["py", "-3"] if interp == "py -3" else [interp]
+        try:
+            r = subprocess.run(argv + [run_py, "claude", "session_start"], input="{}", stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, universal_newlines=True, timeout=30)
+            line(r.returncode == 0, "hook runner starts")
+        except (OSError, subprocess.SubprocessError) as exc:
+            line(False, "hook runner starts: %s" % exc)
+    cwd = os.getcwd()
+    top = git_out(["rev-parse", "--show-toplevel"], cwd)
+    if top:
+        top = os.path.normpath(top)
+        chain = read_chain(top)
+        if chain is not None:
+            current = config_value(top, "--local", True)
+            expect = slash(hooks_dir(top))
+            now = slash(os.path.normpath(current if os.path.isabs(current) else os.path.join(top, current))) if current else None
+            line(now == expect, "core.hooksPath is %s (expected %s); lg-install git --repair restores it" % (now, expect))
+    for cli in ("claude", "codex", "agy", "muse"):
+        found = shutil.which(cli)
+        sys.stdout.write("     %-7s %s\n" % (cli, "found: " + slash(found) if found else "not on PATH"))
+    sys.stdout.write(
+        "validate on your machine: claude plugin validate %s | agy plugin validate %s | muse plugins validate %s\n"
+        % (slash(ROOT), slash(ROOT), slash(ROOT))
+    )
+    return 0 if state["ok"] else 1
+
+
+def build_parser():
+    ap = argparse.ArgumentParser(prog="lg-install", description="Wire Legion into an agent harness, with rollback.")
+    sub = ap.add_subparsers(dest="cmd")
+    sub.add_parser("doctor")
+    p = sub.add_parser("path")
+    p.add_argument("--dir")
+    p.add_argument("--style", choices=("sh", "cmd"))
+    p.add_argument("--dry-run", action="store_true")
+    for name in ("git", "git-hooks"):
+        p = sub.add_parser(name)
+        p.add_argument("--repo")
+        p.add_argument("--repair", action="store_true")
+        p.add_argument("--rollback", action="store_true")
+        p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser("codex")
+    p.add_argument("--project")
+    p.add_argument("--skills", action="store_true")
+    p.add_argument("--agents", action="store_true")
+    p.add_argument("--shell", choices=("sh", "cmd"))
+    p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser("agy")
+    p.add_argument("--project")
+    p.add_argument("--dry-run", action="store_true")
+    sub.add_parser("muse")
+    p = sub.add_parser("claude")
+    p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser("uninstall")
+    p.add_argument("target", choices=("codex", "agy", "path", "git"))
+    p.add_argument("--project")
+    p.add_argument("--repo")
+    p.add_argument("--dir")
+    p.add_argument("--style", choices=("sh", "cmd"))
+    p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser("rollback")
+    p.add_argument("--list", action="store_true")
+    p.add_argument("--id")
+    return ap
+
+
+def main(argv=None):
+    ap = build_parser()
+    a = ap.parse_args(argv)
+    if not a.cmd:
+        ap.print_help()
+        return 0
+    handlers = {
+        "doctor": cmd_doctor, "path": cmd_path, "git": cmd_git, "git-hooks": cmd_git, "codex": cmd_codex,
+        "agy": cmd_agy, "muse": cmd_muse, "claude": cmd_claude, "uninstall": cmd_uninstall, "rollback": cmd_rollback,
+    }
+    return handlers[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

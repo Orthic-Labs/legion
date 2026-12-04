@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "legion",
+  "version": "@VERSION@",
+  "displayName": "Legion",
+  "description": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence. Skills, hooks, tools and ten roles for Claude Code.",
+  "author": {
+    "name": "Orthic Labs"
+  },
+  "homepage": "https://github.com/Orthic-Labs/legion",
+  "repository": "https://github.com/Orthic-Labs/legion",
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": [
+    "legion",
+    "agents",
+    "verification",
+    "hooks",
+    "skills",
+    "review"
+  ],
+  "skills": "@CLAUDE_SKILLS@",
+  "agents": "@CLAUDE_AGENTS@",
+  "userConfig": {
+    "SCALEDOWN_API_KEY": {
+      "type": "string",
+      "title": "ScaleDown API key (optional)",
+      "description": "Used only by lg-decide when a decision backend is switched on. Hooks never use it.",
+      "sensitive": true
+    },
+    "SUBQ_API_KEY": {
+      "type": "string",
+      "title": "SubQ API key (optional)",
+      "description": "Used only by lg-decide when a decision backend is switched on. Hooks never use it.",
+      "sensitive": true
+    },
+    "TYPESAFE_API_KEY": {
+      "type": "string",
+      "title": "TypeSafe API key (optional)",
+      "description": "Used only by lg-decide when a decision backend is switched on. Hooks never use it.",
+      "sensitive": true
+    },
+    "OPENROUTER_API_KEY": {
+      "type": "string",
+      "title": "OpenRouter API key (optional)",
+      "description": "Used only by lg-decide when a decision backend is switched on. Hooks never use it.",
+      "sensitive": true
+    }
+  }
+}

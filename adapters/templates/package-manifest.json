@@ -1,0 +1,40 @@
+{
+  "name": "@orthic-labs/legion",
+  "allowlistedTopLevel": [
+    ".agents/",
+    ".antigravity-plugin/",
+    ".claude-plugin/",
+    ".codex-plugin/",
+    ".muse-plugin/",
+    "adapters/",
+    "bin/",
+    "core/",
+    "hooks/",
+    "hooks.json",
+    "library/",
+    "roster/",
+    "skills/",
+    "tools/",
+    "references/",
+    "release/version.json",
+    "release/distribution-contract.json",
+    "MANIFEST.package.json",
+    "README.md",
+    "LICENSE",
+    "docs/CHANGELOG.md",
+    "docs/THIRD_PARTY_NOTICES.md",
+    "package.json"
+  ],
+  "forbiddenContentMarkers": [
+    "C:\\Users\\",
+    "/Users/",
+    "D:\\Claude\\docs\\plans\\",
+    "LEGION-MASTER-IMPLEMENTATION-DISPATCH",
+    "legion-dispatch"
+  ],
+  "forbiddenContents": [
+    "LEGION-MASTER-IMPLEMENTATION-DISPATCH",
+    "legion-dispatch",
+    "operator"
+  ]
+}

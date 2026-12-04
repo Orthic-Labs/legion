@@ -1,0 +1,15 @@
+{
+  "name": "legion",
+  "version": "@VERSION@",
+  "description": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence. Hooks for Antigravity.",
+  "author": {
+    "name": "Orthic Labs"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": [
+    "legion",
+    "agents",
+    "verification",
+    "hooks"
+  ]
+}
