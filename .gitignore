@@ -42,6 +42,7 @@ _audit/
 # only a self-check tree written into a repository being audited.
 /_selfcheck/
 evidence/
+!contracts/fixtures/evidence/
 *.receipt.json
 
 # Run receipts are evidence and stay out. A receipt under skills/*/examples/
