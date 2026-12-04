@@ -421,14 +421,488 @@ def normalized_abs(path):
     return p
 
 
+MEMO = {"on": False, "git": {}, "wt": {}, "disk": {}, "idx": {}}
+MEMO_VERBS = frozenset(["rev-parse", "symbolic-ref", "ls-files", "diff", "merge-base", "rev-list", "status", "ls-tree", "show-ref", "log"])
+CACHED_VERBS = ("diff", "ls-files", "status", "merge-base", "rev-list", "log")
+RACY_NS = 2000000000
+ITEM_LIMIT = 262144
+IMM_LIMIT = 300
+PLAIN = re.compile(r"^[A-Za-z0-9_./+,=@%^~-]+$")
+
+
+def enable_memo():
+    first = not MEMO["on"]
+    MEMO["on"] = True
+    MEMO["git"].clear()
+    MEMO["wt"].clear()
+    MEMO["disk"].clear()
+    MEMO["idx"].clear()
+    if first:
+        import atexit
+        atexit.register(flush_cache)
+
+
+def _stat_token(path):
+    try:
+        s = os.stat(path)
+    except OSError:
+        return "-"
+    return "%d:%d" % (s.st_size, s.st_mtime_ns)
+
+
+def _decode(raw):
+    return raw.decode("utf-8", "replace")
+
+
+def _code_token():
+    token = MEMO.get("code")
+    if token is None:
+        here = os.path.dirname(os.path.abspath(__file__))
+        parts = []
+        try:
+            names = sorted(n for n in os.listdir(here) if n.endswith(".py"))
+        except OSError:
+            names = []
+        for n in names:
+            parts.append(n + _stat_token(os.path.join(here, n)))
+        parts.append(_stat_token(os.path.join(here, "..", "router", "classify.py")))
+        token = hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()
+        MEMO["code"] = token
+    return token
+
+
+def wt_state(cwd):
+    memo = MEMO["wt"]
+    if cwd in memo:
+        return memo[cwd]
+    state = None
+    try:
+        state = _wt_build(cwd)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        state = None
+    memo[cwd] = state
+    return state
+
+
+def _wt_build(cwd):
+    facts = repo_facts(cwd)
+    if not facts or slash(os.path.realpath(cwd)) != facts["top"]:
+        return None
+    r = subprocess.run(["git", "--no-optional-locks", "status", "--porcelain=v2", "--branch", "-z", "--no-renames", "--untracked-files=all"],
+                       cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+    if r.returncode != 0:
+        return None
+    raw = r.stdout
+    tracked, untracked, head = [], [], ""
+    for rec in raw.split(b"\0"):
+        if not rec:
+            continue
+        kind = rec[:1]
+        if rec.startswith(b"# branch.oid "):
+            head = _decode(rec[13:])
+        elif kind == b"1":
+            f = rec.split(b" ", 8)
+            tracked.append((_decode(f[1]), _decode(f[8])))
+        elif kind == b"u":
+            f = rec.split(b" ", 10)
+            tracked.append(("UU", _decode(f[10])))
+        elif kind == b"?":
+            untracked.append(_decode(rec[2:]))
+        elif kind == b"2":
+            return None
+    now = time.time_ns()
+    h = hashlib.sha1()
+    h.update(raw)
+    h.update(_code_token().encode("utf-8"))
+    racy = False
+    top = facts["top"]
+    for path in sorted(set(p for _, p in tracked) | set(untracked)):
+        try:
+            s = os.lstat(os.path.join(top, path))
+            token = "%d:%d" % (s.st_size, s.st_mtime_ns)
+            if now - s.st_mtime_ns < RACY_NS:
+                racy = True
+        except OSError:
+            token = "-"
+        h.update(("\0" + path + "\0" + token).encode("utf-8", "replace"))
+    common = facts["common"]
+    for extra in (facts["index"], os.path.join(common, "config"), os.path.join(common, "packed-refs"), os.path.join(common, "info", "exclude")):
+        h.update(("\0" + _stat_token(extra)).encode("utf-8"))
+    return {"key": h.hexdigest(), "racy": racy, "tracked": sorted(tracked, key=lambda e: e[1]), "untracked": sorted(untracked),
+            "head": head if _is_sha(head) else facts["head"], "top": top, "common": common, "index": facts["index"]}
+
+
+def _cache_path(state):
+    return os.path.join(state["common"], "legion", "gitcache.json")
+
+
+def _disk(state):
+    path = _cache_path(state)
+    data = MEMO["disk"].get(path)
+    if data is None:
+        data = {"key": "", "items": {}, "imm": {}, "dirty": False}
+        text = _read_file(path)
+        if text:
+            try:
+                loaded = json.loads(text)
+                if isinstance(loaded, dict):
+                    data["key"] = str(loaded.get("key") or "")
+                    data["items"] = loaded.get("items") if isinstance(loaded.get("items"), dict) else {}
+                    data["imm"] = loaded.get("imm") if isinstance(loaded.get("imm"), dict) else {}
+            except ValueError:
+                pass
+        MEMO["disk"][path] = data
+    if data["key"] != state["key"]:
+        data["key"] = state["key"]
+        data["items"] = {}
+        data["dirty"] = True
+    return data
+
+
+def flush_cache():
+    for path, data in list(MEMO["disk"].items()):
+        if not data.get("dirty"):
+            continue
+        tmp = "%s.%d" % (path, os.getpid())
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"key": data["key"], "items": data["items"], "imm": data["imm"]}, f)
+            os.replace(tmp, path)
+            data["dirty"] = False
+        except (OSError, ValueError):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+def wt_cached(cwd, name, compute):
+    state = wt_state(cwd) if MEMO["on"] else None
+    if state is None or state["racy"]:
+        return compute()
+    data = _disk(state)
+    key = "x:" + name
+    if key in data["items"]:
+        return data["items"][key]
+    value = compute()
+    if value:
+        try:
+            if len(json.dumps(value)) <= ITEM_LIMIT:
+                data["items"][key] = value
+                data["dirty"] = True
+        except (TypeError, ValueError):
+            pass
+    return value
+
+
+def _resolve_any(state, name):
+    if _is_sha(name):
+        return name
+    if name == "HEAD":
+        return state["head"]
+    for prefix in ("refs/heads/", "refs/remotes/", "refs/tags/", ""):
+        sha = resolve_ref(state["common"], prefix + name)
+        if sha:
+            return sha
+    return ""
+
+
+def _imm_key(state, args):
+    parts = [args[0]]
+    for a in args[1:]:
+        if a.startswith("-"):
+            parts.append(a)
+            continue
+        for tok in re.split(r"(\.{2,3})", a):
+            if not tok or re.fullmatch(r"\.{2,3}", tok):
+                parts.append(tok)
+                continue
+            sha = _resolve_any(state, tok)
+            if not sha:
+                return None
+            parts.append(sha)
+    return "\0".join(parts)
+
+
+def _index_files(state):
+    key = (state["common"], _stat_token(state["index"]))
+    if key in MEMO["idx"]:
+        return MEMO["idx"][key]
+    files = None
+    if not state["racy"]:
+        stored = _disk(state)["items"].get("i:files")
+        if stored is not None:
+            files = [f for f in stored.split("\0") if f]
+    if files is None:
+        r = subprocess.run(["git", "ls-files", "-z"], cwd=state["top"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+        files = [_decode(f) for f in r.stdout.split(b"\0") if f] if r.returncode == 0 else None
+        if files is not None and not state["racy"]:
+            text = "\0".join(files)
+            if len(text) <= ITEM_LIMIT:
+                data = _disk(state)
+                data["items"]["i:files"] = text
+                data["dirty"] = True
+    MEMO["idx"][key] = files
+    return files
+
+
+def _plain(paths):
+    return all(PLAIN.match(p) for p in paths)
+
+
+def _staged(state):
+    return any(xy[0] != "." for xy, _ in state["tracked"])
+
+
+def _v1_lines(state, untracked_all):
+    paths = [p for _, p in state["tracked"]] + state["untracked"]
+    if not _plain(paths):
+        return None
+    entries = ["%s %s" % (xy.replace(".", " "), p) for xy, p in state["tracked"]]
+    if untracked_all:
+        return entries + ["?? " + p for p in state["untracked"]]
+    files = _index_files(state)
+    if files is None:
+        return None
+    dirs = set()
+    for f in files:
+        i = f.rfind("/")
+        while i > 0:
+            d = f[:i]
+            if d in dirs:
+                break
+            dirs.add(d)
+            i = d.rfind("/")
+    seen = []
+    shown = set()
+    for p in state["untracked"]:
+        parts = p.split("/")
+        shown_path = p
+        for i in range(1, len(parts)):
+            if "/".join(parts[:i]) not in dirs:
+                shown_path = "/".join(parts[:i]) + "/"
+                break
+        if shown_path not in shown:
+            shown.add(shown_path)
+            seen.append(shown_path)
+    return entries + ["?? " + p for p in seen]
+
+
+def _derive(state, args):
+    verb = args[0]
+    rest = list(args[1:])
+    if verb == "ls-files" and rest == ["--others", "--exclude-standard"]:
+        if not _plain(state["untracked"]):
+            return None
+        return "".join(p + "\n" for p in state["untracked"])
+    if verb == "ls-files" and rest == ["-co", "--exclude-standard", "-z"]:
+        files = _index_files(state)
+        if files is None:
+            return None
+        return "".join(p + "\0" for p in state["untracked"] + files)
+    if verb == "diff" and len(rest) == 2 and rest[0] == "--name-only" and not rest[1].startswith("-"):
+        if _staged(state):
+            return None
+        names = set(p for _, p in state["tracked"])
+        target = _resolve_any(state, rest[1])
+        if not target:
+            return None
+        if target != state["head"]:
+            between = git_run(["diff", "--name-only", target, state["head"]], state["top"], timeout=30)
+            if between is None:
+                return None
+            names.update(n for n in between.splitlines() if n)
+        if not _plain(names):
+            return None
+        return "".join(p + "\n" for p in sorted(names))
+    if verb == "status" and rest in (["--porcelain", "--untracked-files=all"], ["--porcelain=v1", "--untracked-files=all"]):
+        lines = _v1_lines(state, True)
+        return None if lines is None else "".join(x + "\n" for x in lines)
+    if verb == "status" and rest in (["--porcelain"], ["--porcelain", "--untracked-files=normal"], ["--porcelain=v1"]):
+        lines = _v1_lines(state, False)
+        return None if lines is None else "".join(x + "\n" for x in lines)
+    if verb == "status" and rest in (["--porcelain=v1", "-z", "--untracked-files=all"], ["--porcelain", "-z", "--untracked-files=all"]):
+        entries = ["%s %s" % (xy.replace(".", " "), p) for xy, p in state["tracked"]] + ["?? " + p for p in state["untracked"]]
+        return "".join(x + "\0" for x in entries)
+    return None
+
+
+def _is_imm(args):
+    if args[0] in ("merge-base", "rev-list", "log"):
+        return True
+    if args[0] == "diff" and "--" not in args:
+        return len([a for a in args[1:] if not a.startswith("-")]) == 2
+    return False
+
+
+def _cached_git(args, cwd):
+    verb = args[0]
+    if verb not in CACHED_VERBS:
+        return None, False
+    state = wt_state(cwd)
+    if state is None:
+        return None, False
+    if _is_imm(args):
+        ikey = _imm_key(state, args)
+        if ikey is None:
+            return None, False
+        imm = _disk(state)["imm"]
+        if ikey in imm:
+            return imm[ikey], True
+        return None, False
+    derived = _derive(state, args)
+    if derived is not None:
+        return derived, True
+    if state["racy"]:
+        return None, False
+    items = _disk(state)["items"]
+    key = "g:" + "\0".join(args)
+    if key in items:
+        return items[key], True
+    return None, False
+
+
+def _cache_store(args, cwd, out):
+    if out is None or args[0] not in CACHED_VERBS:
+        return
+    state = wt_state(cwd)
+    if state is None or len(out) > ITEM_LIMIT:
+        return
+    data = _disk(state)
+    if _is_imm(args):
+        ikey = _imm_key(state, args)
+        if ikey is None:
+            return
+        if len(data["imm"]) >= IMM_LIMIT:
+            data["imm"].clear()
+        data["imm"][ikey] = out
+    else:
+        if state["racy"]:
+            return
+        data["items"]["g:" + "\0".join(args)] = out
+    data["dirty"] = True
+
+
+def _canon(args, cwd):
+    if args[0] != "diff" or "--" in args:
+        return args
+    pos = [i for i in range(1, len(args)) if not args[i].startswith("-")]
+    if len(pos) != 1 or not _is_sha(args[pos[0]]):
+        return args
+    state = wt_state(cwd)
+    if state is not None and args[pos[0]] == state["head"]:
+        out = list(args)
+        out[pos[0]] = "HEAD"
+        return out
+    return args
+
+
 def git_run(args, cwd, timeout=5):
+    key = None
+    if MEMO["on"] and args and args[0] in MEMO_VERBS:
+        args = _canon(args, cwd)
+        key = (cwd, tuple(args))
+        if key in MEMO["git"]:
+            return MEMO["git"][key]
+        out, hit = _cached_git(args, cwd)
+        if hit:
+            MEMO["git"][key] = out
+            return out
     try:
         r = subprocess.run(["git"] + list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
-    if r.returncode != 0:
+    out = r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+    if key is not None:
+        MEMO["git"][key] = out
+        _cache_store(args, cwd, out)
+    return out
+
+
+def _read_file(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read().decode("utf-8", "replace")
+    except OSError:
         return None
-    return r.stdout.decode("utf-8", "replace")
+
+
+def _is_sha(text):
+    return bool(text) and len(text) in (40, 64) and all(c in "0123456789abcdef" for c in text)
+
+
+def resolve_ref(common, name, depth=0):
+    if depth > 5:
+        return ""
+    text = _read_file(os.path.join(common, *name.split("/")))
+    if text is not None:
+        text = text.strip()
+        if text.startswith("ref:"):
+            return resolve_ref(common, text[4:].strip(), depth + 1)
+        return text if _is_sha(text) else ""
+    packed = _read_file(os.path.join(common, "packed-refs"))
+    if packed:
+        needle = " " + name
+        for line in packed.splitlines():
+            if line.endswith(needle) and not line.startswith(("#", "^")):
+                sha = line.split(" ", 1)[0]
+                return sha if _is_sha(sha) else ""
+    return ""
+
+
+def repo_facts(start):
+    if os.environ.get("GIT_DIR") or os.environ.get("GIT_WORK_TREE") or os.environ.get("GIT_COMMON_DIR"):
+        return None
+    try:
+        d = os.path.realpath(start)
+    except (OSError, ValueError):
+        return None
+    while True:
+        dotgit = os.path.join(d, ".git")
+        gitdir = None
+        if os.path.isdir(dotgit):
+            gitdir = dotgit
+        elif os.path.isfile(dotgit):
+            text = _read_file(dotgit) or ""
+            if text.startswith("gitdir:"):
+                target = text[7:].strip()
+                gitdir = target if os.path.isabs(target) else os.path.normpath(os.path.join(d, target))
+        if gitdir and os.path.isfile(os.path.join(gitdir, "HEAD")):
+            break
+        parent = os.path.dirname(d)
+        if parent == d:
+            return None
+        d = parent
+    common = gitdir
+    link = _read_file(os.path.join(gitdir, "commondir"))
+    if link and link.strip():
+        c = link.strip()
+        common = os.path.normpath(c if os.path.isabs(c) else os.path.join(gitdir, c))
+    if os.path.isdir(os.path.join(common, "reftable")):
+        return None
+    config = _read_file(os.path.join(common, "config")) or ""
+    if "worktree" in config or "bare = true" in config or "objectformat" in config.lower():
+        return None
+    head_text = (_read_file(os.path.join(gitdir, "HEAD")) or "").strip()
+    if head_text.startswith("ref:"):
+        ref = head_text[4:].strip()
+        branch = ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else ref
+        sha = resolve_ref(common, ref)
+        if not sha:
+            branch = ""
+    else:
+        sha = head_text if _is_sha(head_text) else ""
+        branch = "HEAD" if sha else ""
+    return {"top": slash(d), "gitdir": gitdir, "common": common, "index": os.path.join(gitdir, "index"), "head": sha, "branch": branch}
+
+
+def toplevel(start):
+    facts = repo_facts(start)
+    if facts:
+        return facts["top"]
+    out = git_run(["rev-parse", "--show-toplevel"], start, timeout=2)
+    return slash(out.strip()) if out and out.strip() else None
 
 
 _COMMON_CACHE = {}
@@ -437,12 +911,16 @@ _COMMON_CACHE = {}
 def git_common_dir(proj):
     if proj in _COMMON_CACHE:
         return _COMMON_CACHE[proj]
-    out = git_run(["rev-parse", "--git-common-dir"], proj)
+    facts = repo_facts(proj)
     common = ""
-    if out and out.strip():
-        raw = out.strip()
-        common = raw if os.path.isabs(raw) else os.path.join(proj, raw)
-        common = os.path.normpath(common)
+    if facts:
+        common = os.path.normpath(facts["common"])
+    else:
+        out = git_run(["rev-parse", "--git-common-dir"], proj)
+        if out and out.strip():
+            raw = out.strip()
+            common = raw if os.path.isabs(raw) else os.path.join(proj, raw)
+            common = os.path.normpath(common)
     _COMMON_CACHE[proj] = common
     return common
 

@@ -46,13 +46,8 @@ def _off():
 
 
 def _toplevel(path):
-    import subprocess
-    try:
-        r = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=3)
-        text = r.stdout.decode("utf-8", "replace").strip()
-        return text.replace("\\", "/") if r.returncode == 0 and text else None
-    except Exception:
-        return None
+    import store
+    return store.toplevel(path)
 
 
 def _hook_kind(event):
@@ -274,6 +269,8 @@ def main(argv=None):
     try:
         import harness
         import lg
+        import store
+        store.enable_memo()
         canonical = harness.canonical_event(hook)
         try:
             text = sys.stdin.read()

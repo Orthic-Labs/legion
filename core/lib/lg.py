@@ -9,8 +9,6 @@ import shutil
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import store as _store
@@ -351,10 +349,8 @@ def project_root(cwd=None):
     if env:
         return _store.slash(env)
     start = cwd or os.getcwd()
-    out = _store.git_run(["rev-parse", "--show-toplevel"], start, timeout=2)
-    if out and out.strip():
-        return _store.slash(out.strip())
-    return _store.slash(start)
+    top = _store.toplevel(start)
+    return top or _store.slash(start)
 
 
 def git_common_dir(proj=None):
@@ -378,18 +374,36 @@ def _git(*args, **kw):
 
 
 def _is_git(proj):
+    if _store.repo_facts(proj):
+        return True
     return bool(_git("rev-parse", "--git-dir", cwd=proj).strip())
 
 
 def _current_branch(proj):
+    facts = _store.repo_facts(proj)
+    if facts:
+        return facts["branch"]
     return _git("rev-parse", "--abbrev-ref", "HEAD", cwd=proj).strip()
 
 
 def _head_sha(proj):
+    facts = _store.repo_facts(proj)
+    if facts:
+        return facts["head"]
     return _git("rev-parse", "HEAD", cwd=proj).strip()
 
 
 def _base_branch(proj):
+    facts = _store.repo_facts(proj)
+    if facts:
+        link = _store._read_file(os.path.join(facts["common"], "refs", "remotes", "origin", "HEAD"))
+        if link and link.strip().startswith("ref:"):
+            return link.strip()[4:].strip().replace("refs/remotes/", "")
+        for cand, ref in (("origin/main", "refs/remotes/origin/main"), ("origin/master", "refs/remotes/origin/master"),
+                          ("main", "refs/heads/main"), ("master", "refs/heads/master")):
+            if _store.resolve_ref(facts["common"], ref):
+                return cand
+        return "HEAD"
     ref = _git("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD", cwd=proj).strip()
     if ref:
         return ref.replace("refs/remotes/", "")
@@ -526,6 +540,9 @@ def _glob_match(rel, pattern):
 
 
 def _git_path(cwd, name):
+    facts = _store.repo_facts(cwd)
+    if facts and name == "index":
+        return facts["index"]
     out = _git("rev-parse", "--git-path", name, cwd=cwd).strip()
     if not out:
         return ""
@@ -544,17 +561,36 @@ def _pathspec_excludes(ignore):
     return out
 
 
-def worktree_tree(proj=None, ignore=None):
-    cwd = proj or project_root()
-    gd = _git("rev-parse", "--absolute-git-dir", cwd=cwd).strip()
-    if not gd:
-        return ""
-    if ignore is None:
-        ignore = load_config(cwd)["verify"]["ignore"]
+def _tree_restricted(cwd, state, ignore, tmp):
+    real_index = state["index"]
+    if not os.path.exists(real_index):
+        return None
+    paths = [p for _, p in state["tracked"]] + state["untracked"]
+    if len(paths) > 3000 or any(xy == "UU" for xy, _ in state["tracked"]):
+        return None
+    shutil.copy2(real_index, tmp)
+    env = dict(os.environ)
+    env["GIT_INDEX_FILE"] = tmp
+    if paths:
+        specs = [":(literal)" + p for p in paths] + _pathspec_excludes(ignore)
+        r = subprocess.run(["git", "add", "-A", "--ignore-errors", "--pathspec-from-file=-", "--pathspec-file-nul"], cwd=cwd, env=env,
+                           input="\0".join(specs).encode("utf-8", "surrogateescape"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        if r.returncode not in (0, 1):
+            return None
+    r = subprocess.run(["git", "write-tree"], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    return r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else None
+
+
+def _build_tree(cwd, gd, ignore):
     cache = os.path.join(gd, "legion-index")
     tmp = "%s.%d.%d" % (cache, os.getpid(), int(time.time() * 1000) % 100000)
     real_index = _git_path(cwd, "index")
     try:
+        state = _store.wt_state(cwd) if _store.MEMO["on"] else None
+        if state is not None:
+            tree = _tree_restricted(cwd, state, ignore, tmp)
+            if tree:
+                return tree
         src = cache if os.path.exists(cache) else (real_index if real_index and os.path.exists(real_index) else None)
         if src:
             shutil.copy2(src, tmp)
@@ -577,6 +613,18 @@ def worktree_tree(proj=None, ignore=None):
                 pass
 
 
+def worktree_tree(proj=None, ignore=None):
+    cwd = proj or project_root()
+    facts = _store.repo_facts(cwd)
+    gd = facts["gitdir"] if facts else _git("rev-parse", "--absolute-git-dir", cwd=cwd).strip()
+    if not gd:
+        return ""
+    if ignore is None:
+        ignore = load_config(cwd)["verify"]["ignore"]
+    name = "tree:" + hashlib.sha1(json.dumps(list(ignore)).encode("utf-8")).hexdigest()
+    return _store.wt_cached(cwd, name, lambda: _build_tree(cwd, gd, ignore))
+
+
 def _py_hash(path):
     h = hashlib.sha1()
     try:
@@ -589,6 +637,11 @@ def _py_hash(path):
 
 
 def _worktree_snapshot(proj, extra_base=None, write=False):
+    name = "snap:%s:%d" % (extra_base or "", 1 if write else 0)
+    return _store.wt_cached(proj, name, lambda: _snapshot_compute(proj, extra_base, write))
+
+
+def _snapshot_compute(proj, extra_base, write):
     names = set()
     mb = _git("merge-base", _base_branch(proj), "HEAD", cwd=proj).strip()
     if mb:
@@ -1205,6 +1258,8 @@ def _decide(state, questions, timeout, hook, cfg, label):
             headers["Authorization"] = "Bearer " + k
     t = timeout or (cfg["decide"]["hook_timeout_s"] if hook else cfg["decide"]["timeout_s"])
     t0 = time.time()
+    import urllib.error
+    import urllib.request
     try:
         req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
         with urllib.request.urlopen(req, timeout=t) as resp:

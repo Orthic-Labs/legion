@@ -83,11 +83,14 @@ def snapshot(proj, event):
     if events:
         parts.append("## Recent legion events (dead ends and pushbacks: do not repeat them)\n" + "\n".join("- %s" % x for x in events))
     parts.append("## Next action\nRe-read the plan and this file, check `lg-verify --status`, then continue with the first open item. Fill in Goal / Decisions / Dead ends with `lg-handoff <slug>` at the next boundary.")
-    tool = os.path.join(os.path.dirname(lg._PLUGIN_ROOT), "bin", "lg-handoff")
-    env = dict(os.environ)
-    env["LEGION_PROJECT_DIR"] = proj
-    r = subprocess.run([sys.executable, tool, "auto-compact"], input="\n".join(parts).encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=proj, env=env, timeout=10)
-    path = r.stdout.decode("utf-8", "replace").strip()
+    try:
+        path = checks.write_handoff(proj, "auto-compact", "\n".join(parts))
+    except Exception:
+        tool = os.path.join(os.path.dirname(lg._PLUGIN_ROOT), "bin", "lg-handoff")
+        env = dict(os.environ)
+        env["LEGION_PROJECT_DIR"] = proj
+        r = subprocess.run([sys.executable, tool, "auto-compact"], input="\n".join(parts).encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=proj, env=env, timeout=10)
+        path = r.stdout.decode("utf-8", "replace").strip()
     store.append_event(proj, "auto_handoff", {"path": path, "method": "snapshot"}, session=event.get("session"), harness=event.get("harness"))
     return path
 

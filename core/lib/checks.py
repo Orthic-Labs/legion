@@ -1063,6 +1063,15 @@ def numstat_lines(text: str) -> int:
 
 
 def worktree_depth(proj: str, cfg: dict) -> int:
+    try:
+        key = "wdepth:" + hashlib.sha1(json.dumps(cfg, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+    except (TypeError, ValueError):
+        return _worktree_depth(proj, cfg)
+    value = lg._store.wt_cached(proj, key, lambda: {"depth": _worktree_depth(proj, cfg)})
+    return int(value["depth"]) if isinstance(value, dict) and "depth" in value else _worktree_depth(proj, cfg)
+
+
+def _worktree_depth(proj: str, cfg: dict) -> int:
     paths = changed_paths(proj)
     lines = numstat_lines(lg._git("diff", "--numstat", "HEAD", cwd=proj))
     return depth_value(paths, lines, cfg)
@@ -1493,3 +1502,38 @@ def ignored(rel: str, patterns) -> bool:
         except re.error:
             continue
     return False
+
+
+HANDOFF_TEMPLATE = "\n".join(["## " + h for h in ("Goal", "Done", "In progress", "Decisions (and why)", "Dead ends (do not retry)", "Next steps (ordered, each with what proves it)", "Open questions")]) + "\n"
+
+
+def handoff_facts(proj: str) -> str:
+    base = lg._base_branch(proj)
+    mb = lg._git("merge-base", base, "HEAD", cwd=proj).strip() or base
+    commits = lg._git("log", "--oneline", "--no-decorate", "%s..HEAD" % mb, cwd=proj).strip()
+    dirty = lg._git("status", "--porcelain", cwd=proj).strip()
+    task = lg.active_task(proj)
+    cfg = lg.load_config(proj)
+    depth = max(int((task or {}).get("depth") or 0), worktree_depth(proj, cfg))
+    status = status_text(evidence_view(proj, cfg), required_rungs(cfg, depth, proj=proj))
+    plan = guard_value(proj, "plan")
+    lines = [
+        "- branch: `%s` (base `%s`)" % (lg._current_branch(proj), base),
+        "- plan: `%s`" % plan if plan else "- plan: none",
+        "- lifecycle: %s" % ((task or {}).get("state") or "none"),
+        "- evidence: %s" % status,
+        "- commits on branch:" + ("\n" + "\n".join("  - " + c for c in commits.splitlines()[:20]) if commits else " none"),
+        "- uncommitted:" + ("\n" + "\n".join("  - " + d for d in dirty.splitlines()[:25]) if dirty else " none"),
+    ]
+    return "\n".join(lines)
+
+
+def write_handoff(proj: str, slug: str, narrative: str = "") -> str:
+    directory = lg._legion_dir(proj, "handoff")
+    slug = re.sub(r"[^a-z0-9-]+", "-", (slug or "session").lower()).strip("-")[:40] or "session"
+    path = os.path.join(directory, "%s-%s.md" % (time.strftime("%Y-%m-%d-%H%M"), slug))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("# Handoff: %s\n\n## Facts (auto)\n%s\n\n%s\n" % (slug, handoff_facts(proj), narrative.strip() or HANDOFF_TEMPLATE))
+    rel = os.path.relpath(path, proj).replace("\\", "/")
+    store.append_event(proj, "handoff", {"path": rel})
+    return rel
