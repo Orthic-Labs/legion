@@ -281,6 +281,9 @@ for s in ["grill", "spec", "plan", "build", "commit", "review", "verify", "debug
 new("library/engineering/build/references/parallel.md", "L06", "skills/dispatch/references/manual.md")
 new("library/engineering/debug/references/method.md", "L06", "skills/debugger/references/manual.md")
 new("library/engineering/commit/references/review.md", "L06", "skills/commit/references/manual.md")
+new("library/engineering/plan/references/modes.md", "L06", "skills/tasklist/SKILL.md", "plan modes moved out of the 3 KB body")
+new("library/core/learn/references/gotchas.md", "L06", "skills/gotchas/SKILL.md", "gotchas detail moved out of the 3 KB body")
+new("library/engineering/delete-comment/references/procedure.md", "L06", "skills/delete-comment/SKILL.md", "procedure moved out of the 3 KB body")
 for s in ["handoff", "learn", "guard", "terse"]:
     new(f"library/core/{s}/SKILL.md", "L06", TL + f"skills/{s}/SKILL.md", "library skill")
 new("library/README.md", "L06", "", "what the library is, its domains, the public-repository rule and the skills whose rights are not yet cleared (C02-R16)")

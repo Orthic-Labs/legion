@@ -328,6 +328,7 @@ library/README.md,new,L06,create,,,"what the library is, its domains, the public
 library/core/guard/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/guard/SKILL.md,library skill
 library/core/handoff/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/handoff/SKILL.md,library skill
 library/core/learn/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/learn/SKILL.md,library skill
+library/core/learn/references/gotchas.md,new,L06,create,,skills/gotchas/SKILL.md,gotchas detail moved out of the 3 KB body
 library/core/terse/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/terse/SKILL.md,library skill
 library/engineering/arch-audit/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/arch-audit/SKILL.md,library skill
 library/engineering/build/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/build/SKILL.md,library skill
@@ -337,9 +338,11 @@ library/engineering/commit/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/commi
 library/engineering/commit/references/review.md,new,L06,create,,skills/commit/references/manual.md,
 library/engineering/debug/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/debug/SKILL.md,library skill
 library/engineering/debug/references/method.md,new,L06,create,,skills/debugger/references/manual.md,
+library/engineering/delete-comment/references/procedure.md,new,L06,create,,skills/delete-comment/SKILL.md,procedure moved out of the 3 KB body
 library/engineering/explore/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/explore/SKILL.md,library skill
 library/engineering/grill/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/grill/SKILL.md,library skill
 library/engineering/plan/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/plan/SKILL.md,library skill
+library/engineering/plan/references/modes.md,new,L06,create,,skills/tasklist/SKILL.md,plan modes moved out of the 3 KB body
 library/engineering/resolve/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/resolve/SKILL.md,library skill
 library/engineering/review/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/review/SKILL.md,library skill
 library/engineering/spec/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/spec/SKILL.md,library skill
