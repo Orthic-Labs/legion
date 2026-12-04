@@ -2160,7 +2160,7 @@ src/registry/platform-matrices/desktop.json,existing,L09,keep,,,engine data; rem
 src/registry/platform-matrices/mobile.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/platform-matrices/web.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/platform-scenarios/web.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
-src/registry/plugin-surface.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
+src/registry/plugin-surface.json,existing,L09,edit,,,version 1.0.1
 src/registry/product-target-detectors.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/product-target-kinds.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/profiles.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
