@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "legion-plugin-surface",
-  "version": "0.3.23",
+  "version": "1.0.1",
   "digest": "sha256:14a6ff70e244475fddb16dfa197642e2bc429711bf9dfc54038ebf35891dc94b",
   "counts": {
     "skills": 40,

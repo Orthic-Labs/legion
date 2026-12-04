@@ -22,7 +22,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.23"
+version = "1.0.1"
 edition = "2021"
 license = "LicenseRef-Orthic-Labs-Source-Use-1.0"
 license-file = "../LICENSE"

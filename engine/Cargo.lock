@@ -1899,7 +1899,7 @@ checksum = "7a79a3332a6609480d7d0c9eab957bca6b455b91bb84e66d19f5ff66294b85b8"
 
 [[package]]
 name = "legion"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "clap",
  "hex",
@@ -1935,7 +1935,7 @@ dependencies = [
 
 [[package]]
 name = "legion-apple"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "brotli",
  "hex",
@@ -1955,7 +1955,7 @@ dependencies = [
 
 [[package]]
 name = "legion-application"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "async-trait",
  "legion-audit",
@@ -1975,7 +1975,7 @@ dependencies = [
 
 [[package]]
 name = "legion-audit"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "async-trait",
  "ed25519-dalek",
@@ -2015,7 +2015,7 @@ dependencies = [
 
 [[package]]
 name = "legion-catalog"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "rightkit-evidence-contracts",
  "serde",
@@ -2028,7 +2028,7 @@ dependencies = [
 
 [[package]]
 name = "legion-dev"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "brotli",
  "clap",
@@ -2055,11 +2055,11 @@ dependencies = [
 
 [[package]]
 name = "legion-env"
-version = "0.3.23"
+version = "1.0.1"
 
 [[package]]
 name = "legion-hook"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "legion-env",
  "legion-identity",
@@ -2074,7 +2074,7 @@ dependencies = [
 
 [[package]]
 name = "legion-host"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "directories-next",
  "hex",
@@ -2092,7 +2092,7 @@ dependencies = [
 
 [[package]]
 name = "legion-identity"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "rightkit-agent-orchestration-handoff",
  "rightkit-evidence-contracts",
@@ -2102,21 +2102,21 @@ dependencies = [
 
 [[package]]
 name = "legion-pattern"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "regex",
 ]
 
 [[package]]
 name = "legion-readonly"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "rightkit-fs 0.5.2",
 ]
 
 [[package]]
 name = "legion-runtime"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "legion-catalog",
  "legion-env",
@@ -2131,7 +2131,7 @@ dependencies = [
 
 [[package]]
 name = "legion-topology"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "hex",
  "legion-pattern",
@@ -2143,7 +2143,7 @@ dependencies = [
 
 [[package]]
 name = "legion-wait"
-version = "0.3.23"
+version = "1.0.1"
 
 [[package]]
 name = "libbz2-rs-sys"
@@ -5018,7 +5018,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.3.23"
+version = "1.0.1"
 dependencies = [
  "clap",
  "hex",
