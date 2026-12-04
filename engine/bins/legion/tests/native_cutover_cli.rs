@@ -65,15 +65,6 @@ impl Drop for Fixture {
     }
 }
 
-fn json(output: &Output) -> Value {
-    serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
-        panic!(
-            "{error}; stderr={}",
-            String::from_utf8_lossy(&output.stderr)
-        )
-    })
-}
-
 const ROOT_COMMANDS: &[&str] = &[
     "apple",
     "status",
