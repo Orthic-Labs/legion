@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+UPSTREAM = os.path.join(ROOT, "library", "marketing", "seo", "UPSTREAM")
+
+
+def fail(message):
+    sys.stderr.write("lg-seo: %s\n" % message)
+    raise SystemExit(2)
+
+
+def read_upstream():
+    values = {}
+    try:
+        with open(UPSTREAM, encoding="utf-8") as handle:
+            for line in handle:
+                key, sep, value = line.partition(":")
+                if sep:
+                    values[key.strip()] = value.strip()
+    except OSError as error:
+        fail("cannot read UPSTREAM: %s" % error)
+    return values
+
+
+def main(argv):
+    upstream = read_upstream()
+    pin = upstream.get("pin", "")
+    entry = upstream.get("entry", "")
+    if not pin:
+        fail("UPSTREAM has no pin")
+    if not entry or entry.startswith("unrecorded"):
+        fail("upstream entry is not recorded; follow library/marketing/seo/references/setup.md")
+    checkout = os.path.join(os.path.expanduser("~"), ".legion", "tools", "seo", pin)
+    venv = os.path.join(checkout, "venv")
+    if os.name == "nt":
+        python = os.path.join(venv, "Scripts", "python.exe")
+    else:
+        python = os.path.join(venv, "bin", "python")
+    if not os.path.isfile(python):
+        fail("environment missing at %s; follow library/marketing/seo/references/setup.md" % venv)
+    script = os.path.join(checkout, *entry.replace("\\", "/").split("/"))
+    if not os.path.isfile(script):
+        fail("entry missing at %s" % script)
+    return subprocess.call([python, script] + argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

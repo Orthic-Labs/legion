@@ -1,0 +1,5 @@
+repository: bogusyogi/SEO
+pin: be14bf9
+entry: unrecorded (set at install from the checkout; see references/setup.md)
+checkout: ~/.legion/tools/seo/be14bf9
+environment: ~/.legion/tools/seo/be14bf9/venv
