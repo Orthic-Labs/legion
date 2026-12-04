@@ -264,6 +264,19 @@ class TableTests(unittest.TestCase):
                 frm = hop
             self.assertEqual(frm, target)
 
+    def test_read_verdict_accepts_the_gate_short_commit_name(self):
+        commit, tree = "39f623c6e03e84bed4487a827be51587fc10bc37", "179f36a9c16120b2896ef677cba18679b70d8d27"
+        body = {"schema": ladder.VERDICT_SCHEMA, "commit": commit, "tree": tree, "status": "pass", "scans": []}
+        with tempfile.TemporaryDirectory() as d:
+            cfg = {"ladder": {"R0": {"source": "verdict", "verdict_file": os.path.join(d, "class-a-{commit}-full-root.json")}}}
+            self.assertEqual(ladder.read_verdict(d, cfg, commit, tree)[1], "no-verdict")
+            with open(os.path.join(d, "class-a-%s-full-root.json" % commit[:12]), "w", encoding="utf-8") as f:
+                json.dump(body, f)
+            data, why, full = ladder.read_verdict(d, cfg, commit, tree)
+            self.assertIsNone(why)
+            self.assertEqual(data["commit"], commit)
+            self.assertTrue(full.endswith(commit[:12] + "-full-root.json"))
+
     def test_status_text(self):
         self.assertEqual(ladder.status_text(0, ["R2", "R3"]), "verified@R0, R2 R3 not run")
         self.assertEqual(ladder.status_text(-1, []), "unverified")

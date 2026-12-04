@@ -522,8 +522,8 @@ class GeneratorTest(unittest.TestCase):
         skills = plugin["capabilities"]["skills"]
         self.assertEqual([s["id"] for s in skills], ["alpha", "beta", "oracle", "wake"])
         paths = dict((s["id"], s["path"]) for s in skills)
-        self.assertEqual(paths["alpha"], "library/engineering/alpha")
-        self.assertEqual(paths["oracle"], "skills/oracle")
+        self.assertEqual(paths["alpha"], "library/engineering/alpha/SKILL.md")
+        self.assertEqual(paths["oracle"], "skills/oracle/SKILL.md")
         self.assertEqual(plugin["capabilities"]["mcpServers"], [])
         events = [h["event"] for h in plugin["capabilities"]["hooks"]]
         self.assertEqual(events, ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "PreCompact", "SubagentStart"])

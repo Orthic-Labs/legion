@@ -330,9 +330,14 @@ def read_verdict(proj: str, cfg: dict, commit: str, tree: str):
     pat = _g(cfg, "ladder.R0.verdict_file")
     if not pat:
         return None, "no-verdict", None
-    path = pat.replace("{commit}", commit).replace("{tree}", tree)
-    full = path if os.path.isabs(path) else os.path.join(proj, path)
-    if not os.path.isfile(full):
+    full = None
+    for ident in dict.fromkeys((commit, commit[:12], commit[:7])):
+        path = pat.replace("{commit}", ident).replace("{tree}", tree)
+        candidate = path if os.path.isabs(path) else os.path.join(proj, path)
+        if os.path.isfile(candidate):
+            full = candidate
+            break
+    if full is None:
         return None, "no-verdict", None
     try:
         with open(full, encoding="utf-8") as f:
