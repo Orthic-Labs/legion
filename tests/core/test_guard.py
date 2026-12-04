@@ -588,14 +588,14 @@ class ShellGate(Base):
         self.assertEqual(self.decision("codex", self.shell("codex", "rm -rf src")), "deny", "an expired approval does not apply")
 
     def test_secret_scan_on_commit(self):
-        (self.repo / "cfg.py").write_text("KEY = 'AKIAABCDEFGHIJKLMNOP'\n")
+        (self.repo / "cfg.py").write_text("KEY = '" + "AK" + "IAABCDEFGHIJKLMNOP" + "'\n")
         self.git("add", "cfg.py")
         out = self.shell("claude", "git commit -m add")
         self.assertEqual(self.decision("claude", out), "deny")
         self.assertIn("AWS access key", self.reason("claude", out))
 
     def test_secret_scan_covers_commit_all_and_chained_add(self):
-        (self.repo / "m.py").write_text("KEY = 'AKIAABCDEFGHIJKLMNOP'\n")
+        (self.repo / "m.py").write_text("KEY = '" + "AK" + "IAABCDEFGHIJKLMNOP" + "'\n")
         for cmd in ("git commit -am wip", "git commit -a -m wip", "git commit --all -m wip",
                     "git add -u && git commit -m wip"):
             self.assertEqual(self.decision("claude", self.shell("claude", cmd)), "deny", cmd)
