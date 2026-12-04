@@ -933,7 +933,7 @@ engine/bins/legion/src/commands/comments/model.rs,existing,L09,keep,,,kept comma
 engine/bins/legion/src/commands/comments/tests.rs,existing,L09,keep,,,kept command or its tests/fixtures
 engine/bins/legion/src/commands/completion.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/contract.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
-engine/bins/legion/src/commands/coverage.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/src/commands/coverage.rs,existing,L09,edit,,,carries its own command_path now that doctor is deleted
 engine/bins/legion/src/commands/daily.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/daily/buckets.rs,existing,L09,delete,,,command dropped (C09)
 engine/bins/legion/src/commands/daily/dell.rs,existing,L09,delete,,,command dropped (C09)
@@ -948,7 +948,7 @@ engine/bins/legion/src/commands/decision.rs,existing,L09,delete,,,command droppe
 engine/bins/legion/src/commands/doctor.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/engineering.rs,existing,L09,edit,,,keep Quality only
 engine/bins/legion/src/commands/explain.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/fix.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/src/commands/fix.rs,existing,L09,edit,,,home and MCP registrations no longer come from the deleted hooks module
 engine/bins/legion/src/commands/freeze.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/freeze_consumer.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/freeze_delivery.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
@@ -979,7 +979,7 @@ engine/bins/legion/src/commands/rules.rs,existing,L09,keep,,,kept command or its
 engine/bins/legion/src/commands/run.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/schedule.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/script.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
-engine/bins/legion/src/commands/setup.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/src/commands/setup.rs,existing,L09,edit,,,Codex role projection through the deleted bind module is retired
 engine/bins/legion/src/commands/setup/freshness.rs,existing,L09,keep,,,kept command or its tests/fixtures
 engine/bins/legion/src/commands/skills.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/state.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
@@ -987,7 +987,7 @@ engine/bins/legion/src/commands/sweep.rs,existing,L09,delete,,,command dropped (
 engine/bins/legion/src/commands/topology.rs,existing,L09,keep,,,kept command or its tests/fixtures
 engine/bins/legion/src/commands/verify.rs,existing,L09,keep,,,kept command or its tests/fixtures
 engine/bins/legion/src/main.rs,existing,L09,edit,,,remove dropped subcommands
-engine/bins/legion/tests/apple_cli.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/tests/apple_cli.rs,existing,L09,edit,,,remove the case that ran the dropped script command
 engine/bins/legion/tests/audit_artifacts.rs,existing,L09,keep,,,kept command or its tests/fixtures
 engine/bins/legion/tests/audit_assurance_cli.rs,existing,L09,keep,,,kept command or its tests/fixtures
 engine/bins/legion/tests/audit_end_to_end.rs,existing,L09,keep,,,kept command or its tests/fixtures
