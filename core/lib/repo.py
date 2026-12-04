@@ -34,16 +34,16 @@ def slash(path: str) -> str:
 
 
 def git(proj: str | None, *args: str, timeout: float = 10) -> str:
-    try:
-        r = subprocess.run(["git", *args], cwd=project(proj), capture_output=True, text=True, timeout=timeout,
-                           errors="replace")
-        return r.stdout if r.returncode == 0 else ""
-    except Exception:
-        return ""
+    out = _lg()._store.git_run(list(args), project(proj), timeout=timeout)
+    return out if out is not None else ""
+
+
+def cached(proj: str, name: str, compute):
+    return _lg()._store.wt_cached(project(proj), name, compute)
 
 
 def head_sha(proj: str | None = None) -> str:
-    return git(proj, "rev-parse", "HEAD").strip()
+    return _lg()._head_sha(project(proj))
 
 
 def head_tree(proj: str | None = None) -> str:
@@ -51,17 +51,11 @@ def head_tree(proj: str | None = None) -> str:
 
 
 def current_branch(proj: str | None = None) -> str:
-    return git(proj, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    return _lg()._current_branch(project(proj))
 
 
 def base_branch(proj: str | None = None) -> str:
-    ref = git(proj, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD").strip()
-    if ref:
-        return ref.replace("refs/remotes/", "")
-    for cand in ("origin/main", "origin/master", "main", "master"):
-        if git(proj, "rev-parse", "--verify", "--quiet", cand).strip():
-            return cand
-    return "HEAD"
+    return _lg()._base_branch(project(proj))
 
 
 def merge_base(proj: str | None = None) -> str:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import glob as _glob
+import hashlib
 import json
 import os
 import re
@@ -206,6 +207,13 @@ def _new_dependency(proj: str, paths: list, base: str) -> bool:
 
 def diff_facts(proj: str, cfg: dict, tree: str, base: str | None = None) -> dict:
     base = base if base is not None else repo.merge_base(proj)
+    if not tree:
+        return _diff_facts(proj, cfg, tree, base)
+    cached = repo.cached(proj, "facts:%s:%s" % (base, tree), lambda: _diff_facts(proj, cfg, tree, base))
+    return cached if isinstance(cached, dict) else _diff_facts(proj, cfg, tree, base)
+
+
+def _diff_facts(proj: str, cfg: dict, tree: str, base: str) -> dict:
     paths = repo.changed_paths(proj, base)
     aff = seam.affected(paths, tree, proj=proj)
     return {
@@ -235,6 +243,15 @@ def _fallback_depth(facts: dict, cfg: dict) -> int:
 
 
 def depth_of(proj: str, cfg: dict, facts: dict, task_depth: int = 0) -> int:
+    try:
+        key = "depth:" + hashlib.sha1(json.dumps([facts, cfg, int(task_depth or 0)], sort_keys=True, default=str).encode("utf-8")).hexdigest()
+    except (TypeError, ValueError):
+        return _depth_of(proj, cfg, facts, task_depth)
+    value = repo.cached(proj, key, lambda: {"depth": _depth_of(proj, cfg, facts, task_depth)})
+    return int(value["depth"]) if isinstance(value, dict) and "depth" in value else _depth_of(proj, cfg, facts, task_depth)
+
+
+def _depth_of(proj: str, cfg: dict, facts: dict, task_depth: int = 0) -> int:
     depth = None
     router = os.path.join(os.path.dirname(_HERE), "router")
     if os.path.isdir(router):

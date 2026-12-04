@@ -330,12 +330,12 @@ def _owners(path: str, pkgs: list) -> list:
 
 
 def _owned_files(pkg: dict, pkgs: list, files: list) -> list:
+    inner = [q["dir"] for q in pkgs if q["dir"] != pkg["dir"] and _owns(pkg["dir"], q["dir"])]
     out = []
     for f in files:
         if not _owns(pkg["dir"], f):
             continue
-        deeper = [q for q in pkgs if q["dir"] != pkg["dir"] and _owns(pkg["dir"], q["dir"]) and _owns(q["dir"], f)]
-        if not deeper:
+        if not any(_owns(d, f) for d in inner):
             out.append(f)
     return out
 
