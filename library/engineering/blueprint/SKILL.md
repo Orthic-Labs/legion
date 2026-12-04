@@ -31,11 +31,17 @@ complete.
 ## Entry routes
 
 - Explicit `/blueprint`, “map/onboard to this repo,” or current-state architecture requiring a map →
-  `blueprint doctor --json`; if doctor reports the graph missing or stale, return that status to the
-  caller instead of building it; otherwise query `graph architecture`, `graph flows --complete`, &
-  bounded `search|resolve|neighbors|path|impact` as needed.
+  `blueprint doctor --json`. `state: ready` means query on. `state: degraded` carries `reasons` (for
+  example `stale_graph`): query, and say the graph is stale. A missing graph is returned to the caller
+  as `blueprint refresh` (incremental; `blueprint build` for the first graph) rather than built here.
+  Then `blueprint architecture`, & bounded `blueprint search|resolve|expand|impact|path|recall <text>`
+  as needed. Pass `--deadline-ms 30000` on a repository with tens of thousands of nodes. `graph <verb>`
+  names still work for a native verb; `graph flows` and other views do not exist and are refused, so
+  use `blueprint architecture` and `blueprint impact`.
 - Current documentation truth, drift, or reconciliation → same fresh graph plus
-  `blueprint reconcile --json`; report changed/current/superseded claims from generated evidence.
+  `blueprint documentTruth` (`blueprint reconcile` is the same call); report the claims and their
+  grounding counts from the generated evidence. An empty `claims` list means no document claims were
+  recorded for that graph, not that the documents are true.
 - Architecture judgment or design → Blueprint produces current state; Architect owns target-state
   choices, quality attributes, tradeoffs, ADRs, migrations, & acceptance.
 - Audit → Blueprint supplies frozen audit projection & generation binding; Audit owns diagnosis,
