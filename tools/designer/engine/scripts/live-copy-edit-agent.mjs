@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/**
- * Applies staged live copy-edit batches by waking a local AI coding agent.
- *
- * The browser Save path stages edits. Apply copy edits calls
- * live-commit-manual-edits.mjs, which builds a page-scoped batch and uses this
- * helper to ask Codex/Claude to edit true source files.
- */
 
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -471,10 +464,6 @@ function runClaude(prompt, { cwd, env, resultPath, logPath, timeoutMs = DEFAULT_
     args.push('--model', env.IMPECCABLE_LIVE_COPY_AGENT_MODEL);
   }
   args.push(prompt);
-  // Forward env as-is so CLAUDE_CODE_OAUTH_TOKEN and ANTHROPIC_API_KEY flow
-  // through. On macOS, `claude /login` stores creds in the Keychain, which a
-  // non-TTY subprocess cannot read; setting CLAUDE_CODE_OAUTH_TOKEN (via
-  // `claude setup-token`) is the supported headless auth path.
   return runAgentProcess('claude', args, '', { cwd, env, logPath, timeoutMs, mirrorOutputPath: resultPath });
 }
 
@@ -553,11 +542,6 @@ function commandExists(command) {
   return !result.error && result.status === 0;
 }
 
-/**
- * Build a diagnostic error message explaining why no AI runner is usable.
- * Splits the previous "Install/authenticate Codex or Claude" lump into a
- * per-provider summary so the user knows exactly which step unblocks them.
- */
 export function describeNoProviderError({
   exists = commandExists,
   chatAvailable = () => false,
@@ -589,16 +573,6 @@ export function describeNoProviderError({
   return lines.join('\n');
 }
 
-/**
- * Pull a human-readable failure reason out of a subprocess's stdout when the
- * process exited non-zero. Recognizes:
- *   - Claude CLI `--output-format json` errors:
- *     {"is_error": true, "result": "Not logged in · Please run /login", ...}
- *   - Generic JSON payloads with `message` or `error` strings.
- *   - The last non-empty line of unstructured output.
- * Returns null when nothing meaningful surfaces, so the caller can fall back
- * to its existing "X exited with N" message.
- */
 export function extractRunnerErrorMessage(output, command) {
   const text = String(output || '').trim();
   if (!text) return null;
@@ -630,19 +604,6 @@ export function extractRunnerErrorMessage(output, command) {
   return null;
 }
 
-/**
- * Pre-flight a CLI provider with a trivial prompt and report whether it can
- * actually do work. Cached per process so the `auto` branch of
- * chooseCopyEditAgent only pays the cost once per server boot.
- *
- * For claude we run the same `--print --output-format json` invocation we use
- * for real batches; an unauthenticated CLI fails in ~36 ms with
- * { is_error: true, result: "Not logged in · ..." }.
- * For codex we only confirm the binary exists — `codex exec` always burns a
- * real LLM call, so checking auth without spending tokens is not possible
- * here; if the user has codex installed but unauthed, the runtime error from
- * runCodex (now improved by extractRunnerErrorMessage) will surface clearly.
- */
 const COMMAND_AUTH_CACHE = new Map();
 
 function commandAuthed(command) {
@@ -673,7 +634,6 @@ function computeCommandAuthed(command) {
   if (result.error || result.signal) return false;
   const stdout = String(result.stdout || '').trim();
   if (result.status !== 0) {
-    // Non-zero exit: probably an auth or config error. Definitely not usable.
     return false;
   }
   if (!stdout) return true;

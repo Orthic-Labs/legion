@@ -99,10 +99,6 @@ async function runVisualContrastFallback(page, serializedGroups, options, profil
   return findings;
 }
 
-// ---------------------------------------------------------------------------
-// Puppeteer detection (for URLs)
-// ---------------------------------------------------------------------------
-
 async function detectUrl(url, options = {}) {
   const profile = options?.profile;
   const waitUntil = options?.waitUntil || 'networkidle0';
@@ -119,9 +115,6 @@ async function detectUrl(url, options = {}) {
         target: url,
       }, () => import('puppeteer'));
     } catch {
-      // No puppeteer: fall back to driving an installed Chrome/Edge over raw
-      // CDP so URL scans still measure the rendered page (the alternative —
-      // silently degrading to static scanning — hides every geometry rule).
       const { detectUrlCdp } = await import('./detect-url-cdp.mjs');
       if (!options?.quiet) {
         process.stderr.write('Note: puppeteer not installed — scanning via installed Chrome/Edge over CDP (visual-contrast screenshot lane skipped).\n');
@@ -133,7 +126,6 @@ async function detectUrl(url, options = {}) {
     }
   }
 
-  // Read the browser detection script — reuse it instead of reimplementing
   const browserScriptPath = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     '..',
@@ -152,9 +144,6 @@ async function detectUrl(url, options = {}) {
     throw new Error(`Browser script not found at ${browserScriptPath}`);
   }
 
-  // CI runners (GitHub Actions Ubuntu) block unprivileged user namespaces, so
-  // Chrome can't initialize its sandbox there. Disable the sandbox only when
-  // running in CI; local users keep the default hardened launch.
   const launchArgs = process.env.CI ? ['--no-sandbox', '--disable-setuid-sandbox'] : [];
   const browser = externalBrowser || await profileStepAsync(profile, {
     engine: 'browser',
@@ -191,7 +180,6 @@ async function detectUrl(url, options = {}) {
       }, () => new Promise(resolve => setTimeout(resolve, settleMs)));
     }
 
-    // Inject the browser detection script and collect results
     const browserDesignSystem = serializeDesignSystemForBrowser(options?.designSystem);
     await profileStepAsync(profile, {
       engine: 'browser',
@@ -256,9 +244,6 @@ async function createBrowserDetector(options = {}) {
   try {
     puppeteer = await import('puppeteer');
   } catch {
-    // No puppeteer: hand back a detector that scans each URL over raw CDP
-    // against an installed Chrome/Edge (one short-lived headless launch per
-    // URL — slower than a shared puppeteer browser, but correct).
     const { detectUrlCdp } = await import('./detect-url-cdp.mjs');
     return {
       browser: null,

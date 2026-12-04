@@ -1,15 +1,3 @@
-/**
- * Shared helpers for the pending-manual-edits buffer on disk.
- *
- * Location: .impeccable/live/pending-manual-edits.json (project-local).
- * Schema:   { version: 1, entries: [{ id, pageUrl, element, ops, stagedAt }] }
- *
- * Each entry corresponds to one Save action from the browser. Ops merge by
- * (pageUrl, ref): if the user re-edits the same element before committing, the
- * existing entry's `newText` is replaced and `originalText` is kept (it holds
- * the real source state).
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { getLiveDir } from '../lib/impeccable-paths.mjs';
@@ -53,14 +41,6 @@ export function writeBuffer(cwd, buffer) {
   fs.writeFileSync(filePath, JSON.stringify({ version: BUFFER_VERSION, entries: buffer.entries }, null, 2));
 }
 
-/**
- * Merge a new entry into the buffer. For each op in the new entry, if there's
- * already a buffered op for the same (pageUrl, ref), update that op's newText
- * and keep its original originalText (the true source state). Otherwise add
- * the op (creating an entry if needed).
- *
- * Multiple ops in one Save are allowed; each is keyed by (pageUrl, ref).
- */
 export function stageEntry(cwd, newEntry) {
   const buf = readBufferStrict(cwd);
   const pageUrl = newEntry.pageUrl;
@@ -70,7 +50,6 @@ export function stageEntry(cwd, newEntry) {
       if (existing.pageUrl !== pageUrl) continue;
       const existingOpIdx = existing.ops.findIndex((op) => op.ref === newOp.ref);
       if (existingOpIdx >= 0) {
-        // Keep the original source text but refresh the latest DOM/source evidence.
         existing.ops[existingOpIdx] = {
           ...newOp,
           originalText: existing.ops[existingOpIdx].originalText,
@@ -84,7 +63,6 @@ export function stageEntry(cwd, newEntry) {
       }
     }
     if (mergedIntoExisting) continue;
-    // No existing op for this (pageUrl, ref). Find or create an entry to hold it.
     let entry = buf.entries.find((e) => e.pageUrl === pageUrl && e.id === newEntry.id);
     if (!entry) {
       entry = {
@@ -103,11 +81,6 @@ export function stageEntry(cwd, newEntry) {
   return buf;
 }
 
-/**
- * Remove entries matching a predicate. Returns count of removed *ops* (not
- * entries) so callers report a unit consistent with truncateBuffer and the
- * pill's per-page op count. Empty entries (no ops left) are also pruned.
- */
 export function removeEntries(cwd, predicate) {
   const buf = readBuffer(cwd);
   let removedOps = 0;
@@ -124,9 +97,6 @@ export function removeEntries(cwd, predicate) {
   return removedOps;
 }
 
-/**
- * Count by page for the counter UI. Returns { totalCount, perPage: {[pageUrl]: count} }.
- */
 export function countByPage(cwd = process.cwd()) {
   const buf = readBuffer(cwd);
   const perPage = {};
@@ -139,10 +109,6 @@ export function countByPage(cwd = process.cwd()) {
   return { totalCount, perPage };
 }
 
-/**
- * Truncate the buffer to empty (used by discard-all). Returns the count of
- * removed ops.
- */
 export function truncateBuffer(cwd) {
   const buf = readBuffer(cwd);
   let removed = 0;

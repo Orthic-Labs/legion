@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Smoke test for the website-structure detector rule pack.
- *
- * Serves the four fixtures on an ephemeral local port, scans each through the
- * real URL engine (puppeteer, or the CDP fallback against installed
- * Chrome/Edge), and asserts the exact structure-rule set per fixture.
- *
- * Run: node skills/designer/engine/scripts/detector/tests/structure/run-structure-smoke.mjs
- * Exit 0 = all pass, 1 = mismatch or scan failure.
- */
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -24,7 +14,6 @@ const STRUCTURE_RULES = new Set([
   'hover-contrast', 'oversized-header',
 ]);
 
-// fixture -> exact expected structure-rule ids at 1440x900
 const EXPECTATIONS = {
   'bad-landing.html': ['cta-below-fold', 'headline-word-wall', 'hero-viewport-hog', 'missing-hero-media', 'one-word-lines'],
   'good-landing.html': [],
@@ -59,7 +48,6 @@ try {
     if (!ok) failed += 1;
     console.log(`${ok ? 'PASS' : 'FAIL'} ${fixture}: got [${got.join(', ')}]${ok ? '' : ` want [${want.join(', ')}]`}`);
   }
-  // Site sweep: one broken internal link, no privacy/terms links.
   const sweepFindings = await sweepSite(`http://127.0.0.1:${port}/site-index.html`, {});
   const broken = sweepFindings.filter((f) => f.antipattern === 'broken-internal-link').length;
   const missing = sweepFindings.filter((f) => f.antipattern === 'missing-required-page').length;

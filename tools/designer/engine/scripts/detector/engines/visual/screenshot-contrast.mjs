@@ -165,7 +165,6 @@ async function captureVisualContrastCandidate(page, candidate, viewport) {
           el.removeAttribute('data-impeccable-bgclip-text');
         }
       } catch {
-        // Ignore invalid or stale selectors during cleanup.
       }
     }, { selector: candidate.selector }).catch(() => {});
   }

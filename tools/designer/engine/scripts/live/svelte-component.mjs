@@ -1,11 +1,3 @@
-/**
- * Svelte live-mode component injection helpers.
- *
- * Variants are real .svelte components under node_modules/.impeccable-live/<session-id>/.
- * The browser mounts them via Svelte 5 mount(); accept inlines the chosen
- * variant back into the route source with props mapped to original bindings.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -38,9 +30,6 @@ export function ensureRuntimeHelper(cwd = process.cwd()) {
   return file;
 }
 
-/**
- * Extract ordered unique mustache expressions from markup (not inside <!-- -->).
- */
 export function extractMustacheExpressions(text) {
   const expressions = [];
   const seen = new Set();
@@ -247,7 +236,7 @@ export function findSvelteComponentManifest(id, cwd = process.cwd()) {
     try {
       const manifest = readManifest(candidate);
       if (manifest?.id === id) return { ...manifest, manifestPath: candidate };
-    } catch { /* skip */ }
+    } catch {  }
   }
   return null;
 }
@@ -726,7 +715,7 @@ export function removeSvelteComponentSession(id, cwd = process.cwd()) {
   const dir = componentSessionDir(id, cwd);
   try {
     fs.rmSync(dir, { recursive: true, force: true });
-  } catch { /* non-fatal */ }
+  } catch {  }
 }
 
 export function removeAllSvelteComponentSessions(cwd = process.cwd()) {
@@ -737,7 +726,7 @@ export function removeAllSvelteComponentSessions(cwd = process.cwd()) {
     if (entry.name.startsWith('__')) continue;
     try {
       fs.rmSync(path.join(root, entry.name), { recursive: true, force: true });
-    } catch { /* non-fatal */ }
+    } catch {  }
   }
 }
 

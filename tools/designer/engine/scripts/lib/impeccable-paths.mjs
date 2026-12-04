@@ -73,7 +73,6 @@ export function readLiveServerInfo(cwd = process.cwd(), options = {}) {
       }
       return { info, path: filePath };
     } catch {
-      /* try next */
     }
   }
   return null;
@@ -84,8 +83,6 @@ export function isLiveServerPidReachable(pid) {
     process.kill(pid, 0);
     return true;
   } catch (err) {
-    // ESRCH means "no such process". EPERM means the process exists but this
-    // user cannot signal it, so the live server info is still valid.
     return err?.code !== 'ESRCH';
   }
 }

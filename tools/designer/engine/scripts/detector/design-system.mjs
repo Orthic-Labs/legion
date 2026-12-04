@@ -433,11 +433,11 @@ function isProbablyColorLiteral(line, match) {
   const after = line.slice(index + raw.length);
 
   if (raw.startsWith('#')) {
-    if (before.endsWith('&')) return false; // HTML numeric entity, e.g. &#8596;
+    if (before.endsWith('&')) return false;
 
     const prevNonSpace = before.match(/\S(?=\s*$)/)?.[0] || '';
     const nextNonSpace = after.match(/^\s*(\S)/)?.[1] || '';
-    if (prevNonSpace === '>' && nextNonSpace === '<') return false; // plain text, e.g. PR #155
+    if (prevNonSpace === '>' && nextNonSpace === '<') return false;
   }
 
   const styleContext = /(?:^|[{\s;"'`(,])(?:color|background(?:-color|-image)?|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?|box-shadow|text-shadow|fill|stroke)\s*:\s*[^;{}"'`]*/i.test(before);

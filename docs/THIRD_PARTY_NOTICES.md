@@ -112,6 +112,11 @@ source were left out.
 
 ## Legion 1.0.1 engine, tools and sources
 
+- **Impeccable (derived source).** Copyright (c) 2026 Paul Bakaus. License: Apache-2.0. Location:
+  `tools/designer/engine/scripts/` (derived; Legion's own copy, not vendored). Source:
+  [pbakaus/impeccable](https://github.com/pbakaus/impeccable), with the pin recorded in the table above
+  (`skill-v4.12.0`); the exact pin these scripts were derived from is not recorded in the repository. The
+  copyright and SPDX license lines are kept in each file header as Apache-2.0 section 4 requires.
 - **tightloop 1.2.0 (Python).** The engineering core of Legion 1.0.1 is tightloop's Python code, hardened and renamed.
   Its license is recorded as MIT in the 1.0.1 migration ledger. The tightloop 1.2.0 source tree checked for this notice
   has no LICENSE file, so the MIT statement is not verified against that source; confirm the license before publication.

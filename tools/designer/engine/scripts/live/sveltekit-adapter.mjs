@@ -1,12 +1,3 @@
-/**
- * SvelteKit live-mode adapter.
- *
- * SvelteKit must not be patched through src/app.html. That file is a document
- * template, not framework-owned component chrome. The adapter keeps SvelteKit
- * work limited to mounting a dev-only shadow host from +layout.svelte; the
- * actual live UI remains the shared plain-DOM browser chrome.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 

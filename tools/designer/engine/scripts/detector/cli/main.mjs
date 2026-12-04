@@ -18,10 +18,6 @@ import {
   walkDir,
 } from '../node/file-system.mjs';
 
-// ---------------------------------------------------------------------------
-// Output formatting
-// ---------------------------------------------------------------------------
-
 function formatFindingSummary(count) {
   return `${count} anti-pattern${count === 1 ? '' : 's'} found.`;
 }
@@ -47,10 +43,6 @@ function formatFindings(findings, jsonMode) {
   return out.join('\n');
 }
 
-// ---------------------------------------------------------------------------
-// Stdin handling
-// ---------------------------------------------------------------------------
-
 async function handleStdin(options = {}) {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
@@ -62,14 +54,10 @@ async function handleStdin(options = {}) {
       return HTML_EXTENSIONS.has(path.extname(fp).toLowerCase())
         ? detectHtml(fp, options) : detectText(fs.readFileSync(fp, 'utf-8'), fp, options);
     }
-  } catch { /* not JSON */ }
+  } catch {  }
   return detectText(input, '<stdin>', options);
 }
 
-
-// ---------------------------------------------------------------------------
-// CLI
-// ---------------------------------------------------------------------------
 
 async function confirm(question) {
   const rl = (await import('node:readline')).default.createInterface({
@@ -132,10 +120,6 @@ async function detectCli() {
   const jsonMode = args.includes('--json');
   const quietMode = args.includes('--quiet');
   const helpMode = args.includes('--help');
-  // --fast (regex-only) is deprecated: since the jsdom removal, the static
-  // HTML/CSS analysis is fast and covers every rule, so the regex-only path
-  // only loses coverage for no real speed win. Accept the flag for back-compat
-  // but ignore it and run the full scan.
   if (args.includes('--fast')) {
     process.stderr.write(
       'Note: --fast is deprecated and ignored. The full scan is fast now and runs every rule.\n',
@@ -151,9 +135,6 @@ async function detectCli() {
   const designSystemEnabled = configEnabled && !args.includes('--no-design-system') && detectionConfig.designSystem?.enabled !== false;
   const designSystem = designSystemEnabled ? loadDesignSystemForCwd(process.cwd()) : null;
   const scanOptions = designSystem ? { providers, designSystem } : { providers };
-  // --viewport=WxH / --mobile control the rendered viewport for URL scans.
-  // Structure rules (fold position, hero geometry) depend on it; run websites
-  // at BOTH the default desktop viewport and --mobile.
   const viewportArg = args.find(a => a.startsWith('--viewport='));
   if (viewportArg) {
     const m = viewportArg.match(/^--viewport=(\d+)x(\d+)$/);
@@ -206,7 +187,6 @@ async function detectCli() {
         catch { process.stderr.write(`Warning: cannot access ${target}\n`); continue; }
 
         if (stat.isDirectory()) {
-          // Check for framework dev server config (skip in JSON/quiet modes to avoid polluting output)
           if (!jsonMode && !quietMode) {
             const fwConfig = detectFrameworkConfig(resolved);
             if (fwConfig) {
@@ -236,7 +216,6 @@ async function detectCli() {
             .filter(file => !shouldIgnoreDetectionFile(file, process.cwd(), detectionConfig));
           const htmlCount = files.filter(f => HTML_EXTENSIONS.has(path.extname(f).toLowerCase())).length;
 
-          // Warn and confirm if scanning many files (static HTML/CSS processes each HTML file)
           if (files.length > 50 && process.stdin.isTTY && !jsonMode && !quietMode) {
             process.stderr.write(
               `\nFound ${files.length} files (${htmlCount} HTML) in ${target}.\n` +
@@ -247,9 +226,7 @@ async function detectCli() {
             if (!ok) { process.stderr.write('Aborted.\n'); process.exit(0); }
           }
 
-          // Build import graph for multi-file awareness
           const graph = buildImportGraph(files);
-          // Build reverse map: file -> set of files that import it
           const importedByMap = new Map();
           for (const [importer, imports] of graph) {
             for (const imported of imports) {
@@ -266,7 +243,6 @@ async function detectCli() {
             } else {
               fileFindings = detectText(fs.readFileSync(file, 'utf-8'), file, scanOptions);
             }
-            // Annotate findings with import context
             const importers = importedByMap.get(file);
             if (importers && importers.size > 0) {
               const importerNames = [...importers].map(f => path.basename(f));

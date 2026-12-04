@@ -4,45 +4,8 @@ import path from 'node:path';
 import { profileStep, recordProfileEvent } from '../../profile/profiler.mjs';
 import { parseAnyColor, resolveLengthPx, resolveVarRefs } from '../../rules/checks.mjs';
 
-// ---------------------------------------------------------------------------
-// jsdom CSS-variable border override map
-// ---------------------------------------------------------------------------
-//
-// jsdom's CSSOM silently drops any border shorthand that contains a var()
-// reference — the computed style for the element then shows empty width,
-// empty style, and a default black color. That's enough to hide the most
-// common real-world side-tab pattern in AI-generated pages:
-//
-//   :root { --brand: #87a8ff; }
-//   .card { border-left: 5px solid var(--brand); border-radius: 4px; }
-//
-// Real browsers (and therefore the browser detector path) resolve var()
-// natively, so this only affects the Node jsdom path.
-//
-// This pre-pass walks the stylesheets, finds any rule whose per-side or
-// all-sides border property contains var(), resolves the var() against
-// :root-level custom properties (read from the documentElement's computed
-// style, which jsdom DOES handle correctly), and attaches the resolved
-// width+color to every element that matches the rule's selector. The
-// Node-side `checkElementBorders` adapter consumes that map as a fallback
-// whenever jsdom's computed style came back empty.
-//
-// Limitations (intentional, to keep the pass simple):
-//   * Only :root-level custom properties are resolved. Scoped overrides on
-//     descendants are not tracked — uncommon in practice and would require
-//     a per-element cascade walk.
-//   * @media / @supports wrapped rules are ignored (jsdom often mishandles
-//     these anyway).
-//   * The fallback only fills sides that jsdom left empty, so any rule
-//     whose border parses normally still wins via the computed style.
-
 const BORDER_SHORTHAND_RE = /^(\d+(?:\.\d+)?)px\s+(solid|dashed|dotted|double|groove|ridge|inset|outset)\s+(.+)$/i;
 
-// isNeutralColor only understands rgba()/oklch()/lch()/lab()/hsl()/hwb().
-// CSS variables typically hold hex or named colors, so normalize those to
-// rgb() before handing the value off to the shared check. Anything we don't
-// recognise is passed through unchanged — isNeutralColor then treats it as
-// non-neutral, which is the safer default (matches the oklch-era bugfix).
 const NAMED_COLORS = {
   white: [255, 255, 255], black: [0, 0, 0], gray: [128, 128, 128],
   grey: [128, 128, 128], silver: [192, 192, 192], red: [255, 0, 0],
@@ -94,10 +57,6 @@ function buildBorderOverrideMap(document, window) {
     return { width: parseFloat(m[1]), color: normalizeColorForCheck(m[3]) };
   }
 
-  // Read from the per-property accessors on rule.style. jsdom preserves
-  // each border-* shorthand it parsed, even when the overall cssText has
-  // been truncated (e.g. a `border: 1px solid var(...)` followed by a
-  // `border-left: ...` loses the first declaration but keeps the second).
   const SIDE_PROPS = [
     ['borderLeft', 'Left'],
     ['borderRight', 'Right'],
@@ -111,7 +70,6 @@ function buildBorderOverrideMap(document, window) {
     let rules;
     try { rules = sheet.cssRules || []; } catch { continue; }
     for (const rule of rules) {
-      // CSSStyleRule only; skip @media / @keyframes / @supports wrappers.
       if (rule.type !== 1 || !rule.style || !rule.selectorText) continue;
 
       const perSide = {};
@@ -123,8 +81,6 @@ function buildBorderOverrideMap(document, window) {
         if (parsed && parsed.color) perSide[side] = parsed;
       }
 
-      // Uniform `border: <w> <style> var(...)` applies to every side the
-      // per-side map didn't already claim.
       const borderAll = rule.style.border;
       if (borderAll && borderAll.includes('var(')) {
         const parsed = parseShorthand(resolveVar(borderAll));
@@ -135,8 +91,6 @@ function buildBorderOverrideMap(document, window) {
         }
       }
 
-      // Longhand `border-*-color: var(...)` with width/style in separate
-      // declarations. Rare in AI-generated pages, but cheap to cover.
       for (const [prop, side] of [
         ['borderLeftColor', 'Left'],
         ['borderRightColor', 'Right'],
@@ -147,9 +101,6 @@ function buildBorderOverrideMap(document, window) {
         if (!val || !val.includes('var(')) continue;
         const resolved = resolveVar(val).trim();
         if (!resolved) continue;
-        // Width may or may not come from this rule — that's fine; the
-        // adapter only substitutes the color when jsdom left it as a
-        // literal var() string.
         if (!perSide[side]) perSide[side] = { width: 0, color: normalizeColorForCheck(resolved) };
       }
 
@@ -162,9 +113,6 @@ function buildBorderOverrideMap(document, window) {
       for (const el of matched) {
         const existing = map.get(el);
         if (existing) {
-          // Later rules overwrite earlier ones — approximates source-order
-          // cascade for equal-specificity rules and is good enough for the
-          // uncontested var()-dropped sides we're trying to recover.
           Object.assign(existing, perSide);
         } else {
           map.set(el, { ...perSide });
@@ -176,51 +124,34 @@ function buildBorderOverrideMap(document, window) {
   return map;
 }
 
-// Strip `@layer NAME { … }` wrappers from a CSS / HTML source, leaving
-// the inner rules as flat CSS. jsdom doesn't implement CSS @layer, so
-// any rule inside a layer block becomes invisible to getComputedStyle.
-// Tailwind v4 makes this ubiquitous: every utility class lives in
-// `@layer utilities`, and Preflight lives in `@layer base`. Without
-// unwrapping, every Tailwind-styled element returns empty computed
-// styles. We walk the source character-by-character, balancing braces
-// so we correctly handle nested style rules inside the layer block.
 function unwrapCssAtLayer(source) {
   if (!source || !source.includes('@layer')) return source;
-  // Find `@layer <name>? {` openers. The match starts at the @, and
-  // we then balance braces from the opening { onward.
   const re = /@layer\b[^{;]*\{/g;
   let out = '';
   let lastIdx = 0;
   let m;
   while ((m = re.exec(source)) !== null) {
     const openStart = m.index;
-    const openEnd = m.index + m[0].length; // position right after `{`
+    const openEnd = m.index + m[0].length;
     let depth = 1;
     let i = openEnd;
     while (i < source.length && depth > 0) {
       const c = source.charCodeAt(i);
-      if (c === 0x7b /* { */) depth++;
-      else if (c === 0x7d /* } */) depth--;
+      if (c === 0x7b ) depth++;
+      else if (c === 0x7d ) depth--;
       i++;
     }
     if (depth !== 0) {
-      // Unbalanced — bail and return source unchanged.
       return source;
     }
-    // Emit everything before the @layer, then the inner contents
-    // (between the opening { and the matched closing }), then advance.
     out += source.slice(lastIdx, openStart);
-    out += source.slice(openEnd, i - 1); // i-1 = position of the closing }
+    out += source.slice(openEnd, i - 1);
     lastIdx = i;
     re.lastIndex = i;
   }
   out += source.slice(lastIdx);
   return out;
 }
-
-// ---------------------------------------------------------------------------
-// Static HTML/CSS detection (default for local HTML files)
-// ---------------------------------------------------------------------------
 
 const STATIC_INHERITED_PROPS = new Set([
   'color', 'fontFamily', 'fontSize', 'fontStyle', 'fontWeight',
@@ -544,10 +475,6 @@ function expandStaticDeclaration(prop, value) {
     return out;
   }
   if (p === 'outline') {
-    // `outline` shorthand: width | style | color, in any order. Reuse the
-    // border parser for width + color, then sniff a style keyword from the
-    // tokens (solid|dashed|...). `outline: 0` (single-token zero) zeros
-    // the width and effectively hides the outline.
     const tokens = splitCssTokens(v);
     const parsed = parseStaticBorder(v);
     const styleToken = tokens.find(t =>
@@ -557,7 +484,6 @@ function expandStaticDeclaration(prop, value) {
     if (parsed.width) out.push(['outlineWidth', parsed.width]);
     if (parsed.color) out.push(['outlineColor', parsed.color]);
     if (styleToken) out.push(['outlineStyle', styleToken.toLowerCase()]);
-    // `outline: 0` with no other tokens: explicit zero width.
     if (!parsed.width && /^0(?:px|rem|em|%)?$/.test(v.trim())) {
       out.push(['outlineWidth', '0px']);
     }
@@ -879,7 +805,7 @@ function collectStaticCssText(root, fileDir, profile, filePath, modules) {
         detail: href,
       }, () => fs.readFileSync(cssPath, 'utf-8'));
       styleTexts.push(css);
-    } catch { /* skip unreadable */ }
+    } catch {  }
   }
   return styleTexts.join('\n');
 }

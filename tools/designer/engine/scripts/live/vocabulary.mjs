@@ -1,20 +1,3 @@
-/**
- * Canonical design-command vocabulary for Live Mode: each command's value, human
- * label, and SVG icon. Icons stack above the chip label; strokes use currentColor
- * so the icon recolors when its chip is selected.
- *
- * Single source of truth, consumed by:
- *   - skill/scripts/live/event-validation.mjs — re-exports VISUAL_ACTIONS.
- *   - skill/scripts/live-browser.js — the real picker. It is served raw and
- *     injected as an IIFE, so it cannot import this at runtime; live-server.mjs
- *     serializes LIVE_COMMANDS into window.__IMPECCABLE_VOCAB__ alongside the
- *     token/port, and live-browser.js builds its ICONS + ACTIONS from that.
- *   - site/components/LiveDemoPalette.astro — the marketing demo palette (imported
- *     at build time).
- *
- * Add, rename, or reorder a verb here and all three follow.
- */
-
 const ICON_ATTRS = 'width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"';
 
 export const LIVE_COMMANDS = [
@@ -32,5 +15,4 @@ export const LIVE_COMMANDS = [
   { value: 'overdrive',  label: 'Overdrive', icon: `<svg ${ICON_ATTRS}><path d="M13 3L5 13h5l-1 8 9-12h-6z"/></svg>` },
 ];
 
-// Action values accepted by the live event protocol, in palette order.
 export const VISUAL_ACTIONS = LIVE_COMMANDS.map((c) => c.value);

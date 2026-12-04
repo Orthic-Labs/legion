@@ -1,33 +1,16 @@
 const IS_BROWSER = typeof window !== 'undefined';
 
-// ─── Section 7: Browser UI (IS_BROWSER only) ────────────────────────────────
-
 if (IS_BROWSER) {
-  // Detect extension mode via the script tag's data attribute or the document element fallback.
-  // currentScript is reliable for synchronously-executing scripts (which our IIFE is).
   const _myScript = document.currentScript;
   const EXTENSION_MODE = (_myScript && _myScript.dataset.impeccableExtension === 'true')
     || document.documentElement.dataset.impeccableExtension === 'true';
 
-  // Kinpaku gold — pinned to the site's brand token (see
-  // site/styles/kinpaku-tokens.css --ks-kinpaku). Keep this in sync with
-  // the picker's C.brand in skill/scripts/live-browser.js and the kit's
-  // picker section in site/styles/kinpaku-kit.css.
-  //
-  // One color across both light and dark host pages. The outline is a
-  // 2px gesture pointing at an element + a labeled tag — it's a marker,
-  // not body text, so it doesn't need WCAG AA against the page. The
-  // label text inside the gold tag is dark (LABEL_INK) which has ~16:1
-  // against the leaf gold, so reading the rule name is solid in both
-  // modes. Hover deepens the gold (preserves chroma — never drops it,
-  // dropping chroma washes the gold into a sand/olive tone).
   const BRAND_COLOR = 'oklch(84% 0.19 80.46)';
   const BRAND_COLOR_HOVER = 'oklch(74% 0.18 80)';
   const LABEL_INK = 'oklch(4% 0.004 95)';
   const LABEL_BG = BRAND_COLOR;
   const OUTLINE_COLOR = BRAND_COLOR;
 
-  // Inject hover styles via CSS (more reliable than JS event listeners)
   const styleEl = document.createElement('style');
   styleEl.textContent = `
     @keyframes impeccable-reveal {
@@ -81,7 +64,6 @@ if (IS_BROWSER) {
   `;
   (document.head || document.documentElement).appendChild(styleEl);
 
-  // Spotlight backdrop element (created lazily on first use)
   let spotlightBackdrop = null;
   let spotlightTarget = null;
 
@@ -97,23 +79,20 @@ if (IS_BROWSER) {
   function updateSpotlightClipPath() {
     if (!spotlightBackdrop || !spotlightTarget) return;
     const r = spotlightTarget.getBoundingClientRect();
-    // Match the overlay's outer edge: element rect + 4px (2px overlay offset + 2px outline width)
     const inset = 4;
-    const radius = 6; // outline border-radius (4) + outline width (2)
+    const radius = 6;
     const x1 = r.left - inset;
     const y1 = r.top - inset;
     const x2 = r.right + inset;
     const y2 = r.bottom + inset;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    // Outer rect + rounded inner rect (evenodd creates a hole)
     const path = `M0 0H${vw}V${vh}H0Z M${x1 + radius} ${y1}H${x2 - radius}A${radius} ${radius} 0 0 1 ${x2} ${y1 + radius}V${y2 - radius}A${radius} ${radius} 0 0 1 ${x2 - radius} ${y2}H${x1 + radius}A${radius} ${radius} 0 0 1 ${x1} ${y2 - radius}V${y1 + radius}A${radius} ${radius} 0 0 1 ${x1 + radius} ${y1}Z`;
     spotlightBackdrop.style.clipPath = `path(evenodd, "${path}")`;
   }
 
   function showSpotlight(target) {
     if (!target || !target.getBoundingClientRect) return;
-    // Respect the spotlightBlur setting: if disabled, don't show the backdrop
     if (window.__IMPECCABLE_CONFIG__?.spotlightBlur === false) {
       spotlightTarget = target;
       return;
@@ -134,7 +113,6 @@ if (IS_BROWSER) {
     return r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth;
   }
 
-  // Reposition spotlight on scroll/resize
   window.addEventListener('scroll', () => {
     if (spotlightTarget) updateSpotlightClipPath();
   }, { passive: true });
@@ -164,11 +142,9 @@ if (IS_BROWSER) {
     if (!el) return;
     const rect = el.getBoundingClientRect();
     if (overlay._isFixed) {
-      // Viewport-relative coords for fixed targets
       overlay.style.top = `${rect.top - 2}px`;
       overlay.style.left = `${rect.left - 2}px`;
     } else {
-      // Document-relative coords for normal targets
       overlay.style.top = `${rect.top + scrollY - 2}px`;
       overlay.style.left = `${rect.left + scrollX - 2}px`;
     }
@@ -179,7 +155,6 @@ if (IS_BROWSER) {
   function repositionOverlays() {
     for (const o of overlays) {
       if (!o._targetEl || o.classList.contains('impeccable-banner')) continue;
-      // Skip overlays whose target is currently hidden (display: none on the overlay)
       if (o.style.display === 'none') continue;
       positionOverlay(o);
     }
@@ -191,18 +166,12 @@ if (IS_BROWSER) {
     resizeRAF = requestAnimationFrame(repositionOverlays);
   };
   window.addEventListener('resize', onResize);
-  // Reposition on scroll too -- catches sticky/parallax shifts
   window.addEventListener('scroll', onResize, { passive: true });
-  // Reposition when body resizes (lazy-loaded images, dynamic content, fonts loading)
   if (typeof ResizeObserver !== 'undefined') {
     const bodyResizeObserver = new ResizeObserver(onResize);
     bodyResizeObserver.observe(document.body);
   }
 
-  // Track target element visibility via IntersectionObserver.
-  // Uses a huge rootMargin so all *rendered* elements count as intersecting,
-  // while display:none / closed <details> / hidden modals etc. do not.
-  // This is event-driven -- no polling needed.
   let overlayIndex = 0;
   const visibilityObserver = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -214,10 +183,8 @@ if (IS_BROWSER) {
         if (!overlay._revealed) {
           overlay._revealed = true;
           if (firstScanDone) {
-            // Subsequent reveals (re-scans, scroll-into-view): instant, no animation
             overlay.style.animation = 'none';
           } else {
-            // Initial scan: staggered cascade reveal
             overlay.style.animationDelay = `${Math.min((overlay._staggerIndex || 0) * 60, 600)}ms`;
           }
           requestAnimationFrame(() => {
@@ -234,7 +201,7 @@ if (IS_BROWSER) {
   function detachOverlay(overlay) {
     if (!overlay) return;
     if (typeof overlay._cleanup === 'function') {
-      try { overlay._cleanup(); } catch { /* best effort overlay teardown */ }
+      try { overlay._cleanup(); } catch {  }
     }
     if (overlay._targetEl && overlay._targetEl._impeccableOverlay === overlay) {
       visibilityObserver.unobserve(overlay._targetEl);
@@ -245,9 +212,6 @@ if (IS_BROWSER) {
     overlay.remove();
   }
 
-  // Reposition overlays after CSS transitions end (e.g. reveal animations).
-  // Listens at document level so it catches transitions on ancestor elements
-  // (the transform may be on a parent, not the flagged element itself).
   document.addEventListener('transitionend', (e) => {
     if (e.propertyName !== 'transform') return;
     for (const o of overlays) {
@@ -276,7 +240,6 @@ if (IS_BROWSER) {
       zIndex: '99999', boxSizing: 'border-box',
     });
 
-    // Build per-finding label entries: ✦ prefix for slop
     const entries = findings.map(f => {
       const name = TYPE_LABELS[f.type || f.id] || f.type || f.id;
       const prefix = RULE_CATEGORY[f.type || f.id] === 'slop' ? '\u2726 ' : '';
@@ -302,7 +265,6 @@ if (IS_BROWSER) {
     textSpan.textContent = allText;
     label.appendChild(textSpan);
 
-    // State for cycling mode
     let cycleMode = false;
     let cycleIndex = 0;
     let isHovered = false;
@@ -358,20 +320,17 @@ if (IS_BROWSER) {
 
     outline.appendChild(label);
 
-    // Start hidden; the IntersectionObserver will show it once the target is rendered
     outline.style.display = 'none';
     outline._staggerIndex = overlayIndex++;
     el._impeccableOverlay = outline;
     visibilityObserver.observe(el);
 
-    // After first paint, check label width vs outline
     outline._checkLabel = () => {
       if (entries.length > 1 && label.offsetWidth > outline.offsetWidth) {
         enableCycleMode();
       }
     };
 
-    // Hover: show detail text, darken
     const onMouseEnter = () => {
       isHovered = true;
       outline.classList.add('impeccable-hover');
@@ -422,7 +381,6 @@ if (IS_BROWSER) {
       banner.style.transform = 'translateY(0)';
     }));
 
-    // Scrollable findings area
     const scrollArea = document.createElement('div');
     Object.assign(scrollArea.style, {
       flex: '1', minWidth: '0', overflowX: 'auto', overflowY: 'hidden',
@@ -443,7 +401,6 @@ if (IS_BROWSER) {
     }
     banner.appendChild(scrollArea);
 
-    // Controls area (only in standalone mode, not extension)
     if (!EXTENSION_MODE) {
       const controls = document.createElement('div');
       Object.assign(controls.style, {
@@ -451,9 +408,8 @@ if (IS_BROWSER) {
         padding: '0 8px', flexShrink: '0',
       });
 
-      // Toggle visibility button
       const toggle = document.createElement('button');
-      toggle.textContent = '\u25C9'; // circle with dot (visible state)
+      toggle.textContent = '\u25C9';
       toggle.title = 'Toggle overlay visibility';
       Object.assign(toggle.style, {
         background: 'none', border: 'none',
@@ -464,12 +420,11 @@ if (IS_BROWSER) {
       toggle.addEventListener('click', () => {
         overlaysVisible = !overlaysVisible;
         document.body.classList.toggle('impeccable-hidden', !overlaysVisible);
-        toggle.textContent = overlaysVisible ? '\u25C9' : '\u25CB'; // filled vs empty circle
+        toggle.textContent = overlaysVisible ? '\u25C9' : '\u25CB';
         toggle.style.opacity = overlaysVisible ? '0.85' : '0.5';
       });
       controls.appendChild(toggle);
 
-      // Close button
       const close = document.createElement('button');
       close.textContent = '\u00d7';
       close.title = 'Dismiss banner';
@@ -486,8 +441,6 @@ if (IS_BROWSER) {
     overlays.push(banner);
   };
 
-  // Heuristic for skipping CSS-in-JS hashed class names like "css-1a2b3c" or "_2x4hG_".
-  // These change between builds and produce brittle, ugly selectors.
   function isLikelyHashedClass(c) {
     if (!c) return true;
     if (/^(css|sc|emotion|jsx|module)-[\w-]{4,}$/i.test(c)) return true;
@@ -509,7 +462,6 @@ if (IS_BROWSER) {
       }
     }
 
-    // Disambiguate among siblings only if the parent has multiple matches
     const parent = el.parentElement;
     if (parent) {
       try {
@@ -540,20 +492,18 @@ if (IS_BROWSER) {
     while (current && current !== document.body && current !== document.documentElement && depth < MAX_DEPTH) {
       parts.unshift(buildSelectorSegment(current));
 
-      // Anchor on an ancestor's ID and stop walking up
       if (current.id) {
         parts[0] = '#' + CSS.escape(current.id);
         break;
       }
 
-      // Stop as soon as the partial selector uniquely identifies the target
       const trySelector = parts.join(' > ');
       try {
         const matches = document.querySelectorAll(trySelector);
         if (matches.length === 1 && matches[0] === el) {
           return trySelector;
         }
-      } catch { /* invalid selector — keep walking */ }
+      } catch {  }
 
       current = current.parentElement;
       depth++;
@@ -887,7 +837,6 @@ if (IS_BROWSER) {
           img.crossOrigin = 'anonymous';
         }
       } catch {
-        // Let the browser resolve unusual URLs itself.
       }
       img.onload = () => finish(img);
       img.onerror = () => finish(null);
@@ -1205,7 +1154,6 @@ if (IS_BROWSER) {
   function isElementHidden(el) {
     if (!el || el === document.body || el === document.documentElement) return false;
     if (typeof el.checkVisibility === 'function') return !el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
-    // Fallback: zero size or no offsetParent (covers display:none and detached subtrees)
     return el.offsetWidth === 0 && el.offsetHeight === 0;
   }
 
@@ -1458,21 +1406,12 @@ if (IS_BROWSER) {
     const _ruleOk = (id) => !_disabled.length || !_disabled.includes(id);
     const designSystem = browserDesignSystemConfig();
     const designSeen = { fonts: new Set(), colors: new Set(), radii: new Set() };
-    // Note: provider-gated rules (--gpt / --gemini) are NOT filtered here. In a
-    // real browser env (detector page, live overlay, extension) running every
-    // check is free, so we always surface them; the gating is purely a CLI
-    // output concern, applied in the Node engines' detect* return paths.
 
     for (const el of document.querySelectorAll('*')) {
-      // Skip impeccable's own elements and any descendants (overlays, labels, banner, nav buttons)
       if (el.closest('.impeccable-overlay, .impeccable-label, .impeccable-banner, .impeccable-tooltip')) continue;
-      // Skip browser extension elements (Claude, etc.)
       const elId = el.id || '';
       if (elId.startsWith('claude-') || elId.startsWith('cic-')) continue;
-      // Skip the impeccable live-mode overlay (highlight, tooltip, bar, picker, toast).
-      // These are inspector chrome, not part of the user's design.
       if (el.closest('[id^="impeccable-live-"]')) continue;
-      // Skip html/body -- page-level findings go in the banner, not a full-page overlay
       if (el === document.body || el === document.documentElement) continue;
 
       const findings = [
@@ -1493,8 +1432,6 @@ if (IS_BROWSER) {
 
       addBrowserFindings(groupMap, el, findings);
 
-      // Hero eyebrow: the offending element is the eyebrow above the heading,
-      // not the heading itself — highlight the previous sibling instead.
       const eyebrowFindings = checkElementHeroEyebrowDOM(el)
         .map(f => ({ type: f.id, detail: f.snippet }))
         .filter(f => _ruleOk(f.type));
@@ -1532,7 +1469,6 @@ if (IS_BROWSER) {
       addBrowserFindings(groupMap, el, [{ type: f.type, detail: f.detail || f.snippet }]);
     }
 
-    // Page-level quality checks (headings, etc.)
     const qualityFindings = checkPageQualityDOM().filter(f => _ruleOk(f.type));
     if (qualityFindings.length > 0) {
       pageLevelFindings.push(...qualityFindings);
@@ -1547,10 +1483,6 @@ if (IS_BROWSER) {
       addBrowserFindings(groupMap, document.body, creamFindings);
     }
 
-    // Regex-on-HTML checks (shared with Node)
-    // Clone the document and strip impeccable-live overlay nodes before the
-    // regex scan, so the inspector's own inline styles (transitions on top/
-    // left/width/height, etc.) don't register as page anti-patterns.
     const docClone = document.documentElement.cloneNode(true);
     for (const node of docClone.querySelectorAll('[id^="impeccable-live-"]')) {
       node.remove();
@@ -1790,7 +1722,6 @@ if (IS_BROWSER) {
 
     if (!EXTENSION_MODE) printSummary(allFindings);
 
-    // In extension mode, post serialized results for the DevTools panel
     if (EXTENSION_MODE) {
       window.postMessage({
         source: 'impeccable-results',
@@ -1800,7 +1731,6 @@ if (IS_BROWSER) {
       }, '*');
     }
 
-    // After this scan completes, all subsequent reveals are instant (no stagger, no animation)
     setTimeout(() => { firstScanDone = true; }, 1000);
 
     return allFindings;
@@ -1853,7 +1783,6 @@ if (IS_BROWSER) {
   };
 
   if (EXTENSION_MODE) {
-    // Extension mode: listen for commands, don't auto-scan
     window.addEventListener('message', (e) => {
       if (e.source !== window || !e.data || e.data.source !== 'impeccable-command') return;
       if (e.data.action === 'scan') {
@@ -1879,7 +1808,6 @@ if (IS_BROWSER) {
         try {
           const target = e.data.selector ? document.querySelector(e.data.selector) : null;
           if (target) {
-            // Scroll first so positionOverlay reads the post-scroll rect
             if (!isInViewport(target) && target.scrollIntoView) {
               target.scrollIntoView({ behavior: 'instant', block: 'center' });
             }
@@ -1889,7 +1817,6 @@ if (IS_BROWSER) {
               o.classList.toggle('impeccable-spotlight', isMatch);
               o.classList.toggle('impeccable-spotlight-dimmed', !isMatch);
               if (isMatch) {
-                // Force the matching overlay visible immediately, don't wait for IntersectionObserver
                 o.style.display = '';
                 o.style.animation = 'none';
                 o.classList.add('impeccable-visible');
@@ -1899,7 +1826,7 @@ if (IS_BROWSER) {
             }
             showSpotlight(target);
           }
-        } catch { /* invalid selector */ }
+        } catch {  }
       }
       if (e.data.action === 'unhighlight') {
         hideSpotlight();

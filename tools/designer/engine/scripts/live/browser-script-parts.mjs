@@ -36,8 +36,6 @@ export function assembleLiveBrowserScript({ token, port, vocabulary, parts }) {
   const prelude =
     `window.__IMPECCABLE_TOKEN__ = '${token}';\n` +
     `window.__IMPECCABLE_PORT__ = ${port};\n` +
-    // Canonical command vocabulary (values + labels + icons). live-browser.js
-    // builds its action picker from this instead of an inline copy.
     `window.__IMPECCABLE_VOCAB__ = ${JSON.stringify(vocabulary)};\n`;
 
   const body = parts.map((part) => {

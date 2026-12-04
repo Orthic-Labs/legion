@@ -1,10 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// ---------------------------------------------------------------------------
-// File walker
-// ---------------------------------------------------------------------------
-
 const SKIP_DIRS = new Set([
   'node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.output',
   '.svelte-kit', '__pycache__', '.turbo', '.vercel',
@@ -32,19 +28,14 @@ function walkDir(dir) {
 }
 
 
-// ---------------------------------------------------------------------------
-// Import graph (multi-file awareness)
-// ---------------------------------------------------------------------------
-
 function resolveImport(specifier, fromDir, fileSet) {
-  if (!/^[./]/.test(specifier)) return null; // skip bare specifiers
+  if (!/^[./]/.test(specifier)) return null;
   const base = path.resolve(fromDir, specifier);
   if (fileSet.has(base)) return base;
   for (const ext of SCANNABLE_EXTENSIONS) {
     const withExt = base + ext;
     if (fileSet.has(withExt)) return withExt;
   }
-  // index file convention
   for (const ext of SCANNABLE_EXTENSIONS) {
     const indexFile = path.join(base, 'index' + ext);
     if (fileSet.has(indexFile)) return indexFile;
@@ -61,7 +52,6 @@ function buildImportGraph(files) {
     const dir = path.dirname(file);
     const imports = new Set();
 
-    // ES imports: import ... from '...' and import '...'
     const esRe = /import\s+(?:[\s\S]*?from\s+)?['"]([^'"]+)['"]/g;
     let m;
     while ((m = esRe.exec(content)) !== null) {
@@ -69,14 +59,12 @@ function buildImportGraph(files) {
       if (resolved) imports.add(resolved);
     }
 
-    // CSS @import
     const cssRe = /@import\s+(?:url\(\s*)?['"]?([^'");\s]+)['"]?\s*\)?/g;
     while ((m = cssRe.exec(content)) !== null) {
       const resolved = resolveImport(m[1], dir, fileSet);
       if (resolved) imports.add(resolved);
     }
 
-    // SCSS @use / @forward
     const scssRe = /@(?:use|forward)\s+['"]([^'"]+)['"]/g;
     while ((m = scssRe.exec(content)) !== null) {
       const resolved = resolveImport(m[1], dir, fileSet);
@@ -87,10 +75,6 @@ function buildImportGraph(files) {
   }
   return graph;
 }
-
-// ---------------------------------------------------------------------------
-// Framework dev server detection
-// ---------------------------------------------------------------------------
 
 const FRAMEWORK_CONFIGS = [
   { name: 'Next.js', files: ['next.config.js', 'next.config.mjs', 'next.config.ts'], defaultPort: 3000,
@@ -131,20 +115,15 @@ function detectFrameworkConfig(dir) {
       const content = fs.readFileSync(configPath, 'utf-8');
       const portMatch = content.match(cfg.portRe);
       if (portMatch) port = parseInt(portMatch[1], 10);
-    } catch { /* use default */ }
+    } catch {  }
 
     return { name: cfg.name, port, configPath, fingerprint: cfg.fingerprint };
   }
   return null;
 }
 
-/**
- * Check if a port is listening and optionally verify it matches the expected framework.
- * Returns { listening: true, matched: true/false } or { listening: false }.
- */
 async function isPortListening(port, fingerprint = null) {
   if (!fingerprint) {
-    // Simple TCP probe fallback
     const net = await import('node:net');
     return new Promise((resolve) => {
       const sock = net.default.createConnection({ port, host: '127.0.0.1' });
@@ -155,14 +134,12 @@ async function isPortListening(port, fingerprint = null) {
     });
   }
 
-  // HTTP probe with fingerprint matching
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 2000);
     const res = await fetch(`http://localhost:${port}/`, { signal: controller.signal, redirect: 'follow' });
     clearTimeout(timeout);
 
-    // Check header fingerprint
     if (fingerprint.header) {
       const val = res.headers.get(fingerprint.header);
       if (val && (!fingerprint.value || fingerprint.value.test(val))) {
@@ -170,7 +147,6 @@ async function isPortListening(port, fingerprint = null) {
       }
     }
 
-    // Check body fingerprint
     if (fingerprint.body) {
       const body = await res.text();
       if (fingerprint.body.test(body)) {
@@ -178,7 +154,6 @@ async function isPortListening(port, fingerprint = null) {
       }
     }
 
-    // Port is listening but doesn't match the expected framework
     return { listening: true, matched: false };
   } catch {
     return { listening: false };

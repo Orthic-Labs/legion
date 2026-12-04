@@ -1,8 +1,3 @@
-/**
- * Pure helpers for live-mode insert UI (browser + tests).
- * Kept separate from live-browser.js so insert logic is unit-testable.
- */
-
 export const PLACEHOLDER_DEFAULT_HEIGHT = 80;
 export const PLACEHOLDER_MIN_HEIGHT = 48;
 export const PLACEHOLDER_MIN_WIDTH = 120;
@@ -54,10 +49,6 @@ export function computeInsertPosition(clientX, clientY, rect, axis = 'column') {
   return clientY < mid ? 'before' : 'after';
 }
 
-/**
- * Whether Create is allowed for an insert session.
- * Requires a non-empty prompt OR at least one annotation.
- */
 export function canCreateInsert({ prompt, comments, strokes }) {
   const hasPrompt = typeof prompt === 'string' && prompt.trim().length > 0;
   const hasComments = Array.isArray(comments) && comments.length > 0;
@@ -67,7 +58,6 @@ export function canCreateInsert({ prompt, comments, strokes }) {
   return hasPrompt || hasComments || hasStrokes;
 }
 
-/** Tooltip/title when Create is disabled. */
 export function insertCreateDisabledReason({ prompt, comments, strokes }) {
   if (canCreateInsert({ prompt, comments, strokes })) return null;
   return 'Add a prompt or annotate the placeholder to create';
@@ -90,7 +80,6 @@ export function insertLineCoords(rect, position, axis = 'column') {
   return { axis: 'column', top: y, left: rect.left, width: rect.width, height: 0 };
 }
 
-/** Cursor while hovering an insert boundary. */
 export function cursorForInsertAxis(axis) {
   return axis === 'row' ? 'ew-resize' : 'ns-resize';
 }
@@ -195,9 +184,6 @@ export function hitSiblingInsertGap(clientX, clientY, siblings, opts = {}) {
   return null;
 }
 
-/**
- * Resolve insert hover target, side, axis, and indicator line for the pointer.
- */
 export function resolveInsertHover({ clientX, clientY, target, rect, axis, siblings }) {
   const gap = hitSiblingInsertGap(clientX, clientY, siblings);
   if (gap) return gap;
@@ -238,14 +224,10 @@ export function placeholderSizing({ axis, parentDisplay, parentWidth, anchorFlex
   };
 }
 
-/** Width kinds that need materializing to px before edge-resize. */
 export function placeholderWidthIsImplicit(kind) {
   return kind === 'flex' || kind === 'percent' || kind === 'auto';
 }
 
-/**
- * Clamp user-resized placeholder dimensions.
- */
 export function clampPlaceholderSize(width, height, parentWidth, opts = {}) {
   const minW = opts.minWidth ?? PLACEHOLDER_MIN_WIDTH;
   const minH = opts.minHeight ?? PLACEHOLDER_MIN_HEIGHT;
@@ -256,7 +238,6 @@ export function clampPlaceholderSize(width, height, parentWidth, opts = {}) {
   };
 }
 
-/** CSS cursor for a placeholder edge resize handle. */
 export function cursorForPlaceholderEdge(edge) {
   if (edge === 'n' || edge === 's') return 'ns-resize';
   if (edge === 'e' || edge === 'w') return 'ew-resize';
@@ -303,7 +284,6 @@ export function resizePlaceholderFromEdge(start, edge, dx, dy, parentWidth, opts
   };
 }
 
-/** Pick and insert toggles are independent but turning one ON turns the other OFF. */
 export function applyPickToggle(pickActive, insertActive) {
   const nextPick = !pickActive;
   return {
@@ -320,9 +300,6 @@ export function applyInsertToggle(pickActive, insertActive) {
   };
 }
 
-/**
- * Build the browser generate payload for insert mode.
- */
 export function buildInsertGeneratePayload({
   id,
   count,

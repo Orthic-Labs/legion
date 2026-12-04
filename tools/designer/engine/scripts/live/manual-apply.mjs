@@ -219,8 +219,6 @@ export function createManualApplyController({
         fs.unlinkSync(fullPath);
         removed.push(fullPath);
       } catch {
-        // Stale evidence cleanup is best-effort; Apply verification never relies
-        // on deleting these files.
       }
     }
     return removed;
@@ -703,7 +701,6 @@ export function snapshotApplyEventFiles(batch, cwd = process.cwd()) {
         content: fs.existsSync(absolute) ? fs.readFileSync(absolute, 'utf-8') : '',
       });
     } catch {
-      // If a file cannot be read before dispatch, do not attempt late rollback.
     }
   }
   return snapshot;

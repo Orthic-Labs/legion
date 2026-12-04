@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * CLI helper: discard pending manual edits from the buffer without applying.
- *
- * Reads .impeccable/live/pending-manual-edits.json, drops entries, writes back.
- * No source-file writes. Use this when the user wants to throw away unsaved
- * manual edits.
- *
- * Trigger: only when the user explicitly asks the AI to discard / throw away /
- * clear pending manual edits.
- *
- * Usage:
- *   node live-discard-manual-edits.mjs              # discard all pending
- *   node live-discard-manual-edits.mjs --page-url=/ # discard only entries for "/"
- *
- * Output JSON: { discarded: N, entries: [...discardedEntries], totalCount: N }
- */
 
 import { readBuffer, removeEntries, truncateBuffer } from './live/manual-edits-buffer.mjs';
 

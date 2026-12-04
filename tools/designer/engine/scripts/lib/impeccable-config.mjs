@@ -1,20 +1,3 @@
-/**
- * CLI-side reader/writer for the unified `.impeccable` config.
- *
- * The CLI (published to npm) and the skill scripts (bundled into the install)
- * live in separate trees and cannot share runtime code, so this duplicates a
- * small slice of skill/scripts/hook-lib.mjs — the config-path layout, detector
- * ignore semantics, and the `.git/info/exclude` handling. Keep the schema,
- * ignore filtering, and exclude marker in sync if either side changes.
- *
- * Schema (config.json shared / config.local.json gitignored, per-developer):
- *   {
- *     "detector": { "ignoreRules": [], "ignoreFiles": [], "ignoreValues": [], "designSystem": { "enabled": true } },
- *     "hook": { "consent": "accepted" | "declined", ... },
- *     "updateCheck": bool
- *   }
- */
-
 import { existsSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
 import { join, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
@@ -93,17 +76,10 @@ function uniqueStrings(values) {
   return Array.from(new Set(values.map(String)));
 }
 
-/**
- * Detector filters shared by `npx impeccable detect` and the design hook.
- * `hook.enabled` remains hook lifecycle state; manual CLI scans still run when
- * the hook is disabled, but they honor the same ignore rules and design-system
- * toggle.
- */
 export function readDetectionConfig(root) {
   const config = cloneDetectionConfig();
   for (const filePath of [getConfigPath(root), getLocalConfigPath(root)]) {
     const raw = safeReadJson(filePath);
-    // Back-compat: old builds stored detector filters under hook.*.
     applyDetectionConfigSource(config, hookSection(raw));
     applyDetectionConfigSource(config, detectorSection(raw));
   }
@@ -372,7 +348,6 @@ function ignoreValueFilesKey(files) {
   return Array.isArray(files) && files.length > 0 ? files.join('\x1f') : '';
 }
 
-// Glob -> RegExp. Supports `**`, `*`, `?`, and `{a,b}` alternation.
 function globToRegex(glob) {
   let re = '^';
   let i = 0;
@@ -418,7 +393,6 @@ export function matchesAnyGlob(filePath, globs) {
       const base = normalized.split('/').pop();
       if (re.test(base)) return true;
     } catch {
-      /* malformed glob, skip */
     }
   }
   return false;
@@ -439,7 +413,6 @@ export function shouldIgnoreDetectionFile(filePath, root, config) {
       return matchesAnyGlob(rel, globs);
     }
   } catch {
-    /* ignore */
   }
   return false;
 }
@@ -554,10 +527,6 @@ function cleanIgnoreValueDisplay(value) {
     .replace(/\s+/g, ' ');
 }
 
-/**
- * The recorded design-hook decision: 'accepted' | 'declined' | undefined.
- * config.local.json (per-developer) overrides config.json.
- */
 export function getHookConsent(root) {
   let consent;
   for (const filePath of [getConfigPath(root), getLocalConfigPath(root)]) {
@@ -567,10 +536,6 @@ export function getHookConsent(root) {
   return consent;
 }
 
-/**
- * Persist the per-developer decision to config.local.json, preserving any
- * sibling keys, and ensure the file is gitignored.
- */
 export function setHookConsent(root, value) {
   const filePath = getLocalConfigPath(root);
   const existing = safeReadJson(filePath) || {};
@@ -586,11 +551,6 @@ const EXCLUDE_OPEN = '# impeccable-config-ignore-start';
 const EXCLUDE_CLOSE = '# impeccable-config-ignore-end';
 const EXCLUDE_PATTERNS = ['.impeccable/config.local.json'];
 
-/**
- * Add config.local.json to `.git/info/exclude` so a developer's decision is
- * never committed. Idempotent via marker comments. Best-effort; returns false
- * when there is no resolvable git dir.
- */
 export function ensureConfigGitExclude(root) {
   try {
     const gitDir = resolveGitDir(root);
@@ -621,14 +581,12 @@ function resolveGitDir(root) {
   if (!existsSync(dotGit)) return null;
   try {
     if (statSync(dotGit).isDirectory()) return dotGit;
-    // A linked-worktree `.git` file points elsewhere: "gitdir: <path>".
     const match = readFileSync(dotGit, 'utf-8').match(/gitdir:\s*(.+)/);
     if (match) {
       const resolved = match[1].trim();
       return isAbsolute(resolved) ? resolved : join(root, resolved);
     }
   } catch {
-    /* fall through */
   }
   return null;
 }

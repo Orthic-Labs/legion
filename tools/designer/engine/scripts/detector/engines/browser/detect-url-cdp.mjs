@@ -1,16 +1,3 @@
-/**
- * CDP fallback for URL scanning — no puppeteer required.
- *
- * Launches an installed Chrome/Edge headless with a DevTools port, injects the
- * same detect-antipatterns-browser.js bundle, and collects serialized findings
- * through raw CDP (a minimal hand-rolled WebSocket client — no external CDP library).
- * Used automatically by detect-url.mjs when `import('puppeteer')` fails, so a
- * machine without puppeteer still gets real rendered-geometry checks instead of
- * silently degrading to static scanning.
- *
- * Not covered in this mode: the screenshot-based visual-contrast fallback lane
- * (puppeteer-only). Everything impeccableDetect measures in-page runs normally.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,8 +42,6 @@ function findBrowserExecutable() {
   }
   return found;
 }
-
-// ── Minimal WebSocket client for CDP (same frame logic as qa.mjs) ────────────
 
 function makeFrame(text) {
   const payload = Buffer.from(text);
@@ -199,8 +184,6 @@ async function runtimeEval(client, expression) {
   return result.result?.value;
 }
 
-// ── Launch, navigate, inject, collect ────────────────────────────────────────
-
 async function launchHeadless(executable, viewport) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'impeccable-cdp-'));
   const child = spawn(executable, [
@@ -253,8 +236,6 @@ async function findPageTarget(port) {
 
 function cleanup(child, userDataDir) {
   try { child.kill(); } catch {}
-  // Chrome holds file locks briefly after kill; retry once, then leave the temp
-  // dir for the OS cleaner rather than failing the scan.
   setTimeout(() => {
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch {}
   }, 500).unref?.();

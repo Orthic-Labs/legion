@@ -29,8 +29,6 @@ export function createManualEditRoutes({
   return function handleManualEditRoute(req, res, url) {
     const p = url.pathname;
 
-    // Save stages entries; Apply commits the staged page batch through the
-    // local AI copy-edit runner.
     if (p === '/manual-edit-stash' && req.method === 'POST') {
       let body = '';
       req.on('data', (c) => { body += c; });

@@ -76,12 +76,10 @@ function checkStaticPageTypography(document, window) {
 
 function checkElementBrokenImage(el) {
   const src = (el.getAttribute && el.getAttribute('src')) ?? el.attribs?.src;
-  // Missing src attribute entirely
   if (src === undefined || src === null) {
     return [{ id: 'broken-image', snippet: '<img> with no src attribute' }];
   }
   const trimmed = String(src).trim();
-  // Empty or placeholder-only src values
   if (trimmed === '' || trimmed === '#') {
     return [{ id: 'broken-image', snippet: `<img src="${src}">` }];
   }
@@ -213,11 +211,6 @@ async function detectHtml(filePath, options = {}) {
     ))) {
       findings.push(finding(f.id, filePath, f.snippet));
     }
-    // Text-content analyzers (em-dash overuse, marketing buzzwords,
-    // numbered section markers, aphoristic cadence) live in the regex
-    // engine. Call them from here so .html files get the same coverage
-    // as .css/.tsx files. These are scoped to text content only and
-    // don't overlap with static-html's element/page rules.
     for (const f of runPageCheck('text-content', () => runTextContentAnalyzers(html, filePath, options))) {
       findings.push(finding(f.antipattern, filePath, f.snippet));
     }

@@ -6,16 +6,10 @@ import { finding } from '../../findings.mjs';
 import { filterByProviders } from '../../registry/antipatterns.mjs';
 import { profileFindings, profileStep } from '../../profile/profiler.mjs';
 
-// ---------------------------------------------------------------------------
-// Regex fallback (non-HTML files: CSS, JSX, TSX, etc.)
-// ---------------------------------------------------------------------------
-
 const hasRounded = (line) => /\brounded(?:-\w+)?\b/.test(line);
 const hasBorderRadius = (line) => /border-radius/i.test(line);
 const isSafeElement = (line) => /<(?:blockquote|nav[\s>]|pre[\s>]|code[\s>]|a\s|input[\s>]|span[\s>])/i.test(line);
 
-/** Strip HTML to plain text — drops script/style/comments/tags so
- *  content-text analyzers don't false-positive on code or CSS. */
 function stripHtmlToText(html) {
   return html
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
@@ -57,7 +51,6 @@ function isNeutralBorderColor(str) {
 }
 
 const REGEX_MATCHERS = [
-  // --- Side-tab ---
   { id: 'side-tab', regex: /\bborder-[lrse]-(\d+)\b/g,
     test: (m, line) => { const n = +m[1]; return hasRounded(line) ? n >= 2 : n >= 4; },
     fmt: (m) => m[0] },
@@ -76,40 +69,33 @@ const REGEX_MATCHERS = [
   { id: 'side-tab', regex: /border(?:Left|Right)\s*[:=]\s*["'`](\d+)px\s+solid/g,
     test: (m) => +m[1] >= 3,
     fmt: (m) => m[0] },
-  // --- Border accent on rounded ---
   { id: 'border-accent-on-rounded', regex: /\bborder-[tb]-(\d+)\b/g,
     test: (m, line) => hasRounded(line) && +m[1] >= 1,
     fmt: (m) => m[0] },
   { id: 'border-accent-on-rounded', regex: /border-(?:top|bottom)\s*:\s*(\d+)px\s+solid/gi,
     test: (m, line) => +m[1] >= 3 && hasBorderRadius(line),
     fmt: (m) => m[0] },
-  // --- Overused font ---
   { id: 'overused-font', regex: /font-family\s*:\s*['"]?(Inter|Roboto|Open Sans|Lato|Montserrat|Arial|Helvetica|Fraunces|Geist Sans|Geist Mono|Geist|Mona Sans|Plus Jakarta Sans|Space Grotesk|Recoleta|Instrument Sans|Instrument Serif)\b/gi,
     test: () => true,
     fmt: (m) => m[0] },
   { id: 'overused-font', regex: /fonts\.googleapis\.com\/css2?\?family=(Inter|Roboto|Open\+Sans|Lato|Montserrat|Fraunces|Plus\+Jakarta\+Sans|Space\+Grotesk|Instrument\+Sans|Instrument\+Serif|Mona\+Sans|Geist)\b/gi,
     test: () => true,
     fmt: (m) => `Google Fonts: ${m[1].replace(/\+/g, ' ')}` },
-  // --- Gradient text ---
   { id: 'gradient-text', regex: /background-clip\s*:\s*text|-webkit-background-clip\s*:\s*text/gi,
     test: (m, line) => /gradient/i.test(line),
     fmt: () => 'background-clip: text + gradient' },
-  // --- Gradient text (Tailwind) ---
   { id: 'gradient-text', regex: /\bbg-clip-text\b/g,
     test: (m, line) => /\bbg-gradient-to-/i.test(line),
     fmt: () => 'bg-clip-text + bg-gradient' },
-  // --- Tailwind gray on colored bg ---
   { id: 'gray-on-color', regex: /\btext-(?:gray|slate|zinc|neutral|stone)-(\d+)\b/g,
     test: (m, line) => /\bbg-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+\b/.test(line),
     fmt: (m, line) => { const bg = line.match(/\bbg-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+\b/); return `${m[0]} on ${bg?.[0] || '?'}`; } },
-  // --- Tailwind AI palette ---
   { id: 'ai-color-palette', regex: /\btext-(?:purple|violet|indigo)-(\d+)\b/g,
     test: (m, line) => /\btext-(?:[2-9]xl|[3-9]xl)\b|<h[1-3]/i.test(line),
     fmt: (m) => `${m[0]} on heading` },
   { id: 'ai-color-palette', regex: /\bfrom-(?:purple|violet|indigo)-(\d+)\b/g,
     test: (m, line) => /\bto-(?:purple|violet|indigo|blue|cyan|pink|fuchsia)-\d+\b/.test(line),
     fmt: (m) => `${m[0]} gradient` },
-  // --- Bounce/elastic easing ---
   { id: 'bounce-easing', regex: /\banimate-bounce\b/g,
     test: () => true,
     fmt: () => 'animate-bounce (Tailwind)' },
@@ -127,7 +113,6 @@ const REGEX_MATCHERS = [
       return y1 < -0.1 || y1 > 1.1 || y2 < -0.1 || y2 > 1.1;
     },
     fmt: (m) => `cubic-bezier(${m[1]}, ${m[2]}, ${m[3]}, ${m[4]})` },
-  // --- Layout property transition ---
   { id: 'layout-transition', regex: /transition\s*:\s*([^;{}]+)/gi,
     test: (m) => {
       const val = m[1].toLowerCase();
@@ -148,18 +133,15 @@ const REGEX_MATCHERS = [
       const found = m[1].match(/\b(?:(?:max|min)-)?(?:width|height)\b|\bpadding(?:-(?:top|right|bottom|left))?\b|\bmargin(?:-(?:top|right|bottom|left))?\b/gi);
       return `transition-property: ${found ? found.join(', ') : m[1].trim()}`;
     } },
-  // --- Broken image: src="" or src="#" or src=" " ---
   { id: 'broken-image', regex: /<img\b[^>]*?\bsrc\s*=\s*(?:""|''|"\s+"|'\s+'|"#"|'#')/gi,
     test: () => true,
     fmt: (m) => m[0].slice(0, 100) },
-  // --- Broken image: <img> with no src attribute at all ---
   { id: 'broken-image', regex: /<img\b(?:(?!\bsrc\s*=)[^>])*>/gi,
     test: (m) => !/\bsrc\s*=/i.test(m[0]),
     fmt: (m) => m[0].slice(0, 100) },
 ];
 
 const REGEX_ANALYZERS = [
-  // Single font
   (content, filePath) => {
     const fontFamilyRe = /font-family\s*:\s*([^;}]+)/gi;
     const fonts = new Set();
@@ -180,7 +162,6 @@ const REGEX_ANALYZERS = [
     for (let i = 0; i < lines.length; i++) { if (lines[i].toLowerCase().includes(name)) { line = i + 1; break; } }
     return [finding('single-font', filePath, `only font used is ${name}`, line)];
   },
-  // Flat type hierarchy
   (content, filePath) => {
     const sizes = new Set();
     const REM = 16;
@@ -206,7 +187,6 @@ const REGEX_ANALYZERS = [
     for (let i = 0; i < lines.length; i++) { if (/font-size/i.test(lines[i]) || /\btext-(?:xs|sm|base|lg|xl|\d)/i.test(lines[i])) { line = i + 1; break; } }
     return [finding('flat-type-hierarchy', filePath, `Sizes: ${sorted.map(s => s + 'px').join(', ')} (ratio ${ratio.toFixed(1)}:1)`, line)];
   },
-  // Monotonous spacing (regex)
   (content, filePath) => {
     const vals = [];
     let m;
@@ -229,9 +209,6 @@ const REGEX_ANALYZERS = [
     const dominant = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
     return [finding('monotonous-spacing', filePath, `~${dominant}px used ${maxCount}/${rounded.length} times (${Math.round(pct * 100)}%)`)];
   },
-  // Em-dash overuse: 5+ em-dashes or "--" in body text content
-  // (occasional em-dash use in prose is fine; the pattern fires only
-  // when count crosses into AI-cadence territory).
   (content, filePath) => {
     const text = stripHtmlToText(content);
     let count = 0;
@@ -240,7 +217,6 @@ const REGEX_ANALYZERS = [
     if (count < 5) return [];
     return [finding('em-dash-overuse', filePath, `${count} em-dashes in body text`)];
   },
-  // Marketing buzzwords: SaaS phrase list
   (content, filePath) => {
     const text = stripHtmlToText(content);
     const lower = text.toLowerCase();
@@ -273,7 +249,6 @@ const REGEX_ANALYZERS = [
     if (count === 0) return [];
     return [finding('marketing-buzzword', filePath, `${count} buzzword phrase${count === 1 ? '' : 's'}: "${firstSample}"`)];
   },
-  // Numbered section markers (01 / 02 / 03 ...)
   (content, filePath) => {
     const text = stripHtmlToText(content);
     const re = /\b(0[1-9]|1[0-2])\b/g;
@@ -289,7 +264,6 @@ const REGEX_ANALYZERS = [
     if (sequential < 2) return [];
     return [finding('numbered-section-markers', filePath, `Sequence: ${sorted.slice(0, 6).join(', ')}`)];
   },
-  // Aphoristic cadence: manufactured-contrast + short-rebuttal
   (content, filePath) => {
     const text = stripHtmlToText(content);
     const NOT_A_RE = /\bNot an? [a-z][^.!?]{1,40}[.!]\s+[A-Z][^.!?]{1,60}[.!]/g;
@@ -310,15 +284,12 @@ const REGEX_ANALYZERS = [
     if (count < 3) return [];
     return [finding('aphoristic-cadence', filePath, `${count} aphoristic constructions: "${firstSample}"`)];
   },
-  // Dark glow (page-level: dark bg + colored box-shadow with blur)
   (content, filePath) => {
-    // Check if page has a dark background
     const darkBgRe = /background(?:-color)?\s*:\s*(?:#(?:0[0-9a-f]|1[0-9a-f]|2[0-3])[0-9a-f]{4}\b|#(?:0|1)[0-9a-f]{2}\b|rgb\(\s*(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\))/gi;
     const twDarkBg = /\bbg-(?:gray|slate|zinc|neutral|stone)-(?:9\d{2}|800)\b/;
     const hasDarkBg = darkBgRe.test(content) || twDarkBg.test(content);
     if (!hasDarkBg) return [];
 
-    // Check for colored box-shadow with blur > 4px
     const shadowRe = /box-shadow\s*:\s*([^;{}]+)/gi;
     let m;
     while ((m = shadowRe.exec(content)) !== null) {
@@ -326,8 +297,7 @@ const REGEX_ANALYZERS = [
       const colorMatch = val.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
       if (!colorMatch) continue;
       const [r, g, b] = [+colorMatch[1], +colorMatch[2], +colorMatch[3]];
-      if ((Math.max(r, g, b) - Math.min(r, g, b)) < 30) continue; // skip gray
-      // Check blur: look for pattern like "0 0 20px" (third number > 4)
+      if ((Math.max(r, g, b) - Math.min(r, g, b)) < 30) continue;
       const pxVals = [...val.matchAll(/(\d+)px|(?<![.\d])\b(0)\b(?![.\d])/g)].map(p => +(p[1] || p[2]));
       if (pxVals.length >= 3 && pxVals[2] > 4) {
         const lines = content.substring(0, m.index).split('\n');
@@ -337,10 +307,6 @@ const REGEX_ANALYZERS = [
     return [];
   },
 ];
-
-// ---------------------------------------------------------------------------
-// Style block extraction (Vue/Svelte <style> blocks)
-// ---------------------------------------------------------------------------
 
 function extractStyleBlocks(content, ext) {
   ext = ext.toLowerCase();
@@ -355,10 +321,6 @@ function extractStyleBlocks(content, ext) {
   }
   return blocks;
 }
-
-// ---------------------------------------------------------------------------
-// CSS-in-JS extraction (styled-components, emotion)
-// ---------------------------------------------------------------------------
 
 const CSS_IN_JS_EXTENSIONS = new Set(['.js', '.ts', '.jsx', '.tsx']);
 
@@ -386,7 +348,6 @@ function runRegexMatchers(lines, filePath, lineOffset = 0, blockContext = null, 
         matcher.regex.lastIndex = 0;
         let m;
         while ((m = matcher.regex.exec(line)) !== null) {
-          // For extracted blocks, use nearby lines as context for multi-line CSS patterns
           const context = blockContext
             ? lines.slice(Math.max(0, i - 3), Math.min(lines.length, i + 4)).join(' ')
             : line;
@@ -412,7 +373,6 @@ function runRegexMatchers(lines, filePath, lineOffset = 0, blockContext = null, 
         matcher.regex.lastIndex = 0;
         let m;
         while ((m = matcher.regex.exec(line)) !== null) {
-          // For extracted blocks, use nearby lines as context for multi-line CSS patterns
           const context = blockContext
             ? lines.slice(Math.max(0, i - 3), Math.min(lines.length, i + 4)).join(' ')
             : line;
@@ -428,11 +388,6 @@ function runRegexMatchers(lines, filePath, lineOffset = 0, blockContext = null, 
   return findings;
 }
 
-/** Page-level analyzers that scan rendered text content (em-dash use,
- *  buzzword phrases, numbered section markers, aphoristic cadence).
- *  These are detector-agnostic — they work on any HTML/text source
- *  and don't need a parsed DOM. Exported so detectHtml can call them
- *  for `.html` files (which otherwise skip the regex engine). */
 const TEXT_CONTENT_ANALYZER_IDS = [
   'em-dash-overuse',
   'marketing-buzzword',
@@ -443,7 +398,6 @@ const TEXT_CONTENT_ANALYZER_IDS = [
 function runTextContentAnalyzers(content, filePath, options = {}) {
   const profile = options?.profile;
   if (!shouldRunPageAnalyzers(content, filePath)) return [];
-  // The 4 text-content analyzers are at indices 3-6 in REGEX_ANALYZERS.
   const findings = [];
   for (let i = 0; i < TEXT_CONTENT_ANALYZER_IDS.length; i++) {
     const analyzer = REGEX_ANALYZERS[3 + i];
@@ -464,15 +418,12 @@ function detectText(content, filePath, options = {}) {
   const lines = content.split('\n');
   const ext = extFromFilePath(filePath);
 
-  // Run regex matchers on the full file content (catches Tailwind classes, inline styles)
-  // Enable block context for CSS files where related properties span multiple lines
   const cssLike = new Set(['.css', '.scss', '.sass', '.less']);
   findings.push(...runRegexMatchers(lines, filePath, 0, cssLike.has(ext) || null, {
     profile,
     phase: 'source',
   }));
 
-  // Extract and scan <style> blocks from Vue/Svelte SFCs
   const styleBlocks = profile
     ? profileStep(profile, {
       engine: 'regex',
@@ -489,7 +440,6 @@ function detectText(content, filePath, options = {}) {
     }));
   }
 
-  // Extract and scan CSS-in-JS template literals
   const cssJsBlocks = profile
     ? profileStep(profile, {
       engine: 'regex',
@@ -515,7 +465,6 @@ function detectText(content, filePath, options = {}) {
     }, () => checkSourceDesignSystem(content, filePath, { designSystem: options.designSystem })));
   }
 
-  // Deduplicate findings (same antipattern + similar snippet, within 2 lines)
   const deduped = [];
   for (const f of findings) {
     const isDupe = deduped.some(d =>
@@ -526,7 +475,6 @@ function detectText(content, filePath, options = {}) {
     if (!isDupe) deduped.push(f);
   }
 
-  // Page-level analyzers only run on full pages
   if (shouldRunPageAnalyzers(content, filePath)) {
     const analyzerIds = [
       'single-font',

@@ -1,39 +1,3 @@
-/**
- * Shared library for the Impeccable design hook.
- *
- * Pure-ish helpers split out from `hook.mjs` so unit tests can exercise
- * config parsing, finding filtering, dedup, render, and cache logic without
- * spawning a subprocess. `hook.mjs` itself is the thin stdin/stdout shim.
- *
- * Public surface (everything exported is part of the contract):
- *   ENVELOPE_PREFIX, ALLOWED_EXTS, ACK_EXTS, SENSITIVE_PATH, GENERATED_PATH, TRUTHY
- *   truthy(value)
- *   readConfig(cwd) / DEFAULT_CONFIG / getConfigPath(cwd) / getLocalConfigPath(cwd)
- *   normalizeIgnoreValue(value)
- *   readCache(cwd) / persistCache(cwd, cache)
- *   bumpEditCount(cache, sessionId, filePath) -> number
- *   suppressionNotice(filePath)
- *   filterFindings(findings, content, ext, config)
- *   dedupeAgainstCache(findings, cache, sessionId, filePath)
- *   renderTemplate(findings, filePath, config, opts)
- *   renderCleanAck(filePath, opts) / renderPendingAck(filePath, known, opts)
- *   shouldEmitAckForFile(filePath)
- *   writeAuditLog(env, entry)
- *   loadDetector() -> Promise<{ detectText, detectHtml }>
- *   matchesAnyGlob(filePath, globs)
- *   normalizeScanTargets(primaryTargets, projectCwd)
- *   runHook(deps) -> { exitCode, stdout, audit, reason? }
- *
- * Design notes:
- * - All errors are swallowed at the runHook seam. The detector throwing must
- *   never break a turn. See PRD §5 "Failure modes".
- * - Cache shape is JSON-friendly; we gc the oldest sessions when there are
- *   more than 8 to keep file size predictable across long-lived projects.
- * - The detector loader looks for `detector/detect-antipatterns.mjs` next to
- *   this file first (built skill layout) and falls back to the repo root's
- *   `cli/engine/detect-antipatterns.mjs` (running from source).
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -53,9 +17,6 @@ export const ACK_EXTS = new Set([
   '.css', '.scss', '.sass', '.less',
 ]);
 
-// Hard-skip regex for sensitive files. Cannot be turned off via config.
-// Match tokenized secret/credential filenames, not UI names such as
-// CredentialForm.tsx, SecretPage.jsx, or secretary-dashboard.vue.
 export const SENSITIVE_PATH = new RegExp([
   String.raw`(?:^|[/\\])\.env(?:\.|$)`,
   String.raw`(?:^|[/\\])\.git(?:[/\\]|$)`,
@@ -64,7 +25,6 @@ export const SENSITIVE_PATH = new RegExp([
   String.raw`(?:^|[/\\])(?:[^/\\]*[._-])?(?:secret|secrets|credential|credentials)(?=[._-])[^/\\]*\.(?:json|ya?ml|toml|ini|conf|config|env|txt|key|cert|crt|pem|js|ts)$`,
 ].join('|'), 'i');
 
-// Hard-skip regex for generated, lock, minified, and build-output paths.
 export const GENERATED_PATH = /(?:\.generated\.[a-z]+$|\.d\.ts$|\.min\.[a-z]+$|[/\\]node_modules[/\\]|[/\\](?:dist|build|out|\.next|\.cache|coverage)[/\\]|[/\\]?[^/\\]+\.lock(?:\.json)?$)/i;
 
 export const TRUTHY = /^(1|true|yes|on)$/i;
@@ -136,9 +96,6 @@ export function resolveProjectCwd(event, fallback = process.cwd()) {
 
 export function readConfig(cwd) {
   const config = cloneDefaultConfig();
-  // Hook runtime settings live under `hook`; detector filters live under
-  // `detector`. Back-compat: older configs stored detector filters in `hook`,
-  // so read those first and let canonical `detector` settings win.
   for (const filePath of [getConfigPath(cwd), getLocalConfigPath(cwd)]) {
     const raw = safeReadJson(filePath);
     applyConfigSource(config, hookSection(raw));
@@ -147,7 +104,6 @@ export function readConfig(cwd) {
   return config;
 }
 
-// The hook settings subtree of a unified config.json / config.local.json.
 function hookSection(raw) {
   if (!raw || typeof raw !== 'object') return null;
   return raw.hook && typeof raw.hook === 'object' && !Array.isArray(raw.hook) ? raw.hook : null;
@@ -437,7 +393,6 @@ export function persistCache(cwd, cache) {
   const sessions = cache.sessions || {};
   const ids = Object.keys(sessions);
   if (ids.length > CACHE_MAX_SESSIONS) {
-    // Garbage-collect oldest sessions by updatedAt.
     const ordered = ids
       .map((id) => [id, sessions[id]?.updatedAt || 0])
       .sort((a, b) => b[1] - a[1])
@@ -559,7 +514,6 @@ export function suppressionNotice(filePath) {
   return `${ENVELOPE_PREFIX} Suppressing further design hints on ${filePath}. More than ${EDIT_COUNT_THRESHOLD} edits in this session reached. Run /designer audit to revisit.`;
 }
 
-// Glob → RegExp. Supports `**`, `*`, `?`, and `{a,b}` alternation.
 function globToRegex(glob) {
   let re = '^';
   let i = 0;
@@ -602,12 +556,9 @@ export function matchesAnyGlob(filePath, globs) {
     try {
       const re = globToRegex(String(glob));
       if (re.test(normalized)) return true;
-      // Match against basename too for convenience: `*.generated.tsx` should
-      // catch `src/foo.generated.tsx` without requiring `**/`.
       const base = normalized.split('/').pop();
       if (re.test(base)) return true;
     } catch {
-      /* malformed glob, skip */
     }
   }
   return false;
@@ -876,8 +827,6 @@ function formatFindingLine(f) {
   const prefix = f.line && f.line > 0 ? `- L${f.line}` : '-';
   const desc = (f.description || '').trim();
   const name = (f.name || '').trim();
-  // Description from the registry already ends in punctuation; join with a
-  // single space. `name` may have a trailing period already, keep it clean.
   const nameSegment = name ? `${name.replace(/\.+\s*$/, '')}.` : '';
   const ignoreCommand = formatFindingIgnoreCommand(f);
   const ignoreSegment = ignoreCommand
@@ -914,10 +863,6 @@ function relativize(filePath, cwd) {
   }
 }
 
-// Codex `apply_patch` exposes the raw patch in `tool_input.command`, not
-// `tool_input.file_path`. Claude Code may send both; parse the patch body
-// so we can scan the file(s) the tool actually touched.
-// https://developers.openai.com/codex/hooks#posttooluse
 const APPLY_PATCH_FILE_RE = /^\*\*\* (?:Update|Add) File: (.+)$/gm;
 
 export function parseApplyPatchPaths(command, projectCwd) {
@@ -946,7 +891,6 @@ export function resolveTargetFiles(event, projectCwd) {
   if (ti && typeof ti.file_path === 'string' && ti.file_path) {
     add(ti.file_path);
   }
-  // Cursor Write / StrReplace use `path`, not `file_path`.
   if (ti && typeof ti.path === 'string' && ti.path) {
     add(ti.path);
   }
@@ -961,8 +905,6 @@ export function resolveHarness(env = {}, event = null) {
   if (explicit === 'cursor') return 'cursor';
   if (explicit === 'github') return 'github';
   if (explicit === 'claude' || explicit === 'codex') return 'claude';
-  // GitHub Copilot's postToolUse event uses camelCase `toolName`/`toolArgs` and
-  // has no `tool_name`/`tool_input`. That shape is the discriminator.
   if (event && typeof event === 'object'
     && (typeof event.toolName === 'string' || event.toolArgs !== undefined)
     && event.tool_name === undefined && event.tool_input === undefined) {
@@ -972,15 +914,6 @@ export function resolveHarness(env = {}, event = null) {
   return 'claude';
 }
 
-// GitHub Copilot's postToolUse payload is
-//   { sessionId, timestamp, cwd, toolName, toolArgs, toolResult }
-// mapped onto the internal `{ tool_name, tool_input, cwd, session_id }` shape.
-// `toolArgs` shape depends on the tool: the `edit`/`create`/`view` tools send a
-// JSON *string* (double-encoded) carrying the file under `path`, e.g.
-//   "{\"path\":\"/abs/app.tsx\",\"old_str\":\"...\",\"new_str\":\"...\"}",
-// while `apply_patch` sends a raw OpenAI-format patch string (handled below in
-// normalizeGitHubEvent). The detector reads the file from disk after the tool
-// ran, so only the path (not the proposed content) is needed here.
 export function parseGitHubToolArgs(toolArgs) {
   if (toolArgs && typeof toolArgs === 'object' && !Array.isArray(toolArgs)) return toolArgs;
   if (typeof toolArgs === 'string' && toolArgs.trim()) {
@@ -994,34 +927,20 @@ export function parseGitHubToolArgs(toolArgs) {
   return {};
 }
 
-// Copilot's `apply_patch` tool (used by interactive sessions and the cloud
-// agent) sends a raw OpenAI-format patch string in toolArgs, not JSON:
-//   *** Begin Patch
-//   *** Add File: /abs/app.css
-//   +body { ... }
-//   *** End Patch
-// The `view`/`edit`/`create` tools (seen in `copilot -p` runs) instead send a
-// JSON string with the path under `path`. Both must map onto the internal shape.
 const APPLY_PATCH_MARKER = /\*\*\* (?:Begin Patch|Add File:|Update File:|Delete File:)/;
 
 function looksLikeApplyPatch(rawArgs) {
   if (typeof rawArgs !== 'string' || !APPLY_PATCH_MARKER.test(rawArgs)) return false;
-  // Guard against an edit/create payload whose edited *content* happens to
-  // contain patch markers: that payload is a JSON object string, whereas a real
-  // apply_patch payload is a raw patch string that does not parse as JSON. Only
-  // treat non-JSON-object strings as apply_patch so edit events still get their
-  // `path` extracted.
   try {
     const parsed = JSON.parse(rawArgs);
     if (parsed && typeof parsed === 'object') return false;
-  } catch { /* not JSON → genuine raw patch */ }
+  } catch {  }
   return true;
 }
 
 function applyPatchText(rawArgs) {
   if (typeof rawArgs === 'string') {
     if (APPLY_PATCH_MARKER.test(rawArgs)) return rawArgs;
-    // Defensive: a future Copilot build might JSON-wrap the patch.
     const parsed = parseGitHubToolArgs(rawArgs);
     return parsed.patch || parsed.input || parsed.command || '';
   }
@@ -1040,9 +959,6 @@ function normalizeGitHubEvent(event, projectCwd) {
 
   let normalizedToolName = toolName;
   if (toolName === 'apply_patch' || looksLikeApplyPatch(rawArgs)) {
-    // resolveTargetFiles() reads the touched paths from tool_input.command when
-    // tool_name is 'apply_patch', so normalize the name even if a future build
-    // sends the patch under a different tool label.
     const patch = applyPatchText(rawArgs);
     if (patch) {
       toolInput.command = patch;
@@ -1095,9 +1011,6 @@ function envProjectDir(fallback) {
   return fallback;
 }
 
-// UI components often keep slop in a sibling/co-located stylesheet while the
-// JSX edit is what triggered PostToolUse. Scan those styles too so an App.jsx
-// patch doesn't report "clean" while styles.css still has Inter/bounce/etc.
 const UI_CODE_EXTS = new Set(['.jsx', '.tsx', '.vue', '.svelte', '.astro']);
 const STYLE_EXTS = new Set(['.css', '.scss', '.sass', '.less']);
 const CO_SCAN_STYLE_NAMES = [
@@ -1164,8 +1077,6 @@ export function normalizeScanTargets(primaryTargets, projectCwd) {
   const seen = new Set();
   const baseCwd = projectCwd || process.cwd();
   const normalizeTarget = (p) => {
-    // Preserve literal `..` segments so downstream sensitive-path checks
-    // still fire. path.resolve would collapse `/foo/../etc/passwd`.
     if (hasPathTraversal(p)) return p;
     return path.isAbsolute(p) ? p : path.resolve(baseCwd, p);
   };
@@ -1206,7 +1117,7 @@ export function expandScanTargets(primaryTargets, projectCwd) {
     if (STYLE_EXTS.has(ext) || !UI_CODE_EXTS.has(ext)) continue;
 
     let content = '';
-    try { content = fs.readFileSync(p, 'utf-8'); } catch { /* unreadable primary */ }
+    try { content = fs.readFileSync(p, 'utf-8'); } catch {  }
 
     for (const imp of parseStaticStyleImports(content, p, projectCwd)) {
       add(imp);
@@ -1222,11 +1133,7 @@ export function expandScanTargets(primaryTargets, projectCwd) {
 }
 
 export function writeAuditLog(env, entry, cwd = process.cwd()) {
-  // The event's project root (entry.cwd) when present, else the passed cwd. Both
-  // config reads and relative log paths resolve against this, since the hook
-  // process cwd can differ from the project being edited.
   const baseCwd = entry && typeof entry.cwd === 'string' && entry.cwd ? entry.cwd : cwd;
-  // Env wins; otherwise fall back to the unified config's hook.auditLog path.
   let target = env?.IMPECCABLE_HOOK_LOG;
   if (!target || typeof target !== 'string') {
     try { target = readConfig(baseCwd).auditLog; } catch { target = null; }
@@ -1270,36 +1177,9 @@ export async function loadDetector(candidates = DETECTOR_CANDIDATES) {
   return detectorCache;
 }
 
-// For tests: allow injecting a detector implementation.
 export function setDetectorForTesting(impl) {
   detectorCache = impl;
 }
-
-// ────────────────────────────────────────────────────────────────────────
-// Nudge/steer messages for the no-silent-fires policy.
-//
-// The hook is designed to be a conversational presence: every fire that
-// actually scans a file emits a developer-role message into the model's
-// next turn. Three states map to three templates:
-//
-//   1. **Fresh findings**  → `renderTemplate` (existing, imperative).
-//   2. **Pending findings** → `renderPendingAck` (re-nudge for issues the
-//                              model was already told about in this
-//                              session but hasn't fixed yet).
-//   3. **Truly clean**      → `renderCleanAck` (short positive nudge that
-//                              keeps the design discipline in context).
-//
-// All three are short (≤ ~40 tokens each) so the cumulative cost stays
-// bounded across a long active editing session. Users who explicitly want
-// silence-on-clean can set `IMPECCABLE_HOOK_QUIET=1` — runHook checks that
-// env before emitting #2 or #3.
-//
-// Why not stay silent on dedup-clean? Earlier versions did. The model
-// quickly forgets the prior reminder once tool output scrolls past it, so
-// re-nudging on the same file with a short "still pending" line keeps the
-// pressure on. The wording deliberately points back to "earlier this
-// session" so the model knows it's a re-mind, not a new finding.
-// ────────────────────────────────────────────────────────────────────────
 
 const STEER_LINE = 'Keep typography hierarchy, spacing rhythm, and color contrast intentional on the next change.';
 
@@ -1313,7 +1193,6 @@ export function renderPendingAck(filePath, knownFindings, opts = {}) {
   const cwd = opts.cwd || process.cwd();
   const display = relativize(filePath, cwd);
   const count = knownFindings.length;
-  // `knownFindings` here are the cache strings like "side-tab:3".
   const sample = knownFindings.slice(0, 3).join(', ');
   const more = count > 3 ? `, +${count - 3} more` : '';
   return `${ENVELOPE_PREFIX} Design hook scanned ${display}. Still has ${count} finding(s) flagged earlier this session (${sample}${more}). Handle them before finalizing — the previous reminder still applies.`;
@@ -1339,19 +1218,6 @@ export function appendDesignSystemNote(text, scanOptions) {
   return `${text}\n\n${ENVELOPE_PREFIX} DESIGN.md is newer than .impeccable/design.json. Run /designer document to refresh the design-system sidecar.`;
 }
 
-// The directive footer is the part of the hook output that steers model
-// behavior. Three intentional moves:
-//   1. **Imperative, not advisory.** "Handle these..." beats "Consider
-//      revising..." which the model treats as a soft suggestion it can
-//      override when the user asked for any kind of throwaway / demo UI.
-//   2. **Explicit judgment clause.** Without it, the model will try to
-//      "fix" intentional motion, bad fixtures, anti-pattern examples in
-//      docs, or test cases. Naming the judgment inline beats hoping the
-//      model infers it from context.
-//   3. **Acknowledgement instruction.** Hook output is injected as
-//      developer-role context, not a chat turn, so the user never sees the
-//      raw envelope. Asking the model to surface the resolution in its
-//      reply is the cheapest way to make the feedback loop visible.
 function directiveFooter(display, opts = {}) {
   const ignoreFileCommand = `/designer hooks ignore-file ${quoteCommandArg(display)}`;
   const fileIgnoreGuidance = opts.grouped
@@ -1366,18 +1232,11 @@ function directiveFooter(display, opts = {}) {
   ].join('\n');
 }
 
-/**
- * Run the hook with explicit dependencies. Returns a result object:
- *   { exitCode, stdout, audit, reason? }
- *
- * Never throws. All errors are converted to `exitCode: 0` + audit entry.
- */
 export async function runHook({ stdinJson, env = {}, cwd = process.cwd(), now = Date.now, detector } = {}) {
   const audit = { ts: new Date(now()).toISOString(), event: 'PostToolUse' };
   const result = (extra) => ({ exitCode: 0, stdout: '', audit: { ...audit, ...extra } });
 
   try {
-    // Re-entrancy guard.
     if (depthIsSet(env.IMPECCABLE_HOOK_DEPTH) || depthIsSet(env.CLAUDE_HOOK_DEPTH)) {
       return result({ reentrant: true, durationMs: 0 });
     }
@@ -1621,8 +1480,6 @@ export function payload(text, eventName = 'PostToolUse', harness = 'claude') {
   if (harness === 'cursor') {
     return JSON.stringify({ additional_context: text });
   }
-  // GitHub Copilot's postToolUse hook injects context via a top-level
-  // `additionalContext` string (alongside an optional `modifiedResult`).
   if (harness === 'github') {
     return JSON.stringify({ additionalContext: text });
   }

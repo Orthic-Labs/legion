@@ -12,8 +12,6 @@
  */
 (function () {
 if (typeof window === 'undefined') return;
-// --- cli/engine/shared/constants.mjs ---
-// ─── Section 1: Constants ───────────────────────────────────────────────────
 
 const SAFE_TAGS = new Set([
   'blockquote', 'nav', 'a', 'input', 'textarea', 'select',
@@ -23,30 +21,18 @@ const SAFE_TAGS = new Set([
   'rect', 'line', 'polyline', 'polygon', 'g', 'defs', 'use',
 ]);
 
-// Per-check safe-tags override for the border (side-tab / border-accent)
-// rule. We intentionally re-allow <label> here because card-shaped clickable
-// labels (e.g. .checklist-item wrapping a checkbox + content) are one of the
-// canonical side-tab anti-pattern shapes and must be detected. The rule's
-// other preconditions (non-neutral color, width >= 2px on a single side,
-// radius > 0 or width >= 3, element size >= 20x20 in the browser path)
-// already filter out plain inline form labels so this does not introduce
-// false positives. See modern-color-borders.html for the test matrix.
 const BORDER_SAFE_TAGS = new Set(
   [...SAFE_TAGS].filter(t => t !== 'label')
 );
 
 const OVERUSED_FONTS = new Set([
-  // Older monoculture (still ubiquitous):
   'inter', 'roboto', 'open sans', 'lato', 'montserrat', 'arial', 'helvetica',
-  // Newer monoculture (the Anthropic-skill / Vercel / GitHub default wave):
   'fraunces', 'instrument sans', 'instrument serif',
   'geist', 'geist sans', 'geist mono',
   'mona sans',
   'plus jakarta sans', 'space grotesk', 'recoleta',
 ]);
 
-// Brand-associated fonts: don't flag these as "overused" on the brand's own domains.
-// Keys are font names, values are arrays of hostname suffixes where the font is allowed.
 const GOOGLE_DOMAINS = [
   'google.com', 'youtube.com', 'android.com', 'chromium.org',
   'chrome.com', 'web.dev', 'gstatic.com', 'firebase.google.com',
@@ -78,14 +64,9 @@ const GENERIC_FONTS = new Set([
   'inherit', 'initial', 'unset', 'revert',
 ]);
 
-// WCAG large text thresholds are defined in points: 18pt normal text and
-// 14pt bold text. Browsers expose font-size in CSS pixels at 96px per inch.
 const WCAG_LARGE_TEXT_PX = 18 * (96 / 72);
 const WCAG_LARGE_BOLD_TEXT_PX = 14 * (96 / 72);
 
-// Serif faces that show up in italic-display heroes. The rule also fires when
-// the primary face is unknown but the stack ends in the generic `serif` token,
-// which catches custom/private faces with a serif fallback.
 const KNOWN_SERIF_FONTS = new Set([
   'fraunces', 'recoleta', 'newsreader', 'playfair display', 'playfair',
   'cormorant', 'cormorant garamond', 'garamond', 'eb garamond',
@@ -100,9 +81,7 @@ const KNOWN_SERIF_FONTS = new Set([
   'freight display', 'freight text',
 ]);
 
-// --- cli/engine/registry/antipatterns.mjs ---
 const ANTIPATTERNS = [
-  // ── AI slop: tells that something was AI-generated ──
   {
     id: 'side-tab',
     category: 'slop',
@@ -313,7 +292,6 @@ const ANTIPATTERNS = [
     skillGuideline: 'broken image references',
   },
 
-  // ── Quality: general design and accessibility issues ──
   {
     id: 'gray-on-color',
     category: 'quality',
@@ -456,7 +434,6 @@ const ANTIPATTERNS = [
     skillGuideline: 'border radius outside the project design system',
   },
 
-  // ── Provider tells: opt-in via --gpt / --gemini (gated off by default) ──
   {
     id: 'gpt-thin-border-wide-shadow',
     category: 'slop',
@@ -501,7 +478,6 @@ const ANTIPATTERNS = [
     skillSection: 'Motion',
     skillGuideline: 'image scale or rotate on hover',
   },
-  // ── Website structure: conversion geometry, measured on the rendered page ──
   {
     id: 'cta-below-fold',
     category: 'structure',
@@ -577,29 +553,19 @@ const ANTIPATTERNS = [
   },
 ];
 
-// --- cli/engine/shared/color.mjs ---
-// ─── Section 2: Color Utilities ─────────────────────────────────────────────
-
 function isNeutralColor(color) {
   if (!color || color === 'transparent') return true;
 
-  // rgb/rgba — use channel spread. Threshold 30 ≈ 11.7% of the 0–255 range.
   const rgb = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
   if (rgb) {
     return (Math.max(+rgb[1], +rgb[2], +rgb[3]) - Math.min(+rgb[1], +rgb[2], +rgb[3])) < 30;
   }
 
-  // oklch()/lch() — chroma is the second numeric component.
-  // oklch chroma is ~0–0.4 in sRGB gamut; >= 0.02 reads as tinted, not gray.
-  // lch chroma is ~0–150; >= 3 reads as tinted. jsdom emits both formats
-  // literally (it does NOT convert them to rgb).
   const oklch = color.match(/oklch\(\s*[\d.]+%?\s*([\d.-]+)/i);
   if (oklch) return parseFloat(oklch[1]) < 0.02;
   const lch = color.match(/lch\(\s*[\d.]+%?\s*([\d.-]+)/i);
   if (lch) return parseFloat(lch[1]) < 3;
 
-  // oklab()/lab() — a and b are signed axes; chroma = sqrt(a² + b²).
-  // oklab a/b are ~-0.4..0.4, threshold 0.02. lab a/b are ~-128..127, threshold 3.
   const oklab = color.match(/oklab\(\s*[\d.]+%?\s*([\d.-]+)\s+([\d.-]+)/i);
   if (oklab) {
     const a = parseFloat(oklab[1]), b = parseFloat(oklab[2]);
@@ -611,23 +577,15 @@ function isNeutralColor(color) {
     return Math.hypot(a, b) < 3;
   }
 
-  // hsl/hsla — saturation is the second numeric component (percent).
-  // Modern jsdom usually converts hsl() to rgb, but handle it directly for
-  // safety across versions and for any engine that preserves the format.
   const hsl = color.match(/hsla?\(\s*[\d.-]+\s*,?\s*([\d.]+)%/i);
   if (hsl) return parseFloat(hsl[1]) < 10;
 
-  // hwb(hue whiteness% blackness%) — a pixel is fully gray when
-  // whiteness + blackness >= 100; chroma-like saturation = 1 - (w+b)/100.
   const hwb = color.match(/hwb\(\s*[\d.-]+\s+([\d.]+)%\s+([\d.]+)%/i);
   if (hwb) {
     const w = parseFloat(hwb[1]), b = parseFloat(hwb[2]);
     return (1 - Math.min(100, w + b) / 100) < 0.1;
   }
 
-  // Unknown / unrecognized format — err on the side of DETECTING rather
-  // than silently skipping. This is the opposite of the previous default,
-  // which was the root cause of the oklch bug.
   return false;
 }
 
@@ -692,10 +650,7 @@ function colorToHex(c) {
   return '#' + [c.r, c.g, c.b].map(v => v.toString(16).padStart(2, '0')).join('');
 }
 
-// --- cli/engine/rules/checks.mjs ---
 const DETECTOR_IS_BROWSER = typeof window !== 'undefined';
-
-// ─── Section 3: Pure Detection ──────────────────────────────────────────────
 
 function checkBorders(tag, widths, colors, radius) {
   if (BORDER_SAFE_TAGS.has(tag)) return [];
@@ -724,10 +679,6 @@ function checkBorders(tag, widths, colors, radius) {
   return findings;
 }
 
-// Returns true if the given text is composed entirely of emoji characters
-// (plus whitespace / variation selectors). Emojis render as multicolor glyphs
-// regardless of CSS `color`, so contrast checks against the element's text
-// color are meaningless for these nodes.
 const EMOJI_CHAR_RE = /[\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1F9FF}\u{1FA00}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]/u;
 const EMOJI_CHARS_GLOBAL = /[\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1F9FF}\u{1FA00}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]/gu;
 function isEmojiOnlyText(text) {
@@ -739,12 +690,6 @@ function isEmojiOnlyText(text) {
 function checkColors(opts) {
   const { tag, textColor, bgColor, effectiveBg, effectiveBgStops, fontSize, fontWeight, hasDirectText, isEmojiOnly, bgClip, bgImage, classList } = opts;
   if (SAFE_TAGS.has(tag)) {
-    // Exception for <a> and <button> elements styled as buttons. SAFE_TAGS
-    // exists to suppress contrast noise on inline links and unstyled controls,
-    // where the element has no own background and the contrast against the
-    // ancestor surface is already the intended visual. When the element has
-    // its own opaque background and direct text, it is a styled button — and
-    // contrast on its own surface is a real, frequent bug worth flagging.
     const isStyledButton = (tag === 'a' || tag === 'button')
       && hasDirectText
       && bgColor && bgColor.a > 0.5;
@@ -753,11 +698,8 @@ function checkColors(opts) {
   const findings = [];
 
   if (hasDirectText && textColor && !isEmojiOnly) {
-    // Run background-dependent checks against either a solid bg or, if the
-    // ancestor is a gradient, against every gradient stop (use the worst case).
     const bgs = effectiveBg ? [effectiveBg] : (effectiveBgStops && effectiveBgStops.length ? effectiveBgStops : null);
     if (bgs) {
-      // Gray on colored background — flag if every stop is chromatic
       const textLum = relativeLuminance(textColor);
       const isGray = !hasChroma(textColor, 20) && textLum > 0.05 && textLum < 0.85;
       if (isGray && bgs.every(b => hasChroma(b, 40))) {
@@ -765,7 +707,6 @@ function checkColors(opts) {
         findings.push({ id: 'gray-on-color', snippet: `text ${colorToHex(textColor)} on bg ${bgLabel}` });
       }
 
-      // Low contrast (WCAG AA) — worst case across all bg stops
       const ratios = bgs.map(b => contrastRatio(textColor, b));
       let worstIdx = 0;
       for (let i = 1; i < ratios.length; i++) if (ratios[i] < ratios[worstIdx]) worstIdx = i;
@@ -773,16 +714,6 @@ function checkColors(opts) {
       const isLargeText = fontSize >= WCAG_LARGE_TEXT_PX || (fontSize >= WCAG_LARGE_BOLD_TEXT_PX && fontWeight >= 700);
       const threshold = isLargeText ? 3.0 : 4.5;
       if (ratio < threshold) {
-        // Skip the false-positive class where text has alpha < 1 AND we
-        // couldn't find an opaque ancestor (effectiveBg is null, we're
-        // comparing against gradient-stop fallback). In jsdom mode the
-        // detector can't resolve `var(--X)` color tokens, so a dark
-        // section sitting between the text and the body's decorative
-        // gradient is invisible to us — we end up measuring contrast
-        // against the body's paper-grain noise instead of the real
-        // local bg. Real low-contrast bugs use alpha=1 and have a
-        // resolvable opaque ancestor; semi-transparent Tailwind tokens
-        // like `text-paper/60` on `bg-ink` sections are the FP pattern.
         const isAlphaFallbackFP = !DETECTOR_IS_BROWSER && !effectiveBg && (textColor.a != null && textColor.a < 1);
         if (!isAlphaFallbackFP) {
           findings.push({ id: 'low-contrast', snippet: `${ratio.toFixed(1)}:1 (need ${threshold}:1) — text ${colorToHex(textColor)} on ${colorToHex(bgs[worstIdx])}` });
@@ -790,7 +721,6 @@ function checkColors(opts) {
       }
     }
 
-    // AI palette: purple/violet on headings
     if (hasChroma(textColor, 50)) {
       const hue = getHue(textColor);
       if (hue >= 260 && hue <= 310 && (['h1', 'h2', 'h3'].includes(tag) || fontSize >= 20)) {
@@ -799,12 +729,10 @@ function checkColors(opts) {
     }
   }
 
-  // Gradient text
   if (bgClip === 'text' && bgImage && bgImage.includes('gradient')) {
     findings.push({ id: 'gradient-text', snippet: 'background-clip: text + gradient' });
   }
 
-  // Tailwind class checks
   if (classList) {
     const classStr = typeof classList === 'string' ? classList : Array.from(classList).join(' ');
 
@@ -838,18 +766,6 @@ function isCardLikeFromProps(hasShadow, hasBorder, hasRadius, hasBg) {
 
 const HEADING_TAGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 
-// Pure check: given a heading and metrics about its previousElementSibling,
-// decide if the sibling is the canonical "icon-tile-stacked-above-heading" shape.
-//
-// Triggers when ALL of the following hold for the sibling:
-//   • size 32–128px on both axes (not too small, not a hero image)
-//   • aspect ratio 0.7–1.4 (squarish — excludes wide thumbnails / pill badges)
-//   • has a non-transparent background-color, background-image, OR a visible border
-//     (covers solid colors, white-with-border, gradients — anything that visually
-//      defines a tile)
-//   • border-radius < width/2 (excludes round avatars; rounded squares pass)
-//   • contains an <svg> or icon-class <i> element that's smaller than the tile
-//   • the tile sits above the heading (its bottom is above the heading's top)
 function checkIconTile(opts) {
   const { headingTag, headingText, headingTop,
           siblingTag, siblingWidth, siblingHeight, siblingBottom,
@@ -857,32 +773,24 @@ function checkIconTile(opts) {
           hasIconChild, iconChildWidth } = opts;
   if (!HEADING_TAGS.has(headingTag)) return [];
   if (!siblingTag) return [];
-  // Don't recurse into nested headings (e.g. h2 above h3 in a section header)
   if (HEADING_TAGS.has(siblingTag)) return [];
 
-  // Size window: 32–128px on each axis
   if (!(siblingWidth >= 32 && siblingWidth <= 128)) return [];
   if (!(siblingHeight >= 32 && siblingHeight <= 128)) return [];
 
-  // Squarish aspect ratio
   const ratio = siblingWidth / siblingHeight;
   if (ratio < 0.7 || ratio > 1.4) return [];
 
-  // Must have something that visually defines the tile
   const bgVisible = (siblingBgColor && siblingBgColor.a > 0.1)
     || (siblingBgImage && siblingBgImage !== 'none' && siblingBgImage !== '');
   const borderVisible = siblingBorderWidth > 0;
   if (!bgVisible && !borderVisible) return [];
 
-  // Exclude circles (avatars). Rounded squares pass.
   if (siblingBorderRadius >= siblingWidth / 2) return [];
 
-  // Must contain an icon element smaller than the tile
   if (!hasIconChild) return [];
   if (iconChildWidth && iconChildWidth >= siblingWidth * 0.95) return [];
 
-  // Vertical stacking: tile must end above where the heading starts.
-  // (Allow the check to skip when both top/bottom are 0 — jsdom layout case.)
   if (headingTop && siblingBottom && siblingBottom > headingTop + 4) return [];
 
   const text = (headingText || '').trim().slice(0, 60);
@@ -892,14 +800,6 @@ function checkIconTile(opts) {
   }];
 }
 
-// Resolve the primary (non-generic) face from a font-family string and return
-// whether the resolved primary is serif. Two paths:
-//   1. Primary face is in KNOWN_SERIF_FONTS → serif.
-//   2. Primary face is unknown but the stack ends in the generic `serif`
-//      token → treat as serif. Authors who declare `font-family: 'X', serif`
-//      almost always have a serif primary; a sans declared with a serif
-//      fallback is a code smell, not the common case.
-// Returns { primary, isSerif } so the snippet can name the face.
 function resolveSerif(fontFamily) {
   if (!fontFamily) return { primary: null, isSerif: false };
   const tokens = fontFamily.split(',').map(f => f.trim().replace(/^['"]|['"]$/g, '').toLowerCase());
@@ -913,9 +813,6 @@ function resolveSerif(fontFamily) {
 function checkItalicSerif(opts) {
   const { tag, fontStyle, fontFamily, fontSize, headingText } = opts;
   if (fontStyle !== 'italic') return [];
-  // Anchor the rule on hero-scale text. h1 is the canonical hero element;
-  // h2 ≥ 48px catches the cases where the design demotes the visual hero
-  // to an h2 but keeps the size.
   if (tag !== 'h1' && !(tag === 'h2' && fontSize >= 48)) return [];
   if (fontSize < 48) return [];
   const { primary, isSerif } = resolveSerif(fontFamily);
@@ -928,21 +825,15 @@ function checkItalicSerif(opts) {
   }];
 }
 
-// Color saturation check. Returns true when the color has visible
-// chroma — i.e., it's an "accent color" rather than near-neutral.
-// Handles rgb()/rgba(), #hex, oklch(), and hsl(). var() refs are
-// expected to be pre-resolved by the caller.
 function isAccentColor(cssColor) {
   if (!cssColor) return false;
   const s = String(cssColor).trim();
-  // rgb / rgba — direct channel-distance check.
   const rgbM = /rgba?\(\s*(\d+)\s*,?\s+|\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(s.replace(/rgba?\(\s*/, 'rgb(').replace(/,/g, ', '));
   const rgbStrict = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(s);
   if (rgbStrict) {
     const r = +rgbStrict[1], g = +rgbStrict[2], b = +rgbStrict[3];
     return (Math.max(r, g, b) - Math.min(r, g, b)) >= 40;
   }
-  // #hex — 3, 4, 6, or 8 digit.
   const hexM = /^#([0-9a-f]{3,8})\b/i.exec(s);
   if (hexM) {
     let h = hexM[1];
@@ -955,11 +846,6 @@ function isAccentColor(cssColor) {
       return (Math.max(r, g, b) - Math.min(r, g, b)) >= 40;
     }
   }
-  // oklch(L C H) — chroma C is what matters. Typical neutral grays
-  // have C < 0.02; visible accents are 0.05+. CSS minification can
-  // collapse spaces between L% and C ("oklch(43%.15 34)"), so we
-  // extract all numbers and take the second rather than matching a
-  // strict L-then-whitespace-then-C pattern.
   if (/^oklch\(/i.test(s)) {
     const nums = s.match(/\d*\.\d+|\d+/g);
     if (nums && nums.length >= 2) {
@@ -967,7 +853,6 @@ function isAccentColor(cssColor) {
       return !Number.isNaN(c) && c >= 0.05;
     }
   }
-  // hsl(H, S%, L%) — saturation > 20% reads as accent.
   const hslM = /hsla?\(\s*[\d.]+\s*,\s*([\d.]+)%/i.exec(s);
   if (hslM) {
     const sat = parseFloat(hslM[1]);
@@ -976,9 +861,6 @@ function isAccentColor(cssColor) {
   return false;
 }
 
-// Sibling-relationship rule. Anchor on a hero-scale h1, look at the
-// previousElementSibling, and gate on EITHER the classic tracked-
-// uppercase eyebrow OR the modern accent-colored bold eyebrow.
 function checkHeroEyebrow(opts) {
   const {
     headingTag, headingText, headingFontSize,
@@ -987,32 +869,17 @@ function checkHeroEyebrow(opts) {
     siblingFontWeight, siblingColor,
   } = opts;
   if (headingTag !== 'h1') return [];
-  // We previously gated on headingFontSize >= 48 to anchor "hero scale".
-  // But modern hero h1s use clamp() / vw / var(--text-*), none of which
-  // jsdom can resolve — the computed value comes back as "2em" or
-  // "var(--text-9xl)" and parseFloat returns 2 or NaN. The gate fails
-  // on virtually every Tailwind v4 / framework build. The other gates
-  // (sibling text 2-60 chars, font-size ≤ 14px, accent-bold OR
-  // tracked-caps) are tight enough to avoid false positives on non-
-  // hero h1s — a tiny tan label directly above any h1 is the
-  // antipattern regardless of how big the h1 ends up.
   if (!siblingTag) return [];
-  // An h2 above an h1 is a different anti-pattern (heading hierarchy / dual
-  // headings) — never an eyebrow.
   if (HEADING_TAGS.has(siblingTag)) return [];
 
   const text = (siblingText || '').trim();
   if (text.length < 2 || text.length > 60) return [];
   if (!(siblingFontSize > 0 && siblingFontSize <= 14)) return [];
 
-  // Branch A: classic tracked-uppercase eyebrow.
   const isUppercased = siblingTextTransform === 'uppercase'
     || (/[A-Z]/.test(text) && !/[a-z]/.test(text));
   const isClassicTracked = isUppercased && siblingLetterSpacing >= 1.6;
 
-  // Branch B: modern accent-bold eyebrow — sentence case, low
-  // tracking, but bold + accent-colored. The style choices changed;
-  // the pattern is the same kicker-above-headline anti-pattern.
   const weight = Number(siblingFontWeight) || 400;
   const isAccentBold = weight >= 700 && isAccentColor(siblingColor || '');
 
@@ -1048,7 +915,6 @@ function checkMotion(opts) {
   if (SAFE_TAGS.has(tag)) return [];
   const findings = [];
 
-  // --- Bounce/elastic easing ---
   if (animationName && animationName !== 'none' && /bounce|elastic|wobble|jiggle|spring/i.test(animationName)) {
     findings.push({ id: 'bounce-easing', snippet: `animation: ${animationName}` });
   }
@@ -1056,7 +922,6 @@ function checkMotion(opts) {
     findings.push({ id: 'bounce-easing', snippet: 'animate-bounce (Tailwind)' });
   }
 
-  // Check timing functions for overshoot cubic-bezier (y values outside [0, 1])
   if (timingFunctions) {
     const bezierRe = /cubic-bezier\(\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*\)/g;
     let m;
@@ -1069,7 +934,6 @@ function checkMotion(opts) {
     }
   }
 
-  // --- Layout property transition ---
   if (transitionProperty && transitionProperty !== 'all' && transitionProperty !== 'none') {
     const props = transitionProperty.split(',').map(p => p.trim().toLowerCase());
     const layoutFound = props.filter(p => LAYOUT_TRANSITION_PROPS.has(p));
@@ -1086,11 +950,9 @@ function checkGlow(opts) {
   if (!boxShadow || boxShadow === 'none') return [];
   if (!effectiveBg) return [];
 
-  // Only flag on dark backgrounds (luminance < 0.1)
   const bgLum = relativeLuminance(effectiveBg);
   if (bgLum >= 0.1) return [];
 
-  // Split multiple shadows (commas not inside parentheses)
   const parts = boxShadow.split(/,(?![^(]*\))/);
   for (const shadow of parts) {
     const colorMatch = shadow.match(/rgba?\([^)]+\)/);
@@ -1098,13 +960,11 @@ function checkGlow(opts) {
     const color = parseRgb(colorMatch[0]);
     if (!color || !hasChroma(color, 30)) continue;
 
-    // Extract px values — in computed style: "color Xpx Ypx BLURpx [SPREADpx]"
     const afterColor = shadow.substring(shadow.indexOf(colorMatch[0]) + colorMatch[0].length);
     const beforeColor = shadow.substring(0, shadow.indexOf(colorMatch[0]));
     const pxVals = [...beforeColor.matchAll(/([\d.]+)px/g), ...afterColor.matchAll(/([\d.]+)px/g)]
       .map(m => parseFloat(m[1]));
 
-    // Third value is blur (offset-x, offset-y, blur, [spread])
     if (pxVals.length >= 3 && pxVals[2] > 4) {
       return [{ id: 'dark-glow', snippet: `Colored glow (${colorToHex(color)}) on dark background` }];
     }
@@ -1113,16 +973,9 @@ function checkGlow(opts) {
   return [];
 }
 
-/**
- * Regex-on-HTML checks shared between browser and Node page-level detection.
- * These don't need DOM access, just the raw HTML string.
- */
 function checkHtmlPatterns(html) {
   const findings = [];
 
-  // --- Color ---
-
-  // AI color palette: purple/violet
   const purpleHexRe = /#(?:7c3aed|8b5cf6|a855f7|9333ea|7e22ce|6d28d9|6366f1|764ba2|667eea)\b/gi;
   if (purpleHexRe.test(html)) {
     const purpleTextRe = /(?:(?:^|;)\s*color\s*:\s*(?:.*?)(?:#(?:7c3aed|8b5cf6|a855f7|9333ea|7e22ce|6d28d9))|gradient.*?#(?:7c3aed|8b5cf6|a855f7|764ba2|667eea))/gi;
@@ -1131,7 +984,6 @@ function checkHtmlPatterns(html) {
     }
   }
 
-  // Gradient text (background-clip: text + gradient)
   const gradientRe = /(?:-webkit-)?background-clip\s*:\s*text/gi;
   let gm;
   while ((gm = gradientRe.exec(html)) !== null) {
@@ -1146,9 +998,6 @@ function checkHtmlPatterns(html) {
     findings.push({ id: 'gradient-text', snippet: 'bg-clip-text + bg-gradient (Tailwind)' });
   }
 
-  // --- Layout ---
-
-  // Monotonous spacing
   const spacingValues = [];
   const spacingRe = /(?:padding|margin)(?:-(?:top|right|bottom|left))?\s*:\s*(\d+)px/gi;
   let sm;
@@ -1185,9 +1034,6 @@ function checkHtmlPatterns(html) {
     }
   }
 
-  // --- Motion ---
-
-  // Bounce/elastic animation names
   const bounceRe = /animation(?:-name)?\s*:\s*([^;{}]*(?:bounce|elastic|wobble|jiggle|spring)[^;{}]*)/gi;
   const bounceMatch = bounceRe.exec(html);
   if (bounceMatch) {
@@ -1197,7 +1043,6 @@ function checkHtmlPatterns(html) {
     findings.push({ id: 'bounce-easing', snippet: `animation: ${animationToken || bounceMatch[1].trim()}` });
   }
 
-  // Overshoot cubic-bezier
   const bezierRe = /cubic-bezier\(\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*\)/g;
   let bm;
   while ((bm = bezierRe.exec(html)) !== null) {
@@ -1208,7 +1053,6 @@ function checkHtmlPatterns(html) {
     }
   }
 
-  // Layout property transitions
   const transRe = /transition(?:-property)?\s*:\s*([^;{}]+)/gi;
   let tm;
   while ((tm = transRe.exec(html)) !== null) {
@@ -1220,8 +1064,6 @@ function checkHtmlPatterns(html) {
       break;
     }
   }
-
-  // --- Dark glow ---
 
   const darkBgRe = /background(?:-color)?\s*:\s*(?:#(?:0[0-9a-f]|1[0-9a-f]|2[0-3])[0-9a-f]{4}\b|#(?:0|1)[0-9a-f]{2}\b|rgb\(\s*(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\))/gi;
   const twDarkBg = /\bbg-(?:gray|slate|zinc|neutral|stone)-(?:9\d{2}|800)\b/;
@@ -1242,14 +1084,10 @@ function checkHtmlPatterns(html) {
     }
   }
 
-  // --- Provider tells (gated): repeating-gradient stripes (GPT) ---
   if (/repeating-(?:linear|radial|conic)-gradient\s*\(/i.test(html)) {
     findings.push({ id: 'repeating-stripes-gradient', snippet: 'repeating-gradient decorative stripes' });
   }
 
-  // --- Provider tells (gated): "X theater" framing copy (GPT) ---
-  // Lives here (regex-on-HTML) rather than in the text-content analyzers so it
-  // runs in the bundled browser path too, not just the CLI/static path.
   {
     const bodyText = html
       .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
@@ -1259,10 +1097,6 @@ function checkHtmlPatterns(html) {
     if (tm) findings.push({ id: 'theater-slop-phrase', snippet: `"${tm[0].trim()}"` });
   }
 
-  // --- Provider tells (gated): image hover transform (Gemini) ---
-  // A CSS `img...:hover { transform: ... }` rule, or a Tailwind hover:scale /
-  // hover:rotate / hover:translate utility on an <img>. Each distinct
-  // mechanism is its own finding.
   const imgHoverCss = /\bimg\b[^,{}]*:hover\b[^{}]*\{[^}]*\btransform\s*:\s*(?:scale|rotate|translate|matrix|skew)/i;
   if (imgHoverCss.test(html)) {
     findings.push({ id: 'image-hover-transform', snippet: 'img:hover { transform } rule' });
@@ -1278,15 +1112,6 @@ function checkHtmlPatterns(html) {
   return findings;
 }
 
-// ─── Section 4: resolveBackground (unified) ─────────────────────────────────
-
-// Read the element's own background color, computed-style first, with a
-// jsdom-friendly fallback that parses the inline `background:` shorthand
-// from the raw style attribute. jsdom (~v29) does not decompose the
-// shorthand into `backgroundColor`, so without this fallback the CLI silently
-// returns null for any element styled via `background: rgb(...)` or
-// `background: #abc`. Real browsers always decompose, so the fallback is
-// a no-op there.
 function readOwnBackgroundColor(el, computedStyle) {
   const bg = parseRgb(computedStyle.backgroundColor);
   if (DETECTOR_IS_BROWSER || (bg && bg.a >= 0.1)) return bg;
@@ -1315,23 +1140,12 @@ function resolveBackground(el, win, customPropMap) {
     const bgImage = style.backgroundImage || '';
     const hasGradientOrUrl = bgImage && bgImage !== 'none' && (/gradient/i.test(bgImage) || /url\s*\(/i.test(bgImage));
 
-    // Try the solid bg-color FIRST. If the element has both a solid color
-    // and a gradient/url overlay (a common pattern: `background: var(--paper)
-    // radial-gradient(...)` for paper-grain texture), the solid color is the
-    // dominant visible surface for contrast purposes; the overlay is
-    // decorative. The old behavior bailed on any gradient ancestor, which
-    // caused massive false-positive contrast findings on grain-textured
-    // body backgrounds.
     let bg = parseRgb(style.backgroundColor);
     if (!DETECTOR_IS_BROWSER && (!bg || bg.a < 0.1)) {
-      // jsdom returns literal "var(--X)" / "oklch(...)" strings. Resolve
-      // through customPropMap so Tailwind v4 color tokens become RGB.
       if (customPropMap) {
         bg = parseColorResolved(style.backgroundColor, customPropMap);
       }
       if (!bg || bg.a < 0.1) {
-        // Inline-style fallback. jsdom doesn't decompose background
-        // shorthand, so colors set via inline style are otherwise invisible.
         const rawStyle = current.getAttribute?.('style') || '';
         const bgMatch = rawStyle.match(/background(?:-color)?\s*:\s*([^;]+)/i);
         const inlineBg = bgMatch ? bgMatch[1].trim() : '';
@@ -1344,18 +1158,6 @@ function resolveBackground(el, win, customPropMap) {
     if (bg && bg.a > 0.1) {
       if (DETECTOR_IS_BROWSER || bg.a >= 0.5) return bg;
     }
-    // No solid bg-color at this level. If THIS level has a gradient/url
-    // with no underlying solid color we can read:
-    //   • on body/html: assume white. Body-level gradients are almost
-    //     always decorative texture (paper grain, noise) on top of a
-    //     solid bg-color the page set via `background: var(--paper)`
-    //     shorthand — which jsdom can't decompose into bg-color. The
-    //     downstream gradient-stops fallback path produces catastrophic
-    //     false positives in this case (gradient noise stops have
-    //     accidental browns/blacks that look like card backgrounds).
-    //   • on other elements: bail to null and let the caller fall back
-    //     to gradient stops (gradient buttons / hero sections are real
-    //     bgs worth checking against).
     if (hasGradientOrUrl) {
       if (current.tagName === 'BODY' || current.tagName === 'HTML') {
         return { r: 255, g: 255, b: 255, a: 1 };
@@ -1367,9 +1169,6 @@ function resolveBackground(el, win, customPropMap) {
   return { r: 255, g: 255, b: 255 };
 }
 
-// Walk parents looking for a gradient background and return its color stops.
-// Used as a fallback when resolveBackground() returns null because the
-// effective background is a gradient (no single solid color to compare against).
 function resolveGradientStops(el, win) {
   let current = el;
   while (current && current.nodeType === 1) {
@@ -1380,7 +1179,6 @@ function resolveGradientStops(el, win) {
       if (stops.length > 0) return stops;
     }
     if (!DETECTOR_IS_BROWSER) {
-      // jsdom doesn't decompose `background:` shorthand — peek at the raw inline style
       const rawStyle = current.getAttribute?.('style') || '';
       const bgMatch = rawStyle.match(/background(?:-image)?\s*:\s*([^;]+)/i);
       if (bgMatch && /gradient/i.test(bgMatch[1])) {
@@ -1393,15 +1191,6 @@ function resolveGradientStops(el, win) {
   return null;
 }
 
-// Parse a single CSS length token to pixels. Accepts "12px", "50%", a
-// shorthand like "12px 4px" (uses the first value), or empty / null.
-// Returns the pixel value, or null when the input is unparseable.
-// Percentages convert against `widthPx` when one is supplied. Without a
-// usable width (jsdom returns "auto" for many real-world elements,
-// which parseFloat collapses to 0), fall back to the raw percentage
-// number so callers gating on `> 0` (border-accent-on-rounded,
-// isCardLike's hasRadius) still see a positive value, matching the
-// original parseFloat("50%") === 50 behavior.
 function parseRadiusToPx(value, widthPx) {
   if (!value || typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -1422,10 +1211,6 @@ function resolveBorderRadiusPx(el, style, widthPx, win) {
   return 0;
 }
 
-// ─── Section 5: Element Adapters ────────────────────────────────────────────
-
-// Browser adapters — call getComputedStyle/getBoundingClientRect on live DOM
-
 function checkElementBordersDOM(el) {
   const tag = el.tagName.toLowerCase();
   if (BORDER_SAFE_TAGS.has(tag)) return [];
@@ -1443,9 +1228,6 @@ function checkElementBordersDOM(el) {
 
 function checkElementColorsDOM(el) {
   const tag = el.tagName.toLowerCase();
-  // No early SAFE_TAGS bail here — checkColors() does its own gating that
-  // includes the styled-button exception for <a> / <button> with their own
-  // opaque background. Bailing here would prevent that exception from firing.
   const rect = el.getBoundingClientRect();
   if (rect.width < 10 || rect.height < 10) return [];
   const style = getComputedStyle(el);
@@ -1478,9 +1260,6 @@ function checkElementIconTileDOM(el) {
   const headRect = el.getBoundingClientRect();
   const sibStyle = getComputedStyle(sibling);
 
-  // The tile may either contain an <svg>/<i> icon child, OR the tile itself
-  // may contain an emoji/symbol character directly as its only text content
-  // (the "card-icon" pattern from many AI-generated demos).
   const iconChild = sibling.querySelector('svg, i[data-lucide], i[class*="fa-"], i[class*="icon"]');
   const iconRect = iconChild?.getBoundingClientRect();
   const sibDirectText = [...sibling.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('');
@@ -1537,14 +1316,6 @@ function checkElementHeroEyebrowDOM(el) {
   });
 }
 
-// Build a map of CSS custom properties declared on :root / :host / html.
-// Used to resolve var(--X) refs that jsdom returns verbatim in
-// getComputedStyle. Tailwind v4 routes every utility class through
-// CSS vars (font-weight: var(--font-weight-bold), font-size:
-// var(--text-xs), letter-spacing: var(--tracking-widest)), so without
-// resolution every style-based check silently fails on Tailwind v4
-// builds — the values come back as literal "var(--font-weight-bold)"
-// strings and parseFloat returns NaN.
 function buildCustomPropMap(document) {
   const map = new Map();
   let sheets;
@@ -1555,12 +1326,11 @@ function buildCustomPropMap(document) {
     try { rules = Array.from(sheet.cssRules || []); }
     catch { continue; }
     for (const rule of rules) {
-      // Style rules only (type 1). Walk @media / @supports if present.
-      if (rule.type === 4 /* MEDIA_RULE */ || rule.type === 12 /* SUPPORTS_RULE */) {
-        try { rules.push(...Array.from(rule.cssRules || [])); } catch { /* ignore */ }
+      if (rule.type === 4  || rule.type === 12 ) {
+        try { rules.push(...Array.from(rule.cssRules || [])); } catch {  }
         continue;
       }
-      if (rule.type !== 1 /* STYLE_RULE */) continue;
+      if (rule.type !== 1 ) continue;
       const sel = rule.selectorText || '';
       if (!/(^|,\s*)(:root|html|:host)\b/i.test(sel)) continue;
       const style = rule.style;
@@ -1576,10 +1346,6 @@ function buildCustomPropMap(document) {
   return map;
 }
 
-// Resolve var(--X[, fallback]) refs in a computed-style value string.
-// Recurses up to 8 levels for chained refs (--a: var(--b)). Returns
-// the original string when no refs are present or the chain doesn't
-// resolve. Safe to call on already-resolved values.
 function resolveVarRefs(raw, customPropMap, depth = 0) {
   if (typeof raw !== 'string' || !raw.includes('var(')) return raw;
   if (depth > 8) return raw;
@@ -1590,12 +1356,6 @@ function resolveVarRefs(raw, customPropMap, depth = 0) {
   });
 }
 
-// OKLCH → sRGB conversion (Björn Ottosson's matrices). L in 0..1 (or %),
-// C in 0..~0.4 typical, H in degrees. Returns clamped {r,g,b,a:1} in 0..255.
-// Needed because jsdom doesn't compute oklch() values — getComputedStyle
-// returns the literal "oklch(...)" string. Without this, the entire
-// Tailwind v4 color palette (which is OKLCH-based) is invisible to the
-// detector's contrast / color checks.
 function oklchToRgb(L, C, H) {
   const hRad = (H * Math.PI) / 180;
   const a = C * Math.cos(hRad);
@@ -1619,9 +1379,6 @@ function oklchToRgb(L, C, H) {
   };
 }
 
-// Extended color parser: rgb/rgba/hex/oklch. Returns null on no match.
-// Use this when the input might be any CSS color form; use plain parseRgb
-// when you only expect computed rgb() values from real browsers.
 function parseAnyColor(s) {
   if (!s || typeof s !== 'string') return null;
   const str = s.trim();
@@ -1649,9 +1406,6 @@ function parseAnyColor(s) {
       };
     }
   }
-  // OKLCH parser. Tailwind v4's CSS minifier squishes the space after
-  // `%` ("21.5%.02 50"), so the separator between L and C may be absent.
-  // Match L (with optional %), then C and H separated permissively.
   m = str.match(/oklch\(\s*([\d.]+)(%?)\s*[\s,]*\s*([\d.]+)\s*[\s,]+\s*([-\d.]+)(?:deg)?(?:\s*\/\s*([\d.]+)(%)?)?\s*\)/i);
   if (m) {
     const Lnum = parseFloat(m[1]);
@@ -1666,9 +1420,6 @@ function parseAnyColor(s) {
   return null;
 }
 
-// Resolve var() refs in a color string (via customPropMap), then parse.
-// Returns null on any failure. Used in jsdom-mode paths where
-// getComputedStyle returns literal "var(--X)" or "oklch(...)" strings.
 function parseColorResolved(str, customPropMap) {
   if (!str) return null;
   const resolved = customPropMap ? resolveVarRefs(str, customPropMap) : str;
@@ -1810,17 +1561,13 @@ function checkElementGlowDOM(el) {
   const tag = el.tagName.toLowerCase();
   const style = getComputedStyle(el);
   if (!style.boxShadow || style.boxShadow === 'none') return [];
-  // Use parent's background — glow radiates outward, so the surrounding context matters
-  // If resolveBackground returns null (gradient), try to infer from the gradient colors
   let parentBg = el.parentElement ? resolveBackground(el.parentElement) : resolveBackground(el);
   if (!parentBg) {
-    // Gradient background — sample its colors to determine if it's dark
     let cur = el.parentElement;
     while (cur && cur.nodeType === 1) {
       const bgImage = getComputedStyle(cur).backgroundImage || '';
       const gradColors = parseGradientColors(bgImage);
       if (gradColors.length > 0) {
-        // Average the gradient colors
         const avg = { r: 0, g: 0, b: 0 };
         for (const c of gradColors) { avg.r += c.r; avg.g += c.g; avg.b += c.b; }
         avg.r = Math.round(avg.r / gradColors.length);
@@ -1839,7 +1586,6 @@ function checkElementAIPaletteDOM(el) {
   const style = getComputedStyle(el);
   const findings = [];
 
-  // Check gradient backgrounds for purple/violet or cyan
   const bgImage = style.backgroundImage || '';
   const gradColors = parseGradientColors(bgImage);
   for (const c of gradColors) {
@@ -1856,14 +1602,12 @@ function checkElementAIPaletteDOM(el) {
     }
   }
 
-  // Check for neon text (vivid cyan/purple color on dark background)
   const textColor = parseRgb(style.color);
   if (textColor && hasChroma(textColor, 80)) {
     const hue = getHue(textColor);
     const isAIPalette = (hue >= 160 && hue <= 200) || (hue >= 260 && hue <= 310);
     if (isAIPalette) {
       const parentBg = el.parentElement ? resolveBackground(el.parentElement) : null;
-      // Also check gradient parents
       let effectiveBg = parentBg;
       if (!effectiveBg) {
         let cur = el.parentElement;
@@ -1894,19 +1638,15 @@ function checkElementAIPaletteDOM(el) {
 
 const QUALITY_TEXT_TAGS = new Set(['p', 'li', 'td', 'th', 'dd', 'blockquote', 'figcaption']);
 
-// Resolve a CSS font-size value to pixels by walking up the parent chain.
-// Browsers resolve em/rem/% to px in getComputedStyle, but jsdom returns the
-// specified value verbatim — so for the Node path we walk parents ourselves.
 function resolveFontSizePx(el, win) {
-  const chain = []; // raw font-size strings, leaf → root
+  const chain = [];
   let cur = el;
   while (cur && cur.nodeType === 1) {
     const fs = (win ? win.getComputedStyle(cur) : getComputedStyle(cur)).fontSize;
     chain.push(fs || '');
     cur = cur.parentElement;
   }
-  // Walk root → leaf, resolving each value relative to its parent context.
-  let px = 16; // root default
+  let px = 16;
   for (let i = chain.length - 1; i >= 0; i--) {
     const v = chain[i];
     if (!v || v === 'inherit') continue;
@@ -1916,13 +1656,11 @@ function resolveFontSizePx(el, win) {
     else if (v.endsWith('rem')) px = num * 16;
     else if (v.endsWith('em')) px = num * px;
     else if (v.endsWith('%')) px = (num / 100) * px;
-    else px = num; // unitless — already resolved
+    else px = num;
   }
   return px;
 }
 
-// Resolve a CSS length value (line-height, letter-spacing, etc.) given a
-// known font-size context. Returns null for "normal" / unparseable values.
 function resolveLengthPx(value, fontSizePx) {
   if (!value || value === 'normal' || value === 'auto' || value === 'inherit') return null;
   const num = parseFloat(value);
@@ -1931,7 +1669,6 @@ function resolveLengthPx(value, fontSizePx) {
   if (value.endsWith('rem')) return num * 16;
   if (value.endsWith('em')) return num * fontSizePx;
   if (value.endsWith('%')) return (num / 100) * fontSizePx;
-  // Unitless line-height = multiplier, return px equivalent
   return num * fontSizePx;
 }
 
@@ -2013,21 +1750,12 @@ function textDescendantsFlushSides(el, rect) {
   return flush;
 }
 
-// Pure quality checks. Most run on computed CSS and DOM-only inputs (work in
-// jsdom and the browser). Two checks (line-length, cramped-padding) gate on
-// element rect dimensions, which jsdom can't compute — pass `rect: null` from
-// the Node adapter to skip those.
-//
-// Both adapters resolve font-size, line-height and letter-spacing to pixels
-// before calling this so the pure function only deals with numbers.
 function checkQuality(opts) {
   const { el, tag, style, hasDirectText, textLen, fontSize, lineHeightPx, letterSpacingPx, rect, lineMax = 80, viewportWidth = 0, win = null } = opts;
   const findings = [];
-  // Skip browser extension injected elements
   const elId = el.id || '';
   if (elId.startsWith('claude-') || elId.startsWith('cic-')) return findings;
 
-  // --- Line length too long --- (browser-only: needs rect.width)
   if (rect && hasDirectText && QUALITY_TEXT_TAGS.has(tag) && rect.width > 0 && textLen > lineMax) {
     const charsPerLine = rect.width / (fontSize * 0.5);
     if (charsPerLine > lineMax + 5) {
@@ -2035,13 +1763,6 @@ function checkQuality(opts) {
     }
   }
 
-  // --- Cramped padding --- (browser-only: needs rect to skip small badges/labels)
-  // Vertical and horizontal thresholds are independent because line-height
-  // already provides built-in vertical breathing room (the line box is taller
-  // than the cap height), but horizontal has no equivalent. Both scale with
-  // font-size — bigger text demands proportionally more padding.
-  //   vertical:   max(4px, fontSize × 0.3)
-  //   horizontal: max(8px, fontSize × 0.5)
   const isInlineCode = tag === 'code' && !(el.closest && el.closest('pre'));
   if (!isInlineCode && rect && hasDirectText && textLen > 20 && rect.width > 100 && rect.height > 30) {
     const borders = {
@@ -2064,7 +1785,6 @@ function checkQuality(opts) {
       const vThresh = Math.max(4, fontSize * 0.3);
       const hThresh = Math.max(8, fontSize * 0.5);
 
-      // Emit at most one finding per element — pick whichever axis is worse.
       if (vMin < vThresh) {
         findings.push({ id: 'cramped-padding', snippet: `${vMin}px vertical padding (need ≥${vThresh.toFixed(1)}px for ${fontSize}px text)` });
       } else if (hMin < hThresh) {
@@ -2073,22 +1793,6 @@ function checkQuality(opts) {
     }
   }
 
-  // --- Flush against a visible boundary ---
-  // Fires when a container has a visible boundary (border, outline, OR a
-  // non-transparent background) AND near-zero padding on the bounded
-  // side(s) AND text-bearing children land flush against the boundary.
-  //
-  // Distinct from cramped-padding: that rule needs the element itself to
-  // have direct text (hasDirectText). This rule targets the OPPOSITE
-  // shape — a container with NO direct text, only children — which is
-  // exactly what cramped-padding misses (a section wrapping a label +
-  // list lands a free pass).
-  //
-  // The classic shape: agent writes `padding: 28px 0 0` shorthand on a
-  // section that also has a border, zeroing horizontal padding so the
-  // text-bearing children touch the side borders. Background and
-  // outline count too: a colored card with zero padding has the same
-  // visual failure mode.
   {
     const FLUSH_SKIP_TAGS = new Set(['HTML', 'BODY', 'MAIN', 'HEADER', 'FOOTER', 'NAV', 'ARTICLE', 'ASIDE', 'BUTTON', 'A', 'LABEL', 'SUMMARY', 'CODE', 'PRE', 'INPUT', 'TEXTAREA', 'SELECT', 'FORM', 'FIGURE', 'TABLE', 'TBODY', 'THEAD', 'TR', 'TD', 'TH']);
     const upperTag = tag ? tag.toUpperCase() : '';
@@ -2111,10 +1815,6 @@ function checkQuality(opts) {
         bottom: borderW.bottom > 0 && !cssColorIsTransparent(style.borderBottomColor),
         left:   borderW.left   > 0 && !cssColorIsTransparent(style.borderLeftColor),
       };
-      // Outline detection. jsdom decomposes `border` shorthand into
-      // border{Top,…}Width/Color but does NOT decompose `outline` —
-      // the longhands come back empty when the value was set via the
-      // shorthand. Fall back to parsing `style.outline` ourselves.
       let outlineW = parseFloat(style.outlineWidth) || 0;
       let outlineStyleVal = style.outlineStyle || '';
       let outlineColorVal = style.outlineColor || '';
@@ -2134,9 +1834,6 @@ function checkQuality(opts) {
 
       const anyVisible = borderVisible.top || borderVisible.right || borderVisible.bottom || borderVisible.left || outlineVisible || bgVisible;
       if (anyVisible) {
-        // Resolve padding to px (jsdom returns raw "1.5rem" etc., not the
-        // computed px value; parseFloat would strip the unit and treat
-        // 1.5rem as 1.5px, false-flagging legitimate insets).
         const pad = {
           top:    resolveLengthPx(style.paddingTop,    fontSize) ?? 0,
           right:  resolveLengthPx(style.paddingRight,  fontSize) ?? 0,
@@ -2144,17 +1841,6 @@ function checkQuality(opts) {
           left:   resolveLengthPx(style.paddingLeft,   fontSize) ?? 0,
         };
         const PAD_THRESHOLD = 2;
-        // Children-insulate-this-side: a side is insulated if ANY direct
-        // child has its own padding ≥ 4px on that side. Rationale: in
-        // typical flow, only the first/last (or leftmost/rightmost)
-        // children actually sit at the parent's edges. If even one of
-        // them has its own padding, the visual flush is broken on that
-        // side. Classic example: a column-flow card frame where the
-        // top child (header) has padding-top:12 and the bottom child
-        // (footer) has padding-bottom:8 — the parent's padding:0 doesn't
-        // matter; nothing is actually flush. The `any-child-insulates`
-        // heuristic accepts some false negatives (a card with one heavily
-        // padded middle child won't flag) for far fewer false positives.
         const CHILD_INSULATE_THRESHOLD = 4;
         const childrenInsulate = { top: false, right: false, bottom: false, left: false };
         for (const child of el.children) {
@@ -2202,9 +1888,6 @@ function checkQuality(opts) {
         }
 
         if (flushSides.length > 0) {
-          // Confirm at least one direct child has substantial text content
-          // (> 4 chars). Without this, the flush is harmless: e.g. an
-          // image-only card.
           let hasTextChild = false;
           for (const child of el.children) {
             const childText = (child.textContent || '').trim();
@@ -2234,23 +1917,6 @@ function checkQuality(opts) {
     }
   }
 
-  // --- Body text touching viewport edge --- (browser-only: needs rect)
-  // Catches the failure mode where the agent ships body paragraphs
-  // with NO container providing horizontal padding — text bleeds
-  // directly to the viewport edge. Different from cramped-padding,
-  // which requires a colored/bordered container. Here the failure
-  // is the absence of the container entirely.
-  //
-  // Gate aggressively to avoid false positives:
-  //   - <p> or <li> only (body content; not headings, not nav, not
-  //     wrappers)
-  //   - text > 40 chars (paragraph-like, not a label)
-  //   - rect.width > 50% of viewport (real body, not a pull-quote)
-  //   - rect.left < 16 OR rect.right > viewport - 16 (actually
-  //     touching the edge)
-  //   - not inside <nav> or <header> (those legitimately bleed)
-  //   - element itself has no background-color (intentional full-bleed
-  //     sections set a bg-color and provide their own internal padding)
   if (rect && hasDirectText && textLen > 40 && ['P', 'LI'].includes(tag.toUpperCase()) && viewportWidth > 0) {
     const inNavHeader = el.closest && (el.closest('nav') || el.closest('header'));
     const hasOwnBg = style.backgroundColor && style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.backgroundColor !== 'transparent';
@@ -2268,7 +1934,6 @@ function checkQuality(opts) {
     }
   }
 
-  // --- Tight line height ---
   if (hasDirectText && textLen > 50 && !['h1','h2','h3','h4','h5','h6'].includes(tag)) {
     if (lineHeightPx != null && fontSize > 0) {
       const ratio = lineHeightPx / fontSize;
@@ -2278,7 +1943,6 @@ function checkQuality(opts) {
     }
   }
 
-  // --- Justified text (without hyphens) ---
   if (hasDirectText && style.textAlign === 'justify') {
     const hyphens = style.hyphens || style.webkitHyphens || '';
     if (hyphens !== 'auto') {
@@ -2286,8 +1950,6 @@ function checkQuality(opts) {
     }
   }
 
-  // --- Tiny body text ---
-  // Only flag actual body content, not UI labels (buttons, tabs, badges, captions, footer text, etc.)
   if (hasDirectText && textLen > 20 && fontSize < 12) {
     const skipTags = ['sub', 'sup', 'code', 'kbd', 'samp', 'var', 'caption', 'figcaption'];
     const inUIContext = el.closest && el.closest('button, a, label, summary, pre, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], nav, footer, [aria-hidden="true"], [class*="badge" i], [class*="caption" i], [class*="chip" i], [class*="code" i], [class*="console" i], [class*="diff" i], [class*="label" i], [class*="meta" i], [class*="mock" i], [class*="pill" i], [class*="preview" i], [class*="tag" i], [class*="terminal" i], [class*="writes" i]');
@@ -2297,14 +1959,12 @@ function checkQuality(opts) {
     }
   }
 
-  // --- All-caps body text ---
   if (hasDirectText && textLen > 30 && style.textTransform === 'uppercase') {
     if (!['h1','h2','h3','h4','h5','h6'].includes(tag)) {
       findings.push({ id: 'all-caps-body', snippet: `text-transform: uppercase on ${textLen} chars of body text` });
     }
   }
 
-  // --- Wide letter spacing on body text ---
   if (hasDirectText && textLen > 20 && style.textTransform !== 'uppercase') {
     if (letterSpacingPx != null && letterSpacingPx > 0 && fontSize > 0) {
       const trackingEm = letterSpacingPx / fontSize;
@@ -2314,10 +1974,6 @@ function checkQuality(opts) {
     }
   }
 
-  // --- Crushed letter spacing (mirror of wide-tracking) ---
-  // Tracking pulled tighter than ~-0.05em crushes characters into each other.
-  // Optical tightening that display type legitimately wants (around -0.02em)
-  // stays well above this floor.
   if (hasDirectText && textLen > 20 && fontSize > 0) {
     if (letterSpacingPx != null && letterSpacingPx < 0) {
       const trackingEm = letterSpacingPx / fontSize;
@@ -2336,8 +1992,6 @@ function checkElementQualityDOM(el) {
   const style = getComputedStyle(el);
   const hasDirectText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 10);
   const textLen = el.textContent?.trim().length || 0;
-  // Browser getComputedStyle resolves everything to px — direct parseFloat
-  // works.
   const fontSize = parseFloat(style.fontSize) || 16;
   const lineHeightPx = resolveLengthPx(style.lineHeight, fontSize);
   const letterSpacingPx = resolveLengthPx(style.letterSpacing, fontSize);
@@ -2347,8 +2001,6 @@ function checkElementQualityDOM(el) {
   return checkQuality({ el, tag, style, hasDirectText, textLen, fontSize, lineHeightPx, letterSpacingPx, rect, lineMax, viewportWidth, win: typeof window !== 'undefined' ? window : null });
 }
 
-// Pure page-level skipped-heading walk. Takes a Document so it works in both
-// the browser and jsdom.
 function checkPageQualityFromDoc(doc) {
   const findings = [];
   const headings = doc.querySelectorAll('h1, h2, h3, h4, h5, h6');
@@ -2369,17 +2021,10 @@ function checkPageQualityFromDoc(doc) {
   return findings;
 }
 
-// Browser adapter (returns the legacy { type, detail } shape used by the overlay loop)
 function checkPageQualityDOM() {
   return checkPageQualityFromDoc(document).map(f => ({ type: f.id, detail: f.snippet }));
 }
 
-// Node adapters — take pre-extracted jsdom computed style
-
-// jsdom doesn't lay out OR resolve em/rem/% to px — so we pre-resolve every
-// CSS length the rule needs ourselves (walking the parent chain for
-// font-size inheritance), and pass `rect: null` to skip the two rules that
-// genuinely need element rects (line-length, cramped-padding).
 function checkElementQuality(el, style, tag, window) {
   const hasDirectText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 10);
   const textLen = el.textContent?.trim().length || 0;
@@ -2395,24 +2040,13 @@ function checkElementBorders(tag, style, overrides, resolvedRadius) {
   for (const s of sides) {
     widths[s] = parseFloat(style[`border${s}Width`]) || 0;
     colors[s] = style[`border${s}Color`] || '';
-    // jsdom silently drops any border shorthand containing var(), leaving
-    // both width and color empty on the computed style. When the detectHtml
-    // pre-pass pulled a resolved value off the rule, use it to fill in the
-    // missing side so the side-tab check can run. Real browsers resolve
-    // var() natively, so this fallback is a no-op in the browser path.
     if (widths[s] === 0 && overrides && overrides[s]) {
       widths[s] = overrides[s].width;
       colors[s] = overrides[s].color;
     } else if (colors[s] && colors[s].startsWith('var(') && overrides && overrides[s]) {
-      // Longhand case: jsdom kept the width but left the color as the
-      // literal `var(...)` string. Substitute the resolved color.
       colors[s] = overrides[s].color;
     }
   }
-  // resolvedRadius lets the caller pre-resolve the radius via
-  // resolveBorderRadiusPx so the value survives jsdom 29.1.0's broken
-  // shorthand serialization. Falls back to the computed value for tests
-  // and browser callers that don't pre-resolve.
   const radius = resolvedRadius != null
     ? resolvedRadius
     : (parseFloat(style.borderRadius) || 0);
@@ -2424,19 +2058,9 @@ function checkElementColors(el, style, tag, window, customPropMap, hasAnchorInhe
   const hasDirectText = directText.trim().length > 0;
 
   const effectiveBg = resolveBackground(el, window, customPropMap);
-  // jsdom returns literal "var(--X)" / "oklch(...)" for color, so plain
-  // parseRgb misses Tailwind-tokenized text colors. Resolve through the
-  // customPropMap first; fall back to parseRgb for vanilla rgb() pages.
   let textColor = customPropMap ? parseColorResolved(style.color, customPropMap) : null;
   if (!textColor) textColor = parseRgb(style.color);
 
-  // Anchor-inherit FP workaround: jsdom's UA stylesheet has `:link { color:
-  // blue }` at high specificity. The page's `a { color: inherit }` rule
-  // (Tailwind v4 preflight) loses to jsdom even though it WINS in real
-  // browsers (Chrome's UA wraps :link in :where() — zero specificity).
-  // When the page declares the inherit rule AND we see jsdom's default
-  // link blue on an anchor, walk to the nearest non-anchor ancestor and
-  // use its color instead.
   if (
     hasAnchorInheritRule &&
     textColor &&
@@ -2479,7 +2103,6 @@ function checkElementIconTile(el, tag, window) {
   if (!sibling) return [];
 
   const sibStyle = window.getComputedStyle(sibling);
-  // jsdom doesn't lay out — read explicit pixel dimensions from CSS instead.
   const sibWidth = parseFloat(sibStyle.width) || 0;
   const sibHeight = parseFloat(sibStyle.height) || 0;
 
@@ -2489,14 +2112,13 @@ function checkElementIconTile(el, tag, window) {
     const iconStyle = window.getComputedStyle(iconChild);
     iconWidth = parseFloat(iconStyle.width) || parseFloat(iconChild.getAttribute('width')) || 0;
   }
-  // Or: tile contains an emoji/symbol character directly as its only content
   const sibDirectText = [...sibling.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('');
   const hasInlineEmojiIcon = sibling.children.length === 0 && isEmojiOnlyText(sibDirectText);
 
   return checkIconTile({
     headingTag: tag,
     headingText: el.textContent || '',
-    headingTop: 0, // jsdom: no layout, skip vertical-stacking gate
+    headingTop: 0,
     siblingTag: sibling.tagName.toLowerCase(),
     siblingWidth: sibWidth,
     siblingHeight: sibHeight,
@@ -2526,18 +2148,12 @@ function checkElementHeroEyebrow(el, style, tag, window, customPropMap) {
   const sibling = el.previousElementSibling;
   if (!sibling) return [];
   const sibStyle = window.getComputedStyle(sibling);
-  // Resolve Tailwind v4 CSS-variable wrappers (font-weight:var(--font-weight-bold)
-  // etc.) before parsing. jsdom returns these verbatim from getComputedStyle;
-  // without resolution every style-based gate fails silently on Tailwind v4 builds.
   const fontSizeRaw = customPropMap ? resolveVarRefs(sibStyle.fontSize, customPropMap) : sibStyle.fontSize;
   const fontWeightRaw = customPropMap ? resolveVarRefs(sibStyle.fontWeight, customPropMap) : sibStyle.fontWeight;
   const letterSpacingRaw = customPropMap ? resolveVarRefs(sibStyle.letterSpacing, customPropMap) : sibStyle.letterSpacing;
   const colorRaw = customPropMap ? resolveVarRefs(sibStyle.color, customPropMap) : sibStyle.color;
   const headingFontSizeRaw = customPropMap ? resolveVarRefs(style.fontSize, customPropMap) : style.fontSize;
   const siblingFontSize = parseFloat(fontSizeRaw) || 0;
-  // resolveLengthPx returns null for 'normal' / 'auto'; coerce to 0 so the
-  // gate falls through cleanly. jsdom returns letter-spacing verbatim
-  // (e.g. '0.15em'), unlike real browsers, so this conversion is required.
   return checkHeroEyebrow({
     headingTag: tag,
     headingText: el.textContent || '',
@@ -2576,23 +2192,13 @@ function checkElementGlow(tag, style, effectiveBg) {
   return checkGlow({ tag, boxShadow: style.boxShadow, effectiveBg });
 }
 
-// ─── Section 6: Page-Level Checks ───────────────────────────────────────────
-
-// Browser page-level checks — use document/getComputedStyle globals
-
 function checkTypography() {
   const findings = [];
 
-  // Walk actual text-bearing elements and tally font usage by *computed style*.
-  // This is much more accurate than scanning CSS rules — it ignores rules that
-  // exist in the stylesheet but apply to nothing (e.g. demo classes showing
-  // anti-patterns), and counts what the user actually sees.
-  const fontUsage = new Map(); // primary font name → count of elements
+  const fontUsage = new Map();
   let totalTextElements = 0;
   for (const el of document.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, td, th, dd, blockquote, figcaption, a, button, label, span')) {
-    // Skip impeccable's own elements
     if (el.closest && el.closest('.impeccable-overlay, .impeccable-label, .impeccable-banner, .impeccable-tooltip')) continue;
-    // Only count elements that actually have visible direct text
     const hasText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 0);
     if (!hasText) continue;
     const style = getComputedStyle(el);
@@ -2606,7 +2212,6 @@ function checkTypography() {
   }
 
   if (totalTextElements >= 20) {
-    // A font is "primary" if it's used by at least 15% of text elements
     const PRIMARY_THRESHOLD = 0.15;
     for (const [font, count] of fontUsage) {
       const share = count / totalTextElements;
@@ -2616,7 +2221,6 @@ function checkTypography() {
       findings.push({ type: 'overused-font', detail: `Primary font: ${font} (${Math.round(share * 100)}% of text)` });
     }
 
-    // Single-font check: only one distinct primary font across all text
     if (fontUsage.size === 1) {
       const only = [...fontUsage.keys()][0];
       findings.push({ type: 'single-font', detail: `only font used is ${only}` });
@@ -2683,8 +2287,6 @@ function checkLayout() {
   return findings;
 }
 
-// Node page-level checks — take document/window as parameters
-
 function checkPageTypography(doc, win) {
   const findings = [];
 
@@ -2708,7 +2310,6 @@ function checkPageTypography(doc, win) {
     }
   }
 
-  // Check Google Fonts links in HTML
   const html = doc.documentElement?.outerHTML || '';
   const gfRe = /fonts\.googleapis\.com\/css2?\?family=([^&"'\s]+)/gi;
   let m;
@@ -2720,7 +2321,6 @@ function checkPageTypography(doc, win) {
     }
   }
 
-  // Also parse raw HTML/style content for font-family (jsdom may not expose all via CSSOM)
   const ffRe = /font-family\s*:\s*([^;}]+)/gi;
   let fm;
   while ((fm = ffRe.exec(html)) !== null) {
@@ -2736,7 +2336,6 @@ function checkPageTypography(doc, win) {
     findings.push({ id: 'overused-font', snippet: `Primary font: ${font}` });
   }
 
-  // Single font
   if (fonts.size === 1) {
     const els = doc.querySelectorAll('*');
     if (els.length >= 20) {
@@ -2744,12 +2343,10 @@ function checkPageTypography(doc, win) {
     }
   }
 
-  // Flat type hierarchy
   const sizes = new Set();
   const textEls = doc.querySelectorAll('h1, h2, h3, h4, h5, h6, p, span, a, li, td, th, label, button, div');
   for (const el of textEls) {
     const fontSize = parseFloat(win.getComputedStyle(el).fontSize);
-    // Filter out sub-8px values (jsdom doesn't resolve relative units properly)
     if (fontSize >= 8 && fontSize < 200) sizes.add(Math.round(fontSize * 10) / 10);
   }
   if (sizes.size >= 3) {
@@ -2786,7 +2383,6 @@ function isCardLike(el, win) {
 function checkPageLayout(doc, win) {
   const findings = [];
 
-  // Nested cards
   const allEls = doc.querySelectorAll('*');
   const flaggedEls = new Set();
   for (const el of allEls) {
@@ -2802,7 +2398,6 @@ function checkPageLayout(doc, win) {
     if ((el.textContent?.trim().length || 0) < 10) continue;
     if (/\b(?:dropdown|popover|tooltip|menu|modal|dialog)\b/i.test(cls)) continue;
 
-    // Walk up to find card-like ancestor
     let parent = el.parentElement;
     while (parent) {
       if (isCardLike(parent, win)) {
@@ -2813,7 +2408,6 @@ function checkPageLayout(doc, win) {
     }
   }
 
-  // Only report innermost nested cards
   for (const el of flaggedEls) {
     let isAncestorOfFlagged = false;
     for (const other of flaggedEls) {
@@ -2830,24 +2424,15 @@ function checkPageLayout(doc, win) {
   return findings;
 }
 
-// ─── Cream / beige palette (the default "tasteful" AI surface) ────────────────
-// A warm, lightly-tinted off-white page background — light, with R≥G≥B and a
-// small warm tint (not white, not a strong color). The current reflex surface.
 function isCreamColor(rgb) {
   if (!rgb) return false;
   const { r, g, b } = rgb;
-  if (Math.min(r, g, b) < 209) return false;   // must be light
-  if (!(r >= g && g >= b)) return false;        // warm ordering
+  if (Math.min(r, g, b) < 209) return false;
+  if (!(r >= g && g >= b)) return false;
   const warmth = r - b;
-  return warmth >= 6 && warmth <= 48;           // tinted, not white, not strong
+  return warmth >= 6 && warmth <= 48;
 }
 
-// Tailwind background utilities that render as a warm off-white surface. The
-// static engine doesn't fetch Tailwind's CSS, so a `bg-amber-50` on <body>
-// resolves to nothing in computed style — catch it from the class list
-// instead. Candidate tokens map to their actual Tailwind hex and are still
-// filtered through isCreamColor, so neutral grays (stone) and over-saturated
-// shades drop out on their own.
 const TAILWIND_BG_HEX = {
   'bg-amber-50': '#fffbeb', 'bg-amber-100': '#fef3c7',
   'bg-orange-50': '#fff7ed', 'bg-orange-100': '#ffedd5',
@@ -2857,10 +2442,8 @@ const TAILWIND_BG_HEX = {
 
 function creamFromClassList(cls) {
   if (!cls) return null;
-  // Arbitrary value: bg-[#f5f0e6] / bg-[rgb(245_240_230)] (underscores = spaces).
   const arb = cls.match(/\bbg-\[([^\]]+)\]/);
   if (arb && isCreamColor(parseAnyColor(arb[1].replace(/_/g, ' ')))) return `bg-[${arb[1]}]`;
-  // Named warm-light utilities.
   for (const [tok, hex] of Object.entries(TAILWIND_BG_HEX)) {
     if (new RegExp(`(^|\\s)${tok}($|\\s)`).test(cls) && isCreamColor(parseAnyColor(hex))) return tok;
   }
@@ -2874,8 +2457,6 @@ function checkCreamPalette(doc, win) {
   const html = doc.documentElement;
   const getCS = (el) => (win ? win.getComputedStyle(el) : getComputedStyle(el));
 
-  // 1. Computed background — covers inline / <style> / linked CSS, and Tailwind
-  //    once it's actually rendered (browser path).
   let bg = readOwnBackgroundColor(body, getCS(body));
   if (!bg || bg.a === 0) {
     if (html) bg = readOwnBackgroundColor(html, getCS(html));
@@ -2885,8 +2466,6 @@ function checkCreamPalette(doc, win) {
     return findings;
   }
 
-  // 2. Tailwind class fallback — for the static path, where utility classes
-  //    never resolve to computed CSS.
   for (const el of [body, html]) {
     const tok = creamFromClassList(el && el.getAttribute ? el.getAttribute('class') : '');
     if (tok) {
@@ -2897,11 +2476,6 @@ function checkCreamPalette(doc, win) {
   return findings;
 }
 
-// ─── Oversized hero headline ────────────────────────────────────────────────
-// Fires when a *long* headline is set at display size and actually dominates
-// the viewport. A punchy one- or two-word headline at the same size is a
-// legitimate stylistic choice, and a large-but-contained two-line hero should
-// pass too — length and viewport share together are the tell.
 const OVERSIZED_H1_FONT_PX = 72;
 const OVERSIZED_H1_MIN_CHARS = 40;
 const OVERSIZED_H1_MIN_VIEWPORT_HEIGHT_RATIO = 0.28;
@@ -2943,7 +2517,6 @@ function checkElementOversizedH1DOM(el) {
   return checkOversizedH1({ tag, fontSize, headingText, rect, viewportWidth, viewportHeight });
 }
 
-// ─── GPT tell: hairline border + wide diffuse shadow (gated --gpt) ────────────
 const CSS_COLOR_TOKEN_RE = /(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^)]*\)|#[0-9a-fA-F]{3,8}\b|\b(?:black|white|transparent|currentcolor)\b/gi;
 
 function shadowLayerAlpha(layer) {
@@ -2958,13 +2531,8 @@ function shadowLayerAlpha(layer) {
 function shadowMaxBlurPx(boxShadow, { minAlpha = 0 } = {}) {
   if (!boxShadow || boxShadow === 'none') return 0;
   let maxBlur = 0;
-  // Split into layers on commas not inside parentheses (rgba(...) etc.).
   for (const layer of boxShadow.split(/,(?![^()]*\))/)) {
     if (shadowLayerAlpha(layer) < minAlpha) continue;
-    // Strip colors and keywords (rgba()/hsl()/hex/named/inset/px), leaving the
-    // ordered length tokens: offsetX offsetY blur [spread]. Static jsdom keeps
-    // unitless zeros ("0 0 24px"); browsers normalize to px ("0px 0px 24px") —
-    // both reduce to the same numbers here.
     const cleaned = layer.replace(CSS_COLOR_TOKEN_RE, ' ').replace(/\b[a-z]+\b/gi, ' ');
     const nums = [...cleaned.matchAll(/-?\d*\.?\d+/g)].map(m => parseFloat(m[0]));
     if (nums.length >= 3) maxBlur = Math.max(maxBlur, nums[2]);
@@ -3017,9 +2585,6 @@ function checkElementGptBorderShadowDOM(el) {
   return checkGptThinBorderWideShadow({ borderWidths: borderWidthsFromStyle(style), borderColors: borderColorsFromStyle(style), boxShadow: style.boxShadow || '' });
 }
 
-// ─── Clipped overflow container ───────────────────────────────────────────────
-// A clipping container (overflow hidden/clip, not a scroll region) wrapping an
-// absolutely/fixed-positioned descendant clips popovers/menus that must escape.
 function classSelector(el) {
   const cls = (el.getAttribute ? el.getAttribute('class') : el.className) || '';
   const tokens = String(cls).trim().split(/\s+/).filter(Boolean);
@@ -3167,7 +2732,6 @@ function checkElementClippedOverflowDOM(el) {
   return checkClippedOverflow(el, style, (n) => getComputedStyle(n));
 }
 
-// ─── Text overflow (browser-only: needs scrollWidth/clientWidth) ──────────────
 const TEXT_OVERFLOW_SKIP_TAGS = new Set(['pre', 'code', 'textarea', 'svg', 'canvas', 'select', 'option', 'marquee']);
 
 function metricLengthPx(value, fontSizePx = 16) {
@@ -3246,8 +2810,6 @@ function checkElementTextOverflowDOM(el) {
   const tag = el.tagName.toLowerCase();
   if (TEXT_OVERFLOW_SKIP_TAGS.has(tag)) return [];
   if (!isRenderedForBrowserRule(el)) return [];
-  // Only the element that actually owns overflowing text — not its ancestors,
-  // which inherit a wider scrollWidth from the spilling descendant.
   const hasDirectText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 0);
   if (!hasDirectText) return [];
   const style = getComputedStyle(el);
@@ -3260,7 +2822,6 @@ function checkElementTextOverflowDOM(el) {
   })) return [];
   const isScrollRegion = (s) => /(auto|scroll)/.test(s.overflowX || '') || /(auto|scroll)/.test(s.overflow || '');
   if (isScrollRegion(style)) return [];
-  // A scrollable ancestor means this overflow is intentional and scrollable.
   for (let p = el.parentElement; p; p = p.parentElement) {
     if (isScrollRegion(getComputedStyle(p))) return [];
   }
@@ -3271,37 +2832,19 @@ function checkElementTextOverflowDOM(el) {
   return [];
 }
 
-// --- cli/engine/browser/injected/index.mjs ---
 const IS_BROWSER = typeof window !== 'undefined';
 
-// ─── Section 7: Browser UI (IS_BROWSER only) ────────────────────────────────
-
 if (IS_BROWSER) {
-  // Detect extension mode via the script tag's data attribute or the document element fallback.
-  // currentScript is reliable for synchronously-executing scripts (which our IIFE is).
   const _myScript = document.currentScript;
   const EXTENSION_MODE = (_myScript && _myScript.dataset.impeccableExtension === 'true')
     || document.documentElement.dataset.impeccableExtension === 'true';
 
-  // Kinpaku gold — pinned to the site's brand token (see
-  // site/styles/kinpaku-tokens.css --ks-kinpaku). Keep this in sync with
-  // the picker's C.brand in skill/scripts/live-browser.js and the kit's
-  // picker section in site/styles/kinpaku-kit.css.
-  //
-  // One color across both light and dark host pages. The outline is a
-  // 2px gesture pointing at an element + a labeled tag — it's a marker,
-  // not body text, so it doesn't need WCAG AA against the page. The
-  // label text inside the gold tag is dark (LABEL_INK) which has ~16:1
-  // against the leaf gold, so reading the rule name is solid in both
-  // modes. Hover deepens the gold (preserves chroma — never drops it,
-  // dropping chroma washes the gold into a sand/olive tone).
   const BRAND_COLOR = 'oklch(84% 0.19 80.46)';
   const BRAND_COLOR_HOVER = 'oklch(74% 0.18 80)';
   const LABEL_INK = 'oklch(4% 0.004 95)';
   const LABEL_BG = BRAND_COLOR;
   const OUTLINE_COLOR = BRAND_COLOR;
 
-  // Inject hover styles via CSS (more reliable than JS event listeners)
   const styleEl = document.createElement('style');
   styleEl.textContent = `
     @keyframes impeccable-reveal {
@@ -3355,7 +2898,6 @@ if (IS_BROWSER) {
   `;
   (document.head || document.documentElement).appendChild(styleEl);
 
-  // Spotlight backdrop element (created lazily on first use)
   let spotlightBackdrop = null;
   let spotlightTarget = null;
 
@@ -3371,23 +2913,20 @@ if (IS_BROWSER) {
   function updateSpotlightClipPath() {
     if (!spotlightBackdrop || !spotlightTarget) return;
     const r = spotlightTarget.getBoundingClientRect();
-    // Match the overlay's outer edge: element rect + 4px (2px overlay offset + 2px outline width)
     const inset = 4;
-    const radius = 6; // outline border-radius (4) + outline width (2)
+    const radius = 6;
     const x1 = r.left - inset;
     const y1 = r.top - inset;
     const x2 = r.right + inset;
     const y2 = r.bottom + inset;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    // Outer rect + rounded inner rect (evenodd creates a hole)
     const path = `M0 0H${vw}V${vh}H0Z M${x1 + radius} ${y1}H${x2 - radius}A${radius} ${radius} 0 0 1 ${x2} ${y1 + radius}V${y2 - radius}A${radius} ${radius} 0 0 1 ${x2 - radius} ${y2}H${x1 + radius}A${radius} ${radius} 0 0 1 ${x1} ${y2 - radius}V${y1 + radius}A${radius} ${radius} 0 0 1 ${x1 + radius} ${y1}Z`;
     spotlightBackdrop.style.clipPath = `path(evenodd, "${path}")`;
   }
 
   function showSpotlight(target) {
     if (!target || !target.getBoundingClientRect) return;
-    // Respect the spotlightBlur setting: if disabled, don't show the backdrop
     if (window.__IMPECCABLE_CONFIG__?.spotlightBlur === false) {
       spotlightTarget = target;
       return;
@@ -3408,7 +2947,6 @@ if (IS_BROWSER) {
     return r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth;
   }
 
-  // Reposition spotlight on scroll/resize
   window.addEventListener('scroll', () => {
     if (spotlightTarget) updateSpotlightClipPath();
   }, { passive: true });
@@ -3438,11 +2976,9 @@ if (IS_BROWSER) {
     if (!el) return;
     const rect = el.getBoundingClientRect();
     if (overlay._isFixed) {
-      // Viewport-relative coords for fixed targets
       overlay.style.top = `${rect.top - 2}px`;
       overlay.style.left = `${rect.left - 2}px`;
     } else {
-      // Document-relative coords for normal targets
       overlay.style.top = `${rect.top + scrollY - 2}px`;
       overlay.style.left = `${rect.left + scrollX - 2}px`;
     }
@@ -3453,7 +2989,6 @@ if (IS_BROWSER) {
   function repositionOverlays() {
     for (const o of overlays) {
       if (!o._targetEl || o.classList.contains('impeccable-banner')) continue;
-      // Skip overlays whose target is currently hidden (display: none on the overlay)
       if (o.style.display === 'none') continue;
       positionOverlay(o);
     }
@@ -3465,18 +3000,12 @@ if (IS_BROWSER) {
     resizeRAF = requestAnimationFrame(repositionOverlays);
   };
   window.addEventListener('resize', onResize);
-  // Reposition on scroll too -- catches sticky/parallax shifts
   window.addEventListener('scroll', onResize, { passive: true });
-  // Reposition when body resizes (lazy-loaded images, dynamic content, fonts loading)
   if (typeof ResizeObserver !== 'undefined') {
     const bodyResizeObserver = new ResizeObserver(onResize);
     bodyResizeObserver.observe(document.body);
   }
 
-  // Track target element visibility via IntersectionObserver.
-  // Uses a huge rootMargin so all *rendered* elements count as intersecting,
-  // while display:none / closed <details> / hidden modals etc. do not.
-  // This is event-driven -- no polling needed.
   let overlayIndex = 0;
   const visibilityObserver = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -3488,10 +3017,8 @@ if (IS_BROWSER) {
         if (!overlay._revealed) {
           overlay._revealed = true;
           if (firstScanDone) {
-            // Subsequent reveals (re-scans, scroll-into-view): instant, no animation
             overlay.style.animation = 'none';
           } else {
-            // Initial scan: staggered cascade reveal
             overlay.style.animationDelay = `${Math.min((overlay._staggerIndex || 0) * 60, 600)}ms`;
           }
           requestAnimationFrame(() => {
@@ -3508,7 +3035,7 @@ if (IS_BROWSER) {
   function detachOverlay(overlay) {
     if (!overlay) return;
     if (typeof overlay._cleanup === 'function') {
-      try { overlay._cleanup(); } catch { /* best effort overlay teardown */ }
+      try { overlay._cleanup(); } catch {  }
     }
     if (overlay._targetEl && overlay._targetEl._impeccableOverlay === overlay) {
       visibilityObserver.unobserve(overlay._targetEl);
@@ -3519,9 +3046,6 @@ if (IS_BROWSER) {
     overlay.remove();
   }
 
-  // Reposition overlays after CSS transitions end (e.g. reveal animations).
-  // Listens at document level so it catches transitions on ancestor elements
-  // (the transform may be on a parent, not the flagged element itself).
   document.addEventListener('transitionend', (e) => {
     if (e.propertyName !== 'transform') return;
     for (const o of overlays) {
@@ -3550,7 +3074,6 @@ if (IS_BROWSER) {
       zIndex: '99999', boxSizing: 'border-box',
     });
 
-    // Build per-finding label entries: ✦ prefix for slop
     const entries = findings.map(f => {
       const name = TYPE_LABELS[f.type || f.id] || f.type || f.id;
       const prefix = RULE_CATEGORY[f.type || f.id] === 'slop' ? '\u2726 ' : '';
@@ -3576,7 +3099,6 @@ if (IS_BROWSER) {
     textSpan.textContent = allText;
     label.appendChild(textSpan);
 
-    // State for cycling mode
     let cycleMode = false;
     let cycleIndex = 0;
     let isHovered = false;
@@ -3632,20 +3154,17 @@ if (IS_BROWSER) {
 
     outline.appendChild(label);
 
-    // Start hidden; the IntersectionObserver will show it once the target is rendered
     outline.style.display = 'none';
     outline._staggerIndex = overlayIndex++;
     el._impeccableOverlay = outline;
     visibilityObserver.observe(el);
 
-    // After first paint, check label width vs outline
     outline._checkLabel = () => {
       if (entries.length > 1 && label.offsetWidth > outline.offsetWidth) {
         enableCycleMode();
       }
     };
 
-    // Hover: show detail text, darken
     const onMouseEnter = () => {
       isHovered = true;
       outline.classList.add('impeccable-hover');
@@ -3696,7 +3215,6 @@ if (IS_BROWSER) {
       banner.style.transform = 'translateY(0)';
     }));
 
-    // Scrollable findings area
     const scrollArea = document.createElement('div');
     Object.assign(scrollArea.style, {
       flex: '1', minWidth: '0', overflowX: 'auto', overflowY: 'hidden',
@@ -3717,7 +3235,6 @@ if (IS_BROWSER) {
     }
     banner.appendChild(scrollArea);
 
-    // Controls area (only in standalone mode, not extension)
     if (!EXTENSION_MODE) {
       const controls = document.createElement('div');
       Object.assign(controls.style, {
@@ -3725,9 +3242,8 @@ if (IS_BROWSER) {
         padding: '0 8px', flexShrink: '0',
       });
 
-      // Toggle visibility button
       const toggle = document.createElement('button');
-      toggle.textContent = '\u25C9'; // circle with dot (visible state)
+      toggle.textContent = '\u25C9';
       toggle.title = 'Toggle overlay visibility';
       Object.assign(toggle.style, {
         background: 'none', border: 'none',
@@ -3738,12 +3254,11 @@ if (IS_BROWSER) {
       toggle.addEventListener('click', () => {
         overlaysVisible = !overlaysVisible;
         document.body.classList.toggle('impeccable-hidden', !overlaysVisible);
-        toggle.textContent = overlaysVisible ? '\u25C9' : '\u25CB'; // filled vs empty circle
+        toggle.textContent = overlaysVisible ? '\u25C9' : '\u25CB';
         toggle.style.opacity = overlaysVisible ? '0.85' : '0.5';
       });
       controls.appendChild(toggle);
 
-      // Close button
       const close = document.createElement('button');
       close.textContent = '\u00d7';
       close.title = 'Dismiss banner';
@@ -3760,8 +3275,6 @@ if (IS_BROWSER) {
     overlays.push(banner);
   };
 
-  // Heuristic for skipping CSS-in-JS hashed class names like "css-1a2b3c" or "_2x4hG_".
-  // These change between builds and produce brittle, ugly selectors.
   function isLikelyHashedClass(c) {
     if (!c) return true;
     if (/^(css|sc|emotion|jsx|module)-[\w-]{4,}$/i.test(c)) return true;
@@ -3783,7 +3296,6 @@ if (IS_BROWSER) {
       }
     }
 
-    // Disambiguate among siblings only if the parent has multiple matches
     const parent = el.parentElement;
     if (parent) {
       try {
@@ -3814,20 +3326,18 @@ if (IS_BROWSER) {
     while (current && current !== document.body && current !== document.documentElement && depth < MAX_DEPTH) {
       parts.unshift(buildSelectorSegment(current));
 
-      // Anchor on an ancestor's ID and stop walking up
       if (current.id) {
         parts[0] = '#' + CSS.escape(current.id);
         break;
       }
 
-      // Stop as soon as the partial selector uniquely identifies the target
       const trySelector = parts.join(' > ');
       try {
         const matches = document.querySelectorAll(trySelector);
         if (matches.length === 1 && matches[0] === el) {
           return trySelector;
         }
-      } catch { /* invalid selector — keep walking */ }
+      } catch {  }
 
       current = current.parentElement;
       depth++;
@@ -4161,7 +3671,6 @@ if (IS_BROWSER) {
           img.crossOrigin = 'anonymous';
         }
       } catch {
-        // Let the browser resolve unusual URLs itself.
       }
       img.onload = () => finish(img);
       img.onerror = () => finish(null);
@@ -4479,7 +3988,6 @@ if (IS_BROWSER) {
   function isElementHidden(el) {
     if (!el || el === document.body || el === document.documentElement) return false;
     if (typeof el.checkVisibility === 'function') return !el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
-    // Fallback: zero size or no offsetParent (covers display:none and detached subtrees)
     return el.offsetWidth === 0 && el.offsetHeight === 0;
   }
 
@@ -4726,11 +4234,6 @@ if (IS_BROWSER) {
     return findings;
   }
 
-  // ─── Website structure / conversion geometry (page-level, browser only) ────
-  // Measured rules for the failures prose lenses keep missing: CTA pushed
-  // below the fold, word-stack headlines, text-wall heroes, no visual anchor.
-  // Only judges landing-shaped pages (h1 near the top); app shells without an
-  // above-the-fold h1 are left alone.
   function checkWebsiteStructureDOM() {
     const findings = [];
     const win = window;
@@ -4744,7 +4247,6 @@ if (IS_BROWSER) {
     if (!h1) return findings;
     const h1Rect = h1.getBoundingClientRect();
     const h1Top = h1Rect.top + scrollY;
-    // Not landing-shaped: h1 starts beyond ~1.5 viewports (article body, app view).
     if (h1Top > vh * 1.5 || h1Rect.width < 2 || h1Rect.height < 2) return findings;
 
     const isVisible = (el) => {
@@ -4754,8 +4256,6 @@ if (IS_BROWSER) {
       return s.display !== 'none' && s.visibility !== 'hidden' && parseFloat(s.opacity || '1') > 0.05;
     };
 
-    // CTA candidates: visible link/button with button-ish presentation and
-    // short actionable text. Filled background = visually primary.
     const ctas = [];
     for (const el of doc.querySelectorAll('a, button, [role="button"], input[type="submit"]')) {
       if (el.closest('.impeccable-overlay, .impeccable-label, .impeccable-banner, [id^="impeccable-live-"]')) continue;
@@ -4769,8 +4269,6 @@ if (IS_BROWSER) {
       const named = /\b(btn|button|cta)\b/i.test(cls);
       if (!filled && !bordered && !named) continue;
       const r = el.getBoundingClientRect();
-      // Skip elements parked outside the viewport box (skip-links, off-canvas
-      // drawers): they are not part of the rendered decision surface.
       const onCanvas = r.right > 0 && r.left < vw && r.bottom + scrollY > 0;
       if (!onCanvas) continue;
       ctas.push({ text: text.toLowerCase(), top: r.top + scrollY, bottom: r.bottom + scrollY, filled });
@@ -4781,7 +4279,6 @@ if (IS_BROWSER) {
 
     const aboveFold = ctas.filter(c => c.top >= 0 && c.bottom <= vh);
 
-    // cta-below-fold: CTAs exist, page scrolls, none fully inside the first viewport.
     if (ctas.length > 0 && scrollable && aboveFold.length === 0) {
       const first = ctas.reduce((a, b) => (a.top <= b.top ? a : b));
       findings.push({
@@ -4790,9 +4287,6 @@ if (IS_BROWSER) {
       });
     }
 
-    // hero-cta-competition: 3+ distinct filled CTAs above the fold (independent
-    // of page height — a short page with three loud choices is still a Hick's
-    // law failure).
     const distinctFilled = new Set(aboveFold.filter(c => c.filled).map(c => c.text));
     if (distinctFilled.size >= 3) {
       findings.push({
@@ -4801,7 +4295,6 @@ if (IS_BROWSER) {
       });
     }
 
-    // headline-word-wall: h1 copy runs past ~14 words.
     const h1Text = (h1.textContent || '').trim().replace(/\s+/g, ' ');
     const h1Words = h1Text ? h1Text.split(' ').length : 0;
     if (h1Words > 14) {
@@ -4811,7 +4304,6 @@ if (IS_BROWSER) {
       });
     }
 
-    // one-word-lines: display heading wrapped into a stack of near-single words.
     for (const heading of doc.querySelectorAll('h1, h2')) {
       if (!isVisible(heading)) continue;
       const r = heading.getBoundingClientRect();
@@ -4828,12 +4320,10 @@ if (IS_BROWSER) {
           id: 'one-word-lines',
           snippet: `<${heading.tagName.toLowerCase()}> renders ${words} words over ~${lines} lines (${(words / lines).toFixed(1)} words/line) at ${Math.round(fontSize)}px`,
         });
-        break; // one instance describes the pattern
+        break;
       }
     }
 
-    // Media above the fold: img/video/canvas/picture/svg or a url() background
-    // covering a meaningful share of the first viewport.
     const foldArea = vw * vh;
     let mediaArea = 0;
     const mediaSelector = 'img, video, canvas, picture, svg';
@@ -4862,7 +4352,6 @@ if (IS_BROWSER) {
     }
     const hasHeroMedia = mediaArea >= foldArea * 0.08;
 
-    // missing-hero-media: landing-shaped page (h1 + a CTA) with a text-only first viewport.
     if (!hasHeroMedia && ctas.length > 0) {
       findings.push({
         id: 'missing-hero-media',
@@ -4870,7 +4359,6 @@ if (IS_BROWSER) {
       });
     }
 
-    // hero-viewport-hog: the h1's full-width section runs past ~1.15 viewports without media.
     let hero = h1.parentElement;
     let heroSection = null;
     while (hero && hero !== doc.body) {
@@ -4900,11 +4388,6 @@ if (IS_BROWSER) {
     return findings;
   }
 
-  // ─── Hover-state legibility (stylesheet-driven, browser only) ──────────────
-  // Agents routinely ship `:hover { color: X }` combinations that turn the
-  // label invisible on its own background. Same-origin stylesheets are walked
-  // for :hover rules that declare color/background; the resulting pair is
-  // contrast-checked against the element's resting computed values.
   function checkHoverStylesDOM() {
     const findings = [];
     const win = window;
@@ -4914,15 +4397,15 @@ if (IS_BROWSER) {
 
     const collectRules = (rules, out) => {
       for (const rule of rules) {
-        if (rule.type === 1) out.push(rule); // CSSStyleRule
-        else if ((rule.type === 4 || rule.type === 12) && rule.cssRules) collectRules(rule.cssRules, out); // media / supports
+        if (rule.type === 1) out.push(rule);
+        else if ((rule.type === 4 || rule.type === 12) && rule.cssRules) collectRules(rule.cssRules, out);
       }
     };
 
     const allRules = [];
     for (const sheet of doc.styleSheets) {
       let rules;
-      try { rules = sheet.cssRules; } catch { continue; } // cross-origin
+      try { rules = sheet.cssRules; } catch { continue; }
       if (rules) collectRules(rules, allRules);
     }
 
@@ -4935,9 +4418,6 @@ if (IS_BROWSER) {
 
       for (const sel of selectorText.split(',').map((s) => s.trim())) {
         if (!sel.includes(':hover')) continue;
-        // Only simple self-hover selectors: `.btn:hover`, `a:hover.x`. Skip
-        // descendant hovers (`.card:hover .title`) — resolving the affected
-        // child reliably needs more machinery than the payoff justifies.
         const withoutHover = sel.replace(/:hover/g, '');
         if (/[\s>+~]/.test(sel.split(':hover')[1] || '')) continue;
         let el = null;
@@ -4952,7 +4432,6 @@ if (IS_BROWSER) {
         const fgRaw = declaredColor || computed.color;
         let bgRaw = declaredBg;
         if (!bgRaw) {
-          // Resting effective background: walk up to the first non-transparent.
           let node = el;
           while (node && node !== doc.documentElement) {
             const bc = win.getComputedStyle(node).backgroundColor;
@@ -4983,7 +4462,6 @@ if (IS_BROWSER) {
     return findings;
   }
 
-  // ─── Header / wordmark scale (page-level, browser only) ────────────────────
   function checkHeaderScaleDOM() {
     const findings = [];
     const win = window;
@@ -4991,8 +4469,6 @@ if (IS_BROWSER) {
     const vh = win.innerHeight;
     if (!vh) return findings;
 
-    // Header candidate: <header>/<nav>/[role=banner] whose box starts in the
-    // top 150px of the page.
     let header = null;
     for (const el of doc.querySelectorAll('header, nav, [role="banner"]')) {
       const r = el.getBoundingClientRect();
@@ -5025,21 +4501,12 @@ if (IS_BROWSER) {
     const _ruleOk = (id) => !_disabled.length || !_disabled.includes(id);
     const designSystem = browserDesignSystemConfig();
     const designSeen = { fonts: new Set(), colors: new Set(), radii: new Set() };
-    // Note: provider-gated rules (--gpt / --gemini) are NOT filtered here. In a
-    // real browser env (detector page, live overlay, extension) running every
-    // check is free, so we always surface them; the gating is purely a CLI
-    // output concern, applied in the Node engines' detect* return paths.
 
     for (const el of document.querySelectorAll('*')) {
-      // Skip impeccable's own elements and any descendants (overlays, labels, banner, nav buttons)
       if (el.closest('.impeccable-overlay, .impeccable-label, .impeccable-banner, .impeccable-tooltip')) continue;
-      // Skip browser extension elements (Claude, etc.)
       const elId = el.id || '';
       if (elId.startsWith('claude-') || elId.startsWith('cic-')) continue;
-      // Skip the impeccable live-mode overlay (highlight, tooltip, bar, picker, toast).
-      // These are inspector chrome, not part of the user's design.
       if (el.closest('[id^="impeccable-live-"]')) continue;
-      // Skip html/body -- page-level findings go in the banner, not a full-page overlay
       if (el === document.body || el === document.documentElement) continue;
 
       const findings = [
@@ -5060,8 +4527,6 @@ if (IS_BROWSER) {
 
       addBrowserFindings(groupMap, el, findings);
 
-      // Hero eyebrow: the offending element is the eyebrow above the heading,
-      // not the heading itself — highlight the previous sibling instead.
       const eyebrowFindings = checkElementHeroEyebrowDOM(el)
         .map(f => ({ type: f.id, detail: f.snippet }))
         .filter(f => _ruleOk(f.type));
@@ -5099,7 +4564,6 @@ if (IS_BROWSER) {
       addBrowserFindings(groupMap, el, [{ type: f.type, detail: f.detail || f.snippet }]);
     }
 
-    // Page-level quality checks (headings, etc.)
     const qualityFindings = checkPageQualityDOM().filter(f => _ruleOk(f.type));
     if (qualityFindings.length > 0) {
       pageLevelFindings.push(...qualityFindings);
@@ -5126,10 +4590,6 @@ if (IS_BROWSER) {
       addBrowserFindings(groupMap, document.body, structureFindings);
     }
 
-    // Regex-on-HTML checks (shared with Node)
-    // Clone the document and strip impeccable-live overlay nodes before the
-    // regex scan, so the inspector's own inline styles (transitions on top/
-    // left/width/height, etc.) don't register as page anti-patterns.
     const docClone = document.documentElement.cloneNode(true);
     for (const node of docClone.querySelectorAll('[id^="impeccable-live-"]')) {
       node.remove();
@@ -5369,7 +4829,6 @@ if (IS_BROWSER) {
 
     if (!EXTENSION_MODE) printSummary(allFindings);
 
-    // In extension mode, post serialized results for the DevTools panel
     if (EXTENSION_MODE) {
       window.postMessage({
         source: 'impeccable-results',
@@ -5379,7 +4838,6 @@ if (IS_BROWSER) {
       }, '*');
     }
 
-    // After this scan completes, all subsequent reveals are instant (no stagger, no animation)
     setTimeout(() => { firstScanDone = true; }, 1000);
 
     return allFindings;
@@ -5432,7 +4890,6 @@ if (IS_BROWSER) {
   };
 
   if (EXTENSION_MODE) {
-    // Extension mode: listen for commands, don't auto-scan
     window.addEventListener('message', (e) => {
       if (e.source !== window || !e.data || e.data.source !== 'impeccable-command') return;
       if (e.data.action === 'scan') {
@@ -5458,7 +4915,6 @@ if (IS_BROWSER) {
         try {
           const target = e.data.selector ? document.querySelector(e.data.selector) : null;
           if (target) {
-            // Scroll first so positionOverlay reads the post-scroll rect
             if (!isInViewport(target) && target.scrollIntoView) {
               target.scrollIntoView({ behavior: 'instant', block: 'center' });
             }
@@ -5468,7 +4924,6 @@ if (IS_BROWSER) {
               o.classList.toggle('impeccable-spotlight', isMatch);
               o.classList.toggle('impeccable-spotlight-dimmed', !isMatch);
               if (isMatch) {
-                // Force the matching overlay visible immediately, don't wait for IntersectionObserver
                 o.style.display = '';
                 o.style.animation = 'none';
                 o.classList.add('impeccable-visible');
@@ -5478,7 +4933,7 @@ if (IS_BROWSER) {
             }
             showSpotlight(target);
           }
-        } catch { /* invalid selector */ }
+        } catch {  }
       }
       if (e.data.action === 'unhighlight') {
         hideSpotlight();

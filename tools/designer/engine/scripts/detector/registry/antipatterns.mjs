@@ -1,5 +1,4 @@
 const ANTIPATTERNS = [
-  // ── AI slop: tells that something was AI-generated ──
   {
     id: 'side-tab',
     category: 'slop',
@@ -210,7 +209,6 @@ const ANTIPATTERNS = [
     skillGuideline: 'broken image references',
   },
 
-  // ── Quality: general design and accessibility issues ──
   {
     id: 'gray-on-color',
     category: 'quality',
@@ -353,7 +351,6 @@ const ANTIPATTERNS = [
     skillGuideline: 'border radius outside the project design system',
   },
 
-  // ── Provider tells: opt-in via --gpt / --gemini (gated off by default) ──
   {
     id: 'gpt-thin-border-wide-shadow',
     category: 'slop',
@@ -398,9 +395,6 @@ const ANTIPATTERNS = [
     skillSection: 'Motion',
     skillGuideline: 'image scale or rotate on hover',
   },
-  // ── Website structure: conversion geometry, measured on the rendered page ──
-  // Browser engine only: these rules need a real viewport. Static/regex modes
-  // cannot evaluate them — a static-only scan does NOT clear them.
   {
     id: 'cta-below-fold',
     category: 'structure',
@@ -513,14 +507,10 @@ function getRuleEngineSupport(engine) {
   return RULE_ENGINE_SUPPORT[engine] || new Set();
 }
 
-// Set of provider tags that gate rules off by default (e.g. 'gpt', 'gemini').
 const GATED_PROVIDERS = new Set(
   ANTIPATTERNS.map(rule => rule.gated).filter(Boolean),
 );
 
-// Drop findings for rules gated behind a provider tag unless that provider
-// was explicitly enabled (CLI --gpt / --gemini). Non-gated findings always
-// pass through. `findings` carry the rule id on `.antipattern`.
 function filterByProviders(findings, providers = []) {
   const enabled = new Set(providers || []);
   if (!GATED_PROVIDERS.size) return findings;
