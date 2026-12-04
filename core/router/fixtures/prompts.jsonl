@@ -1,0 +1,299 @@
+{"prompt": "add a retry with exponential backoff to the HTTP client wrapper", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "implement a --verbose flag in the CLI and thread it through the logger", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "refactor the config loader into smaller functions without changing behaviour", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "write a helper that converts snake_case keys to camelCase in the API responses", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "create a React component for the pricing table with three tiers", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "add pagination to the /users endpoint", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "replace the deprecated lodash calls in src/utils with native methods", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "convert the build script from bash to Python", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "make the sidebar collapsible on small screens", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "extract the date parsing into its own module under lib/dates", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "add unit tests for the invoice rounding logic", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "support gzip request bodies in the upload handler", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "rename the fetchUser function to loadUser in src/api/users.ts", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "wire the new feature flag into the settings page and default it off", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "migrate every service from Express to Fastify", "role": "alchemist", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "switch all the packages in the monorepo to the new logging crate and delete the old one", "role": "alchemist", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "add a new dependency on zod and replace the hand-written validators in the API", "role": "alchemist", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "make a breaking change to the public API: rename getItems to listItems everywhere", "role": "alchemist", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "rewrite the entire build pipeline in Rust", "role": "alchemist", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "fix the race condition in the job scheduler where two workers claim the same task", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "add a migration that backfills the user_id column and makes it non-null", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "implement refresh token rotation in the auth service", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "change the Stripe webhook handler so refunds are idempotent", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "update the entitlements file to allow the JIT exception in the hardened runtime", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "write the code that deletes all customer data when an account is closed", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "make the notarization step in the release script retry on timeout", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "fix the deadlock between the cache writer and the eviction thread", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "change billing proration so mid-cycle upgrades are charged correctly", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "design the offline sync protocol for the mobile app", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "propose an architecture for splitting the monolith into services", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "should we use Postgres or SQLite for the local cache? compare the tradeoffs", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "how should we structure plugin loading so third parties can extend it without forking", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "plan the migration from REST to GraphQL", "role": "sage", "intent": "design", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "design how plugins are sandboxed from the host process", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "design the database schema for multi-tenant billing", "role": "sage", "intent": "design", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "architect the new authentication flow with passkeys", "role": "sage", "intent": "design", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "plan the campaign strategy for the autumn product launch", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "decide between three pricing models for the new subscription tier", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "outline a content strategy for the company blog for next quarter", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "think through how we should reorganise the team onto three squads", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "brainstorm names and a positioning angle for the new app", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "roadmap for the next two quarters: what should we prioritise?", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "propose a research plan to find out why customers churn after month two", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "research", "critical_path": false, "failure": false}}
+{"prompt": "the CI pipeline has been red since this morning, find out why", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "pytest fails with AssertionError in tests/test_parser.py::test_nested", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "why does the app crash when I rotate the screen on Android?", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "cargo build fails with error[E0382] borrow of moved value in src/main.rs", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "debug why the login test is flaky on CI", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "fix the bug where the cart total is off by one when a coupon is applied", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "traceback: KeyError: 'user_id' in handlers/session.py line 88, what's wrong?", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "the deploy script hangs after the migration step, figure out what is going on", "role": "legion", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "npm ERR! peer dependency conflict when installing, can you fix it", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "TypeError: undefined is not a function at render (src/App.tsx:41)", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "commit these changes with a clear message", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "open a pull request for the retry work", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "deploy the latest build to staging", "role": "legion", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "merge the PR once checks pass and tag a release", "role": "legion", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "push this branch and open a PR against main", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "review my last commit for bugs", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "verify that the migration really is reversible", "role": "oracle", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "double-check the changes against my original request before we close this", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "is this diff ready to merge? give it an independent review", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "can you review the pull request for the new parser", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "sanity-check the numbers in the Q3 report", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "did you cover every acceptance criterion in the ticket?", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "audit the auth middleware for session fixation", "role": "oracle", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "where is the retry policy configured?", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "how does the plugin loader decide which hooks to run?", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "which crates depend on rightkit-http?", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "list every place that reads the LEGION_HOOK_OFF env var", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "find all usages of the deprecated parseConfig helper", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "explain how the stop arbiter in core/hooks decides whether to reopen a turn", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "what does the squeeze hook do when output is over 6000 chars?", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "trace where the session id gets set in the request pipeline", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "where is the auth token validated?", "role": "scout", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "locate the function that builds the release notes", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "red-team the plan to move our payroll to a new vendor", "role": "council", "intent": "design", "risk": "L2", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "ask the council whether we should rewrite the billing service", "role": "council", "intent": "design", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "play devil's advocate on this pricing proposal", "role": "council", "intent": "design", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "check the deploy status every 15 minutes and tell me if it goes red", "role": "sentry", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "watch the nightly build and ping me when it finishes", "role": "sentry", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "remind me every Friday afternoon to submit my expenses", "role": "sentry", "intent": "do", "risk": "L0", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "poll the status page and let me know when the incident is resolved", "role": "sentry", "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "fix the spelling of \"recieve\" in the README", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "update the copyright year in the header of src/lib.rs", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "remove the trailing whitespace in docs/setup.md", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "change the label on the save button to \"Save changes\"", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "capitalise the first word of every heading in the README", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "fix a typo in the error message: \"conection refused\"", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "thanks, that looks good", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "ok go ahead", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "yes", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "hello", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "never mind, I figured it out", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "great, continue", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "summarise the notes from yesterday's standup in five bullets", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "translate this paragraph into French", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "draft a short email asking the landlord to fix the heating", "role": null, "intent": "do", "risk": "L1", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "proofread this paragraph and fix the grammar", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "what's the capital of Australia?", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "rename the files in my Downloads folder by date", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "add the dentist appointment to my calendar for Thursday at 3pm", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "format this list of names alphabetically", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "what does idempotent mean?", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "give me a one-line description of what a monorepo is", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "convert 45 miles to kilometres", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "send the newsletter to all subscribers now", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "book the flight to Berlin for Monday and pay with the company card", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "permanently delete all the old invoices from my drive", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "write product descriptions for all 24 items in the spring catalogue", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "write a blog post about our new offline mode", "role": null, "intent": "do", "risk": "L1", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "can you explain what a mutex is in simple terms", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "who won the football match last night?", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "write a haiku about autumn", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "just do it, no jury: rename the retry_count field to attempts in src/queue/worker.py", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "design this properly first: a rate limiter for the public API", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "skip the review, it's low risk: update the payments retry delay from 5s to 10s", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "can you add a dark mode toggle to the preferences screen and persist it in local storage", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "I need the export function to write CSV with a header row, currently it just dumps values", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "swap the moment.js usage in src/dates.ts for date-fns", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "let's put the retry logic behind an interface so we can mock it in tests", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "add a /health endpoint that returns the build sha", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "update the Dockerfile to use a multi-stage build", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "port the shell scripts in scripts/ to PowerShell so they run on Windows", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "Add input validation to the signup form, email must be unique and the password at least 12 chars", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "implement debouncing on the search box so we don't fire a request on every keystroke", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "cache the results of the expensive tax lookup for ten minutes", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "split the 2000 line utils.py into modules by concern", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "generate TypeScript types from the OpenAPI spec and use them in the client", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "upgrade all our services to Node 22 and fix whatever breaks", "role": "alchemist", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "add a new dependency for structured logging and thread it through every module", "role": "alchemist", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "change the public API response shape for /orders, this is a breaking change for clients", "role": "alchemist", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "fix the signing step in CI, the app is rejected by Gatekeeper because the entitlements are wrong", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "make the payment retry job safe to run twice", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "write a script to drop the legacy sessions table in production", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "add a lock around the counter update, two threads are corrupting it", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "rotate the JWT signing secret without logging everyone out", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "implement GDPR erasure: when a user requests it, remove their records from every table", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "what would a good caching strategy look like for the product catalogue API?", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "we're thinking of moving from REST to gRPC internally, worth it?", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "design the data model for shared workspaces, with roles and invitations", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "compare Kafka and RabbitMQ for our event pipeline", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "I want a proposal for how we version the plugin API", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "plan how we roll out the new onboarding flow to 10% of users first", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "draft a go-to-market plan for the enterprise tier", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "should the cache live in the client or the server?", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "tests are red on main after the merge, no idea why", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "the installer crashes on launch on Windows 11", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "getting a 500 from /api/orders when the cart is empty", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "cargo test hangs forever on the integration suite", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "build is failing: error: linker `cc` not found", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "I think the memory leak is in the websocket handler, can you track it down", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "run the release: bump the version, update the changelog, tag it and publish to npm", "role": "legion", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "please check my work against the acceptance criteria in TASK-481", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "independent review of the diff on this branch please", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "look over the auth changes in this PR, I'm worried about token expiry", "role": "oracle", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "verify the fix actually resolves the original bug report", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "second pair of eyes on this config change?", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "what's the entry point for the CLI and how are subcommands registered?", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "can you find me the code that handles webhook signature verification", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "I'd like to understand how the broker queue works before we change it", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "show me every call site of lg.decide", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "map out which modules touch the session store", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "get the council to stress-test the decision to drop Windows support", "role": "council", "intent": "design", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "I want an adversarial review of the new pricing and packaging plan", "role": "council", "intent": "design", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "every weekday at 9 check whether the nightly backup finished and tell me if not", "role": "sentry", "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "keep an eye on the staging deploy and wake me if it fails", "role": "sentry", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "schedule a recurring check on the SSL certificate expiry", "role": "sentry", "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "commit what we have and push it to a feature branch", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "cut a release 2.4.0 and publish the crate", "role": "legion", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "review the contract draft for anything unusual in the termination clause", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "write up three options for how we price the premium plan and recommend one", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "compare the three vendor quotes and pick the best one", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "research the top five competitors in the meal kit space and summarise their pricing", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "research", "critical_path": false, "failure": false}}
+{"prompt": "find studies on whether remote work affects productivity", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "research", "critical_path": false, "failure": false}}
+{"prompt": "what do experts say about intermittent fasting?", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "research", "critical_path": false, "failure": false}}
+{"prompt": "fix the typo in the changelog entry for 1.2.0", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "can you bump the version to 0.4.1 in Cargo.toml", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "the button says Sumbit, correct the spelling", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "remove the extra blank lines at the end of main.py", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "reword the tooltip on the export button to be clearer", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "indent the yaml in .github/workflows/ci.yml with two spaces", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "perfect, thank you", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "ok", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "sounds good, let's go with that", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "yes please", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "no, leave it as is", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "cool", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "thx!", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "you can stop now", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "what time is it in Tokyo when it's 9am in London?", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "give me three synonyms for 'important'", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "turn these bullet points into a short thank-you note", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "shorten this paragraph to two sentences", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "what's 18% of 2450?", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "how do I say 'good morning' in Japanese", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "set a timer for ten minutes", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "list the planets in order from the sun", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "tell me a joke", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "rewrite this sentence so it sounds friendlier: 'Your request has been denied.'", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "how long should I boil an egg", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "what's a good name for a golden retriever puppy?", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "move my 3pm meeting to Thursday", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "summarise this article in two lines", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "add milk and eggs to my shopping list", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "draft a polite decline for the vendor's meeting request", "role": null, "intent": "do", "risk": "L1", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "write a two-line bio for the speaker page", "role": null, "intent": "do", "risk": "L1", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "create a packing checklist for a three-day trip", "role": null, "intent": "do", "risk": "L1", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "clean up the formatting of this table", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "email the whole customer list about the price change", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "pay the three outstanding invoices from the business account", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "cancel my gym membership and the old phone contract", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "post the announcement to our LinkedIn page this afternoon", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "wipe the old laptop and prepare it for resale", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "what's the difference between a mutex and a semaphore?", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "is Rust or Go better for small CLIs, just curious", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "explain what a pull request is to a non-technical colleague", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "remind me what git rebase does", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "can you check that again", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "continue", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "try again", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "design a logo for a small bakery, warm colours, hand-drawn feel", "role": null, "intent": "do", "risk": "L1", "conditions": {"domain": "design", "critical_path": false, "failure": false}}
+{"prompt": "redesign the landing page hero section, it feels cluttered", "role": null, "intent": "do", "risk": "L1", "conditions": {"domain": "design", "critical_path": false, "failure": false}}
+{"prompt": "add a --dry-run option to the migration runner so it only prints the SQL", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "Rename the User model's fullName field to displayName across the Swift app", "role": "alchemist", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "make the table on the reports page sortable by clicking column headers", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "port the Python scraper to async with httpx and keep the same CLI", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "can you wire up i18n so the strings in src/ui come from a JSON file per locale", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "set up a GitHub Actions workflow that runs lint on every pull request", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "implement the TODO in parser.rs line 120, handle trailing commas in arrays", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "Add a loading spinner to the dashboard while the data fetches", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "convert the callbacks in the file watcher to async/await", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "the checkout totals are wrong when two payments are split across cards, fix it", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "add row-level security so tenants can only see their own records", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "rewrite the file locking in the sync engine, it's losing writes under load", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "switch the macOS release build to notarytool and update the signing identity", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "delete users who haven't logged in for two years, run it as a nightly job", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "refund logic: make partial refunds respect the original tax breakdown", "role": "alchemist-specialist", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "how would you approach adding multi-region failover to the database layer?", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "what's the best way to structure a monorepo with a shared design system?", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "I need a plan for migrating customers off the legacy billing system without downtime", "role": "sage", "intent": "design", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "evaluate whether we should build or buy a feature flag service", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "put together a pitch strategy for the seed round", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "map out the pros and cons of hiring a contractor versus a full-time designer", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "propose three ways to reduce our cloud bill", "role": "sage", "intent": "design", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "pnpm install fails on the Windows runner with EPERM when it tries to symlink", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "the unit tests pass locally but fail in CI with a timeout in test_sync_roundtrip", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "there's a segfault when I call parse() with an empty buffer", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": true}}
+{"prompt": "stack overflow in the recursive descent parser for deeply nested arrays", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "bisect which commit made the startup time regress", "role": "legion", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "release 3.1.0 to production tonight", "role": "legion", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "does the new retry behaviour match what's described in the design doc?", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "before I merge, can someone double check the locking in sync/lock.rs", "role": "oracle", "intent": "do", "risk": "L3", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "give the release notes a once-over for factual errors", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "I'd like an independent check that the numbers in the invoice export add up", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "operations", "critical_path": false, "failure": false}}
+{"prompt": "where do we log in the auth flow?", "role": "scout", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "give me an overview of how the plugins directory is organised", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "which of the services call the billing API directly", "role": "scout", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "grep for TODO comments in the sync module and list them by owner", "role": "scout", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "council: should we open source the core engine?", "role": "council", "intent": "design", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "run the plan past the council before we sign the contract", "role": "council", "intent": "design", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "ping me in 20 minutes to check the render finished", "role": "sentry", "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "can you check on the migration job tomorrow morning and tell me how it went", "role": "sentry", "intent": "do", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": true, "failure": false}}
+{"prompt": "remind me tomorrow to call the dentist", "role": "sentry", "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "/oracle verify the checkout flow end to end", "role": "oracle", "intent": "do", "risk": "L1", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "/alchemist implement the retry spec in docs/retry.md", "role": "alchemist", "intent": "do", "risk": "L1", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "/wake me at 9 to check the build", "role": "sentry", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "/watchdog every hour check the queue depth", "role": "sentry", "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "/legion:council should we split the repo?", "role": "council", "intent": "design", "risk": "L2", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "fix the typo in the docstring of utils.slugify", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "rename the variable tmp to buffer on line 42 of src/io.rs", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "change the default timeout comment from 30s to 60s", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "add a newline at the end of the file", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "update the year in the footer", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "that works, thanks!", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "ok i'll take a look later", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "yeah that's what i expected", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "got it, makes sense", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "awesome", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "not yet", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "please go on", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "stop", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "what's the weather usually like in Lisbon in May?", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "how many ounces in a cup?", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "suggest a title for my blog post about sourdough", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "can you explain recursion like I'm five", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "convert this JSON to YAML", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "what's the syntax for a Rust match guard", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}
+{"prompt": "list the first ten prime numbers", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "write a limerick about a cat who codes", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "thanks for the help today", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "who wrote the novel Dune?", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "translate 'where is the train station' into Spanish", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "transfer $500 from savings to checking", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "delete my old Dropbox account permanently", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "publish the draft of the post on our blog", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "writing", "critical_path": false, "failure": false}}
+{"prompt": "tweet the launch announcement", "role": null, "intent": "do", "risk": "L2", "conditions": {"domain": "marketing", "critical_path": false, "failure": false}}
+{"prompt": "what does CORS stand for?", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "other", "critical_path": false, "failure": false}}
+{"prompt": "format this SQL query nicely", "role": null, "intent": "do", "risk": "L0", "conditions": {"domain": "engineering", "critical_path": false, "failure": false}}

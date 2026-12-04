@@ -1,0 +1,535 @@
+#!/usr/bin/env python3
+import argparse
+import concurrent.futures
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+
+def _setup():
+    here = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    roots = [here]
+    plugin = os.environ.get("LEGION_PLUGIN_ROOT") or os.environ.get("CLAUDE_PLUGIN_ROOT")
+    if plugin:
+        roots.append(plugin)
+    for root in roots:
+        lib = os.path.join(root, "core", "lib")
+        if os.path.isdir(lib) and lib not in sys.path:
+            sys.path.insert(0, lib)
+
+
+_setup()
+
+import lg
+import scaledown
+
+HELP = """lg-decide: typed judgments from a decision model, and the commit classifier.
+
+  lg-decide doctor
+  lg-decide yes "Is this a flaky failure?" --state-file log.txt [--yes D --no D]
+  lg-decide pick "Which team owns this?" --option payments="Checkout" --option frontend="UI" --state "..."
+  lg-decide rate "How risky is this change?" --level low --level medium --level high --state-file diff.patch
+  lg-decide classify --items items.jsonl --instructions "Classify the failure." --class real="Assertion" --class flaky="Timing"
+  lg-decide check --items items.jsonl --question "Does it touch auth?" [--yes D --no D]
+  lg-decide score --items items.jsonl --question "Merge risk" --level low --level medium --level high
+  lg-decide rank --items items.jsonl --query "Where is retry backoff configured?" [--top 5]
+  lg-decide ask --questions-json '{"q": {...}}' --state-json '{...}'
+  lg-decide usage [--last N]
+  lg-decide commit [--rev REV | --diff FILE|-] [--corpus FILE] [--label NAME=RUBRIC ...] [--max-chars N] [--threshold P]
+  lg-decide commit-accuracy --labels FILE [--corpus FILE] [--threshold P]
+
+Items are JSONL {"id", "text"} or plain lines. Output is TSV, or JSON with --json.
+Exit codes: 0 ok, 2 no backend or request failed, 3 commit flagged in enforcing mode.
+
+The commit classifier is opt-in (decide.backend scaledown), starts in shadow mode (decide.shadow true) and
+turns on only after commit-accuracy passes. It sends the diff, cut at --max-chars, and the matching corpus
+rows to ScaleDown. The generic commands never use the scaledown backend."""
+
+DEFAULT_LABEL = ("repeat", "The change repeats a mistake that is already recorded in the corpus rows: the same defect pattern fixed again.")
+MAX_CHARS_DEFAULT = 20000
+MAX_CHARS_LIMIT = 150000
+CORPUS_ROWS = 20
+CORPUS_ROW_CHARS = 600
+MARKER = "commit-classifier-accuracy.json"
+PASS_REPEATS = 18
+MAX_FALSE = 2
+GROUP = 20
+
+
+class Stop(Exception):
+    pass
+
+
+def fail(message):
+    print("lg-decide: %s" % message, file=sys.stderr)
+    raise SystemExit(2)
+
+
+def read_state(a):
+    if getattr(a, "state_json", None):
+        return json.loads(a.state_json)
+    if getattr(a, "state_file", None):
+        with open(a.state_file, encoding="utf-8", errors="replace") as handle:
+            return handle.read()
+    if getattr(a, "state", None) is not None:
+        return a.state
+    if not sys.stdin.isatty():
+        return sys.stdin.read()
+    fail("provide --state, --state-file, --state-json or stdin")
+
+
+def read_items(path):
+    handle = sys.stdin if path == "-" else open(path, encoding="utf-8", errors="replace")
+    items = {}
+    try:
+        for n, line in enumerate(handle, 1):
+            line = line.rstrip("\n")
+            if not line.strip():
+                continue
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                obj = None
+            if isinstance(obj, dict):
+                name = str(obj.get("id", "L%d" % n))
+                text = obj.get("text") or json.dumps(dict((k, v) for k, v in obj.items() if k != "id"))
+                if obj.get("file") and obj.get("text"):
+                    text = "%s\n%s" % (obj["file"], obj["text"])
+                items[name] = text
+                continue
+            items["L%d" % n] = line
+    finally:
+        if handle is not sys.stdin:
+            handle.close()
+    return items
+
+
+def kv_list(pairs):
+    out = {}
+    for p in pairs or []:
+        if "=" in p:
+            k, v = p.split("=", 1)
+            out[k.strip()] = v.strip() or None
+        else:
+            out[p.strip()] = None
+    return out
+
+
+def show(rows, as_json, header):
+    if as_json:
+        print(json.dumps(rows, ensure_ascii=False))
+        return
+    print("\t".join(header))
+    for r in rows:
+        print("\t".join(str(r.get(h, "")) for h in header))
+
+
+def noul(instructions, yes=None, no=None):
+    q = {"type": "noul", "instructions": instructions}
+    if yes or no:
+        q["criteria"] = {"true": yes or "Yes.", "false": no or "No."}
+    return q
+
+
+def choice(instructions, options):
+    return {"type": "choice", "instructions": instructions, "criteria": options}
+
+
+def score(instructions, levels):
+    return {"type": "score", "instructions": instructions, "criteria": levels}
+
+
+def verdict(ans, hi=0.8, lo=0.2):
+    if not ans:
+        return "unknown"
+    if ans["type"] == "noul":
+        return "yes" if ans["p"] >= hi else ("no" if ans["p"] <= lo else "uncertain")
+    if ans["type"] == "choice":
+        return ans["choice"] if ans["p"] >= hi else "review"
+    if ans["type"] == "score":
+        return ans["level"] if ans.get("confidence", 0) >= hi else "review"
+    return "unknown"
+
+
+def backend_of(cfg):
+    return lg._resolve_backend(cfg)[0]
+
+
+def generic_guard(cfg):
+    value = (os.environ.get("LEGION_DECIDE_BACKEND") or cfg["decide"].get("backend") or "off").lower()
+    if value == "scaledown" or backend_of(cfg) == "scaledown":
+        fail("the scaledown backend serves the commit classifier only; set decide.backend to another backend for this command")
+
+
+def ask(cfg, state, questions, timeout, label):
+    generic_guard(cfg)
+    return lg.decide(state, questions, timeout=timeout, hook=False, cfg=cfg, label=label)
+
+
+def per_item(cfg, items, make_q, label):
+    generic_guard(cfg)
+    per = max(1, int(cfg["decide"]["max_items_per_call"]))
+    cap = int(cfg["decide"]["max_chars_per_item"])
+    keys = [str(k) for k in items]
+    safe = dict((k, re.sub(r"[^A-Za-z0-9_]", "_", k)) for k in keys)
+    chunks = []
+    cur, size = [], 0
+    for k in keys:
+        text = str(items[k])[:cap]
+        if cur and (len(cur) >= per or size + len(text) > 100000):
+            chunks.append(cur)
+            cur, size = [], 0
+        cur.append(k)
+        size += len(text)
+    if cur:
+        chunks.append(cur)
+
+    def run(chunk):
+        state = {"items": dict((safe[k], str(items[k])[:cap]) for k in chunk)}
+        qs = dict(("q_" + safe[k], make_q(safe[k])) for k in chunk)
+        got = lg.decide(state, qs, timeout=None, hook=False, cfg=cfg, label=label) or {}
+        return dict((k, got.get("q_" + safe[k])) for k in chunk)
+
+    out = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, max(1, len(chunks)))) as pool:
+        for part in pool.map(run, chunks):
+            out.update(part)
+    return out
+
+
+def cmd_doctor(a, cfg):
+    value = (os.environ.get("LEGION_DECIDE_BACKEND") or cfg["decide"].get("backend") or "off").lower()
+    backend, model = lg._resolve_backend(cfg)
+    if value == "scaledown":
+        print("backend: scaledown  (commit classifier only; generic commands refuse it)")
+        print("mode: %s" % ("shadow" if cfg["decide"].get("shadow", True) else "enforcing"))
+        print("accuracy test: %s" % ("passed" if accuracy_passed(a.threshold) else "not passed"))
+        print("Note: lg-decide commit sends the diff, cut at a stated size, and the matching corpus rows to ScaleDown.")
+        return
+    if not backend:
+        print(
+            "backend: off (hooks use rules only; this is the default)\n"
+            "opt in: {\"decide\": {\"backend\": \"auto\"}} in .legion/config.json or ~/.legion/config.json "
+            "(or LEGION_DECIDE_BACKEND=auto), plus one of SUBQ_API_KEY | TYPESAFE_API_KEY | OPENROUTER_API_KEY | "
+            "CLOUDFLARE_API_TOKEN+CLOUDFLARE_ACCOUNT_ID | LEGION_DECIDE_URL (a local server keeps your code on your machine).\n"
+            "The commit classifier is separate: set decide.backend to scaledown with a ScaleDown key; it sends the commit diff "
+            "and matching corpus rows to ScaleDown.\n"
+            "Note: with a backend on, the items you pass go to that provider."
+        )
+        raise SystemExit(2)
+    print("backend: %s  model: %s" % (backend, model))
+    answers = lg.decide(
+        "The build failed: TypeError: cannot read properties of undefined (reading 'id')",
+        {"is_error": noul("Does `state` describe a failure?")},
+        timeout=a.timeout or 10, hook=False, cfg=cfg, label="doctor",
+    )
+    if answers and "is_error" in answers:
+        print("round trip ok: P(yes)=%.3f (expect high)" % answers["is_error"]["p"])
+    else:
+        print("round trip returned no usable answer")
+
+
+def cmd_usage(a, cfg):
+    path = os.path.join(lg._cache_dir(), "decide-usage.jsonl")
+    recs = []
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                if line.strip():
+                    try:
+                        recs.append(json.loads(line))
+                    except ValueError:
+                        continue
+    if a.last:
+        recs = recs[-a.last:]
+    calls = [r for r in recs if not r.get("cache") and not r.get("error")]
+    hits = sum(1 for r in recs if r.get("cache"))
+    errs = sum(1 for r in recs if r.get("error"))
+    ms = sorted(r["ms"] for r in calls if r.get("ms") is not None)
+    cost = sum(r.get("cost") or 0 for r in calls)
+    qs = sum(r.get("n", 0) for r in calls)
+    p50 = ms[len(ms) // 2] if ms else 0
+    p95 = ms[int(len(ms) * 0.95) - 1] if len(ms) >= 20 else (ms[-1] if ms else 0)
+    by = {}
+    for r in recs:
+        by[r.get("label") or "-"] = by.get(r.get("label") or "-", 0) + 1
+    print("calls=%d questions=%d cache_hits=%d errors=%d p50=%dms p95=%dms reported_cost=$%.4f" % (len(calls), qs, hits, errs, p50, p95, cost))
+    print("by label: " + ", ".join("%s=%d" % (k, v) for k, v in sorted(by.items(), key=lambda x: -x[1])))
+
+
+def marker_path():
+    return os.path.join(lg._cache_dir(), MARKER)
+
+
+def accuracy_passed(threshold):
+    try:
+        with open(marker_path(), encoding="utf-8") as handle:
+            found = json.load(handle)
+    except (OSError, ValueError):
+        return False
+    return isinstance(found, dict) and found.get("passed") is True and found.get("threshold") == threshold
+
+
+def read_diff(a, proj):
+    if a.diff:
+        if a.diff == "-":
+            return sys.stdin.read()
+        with open(a.diff, encoding="utf-8", errors="replace") as handle:
+            return handle.read()
+    flags = 0x08000000 if sys.platform == "win32" else 0
+    rev = a.rev or "HEAD"
+    try:
+        done = subprocess.run(
+            ["git", "-C", proj, "show", "--format=", "--no-color", rev],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10, creationflags=flags,
+        )
+    except (OSError, subprocess.SubprocessError):
+        fail("git show failed")
+    if done.returncode != 0:
+        fail("git show failed for %s" % rev)
+    return done.stdout.decode("utf-8", "replace")
+
+
+def corpus_text(path):
+    if not path:
+        return ""
+    rows = list(read_items(path).values())[:CORPUS_ROWS]
+    return "\n".join("- " + row[:CORPUS_ROW_CHARS].replace("\n", " ") for row in rows)
+
+
+def build_text(diff, corpus, limit):
+    cut = diff[:limit]
+    text = "COMMIT DIFF%s\n%s" % (" (cut at %d characters)" % limit if len(diff) > limit else "", cut)
+    if corpus:
+        text += "\n\nRECORDED REPEAT MISTAKES\n" + corpus
+    return text
+
+
+def labels_of(a):
+    given = kv_list(a.label)
+    if not given:
+        return [DEFAULT_LABEL]
+    return [(name, rubric or name) for name, rubric in given.items()]
+
+
+def classify_text(labels, text, host):
+    try:
+        return scaledown.classify(labels, text, host=host)
+    except Exception as exc:
+        raise Stop(str(exc) or "classify failed")
+
+
+def commit_gate(cfg):
+    value = (os.environ.get("LEGION_DECIDE_BACKEND") or cfg["decide"].get("backend") or "off").lower()
+    if value != "scaledown":
+        fail("the commit classifier is off; set decide.backend to scaledown (it sends the diff and corpus rows to ScaleDown)")
+
+
+def cmd_commit(a, cfg):
+    commit_gate(cfg)
+    shadow = bool(cfg["decide"].get("shadow", True))
+    if not shadow and not accuracy_passed(a.threshold):
+        fail("enforcing mode needs a passing accuracy test; run lg-decide commit-accuracy, or leave decide.shadow true")
+    proj = lg.project_root(a.cwd)
+    limit = max(1000, min(a.max_chars, MAX_CHARS_LIMIT))
+    diff = read_diff(a, proj)
+    if not diff.strip():
+        fail("the diff is empty")
+    text = build_text(diff, corpus_text(a.corpus), limit)
+    labels = labels_of(a)
+    try:
+        scored = classify_text(labels, text, a.host)
+    except Stop as exc:
+        fail(str(exc))
+    rows = [{"label": name, "score": round(value, 4), "flagged": value >= a.threshold} for name, value in scored]
+    flagged = [r["label"] for r in rows if r["flagged"]]
+    mode = "shadow" if shadow else "enforcing"
+    try:
+        lg.record_event(proj, "commit_classify", {
+            "rev": a.rev or ("diff" if a.diff else "HEAD"), "mode": mode, "threshold": a.threshold,
+            "scores": dict((r["label"], r["score"]) for r in rows), "flagged": flagged, "chars": len(text),
+        })
+    except Exception:
+        pass
+    if not a.json:
+        print("mode: %s" % mode)
+    show(rows, a.json, ["label", "score", "flagged"])
+    if flagged and not shadow:
+        raise SystemExit(3)
+
+
+def cmd_accuracy(a, cfg):
+    commit_gate(cfg)
+    try:
+        with open(a.labels, encoding="utf-8", errors="replace") as handle:
+            lines = [json.loads(x) for x in handle if x.strip()]
+    except (OSError, ValueError):
+        fail("the labels file is not readable JSONL")
+    rows = [r for r in lines if isinstance(r, dict) and isinstance(r.get("label"), str) and isinstance(r.get("text") or r.get("diff"), str)]
+    repeats = [r for r in rows if r["label"] == "repeat"]
+    fresh = [r for r in rows if r["label"] == "non-repeat"]
+    if len(repeats) != GROUP or len(fresh) != GROUP or len(rows) != 2 * GROUP:
+        fail("the test needs exactly %d repeat and %d non-repeat rows with label and text" % (GROUP, GROUP))
+    corpus = corpus_text(a.corpus)
+    labels = [DEFAULT_LABEL]
+    limit = MAX_CHARS_DEFAULT
+
+    def flagged(row):
+        text = build_text(row.get("text") or row.get("diff"), corpus, limit)
+        return classify_text(labels, text, a.host)[0][1] >= a.threshold
+
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            hit_repeats = sum(1 for ok in pool.map(flagged, repeats) if ok)
+            hit_fresh = sum(1 for ok in pool.map(flagged, fresh) if ok)
+    except Stop as exc:
+        fail(str(exc))
+    passed = hit_repeats >= PASS_REPEATS and hit_fresh <= MAX_FALSE
+    record = {
+        "passed": passed, "repeats_flagged": hit_repeats, "non_repeats_flagged": hit_fresh, "repeats": GROUP,
+        "non_repeats": GROUP, "threshold": a.threshold, "ts": int(time.time()),
+    }
+    with open(marker_path(), "w", encoding="utf-8") as handle:
+        json.dump(record, handle)
+    print("repeats flagged %d of %d (need at least %d); non-repeats flagged %d of %d (allow at most %d): %s" % (
+        hit_repeats, GROUP, PASS_REPEATS, hit_fresh, GROUP, MAX_FALSE, "pass" if passed else "fail"))
+    if not passed:
+        raise SystemExit(2)
+
+
+def build_parser():
+    ap = argparse.ArgumentParser(prog="lg-decide", description=HELP, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--hi", type=float, default=0.8)
+    ap.add_argument("--timeout", type=float, default=None)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def state_args(p):
+        p.add_argument("--state")
+        p.add_argument("--state-file")
+        p.add_argument("--state-json")
+
+    p = sub.add_parser("doctor")
+    p.add_argument("--threshold", type=float, default=0.5)
+    p = sub.add_parser("yes")
+    p.add_argument("question")
+    p.add_argument("--yes", dest="yes_d")
+    p.add_argument("--no", dest="no_d")
+    state_args(p)
+    p = sub.add_parser("pick")
+    p.add_argument("question")
+    p.add_argument("--option", action="append", required=True)
+    state_args(p)
+    p = sub.add_parser("rate")
+    p.add_argument("question")
+    p.add_argument("--level", action="append", required=True)
+    state_args(p)
+    p = sub.add_parser("classify")
+    p.add_argument("--items", required=True)
+    p.add_argument("--instructions", required=True)
+    p.add_argument("--class", dest="classes", action="append", required=True)
+    p = sub.add_parser("check")
+    p.add_argument("--items", required=True)
+    p.add_argument("--question", required=True)
+    p.add_argument("--yes", dest="yes_d")
+    p.add_argument("--no", dest="no_d")
+    p = sub.add_parser("score")
+    p.add_argument("--items", required=True)
+    p.add_argument("--question", required=True)
+    p.add_argument("--level", action="append", required=True)
+    p = sub.add_parser("rank")
+    p.add_argument("--items", required=True)
+    p.add_argument("--query", required=True)
+    p.add_argument("--top", type=int, default=0)
+    p = sub.add_parser("ask")
+    p.add_argument("--questions-json", required=True)
+    state_args(p)
+    p = sub.add_parser("usage")
+    p.add_argument("--last", type=int, default=0)
+    p = sub.add_parser("commit")
+    p.add_argument("--rev")
+    p.add_argument("--diff")
+    p.add_argument("--corpus")
+    p.add_argument("--label", action="append")
+    p.add_argument("--max-chars", type=int, default=MAX_CHARS_DEFAULT)
+    p.add_argument("--threshold", type=float, default=0.5)
+    p.add_argument("--host")
+    p.add_argument("--cwd")
+    p = sub.add_parser("commit-accuracy")
+    p.add_argument("--labels", required=True)
+    p.add_argument("--corpus")
+    p.add_argument("--threshold", type=float, default=0.5)
+    p.add_argument("--host")
+    return ap
+
+
+def main(argv):
+    a = build_parser().parse_args(argv)
+    cfg = lg.load_config(lg.project_root(getattr(a, "cwd", None)))
+    try:
+        if a.cmd == "doctor":
+            cmd_doctor(a, cfg)
+        elif a.cmd == "yes":
+            ans = ask(cfg, read_state(a), {"q": noul(a.question, a.yes_d, a.no_d)}, a.timeout, "yes")
+            r = ans.get("q") if ans else None
+            if not r:
+                fail("no answer")
+            show([{"p": round(r["p"], 4), "verdict": verdict(r, a.hi, 1 - a.hi)}], a.json, ["p", "verdict"])
+        elif a.cmd == "pick":
+            ans = ask(cfg, read_state(a), {"q": choice(a.question, kv_list(a.option))}, a.timeout, "pick")
+            r = ans.get("q") if ans else None
+            if not r:
+                fail("no answer")
+            probs = " ".join("%s=%.2f" % (k, v) for k, v in sorted(r["probs"].items(), key=lambda x: -x[1]))
+            show([{"choice": r["choice"], "p": round(r["p"], 4), "decision": "auto" if r["p"] >= a.hi else "review", "probs": probs}],
+                 a.json, ["choice", "p", "decision", "probs"])
+        elif a.cmd == "rate":
+            ans = ask(cfg, read_state(a), {"q": score(a.question, a.level)}, a.timeout, "rate")
+            r = ans.get("q") if ans else None
+            if not r:
+                fail("no answer")
+            show([{"level": r["level"], "score": round(r["score"], 3), "confidence": round(r["confidence"], 3),
+                   "decision": "auto" if r["confidence"] >= a.hi else "review"}], a.json, ["level", "score", "confidence", "decision"])
+        elif a.cmd == "classify":
+            res = per_item(cfg, read_items(a.items), lambda k: choice("%s Judge only `items.%s`." % (a.instructions, k), kv_list(a.classes)), "classify")
+            rows = [{"id": k, "label": (v or {}).get("choice", "?"), "p": round((v or {}).get("p", 0), 3),
+                     "decision": "auto" if v and v["p"] >= a.hi else "review"} for k, v in res.items()]
+            show(rows, a.json, ["id", "label", "p", "decision"])
+        elif a.cmd == "check":
+            res = per_item(cfg, read_items(a.items), lambda k: noul("%s Judge only `items.%s`." % (a.question, k), a.yes_d or "Yes.", a.no_d or "No."), "check")
+            rows = [{"id": k, "p": round((v or {}).get("p", 0.5), 3), "verdict": verdict(v, a.hi, 1 - a.hi)} for k, v in res.items()]
+            show(rows, a.json, ["id", "p", "verdict"])
+        elif a.cmd == "score":
+            res = per_item(cfg, read_items(a.items), lambda k: score("%s Judge only `items.%s`." % (a.question, k), a.level), "score")
+            rows = [{"id": k, "level": (v or {}).get("level", "?"), "score": round((v or {}).get("score", -1), 2),
+                     "confidence": round((v or {}).get("confidence", 0), 2),
+                     "decision": "auto" if v and v.get("confidence", 0) >= a.hi else "review"} for k, v in res.items()]
+            rows.sort(key=lambda r: -r["score"])
+            show(rows, a.json, ["id", "level", "score", "confidence", "decision"])
+        elif a.cmd == "rank":
+            question = "Does this candidate help answer the query: %s?" % a.query
+            yes = "It contains code or text that directly answers or is needed to answer the query."
+            no = "It is unrelated, or only mentions similar words."
+            res = per_item(cfg, read_items(a.items), lambda k: noul("%s Judge only `items.%s`." % (question, k), yes, no), "rank")
+            rows = sorted(({"id": k, "relevance": round((v or {}).get("p", 0), 3)} for k, v in res.items()), key=lambda r: -r["relevance"])
+            if a.top:
+                rows = rows[:a.top]
+            show(rows, a.json, ["id", "relevance"])
+        elif a.cmd == "ask":
+            ans = ask(cfg, read_state(a), json.loads(a.questions_json), a.timeout, "ask")
+            print(json.dumps(ans, ensure_ascii=False))
+        elif a.cmd == "usage":
+            cmd_usage(a, cfg)
+        elif a.cmd == "commit":
+            cmd_commit(a, cfg)
+        elif a.cmd == "commit-accuracy":
+            cmd_accuracy(a, cfg)
+    except lg.decide.DecideError as exc:
+        fail(str(exc))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

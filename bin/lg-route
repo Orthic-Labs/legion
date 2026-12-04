@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+import json
+import os
+import sys
+
+here = os.path.dirname(os.path.realpath(__file__))
+root = os.environ.get("LEGION_PLUGIN_ROOT") or os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(here)
+sys.path.insert(0, os.path.join(root, "core", "hooks"))
+
+import prompt_router
+
+USAGE = "lg-route [--line] [--no-record] [--cwd DIR] [PROMPT ...]  (reads the prompt from stdin when none is given)"
+
+
+def main(argv):
+    args = list(argv)
+    line = False
+    record = True
+    cwd = None
+    words = []
+    while args:
+        a = args.pop(0)
+        if a in ("-h", "--help", "help"):
+            print(USAGE)
+            return 0
+        if a == "--line":
+            line = True
+        elif a == "--no-record":
+            record = False
+        elif a == "--cwd":
+            if not args:
+                print("--cwd takes a directory", file=sys.stderr)
+                return 2
+            cwd = args.pop(0)
+        else:
+            words.append(a)
+    prompt = " ".join(words) if words else sys.stdin.read()
+    if not prompt.strip():
+        print(USAGE, file=sys.stderr)
+        return 2
+    router, lg = prompt_router._load()
+    proj = lg.project_root(cwd)
+    cfg = lg.load_config(proj)
+    route = prompt_router.route_for(prompt, proj, cfg)
+    if record:
+        try:
+            prompt_router.record(proj, route)
+        except Exception:
+            print("route event not recorded", file=sys.stderr)
+    if line:
+        print(router.route_line(route))
+    else:
+        print(json.dumps(route, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
