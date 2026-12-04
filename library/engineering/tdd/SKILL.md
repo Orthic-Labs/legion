@@ -1,0 +1,24 @@
+---
+name: tdd
+description: Red-green-refactor one behavior at a time when a fast local test path exists.
+metadata:
+  legion:
+    domain: engineering
+    tier: always
+    triggers: [implement feature, fix bug, test first]
+    version: 1.0.1
+    effects: [source-read, repository-write, process-exec]
+    host_requirements: [lg-verify]
+    phone_capable: false
+---
+# tdd: one behavior at a time
+
+1. Pick ONE behavior from the slice. Test it through the public interface with literal expected values: test behavior, not implementation.
+2. **Red**: write the test and run only it (for example `python -m pytest path::test -q`, `pnpm exec vitest run <file> -t "<name>"`, `go test ./pkg -run TestX`, `cargo test name`). It must fail for the expected reason, not an import or syntax error.
+3. **Green**: the smallest code that passes. Run it again.
+4. **Refactor**: only what you touched; run it again.
+5. Repeat per behavior. At the end of the slice: `lg-verify`.
+
+In a managed repository, a command that compiles goes through the broker, whatever its rung; admit it as the repository's rules say and never poll it.
+
+No cheap test path (layout, infrastructure, an exploratory spike)? Say so and verify by running the real artifact instead (`legion:verify`).

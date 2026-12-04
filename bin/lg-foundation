@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+import os
+import sys
+
+here = os.path.dirname(os.path.realpath(__file__))
+root = os.environ.get("LEGION_PLUGIN_ROOT") or os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(here)
+sys.path.insert(0, os.path.join(root, "tools", "foundation"))
+
+import foundation
+
+sys.exit(foundation.main(sys.argv[1:]))

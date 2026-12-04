@@ -1,6 +1,0 @@
-interface:
-  display_name: "Tasklist"
-  short_description: "Create executable same-agent task lists, implementation plans, execution preflights, or automation plans. Use `/tasklist`; keep ordinary work inline. Use Dispatch for another agent & Handoff for a new chat."
-  default_prompt: "Use $tasklist when this request matches: Create executable same-agent task lists, implementation plans, execution preflights, or automation plans. Use `/tasklist`; keep ordinary work inline. Use Dispatch for another agent & Handoff for a new chat."
-policy:
-  allow_implicit_invocation: true
