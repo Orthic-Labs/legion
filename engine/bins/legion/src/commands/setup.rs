@@ -4807,13 +4807,8 @@ fn refresh_codex_role_projections(
     if !should_process_client(request, legion_host::setup_registry::CLIENT_CODEX) {
         return Some(skipped("codex-absent"));
     }
-    let home = codex.home.clone();
-    let codex_dir = codex_user_dir(request, &home);
-    Some(
-        super::bind::refresh_codex_user_projections(&home, &codex_dir, true).unwrap_or_else(
-            |error| json!({"state":"failed","codexHome":codex_dir,"error":error.message}),
-        ),
-    )
+    let _ = codex;
+    Some(skipped("codex-role-projection-retired"))
 }
 
 /// The Codex directory bind projects into. Development contexts substitute their own home; only

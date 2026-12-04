@@ -36,31 +36,6 @@ pub async fn invoke(request: &Value) -> Result<Value, RuntimeError> {
     Ok(result)
 }
 
-/// Validate MCP-specific scope before dispatch.  This is intentionally
-/// synchronous because `NativeApi::validate_tool_scope` runs before its async
-/// invocation hook.
-pub fn validate_scope(request: &Value) -> Result<(), String> {
-    let (operation, arguments) = request_parts(request)?;
-    let effects = required_effects(&operation, &arguments)?;
-    if effects.is_empty() {
-        return Ok(());
-    }
-    let context_value = request
-        .as_object()
-        .and_then(|object| object.get("policyContext"))
-        .filter(|value| !value.is_null())
-        .ok_or_else(|| "policyContext is required for Apple execution".to_string())?;
-    let context: PolicyContext = serde_json::from_value(context_value.clone())
-        .map_err(|error| format!("policyContext is invalid: {error}"))?;
-    if context.operation != PathOperation::Execute {
-        return Err("Apple execution requires policyContext operation execute".to_string());
-    }
-    if !effects.contains(&context.effect_class) {
-        return Err("policyContext effect does not match any coarse Apple effect".to_string());
-    }
-    Ok(())
-}
-
 fn request_parts(request: &Value) -> Result<(String, Value), String> {
     let object = request
         .as_object()
@@ -870,9 +845,4 @@ fn load_policy_evaluator() -> Result<PolicyEvaluator, String> {
     let pack: PolicyPack = serde_json::from_value(policy)
         .map_err(|error| format!("policy pack is invalid: {error}"))?;
     PolicyEvaluator::new(pack).map_err(|error| format!("canonical policy unavailable: {error}"))
-}
-
-/// Canonical Apple MCP schema source, shared with release assembly.
-pub fn tool_definitions() -> Vec<Value> {
-    legion_apple::tool_definitions()
 }

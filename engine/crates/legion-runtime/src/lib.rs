@@ -4,10 +4,6 @@ pub mod budget;
 pub mod delivery;
 pub mod engine;
 pub mod error;
-pub mod l6_designer_checks;
-pub mod p7_host;
-pub mod p8_designer;
-pub mod p9_skills;
 pub mod plan;
 pub mod profile;
 pub mod release_binding;
@@ -40,5 +36,4 @@ pub use task::{validate_task, ContextRequest};
 
 // LEG-026 owns validation.rs; this declaration is intentionally reserved.
 pub mod validation;
-pub mod wf_port;
 pub mod workplan;

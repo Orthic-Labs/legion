@@ -2,66 +2,24 @@ pub mod apple;
 pub mod audit;
 pub mod audit_assurance;
 pub mod audit_runtime;
-pub mod authority;
-pub mod bind;
-pub mod budget;
-pub mod catalog;
 pub mod comments;
-pub mod completion;
-pub mod contract;
 pub mod coverage;
-pub mod daily;
-pub mod decision;
-pub mod doctor;
 pub mod engineering;
 pub mod explain;
 pub mod fix;
-pub mod freeze;
-mod freeze_consumer;
-mod freeze_delivery;
-mod freeze_git;
-mod freeze_review;
-mod freeze_store;
-mod github_observer;
-pub mod governance;
-pub mod handoff;
-pub mod harness;
-pub mod hooks;
-pub mod host;
-pub mod host_runtime;
-pub mod init;
 pub mod keys;
 pub mod languages;
-pub mod mcp_config;
-pub mod minimize;
-pub mod nim_seat;
-pub mod plan;
-pub mod policy;
 pub mod providers;
 pub mod report;
 pub mod research;
-pub mod review;
 pub mod rules;
-pub mod run;
-pub mod schedule;
-pub mod script;
 pub mod setup;
-pub mod skills;
-pub mod state;
-pub mod sweep;
 pub mod topology;
 pub mod verify;
 use serde_json::Value;
-use std::{
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::{path::Path, sync::Arc};
 pub type CommandResult = Result<Value, CommandError>;
 
-pub fn display_path(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
-}
 pub fn native_application_for(
     repository_id: &str,
 ) -> Result<Arc<legion_application::NativeApplication>, CommandError> {

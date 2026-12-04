@@ -3,13 +3,6 @@
   "app": "legion",
   "switches": [
     {
-      "name": "ALCHEMIST_RUN_DIR",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/script.rs:326",
-      "note": "Run directory override (script.rs). No cfg gate."
-    },
-    {
       "name": "API_URL",
       "class": "S6",
       "channel": "env",
@@ -21,7 +14,7 @@
       "name": "ARCANE_KEY_DIR",
       "class": "S2",
       "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/budget.rs:71",
+      "anchor": "engine/crates/legion-env/src/lib.rs:337",
       "note": "Directory of the Arcane signing keys; selects the authority key ring. No cfg gate."
     },
     {
@@ -63,7 +56,7 @@
       "name": "AUDIT_PLAN_SIGNING_KEY",
       "class": "S2",
       "channel": "env",
-      "anchor": "engine/bins/legion-mcp/src/tools.rs:266",
+      "anchor": "engine/crates/legion-env/src/lib.rs:343",
       "note": "Audit plan signing key supplied by environment (integrity.rs PLAN_KEY_ENV). No cfg gate."
     },
     {
@@ -71,13 +64,6 @@
       "class": "S2",
       "channel": "env",
       "anchor": "src/registry/capabilities.json:17",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
-    },
-    {
-      "name": "BING_API_KEY",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/script.rs:706",
       "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
     },
     {
@@ -108,16 +94,8 @@
       "name": "CHROME_PATH",
       "class": "S3",
       "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/r54/browser.rs:43",
+      "anchor": "engine/crates/legion-audit/src/native_providers/legacy_checks/runtime_capture.rs:2070",
       "note": "Browser executable override (r54 browser; audit runtime_capture forwards it). No cfg gate."
-    },
-    {
-      "name": "CI",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "engine/crates/legion-effects/src/sandbox.rs:231",
-      "valueType": "enum",
-      "note": "CI flag; the only read is test-only."
     },
     {
       "name": "CLAUDECODE",
@@ -131,7 +109,7 @@
       "name": "CLAUDE_CODE_SESSION_ID",
       "class": "S6",
       "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/completion.rs:58",
+      "anchor": "engine/crates/legion-host/src/detect.rs:36",
       "valueType": "enum",
       "note": "Host session or harness attribution id; selects no mode, root or identity of authority."
     },
@@ -139,7 +117,7 @@
       "name": "CLAUDE_CONFIG_DIR",
       "class": "S5",
       "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/doctor.rs:451",
+      "anchor": "engine/crates/legion-env/src/lib.rs:331",
       "userGesture": true,
       "note": "The third-party tool's own documented, user-set variable naming where that tool keeps its data (or, for DOCSET_ROOT, the Apple docset location); the user's own choice. Owner to confirm S5."
     },
@@ -147,7 +125,7 @@
       "name": "CLAUDE_SESSION_ID",
       "class": "S6",
       "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/completion.rs:59",
+      "anchor": "engine/crates/legion-host/src/detect.rs:37",
       "valueType": "enum",
       "note": "Host session or harness attribution id; selects no mode, root or identity of authority."
     },
@@ -163,7 +141,7 @@
       "name": "CODEX_SESSION_ID",
       "class": "S6",
       "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/completion.rs:60",
+      "anchor": "engine/crates/legion-host/src/detect.rs:32",
       "valueType": "enum",
       "note": "Host session or harness attribution id; selects no mode, root or identity of authority."
     },
@@ -171,7 +149,7 @@
       "name": "CODEX_THREAD_ID",
       "class": "S6",
       "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/completion.rs:57",
+      "anchor": "engine/crates/legion-host/src/detect.rs:32",
       "valueType": "enum",
       "note": "Host session or harness attribution id; selects no mode, root or identity of authority."
     },
@@ -190,20 +168,6 @@
       "anchor": "engine/crates/legion-audit/src/native_providers/legacy_checks/mod.rs:3011",
       "valueType": "int",
       "note": "Line-count threshold."
-    },
-    {
-      "name": "DATAFORSEO_LOGIN",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/w2_033/seo_project.rs:163",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
-    },
-    {
-      "name": "DATAFORSEO_PASSWORD",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/w2_033/seo_project.rs:163",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
     },
     {
       "name": "DEVELOPER_DIR",
@@ -229,63 +193,12 @@
       "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
     },
     {
-      "name": "GA4_BEARER_TOKEN",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/script.rs:600",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
-    },
-    {
-      "name": "GA4_PROPERTY_ID",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/script.rs:606",
-      "valueType": "enum",
-      "note": "GA4 property identifier; selects the user's own property."
-    },
-    {
       "name": "GITHUB_ACTIONS",
       "class": "S6",
       "channel": "env",
       "anchor": "engine/bins/legion-dev/src/ci_qualification_child.rs:281",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
-    },
-    {
-      "name": "GOOGLE_AI_API_KEY",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/r32/edit.rs:437",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm. Also read in a test."
-    },
-    {
-      "name": "GOOGLE_API_KEY",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/r32/edit.rs:438",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm. Also read in a test."
-    },
-    {
-      "name": "GOOGLE_APPLICATION_CREDENTIALS",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/w2_030/google_auth.rs:129",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
-    },
-    {
-      "name": "GOOGLE_INDEXING_BEARER_TOKEN",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/script.rs:666",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
-    },
-    {
-      "name": "GSC_PROPERTY",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/w2_030/gsc_query_v2.rs:508",
-      "valueType": "enum",
-      "note": "Search Console property identifier; selects the user's own property."
     },
     {
       "name": "HOME",
@@ -310,81 +223,6 @@
       "anchor": "engine/bins/legion/src/commands/setup.rs:5065",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
-    },
-    {
-      "name": "IMPECCABLE_CONTEXT_DIR",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/w2_010/context.rs:324",
-      "note": "Context directory override. No cfg gate."
-    },
-    {
-      "name": "IMPECCABLE_CRITIQUE_META",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/script.rs:1152",
-      "valueType": "enum",
-      "note": "Critique metadata JSON object."
-    },
-    {
-      "name": "IMPECCABLE_HOOK_DISABLED",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/r12/mod.rs:1708",
-      "valueType": "bool",
-      "note": "Kill switch for the impeccable hook; the other hit is a doc comment."
-    },
-    {
-      "name": "IMPECCABLE_LIVE_CONFIG",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/w2_018/inject.rs:972",
-      "note": "Live-mode config (JSON or path) override. No cfg gate; two further hits are doc comments."
-    },
-    {
-      "name": "IMPECCABLE_LIVE_COPY_AGENT",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/r24/http_server.rs:1079",
-      "valueType": "enum",
-      "note": "Copy-agent mode word (auto etc.)."
-    },
-    {
-      "name": "IMPECCABLE_LIVE_COPY_AGENT_TIMEOUT_MS",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/r24/manual_edit_deps.rs:88",
-      "valueType": "int",
-      "note": "Timeout in milliseconds."
-    },
-    {
-      "name": "IMPECCABLE_PALETTE_SEED",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/script.rs:1251",
-      "valueType": "enum",
-      "note": "Palette seed string."
-    },
-    {
-      "name": "IMPECCABLE_UPDATE_CACHE",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/r04/update_check.rs:38",
-      "note": "Update-check cache path override. No cfg gate."
-    },
-    {
-      "name": "IMPECCABLE_UPDATE_HOST",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/r04/update_check.rs:31",
-      "note": "Update-check host override (default https://designer.style). No cfg gate."
-    },
-    {
-      "name": "INDEXNOW_KEY",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/script.rs:614",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
     },
     {
       "name": "LANG",
@@ -426,34 +264,11 @@
       "note": "Diagnostic trace toggle."
     },
     {
-      "name": "LEGION_AUTHORIZED_CREDENTIAL_PROVIDER",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/review.rs:13",
-      "note": "Names the authorized credential provider for review (review.rs AUTHORIZED_PROVIDER_ENV, non-literal read). No cfg gate."
-    },
-    {
       "name": "LEGION_CARGO_AUDIT_BIN",
       "class": "S3",
       "channel": "env",
       "anchor": "engine/crates/legion-audit/src/native_providers/code/rust_dependency.rs:184",
       "note": "Executable path of the pinned dependency auditor. No cfg gate."
-    },
-    {
-      "name": "LEGION_CI_IPC_STORAGE",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-effects/src/sandbox.rs:233",
-      "compiledOut": "cfg:test",
-      "note": "Every read sits in #[cfg(test)] code (or a module declared under #[cfg(test)])."
-    },
-    {
-      "name": "LEGION_DOTNET_ACCURACY_OUTPUT",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/native_providers/code/dotnet_sdk_accuracy.rs:1337",
-      "compiledOut": "cfg:test",
-      "note": "Every read sits in #[cfg(test)] code (or a module declared under #[cfg(test)])."
     },
     {
       "name": "LEGION_DOTNET_ENROLLMENT",
@@ -479,51 +294,12 @@
       "note": "Every read sits in #[cfg(test)] code (or a module declared under #[cfg(test)])."
     },
     {
-      "name": "LEGION_GRADLE_NATIVE_MODE",
-      "class": "S1",
-      "channel": "env",
-      "anchor": "engine/crates/legion-effects/src/gradle_sandbox.rs:447",
-      "compiledOut": "cfg:test",
-      "note": "Every read sits in #[cfg(test)] code (or a module declared under #[cfg(test)])."
-    },
-    {
-      "name": "LEGION_GRADLE_NATIVE_PROJECT",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-effects/src/gradle_sandbox.rs:540",
-      "compiledOut": "cfg:test",
-      "note": "Every read sits in #[cfg(test)] code (or a module declared under #[cfg(test)])."
-    },
-    {
-      "name": "LEGION_GRADLE_NATIVE_STATE",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-effects/src/gradle_sandbox.rs:450",
-      "compiledOut": "cfg:test",
-      "note": "Every read sits in #[cfg(test)] code (or a module declared under #[cfg(test)])."
-    },
-    {
       "name": "LEGION_HARNESS",
       "class": "S6",
       "channel": "env",
       "anchor": "engine/crates/legion-host/src/detect.rs:55",
       "valueType": "enum",
       "note": "Host session or harness attribution id; selects no mode, root or identity of authority."
-    },
-    {
-      "name": "LEGION_HARNESS_DESCRIPTOR",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-harness/src/descriptor.rs:218",
-      "note": "Path of a harness descriptor file. No cfg gate."
-    },
-    {
-      "name": "LEGION_JVM_CONFINEMENT_RECORD",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-effects/src/gradle_sandbox.rs:554",
-      "compiledOut": "cfg:test",
-      "note": "Every read sits in #[cfg(test)] code (or a module declared under #[cfg(test)])."
     },
     {
       "name": "LEGION_JVM_SDK_ENROLLMENT_JSON",
@@ -536,7 +312,7 @@
       "name": "LEGION_M1_CONFIG",
       "class": "S4",
       "channel": "env",
-      "anchor": "engine/bins/legion/src/cli.rs:405",
+      "anchor": "engine/bins/legion/src/apple_mcp.rs:18",
       "note": "M1 application config path; selects the development runtime origin (RuntimeOriginEvidence::development). No cfg gate."
     },
     {
@@ -562,13 +338,6 @@
       "note": "Enrollment path for the mobile SDK provider (mobile_sdk_enrollment.rs ENV constant, read via a non-literal name). No cfg gate."
     },
     {
-      "name": "LEGION_NATIVE_APPLICATION_CONFIG",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/bins/legion-mcp/src/main.rs:27",
-      "note": "Injects the native application configuration (versioned source) in legion and legion-mcp. No cfg gate."
-    },
-    {
       "name": "LEGION_NATIVE_BUILD_EVIDENCE",
       "class": "S6",
       "channel": "env",
@@ -582,20 +351,6 @@
       "channel": "env",
       "anchor": "engine/crates/legion-audit/src/review_runtime/native.rs:775",
       "note": "Diagnostic dump directory for the raw native stream; a data directory, so classed S4 rather than S6. No cfg gate."
-    },
-    {
-      "name": "LEGION_PARITY_NOW",
-      "class": "S1",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/state.rs:192",
-      "note": "Replaces the clock in iso_now (state.rs) for deterministic parity runs: a test seam in a shipped binary. No cfg gate."
-    },
-    {
-      "name": "LEGION_PARITY_ROOT",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/state.rs:164",
-      "note": "Parity-mode path base for surface keys (state.rs). No cfg gate."
     },
     {
       "name": "LEGION_PROVIDER_REGISTRY",
@@ -694,31 +449,9 @@
       "name": "LOGNAME",
       "class": "S6",
       "channel": "env",
-      "anchor": "engine/crates/legion-effects/src/credential.rs:28",
+      "anchor": "engine/crates/legion-audit/src/review_runtime/native.rs:113",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
-    },
-    {
-      "name": "MINIMIZE_BASE_REF",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "engine/crates/legion-minimize/src/git.rs:12",
-      "valueType": "enum",
-      "note": "Git base ref name for minimize; a ref selects a comparison base only."
-    },
-    {
-      "name": "NIM_API_KEY",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/nim_seat.rs:17",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
-    },
-    {
-      "name": "NVIDIA_API_KEY",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/nim_seat.rs:167",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
     },
     {
       "name": "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY",
@@ -756,7 +489,7 @@
       "name": "ProgramFiles",
       "class": "S6",
       "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/r54/browser.rs:56",
+      "anchor": "engine/xtask/src/release/local_windows_development.rs:78",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
     },
@@ -764,16 +497,9 @@
       "name": "ProgramFiles(x86)",
       "class": "S6",
       "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/r54/browser.rs:59",
+      "anchor": "engine/xtask/src/release/local_windows_development.rs:81",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
-    },
-    {
-      "name": "QA_BROWSER",
-      "class": "S3",
-      "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/r54/browser.rs:43",
-      "note": "QA browser executable override, same read as CHROME_PATH. No cfg gate."
     },
     {
       "name": "RIGHTKIT_BUILD_BROKER_SOCKET",
@@ -850,7 +576,7 @@
       "name": "SystemRoot",
       "class": "S6",
       "channel": "env",
-      "anchor": "engine/crates/legion-effects/src/sandbox_runtime.rs:160",
+      "anchor": "engine/crates/legion-audit/src/trusted_git.rs:17",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
     },
@@ -882,7 +608,7 @@
       "name": "USER",
       "class": "S6",
       "channel": "env",
-      "anchor": "engine/crates/legion-effects/src/credential.rs:26",
+      "anchor": "engine/crates/legion-audit/src/review_runtime/native.rs:112",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
     },
@@ -890,7 +616,7 @@
       "name": "USERPROFILE",
       "class": "S6",
       "channel": "env",
-      "anchor": "engine/crates/legion-runtime/src/wf_port/w2_012/browser_url.rs:187",
+      "anchor": "engine/crates/legion-env/src/lib.rs:264",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
     },
@@ -906,16 +632,9 @@
       "name": "XDG_STATE_HOME",
       "class": "S6",
       "channel": "env",
-      "anchor": "engine/crates/legion-contracts/src/state_root.rs:61",
+      "anchor": "engine/crates/legion-audit/src/integrity.rs:139",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
-    },
-    {
-      "name": "YOUTUBE_API_KEY",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/script.rs:567",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
     },
     {
       "name": "npm_execpath",
@@ -944,22 +663,6 @@
       "reason": "Sandbox environment allowlists and named-constant credential lookups iterating a fixed list of names; every name in those lists is registered above."
     },
     {
-      "file": "engine/bins/legion/src/commands/doctor.rs",
-      "reason": "std::env::vars() snapshot passed to a ported routine as a lookup map (or a name parameter such as the Google bearer variable); no single literal name."
-    },
-    {
-      "file": "engine/bins/legion/src/commands/nim_seat.rs",
-      "reason": "Sandbox environment allowlists and named-constant credential lookups iterating a fixed list of names; every name in those lists is registered above."
-    },
-    {
-      "file": "engine/bins/legion/src/commands/review.rs",
-      "reason": "The variable name is a named constant (STATE_ROOT_ENV, PLAN_KEY_ENV, COMMAND_ENV, ENV, BROKER_SOCKET_ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
-    },
-    {
-      "file": "engine/bins/legion/src/commands/script.rs",
-      "reason": "std::env::vars() snapshot passed to a ported routine as a lookup map (or a name parameter such as the Google bearer variable); no single literal name."
-    },
-    {
       "file": "engine/bins/legion/src/commands/setup.rs",
       "reason": "Environment snapshot for a child process plus a HOME/USERPROFILE selection by platform (both registered); no single literal name."
     },
@@ -974,10 +677,6 @@
     {
       "file": "engine/crates/legion-audit/src/integrity.rs",
       "reason": "The variable name is a named constant (STATE_ROOT_ENV, PLAN_KEY_ENV, COMMAND_ENV, ENV, BROKER_SOCKET_ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
-    },
-    {
-      "file": "engine/crates/legion-audit/src/native_providers/code/dotnet_sdk_accuracy.rs",
-      "reason": "Test-only code: every non-literal read here sits in #[cfg(test)] (or a cfg(test) module); the gradle format!() names LEGION_GRADLE_UDP/ASSIGNED/TCP{family} are test-helper variables."
     },
     {
       "file": "engine/crates/legion-audit/src/native_providers/code/mobile_sdk_enrollment.rs",
@@ -1028,60 +727,8 @@
       "reason": "Sandbox environment allowlists and named-constant credential lookups iterating a fixed list of names; every name in those lists is registered above."
     },
     {
-      "file": "engine/crates/legion-contracts/src/state_root.rs",
-      "reason": "The variable name is a named constant (STATE_ROOT_ENV, PLAN_KEY_ENV, COMMAND_ENV, ENV, BROKER_SOCKET_ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
-    },
-    {
-      "file": "engine/crates/legion-effects/src/gradle_sandbox.rs",
-      "reason": "Test-only code: every non-literal read here sits in #[cfg(test)] (or a cfg(test) module); the gradle format!() names LEGION_GRADLE_UDP/ASSIGNED/TCP{family} are test-helper variables."
-    },
-    {
-      "file": "engine/crates/legion-harness/src/engine.rs",
-      "reason": "Name comes from data: a configured credential variable, a fixed identity list (registered above), harness descriptor detect.env, M1 capability probe env (src/registry/capabilities.json) or a provider hostDeclaration."
-    },
-    {
       "file": "engine/crates/legion-host/src/detect.rs",
       "reason": "Name comes from data: a configured credential variable, a fixed identity list (registered above), harness descriptor detect.env, M1 capability probe env (src/registry/capabilities.json) or a provider hostDeclaration."
-    },
-    {
-      "file": "engine/crates/legion-provider-sdk/src/auth.rs",
-      "reason": "Name comes from data: a configured credential variable, a fixed identity list (registered above), harness descriptor detect.env, M1 capability probe env (src/registry/capabilities.json) or a provider hostDeclaration."
-    },
-    {
-      "file": "engine/crates/legion-runtime/src/wf_port/r05/real_detectors.rs",
-      "reason": "Name is a parameter or constant list (PROVIDER_ENV, google_auth key list, EnvLookup::get(key)); names in constant lists are registered above, provider-registry env names come from registry data."
-    },
-    {
-      "file": "engine/crates/legion-runtime/src/wf_port/r07/browser.rs",
-      "reason": "Name is a parameter or constant list (PROVIDER_ENV, google_auth key list, EnvLookup::get(key)); names in constant lists are registered above, provider-registry env names come from registry data."
-    },
-    {
-      "file": "engine/crates/legion-runtime/src/wf_port/r22/live_insert.rs",
-      "reason": "std::env::vars() snapshot passed to a ported routine as a lookup map (or a name parameter such as the Google bearer variable); no single literal name."
-    },
-    {
-      "file": "engine/crates/legion-runtime/src/wf_port/r24/manual_edit_deps.rs",
-      "reason": "std::env::vars() snapshot passed to a ported routine as a lookup map (or a name parameter such as the Google bearer variable); no single literal name."
-    },
-    {
-      "file": "engine/crates/legion-runtime/src/wf_port/r54/run.rs",
-      "reason": "Name is a parameter or constant list (PROVIDER_ENV, google_auth key list, EnvLookup::get(key)); names in constant lists are registered above, provider-registry env names come from registry data."
-    },
-    {
-      "file": "engine/crates/legion-runtime/src/wf_port/w2_007/fetch_images.rs",
-      "reason": "Test-only code: every non-literal read here sits in #[cfg(test)] (or a cfg(test) module); the gradle format!() names LEGION_GRADLE_UDP/ASSIGNED/TCP{family} are test-helper variables."
-    },
-    {
-      "file": "engine/crates/legion-runtime/src/wf_port/w2_030/google_auth.rs",
-      "reason": "Name is a parameter or constant list (PROVIDER_ENV, google_auth key list, EnvLookup::get(key)); names in constant lists are registered above, provider-registry env names come from registry data."
-    },
-    {
-      "file": "engine/crates/legion-runtime/src/wf_port/w2_032/provider_registry.rs",
-      "reason": "Name is a parameter or constant list (PROVIDER_ENV, google_auth key list, EnvLookup::get(key)); names in constant lists are registered above, provider-registry env names come from registry data."
-    },
-    {
-      "file": "engine/crates/legion-runtime/src/wf_port/w2_033/seo_project.rs",
-      "reason": "Name is a parameter or constant list (PROVIDER_ENV, google_auth key list, EnvLookup::get(key)); names in constant lists are registered above, provider-registry env names come from registry data."
     },
     {
       "file": "engine/xtask/src/main.rs",

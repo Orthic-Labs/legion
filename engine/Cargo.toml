@@ -8,7 +8,6 @@ members = [
     "crates/legion-env",
     "crates/legion-host",
     "crates/legion-identity",
-    "crates/legion-harness",
     "crates/legion-pattern",
     "crates/legion-readonly",
     "crates/legion-runtime",
@@ -18,7 +17,6 @@ members = [
     "bins/legion",
     "bins/legion-dev",
     "bins/legion-hook",
-    "bins/legion-mcp",
 
     "xtask",
 ]

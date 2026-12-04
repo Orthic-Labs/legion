@@ -383,7 +383,7 @@ fn missing_tools(provider: &Value) -> Vec<String> {
     if candidates.is_empty()
         || candidates
             .iter()
-            .any(|name| super::doctor::command_path(name).is_some())
+            .any(|name| command_path(name).is_some())
     {
         return Vec::new();
     }
@@ -465,4 +465,22 @@ pub fn provider_selection(root: &Path, scan: &Scan) -> Value {
         "missingTools": missing.into_iter().collect::<Vec<String>>(),
         "unevaluated": unevaluated,
     })
+}
+
+fn command_path(command: &str) -> Option<std::path::PathBuf> {
+    let path = legion_env::path_os().unwrap_or_default();
+    for directory in std::env::split_paths(&path) {
+        let candidate = directory.join(command);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+        #[cfg(windows)]
+        for extension in [".exe", ".cmd", ".bat"] {
+            let candidate = directory.join(format!("{command}{extension}"));
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
 }

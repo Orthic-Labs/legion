@@ -37,28 +37,6 @@ fn account_request_defaults_to_inspectable_plan() {
 }
 
 #[test]
-fn tool_preflight_aliases_have_identical_native_catalogs() {
-    let outputs: Vec<_> = [
-        "ios-development/tool_preflight",
-        "macos-development/tool_preflight",
-    ]
-    .iter()
-    .map(|name| {
-        rightkit_child_process::command_std(env!("CARGO_BIN_EXE_legion"))
-            .args(["script", name, "--list"])
-            .output()
-            .unwrap()
-    })
-    .collect();
-    for output in &outputs {
-        assert!(output.status.success(), "{output:?}");
-        let value: Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert!(!value["tools"].as_array().unwrap().is_empty());
-    }
-    assert_eq!(outputs[0].stdout, outputs[1].stdout);
-}
-
-#[test]
 fn execution_cannot_promote_caller_context_to_host_authority() {
     let output = apple(&[
         "app-store",

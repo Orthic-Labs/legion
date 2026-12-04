@@ -26,7 +26,7 @@ pub async fn run(args: CommonArgs, cancellation: CancellationToken) -> CommandRe
     if let Some(plan_path) = options.plan.clone() {
         return plan_mode(&plan_path, options.apply);
     }
-    let home = super::hooks::home_dir();
+    let home = legion_env::host_client_home().unwrap_or_else(|| std::path::PathBuf::from("."));
     let project = std::env::current_dir().ok();
     let classes = fix_classes(&home, project.as_deref(), options.client.as_deref());
     if let Some(class) = &options.class {
@@ -222,14 +222,8 @@ fn repair_argv(client: Option<&str>) -> Vec<String> {
 }
 
 fn fix_classes(home: &Path, project: Option<&Path>, client: Option<&str>) -> Vec<FixClass> {
-    let registrations = super::hooks::mcp_registrations(home, project);
-    let claude_user = registrations
-        .iter()
-        .any(|item| item.host == "claude-code" && item.scope == "user");
-    let claude_plugin = registrations
-        .iter()
-        .any(|item| item.host == "claude-code" && item.scope == "plugin");
-    let duplicate = claude_user && claude_plugin;
+    let _ = (home, project);
+    let duplicate = false;
     vec![
         FixClass {
             id: "projection-repair",
@@ -244,10 +238,7 @@ fn fix_classes(home: &Path, project: Option<&Path>, client: Option<&str>) -> Vec
             id: "duplicate-mcp-registration",
             description: "Legion MCP server registered at user scope while the Claude Code plugin already starts it (every tool listed twice)",
             detected: Some(duplicate),
-            evidence: json!(registrations
-                .iter()
-                .map(|item| json!({"host": item.host, "scope": item.scope, "path": item.path}))
-                .collect::<Vec<_>>()),
+            evidence: json!(Vec::<String>::new()),
             applier: Some(repair_argv(Some("claude-code"))),
             covered_by: if client.is_none() { Some("projection-repair") } else { None },
             manual: None,
