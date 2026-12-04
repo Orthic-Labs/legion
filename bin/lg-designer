@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+here=$(cd "$(dirname "$0")" && pwd -P)
+tool="$here/../tools/designer"
+case "${1:-}" in
+  design-gate) entry="$tool/scripts/design-gate.mjs" ;;
+  open-for-review) entry="$tool/scripts/open-for-review.mjs" ;;
+  detect) entry="$tool/engine/scripts/detector/cli/main.mjs" ;;
+  live) entry="$tool/engine/scripts/live-browser.js" ;;
+  *)
+    echo "lg-designer: no tool named '${1:-}'. Known: design-gate, open-for-review, detect, live" >&2
+    exit 2
+    ;;
+esac
+shift
+node=$(command -v node || true)
+if [ -z "$node" ]; then
+  echo "lg-designer: node was not found on PATH" >&2
+  exit 127
+fi
+exec "$node" "$entry" "$@"
