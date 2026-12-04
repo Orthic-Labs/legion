@@ -1,0 +1,30 @@
+{
+  "verify": {
+    "commands": [
+      { "name": "typecheck", "cmd": "npm run -s typecheck", "rung": 0, "compiles": false },
+      { "name": "lint", "cmd": "npm run -s lint", "rung": 0, "compiles": false },
+      { "name": "test", "cmd": "npm test --silent", "rung": 2, "compiles": true }
+    ],
+    "autodetect": false,
+    "timeout_s": 900,
+    "ignore": ["*.md", "*.rst", "docs/**", "LICENSE*", "CHANGELOG*", "*.log", "node_modules/**", "dist/**",
+               "build/**", "target/**", "coverage/**", "**/__pycache__/**", "*.pyc"]
+  },
+  "ladder": { "mode": "local", "freshness_s": 86400 },
+  "push": { "policy": "by_depth", "qualification": "local" },
+  "stop_verify": { "enabled": true, "require_full": true, "require_commands": true },
+  "checks": { "enabled": true, "weakening": true, "freeze": true, "gates": true, "cleanup": true,
+              "suppressions": true, "drift": true, "complexity": true, "max_new_files": 3 },
+  "loops": { "repeat_n": 3, "window": 12, "hard_stop_after": 3, "task_nudge_n": 5, "task_halt_n": 8 },
+  "budget": { "turn_calls": 30, "dedupe": true, "dedupe_ttl_h": 12, "expensive": [] },
+  "gate": { "enabled": true, "require_verified_delivery": true,
+            "protected_branches": ["main", "master", "production", "release"],
+            "rules": [] },
+  "edits": { "protect": [".env", ".env.*", "*.pem", "*.key", "id_rsa*", ".git/*", ".legion/state/*"],
+             "note": ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "Cargo.lock", "poetry.lock", "uv.lock",
+                      "go.sum"] },
+  "squeeze": { "max_chars": 6000 },
+  "approvals": { "ttl_s": 900 },
+  "decide": { "backend": "off" },
+  "land": { "health_cmd": "" }
+}

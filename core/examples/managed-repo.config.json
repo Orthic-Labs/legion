@@ -1,0 +1,37 @@
+{
+  "verify": {
+    "autodetect": false,
+    "commands": [],
+    "ignore": ["*.md", "docs/**", ".gate/**"]
+  },
+  "ladder": {
+    "mode": "managed",
+    "freshness_s": 86400,
+    "R0": { "source": "verdict", "cmd": "rightkit-host-gate --to check", "verdict_file": "<verdict directory>/{commit}.json" },
+    "R1": { "source": "seam" },
+    "R2": { "source": "receipt" },
+    "R3": { "source": "receipt", "cmd": "rightkit-host-gate --to compile", "ci_cmd": null }
+  },
+  "push": { "policy": "by_depth", "qualification": "local" },
+  "receipt": {
+    "verify_cmd": ["rustright", "verify-receipt", "--receipt", "{receipt}", "--public-key", "{public_key}",
+                   "--key-id", "{key_id}", "--host", "{host}", "--broker-digest", "{broker_digest}",
+                   "--nonce", "{nonce}", "--request-digest", "{request_digest}", "--job-id", "{job_id}"],
+    "pins": { "public_key": "<hex>", "key_id": "<hex>", "host": "<host name>", "broker_digest": "<hex>" },
+    "glob": "<receipt directory>/*.json"
+  },
+  "gate": {
+    "raw_build_owner": "build-control-policy",
+    "rules": [
+      { "match": "(^|[;&|]\\s*)cargo\\s+(build|check|test|clippy|run|nextest)\\b", "decision": "deny",
+        "reason": "raw cargo is refused; builds run through the broker", "owner": "build" },
+      { "match": "(^|[;&|]\\s*)xcodebuild\\b", "decision": "deny",
+        "reason": "raw xcodebuild is refused; builds run through the broker", "owner": "build" },
+      { "match": "(^|[;&|]\\s*)(npm|pnpm|yarn)\\s+(run\\s+)?build\\b", "decision": "deny",
+        "reason": "raw npm run build is refused; builds run through the broker", "owner": "build" }
+    ]
+  },
+  "run_halt": { "scope": "repo_kind", "enforced_by": "legion" },
+  "budget": { "dedupe": true, "dedupe_inputs": [], "dedupe_env": [] },
+  "signer": { "command": null, "mode": "unsigned" }
+}

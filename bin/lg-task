@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+import uuid
+
+
+def _setup():
+    here = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    roots = [here]
+    plugin = os.environ.get("CLAUDE_PLUGIN_ROOT")
+    if plugin:
+        roots.append(plugin)
+    for root in roots:
+        for sub in ("core/lib", "core/hooks"):
+            path = os.path.join(root, *sub.split("/"))
+            if os.path.isdir(path) and path not in sys.path:
+                sys.path.insert(0, path)
+
+
+_setup()
+
+import evidence
+import ladder
+import lifecycle
+import repo
+
+PURPOSES = ("compile", "package", "install", "app-behaviour", "cache")
+SEVERITIES = ("blocker", "major", "minor", "note")
+BLOCKABLE = ("active", "implemented", "verifying", "awaiting-run", "failed")
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        sys.stderr.write("lg-task: %s\n" % message)
+        raise SystemExit(2)
+
+
+def _parser():
+    ap = _Parser(prog="lg-task", allow_abbrev=False)
+    sub = ap.add_subparsers(dest="cmd", parser_class=_Parser)
+
+    def add(name):
+        p = sub.add_parser(name, allow_abbrev=False)
+        return p
+
+    p = add("new")
+    p.add_argument("title")
+    p.add_argument("--accept", action="append", default=[])
+    p.add_argument("--scope", action="append", default=[])
+    p.add_argument("--replace", action="store_true")
+    p = add("show")
+    p.add_argument("--json", action="store_true")
+    add("list")
+    p = add("confirm")
+    p.add_argument("ids", nargs="+")
+    p = add("amend")
+    p.add_argument("--accept", action="append", default=[])
+    p.add_argument("--drop", action="append", default=[])
+    p.add_argument("--scope", action="append", default=[])
+    p = add("close")
+    p.add_argument("--force", action="store_true")
+    add("off")
+    p = add("finding")
+    fsub = p.add_subparsers(dest="fcmd", parser_class=_Parser)
+    fa = fsub.add_parser("add", allow_abbrev=False)
+    fa.add_argument("--source", required=True, choices=("oracle", "sage", "council"))
+    fa.add_argument("--path", required=True)
+    fa.add_argument("--line", required=True, type=int)
+    fa.add_argument("--severity", required=True, choices=SEVERITIES)
+    fa.add_argument("text")
+    fw = fsub.add_parser("withdraw", allow_abbrev=False)
+    fw.add_argument("id", type=int)
+    fw.add_argument("--cite", required=True)
+    p = add("block")
+    p.add_argument("blocker")
+    p = add("intent")
+    p.add_argument("--for", dest="purpose", required=True, choices=PURPOSES)
+    p.add_argument("--kind", required=True)
+    p.add_argument("--predict", action="append", default=[])
+    p = add("after-failure")
+    p.add_argument("--run", required=True, type=int)
+    p.add_argument("--issue", required=True)
+    p.add_argument("--cause", required=True)
+    p.add_argument("--static", dest="static")
+    p.add_argument("--no-static", dest="no_static")
+    p.add_argument("--receipt", action="append", default=[])
+    p.add_argument("--fix")
+    return ap
+
+
+def _lg():
+    import lg
+    return lg
+
+
+def _err(text: str) -> None:
+    sys.stderr.write("lg-task: %s\n" % text)
+
+
+def _task_id() -> str:
+    return "t%s-%s" % (time.strftime("%Y%m%d%H%M%S", time.gmtime()), uuid.uuid4().hex[:4])
+
+
+def _write_projection(proj: str, task: dict) -> None:
+    folder = os.path.join(proj, repo.STATE_DIR, "tasks")
+    os.makedirs(folder, exist_ok=True)
+    body = {"id": task["id"], "title": task["title"], "criteria": [
+        {"id": c["id"], "text": c["text"], "cmd": c.get("cmd")} for c in task["criteria"]],
+        "scope": task["scope"], "criteria_digest": task["criteria_digest"], "created_at": task["created_at"]}
+    with open(os.path.join(folder, task["id"] + ".json"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(body, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+
+
+def _owner(st, proj: str, cfg: dict, action: str, args: dict, before=None, after=None) -> bool:
+    ok, how = lifecycle.owner_authorize(st, proj, cfg, action, args, before, after)
+    if ok:
+        return True
+    _err("%s is the owner's: %s" % (lifecycle.OWNER_ACTIONS[action], how))
+    try:
+        _lg().record_event(proj, "owner_action_refused", {"action": action, "reason": how, "args": args})
+    except Exception:
+        pass
+    return False
+
+
+def _show_text(st, task: dict) -> str:
+    out = ["%s  %s" % (task["id"], task["title"]),
+           "  state: %s%s  depth: L%d" % (lifecycle.state_of(st, task["id"]),
+                                         "  (implicit)" if task["implicit"] else "", task["depth"])]
+    for c in task["criteria"]:
+        kind = "check: " + c["cmd"] if c.get("cmd") else ("manual, confirmed" if c.get("confirmed") else "manual")
+        out.append("  %s  %s  [%s]" % (c["id"], c["text"], kind))
+    if task["scope"]:
+        out.append("  scope: " + ", ".join(task["scope"]))
+    return "\n".join(out)
+
+
+def _view(st, task: dict) -> dict:
+    return {"id": task["id"], "title": task["title"], "state": lifecycle.state_of(st, task["id"]),
+            "active": bool(task["active"]), "implicit": bool(task["implicit"]), "status": task["status"],
+            "depth": task["depth"], "criteria": task["criteria"], "scope": task["scope"],
+            "criteria_digest": task["criteria_digest"]}
+
+
+def _new(st, proj: str, cfg: dict, a) -> int:
+    cur = lifecycle.active_task(st)
+    if cur and not cur["implicit"]:
+        if not a.replace:
+            _err("task %s is active; closing it, or replacing it as the owner, comes first" % cur["id"])
+            return 1
+        if not _owner(st, proj, cfg, "task.replace", {"title": a.title, "replaces": cur["id"]}, cur["criteria_digest"]):
+            return 6
+    elif a.replace and cur and not _owner(st, proj, cfg, "task.replace", {"title": a.title, "replaces": cur["id"]},
+                                          cur["criteria_digest"]):
+        return 6
+    criteria = [lifecycle.parse_criterion(text, i + 1) for i, text in enumerate(a.accept)]
+    for c in criteria:
+        if not c["text"]:
+            _err("a criterion needs text")
+            return 2
+    tid = _task_id()
+    with st.tx():
+        if cur:
+            lifecycle.close_task(st, cur["id"], "replaced")
+        task = lifecycle.create_task(st, tid=tid, title=a.title.strip(), criteria=criteria,
+                                     scope=[repo.slash(s) for s in a.scope])
+    _write_projection(proj, task)
+    print("task %s created" % tid)
+    for c in criteria:
+        print("  %s  %s  [%s]" % (c["id"], c["text"], "check: " + c["cmd"] if c["cmd"] else "manual"))
+    return 0
+
+
+def _confirm(st, proj: str, cfg: dict, a) -> int:
+    task = lifecycle.active_task(st)
+    if not task:
+        _err("no active task")
+        return 3
+    by_id = {c["id"]: c for c in task["criteria"]}
+    for cid in a.ids:
+        if cid not in by_id:
+            _err("%s is not a criterion of %s" % (cid, task["id"]))
+            return 1
+        if by_id[cid].get("cmd"):
+            _err("%s has a check command; only manual criteria are confirmed" % cid)
+            return 1
+    if not _owner(st, proj, cfg, "task.confirm", {"task": task["id"], "ids": sorted(a.ids)}, task["criteria_digest"]):
+        return 6
+    for cid in a.ids:
+        by_id[cid]["confirmed"] = True
+    with st.tx():
+        st.update("tasks", {"criteria_json": lifecycle.canonical(task["criteria"])}, "id = ?", (task["id"],))
+        if lifecycle.state_of(st, task["id"]) == "pending-acceptance" and not lifecycle.manual_open(
+                lifecycle.get_task(st, task["id"])):
+            res = evidence.status(proj, cfg, st)
+            if res["satisfied"]:
+                lifecycle.transition(task["id"], "complete", "manual criteria confirmed", store=st,
+                                     evidence_id=(res["evidence"] or {}).get("id"))
+    print("confirmed " + " ".join(a.ids))
+    print("  state: %s" % lifecycle.state_of(st, task["id"]))
+    return 0
+
+
+def _amend(st, proj: str, cfg: dict, a) -> int:
+    task = lifecycle.active_task(st)
+    if not task:
+        _err("no active task")
+        return 3
+    if not (a.accept or a.drop or a.scope):
+        _err("amend needs --accept, --drop or --scope")
+        return 2
+    criteria = [dict(c) for c in task["criteria"]]
+    ids = {c["id"] for c in criteria}
+    for cid in a.drop:
+        if cid not in ids:
+            _err("%s is not a criterion of %s" % (cid, task["id"]))
+            return 1
+    kept = [c for c in criteria if c["id"] not in a.drop]
+    top = max([int(c["id"][2:]) for c in criteria if re.match(r"^ac[0-9]+$", c["id"])] or [0])
+    for i, text in enumerate(a.accept):
+        kept.append(lifecycle.parse_criterion(text, top + i + 1))
+    scope = task["scope"] + [repo.slash(s) for s in a.scope if repo.slash(s) not in task["scope"]]
+    args = {"task": task["id"], "accept": a.accept, "drop": sorted(a.drop), "scope": a.scope}
+    if not _owner(st, proj, cfg, "task.amend", args, task["criteria_digest"],
+                  lifecycle.criteria_digest(kept)):
+        return 6
+    with st.tx():
+        lifecycle.set_criteria(st, task["id"], kept, scope)
+        if lifecycle.state_of(st, task["id"]) in ("verified", "pending-acceptance"):
+            lifecycle.transition(task["id"], "active", "criteria amended", store=st)
+    fresh = lifecycle.get_task(st, task["id"])
+    if not fresh["implicit"]:
+        _write_projection(proj, fresh)
+    print("task %s amended" % task["id"])
+    return 0
+
+
+def _close(st, proj: str, cfg: dict, a) -> int:
+    task = lifecycle.active_task(st)
+    if not task:
+        _err("no active task")
+        return 3
+    state = lifecycle.state_of(st, task["id"])
+    if a.force:
+        if not _owner(st, proj, cfg, "task.close_force", {"task": task["id"], "state": state}, task["criteria_digest"]):
+            return 6
+        lifecycle.close_task(st, task["id"], "forced:%s" % state)
+        print("task %s closed without completion (was %s)" % (task["id"], state))
+        return 0
+    if state != "complete":
+        _err("task %s is %s, not complete; only a complete task is closed" % (task["id"], state))
+        return 1
+    lifecycle.close_task(st, task["id"], "complete")
+    print("task %s closed" % task["id"])
+    return 0
+
+
+def _off(st, proj: str, cfg: dict, a) -> int:
+    task = lifecycle.active_task(st)
+    if not task:
+        _err("no active task")
+        return 3
+    if not _owner(st, proj, cfg, "task.off", {"task": task["id"]}, task["criteria_digest"]):
+        return 6
+    lifecycle.deactivate(st, task["id"])
+    print("task %s deactivated" % task["id"])
+    return 0
+
+
+def _cite_ok(proj: str, cite: str):
+    m = re.match(r"^(.+):([0-9]+)$", cite)
+    if not m:
+        return None
+    path = repo.slash(m.group(1))
+    full = path if os.path.isabs(path) else os.path.join(proj, path)
+    try:
+        with open(full, encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().splitlines()
+    except OSError:
+        return None
+    n = int(m.group(2))
+    return lines[n - 1] if 1 <= n <= len(lines) else None
+
+
+def _finding(st, proj: str, cfg: dict, a) -> int:
+    lg = _lg()
+    if a.fcmd == "add":
+        task = lifecycle.active_task(st)
+        text = _cite_ok(proj, "%s:%d" % (a.path, a.line))
+        if text is None:
+            _err("%s line %d does not exist; a finding is anchored to a line" % (a.path, a.line))
+            return 1
+        fid = st.insert("findings", {
+            "task_id": task["id"] if task else None, "source": a.source, "tree": lg.worktree_tree(proj),
+            "path": repo.slash(a.path), "line": a.line,
+            "anchor_hash": hashlib.sha256(text.strip().encode("utf-8")).hexdigest(), "severity": a.severity,
+            "message": a.text, "status": "open", "created_at": int(time.time()),
+        })
+        print("finding %d recorded (%s, %s, %s:%d)" % (fid, a.source, a.severity, repo.slash(a.path), a.line))
+        return 0
+    if a.fcmd == "withdraw":
+        row = st.row("SELECT * FROM findings WHERE id = ?", (a.id,))
+        if row is None:
+            _err("finding %d does not exist" % a.id)
+            return 1
+        if row["status"] != "open":
+            _err("finding %d is %s" % (a.id, row["status"]))
+            return 1
+        if _cite_ok(proj, a.cite) is None:
+            _err("the citation must be path:line naming an existing line")
+            return 2
+        st.update("findings", {"status": "withdrawn", "withdrawn_cite": a.cite}, "id = ?", (a.id,))
+        print("finding %d withdrawn, citing %s" % (a.id, a.cite))
+        return 0
+    _err("finding takes add or withdraw")
+    return 2
+
+
+def _block(st, proj: str, cfg: dict, a) -> int:
+    task = lifecycle.active_task(st)
+    if not task:
+        _err("no active task")
+        return 3
+    state = lifecycle.state_of(st, task["id"])
+    if state not in BLOCKABLE:
+        _err("task %s is %s; block applies to %s" % (task["id"], state, ", ".join(BLOCKABLE)))
+        return 1
+    if not a.blocker.strip():
+        _err("name the blocker")
+        return 2
+    try:
+        lifecycle.transition(task["id"], "blocked", "blocked", store=st, blocker=a.blocker.strip())
+    except lifecycle.Refused as exc:
+        _err(str(exc))
+        return 1
+    print("task %s is blocked: %s" % (task["id"], a.blocker.strip()))
+    return 0
+
+
+def _intent(st, proj: str, cfg: dict, a) -> int:
+    task = lifecycle.active_task(st)
+    predictions = {}
+    for item in a.predict:
+        m = re.match(r"^(ac[0-9]+)=(pass|fail)$", item)
+        if not m:
+            _err("--predict is acN=pass or acN=fail")
+            return 2
+        predictions[m.group(1)] = m.group(2)
+    if predictions:
+        known = {c["id"] for c in (task or {}).get("criteria", [])}
+        for cid in predictions:
+            if cid not in known:
+                _err("%s is not a criterion of the active task" % cid)
+                return 1
+    head = repo.head_sha(proj)
+    if not head:
+        _err("not a git repository with a commit")
+        return 1
+    rid = evidence.new_intent(st, repo_key=lifecycle.repo_key(proj), kind=a.kind, commit=head, purpose=a.purpose,
+                              predictions=predictions or None, task_id=task["id"] if task else None,
+                              session=os.environ.get("CLAUDE_SESSION_ID") or None)
+    print("intent %d recorded: %s %s at %s" % (rid, a.purpose, a.kind, head[:7]))
+    return 0
+
+
+def _verifier():
+    try:
+        import run_halt
+    except ImportError:
+        return None
+    fn = getattr(run_halt, "verify_after_failure", None)
+    return fn if callable(fn) else None
+
+
+def _after_failure(st, proj: str, cfg: dict, a) -> int:
+    errs = evidence.check_after_failure_args(issue=a.issue, cause=a.cause, static=a.static, no_static=a.no_static,
+                                             receipts=a.receipt, fix=a.fix)
+    if errs:
+        for e in errs:
+            _err(e)
+        return 2
+    run = st.row("SELECT * FROM runs WHERE id = ?", (a.run,))
+    if run is None:
+        _err("run %d does not exist" % a.run)
+        return 1
+    task = lifecycle.active_task(st)
+    rid = evidence.new_after_failure(st, run=run, issue=a.issue, cause=a.cause, static=a.static,
+                                     no_static=a.no_static, receipts=list(a.receipt), fix=a.fix,
+                                     task_id=task["id"] if task else None,
+                                     session=os.environ.get("CLAUDE_SESSION_ID") or None)
+    st.close()
+    verify = _verifier()
+    ok, why = (verify(proj, cfg, rid) if verify else evidence.accept_after_failure(proj, cfg, rid))
+    if ok:
+        with lifecycle.open_store(proj, "run_halt") as rst:
+            task = lifecycle.active_task(rst)
+            if task and lifecycle.state_of(rst, task["id"]) == "halted":
+                lifecycle.transition(task["id"], "active", "after-failure record accepted", store=rst)
+        print("after-failure record %d accepted" % rid)
+        return 0
+    _err("after-failure record %d was not accepted: %s" % (rid, why))
+    return 7
+
+
+HANDLERS = {"new": _new, "confirm": _confirm, "amend": _amend, "close": _close, "off": _off,
+            "finding": _finding, "block": _block, "intent": _intent, "after-failure": _after_failure}
+
+
+def main(argv=None) -> int:
+    ap = _parser()
+    try:
+        a = ap.parse_args(list(sys.argv[1:] if argv is None else argv))
+    except SystemExit as exc:
+        return exc.code if isinstance(exc.code, int) else 2
+    if not a.cmd:
+        ap.print_usage(sys.stderr)
+        return 2
+    lg = _lg()
+    proj = lg.project_root()
+    cfg = lg.load_config(proj)
+    try:
+        st = lifecycle.open_store(proj, "lg-task")
+    except lifecycle.StoreError as exc:
+        _err(str(exc))
+        return 1
+    try:
+        if a.cmd == "show":
+            task = lifecycle.active_task(st)
+            if not task:
+                _err("no active task")
+                return 3
+            print(json.dumps(_view(st, task), sort_keys=True) if a.json else _show_text(st, task))
+            return 0
+        if a.cmd == "list":
+            for t in lifecycle.list_tasks(st):
+                print("%s%s  %-18s %s%s" % ("*" if t["active"] else " ", t["id"], lifecycle.state_of(st, t["id"]),
+                                            t["title"], "  (closed)" if t["status"] == "closed" else ""))
+            return 0
+        try:
+            return HANDLERS[a.cmd](st, proj, cfg, a)
+        except (lifecycle.Refused, lifecycle.StoreError) as exc:
+            _err(str(exc))
+            return 1
+    finally:
+        st.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
