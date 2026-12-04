@@ -117,7 +117,9 @@ def dispatch(root, harness, event, body, env_extra=None):
         try:
             output = json.loads(text)
         except ValueError:
-            return None, "non-JSON hook output"
+            if event not in ("session_start", "pre_compact"):
+                return None, "non-JSON hook output"
+            output = {"plain_stdout": text}
     return {"output": output, "exit": proc.returncode, "elapsed_ms": elapsed_ms}, None
 
 
