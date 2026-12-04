@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+import json
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "core", "lib"))
+
+import lg
+import repo
+
+USAGE = """lg-hunks                  hunks of the working tree vs the merge-base with the default branch (review scope)
+lg-hunks --worktree       unstaged and untracked changes (commit scope)
+lg-hunks --staged         staged changes
+lg-hunks --base REF       vs merge-base with REF
+lg-hunks --show h3 h7     print the full text of selected hunks (from the last listing)
+lg-hunks --jsonl          one JSON object per hunk {id,file,add,del,text}
+lg-hunks --stage h1 h4    stage exactly these hunks (after a --worktree listing)
+"""
+
+
+def fail(message):
+    sys.stderr.write("lg-hunks: %s\n" % message)
+    return 1
+
+
+def main(argv):
+    if "--help" in argv or "-h" in argv:
+        sys.stdout.write(USAGE)
+        return 0
+    proj = lg.project_root()
+    cache = os.path.join(lg._legion_dir(proj, "state"), "hunks.json")
+    if "--show" in argv or "--stage" in argv:
+        flag = "--show" if "--show" in argv else "--stage"
+        ids = [x for x in argv[argv.index(flag) + 1:] if not x.startswith("--")]
+        try:
+            with open(cache, encoding="utf-8") as f:
+                saved = json.load(f)
+        except (OSError, ValueError):
+            return fail("no cached listing; run lg-hunks first")
+        by = dict((h["id"], h) for h in saved["hunks"])
+        missing = [i for i in ids if i not in by]
+        if missing:
+            return fail("unknown ids %s" % missing)
+        if flag == "--show":
+            for i in ids:
+                h = by[i]
+                print("### %s %s (+%d -%d)\n%s\n" % (i, h["file"], h["add"], h["del"], h["text"]))
+            return 0
+        if saved.get("mode") != "worktree":
+            return fail("--stage needs a --worktree listing (run: lg-hunks --worktree)")
+        patch, whole, files = [], [], {}
+        for i in ids:
+            files.setdefault(by[i]["file"], []).append(by[i])
+        for path, hs in files.items():
+            if hs[0].get("new_file"):
+                whole.append(path)
+                continue
+            patch.append(hs[0]["file_header"])
+            for h in sorted(hs, key=lambda x: int(x["id"][1:])):
+                patch.append(h["text"])
+        if patch:
+            body = ("\n".join(patch) + "\n").encode("utf-8")
+            r = subprocess.run(["git", "apply", "--cached", "--recount", "-"], cwd=proj, input=body, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if r.returncode != 0:
+                return fail("git apply failed (worktree changed? re-run lg-hunks --worktree)\n%s" % r.stderr.decode("utf-8", "replace")[:800])
+        for path in whole:
+            subprocess.run(["git", "add", "--", path], cwd=proj)
+        staged = lg._git("diff", "--cached", "--shortstat", cwd=proj).strip()
+        print("staged %d hunk(s) across %d file(s): %s" % (len(ids), len(files), staged))
+        return 0
+    mode = "staged" if "--staged" in argv else ("worktree" if "--worktree" in argv else "base")
+    base = argv[argv.index("--base") + 1] if "--base" in argv else None
+    hunks = repo.parse_hunks(repo.diff_text(mode, base, proj))
+    with open(cache, "w", encoding="utf-8") as f:
+        json.dump({"mode": mode, "base": base, "hunks": hunks}, f)
+    if "--jsonl" in argv:
+        for h in hunks:
+            print(json.dumps({"id": h["id"], "file": h["file"], "add": h["add"], "del": h["del"], "text": h["text"]}))
+        return 0
+    if not hunks:
+        print("lg-hunks: no changes (%s)" % mode)
+        return 0
+    print("%d hunks, %d files, +%d -%d (%s)" % (len(hunks), len(set(h["file"] for h in hunks)), sum(h["add"] for h in hunks), sum(h["del"] for h in hunks), mode))
+    for h in hunks:
+        print("%s\t%s\t+%d -%d\t%s" % (h["id"], h["file"], h["add"], h["del"], repo.first_change(h)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

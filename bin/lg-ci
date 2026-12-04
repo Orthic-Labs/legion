@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "core", "lib"))
+
+import lg
+import store
+
+USAGE = """lg-ci                 latest failed run for the current branch
+lg-ci --run ID        a specific run
+lg-ci --no-model      skip classification
+"""
+CLASSES = {
+    "real": "A test or check fails because of the code change: assertion mismatch, type error, exception in project code. Not: timeouts on network calls, runner crashes.",
+    "flaky": "Non-deterministic: timeouts, races, ordering, network hiccups, a test that passes on retry. Not: a consistent assertion on changed code.",
+    "infra": "CI machinery failed: runner lost, out of disk/memory, docker pull or cache failures, permissions on the runner.",
+    "lint": "Formatting, lint or style rule violations only.",
+    "dependency": "Install or resolution failure: package not found, version conflict, lockfile out of date.",
+    "config": "Workflow/config error: missing secret or env var, bad YAML, wrong path in CI config.",
+}
+TEST_ID = [re.compile(p) for p in (
+    r"FAILED ([\w/.\-]+::[\w\[\]\-.:]+)", r"--- FAIL: (\w+)", r"● (.+?) › (.+)", r"test ([\w:]+) \.\.\. FAILED",
+    r"✕ (.+?) \(\d+", r"Failure/Error: (.+)", r"(\S+\.(?:ts|js|py|go|rs|rb)):(\d+):\d+: error")]
+
+
+class GhError(Exception):
+    pass
+
+
+def gh(*args):
+    r = subprocess.run(["gh"] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+    if r.returncode != 0:
+        raise GhError(r.stderr.decode("utf-8", "replace").strip()[:500])
+    return r.stdout.decode("utf-8", "replace")
+
+
+def classify(items):
+    labels = {}
+    keys = list(items)
+    for start in range(0, len(keys), 32):
+        chunk = keys[start:start + 32]
+        state = {"items": dict((k, items[k][:4000]) for k in chunk)}
+        questions = dict((k, {"type": "choice", "instructions": "Classify why this CI job failed. Judge only `items.%s`." % k, "criteria": CLASSES}) for k in chunk)
+        answers = lg.decide(state, questions, label="ci") or {}
+        for k in chunk:
+            a = answers.get(k)
+            if a and a.get("choice"):
+                labels[k] = {"choice": a["choice"], "p": float(a.get("p") or 0)}
+    return labels
+
+
+def main(argv):
+    if "--help" in argv or "-h" in argv:
+        sys.stdout.write(USAGE)
+        return 0
+    proj = lg.project_root()
+    cfg = lg.load_config(proj)
+    try:
+        if "--run" in argv:
+            run_id = argv[argv.index("--run") + 1]
+        else:
+            branch = lg._current_branch(proj)
+            runs = json.loads(gh("run", "list", "--branch", branch, "--limit", "10", "--json", "databaseId,conclusion,status,name,headSha,createdAt"))
+            failed = [r for r in runs if r.get("conclusion") in ("failure", "timed_out", "startup_failure")]
+            if not failed:
+                pending = [r for r in runs if r.get("status") != "completed"]
+                print("lg-ci: no failed runs on %s%s" % (branch, ("; %d still running" % len(pending)) if pending else ""))
+                return 0
+            run_id = str(failed[0]["databaseId"])
+        log = gh("run", "view", run_id, "--log-failed")
+    except OSError:
+        sys.stderr.write("lg-ci: gh CLI not found\n")
+        return 1
+    except GhError as exc:
+        sys.stderr.write("lg-ci: gh failed: %s\n" % exc)
+        return 1
+    jobs = {}
+    for line in log.split("\n"):
+        parts = line.split("\t", 2)
+        if len(parts) == 3:
+            jobs.setdefault("%s / %s" % (parts[0], parts[1]), []).append(re.sub(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ", "", parts[2]))
+    items, meta = {}, {}
+    for i, (job, lines) in enumerate(jobs.items(), 1):
+        text = "\n".join(lines)
+        full = lg.save_full_log(text, proj, prefix="ci-%s-%d" % (run_id, i))
+        excerpt, _stats = lg.squeeze(text, max_chars=2500, head=5, tail=40)
+        tests = []
+        for rx in TEST_ID:
+            for m in rx.finditer(text):
+                t = " › ".join(g for g in m.groups() if g)
+                if t not in tests:
+                    tests.append(t)
+        items["j%d" % i] = "job: %s\n%s" % (job, excerpt)
+        meta["j%d" % i] = {"job": job, "log": full, "tests": tests[:8], "excerpt": excerpt}
+    labels = {}
+    if "--no-model" not in argv and lg._resolve_backend(cfg)[0] and items:
+        try:
+            labels = classify(items)
+        except lg.decide.DecideError as exc:
+            sys.stderr.write("(classification unavailable: %s)\n" % exc)
+    print("lg-ci: run %s: %d failed job/step(s)" % (run_id, len(items)))
+    for k, m in meta.items():
+        lab = labels.get(k)
+        tag = ("%s p=%.2f %s" % (lab["choice"], lab["p"], "auto" if lab["p"] >= 0.8 else "review")) if lab else "unclassified"
+        print("\n## %s [%s] %s\nlog: %s" % (k, tag, m["job"], m["log"]))
+        if m["tests"]:
+            print("failing: " + "; ".join(m["tests"]))
+        print("\n".join(m["excerpt"].split("\n")[-25:]))
+    store.append_event(proj, "ci", {"run": run_id, "jobs": len(items), "classified": len(labels)})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

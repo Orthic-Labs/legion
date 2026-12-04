@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+import os
+import re
+import sys
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "core", "lib"))
+
+import checks
+import lg
+import store
+
+USAGE = """lg-handoff SLUG < narrative.md   write .legion/handoff/<date>-<slug>.md from facts plus your narrative
+lg-handoff --latest              print the newest handoff
+lg-handoff --list                list the newest ten
+"""
+
+TEMPLATE = "\n".join(["## " + h for h in ("Goal", "Done", "In progress", "Decisions (and why)", "Dead ends (do not retry)", "Next steps (ordered, each with what proves it)", "Open questions")]) + "\n"
+
+
+def facts(proj):
+    base = lg._base_branch(proj)
+    mb = lg._git("merge-base", base, "HEAD", cwd=proj).strip() or base
+    commits = lg._git("log", "--oneline", "--no-decorate", "%s..HEAD" % mb, cwd=proj).strip()
+    dirty = lg._git("status", "--porcelain", cwd=proj).strip()
+    task = lg.active_task(proj)
+    depth = max(int((task or {}).get("depth") or 0), checks.worktree_depth(proj, lg.load_config(proj)))
+    cfg = lg.load_config(proj)
+    status = checks.status_text(checks.evidence_view(proj, cfg), checks.required_rungs(cfg, depth, proj=proj))
+    plan = checks.guard_value(proj, "plan")
+    lines = [
+        "- branch: `%s` (base `%s`)" % (lg._current_branch(proj), base),
+        "- plan: `%s`" % plan if plan else "- plan: none",
+        "- lifecycle: %s" % ((task or {}).get("state") or "none"),
+        "- evidence: %s" % status,
+        "- commits on branch:" + ("\n" + "\n".join("  - " + c for c in commits.splitlines()[:20]) if commits else " none"),
+        "- uncommitted:" + ("\n" + "\n".join("  - " + d for d in dirty.splitlines()[:25]) if dirty else " none"),
+    ]
+    return "\n".join(lines)
+
+
+def main(argv):
+    proj = lg.project_root()
+    directory = lg._legion_dir(proj, "handoff")
+    files = sorted(f for f in os.listdir(directory) if f.endswith(".md"))
+    if "--help" in argv or "-h" in argv:
+        sys.stdout.write(USAGE)
+        return 0
+    if "--list" in argv:
+        print("\n".join(files[-10:]) or "no handoffs")
+        return 0
+    if "--latest" in argv:
+        if not files:
+            print("no handoffs")
+            return 0
+        path = os.path.join(directory, files[-1])
+        print("# %s (written %s)" % (os.path.relpath(path, proj).replace("\\", "/"), time.ctime(os.path.getmtime(path))))
+        with open(path, encoding="utf-8", errors="replace") as f:
+            print(f.read())
+        print("\n## Facts now\n" + facts(proj))
+        return 0
+    slug = re.sub(r"[^a-z0-9-]+", "-", (argv[0] if argv else "session").lower()).strip("-")[:40] or "session"
+    narrative = sys.stdin.read().strip() if not sys.stdin.isatty() else ""
+    path = os.path.join(directory, "%s-%s.md" % (time.strftime("%Y-%m-%d-%H%M"), slug))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("# Handoff: %s\n\n## Facts (auto)\n%s\n\n%s\n" % (slug, facts(proj), narrative or TEMPLATE))
+    rel = os.path.relpath(path, proj).replace("\\", "/")
+    store.append_event(proj, "handoff", {"path": rel})
+    print(rel)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

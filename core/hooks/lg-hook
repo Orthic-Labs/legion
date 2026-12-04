@@ -1,0 +1,7 @@
+#!/bin/sh
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+for c in "py -3" python python3; do
+  if $c -c "" >/dev/null 2>&1; then exec $c "$here/run.py" "$@"; fi
+done
+mkdir -p "$HOME/.legion" && printf '%s no-python %s\n' "$(date +%s)" "$*" >> "$HOME/.legion/hook-errors.log"
+exit 0

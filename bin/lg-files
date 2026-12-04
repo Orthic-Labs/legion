@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "core", "lib"))
+
+import lg
+
+USAGE = """lg-files "retry backoff"                      shortlist by keyword hits (git grep), else all code files
+lg-files "retry backoff" --max 120 --lines 80 cap candidates and the excerpt per file
+lg-files "auth" --glob 'src/**'
+
+Each record is JSONL: {"id": <path>, "text": <path + matching lines + head excerpt>}.
+"""
+
+
+def main(argv):
+    if not argv or argv[0].startswith("--"):
+        sys.stderr.write(USAGE)
+        return 2
+    query = argv[0]
+    limit = int(argv[argv.index("--max") + 1]) if "--max" in argv else 80
+    nlines = int(argv[argv.index("--lines") + 1]) if "--lines" in argv else 60
+    glob = argv[argv.index("--glob") + 1] if "--glob" in argv else None
+    proj = lg.project_root()
+    terms = [t for t in re.split(r"\W+", query) if len(t) > 2]
+    pathspec = [glob] if glob else []
+    hits = {}
+    for term in terms:
+        r = subprocess.run(["git", "grep", "-I", "-i", "-c", "-e", term, "--"] + pathspec, cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        for line in r.stdout.decode("utf-8", "replace").splitlines():
+            name, _, n = line.rpartition(":")
+            if name and lg._CODE_EXT.search(name):
+                hits[name] = hits.get(name, 0) + int(n or 0) + 100
+    files = sorted(hits, key=lambda f: -hits[f])
+    if not files:
+        files = [f for f in lg._git("ls-files", *pathspec, cwd=proj).splitlines() if lg._CODE_EXT.search(f)]
+    rx = re.compile("|".join(map(re.escape, terms)), re.I) if terms else None
+    for name in files[:limit]:
+        try:
+            with open(os.path.join(proj, name), encoding="utf-8", errors="replace") as fh:
+                lines = fh.read().split("\n")
+        except OSError:
+            continue
+        matched = ["%d: %s" % (i + 1, ln.strip()[:160]) for i, ln in enumerate(lines) if rx and rx.search(ln)][:12]
+        body = "\n".join(lines[:nlines])
+        text = "path: %s\n" % name + (("matches:\n" + "\n".join(matched) + "\n") if matched else "") + "head:\n" + body
+        print(json.dumps({"id": name, "text": text[:3500]}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "core", "lib"))
+
+import lg
+import signer
+import store
+
+USAGE = "lg-doctor [--json]   check Python, git, hook wiring, git hooks, config, signer, hook errors and optional tools\n"
+OPTIONAL_TOOLS = ("legion", "mobilebuildmcp", "node")
+CLAUDE_EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolBatch", "Stop", "PreCompact", "PostCompact", "SubagentStart", "PreModelSwitch")
+
+
+class Report(object):
+    def __init__(self):
+        self.rows = []
+
+    def add(self, level, area, text):
+        self.rows.append({"level": level, "area": area, "text": text})
+
+    def errors(self):
+        return [r for r in self.rows if r["level"] == "error"]
+
+
+def check_python(rep):
+    if sys.version_info < (3, 9):
+        rep.add("error", "python", "Python %d.%d is older than 3.9" % sys.version_info[:2])
+    else:
+        rep.add("ok", "python", "Python %d.%d.%d" % sys.version_info[:3])
+    cmd = lg.resolve_python()
+    rep.add("ok", "python", "hook launcher resolves to: %s" % " ".join(cmd))
+
+
+def check_git(rep, proj):
+    path = shutil.which("git")
+    if not path:
+        rep.add("error", "git", "git is not on PATH")
+        return False
+    out = lg._git("--version", cwd=proj).strip()
+    rep.add("ok", "git", out or path)
+    if not lg._is_git(proj):
+        rep.add("warn", "git", "%s is not a git repository: the stop gate, diff checks and git hooks are off" % proj)
+        return False
+    return True
+
+
+def check_wiring(rep):
+    path = os.path.join(ROOT, "hooks", "hooks.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as exc:
+        rep.add("error", "wiring", "hooks/hooks.json: %s" % exc)
+        return
+    hooks = data.get("hooks") or {}
+    for name in CLAUDE_EVENTS:
+        if name not in hooks:
+            rep.add("error", "wiring", "hooks/hooks.json has no %s entry" % name)
+            continue
+        text = json.dumps(hooks[name])
+        if "lg-hook" not in text:
+            rep.add("error", "wiring", "%s does not call core/hooks/lg-hook" % name)
+    if not [r for r in rep.rows if r["area"] == "wiring"]:
+        rep.add("ok", "wiring", "hooks/hooks.json wires %d events through lg-hook" % len(CLAUDE_EVENTS))
+    for rel in ("core/hooks/run.py", "core/hooks/lg-hook", "core/hooks/lg-hook.cmd", "core/hooks/codex.json"):
+        if not os.path.isfile(os.path.join(ROOT, rel)):
+            rep.add("error", "wiring", "%s is missing" % rel)
+    launcher = os.path.join(ROOT, "core", "hooks", "lg-hook")
+    if os.path.isfile(launcher) and os.name != "nt" and not os.access(launcher, os.X_OK):
+        rep.add("warn", "wiring", "core/hooks/lg-hook is not executable; the wiring runs it through sh, so this is harmless")
+
+
+def check_git_hooks(rep, proj):
+    common = store.git_common_dir(proj)
+    if not common:
+        return
+    ours = os.path.join(common, "legion", "hooks")
+    chain = os.path.join(ours, "chain.json")
+    if not os.path.exists(chain):
+        rep.add("warn", "git-hooks", "Legion's git hooks are not installed here (`lg-install git`)")
+        return
+    current = lg._git("config", "--get", "core.hooksPath", cwd=proj).strip()
+    base = current if os.path.isabs(current) else os.path.join(proj, current) if current else ""
+    if not base or os.path.normcase(os.path.normpath(base)) != os.path.normcase(os.path.normpath(ours)):
+        rep.add("error", "git-hooks", "core.hooksPath is %s, not Legion's directory %s (`lg-install git --repair`)" % (current or "unset", ours))
+        return
+    for name in ("pre-commit", "pre-push"):
+        if not os.path.isfile(os.path.join(ours, name)):
+            rep.add("error", "git-hooks", "%s is missing from %s" % (name, ours))
+    try:
+        with open(chain, encoding="utf-8") as f:
+            data = json.load(f)
+        rep.add("ok", "git-hooks", "installed; previous hooks path: %s" % (data.get("previous_effective") or "none"))
+    except (OSError, ValueError):
+        rep.add("error", "git-hooks", "chain.json is unreadable")
+
+
+def check_config(rep, proj):
+    problems = lg._config_problems(proj)
+    for path in problems.get("invalid_files") or []:
+        rep.add("error", "config", "%s is not valid JSON and is ignored" % path)
+    for key in problems.get("invalid_keys") or []:
+        rep.add("error", "config", "invalid value for %s (ignored)" % key)
+    for key in problems.get("unknown_keys") or []:
+        rep.add("warn", "config", "unknown key %s (ignored)" % key)
+    if problems.get("managed_invalid"):
+        rep.add("error", "config", "ladder.mode managed needs R0 source verdict with a verdict_file, and receipt as the source of R2 and R3")
+    if not [r for r in rep.rows if r["area"] == "config"]:
+        rep.add("ok", "config", "config is valid")
+
+
+def check_signer(rep, proj, cfg):
+    mode = lg.signer_mode(cfg)
+    if mode == "unsigned":
+        rep.add("warn", "signer", signer.UNSIGNED_NOTICE)
+        return
+    if not (cfg.get("signer") or {}).get("command"):
+        rep.add("error", "signer", "signer.mode is signed but signer.command is empty: every rule change is refused")
+        return
+    rep.add("ok", "signer", "signed mode; signer.command is set")
+    st = store.existing_repo(proj)
+    if st is None:
+        return
+    try:
+        row = st.one("SELECT value FROM guards WHERE key = 'config_digest'")
+    finally:
+        st.close()
+    now = signer.config_digest(lg._repo_config_path(proj)) or ""
+    if row and row["value"] != now:
+        rep.add("error", "signer", "the repository config changed outside the signer (digest mismatch)")
+
+
+def check_tasks(rep, proj):
+    st = store.existing_repo(proj)
+    if st is None:
+        return
+    try:
+        rows = st.rows("SELECT id, criteria_digest FROM tasks WHERE implicit = 0 AND status = 'open'")
+    except Exception:
+        return
+    finally:
+        st.close()
+    bad = 0
+    for row in rows:
+        path = os.path.join(proj, ".legion", "tasks", row["id"] + ".json")
+        if not os.path.exists(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            rep.add("error", "tasks", "%s is unreadable" % path)
+            bad += 1
+            continue
+        digest = data.get("criteria_digest")
+        if digest and digest != row["criteria_digest"]:
+            rep.add("error", "tasks", "task %s: the committed contract differs from the store" % row["id"])
+            bad += 1
+    if rows and not bad:
+        rep.add("ok", "tasks", "%d open task contract(s) match their projections" % len(rows))
+
+
+def check_errors(rep, proj):
+    user = store.try_user()
+    if user is None:
+        rep.add("warn", "hook-errors", "the user store cannot be opened; errors go to %s" % os.path.join(store.legion_home(), "hook-errors.log"))
+        return
+    try:
+        since = int(time.time()) - 86400
+        total = user.scalar("SELECT COUNT(*) FROM hook_errors WHERE ts >= ?", (since,), 0)
+        rows = user.rows("SELECT ts, event, module, op_class, error, outcome FROM hook_errors WHERE ts >= ? ORDER BY id DESC LIMIT 5", (since,))
+    except Exception:
+        return
+    finally:
+        user.close()
+    if not total:
+        rep.add("ok", "hook-errors", "no hook errors in the last 24 hours")
+        return
+    rep.add("error" if any(r["outcome"] in ("denied", "unverified") for r in rows) else "warn", "hook-errors", "%d hook error(s) in the last 24 hours" % total)
+    for r in rows:
+        rep.add("info", "hook-errors", "%s %s/%s [%s] %s: %s" % (time.strftime("%m-%d %H:%M", time.localtime(r["ts"])), r["event"], r["module"], r["op_class"], r["outcome"], r["error"][:160]))
+    log = os.path.join(store.legion_home(), "hook-errors.log")
+    if os.path.exists(log):
+        rep.add("warn", "hook-errors", "%s holds errors that could not reach the store" % log)
+
+
+def check_tools(rep):
+    for name in OPTIONAL_TOOLS:
+        path = shutil.which(name)
+        rep.add("ok" if path else "info", "tools", "%s: %s" % (name, path or "not found (optional)"))
+
+
+def check_store(rep, proj):
+    try:
+        st = store.open_repo(proj)
+    except Exception as exc:
+        rep.add("error", "store", "cannot open the repository store: %s" % exc)
+        return
+    try:
+        if st.newer:
+            rep.add("error", "store", "the repository store is newer than this code (read-only)")
+        else:
+            rep.add("ok", "store", st.path)
+    finally:
+        st.close()
+
+
+def main(argv):
+    if "--help" in argv or "-h" in argv:
+        sys.stdout.write(USAGE)
+        return 0
+    proj = lg.project_root()
+    cfg = lg.load_config(proj)
+    rep = Report()
+    check_python(rep)
+    is_git = check_git(rep, proj)
+    check_wiring(rep)
+    if is_git:
+        check_git_hooks(rep, proj)
+        check_store(rep, proj)
+    check_config(rep, proj)
+    check_signer(rep, proj, cfg)
+    if is_git:
+        check_tasks(rep, proj)
+    check_errors(rep, proj)
+    check_tools(rep)
+    if "--json" in argv:
+        print(json.dumps({"ok": not rep.errors(), "checks": rep.rows}))
+    else:
+        for r in rep.rows:
+            print("%-5s %-11s %s" % (r["level"], r["area"], r["text"]))
+        print("\nlg-doctor: %d error(s)" % len(rep.errors()))
+    return 1 if rep.errors() else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

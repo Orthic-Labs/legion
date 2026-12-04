@@ -7,29 +7,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "legion-hook",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SubagentStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "legion-hook",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SubagentStop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "legion-hook",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "session_start"
+            ],
             "timeout": 10
           }
         ]
@@ -40,20 +23,125 @@
         "hooks": [
           {
             "type": "command",
-            "command": "legion-hook",
-            "timeout": 10
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "prompt"
+            ],
+            "timeout": 8
           }
         ]
       }
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|shell|shell_command|PowerShell",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "legion-hook",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "pre_tool"
+            ],
+            "timeout": 8
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "pre_tool"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Skill|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "post_tool"
+            ],
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "WebFetch|WebSearch|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "post_tool"
+            ],
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "PostToolBatch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "post_tool_batch"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "stop"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "pre_compact"
+            ],
+            "timeout": 15
           }
         ]
       }
@@ -64,43 +152,45 @@
         "hooks": [
           {
             "type": "command",
-            "command": "legion-hook",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "post_compact"
+            ],
             "timeout": 10
           }
         ]
       }
     ],
-    "PostToolUse": [
+    "SubagentStart": [
       {
-        "matcher": "shell|shell_command|Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|apply_patch|Skill|WebFetch|WebSearch|mcp__.*",
         "hooks": [
           {
             "type": "command",
-            "command": "legion-hook",
-            "timeout": 10
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "subagent_start"
+            ],
+            "timeout": 3
           }
         ]
       }
     ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "shell|shell_command|Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|apply_patch|Skill|Agent|Task|WebFetch|WebSearch|mcp__.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "legion-hook",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "Stop": [
+    "PreModelSwitch": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "legion-hook",
-            "timeout": 10
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "model_switch"
+            ],
+            "timeout": 5
           }
         ]
       }

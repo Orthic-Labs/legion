@@ -1,0 +1,90 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex session_start",
+            "timeout": 10,
+            "statusMessage": "legion"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex prompt",
+            "timeout": 8,
+            "statusMessage": "legion"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|shell|shell_command|apply_patch|Edit|Write)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex pre_tool",
+            "timeout": 8,
+            "statusMessage": "legion"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Bash|shell|shell_command|apply_patch|Edit|Write)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex post_tool",
+            "timeout": 10,
+            "statusMessage": "legion"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex stop",
+            "timeout": 20,
+            "statusMessage": "legion"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex pre_compact",
+            "timeout": 15,
+            "statusMessage": "legion"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex subagent_start",
+            "timeout": 3,
+            "statusMessage": "legion"
+          }
+        ]
+      }
+    ]
+  }
+}

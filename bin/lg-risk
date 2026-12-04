@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "core", "lib"))
+
+import lg
+import repo
+import store
+
+USAGE = """lg-risk [--base REF | --staged | --worktree]   score hunks, print tiers
+lg-risk --show deep|light|skip                  print the hunk texts for one tier
+lg-risk --no-model                              heuristics only
+"""
+LEVELS = [
+    "trivial: formatting, comments, docs, renames with no behavior change, or new tests only",
+    "low: local logic change whose effect is visible in the hunk and covered by nearby tests",
+    "medium: changes behavior other code depends on: error handling, data shapes, config, defaults, queries",
+    "high: security, auth, permissions, money, data migration or deletion, concurrency, or a public API contract",
+]
+RISKY_PATH = re.compile(r"(auth|login|session|token|secret|crypt|password|permission|acl|rbac|payment|billing|invoice|price|charge|migration|migrate|schema|\.sql$|infra|terraform|\.tf$|k8s|helm|deploy|\.github/workflows|Dockerfile|security|sanitiz|webhook)", re.I)
+DOCS_PATH = re.compile(r"(\.(md|mdx|rst|txt|adoc)$|^docs?/|CHANGELOG|LICENSE)", re.I)
+TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec)(/|$)|(_test|\.test|\.spec|_spec)\.\w+$", re.I)
+CONCURRENCY = re.compile(r"\b(lock|mutex|semaphore|atomic|thread|goroutine|chan\b|async|await|Promise\.all|race|transaction|isolation|retry|backoff)\b")
+ERRORS = re.compile(r"\b(catch|except|rescue|recover|panic|throw|raise|finally|Result<|Err\()")
+SKIP_TEST = re.compile(r"(\.skip\(|\bxit\(|\bxdescribe\(|@pytest\.mark\.skip|@unittest\.skip|#\[ignore\]|t\.Skip\()")
+ASSERT = re.compile(r"\b(assert|expect\(|should\.|assertEquals|assert_eq!|require\.)")
+TIER = {0: "skip", 1: "light", 2: "deep", 3: "deep"}
+
+
+def heuristic(h):
+    path, text = h["file"], h["text"]
+    added = "\n".join(l for l in text.split("\n") if l.startswith("+"))
+    removed = "\n".join(l for l in text.split("\n") if l.startswith("-"))
+    reasons, lvl = [], 1
+    if DOCS_PATH.search(path):
+        return 0, ["docs"]
+    if TEST_PATH.search(path):
+        lvl = 0
+        if SKIP_TEST.search(added):
+            lvl, reasons = 3, reasons + ["skips a test"]
+        if len(ASSERT.findall(removed)) > len(ASSERT.findall(added)):
+            lvl, reasons = max(lvl, 2), reasons + ["removes assertions"]
+        return lvl, reasons or ["test-only"]
+    if RISKY_PATH.search(path):
+        lvl, reasons = 3, reasons + ["risky path"]
+    if CONCURRENCY.search(added + removed):
+        lvl, reasons = max(lvl, 2), reasons + ["concurrency/retry"]
+    if ERRORS.search(added + removed):
+        lvl, reasons = max(lvl, 2), reasons + ["error handling"]
+    if h["add"] + h["del"] > 80:
+        lvl, reasons = max(lvl, 2), reasons + ["large"]
+    body = [l[1:].strip() for l in text.split("\n")[1:] if l[:1] in "+-"]
+    if body and all(not b or b.startswith(("#", "//", "/*", "*", "--")) for b in body):
+        return 0, ["comments only"]
+    return lvl, reasons or ["logic"]
+
+
+def model_scores(items):
+    out = {}
+    keys = list(items)
+    for start in range(0, len(keys), 32):
+        chunk = keys[start:start + 32]
+        safe = dict((k, re.sub(r"[^A-Za-z0-9_]", "_", k)) for k in chunk)
+        state = {"items": dict((safe[k], items[k][:4000]) for k in chunk)}
+        questions = dict((safe[k], {"type": "score", "instructions": "How risky is it to merge this diff hunk without careful review? Judge only `items.%s`." % safe[k], "criteria": LEVELS}) for k in chunk)
+        answers = lg.decide(state, questions, label="risk") or {}
+        for k in chunk:
+            a = answers.get(safe[k])
+            if a and a.get("index") is not None:
+                out[k] = a
+    return out
+
+
+def main(argv):
+    if "--help" in argv or "-h" in argv:
+        sys.stdout.write(USAGE)
+        return 0
+    proj = lg.project_root()
+    cfg = lg.load_config(proj)
+    out_path = os.path.join(lg._legion_dir(proj, "state"), "risk.json")
+    if "--show" in argv:
+        tier = argv[argv.index("--show") + 1]
+        with open(out_path, encoding="utf-8") as f:
+            saved = json.load(f)
+        for h in saved["hunks"]:
+            if h["tier"] == tier:
+                print("### %s %s (+%d -%d) [%s]\n%s\n" % (h["id"], h["file"], h["add"], h["del"], ", ".join(h["why"]), h["text"]))
+        return 0
+    mode = "staged" if "--staged" in argv else ("worktree" if "--worktree" in argv else "base")
+    base = argv[argv.index("--base") + 1] if "--base" in argv else None
+    hunks = repo.parse_hunks(repo.diff_text(mode, base, proj))
+    if not hunks:
+        print("lg-risk: no changes")
+        return 0
+    backend, model = lg._resolve_backend(cfg)
+    model_used, answers = None, {}
+    if "--no-model" not in argv and backend:
+        items = dict((h["id"], "%s\n%s" % (h["file"], h["text"])) for h in hunks if not DOCS_PATH.search(h["file"]))
+        if items:
+            try:
+                answers = model_scores(items)
+                model_used = model
+            except lg.decide.DecideError as exc:
+                sys.stderr.write("(decision model unavailable: %s; heuristics only)\n" % exc)
+    rows = []
+    for h in hunks:
+        lvl, why = heuristic(h)
+        m = answers.get(h["id"])
+        if m and (m.get("confidence") or 0) >= 0.5 and m["index"] > lvl:
+            lvl, why = m["index"], why + ["model:%s" % m["index"]]
+        elif m:
+            why = why + ["model:%s" % m["index"]]
+        row = dict((k, h[k]) for k in ("id", "file", "add", "del", "text"))
+        row.update({"level": lvl, "tier": TIER[lvl], "why": why})
+        rows.append(row)
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump({"mode": mode, "model": model_used, "hunks": rows}, f)
+    counts = dict((t, sum(1 for r in rows if r["tier"] == t)) for t in ("deep", "light", "skip"))
+    lines = dict((t, sum(r["add"] + r["del"] for r in rows if r["tier"] == t)) for t in ("deep", "light", "skip"))
+    print("lg-risk: %d hunks -> deep %d (%d lines), light %d (%d), skip %d (%d)  model=%s" % (len(rows), counts["deep"], lines["deep"], counts["light"], lines["light"], counts["skip"], lines["skip"], model_used or "none"))
+    for r in sorted(rows, key=lambda r: -r["level"]):
+        print("%-5s\t%s\t%s\t+%d -%d\t%s" % (r["tier"], r["id"], r["file"], r["add"], r["del"], ", ".join(r["why"])))
+    store.append_event(proj, "risk", dict(counts, model=model_used))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

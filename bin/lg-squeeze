@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "core", "lib"))
+
+import lg
+import store
+
+args = sys.argv[1:]
+proj = lg.project_root()
+limit = int(args[args.index("--max") + 1]) if "--max" in args else lg.load_config(proj)["squeeze"]["max_chars"]
+text = sys.stdin.read()
+out, stats = lg.squeeze(text, max_chars=limit)
+sys.stdout.write(out)
+if stats["squeezed"]:
+    path = lg.save_full_log(text, proj, prefix="squeeze")
+    sys.stdout.write("\n[legion: squeezed %d to %d chars; full output: %s]\n" % (stats["raw"], stats["out"], path))
+    store.append_event(proj, "squeeze", {"saved": stats["raw"] - stats["out"], "source": "cli"})

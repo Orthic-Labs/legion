@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+import json
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "core", "lib"))
+
+import checks
+import lg
+import repo
+
+
+def main(argv):
+    as_json = "--json" in argv
+    proj = lg.project_root()
+    if not lg._is_git(proj):
+        print("lg-ctx: not a git repository")
+        return 0
+    cfg = lg.load_config(proj)
+    branch = lg._current_branch(proj)
+    base = lg._base_branch(proj)
+    counts = lg._git("rev-list", "--left-right", "--count", "%s...HEAD" % base, cwd=proj).split()
+    behind, ahead = (counts + ["?", "?"])[:2]
+    upstream = lg._git("rev-parse", "--abbrev-ref", "@{u}", cwd=proj).strip() or "none"
+    status = lg._git("status", "--porcelain", cwd=proj).splitlines()
+    modified = [s[3:] for s in status if not s.startswith("??")]
+    untracked = [s[3:] for s in status if s.startswith("??")]
+    code_dirty = [f for f in modified + untracked if lg._CODE_EXT.search(f)]
+    task = lg.active_task(proj)
+    depth = max(int((task or {}).get("depth") or 0), checks.worktree_depth(proj, cfg))
+    evidence = checks.status_text(checks.evidence_view(proj, cfg), checks.required_rungs(cfg, depth, proj=proj))
+    chain, _cmds = repo.detect_commands(proj, cfg)
+    stat = lg._git("diff", "--shortstat", lg._git("merge-base", base, "HEAD", cwd=proj).strip() or base, cwd=proj).strip()
+    recent = lg._git("log", "--oneline", "-5", "--no-decorate", cwd=proj).strip().splitlines()
+    freeze = checks.guard_value(proj, "freeze")
+    plan = checks.guard_value(proj, "plan")
+    handoffs = sorted(os.listdir(os.path.join(proj, ".legion", "handoff"))) if os.path.isdir(os.path.join(proj, ".legion", "handoff")) else []
+    plans = sorted(os.listdir(os.path.join(proj, ".legion", "plans"))) if os.path.isdir(os.path.join(proj, ".legion", "plans")) else []
+    pr = None
+    if "--pr" in argv:
+        try:
+            r = subprocess.run(["gh", "pr", "view", "--json", "number,state,title,isDraft,statusCheckRollup,reviewDecision"], cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=8)
+            if r.returncode == 0:
+                data = json.loads(r.stdout.decode("utf-8", "replace"))
+                counted = {}
+                for c in data.get("statusCheckRollup") or []:
+                    k = (c.get("conclusion") or c.get("state") or c.get("status") or "?").lower()
+                    counted[k] = counted.get(k, 0) + 1
+                pr = {"number": data["number"], "state": data["state"], "title": data["title"], "draft": data.get("isDraft"), "review": data.get("reviewDecision"), "checks": counted}
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+            pr = None
+    info = {
+        "repo": os.path.basename(proj), "branch": branch, "base": base, "ahead": ahead, "behind": behind, "upstream": upstream,
+        "modified": len(modified), "untracked": len(untracked), "code_dirty": code_dirty[:15], "lifecycle": (task or {}).get("state"),
+        "evidence": evidence, "toolchain": chain, "diff_vs_base": stat, "recent": recent, "freeze": freeze, "plan": plan or (".legion/plans/" + plans[-1] if plans else None),
+        "handoff": ".legion/handoff/" + handoffs[-1] if handoffs else None, "pr": pr,
+    }
+    if as_json:
+        print(json.dumps(info))
+        return 0
+    print("repo: %s  branch: %s  base: %s  ahead %s / behind %s  upstream: %s" % (info["repo"], branch, base, ahead, behind, upstream))
+    print("dirty: %d modified, %d untracked (code: %d)%s" % (len(modified), len(untracked), len(code_dirty), ("  -> " + ", ".join(code_dirty[:6])) if code_dirty else ""))
+    print("lifecycle: %s   evidence: %s   freeze: %s" % (info["lifecycle"] or "none", evidence, freeze or "off"))
+    print("toolchain: %s" % chain)
+    if stat:
+        print("vs base: " + stat)
+    if recent:
+        print("recent: " + " | ".join(r[:60] for r in recent[:4]))
+    if pr:
+        print("pr: #%s %s%s \"%s\" review=%s checks=%s" % (pr["number"], pr["state"], " draft" if pr["draft"] else "", pr["title"][:60], pr["review"], pr["checks"]))
+    for k in ("plan", "handoff"):
+        if info[k]:
+            print("%s: %s" % (k, info[k]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

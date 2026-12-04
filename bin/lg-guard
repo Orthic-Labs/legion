@@ -1,0 +1,397 @@
+#!/usr/bin/env python3
+import copy
+import json
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "core", "lib"))
+
+import checks
+import lg
+import signer
+import store
+
+USAGE = """lg-guard status
+lg-guard freeze DIR            edits outside DIR are denied by the edit hook and flagged by the stop gate
+lg-guard unfreeze              owner only (rule change)
+lg-guard careful on|off        off is an owner-only rule change
+lg-guard plan FILE|off         off is an owner-only rule change
+lg-guard lane GLOB...|off      limit this checkout's edits to the globs (one lane's owned paths)
+lg-guard pending               list calls waiting for approval
+lg-guard approve [KEY]         allow ONE blocked call once; run it in your own terminal
+lg-guard reset-failures [all]  owner only (rule change): clear failure history and release a halt
+lg-guard config set [--user] KEY JSON | config unset [--user] KEY | config show
+lg-guard signer enroll | signer unsign | signer status
+"""
+
+
+class Refused(Exception):
+    pass
+
+
+def terminal():
+    return signer.owner_terminal()
+
+
+def fail(message):
+    sys.stderr.write("lg-guard: %s\n" % message)
+    return 1
+
+
+def authorize(st, proj, cfg, action, args=None, before=None, after=None):
+    args = args or {}
+    key = store.repo_key(proj)
+    digest = signer.action_digest(action, key, args, before, after)
+    request = signer.new_request_id()
+    mode = lg.signer_mode(cfg)
+    if mode == "signed":
+        result = lg.verify_signature(digest, cfg, action=action, request=request, client="legion:%s" % key)
+        if not isinstance(result, dict) or not result.get("ok"):
+            reason = (result or {}).get("reason") if isinstance(result, dict) else None
+            try:
+                signer.record_signature(st, request, action, digest, args, {"ok": False}, "signer")
+            except Exception:
+                pass
+            raise Refused("the owner signer declined%s" % (": %s" % reason if reason else ""))
+        try:
+            signer.record_signature(st, request, action, digest, args, result, "signer")
+            signer.consume_signature(st, request)
+        except Exception as exc:
+            raise Refused("the signature was not accepted: %s" % exc)
+        return "signed"
+    if not terminal():
+        raise Refused("this is a rule change: it runs only from the owner's terminal (rule changes unsigned)")
+    signer.record_signature(st, request, action, digest, args, {"ok": True}, "terminal")
+    return "terminal"
+
+
+def require_terminal(what):
+    if not terminal():
+        raise Refused("%s runs only from the owner's terminal" % what)
+
+
+def guard_get(st, key):
+    row = st.one("SELECT value FROM guards WHERE key = ?", (key,))
+    return row["value"] if row else None
+
+
+def guard_set(st, key, value):
+    with st.transaction("lg-guard") as tx:
+        tx.execute("INSERT OR REPLACE INTO guards (key, value, set_by, ts) VALUES (?, ?, 'lg-guard', ?)", (key, value, int(time.time())))
+
+
+def guard_del(st, key):
+    with st.transaction("lg-guard") as tx:
+        tx.execute("DELETE FROM guards WHERE key = ?", (key,))
+
+
+def pending_rows(st):
+    now = int(time.time())
+    return st.rows("SELECT * FROM approvals WHERE status = 'pending' AND requested_at >= ? ORDER BY id", (now - 86400,))
+
+
+def cmd_status(st, proj, cfg, argv):
+    task = lg.active_task(proj)
+    with_open = len(pending_rows(st))
+    failures = st.scalar("SELECT COALESCE(SUM(n), 0) FROM failures WHERE task_key = ?", (lg._task_key(proj, task),), 0)
+    print("freeze: %s   careful: %s   active plan: %s   lane: %s   task: %s   lifecycle: %s   pending approvals: %d   recorded failures on this task: %d   signer: %s" % (
+        guard_get(st, "freeze") or "off", "on" if guard_get(st, "careful") else "off", guard_get(st, "plan") or "none", guard_get(st, "lane") or "off",
+        (task or {}).get("id") or "none", (task or {}).get("state") or "none", with_open, failures, lg.signer_mode(cfg)))
+    return 0
+
+
+def cmd_freeze(st, proj, cfg, argv):
+    if not argv:
+        return fail("freeze needs a directory")
+    rel = os.path.relpath(os.path.abspath(os.path.join(proj, argv[0])), proj).replace("\\", "/")
+    if rel.startswith(".."):
+        return fail("directory must be inside the project")
+    guard_set(st, "freeze", rel)
+    print("freeze: edits restricted to %s/" % rel)
+    return 0
+
+
+def cmd_unfreeze(st, proj, cfg, argv):
+    before = guard_get(st, "freeze")
+    authorize(st, proj, cfg, "guard.unfreeze", {}, before, None)
+    guard_del(st, "freeze")
+    print("freeze: off")
+    return 0
+
+
+def cmd_careful(st, proj, cfg, argv):
+    if not argv or argv[0] not in ("on", "off"):
+        return fail("careful takes on or off")
+    if argv[0] == "on":
+        guard_set(st, "careful", "on")
+    else:
+        authorize(st, proj, cfg, "guard.careful_off", {}, guard_get(st, "careful"), None)
+        guard_del(st, "careful")
+    print("careful: %s" % argv[0])
+    return 0
+
+
+def cmd_plan(st, proj, cfg, argv):
+    if not argv:
+        return fail("plan needs a file or off")
+    if argv[0] == "off":
+        authorize(st, proj, cfg, "guard.plan_off", {}, guard_get(st, "plan"), None)
+        guard_del(st, "plan")
+        print("active plan: none")
+        return 0
+    rel = os.path.relpath(os.path.abspath(os.path.join(proj, argv[0])), proj).replace("\\", "/")
+    if not os.path.isfile(os.path.join(proj, rel)):
+        return fail("no such plan file: %s" % rel)
+    guard_set(st, "plan", rel)
+    print("active plan: %s (the stop gate flags changed files this plan never mentions)" % rel)
+    return 0
+
+
+def cmd_lane(st, proj, cfg, argv):
+    if not argv:
+        print("lane: %s" % (guard_get(st, "lane") or "off"))
+        return 0
+    if argv == ["off"]:
+        authorize(st, proj, cfg, "guard.unfreeze", {"lane": True}, guard_get(st, "lane"), None)
+        guard_del(st, "lane")
+        print("lane: off")
+        return 0
+    guard_set(st, "lane", json.dumps(argv))
+    print("lane: edits restricted to %s" % ", ".join(argv))
+    return 0
+
+
+def cmd_pending(st, proj, cfg, argv):
+    rows = pending_rows(st)
+    if not rows:
+        print("no pending approvals")
+    for r in rows:
+        print("%s  %s  %s\n          why: %s" % (r["key"], time.strftime("%H:%M", time.localtime(r["requested_at"])), r["what"][:120], r["why"][:160]))
+    return 0
+
+
+def cmd_approve(st, proj, cfg, argv):
+    require_terminal("approve")
+    rows = pending_rows(st)
+    if not rows:
+        return fail("nothing is waiting for approval")
+    pick = next((r for r in rows if r["key"] == argv[0]), None) if argv else rows[-1]
+    if pick is None:
+        return fail("no pending approval %s (see `lg-guard pending`)" % argv[0])
+    ttl = int((cfg.get("approvals") or {}).get("ttl_s") or 900)
+    now = int(time.time())
+    with st.transaction("lg-guard") as tx:
+        tx.execute("UPDATE approvals SET status = 'approved', approved_at = ?, expires_at = ? WHERE id = ? AND status = 'pending'", (now, now + ttl, pick["id"]))
+    print("approved once for %d min: %s" % (ttl // 60, pick["what"][:160]))
+    return 0
+
+
+def cmd_reset_failures(st, proj, cfg, argv):
+    everything = bool(argv) and argv[0] == "all"
+    task = lg.active_task(proj)
+    task_key = lg._task_key(proj, task)
+    scope = {"scope": "all" if everything else task_key}
+    authorize(st, proj, cfg, "guard.reset_failures", scope, None, None)
+    rk = store.repo_key(proj)
+    last = st.scalar("SELECT MAX(id) FROM runs WHERE repo_key = ?", (rk,), 0)
+    with st.transaction("lg-guard") as tx:
+        if everything:
+            tx.execute("DELETE FROM failures")
+        else:
+            tx.execute("DELETE FROM failures WHERE task_key = ?", (task_key,))
+    store.append_event(proj, "run_halt_reset", {"last_run_id": int(last or 0), "scope": scope["scope"]}, harness="lg-guard")
+    if task and task.get("state") == "halted":
+        checks.move(st, "lg-guard", task["id"], "active", "the owner reset failures")
+    print("failure history cleared %s" % ("for every task" if everything else "for " + task_key))
+    return 0
+
+
+def layer_path(proj, user):
+    return lg._user_config_path() if user else lg._repo_config_path(proj)
+
+
+def read_layer(path):
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError("config file is not a JSON object")
+    return data
+
+
+def effective(proj, layers):
+    tree = lg._default_tree()
+    problems = {"invalid_files": [], "invalid_keys": [], "unknown_keys": [], "managed_invalid": False}
+    for layer in layers:
+        for dotted, value in lg._sanitize(layer, problems).items():
+            lg._set_path(tree, dotted, value)
+    return tree
+
+
+def drop_path(tree, dotted):
+    node = tree
+    parts = dotted.split(".")
+    for part in parts[:-1]:
+        node = node.get(part)
+        if not isinstance(node, dict):
+            return
+    node.pop(parts[-1], None)
+    for i in range(len(parts) - 1, 0, -1):
+        holder = lg._get_path(tree, ".".join(parts[:i]))
+        if isinstance(holder, dict) and not holder:
+            up = lg._get_path(tree, ".".join(parts[:i - 1])) if i > 1 else tree
+            if isinstance(up, dict):
+                up.pop(parts[i - 1], None)
+
+
+def cmd_config(st, proj, cfg, argv):
+    if not argv:
+        return fail("config needs show, set or unset")
+    action = argv[0]
+    rest = argv[1:]
+    user = False
+    if "--user" in rest:
+        user = True
+        rest = [x for x in rest if x != "--user"]
+    if action == "show":
+        print(json.dumps(lg.load_config(proj), indent=2, sort_keys=True))
+        return 0
+    if action not in ("set", "unset") or not rest:
+        return fail("usage: config set [--user] KEY JSON | config unset [--user] KEY")
+    key = rest[0]
+    if key not in lg._SCHEMA_KEYS:
+        return fail("unknown key %s" % key)
+    if key == "signer.mode":
+        return fail("signer.mode changes only through `lg-guard signer enroll` or `lg-guard signer unsign`")
+    path = layer_path(proj, user)
+    mine = read_layer(path)
+    if action == "set":
+        if len(rest) < 2:
+            return fail("config set needs KEY and a JSON value")
+        try:
+            value = json.loads(rest[1])
+        except ValueError:
+            return fail("the value is not valid JSON")
+        tag = lg._SCHEMA_KEYS[key][0]
+        if not lg._type_ok(tag, value):
+            return fail("value does not match the type %s" % tag)
+        updated = copy.deepcopy(mine)
+        lg._set_path(updated, key, value)
+    else:
+        updated = copy.deepcopy(mine)
+        drop_path(updated, key)
+    if user:
+        repo_layer = read_layer(lg._repo_config_path(proj))
+        layers_before = [mine, repo_layer]
+        layers_after = [updated, repo_layer]
+    else:
+        user_layer = read_layer(lg._user_config_path())
+        layers_before = [user_layer, mine]
+        layers_after = [user_layer, updated]
+    before = lg._get_path(effective(proj, layers_before), key)
+    after = lg._get_path(effective(proj, layers_after), key)
+    protected = key in lg._PROTECTED_KEYS
+    needed = signer.classify_change(key, protected, before, after)
+    if needed:
+        authorize(st, proj, cfg, needed, {"key": key, "layer": "user" if user else "repo"}, before, after)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(updated, f, indent=2, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, path)
+    lg._reset_caches()
+    guard_set(st, "config_digest", signer.config_digest(lg._repo_config_path(proj)) or "")
+    print("%s %s%s" % (key, "set" if action == "set" else "unset", " (%s)" % needed if needed else ""))
+    return 0
+
+
+def cmd_signer(st, proj, cfg, argv):
+    sub = argv[0] if argv else "status"
+    mode = lg.signer_mode(cfg)
+    if sub == "status":
+        command = (cfg.get("signer") or {}).get("command")
+        print("signer: mode=%s command=%s" % (mode, "set" if command else "none"))
+        if mode == "unsigned":
+            print(signer.UNSIGNED_NOTICE)
+        return 0
+    if sub == "enroll":
+        require_terminal("signer enroll")
+        if mode == "signed":
+            return fail("this host already uses a signer")
+        command = (cfg.get("signer") or {}).get("command")
+        if not command:
+            return fail("set signer.command first: lg-guard config set --user signer.command '[\"...\"]'")
+        key = store.repo_key(proj)
+        request = signer.new_request_id()
+        digest = signer.action_digest("signer.enroll", key, {}, None, "signed")
+        result = signer.verify(digest, dict(cfg, signer=dict(cfg.get("signer") or {}, mode="signed")), action="signer.enroll", request=request, client="legion:%s" % key)
+        if not result.get("ok"):
+            return fail("the signing round trip failed: %s" % result.get("reason"))
+        try:
+            signer.record_signature(st, request, "signer.enroll", digest, {}, result, "signer")
+            signer.consume_signature(st, request)
+        except Exception as exc:
+            return fail("the signature was not accepted: %s" % exc)
+        path = lg._user_config_path()
+        layer = read_layer(path)
+        lg._set_path(layer, "signer.mode", "signed")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(layer, f, indent=2, sort_keys=True)
+            f.write("\n")
+        lg._reset_caches()
+        print("signer: enrolled; rule changes now need a signature")
+        return 0
+    if sub == "unsign":
+        if mode != "signed":
+            return fail("this host is already unsigned")
+        authorize(st, proj, cfg, "signer.unsign", {}, "signed", "unsigned")
+        path = lg._user_config_path()
+        layer = read_layer(path)
+        lg._set_path(layer, "signer.mode", "unsigned")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(layer, f, indent=2, sort_keys=True)
+            f.write("\n")
+        lg._reset_caches()
+        print("signer: unsigned")
+        return 0
+    return fail("signer takes enroll, unsign or status")
+
+
+COMMANDS = {
+    "status": cmd_status, "freeze": cmd_freeze, "unfreeze": cmd_unfreeze, "careful": cmd_careful, "plan": cmd_plan, "lane": cmd_lane,
+    "pending": cmd_pending, "approve": cmd_approve, "reset-failures": cmd_reset_failures, "config": cmd_config, "signer": cmd_signer,
+}
+
+
+def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        sys.stdout.write(USAGE)
+        return 0
+    name = argv[0] if argv else "status"
+    if name not in COMMANDS:
+        sys.stderr.write(USAGE)
+        return 2
+    proj = lg.project_root()
+    cfg = lg.load_config(proj)
+    try:
+        st = store.open_repo(proj)
+    except Exception as exc:
+        return fail("cannot open the state store: %s" % exc)
+    try:
+        if st.newer:
+            return fail("the state database is newer than this code")
+        return COMMANDS[name](st, proj, cfg, argv[1:])
+    except Refused as exc:
+        return fail(str(exc))
+    except (OSError, ValueError, store.StoreError) as exc:
+        return fail("%s: %s" % (type(exc).__name__, exc))
+    finally:
+        st.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

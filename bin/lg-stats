@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import sys
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "core", "lib"))
+
+import lg
+import store
+
+USAGE = """lg-stats            this project: squeezes, gate verdicts, router hints, loop nudges, stop blocks, hook errors, decision-model usage
+lg-stats --since 24h | 7d
+lg-stats --shadow   what the decision model would have decided while in shadow mode
+"""
+LABELS = (
+    ("route", "router hints"), ("loop", "loop nudges"), ("budget", "scope-budget nudges"), ("stop_unverified", "stops allowed unverified"),
+    ("screen", "injection flags"), ("edit", "edit guards"), ("model_switch", "model-switch prompts"),
+    ("run_halt_deny", "run halts and dedupes"), ("raw_build_seen", "raw builds seen"),
+)
+
+
+def since_ts(argv):
+    if "--since" not in argv:
+        return 0
+    m = re.match(r"(\d+)([hd])", argv[argv.index("--since") + 1])
+    return time.time() - int(m.group(1)) * (3600 if m.group(2) == "h" else 86400) if m else 0
+
+
+def main(argv):
+    if "--help" in argv or "-h" in argv:
+        sys.stdout.write(USAGE)
+        return 0
+    t0 = since_ts(argv)
+    proj = lg.project_root()
+    by = {}
+    st = store.existing_repo(proj)
+    if st is not None:
+        try:
+            for r in st.rows("SELECT kind, data_json, ts FROM events WHERE ts >= ?", (int(t0),)):
+                try:
+                    data = json.loads(r["data_json"])
+                except ValueError:
+                    data = {}
+                data["ts"] = r["ts"]
+                by.setdefault(r["kind"], []).append(data)
+        finally:
+            st.close()
+    sq = by.get("squeeze", [])
+    saved = sum(r.get("saved", 0) for r in sq)
+    print("squeeze: %d outputs, %s chars removed (~%s tokens kept out of context)" % (len(sq), format(saved, ","), format(saved // 4, ",")))
+    gate = by.get("gate", [])
+    if gate:
+        cnt = {}
+        for r in gate:
+            k = "%s/%s" % (r.get("decision"), r.get("code") or "-")
+            cnt[k] = cnt.get(k, 0) + 1
+        print("gate: " + ", ".join("%s=%d" % (k, v) for k, v in sorted(cnt.items())))
+    for kind, label in LABELS:
+        if by.get(kind):
+            print("%s: %d" % (label, len(by[kind])))
+    user = store.try_user()
+    if user is not None:
+        try:
+            errors = user.scalar("SELECT COUNT(*) FROM hook_errors WHERE repo = ? AND ts >= ?", (proj, int(t0)), 0)
+        except Exception:
+            errors = 0
+        finally:
+            user.close()
+        if errors:
+            print("hook errors (failed open or denied): %d" % errors)
+    path = os.path.join(lg._cache_dir(), "decide-usage.jsonl")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            recs = []
+            for x in f:
+                try:
+                    recs.append(json.loads(x))
+                except ValueError:
+                    continue
+        recs = [r for r in recs if r.get("ts", 0) >= t0]
+        calls = [r for r in recs if not r.get("cache") and not r.get("error")]
+        ms = sorted(r["ms"] for r in calls if r.get("ms") is not None)
+        cost = sum(r.get("cost") or 0 for r in calls)
+        print("decision model: %d calls, %d cache hits, %d errors, p50 %d ms, reported $%.4f" % (len(calls), sum(1 for r in recs if r.get("cache")), sum(1 for r in recs if r.get("error")), ms[len(ms) // 2] if ms else 0, cost))
+        shadow = [r for r in recs if r.get("shadow")]
+        if shadow or "--shadow" in argv:
+            print("shadow mode: %d answers logged, none acted on" % len(shadow))
+            tally = {}
+            for r in shadow:
+                for q, ans in (r.get("answers") or {}).items():
+                    key = "%s/%s" % (r.get("label"), q)
+                    p = ans.get("p") or 0
+                    val = ans.get("choice") or ans.get("level") or ("yes" if p >= 0.8 else "no" if p <= 0.2 else "unsure")
+                    tally.setdefault(key, {}).setdefault(str(val), 0)
+                    tally[key][str(val)] += 1
+            for k, v in sorted(tally.items()):
+                print("  %s: %s" % (k, ", ".join("%s=%d" % (a, n) for a, n in sorted(v.items(), key=lambda x: -x[1]))))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
