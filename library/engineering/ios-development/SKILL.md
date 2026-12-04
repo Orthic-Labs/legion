@@ -1,11 +1,7 @@
 ---
 name: ios-development
 description: "Build, change, debug, test or optimize iOS SwiftUI/UIKit apps: concurrency, persistence, Xcode, simulators. Load before Swift UI edits."
-paths:
-  - "**/*.swift"
-  - "**/*.xcodeproj/project.pbxproj"
-  - "**/*.xcworkspace/contents.xcworkspacedata"
-  - "**/Package.swift"
+paths: ["**/*.swift", "**/*.xcodeproj/project.pbxproj", "**/*.xcworkspace/contents.xcworkspacedata", "**/Package.swift"]
 metadata:
   legion:
     domain: engineering

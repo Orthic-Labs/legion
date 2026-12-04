@@ -1,12 +1,7 @@
 ---
 name: macos-development
 description: "Build, change, debug, test or optimize macOS apps: SwiftUI/AppKit, windows, menus, persistence, Xcode/SwiftPM, release. Keep Rust hosts."
-paths:
-  - "**/*.swift"
-  - "**/*.xcodeproj/project.pbxproj"
-  - "**/*.xcworkspace/contents.xcworkspacedata"
-  - "**/Package.swift"
-  - "**/*.entitlements"
+paths: ["**/*.swift", "**/*.xcodeproj/project.pbxproj", "**/*.xcworkspace/contents.xcworkspacedata", "**/Package.swift", "**/*.entitlements"]
 metadata:
   legion:
     domain: engineering

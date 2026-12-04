@@ -1,15 +1,7 @@
 ---
 name: android-development
 description: "Build, change, debug, test or optimize native Android apps: Kotlin, Compose or Views, Gradle, adb, Rust JNI, Play release. Keep hosts."
-paths:
-  - "**/*.kt"
-  - "**/*.java"
-  - "**/build.gradle"
-  - "**/build.gradle.kts"
-  - "**/settings.gradle"
-  - "**/settings.gradle.kts"
-  - "**/gradle/libs.versions.toml"
-  - "**/AndroidManifest.xml"
+paths: ["**/*.kt", "**/*.java", "**/build.gradle", "**/build.gradle.kts", "**/settings.gradle", "**/settings.gradle.kts", "**/gradle/libs.versions.toml", "**/AndroidManifest.xml"]
 metadata:
   legion:
     domain: engineering
