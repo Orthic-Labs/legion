@@ -1,0 +1,6 @@
+interface:
+  display_name: "Prune"
+  short_description: "Cut comments and agent prose to what checks cannot catch: delete repeats, turn rules into lints and tests, keep short judgment calls; fix rightkit-lint ratchet failures."
+  default_prompt: "Use $prune when the user asks to delete comments, prune docs or AGENTS.md, shrink a comment or text baseline, adopt the ratchets, or when rightkit-lint comments/docs check fails."
+policy:
+  allow_implicit_invocation: true

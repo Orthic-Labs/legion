@@ -1,6 +1,0 @@
-interface:
-  display_name: "Delete Comment"
-  short_description: "Clear the comments from one part of a repository: decisions to ADRs, shortcuts to issues, the rest deleted, with a ratchet so the count only falls."
-  default_prompt: "Use $delete-comment when the user asks to delete comments, shrink the comment baseline, or adopt the no-comments rule on a path."
-policy:
-  allow_implicit_invocation: true

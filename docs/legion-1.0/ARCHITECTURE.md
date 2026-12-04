@@ -198,7 +198,7 @@ The engineering rules that the role cards carried at 1.0.1 (workers run no build
 | Domain | Skills | Exposure |
 | --- | --- | --- |
 | core | library: handoff, learn, decide; user-only: guard, terse. Agent commands (`skills/`): oracle, council, alchemist, watchdog, wake; aliases: debugger, dispatch, tasklist, delivery, gotchas | always (aliases and user-only cost zero context) |
-| engineering | grill, spec, plan, build, commit, review, verify, debug, tdd, explore, resolve, ci-fix, arch-audit, architect, audit, audit-fix, audit-visual, qa, foundation, blueprint, delete-comment | always, short descriptions |
+| engineering | grill, spec, plan, build, commit, review, verify, debug, tdd, explore, resolve, ci-fix, arch-audit, architect, audit, audit-fix, audit-visual, qa, foundation, blueprint, prune | always, short descriptions |
 | engineering · platform | ios-development, macos-development, android-development | `paths:` globs (Swift, Kotlin/Gradle files in play) |
 | design | designer, brand-identity, image-generation | domain tier |
 | writing · research | writing · research | domain tier |
@@ -550,7 +550,7 @@ logs stay files.
 | Compiled and working | Kept in Rust, called as a command | `legion audit/verify/report/fix/rules/providers/languages/coverage/explain/research/quality/comments/inspect/targets/components/stacks/controls`, all `legion apple` commands |
 | Long-running processes | None in the plugin | — |
 
-`legion comments` and its no-comments ratchet stay in Rust unchanged.
+The no-comments ratchet and the agent-prose ratchet live once, in `@rightkit/lint` (`rightkit-lint comments`, `rightkit-lint docs`), so every app gate runs them without Legion installed; the `prune` skill (`prune comments`, `prune docs`, `prune report`, `prune ablate`) is how a failure is fixed. `legion comments` stays in Rust only until `@rightkit/lint` 0.2.0 is published and pulse, coderight and legion call it; then it and its tests are deleted with retirement rows.
 
 **Windows is a first-class target.**
 

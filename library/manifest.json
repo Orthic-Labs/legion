@@ -1788,64 +1788,6 @@
       ]
     },
     {
-      "id": "delete-comment",
-      "version": "1.0.1",
-      "path": "library/engineering/delete-comment",
-      "digest": "9a9c0376a0a467954e9ef99c04e7220028bfaa297db3f22ee89f9595b1ac26c3",
-      "domain": "engineering",
-      "tier": "always",
-      "description": "Delete the comments in one part of the code: decisions go to an ADR, shortcuts to issues, the rest is deleted; verify and lower the baseline.",
-      "paths": [],
-      "triggers": [
-        "delete comments",
-        "no-comments rule",
-        "comment baseline"
-      ],
-      "roles": [],
-      "disable_model_invocation": false,
-      "effects": [
-        "source-read",
-        "repository-write",
-        "process-exec"
-      ],
-      "host_requirements": [
-        "legion"
-      ],
-      "phone_capable": false,
-      "files": [
-        {
-          "path": "SKILL.md",
-          "sha256": "5b719a19ee220142e159d0f31ad33be3f26a6411b8f8a34846f6bbfdaf13e6cf",
-          "size": 3108
-        },
-        {
-          "path": "agents/openai.yaml",
-          "sha256": "70c66e63bb701fddf16841525ca2369d7cf46e0f86222604759b1889c53eabea",
-          "size": 406
-        },
-        {
-          "path": "dependencies.json",
-          "sha256": "d40678f7c62f0461a8a1d8aff05b1a8c46ed071db0ac5da710d89ae3e660c968",
-          "size": 83
-        },
-        {
-          "path": "evals/evals.json",
-          "sha256": "0f0d6f0be9db44d0250df1e1b699966d9dbecea1605ff4c1c40b10e2231a4fb8",
-          "size": 5739
-        },
-        {
-          "path": "references/adopt.md",
-          "sha256": "6264bf1ba189342b8e58cf317914be1540b1f86e5f3fa3d8415c48eec46ac744",
-          "size": 4071
-        },
-        {
-          "path": "references/procedure.md",
-          "sha256": "1d8dd131a5787988a930ce10e9b9051328bfed07b5cfd659dde96910c3d4ee43",
-          "size": 5861
-        }
-      ]
-    },
-    {
       "id": "designer",
       "version": "1.0.1",
       "path": "library/design/designer",
@@ -5221,6 +5163,80 @@
           "path": "references/modes.md",
           "sha256": "b8edcc1347135e6916c3cffd242e032983720ed6a66ee66cccd7549ecb14e256",
           "size": 7153
+        }
+      ]
+    },
+    {
+      "id": "prune",
+      "version": "1.0.1",
+      "path": "library/engineering/prune",
+      "digest": "40e7165598551a31081e3eb59fcfb2325e9641fb2f2b288f61010fc1816b47a6",
+      "domain": "engineering",
+      "tier": "always",
+      "description": "Cut model-facing text to what checks cannot catch: `prune comments` for code comments, `prune docs` for agent prose; use when rightkit-lint fails, to adopt ratchets, or to ablate.",
+      "paths": [],
+      "triggers": [
+        "delete comments",
+        "prune comments",
+        "prune docs",
+        "comment baseline",
+        "text baseline",
+        "rightkit-lint comments",
+        "rightkit-lint docs",
+        "shrink AGENTS.md",
+        "no-comments rule"
+      ],
+      "roles": [],
+      "disable_model_invocation": false,
+      "effects": [
+        "source-read",
+        "repository-write",
+        "process-exec"
+      ],
+      "host_requirements": [
+        "rightkit-lint"
+      ],
+      "phone_capable": false,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "9f0f6cda453c8ef5f7b1f80d9436b4b34d22ee18cc696817c72dbee1ec066a54",
+          "size": 2736
+        },
+        {
+          "path": "agents/openai.yaml",
+          "sha256": "fc7d258bbe28bb905a141803f59d6e4f65f0f7b0f4ff52fd36f3bc407661dbbc",
+          "size": 469
+        },
+        {
+          "path": "dependencies.json",
+          "sha256": "d40678f7c62f0461a8a1d8aff05b1a8c46ed071db0ac5da710d89ae3e660c968",
+          "size": 83
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "05ff5f471a3fd5e244a8fd88bc7f05f4a0ea3d7ed6b28ce4dd4b4ec2b4298159",
+          "size": 8290
+        },
+        {
+          "path": "references/ablate.md",
+          "sha256": "f284bad2692f2662f42aa51ec8e641680b75f5d78adf15e579a5c999e787d5b9",
+          "size": 2060
+        },
+        {
+          "path": "references/adopt.md",
+          "sha256": "e65ec865268aab135c9ab161137f150234ae79da7e628ac4048f693dd2670017",
+          "size": 4827
+        },
+        {
+          "path": "references/comments.md",
+          "sha256": "7a483814852a0ee0eb8abd79686cfcb985e887a0f4351e04504b0ebaca5bc761",
+          "size": 5918
+        },
+        {
+          "path": "references/docs.md",
+          "sha256": "3820040f2c43d1652bfa6e91186b2f31dcceb07b59c1dfbab484c5d2e8f2e823",
+          "size": 2568
         }
       ]
     },

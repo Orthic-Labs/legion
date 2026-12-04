@@ -637,9 +637,9 @@
       "source": "skills/debugger/SKILL.md"
     },
     {
-      "id": "delete-comment",
-      "name": "delete-comment",
-      "description": "Use when asked to delete comments, shrink the comment baseline, adopt the no-comments rule in a repository, or run /delete-comment on a path. Reads every comment in one part of the code, moves a real decision into an ADR, files an issue for each shortcut a comment excuses, deletes the rest, proves only comments changed, and lowers the ratchet baseline. Not for writing documentation or for adding comments.",
+      "id": "prune",
+      "name": "prune",
+      "description": "Use when asked to delete comments, prune docs or AGENTS.md, shrink a comment or text baseline, adopt the ratchets, or when rightkit-lint comments/docs check fails. Deletes what repeats the code, turns enforceable rules into lints and tests, moves decisions to ADRs and shortcuts to issues, keeps short judgment calls, and lowers the baseline. Not for writing documentation or adding comments.",
       "kind": "domain-capability",
       "discoverability": "public",
       "invocation": {
@@ -662,7 +662,7 @@
         }
       ],
       "scopedRequirements": [],
-      "source": "skills/delete-comment/SKILL.md"
+      "source": "library/engineering/prune/SKILL.md"
     },
     {
       "id": "delivery",

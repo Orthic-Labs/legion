@@ -90,10 +90,6 @@
         "path": "library/core/decide"
       },
       {
-        "id": "delete-comment",
-        "path": "library/engineering/delete-comment"
-      },
-      {
         "id": "delivery",
         "path": "skills/delivery"
       },
@@ -172,6 +168,10 @@
       {
         "id": "plan",
         "path": "library/engineering/plan"
+      },
+      {
+        "id": "prune",
+        "path": "library/engineering/prune"
       },
       {
         "id": "qa",

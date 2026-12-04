@@ -338,11 +338,13 @@ library/engineering/commit/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/commi
 library/engineering/commit/references/review.md,new,L06,create,,skills/commit/references/manual.md,
 library/engineering/debug/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/debug/SKILL.md,library skill
 library/engineering/debug/references/method.md,new,L06,create,,skills/debugger/references/manual.md,
-library/engineering/delete-comment/references/procedure.md,new,L06,create,,skills/delete-comment/SKILL.md,procedure moved out of the 3 KB body
 library/engineering/explore/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/explore/SKILL.md,library skill
 library/engineering/grill/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/grill/SKILL.md,library skill
 library/engineering/plan/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/plan/SKILL.md,library skill
 library/engineering/plan/references/modes.md,new,L06,create,,skills/tasklist/SKILL.md,plan modes moved out of the 3 KB body
+library/engineering/prune/references/ablate.md,new,L06,create,,,prune ablate procedure
+library/engineering/prune/references/comments.md,new,L06,create,,skills/delete-comment/SKILL.md,procedure moved out of the 3 KB body
+library/engineering/prune/references/docs.md,new,L06,create,,,prune docs procedure
 library/engineering/resolve/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/resolve/SKILL.md,library skill
 library/engineering/review/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/review/SKILL.md,library skill
 library/engineering/spec/SKILL.md,new,L06,create,,tightloop-1.2.0:skills/spec/SKILL.md,library skill
@@ -462,11 +464,11 @@ skills/debugger/agents/openai.yaml,existing,L06,delete,,,"successor: library/eng
 skills/debugger/dependencies.json,existing,L06,delete,,,"successor: library/engineering/debug; carry the ee742afb edits (situation-first description, no Blueprint 'only when' clause) into library/engineering/debug"
 skills/debugger/evals/evals.json,existing,L06,delete,,,"successor: library/engineering/debug; carry the ee742afb edits (situation-first description, no Blueprint 'only when' clause) into library/engineering/debug"
 skills/debugger/references/manual.md,existing,L06,delete,,,"successor: library/engineering/debug; carry the ee742afb edits (situation-first description, no Blueprint 'only when' clause) into library/engineering/debug"
-skills/delete-comment/SKILL.md,existing,L06,move,library/engineering/delete-comment/SKILL.md,,added after ac994eb; frontmatter normalised (C02)
-skills/delete-comment/agents/openai.yaml,existing,L06,move,library/engineering/delete-comment/agents/openai.yaml,,added after ac994eb; frontmatter normalised (C02)
-skills/delete-comment/dependencies.json,existing,L06,move,library/engineering/delete-comment/dependencies.json,,added after ac994eb; frontmatter normalised (C02)
-skills/delete-comment/evals/evals.json,existing,L06,move,library/engineering/delete-comment/evals/evals.json,,added after ac994eb; frontmatter normalised (C02)
-skills/delete-comment/references/adopt.md,existing,L06,move,library/engineering/delete-comment/references/adopt.md,,added after ac994eb; frontmatter normalised (C02)
+skills/delete-comment/SKILL.md,existing,L06,move,library/engineering/prune/SKILL.md,,added after ac994eb; frontmatter normalised (C02); renamed prune (comments + docs modes)
+skills/delete-comment/agents/openai.yaml,existing,L06,move,library/engineering/prune/agents/openai.yaml,,added after ac994eb; frontmatter normalised (C02); renamed prune (comments + docs modes)
+skills/delete-comment/dependencies.json,existing,L06,move,library/engineering/prune/dependencies.json,,added after ac994eb; frontmatter normalised (C02); renamed prune (comments + docs modes)
+skills/delete-comment/evals/evals.json,existing,L06,move,library/engineering/prune/evals/evals.json,,added after ac994eb; frontmatter normalised (C02); renamed prune (comments + docs modes)
+skills/delete-comment/references/adopt.md,existing,L06,move,library/engineering/prune/references/adopt.md,,added after ac994eb; frontmatter normalised (C02); renamed prune (comments + docs modes)
 skills/delivery/SKILL.md,existing,L06,edit,,,"becomes the alias stub for legion:commit: an agent command (C02-R07), zero context, user-invoked only"
 skills/delivery/agents/openai.yaml,existing,L06,delete,,,successor: library/engineering/commit (push policy)
 skills/delivery/dependencies.json,existing,L06,delete,,,successor: library/engineering/commit (push policy)

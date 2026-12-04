@@ -1,21 +1,30 @@
 # Adopt the no-comments rule in a repository
 
-Do this once per repository, in its own local commit, before the first `/delete-comment` run.
+Do this once per repository, in its own local commit, before the first `/prune comments` run.
 
 1. **Tracking issue.** Find the issue that asked for the ban, or file one in the repository's
    tracker ("Code carries no comments: ratchet and sweep"). In a public repository, filing is
    publication: ask the user first and use `pending` as the issue number until they answer.
 2. **ADR.** Write `<ADR folder>/<date>-no-comments-in-code.md` from the template below. Fill in the
-   tracking issue, the outside list, and the languages `legion comments count` reports.
+   tracking issue, the outside list, and the languages `rightkit-lint comments count` reports.
 3. **Outside list.** If the repository holds vendored or generated code beyond `Vendor/`,
    `vendor/`, `third_party/` and `node_modules/`, create `ci/comment-baseline.json` with only
    `{"outside": ["<regex>", ...]}` first, so the baseline never counts it.
-4. **Baseline.** `legion comments check --update` writes `ci/comment-baseline.json` with every file's
-   current count. `legion comments check` must then pass.
-5. **Enforce.** Add `legion comments check` to the repository's own check command (its `check`
+4. **Baseline.** `rightkit-lint comments check --update` writes `ci/comment-baseline.json` with every file's
+   current count. `rightkit-lint comments check` must then pass.
+5. **Enforce.** Add `rightkit-lint comments check` to the repository's own check command (its `check`
    script, CI step or gate rule). If the repository has no place to run its own checks, say so in
    the ADR's known-gap section.
-6. **Count.** Put `legion comments count` in the commit message, so the starting size is recorded.
+6. **Count.** Put `rightkit-lint comments count` in the commit message, so the starting size is recorded.
+
+## Adopt the docs ratchet
+
+Same commit shape, separate commit.
+
+1. Create `ci/text-baseline.json` with `{"include": [<extra globs>], "generated": [<generated prose files>]}`. The defaults already cover `AGENTS.md`, `CLAUDE.md`, `AGENTS.override.md`, `**/SKILL.md`, `.cursor/rules/**` and `docs/agent-rules/**/*.md`; list here only the extra architecture or spec docs agents are pointed at.
+2. `rightkit-lint docs check --update` writes every file's bytes and the total. Fix dead references and duplicate rules it reports before the baseline is written; never baseline a failure.
+3. Add `rightkit-lint docs check` next to `rightkit-lint comments check` in the check command.
+4. Put the total in the commit message.
 
 ## ADR template
 
@@ -23,7 +32,7 @@ Do this once per repository, in its own local commit, before the first `/delete-
 # Code carries no comments
 
 - **Status:** in force from <date>, on <who asked> (<tracking issue>).
-- **Enforced by:** `legion comments check` against `ci/comment-baseline.json`.
+- **Enforced by:** `rightkit-lint comments check` against `ci/comment-baseline.json`.
 
 ## Decision
 
@@ -47,7 +56,7 @@ Rust and a `# Safety` doc section on an unsafe item (Clippy), `// swift-tools-ve
 linter and compiler directives (`swiftlint:`, `@ts-expect-error`, `eslint-`, `shellcheck`, and the
 like), JSDoc blocks with `@type`, `@param`, `@returns` or `@typedef` (the type checker), and `///`
 doc comments inside an item that derives clap's `Parser`, `Subcommand`, `Args` or `ValueEnum`, or
-directly above that derive (`--help` text). The list lives in `legion comments`; a new entry needs
+directly above that derive (`--help` text). The list lives in `@rightkit/lint`; a new entry needs
 the tool that reads it.
 
 ## How the ratchet works
@@ -62,7 +71,7 @@ the tool that reads it.
 
 ## Removing more
 
-`/delete-comment <path>` repeats the sweep on another part of the code: read each comment, move the
+`/prune comments <path>` repeats the sweep on another part of the code: read each comment, move the
 decisions, file the issues, strip, verify, lower the baseline.
 
 ## Known gap
