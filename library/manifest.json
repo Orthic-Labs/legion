@@ -5170,7 +5170,7 @@
       "id": "prune",
       "version": "1.0.1",
       "path": "library/engineering/prune",
-      "digest": "40e7165598551a31081e3eb59fcfb2325e9641fb2f2b288f61010fc1816b47a6",
+      "digest": "b5d4135d0cd8daf394b8d8abb4ceac89db762bba50ec8e638955ada1002af92c",
       "domain": "engineering",
       "tier": "always",
       "description": "Cut model-facing text to what checks cannot catch: `prune comments` for code comments, `prune docs` for agent prose; use when rightkit-lint fails, to adopt ratchets, or to ablate.",
@@ -5215,8 +5215,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "05ff5f471a3fd5e244a8fd88bc7f05f4a0ea3d7ed6b28ce4dd4b4ec2b4298159",
-          "size": 8290
+          "sha256": "14d54e74fd42c4755dc3abf3ba79f94d85d84deb524aac7bcfb325e7fc1b6c1a",
+          "size": 8301
         },
         {
           "path": "references/ablate.md",

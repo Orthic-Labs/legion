@@ -11,223 +11,223 @@
     "skills": [
       {
         "id": "ads",
-        "path": "library/marketing/ads"
+        "path": "library/marketing/ads/SKILL.md"
       },
       {
         "id": "alchemist",
-        "path": "skills/alchemist"
+        "path": "skills/alchemist/SKILL.md"
       },
       {
         "id": "android-development",
-        "path": "library/engineering/android-development"
+        "path": "library/engineering/android-development/SKILL.md"
       },
       {
         "id": "arch-audit",
-        "path": "library/engineering/arch-audit"
+        "path": "library/engineering/arch-audit/SKILL.md"
       },
       {
         "id": "architect",
-        "path": "library/engineering/architect"
+        "path": "library/engineering/architect/SKILL.md"
       },
       {
         "id": "audit",
-        "path": "library/engineering/audit"
+        "path": "library/engineering/audit/SKILL.md"
       },
       {
         "id": "audit-fix",
-        "path": "library/engineering/audit-fix"
+        "path": "library/engineering/audit-fix/SKILL.md"
       },
       {
         "id": "audit-visual",
-        "path": "library/engineering/audit-visual"
+        "path": "library/engineering/audit-visual/SKILL.md"
       },
       {
         "id": "blueprint",
-        "path": "library/engineering/blueprint"
+        "path": "library/engineering/blueprint/SKILL.md"
       },
       {
         "id": "brand",
-        "path": "library/marketing/brand"
+        "path": "library/marketing/brand/SKILL.md"
       },
       {
         "id": "brand-identity",
-        "path": "library/design/brand-identity"
+        "path": "library/design/brand-identity/SKILL.md"
       },
       {
         "id": "build",
-        "path": "library/engineering/build"
+        "path": "library/engineering/build/SKILL.md"
       },
       {
         "id": "calendar-work",
-        "path": "library/operations/calendar-work"
+        "path": "library/operations/calendar-work/SKILL.md"
       },
       {
         "id": "ci-fix",
-        "path": "library/engineering/ci-fix"
+        "path": "library/engineering/ci-fix/SKILL.md"
       },
       {
         "id": "commit",
-        "path": "library/engineering/commit"
+        "path": "library/engineering/commit/SKILL.md"
       },
       {
         "id": "council",
-        "path": "skills/council"
+        "path": "skills/council/SKILL.md"
       },
       {
         "id": "daily-briefing",
-        "path": "library/operations/daily-briefing"
+        "path": "library/operations/daily-briefing/SKILL.md"
       },
       {
         "id": "debug",
-        "path": "library/engineering/debug"
+        "path": "library/engineering/debug/SKILL.md"
       },
       {
         "id": "debugger",
-        "path": "skills/debugger"
+        "path": "skills/debugger/SKILL.md"
       },
       {
         "id": "decide",
-        "path": "library/core/decide"
+        "path": "library/core/decide/SKILL.md"
       },
       {
         "id": "delivery",
-        "path": "skills/delivery"
+        "path": "skills/delivery/SKILL.md"
       },
       {
         "id": "designer",
-        "path": "library/design/designer"
+        "path": "library/design/designer/SKILL.md"
       },
       {
         "id": "dispatch",
-        "path": "skills/dispatch"
+        "path": "skills/dispatch/SKILL.md"
       },
       {
         "id": "explore",
-        "path": "library/engineering/explore"
+        "path": "library/engineering/explore/SKILL.md"
       },
       {
         "id": "file-organization",
-        "path": "library/operations/file-organization"
+        "path": "library/operations/file-organization/SKILL.md"
       },
       {
         "id": "foundation",
-        "path": "library/engineering/foundation"
+        "path": "library/engineering/foundation/SKILL.md"
       },
       {
         "id": "gotchas",
-        "path": "skills/gotchas"
+        "path": "skills/gotchas/SKILL.md"
       },
       {
         "id": "grill",
-        "path": "library/engineering/grill"
+        "path": "library/engineering/grill/SKILL.md"
       },
       {
         "id": "guard",
-        "path": "library/core/guard"
+        "path": "library/core/guard/SKILL.md"
       },
       {
         "id": "handoff",
-        "path": "library/core/handoff"
+        "path": "library/core/handoff/SKILL.md"
       },
       {
         "id": "image-generation",
-        "path": "library/design/image-generation"
+        "path": "library/design/image-generation/SKILL.md"
       },
       {
         "id": "inbox-triage",
-        "path": "library/operations/inbox-triage"
+        "path": "library/operations/inbox-triage/SKILL.md"
       },
       {
         "id": "invoice-filing",
-        "path": "library/operations/invoice-filing"
+        "path": "library/operations/invoice-filing/SKILL.md"
       },
       {
         "id": "ios-development",
-        "path": "library/engineering/ios-development"
+        "path": "library/engineering/ios-development/SKILL.md"
       },
       {
         "id": "learn",
-        "path": "library/core/learn"
+        "path": "library/core/learn/SKILL.md"
       },
       {
         "id": "macos-development",
-        "path": "library/engineering/macos-development"
+        "path": "library/engineering/macos-development/SKILL.md"
       },
       {
         "id": "marketing",
-        "path": "library/marketing/marketing"
+        "path": "library/marketing/marketing/SKILL.md"
       },
       {
         "id": "meeting-notes",
-        "path": "library/operations/meeting-notes"
+        "path": "library/operations/meeting-notes/SKILL.md"
       },
       {
         "id": "oracle",
-        "path": "skills/oracle"
+        "path": "skills/oracle/SKILL.md"
       },
       {
         "id": "plan",
-        "path": "library/engineering/plan"
+        "path": "library/engineering/plan/SKILL.md"
       },
       {
         "id": "prune",
-        "path": "library/engineering/prune"
+        "path": "library/engineering/prune/SKILL.md"
       },
       {
         "id": "qa",
-        "path": "library/engineering/qa"
+        "path": "library/engineering/qa/SKILL.md"
       },
       {
         "id": "research",
-        "path": "library/research/research"
+        "path": "library/research/research/SKILL.md"
       },
       {
         "id": "resolve",
-        "path": "library/engineering/resolve"
+        "path": "library/engineering/resolve/SKILL.md"
       },
       {
         "id": "review",
-        "path": "library/engineering/review"
+        "path": "library/engineering/review/SKILL.md"
       },
       {
         "id": "seo",
-        "path": "library/marketing/seo"
+        "path": "library/marketing/seo/SKILL.md"
       },
       {
         "id": "social",
-        "path": "library/marketing/social"
+        "path": "library/marketing/social/SKILL.md"
       },
       {
         "id": "spec",
-        "path": "library/engineering/spec"
+        "path": "library/engineering/spec/SKILL.md"
       },
       {
         "id": "tasklist",
-        "path": "skills/tasklist"
+        "path": "skills/tasklist/SKILL.md"
       },
       {
         "id": "tdd",
-        "path": "library/engineering/tdd"
+        "path": "library/engineering/tdd/SKILL.md"
       },
       {
         "id": "terse",
-        "path": "library/core/terse"
+        "path": "library/core/terse/SKILL.md"
       },
       {
         "id": "verify",
-        "path": "library/engineering/verify"
+        "path": "library/engineering/verify/SKILL.md"
       },
       {
         "id": "wake",
-        "path": "skills/wake"
+        "path": "skills/wake/SKILL.md"
       },
       {
         "id": "watchdog",
-        "path": "skills/watchdog"
+        "path": "skills/watchdog/SKILL.md"
       },
       {
         "id": "writing",
-        "path": "library/writing/writing"
+        "path": "library/writing/writing/SKILL.md"
       }
     ],
     "commands": [],

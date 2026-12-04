@@ -507,8 +507,8 @@ def generate(root, previous_catalog=None):
     outputs["adapters/plugin/library.lock.json"] = json_bytes(library_lock(library, library_bytes))
     domains = [d for d in M.DOMAINS if any(s["domain"] == d for s in library["skills"])]
     commands = command_names(root)
-    muse = [{"id": s["id"], "path": s["path"]} for s in library["skills"]]
-    muse += [{"id": c, "path": "skills/%s" % c} for c in commands]
+    muse = [{"id": s["id"], "path": s["path"] + "/SKILL.md"} for s in library["skills"]]
+    muse += [{"id": c, "path": "skills/%s/SKILL.md" % c} for c in commands]
     muse.sort(key=lambda s: s["id"])
     values = {
         "VERSION": version,
