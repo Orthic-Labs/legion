@@ -2,132 +2,105 @@
 
 # Legion
 
-Legion routes AI-assisted engineering, research, editorial, design and commercial work to the right capability, keeps decisions, changes and independent checks separate, and records evidence before anything is called delivered. It is one doctrine projected into Claude Code, Codex or an `AGENTS.md` harness.
+Legion is the agent system for AI-assisted engineering, research, editorial, design and commercial work. It routes each
+request to a role and a skill, keeps decisions, changes and independent checks separate, and records evidence before
+anything is called done.
 
-## Set up
+Legion 1.0.1 is one product, one repository and one plugin. Its roles are domain neutral and written as three files each.
+Its skills are grouped by domain in a skill library. Hooks enforce rules when the event happens, and git hooks and your
+build broker enforce them again at the real boundaries. Nothing stays running.
 
-Public package-manager installation is not open yet. Current shipping contract is signed native Legion; Node package remains private development tooling. From a source checkout, Node 22.13+, pnpm, & Rust toolchain are required.
+**Status:** 1.0.1 is not landed. It lands as a tag on `main` after integration and qualification. The 1.0.1 architecture
+is in [docs/legion-1.0/ARCHITECTURE.md](docs/legion-1.0/ARCHITECTURE.md). Parts of it are proposals until Adrian rules
+(each carries "assumed, pack recommendation; ruling pending").
 
-```sh
-pnpm install --frozen-lockfile
-cargo build --manifest-path engine/Cargo.toml --release --bin legion
-engine/target/release/legion --version
-```
+## Install
 
-After installing a signed release-bound binary through an approved channel:
+The repository root is the plugin. Tools are top-level `bin/lg-*` commands called by bare name.
 
-```sh
-legion setup --dry-run
-legion setup --confirm
-legion setup --check
-```
+| Harness | How |
+|---|---|
+| Claude Code | Load the repository root as the plugin. The always-on cost is reported by `claude plugin details` |
+| Codex | Harness-native install, then `lg-install path` and `lg-install git` |
+| Antigravity, Muse | Harness-native install; roles inline, router line through the prompt hook |
+| CodeRight | Native, speaks the hook protocol directly when its entry point lands |
 
-Setup detects supported clients, previews exact persistent changes, projects canonical skills & MCP integration through registered host adapters, records rollback state, then verifies installed host-visible state. `setup --check` makes no projection changes, but completes any pending rollback journal. `setup remove --confirm` removes Legion-owned projections while preserving user-owned config.
+Windows is a first-class target. `lg-install` writes `.cmd` shims and copies, never symlinks. `lg-install git` chains
+Legion's git hooks into the repository's existing hooks. `lg-doctor` reports health.
 
-Claude Code receives packaged plugin surfaces. Codex receives canonical Agent Skills under `~/.agents/skills` plus MCP registration. Portable Agent Plugins receive the portable core, every public canonical skill & MCP declaration, assembled with pinned RightAX tooling.
+Upgrading from 0.3.23 is covered in [docs/legion-1.0/MIGRATION.md](docs/legion-1.0/MIGRATION.md), including the alias
+commands that keep your old names working.
 
-## Harnesses & fidelity
+## Roles
 
-One doctrine & kernel project into harness-native slots. Legion does not pretend every host exposes identical controls.
+Ten roles, each in `roster/<role>/` as `agent.yaml`, `SOUL.md` and `DOCTRINE.md`:
 
-| Capability | Claude Code | Codex | `AGENTS.md` readers |
-|---|---|---|---|
-| Doctrine & routing | yes | yes | yes |
-| Native authority agents | yes | yes, via `.codex/agents` | no native subagents declared |
-| Guard Stop decision | yes, through plugin Stop hook | yes, through trust-gated plugin Stop hook | no |
-| Guard decisions & receipts | decision returned to host; persisted receipt future work | decision returned to host; no persisted effect receipt yet | CLI/boundary decisions; persisted receipt future work |
-| Council isolation | isolated seat agents | isolated seat agents | unavailable without subagents |
-| Oracle Completion Validation | yes | yes | yes |
+| Role | Job |
+|---|---|
+| `legion` | Lead. Reads intent, routes, owns delivery state and the final report |
+| `scout` | Read-only investigation with sources |
+| `alchemist` | Bounded implementation of one slice inside its scope |
+| `alchemist-specialist` | Implementation where a plausible mistake would still be wrong |
+| `oracle` | Independent assurance. Never reviews its own fix |
+| `sage` | Design and reassessment of material unresolved calls |
+| `council` | Isolated challenge over a frozen packet, on explicit request |
+| `sentry` | Scheduled mechanical checkpoints, no judgment |
+| `arcane` | Router: role, intent, risk and conditions |
+| `guard` | Hook engine: allow, deny, halt; evidence; the stop arbiter |
 
-Run `legion doctor` to inspect repository, binding, coverage, & host state. `legion bind --registrations` inventories installed hooks across settings & plugins and detects duplicate registrations.
+Roles attach by events and router rules, not because a skill mentions them.
+
+## Skill library
+
+Domain and method skills live in `library/<domain>/<name>/`: `core`, `engineering`, `design`, `writing`, `research`,
+`marketing` and `operations`. Agent commands live in `skills/`: `alchemist`, `oracle`, `council`, `watchdog`, `wake`, and
+alias stubs. Helper code lives in `tools/<name>/` behind a `bin/lg-*` launcher. The library holds no executable code
+outside `assets/`.
+
+The skill library is public (assumed, pack recommendation; ruling pending).
 
 ## How work flows
 
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/flow-dark.svg"><img src=".github/flow.svg" alt="Request to Legion to capability to work to delivery with evidence; Sage, Alchemist and Oracle attach only when needed" style="max-width:100%;height:auto"></picture>
+Legion begins with your intent. Arcane reports the role, intent (`design` or `do`), risk (`L0` to `L3`) and task conditions.
+Work runs inline when it is small and splits into independent slices when it is not. Oracle runs for independent
+completion validation. Guard decides whether Claude may stop, and the stop arbiter reopens a turn at most once per
+human turn.
 
-Legion begins with current user intent. Legion selects zero or more capabilities from compact public catalog, deterministic runtime validates IDs, & Legion materializes work graph. Legion attaches authority only where work requires it: Sage (optional) for cross-cutting design, reassessment, & material unresolved meaning/ownership/acceptance, Alchemist for bounded implementation (ambient unless work is locked or explicitly contracted), & Oracle (optional) for independent Completion Validation on explicit request or a concrete outcome or safety risk. Arcane owns cognitive processing & response policy. Guard deterministically decides whether Claude may stop, reports enforcement health, & owns the evidence ledger Stop reads. Neither can invent consent.
+Done means the evidence for the task's depth exists: R0 for a typo, R0 to R3 for a substantial change, and Oracle deep
+completion validation for critical work. Status names the highest rung proven (`verified@R0`). A rung that cannot run
+is reported as not run, never as a pass.
 
-Work splits into independent units where safe, then reunites at delivery. Capabilities supply expertise, method, workflow, & context; capability never grants authority. Optional domains group catalog entries for discovery only.
+Push policy follows the same depth table. A repository can tighten it, never loosen it.
 
-## Engineering cohort
-
-| Component | Job | Cannot do |
-|---|---|---|
-| **Legion** | Interpret live intent, route work, coordinate lanes, report delivery state | Manufacture authority from assistant prose or hooks |
-| **Sage** | Cross-cutting design, reassessment, & adjudication of material meaning, ownership, or acceptance | Own architecture, diagnosis, routine decisions, or implementation |
-| **Alchemist** | Apply bounded implementation, repair mechanical failures, verify its work | Settle new engineering decisions |
-| **Oracle** | Independently perform Completion Validation over requested outcome & evidence | Own Audit/QA/Audit Visual methods or certify its own fix |
-| **Arcane** | Shape bounded cognitive processing & response policy | Select capabilities, attach authority, or authorize effects |
-| **Guard** | Deterministically decide whether Claude may stop, report enforcement health, & own the evidence ledger Stop reads | Interpret intent, select capabilities, or attach authority |
-| **Council** | Isolated challenge chamber over frozen evidence | Override caller authority |
-
-Oracle is optional independent assurance authority for Completion Validation; it is never a delivery gate.
-
-## Catalog grouping
-
-Current catalog uses these optional discovery groups, not routing authorities or a fixed hierarchy:
-
-- **Commercial** — marketing, advertising, social, SEO
-- **Research** — general, scientific, & market evidence
-- **Editorial** — writing & editorial work
-- **Design** — interface, visual, & brand-identity work
-- **Engineering** — architecture, diagnosis, QA, and platform development
-
-Skills supply reusable methods. Legion owns semantic selection, work graph, evidence, & delivery state across all groups.
-
-### Apple development
-
-Use `/ios-development` for iOS/iPadOS and `/macos-development` for Mac applications or
-their Apple-native components. Both are automatically discoverable engineering capabilities
-with short entrypoints and task-selected references for SwiftUI, concurrency, testing,
-persistence, performance, system integration, and release preparation. They preserve the
-project's deployment targets, architecture, data layer, and any Rust/Tauri/Cargo host.
-
-Each bundle is self-contained for native skill projection. Xcode, SwiftPM, and optional
-build/UI/documentation/release adapters are checked only for the selected workflow; the
-skills include official-source setup recipes and a read-only PATH preflight helper. Agents
-detect and reuse tools, propose missing setup, then apply only authorized changes and verify.
-CLI setup persists per environment and MCP registration per selected client scope, shared
-by both skills. Loading a skill grants no installation, persistent-access, account, signing,
-telemetry, upload, or publishing permission. See [packaged skills](docs/architecture/skills.md) and
-[third-party notices](docs/THIRD_PARTY_NOTICES.md) for provenance and tool boundaries.
+Full detail, including the lifecycle states and the budgets checked in CI, is in [references/manual.md](references/manual.md).
 
 ## Audit engine
 
-Run an audit & verify its evidence with:
+The Rust audit engine stays. It freezes a revision and inventory, seals a provider plan, runs checks and adjudicates
+candidates. Output includes JSON, SARIF and Markdown.
 
 ```sh
 legion audit .
 legion verify .audit/<run>
 ```
 
-Audit freezes revision & file inventory, seals a deterministic provider plan, then runs checks. Security candidates remain separate from adjudication. Output includes JSON, SARIF & Markdown; skipped required checks, stale inventory, missing adjudication, or unproven coverage prevent a clean verdict. See `legion --help` for current commands.
-
-The flow makes this evidence chain explicit:
-
-```mermaid
-flowchart LR
-  A["freeze revision + inventory"] --> B["select & seal plan"]
-  B --> C["run deterministic providers"]
-  C --> D["adjudicate candidates"]
-  D --> E["reason over redacted facts"]
-  E --> F["JSON · SARIF · Markdown"]
-```
+Skipped required checks, stale inventory, missing adjudication or unproven coverage prevent a clean verdict.
 
 ## Repository
 
-- [Doctrine](doctrine/legion.md)
-- [Full manual](references/manual.md)
+- [Manual](references/manual.md)
+- [Architecture 1.0.1](docs/legion-1.0/ARCHITECTURE.md) and [capability successors](docs/legion-1.0/CAPABILITIES.md)
+- [Migration from 0.3.23](docs/legion-1.0/MIGRATION.md)
 - [Provider architecture](references/provider-architecture.md)
 - [Engine interface](references/engine-interface.md)
+- [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
 - [License](LICENSE)
-
 
 ## Repository truth docs
 
-- [Canonical system architecture](docs/LEGION-CANONICAL-SSOT.md) — ownership boundaries and global invariants
-- [Role architecture](docs/architecture/) — Sage, Alchemist, Oracle, packaged skills
-- [Historical provenance](docs/provenance/) — frozen records that cite deleted code; not authoritative
+- [Canonical system architecture](docs/LEGION-CANONICAL-SSOT.md): ownership boundaries and global invariants. For 1.0.1,
+  [docs/legion-1.0/ARCHITECTURE.md](docs/legion-1.0/ARCHITECTURE.md) governs where they differ
+- [Historical provenance](docs/provenance/): frozen records that cite deleted code; not authoritative
 
 ## License
 

@@ -1,5 +1,7 @@
 # Skill routing effectiveness: how other agent stacks make procedures apply
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 **Issue:** Orthic-Labs/legion #130 ("Skills are not used when they apply").
 **Date of research:** 2026-11-03. Pages were opened on that date. Pages that show no date are marked "undated".
 **Scope:** external mechanisms and one measured evaluation. Ungrounded claims are omitted and listed under "Not grounded".

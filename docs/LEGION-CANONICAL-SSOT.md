@@ -5,6 +5,8 @@
 **Adopted:** 19 August 2026  
 **Supersedes as active architecture authority:** `docs/provenance/LEGION-CANONICAL-SSOT-v2.md`, `docs/architecture.md`, `docs/provenance/canon-map-archived.md` (architecture-authority claims)
 
+**1.0.1 note (4 Dec 2026):** `docs/legion-1.0/ARCHITECTURE.md` governs where it differs from this file. Roles live in `roster/<role>/` (three files each). Where a path below names `legion-hook` or `engine/bins/legion-hook/**`, that is the 0.3.23 Rust hook, whose successor is `core/hooks/run.py`. Moved paths are mapped in `docs/legion-1.0/MIGRATION.md`. Unified Agent Architecture R5.2 lines are proposals until Adrian rules.
+
 This file is the **one permanent root system-architecture SSOT** for Legion. It owns system
 architecture, ownership boundaries, global invariants, orchestration semantics,
 capability/authority/effect relationships, canonical-owner delegation, and globally binding
@@ -28,7 +30,7 @@ this root SSOT
     >
 AGENTS.md (live operational constitution, constrained by this SSOT)
     >
-src/roster/* (role identity/authority) and doctrine/* (delegated method)
+roster/<role>/ (agent.yaml and SOUL.md for identity and authority; DOCTRINE.md for delegated method)
     >
 skills/<id>/SKILL.md (packaged capability/entrypoint semantics)
     >
@@ -92,17 +94,17 @@ Primary rules:
 | System architecture and ownership boundaries | `docs/LEGION-CANONICAL-SSOT.md` | all architecture summaries/maps |
 | Live Legion constitution | `AGENTS.md` | `docs/agent-rules.md` (the same package-rules text, loaded by Claude Code through `CLAUDE.md`), harness context projections |
 | Historical capability inventory (frozen 2026-09-02, not authoritative) | `docs/provenance/canon/**`, `docs/provenance/pending/**` | none; current ownership is this table |
-| Legion routing/orchestration reference | `doctrine/legion.md` | generated summaries |
-| Sage identity / authority / tier | `src/roster/sage.md` | `agents/sage.md`, doctrine method |
-| Alchemist identity / authority / tier | `src/roster/alchemist.md` (+ variant `src/roster/alchemist-specialist.md`) | `agents/alchemist.md` (mechanical-cheap), `agents/alchemist-specialist.md` (balanced-executor), doctrine method |
-| Oracle identity / authority / tier | `src/roster/oracle.md` | `agents/oracle.md`, doctrine method |
-| Sentry coordination identity / tier | `src/roster/sentry.md` | `agents/sentry.md`, doctrine method |
-| Sage / Alchemist / Oracle role architecture | `docs/architecture/{sage,alchemist,oracle}.md` | role-specific architecture summaries |
-| Sentry coordination architecture | `docs/architecture/sentry.md` | role-specific architecture summary |
-| Council challenge standing | `doctrine/council-seat.md` | `agents/council-seat.md`, entrypoint |
-| Architecture craft | `skills/architect/SKILL.md` + `skills/architect/doctrine/architecture/**` | old Sage Architect bundle |
-| Diagnosis craft | `skills/debugger/SKILL.md` + debugger references | old Sage Diagnose bundle |
-| Audit method | `skills/audit/**` | Oracle may consume evidence |
+| Legion routing/orchestration reference | `roster/legion/DOCTRINE.md` | generated summaries |
+| Sage identity / authority / tier | `roster/sage/` | `roster/sage/`, doctrine method |
+| Alchemist identity / authority / tier | `roster/alchemist/` (+ variant `roster/alchemist-specialist/`) | `roster/alchemist/` (mechanical-cheap), `roster/alchemist-specialist/` (balanced-executor), doctrine method |
+| Oracle identity / authority / tier | `roster/oracle/` | `roster/oracle/`, doctrine method |
+| Sentry coordination identity / tier | `roster/sentry/` | `roster/sentry/`, doctrine method |
+| Sage / Alchemist / Oracle role architecture | `docs/provenance/pre-1.0/architecture/{sage,alchemist,oracle}.md` | role-specific architecture summaries |
+| Sentry coordination architecture | `docs/provenance/pre-1.0/architecture/sentry.md` | role-specific architecture summary |
+| Council challenge standing | `roster/council/DOCTRINE.md` | `roster/council/`, entrypoint |
+| Architecture craft | `library/engineering/architect/SKILL.md` + its `references/` (0.3.23: `skills/architect/doctrine/architecture/**`) | old Sage Architect bundle |
+| Diagnosis craft | `library/engineering/debug/SKILL.md` (0.3.23: `skills/debugger/SKILL.md`, now the alias stub) | old Sage Diagnose bundle |
+| Audit method | `library/engineering/audit/**` (0.3.23: `skills/audit/**`) | Oracle may consume evidence |
 | Audit Fix workflow | `skills/audit-fix/**` | no authority owner implied |
 | Rendered-state visual evaluation | `skills/audit-visual/**` | Oracle may consume evidence |
 | Functional/browser/runtime QA | `skills/qa/**` | Oracle may consume evidence |
@@ -110,13 +112,13 @@ Primary rules:
 | Hash-bound handoff transcript normalization, continuity & receipts | `engine/crates/legion-handoff` + `skills/handoff/**` | installed native CLI; no external Membrane runtime |
 | Capability/entrypoint semantics | `skills/<id>/SKILL.md` | catalogs/manifests/projections |
 | Host capability availability | `src/registry/capabilities.json` | SKILL `hostRequirements` |
-| Public distribution and client integration | `docs/architecture/LEGION-DISTRIBUTION-AND-CLIENT-INTEGRATION.md` | release policy, bootstrap, host adapters |
+| Public distribution and client integration | `docs/provenance/pre-1.0/architecture/LEGION-DISTRIBUTION-AND-CLIENT-INTEGRATION.md` | release policy, bootstrap, host adapters |
 | Explicit aliases | `src/config/capability-aliases.json` | resolver/projections |
 | Semantic effect vocabulary | this root SSOT | SKILL declarations |
-| Cognitive control plane and response policy | `doctrine/arcane.md` | host delivery surfaces |
-| Stop decision (may Claude stop) | `doctrine/guard.md` (seed: `engine/bins/legion-hook/**`) | receipts/projections |
+| Cognitive control plane and response policy | `roster/arcane/DOCTRINE.md` | host delivery surfaces |
+| Stop decision (may Claude stop) | `roster/guard/DOCTRINE.md` (seed: `engine/bins/legion-hook/**`) | receipts/projections |
 | Executable work-unit materialization | Legion + producing capability | contract runtime |
-| Independent Completion Validation | Oracle (`src/roster/oracle.md` + `doctrine/oracle.md`) | Audit/QA evidence may be inputs |
+| Independent Completion Validation | Oracle (`roster/oracle/` + `roster/oracle/DOCTRINE.md`) | Audit/QA evidence may be inputs |
 
 No row has two independent semantic owners.
 
@@ -220,9 +222,9 @@ authority owner.
 
 Authority attaches to work, not to a domain tree or skill parent. The authority identities and
 their detailed mandate, boundary, inputs, outputs, and interactions are delegated to
-`docs/architecture/{sage,alchemist,oracle}.md`; this SSOT retains their cross-role relationships.
+`docs/provenance/pre-1.0/architecture/{sage,alchemist,oracle}.md`; this SSOT retains their cross-role relationships.
 Sentry is a mechanical coordinator without semantic or effect authority; its method is delegated
-to `doctrine/sentry.md`.
+to `roster/sentry/DOCTRINE.md`.
 
 | Authority | Cross-role responsibility |
 |---|---|
@@ -303,9 +305,9 @@ Guard   = the Stop decision
 
 Arcane owns cognitive processing shape and response policy, including Brief/Minimize,
 ending-shape discipline, and Bounded Falsification; its detailed method is delegated to
-`doctrine/arcane.md`. The Guard owns the Stop decision (whether Claude may stop, and when a
+`roster/arcane/DOCTRINE.md`. The Guard owns the Stop decision (whether Claude may stop, and when a
 model audit is required), the evidence ledger it reads, and enforcement health; its detailed
-method is delegated to `doctrine/guard.md`.
+method is delegated to `roster/guard/DOCTRINE.md`.
 
 Cross-boundary invariants:
 
@@ -401,12 +403,12 @@ Ownership boundaries:
   typography/interaction, design direction, remediation craft.
 - **QA** (`skills/qa/**`) owns functional/behavioral QA, deterministic browser/runtime checks,
   mocks, contract tests, viewport capture as QA evidence.
-- **Oracle** (`doctrine/oracle.md` delegated from `src/roster/oracle.md`) owns independent
+- **Oracle** (`roster/oracle/DOCTRINE.md` delegated from `roster/oracle/`) owns independent
   assurance and Completion Validation; it may consume Audit/QA/Audit Visual evidence but does not
   own their methods.
-- **Council** (`doctrine/council-seat.md`) owns bounded adversarial challenge, advisory only.
-- **Arcane** (`doctrine/arcane.md`) owns the cognitive processing shape and response policy.
-- **Guard** (`doctrine/guard.md`; seed `engine/bins/legion-hook/**`) owns the Stop decision.
+- **Council** (`roster/council/DOCTRINE.md`) owns bounded adversarial challenge, advisory only.
+- **Arcane** (`roster/arcane/DOCTRINE.md`) owns the cognitive processing shape and response policy.
+- **Guard** (`roster/guard/DOCTRINE.md`; seed `engine/bins/legion-hook/**`) owns the Stop decision.
 
 Shared capture machinery (screenshots/browser engines) is an internal primitive, not a semantic
 owner.
@@ -443,9 +445,9 @@ hand-author capability or role content.
 
 ```text
 CANONICAL (host-neutral)
-skills/<id>/SKILL.md, src/roster/*.md, doctrine/**,
-src/registry/capabilities.json, `doctrine/arcane.md`, `doctrine/guard.md`,
-`engine/bins/legion-hook/**`
+library/<domain>/<name>/SKILL.md, skills/<id>/SKILL.md, roster/<role>/{agent.yaml, SOUL.md, DOCTRINE.md},
+src/registry/capabilities.json, `roster/arcane/DOCTRINE.md`, `roster/guard/DOCTRINE.md`,
+`engine/bins/legion-hook/**` (0.3.23; 1.0.1 successor `core/hooks/run.py`)
 
     ↓ projection (generated, one direction only)
 
@@ -456,7 +458,7 @@ HOST-SPECIFIC
 Canonical semantic ownership defined by this SSOT remains authoritative. Target product topology
 and native runtime lifecycle are described in the native Rust runtime architecture.
 Public distribution, activation transactions, Agent Plugins packaging, and exact client boundaries
-are owned by `docs/architecture/LEGION-DISTRIBUTION-AND-CLIENT-INTEGRATION.md`. Thin target adapters preserve
+are owned by `docs/provenance/pre-1.0/architecture/LEGION-DISTRIBUTION-AND-CLIENT-INTEGRATION.md`. Thin target adapters preserve
 collision-safe/reversible installation, truthful fidelity, legacy-writer quarantine, and
 conformance/safety guarantees without preserving descriptor-driven semantic hosting. Legacy
 `.claude`, `.codex`, `.gemini`, and equivalent projections are migration/compatibility surfaces
@@ -530,7 +532,7 @@ Legion is a tool, not one of the Right apps. It follows that:
 
 Model policy is tiered; concrete models are host configuration. Canonical architecture, role
 identity, and generic capability doctrine use abstract model classes/tiers where model strength
-matters; the role-specific policy is delegated to `docs/architecture/{sage,alchemist,oracle,sentry}.md`.
+matters; the role-specific policy is delegated to `docs/provenance/pre-1.0/architecture/{sage,alchemist,oracle,sentry}.md`.
 
 Concrete provider/model IDs belong to host/runtime configuration.
 
@@ -582,13 +584,13 @@ first.
 ```text
 Legion operational constitution    → AGENTS.md
 Historical capability inventory     → docs/provenance/canon/** (frozen, not authoritative)
-Legion routing reference           → doctrine/legion.md
-Role identity/authority/tier       → src/roster/{sage,alchemist,oracle,sentry}.md
-Role architecture                  → docs/architecture/{sage,alchemist,oracle,sentry}.md
-Role method                        → doctrine/{sage,alchemist,oracle,sentry}.md
-Council challenge seat             → doctrine/council-seat.md
-Architecture craft                 → skills/architect/SKILL.md + skills/architect/doctrine/architecture/**
-Diagnosis craft                    → skills/debugger/SKILL.md + skills/debugger/references/manual.md
+Legion routing reference           → roster/legion/DOCTRINE.md
+Role identity/authority/tier       → roster/{sage,alchemist,oracle,sentry}/agent.yaml and SOUL.md
+Role architecture                  → docs/legion-1.0/ARCHITECTURE.md section 5 (0.3.23: docs/provenance/pre-1.0/architecture/{sage,alchemist,oracle,sentry}.md)
+Role method                        → roster/{sage,alchemist,oracle,sentry}/DOCTRINE.md
+Council challenge seat             → roster/council/DOCTRINE.md
+Architecture craft                 → library/engineering/architect/SKILL.md + its references/
+Diagnosis craft                    → library/engineering/debug/SKILL.md + library/engineering/debug/references/method.md
 Audit method                       → skills/audit/**
 Audit Fix workflow                 → skills/audit-fix/**
 Rendered-state visual evaluation   → skills/audit-visual/**
@@ -597,8 +599,8 @@ Design craft                       → skills/designer/**
 Capability/entrypoint semantics    → skills/<id>/SKILL.md
 Host capabilities / ref classes    → src/registry/capabilities.json
 Explicit aliases                   → src/config/capability-aliases.json
-Cognitive control plane             → doctrine/arcane.md
-Stop decision                      → doctrine/guard.md + engine/bins/legion-hook/**
+Cognitive control plane             → roster/arcane/DOCTRINE.md
+Stop decision                      → roster/guard/DOCTRINE.md + engine/bins/legion-hook/**
 Executable work-unit materialization → Legion orchestration + producing capability
-Independent Completion Validation  → Oracle (roster + doctrine/oracle.md)
+Independent Completion Validation  → Oracle (roster + roster/oracle/DOCTRINE.md)
 ```

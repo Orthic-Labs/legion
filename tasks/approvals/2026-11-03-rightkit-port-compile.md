@@ -1,5 +1,7 @@
 # Approval request (PARKED): gate compile of the merged RightKit port
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 Commit: 6d97ad09 on main (local, unpushed). origin/main 28e71eca is merged in (it already ported research, review, minimize, evidence, policy, handoff to published RightKit crates). My earlier duplicate port commits were superseded by origin's.
 
 ## What this head holds beyond origin/main

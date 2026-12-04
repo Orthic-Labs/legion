@@ -1,5 +1,7 @@
 # Legion Foundation Stage 3 — independent pass A
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 
 Scope: blind comparison of 109 committed Legion atoms against current Legion plus 18 frozen donors. Requested=109×19; evaluated=2,071 mechanism slots; unresolved=all `Unclear` entries; excluded=lane B, prior Foundation work, pending material, preservation maps, forbidden documents, web, agent artifacts & generated outputs. No tests, builds, generators, installs or delivery operations ran.
 

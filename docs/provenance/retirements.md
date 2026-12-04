@@ -10,6 +10,28 @@ Reason column: `successor` means a replacement exists; `intentionally dropped` m
 replacement is wanted; `dropped, restoration pending` means the loss is acknowledged and a
 restoration is planned in the audit recovery plan (phase named).
 
+## Fragments of the 1.0.1 migration (index)
+
+Each lane writes one fragment, `docs/provenance/retirements.d/<lane>.md` (C11). The rows of those fragments are the 1.0.1 retirement record. They are merged into this index at integration. A lane with no `delete` or `move` ledger rows has a fragment with no rows. The index does not restate them here.
+
+| lane | fragment | delete and move rows | fragment present |
+| --- | --- | ---: | --- |
+| L01 | `docs/provenance/retirements.d/L01.md` | 0 | not yet |
+| L02 | `docs/provenance/retirements.d/L02.md` | 0 | not yet |
+| L03 | `docs/provenance/retirements.d/L03.md` | 0 | yes |
+| L04 | `docs/provenance/retirements.d/L04.md` | 32 | not yet |
+| L05 | `docs/provenance/retirements.d/L05.md` | 20 | not yet |
+| L06 | `docs/provenance/retirements.d/L06.md` | 180 | not yet |
+| L07 | `docs/provenance/retirements.d/L07.md` | 0 | not yet |
+| L08 | `docs/provenance/retirements.d/L08.md` | 150 | yes |
+| L09 | `docs/provenance/retirements.d/L09.md` | 406 | not yet |
+| L10 | `docs/provenance/retirements.d/L10.md` | 96 | not yet |
+| L11 | `docs/provenance/retirements.d/L11.md` | 340 | not yet |
+| L12 | `docs/provenance/retirements.d/L12.md` | 297 | not yet |
+| L13 | `docs/provenance/retirements.d/L13.md` | 52 | yes |
+| L14 | `docs/provenance/retirements.d/L14.md` | 0 | yes |
+
+
 ## Code and tooling (Rust port, 2026-09-25 and 2026-09-26)
 
 | Path or rule | Retired in commit | Successor | Reason |

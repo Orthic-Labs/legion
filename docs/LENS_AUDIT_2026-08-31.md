@@ -1,5 +1,7 @@
 # Legion System Lens Audit — 2026-08-31
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 **2026-09-01 correction:** duplicated foreign Membrane audit content (a stray mid-sentence fragment plus a second, Membrane-specific "Coverage gaps" and "Deterministic scanner tier" section referencing `mcp/install.mjs`, `blueprint/src`, and `membrane-hub`) had been accidentally appended to the end of this file. It has been removed; the legitimate Legion "Coverage gaps" and "Deterministic scanner tier" sections above (426 commits, 0 leaks, 1,215 files) are unaffected and remain.
 
 Method: Legion audit-skill lens methodology applied to Legion itself, "as a system." Frozen at `0d6016c8`. Leaner 3-agent wave (architecture+integrity, security+correctness, minimize+drift) run under session rate-limit constraints; the load-bearing security finding was re-verified by direct read at the main loop. The repo was recently reset for a fresh reinstall — several findings are deployment-state, not code defects, and are labelled as such.

@@ -52,7 +52,7 @@ control sources.
 
 ## Apple development methodology and references
 
-`ios-development` and `macos-development` contain original Legion guidance with substantive rules, decision branches, and examples adapted from pinned public sources. Each bundle carries its own [source manifest](../skills/ios-development/config/source-manifest.json) or [source manifest](../skills/macos-development/config/source-manifest.json), [third-party notice](../skills/ios-development/references/third-party-notices.md) or [third-party notice](../skills/macos-development/references/third-party-notices.md), and exact local license snapshots under `skills/*-development/references/licenses/`.
+`ios-development` and `macos-development` contain original Legion guidance with substantive rules, decision branches, and examples adapted from pinned public sources. Each bundle carries its own [source manifest](../library/engineering/ios-development/config/source-manifest.json) or [source manifest](../library/engineering/macos-development/config/source-manifest.json), [third-party notice](../library/engineering/ios-development/references/third-party-notices.md) or [third-party notice](../library/engineering/macos-development/references/third-party-notices.md), and exact local license snapshots under `skills/*-development/references/licenses/`.
 
 Adapted MIT inputs include Paul Hudson's four `twostraws` skills, Antoine van der Lee's SwiftUI, concurrency, testing, Core Data, and Xcode build skills, Peter Steinberger's profiling guidance, Krzysztof Zabłocki's Inject and Sourcery boundaries, Paul Solt's DocSetQuery lookup method, Charles Pisciotta's xcbeautify workflow, and Rudrank Riyam's App Store Connect skill rules. Local notices preserve copyright and permission text from each inspected pin; upstream code, scripts, binaries, assets, installers, plugin metadata, credentials, and live MCP configuration are excluded.
 
@@ -71,8 +71,8 @@ external project must be listed here with its license and attribution before it 
 
 ## Idea provenance (no code or text vendored)
 
-These projects informed the review discipline in `doctrine/oracle.md`,
-`doctrine/council-seat.md`, `agents/oracle.md`, and `agents/council-seat.md`. The wording is
+These projects informed the review discipline in `roster/oracle/DOCTRINE.md`,
+`roster/council/DOCTRINE.md`, `roster/oracle/`, and `roster/council/`. The wording is
 Legion's own; no source text, code, or data was copied. Listed for attribution.
 
 | Source | License | Idea absorbed |
@@ -109,3 +109,15 @@ source were left out.
 | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills/tree/2bf95edb4ebd37198ab7fd18b99ba95c2145ec64) — `2bf95edb4ebd37198ab7fd18b99ba95c2145ec64` | MIT | Public relations, influencer, events, SMS, marketing psychology, competitor profiling, app-store optimisation, attribution, directory submissions, prospecting, video, reverse-engineering a competitor's marketing. | `skills/marketing/**` |
 | [AgriciDaniel/claude-blog](https://github.com/AgriciDaniel/claude-blog/tree/4f9c2cb8fd17f594e868d6c2ce0e8fb2c971f987) — `4f9c2cb8fd17f594e868d6c2ce0e8fb2c971f987` | MIT | Content decay, keyword cannibalisation and fact-check passes. | `skills/writing/specialists/blogs/references/{content-decay,cannibalisation,fact-check}-pass.md` |
 | [pbakaus/impeccable](https://github.com/pbakaus/impeccable/tree/skill-v4.12.0) — `skill-v4.12.0` | Apache-2.0 | A hook after every UI edit that reminds once per file, plus a Stop pass over the UI files touched in the session; rewritten as the designer reminder and the rendered-capture Stop reason, no code copied. | `engine/bins/legion-hook/src/designer.rs` |
+
+## Legion 1.0.1 engine, tools and sources
+
+- **tightloop 1.2.0 (Python).** The engineering core of Legion 1.0.1 is tightloop's Python code, hardened and renamed.
+  Its license is recorded as MIT in the 1.0.1 migration ledger. The tightloop 1.2.0 source tree checked for this notice
+  has no LICENSE file, so the MIT statement is not verified against that source; confirm the license before publication.
+  Research notes: `docs/research/tightloop-research.md`.
+- **MobileBuildMCP (external tool).** Apple build, test and simulator operations are performed through its CLI by the
+  Apple development skills. It is installed on demand by a running skill and is not vendored. Its pinned license is MIT
+  (see the Apple development section above).
+- **SEO CLI, `bogusyogi/SEO` (external tool).** Behind the `seo` skill (`library/marketing/seo`). It is installed on demand
+  by its own installer and is not vendored. Its license is not verified in this repository.

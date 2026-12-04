@@ -4,15 +4,16 @@
 Legion provides shared routing, execution, and independent semantic validation as an installable package.
 
 ## Canonical sources
-- Precedence: `docs/LEGION-CANONICAL-SSOT.md` > `AGENTS.md` > `src/roster/*` & `doctrine/*` > `skills/<id>/SKILL.md` > generated projections.
-- Read `docs/LEGION-CANONICAL-SSOT.md` for system architecture and ownership boundaries.
-- Read `doctrine/legion.md` for routing reference.
-- Read `src/roster/*.md` for role identity, authority, and trigger boundary; `doctrine/sage.md`, `doctrine/alchemist.md` & `doctrine/oracle.md` for role method (Oracle: Completion Validation).
+- Precedence: `docs/LEGION-CANONICAL-SSOT.md` > `AGENTS.md` > `roster/<role>/*` & `docs/legion-1.0/ARCHITECTURE.md` > `library/<domain>/<name>/SKILL.md` and `skills/<name>/SKILL.md` > generated projections. Where the SSOT and the 1.0.1 architecture differ, the architecture governs.
+- Read `docs/legion-1.0/ARCHITECTURE.md` for system architecture, routing (section 7) and ownership boundaries. Read `docs/LEGION-CANONICAL-SSOT.md` for the global invariants it still carries.
+- Read `roster/legion/DOCTRINE.md` for the lead's routing reference.
+- Read `roster/<role>/SOUL.md` and `roster/<role>/DOCTRINE.md` for role identity, authority, trigger boundary and method. Oracle's Completion Validation method is in `roster/oracle/DOCTRINE.md`; Sage's in `roster/sage/DOCTRINE.md`; Alchemist's in `roster/alchemist/DOCTRINE.md`.
 - `docs/provenance/**` (including `docs/provenance/canon/` & `docs/provenance/pending/`) is frozen history that cites deleted code. It is not authoritative and not a pending-work index.
 
 ## Commands
 - Compile, check and test locally through the gate, only with Adrian's approval (workspace rules); the broker queues builds, so never poll. GitHub CI qualifies; it never discovers compile errors.
 - Windows installer commands (native check, unsigned development build, CI route) live in `docs/reference/release/local-windows-development.md`. Read it before any installer work.
+- Python checks run without the gate: `python3 -I -m unittest` and `python3 -I contracts/tools/contract_tests.py`.
 
 ## Locked invariants
 - Use Oracle for any independent review or verification of work Legion did not produce itself; never for its own fix. Routine replies & read-only answers need no Oracle.
@@ -26,9 +27,10 @@ Legion provides shared routing, execution, and independent semantic validation a
   fallback the package does not contain.
 - Keep Legion the canonical source for every skill it ships. There is no upstream to import from,
   so a packaged file carries one digest and no transform record.
-- Every skill file, script, hook, doctrine file, agent-rule file, or native CLI command module deleted after `c1d80c9d` gets a row in `docs/provenance/retirements.md` naming the path (or a parent or glob) and its successor or why it was dropped; `legion-dev check-retirements` enforces it.
+- Every skill file, script, hook, doctrine file, agent-rule file, or native CLI command module deleted after `c1d80c9d` gets a row naming its path (or a parent or glob) and its successor or why it was dropped. The row goes in the owning lane's fragment `docs/provenance/retirements.d/<lane>.md`, and `docs/provenance/retirements.md` indexes the fragments; `legion-dev check-retirements` enforces it.
+- Generated files (`library/manifest.json`, `adapters/cards/`, `adapters/catalog/manifest.json`, `adapters/plugin/library.lock.json`, the generated agents) are written only at integration, by `tools/library/manifest.py` and `adapters/generate.py`. Never edit them by hand.
 
 ## Verification
-- `legion-dev check-skill-evals` validates eval structure only; model-graded cases report `requires-model` and are not proof.
-- Run focused doctrine and routing tests after role changes.
-- After editing any packaged skill file, refresh `skills/manifests/*.json` with `legion-dev refresh-local-skill-manifests <bundle>...`, run through the gate with Adrian's approval, so digests and consumers stay truthful.
+- `contracts/tools/contract_tests.py` and `contracts/tools/check_budgets.py` validate the 1.0.1 contracts and budgets. Model-graded cases report `requires-model` and are not proof.
+- Run the focused roster and routing tests after role changes.
+- After editing any library skill, the library manifest and lock are regenerated at integration, run through the gate with Adrian's approval, so digests and consumers stay truthful.

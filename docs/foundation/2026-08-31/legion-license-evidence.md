@@ -1,5 +1,7 @@
 # Legion donor license evidence
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 Status: frozen license facts for Foundation Stage 4; winner-specific actions derive after Stage 3 reconciliation. `NOASSERTION` permits no copying absent file-level grant. Legion policy defaults reciprocal, share-alike, unlicensed & proprietary donors to `BEHAVIORAL_REIMPLEMENT` or `GREENFIELD`; direct reuse requires compatible grant plus recorded obligations.
 
 | Repository | Observed license/SPDX | Evidence location | Obligations relevant to reuse | Candidate actions before mechanism selection |

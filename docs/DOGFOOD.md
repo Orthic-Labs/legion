@@ -1,5 +1,7 @@
 # Legion DOGFOOD Checklist — Windows daily-use & breakage catcher
 
+> 1.0.1 note: this record is kept as written. Names in it (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) follow the 0.3.23 layout at `ee742afb`. Moved paths are updated to their 1.0.1 locations; see `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 **Product under test:** Legion **0.3.13** (installed)
 **Install root:** `%USERPROFILE%\AppData\Local\Orthic Labs\Legion`
 **Plugin projection (host-served skills):** `%USERPROFILE%\.claude\skills\legion`
@@ -30,7 +32,7 @@ Verified product hashes (for exact-value diffing), from `legion --json setup sta
 ## 1. What Legion claims to do
 
 ### 1.1 The routing tree
-Source: `doctrine/legion.md`. Legion owns **semantic capability selection, operation/effect derivation,
+Source: `roster/legion/DOCTRINE.md`. Legion owns **semantic capability selection, operation/effect derivation,
 authority attachment, and orchestration.** Arcane shapes cognitive processing & response policy only;
 Guard gates declared typed effects.
 
@@ -53,7 +55,7 @@ DELIVERY
 ```
 
 ### 1.2 The three roles + Council (Sage / Alchemist / Oracle / council-seat)
-Source: `doctrine/{sage,alchemist,oracle}.md`. Now confirmed shipped as real agents, not just skills:
+Source: `roster/{sage,alchemist,oracle}/DOCTRINE.md`. Now confirmed shipped as real agents, not just skills:
 
 ```
 $ claude plugin details legion@skills-dir
@@ -62,9 +64,9 @@ Agents (4)  alchemist, council-seat, oracle, sage
 
 | Role | Owns one question | Source |
 | --- | --- | --- |
-| **Sage** | "Does a material unresolved decision require authoritative closure beyond the selected capability's routine mandate?" | `doctrine/sage.md` |
-| **Alchemist** | "How do I make the already-decided meaning exist?" | `doctrine/alchemist.md` |
-| **Oracle** | "What actually exists, what applies, what is proven, what fails, what remains unknown?" | `doctrine/oracle.md` |
+| **Sage** | "Does a material unresolved decision require authoritative closure beyond the selected capability's routine mandate?" | `roster/sage/DOCTRINE.md` |
+| **Alchemist** | "How do I make the already-decided meaning exist?" | `roster/alchemist/DOCTRINE.md` |
+| **Oracle** | "What actually exists, what applies, what is proven, what fails, what remains unknown?" | `roster/oracle/DOCTRINE.md` |
 | **council-seat** | one isolated deliberation seat, dispatched only by `/council` | not a roster role |
 
 ### 1.3 The 28 shipped skills
@@ -116,7 +118,7 @@ macos-development, marketing, oracle, qa, research, seo, social, tasklist, wake,
   **UNVERIFIED live** — no interactive Codex session was driven for this document.
 
 ### 3.3 Routing case that should reach Sage / 3.4 Alchemist / 3.5 Oracle / Council
-- **Pass condition:** Legion routes to the named role per `doctrine/{sage,alchemist,oracle}.md`; `/council`
+- **Pass condition:** Legion routes to the named role per `roster/{sage,alchemist,oracle}/DOCTRINE.md`; `/council`
   dispatches an isolated `council-seat`.
 - **OBSERVED:** all four agents are shipped and enumerated by `claude plugin details legion@skills-dir`
   (§1.2, §2.6). **Live routing behavior is UNVERIFIED** — this document confirms the agents exist and are
@@ -173,7 +175,7 @@ Known reference-resolution issues, reverified tonight against the installed proj
 | Repo health / inventory | `legion doctor` | succeeds inside or outside a git repo |
 | What does setup think is installed? | `legion --json setup status` | `clients[].installed`, `origin`, hashes |
 | Capability / host registry truth | `src/registry/capabilities.json`, `src/registry/skills/index.json`, `src/registry/host-projection.json` | capability list, domains, host requirements |
-| Doctrine / role truth | `doctrine/{legion, sage, alchemist, oracle}.md` | routing tree + role contracts |
+| Doctrine / role truth | `roster/{legion,sage,alchemist,oracle}/DOCTRINE.md` | routing tree + role contracts |
 | Are Guard's plugin hooks registered at all? | `ls "$env:USERPROFILE\.claude\skills\legion\hooks\hooks.json"`; `claude plugin details legion@skills-dir` | the file must exist and the details view must report `Hooks (9)`. Today the file is absent and the count is 0 — §6 #7 |
 | Is `legion-hook` reachable for Guard? | `where legion-hook` | must resolve under `…\current\bin\`. Hooks invoke the bare name with no `${CLAUDE_PLUGIN_ROOT}` prefix, and `legion-hook` fails **open and silently** when unresolvable (`src/registry/capabilities.json`, `legion-hook.degradation`) — an unreachable binary means no Guard, with no user-visible signal |
 | Do the packaged Python validators run? | `python "$env:USERPROFILE\.claude\skills\legion\skills\tasklist\scripts\validate-tasklist.py" --help` | usage text and exit 0. A `FileNotFoundError` naming `src\lib\...` is §6 #11 — the portable core ships `skills/**` and `agents/**` only |

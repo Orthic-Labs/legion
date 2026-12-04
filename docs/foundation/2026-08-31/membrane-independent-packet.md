@@ -1,5 +1,7 @@
 # Membrane Foundation independent source-inventory packet
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 ## Raw user scope
 
 > I want you to use 2 sol subagents to independently do new foundation stage 1 on those repos, 2 separate docs, no cross contamination. once you're done processing, add it into canon as atoms as well as into pending, as needed

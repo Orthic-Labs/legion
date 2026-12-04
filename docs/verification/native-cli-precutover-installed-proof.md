@@ -2,6 +2,8 @@
 
 # Native CLI pre-cutover installed proof
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 **Purpose:** First local unsigned build, stable install, & installed parity before Node deletion.
 **Source revision:** `23b4bba800bf220f1c140479b8e4836c89e6d41c` plus current working tree.
 **Manifest:** 141 rows, SHA-256 `bd5cd3076779e7fb6972925a66ed993b9e309753747a6bbf04019325ab573806`.

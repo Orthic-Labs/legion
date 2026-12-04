@@ -2,6 +2,27 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.1] — unreleased (lands as a tag on `main` after integration and qualification)
+
+Base: `ee742afb` (0.3.23 plus 26 local commits) and tightloop 1.2.0. Migration steps and alias commands are in
+`docs/legion-1.0/MIGRATION.md`. Capability successors are in `docs/legion-1.0/CAPABILITIES.md`.
+
+- Engine: the engineering core is tightloop's Python code (Python 3.9+, standard library only), hardened and renamed
+  (`lg-*` tools in `bin/`, `.legion/`, `LEGION_*`). The Rust engine stays for audit, comments and Apple extras. The Rust
+  hook is deleted last, after hook latency is measured on the Mac and the Dell.
+- Roles: ten roles, each in `roster/<role>/` as `agent.yaml`, `SOUL.md` and `DOCTRINE.md`. Role cards, harness agents and
+  the agent catalog manifest are generated from them.
+- Skills: domain and method skills are in `library/<domain>/<name>/` with `library/manifest.json`. Agent commands stay in
+  `skills/<name>/`. Helper code moves to `tools/<name>/`. Old command names (`debugger`, `dispatch`, `tasklist`,
+  `delivery`, `gotchas`) remain as alias stubs.
+- Guard: failure behavior is set per operation. Evidence binds to the tree. Failed broker runs halt the next run for that
+  repository and run kind until an after-failure record exists. Rule changes need the owner signer when one is enrolled.
+- Removed: the ScaleDown stop review, the Oracle-receipt stop gate, the MCP server (`legion serve`), the portable Agent
+  Plugin projection and `legion sweep`.
+- Unified Agent Architecture R5.2 is applied as a proposal. Its section 18 rulings are unruled, and each line that depends
+  on one is marked "assumed, pack recommendation; ruling pending".
+- Pending: the Claude Code install command for 1.0.1, the hook latency measurement on both hosts, and qualification.
+
 ## [0.1.0-dev.0] — PR44 (full qualification)
 
 - Added the full qualification runner (`scripts/qualify-release.mjs`) producing

@@ -1,5 +1,7 @@
 # Legion Foundation Stage 3 — independent pass B
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 Blind lane: `B`. Frozen scope: current Legion plus 18 supplied donors, no corpus discovery. Row coverage target: 109 canon atoms. Mechanism order follows frozen corpus manifest.
 
 Baseline identity: current `ad3d27c6d3d0d04fd7cb850416baa9793db6c9c4+worktree:2200f46733c67328e3158cd0062d8a376eb39dba`; corpus `sha256:cef763330e8f9612d63389d10af60208de06bbcdb12f8f3d64262bc9de6951fe`; packet `sha256:637c70a50c0f198a997f3b655ff34c9967a11ed11a9b056edf4adede16b2c7ee`; dispatch `sha256:71de2d838793115242e1496d40bf772ed114e2962438c6a2910bbb762bba6206`; receipt `sha256:16e625713bb8aefceafc18190258e44261aad70e6208a4aa18de57cf35cccbe7`.

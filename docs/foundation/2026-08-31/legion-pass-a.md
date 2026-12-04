@@ -1,5 +1,7 @@
 # Legion independent Foundation pass A
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 ## Frozen scope & corpus
 
 Product/scope: Legion / missed orchestration atoms. Requested stages: supplied-corpus freeze & Stage 2 atomic inventory only. Criteria: correctness, runtime fit, local-first privacy, latency, recovery visibility, accessibility where applicable, maintainability, & testability. Saturation stop: user supplied complete local reference set; all direct children were inspected at frozen commits; no discovery beyond supplied boundary.

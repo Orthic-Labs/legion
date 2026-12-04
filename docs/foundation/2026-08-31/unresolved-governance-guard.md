@@ -1,5 +1,7 @@
 # Governance & Guard unresolved-atom reconciliation
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 Frozen scope: `D:/Claude/legion-closure@8b022aa632f21aaa76f4625640b500dd9cdb4e74`; implementation reassessment only. Verification, qualification, delivery & closure remain unchanged.
 
 | Scope | Domain | Atom | Current product | Best observed | Recommended implementation | Material gap | Why / tradeoffs | Source evidence | Confidence |

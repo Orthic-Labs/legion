@@ -4,7 +4,7 @@
   "product_scope": "Legion current product; exactly 21 committed open canon atoms",
   "target_revision": "8b022aa632f21aaa76f4625640b500dd9cdb4e74",
   "requirements_asrs": {
-    "source": "docs/dispatch/2026-08-31-unresolved-atoms-prompt.md",
+    "source": "docs/provenance/pre-1.0/dispatch/2026-08-31-unresolved-atoms-prompt.md",
     "sha256": "56e5e320c1bc9b85b96b11b1f93a8a2d0fce76344ad6657c0ee3ace1159f2b1a",
     "criteria": ["correctness", "privacy", "latency", "recovery visibility", "maintainability", "testability"]
   },
@@ -42,7 +42,7 @@
     "arcane_report": {"path": "docs/foundation/2026-08-31/unresolved-arcane.md", "sha256": "89d23b67029a873d3fd8836ac2650da64059e6f51507eb412707043edf3ba1b7"},
     "reconciliation": {"path": "docs/foundation/2026-08-31/unresolved-atoms-reconciliation.md", "sha256": "98c7d8e57a3c81dcba645d2b9e45b698463aca9104eaf87eac14df9cc6224da4"},
     "validation_log": {"path": "docs/foundation/2026-08-31/unresolved-atoms-validation.json", "sha256": "2b31c1449bab1c009d9824af0f9b2f6f636019a99b2ec845839d0e0e2df59a60"},
-    "execution_receipt": {"path": "docs/dispatch/2026-08-31-unresolved-atoms-execution.json", "sha256": "f4db5b63b9bbb28132272c312e8574dcda819c4e5f032b49675fedb70a5260d4"}
+    "execution_receipt": {"path": "docs/provenance/pre-1.0/dispatch/2026-08-31-unresolved-atoms-execution.json", "sha256": "f4db5b63b9bbb28132272c312e8574dcda819c4e5f032b49675fedb70a5260d4"}
   },
   "counts": {
     "requested": 21,

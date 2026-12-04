@@ -1,5 +1,7 @@
 # Legion Foundation Stage 2 — independent pass B
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 ## Frozen scope & corpus
 
 Product: Legion. Scope: orchestration, agent runtime, skill-driven engineering workflows, & operator assurance. Stage: independent atomic inventory only. Corpus freeze: `docs/foundation/2026-08-31/legion-corpus.json` schema 1, frozen 2026-08-31. Saturation stop: user-supplied 18-repository boundary; all direct children were checked at frozen revisions, with diminishing unique behavior after overlapping skill collections.

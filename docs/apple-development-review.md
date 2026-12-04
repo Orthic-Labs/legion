@@ -1,5 +1,7 @@
 # Apple development absorption
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 ## Current scope
 
 Legion now carries detailed iOS & macOS guidance plus native Rust Apple tooling. Original baseline `c1ce845f67659015e3d1ba31b66ab503d68d2f72` named sources but retained too little of their substance. That baseline is superseded by this absorption; historical test counts do not validate this revision.
@@ -84,7 +86,7 @@ Baseline `ad010ff3d89820bc4cfa29526697726192f0a430` passed [full CI](https://git
 Those baseline results do not validate this subsequent source revision. Delivery requires this revision’s canonical manifests, full GitHub gate & exact qualified installer replacement; CI runs and installation receipts identify their source revision. Source-ledger counts remain trace bookkeeping, not proof of exhaustive semantic parity or compiled Apple application examples.
 
 Installed acceptance at `d54bea8cf41ecbacee7cfd2a626f3719e0ed3c54` supersedes that pending-delivery
-state: qualified 0.3.21 payloads are installed on Mac & Windows. [Portable readback](plans/legion-installed-readback-d54bea8c.json)
+state: qualified 0.3.21 payloads are installed on Mac & Windows. [Portable readback](provenance/pre-1.0/plans/legion-installed-readback-d54bea8c.json)
 records both actual bare & plugin-root transports, canonical tool discovery, Apple catalog/apps-plan/
 simulator-plan replies & all 1,036 manifest files matching payload, Codex & Claude roots.
 Full CI passed 7,336 tests with zero failures. These results establish installed skill retention &
@@ -98,5 +100,5 @@ are complete; all 1,036 files match each host, both actual MCP transports & nati
 [Windows qualification](https://github.com/Orthic-Labs/legion/actions/runs/37339666898) reruns
 full gate plus 49 focused tests & installer rollback/upgrade cases.
 [Mac qualification](https://github.com/Orthic-Labs/legion/actions/runs/37333624477) passes 141
-focused tests & mixed-client installation. [Current installed evidence](plans/legion-installed-readback-2026-10-05.json)
+focused tests & mixed-client installation. [Current installed evidence](provenance/pre-1.0/plans/legion-installed-readback-2026-10-05.json)
 records exact platform identities. iOS chat resumed device/app work for an internal app.

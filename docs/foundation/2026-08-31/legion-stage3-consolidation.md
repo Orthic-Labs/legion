@@ -1,5 +1,7 @@
 # Legion Foundation Stage 3 — report-only consolidation
 
+> 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
+
 Scope: immutable Stage 3 pass A/B comparison only; 109 stable atom IDs; current Legion plus 18 frozen donors. No source, canon, pending, license evidence, prior Stage 2 report, mechanical dirty index, or outside document was inspected. Both passes remain immutable.
 
 Frozen inputs: reconciliation input sha256:e431cdacf2782a1f933e59911a36466092804901e6e8a2107501140340d8885b; corpus sha256:cef763330e8f9612d63389d10af60208de06bbcdb12f8f3d64262bc9de6951fe; pass A sha256:02b3668b766469cd14621ed5ad445dd659e5efea7cd18779a4baa7dbed54fb5a; pass B sha256:0a91542d1e023aa0b7ca4b2a655215abf9e4042a0705f9d429be2e3c85f76a0b.
