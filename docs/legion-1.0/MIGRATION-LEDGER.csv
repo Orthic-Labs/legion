@@ -1018,7 +1018,7 @@ engine/crates/legion-apple/src/diagnostics.rs,existing,L09,keep,,,in the depende
 engine/crates/legion-apple/src/docs.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-apple/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-apple/src/mobile.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-apple/src/preflight.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-apple/src/preflight.rs,existing,L09,edit,,,include_str path follows the ios-development skill to library/engineering
 engine/crates/legion-apple/src/profiling.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-apple/src/swiftui_trace.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-application/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1131,7 +1131,7 @@ engine/crates/legion-audit/src/native_providers/reasoning/coverage_plan.rs,exist
 engine/crates/legion-audit/src/native_providers/reasoning/excerpts.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/reasoning/followup.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/reasoning/ingest.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/lens_plan.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/reasoning/lens_plan.rs,existing,L09,edit,,,include_str path follows the audit skill to library/engineering/audit
 engine/crates/legion-audit/src/native_providers/reasoning/lens_schemas.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/reasoning/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/reasoning/packet_context.rs,existing,L09,keep,,,in the dependency closure of kept commands

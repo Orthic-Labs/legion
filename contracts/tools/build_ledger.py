@@ -60,6 +60,8 @@ rule("engine/bins/legion/src/commands/fix.rs", "L09", "edit", "", "home and MCP 
 rule("engine/bins/legion/src/commands/setup.rs", "L09", "edit", "", "Codex role projection through the deleted bind module is retired")
 rule("engine/bins/legion/src/commands/coverage.rs", "L09", "edit", "", "carries its own command_path now that doctor is deleted")
 rule("engine/bins/legion/tests/apple_cli.rs", "L09", "edit", "", "remove the case that ran the dropped script command")
+rule("engine/crates/legion-audit/src/native_providers/reasoning/lens_plan.rs", "L09", "edit", "", "include_str path follows the audit skill to library/engineering/audit")
+rule("engine/crates/legion-apple/src/preflight.rs", "L09", "edit", "", "include_str path follows the ios-development skill to library/engineering")
 rule("engine/bins/legion/src/commands/mod.rs", "L09", "edit", "", "remove dropped modules")
 rule("engine/bins/legion/src/cli.rs", "L09", "edit", "", "remove dropped subcommands")
 rule("engine/bins/legion/src/main.rs", "L09", "edit", "", "remove dropped subcommands")
