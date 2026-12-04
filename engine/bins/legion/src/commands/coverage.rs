@@ -6,7 +6,6 @@
 //! status commands answer from the repository instead of from a fixed list.
 
 use super::CommandError;
-use legion_audit::InventorySource as _;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
