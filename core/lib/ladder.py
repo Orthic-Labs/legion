@@ -242,7 +242,9 @@ def depth_of(proj: str, cfg: dict, facts: dict, task_depth: int = 0) -> int:
             sys.path.insert(0, router)
         try:
             import classify
-            value = classify.depth_from_diff(facts["paths"], facts["changed_lines"], facts["packages"],
+            ignore = repo.ignore_list(cfg)
+            kept = [p for p in facts["paths"] if not repo.ignored(p, ignore)]
+            value = classify.depth_from_diff(kept, facts["changed_lines"], facts["packages"],
                                              facts["new_dependency"], facts["public_api"], cfg)
             if isinstance(value, str) and re.match(r"^L[0-3]$", value):
                 depth = int(value[1])
