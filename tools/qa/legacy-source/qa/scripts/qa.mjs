@@ -95,13 +95,11 @@ function parseViewport(v) {
   return { width: Number(m[1]), height: Number(m[2]), dpr: 1, mobile: false };
 }
 
-// DevTools-style network presets: bytes/sec throughput + ms latency.
 const THROTTLE = {
   "slow-3g": { downloadThroughput: 50 * 1000, uploadThroughput: 50 * 1000, latency: 400 },
   "slow-4g": { downloadThroughput: 200 * 1000, uploadThroughput: 94 * 1000, latency: 150 },
 };
 
-// Viewport + optional network/CPU throttling on a live CDP client, applied BEFORE navigate.
 async function applyConditions(client, args) {
   await client.send("Emulation.setDeviceMetricsOverride", {
     width: args.width,
@@ -118,8 +116,6 @@ async function applyConditions(client, args) {
   }
 }
 
-// Session persistence. Restore runs via addScriptToEvaluateOnNewDocument so localStorage is
-// populated BEFORE the app's own scripts run — first paint is authenticated, no re-login flow.
 async function loadSession(client, file) {
   let data;
   try { data = JSON.parse(readFileSync(abs(file), "utf8")); }
@@ -144,9 +140,6 @@ async function saveSession(client, file) {
   console.log(`[qa] session saved ${out}`);
 }
 
-// Zombie guard: kill spawned children and delete throwaway profile dirs on interrupt/exit, not
-// only in the happy-path finally. A crash or agent timeout otherwise leaks headless Chrome, the
-// dev server (holding the port), and a .cache profile dir per run.
 const _children = new Set();
 const _profiles = new Set();
 function track(child) { if (child) { _children.add(child); child.on("exit", () => _children.delete(child)); } return child; }
@@ -214,9 +207,6 @@ async function waitForHttp(url, timeoutMs = 30000) {
 }
 
 function findBrowser() {
-  // Explicit override wins (Puppeteer / Lighthouse convention). Useful on
-  // machines that only have a standalone "Chrome for Testing" build and no
-  // system Chrome/Edge install.
   const override = process.env.CHROME_PATH || process.env.QA_BROWSER;
   if (override) {
     if (!existsSync(override)) {
@@ -237,7 +227,6 @@ function findBrowser() {
         "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
         "/Applications/Chromium.app/Contents/MacOS/Chromium",
         "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-        // Standalone "Chrome for Testing" extracted under ~/.local (no installer).
         join(home, ".local/chrome-for-testing/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"),
         join(home, ".local/chrome-for-testing/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"),
         "/usr/bin/google-chrome",
@@ -530,8 +519,6 @@ async function runAction(client, action, index) {
     );
     if (!value.ok) throw new Error(`${label} style assertion failed: ${JSON.stringify(value)}`);
   } else if (action.type === "wheel") {
-    // real wheel input — the only way to test scroll-snap / scroll-jacked galleries.
-    // programmatic scrollTo bypasses the snap logic and reports misleading positions.
     const x = action.x ?? 400, y = action.y ?? 400;
     const clicks = action.clicks ?? 1;
     for (let i = 0; i < clicks; i++) {
@@ -571,9 +558,6 @@ async function runShot(args, url, browser) {
   console.log(`[qa] screenshot ${out}`);
 }
 
-// CDP screenshot path — used whenever a condition must genuinely apply (throttle, CPU, mobile,
-// session). The fast --screenshot= path cannot express any of them, so a "throttled" shot taken
-// that way would silently be unthrottled.
 async function runShotCdp(args, url, browser, cdpPort) {
   const out = abs(args.out);
   ensureParent(out);
@@ -619,8 +603,6 @@ async function runActions(args, url, browser, cdpPort) {
   if (!Array.isArray(actions)) throw new Error("--actions file must contain a JSON array.");
   const profile = abs(`.cache/qa-cdp-profile-${Date.now()}`);
   mkdirSync(trackProfile(profile), { recursive: true });
-  // Launch on about:blank, connect, enable+subscribe, THEN navigate — so console
-  // errors and exceptions from the very first paint are captured, not missed.
   const chrome = track(spawn(browser, [
     "--headless=new",
     "--disable-gpu",
