@@ -91,7 +91,7 @@ legion/
 ├── skills/<name>/SKILL.md      # agent commands only: alchemist, oracle, council, watchdog, wake, and five alias stubs
 ├── tools/<name>/               # executable helpers of skills (designer, qa, council, foundation, brand-identity, library/manifest.py)
 ├── adapters/                   # generate.py, templates/, generated: cards/, claude/agents, codex/agents, catalog/manifest.json, plugin/library.lock.json
-├── engine/                     # Rust: audit engine + Apple extras + comments; builds only when its paths change
+├── engine/                     # Rust: audit engine + Apple extras; builds only when its paths change
 ├── contracts/                  # C01–C14, fixtures/, tools/ (ledger build + checks, contract tests)
 └── docs/ references/ tests/ …
 ```
@@ -547,7 +547,7 @@ logs stay files.
 | Core and small helpers | Python 3.9+ stdlib, no pip installs | `lg-*`, council, foundation and brand-identity helpers (`tools/<name>/`, launched by `bin/lg-*`) |
 | Browser tooling | `.mjs`, pinned, fetched on demand | designer gate (Lighthouse, axe), QA (`tools/designer`, `tools/qa`, launched by `bin/lg-designer` and `bin/lg-qa`) |
 | Has an upstream | Install and call the upstream's CLI | SEO (`bogusyogi/SEO` CLI behind a thin skill), Apple build/test/simulator (MobileBuildMCP CLI, telemetry off) |
-| Compiled and working | Kept in Rust, called as a command | `legion audit/verify/report/fix/rules/providers/languages/coverage/explain/research/quality/comments/inspect/targets/components/stacks/controls`, all `legion apple` commands |
+| Compiled and working | Kept in Rust, called as a command | `legion audit/verify/report/fix/rules/providers/languages/coverage/explain/research/quality/inspect/targets/components/stacks/controls`, all `legion apple` commands |
 | Long-running processes | None in the plugin | — |
 
 The no-comments ratchet and the agent-prose ratchet live once, in `@rightkit/lint` (`rightkit-lint comments`, `rightkit-lint docs`), so every app gate runs them without Legion installed; the `prune` skill (`prune comments`, `prune docs`, `prune report`, `prune ablate`) is how a failure is fixed. `legion comments` stays in Rust only until `@rightkit/lint` 0.2.0 is published and pulse, coderight and legion call it; then it and its tests are deleted with retirement rows.
