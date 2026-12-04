@@ -10,7 +10,7 @@ use std::fs;
 use std::path::Path;
 
 const CATALOG_JSON: &str =
-    include_str!("../../../../skills/ios-development/config/tool-catalog.json");
+    include_str!("../../../../library/engineering/ios-development/config/tool-catalog.json");
 
 /// Parse and return catalog metadata, including its tool setup records.
 pub fn catalog_metadata() -> Result<Value, String> {

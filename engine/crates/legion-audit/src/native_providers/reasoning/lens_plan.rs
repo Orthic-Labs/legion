@@ -134,7 +134,7 @@ impl LensPlan {
         }
         if self.lens == "minimize" {
             packet["ponytailGuidance"] = json!(include_str!(
-                "../../../../../../skills/audit/references/ponytail-lens.md"
+                "../../../../../../library/engineering/audit/references/ponytail-lens.md"
             ));
         }
         packet
