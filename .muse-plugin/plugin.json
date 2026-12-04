@@ -1,0 +1,302 @@
+{
+  "schemaVersion": 1,
+  "name": "legion",
+  "version": "1.0.1",
+  "description": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence. Skills and hooks for Muse.",
+  "compat": {
+    "source": "native",
+    "manifestDir": ".muse-plugin"
+  },
+  "capabilities": {
+    "skills": [
+      {
+        "id": "ads",
+        "path": "library/marketing/ads"
+      },
+      {
+        "id": "alchemist",
+        "path": "skills/alchemist"
+      },
+      {
+        "id": "android-development",
+        "path": "library/engineering/android-development"
+      },
+      {
+        "id": "arch-audit",
+        "path": "library/engineering/arch-audit"
+      },
+      {
+        "id": "architect",
+        "path": "library/engineering/architect"
+      },
+      {
+        "id": "audit",
+        "path": "library/engineering/audit"
+      },
+      {
+        "id": "audit-fix",
+        "path": "library/engineering/audit-fix"
+      },
+      {
+        "id": "audit-visual",
+        "path": "library/engineering/audit-visual"
+      },
+      {
+        "id": "blueprint",
+        "path": "library/engineering/blueprint"
+      },
+      {
+        "id": "brand",
+        "path": "library/marketing/brand"
+      },
+      {
+        "id": "brand-identity",
+        "path": "library/design/brand-identity"
+      },
+      {
+        "id": "build",
+        "path": "library/engineering/build"
+      },
+      {
+        "id": "calendar-work",
+        "path": "library/operations/calendar-work"
+      },
+      {
+        "id": "ci-fix",
+        "path": "library/engineering/ci-fix"
+      },
+      {
+        "id": "commit",
+        "path": "library/engineering/commit"
+      },
+      {
+        "id": "council",
+        "path": "skills/council"
+      },
+      {
+        "id": "daily-briefing",
+        "path": "library/operations/daily-briefing"
+      },
+      {
+        "id": "debug",
+        "path": "library/engineering/debug"
+      },
+      {
+        "id": "debugger",
+        "path": "skills/debugger"
+      },
+      {
+        "id": "decide",
+        "path": "library/core/decide"
+      },
+      {
+        "id": "delete-comment",
+        "path": "library/engineering/delete-comment"
+      },
+      {
+        "id": "delivery",
+        "path": "skills/delivery"
+      },
+      {
+        "id": "designer",
+        "path": "library/design/designer"
+      },
+      {
+        "id": "dispatch",
+        "path": "skills/dispatch"
+      },
+      {
+        "id": "explore",
+        "path": "library/engineering/explore"
+      },
+      {
+        "id": "file-organization",
+        "path": "library/operations/file-organization"
+      },
+      {
+        "id": "foundation",
+        "path": "library/engineering/foundation"
+      },
+      {
+        "id": "gotchas",
+        "path": "skills/gotchas"
+      },
+      {
+        "id": "grill",
+        "path": "library/engineering/grill"
+      },
+      {
+        "id": "guard",
+        "path": "library/core/guard"
+      },
+      {
+        "id": "handoff",
+        "path": "library/core/handoff"
+      },
+      {
+        "id": "image-generation",
+        "path": "library/design/image-generation"
+      },
+      {
+        "id": "inbox-triage",
+        "path": "library/operations/inbox-triage"
+      },
+      {
+        "id": "invoice-filing",
+        "path": "library/operations/invoice-filing"
+      },
+      {
+        "id": "ios-development",
+        "path": "library/engineering/ios-development"
+      },
+      {
+        "id": "learn",
+        "path": "library/core/learn"
+      },
+      {
+        "id": "macos-development",
+        "path": "library/engineering/macos-development"
+      },
+      {
+        "id": "marketing",
+        "path": "library/marketing/marketing"
+      },
+      {
+        "id": "meeting-notes",
+        "path": "library/operations/meeting-notes"
+      },
+      {
+        "id": "oracle",
+        "path": "skills/oracle"
+      },
+      {
+        "id": "plan",
+        "path": "library/engineering/plan"
+      },
+      {
+        "id": "qa",
+        "path": "library/engineering/qa"
+      },
+      {
+        "id": "research",
+        "path": "library/research/research"
+      },
+      {
+        "id": "resolve",
+        "path": "library/engineering/resolve"
+      },
+      {
+        "id": "review",
+        "path": "library/engineering/review"
+      },
+      {
+        "id": "seo",
+        "path": "library/marketing/seo"
+      },
+      {
+        "id": "social",
+        "path": "library/marketing/social"
+      },
+      {
+        "id": "spec",
+        "path": "library/engineering/spec"
+      },
+      {
+        "id": "tasklist",
+        "path": "skills/tasklist"
+      },
+      {
+        "id": "tdd",
+        "path": "library/engineering/tdd"
+      },
+      {
+        "id": "terse",
+        "path": "library/core/terse"
+      },
+      {
+        "id": "verify",
+        "path": "library/engineering/verify"
+      },
+      {
+        "id": "wake",
+        "path": "skills/wake"
+      },
+      {
+        "id": "watchdog",
+        "path": "skills/watchdog"
+      },
+      {
+        "id": "writing",
+        "path": "library/writing/writing"
+      }
+    ],
+    "commands": [],
+    "mcpServers": [],
+    "reminders": [],
+    "hooks": [
+      {
+        "id": "session-start",
+        "event": "SessionStart",
+        "command": [
+          "python3",
+          "core/hooks/muse/session_start.py"
+        ],
+        "timeoutMs": 10000
+      },
+      {
+        "id": "prompt",
+        "event": "UserPromptSubmit",
+        "command": [
+          "python3",
+          "core/hooks/muse/prompt.py"
+        ],
+        "timeoutMs": 8000
+      },
+      {
+        "id": "pre-tool",
+        "event": "PreToolUse",
+        "command": [
+          "python3",
+          "core/hooks/muse/pre_tool.py"
+        ],
+        "timeoutMs": 8000
+      },
+      {
+        "id": "post-tool",
+        "event": "PostToolUse",
+        "command": [
+          "python3",
+          "core/hooks/muse/post_tool.py"
+        ],
+        "timeoutMs": 10000
+      },
+      {
+        "id": "stop",
+        "event": "Stop",
+        "command": [
+          "python3",
+          "core/hooks/muse/stop.py"
+        ],
+        "timeoutMs": 20000
+      },
+      {
+        "id": "pre-compact",
+        "event": "PreCompact",
+        "command": [
+          "python3",
+          "core/hooks/muse/pre_compact.py"
+        ],
+        "timeoutMs": 15000
+      },
+      {
+        "id": "subagent-start",
+        "event": "SubagentStart",
+        "command": [
+          "python3",
+          "core/hooks/muse/subagent_start.py"
+        ],
+        "timeoutMs": 3000
+      }
+    ]
+  }
+}

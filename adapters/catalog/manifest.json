@@ -1,0 +1,289 @@
+{
+  "schema": 1,
+  "package": {
+    "kind": "agent-catalog",
+    "name": "legion-agents",
+    "version": "1.0.1",
+    "source_commit": null,
+    "stand_in": "rightkit-schema-3"
+  },
+  "compat": {
+    "manifest_schema": 1,
+    "min_host_schema": null
+  },
+  "entries": [
+    {
+      "id": "legion:alchemist",
+      "kind": "agent",
+      "revision": 1,
+      "digest": "e5021d9ae53f52e456b4f38cba43e5e0947a8468e0097c926a3c85c59663e962",
+      "modes": [],
+      "files": [
+        {
+          "role": "agent",
+          "path": "roster/alchemist/agent.yaml",
+          "sha256": "9c283479f6c40a9a638282ed29c53e0e9227051da1179b08dd67ad2c6936823e",
+          "size": 1247
+        },
+        {
+          "role": "soul",
+          "path": "roster/alchemist/SOUL.md",
+          "sha256": "4f735e583b0d8cd0b5463b397979c1ca677f90c88b6653965002c4541d1866e9",
+          "size": 441
+        },
+        {
+          "role": "doctrine",
+          "path": "roster/alchemist/DOCTRINE.md",
+          "sha256": "0b80f3a1ae8c97fdc755d427f535235b26b228fd9ec72250ce843c563d688bad",
+          "size": 7231
+        }
+      ]
+    },
+    {
+      "id": "legion:alchemist-specialist",
+      "kind": "agent",
+      "revision": 1,
+      "digest": "dc441e764460d462f63475d107bd8506a7bdf7a1ac1406d2957f71cd135f671d",
+      "modes": [],
+      "files": [
+        {
+          "role": "agent",
+          "path": "roster/alchemist-specialist/agent.yaml",
+          "sha256": "954d4bb182397cb89fa263e9bb719d0144d24e60f656ab4e615d709f4db08e78",
+          "size": 1369
+        },
+        {
+          "role": "soul",
+          "path": "roster/alchemist-specialist/SOUL.md",
+          "sha256": "772d48e925795848e71ea2ee0b30005e287415c64fbd195c24e34736d33ef38b",
+          "size": 500
+        },
+        {
+          "role": "doctrine",
+          "path": "roster/alchemist-specialist/DOCTRINE.md",
+          "sha256": "5e71a721323cb7c3e32dde582d4309216ba5913eb73ae8705314251e5b8eeca5",
+          "size": 3142
+        }
+      ]
+    },
+    {
+      "id": "legion:arcane",
+      "kind": "module",
+      "revision": 1,
+      "digest": "3a2d5d6e05740cbec119e887db09f1109ec86e99d3d11bdea6916f864252ae30",
+      "modes": [],
+      "files": [
+        {
+          "role": "agent",
+          "path": "roster/arcane/agent.yaml",
+          "sha256": "8b58793a207b9f1d2f48a845e0bb6ae72f161725c62319847d95f4d95cb3270e",
+          "size": 872
+        },
+        {
+          "role": "soul",
+          "path": "roster/arcane/SOUL.md",
+          "sha256": "07e69219b230c8dcf6bd2d051fa2accce58c3214a55485cf2f2a4cff5cb47a8e",
+          "size": 451
+        },
+        {
+          "role": "doctrine",
+          "path": "roster/arcane/DOCTRINE.md",
+          "sha256": "b64976a07e6641e7ae502c4c043f68adf9634812d44e33980616c6e174bd51b4",
+          "size": 9113
+        }
+      ]
+    },
+    {
+      "id": "legion:council",
+      "kind": "workflow",
+      "revision": 1,
+      "digest": "f35e8a9c3aa92b70334252a7a8519742624466178e285d7d56918bfe1c0fd175",
+      "modes": [],
+      "files": [
+        {
+          "role": "agent",
+          "path": "roster/council/agent.yaml",
+          "sha256": "3bce3e87342fdda53b2139d63bdd4ce26fcf2272865c926d49a12d276ba37ef4",
+          "size": 905
+        },
+        {
+          "role": "soul",
+          "path": "roster/council/SOUL.md",
+          "sha256": "cfb7231d9a5a6206738b7dda41c18d34eb6246970b1f8a99dc7d9d21125cd6c7",
+          "size": 473
+        },
+        {
+          "role": "doctrine",
+          "path": "roster/council/DOCTRINE.md",
+          "sha256": "fc6493a6176ced8a79fdf46a102eb2b2c43e2336c773bf3b5b0ea567af49a3be",
+          "size": 15088
+        }
+      ]
+    },
+    {
+      "id": "legion:guard",
+      "kind": "module",
+      "revision": 1,
+      "digest": "a5164219d0a3806f2081e53352db1d340bdf4d12fbc98957b65bf94e153de26a",
+      "modes": [],
+      "files": [
+        {
+          "role": "agent",
+          "path": "roster/guard/agent.yaml",
+          "sha256": "233966922e441a95761673d66830e272f5c31e9124c7726368fe824b7bb5e6f2",
+          "size": 902
+        },
+        {
+          "role": "soul",
+          "path": "roster/guard/SOUL.md",
+          "sha256": "c862140a253bc355377e5a67a4c07e2e56efbf0c512b0bdbd86cadbf18e61a85",
+          "size": 453
+        },
+        {
+          "role": "doctrine",
+          "path": "roster/guard/DOCTRINE.md",
+          "sha256": "43db49212a359f352da521bfcd38ba1af85d20c7e337c8867b135dc441386d5c",
+          "size": 8901
+        }
+      ]
+    },
+    {
+      "id": "legion:legion",
+      "kind": "agent",
+      "revision": 1,
+      "digest": "e7062477c9d21d3d5a9ea8db727090d4056b87efca10a1fa478735ec584e4cf2",
+      "modes": [],
+      "files": [
+        {
+          "role": "agent",
+          "path": "roster/legion/agent.yaml",
+          "sha256": "4b3cf331aad4364710bb6a11e429d8ca722210a3b1bca91b0edc6bf10aa9f912",
+          "size": 1287
+        },
+        {
+          "role": "soul",
+          "path": "roster/legion/SOUL.md",
+          "sha256": "56c19c66497e2297f67e5d379e3704baa4cfbb0e6b607d554b07811b6c246978",
+          "size": 548
+        },
+        {
+          "role": "doctrine",
+          "path": "roster/legion/DOCTRINE.md",
+          "sha256": "0a73baf307cbdd38e1a5e1197e4a863420951b70bd9fedd090c82182e77afb59",
+          "size": 7604
+        }
+      ]
+    },
+    {
+      "id": "legion:oracle",
+      "kind": "agent",
+      "revision": 1,
+      "digest": "45c96391d78ad14edd3bbe1449f3cdd68218ee6eedcb5b072ab09bf375a19c8a",
+      "modes": [
+        "light",
+        "deep"
+      ],
+      "files": [
+        {
+          "role": "agent",
+          "path": "roster/oracle/agent.yaml",
+          "sha256": "71bcf760bd39209daf7b2fa52679af27e4d84e631b80007e720b43fce9ad7453",
+          "size": 1344
+        },
+        {
+          "role": "soul",
+          "path": "roster/oracle/SOUL.md",
+          "sha256": "a0af699d316ee3ee1b9324227bb5d77cd4836340554d648a062a417b7038abdc",
+          "size": 523
+        },
+        {
+          "role": "doctrine",
+          "path": "roster/oracle/DOCTRINE.md",
+          "sha256": "b79b899bd845ac8ac0ba675385fcf9aac066ea99ef58ca54cc8d56ab6fb959d8",
+          "size": 10202
+        }
+      ]
+    },
+    {
+      "id": "legion:sage",
+      "kind": "agent",
+      "revision": 1,
+      "digest": "45ffa7b85686e4c35182bf1756f64879fcbd46da58789973c6fb04c78f6b40dd",
+      "modes": [],
+      "files": [
+        {
+          "role": "agent",
+          "path": "roster/sage/agent.yaml",
+          "sha256": "9b596b922baf5ab6b7d1e26d8dcaf7b0c4b5fdd97bd155bb7a8971fc01fd425b",
+          "size": 1198
+        },
+        {
+          "role": "soul",
+          "path": "roster/sage/SOUL.md",
+          "sha256": "acde6180f77bc14c97c2b1d7398c55a654bb8c21e3ffcbde387e5ab59ceb5b2a",
+          "size": 498
+        },
+        {
+          "role": "doctrine",
+          "path": "roster/sage/DOCTRINE.md",
+          "sha256": "3dffdca55910500c813e7528487e5c461c9e0ce2e089187f570ab976cbca946a",
+          "size": 4610
+        }
+      ]
+    },
+    {
+      "id": "legion:scout",
+      "kind": "agent",
+      "revision": 1,
+      "digest": "c073b6e2d9541d538f8aebabbc0c95010253bac254359183a477a103e4a85e75",
+      "modes": [],
+      "files": [
+        {
+          "role": "agent",
+          "path": "roster/scout/agent.yaml",
+          "sha256": "943d7adc50a95199f7462166ee31e20834852f07d0746bca29300371bd0a721d",
+          "size": 1150
+        },
+        {
+          "role": "soul",
+          "path": "roster/scout/SOUL.md",
+          "sha256": "23d62aec842e34b072aa014398e6ff2d390bbfd068eecf862a6676f40842af43",
+          "size": 448
+        },
+        {
+          "role": "doctrine",
+          "path": "roster/scout/DOCTRINE.md",
+          "sha256": "05f4dc45de4e5ff0b870ad2c624d07d67104838b0ff8c6bde5d4774c8ce2509a",
+          "size": 2364
+        }
+      ]
+    },
+    {
+      "id": "legion:sentry",
+      "kind": "workflow",
+      "revision": 1,
+      "digest": "d898a5c1ab031d52c2eb7115692078ea3fb20434504d13a1ecdf4fbc800f2fef",
+      "modes": [],
+      "files": [
+        {
+          "role": "agent",
+          "path": "roster/sentry/agent.yaml",
+          "sha256": "37904067b3c56c52ded1a4452051937329e8251a2280e59ebc1451c1bd4b8e72",
+          "size": 970
+        },
+        {
+          "role": "soul",
+          "path": "roster/sentry/SOUL.md",
+          "sha256": "5b2001902eb09ade2fa28c4ffdc91193d4f6cb8076943b75353f2d1929b169c9",
+          "size": 476
+        },
+        {
+          "role": "doctrine",
+          "path": "roster/sentry/DOCTRINE.md",
+          "sha256": "10154050b872c3f4e7084c0bd36c92ed89ab937425c4aab9d5e0a5dd948d6815",
+          "size": 6680
+        }
+      ]
+    }
+  ]
+}

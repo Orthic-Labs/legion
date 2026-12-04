@@ -1,12 +1,15 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-marketplace.json",
   "name": "orthic-labs",
-  "owner": { "name": "Orthic Labs" },
+  "owner": {
+    "name": "Orthic Labs"
+  },
   "plugins": [
     {
       "name": "legion",
       "source": "./",
-      "description": "Legion orchestrates capability selection & authority attachment; Arcane shapes cognitive processing & response policy; Guard decides whether Claude may stop; Sage (optional design & adjudication), Alchemist (bounded implementation), & Oracle (optional independent assurance) are the authority roles."
+      "description": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence.",
+      "version": "1.0.1"
     }
   ]
 }
