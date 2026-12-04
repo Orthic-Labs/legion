@@ -1,0 +1,63 @@
+{
+  "id": 41,
+  "task_id": "20261204-1030-fix-parser",
+  "revision": "2b214ddf3326016519afcb268f63623b80b91a65",
+  "tree": "dc9c5edb8b2d479e697b4b0b8ab874f32b325138",
+  "criteria_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "policy_digest": "db657988531b82e29bfe7cf6161ae450f7d83e14751459d70da7bc30fc45e605",
+  "env_digest": "8eb464f191f31461fa44c0e10533762b81593e65f2b6120f88271ed33a763cc3",
+  "rungs": {
+    "R0": {
+      "result": "pass",
+      "reason": null,
+      "source": "verdict",
+      "issuer": "gate",
+      "issuer_verified": true,
+      "receipt_path": null,
+      "job_id": null,
+      "started_at": 1764844700,
+      "ended_at": 1764844700
+    },
+    "R1": {
+      "result": "not-run",
+      "reason": "unavailable",
+      "source": "seam",
+      "issuer": "self",
+      "issuer_verified": false,
+      "receipt_path": null,
+      "job_id": null,
+      "started_at": null,
+      "ended_at": null
+    },
+    "R2": {
+      "result": "pass",
+      "reason": null,
+      "source": "receipt",
+      "issuer": "broker",
+      "issuer_verified": true,
+      "receipt_path": ".gate/receipts/job-0210-4b1c.json",
+      "job_id": "job-0210-4b1c",
+      "started_at": 1764844710,
+      "ended_at": 1764844750
+    },
+    "R3": {
+      "result": "pass",
+      "reason": null,
+      "source": "receipt",
+      "issuer": "broker",
+      "issuer_verified": true,
+      "receipt_path": ".gate/receipts/job-0214-9d2e.json",
+      "job_id": "job-0214-9d2e",
+      "started_at": 1764844760,
+      "ended_at": 1764844790
+    }
+  },
+  "ts": 1764844800,
+  "freshness_s": 86400,
+  "issuer": "broker",
+  "issuer_verified": true,
+  "artifact_hash": null,
+  "highest_rung": 3,
+  "status": "verified@R3",
+  "invalidated_at": null
+}
