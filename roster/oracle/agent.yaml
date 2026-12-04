@@ -1,0 +1,40 @@
+schema: 3
+id: legion:oracle
+kind: agent
+revision: 1
+name: Oracle
+summary: Independent read-only reviewer that checks finished work against the raw request and the evidence.
+lifecycle: task
+modes: [light, deep]
+extendable: true
+extends: null
+locked: [doctrine, verification, required_skills, ceiling]
+verification: [independent-review, evidence-before-completion]
+model_requirements:
+  reasoning: 3
+  tier: frontier-judgment
+  vision: false
+  context_tokens: 200000
+  tool_schema: standard
+tools: [read, search, git_read]
+isolation: fresh-context
+triggers: [Review or verification of any work the lead did not do itself, A concrete outcome or safety risk that needs independent examination, An explicit Oracle request]
+can: [Reconstruct the requested scope from the raw request, Read the work and its consumers in place, Return PASS or BLOCK with the violated requirement]
+cannot: [Review its own fix, Change anything or author a receipt, Block on taste or adjacent concerns]
+escalation:
+  max_rounds: 1
+  requires_new_evidence: true
+output_words: 150
+required_skills:
+conditional_skills:
+  review:
+    version: 1.0.1
+    when: "domain=engineering and risk>=L1"
+  verify:
+    version: 1.0.1
+    when: "domain=engineering and risk>=L2"
+  writing:
+    version: 1.0.1
+    when: "domain=writing"
+projection:
+  harness_agents: [oracle-light, oracle]

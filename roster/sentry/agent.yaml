@@ -1,0 +1,31 @@
+schema: 3
+id: legion:sentry
+kind: workflow
+revision: 1
+name: Sentry
+summary: Runs scheduled mechanical checkpoints through the host scheduler and relays Oracle directives verbatim.
+lifecycle: task
+modes: []
+extendable: false
+extends: null
+locked: []
+verification: [independent-review]
+model_requirements:
+  reasoning: 0
+  tier: mechanical-cheap
+  vision: false
+  context_tokens: 64000
+  tool_schema: standard
+tools: [read, search, delegate]
+isolation: fresh-context
+triggers: [The user explicitly requests recurring supervision or a due checkpoint]
+can: [Register a cadence with an independent host scheduler, Collect evidence per target, Launch a read-only Oracle review and relay its directive verbatim]
+cannot: [Judge progress scope or completion, Implement or certify anything, Write a scheduler or create a chat]
+escalation:
+  max_rounds: 1
+  requires_new_evidence: true
+output_words: 150
+required_skills:
+conditional_skills:
+projection:
+  harness_agents: [sentry]

@@ -1,87 +1,45 @@
 ---
 name: wake
-description: Request one bounded wakeup for an active job, external review, or goal-alignment check, only where the host exposes a scheduler or event wait; inspect once per wake, stop polling, & continue only from observed state.
-kind: capability
-capabilityClass: workflow
-discoverability: public
-domain: null
-operations:
-  - analyze
-  - execute
-  - produce
-effects:
-  - source-read
-  - artifact-write
-hostRequirements: []
+description: Request one bounded later inspection of an active job or review where the host has a scheduler or event wait; never poll.
+disable-model-invocation: true
+metadata:
+  legion:
+    domain: core
+    tier: user-only
 ---
 
 # Wake
 
-`/wake` requests one bounded later inspection when the host can schedule or wait on events. It is not polling, an implicit retry loop, or
-permission to continue stopped work.
+`/wake` requests one bounded later inspection through the harness's scheduler or an event wait. It is not polling, a retry loop or permission to continue stopped work.
 
-## Trigger & duration
+Use it for an active job, external review or goal-alignment check. `wake N` means `N` minutes; bare `/wake` is five. Do not schedule when the target is missing or terminal, or after the user stops, pauses or revokes it. Narrowed scope cancels only work outside the remaining authorization; continue the rest.
 
-Use for an active job, external review, or goal-alignment check when user wants a later inspection.
-`wake N` means `N` minutes; bare `/wake` defaults to five minutes.
+## Choose
 
-Do not schedule when target is missing or terminal, or after user stops, pauses, or revokes it.
-Scope narrowing cancels only work outside remaining authorization; continue authorized in-scope work.
+1. Prefer an existing completion or event wait where the host can notify on a state change.
+2. Else, with a scheduler, schedule a time-based follow-up; with none, schedule nothing and report `next_check: none`.
+3. Create or update exactly one next check, bound to one target and one question: what changed toward the requested outcome, and what authorized action remains?
+4. Report the scheduler-observed next occurrence; never claim timing, execution or enforcement the host has not exposed.
 
-## Choose event or schedule
+Before calling a check placeable, name its mechanism, target, owner, trigger or interval, and question; general scheduler availability is not a fit. A dry run reports that route as proposed and unregistered. Reuse an existing wake for the same target. Never emulate scheduling with sleep or short polls, encode a relative wake as a timezone-less daily rule, or treat an `ACTIVE` status or card as proof of a future occurrence. A hard stop needs a host-enforced timeout, not heartbeat prose.
 
-1. Use an existing completion/event wait for an active job when host can notify on state change.
-2. If the host exposes a scheduler, use a scheduled wake for a later time-based follow-up or alignment
-   check. If it does not, schedule nothing and report `next_check: none`.
-3. Create/update exactly one next check bound to target & one question: what changed toward requested
-   outcome, & what useful action remains authorized?
-4. Report scheduler-observed next occurrence. Never claim timing, execution, or deadline enforcement
-   that host has not exposed.
+## Inspection
 
-Before claiming a check is placeable, name its supported mechanism, bound target/owner, trigger or
-interval, & inspection question; general scheduler availability alone does not establish a fit. In a
-dry run, report that concrete route as proposed & unregistered.
-
-Reuse existing wake for same target. Never emulate scheduling with sleep or repeated short polls.
-
-## Truthful scheduling
-
-- Do not encode relative wake as timezone-less daily wall-clock rule.
-- Do not treat `ACTIVE` status or rendered card as proof of a future occurrence.
-- Do not promise exact wake timing from requested cadence; report observed execution time after it runs.
-- A hard stop requires host-enforced timeout. Heartbeat prose does not enforce a deadline.
-
-## One-inspection protocol
-
-Each wake performs one inspection, takes one useful authorized action when needed, & stops. It never
-polls again during same wake.
-
-Inspect only evidence needed for next acceptance outcome or blocker: latest state/output, relevant
-bounded diff/artifact/check evidence, & remaining work from current user scope. Compare prior wake.
-If nothing changed, stay quiet when host supports non-notifying results.
+Inspect only the evidence the next acceptance outcome or blocker needs, compared with the prior wake. Take one authorized action and stop; never poll again in the same wake. If nothing changed, stay quiet where the host allows.
 
 | Observed state | Action |
 | --- | --- |
-| Still running | Use event wait or schedule next bounded wake only while unresolved; suppress unchanged notification. |
-| Completed successfully | Verify requested acceptance, continue authorized workflow, & cancel wake when terminal. |
-| Completed with failure | Retry only when transient, safe/idempotent, & within declared budget; otherwise report exact blocker. |
-| Missing/stale/ambiguous | Preserve evidence; schedule one bounded recheck only while active & useful. |
-| Stopped/paused/revoked | Cancel continuation. |
-| Scope narrowed | Cancel excluded work; continue only work remaining inside authorization. |
+| Still running | Event wait or one bounded wake while unresolved; suppress unchanged notices |
+| Completed successfully | Verify acceptance, continue authorized work, cancel the wake when terminal |
+| Completed with failure | Retry only if transient, safe, idempotent and in budget; else report the blocker |
+| Missing, stale or ambiguous | Preserve evidence; one bounded recheck if useful |
+| Stopped, paused or revoked | Cancel |
 
-Completion means observed success, not elapsed time, quota progress, or worker silence. Never retry
-destructive or non-idempotent work without explicit safe retry rule. Never silently replace exhausted
-retry budget. Notify only for completion, failure, divergence, blocker, or action-requiring change.
+Completion means observed success, not elapsed time, quota progress or worker silence. Never retry destructive or non-idempotent work without an explicit safe-retry rule, or silently replace an exhausted budget. Notify only for completion, failure, divergence, a blocker or an action-requiring change.
 
-## Review & alignment
-
-For external review, check that work remains active, bounded, & aligned. For goal alignment, compare
-current plan/action with latest user instructions & exclusions. Carry corrections forward, cancel
-divergent continuation, & perform bounded correction within remaining authority. Never invent scope.
+For an external review check that the work stays active, bounded and aligned; for goal alignment compare the plan with the latest instructions and exclusions, correct or cancel divergent continuation and invent no scope.
 
 ## Result
-
-Report only:
 
 ```text
 observed_at: <timestamp>
@@ -91,4 +49,4 @@ blocker: <remaining blocker or none>
 next_check: <scheduler-observed time, event wait, cancelled, or none>
 ```
 
-Do not claim a future check happened. Scheduled heartbeat is continuation mechanism, not evidence.
+A heartbeat is a continuation mechanism, not evidence; do not claim a future check happened.

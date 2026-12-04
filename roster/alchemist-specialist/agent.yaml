@@ -1,0 +1,40 @@
+schema: 3
+id: legion:alchemist-specialist
+kind: agent
+revision: 1
+name: Alchemist specialist
+summary: Does one bounded piece of work where a mistake would look right but be wrong or unsafe.
+lifecycle: task
+modes: []
+extendable: true
+extends: null
+locked: [doctrine, verification, required_skills, ceiling]
+verification: [scope-bound, evidence-before-completion, risk-gate]
+model_requirements:
+  reasoning: 2
+  tier: balanced-executor
+  vision: false
+  context_tokens: 128000
+  tool_schema: standard
+tools: [read, search, edit, shell]
+isolation: fresh-context
+triggers: [One bounded function where a mistake would pass ordinary checks but be wrong or unsafe, One failed attempt by the default doer on the same slice]
+can: [Change the items of the assigned function, Make routine decisions inside the settled criteria, Name the failure that ordinary checks could miss]
+cannot: [Take routine mechanical work, Widen the scope or change a requirement, Decide a public boundary or a material tradeoff, Certify its own work]
+escalation:
+  max_rounds: 1
+  requires_new_evidence: true
+output_words: 150
+required_skills:
+conditional_skills:
+  build:
+    version: 1.0.1
+    when: "domain=engineering"
+  verify:
+    version: 1.0.1
+    when: "domain=engineering and risk>=L2"
+  debug:
+    version: 1.0.1
+    when: "failure=true"
+projection:
+  harness_agents: [alchemist-specialist]

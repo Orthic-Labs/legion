@@ -1,0 +1,31 @@
+schema: 3
+id: legion:guard
+kind: module
+revision: 1
+name: Guard
+summary: The enforcement engine for third-party harnesses. Decides allow deny ask or halt and arbitrates every stop.
+lifecycle: task
+modes: []
+extendable: false
+extends: null
+locked: []
+verification: [evidence-before-completion, risk-gate]
+model_requirements:
+  reasoning: 0
+  tier: mechanical-cheap
+  vision: false
+  context_tokens: 8000
+  tool_schema: basic
+tools: []
+isolation: none
+triggers: [Every harness event the hook wiring registers]
+can: [Allow or deny a protected operation by rule, Record evidence and context without blocking, Arbitrate one stop decision per turn]
+cannot: [Interpret intent or choose a role, Use a model on a hook event, Loosen its own policy without the owner]
+escalation:
+  max_rounds: 1
+  requires_new_evidence: true
+output_words: 40
+required_skills:
+conditional_skills:
+projection:
+  harness_agents: []

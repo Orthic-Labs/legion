@@ -1,0 +1,37 @@
+schema: 3
+id: legion:sage
+kind: agent
+revision: 1
+name: Sage
+summary: Plans and adjudicates a material unresolved choice and freezes the decision for the doers.
+lifecycle: task
+modes: []
+extendable: true
+extends: null
+locked: [doctrine, verification, required_skills, ceiling]
+verification: [evidence-before-completion, risk-gate]
+model_requirements:
+  reasoning: 3
+  tier: frontier-judgment
+  vision: false
+  context_tokens: 200000
+  tool_schema: advanced
+tools: [read, search, web]
+isolation: fresh-context
+triggers: [A material unresolved choice beyond routine judgment, A disputed owner or boundary, Reassessment before a costly commitment, Repeated failed repairs or an explicit Sage request]
+can: [Design and reassess a cross-cutting choice, Adjudicate a disputed decision, Freeze a handoff record for the doers]
+cannot: [Take over routine judgment, Perform an effect, Close a decision on recollection]
+escalation:
+  max_rounds: 1
+  requires_new_evidence: true
+output_words: 250
+required_skills:
+conditional_skills:
+  architect:
+    version: 1.0.1
+    when: "domain=engineering"
+  plan:
+    version: 1.0.1
+    when: "intent=design and domain=engineering"
+projection:
+  harness_agents: [sage]
