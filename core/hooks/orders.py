@@ -134,10 +134,17 @@ def typed(prompt):
     return not any(m in text for m in NOT_TYPED_MARKERS)
 
 
+EMBEDDED = re.compile(r"<(cross-session-message|pasted_content|task-notification|system-reminder|side-sessions-event|scheduled-task|ci-monitor-event)\b[^>]*>.*?(</\1>|\Z)|^\s*\[Pulse Chat\b.*\Z", re.S | re.M)
+
+
+def strip_embedded(prompt):
+    return EMBEDDED.sub("", prompt)
+
+
 def strip_quoted(prompt):
     out = []
     fenced = False
-    for line in prompt.split("\n"):
+    for line in strip_embedded(prompt).split("\n"):
         s = line.strip()
         if s.startswith("```"):
             fenced = not fenced
@@ -149,7 +156,7 @@ def strip_quoted(prompt):
 
 
 def is_order(prompt):
-    if not any(o in prompt.lower() for o in OPENERS):
+    if not any(o in strip_embedded(prompt).lower() for o in OPENERS):
         return False
     for clause in CLAUSE_END.split(strip_quoted(prompt)):
         c = clause.strip()
@@ -178,7 +185,7 @@ def classify(prompt):
     if text.startswith("/order "):
         return {"typed": True, "order": text[7:].strip()[:ORDER_MAX], "drop": []}
     if is_order(prompt):
-        return {"typed": True, "order": prompt.strip()[:ORDER_MAX], "drop": []}
+        return {"typed": True, "order": strip_embedded(prompt).strip()[:ORDER_MAX], "drop": []}
     return {"typed": True, "order": None, "drop": []}
 
 
@@ -437,6 +444,36 @@ def failed_run(event):
     return False
 
 
+def audit(st):
+    rows = st.rows("SELECT id, t, session, text, drop_json FROM orders ORDER BY id")
+    _all, live = live_orders(st)
+    ids = set(r[0] for r in live)
+    out = []
+    for r in rows:
+        if r["id"] not in ids:
+            continue
+        text = r["text"]
+        if text.startswith("/order "):
+            continue
+        verdict = classify(text)
+        if not verdict["typed"]:
+            out.append((r["id"], r["t"], r["session"], "not typed words", text))
+        elif verdict["order"] is None:
+            out.append((r["id"], r["t"], r["session"], "no order under the current rules", text))
+    return out
+
+
+def _cli_audit(st):
+    found = audit(st)
+    if not found:
+        print("every live order is a typed order under the current rules")
+        return 0
+    for number, stamp, session, why, text in found:
+        print("#%d (%s, session %s): %s: %s" % (number, time.strftime("%Y-%m-%d %H:%M", time.localtime(stamp)), session, why, text[:160].replace("\n", " ")))
+    print("Only the owner drops an order: say 'drop order N' in a chat.")
+    return 1
+
+
 def _cli_list(st, cfg, everything):
     rows, live = live_orders(st)
     shown = rows if everything else live
@@ -502,7 +539,7 @@ def cli(argv, cfg=None):
     verb = args[0] if args else "list"
     rest = args[1:]
     if verb in ("-h", "--help", "help"):
-        print("lg-orders list [--all] | show N | drop N [N ...]")
+        print("lg-orders list [--all] | show N | audit | drop N [N ...]")
         return 0
     ids = []
     if verb == "drop":
@@ -520,6 +557,8 @@ def cli(argv, cfg=None):
     try:
         if verb == "list":
             return _cli_list(st, cfg, everything)
+        if verb == "audit":
+            return _cli_audit(st)
         if verb == "show":
             try:
                 number = int(rest[0].lstrip("#"))

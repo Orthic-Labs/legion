@@ -464,7 +464,7 @@ A prompt is Adrian's typed words only when, after `trim_start`, it is non-empty,
 | --- | --- |
 | `Generate 0 to 3 hyperpersonalized suggestions` | Codex's suggestion prompt |
 
-The Rust source has no rule for quoted text. Defined here: before an opener is looked for, fenced code blocks and lines starting with `>` are removed, and a clause whose first character is a quote mark (`"`, `“`, `'`) is not an opener, so a quoted "the user said" block never makes an order.
+The Rust source has no rule for quoted text. Defined here: before an opener is looked for, fenced code blocks and lines starting with `>` are removed, and a clause whose first character is a quote mark (`"`, `“`, `'`) is not an opener, so a quoted "the user said" block never makes an order. Added 6 December 2026 (A3, #159): before that, every block a host or relay embeds inside a typed prompt is removed: from `<cross-session-message`, `<pasted_content`, `<task-notification>`, `<system-reminder>`, `<side-sessions-event>`, `<scheduled-task` or `<ci-monitor-event>` to its closing tag (or the end of the prompt), and from a line starting with `[Pulse Chat` to the end. An order's text is the prompt without those blocks.
 
 A typed prompt is recorded verbatim in `prompts` (C14). It is a standing order when a clause starts, after `please `, with `from now on`, `always`, `never`, `no more`, `every time`, `standing rule`, `pass this to all` or `all chats`, does not end with `?`, and does not start with `never mind`; or when it starts with `/order `. Clauses split after `.`, `!`, `?`, newline, `;` and `:`. The order text is at most 2000 characters. A prompt with `drop order N`, `drop orders N and M` or `drop standing order #N` records a drop, and is not itself an order.
 

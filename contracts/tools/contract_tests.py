@@ -1367,9 +1367,16 @@ def ref_typed(prompt):
     return not any(m in text for m in NOT_TYPED_MARKERS)
 
 
+REF_EMBEDDED = re.compile(r"<(cross-session-message|pasted_content|task-notification|system-reminder|side-sessions-event|scheduled-task|ci-monitor-event)\b[^>]*>.*?(</\1>|\Z)|^\s*\[Pulse Chat\b.*\Z", re.S | re.M)
+
+
+def ref_strip_embedded(prompt):
+    return REF_EMBEDDED.sub("", prompt)
+
+
 def ref_strip_quoted(prompt):
     out, fenced = [], False
-    for line in prompt.split("\n"):
+    for line in ref_strip_embedded(prompt).split("\n"):
         s = line.strip()
         if s.startswith("```"):
             fenced = not fenced
@@ -1407,7 +1414,7 @@ def ref_classify(prompt):
     if prompt.lstrip().startswith("/order "):
         return {"typed": True, "order": prompt.lstrip()[7:].strip()[:2000], "drop": []}
     if ref_is_order(prompt):
-        return {"typed": True, "order": prompt.strip()[:2000], "drop": []}
+        return {"typed": True, "order": ref_strip_embedded(prompt).strip()[:2000], "drop": []}
     return {"typed": True, "order": None, "drop": []}
 
 
