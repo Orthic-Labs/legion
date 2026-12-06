@@ -1025,6 +1025,116 @@ class RunHalt(Base):
             st.close()
 
 
+class GoGate(Base):
+    """LEGION-INTEGRATION.md wiring: gate run, gate status, outcome classification."""
+
+    BUILD = "gate run --to build --json"
+
+    def seed(self):
+        (self.repo / "src").mkdir()
+        (self.repo / "src/lib.rs").write_text("pub fn f() {}\n")
+        fake = self.tmp / "fakebin"
+        fake.mkdir()
+        (fake / "gate").write_text("#!/bin/sh\ncat \"%s\"\n" % (self.tmp / "gate-status.json"))
+        (fake / "gate").chmod(0o755)
+        self.env["PATH"] = "%s%s%s" % (fake, os.pathsep, self.env["PATH"])
+        self.answer({"status": "unknown"})
+
+    def answer(self, obj):
+        (self.tmp / "gate-status.json").write_text(json.dumps(obj))
+
+    def runs(self):
+        st = self.db()
+        try:
+            return st.rows("SELECT * FROM runs ORDER BY id")
+        finally:
+            st.close()
+
+    def submit(self, reply, tag):
+        (self.repo / "src/lib.rs").write_text("pub fn f%s() {}\n" % tag)
+        self.add_intent("gate:build")
+        out = self.shell("claude", self.BUILD)
+        if self.decision("claude", out) is None:
+            self.shell_result("claude", self.BUILD, json.dumps(reply) + "\n")
+        return out
+
+    def queued(self, job):
+        return {"status": "queued", "jobs": [{"job": job, "workspace": ".", "steps": ["build"]}]}
+
+    def test_check_is_never_a_submission(self):
+        out = self.shell("claude", "gate run --to check --json")
+        self.assertIsNone(self.decision("claude", out), out)
+        self.assertEqual(self.runs(), [])
+
+    def test_queued_reply_records_the_job_and_pending_stays_pending(self):
+        self.assertIsNone(self.decision("claude", self.submit(self.queued("j-1"), "a")))
+        self.assertEqual([(r["job_id"], r["status"]) for r in self.runs()], [("j-1", "submitted")])
+        self.answer({"status": "testing", "job": "j-1"})
+        self.assertIsNone(self.decision("claude", self.submit(self.queued("j-2"), "b")), "testing is pending, never a failure")
+        self.assertEqual(self.runs()[0]["status"], "submitted")
+
+    def test_code_failure_halts_until_an_after_failure_record(self):
+        self.submit(self.queued("j-1"), "a")
+        self.answer({"job": "j-1", "status": "fail", "outcome": "code-failure", "reason": "", "steps": [{"name": "build", "status": "fail", "reason": "exit 101"}]})
+        out = self.submit(self.queued("j-2"), "b")
+        self.assertEqual(self.decision("claude", out), "deny")
+        self.assertIn("after-failure", self.reason("claude", out))
+        first = self.runs()[0]
+        self.assertEqual((first["status"], first["outcome"], first["reason"]), ("failed", "code-failure", "exit 101"))
+
+    def test_infrastructure_allows_one_more_then_blocks(self):
+        self.submit(self.queued("j-1"), "a")
+        self.answer({"job": "j-1", "status": "fail", "outcome": "infrastructure", "steps": [{"name": "build", "status": "fail", "reason": "unexpected-rebuild"}]})
+        self.assertIsNone(self.decision("claude", self.submit(self.queued("j-2"), "b")), "one more request after an infrastructure failure")
+        self.answer({"job": "j-2", "status": "interrupted", "steps": [], "reason": "the runner stopped"})
+        out = self.submit(self.queued("j-3"), "c")
+        self.assertEqual(self.decision("claude", out), "deny")
+        self.assertIn("infrastructure", self.reason("claude", out))
+        self.assertIn("owner", self.reason("claude", out))
+        self.assertEqual([r["outcome"] for r in self.runs()[:2]], ["infrastructure", "infrastructure"])
+
+    def test_refused_and_cancelled_do_not_halt(self):
+        for i, result in enumerate(({"status": "refused", "outcome": "refused", "reason": "workspace busy"}, {"status": "cancelled", "outcome": "cancelled"})):
+            with self.subTest(result=result["status"]):
+                job = "r-%d" % i
+                self.submit(self.queued(job), "r%d" % i)
+                self.answer(dict(result, job=job))
+                out = self.submit(self.queued(job + "x"), "s%d" % i)
+                self.assertIsNone(self.decision("claude", out), out)
+
+    def test_busy_and_class_a_failed_replies_are_no_result(self):
+        self.submit({"status": "busy", "busy": [{"job": "held-1", "workspace": ".", "state": "running"}]}, "a")
+        self.submit({"status": "class-a-failed"}, "b")
+        self.assertEqual([(r["status"], r["reason"]) for r in self.runs()], [("unknown", "busy"), ("unknown", "class-a-failed")])
+        self.assertIsNone(self.decision("claude", self.submit(self.queued("j-1"), "c")))
+
+    def test_instant_pass_is_a_success(self):
+        self.submit({"status": "pass", "jobs": []}, "a")
+        self.assertEqual([(r["status"], r["outcome"]) for r in self.runs()], [("succeeded", "pass")])
+
+    def test_a_gate_pass_is_never_r3_without_a_receipt(self):
+        import ladder
+        import lg
+        self.submit({"status": "pass", "jobs": []}, "a")
+        st = self.db()
+        try:
+            tree = self.runs()[0]["tree"]
+            rung, _ = ladder.eval_receipts(self.proj, {"ladder": {"R3": {"source": "receipt", "cmd": "gate run --to build"}}}, "R3", tree, st)
+        finally:
+            st.close()
+        self.assertEqual((rung["result"], rung["reason"]), ("not-run", "no-receipt"))
+        self.assertEqual(ladder.run_kind("gate run --to build"), "gate:build")
+        self.assertIsNone(ladder.run_kind("gate run --to check"))
+
+    def test_outcome_comes_from_outcome_never_status(self):
+        import lg
+        self.assertEqual(lg.gate_outcome({"status": "interrupted", "steps": []})["outcome"], "infrastructure")
+        self.assertEqual(lg.gate_outcome({"status": "fail", "steps": [], "reason": "runner error"})["outcome"], "infrastructure")
+        self.assertEqual(lg.gate_outcome({"status": "fail", "outcome": "code-failure", "steps": [{"name": "build", "status": "fail", "reason": "edited-the-commit"}]})["reason"], "edited-the-commit")
+        for pending in ("queued", "running", "testing", "unknown"):
+            self.assertIsNone(lg.gate_outcome({"status": pending}))
+
+
 class Misc(Base):
     def test_squeeze_per_harness(self):
         big = "".join(f"PASSED tests/test_{i}.py::test_ok\n" for i in range(1500)) + \

@@ -979,6 +979,44 @@ def _broker_read(row):
     return None
 
 
+GATE_PENDING = ("queued", "running", "testing", "unknown")
+GATE_STATUS = {"pass": "succeeded", "code-failure": "failed", "infrastructure": "failed", "refused": "refused", "cancelled": "cancelled"}
+
+
+def gate_outcome(obj):
+    if not isinstance(obj, dict) or obj.get("status") in GATE_PENDING or not obj.get("status"):
+        return None
+    status = obj.get("status")
+    outcome = obj.get("outcome")
+    if outcome not in GATE_STATUS:
+        outcome = status if status in ("pass", "refused", "cancelled") else "infrastructure"
+    reason = obj.get("reason")
+    if not reason:
+        reason = next((s.get("reason") for s in obj.get("steps") or [] if isinstance(s, dict) and s.get("status") == "fail" and s.get("reason")), None)
+    return {"status": GATE_STATUS[outcome], "outcome": outcome, "reason": reason if isinstance(reason, str) else None,
+            "job_id": obj.get("job"), "exit_code": None, "receipt_path": None,
+            "refusal_code": reason if outcome == "refused" and isinstance(reason, str) else None}
+
+
+def _gate_read(row):
+    exe = shutil.which("gate")
+    if not exe:
+        return None
+    try:
+        r = subprocess.run([exe, "status", row["job_id"], "--json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2.0)
+    except (OSError, subprocess.SubprocessError) as exc:
+        _store.hook_error("-", "pre_tool", "run_halt", None, "build", "gate status read failed: %s" % type(exc).__name__, "allowed")
+        return None
+    try:
+        obj = json.loads(r.stdout.decode("utf-8", "replace"))
+    except ValueError:
+        return None
+    found = gate_outcome(obj)
+    if found is not None and found.get("job_id") not in (None, row["job_id"]):
+        return None
+    return found
+
+
 def broker_result(proj, kind):
     proj = proj or project_root()
     key = _store.repo_key(proj)
@@ -988,20 +1026,21 @@ def broker_result(proj, kind):
     if st is None:
         return None
     try:
-        sql = ("SELECT id, status, commit_sha, job_id, tree, receipt_path, refusal_code FROM runs "
+        sql = ("SELECT id, status, commit_sha, job_id, tree, receipt_path, refusal_code, outcome, reason FROM runs "
                "WHERE repo_key = ? AND kind = ? AND status IN ('succeeded','failed','refused') ORDER BY id DESC LIMIT 1")
         newest = st.one(sql, (key, kind))
         floor = newest["id"] if newest else 0
         pending = st.one("SELECT * FROM runs WHERE repo_key = ? AND kind = ? AND status = 'submitted' AND id > ? ORDER BY id DESC LIMIT 1", (key, kind, floor))
         if pending is not None and not st.newer:
-            found = _broker_read(pending)
+            go_gate = kind.startswith("gate:") and bool(pending.get("job_id")) and shutil.which("gate") is not None
+            found = _gate_read(pending) if go_gate else _broker_read(pending)
             if found is not None:
                 now = int(time.time())
                 try:
                     st.execute(
                         "run_halt",
-                        "UPDATE runs SET status = ?, exit_code = ?, refusal_code = ?, receipt_path = ?, job_id = COALESCE(job_id, ?), source = 'broker-store', result_at = ? WHERE id = ? AND status = 'submitted'",
-                        (found["status"], found["exit_code"], found["refusal_code"], found["receipt_path"], found["job_id"], now, pending["id"]),
+                        "UPDATE runs SET status = ?, exit_code = ?, refusal_code = ?, receipt_path = ?, job_id = COALESCE(job_id, ?), outcome = ?, reason = ?, source = 'broker-store', result_at = ? WHERE id = ? AND status = 'submitted'",
+                        (found["status"], found["exit_code"], found["refusal_code"], found["receipt_path"], found["job_id"], found.get("outcome"), found.get("reason"), now, pending["id"]),
                     )
                 except Exception as exc:
                     _store.hook_error("-", "pre_tool", "run_halt", proj, "build", "broker-store write failed: %s" % type(exc).__name__, "allowed")
@@ -1009,7 +1048,7 @@ def broker_result(proj, kind):
         if newest is None:
             return None
         out = {"result": "pass" if newest["status"] == "succeeded" else "fail", "commit": newest["commit_sha"], "run_id": newest["id"]}
-        for src, dst in (("job_id", "job_id"), ("tree", "tree"), ("receipt_path", "receipt"), ("refusal_code", "code")):
+        for src, dst in (("job_id", "job_id"), ("tree", "tree"), ("receipt_path", "receipt"), ("refusal_code", "code"), ("outcome", "outcome"), ("reason", "reason")):
             if newest.get(src):
                 out[dst] = newest[src]
         return out

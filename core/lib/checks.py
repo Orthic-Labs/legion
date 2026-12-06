@@ -660,9 +660,13 @@ def matching(patterns, entries):
     return None
 
 
+CLASS_A = re.compile(r"^(rightkit-host-gate|gate\s+run)\b[^\n]*--to[ =]check\b")
+
+
 def submission_patterns(cfg):
     out = [
         (r"\brightkit-host-gate\b[^\n]*?--to[ =]([a-z]+)", "gate:\\1"),
+        (r"\bgate\s+run\b[^\n]*?--to[ =](b|build|package)\b", "gate:\\1"),
         (r"\brustright\s+cargo\s+([\w-]+)", "cargo:\\1"),
         (r"\brustright\s+adapter\s+([\w-]+)", "adapter:\\1"),
         (r"\brun-batch\.sh\s+([\w-]+)", "batch:\\1"),
@@ -675,7 +679,7 @@ def submission_patterns(cfg):
 
 
 def is_class_a(entry_text: str, cfg: dict, whole: str) -> bool:
-    if re.search(r"^rightkit-host-gate\b[^\n]*--to[ =]check\b", entry_text):
+    if CLASS_A.search(entry_text):
         return True
     r0 = ((cfg.get("ladder") or {}).get("R0") or {}).get("cmd")
     if r0 and (entry_text.strip() == r0.strip() or whole.strip() == r0.strip()):
@@ -690,7 +694,7 @@ def submission_kind(command: str, cfg: dict, entries=None):
         return None
     entries = entries if entries is not None else parse_shell(text)
     for e in entries:
-        if re.search(r"^rightkit-host-gate\b[^\n]*--to[ =]check\b", e["text"]):
+        if CLASS_A.search(e["text"]):
             continue
         for pattern, kind in submission_patterns(cfg):
             try:

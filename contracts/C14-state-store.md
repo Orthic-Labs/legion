@@ -198,7 +198,9 @@ CREATE TABLE runs (
   source TEXT NOT NULL CHECK (source IN ('submission','result-line','receipt','broker-store')),
   session TEXT,
   submitted_at INTEGER NOT NULL,
-  result_at INTEGER
+  result_at INTEGER,
+  outcome TEXT CHECK (outcome IS NULL OR outcome IN ('pass','code-failure','infrastructure','refused','cancelled')),
+  reason TEXT
 );
 CREATE INDEX runs_scope ON runs(repo_key, kind, id);
 CREATE INDEX runs_tree ON runs(tree);
@@ -439,6 +441,13 @@ The trigger `lifecycle_pair` raises `lifecycle transition refused`.
 - C14-R15. Standing orders and prompt records are stored only in the user database, never in the repository store.
 - C14-R16. Retention deletes `events`, `loop_calls`, `turns` and `prompts` older than 30 days, and no other table.
 - C14-R17. A migration from an empty database and a migration from a version-1 fixture produce the same schema text in `sqlite_master`.
+
+## Amendment of 6 December 2026: the Go gate
+
+Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`) as the shape Legion is changed to (Orthic-Labs/legion#159). Items are added here, dated and numbered; nothing above is rewritten. The old gate's commands stay recognised until cutover, so both gates are seen during qualification.
+
+- 6D-1. `runs` gains `outcome` (`pass`, `code-failure`, `infrastructure`, `refused`, `cancelled`, or null for old rows) and `reason`. An existing store gains them when it is opened, without a new schema version, so an older installed copy of Legion that shares the store keeps reading and writing it; a new store has them from the DDL above.
+- 6D-2. The Go gate's infrastructure failure is `status` `failed` with `outcome` `infrastructure`, not a new status, so the status check of version 1 holds. A row read from the gate's result file has `source` `broker-store`: the result file is the gate's store.
 
 ## Not verified
 

@@ -107,6 +107,12 @@ p = lg.norm_path("engine\\crates\\x.rs", "/repo")  # on Windows; returns "engine
 
 Illustrative. It shows the separator rule only.
 
+## Amendment of 6 December 2026: the Go gate
+
+Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`) as the shape Legion is changed to (Orthic-Labs/legion#159). Items are added here, dated and numbered; nothing above is rewritten. The old gate's commands stay recognised until cutover, so both gates are seen during qualification.
+
+- 6D-1. `lg.broker_result(proj, kind)` returns `outcome` and `reason` when the row has them. For a `gate:` row with a job id, where `gate` is on `PATH`, its one read is `gate status <job> --json` in place of `rustright status`. `lg.gate_outcome(obj)` maps a gate reply or result to `{status, outcome, reason, job_id}`, or `None` while pending.
+
 ## Not verified
 
 - Host: `api.scaledown.xyz` in code, `api.scaledown.ai` in docs. Host not verified.

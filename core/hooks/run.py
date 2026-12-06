@@ -67,7 +67,7 @@ def classify_op(event, cfg):
             import checks
             entries = checks.parse_shell(cmd)
             if checks.is_class_a(" ".join(e["text"] for e in entries[:1]), cfg, cmd) or any(
-                    re.search(r"^rightkit-host-gate\b[^\n]*--to[ =]check\b", e["text"]) for e in entries):
+                    checks.CLASS_A.search(e["text"]) for e in entries):
                 return "class_a"
             if DESTRUCTIVE.search(cmd):
                 return "destructive"

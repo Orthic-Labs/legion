@@ -283,6 +283,14 @@ Exit codes (defined here): `0` done; `1` refused by state (for example `close` o
 - C05-R28. (defined here) A required rung that is `not-run` for a reason other than `no-receipt` moves a `verifying` task to `active`, so no state is a dead end. An unavailable R1 is not applicable and never blocks `verified`.
 - C05-R29. (Reserved; defined here; Blueprint rev 2.1.) With a conditions source present, `verified` and `complete` need zero open conditions on the repository and branch; Blueprint's stop endings map as the reserved section says; a Tier 3 request is an approval request in `awaiting-run`, and `exact` is never required. With the source absent nothing changes.
 
+## Amendment of 6 December 2026: the Go gate
+
+Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`) as the shape Legion is changed to (Orthic-Labs/legion#159). Items are added here, dated and numbered; nothing above is rewritten. The old gate's commands stay recognised until cutover, so both gates are seen during qualification.
+
+- 6D-1. A Go gate `code-failure` with no accepted after-failure record moves the task to `halted`. Two `infrastructure` results in a row for one repository and kind move it to `blocked` (blocker `infrastructure: <reason>`). Nothing else from the gate changes the state.
+- 6D-2. R2 and R3 on the Go gate need a signed receipt under the existing `rustright.provenance.v1` contract and verifier (G7). Until the gate's `HANDOFF.md` item 2 lands, every R2 and R3 from a Go gate run is `not-run` (or `pending` while a run is submitted) with reason `no-receipt`. `result.json` and an instant `pass` are never R2 or R3.
+- 6D-3. R0 on the Go gate is the verdict at `<GATE_HOME>/verdicts/<repoKey>/<commit>.json` (schema `rightkit.class-a-verdict/1`, as line 23), found through `gate verdict-path`.
+
 ## Not verified
 
 - Which field of the full signed receipt carries the gate tree. The source names `gate {commit, tree}` in the publication claim (attested-runs §4); the full payload lists `request.workspace` and `workspaceRoot`. Until read from a real receipt, binding uses `payload.gate.tree` when present and the `runs.tree` Legion recorded otherwise.

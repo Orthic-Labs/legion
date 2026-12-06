@@ -491,7 +491,7 @@ def handle(event, cfg):
 
     kind, how = checks.command_kind(text, cfg, entries)
     r0 = ((cfg.get("ladder") or {}).get("R0") or {}).get("cmd")
-    class_a = bool(r0 and text.strip() == r0.strip()) or any(re.search(r"^rightkit-host-gate\b[^\n]*--to[ =]check\b", e["text"]) for e in entries)
+    class_a = bool(r0 and text.strip() == r0.strip()) or any(checks.CLASS_A.search(e["text"]) for e in entries)
     if kind and not class_a:
         if how == "build" and owner == "legion":
             _log(event, proj, "deny", "build_admission", "build_admission")

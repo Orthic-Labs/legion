@@ -39,6 +39,13 @@ def _verdict(proj, cfg, commit):
     return None
 
 
+def _infrastructure_twice(st, rk, kind):
+    rows = st.rows("SELECT id, outcome FROM runs WHERE repo_key = ? AND kind = ? AND status IN ('succeeded','failed','refused') ORDER BY id DESC LIMIT 2", (rk, kind))
+    if len(rows) == 2 and all(r["outcome"] == "infrastructure" for r in rows):
+        return rows[0]["id"]
+    return None
+
+
 def _scan_status(verdict, scan_id):
     if not isinstance(verdict, dict):
         return None
@@ -114,7 +121,7 @@ def _pre(event, cfg):
         r0 = ((cfg.get("ladder") or {}).get("R0") or {}).get("cmd")
         if idx is None or (r0 and cmd == r0.strip()):
             return None
-        if any(re.search(r"^rightkit-host-gate\b[^\n]*--to[ =]check\b", e["text"]) for e in entries):
+        if any(checks.CLASS_A.search(e["text"]) for e in entries):
             return None
         if checks.raw_owner(cfg) == "legion":
             return None
@@ -142,8 +149,17 @@ def _pre(event, cfg):
             _record_submission(st, proj, event, cfg, kind, cmd, None)
             return None
         res = lg.broker_result(proj, kind)
-        if res and res.get("result") == "fail":
+        if res and res.get("result") == "fail" and res.get("outcome") == "infrastructure":
+            twice = _infrastructure_twice(st, rk, kind)
+            if twice and not _reset_covers(st, twice):
+                task_id = checks.active_task_id(st)
+                if task_id:
+                    checks.move(st, "run_halt", task_id, "blocked", "two %s runs in a row failed on infrastructure" % checks.kind_label(kind), blocker="infrastructure: %s" % (res.get("reason") or "unknown"))
+                return _deny(event, proj, kind, ["the owner"], "The last two %s runs failed on infrastructure (%s), not on the code. Do not change the code and do not ask again: report it to the owner. The task is blocked until the infrastructure is fixed." % (checks.kind_label(kind), res.get("reason") or "no reason given"), twice)
+        elif res and res.get("result") == "fail" and res.get("outcome") in (None, "code-failure"):
             run_id = res.get("run_id") or 0
+            if res.get("outcome") == "code-failure":
+                _halt_if_unaccepted(st, st.one("SELECT * FROM runs WHERE id = ?", (run_id,)))
             if not _accepted(st, rk, kind, run_id) and not _reset_covers(st, run_id):
                 label = checks.kind_label(kind)
                 return _deny(event, proj, kind, ["the issue", "the root cause", "the static check or the no-static-check class", "the intent for the next request"],
@@ -265,6 +281,68 @@ def _record_text(event, text, proj, post):
         st.close()
 
 
+def _gate_reply(text):
+    for line in reversed((text or "").strip().splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and isinstance(obj.get("status"), str):
+                return obj
+    try:
+        obj = json.loads((text or "").strip())
+    except ValueError:
+        return None
+    return obj if isinstance(obj, dict) and isinstance(obj.get("status"), str) else None
+
+
+def _record_gate_reply(event, proj, cmd, kind, text):
+    reply = _gate_reply(text)
+    st = store.existing_repo(proj)
+    if st is None:
+        return
+    try:
+        if st.newer:
+            return
+        rk = store.repo_key(proj)
+        digest = store.sha256(cmd + "\0" + lg._head_sha(proj))
+        row = st.one("SELECT * FROM runs WHERE repo_key = ? AND session IS ? AND request_digest = ? AND status = 'submitted' AND job_id IS NULL ORDER BY id DESC LIMIT 1",
+                     (rk, event.get("session"), digest))
+        if row is None:
+            return
+        if reply is None:
+            store.append_event(proj, "gate_reply", {"kind": kind, "status": "no-json-reply"}, session=event.get("session"), harness=event.get("harness"))
+            return
+        now = int(time.time())
+        status = reply.get("status")
+        with st.transaction("run_halt") as tx:
+            if status == "queued":
+                jobs = [j for j in reply.get("jobs") or [] if isinstance(j, dict) and isinstance(j.get("job"), str)]
+                if jobs:
+                    tx.execute("UPDATE runs SET job_id = ? WHERE id = ?", (jobs[0]["job"], row["id"]))
+                    for j in jobs[1:]:
+                        tx.execute(
+                            "INSERT INTO runs (repo_key, kind, job_id, dedupe_key, commit_sha, tree, status, nonce, request_digest, source, session, submitted_at) "
+                            "VALUES (?, ?, ?, ?, ?, ?, 'submitted', ?, ?, 'submission', ?, ?)",
+                            (rk, kind, j["job"], row["dedupe_key"], row["commit_sha"], row["tree"], row["nonce"], row["request_digest"], row["session"], now))
+            elif status == "pass":
+                tx.execute("UPDATE runs SET status = 'succeeded', outcome = 'pass', source = 'result-line', result_at = ? WHERE id = ?", (now, row["id"]))
+            else:
+                holder = None
+                if status == "busy":
+                    holder = next((b.get("job") for b in reply.get("busy") or [] if isinstance(b, dict) and b.get("job")), None)
+                tx.execute("UPDATE runs SET status = 'unknown', reason = ?, source = 'result-line', result_at = ? WHERE id = ?", (status, now, row["id"]))
+        if status not in ("queued", "pass"):
+            store.append_event(proj, "gate_reply", {"kind": kind, "status": status, "busy": holder,
+                                                    "exit_code": (event.get("tool") or {}).get("exit_code")}, session=event.get("session"), harness=event.get("harness"))
+    except Exception as exc:
+        store.hook_error(event.get("harness"), event.get("event"), "run_halt", proj, "build", "%s: %s" % (type(exc).__name__, exc), "unverified")
+    finally:
+        st.close()
+
+
 def _finish_local(event, proj, cmd):
     code = (event.get("tool") or {}).get("exit_code")
     if code is None:
@@ -298,6 +376,10 @@ def _post(event, cfg):
         text += "\n" + (obj.get("stdout") or "") + "\n" + (obj.get("stderr") or "")
     _record_text(event, text, proj, True)
     cmd = (tool.get("command") or "").strip()
+    if cmd and re.search(r"(^|[;&|]\s*)gate\s+run\b", cmd):
+        kind = checks.submission_kind(cmd, cfg)
+        if kind and kind.startswith("gate:"):
+            _record_gate_reply(event, proj, cmd, kind, (obj.get("stdout") if isinstance(obj, dict) else None) or tool.get("output") or "")
     if cmd and checks.submission_kind(cmd, cfg) is None:
         _finish_local(event, proj, cmd)
     return None

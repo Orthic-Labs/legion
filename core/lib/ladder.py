@@ -425,7 +425,7 @@ def eval_r1(proj: str, cfg: dict, entries: list, diag: dict, tree: str) -> tuple
 def run_kind(cmd) -> str | None:
     if not cmd:
         return None
-    m = re.search(r"\brightkit-host-gate\b.*?--to\s+(\w+)", cmd)
+    m = re.search(r"\b(?:rightkit-host-gate|gate\s+run)\b.*?--to[ =](\w+)", cmd)
     if m:
         return None if m.group(1) == "check" else "gate:" + m.group(1)
     m = re.search(r"\brustright\s+cargo\s+(\S+)", cmd)

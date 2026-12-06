@@ -174,7 +174,9 @@ CREATE TABLE runs (
   source TEXT NOT NULL CHECK (source IN ('submission','result-line','receipt','broker-store')),
   session TEXT,
   submitted_at INTEGER NOT NULL,
-  result_at INTEGER
+  result_at INTEGER,
+  outcome TEXT CHECK (outcome IS NULL OR outcome IN ('pass','code-failure','infrastructure','refused','cancelled')),
+  reason TEXT
 );
 CREATE INDEX runs_scope ON runs(repo_key, kind, id);
 CREATE INDEX runs_tree ON runs(tree);
@@ -337,6 +339,17 @@ import sqlite3
 import subprocess
 import sys
 import time
+
+def _runs_outcome(con):
+    have = set(r[1] for r in con.execute("PRAGMA table_info(runs)"))
+    for name, ddl in (("outcome", "outcome TEXT CHECK (outcome IS NULL OR outcome IN ('pass','code-failure','infrastructure','refused','cancelled'))"), ("reason", "reason TEXT")):
+        if name not in have:
+            try:
+                con.execute("ALTER TABLE runs ADD COLUMN " + ddl)
+            except sqlite3.OperationalError as exc:
+                if "duplicate column" not in str(exc):
+                    raise
+
 
 MIGRATIONS = {1: REPO_DDL}
 USER_MIGRATIONS = {1: USER_DDL}
@@ -1137,6 +1150,8 @@ def _open(path, kind, migrations):
         newer = state == "newer"
         if newer:
             con.execute("PRAGMA query_only=ON")
+        elif kind == "repo":
+            _runs_outcome(con)
     except Exception:
         con.close()
         raise

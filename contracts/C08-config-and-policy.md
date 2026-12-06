@@ -299,6 +299,14 @@ Builds, runs, commits and pushes never need the signer. Neither do `lg-guard app
 - C08-R21. `verify.autodetect` is `false` by default. `lg-verify` starts a command marked `compiles` or matching `budget.expensive` in a local repository only when the repository's own file sets `ladder.mode` to `"local"`.
 - C08-R22. (Reserved; defined here; Blueprint rev 2.1.) `conditions.source` is `null` or `"blueprint"`. With the source absent, or `lg.conditions_open` returning `None`, no rule of C05 changes.
 
+## Amendment of 6 December 2026: the Go gate
+
+Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`) as the shape Legion is changed to (Orthic-Labs/legion#159). Items are added here, dated and numbered; nothing above is rewritten. The old gate's commands stay recognised until cutover, so both gates are seen during qualification.
+
+- 6D-1. Managed example for the Go gate, used at cutover: `"R0": {"source": "verdict", "cmd": "gate run --to check", "verdict_file": "<output of gate verdict-path>"}` and `"R3": {"source": "receipt", "cmd": "gate run --to build"}`; `receipt.verify_cmd` is unchanged until the gate's item 2. The example above stays on `rightkit-host-gate` until cutover, because the hosts run that gate today.
+- 6D-2. `push.qualification` `ci` is confirmed for public repositories qualified by hosted CI (G8): `ladder.R3.ci_cmd` reports the `gate ci` workflow run for the pushed tree. `local` stays the default for private repositories.
+- 6D-3. `run_halt.submit` additions sit beside the built-in `gate run` pattern of C04 6D-1.
+
 ## Not verified
 
 - The Legion approval kind does not exist (above), so `signed` mode is untested against the real signer. The signer protocol here is Legion's side only; a test uses a stub command, which proves Legion's handling and nothing about Pulse.

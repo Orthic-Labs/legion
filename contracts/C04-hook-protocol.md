@@ -582,6 +582,17 @@ Blueprint and git
 - C04-R39. A mismatch between `core.hooksPath` and the Legion hooks directory is reported by `lg-doctor` and at `session_start`.
 - C04-R40. `lg-hook` tries `py -3`, `python`, `python3` in that order, with `-c ""` as the probe, and exits `0` with no output when none runs.
 
+## Amendment of 6 December 2026: the Go gate
+
+Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`) as the shape Legion is changed to (Orthic-Labs/legion#159). Items are added here, dated and numbered; nothing above is rewritten. The old gate's commands stay recognised until cutover, so both gates are seen during qualification.
+
+- 6D-1. `gate run ... --to b|build|package` is a built-in run submission of kind `gate:<stage>`. `gate run ... --to check` is the R0 verdict command: never a submission, never halted, never deduped, no intent, no `runs` row. One pattern (`checks.CLASS_A`) holds both gates' check commands for `run_halt`, `bash_gate` and the dispatcher.
+- 6D-2. At `post_tool` of a `gate run --json` submission, the recorder reads the gate's reply. `queued`: the row takes the job id from `jobs[].job` (one `runs` row per job). `pass`: the row is `succeeded`, outcome `pass`, and is not suspicious (G3). `busy`, `class-a-failed`, `bad-config`, `no-config`, `error`: the row is `unknown` with the reply status as `reason`, and an `events` row `gate_reply` names the holding job for `busy`. No JSON reply: the row stays `submitted`.
+- 6D-3. `lg.broker_result` reads a `submitted` `gate:` row that has a job id with one call of `gate status <job> --json`, 2000 ms deadline, no polling. `queued`, `running`, `testing` and `unknown` are pending (`awaiting-run`); `testing` is never a pass (G1).
+- 6D-4. A gate result is classified by `outcome`, never by `status`. `pass` is `succeeded`; `code-failure` is `failed`; `infrastructure` is `failed` with outcome `infrastructure`; `refused` is `refused`; `cancelled` is `cancelled`. A missing or unknown outcome on a finished result is `infrastructure`; this covers the gate's `interrupted` status and a `fail` with no failed step (runner error), which the 6 December documents do not list. `reason` is the result's reason or the first failed step's reason (`unexpected-rebuild`, `edited-the-commit`, a timeout).
+- 6D-5. Only outcome `code-failure` halts (step 3 above, for the Go gate). `infrastructure` allows one more request; a second in a row for the same repository and kind moves the task to `blocked` and the next request is refused with a report to the owner, until the owner runs `lg-guard reset-failures`. `refused`, `cancelled`, `busy` and `class-a-failed` leave the state as it is. `unexpected-rebuild` needs no after-failure record. Rows from the old broker keep the classification above.
+- 6D-6. `PostToolBatch` calls carry `exit_code` and, when the harness reports it, `is_error`. The loop guard counts a call as failed only when the harness says so, or, with no such report, when its output has a line that reports an error; a refusal by a hook is signed by its reason line, so different refusals are different failures.
+
 ## Not verified
 
 - Whether Claude Code's `ask` stops an agent in bypass-permissions mode. Nothing mandatory depends on it.
