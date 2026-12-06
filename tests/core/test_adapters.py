@@ -1130,6 +1130,47 @@ class HarnessInstallTest(unittest.TestCase):
         self.assertIn("no earlier Claude Code install is recorded", r.stdout)
         self.assertEqual(self.sb.install("rollback", check=False).returncode, 1)
 
+    def app_archive(self, version, name):
+        import tarfile
+        tree = os.path.join(self.sb.base, "tree-" + version)
+        self.sb.make_root(version, tree)
+        path = os.path.join(self.sb.base, name)
+        with tarfile.open(path, "w:gz") as t:
+            t.add(tree, arcname="Orthic-Labs-legion-abc1234")
+        return path
+
+    def test_app_installs_read_only_and_keeps_the_previous_current(self):
+        app = os.path.join(self.sb.base, "app")
+        sha1, sha2 = "a" * 40, "b" * 40
+        self.addCleanup(lambda: os.path.isdir(app) and INSTALL.set_tree_mode(app, True))
+        self.sb.install("app", "--root", app, "--commit", sha1, "--archive", self.app_archive("1.0.1", "one.tar.gz"))
+        current = os.path.join(app, "current")
+        with open(os.path.join(current, "release", "install.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["commit"], sha1)
+        self.assertTrue(os.path.isdir(os.path.join(app, "versions", "1.0.1-" + sha1[:12])))
+        self.assertFalse(os.path.islink(current))
+        if os.name != "nt":
+            self.assertFalse(os.stat(os.path.join(current, "bin", "lg-install")).st_mode & 0o222)
+        self.sb.install("app", "--root", app, "--commit", sha2, "--archive", self.app_archive("1.0.2", "two.tar.gz"))
+        with open(os.path.join(current, "release", "version.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["version"], "1.0.2")
+        with open(os.path.join(app, "current.previous", "release", "install.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["commit"], sha1)
+        self.assertEqual(sorted(n for n in os.listdir(os.path.join(app, "versions")) if not n.startswith(".")),
+                         ["1.0.1-" + sha1[:12], "1.0.2-" + sha2[:12]])
+        r = self.sb.install("codex", "--shell", "sh", root=current)
+        self.assertEqual(r.returncode, 0)
+        with open(self.codex, encoding="utf-8") as f:
+            self.assertIn(current.replace("\\", "/"), f.read())
+
+    def test_binding_from_a_checkout_is_refused(self):
+        os.makedirs(os.path.join(self.sb.root, ".git"))
+        for args in (("codex", "--shell", "sh"), ("agy",), ("path", "--dir", os.path.join(self.sb.base, "b")), ("claude",), ("muse",)):
+            r = self.sb.install(*args, check=False)
+            self.assertNotEqual(r.returncode, 0, args)
+            self.assertIn("is a git checkout", r.stderr)
+        self.assertFalse(os.path.exists(self.codex))
+
     def test_claude_dry_run_records_nothing(self):
         self.sb.install("claude", "--dry-run")
         self.assertEqual(self.sb.install("rollback", "--list").stdout.strip(), "no recorded installs")

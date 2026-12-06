@@ -557,6 +557,7 @@ The no-comments ratchet and the agent-prose ratchet live once, in `@rightkit/lin
 - Paths are normalized to `/` before every prefix check (freeze, protected paths, ownership).
 - The hook command resolves the interpreter: `py -3`, then `python`, then `python3`.
 - `lg-install path` writes `.cmd` shims and copies. It never makes symlinks.
+- Every harness reads Legion from an installed release, never from a source checkout (Adrian, 6 December 2026, #161). `lg-install app` fetches the pushed commit from GitHub and installs it read-only under the user's application folder (`~/Library/Application Support/Orthic Labs/Legion` on macOS, `%LOCALAPPDATA%\Orthic Labs\Legion` on Windows) as `versions/<version>-<commit12>`, then activates it as `current` and keeps `current.previous`. The harness bindings (`claude`, `codex`, `agy`, `muse`, `path`) run from `current/bin/lg-install` and refuse to run from a git checkout.
 - `bash_gate` carries PowerShell and `cmd` patterns beside the POSIX ones.
 - State lives under `~/.legion/`.
 

@@ -6,8 +6,12 @@ import os
 import re
 import shutil
 import subprocess
+import stat
 import sys
+import tarfile
+import tempfile
 import time
+import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 SHIM_MARK = "LG_SHIM=legion"
@@ -383,6 +387,152 @@ def git_rollback(repo, quiet=False):
         sys.stdout.write("effective core.hooksPath: %s\n" % (effective if effective is not None else "unset"))
 
 
+RELEASE_REPO = "Orthic-Labs/legion"
+
+
+def real_home():
+    if os.name == "nt":
+        return os.path.expanduser("~")
+    import pwd
+    return pwd.getpwuid(os.getuid()).pw_dir
+
+
+def default_app_root():
+    if sys.platform == "darwin":
+        return os.path.join(real_home(), "Library", "Application Support", "Orthic Labs", "Legion")
+    if os.name == "nt":
+        return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.join(real_home(), "AppData", "Local"), "Orthic Labs", "Legion")
+    return os.path.join(real_home(), ".local", "share", "orthic-labs", "legion")
+
+
+def is_checkout(root):
+    return os.path.exists(os.path.join(root, ".git"))
+
+
+def refuse_checkout():
+    if is_checkout(ROOT):
+        raise SystemExit(
+            "lg-install: %s is a git checkout; harnesses bind only to an installed release. "
+            "Run lg-install app, then run this command from <install root>/current/bin/lg-install." % slash(ROOT)
+        )
+
+
+def resolve_commit(repo, ref):
+    if re.fullmatch(r"[0-9a-f]{40}", ref or ""):
+        return ref
+    url = "https://api.github.com/repos/%s/commits/%s" % (repo, ref or "main")
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github.sha", "User-Agent": "lg-install"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        sha = r.read().decode("ascii").strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise SystemExit("lg-install: %s did not resolve to a commit" % (ref or "main"))
+    return sha
+
+
+def fetch_tarball(repo, sha, dest):
+    url = "https://codeload.github.com/%s/tar.gz/%s" % (repo, sha)
+    req = urllib.request.Request(url, headers={"User-Agent": "lg-install"})
+    with urllib.request.urlopen(req, timeout=300) as r, open(dest, "wb") as f:
+        shutil.copyfileobj(r, f)
+
+
+def extract_release(tarball, dest):
+    os.makedirs(dest)
+    with tarfile.open(tarball, "r:gz") as t:
+        members = t.getmembers()
+        tops = {m.name.split("/", 1)[0] for m in members}
+        if len(tops) != 1:
+            raise SystemExit("lg-install: the release archive has %d top folders" % len(tops))
+        for m in members:
+            parts = m.name.split("/", 1)
+            if len(parts) < 2 or not parts[1]:
+                continue
+            rel = parts[1]
+            if rel.startswith("/") or ".." in rel.split("/"):
+                raise SystemExit("lg-install: unsafe path in the release archive: %s" % rel)
+            target = os.path.join(dest, *rel.split("/"))
+            if m.isdir():
+                os.makedirs(target, exist_ok=True)
+            elif m.isfile():
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with t.extractfile(m) as src, open(target, "wb") as out:
+                    shutil.copyfileobj(src, out)
+                os.chmod(target, 0o755 if m.mode & 0o111 else 0o644)
+            elif m.issym() or m.islnk():
+                raise SystemExit("lg-install: the release archive holds a link: %s" % rel)
+
+
+def set_tree_mode(root, writable):
+    for base, dirs, files in os.walk(root):
+        for name in files:
+            full = os.path.join(base, name)
+            mode = os.stat(full).st_mode
+            os.chmod(full, (mode | stat.S_IWUSR) if writable else (mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH)))
+        os.chmod(base, 0o755 if writable else 0o555)
+    if writable:
+        os.chmod(root, 0o755)
+
+
+def remove_tree(path):
+    if os.path.lexists(path):
+        if os.path.isdir(path) and not os.path.islink(path):
+            set_tree_mode(path, True)
+            shutil.rmtree(path)
+        else:
+            os.remove(path)
+
+
+def cmd_app(a):
+    root = os.path.abspath(os.path.expanduser(a.root or default_app_root()))
+    versions = os.path.join(root, "versions")
+    sha = resolve_commit(a.repo, a.commit)
+    os.makedirs(versions, exist_ok=True)
+    work = tempfile.mkdtemp(prefix=".stage-", dir=versions)
+    try:
+        tarball = os.path.join(work, "release.tar.gz")
+        if a.archive:
+            shutil.copyfile(a.archive, tarball)
+        else:
+            fetch_tarball(a.repo, sha, tarball)
+        tree = os.path.join(work, "tree")
+        extract_release(tarball, tree)
+        version = (load_json(os.path.join(tree, "release", "version.json"), {}) or {}).get("version") or "unknown"
+        if not os.path.isfile(os.path.join(tree, "bin", "lg-install")):
+            raise SystemExit("lg-install: the release has no bin/lg-install")
+        name = "%s-%s" % (version, sha[:12])
+        final = os.path.join(versions, name)
+        if not os.path.isdir(final):
+            with open(os.path.join(tree, "release", "install.json"), "w", encoding="utf-8") as f:
+                f.write(json_bytes({"repo": a.repo, "commit": sha, "version": version, "installed_at": int(time.time())}).decode("utf-8"))
+            os.rename(tree, final)
+            set_tree_mode(final, False)
+            sys.stdout.write("installed %s\n" % slash(final))
+        else:
+            sys.stdout.write("already installed %s\n" % slash(final))
+    finally:
+        remove_tree(work)
+    current = os.path.join(root, "current")
+    previous = os.path.join(root, "current.previous")
+    nxt = os.path.join(root, ".current-next")
+    remove_tree(nxt)
+    shutil.copytree(final, nxt, symlinks=False)
+    set_tree_mode(nxt, True)
+    if os.path.lexists(current):
+        remove_tree(previous)
+        os.chmod(current, 0o755)
+        os.rename(current, previous)
+        set_tree_mode(previous, False)
+    os.rename(nxt, current)
+    set_tree_mode(current, False)
+    state = load_state()
+    state["history"].append({"id": str(time.time_ns()), "at": int(time.time()), "kind": "app", "label": slash(current),
+                             "version": version, "root": slash(current), "commit": sha, "actions": []})
+    save_state(state)
+    sys.stdout.write("current -> %s (%s)\n" % (name, slash(current)))
+    sys.stdout.write("bind from the install: %s\n" % slash(os.path.join(current, "bin", "lg-install")))
+    return 0
+
+
 def cmd_git(a):
     top = repo_top(os.path.abspath(a.repo or os.getcwd()))
     if a.rollback:
@@ -488,6 +638,7 @@ def codex_skills_root(project):
 
 
 def cmd_codex(a):
+    refuse_checkout()
     project = os.path.abspath(a.project) if a.project else None
     path = os.path.join(codex_base(project), "hooks.json")
     txn = Txn("codex", slash(path), a.dry_run)
@@ -550,6 +701,7 @@ def agy_command(command):
 
 
 def cmd_agy(a):
+    refuse_checkout()
     project = os.path.abspath(a.project) if a.project else None
     path = agy_path(project)
     txn = Txn("agy", slash(path), a.dry_run)
@@ -664,6 +816,7 @@ def path_style(a):
 
 
 def cmd_path(a):
+    refuse_checkout()
     d = path_dir(a)
     style = path_style(a)
     txn = Txn("path", slash(d), a.dry_run)
@@ -696,6 +849,7 @@ def uninstall_path(a):
 
 
 def cmd_muse(a):
+    refuse_checkout()
     sys.stdout.write(
         "export MUSE_EXPERIMENTAL_PLUGINS=1\n"
         "muse plugins validate %s\n"
@@ -715,6 +869,7 @@ def claude_commands(root):
 
 
 def cmd_claude(a):
+    refuse_checkout()
     sys.stdout.write(claude_commands(slash(ROOT)))
     if not a.dry_run:
         txn = Txn("claude", slash(ROOT), False)
@@ -854,6 +1009,11 @@ def build_parser():
     ap = argparse.ArgumentParser(prog="lg-install", description="Wire Legion into an agent harness, with rollback.")
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("doctor")
+    p = sub.add_parser("app")
+    p.add_argument("--commit")
+    p.add_argument("--repo", default=RELEASE_REPO)
+    p.add_argument("--root")
+    p.add_argument("--archive")
     p = sub.add_parser("path")
     p.add_argument("--dir")
     p.add_argument("--style", choices=("sh", "cmd"))
@@ -896,7 +1056,7 @@ def main(argv=None):
         ap.print_help()
         return 0
     handlers = {
-        "doctor": cmd_doctor, "path": cmd_path, "git": cmd_git, "git-hooks": cmd_git, "codex": cmd_codex,
+        "doctor": cmd_doctor, "app": cmd_app, "path": cmd_path, "git": cmd_git, "git-hooks": cmd_git, "codex": cmd_codex,
         "agy": cmd_agy, "muse": cmd_muse, "claude": cmd_claude, "uninstall": cmd_uninstall, "rollback": cmd_rollback,
     }
     return handlers[a.cmd](a)
