@@ -628,6 +628,19 @@ class ShellGate(Base):
         self.git("commit", "-q", "--allow-empty", "-m", "moved")
         self.assertEqual(self.decision("claude", self.shell("claude", "git push origin feat")), "deny", "evidence is bound to the commit and tree")
 
+    def test_push_guard_agrees_with_lg_verify_when_no_rung_applies(self):
+        self.set_config({"verify": {"commands": [], "autodetect": False}})
+        (self.repo / "m.py").unlink()
+        (self.repo / "test_m.py").unlink()
+        (self.repo / "notes.txt").write_text("x\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "change")
+        r = subprocess.run([sys.executable, "-I", str(BIN / "lg-verify"), "--rung", "0", "--for", "push", "--json"], cwd=self.repo, env=self.env, capture_output=True, text=True)
+        status = json.loads(r.stdout)
+        self.assertEqual((status.get("required"), status.get("satisfied")), ([], True), r.stdout)
+        out = self.shell("claude", "git push origin feat")
+        self.assertIsNone(self.decision("claude", out), "lg-verify says nothing is required for this push, so the guard allows it: %s" % out)
+
     def test_publish_and_delivery_need_evidence(self):
         for cmd in ("gh pr merge 12 --squash", "gh pr ready 12", "npm publish"):
             self.assertEqual(self.decision("claude", self.shell("claude", cmd)), "deny", cmd)

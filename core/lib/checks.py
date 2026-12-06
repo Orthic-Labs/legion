@@ -1120,9 +1120,7 @@ def _plan_required(proj: str, cfg: dict, depth: int, context: str):
 def required_rungs(cfg: dict, depth: int, for_push: bool = False, proj: str = None, context: str = None):
     if proj:
         try:
-            got = _plan_required(proj, cfg, depth, context or ("push" if for_push else "completion"))
-            if got:
-                return got
+            return _plan_required(proj, cfg, depth, context or ("push" if for_push else "completion"))
         except Exception:
             pass
     if not ladder_configured(cfg):
