@@ -468,9 +468,7 @@ def set_tree_mode(root, writable):
             full = os.path.join(base, name)
             mode = os.stat(full).st_mode
             os.chmod(full, (mode | stat.S_IWUSR) if writable else (mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH)))
-        os.chmod(base, 0o755 if writable else 0o555)
-    if writable:
-        os.chmod(root, 0o755)
+        os.chmod(base, 0o755)
 
 
 def remove_tree(path):
