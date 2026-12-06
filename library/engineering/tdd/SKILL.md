@@ -19,6 +19,6 @@ metadata:
 4. **Refactor**: only what you touched; run it again.
 5. Repeat per behavior. At the end of the slice: `lg-verify`.
 
-In a managed repository, a command that compiles goes through the broker, whatever its rung; admit it as the repository's rules say and never poll it.
+In a managed repository, a command that compiles goes through the broker, whatever its rung; admit it as the repository's rules say and never poll it. Write the tests that need compiling first and run them in the integrated batch; until then their red is `not-run`, never claimed. A failing test is reported, never changed: change a test only when the task names it.
 
 No cheap test path (layout, infrastructure, an exploratory spike)? Say so and verify by running the real artifact instead (`legion:verify`).

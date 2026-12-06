@@ -22,7 +22,7 @@ metadata:
    - **fail**: ran and failed (quote the decisive line);
    - **blocked**: could not run here (say what blocked it: missing service, credentials, platform);
    - **not-run**: you did not run it (say why).
-   Never describe a not-run or blocked check as passing, and never say "should work". Name the highest rung actually proven (`verified@R0`), never a bare "verified".
+   Never describe a not-run or blocked check as passing, and never say "should work". Name the highest rung actually proven (`verified@R0`), never a bare "verified". In a managed repository, pass or fail comes from the gate's result file and the R0 verdict, never from an agent's statement; R0 is static evidence only, and a gate job that is queued, running or testing is pending.
 5. A session may end while the work is unverified, but the status stays unverified (`lg-verify --status`), the next session starts by saying so, and merging, releasing or publishing asks the user first. A task at depth 3 also needs an Oracle completion validation of the tree.
 6. No verify commands detected (`lg-verify` says so)? Ask the user for the test command once, and suggest adding it to `.legion/config.json` under `verify.commands` (the user approves that edit).
 

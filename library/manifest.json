@@ -1500,7 +1500,7 @@
       "id": "build",
       "version": "1.0.1",
       "path": "library/engineering/build",
-      "digest": "94d7a3b2fdedab0f652a32d618ed65746dff73181ed86a96f7a601804a9eaf73",
+      "digest": "14bc5227453bea173a1686ea5060b120dd019351bc7f137a825ebd4324854323",
       "domain": "engineering",
       "tier": "always",
       "description": "Execute an approved plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.",
@@ -1530,8 +1530,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "cc07bf58857c7ed6edfe371885dd0f9693f470ac744ed7d2d032637b912e418d",
-          "size": 3532
+          "sha256": "8ffcafcee8d16eee99643cf0af738eb1d561479aee89f74a53840d40d15a187d",
+          "size": 3570
         },
         {
           "path": "references/parallel.md",
@@ -5762,7 +5762,7 @@
       "id": "tdd",
       "version": "1.0.1",
       "path": "library/engineering/tdd",
-      "digest": "0aa0a6228f7dbfb2f74ffbd220929265de6babdb6df8b7b0ff9b139d34b296f8",
+      "digest": "938758b22ae76d2d049ad9919352376f81eebca782fc4fc61c3bf78259e4403f",
       "domain": "engineering",
       "tier": "always",
       "description": "Red-green-refactor one behavior at a time when a fast local test path exists.",
@@ -5786,8 +5786,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "fb8e9b4e9fabdbe592599518f11c64fb538ae73b0382ddb2edd178eae8220b39",
-          "size": 1252
+          "sha256": "67bfbbfee0239457c5bf15d25e7c5d49adae3e1e233bfeace3efdbc6e7a77da3",
+          "size": 1468
         }
       ]
     },
@@ -5821,7 +5821,7 @@
       "id": "verify",
       "version": "1.0.1",
       "path": "library/engineering/verify",
-      "digest": "f0e90e09194d17d5f778a6a7ad942f030667f8dfdc00289334110706b4bd1e61",
+      "digest": "2b2c5a0884b65fa8897ed75f08a88ce8b0dace206eaee545d29aeb372b74fb93",
       "domain": "engineering",
       "tier": "always",
       "description": "Before saying done, fixed or passing: run every gate with lg-verify and exercise the real behavior.",
@@ -5847,8 +5847,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "8cc67b4105f6415f31d3fc3ff98377b99a17adbda1623541dfff3a79fd42d01f",
-          "size": 2575
+          "sha256": "2ecedbc3aed594bb5dbf3cdc885dd633ba5ca02d66ed230ef77da27a7a09ab38",
+          "size": 2790
         }
       ]
     },

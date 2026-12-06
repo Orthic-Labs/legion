@@ -46,7 +46,8 @@ CODEX_EFFORT = {0: "low", 1: "low", 2: "medium", 3: "high"}
 
 HOST_RULES_WRITE = (
     "Edit only the files the task names. Run no builds, tests, installs, generators or re-pins; "
-    "the integration owner checks after all edits. Make no commits, pushes or merges. "
+    "the integration owner checks after all edits. A failing test is reported, never changed. "
+    "Make no commits, pushes or merges. "
     "Report changed paths and blockers."
 )
 HOST_RULES_READ = (
