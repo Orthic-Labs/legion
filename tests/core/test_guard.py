@@ -843,6 +843,35 @@ class LoopGuard(Base):
              "tool_response": "raise ValueError('error: bad input')"}])) for i in range(6)]
         self.assertFalse(any("loop-guard" in self.context("claude", o) for o in outs))
 
+    def _batch(self, cmd, resp):
+        return self.context("claude", self.hook("claude", "post_batch", self.payload("claude", tool_calls=[
+            {"tool_name": "Bash", "tool_input": {"command": cmd}, "tool_response": resp}])))
+
+    def test_output_that_names_failure_words_is_not_a_failure(self):
+        self.start_turn("claude", prompt="validate the gate documents")
+        outs = [self._batch("G=/x/gate%d; grep -hoE 'busy|refused' $G/*.go | sort | uniq -c" % i,
+                            '   4 "class-a-failed"\n   5 "refused"\n   1 "code-failure"\nbroker.go:%d: status fail' % i) for i in range(5)]
+        outs += [self._batch("make probe%d" % i, {"stdout": "error: x failed", "exit_code": 0}) for i in range(4)]
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+
+    def test_different_hook_refusals_are_not_the_same_failure(self):
+        self.start_turn("claude", prompt="validate the gate documents")
+        whys = ["git status: the repository directory is not known", "sed: an argument starts with an unevaluated expansion",
+                "the redirect \"> tree.txt\": the destination is relative", "git diff: the repository directory is not known"]
+        outs = [self._batch("cmd%d" % i, "PreToolUse:Bash hook error: [HOOK:rightkit-heavy-write:block]\nWhy: [undeterminable-destination] %s.\nRequired: use an absolute path." % w)
+                for i, w in enumerate(whys)]
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+        same = [self._batch("again%d" % i, "PreToolUse:Bash hook error: [HOOK:rightkit-heavy-write:block]\nWhy: [undeterminable-destination] %s.\n" % whys[1]) for i in range(3)]
+        self.assertTrue(any("loop-guard" in o for o in same), same)
+
+    def test_a_reported_error_exit_with_quiet_output_still_counts(self):
+        self.start_turn("claude", prompt="make the build pass")
+        outs = []
+        for i in range(3):
+            self.touch_m(str(i))
+            outs.append(self._batch("make v%d" % i, {"stdout": "", "stderr": "", "exit_code": 2}))
+        self.assertTrue(any("loop-guard" in o for o in outs), outs)
+
     def _fail(self, h, sid, cmd, err):
         return self._call(h, cmd, err, sid=sid)
 

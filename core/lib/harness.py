@@ -131,6 +131,17 @@ def exit_code_of(resp):
     return None
 
 
+def error_flag(call, resp):
+    for src in (call, resp):
+        if isinstance(src, dict):
+            for key in ("is_error", "isError"):
+                if isinstance(src.get(key), bool):
+                    return src[key]
+            if src.get("interrupted") is True:
+                return True
+    return None
+
+
 def _raw_edits(kind, name, ti, proj):
     n = (name or "").lower()
     if kind == "patch":
@@ -262,7 +273,12 @@ def normalize(harness, event, raw, proj=None):
             if not isinstance(c, dict):
                 continue
             cn = c.get("tool_name") or ""
-            calls.append({"name": cn, "kind": kind_of(cn), "input": c.get("tool_input"), "output": response_text(c.get("tool_response"))})
+            resp = c.get("tool_response")
+            call = {"name": cn, "kind": kind_of(cn), "input": c.get("tool_input"), "output": response_text(resp), "exit_code": exit_code_of(resp)}
+            flag = error_flag(c, resp)
+            if flag is not None:
+                call["is_error"] = flag
+            calls.append(call)
         ev["calls"] = calls
     ev["stop_reentry"] = bool(raw.get("stop_hook_active"))
     if raw.get("trigger") in ("manual", "auto"):

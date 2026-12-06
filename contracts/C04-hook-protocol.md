@@ -19,7 +19,7 @@ Every harness payload becomes one event (`harness.normalize`). Modules see only 
 | `proj` | string | Required after dispatch. The git top level of `cwd`; `cwd` when `cwd` is not in a repository (defined here). Set by the dispatcher, not by `normalize`. |
 | `prompt` | string | Optional. `prompt` event only. |
 | `tool` | object | Optional. `pre_tool`, `post_tool`. Keys below. |
-| `calls` | list | Optional. `post_tool_batch` only. Items `{name, kind, input, output}` (`output` is text). |
+| `calls` | list | Optional. `post_tool_batch` only. Items `{name, kind, input, output, exit_code, is_error}` (`output` is text; `exit_code` is an integer or null; `is_error` is present only when the harness reports it). |
 | `edits` | list | Optional. Present for `kind` `edit`, `write`, `patch`. Items below. |
 | `final_message` | string or null | Optional. `stop` only. `null` means the harness gave none (agy); `""` means empty. |
 | `stop_results` | list | Optional (defined here). `stop` only, and only for `stop_arbiter`. Set by the dispatcher: after the stop modules ran, it appends one item per module in module order and then calls `stop_arbiter.handle(event, cfg)`. Item: `{"module": "stop_verify" \| "named_skill" \| "progress" \| "designer", "reopen": boolean, "reason": string, "kind": <kind>}`, plus the reserved `bp_condition` (below). A module that failed or timed out has no item and is counted in `hook_errors`. |

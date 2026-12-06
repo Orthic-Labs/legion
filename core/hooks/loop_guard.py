@@ -14,7 +14,14 @@ import store
 
 READ_ONLY = re.compile(r"^\s*(cat|bat|less|head|tail|sed\s+-n|awk|grep|rg|ag|ls|tree|find|fd|wc|stat|file|jq|yq|git\s+(show|diff|log|blame|status|grep)|lg-(ctx|hunks|risk|files|stats|hotspots))\b")
 READ_TOOLS = frozenset(["read", "grep", "glob", "ls", "read_file", "list_dir", "list_directory", "search", "find_by_name", "grep_search", "view_file", "notebookread", "todowrite", "todoread", "task", "agent"])
-ERRLINE = re.compile(r"(error|fail|exception|traceback|denied|not found|cannot|can't|panic|fatal|assert|undefined|refused|timed? ?out|exit (code|status) [1-9])", re.I)
+ERRLINE = re.compile(
+    r"((^|[:\]]\s*|^E\s+)(error|fatal|panic|traceback|exception|failed|failure)\b"
+    r"|\b\w+(Error|Exception):"
+    r"|^(FAIL|FAILED|ERROR)\b"
+    r"|exit (code|status) [1-9]"
+    r"|command not found|no such file or directory|permission denied|undefined reference|assertion failed|timed out)", re.I)
+REFUSAL = re.compile(r"(^|\n)\s*(\w+:\w+ hook error:|\[legion rule\])", re.I)
+LEAD = re.compile(r"^\s*(?:(?:[A-Za-z_]\w*=\S*|cd\s+\S+)\s*(?:;|&&)\s*)+")
 WINDOW_KEEP = 24
 
 
@@ -43,16 +50,34 @@ def error_signature(text):
     return hashlib.sha1("\n".join(sorted(set(norm))).encode("utf-8")).hexdigest()[:12]
 
 
+def refusal_signature(text):
+    m = REFUSAL.search(text or "")
+    if not m:
+        return None
+    rest = lg._ANSI.sub("", text[m.start():m.start() + 4000]).strip().split("\n")
+    why = next((ln for ln in rest if ln.strip().lower().startswith("why:")), rest[0])
+    s = re.sub(r"\s+", " ", why.strip().lower())
+    return "refusal-" + hashlib.sha1(s.encode("utf-8")).hexdigest()[:10]
+
+
 def _failure_sig(call, text):
     kind = call.get("kind") or harness.kind_of(call.get("name") or "")
     data = call.get("input") if isinstance(call.get("input"), dict) else {}
+    refused = refusal_signature(text)
+    if refused:
+        return refused
+    if call.get("is_error") is False or call.get("exit_code") == 0:
+        return None
     if kind == "shell":
         cmd = str(data.get("command") or data.get("CommandLine") or data.get("cmd") or "")
-        if READ_ONLY.search(cmd):
+        if READ_ONLY.search(LEAD.sub("", cmd)):
             return None
     elif kind not in ("edit", "write", "patch", "mcp", "other") or (call.get("name") or "").lower() in READ_TOOLS:
         return None
-    return error_signature(text)
+    sig = error_signature(text)
+    if sig is None and (call.get("is_error") is True or (call.get("exit_code") or 0) != 0):
+        sig = hashlib.sha1(("exit|%s" % call.get("exit_code")).encode("utf-8")).hexdigest()[:12]
+    return sig
 
 
 def _h(value):
@@ -232,11 +257,13 @@ def record(event, cfg, calls):
 
 def _normalize_calls(event):
     if event.get("event") == "post_tool_batch":
-        return [{"name": c.get("name"), "kind": c.get("kind"), "input": c.get("input"), "response": c.get("output")} for c in event.get("calls") or []]
+        return [{"name": c.get("name"), "kind": c.get("kind"), "input": c.get("input"), "response": c.get("output"),
+                 "exit_code": c.get("exit_code"), "is_error": c.get("is_error")} for c in event.get("calls") or []]
     tool = event.get("tool") or {}
     if not tool.get("name"):
         return []
-    return [{"name": tool.get("name"), "kind": tool.get("kind"), "input": tool.get("input"), "response": tool.get("output") or ""}]
+    return [{"name": tool.get("name"), "kind": tool.get("kind"), "input": tool.get("input"), "response": tool.get("output") or "",
+             "exit_code": tool.get("exit_code"), "is_error": harness.error_flag({}, tool.get("output_obj"))}]
 
 
 def handle(event, cfg):
