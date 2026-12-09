@@ -1,6 +1,0 @@
-interface:
-  display_name: "Meeting Notes"
-  short_description: "Turn a meeting transcript or notes into decisions, owned actions, open questions and a draft follow-up; never sends or posts anything."
-  default_prompt: "Use $meeting-notes when the user has a meeting transcript or notes and wants decisions, actions and a draft follow-up written up."
-policy:
-  allow_implicit_invocation: true

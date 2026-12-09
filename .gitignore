@@ -60,3 +60,6 @@ evidence/
 !bench/corpora/**/evidence/**
 .legion-cache/
 tasks/handoffs/
+
+# The skill library is one shared install; `lg-install library` projects it here for the harness. Never tracked.
+/library

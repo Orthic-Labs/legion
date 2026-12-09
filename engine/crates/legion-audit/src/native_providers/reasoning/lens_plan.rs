@@ -133,9 +133,7 @@ impl LensPlan {
             packet["minimumModelTier"] = json!("balanced-executor");
         }
         if self.lens == "minimize" {
-            packet["ponytailGuidance"] = json!(include_str!(
-                "../../../../../../library/engineering/audit/references/ponytail-lens.md"
-            ));
+            packet["ponytailGuidance"] = json!(include_str!("../../../assets/ponytail-lens.md"));
         }
         packet
     }

@@ -1,6 +1,326 @@
 {
-  "schema": 1,
+  "schema": 2,
+  "kind": "skill-library",
+  "name": "legion-skills",
+  "source": "bogusyogi/pulse membrane/skill-library",
   "library_version": "1.0.1",
-  "manifest_sha256": "741263ea2bfe161ea398f0108c1ecfc5d3a2a00c1363cd1218ca33af2e4dfa45",
-  "skills": 45
+  "manifest_sha256": "389a7dd2aded7ddd5fa4e23f58a7178b66e57279a9c4ba07a7d8cba1d83bcccd",
+  "skills": 45,
+  "entries": [
+    {
+      "id": "ads",
+      "version": "1.0.1",
+      "digest": "cf9a13288df6de3a522665234f85e9930bbbc952970887e8cdc4904f24183dd6",
+      "domain": "marketing",
+      "path": "library/marketing/ads"
+    },
+    {
+      "id": "android-development",
+      "version": "1.0.1",
+      "digest": "efccd426d89a3d711498552d39d9e5bdb808cb5489b8b3ae6b1a19eb4a01dc93",
+      "domain": "engineering",
+      "path": "library/engineering/android-development"
+    },
+    {
+      "id": "arch-audit",
+      "version": "1.0.1",
+      "digest": "b51e83cebc7b3fb2c5abd784d5418e9e165814ab9f1c9997477b7f1c0d412de8",
+      "domain": "engineering",
+      "path": "library/engineering/arch-audit"
+    },
+    {
+      "id": "architect",
+      "version": "1.0.1",
+      "digest": "be3f4175c720f15e7906eeffe9d957128d9b1215710cd847fb1f554fe2dcd3a0",
+      "domain": "engineering",
+      "path": "library/engineering/architect"
+    },
+    {
+      "id": "audit",
+      "version": "1.0.1",
+      "digest": "4d0a84b901bb75fdc06e0a12ad8d9c0a2c648091c18d8a28fe5af03e6ce39238",
+      "domain": "engineering",
+      "path": "library/engineering/audit"
+    },
+    {
+      "id": "audit-fix",
+      "version": "1.0.1",
+      "digest": "7c80bcbc08134ca5ef13b00411fb61b14052241e2071d28970978bd20b88d7fc",
+      "domain": "engineering",
+      "path": "library/engineering/audit-fix"
+    },
+    {
+      "id": "audit-visual",
+      "version": "1.0.1",
+      "digest": "449557388a5b0eee46ea56d40ab0ee037a5d2492e6c6bb4c3c76027637b02eb3",
+      "domain": "engineering",
+      "path": "library/engineering/audit-visual"
+    },
+    {
+      "id": "blueprint",
+      "version": "1.0.1",
+      "digest": "597bc193cc8da8b0e70cc187fc675a6d51a40eea30544d76065f3bac62985719",
+      "domain": "engineering",
+      "path": "library/engineering/blueprint"
+    },
+    {
+      "id": "brand",
+      "version": "1.0.1",
+      "digest": "e69df1594c5bf23c3df7882e568d457c8ff840f4ffb899938977a37702ad5310",
+      "domain": "marketing",
+      "path": "library/marketing/brand"
+    },
+    {
+      "id": "brand-identity",
+      "version": "1.0.1",
+      "digest": "3b3e4be64928dc7f1121f701adc920db2f4e3762465d2996ab3d0a6252f7a283",
+      "domain": "design",
+      "path": "library/design/brand-identity"
+    },
+    {
+      "id": "build",
+      "version": "1.0.1",
+      "digest": "06a3a39f2bfddf238eb853216a61599ec55d9c17371957b3ace9854878a5ec9d",
+      "domain": "engineering",
+      "path": "library/engineering/build"
+    },
+    {
+      "id": "calendar-work",
+      "version": "1.0.1",
+      "digest": "03042dfbcceafa11a772ff5ee77974c5ae89c80f85ab830663ba061a7ab78e0c",
+      "domain": "operations",
+      "path": "library/operations/calendar-work"
+    },
+    {
+      "id": "ci-fix",
+      "version": "1.0.1",
+      "digest": "1f98e7da1551ec6960a626eb073da88dc0b9300554e1d4f16cc9490ebc684354",
+      "domain": "engineering",
+      "path": "library/engineering/ci-fix"
+    },
+    {
+      "id": "commit",
+      "version": "1.0.1",
+      "digest": "b8a14bb5a2f2bf95c9381e9260f8d82681dde7042b63e0b38225a6021ad15291",
+      "domain": "engineering",
+      "path": "library/engineering/commit"
+    },
+    {
+      "id": "daily-briefing",
+      "version": "1.0.1",
+      "digest": "3b58de003732740fde6a48e473c8a2eb16d1296c9619a4f532559f0d86701cde",
+      "domain": "operations",
+      "path": "library/operations/daily-briefing"
+    },
+    {
+      "id": "debug",
+      "version": "1.0.1",
+      "digest": "24f4e2aaed474f9b6a2e3d6da7d2351f2df3612659c647816c718657ae2ec71c",
+      "domain": "engineering",
+      "path": "library/engineering/debug"
+    },
+    {
+      "id": "decide",
+      "version": "1.0.1",
+      "digest": "1ac7779bc369f3b1b63c54c709a24982429808f90232497ee640ca2ebfa42ec5",
+      "domain": "core",
+      "path": "library/core/decide"
+    },
+    {
+      "id": "designer",
+      "version": "1.0.1",
+      "digest": "d499a5651385694a7c2ec5fe1589c08dc67bebc1695103c1729a5c082c625cc9",
+      "domain": "design",
+      "path": "library/design/designer"
+    },
+    {
+      "id": "explore",
+      "version": "1.0.1",
+      "digest": "fa9c01c869b25e79152b65b337345fd9ad77d371464d89f7d46398f95a3dc7e2",
+      "domain": "engineering",
+      "path": "library/engineering/explore"
+    },
+    {
+      "id": "file-organization",
+      "version": "1.0.1",
+      "digest": "39aa834d60de5bc9dd8a86cec37e81a38bacec1fb60d280caa9654e3ea308452",
+      "domain": "operations",
+      "path": "library/operations/file-organization"
+    },
+    {
+      "id": "foundation",
+      "version": "1.0.1",
+      "digest": "7f75a83a1e19d23fcfa6e82f1b6c5e2a6a0e3a4a368b39b023859da6e64d91dd",
+      "domain": "engineering",
+      "path": "library/engineering/foundation"
+    },
+    {
+      "id": "grill",
+      "version": "1.0.1",
+      "digest": "77014b73bbe9d158d7571d5fb304ce411ff1111af5d3b032b71a47c1deffa4a8",
+      "domain": "engineering",
+      "path": "library/engineering/grill"
+    },
+    {
+      "id": "guard",
+      "version": "1.0.1",
+      "digest": "fb2af1df2a61d1e1b4852c7c506593a66ce1cb19f5c512b0f62e55332d89d543",
+      "domain": "core",
+      "path": "library/core/guard"
+    },
+    {
+      "id": "handoff",
+      "version": "1.0.1",
+      "digest": "7cc7797872a7076cf61f89e9c0fa45a1a55cc07cc745bf1505329fb205ba4dc5",
+      "domain": "core",
+      "path": "library/core/handoff"
+    },
+    {
+      "id": "image-generation",
+      "version": "1.0.1",
+      "digest": "7eb462821ccf005ffb01a4d05045338530ce33ebfbd0a8aba1576587a62934e5",
+      "domain": "design",
+      "path": "library/design/image-generation"
+    },
+    {
+      "id": "inbox-triage",
+      "version": "1.0.1",
+      "digest": "fdf2cdeb32204e38619509da3ca7a629d59caef331d4055ff8196e9214352728",
+      "domain": "operations",
+      "path": "library/operations/inbox-triage"
+    },
+    {
+      "id": "invoice-filing",
+      "version": "1.0.1",
+      "digest": "61e07d5b5e1ce288dd59c47530c910f70fe4c985667295d61147302f0c90d103",
+      "domain": "operations",
+      "path": "library/operations/invoice-filing"
+    },
+    {
+      "id": "ios-development",
+      "version": "1.0.1",
+      "digest": "f5ee609db7f518772cca35ff5b4316dee6aee379cdb5d75097846890c1d23338",
+      "domain": "engineering",
+      "path": "library/engineering/ios-development"
+    },
+    {
+      "id": "learn",
+      "version": "1.0.1",
+      "digest": "80c274dce9fa39e322ca1224e8e2e2b9ed9b4406b8768b86005e49ba939bc6bd",
+      "domain": "core",
+      "path": "library/core/learn"
+    },
+    {
+      "id": "macos-development",
+      "version": "1.0.1",
+      "digest": "73faf694a1df6c3e12271b700a067fc35765bb4c1bb40fc9a092a262628799f9",
+      "domain": "engineering",
+      "path": "library/engineering/macos-development"
+    },
+    {
+      "id": "marketing",
+      "version": "1.0.1",
+      "digest": "cf295050b6db3986378a156e50640c95068ab6677040dbb35207a87e083aa1ad",
+      "domain": "marketing",
+      "path": "library/marketing/marketing"
+    },
+    {
+      "id": "meeting-notes",
+      "version": "1.0.1",
+      "digest": "94ad04c245160cab4c5d29bb0c552db87d128e5c47993a676a3c2c3c942974b8",
+      "domain": "operations",
+      "path": "library/operations/meeting-notes"
+    },
+    {
+      "id": "plan",
+      "version": "1.0.1",
+      "digest": "e80b7e87a05796d69b914d069ff2a546592114d0b7fb40913b171e88d2b396c3",
+      "domain": "engineering",
+      "path": "library/engineering/plan"
+    },
+    {
+      "id": "prune",
+      "version": "1.0.1",
+      "digest": "42aa5cf089f5e96643e49f3589a5e2140e49157cbf189dd29fbe3804e64afae3",
+      "domain": "engineering",
+      "path": "library/engineering/prune"
+    },
+    {
+      "id": "qa",
+      "version": "1.0.1",
+      "digest": "20d4fa154c9a3f337331e1ed1295f40c5589232f1c6cbe5848ffe09f896d8e66",
+      "domain": "engineering",
+      "path": "library/engineering/qa"
+    },
+    {
+      "id": "research",
+      "version": "1.0.1",
+      "digest": "a18fbd967666bb311d7387cb4a95448489bddcfcdbf6448683f89d509bb2ecb7",
+      "domain": "research",
+      "path": "library/research/research"
+    },
+    {
+      "id": "resolve",
+      "version": "1.0.1",
+      "digest": "8659d8e538b4033fe610aba8a530b6bc6d6467985e1702ea7d09c9d4c12e449e",
+      "domain": "engineering",
+      "path": "library/engineering/resolve"
+    },
+    {
+      "id": "review",
+      "version": "1.0.1",
+      "digest": "24aa0880993a98ef33e0031899c704daee0a688ef87dd58a03d7af73e40d1c1a",
+      "domain": "engineering",
+      "path": "library/engineering/review"
+    },
+    {
+      "id": "seo",
+      "version": "1.0.1",
+      "digest": "77168c17cbb94574cd2508d5a1a5a7e877243e534f49e5689bcea37173750356",
+      "domain": "marketing",
+      "path": "library/marketing/seo"
+    },
+    {
+      "id": "social",
+      "version": "1.0.1",
+      "digest": "9dbdebc7d6825ccb5db9eba1f1936072c66e144b36e71e4ed0a5e84d5eac045c",
+      "domain": "marketing",
+      "path": "library/marketing/social"
+    },
+    {
+      "id": "spec",
+      "version": "1.0.1",
+      "digest": "8c8372d60bc59c2b50a8d3dcffe3ec14c58b67207184d5ed723528918949cbac",
+      "domain": "engineering",
+      "path": "library/engineering/spec"
+    },
+    {
+      "id": "tdd",
+      "version": "1.0.1",
+      "digest": "86477c7273d79b50cb388faa84c77d27a51f02323edaa7cce79418666aca639e",
+      "domain": "engineering",
+      "path": "library/engineering/tdd"
+    },
+    {
+      "id": "terse",
+      "version": "1.0.1",
+      "digest": "9e2e0f89d247dfa44e5a731baef31d32cbd75f135c19142e0927468f4a86a328",
+      "domain": "core",
+      "path": "library/core/terse"
+    },
+    {
+      "id": "verify",
+      "version": "1.0.1",
+      "digest": "b5bf3313ca794836d9ebac99a5721bef43977926846c853a75e8ca6375df07df",
+      "domain": "engineering",
+      "path": "library/engineering/verify"
+    },
+    {
+      "id": "writing",
+      "version": "1.0.1",
+      "digest": "6af5dbe6ded43ce5009bc4108d1f76ed3612f15e54eee0b7c9072614ec7ec312",
+      "domain": "writing",
+      "path": "library/writing/writing"
+    }
+  ]
 }

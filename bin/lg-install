@@ -595,8 +595,8 @@ def strip_ours(hooks):
 
 def skill_sources():
     out = []
-    lib = os.path.join(ROOT, "library")
-    if os.path.isdir(lib):
+    lib = library_dir()
+    if lib:
         for domain in sorted(os.listdir(lib)):
             base = os.path.join(lib, domain)
             if domain.startswith("_") or not os.path.isdir(base):
@@ -655,6 +655,8 @@ def cmd_codex(a):
             hooks.setdefault(ev, []).append(g)
     txn.write_file(path, json_bytes(data))
     if a.skills:
+        if not a.dry_run:
+            library_ready()
         dest_root = codex_skills_root(project)
         for name, src in skill_sources():
             txn.install_dir(src, os.path.join(dest_root, "legion-" + name), rename_skill(name))
@@ -846,6 +848,226 @@ def uninstall_path(a):
     return 0
 
 
+LIBRARY_KIND = "skill-library"
+LIBRARY_LOCK = ("adapters", "plugin", "library.lock.json")
+
+
+def suite_root():
+    if sys.platform == "darwin":
+        base = os.path.join(real_home(), "Library", "Application Support")
+    elif os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(real_home(), "AppData", "Local")
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or os.path.join(real_home(), ".local", "share")
+    return os.path.join(base, "Orthic Labs", "shared")
+
+
+def library_tools_dir(suite=None):
+    return os.path.join(suite or suite_root(), "tools", LIBRARY_KIND)
+
+
+def library_lock():
+    lock = load_json(os.path.join(ROOT, *LIBRARY_LOCK), None)
+    if not isinstance(lock, dict) or not lock.get("manifest_sha256"):
+        raise SystemExit("lg-install: adapters/plugin/library.lock.json is missing or names no manifest")
+    return lock
+
+
+def sha_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def library_problems(tree, lock):
+    """Why the library tree at `tree` (the folder holding `library/manifest.json`) is not the one the lock pins."""
+    manifest_path = os.path.join(tree, "library", "manifest.json")
+    if not os.path.isfile(manifest_path):
+        return ["no library/manifest.json under %s" % slash(tree)]
+    digest = sha_file(manifest_path)
+    if digest != lock["manifest_sha256"]:
+        return ["the manifest is %s; the lock pins %s (version %s)" % (digest[:12], lock["manifest_sha256"][:12], lock.get("library_version"))]
+    manifest = load_json(manifest_path, {})
+    problems = []
+    for skill in manifest.get("skills", []):
+        parts = skill["path"].split("/")
+        if parts[0] != "library" or ".." in parts or len(parts) != 3:
+            problems.append("unsafe skill path %s" % skill["path"])
+            continue
+        for entry in skill["files"]:
+            rel = entry["path"].split("/")
+            full = os.path.join(tree, *parts, *rel)
+            if ".." in rel or not os.path.isfile(full) or os.path.islink(full):
+                problems.append("%s/%s is missing" % (skill["path"], entry["path"]))
+            elif sha_file(full) != entry["sha256"]:
+                problems.append("%s/%s does not match its digest" % (skill["path"], entry["path"]))
+    return problems
+
+
+def library_current(suite=None):
+    return os.path.join(library_tools_dir(suite), "current")
+
+
+def library_link():
+    return os.path.join(ROOT, "library")
+
+
+def library_dir():
+    """Where packaged skills are read from: the plugin's projection, else the shared copy. None when not installed."""
+    if os.path.isdir(library_link()):
+        return library_link()
+    shared = os.path.join(library_current(), "library")
+    return shared if os.path.isfile(os.path.join(shared, "manifest.json")) else None
+
+
+def library_ready():
+    """Before a harness install: bring the projection up to the lock when a lock exists. Says so when it cannot."""
+    if not os.path.isfile(os.path.join(ROOT, *LIBRARY_LOCK)):
+        return
+    lock = library_lock()
+    if lock.get("schema") == 2 and not projection_current(lock):
+        ensure_library()
+
+
+def extract_library(archive, dest):
+    with tarfile.open(archive, "r:gz") as t:
+        for m in t.getmembers():
+            parts = m.name.split("/")
+            if m.name.startswith("/") or ".." in parts or parts[0] != "library":
+                raise SystemExit("lg-install: unsafe path in the library archive: %s" % m.name)
+            target = os.path.join(dest, *parts)
+            if m.isdir():
+                os.makedirs(target, exist_ok=True)
+            elif m.isfile():
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with t.extractfile(m) as src, open(target, "wb") as out:
+                    shutil.copyfileobj(src, out)
+            else:
+                raise SystemExit("lg-install: the library archive holds a link: %s" % m.name)
+
+
+def library_source_tree(source, scratch):
+    if re.match(r"^https://", source):
+        archive = os.path.join(scratch, "library.tar.gz")
+        req = urllib.request.Request(source, headers={"User-Agent": "lg-install"})
+        with urllib.request.urlopen(req, timeout=300) as r, open(archive, "wb") as f:
+            shutil.copyfileobj(r, f)
+        source = archive
+    if os.path.isfile(source):
+        tree = os.path.join(scratch, "tree")
+        os.makedirs(tree)
+        extract_library(source, tree)
+        return tree
+    if os.path.isfile(os.path.join(source, "library", "manifest.json")):
+        return source
+    raise SystemExit("lg-install: %s is not a library package (a folder holding library/manifest.json, or its archive)" % slash(source))
+
+
+def install_library(source, suite, lock):
+    tools = library_tools_dir(suite)
+    os.makedirs(tools, exist_ok=True)
+    scratch = tempfile.mkdtemp(prefix="incoming-", dir=tools)
+    try:
+        tree = library_source_tree(source, scratch)
+        problems = library_problems(tree, lock)
+        if problems:
+            raise SystemExit("lg-install: this package is not the library the lock pins: %s" % "; ".join(problems[:5]))
+        version_dir = os.path.join(tools, lock["library_version"])
+        staging = os.path.join(tools, "current.staging")
+        current = os.path.join(tools, "current")
+        previous = os.path.join(tools, "current.previous")
+        for target in (version_dir, staging):
+            remove_tree(target)
+            shutil.copytree(os.path.join(tree, "library"), os.path.join(target, "library"))
+        if os.path.lexists(current):
+            remove_tree(previous)
+            os.replace(current, previous)
+        os.replace(staging, current)
+    finally:
+        remove_tree(scratch)
+    return current
+
+
+PROJECTION_MARK = ".projection.json"
+
+
+def projection_current(lock):
+    mark = load_json(os.path.join(library_link(), PROJECTION_MARK), None)
+    manifest = os.path.join(library_link(), "manifest.json")
+    return bool(mark) and os.path.isfile(manifest) and sha_file(manifest) == lock["manifest_sha256"]
+
+
+def project_library(suite, lock):
+    """Write the plugin's `library/` from the shared copy, for harnesses that read skills from the plugin folder.
+
+    Generated and pinned by the lock, never shipped and never a link (C10-R07). The shared copy stays the source.
+    """
+    target = library_link()
+    if projection_current(lock):
+        return
+    if os.path.lexists(target) and not os.path.isfile(os.path.join(target, PROJECTION_MARK)):
+        raise SystemExit("lg-install: %s exists and lg-install did not write it; Legion does not carry the library. Remove it and run again." % slash(target))
+    staging = target + ".staging"
+    remove_tree(staging)
+    shutil.copytree(os.path.join(library_current(suite), "library"), staging)
+    write_atomic(os.path.join(staging, PROJECTION_MARK), json_bytes({
+        "schema": 1, "projected_from": slash(library_current(suite)), "manifest_sha256": lock["manifest_sha256"],
+        "library_version": lock["library_version"],
+    }))
+    remove_tree(target)
+    os.replace(staging, target)
+
+
+def library_state(suite, lock):
+    current = library_current(suite)
+    if not os.path.isfile(os.path.join(current, "library", "manifest.json")):
+        return "missing", []
+    problems = library_problems(current, lock)
+    return ("ok" if not problems else "differs"), problems
+
+
+def ensure_library(suite=None, quiet=False):
+    """Detect the shared library; fetch it when the lock names where; project it for the harness. True when usable."""
+    lock = library_lock()
+    state, problems = library_state(suite, lock)
+    if state != "ok" and lock.get("artifact_url"):
+        install_library(lock["artifact_url"], suite, lock)
+        state, problems = library_state(suite, lock)
+    if state != "ok":
+        if not quiet:
+            sys.stdout.write(library_missing_text(suite, lock, state, problems))
+        return False
+    project_library(suite, lock)
+    return True
+
+
+def library_missing_text(suite, lock, state, problems):
+    where = slash(library_current(suite))
+    head = "skill library %s: %s" % (lock.get("library_version"), "not installed at %s" % where if state == "missing"
+                                     else "the copy at %s is not the one the lock pins (%s)" % (where, "; ".join(problems[:3])))
+    return (
+        head + "\n"
+        "Legion carries no copy. The library is one shared download (kind %s) and is not published yet,\n"
+        "so the lock names no download address. Install it from a package built from its source (%s):\n"
+        "  lg-install library --from <package folder or archive>\n" % (LIBRARY_KIND, lock.get("source"))
+    )
+
+
+def cmd_library(a):
+    lock = library_lock()
+    suite = os.path.abspath(a.suite_root) if a.suite_root else None
+    if a.source:
+        current = install_library(a.source, suite, lock)
+        sys.stdout.write("installed skill library %s at %s\n" % (lock["library_version"], slash(current)))
+    if not ensure_library(suite):
+        return 1
+    sys.stdout.write("skill library %s (%d skills, manifest %s) at %s; projected for the harness at %s\n" % (
+        lock["library_version"], lock.get("skills", 0), lock["manifest_sha256"][:12], slash(library_current(suite)), slash(library_link())))
+    return 0
+
+
 def cmd_muse(a):
     refuse_checkout()
     sys.stdout.write(
@@ -870,6 +1092,7 @@ def cmd_claude(a):
     refuse_checkout()
     sys.stdout.write(claude_commands(slash(ROOT)))
     if not a.dry_run:
+        library_ready()
         txn = Txn("claude", slash(ROOT), False)
         txn.commit()
     return 0
@@ -953,7 +1176,7 @@ def cmd_doctor(a):
         ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", ".codex-plugin/plugin.json",
         ".antigravity-plugin/plugin.json", ".muse-plugin/plugin.json", ".agents/plugins/marketplace.json",
         "hooks/hooks.json", "core/hooks/codex.json", "hooks.json",
-        "adapters/catalog/manifest.json", "adapters/plugin/library.lock.json", "library/manifest.json",
+        "adapters/catalog/manifest.json", "adapters/plugin/library.lock.json",
     ):
         full = os.path.join(ROOT, *rel.split("/"))
         try:
@@ -963,12 +1186,15 @@ def cmd_doctor(a):
             line(False, str(exc))
     for rel in ("core/hooks/run.py", "core/hooks/lg-hook", "core/hooks/lg-hook.cmd"):
         line(os.path.isfile(os.path.join(ROOT, *rel.split("/"))), "%s exists" % rel)
-    lock = load_json(os.path.join(ROOT, "adapters", "plugin", "library.lock.json"), None)
-    manifest_path = os.path.join(ROOT, "library", "manifest.json")
-    if lock and os.path.isfile(manifest_path):
-        with open(manifest_path, "rb") as f:
-            digest = hashlib.sha256(f.read()).hexdigest()
-        line(digest == lock.get("manifest_sha256"), "library.lock.json matches library/manifest.json")
+    lock = load_json(os.path.join(ROOT, *LIBRARY_LOCK), None)
+    if lock and lock.get("manifest_sha256"):
+        lib_state, lib_problems = library_state(None, lock)
+        line(lib_state == "ok", "skill library %s at %s: %s" % (
+            lock.get("library_version"), slash(library_current()),
+            {"ok": "installed, matches the lock", "missing": "not installed; run lg-install library --from <package>",
+             "differs": "not the one the lock pins (%s)" % "; ".join(lib_problems[:3])}[lib_state]))
+        line(lib_state != "ok" or projection_current(lock),
+             "the plugin's library folder is the projection of the shared copy the lock pins; lg-install library writes it")
     muse = load_json(os.path.join(ROOT, ".muse-plugin", "plugin.json"), {}) or {}
     for h in muse.get("capabilities", {}).get("hooks", []):
         line(os.path.isfile(os.path.join(ROOT, *h["command"][1].split("/"))), "muse hook %s -> %s" % (h["id"], h["command"][1]))
@@ -1032,6 +1258,9 @@ def build_parser():
     p.add_argument("--project")
     p.add_argument("--dry-run", action="store_true")
     sub.add_parser("muse")
+    p = sub.add_parser("library")
+    p.add_argument("--from", dest="source")
+    p.add_argument("--suite-root")
     p = sub.add_parser("claude")
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("uninstall")
@@ -1055,7 +1284,7 @@ def main(argv=None):
         return 0
     handlers = {
         "doctor": cmd_doctor, "app": cmd_app, "path": cmd_path, "git": cmd_git, "git-hooks": cmd_git, "codex": cmd_codex,
-        "agy": cmd_agy, "muse": cmd_muse, "claude": cmd_claude, "uninstall": cmd_uninstall, "rollback": cmd_rollback,
+        "agy": cmd_agy, "muse": cmd_muse, "library": cmd_library, "claude": cmd_claude, "uninstall": cmd_uninstall, "rollback": cmd_rollback,
     }
     return handlers[a.cmd](a)
 

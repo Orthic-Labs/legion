@@ -52,12 +52,16 @@ Roles attach by events and router rules, not because a skill mentions them.
 
 ## Skill library
 
-Domain and method skills live in `library/<domain>/<name>/`: `core`, `engineering`, `design`, `writing`, `research`,
-`marketing` and `operations`. Agent commands live in `skills/`: `alchemist`, `oracle`, `council`, `watchdog`, `wake`, and
-alias stubs. Helper code lives in `tools/<name>/` behind a `bin/lg-*` launcher. The library holds no executable code
-outside `assets/`.
+Legion does not carry the skill library. Its source is Membrane's: `membrane/skill-library/` in `bogusyogi/pulse`,
+45 domain and method skills in `core`, `engineering`, `design`, `writing`, `research`, `marketing` and `operations`.
+This repository keeps the ten agent commands in `skills/` (five role entries and five alias stubs), the tools the
+skills call (`tools/<name>/` behind a `bin/lg-*` launcher), and `adapters/plugin/library.lock.json`, which pins the
+library version and manifest digest Legion works with.
 
-The skill library is public (assumed, pack recommendation; ruling pending).
+The library is installed once per machine, shared by every app, at `<suite>/tools/skill-library/current`.
+`lg-install library` detects it, verifies every file against the pinned manifest, and writes the harness projection
+into the plugin's `library/` folder. `lg-install library --from <package folder or archive>` installs it from a
+package built from the source. Whether the packaged skills are public is not yet ruled; nothing is published.
 
 ## How work flows
 

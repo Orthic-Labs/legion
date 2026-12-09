@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -8,6 +9,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from importlib.machinery import SourceFileLoader
@@ -490,6 +492,40 @@ class GeneratorTest(unittest.TestCase):
         quiet_main(["--root", self.tree.root])
         self.assertFalse(os.path.exists(stale))
 
+    def test_without_a_carried_library_the_lock_is_the_input(self):
+        out = self.outputs()
+        self.tree.put("adapters/plugin/library.lock.json", out["adapters/plugin/library.lock.json"].decode("utf-8"))
+        shutil.rmtree(os.path.join(self.tree.root, "library"))
+        again = self.outputs()
+        self.assertNotIn("library/manifest.json", again)
+        self.assertNotIn("adapters/plugin/library.lock.json", again)
+        for rel in (".claude-plugin/plugin.json", ".muse-plugin/plugin.json", "adapters/catalog/manifest.json"):
+            self.assertEqual(again[rel], out[rel], rel)
+
+    def test_without_a_library_or_a_lock_generation_stops(self):
+        shutil.rmtree(os.path.join(self.tree.root, "library"))
+        with self.assertRaises(GEN.GenerateError) as caught:
+            self.outputs()
+        self.assertIn("library.lock.json", " ".join(caught.exception.errors))
+
+    def test_a_projection_written_by_the_installer_is_not_a_carried_library(self):
+        out = self.outputs()
+        self.tree.put("adapters/plugin/library.lock.json", out["adapters/plugin/library.lock.json"].decode("utf-8"))
+        self.tree.put("library/.projection.json", "{}\n")
+        again = self.outputs()
+        self.assertNotIn("library/manifest.json", again)
+
+    def test_the_lock_is_pinned_from_a_named_library_source(self):
+        out = self.outputs()
+        source = os.path.realpath(tempfile.mkdtemp(prefix="legion-library-source-"))
+        self.addCleanup(shutil.rmtree, source, True)
+        shutil.move(os.path.join(self.tree.root, "library"), os.path.join(source, "library"))
+        with open(os.path.join(source, "library", "manifest.json"), "wb") as f:
+            f.write(out["library/manifest.json"])
+        pinned, _warnings = GEN.generate(self.tree.root, None, source)
+        self.assertEqual(pinned["adapters/plugin/library.lock.json"], out["adapters/plugin/library.lock.json"])
+        self.assertNotIn("library/manifest.json", pinned)
+
     def test_library_lock_matches_the_library_manifest(self):
         out = self.outputs()
         lock = json.loads(out["adapters/plugin/library.lock.json"].decode("utf-8"))
@@ -540,9 +576,9 @@ class GeneratorTest(unittest.TestCase):
 
     def test_package_manifest_allowlists_the_new_layout(self):
         manifest = json.loads(self.outputs()["MANIFEST.package.json"].decode("utf-8"))
-        for entry in ("adapters/", "bin/", "core/", "library/", "roster/", "skills/", "tools/", "hooks.json"):
+        for entry in ("adapters/", "bin/", "core/", "roster/", "skills/", "tools/", "hooks.json"):
             self.assertIn(entry, manifest["allowlistedTopLevel"])
-        for gone in ("agents/", "src/roster/", "doctrine/", "src/lib/"):
+        for gone in ("agents/", "src/roster/", "doctrine/", "src/lib/", "library/"):
             self.assertNotIn(gone, manifest["allowlistedTopLevel"])
 
     def test_template_fill(self):
@@ -1203,7 +1239,7 @@ class HarnessInstallTest(unittest.TestCase):
         r = self.sb.install("doctor", check=False)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("FAIL", r.stdout)
-        self.assertIn("library/manifest.json", r.stdout)
+        self.assertIn("adapters/plugin/library.lock.json", r.stdout)
 
     def test_doctor_runs_on_the_real_tree(self):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "bin", "lg-install"), "doctor"], cwd=self.sb.base, env=self.sb.env,
@@ -1234,3 +1270,105 @@ class InstallSourceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SharedLibraryTest(unittest.TestCase):
+    def setUp(self):
+        self.sb = Sandbox()
+        self.addCleanup(shutil.rmtree, self.sb.base, True)
+        shutil.rmtree(os.path.join(self.sb.root, "library"))
+        self.suite = os.path.join(self.sb.base, "suite")
+        self.package = os.path.join(self.sb.base, "package")
+        body = (skill_text("alpha", "engineering") + "body\n").encode("utf-8")
+        ref = b"reference\n"
+        files = [("SKILL.md", body), ("references/r.md", ref)]
+        for rel, data in files:
+            self.put(self.package, "library/engineering/alpha/" + rel, data)
+        self.manifest = {
+            "schema": 1,
+            "package": {"kind": "skill-library", "name": "legion-skills", "version": "1.0.1", "source_commit": None,
+                        "visibility": "unconfirmed", "stand_in": "membrane-library-format"},
+            "compat": {"manifest_schema": 1, "min_host_schema": None},
+            "skills": [{
+                "id": "alpha", "version": "1.0.1", "path": "library/engineering/alpha", "domain": "engineering",
+                "files": [{"path": rel, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)} for rel, data in files],
+            }],
+        }
+        data = (json.dumps(self.manifest, indent=2) + "\n").encode("utf-8")
+        self.put(self.package, "library/manifest.json", data)
+        self.lock = {
+            "schema": 2, "kind": "skill-library", "name": "legion-skills", "source": "x", "library_version": "1.0.1",
+            "manifest_sha256": hashlib.sha256(data).hexdigest(), "skills": 1,
+            "entries": [{"id": "alpha", "version": "1.0.1", "digest": "d", "domain": "engineering", "path": "library/engineering/alpha"}],
+        }
+        self.put(self.sb.root, "adapters/plugin/library.lock.json", json.dumps(self.lock).encode("utf-8"))
+
+    def put(self, root, rel, data):
+        path = os.path.join(root, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data)
+
+    def library(self, *args, check=True):
+        return self.sb.install("library", "--suite-root", self.suite, *args, check=check)
+
+    def test_a_missing_library_is_reported_and_nothing_is_written(self):
+        r = self.library(check=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("not installed", r.stdout)
+        self.assertIn("Legion carries no copy", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.sb.root, "library")))
+
+    def test_install_from_a_package_folder_then_detect_and_project(self):
+        self.library("--from", self.package)
+        current = os.path.join(self.suite, "tools", "skill-library", "current", "library")
+        self.assertTrue(os.path.isfile(os.path.join(current, "engineering", "alpha", "SKILL.md")))
+        self.assertTrue(os.path.isdir(os.path.join(self.suite, "tools", "skill-library", "1.0.1", "library")))
+        projected = os.path.join(self.sb.root, "library")
+        self.assertFalse(os.path.islink(projected))
+        with open(os.path.join(projected, ".projection.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["manifest_sha256"], self.lock["manifest_sha256"])
+        shutil.rmtree(projected)
+        r = self.library()
+        self.assertIn("projected for the harness", r.stdout)
+        self.assertTrue(os.path.isfile(os.path.join(projected, "engineering", "alpha", "SKILL.md")))
+
+    def test_install_from_an_archive(self):
+        archive = os.path.join(self.sb.base, "library.tar.gz")
+        with tarfile.open(archive, "w:gz") as t:
+            t.add(os.path.join(self.package, "library"), arcname="library")
+        self.library("--from", archive)
+        self.assertTrue(os.path.isfile(os.path.join(self.suite, "tools", "skill-library", "current", "library", "manifest.json")))
+
+    def test_a_package_the_lock_does_not_pin_is_refused(self):
+        self.put(self.package, "library/engineering/alpha/SKILL.md", b"edited after the manifest was sealed\n")
+        r = self.library("--from", self.package, check=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("does not match its digest", r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.suite, "tools", "skill-library", "current")))
+        self.manifest["package"]["version"] = "9.9.9"
+        self.put(self.package, "library/manifest.json", json.dumps(self.manifest).encode("utf-8"))
+        r = self.library("--from", self.package, check=False)
+        self.assertIn("the lock pins", r.stderr)
+
+    def test_an_installed_copy_that_was_edited_is_not_used(self):
+        self.library("--from", self.package)
+        shutil.rmtree(os.path.join(self.sb.root, "library"))
+        edited = os.path.join(self.suite, "tools", "skill-library", "current", "library", "engineering", "alpha", "SKILL.md")
+        with open(edited, "ab") as f:
+            f.write(b"edit\n")
+        r = self.library(check=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("is not the one the lock pins", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.sb.root, "library")))
+
+    def test_a_folder_the_installer_did_not_write_is_never_replaced(self):
+        self.put(self.sb.root, "library/engineering/alpha/SKILL.md", b"carried by hand\n")
+        r = self.library("--from", self.package, check=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Legion does not carry the library", r.stderr)
+
+    def test_a_new_version_keeps_the_previous_one_for_rollback(self):
+        self.library("--from", self.package)
+        self.library("--from", self.package)
+        self.assertTrue(os.path.isdir(os.path.join(self.suite, "tools", "skill-library", "current.previous", "library")))

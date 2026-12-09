@@ -1,6 +1,0 @@
-interface:
-  display_name: "Calendar Work"
-  short_description: "Find free time and conflicts and prepare events; asks first before creating or changing anything other people will see."
-  default_prompt: "Use $calendar-work when the user wants free time found, conflicts checked, or an event booked, moved or blocked."
-policy:
-  allow_implicit_invocation: true

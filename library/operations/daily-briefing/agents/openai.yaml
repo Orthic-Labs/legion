@@ -1,6 +1,0 @@
-interface:
-  display_name: "Daily Briefing"
-  short_description: "One read-only page of today's schedule, mail that needs attention and what other agents did; names sources and what it could not reach."
-  default_prompt: "Use $daily-briefing when the user wants a short read on their day or week from the calendar, mailbox and agent work logs."
-policy:
-  allow_implicit_invocation: true

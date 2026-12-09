@@ -257,17 +257,9 @@ def all_roles():
 
 
 def known_skills():
-    known = {}
-    library = os.path.join(ROOT, "library")
-    for domain in sorted(os.listdir(library)):
-        folder = os.path.join(library, domain)
-        if not os.path.isdir(folder):
-            continue
-        for skill in sorted(os.listdir(folder)):
-            path = os.path.join(folder, skill, "SKILL.md")
-            if os.path.isfile(path):
-                known[skill] = "1.0.1"
-    return known
+    with open(os.path.join(ROOT, "adapters", "plugin", "library.lock.json"), encoding="utf-8") as f:
+        lock = json.load(f)
+    return dict((entry["id"], entry["version"]) for entry in lock["entries"])
 
 
 def build_catalog(roles):

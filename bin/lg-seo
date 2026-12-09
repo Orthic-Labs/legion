@@ -21,7 +21,7 @@ def read_upstream():
                 if sep:
                     values[key.strip()] = value.strip()
     except OSError as error:
-        fail("cannot read UPSTREAM: %s" % error)
+        fail("cannot read UPSTREAM: %s. The seo skill lives in the shared skill library; run `lg-install library` to install and link it" % error)
     return values
 
 

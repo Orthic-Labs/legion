@@ -1,5 +1,6 @@
 // Retirement-ledger gate. AGENTS.md requires every deleted skill file, script,
-// hook, or rule to get a row in `docs/provenance/retirements.md`.
+// hook, or rule to get a row in `docs/provenance/retirements.md` or in a lane
+// fragment under `docs/provenance/retirements.d/`.
 //
 // For every path deleted after `BASELINE` (read from
 // `git log --diff-filter=D --name-only BASELINE..HEAD`) under `skills/`,
@@ -18,6 +19,7 @@ use std::path::Path;
 /// Deletions at or before this commit are covered by the audit-seeded ledger.
 pub const BASELINE: &str = "c1d80c9d";
 const LEDGER: &str = "docs/provenance/retirements.md";
+const FRAGMENTS: &str = "docs/provenance/retirements.d";
 const EXEMPT_PREFIXES: [&str; 1] = ["skills/manifests/"];
 
 /// Whether a deleted path belongs to a surface the ledger must account for.
@@ -26,6 +28,7 @@ pub fn is_ledger_surface(path: &str) -> bool {
         return false;
     }
     if path.starts_with("skills/")
+        || path.starts_with("library/")
         || path.starts_with("scripts/")
         || path.starts_with("hooks/")
         || path.starts_with("doctrine/")
@@ -181,7 +184,19 @@ pub fn run(root: &Path) -> bool {
             return false;
         }
     };
-    let entries = ledger_entries(&ledger);
+    let mut entries = ledger_entries(&ledger);
+    let mut fragments: Vec<_> = std::fs::read_dir(root.join(FRAGMENTS))
+        .map(|dir| dir.filter_map(Result::ok).map(|e| e.path()).collect())
+        .unwrap_or_default();
+    fragments.sort();
+    for fragment in fragments
+        .iter()
+        .filter(|p| p.extension().is_some_and(|e| e == "md"))
+    {
+        if let Ok(text) = std::fs::read_to_string(fragment) {
+            entries.extend(ledger_entries(&text));
+        }
+    }
     let missing = missing_rows(&deleted, &entries);
     if missing.is_empty() {
         println!(

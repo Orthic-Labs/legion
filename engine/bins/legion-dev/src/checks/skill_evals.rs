@@ -95,8 +95,23 @@ fn basename(path: &str) -> &str {
 }
 
 /// Every skill and specialist name a fixture may legitimately point at.
+/// Legion's agent commands. The library's eval cases name them as the skill a
+/// prompt must or must not reach, and the library's source does not hold them.
+const AGENT_COMMANDS: [&str; 10] = [
+    "alchemist",
+    "oracle",
+    "council",
+    "watchdog",
+    "wake",
+    "debugger",
+    "dispatch",
+    "tasklist",
+    "delivery",
+    "gotchas",
+];
+
 pub fn known_names(files: &[String]) -> BTreeSet<String> {
-    let mut names = BTreeSet::new();
+    let mut names: BTreeSet<String> = AGENT_COMMANDS.iter().map(|name| name.to_string()).collect();
     for file in files.iter().filter(|f| in_corpus(f)) {
         let segs: Vec<&str> = file.split('/').collect();
         if segs.last() == Some(&"SKILL.md") && segs.len() >= 2 {

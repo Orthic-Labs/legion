@@ -1,6 +1,0 @@
-interface:
-  display_name: "File Organization"
-  short_description: "Survey a named folder, find duplicates, propose a move and rename plan and act only on the user's yes; Trash only, never permanent deletion."
-  default_prompt: "Use $file-organization when the user's files or folders are messy and need tidying, deduplicating or renaming."
-policy:
-  allow_implicit_invocation: true

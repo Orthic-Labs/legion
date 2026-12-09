@@ -1,6 +1,0 @@
-interface:
-  display_name: "Audit Visual"
-  short_description: "Enumerate, capture, and reconcile rendered UI evidence through Legion's shared Audit visual provider. Use for /audit-visual or rendered-state coverage."
-  default_prompt: "Use $audit-visual when this request matches: Enumerate, capture, and reconcile rendered UI evidence through Legion's shared Audit visual provider. Use for /audit-visual or rendered-state coverage."
-policy:
-  allow_implicit_invocation: true

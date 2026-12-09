@@ -1,6 +1,0 @@
-interface:
-  display_name: "Inbox Triage"
-  short_description: "Sort a mailbox by what needs the user, draft replies into the drafts folder; never sends, archives or deletes without a yes."
-  default_prompt: "Use $inbox-triage when the user wants their inbox sorted, ranked by what needs action, and reply drafts prepared."
-policy:
-  allow_implicit_invocation: true

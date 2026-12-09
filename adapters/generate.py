@@ -410,13 +410,67 @@ def check_revisions(prev, new, errors):
                 e["id"], e["revision"]))
 
 
+LIBRARY_SOURCE = "bogusyogi/pulse membrane/skill-library"
+LOCK_REL = "adapters/plugin/library.lock.json"
+
+
 def library_lock(library, library_bytes):
     return {
-        "schema": 1,
+        "schema": 2,
+        "kind": library["package"]["kind"],
+        "name": library["package"]["name"],
+        "source": LIBRARY_SOURCE,
         "library_version": library["package"]["version"],
         "manifest_sha256": M.sha_hex(library_bytes),
         "skills": len(library["skills"]),
+        "entries": [
+            {"id": s["id"], "version": s["version"], "digest": s["digest"], "domain": s["domain"], "path": s["path"]}
+            for s in library["skills"]
+        ],
     }
+
+
+def library_view(root, library_root=None):
+    """The skill library as Legion sees it: (entries, version, lock bytes or None, manifest bytes or None, warnings).
+
+    A tree that holds `library/` is read directly (a fixture, or the library's own source). `library_root` names the
+    library's source elsewhere and re-pins the lock from it. Otherwise the committed lock is the only input: Legion
+    does not carry the library.
+    """
+    source = library_root or root
+    folder = os.path.join(source, "library")
+    carried = os.path.isdir(folder) and (library_root is not None or not os.path.isfile(os.path.join(folder, ".projection.json")))
+    if carried:
+        try:
+            library, warnings = M.build_manifest(source)
+        except M.ManifestError as exc:
+            raise GenerateError(exc.errors)
+        data = current_bytes(source, "library/manifest.json") if library_root else None
+        if library_root:
+            if data is None:
+                raise GenerateError(["C02-R10 %s has no library/manifest.json" % M.slash(source)])
+            library = json.loads(data.decode("utf-8"))
+            errors = []
+            M.scan_commands(root, errors, dict((s["id"], s["path"]) for s in library["skills"]))
+            if errors:
+                raise GenerateError(sorted(set(errors)))
+        else:
+            data = M.render(library)
+        lock = json_bytes(library_lock(library, data))
+        entries = json.loads(lock.decode("utf-8"))["entries"]
+        return entries, library["package"]["version"], lock, (None if library_root else data), warnings
+    data = current_bytes(root, LOCK_REL)
+    try:
+        lock = json.loads(data.decode("utf-8")) if data else None
+    except ValueError:
+        lock = None
+    if not isinstance(lock, dict) or lock.get("schema") != 2 or not isinstance(lock.get("entries"), list):
+        raise GenerateError(["C02-R10 %s is missing or not a schema 2 lock; pin it with --library <library source>" % LOCK_REL])
+    errors = []
+    M.scan_commands(root, errors, dict((e["id"], e["path"]) for e in lock["entries"]))
+    if errors:
+        raise GenerateError(sorted(set(errors)))
+    return lock["entries"], M.release_version(root), None, None, []
 
 
 def json_bytes(obj):
@@ -453,7 +507,7 @@ def command_names(root):
     return out
 
 
-def generate(root, previous_catalog=None):
+def generate(root, previous_catalog=None, library_root=None):
     errors = []
     roles = []
     for name in M.ROLE_NAMES:
@@ -473,11 +527,7 @@ def generate(root, previous_catalog=None):
         errors.append("C03-R09 harness agents are %s, expected %s" % (sorted(stems), sorted(HARNESS_AGENT_STEMS)))
     if errors:
         raise GenerateError(sorted(set(errors)))
-    try:
-        library, warnings = M.build_manifest(root)
-    except M.ManifestError as exc:
-        raise GenerateError(exc.errors)
-    version = library["package"]["version"]
+    entries, version, lock_bytes, library_bytes, warnings = library_view(root, library_root)
     outputs = {}
     for r in roles:
         card = render_card(r)
@@ -503,12 +553,13 @@ def generate(root, previous_catalog=None):
     if errors:
         raise GenerateError(sorted(set(errors)))
     outputs["adapters/catalog/manifest.json"] = json_bytes(catalog)
-    library_bytes = M.render(library)
-    outputs["library/manifest.json"] = library_bytes
-    outputs["adapters/plugin/library.lock.json"] = json_bytes(library_lock(library, library_bytes))
-    domains = [d for d in M.DOMAINS if any(s["domain"] == d for s in library["skills"])]
+    if library_bytes is not None:
+        outputs["library/manifest.json"] = library_bytes
+    if lock_bytes is not None:
+        outputs[LOCK_REL] = lock_bytes
+    domains = [d for d in M.DOMAINS if any(s["domain"] == d for s in entries)]
     commands = command_names(root)
-    muse = [{"id": s["id"], "path": s["path"] + "/SKILL.md"} for s in library["skills"]]
+    muse = [{"id": s["id"], "path": s["path"] + "/SKILL.md"} for s in entries]
     muse += [{"id": c, "path": "skills/%s/SKILL.md" % c} for c in commands]
     muse.sort(key=lambda s: s["id"])
     values = {
@@ -579,10 +630,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="generate.py")
     ap.add_argument("--root", default=REPO)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--library", default=None, help="the skill library's source; re-pins adapters/plugin/library.lock.json")
     a = ap.parse_args(argv)
     root = os.path.abspath(a.root)
     try:
-        outputs, warnings = generate(root, previous_catalog(root))
+        outputs, warnings = generate(root, previous_catalog(root), os.path.abspath(a.library) if a.library else None)
     except GenerateError as exc:
         for line in exc.errors:
             sys.stderr.write(line + "\n")

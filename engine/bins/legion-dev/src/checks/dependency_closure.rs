@@ -657,7 +657,8 @@ pub fn verify_capability_aliases(package_root: &Path) -> Vec<Finding> {
         ));
         return findings;
     };
-    let packages: HashSet<String> = semantic_bundle_ids(package_root).into_iter().collect();
+    let mut packages: HashSet<String> = semantic_bundle_ids(package_root).into_iter().collect();
+    packages.extend(pinned_library_ids(package_root));
 
     for (alias, target) in aliases {
         let valid_alias = alias.starts_with('/')
@@ -775,6 +776,27 @@ pub fn verify_manifest_consumers(
         }
     }
     findings
+}
+
+/// Ids of the library skills the plugin pins in `adapters/plugin/library.lock.json`.
+/// Legion does not carry the library; an alias may still route to a pinned skill.
+fn pinned_library_ids(package_root: &Path) -> Vec<String> {
+    let lock = package_root.join("adapters/plugin/library.lock.json");
+    let Ok(text) = std::fs::read_to_string(lock) else {
+        return Vec::new();
+    };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else {
+        return Vec::new();
+    };
+    value["entries"]
+        .as_array()
+        .map(|entries| {
+            entries
+                .iter()
+                .filter_map(|entry| entry["id"].as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn skill_dirs(parent: &Path) -> Vec<String> {
