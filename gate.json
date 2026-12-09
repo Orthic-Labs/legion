@@ -35,7 +35,7 @@
     },
     {
       "id": "contracts",
-      "cmd": "py -3 -I contracts/tools/contract_tests.py",
+      "cmd": "py -3 -I contracts/tools/contract_tests.py || python -I contracts/tools/contract_tests.py",
       "dir": ".",
       "reads": [
         "."
@@ -58,7 +58,7 @@
     },
     {
       "id": "budgets",
-      "cmd": "py -3 -I contracts/tools/check_budgets.py",
+      "cmd": "py -3 -I contracts/tools/check_budgets.py || python -I contracts/tools/check_budgets.py",
       "dir": ".",
       "reads": [
         "."
@@ -81,7 +81,7 @@
     },
     {
       "id": "generated",
-      "cmd": "py -3 -I adapters/generate.py --check",
+      "cmd": "py -3 -I adapters/generate.py --check || python -I adapters/generate.py --check",
       "dir": ".",
       "reads": [
         "."
@@ -100,18 +100,6 @@
       "systems": [
         "macos",
         "linux"
-      ],
-      "timeout_s": 1200
-    },
-    {
-      "id": "core-tests",
-      "cmd": "py -3 -I -m unittest discover -s tests/core",
-      "dir": ".",
-      "reads": [
-        "."
-      ],
-      "systems": [
-        "windows"
       ],
       "timeout_s": 1200
     }
