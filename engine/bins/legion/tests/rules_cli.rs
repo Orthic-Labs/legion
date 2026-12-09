@@ -612,8 +612,6 @@ fn native_audit_without_signing_material_runs_source_scan_as_unsigned_incomplete
     remove_fixture(&root);
 }
 
-/// Host state for one fixture, beside its repository and never inside it: the
-/// audit keeps the run's plan key there.
 fn host_state(root: &std::path::Path) -> std::path::PathBuf {
     let name = root.file_name().unwrap().to_string_lossy();
     root.with_file_name(format!("{name}-host-state"))

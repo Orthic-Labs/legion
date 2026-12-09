@@ -270,7 +270,6 @@ fn configured_audit_writes_reconciled_json_and_sarif() {
 const SEALED_KEY: &str = "fixture-signing-key";
 const SEALED_RUN_ID: &str = "run-fixture";
 
-/// Holds the fixture key in host state, where `legion audit` keeps a run's key.
 fn store_fixture_host_key(state: &std::path::Path, plan_digest: &str) {
     let directory = state.join("audit-plan-keys");
     std::fs::create_dir_all(&directory).unwrap();
@@ -321,6 +320,16 @@ fn run_direct_with_sealed_plan(
     tamper: impl Fn(&mut serde_json::Value),
     result_plan_digest: Option<&str>,
     scope: Option<&str>,
+) -> (std::process::Output, std::path::PathBuf) {
+    run_direct_with_sealed_plan_env(name, tamper, result_plan_digest, scope, None)
+}
+
+fn run_direct_with_sealed_plan_env(
+    name: &str,
+    tamper: impl Fn(&mut serde_json::Value),
+    result_plan_digest: Option<&str>,
+    scope: Option<&str>,
+    env: Option<(&str, &str)>,
 ) -> (std::process::Output, std::path::PathBuf) {
     let root = std::env::temp_dir().join(format!(
         "legion-sealed-direct-{name}-{}",
@@ -428,9 +437,28 @@ fn run_direct_with_sealed_plan(
             &repository_id,
         ])
         .env("LEGION_STATE_ROOT", root.join("state"))
+        .envs(env)
         .output()
         .unwrap();
     (output, root)
+}
+
+#[test]
+fn a_plan_key_from_the_environment_never_verifies_a_sealed_plan() {
+    let (output, root) = run_direct_with_sealed_plan_env(
+        "environment-key",
+        |plan| {
+            plan.as_object_mut().unwrap().remove("planKey");
+        },
+        None,
+        None,
+        Some(("AUDIT_PLAN_SIGNING_KEY", SEALED_KEY)),
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_ne!(output.status.code(), Some(0), "{stderr}");
+    assert!(stderr.contains("unverifiable-signature"), "{stderr}");
+    assert!(!root.join("out/report.json").exists());
+    remove_fixture(&root);
 }
 
 #[test]
