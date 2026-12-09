@@ -1,4 +1,5 @@
-// Structural gate for the skill-eval corpus (`skills/**/evals/*.json`).
+// Structural gate for the skill-eval corpus: `skills/**/evals/*.json` (agent
+// commands) and `library/**/evals/*.json` (library skills).
 //
 // It validates structure only. Routing and behaviour
 // grading needs a model and cannot run in CI, so every such case is reported
@@ -74,10 +75,15 @@ pub struct Report {
     pub unwired: usize,
 }
 
+/// Directories that hold skills: agent commands and library skills.
+const CORPUS_ROOTS: [&str; 2] = ["skills/", "library/"];
+
+fn in_corpus(path: &str) -> bool {
+    CORPUS_ROOTS.iter().any(|root| path.starts_with(root))
+}
+
 pub fn is_eval_file(path: &str) -> bool {
-    path.starts_with("skills/")
-        && path.ends_with(".json")
-        && path.rsplit('/').nth(1) == Some("evals")
+    in_corpus(path) && path.ends_with(".json") && path.rsplit('/').nth(1) == Some("evals")
 }
 
 fn owner_dir(path: &str) -> &str {
@@ -91,7 +97,7 @@ fn basename(path: &str) -> &str {
 /// Every skill and specialist name a fixture may legitimately point at.
 pub fn known_names(files: &[String]) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
-    for file in files.iter().filter(|f| f.starts_with("skills/")) {
+    for file in files.iter().filter(|f| in_corpus(f)) {
         let segs: Vec<&str> = file.split('/').collect();
         if segs.last() == Some(&"SKILL.md") && segs.len() >= 2 {
             names.insert(segs[segs.len() - 2].to_string());
@@ -407,7 +413,7 @@ fn skill_text(
     let stem = if stem == "evals" { "" } else { stem };
     let mut text = format!("{owner} {label} {stem}").replace('/', " ");
     let mut dir = owner.to_string();
-    while dir.starts_with("skills/") {
+    while in_corpus(&dir) {
         // A candidate directory without a SKILL.md is normal; a SKILL.md that
         // exists but cannot be read is reported, not skipped.
         let skill_md = root.join(&dir).join("SKILL.md");
@@ -602,7 +608,9 @@ pub fn run(root: &Path) -> bool {
     };
     let report = check_files(root, &files);
     if report.files == 0 {
-        eprintln!("check-skill-evals: no skills/**/evals/*.json files found");
+        eprintln!(
+            "check-skill-evals: no skills/**/evals/*.json or library/**/evals/*.json files found"
+        );
         return false;
     }
     if !report.issues.is_empty() {
@@ -631,4 +639,17 @@ pub fn run(root: &Path) -> bool {
         );
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_eval_file;
+
+    #[test]
+    fn eval_files_are_found_under_agent_commands_and_the_library() {
+        assert!(is_eval_file("skills/oracle/evals/evals.json"));
+        assert!(is_eval_file("library/engineering/tdd/evals/evals.json"));
+        assert!(!is_eval_file("library/engineering/tdd/evals/notes.md"));
+        assert!(!is_eval_file("docs/evals/evals.json"));
+    }
 }

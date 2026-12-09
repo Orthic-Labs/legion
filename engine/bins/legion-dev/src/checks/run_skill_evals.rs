@@ -1,4 +1,5 @@
-// Deterministic executor for the skill-eval corpus (`skills/**/evals/*.json`).
+// Deterministic executor for the skill-eval corpus (`skills/**/evals/*.json`
+// and `library/**/evals/*.json`).
 //
 // Legion has no native natural-language classifier: per `doctrine/legion.md`
 // the always-on orchestration model performs semantic routing, and the
@@ -673,11 +674,15 @@ fn context_matches(expected: &Value, actual: &Value) -> bool {
         .is_none_or(|want| want == selected)
 }
 
-/// `skills/<parent>/specialists/<branch>/evals/..` → `(parent, branch)`.
+/// `skills/<parent>/specialists/<branch>/evals/..` or
+/// `library/<domain>/<parent>/specialists/<branch>/evals/..` → `(parent, branch)`.
 /// A specialist is a branch of its parent skill, not a skill of its own, so
 /// an alias resolves to the parent and the fixture names the branch.
 fn specialist_of(path: &str) -> Option<(&str, &str)> {
-    let rest = path.strip_prefix("skills/")?;
+    let rest = match path.strip_prefix("skills/") {
+        Some(rest) => rest,
+        None => path.strip_prefix("library/")?.split_once('/')?.1,
+    };
     let (parent, rest) = rest.split_once("/specialists/")?;
     let (branch, _) = rest.split_once("/evals/")?;
     (!parent.contains('/') && !branch.contains('/')).then_some((parent, branch))
@@ -983,4 +988,25 @@ pub fn run_with_observations(
         );
     }
     summary.ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::specialist_of;
+
+    #[test]
+    fn specialist_is_found_under_an_agent_command_and_a_library_skill() {
+        assert_eq!(
+            specialist_of("skills/writing/specialists/changelog/evals/evals.json"),
+            Some(("writing", "changelog"))
+        );
+        assert_eq!(
+            specialist_of("library/writing/writing/specialists/changelog/evals/evals.json"),
+            Some(("writing", "changelog"))
+        );
+        assert_eq!(
+            specialist_of("library/writing/writing/evals/evals.json"),
+            None
+        );
+    }
 }

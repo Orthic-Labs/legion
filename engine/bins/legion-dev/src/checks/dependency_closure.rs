@@ -429,11 +429,30 @@ fn verify_bundle_dependencies(
     command_capabilities: &HashMap<String, String>,
 ) -> BundleResult {
     let mut findings = Vec::new();
-    let skill_root = package_root.join("skills").join(manifest_id);
+    let bundle_dir = bundle_dir(package_root, manifest_id);
+    let skill_root = package_root.join(&bundle_dir);
     let declaration = load_dependency_declaration(&skill_root);
-    let relative_path = format!("skills/{manifest_id}/{DEPENDENCY_DECLARATION}");
-    let Some(document) = declaration.document else {
-        let code = if declaration.error.as_deref() == Some("missing dependency declaration") {
+    let relative_path = format!("{bundle_dir}/{DEPENDENCY_DECLARATION}");
+    let skill_text = read_text_checked(&skill_root.join("SKILL.md"));
+    let legion_frontmatter = match &skill_text {
+        Ok(Some(text)) => legion_host_requirements(text),
+        _ => None,
+    };
+    let missing = declaration.error.as_deref() == Some("missing dependency declaration");
+    // A 1.0.1 skill states its host requirements in `metadata.legion`
+    // (C02), so one with no declaration file declares no package resource and
+    // exactly the host capabilities its frontmatter names.
+    let undeclared = missing && legion_frontmatter.is_some();
+    // An agent command carries no `host_requirements` key (C02-R13): its
+    // declaration file alone states what it needs from the host.
+    let declaration_only = matches!(legion_frontmatter, Some(None));
+    let document = if undeclared {
+        Some(serde_json::json!({ "resources": [] }))
+    } else {
+        declaration.document
+    };
+    let Some(document) = document else {
+        let code = if missing {
             "missing-dependency-declaration"
         } else {
             "invalid-dependency-declaration"
@@ -483,12 +502,21 @@ fn verify_bundle_dependencies(
     }
 
     let skill_path = skill_root.join("SKILL.md");
-    match read_text_checked(&skill_path) {
+    match skill_text {
         Ok(Some(text)) => {
-            match parse_skill_frontmatter(&text, &format!("skills/{manifest_id}/SKILL.md")) {
-                Ok(frontmatter) => {
-                    let required: HashSet<String> =
-                        frontmatter.host_requirements.iter().cloned().collect();
+            let parsed = match legion_frontmatter {
+                Some(host_requirements) => Ok(host_requirements.unwrap_or_default()),
+                None => parse_skill_frontmatter(&text, &format!("{bundle_dir}/SKILL.md"))
+                    .map(|frontmatter| frontmatter.host_requirements),
+            };
+            match parsed {
+                Ok(host_requirements) => {
+                    let mut required: HashSet<String> = host_requirements.into_iter().collect();
+                    if undeclared {
+                        declared = required.clone();
+                    } else if declaration_only {
+                        required = declared.clone();
+                    }
                     if declared != required {
                         let mut declared_sorted: Vec<&String> = declared.iter().collect();
                         declared_sorted.sort();
@@ -553,9 +581,47 @@ fn verify_bundle_dependencies(
 
     BundleResult {
         findings,
-        declaration_count: 1,
+        declaration_count: usize::from(!undeclared),
         typed_resource_count: resources.len(),
     }
+}
+
+/// Host requirements of a Legion 1.0.1 skill, whose frontmatter keeps
+/// Legion's keys under `metadata.legion` (C02). `None` when the text is not
+/// in that form, so the older top-level form is parsed instead. The inner
+/// `None` is a 1.0.1 skill with no `host_requirements` key: an agent command.
+fn legion_host_requirements(text: &str) -> Option<Option<Vec<String>>> {
+    let mut lines = text.lines();
+    if lines.next()?.trim_end() != "---" {
+        return None;
+    }
+    let mut metadata = false;
+    let mut top_level_kind = false;
+    let mut requirements = None;
+    for line in lines {
+        if line.trim_end() == "---" {
+            return (metadata && !top_level_kind).then_some(requirements);
+        }
+        if line.starts_with("metadata:") {
+            metadata = true;
+        } else if line.starts_with("kind:") {
+            top_level_kind = true;
+        } else if let Some(value) = line.trim_start().strip_prefix("host_requirements:") {
+            if line.starts_with(' ') {
+                requirements = Some(
+                    value
+                        .trim()
+                        .trim_start_matches('[')
+                        .trim_end_matches(']')
+                        .split(',')
+                        .map(|item| item.trim().trim_matches('"').to_string())
+                        .filter(|item| !item.is_empty())
+                        .collect(),
+                );
+            }
+        }
+    }
+    None
 }
 
 pub fn verify_capability_aliases(package_root: &Path) -> Vec<Finding> {
@@ -711,12 +777,8 @@ pub fn verify_manifest_consumers(
     findings
 }
 
-fn semantic_bundle_ids(package_root: &Path) -> Vec<String> {
-    let skills_root = package_root.join("skills");
-    if !skills_root.is_dir() {
-        return Vec::new();
-    }
-    let mut ids: Vec<String> = std::fs::read_dir(&skills_root)
+fn skill_dirs(parent: &Path) -> Vec<String> {
+    let mut ids: Vec<String> = std::fs::read_dir(parent)
         .into_iter()
         .flatten()
         .flatten()
@@ -727,18 +789,67 @@ fn semantic_bundle_ids(package_root: &Path) -> Vec<String> {
     ids
 }
 
+/// Every packaged semantic bundle as `(id, directory relative to the package
+/// root)`: agent commands at `skills/<id>` and library skills at
+/// `library/<domain>/<id>`. An agent command wins a name both would claim.
+fn semantic_bundles(package_root: &Path) -> Vec<(String, String)> {
+    let mut bundles: Vec<(String, String)> = skill_dirs(&package_root.join("skills"))
+        .into_iter()
+        .map(|id| {
+            let dir = format!("skills/{id}");
+            (id, dir)
+        })
+        .collect();
+    let library = package_root.join("library");
+    let mut domains: Vec<String> = std::fs::read_dir(&library)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| entry.file_name().to_string_lossy().to_string())
+        .collect();
+    domains.sort();
+    for domain in domains {
+        for id in skill_dirs(&library.join(&domain)) {
+            if !bundles.iter().any(|(known, _)| known == &id) {
+                let dir = format!("library/{domain}/{id}");
+                bundles.push((id, dir));
+            }
+        }
+    }
+    bundles.sort();
+    bundles
+}
+
+fn semantic_bundle_ids(package_root: &Path) -> Vec<String> {
+    semantic_bundles(package_root)
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect()
+}
+
+/// The directory of bundle `id` relative to the package root. An id that
+/// names no bundle keeps the agent-command location, so its absence is
+/// reported against that path.
+fn bundle_dir(package_root: &Path, id: &str) -> String {
+    semantic_bundles(package_root)
+        .into_iter()
+        .find(|(known, _)| known == id)
+        .map(|(_, dir)| dir)
+        .unwrap_or_else(|| format!("skills/{id}"))
+}
+
 pub fn verify_manifest_coverage(
     package_root: &Path,
     manifests: &HashMap<String, Value>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let skills_root = package_root.join("skills");
     let declared: HashSet<&String> = manifests.keys().collect();
-    for id in semantic_bundle_ids(package_root) {
+    for (id, dir) in semantic_bundles(package_root) {
         if !declared.contains(&id) {
             findings.push(finding(
                 Some(&id),
-                Some(&format!("skills/{id}/SKILL.md")),
+                Some(&format!("{dir}/SKILL.md")),
                 "missing-skill-manifest",
                 "semantic bundle has no manifest and cannot enter dependency closure".to_string(),
             ));
@@ -746,10 +857,11 @@ pub fn verify_manifest_coverage(
     }
     for manifest in manifests.values() {
         let id = manifest.get("id").and_then(|v| v.as_str()).unwrap_or("");
-        if !skills_root.join(id).join("SKILL.md").is_file() {
+        let dir = bundle_dir(package_root, id);
+        if !package_root.join(&dir).join("SKILL.md").is_file() {
             findings.push(finding(
                 Some(id),
-                Some(&format!("skills/{id}/SKILL.md")),
+                Some(&format!("{dir}/SKILL.md")),
                 "missing-skill-entry",
                 "manifest declares a semantic bundle whose SKILL.md is absent".to_string(),
             ));
@@ -862,11 +974,12 @@ pub fn verify_dependency_closure(
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
-        let skill_root = package_root.join("skills").join(&id);
+        let dir = bundle_dir(package_root, &id);
+        let skill_root = package_root.join(&dir);
         if !skill_root.is_dir() {
             findings.push(finding(
                 Some(id.as_str()),
-                Some(&format!("skills/{id}")),
+                Some(&dir),
                 "missing-skill-directory",
                 "manifest declares a semantic bundle whose skill directory is absent".to_string(),
             ));
@@ -977,7 +1090,13 @@ pub fn verify_plugin_shared_closure(
 pub fn run(root: &Path, plugin_root: Option<&Path>) -> bool {
     let manifest_dir = root.join("skills/manifests");
     let mut manifests: HashMap<String, Value> = HashMap::new();
-    if let Ok(entries) = std::fs::read_dir(&manifest_dir) {
+    if !manifest_dir.is_dir() {
+        // Legion 1.0.1 keeps no per-skill manifest registry: a bundle is a
+        // directory with a SKILL.md, and each one enters the closure.
+        for (id, _) in semantic_bundles(root) {
+            manifests.insert(id.clone(), serde_json::json!({ "id": id }));
+        }
+    } else if let Ok(entries) = std::fs::read_dir(&manifest_dir) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
             if !name.ends_with(".json") || name.ends_with(".import-receipt.json") {
@@ -1035,4 +1154,37 @@ pub fn run(root: &Path, plugin_root: Option<&Path>) -> bool {
     // JS exits 6 specifically on findings (vs. 1 for other failures); exit
     // directly here so the caller sees the same code.
     std::process::exit(6);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::legion_host_requirements;
+
+    #[test]
+    fn library_skill_states_its_host_requirements() {
+        let text = "---\nname: qa\nmetadata:\n  legion:\n    host_requirements: [legion, lg-qa]\n---\nbody\n";
+        assert_eq!(
+            legion_host_requirements(text),
+            Some(Some(vec!["legion".to_string(), "lg-qa".to_string()]))
+        );
+    }
+
+    #[test]
+    fn library_skill_may_require_nothing() {
+        let text = "---\nname: terse\nmetadata:\n  legion:\n    host_requirements: []\n---\n";
+        assert_eq!(legion_host_requirements(text), Some(Some(Vec::new())));
+    }
+
+    #[test]
+    fn agent_command_has_no_host_requirements_key() {
+        let text = "---\nname: oracle\nmetadata:\n  legion:\n    tier: always\n---\n";
+        assert_eq!(legion_host_requirements(text), Some(None));
+    }
+
+    #[test]
+    fn older_top_level_form_is_left_to_its_own_parser() {
+        let text = "---\nname: old\nkind: capability\nhostRequirements:\n  - legion\n---\n";
+        assert_eq!(legion_host_requirements(text), None);
+        assert_eq!(legion_host_requirements("no frontmatter"), None);
+    }
 }
