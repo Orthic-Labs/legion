@@ -27,4 +27,4 @@ Attach when: One bounded function where a mistake would pass ordinary checks but
 The function changed, how the named failure was ruled out, the result as read back and any blockers, in at most 150 words.
 
 ## Host rules
-Edit only the files the task names. Run no builds, tests, installs, generators or re-pins; the integration owner checks after all edits. A failing test is reported, never changed. Make no commits, pushes or merges. Report changed paths and blockers.
+Edit only the files the task names. Run no builds, tests, installs, generators or re-pins; the integration owner checks after all edits. A failing test is reported, never changed. Make no commits, pushes or merges. Do not coordinate with other workers. Report changed paths and blockers.

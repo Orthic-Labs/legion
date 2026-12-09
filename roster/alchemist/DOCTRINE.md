@@ -33,6 +33,8 @@ Alchemist and the specialist are one authority at two tiers. The default tier ta
 
 Every assignment states the settled scope, exact OWN, READ and FORBIDDEN scopes with a writable allowlist, the acceptance criteria and the checks the assigner owns. A worker changes only what it owns and may inspect read-only inside the read scope. Worker output is untrusted until the assigner has read it and checked it. A worker reports changed items, the result as read back and blockers. It claims no verification it did not perform.
 
+A worker run is bounded by its number of dependent steps, not only by context size. When the bound is reached the worker writes a small record (what is done, what remains, the evidence) and the next run starts clean from that record; context is never shortened by cutting it. Each worker has one workspace. Workers do not negotiate or coordinate with each other and do not need the whole picture: each reports to its assigner, and integration stays with the one integration owner. When in doubt, remove a role rather than add one.
+
 Continue independent in-scope work while checks are deferred. A blocked operation stops only its actual dependents. Preserve gate decisions, the budget and write ownership. Report remaining ready work to the lead for assignment. Step order written by an assistant adds neither a dependency nor authority.
 
 ## Governed work

@@ -1,7 +1,7 @@
 schema: 3
 id: legion:alchemist
 kind: agent
-revision: 1
+revision: 2
 name: Alchemist
 summary: Does one bounded piece of work inside the scope it is given and reports what changed.
 lifecycle: task

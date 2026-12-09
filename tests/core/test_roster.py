@@ -352,7 +352,7 @@ class AgentFiles(unittest.TestCase):
             self.assertEqual(fm["output_words"], OUTPUT_WORDS[name], name)
             self.assertEqual(fm["modes"], ["light", "deep"] if name == "oracle" else [], name)
             self.assertEqual(fm["escalation"], {"max_rounds": 1, "requires_new_evidence": True}, name)
-            self.assertEqual(fm["revision"], 1, name)
+            self.assertGreaterEqual(fm["revision"], 1, name)
 
     def test_projection_names_the_harness_agents(self):
         expected = {
@@ -565,7 +565,7 @@ class Extensions(unittest.TestCase):
     def extension_of(self, name):
         base = copy.deepcopy(self.roles[name].fm)
         ext = copy.deepcopy(base)
-        ext["extends"] = "legion:%s@1" % name
+        ext["extends"] = "legion:%s@%d" % (name, base["revision"])
         ext["doctrine"] = "inherit"
         ext["id"] = "acme:%s" % name
         return base, ext
@@ -624,7 +624,7 @@ class Extensions(unittest.TestCase):
             e["kind"] = "workflow"
 
         def wrong_revision(e):
-            e["extends"] = "legion:alchemist@2"
+            e["extends"] = "legion:alchemist@%d" % (self.revisions["legion:alchemist"] + 1)
 
         def unknown_base(e):
             e["extends"] = "legion:mage@1"
@@ -647,7 +647,7 @@ class Extensions(unittest.TestCase):
         base = copy.deepcopy(self.roles["alchemist"].fm)
         base["required_skills"] = {"verify": "1.0.1"}
         ext = copy.deepcopy(base)
-        ext["extends"] = "legion:alchemist@1"
+        ext["extends"] = "legion:alchemist@%d" % self.revisions["legion:alchemist"]
         ext["doctrine"] = "inherit"
         digest = self.digests["legion:alchemist"]
         self.assertEqual(CT.check_extension(base, ext, digest, self.revisions), {})
@@ -732,7 +732,7 @@ class CatalogManifest(unittest.TestCase):
         same["entries"][0]["digest"] = hashlib.sha256(b"changed").hexdigest()
         self.assertIn("C03-R16", CT.check_revisions(self.catalog, same))
         bumped = copy.deepcopy(same)
-        bumped["entries"][0]["revision"] = 2
+        bumped["entries"][0]["revision"] = self.catalog["entries"][0]["revision"] + 1
         self.assertEqual(CT.check_revisions(self.catalog, bumped), {})
         lowered = copy.deepcopy(bumped)
         lowered["entries"][0]["revision"] = 0

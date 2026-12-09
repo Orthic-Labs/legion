@@ -15,14 +15,14 @@
     {
       "id": "legion:alchemist",
       "kind": "agent",
-      "revision": 1,
-      "digest": "e5021d9ae53f52e456b4f38cba43e5e0947a8468e0097c926a3c85c59663e962",
+      "revision": 2,
+      "digest": "017ffc91cc18256fe018464188c2087d93f9f62f69cfbfb1ab8a12e9e1873401",
       "modes": [],
       "files": [
         {
           "role": "agent",
           "path": "roster/alchemist/agent.yaml",
-          "sha256": "9c283479f6c40a9a638282ed29c53e0e9227051da1179b08dd67ad2c6936823e",
+          "sha256": "25f053ec740b725907a8d7b4b003122fd70d3e1789125790cdc0473a89a42918",
           "size": 1247
         },
         {
@@ -34,8 +34,8 @@
         {
           "role": "doctrine",
           "path": "roster/alchemist/DOCTRINE.md",
-          "sha256": "0b80f3a1ae8c97fdc755d427f535235b26b228fd9ec72250ce843c563d688bad",
-          "size": 7231
+          "sha256": "d9a22516cb06f5764aa6e3f204982b7111908627e0241b81223a14f9db3b03dd",
+          "size": 7763
         }
       ]
     },
