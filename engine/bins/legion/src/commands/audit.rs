@@ -601,6 +601,11 @@ pub async fn run(mut args: AuditArgs, cancellation: CancellationToken) -> Comman
         )));
     }
     let resume_context = prepare_resume(&mut args)?;
+    if args.plan_only && args.out.is_none() {
+        return Err(CommandError::usage(
+            "--plan-only needs --out <dir>: the plan is signed with a per-run key kept in host state",
+        ));
+    }
     let profile_name: String = match &args.profile {
         Some(name) => name.clone(),
         None if args.provider_plan.is_some()
@@ -810,11 +815,6 @@ pub async fn run(mut args: AuditArgs, cancellation: CancellationToken) -> Comman
                 let run_id = legion_audit::new_run_id().map_err(|error| custody(&error))?;
                 run_plan_key = Some((run_id, legion_audit::plan_key_id(&key)));
                 Some(key)
-            }
-            None if args.plan_only => {
-                return Err(CommandError::usage(
-                    "--plan-only needs --out <dir>: the plan is signed with a per-run key kept in host state",
-                ))
             }
             None => None,
         },

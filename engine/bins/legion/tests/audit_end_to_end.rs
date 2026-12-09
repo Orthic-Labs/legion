@@ -456,15 +456,15 @@ fn plan_only_with_out_holds_the_plan_key_in_host_state_not_the_run_dir() {
 }
 
 #[test]
-#[ignore = "needs the installed native provider registry; a target/ test binary has none"]
 fn plan_only_without_out_is_refused() {
     let fixture = Fixture::new();
     let repo = fixture.repo.to_str().unwrap();
     let plan = fixture.legion(&["audit", repo, "--plan-only", "--json"]);
-    assert_eq!(plan.status.code(), Some(2));
-    assert!(
-        String::from_utf8_lossy(&plan.stderr).contains("--plan-only needs --out"),
-        "stderr: {}",
-        String::from_utf8_lossy(&plan.stderr)
+    assert_eq!(plan.status.code(), Some(4));
+    assert_eq!(
+        String::from_utf8_lossy(&plan.stderr).trim(),
+        "--plan-only needs --out <dir>: the plan is signed with a per-run key kept in host state"
     );
+    assert!(plan.stdout.is_empty());
+    assert!(fixture.key_files().is_empty());
 }

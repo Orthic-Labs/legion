@@ -328,13 +328,17 @@ fn planted_run_dir_key_with_stripped_host_binding_is_refused() {
 fn environment_supplied_plan_key_is_ignored_at_the_gate() {
     let fixture = Fixture::new();
     fixture.audit_ok(&["--profile", "pre-pr"]);
+    let baseline = fixture.gate_output(None, &["--profile", "pre-pr"]);
     let output = fixture.gate_output(
         Some(("AUDIT_PLAN_SIGNING_KEY", "attacker-chosen-signing-key")),
         &["--profile", "pre-pr"],
     );
-    assert_ne!(output.status.code(), Some(5));
+    assert_eq!(output.status.code(), baseline.status.code());
     let verdict: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let expected: Value = serde_json::from_slice(&baseline.stdout).unwrap();
+    assert_eq!(verdict, expected);
     assert_eq!(verdict["keyCustody"], json!("host-state"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("plan-key-custody"));
 }
 
 #[test]
