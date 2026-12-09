@@ -3146,9 +3146,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-agent-tools"
-version = "0.4.4"
+version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d04a6c5361417b26f196c6b14de4bbf3f65630321c2852f7207ca70e8108ab3b"
+checksum = "a13580797fdc4763ce297d5559d6343d47bfb153959349282025b5a74aebe367"
 dependencies = [
  "object",
  "rightkit-daemon",
@@ -3171,9 +3171,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-browser"
-version = "0.3.15"
+version = "0.3.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b119d57db05fbc8bf46c61e84f2871e2d075a396e62a2974e6564117788d5633"
+checksum = "3b79bcb3709538363e24e720e8bb772c157c25527e51d6621866c817ae52ef97"
 dependencies = [
  "async-tungstenite 0.35.0",
  "chromiumoxide",
@@ -3326,9 +3326,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-http"
-version = "0.4.1"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e67f024a49531003eb6202119c310147bdc58f05bfa77d846d8fdfe1550226d9"
+checksum = "594892bf204b0d369b98b61a5b7909def43204eacbd8dcadf6e87b87824c246a"
 dependencies = [
  "getrandom 0.4.3",
  "serde",
@@ -4078,7 +4078,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
