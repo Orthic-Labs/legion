@@ -828,9 +828,7 @@ fn verified_load(qa: &QaOutput, label: &str, gaps: &mut Vec<String>) -> bool {
 /// `unavailable:<reason>` reason when the browser itself is missing, and the
 /// gap to record.
 fn classify_failure(label: &str, state: &str, text: &str) -> (Option<String>, String) {
-    if text.contains("No Chrome/Edge executable found")
-        || text.contains("CHROME_PATH set but not found")
-    {
+    if text.contains("No Chrome/Edge executable found") {
         return (
             Some("browser-not-found".to_owned()),
             format!("runtime-browser-not-found:{label}"),
@@ -2065,12 +2063,7 @@ pub(super) async fn execute(
         );
     };
     let scratch = executor.scratch()?;
-    let (mut environment, mut allowlist) = audit_environment(&scratch);
-    // The route locates the browser from this, when the operator set it.
-    if let Some(value) = legion_env::value("CHROME_PATH") {
-        environment.insert("CHROME_PATH".to_owned(), value.to_owned());
-        allowlist.insert("CHROME_PATH".to_owned());
-    }
+    let (environment, allowlist) = audit_environment(&scratch);
     let sequence = AUDIT_ARTIFACT_SEQUENCE.fetch_add(1, Ordering::Relaxed);
     let work_dir = scratch.tmp_dir().join(format!("runtime-{sequence}"));
     let shot_dir = params

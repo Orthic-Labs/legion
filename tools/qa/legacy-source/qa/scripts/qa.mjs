@@ -207,13 +207,6 @@ async function waitForHttp(url, timeoutMs = 30000) {
 }
 
 function findBrowser() {
-  const override = process.env.CHROME_PATH || process.env.QA_BROWSER;
-  if (override) {
-    if (!existsSync(override)) {
-      throw new Error(`CHROME_PATH/QA_BROWSER set but not found: ${override}`);
-    }
-    return override;
-  }
   const home = process.env.HOME || process.env.USERPROFILE || "";
   const candidates = process.platform === "win32"
     ? [

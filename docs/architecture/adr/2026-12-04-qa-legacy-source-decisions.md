@@ -20,6 +20,7 @@ Each entry gives the decision, the item it sat on, and the comment's own words. 
 
 - Item: browser path resolution (`CHROME_PATH`, then `QA_BROWSER`)
 - Comment: "Explicit override wins (Puppeteer / Lighthouse convention). Useful on machines that only have a standalone "Chrome for Testing" build and no system Chrome/Edge install."
+- Superseded 2026-12-09 (Orthic-Labs/legion#127): an environment variable that selects an executable is a release switch (RightKit class S3), which the release scan refuses. The override is gone from this script, from the designer's CDP detector and from the audit runtime capture; the browser is found only at the fixed install locations, which include the user's Chrome for Testing folder on macOS.
 
 ## Wheel input for scroll tests
 

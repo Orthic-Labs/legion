@@ -60,13 +60,6 @@
       "note": "Audit plan signing key supplied by environment (integrity.rs PLAN_KEY_ENV). No cfg gate."
     },
     {
-      "name": "BANANA_MCP_URL",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "src/registry/capabilities.json:17",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
-    },
-    {
       "name": "CARGO_BUILD_TARGET",
       "class": "S6",
       "channel": "env",
@@ -91,11 +84,12 @@
       "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
-      "name": "CHROME_PATH",
-      "class": "S3",
+      "name": "CI",
+      "class": "S6",
       "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/native_providers/legacy_checks/runtime_capture.rs:2070",
-      "note": "Browser executable override (r54 browser; audit runtime_capture forwards it). No cfg gate."
+      "anchor": "tools/designer/engine/scripts/detector/engines/browser/detect-url.mjs:147",
+      "valueType": "bool",
+      "note": "Set by CI runners; when set, the designer's URL detector launches the browser without its sandbox, which CI containers do not allow. Selects no data root, executable or identity."
     },
     {
       "name": "CLAUDECODE",
@@ -170,6 +164,14 @@
       "note": "Line-count threshold."
     },
     {
+      "name": "CURSOR_PROJECT_DIR",
+      "class": "S5",
+      "channel": "env",
+      "anchor": "tools/designer/engine/scripts/hook-lib.mjs:1008",
+      "userGesture": true,
+      "note": "The project folder Cursor passes to its hooks: the folder the user opened. The designer hook reads the user's own project there; it is not Legion state."
+    },
+    {
       "name": "DEVELOPER_DIR",
       "class": "S6",
       "channel": "env",
@@ -184,13 +186,6 @@
       "anchor": "engine/crates/legion-apple/src/docs.rs:156",
       "userGesture": true,
       "note": "The third-party tool's own documented, user-set variable naming where that tool keeps its data (or, for DOCSET_ROOT, the Apple docset location); the user's own choice. Owner to confirm S5."
-    },
-    {
-      "name": "FIRECRAWL_API_KEY",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "src/registry/capabilities.json:125",
-      "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
     },
     {
       "name": "GITHUB_ACTIONS",
@@ -223,6 +218,30 @@
       "anchor": "engine/bins/legion/src/commands/setup.rs:5065",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
+    },
+    {
+      "name": "IMPECCABLE_LIVE_APPLY_EVENT_HARD_TIMEOUT_MS",
+      "class": "S6",
+      "channel": "env",
+      "anchor": "tools/designer/engine/scripts/live/manual-apply.mjs:7",
+      "valueType": "int",
+      "note": "Live-edit apply: hard timeout in milliseconds, default 150000."
+    },
+    {
+      "name": "IMPECCABLE_LIVE_APPLY_EVENT_SOFT_DEADLINE_MS",
+      "class": "S6",
+      "channel": "env",
+      "anchor": "tools/designer/engine/scripts/live/manual-apply.mjs:8",
+      "valueType": "int",
+      "note": "Live-edit apply: soft deadline in milliseconds, default 120000."
+    },
+    {
+      "name": "IMPECCABLE_LIVE_SVELTE_COMPONENT",
+      "class": "S6",
+      "channel": "env",
+      "anchor": "tools/designer/engine/scripts/live/svelte-component.mjs:13",
+      "valueType": "bool",
+      "note": "0, false or no turns off component injection for .svelte files in live edit; any other value leaves it on."
     },
     {
       "name": "LANG",
@@ -264,20 +283,6 @@
       "note": "Diagnostic trace toggle."
     },
     {
-      "name": "LEGION_CARGO_AUDIT_BIN",
-      "class": "S3",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/native_providers/code/rust_dependency.rs:184",
-      "note": "Executable path of the pinned dependency auditor. No cfg gate."
-    },
-    {
-      "name": "LEGION_DOTNET_ENROLLMENT",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/native_providers/code/dotnet_sdk.rs:198",
-      "note": "Enrollment file that admits the .NET SDK provider (dotnet_sdk.rs, non-test). No cfg gate."
-    },
-    {
       "name": "LEGION_EXE",
       "class": "S6",
       "channel": "env",
@@ -286,27 +291,12 @@
       "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
-      "name": "LEGION_FIXTURE_MISSING_ASSETS_TEST",
-      "class": "S1",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/native_providers/legacy_checks/runtime_capture.rs:3108",
-      "compiledOut": "cfg:test",
-      "note": "Every read sits in #[cfg(test)] code (or a module declared under #[cfg(test)])."
-    },
-    {
       "name": "LEGION_HARNESS",
       "class": "S6",
       "channel": "env",
       "anchor": "engine/crates/legion-host/src/detect.rs:55",
       "valueType": "enum",
       "note": "Host session or harness attribution id; selects no mode, root or identity of authority."
-    },
-    {
-      "name": "LEGION_JVM_SDK_ENROLLMENT_JSON",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/native_providers/code/jvm_sdk.rs:213",
-      "note": "Enrollment JSON that admits the JVM SDK provider. No cfg gate."
     },
     {
       "name": "LEGION_M1_CONFIG",
@@ -331,33 +321,12 @@
       "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
-      "name": "LEGION_MOBILE_SDK_ENROLLMENT",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/native_providers/code/mobile_sdk_enrollment.rs:6",
-      "note": "Enrollment path for the mobile SDK provider (mobile_sdk_enrollment.rs ENV constant, read via a non-literal name). No cfg gate."
-    },
-    {
       "name": "LEGION_NATIVE_BUILD_EVIDENCE",
       "class": "S6",
       "channel": "env",
       "anchor": "engine/bins/legion-dev/src/generators/native_cli_installed_parity.rs:48",
       "valueType": "enum",
       "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
-    },
-    {
-      "name": "LEGION_NATIVE_STREAM_DIR",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/review_runtime/native.rs:775",
-      "note": "Diagnostic dump directory for the raw native stream; a data directory, so classed S4 rather than S6. No cfg gate."
-    },
-    {
-      "name": "LEGION_PROVIDER_REGISTRY",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/audit.rs:5028",
-      "note": "Overrides the native provider registry file. No cfg gate."
     },
     {
       "name": "LEGION_RELEASE_ARCHITECTURE",
@@ -374,13 +343,6 @@
       "anchor": "engine/xtask/src/prepare_unsigned_candidate.rs:482",
       "valueType": "enum",
       "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
-    },
-    {
-      "name": "LEGION_RUST_CODE_ADVISORY_DB",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/native_providers/code/rust_dependency.rs:176",
-      "note": "Advisory database path for the Rust dependency provider. No cfg gate."
     },
     {
       "name": "LEGION_SMOKE_ROOT",
@@ -404,22 +366,6 @@
       "channel": "env",
       "anchor": "engine/crates/legion-host/src/setup_registry.rs:4560",
       "note": "Overrides the Legion state root (read in legion, legion-hook, legion-host, legion-audit, legion-contracts and the macOS installer); no cfg gate."
-    },
-    {
-      "name": "LEGION_TEST_SCRATCH",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/bins/legion-dev/src/audit_capsule.rs:1424",
-      "compiledOut": "cfg:test",
-      "note": "Every read sits in #[cfg(test)] code (or a module declared under #[cfg(test)])."
-    },
-    {
-      "name": "LEGION_TEST_TMP",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/source_cache.rs:501",
-      "compiledOut": "cfg:test",
-      "note": "Every read sits in #[cfg(test)] code (or a module declared under #[cfg(test)])."
     },
     {
       "name": "LEGION_UNSIGNED_CANDIDATE_ROOT",
@@ -450,6 +396,14 @@
       "class": "S6",
       "channel": "env",
       "anchor": "engine/crates/legion-audit/src/review_runtime/native.rs:113",
+      "valueType": "enum",
+      "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
+    },
+    {
+      "name": "npm_execpath",
+      "class": "S6",
+      "channel": "env",
+      "anchor": "engine/bins/legion-dev/src/checks/packed_import_closure.rs:145",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
     },
@@ -531,6 +485,14 @@
       "anchor": "engine/xtask/src/prepare_unsigned_candidate.rs:481",
       "valueType": "enum",
       "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
+    },
+    {
+      "name": "rs",
+      "class": "S6",
+      "channel": "env",
+      "anchor": "engine/crates/legion-audit/src/native_providers/reasoning/pattern_cards.rs:1461",
+      "valueType": "enum",
+      "note": "Not a read: the file name `process.env.rs` inside a cfg(test) fixture list."
     },
     {
       "name": "RUNNER_OS",
@@ -635,22 +597,6 @@
       "anchor": "engine/crates/legion-audit/src/integrity.rs:139",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
-    },
-    {
-      "name": "npm_execpath",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "engine/bins/legion-dev/src/checks/packed_import_closure.rs:145",
-      "valueType": "enum",
-      "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
-    },
-    {
-      "name": "rs",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/native_providers/reasoning/pattern_cards.rs:1461",
-      "valueType": "enum",
-      "note": "Not a read: the file name `process.env.rs` inside a cfg(test) fixture list."
     }
   ],
   "dynamicReads": [
@@ -725,6 +671,10 @@
     {
       "file": "engine/crates/legion-audit/src/trusted_git.rs",
       "reason": "Sandbox environment allowlists and named-constant credential lookups iterating a fixed list of names; every name in those lists is registered above."
+    },
+    {
+      "file": "engine/crates/legion-env/src/lib.rs",
+      "reason": "The one owner of environment reads: it snapshots the process environment once with vars_os() and every accessor asks the snapshot by a literal name registered above."
     },
     {
       "file": "engine/crates/legion-host/src/detect.rs",
