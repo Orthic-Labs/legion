@@ -11,7 +11,7 @@ metadata:
     triggers: [freeze, careful mode, approve]
     version: 1.0.1
     effects: [process-exec]
-    host_requirements: [lg-guard]
+    host_requirements: [lg-guard, lg-task]
     phone_capable: false
 ---
 Run `lg-guard $ARGUMENTS` and report the resulting state in one line.

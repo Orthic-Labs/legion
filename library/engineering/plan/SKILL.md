@@ -10,7 +10,7 @@ metadata:
     roles: [scout, sage]
     version: 1.0.1
     effects: [source-read, artifact-write, process-exec]
-    host_requirements: [lg-ctx, lg-guard, lg-task]
+    host_requirements: [lg-ctx, lg-guard, lg-task, lg-files]
     phone_capable: false
 ---
 # plan: research, then plan, context kept small

@@ -9,7 +9,7 @@ metadata:
     triggers: [classify many items, triage, rank files, flaky or real, label commits]
     version: 1.0.1
     effects: [source-read, network-request, process-exec]
-    host_requirements: [legion, lg-decide]
+    host_requirements: [legion, lg-decide, lg-hunks, lg-files]
     phone_capable: false
 ---
 # decide: typed judgments for pennies

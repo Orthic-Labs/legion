@@ -4,11 +4,11 @@
   "resources": [
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "../_shared/anti-slop.md"
+      "path": "../../_shared/anti-slop.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "../_shared/parametric-design.md"
+      "path": "../../_shared/parametric-design.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
@@ -19,12 +19,12 @@
       "path": "references/brand-registry.md"
     },
     {
-      "class": "PACKAGE_INTERNAL",
-      "path": "../designer/engine/scripts/detector/detect-antipatterns-browser.js"
+      "class": "HOST_CAPABILITY",
+      "capability": "legion"
     },
     {
       "class": "HOST_CAPABILITY",
-      "capability": "legion"
+      "capability": "lg-brand-identity"
     }
   ]
 }

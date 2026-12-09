@@ -3,20 +3,12 @@
   "kind": "legion-skill-dependencies",
   "resources": [
     {
-      "class": "HOST_CAPABILITY",
-      "capability": "banana-image"
-    },
-    {
-      "class": "HOST_CAPABILITY",
-      "capability": "web-search"
+      "class": "PACKAGE_INTERNAL",
+      "path": "../../_shared/anti-slop.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "../_shared/anti-slop.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "../_shared/parametric-design.md"
+      "path": "../../_shared/parametric-design.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
@@ -67,20 +59,20 @@
       "path": "references/manual.md"
     },
     {
-      "class": "PACKAGE_INTERNAL",
-      "path": "engine/scripts/live-browser-session.js"
+      "class": "HOST_CAPABILITY",
+      "capability": "banana-image"
     },
     {
-      "class": "PACKAGE_INTERNAL",
-      "path": "engine/scripts/live-browser-dom.js"
+      "class": "HOST_CAPABILITY",
+      "capability": "web-search"
     },
     {
-      "class": "PACKAGE_INTERNAL",
-      "path": "engine/scripts/live-browser.js"
+      "class": "HOST_CAPABILITY",
+      "capability": "legion"
     },
     {
-      "class": "PACKAGE_INTERNAL",
-      "path": "engine/scripts/detector/detect-antipatterns-browser.js"
+      "class": "HOST_CAPABILITY",
+      "capability": "lg-designer"
     }
   ]
 }

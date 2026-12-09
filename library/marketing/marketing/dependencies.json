@@ -3,32 +3,12 @@
   "kind": "legion-skill-dependencies",
   "resources": [
     {
-      "class": "HOST_CAPABILITY",
-      "capability": "dataforseo"
-    },
-    {
-      "class": "HOST_CAPABILITY",
-      "capability": "ahrefs"
-    },
-    {
-      "class": "HOST_CAPABILITY",
-      "capability": "media-production"
-    },
-    {
-      "class": "HOST_CAPABILITY",
-      "capability": "blueprint-graph"
-    },
-    {
-      "class": "HOST_CAPABILITY",
-      "capability": "morph"
+      "class": "PACKAGE_INTERNAL",
+      "path": "../../_shared/anti-slop.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "../_shared/anti-slop.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "../_shared/parametric-design.md"
+      "path": "../../_shared/parametric-design.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
@@ -69,6 +49,30 @@
     {
       "class": "PACKAGE_INTERNAL",
       "path": "references/manual.md"
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "dataforseo"
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "ahrefs"
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "media-production"
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "blueprint-graph"
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "morph"
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "legion"
     }
   ]
 }

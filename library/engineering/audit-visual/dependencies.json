@@ -3,10 +3,6 @@
   "kind": "legion-skill-dependencies",
   "resources": [
     {
-      "class": "HOST_CAPABILITY",
-      "capability": "legion"
-    },
-    {
       "class": "PACKAGE_INTERNAL",
       "path": "references/route-resources.json"
     },
@@ -29,6 +25,14 @@
     {
       "class": "PACKAGE_INTERNAL",
       "path": "../../design/designer/references/typography.md"
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "legion"
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "lg-qa"
     }
   ]
 }

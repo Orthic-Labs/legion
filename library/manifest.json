@@ -17,7 +17,7 @@
       "id": "ads",
       "version": "1.0.1",
       "path": "library/marketing/ads",
-      "digest": "2ac09dc898630baf4edcb5eb32a2d7de7c87fc747782baee62af31a4be8c6153",
+      "digest": "cf9a13288df6de3a522665234f85e9930bbbc952970887e8cdc4904f24183dd6",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use for paid ads: a weak campaign, a budget or bid decision, a launch or test, tracking that disagrees, or an account audit.",
@@ -98,8 +98,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "497882a1840d0e07787e8ba44ddc40f8e502f032e79d5eb0262ad775ab88691a",
-          "size": 480
+          "sha256": "642c0a2e8063dce66e7862a14c37d0ac6ec94993cfee5f2fbb5002ad9cf9261e",
+          "size": 556
         },
         {
           "path": "evals/evals.json",
@@ -490,7 +490,7 @@
       "id": "arch-audit",
       "version": "1.0.1",
       "path": "library/engineering/arch-audit",
-      "digest": "e7d1406fefe7bf3e7a2c2d7e73ed2b6debc64670d7b6eb0ccd0fb70d42c776f0",
+      "digest": "b51e83cebc7b3fb2c5abd784d5418e9e165814ab9f1c9997477b7f1c0d412de8",
       "domain": "engineering",
       "tier": "always",
       "description": "Find where architecture work pays off (churn by size hotspots, hidden coupling). Report of up to five refactors; no edits.",
@@ -516,6 +516,11 @@
           "path": "SKILL.md",
           "sha256": "ad54c7332a0f43fb6ec8ce04e9fea153f3867fa3b54a5e20a38a4948d914f3fa",
           "size": 1661
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "b316ffd8749e028fb88106a511e593e7ab8d480a55c3cb2ce8af28a9e1a440e5",
+          "size": 2497
         }
       ]
     },
@@ -523,7 +528,7 @@
       "id": "architect",
       "version": "1.0.1",
       "path": "library/engineering/architect",
-      "digest": "45eb7c6d1d2dcb062266fc10eb9a012f313fdc72cfa3973fc030189bb6d6be2a",
+      "digest": "be3f4175c720f15e7906eeffe9d957128d9b1215710cd847fb1f554fe2dcd3a0",
       "domain": "engineering",
       "tier": "always",
       "description": "Before building something whose shape is unsettled: boundaries, interfaces, technology choice, migration, ADR. Gives a recommendation with alternatives and trade-offs.",
@@ -559,8 +564,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "eeb340cf89da120cf0c714913bfe485a574dc56e8d909e412860b53e445fe01a",
-          "size": 168
+          "sha256": "d40678f7c62f0461a8a1d8aff05b1a8c46ed071db0ac5da710d89ae3e660c968",
+          "size": 83
         },
         {
           "path": "doctrine/architecture/00-charter-significance-tailoring.md",
@@ -1024,13 +1029,18 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "1c3b166f41eadc2a2a722586ad04c756f5fa881b47cbd8b2f82280a6f1965223",
-          "size": 8806
+          "sha256": "4d98277f07279cdcab5ad67033aba18385fdd259334d9f37833540d2065c0674",
+          "size": 10171
+        },
+        {
+          "path": "references/boundary-contracts.md",
+          "sha256": "81814d8e7e85b78f1d730676dcbed9a4c68581da9cdb1a2fb3d9bc3a7af7752f",
+          "size": 3516
         },
         {
           "path": "references/manual.md",
-          "sha256": "0338fd01538c2b80e08bc88ef4d7b500ea0594d4d718367884d183f6fc312673",
-          "size": 7517
+          "sha256": "d9304a625883307249571494328aa9912b50ccd0c2d9d593e36df3a46bf7628b",
+          "size": 7860
         }
       ]
     },
@@ -1038,7 +1048,7 @@
       "id": "audit",
       "version": "1.0.1",
       "path": "library/engineering/audit",
-      "digest": "f22cff409230f9d6912315dcc46f5f236bd710320d0d49e15811a8c05e4c20a0",
+      "digest": "4d0a84b901bb75fdc06e0a12ad8d9c0a2c648091c18d8a28fe5af03e6ce39238",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
@@ -1078,8 +1088,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "acc533ea981756b965c60057253d1d38095ee35319e202687300ede0fc8a1287",
-          "size": 15805
+          "sha256": "bab797e8c79311d71c047461c7151fa554c38e007e7bf040215de8bfcedb0f5c",
+          "size": 19215
         },
         {
           "path": "evals/patterns/cases.json",
@@ -1118,13 +1128,13 @@
         },
         {
           "path": "references/lens-cues.md",
-          "sha256": "94ced784749c422e0355976988aa4e17e506d234758a7ff1b46788c64c29b3d1",
-          "size": 10462
+          "sha256": "0cd4fb098218e86d22db28fc2db26851e1ae688e336a57cbb23fbc6d5f994453",
+          "size": 12850
         },
         {
           "path": "references/lens-routing.md",
-          "sha256": "d56f1f51a2201f728b36c9914dba85ab5c9f6b2deb6996082a302a7d957dc3bd",
-          "size": 7397
+          "sha256": "72601627ba9160eae8afa1f0fbc5d0d932f327b82a456839d2cd8e3336eb1bf6",
+          "size": 7847
         },
         {
           "path": "references/lens-subagents.md",
@@ -1187,14 +1197,29 @@
           "size": 2592
         },
         {
+          "path": "references/rubrics/qwik.md",
+          "sha256": "dc4c14bacc0325f2944ec44cd9b5e96f3989810580364ac892ecbd2e03cf446f",
+          "size": 3664
+        },
+        {
+          "path": "references/rubrics/react.md",
+          "sha256": "82b704106b9b7cf761fa0a681250302629f0403cf2f8e26cab9c721766f5fba1",
+          "size": 3608
+        },
+        {
           "path": "references/rubrics/rust.md",
-          "sha256": "3d9bf0f4d6c319daea35c1614963221b03b39cfa268bfaa197af728b0659f532",
-          "size": 2744
+          "sha256": "df2319a4b172aef45108273342ef9aabc7d8b463800661c31d0fe62f1eebd244",
+          "size": 2995
         },
         {
           "path": "references/rubrics/swift.md",
           "sha256": "6f03444d2b3c8ee8300adc0c63a33150f61f7ddbed76b8564d87cd033959179d",
           "size": 2561
+        },
+        {
+          "path": "references/rubrics/typescript.md",
+          "sha256": "d30d45c4d8cc830c900e07c95bbf1d1957adb040a6a81816c6d9b6c12d7fe85d",
+          "size": 3863
         },
         {
           "path": "references/security-checklist.md",
@@ -1276,7 +1301,7 @@
       "id": "audit-visual",
       "version": "1.0.1",
       "path": "library/engineering/audit-visual",
-      "digest": "a179fb52efbcc80ff09200faeebe47b30a34888670b975f74bf727f2b636275d",
+      "digest": "449557388a5b0eee46ea56d40ab0ee037a5d2492e6c6bb4c3c76027637b02eb3",
       "domain": "engineering",
       "tier": "always",
       "description": "Enumerate, capture, and reconcile rendered UI evidence through Legion's shared Audit visual provider. Use for /audit-visual or rendered-state coverage.",
@@ -1312,8 +1337,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "07cf8cec795ad1ec32b48b28ecb255db69620176205bcdd9cad4d071eccf9cbb",
-          "size": 724
+          "sha256": "4c70363377b67e7bf60dc0ef8f0809e5b3960cdd5da6775fbb79be7053ecff0b",
+          "size": 799
         },
         {
           "path": "evals/evals.json",
@@ -1441,7 +1466,7 @@
       "id": "brand-identity",
       "version": "1.0.1",
       "path": "library/design/brand-identity",
-      "digest": "6527e6b1e252afa96508f1c79fe45066c9b7803f5df2db71b4d5c6bd5593f0f7",
+      "digest": "3b3e4be64928dc7f1121f701adc920db2f4e3762465d2996ab3d0a6252f7a283",
       "domain": "design",
       "tier": "domain",
       "description": "Create, audit, evolve or apply a brand identity, guidelines, voice, logo direction or brand book; usage proofs only for a site or app.",
@@ -1471,8 +1496,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "00d7028b8bc1e8bc58f97a753b282a14dda1dad96566b2d9929e4f76d630f53d",
-          "size": 654
+          "sha256": "cd68c5e4e0ba6e830dadbd4a139e863ea84aff8e4564a11d8c08f23f307d2a4f",
+          "size": 616
         },
         {
           "path": "evals/evals.json",
@@ -1500,7 +1525,7 @@
       "id": "build",
       "version": "1.0.1",
       "path": "library/engineering/build",
-      "digest": "14bc5227453bea173a1686ea5060b120dd019351bc7f137a825ebd4324854323",
+      "digest": "06a3a39f2bfddf238eb853216a61599ec55d9c17371957b3ace9854878a5ec9d",
       "domain": "engineering",
       "tier": "always",
       "description": "Execute an approved plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.",
@@ -1524,14 +1549,21 @@
         "lg-ctx",
         "lg-guard",
         "lg-verify",
-        "lg-task"
+        "lg-task",
+        "lg-files",
+        "lg-squeeze"
       ],
       "phone_capable": false,
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "8ffcafcee8d16eee99643cf0af738eb1d561479aee89f74a53840d40d15a187d",
-          "size": 3570
+          "sha256": "6fabfc4b20a267c5ef7a85f5e97314c31de6ef465b59dc9a4f39f70f629d6016",
+          "size": 3592
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "7f3348d1b2c480f137321d3a5fc3ef08128244bc6f8373df73f309218de42a85",
+          "size": 4173
         },
         {
           "path": "references/parallel.md",
@@ -1544,7 +1576,7 @@
       "id": "calendar-work",
       "version": "1.0.1",
       "path": "library/operations/calendar-work",
-      "digest": "29dbea4605b5943b70f94dc8e02b57408c1323bdc087c2335b3efb51f26d8d24",
+      "digest": "03042dfbcceafa11a772ff5ee77974c5ae89c80f85ab830663ba061a7ab78e0c",
       "domain": "operations",
       "tier": "domain",
       "description": "Use for calendar help: free time, conflicts, booking, moving or blocking time. Changes involving other people wait for a yes.",
@@ -1576,8 +1608,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "06429c1c6ede4b5b7ac674a5ecae22571aa337d4d365f82fc02083613c71621c",
-          "size": 6418
+          "sha256": "2caab101ec4c8fb8dee2e4bfff6426d31ac5d5064c6a1e2680549698e67e16ec",
+          "size": 6483
         }
       ]
     },
@@ -1585,7 +1617,7 @@
       "id": "ci-fix",
       "version": "1.0.1",
       "path": "library/engineering/ci-fix",
-      "digest": "55e66dc113ff37fdda766f355b1c0bfc8cd3ff453412cb0d407f87dfdea6c64f",
+      "digest": "1f98e7da1551ec6960a626eb073da88dc0b9300554e1d4f16cc9490ebc684354",
       "domain": "engineering",
       "tier": "always",
       "description": "A CI run failed: fix it from classified failures (real, flaky, infra, lint, dependency, config), not raw logs.",
@@ -1613,6 +1645,11 @@
           "path": "SKILL.md",
           "sha256": "931de467f90a5fb52ec14dc124b0547670ca20e5648b766f6bb1b17b1deed9be",
           "size": 1593
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "af29ad67d6e7d46ec21c83a6f2c3c69d7abbefef407de6ca463707cea71ed9d7",
+          "size": 2373
         }
       ]
     },
@@ -1620,7 +1657,7 @@
       "id": "commit",
       "version": "1.0.1",
       "path": "library/engineering/commit",
-      "digest": "9edd5afd923463e70737b099715d515b6359a3f299e606140c644964cc1a300d",
+      "digest": "b8a14bb5a2f2bf95c9381e9260f8d82681dde7042b63e0b38225a6021ad15291",
       "domain": "engineering",
       "tier": "always",
       "description": "Split the working tree into atomic commits by hunk id, review the frozen diff, push only when asked, read back remote HEAD.",
@@ -1655,6 +1692,11 @@
           "size": 3565
         },
         {
+          "path": "evals/evals.json",
+          "sha256": "5cca436756a950ebd014934abd96bf086af2f48787638f8e3583d3a935968c7f",
+          "size": 2841
+        },
+        {
           "path": "references/review.md",
           "sha256": "9799e435e3719e19018e8cd032c0ef64daea5650e5dcdc8ceaf214139641b90d",
           "size": 23936
@@ -1665,7 +1707,7 @@
       "id": "daily-briefing",
       "version": "1.0.1",
       "path": "library/operations/daily-briefing",
-      "digest": "6ed14325da67ddc30ad4639dbccd59b47bfe8ca8013117752731d094ed28b078",
+      "digest": "3b58de003732740fde6a48e473c8a2eb16d1296c9619a4f532559f0d86701cde",
       "domain": "operations",
       "tier": "domain",
       "description": "Use for a short read on the day or week: schedule, mail needing attention, and what the user agents did. Read only; sends nothing.",
@@ -1697,8 +1739,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "54926ba620b3e6673f700facda1e63fa220e57af857b7f4bf77614e7f6900b90",
-          "size": 6501
+          "sha256": "49390d6e8249ab2e5562b015ddcc1dd0255f61d30317ef2048fe99db3c97f846",
+          "size": 6566
         }
       ]
     },
@@ -1706,7 +1748,7 @@
       "id": "debug",
       "version": "1.0.1",
       "path": "library/engineering/debug",
-      "digest": "9592742d7be4f78df04db1619d296d951dd2833a97cb755246784cd1bfe158ce",
+      "digest": "24f4e2aaed474f9b6a2e3d6da7d2351f2df3612659c647816c718657ae2ec71c",
       "domain": "engineering",
       "tier": "always",
       "description": "Something is broken: a build, test or CI run failed, a command errored, output is wrong, something hangs or got slower. Find the root cause with evidence, fix it, add a regression test.",
@@ -1730,14 +1772,20 @@
         "lg-squeeze",
         "lg-verify",
         "lg-decide",
-        "lg-files"
+        "lg-files",
+        "lg-ci"
       ],
       "phone_capable": false,
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "db9e41a7a2cc673265af1c20e743d3a8a2f414e060149abfa41ffe5d8e0d0c2e",
-          "size": 3592
+          "sha256": "f282d4379dd5a74aebbf9af63005a2c3b0726662986ce5f5ecbf46b4fae9af73",
+          "size": 3599
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "3db0e1300bf3ab8ce88a28b8645384bab3d7b95006c9ef7abb7288ade7db1fec",
+          "size": 3302
         },
         {
           "path": "references/method.md",
@@ -1750,7 +1798,7 @@
       "id": "decide",
       "version": "1.0.1",
       "path": "library/core/decide",
-      "digest": "480ef817a626b83b4da42bd319b6a1c0d38f647db3626be7b372563c74070283",
+      "digest": "1ac7779bc369f3b1b63c54c709a24982429808f90232497ee640ca2ebfa42ec5",
       "domain": "core",
       "tier": "always",
       "description": "Offload one repeated judgment over 5+ items (label, filter, rank, yes/no, risk score) to a cheap decision model with lg-decide instead of reading the items yourself.",
@@ -1771,14 +1819,21 @@
       ],
       "host_requirements": [
         "legion",
-        "lg-decide"
+        "lg-decide",
+        "lg-hunks",
+        "lg-files"
       ],
       "phone_capable": false,
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "3ce4f754e77afe35f13e8be6a14775a5964cb99da9dd5d45d5cf6427e481a473",
-          "size": 3103
+          "sha256": "b356f12818b0ac579610ecd15fd15b7bdee946d00b248b0510e168f7a5e4ef8e",
+          "size": 3123
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "69e59a8962c86fdec6e31db33063099008969e25f838e71b2e887af426da23e2",
+          "size": 2754
         },
         {
           "path": "references/question-design.md",
@@ -1791,7 +1846,7 @@
       "id": "designer",
       "version": "1.0.1",
       "path": "library/design/designer",
-      "digest": "df0187cb964d237c0f5aa644bf57caabdb4cf39e73e99e956b5c8dcfbee720b5",
+      "digest": "9cb36b20b5242637731770cde091ce81a2d3920db9ced5e47285d1de171f437f",
       "domain": "design",
       "tier": "domain",
       "description": "Design, build, restyle or critique a screen, page, component, dashboard, slide, ad, print piece or motion, checked rendered at real sizes.",
@@ -1828,8 +1883,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "269f680d728a66b9f2a26d57abd777ad9e407395b45316fca179c7bbeb0e9333",
-          "size": 1954
+          "sha256": "2202dbd369bce43780f3f83e81383007e934efde982223a406683e7079d95a90",
+          "size": 1701
         },
         {
           "path": "engine/GUIDE.md",
@@ -2457,7 +2512,7 @@
       "id": "explore",
       "version": "1.0.1",
       "path": "library/engineering/explore",
-      "digest": "8280f28489075425a0fbea9865cfeaa0176e625516fb30ed78f83b9a9f323f03",
+      "digest": "fa9c01c869b25e79152b65b337345fd9ad77d371464d89f7d46398f95a3dc7e2",
       "domain": "engineering",
       "tier": "always",
       "description": "Answer how, why or where questions about this codebase with a short cited answer, without pulling files into context.",
@@ -2485,6 +2540,11 @@
           "path": "SKILL.md",
           "sha256": "908b8ed9b662a914f1586a79bc15518bc8d69b31ec639acb3c2d3d0b5239b1de",
           "size": 1219
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "83eb9eaea2dcca320c94d2abb0432016c93adef1fa33f32361e6b7fc1a45afa7",
+          "size": 2434
         }
       ]
     },
@@ -2492,7 +2552,7 @@
       "id": "file-organization",
       "version": "1.0.1",
       "path": "library/operations/file-organization",
-      "digest": "7f328e71082842ab56695864b6f229249b1bfe82f3a7845141d21cd35fa7b318",
+      "digest": "39aa834d60de5bc9dd8a86cec37e81a38bacec1fb60d280caa9654e3ea308452",
       "domain": "operations",
       "tier": "domain",
       "description": "Use when a named folder needs tidying: clean up, find duplicates, rename or restructure. Plans first; moves and trash only on a yes.",
@@ -2524,8 +2584,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "91953c0dbab0e4536780c0affc7bd5dc158a96e8ffe1b7829c5d72d59df0d60e",
-          "size": 7105
+          "sha256": "06520b45b210359662ce55d75755fcd9ef3dc3d9dfa931560b837fe27462a035",
+          "size": 7170
         }
       ]
     },
@@ -2533,7 +2593,7 @@
       "id": "foundation",
       "version": "1.0.1",
       "path": "library/engineering/foundation",
-      "digest": "25809ed1f585e9aea719956f046356bc47fbe39aba676f1aaf9cb56ce22c2d88",
+      "digest": "7f75a83a1e19d23fcfa6e82f1b6c5e2a6a0e3a4a368b39b023859da6e64d91dd",
       "domain": "engineering",
       "tier": "always",
       "description": "Create, audit, reconcile or compare a product's atomic capability foundation: atom inventories, bakeoffs, closure counts, evidence rows.",
@@ -2575,8 +2635,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "c705a5e21098526b970d5c31c2374704cefea4cbae0195f0c94158d5fd1b536f",
-          "size": 332
+          "sha256": "2476c5394645ab95f1586a9127f65664588c8b61874107fd1a7f00e6e2703e40",
+          "size": 415
         },
         {
           "path": "evals/evals.json",
@@ -2599,7 +2659,7 @@
       "id": "grill",
       "version": "1.0.1",
       "path": "library/engineering/grill",
-      "digest": "7ec4a37d166c2ea9bbf33db778e51f47c2330faf9ffd43e961702f6b9e11241e",
+      "digest": "77014b73bbe9d158d7571d5fb304ce411ff1111af5d3b032b71a47c1deffa4a8",
       "domain": "engineering",
       "tier": "always",
       "description": "Interview one question at a time until a vague or high-stakes request is unambiguous, then write a one-page brief.",
@@ -2625,6 +2685,11 @@
           "path": "SKILL.md",
           "sha256": "7df6aae0806eb3a008b40ed8dc8fbf979be4b309a57b8a5f4b2b4dc461a4b263",
           "size": 1860
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "d535218cb1581b9c5c905289394ce57f4b4dd149cfae466af50cfdf3d5ac2f2a",
+          "size": 2799
         }
       ]
     },
@@ -2632,7 +2697,7 @@
       "id": "guard",
       "version": "1.0.1",
       "path": "library/core/guard",
-      "digest": "314bd31957d9ac03391aaa08f7b436c027a86154b9bceae545d6ff2d00ec1c35",
+      "digest": "fb2af1df2a61d1e1b4852c7c506593a66ce1cb19f5c512b0f62e55332d89d543",
       "domain": "core",
       "tier": "user-only",
       "description": "Session safety switches the hooks enforce: freeze edits to a directory, careful mode, active plan, lane, approvals, status.",
@@ -2648,14 +2713,20 @@
         "process-exec"
       ],
       "host_requirements": [
-        "lg-guard"
+        "lg-guard",
+        "lg-task"
       ],
       "phone_capable": false,
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "dd41d9d886a26a4c9cdb74c96818404b8e316d9da9b541ce00a082cec3ad7c93",
-          "size": 1983
+          "sha256": "9b46ea43a6a314330e623a94effb3bd9fc8f0f320e5899572727bae047779760",
+          "size": 1992
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "b80f0e086e776da78a747a49709bc73725f7c6c7cca593785793d111e77ad033",
+          "size": 2055
         }
       ]
     },
@@ -2663,7 +2734,7 @@
       "id": "handoff",
       "version": "1.0.1",
       "path": "library/core/handoff",
-      "digest": "92431c13c9731c300b35e9927d43e3df8dd3bd636b63d883e2ba20047c2b1d5e",
+      "digest": "7cc7797872a7076cf61f89e9c0fa45a1a55cc07cc745bf1505329fb205ba4dc5",
       "domain": "core",
       "tier": "always",
       "description": "Compact this session into a resumable handoff so a fresh session continues with a small, clean context.",
@@ -2692,6 +2763,11 @@
           "path": "SKILL.md",
           "sha256": "1daad36899c09b0bb035604a04dac8cb6c0738a91dc9578b55ec951b1eab8af6",
           "size": 3237
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "63d50e9400926e545176ebb2f403e2bca172f9d5c661bda9e2f05d8b1443f765",
+          "size": 2736
         }
       ]
     },
@@ -2699,7 +2775,7 @@
       "id": "image-generation",
       "version": "1.0.1",
       "path": "library/design/image-generation",
-      "digest": "13131971712631326d5f72ea15b2fe91f372dbd96813979b922fd53ae74e3a73",
+      "digest": "7eb462821ccf005ffb01a4d05045338530ce33ebfbd0a8aba1576587a62934e5",
       "domain": "design",
       "tier": "domain",
       "description": "Use to make or edit a still image: post, product shot, illustration or background removal. Delivers it with its prompt; never publishes.",
@@ -2728,13 +2804,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "d40678f7c62f0461a8a1d8aff05b1a8c46ed071db0ac5da710d89ae3e660c968",
-          "size": 83
+          "sha256": "f683a0db766b7146b096d60898b0ac645b3274c67739bde32e180c472f50c9ad",
+          "size": 167
         },
         {
           "path": "evals/evals.json",
-          "sha256": "315c158cc7adb95d9f207363208b99a0159cc4c0228623e18b8db3dce6e3a46a",
-          "size": 7889
+          "sha256": "cb5ae31c6157f48756ccd35d95159a952060275e75269aeff2f15aef49bdd465",
+          "size": 7954
         }
       ]
     },
@@ -2742,7 +2818,7 @@
       "id": "inbox-triage",
       "version": "1.0.1",
       "path": "library/operations/inbox-triage",
-      "digest": "eece54dd19b7e0f2e0f7e785aab54ba408ebe0786b1bfd00606d740b737b0453",
+      "digest": "fdf2cdeb32204e38619509da3ca7a629d59caef331d4055ff8196e9214352728",
       "domain": "operations",
       "tier": "domain",
       "description": "Use when the inbox needs sorting and replies: what needs an answer, what to ignore, reply drafts. Drafts only; nothing sent without a yes.",
@@ -2774,8 +2850,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "ff652a7898148cf5b8051550b44b130b39c1733211eadb2e325cebbbfce0687b",
-          "size": 6657
+          "sha256": "89186ef6fe14c06188f220f61f4f3526e0c6b2dd3cf7e686d5efb1da26fde53a",
+          "size": 6722
         }
       ]
     },
@@ -2783,7 +2859,7 @@
       "id": "invoice-filing",
       "version": "1.0.1",
       "path": "library/operations/invoice-filing",
-      "digest": "63e75c187036febd7ea1d0ec152964fb1bed7d03fd43d91567ee63f5b713cd61",
+      "digest": "61e07d5b5e1ce288dd59c47530c910f70fe4c985667295d61147302f0c90d103",
       "domain": "operations",
       "tier": "domain",
       "description": "Use when invoices or receipts need reading, naming and sorting for tax or an accountant, with a ledger. Files on a yes; never pays.",
@@ -2816,8 +2892,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "b946c4fe6583273d66651bf45974cd713583a40e09e541973539eb27481e0e4e",
-          "size": 7028
+          "sha256": "3c0cd55a8b0326e4d9467512ab11645e355fac30a9886197712a6bde53916fa4",
+          "size": 7093
         }
       ]
     },
@@ -2825,7 +2901,7 @@
       "id": "ios-development",
       "version": "1.0.1",
       "path": "library/engineering/ios-development",
-      "digest": "66e319e0f8c78946ff22282cb074eee1de3d3e7524c6090f96c08a29b76ea195",
+      "digest": "f5ee609db7f518772cca35ff5b4316dee6aee379cdb5d75097846890c1d23338",
       "domain": "engineering",
       "tier": "paths",
       "description": "Build, change, debug, test or optimize iOS SwiftUI/UIKit apps: concurrency, persistence, Xcode, simulators. Load before Swift UI edits.",
@@ -2873,8 +2949,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "32f9634fdc867e983dda7f0ece5705a718dee9dc6b19b0f5a8ce845a548a8a25",
-          "size": 909
+          "sha256": "b155e2760372e07b4aabf3ea6668d2b56d4e62b24334933b1894a5a9680978be",
+          "size": 1070
         },
         {
           "path": "evals/evals.json",
@@ -3677,7 +3753,7 @@
       "id": "learn",
       "version": "1.0.1",
       "path": "library/core/learn",
-      "digest": "1136d0854a1cd63bac398ee0862046ad3faa4fcaa6e1351cd11d66eb430b0faf",
+      "digest": "80c274dce9fa39e322ca1224e8e2e2b9ed9b4406b8768b86005e49ba939bc6bd",
       "domain": "core",
       "tier": "always",
       "description": "Turn a lesson or recurring agent failure into structure (test, type, lint rule, config); a gotchas.md entry only last.",
@@ -3704,6 +3780,11 @@
           "size": 1983
         },
         {
+          "path": "evals/evals.json",
+          "sha256": "6356f3ea270eb6566b932f39c93992390dda57214ebba5834f71232c73efd77d",
+          "size": 2635
+        },
+        {
           "path": "references/gotchas.md",
           "sha256": "8b9930bd02cbe44592ed993443498aa9988e1b3fd58f582d9f5984e473019a2e",
           "size": 3947
@@ -3714,7 +3795,7 @@
       "id": "macos-development",
       "version": "1.0.1",
       "path": "library/engineering/macos-development",
-      "digest": "0162e551d467d4aa25dfe10636f7f8a3e680b049c81077981f209dbbae6fd96f",
+      "digest": "73faf694a1df6c3e12271b700a067fc35765bb4c1bb40fc9a092a262628799f9",
       "domain": "engineering",
       "tier": "paths",
       "description": "Build, change, debug, test or optimize macOS apps: SwiftUI/AppKit, windows, menus, persistence, Xcode/SwiftPM, release. Keep Rust hosts.",
@@ -3763,8 +3844,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "32f9634fdc867e983dda7f0ece5705a718dee9dc6b19b0f5a8ce845a548a8a25",
-          "size": 909
+          "sha256": "b155e2760372e07b4aabf3ea6668d2b56d4e62b24334933b1894a5a9680978be",
+          "size": 1070
         },
         {
           "path": "evals/evals.json",
@@ -4582,7 +4663,7 @@
       "id": "marketing",
       "version": "1.0.1",
       "path": "library/marketing/marketing",
-      "digest": "04621031cb5d65e2323d70c6e7017879194eecdc5954427447bc1994c7530745",
+      "digest": "cf295050b6db3986378a156e50640c95068ab6677040dbb35207a87e083aa1ad",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use to decide positioning, pricing, launch or growth, or to lift signup or checkout conversion. Routes paid, SEO, social and copy work out.",
@@ -4616,8 +4697,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "ced9c8c5d0503e9fb8d21ba1af24dabbcd6071bb74166d49a6fa2cebac4730ee",
-          "size": 1592
+          "sha256": "e267fe73be41bfa08b75b9f3b57371b1f9fd76281decc4ebedcb114b4abc9330",
+          "size": 1674
         },
         {
           "path": "evals/evals.json",
@@ -5085,7 +5166,7 @@
       "id": "meeting-notes",
       "version": "1.0.1",
       "path": "library/operations/meeting-notes",
-      "digest": "7e3b5a24abb97fb8e1eb26373cf6972e0f3c710592514fceb85553357a2e7e13",
+      "digest": "94ad04c245160cab4c5d29bb0c552db87d128e5c47993a676a3c2c3c942974b8",
       "domain": "operations",
       "tier": "domain",
       "description": "Use when a transcript or call notes need writing up into decisions, owned actions and a draft follow-up. Never sends or posts anything.",
@@ -5117,8 +5198,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "11765e7600f676da5a03cb925460b778cb4257c4206d3fdc44ae3d85310c2727",
-          "size": 7079
+          "sha256": "040fb4c2ff0a7088606f486be0b634b72d533f9fc55879cf663703306ca3d080",
+          "size": 7144
         }
       ]
     },
@@ -5126,7 +5207,7 @@
       "id": "plan",
       "version": "1.0.1",
       "path": "library/engineering/plan",
-      "digest": "282702e7de6598010119267f71ab24f17f1d28733730906eed3e0cabd5238aea",
+      "digest": "e80b7e87a05796d69b914d069ff2a546592114d0b7fb40913b171e88d2b396c3",
       "domain": "engineering",
       "tier": "always",
       "description": "Turn a spec or goal into a phased plan of small vertical slices, each with a test-first step; also task lists and run preflights.",
@@ -5150,14 +5231,20 @@
       "host_requirements": [
         "lg-ctx",
         "lg-guard",
-        "lg-task"
+        "lg-task",
+        "lg-files"
       ],
       "phone_capable": false,
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "d1631d973b341067ca438558424c3ac61341d60c06ccd75d00cbc9bcf847c5de",
-          "size": 3567
+          "sha256": "0d6551ce6646f317b626d5d1839265f126736566fc39e98aff13cd5f27cdb9e4",
+          "size": 3577
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "131663f10cef38c880437c7be1fddc73fd830c2bd8a7461ed21eb3ed8e4fb452",
+          "size": 2755
         },
         {
           "path": "references/modes.md",
@@ -5170,7 +5257,7 @@
       "id": "prune",
       "version": "1.0.1",
       "path": "library/engineering/prune",
-      "digest": "b5d4135d0cd8daf394b8d8abb4ceac89db762bba50ec8e638955ada1002af92c",
+      "digest": "42aa5cf089f5e96643e49f3589a5e2140e49157cbf189dd29fbe3804e64afae3",
       "domain": "engineering",
       "tier": "always",
       "description": "Cut model-facing text to what checks cannot catch: `prune comments` for code comments, `prune docs` for agent prose; use when rightkit-lint fails, to adopt ratchets, or to ablate.",
@@ -5210,13 +5297,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "d40678f7c62f0461a8a1d8aff05b1a8c46ed071db0ac5da710d89ae3e660c968",
-          "size": 83
+          "sha256": "12d4f7388f3566bf0613b347237abb6c9a60c5ba0443ca6da1d86cc44a568874",
+          "size": 168
         },
         {
           "path": "evals/evals.json",
-          "sha256": "14d54e74fd42c4755dc3abf3ba79f94d85d84deb524aac7bcfb325e7fc1b6c1a",
-          "size": 8301
+          "sha256": "c6311fa7d9b29345d6a985026908882c35624b62b63dc6679807f3b6c6e41fd6",
+          "size": 8366
         },
         {
           "path": "references/ablate.md",
@@ -5244,7 +5331,7 @@
       "id": "qa",
       "version": "1.0.1",
       "path": "library/engineering/qa",
-      "digest": "cc27e4ff47805919ec0ee92c2985f32cceac27bceb29bf9088f9f7f032fec996",
+      "digest": "20d4fa154c9a3f337331e1ed1295f40c5589232f1c6cbe5848ffe09f896d8e66",
       "domain": "engineering",
       "tier": "always",
       "description": "Write tests only for native, backend, or web behavior, or run web app QA with functional browser assertions, viewport evidence and runtime checks. Desktop and Tauri QA runs through RightKit QA.",
@@ -5275,8 +5362,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "8a34d459970a98a73a95601f078181a474bd698c07290b1d1ca2b8c506230384",
-          "size": 161
+          "sha256": "3e81a53c8e4bac01990f10978f60e0aaa591d7f7fbdec897871104f2ca1795be",
+          "size": 236
         },
         {
           "path": "evals/evals.json",
@@ -5309,7 +5396,7 @@
       "id": "research",
       "version": "1.0.1",
       "path": "library/research/research",
-      "digest": "b43deb22214af18146d5151c51da046d34ca1feabb18399aa5c87e0cd1cef584",
+      "digest": "a18fbd967666bb311d7387cb4a95448489bddcfcdbf6448683f89d509bb2ecb7",
       "domain": "research",
       "tier": "domain",
       "description": "Research an external question into a cited, dated brief with stated uncertainty, when outside sources must be searched and opened.",
@@ -5345,8 +5432,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "ad511b7e30a790e9ce9f11e2990c85134a90e2a9c636b1d29af4023254f233f9",
-          "size": 4875
+          "sha256": "b3275398a9bd6394d7b99c46f72e9b5cdc6c87c55ec8acf3f93461b22db01e19",
+          "size": 6501
         },
         {
           "path": "references/assurance/README.md",
@@ -5414,6 +5501,11 @@
           "size": 1652
         },
         {
+          "path": "references/domains/technical/GUIDE.md",
+          "sha256": "5c265e2a0b39f68d3a4ef36a314e93d0730446a7a516bb71d7b2063f9919a540",
+          "size": 3845
+        },
+        {
           "path": "references/methods/audience.md",
           "sha256": "d839e07fe4caed113a7a1236d9d0aa2e85cd12f9605e824873f286f0c9b85813",
           "size": 2017
@@ -5470,8 +5562,8 @@
         },
         {
           "path": "references/route-resources.json",
-          "sha256": "292ed70986d7ec8a71a26d8ebc4d336eb083a3aa589dc711a1ea9941ee58dfee",
-          "size": 3245
+          "sha256": "a4dee204d9dc2ef4150e98d433472d4d748615f947d261c7a6153f5a9e2d3c0c",
+          "size": 3380
         },
         {
           "path": "references/route-schema.json",
@@ -5480,8 +5572,8 @@
         },
         {
           "path": "references/router.md",
-          "sha256": "3f647729f3cc2347084c3f78fdd36a33c1cc6613f75d63f39f319c5ea812c3cf",
-          "size": 10084
+          "sha256": "4316a4558a06aa416d0e18b9f79ec80f8a562f28e27cf6eefb929b4ce6bf78dc",
+          "size": 10281
         },
         {
           "path": "references/scale/README.md",
@@ -5499,7 +5591,7 @@
       "id": "resolve",
       "version": "1.0.1",
       "path": "library/engineering/resolve",
-      "digest": "4af12983082b5a4d1cbe3ad3daa1e808548adff3b039a14a820b0fb79ce76f83",
+      "digest": "8659d8e538b4033fe610aba8a530b6bc6d6467985e1702ea7d09c9d4c12e449e",
       "domain": "engineering",
       "tier": "always",
       "description": "Resolve git merge or rebase conflicts: settle mechanical blocks by rule, read and merge only overlapping logic.",
@@ -5525,6 +5617,11 @@
           "path": "SKILL.md",
           "sha256": "8433d84a1d37e896106d6300908c95c6b5a13fb3205f6c394bb9c625e6d7930b",
           "size": 1209
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "2c1017efd16f5216d90e2a0cde29a44e05a6efcacedfef96acaa31cd6de9eac0",
+          "size": 2472
         }
       ]
     },
@@ -5532,7 +5629,7 @@
       "id": "review",
       "version": "1.0.1",
       "path": "library/engineering/review",
-      "digest": "f362fd9e967b8da056c6dd20ee05516b5ae4594924cd5d43dae1e7077686efbe",
+      "digest": "24aa0880993a98ef33e0031899c704daee0a688ef87dd58a03d7af73e40d1c1a",
       "domain": "engineering",
       "tier": "always",
       "description": "Risk-tiered review of a branch, staged changes or a PR: strong reviewers only on risky hunks; two rounds at most.",
@@ -5564,6 +5661,11 @@
           "path": "SKILL.md",
           "sha256": "42ce9a1fafe6a2a5007940fe3d7536919fe8d5152e6ac86743561b04e33f9c18",
           "size": 3575
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "7b96607b8263f1e418957b1494f3143794a374326b9bcb8268531fba0b4a2ec0",
+          "size": 3083
         }
       ]
     },
@@ -5571,7 +5673,7 @@
       "id": "seo",
       "version": "1.0.1",
       "path": "library/marketing/seo",
-      "digest": "73438e28c3fab72fd73ae337c879d190fe90581dc98927a3b468094fda9e28f0",
+      "digest": "77168c17cbb94574cd2508d5a1a5a7e877243e534f49e5689bcea37173750356",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use when search visibility is the question: indexing, rankings, traffic change, on-page, schema, CWV, keyword data or AI-search citations.",
@@ -5608,6 +5710,11 @@
           "size": 201
         },
         {
+          "path": "evals/evals.json",
+          "sha256": "0a8da77297741b977a3eaefbce9f186345e172f44d1899878966d38be79eb832",
+          "size": 2896
+        },
+        {
           "path": "references/analytics-report.md",
           "sha256": "fdca647df1e5c2fad5610a2794aed9bc448a8129a0d0011ab1ce64dd819a4942",
           "size": 3233
@@ -5628,7 +5735,7 @@
       "id": "social",
       "version": "1.0.1",
       "path": "library/marketing/social",
-      "digest": "f3d9db6f790c7ee3d51e19ef6d15abe7aa759914282e2950a26cfebf646d23e0",
+      "digest": "9dbdebc7d6825ccb5db9eba1f1936072c66e144b36e71e4ed0a5e84d5eac045c",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use for a social deliverable: an X, Instagram, YouTube or Pinterest post, content calendar, repurposing plan or analytics. Drafts only.",
@@ -5659,8 +5766,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "0aea7d912ed40638ac5e176b2f5b570e97f42dc76dda0289f904751ae1e9ed21",
-          "size": 1340
+          "sha256": "458a600aebdbb5f06297b5686c6ed26cbbf24c485038a7d5b672ee01271601e0",
+          "size": 1346
         },
         {
           "path": "evals/evals.json",
@@ -5728,7 +5835,7 @@
       "id": "spec",
       "version": "1.0.1",
       "path": "library/engineering/spec",
-      "digest": "6974a5215a2d9edb199a4a2c78a6691e2daf443f97eb9c506085e29a3aaa747c",
+      "digest": "8c8372d60bc59c2b50a8d3dcffe3ec14c58b67207184d5ed723528918949cbac",
       "domain": "engineering",
       "tier": "always",
       "description": "Turn a conversation or brief into a spec with testable acceptance criteria and a task contract; no interview.",
@@ -5747,14 +5854,20 @@
       ],
       "host_requirements": [
         "lg-task",
-        "github-cli"
+        "github-cli",
+        "lg-verify"
       ],
       "phone_capable": false,
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "bf85b1632d95237608a5f1e0d2b1e9436bba72528249c5e7ecb0bab873f87901",
-          "size": 1924
+          "sha256": "262bcacff3e87755f19d0b4f062291bf17cd4341ba62e525460a482ad605556c",
+          "size": 1935
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "4a3d484afe66bdb0e7d40997597fecb48b4b9a031732058f2684046a63e2ec20",
+          "size": 2496
         }
       ]
     },
@@ -5762,7 +5875,7 @@
       "id": "tdd",
       "version": "1.0.1",
       "path": "library/engineering/tdd",
-      "digest": "938758b22ae76d2d049ad9919352376f81eebca782fc4fc61c3bf78259e4403f",
+      "digest": "86477c7273d79b50cb388faa84c77d27a51f02323edaa7cce79418666aca639e",
       "domain": "engineering",
       "tier": "always",
       "description": "Red-green-refactor one behavior at a time when a fast local test path exists.",
@@ -5786,8 +5899,18 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "67bfbbfee0239457c5bf15d25e7c5d49adae3e1e233bfeace3efdbc6e7a77da3",
-          "size": 1468
+          "sha256": "25c6ae6681ed533c1ec4acaa52d234634168aaea3736620862c18da79ba21b9a",
+          "size": 1670
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "850e8ae8921083cc07ded3c1b868d263d9dfdec71f2afad51eaca65b27c376ce",
+          "size": 3491
+        },
+        {
+          "path": "references/test-quality.md",
+          "sha256": "ba84bc0e66be3e316eba5b83813ddda14fb491a97d5fdbdd15918dfb81f4bc63",
+          "size": 3003
         }
       ]
     },
@@ -5795,7 +5918,7 @@
       "id": "terse",
       "version": "1.0.1",
       "path": "library/core/terse",
-      "digest": "cd49be221c8309a3016d0dec723d67602e9486552ace30451f17b75f680b4767",
+      "digest": "9e2e0f89d247dfa44e5a731baef31d32cbd75f135c19142e0927468f4a86a328",
       "domain": "core",
       "tier": "user-only",
       "description": "Switch replies to terse mode for the rest of the session to cut output tokens; code, commands, paths and errors stay exact.",
@@ -5814,6 +5937,11 @@
           "path": "SKILL.md",
           "sha256": "d8d6316daee245ce9a7ddb3dccb516fa72f6bb1bb7c4dfc6bcaccf37d92e663f",
           "size": 764
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "18adc33ddd61013e2425835fe8a9cb4e6778c7e995da616464f90cc0d7b6108e",
+          "size": 2155
         }
       ]
     },
@@ -5821,7 +5949,7 @@
       "id": "verify",
       "version": "1.0.1",
       "path": "library/engineering/verify",
-      "digest": "2b2c5a0884b65fa8897ed75f08a88ce8b0dace206eaee545d29aeb372b74fb93",
+      "digest": "b5bf3313ca794836d9ebac99a5721bef43977926846c853a75e8ca6375df07df",
       "domain": "engineering",
       "tier": "always",
       "description": "Before saying done, fixed or passing: run every gate with lg-verify and exercise the real behavior.",
@@ -5847,8 +5975,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "2ecedbc3aed594bb5dbf3cdc885dd633ba5ca02d66ed230ef77da27a7a09ab38",
-          "size": 2790
+          "sha256": "208dde8af0504439da6e2fae359d4cb67ed2b07111fd4a6454eacc924f967996",
+          "size": 3153
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "fa8a6ca5a6ee34c830ca93e15d39f24dfcab1950b9d1b09c701e48f06080b097",
+          "size": 4036
         }
       ]
     },
@@ -5856,7 +5989,7 @@
       "id": "writing",
       "version": "1.0.1",
       "path": "library/writing/writing",
-      "digest": "0f44367034debcbd85015d4a852ad03c5cd79c872b1f18e1925ec429db09415e",
+      "digest": "6af5dbe6ded43ce5009bc4108d1f76ed3612f15e54eee0b7c9072614ec7ec312",
       "domain": "writing",
       "tier": "domain",
       "description": "Use to draft, rewrite or edit prose a reader will receive: emails, posts, docs, proposals, copy, changelogs. Load before drafting.",
@@ -5875,8 +6008,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "a80892c8df569ddcf1a468841cffe272f09a1aa687e95910a8d81d84ad7d9d8f",
-          "size": 3354
+          "sha256": "a1ee75a07806dac54bfe7f5c426e197c3608d6e9651b34a829ca851431b966c7",
+          "size": 3401
         },
         {
           "path": "agents/openai.yaml",
@@ -5885,13 +6018,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "1adc7ef3f429f83b54dbfec943cc16f276998af9e0bd1e7af8d8dcc7910c85ac",
-          "size": 1745
+          "sha256": "1b3cdf9d9732bba2cf77b3705470f0ce92388d6792f369ec3de2338fe0a0a0c2",
+          "size": 1751
         },
         {
           "path": "evals/evals.json",
-          "sha256": "061c4dec24b2b5a93579715e3863ed61558a3198807ad3bf194eeb57ca85b891",
-          "size": 6194
+          "sha256": "6ea3d6838999b8544bac684bc833f4ce3b51d3a6830448f9fe1a032cc1aa6612",
+          "size": 7361
         },
         {
           "path": "references/content-repurposer/reference.md",

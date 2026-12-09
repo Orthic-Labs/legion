@@ -19,6 +19,14 @@
       "path": "<project-overlay>/rightkit-owns",
       "optional": true,
       "absent": "Skip the `rustright owns` check and ask the project owner before adding a third-party package."
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "legion"
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "lg-mobile-build"
     }
   ]
 }

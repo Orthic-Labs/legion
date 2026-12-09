@@ -403,6 +403,300 @@
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
       }
+    },
+    "lg-brand-identity": {
+      "kind": "command-line-tool",
+      "summary": "Legion's brand-identity helper: contrast, OKLCH conversion and palette audit (`tools/brand-identity`, launched by `bin/lg-brand-identity`).",
+      "degradation": "The step that calls `lg-brand-identity` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-brand-identity"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-brand-identity` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-ci": {
+      "kind": "command-line-tool",
+      "summary": "Legion's CI reader: the latest failed run for the current branch, reduced to its failing steps.",
+      "degradation": "The step that calls `lg-ci` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-ci"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-ci` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-conflicts": {
+      "kind": "command-line-tool",
+      "summary": "Legion's merge-conflict lister: each conflict block with its file, sizes and first lines.",
+      "degradation": "The step that calls `lg-conflicts` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-conflicts"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-conflicts` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-ctx": {
+      "kind": "command-line-tool",
+      "summary": "Legion's session context summary: repository, branch, dirty files, lifecycle and evidence state.",
+      "degradation": "The step that calls `lg-ctx` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-ctx"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-ctx` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-decide": {
+      "kind": "command-line-tool",
+      "summary": "Legion's typed judgments from a decision model, and the commit classifier.",
+      "degradation": "The step that calls `lg-decide` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-decide"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-decide` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-designer": {
+      "kind": "command-line-tool",
+      "summary": "Legion's designer tools: the design gate, open-for-review, the anti-pattern detector and the live browser session (`tools/designer`, launched by `bin/lg-designer`).",
+      "degradation": "The step that calls `lg-designer` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-designer"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-designer` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-files": {
+      "kind": "command-line-tool",
+      "summary": "Legion's file shortlist: code files ranked by keyword hits from `git grep`.",
+      "degradation": "The step that calls `lg-files` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-files"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-files` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-foundation": {
+      "kind": "command-line-tool",
+      "summary": "Legion's foundation helpers: atom-report validation and analytics export (`tools/foundation`, launched by `bin/lg-foundation`).",
+      "degradation": "The step that calls `lg-foundation` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-foundation"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-foundation` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-guard": {
+      "kind": "command-line-tool",
+      "summary": "Legion's Guard control: status, approvals and configuration of the command and edit gates.",
+      "degradation": "The step that calls `lg-guard` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-guard"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-guard` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-handoff": {
+      "kind": "command-line-tool",
+      "summary": "Legion's handoff writer: a dated handoff file built from recorded facts plus the supplied narrative.",
+      "degradation": "The step that calls `lg-handoff` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-handoff"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-handoff` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-hotspots": {
+      "kind": "command-line-tool",
+      "summary": "Legion's hotspot ranking: files scored by recent commits and changed lines.",
+      "degradation": "The step that calls `lg-hotspots` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-hotspots"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-hotspots` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-hunks": {
+      "kind": "command-line-tool",
+      "summary": "Legion's review scope: hunks of the working tree against the merge-base with the default branch.",
+      "degradation": "The step that calls `lg-hunks` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-hunks"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-hunks` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-mobile-build": {
+      "kind": "command-line-tool",
+      "summary": "Legion's launcher for the `mobilebuildmcp` CLI, with a preflight that reports what is missing.",
+      "degradation": "The step that calls `lg-mobile-build` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-mobile-build"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-mobile-build` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-qa": {
+      "kind": "command-line-tool",
+      "summary": "Legion's QA tools: page screenshots and functional browser checks (`tools/qa`, launched by `bin/lg-qa`).",
+      "degradation": "The step that calls `lg-qa` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-qa"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-qa` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-risk": {
+      "kind": "command-line-tool",
+      "summary": "Legion's risk scorer: tiers for the hunks of a diff.",
+      "degradation": "The step that calls `lg-risk` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-risk"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-risk` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-seo": {
+      "kind": "command-line-tool",
+      "summary": "Legion's launcher for the pinned upstream SEO CLI.",
+      "degradation": "The step that calls `lg-seo` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-seo"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-seo` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-squeeze": {
+      "kind": "command-line-tool",
+      "summary": "Legion's log digest: the errors of a large log, reduced to what a model needs.",
+      "degradation": "The step that calls `lg-squeeze` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-squeeze"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-squeeze` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-task": {
+      "kind": "command-line-tool",
+      "summary": "Legion's task record: create, confirm, amend and close a task, with findings, blocks and intent.",
+      "degradation": "The step that calls `lg-task` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-task"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-task` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "lg-verify": {
+      "kind": "command-line-tool",
+      "summary": "Legion's verification ladder: runs and reports rungs R0 to R3 for a commit or a push.",
+      "degradation": "The step that calls `lg-verify` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "probe": {
+        "kind": "command",
+        "command": "lg-verify"
+      },
+      "remedy": "Install Legion with `lg-install` so `lg-verify` is on PATH.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "rightkit-lint": {
+      "kind": "command-line-tool",
+      "summary": "RightKit's lint CLI (`rightkit-lint comments`, `rightkit-lint docs`) from `@rightkit/lint`, which counts, lists, strips and verifies comments and agent prose against a ratchet baseline.",
+      "degradation": "Prune reports that the ratchet cannot be counted or verified and changes no baseline.",
+      "probe": {
+        "kind": "command",
+        "command": "rightkit-lint"
+      },
+      "remedy": "Add `@rightkit/lint` to the repository's dev dependencies so `rightkit-lint` resolves.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
+    },
+    "github-cli": {
+      "kind": "command-line-tool",
+      "summary": "The GitHub CLI (`gh`), used to read runs, pull requests and issues and to post where the task allows it.",
+      "degradation": "The skill states that GitHub could not be read and works from the local repository only; it never reports a run or review state it did not read.",
+      "probe": {
+        "kind": "command",
+        "command": "gh"
+      },
+      "remedy": "Install the GitHub CLI and sign in with `gh auth login`.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Not available on bots: drop the step and say it was skipped."
+      }
     }
   },
   "hostColumns": {

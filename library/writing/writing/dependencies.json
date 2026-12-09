@@ -4,11 +4,11 @@
   "resources": [
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "../_shared/anti-slop.md"
+      "path": "../../_shared/anti-slop.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "../_shared/parametric-design.md"
+      "path": "../../_shared/parametric-design.md"
     },
     {
       "class": "PACKAGE_INTERNAL",

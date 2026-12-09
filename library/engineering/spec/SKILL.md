@@ -9,7 +9,7 @@ metadata:
     triggers: [write a spec, acceptance criteria]
     version: 1.0.1
     effects: [source-read, artifact-write, process-exec, network-request]
-    host_requirements: [lg-task, github-cli]
+    host_requirements: [lg-task, github-cli, lg-verify]
     phone_capable: false
 ---
 # spec: conversation to executable spec

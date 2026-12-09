@@ -3,6 +3,12 @@
   "kind": "legion-skill-dependencies",
   "resources": [
     {
+      "class": "PROJECT_OVERLAY",
+      "path": "<project-overlay>/storytelling-guide.md",
+      "optional": true,
+      "absent": "Use the copy frameworks in this skill alone; do not cite a project storytelling guide."
+    },
+    {
       "class": "HOST_CAPABILITY",
       "capability": "banana-image"
     },
@@ -11,10 +17,8 @@
       "capability": "web-search"
     },
     {
-      "class": "PROJECT_OVERLAY",
-      "path": "<project-overlay>/storytelling-guide.md",
-      "optional": true,
-      "absent": "Use the copy frameworks in this skill alone; do not cite a project storytelling guide."
+      "class": "HOST_CAPABILITY",
+      "capability": "legion"
     }
   ]
 }

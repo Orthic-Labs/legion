@@ -10,7 +10,7 @@ metadata:
     roles: [alchemist, alchemist-specialist]
     version: 1.0.1
     effects: [source-read, repository-write, process-exec]
-    host_requirements: [lg-ctx, lg-guard, lg-verify, lg-task]
+    host_requirements: [lg-ctx, lg-guard, lg-verify, lg-task, lg-files, lg-squeeze]
     phone_capable: false
 ---
 # build: plan to verified commits

@@ -8,7 +8,7 @@ metadata:
     triggers: [debug, why is this failing, build failed, crash, regression]
     version: 1.0.1
     effects: [source-read, repository-write, process-exec, artifact-write]
-    host_requirements: [lg-squeeze, lg-verify, lg-decide, lg-files]
+    host_requirements: [lg-squeeze, lg-verify, lg-decide, lg-files, lg-ci]
     phone_capable: false
 ---
 # debug: evidence over guesses
