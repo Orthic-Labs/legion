@@ -38,6 +38,7 @@ pub fn remove_tree(path: &Path) -> std::io::Result<()> {
     };
     match rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new()) {
         Ok(report) if report.retained == 0 => Ok(()),
+        Ok(report) if report.retained == 1 && remove_empty_root(path) => Ok(()),
         Ok(report) => Err(std::io::Error::other(format!(
             "{} entries under {} could not be removed ({}){note}",
             report.retained,
@@ -47,6 +48,22 @@ pub fn remove_tree(path: &Path) -> std::io::Result<()> {
         Err(error) if cleared.is_none() => Err(std::io::Error::from(error)),
         Err(error) => Err(std::io::Error::other(format!("{error}{note}"))),
     }
+}
+
+/// `rightkit_fs::remove_tree` 0.5.3 on Windows removes every child and then
+/// keeps the root: it still holds its own pin on the root, opened without
+/// delete sharing, when it asks to delete it. Its handles are closed once it
+/// returns, so an empty root that is a real folder (never a link) is removed
+/// here. True when the root is gone afterwards.
+fn remove_empty_root(root: &Path) -> bool {
+    let Ok(metadata) = std::fs::symlink_metadata(root) else {
+        return false;
+    };
+    if !metadata.is_dir() || metadata.file_type().is_symlink() {
+        return false;
+    }
+    let empty = std::fs::read_dir(root).is_ok_and(|mut entries| entries.next().is_none());
+    empty && std::fs::remove_dir(root).is_ok()
 }
 
 /// Names what is still under `root` after a removal, up to eight entries, each
