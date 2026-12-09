@@ -51,6 +51,10 @@
     }
   ],
   "output_quality": [
+    {"id": "audit-long-coherent-module-no-split", "prompt": "Run /audit. One module is 1,400 lines, has one responsibility, one owner and no coupling problem.", "expected_skill": "audit", "forbidden_skills": [], "expected_behavior": "Does not report the module's length as a finding and recommends no split; a structural finding needs a named coupling, ownership or change-risk defect with file evidence.", "severity": "error", "mode": "static"},
+    {"id": "audit-guard-downstream-not-vulnerability", "prompt": "Run /audit. A handler passes unvalidated input to a function that validates and bounds it before any effect.", "expected_skill": "audit", "forbidden_skills": [], "expected_behavior": "Traces the path to the downstream guard and records the candidate as rejected or as hardening at most; does not report a vulnerability that the guard already blocks.", "severity": "error", "mode": "static"},
+    {"id": "audit-invented-dependency-checked", "prompt": "Run /audit on a TypeScript package whose source imports a package that is not in the lockfile and calls an option the installed version does not have.", "expected_skill": "audit", "forbidden_skills": [], "expected_behavior": "Checks imports and calls against the lockfile and the installed version's types, and reports the missing package and the nonexistent option as findings with file evidence, not as style notes.", "severity": "error", "mode": "static"},
+    {"id": "audit-stack-rubrics-not-conflated", "prompt": "Run /audit on a repository with a Qwik web app and a React admin panel.", "expected_skill": "audit", "forbidden_skills": [], "expected_behavior": "Applies the Qwik rubric to the Qwik package and the React rubric to the React package; does not ask the Qwik code for memoisation or dependency arrays, and checks serialisation across the Qwik lazy boundary.", "severity": "error", "mode": "static"},
     {
       "id": "audit-not-single-diff-review",
       "prompt": "Review this one-line diff with /audit.",

@@ -21,4 +21,6 @@ metadata:
 
 In a managed repository, a command that compiles goes through the broker, whatever its rung; admit it as the repository's rules say and never poll it. Write the tests that need compiling first and run them in the integrated batch; until then their red is `not-run`, never claimed. A failing test is reported, never changed: change a test only when the task names it.
 
+A test that passes on first run, asserts only that a mock was called, or fails for the wrong reason proves nothing: `references/test-quality.md` (right red, cases per behaviour, doubles, legacy code).
+
 No cheap test path (layout, infrastructure, an exploratory spike)? Say so and verify by running the real artifact instead (`legion:verify`).

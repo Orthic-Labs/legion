@@ -3,6 +3,7 @@
 The public skill resolves orthogonal axes rather than choosing among dozens of skills:
 
 - **domain:** general | market | technical | scientific | medical | legal
+  The `technical` domain loads `domains/technical/GUIDE.md`: capability states (documented, implemented, tested, released), pinned commits, traced paths, searched absences and codebase comparison.
 - **operation:** discover | compare | verify | analyze | advise | review | draft | procedure | manage-corpus | generate-artifact
 - **methods:** web | competitor | reddit | audience | trends | scholarly | document | authority
 - **provider:** browser | local-corpus | notebooklm | domain-default

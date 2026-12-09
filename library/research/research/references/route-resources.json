@@ -17,6 +17,12 @@
         "optional": true,
         "path": "<project-overlay>/research/medical-route-private.md"
       }
+    ],
+    "technical": [
+      {
+        "class": "PACKAGE_INTERNAL",
+        "path": "references/domains/technical/GUIDE.md"
+      }
     ]
   },
   "methods": {

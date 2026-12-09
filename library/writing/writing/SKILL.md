@@ -35,7 +35,7 @@ Load `/brand` when branded. Route one deliverable with the job table in `referen
 2. Open the branch GUIDE and `../../_shared/anti-slop.md` before the first draft.
 3. Use only supplied or sourced facts. Never invent quotes, numbers, testimonials, customers, results or product claims; mark a needed fact you lack as `[need: …]`.
 4. Lead with the point. Concrete beats abstract ("cut setup from 40 minutes to 4", not "streamlined"). Active voice, working verbs, short sentences that vary in length.
-5. Edit pass, every time unless the user said "draft": cut throat-clearing openers, "it's not X, it's Y", forced triads, recap endings, filler words (delve, leverage, robust, seamless, elevate, unlock), and anything the reader already knows. End on the last concrete fact or the next action.
+5. Edit pass, every time unless the user said "draft": cut throat-clearing openers, "it's not X, it's Y", forced triads, recap endings, filler (delve, leverage, robust, seamless: leads, not bans; keep a word that is exact, quoted or the user's own), and anything the reader already knows. End on the last concrete fact or the next action.
 6. Return the text, the facts it relies on with sources, and any `[need: …]` gaps.
 
 Remove generic openings, repetition, unsupported claims, rhythm monotony, & wrong-channel structure. Media production is a host capability, not a Legion skill; design goes to Designer, distribution to Social, strategy to Marketing. Do not infer operational procedures from audience roles (rule: `references/manual.md`, ## Boundaries).
