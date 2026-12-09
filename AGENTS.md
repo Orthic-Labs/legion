@@ -26,6 +26,7 @@ Legion provides shared routing, execution, and independent semantic validation a
 - Keep Completion Validation read-only, semantic, source-first, and free of test reruns or review artifacts.
 - Reconstruct scope from raw user requests rather than implementer summaries.
 - Preserve one canonical owner for each role and routing concept.
+- Never open a question dialog (AskUserQuestion or a host's equivalent) and never mark a turn as blocked on Adrian: an open dialog blocks messages from other chats. Ask in plain text in the closing message, with the options, a recommendation and the evidence.
 - Classify every outward reference a packaged skill makes. There are four classes, defined in
   `src/registry/capabilities.json`: `PACKAGE_INTERNAL`, `HOST_CAPABILITY`, `PROJECT_OVERLAY`, and
   `HISTORICAL_EVIDENCE`. A reference that fits none of them is a leak.

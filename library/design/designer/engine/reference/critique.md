@@ -216,7 +216,7 @@ This is fire-and-forget. Do not show the user the helper's JSON output; only the
 
 ### Ask the User
 
-**After presenting findings**, use targeted questions based on what was actually found. STOP and ask the user to clarify (use the host's question tool if it has one). These answers will shape the action plan.
+**After presenting findings**, use targeted questions based on what was actually found. STOP and ask the user to clarify in plain chat text (never a question dialog). These answers will shape the action plan.
 
 Ask questions along these lines (morph to the specific findings; do NOT ask generic questions):
 

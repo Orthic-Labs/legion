@@ -37,7 +37,7 @@ Identify where delight would enhance (not distract from) the experience:
    - **Helpful surprises**: Anticipating needs before users ask (productivity tools)
    - **Sensory richness**: Satisfying motion and texture, smooth animations (creative tools)
 
-If any of these are unclear from the codebase, STOP and ask the user to clarify (use the host's question tool if it has one).
+If any of these are unclear from the codebase, STOP and ask the user to clarify in plain chat text (never a question dialog).
 
 **CRITICAL**: Delight should enhance usability, never obscure it. If users notice the delight more than accomplishing their goal, you've gone too far.
 

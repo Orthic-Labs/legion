@@ -30,7 +30,7 @@ Analyze the current state and identify opportunities:
    - **Wayfinding**: Helping users navigate and understand structure
    - **Delight**: Moments of visual interest and personality
 
-If any of these are unclear from the codebase, STOP and ask the user to clarify (use the host's question tool if it has one).
+If any of these are unclear from the codebase, STOP and ask the user to clarify in plain chat text (never a question dialog).
 
 **CRITICAL**: More color ≠ better. Strategic color beats rainbow vomit every time. Every color should have a purpose.
 

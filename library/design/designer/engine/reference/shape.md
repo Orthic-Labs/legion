@@ -12,13 +12,13 @@ Most AI-generated UIs fail not because of bad code, but because of skipped think
 
 **Do NOT write any code or make any design decisions during this phase.** Your only job is to understand the feature deeply enough to make excellent design decisions later.
 
-This is a required interaction, not optional guidance. Ask these questions in conversation, adapting based on answers. Don't dump them all at once; have a natural dialogue. STOP and ask the user to clarify (use the host's question tool if it has one).
+This is a required interaction, not optional guidance. Ask these questions in conversation, adapting based on answers. Don't dump them all at once; have a natural dialogue. STOP and ask the user to clarify in plain chat text (never a question dialog).
 
 ### Interview cadence
 
 Discovery includes at least one user-answer round unless PRODUCT.md, DESIGN.md, or an already-confirmed brief directly answers the needed inputs. With a sparse prompt, do **not** synthesize a complete brief for confirmation on the first response.
 
-- Use the harness's structured question tool when one exists. Otherwise, ask directly in chat and stop.
+- Ask directly in chat and stop. Never open a question dialog: it blocks messages from other chats.
 - Ask **2-3 questions per round**, then wait for answers.
 - Treat PRODUCT.md and DESIGN.md as anchors; they reduce repeated questions but do **not** replace shape for craft. Shape is task-specific.
 - One round is the default. Add a second only if the first answers leave material gaps. Don't run a second round just to feel thorough.
@@ -158,7 +158,7 @@ Anything genuinely unresolved. Don't list "open questions" you've already recomm
 
 ---
 
-STOP and ask the user to clarify (use the host's question tool if it has one). Ask for explicit confirmation of the brief before finishing.
+STOP and ask the user to clarify in plain chat text (never a question dialog). Ask for explicit confirmation of the brief before finishing.
 
 If the user disagrees with any part, revisit the relevant discovery questions. A shape run is incomplete until the user confirms direction.
 

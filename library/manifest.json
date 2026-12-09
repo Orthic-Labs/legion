@@ -1846,7 +1846,7 @@
       "id": "designer",
       "version": "1.0.1",
       "path": "library/design/designer",
-      "digest": "9cb36b20b5242637731770cde091ce81a2d3920db9ced5e47285d1de171f437f",
+      "digest": "d499a5651385694a7c2ec5fe1589c08dc67bebc1695103c1729a5c082c625cc9",
       "domain": "design",
       "tier": "domain",
       "description": "Design, build, restyle or critique a screen, page, component, dashboard, slide, ad, print piece or motion, checked rendered at real sizes.",
@@ -2068,7 +2068,7 @@
         },
         {
           "path": "engine/reference/animate.md",
-          "sha256": "4e6ce31e6a586a29db1210a3189272ba76da9ccd73284cd2be82627cd98099be",
+          "sha256": "30670295bdd3893ca7d3ae82dd2c738f4c1fc1789ddfea76cada0fcf3dbad42e",
           "size": 10399
         },
         {
@@ -2078,7 +2078,7 @@
         },
         {
           "path": "engine/reference/bolder.md",
-          "sha256": "b71378e8ddf7e802b8cd4ab5282b276715d813563371a702dd4a27232fabb5b2",
+          "sha256": "4911afc8da27ccfa642bf95317684677368ee8ca39298735af48f592e93c28d0",
           "size": 6545
         },
         {
@@ -2098,37 +2098,37 @@
         },
         {
           "path": "engine/reference/colorize.md",
-          "sha256": "b32098c86a1c7f5212106e8114a115419959a317aa42c30898ebb385fa0157b6",
+          "sha256": "87710b433e0d6c230c72da735e35622cd69249625118ec456818619b1587a276",
           "size": 13458
         },
         {
           "path": "engine/reference/craft.md",
-          "sha256": "6484876d35a6babd6a7b934f2923a24f498e132130bbc421566981408e3cfb89",
-          "size": 12057
+          "sha256": "db7e259969d4c7714dab81f55e37644d18bda43e999d2dfd23250eb173e9b71e",
+          "size": 12058
         },
         {
           "path": "engine/reference/critique.md",
-          "sha256": "4afa09120406140e60674aa20cad3fba0c9add99237085b10b2eaed82caaf74b",
+          "sha256": "c0eddacfabe0e127f661899544d84e4b22e581d874045fd217015730b657c4ff",
           "size": 40039
         },
         {
           "path": "engine/reference/delight.md",
-          "sha256": "cd09732f9dee9bda43e0d330c23f587e97fcf33a3c184c5f07ecde2b12551b1d",
+          "sha256": "1bcd538395069bce8c6842c79e91a9941bda841b8168c886a8159af261375ba3",
           "size": 9164
         },
         {
           "path": "engine/reference/distill.md",
-          "sha256": "b9bf1f1f2f43718e55059bb302928faa28bdc14fdaa4b6705e7decc8170d94f6",
+          "sha256": "f42c883507b92a1991068af5a9a37358b41dacb017f54b4a20823bd62094202f",
           "size": 5672
         },
         {
           "path": "engine/reference/document.md",
-          "sha256": "ca2b537a3030d6d07d9271e0bc0753785bbe76356ac3a31fe94566ae73f70e54",
+          "sha256": "cb431648af75bb961b007673e33d8d78f341d9f47f4aacc9899d64f96b0cb4c2",
           "size": 27865
         },
         {
           "path": "engine/reference/extract.md",
-          "sha256": "01161e4904e49279746a67b45a08de5d4540b20b7417999ec27a3a3439bae78d",
+          "sha256": "4bf493d434baa8d86fb7eca440d3523f8491e1091b8a9a6c7a47b65043bbaf7b",
           "size": 3365
         },
         {
@@ -2143,8 +2143,8 @@
         },
         {
           "path": "engine/reference/init.md",
-          "sha256": "8914a6771809730f032bea411d0052e6bfe37e36a82ed1e0e7fe0414b78088b8",
-          "size": 11845
+          "sha256": "cb7c662e1e66319aac7887b5c89ddc2b32a9f3e8fbb95f2e437b3c035d4915a5",
+          "size": 11841
         },
         {
           "path": "engine/reference/interaction-design.md",
@@ -2173,7 +2173,7 @@
         },
         {
           "path": "engine/reference/overdrive.md",
-          "sha256": "1cca22bb40cdc665e3dfdf3b7375af855d0d8cf7f4c5cdc1db8d65c1a10bf434",
+          "sha256": "238b086440ed76eb4c8464cb34b7e4ec862f438e3f8ba7d7d4db9f86e6854b46",
           "size": 8600
         },
         {
@@ -2188,13 +2188,13 @@
         },
         {
           "path": "engine/reference/quieter.md",
-          "sha256": "ba51384ed36173c3108a68aaaf041c221e05a3987013bcb0d51832c04bf633cf",
+          "sha256": "c23b7c2a6b8c01ebb986b8e704e1a4e8ce31fa7a56b04c8d88ad640e56d7da13",
           "size": 4844
         },
         {
           "path": "engine/reference/shape.md",
-          "sha256": "f0499aa3f82fd257795856eec3f3aad83828561a17e3a602021ed14643883176",
-          "size": 11385
+          "sha256": "a7f2aa530cec0fcfa2aeef886a09c20230d7af54be6b3a3b1e07984ff10ba297",
+          "size": 11381
         },
         {
           "path": "engine/reference/typeset.md",
