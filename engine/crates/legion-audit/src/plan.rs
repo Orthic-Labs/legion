@@ -287,11 +287,9 @@ impl AuditProvider {
     }
 }
 
-/// Resolve a provider's `runner.hostDeclaration` at planning time. A release
-/// build reads no host-declared command: an executable named by the
-/// environment is a forbidden release switch (Orthic-Labs/legion#127). The
-/// declaration is frozen as absent, so the provider is reported
-/// not-applicable with its typed coverage note.
+/// Freeze a provider's `runner.hostDeclaration` as absent: a release build reads
+/// no host-declared command (Orthic-Labs/legion#127), so the provider is
+/// reported not-applicable with its typed coverage note.
 fn resolve_host_declaration(runner: &Value) -> Option<Value> {
     runner.get("hostDeclaration")?;
     Some(serde_json::json!({
