@@ -14,6 +14,7 @@ Legion provides shared routing, execution, and independent semantic validation a
 - Compile, check and test locally through the gate, only with Adrian's approval (workspace rules); the broker queues builds, so never poll. GitHub CI qualifies; it never discovers compile errors.
 - Windows installer commands (native check, unsigned development build, CI route) live in `docs/reference/release/local-windows-development.md`. Read it before any installer work.
 - Python checks run without the gate: `python3 -I -m unittest` and `python3 -I contracts/tools/contract_tests.py`.
+- `gate.json` is the gate's step list for this repository: its Class A checks, and `b`, `build` and `tests` for `engine/`. A check added to CI or to this file is added to the other.
 
 ## Locked invariants
 - Use Oracle for any independent review or verification of work Legion did not produce itself; never for its own fix. Routine replies & read-only answers need no Oracle.

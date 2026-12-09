@@ -1,0 +1,141 @@
+{
+  "fingerprints": [
+    "rustc --version",
+    "cargo --version"
+  ],
+  "checks": [
+    {
+      "id": "fmt-engine",
+      "cmd": "cargo fmt --all -- --check",
+      "dir": "engine",
+      "reads": [
+        "."
+      ]
+    },
+    {
+      "id": "audit-engine",
+      "cmd": "cargo audit",
+      "dir": "engine",
+      "reads": [
+        "engine/Cargo.lock",
+        "engine/.cargo"
+      ]
+    },
+    {
+      "id": "contracts",
+      "cmd": "python3 -I contracts/tools/contract_tests.py",
+      "dir": ".",
+      "reads": [
+        "."
+      ],
+      "systems": [
+        "macos",
+        "linux"
+      ]
+    },
+    {
+      "id": "contracts",
+      "cmd": "py -3 -I contracts/tools/contract_tests.py",
+      "dir": ".",
+      "reads": [
+        "."
+      ],
+      "systems": [
+        "windows"
+      ]
+    },
+    {
+      "id": "budgets",
+      "cmd": "python3 -I contracts/tools/check_budgets.py",
+      "dir": ".",
+      "reads": [
+        "."
+      ],
+      "systems": [
+        "macos",
+        "linux"
+      ]
+    },
+    {
+      "id": "budgets",
+      "cmd": "py -3 -I contracts/tools/check_budgets.py",
+      "dir": ".",
+      "reads": [
+        "."
+      ],
+      "systems": [
+        "windows"
+      ]
+    },
+    {
+      "id": "generated",
+      "cmd": "python3 -I adapters/generate.py --check",
+      "dir": ".",
+      "reads": [
+        "."
+      ],
+      "systems": [
+        "macos",
+        "linux"
+      ]
+    },
+    {
+      "id": "generated",
+      "cmd": "py -3 -I adapters/generate.py --check",
+      "dir": ".",
+      "reads": [
+        "."
+      ],
+      "systems": [
+        "windows"
+      ]
+    },
+    {
+      "id": "core-tests",
+      "cmd": "python3 -I -m unittest discover -s tests/core",
+      "dir": ".",
+      "reads": [
+        "."
+      ],
+      "systems": [
+        "macos",
+        "linux"
+      ],
+      "timeout_s": 1200
+    },
+    {
+      "id": "core-tests",
+      "cmd": "py -3 -I -m unittest discover -s tests/core",
+      "dir": ".",
+      "reads": [
+        "."
+      ],
+      "systems": [
+        "windows"
+      ],
+      "timeout_s": 1200
+    }
+  ],
+  "workspaces": [
+    {
+      "id": "engine",
+      "dir": "engine",
+      "reads": [
+        "."
+      ],
+      "b": [
+        "cargo clippy --workspace --all-targets --locked --release -- -D warnings",
+        "cargo test --workspace --locked --release --no-run"
+      ],
+      "build": [
+        "cargo build --workspace --locked --release"
+      ],
+      "tests": [
+        "cargo test --workspace --locked --release --no-fail-fast",
+        "cargo run --locked --release -p legion-dev -- check-retirements",
+        "cargo run --locked --release -p legion-dev -- check-dependency-closure",
+        "cargo run --locked --release -p legion-dev -- check-skill-evals"
+      ]
+    }
+  ]
+}
