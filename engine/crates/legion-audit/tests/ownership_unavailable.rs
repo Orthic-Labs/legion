@@ -7,26 +7,30 @@ use serde_json::Value;
 
 const OWNERSHIP: &str = "governance.capability-ownership";
 
-fn ownership_spec() -> ProviderSpec {
+#[test]
+fn an_audit_reports_the_ownership_scan_unavailable_never_clean() {
     let registry: Value = serde_json::from_str(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../../src/registry/providers.json"
     )))
     .unwrap();
-    let spec = registry["providers"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|provider| provider["id"] == OWNERSHIP)
-        .unwrap()
-        .clone();
-    serde_json::from_value(spec).unwrap()
-}
-
-#[test]
-fn an_audit_reports_the_ownership_scan_unavailable_never_clean() {
+    let spec: ProviderSpec = serde_json::from_value(
+        registry["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|provider| provider["id"] == OWNERSHIP)
+            .unwrap()
+            .clone(),
+    )
+    .unwrap();
     let root = std::env::temp_dir().join(format!("legion-ownership-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(
+        rightkit_fs::remove_tree(&root, &rightkit_fs::RemoveOptions::new())
+            .unwrap()
+            .retained,
+        0
+    );
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(root.join("src/lib.rs"), "pub fn fixture() {}\n").unwrap();
     let root = std::fs::canonicalize(&root).unwrap();
@@ -35,10 +39,14 @@ fn an_audit_reports_the_ownership_scan_unavailable_never_clean() {
         .unwrap()
         .inventory(&repository)
         .unwrap();
-    let plan = AuditPlan::compile_with_root(Some(root.as_path()), &inventory, &[ownership_spec()])
-        .unwrap()
-        .freeze(Some(b"ownership-fixture-key"))
-        .unwrap();
+    let plan = AuditPlan::compile_with_root(
+        Some(root.as_path()),
+        &inventory,
+        std::slice::from_ref(&spec),
+    )
+    .unwrap()
+    .freeze(Some(b"ownership-fixture-key"))
+    .unwrap();
     let provider = plan
         .providers()
         .iter()
@@ -65,5 +73,10 @@ fn an_audit_reports_the_ownership_scan_unavailable_never_clean() {
         "{report:#}"
     );
     assert_ne!(report["status"], Value::String("pass".into()), "{report:#}");
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(
+        rightkit_fs::remove_tree(&root, &rightkit_fs::RemoveOptions::new())
+            .unwrap()
+            .retained,
+        0
+    );
 }
