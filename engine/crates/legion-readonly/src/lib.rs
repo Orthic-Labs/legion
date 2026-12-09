@@ -39,12 +39,51 @@ pub fn remove_tree(path: &Path) -> std::io::Result<()> {
     match rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new()) {
         Ok(report) if report.retained == 0 => Ok(()),
         Ok(report) => Err(std::io::Error::other(format!(
-            "{} entries under {} could not be removed{note}",
+            "{} entries under {} could not be removed ({}){note}",
             report.retained,
-            path.display()
+            path.display(),
+            left_behind(path)
         ))),
         Err(error) if cleared.is_none() => Err(std::io::Error::from(error)),
         Err(error) => Err(std::io::Error::other(format!("{error}{note}"))),
+    }
+}
+
+/// Names what is still under `root` after a removal, up to eight entries, each
+/// with its kind and read-only flag, so a failure says what was kept.
+fn left_behind(root: &Path) -> String {
+    let mut found = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(current) = pending.pop() {
+        let Ok(metadata) = std::fs::symlink_metadata(&current) else {
+            continue;
+        };
+        let kind = if metadata.file_type().is_symlink() {
+            "link"
+        } else if metadata.is_dir() {
+            "folder"
+        } else {
+            "file"
+        };
+        let read_only = if metadata.permissions().readonly() {
+            ", read-only"
+        } else {
+            ""
+        };
+        found.push(format!("{} {kind}{read_only}", current.display()));
+        if metadata.is_dir() && !metadata.file_type().is_symlink() {
+            if let Ok(entries) = std::fs::read_dir(&current) {
+                pending.extend(entries.filter_map(Result::ok).map(|entry| entry.path()));
+            }
+        }
+        if found.len() == 8 {
+            break;
+        }
+    }
+    if found.is_empty() {
+        "nothing is left there now".to_string()
+    } else {
+        format!("left: {}", found.join("; "))
     }
 }
 
