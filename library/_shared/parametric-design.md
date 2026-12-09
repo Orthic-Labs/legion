@@ -70,6 +70,12 @@ no favorites yet, spread across axes. **Convergent** = hard filters first, score
 the rubric, pick top 1–3 with reasons. Research finding: AI injected in the wrong phase
 reduces creativity (fixation); the phase tag is the cheap fix.
 
+Directions count as different only when they differ in structure: layout, hierarchy, interaction
+model, or the argument a piece makes. Two options that differ only in colour, typeface or wording
+are one direction. For visual work, change the parameters once the direction is chosen (longest
+real content, smallest viewport, dark mode, a doubled type scale): a system that holds is built on
+tokens, and one that breaks was styled by hand.
+
 ## Scope limit
 
 This contract is workflow discipline, not a runtime. The full PDS (pd_* tools, design-record

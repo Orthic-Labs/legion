@@ -15,6 +15,7 @@ metadata:
 # verify: evidence before claims
 
 1. `lg-verify` runs the ladder for the task's depth (typecheck, lint, tests, each acceptance check of the active task, and an external receipt if configured) and records the result for the exact current tree, every file included except `verify.ignore` (docs, build output). It skips the run when that exact tree already passed. While iterating, `lg-verify --rung 1` or `--rung 2` is fine for speed, but **only a full `lg-verify` counts**: the stop gate rejects partial, failed and stale runs and runs during which the code changed.
+   A receipt and a build cache answer different questions. A receipt is fresh only for the exact tree, policy and gate revision it names; a cached build is reusable when its real inputs are unchanged. So a change to gate metadata alone is no reason to clean or rebuild, and a reused build is never a reason to accept a stale receipt. Check each on its own terms.
 2. The integration owner is the only checker. Workers run none of this; verification runs once, after all coding is complete, on the primary checkout.
 3. Gates passing is not the feature working. Exercise the behavior once for real: run the CLI, endpoint or script with a realistic input, run the specific test that encodes the acceptance check, or open the UI and look. Check the real target the user named, not a proxy.
 4. Report each check with one of four words, nothing in between:
