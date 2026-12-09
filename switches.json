@@ -46,13 +46,6 @@
       "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
     },
     {
-      "name": "AUDIT_OWNERSHIP_SCAN_CMD",
-      "class": "S3",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/native_providers/legacy/governance_ownership.rs:29",
-      "note": "Command line of the ownership scanner (governance_ownership.rs COMMAND_ENV, read via a non-literal name). No cfg gate."
-    },
-    {
       "name": "AUDIT_PLAN_SIGNING_KEY",
       "class": "S2",
       "channel": "env",
@@ -631,10 +624,6 @@
     {
       "file": "engine/crates/legion-audit/src/native_providers/security/producer.rs",
       "reason": "Sandbox environment allowlists and named-constant credential lookups iterating a fixed list of names; every name in those lists is registered above."
-    },
-    {
-      "file": "engine/crates/legion-audit/src/plan.rs",
-      "reason": "Name comes from data: a configured credential variable, a fixed identity list (registered above), harness descriptor detect.env, M1 capability probe env (src/registry/capabilities.json) or a provider hostDeclaration."
     },
     {
       "file": "engine/crates/legion-audit/src/source_cache.rs",

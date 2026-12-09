@@ -17,10 +17,7 @@ use rightkit_evidence_contracts::{ProviderResult, ProviderStatus};
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
-use super::{
-    common::{denominator, digest_bytes, finding, result, ProviderInput, ResultParts},
-    governance_ownership,
-};
+use super::common::{denominator, digest_bytes, finding, result, ProviderInput, ResultParts};
 use crate::{AuditError, FrozenPlan};
 
 const LIMIT: usize = 64 * 1024 * 1024;
@@ -302,23 +299,7 @@ pub async fn execute(
     let mut documents = Vec::new();
     let before = snapshot(input);
     let root = fs::canonicalize(input.root).map_err(|e| AuditError::Provider(e.to_string()))?;
-    let argv = vec![
-        owner.executable.to_string_lossy().into_owned(),
-        root.to_string_lossy().into_owned(),
-    ];
-    let raw = legion_env::value(governance_ownership::COMMAND_ENV)
-        .map(str::to_owned)
-        .unwrap_or_default();
-    if governance_ownership::parse_argv(&raw).as_ref() != Some(&argv)
-        || input
-            .provider
-            .configuration
-            .get("hostDeclaration")
-            .and_then(|v| v["commandDigest"].as_str())
-            != Some(governance_ownership::command_digest(&raw).as_str())
-    {
-        gaps.push("ownership-scan-declaration-drift".into());
-    }
+    gaps.push("ownership-scan-declaration-missing".into());
     if input.provider.configuration.get("ownershipNativeOwner") != Some(&owner.identity()) {
         gaps.push("ownership-native-owner-not-frozen".into());
     }
@@ -494,7 +475,7 @@ pub async fn execute(
     details.insert("ownerDocuments".into(), json!(documents));
     details.insert("executionReceipts".into(), json!(receipts));
     details.insert("frozenInputFiles".into(), json!(before.ok()));
-    details.insert("hostDeclared".into(), json!(!raw.is_empty()));
+    details.insert("hostDeclared".into(), json!(false));
     let complete = gaps.is_empty();
     result(
         input,

@@ -219,8 +219,8 @@ fn sorted_unique(mut values: Vec<String>) -> Vec<String> {
     values
 }
 
-/// `governance.capability-ownership` is advisory unless the host marks it
-/// required (`AUDIT_OWNERSHIP_SCAN_REQUIRED`, frozen as `provider.required`).
+/// `governance.capability-ownership` is advisory unless its frozen
+/// `provider.required` is set; a release build never sets it.
 /// An advisory provider that cannot complete degrades to non-blocking
 /// coverage notes instead of blocking gaps.
 pub(crate) fn is_advisory_ownership(provider: &AuditProvider) -> bool {

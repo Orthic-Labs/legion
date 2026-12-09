@@ -86,7 +86,7 @@ pub fn canonical_report(
             // Absence of a host declaration is a typed degradation note, never
             // a silent not-applicable and never a blocking gap.
             coverage_notes.push(if provider.provider == OWNERSHIP_PROVIDER_ID {
-                "ownership-scan-unavailable:AUDIT_OWNERSHIP_SCAN_CMD unset".to_owned()
+                "ownership-scan-unavailable:no host scan command in a release build".to_owned()
             } else {
                 format!("host-declaration-absent:{}", provider.provider)
             });

@@ -127,32 +127,6 @@ pub(crate) fn receipt_json(receipt: &rightkit_evidence_effects::ExecutionReceipt
     value
 }
 
-/// Obtain an actual policy decision receipt for a blocked native operation.
-pub(crate) async fn deny(
-    request: &ExternalToolRequest,
-) -> rightkit_evidence_effects::ExecutionReceipt {
-    struct NoArtifacts;
-    impl rightkit_evidence_effects::ArtifactSink for NoArtifacts {
-        fn write(
-            &self,
-            _: &str,
-            _: &[u8],
-        ) -> Result<rightkit_evidence_effects::ArtifactRecord, rightkit_evidence_effects::EffectError>
-        {
-            Err(rightkit_evidence_effects::EffectError::ArtifactFailed(
-                "denied operation has no process artifacts".into(),
-            ))
-        }
-    }
-    #[cfg(unix)]
-    let process = rightkit_evidence_effects::platform::unix::UnixProcess::new();
-    #[cfg(windows)]
-    let process = rightkit_evidence_effects::platform::windows::WindowsProcess;
-    rightkit_evidence_effects::EffectExecutor::new(process, NoArtifacts, OwnerAdmissionRequired)
-        .execute(request)
-        .await
-}
-
 /// Runtime class of a program name (basename; `.exe`/`.cmd`/`.bat` and trailing
 /// version digits ignored). Recognises Node and Python launchers/package
 /// managers; every other name is `Native` (scripts are classified by shebang).

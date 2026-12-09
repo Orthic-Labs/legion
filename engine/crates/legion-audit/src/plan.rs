@@ -287,30 +287,17 @@ impl AuditProvider {
     }
 }
 
-/// Resolve a provider's `runner.hostDeclaration` against the trusted-host
-/// environment at planning time. The result is frozen into the plan so a
-/// later change of declaration is detected as drift.
+/// Resolve a provider's `runner.hostDeclaration` at planning time. A release
+/// build reads no host-declared command: an executable named by the
+/// environment is a forbidden release switch (Orthic-Labs/legion#127). The
+/// declaration is frozen as absent, so the provider is reported
+/// not-applicable with its typed coverage note.
 fn resolve_host_declaration(runner: &Value) -> Option<Value> {
-    let declaration = runner.get("hostDeclaration")?;
-    let env_name = declaration.get("env").and_then(Value::as_str)?;
-    let raw = legion_env::value(env_name)
-        .map(str::to_owned)
-        .unwrap_or_default();
-    let declared = !raw.trim().is_empty();
-    let required = declaration
-        .get("requiredEnv")
-        .and_then(Value::as_str)
-        .and_then(legion_env::value)
-        .is_some_and(|value| matches!(value.trim(), "1" | "true"));
+    runner.get("hostDeclaration")?;
     Some(serde_json::json!({
-        "env": env_name,
-        "declared": declared,
-        "required": declared && required,
-        "commandDigest": if declared {
-            Value::String(crate::native_providers::legacy::common::digest_text(&raw))
-        } else {
-            Value::Null
-        },
+        "declared": false,
+        "required": false,
+        "commandDigest": Value::Null,
     }))
 }
 

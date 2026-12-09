@@ -719,10 +719,7 @@
       "runner": {
         "kind": "runtime-script",
         "module": "governance.capability-ownership",
-        "hostDeclaration": {
-          "env": "AUDIT_OWNERSHIP_SCAN_CMD",
-          "requiredEnv": "AUDIT_OWNERSHIP_SCAN_REQUIRED"
-        }
+        "hostDeclaration": {}
       },
       "allow_without_blueprint": false,
       "produces_security_candidates": false,
