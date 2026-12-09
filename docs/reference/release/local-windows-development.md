@@ -13,13 +13,12 @@ install signs the payload; see the readiness note in the daily-probe work (Orthi
 
 CI qualifies only: push exact owned source to the existing `main` branch, or use an
 explicitly authorized branch through manual dispatch. Do not create a branch
-solely for this route. `.github/workflows/ci.yml` checks Windows & macOS. It checks whole
-native workspace/all targets, tests native Codex Stop transport, builds unsigned
-installer & runs isolated installed qualification. Download the `dev-windows-<sha>` artifact bound to
-exact run/SHA, verify installer digest against qualification, then install exact
-qualified artifact at stable `current` & verify requested installed behavior.
-This route requires no signing, publication or Mac work. A CI artifact is not
-proof of installation on the maintainer's machine.
+solely for this route. `.github/workflows/ci.yml` runs `rightkit-gate --to compile` on
+Windows & macOS. It uploads no development installer: `@rightkit/ci` 0.4.0 builds once
+(GC-A15) and the unsigned installer blocks of `scripts/ci/right-git-ci.sh` were retired
+(see `docs/provenance/retirements.d/CI04.md`). Build the unsigned installer locally with
+`pnpm release:build:win:unsigned`. A CI run is not proof of installation on the
+maintainer's machine.
 
 The operator authorized local unsigned Legion installer development. Tracked
 `.rightkit-local-development.json` limits this exception to

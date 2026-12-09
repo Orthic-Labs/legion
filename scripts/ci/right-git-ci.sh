@@ -182,47 +182,7 @@ test -f "$ci_xtask"
 # as end-to-end cases (Orthic-Labs/legion#118).
 
 if (( workspace_failures != 0 )); then
-  printf 'CI checks failed: %s workspace command(s); refusing installer delivery.\n' \
+  printf 'CI checks failed: %s workspace command(s); stopping.\n' \
     "$workspace_failures" >&2
   exit 1
-fi
-
-# Unsigned Windows development installer (formerly windows-development.yml);
-# the managed ci.yml uploads dist/local-windows/installer/* as dev-windows-<sha>.
-if [[ "${RUNNER_OS:-}" == "Windows" ]]; then
-  pwsh -NoProfile -NonInteractive -File scripts/release/local-windows-development.ps1 \
-    -BuildOnly -PreassembledRoot "${RUNNER_TEMP}/legion-install" -XtaskBinary "$ci_xtask"
-fi
-
-# Unsigned macOS development installer (formerly macos-development.yml): the
-# canonical installer app with compile-time in-place development activation,
-# wrapped around the payload assembled above. The managed ci.yml zips it as
-# dev-mac-unsigned-<sha>; signing binds the mode inside its executable.
-if [[ "${RUNNER_OS:-}" == "macOS" ]]; then
-  python3 scripts/release/macos/test-fixed-install.py --output-root "$RUNNER_TEMP/legion-fixed-install"
-  dev_app="dist/dev-macos/Legion Installer.app"
-  mkdir -p "$dev_app/Contents/MacOS" "$dev_app/Contents/Resources"
-  swiftc -parse-as-library -D LEGION_DEVELOPMENT_INSTALL scripts/release/macos/LegionInstaller.swift -framework Cocoa -o "$dev_app/Contents/MacOS/Legion Installer"
-  cp -R "${RUNNER_TEMP}/legion-install" "$dev_app/Contents/Resources/payload"
-  node -p 'require("./release/version.json").version' > "$dev_app/Contents/Resources/version.txt"
-  /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string Legion Installer' "$dev_app/Contents/Info.plist"
-  /usr/libexec/PlistBuddy -c 'Add :CFBundleIdentifier string com.orthiclabs.legion.installer' "$dev_app/Contents/Info.plist"
-  /usr/libexec/PlistBuddy -c 'Add :CFBundlePackageType string APPL' "$dev_app/Contents/Info.plist"
-  node --input-type=module <<'NODE'
-import { readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import { fileEvidence } from "@rightkit/release/macos-file-evidence.mjs";
-
-const root = path.resolve("dist/dev-macos");
-const manifest = JSON.parse(readFileSync("packaging/macos/dev-sign-manifest.json", "utf8"));
-const files = manifest.entries.map(({ file }) => {
-  if (typeof file !== "string" || path.isAbsolute(file) || path.win32.isAbsolute(file) || file.split(/[\\/]/).includes("..")) {
-    throw new Error(`Unsafe development payload path: ${file}`);
-  }
-  const target = path.resolve(root, file);
-  if (!target.startsWith(`${root}${path.sep}`)) throw new Error(`Unsafe development payload path: ${file}`);
-  return { path: file, sha256: fileEvidence(target).sha256 };
-});
-writeFileSync(path.join(root, "payload.json"), `${JSON.stringify({ schema: 1, files }, null, 2)}\n`);
-NODE
 fi
