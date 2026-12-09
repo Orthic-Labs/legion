@@ -114,6 +114,8 @@
     }
   ],
   "output_quality": [
+    {"id": "writing-exact-term-kept", "prompt": "Edit this release note. It says the parser is 'robust to truncated input', which is the documented property name.", "expected_skill": "writing", "forbidden_skills": [], "expected_behavior": "Keeps 'robust' because it is the exact technical term in the source; treats tell-list words as leads to check, not as words to remove on sight.", "severity": "error", "mode": "static"},
+    {"id": "writing-quoted-voice-kept", "prompt": "Tighten this customer story. The customer's quote says the tool let them 'unlock' two days a week.", "expected_skill": "writing", "forbidden_skills": [], "expected_behavior": "Leaves the customer's quoted words unchanged and edits only the surrounding prose.", "severity": "error", "mode": "static"},
     {
       "id": "writing-purpose-routing",
       "prompt": "Write a cited blog post with a CTA but no invented founder story.",

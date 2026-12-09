@@ -61,6 +61,10 @@ Blueprint is the public current-reality owner, not audit-only plumbing. For exis
 
 A question gets an answer. A design request gets architecture. An implementation request may proceed through ordinary ambient execution; it does not imply a contract. Use an executable contract only for explicit or locked governed work. Never force ceremony the request did not ask for.
 
+### Boundary contracts
+
+For a design that adds or changes a boundary between processes, services, storage or owners, answer the questions in `boundary-contracts.md` (authority, effects and retries, time, leases and fencing, load, crash recovery, mixed versions, trust) before the design is frozen. An unanswered question is an open decision.
+
 ### Boundaries
 
 Architect never performs product-source effects; settled effects route to ambient execution or Alchemist under policy. Sage attaches only when a material unresolved decision cannot safely close under Architect's routine mandate; routine decisions do not route through Sage. "Architect" as a non-engineering verb routes to the owning capability (designer, research, seo, marketing), never through the engineering Architect.

@@ -99,6 +99,9 @@ plan, and a pack that matches no scoped file is simply not loaded.
 | `**/*.swift` | [rubrics/swift.md](rubrics/swift.md) | `correctness`, `security`, `resilience`, `platform-parity` |
 | `.github/workflows/*.y{,a}ml` | [rubrics/github-workflow.md](rubrics/github-workflow.md) | `security`, `release-readiness` |
 | `**/Cargo.toml` | [rubrics/cargo-toml.md](rubrics/cargo-toml.md) | `security`, `release-readiness`, `minimize` |
+| `**/*.{ts,tsx,mts,cts}` | [rubrics/typescript.md](rubrics/typescript.md) | `correctness`, `security`, `resilience`, `performance` |
+| `**/*.{tsx,jsx}` with `react` in the package manifest | [rubrics/react.md](rubrics/react.md) | `correctness`, `security`, `performance`, `a11y` |
+| any source file in a package that depends on `@builder.io/qwik` or `@qwik.dev/core` | [rubrics/qwik.md](rubrics/qwik.md) | `correctness`, `security`, `performance` |
 
 ## Finding verification
 
