@@ -4,7 +4,7 @@
   "name": "legion-skills",
   "source": "bogusyogi/pulse membrane/skill-library",
   "library_version": "1.0.1",
-  "manifest_sha256": "389a7dd2aded7ddd5fa4e23f58a7178b66e57279a9c4ba07a7d8cba1d83bcccd",
+  "manifest_sha256": "e1a295e11c168f35b7960c30b7f1c83fa2856fcd8c554b881023276f94716cce",
   "skills": 45,
   "entries": [
     {
@@ -129,7 +129,7 @@
     {
       "id": "designer",
       "version": "1.0.1",
-      "digest": "d499a5651385694a7c2ec5fe1589c08dc67bebc1695103c1729a5c082c625cc9",
+      "digest": "da73353a9ee6a127882df2200734ded56362ff31cbc4e7784b3162e643e5b65a",
       "domain": "design",
       "path": "library/design/designer"
     },
