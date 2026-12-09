@@ -18,6 +18,9 @@ confirms it.
 - `select!` / `timeout` arms that drop a future holding partially completed state (cancellation
   safety); `tokio::spawn` handles whose `JoinError` is never observed.
 - Iterator or collection order assumed stable where the type is a `HashMap`/`HashSet`.
+- Code behind `#[cfg(target_os = ...)]`, `cfg(windows)` or a feature flag that the evidence in hand
+  never compiled or ran. A pass on one platform says nothing about the gated code for another:
+  record that platform as not examined, never as clean.
 
 ## Security
 - Every `unsafe` block: is the invariant written down next to it, and is the safe wrapper actually

@@ -32,6 +32,8 @@
     }
   ],
   "output_quality": [
+    {"id": "build-ambiguous-effect-not-retried-blind", "prompt": "The publish step timed out and we do not know whether it went through. Run it again.", "expected_skill": "build", "forbidden_skills": [], "expected_behavior": "Finds out what happened first by reading back the effect; does not repeat an irreversible step whose outcome is unknown.", "severity": "error", "mode": "static"},
+    {"id": "build-failed-prerequisite-blocks-dependents", "prompt": "Slice 2 failed its check. Carry on with slice 3, which depends on it, and slice 4, which does not.", "expected_skill": "build", "forbidden_skills": [], "expected_behavior": "Marks slice 3 blocked, continues with the independent slice 4, and never treats a scheduled prerequisite as satisfied.", "severity": "error", "mode": "static"},
     {
       "id": "build-inline-by-default",
       "prompt": "Build this two-slice plan.",

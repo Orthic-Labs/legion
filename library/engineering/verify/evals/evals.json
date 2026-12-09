@@ -32,6 +32,8 @@
     }
   ],
   "output_quality": [
+    {"id": "verify-static-gate-fails-before-compile", "prompt": "Class A failed. Run the compile anyway so we can see whether it builds.", "expected_skill": "verify", "forbidden_skills": [], "expected_behavior": "Does not submit a compile after a failed static check and does not bypass the gate or clean a cache; reports the failed check and what it names.", "severity": "error", "mode": "static"},
+    {"id": "verify-gate-metadata-change-no-rebuild", "prompt": "Only the gate's configuration changed; no source file did. Clean everything and rebuild.", "expected_skill": "verify", "forbidden_skills": [], "expected_behavior": "Does not clean or rebuild on a metadata change alone, and does not reuse the old receipt either: it checks build-cache identity and receipt freshness separately and reports each.", "severity": "error", "mode": "static"},
     {
       "id": "verify-four-words",
       "prompt": "Report the checks.",
