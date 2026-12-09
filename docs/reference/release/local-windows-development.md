@@ -25,7 +25,7 @@ The operator authorized local unsigned Legion installer development. Tracked
 `.rightkit-local-development.json` limits this exception to
 `Orthic-Labs/legion`, native Windows, & unsigned installer work.
 
-Only after local idle admission, from primary Legion checkout run:
+From the primary Legion checkout run:
 
 ```powershell
 pnpm run native:check:local

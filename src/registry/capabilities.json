@@ -339,10 +339,12 @@
       "probe": {
         "kind": "command-any",
         "commands": [
+          "rustright",
           "rightkit"
         ]
       },
       "commands": [
+        "rustright",
         "rightkit"
       ],
       "remedy": "Install RightKit so `rustright owns --compact` is on PATH.",
