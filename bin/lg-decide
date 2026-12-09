@@ -44,8 +44,10 @@ HELP = """lg-decide: typed judgments from a decision model, and the commit class
 Items are JSONL {"id", "text"} or plain lines. Output is TSV, or JSON with --json.
 Exit codes: 0 ok, 2 no backend or request failed, 3 commit flagged in enforcing mode.
 
-The commit classifier is opt-in (decide.backend scaledown), starts in shadow mode (decide.shadow true) and
-turns on only after commit-accuracy passes. It sends the diff, cut at --max-chars, and the matching corpus
+The commit classifier runs after every commit through Legion's post-commit git hook whenever a ScaleDown key
+is set (decide.commit_classifier auto, the default; off turns it off). It stays in shadow mode (decide.shadow
+true) and enforces only after commit-accuracy passes. Without --corpus it compares the commit with the
+failures Legion recorded as repeated on this repository. It sends the diff, cut at --max-chars, and those
 rows to ScaleDown. The generic commands never use the scaledown backend."""
 
 DEFAULT_LABEL = ("repeat", "The change repeats a mistake that is already recorded in the corpus rows: the same defect pattern fixed again.")
@@ -203,6 +205,8 @@ def per_item(cfg, items, make_q, label):
 def cmd_doctor(a, cfg):
     value = (os.environ.get("LEGION_DECIDE_BACKEND") or cfg["decide"].get("backend") or "off").lower()
     backend, model = lg._resolve_backend(cfg)
+    state = classifier_state(cfg)
+    print("commit classifier: %s" % {"on": "on after every commit (%s)" % ("shadow" if cfg["decide"].get("shadow", True) else "enforcing"), "off": "off (decide.commit_classifier)", "no-key": "waiting for a ScaleDown key (keychain item legion-scaledown, or ~/.legion/scaledown-api-key)"}[state])
     if value == "scaledown":
         print("backend: scaledown  (commit classifier only; generic commands refuse it)")
         print("mode: %s" % ("shadow" if cfg["decide"].get("shadow", True) else "enforcing"))
@@ -322,10 +326,46 @@ def classify_text(labels, text, host):
         raise Stop(str(exc) or "classify failed")
 
 
-def commit_gate(cfg):
+def classifier_state(cfg):
     value = (os.environ.get("LEGION_DECIDE_BACKEND") or cfg["decide"].get("backend") or "off").lower()
-    if value != "scaledown":
-        fail("the commit classifier is off; set decide.backend to scaledown (it sends the diff and corpus rows to ScaleDown)")
+    if value == "scaledown":
+        return "on"
+    if str(cfg["decide"].get("commit_classifier", "auto")).lower() == "off":
+        return "off"
+    return "on" if scaledown._api_key() else "no-key"
+
+
+def commit_gate(cfg):
+    state = classifier_state(cfg)
+    if state == "off":
+        fail("the commit classifier is off: decide.commit_classifier is off")
+    if state == "no-key":
+        fail("the commit classifier is off until a ScaleDown key is set (keychain item legion-scaledown, or ~/.legion/scaledown-api-key); it sends the diff and corpus rows to ScaleDown")
+
+
+def ledger_corpus(proj):
+    try:
+        import store
+        st = store.try_repo(proj)
+    except Exception:
+        return ""
+    if st is None:
+        return ""
+    try:
+        rows = st.rows("SELECT sig, n, attempts_json, sample FROM failures ORDER BY n DESC, last_ts DESC LIMIT ?", (CORPUS_ROWS,))
+    except Exception:
+        rows = []
+    finally:
+        st.close()
+    lines = []
+    for row in rows:
+        try:
+            attempts = json.loads(row["attempts_json"] or "[]")
+        except ValueError:
+            attempts = []
+        text = "%s (seen %d times; tried: %s)" % (row["sample"] or row["sig"], row["n"], "; ".join(a[:80] for a in attempts[-3:]))
+        lines.append("- " + text[:CORPUS_ROW_CHARS].replace("\n", " "))
+    return "\n".join(lines)
 
 
 def cmd_commit(a, cfg):
@@ -338,7 +378,7 @@ def cmd_commit(a, cfg):
     diff = read_diff(a, proj)
     if not diff.strip():
         fail("the diff is empty")
-    text = build_text(diff, corpus_text(a.corpus), limit)
+    text = build_text(diff, corpus_text(a.corpus) if a.corpus else ledger_corpus(proj), limit)
     labels = labels_of(a)
     try:
         scored = classify_text(labels, text, a.host)

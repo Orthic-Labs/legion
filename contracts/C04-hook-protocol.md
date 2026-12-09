@@ -492,7 +492,7 @@ Whether `subagent_start` text reaches a subagent is not verified; L01 runs that 
 
 ## Shape: git hooks
 
-`lg-install git` installs `core/git-hooks/pre-commit` and `pre-push` through the repository's `core.hooksPath` and never discards what was there (defined here).
+`lg-install git` installs `core/git-hooks/pre-commit`, `pre-push` and `post-commit` (the commit classifier, C07-R14) through the repository's `core.hooksPath` and never discards what was there (defined here).
 
 1. Resolve the effective previous path: the repository-local `core.hooksPath`, else the global one, else `<git-common-dir>/hooks`. A relative value is relative to the repository root.
 2. Write `<git-common-dir>/legion/hooks/{pre-commit,pre-push}` (POSIX sh shims that call `lg-hook`'s resolver and run `lg-verify --status --for commit` or `--for push`) and `<git-common-dir>/legion/hooks/chain.json`:

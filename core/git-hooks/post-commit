@@ -1,0 +1,22 @@
+#!/bin/sh
+LG_HOOK=post-commit
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+LG_ROOT=${LEGION_PLUGIN_ROOT:-}
+if [ -z "$LG_ROOT" ] && [ -f "$here/../../bin/lg-decide" ]; then LG_ROOT=$(CDPATH= cd -- "$here/../.." && pwd); fi
+if [ -z "$LG_ROOT" ] && [ -n "$CLAUDE_PLUGIN_ROOT" ] && [ -f "$CLAUDE_PLUGIN_ROOT/bin/lg-decide" ]; then LG_ROOT=$CLAUDE_PLUGIN_ROOT; fi
+py=
+for c in "py -3" python python3; do
+  if $c -c "" >/dev/null 2>&1; then py=$c; break; fi
+done
+if [ -n "$LG_ROOT" ] && [ -f "$LG_ROOT/bin/lg-decide" ] && [ -n "$py" ]; then
+  ( $py "$LG_ROOT/bin/lg-decide" commit --rev HEAD </dev/null >/dev/null 2>&1 & )
+fi
+common=$(git rev-parse --git-common-dir 2>/dev/null)
+previous=
+if [ -n "$py" ] && [ -n "$common" ] && [ -f "$common/legion/hooks/chain.json" ]; then
+  previous=$($py -c 'import json,sys; print(json.load(open(sys.argv[1])).get("previous_effective") or "")' "$common/legion/hooks/chain.json" 2>/dev/null)
+fi
+if [ -n "$previous" ] && [ "$previous" != "$here" ] && [ -x "$previous/$LG_HOOK" ]; then
+  exec "$previous/$LG_HOOK" "$@"
+fi
+exit 0

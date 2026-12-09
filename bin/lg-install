@@ -15,7 +15,7 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 SHIM_MARK = "LG_SHIM=legion"
-GIT_HOOKS_OWN = ("pre-commit", "pre-push")
+GIT_HOOKS_OWN = ("pre-commit", "pre-push", "post-commit")
 GIT_HOOK_NAMES = (
     "applypatch-msg", "pre-applypatch", "post-applypatch", "pre-commit", "pre-merge-commit", "prepare-commit-msg",
     "commit-msg", "post-commit", "pre-rebase", "post-checkout", "post-merge", "pre-push", "pre-receive", "update",
@@ -267,13 +267,37 @@ def sh_quote(text):
     return "'" + text.replace("'", "'\\''") + "'"
 
 
+def classifier_lines():
+    return [
+        "if [ -f \"$LG_ROOT/bin/lg-decide\" ]; then",
+        "  for c in \"py -3\" python python3; do",
+        "    if $c -c \"\" >/dev/null 2>&1; then",
+        "      ( $c \"$LG_ROOT/bin/lg-decide\" commit --rev HEAD </dev/null >/dev/null 2>&1 & )",
+        "      break",
+        "    fi",
+        "  done",
+        "fi",
+    ]
+
+
 def git_shim(hook, previous):
-    return "\n".join([
+    head = [
         "#!/bin/sh",
         "LG_ROOT=" + sh_quote(slash(ROOT)),
         "LG_PREVIOUS=" + sh_quote(previous),
         "LG_HOOK=" + hook,
         "here=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)",
+    ]
+    tail = [
+        "if [ -n \"$LG_PREVIOUS\" ] && [ \"$LG_PREVIOUS\" != \"$here\" ] && [ -x \"$LG_PREVIOUS/$LG_HOOK\" ]; then",
+        "  exec \"$LG_PREVIOUS/$LG_HOOK\" \"$@\"",
+        "fi",
+        "exit 0",
+        "",
+    ]
+    if hook == "post-commit":
+        return "\n".join(head + classifier_lines() + tail)
+    return "\n".join(head + [
         "if [ -f \"$LG_ROOT/bin/lg-verify\" ]; then",
         "  ran=0",
         "  for c in \"py -3\" python python3; do",
@@ -289,12 +313,7 @@ def git_shim(hook, previous):
         "    mkdir -p \"$HOME/.legion\" && printf '%s no-python git-hook %s\\n' \"$(date +%s)\" \"$LG_HOOK\" >> \"$HOME/.legion/hook-errors.log\"",
         "  fi",
         "fi",
-        "if [ -n \"$LG_PREVIOUS\" ] && [ \"$LG_PREVIOUS\" != \"$here\" ] && [ -x \"$LG_PREVIOUS/$LG_HOOK\" ]; then",
-        "  exec \"$LG_PREVIOUS/$LG_HOOK\" \"$@\"",
-        "fi",
-        "exit 0",
-        "",
-    ])
+    ] + tail)
 
 
 def passthrough_shim(hook, previous):

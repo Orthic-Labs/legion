@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 from importlib.machinery import SourceFileLoader
 
@@ -705,6 +706,12 @@ class CommandConversionTest(unittest.TestCase):
         self.assertIn("--status --for commit </dev/null", commit)
         self.assertNotIn("\r", commit)
 
+    def test_post_commit_shim_starts_the_classifier_detached_then_chains(self):
+        text = INSTALL.git_shim("post-commit", "/prev/hooks")
+        self.assertIn('lg-decide" commit --rev HEAD </dev/null >/dev/null 2>&1 & )', text)
+        self.assertNotIn("lg-verify", text)
+        self.assertLess(text.index("lg-decide"), text.index('exec "$LG_PREVIOUS/$LG_HOOK" "$@"'))
+
 
 class Sandbox:
     def __init__(self):
@@ -822,10 +829,26 @@ class GitChainTest(unittest.TestCase):
         self.assertIsNone(chain["previous_local"])
         self.assertEqual(os.path.realpath(chain["previous_effective"]), os.path.join(self.sb.common_dir(), "hooks"))
         self.assertIsInstance(chain["installed_at"], int)
-        for name in ("pre-commit", "pre-push"):
+        for name in ("pre-commit", "pre-push", "post-commit"):
             self.assertTrue(os.stat(os.path.join(legion, name)).st_mode & stat.S_IXUSR)
         self.sb.commit()
         self.assertEqual(self.sb.calls(), ["--status --for commit"])
+
+    def test_post_commit_starts_the_classifier_and_never_blocks_the_commit(self):
+        self.sb.write(self.sb.root, "bin/lg-decide", (
+            "import os, sys\n"
+            "root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))\n"
+            "with open(os.path.join(root, 'calls.log'), 'a') as f:\n"
+            "    f.write('decide ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+            "sys.exit(2)\n"
+        ))
+        self.sb.install("git")
+        self.sb.commit()
+        self.assertEqual(self.sb.git("rev-list", "--all", "--count").stdout.strip(), "1")
+        deadline = time.time() + 20
+        while "decide commit --rev HEAD" not in self.sb.calls() and time.time() < deadline:
+            time.sleep(0.1)
+        self.assertEqual(sorted(self.sb.calls()), ["--status --for commit", "decide commit --rev HEAD"])
 
     def test_policy_failure_blocks_the_commit(self):
         self.sb.install("git")

@@ -139,6 +139,7 @@ _SCHEMA = [
     ("model_switch.warn_over_usd", "num", 0.50),
     ("decide.backend", "enum:" + _DECIDE_BACKENDS, "off"),
     ("decide.shadow", "bool", True),
+    ("decide.commit_classifier", "enum:auto|off", "auto"),
     ("decide.long_backend", "str", "subq"),
     ("decide.long_context_chars", "int", 90000),
     ("decide.model", "str?", None),

@@ -83,7 +83,7 @@ legion/
 │   │                           #   designer.py, skill_records.py, one module per concern, muse/ shims, codex.json
 │   ├── lib/                    # lg.py, store.py, harness.py, checks.py, signer.py, evidence.py, lifecycle.py, ladder.py, seam.py, repo.py, scaledown.py
 │   ├── router/                 # rules.json, classify.py, fixtures/ (no catalog: skill selection is Membrane's)
-│   ├── git-hooks/              # pre-commit, pre-push (installed into the repo by lg-install)
+│   ├── git-hooks/              # pre-commit, pre-push, post-commit (installed into the repo by lg-install)
 │   └── examples/               # config examples (managed repo with broker)
 ├── roster/<role>/             # agent.yaml, SOUL.md, DOCTRINE.md for each of the ten roles (the source)
 ├── library/{core,engineering,design,writing,research,marketing,operations}/<name>/SKILL.md, library/_shared/,
@@ -356,7 +356,7 @@ Four hook sources fire on the same events on these hosts, so each rule has one o
 Regex gates catch the common routes, not every route. So the protected operations are enforced again where they
 actually happen:
 
-- **Push and commit:** `lg-install` installs `core/git-hooks/pre-commit` and `pre-push` into each repo and chains to any git hook the repo already has. They apply the same policy even when the agent pushes through a script or another tool.
+- **Push and commit:** `lg-install` installs `core/git-hooks/pre-commit`, `pre-push` and `post-commit` into each repo and chains to any git hook the repo already has. They apply the same policy even when the agent pushes through a script or another tool.
 - **Builds:** your broker remains the build boundary; Legion only records its receipts.
 - **Evidence:** only the issuer can make a receipt verifiable (section 9). An agent-written file never satisfies a receipt requirement.
 
@@ -636,7 +636,7 @@ hosts.
 
 ## 15. Privacy and network
 
-- Hooks make no network calls. The commit classifier is not a hook. It is the tool `lg-decide`, which a person or a run tool starts explicitly. It is opt-in and starts in shadow mode. When it is on, it sends the commit's diff (cut at a stated size) and the matching corpus rows to ScaleDown. It never runs in the stop, loop or squeeze hooks.
+- Hooks make no network calls. The commit classifier is the tool `lg-decide`, which Legion's `post-commit` git hook starts detached after every commit whenever a ScaleDown key is set (`decide.commit_classifier`, `off` to turn it off). It stays in shadow mode until `commit-accuracy` passes. Without a corpus file it uses the failures the loop guard recorded on that repository. When it is on, it sends the commit's diff (cut at a stated size) and the matching corpus rows to ScaleDown. It never runs in the stop, loop or squeeze hooks.
 - Network fetches happen only when you or a skill run a tool: `npx --yes <pkg>@<pin>` for browser tooling, `brew install` for MobileBuildMCP, the SEO CLI's own installer. These are tool installs started by a running skill, not background plugin traffic.
 - Standing orders and prompt records stay in `~/.legion/`.
 - MobileBuildMCP telemetry is switched off by its documented opt-out.

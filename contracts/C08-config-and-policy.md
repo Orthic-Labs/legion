@@ -129,6 +129,7 @@ Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify`
 | `compact.auto_handoff` | boolean | `true` | `precompact` writes a handoff from local facts. It makes no network call (defined here) |
 | `model_switch.warn_over_usd` | number | `0.50` | Renamed from `ask_over_usd`: the warning threshold; `model_switch` never asks (C04) |
 | `decide.backend` | string | `"off"` | `off`, `auto`, `scaledown`, `subq`, `typesafe`, `openrouter`, `scaledown-or`, `cloudflare`, `systemone` (tightloop's list). `scaledown` serves the commit classifier only (C07-R07) |
+| `decide.commit_classifier` | string | `"auto"` | `auto` runs the commit classifier after every commit whenever a ScaleDown key is set; `off` never runs it (C07-R14) |
 | `decide.shadow` | boolean | `true` | Calls the model and logs, acts on rules only. Replaces tightloop's `mode` `shadow` or `active` (defined here) |
 | `decide.long_backend`, `decide.long_context_chars`, `decide.model`, `decide.timeout_s`, `decide.hook_timeout_s`, `decide.cache_ttl_s`, `decide.breaker_failures`, `decide.breaker_cooldown_s`, `decide.max_items_per_call`, `decide.max_chars_per_item` | as tightloop | `"subq"`, `90000`, `null`, `6.0`, `1.5`, `604800`, `3`, `600`, `48`, `3500` | Ported unchanged |
 | `land.health_cmd` | string | `""` | Ported unchanged |
