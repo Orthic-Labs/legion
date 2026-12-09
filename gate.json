@@ -113,16 +113,17 @@
       ],
       "b": [
         "cargo clippy --workspace --all-targets --locked --release -- -D warnings",
-        "cargo test --workspace --locked --release --no-run"
+        "cargo test --workspace --locked --release --no-run",
+        "cargo test --workspace --locked --release --doc"
       ],
       "build": [
-        "cargo build --workspace --locked --release"
-      ],
-      "tests": [
-        "cargo test --workspace --locked --release --no-fail-fast",
+        "cargo build --workspace --locked --release",
         "cargo run --locked --release -p legion-dev -- check-retirements",
         "cargo run --locked --release -p legion-dev -- check-dependency-closure",
         "cargo run --locked --release -p legion-dev -- check-skill-evals"
+      ],
+      "tests": [
+        "cargo test --workspace --locked --release --no-fail-fast --lib --bins --tests"
       ]
     }
   ]
