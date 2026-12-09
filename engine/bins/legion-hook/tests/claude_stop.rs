@@ -166,6 +166,7 @@ fn claude_stop_blocks_once_for_a_named_skill_that_was_never_called() {
             .env_remove("LEGION_HOOK_OFF")
             .env_remove("CLAUDE_CONFIG_DIR")
             .env("HOME", root.join("home"))
+            .env("USERPROFILE", root.join("home"))
             .env("LEGION_STATE_ROOT", root.join("state"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
