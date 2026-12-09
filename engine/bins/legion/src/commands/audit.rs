@@ -105,6 +105,11 @@ pub struct AuditArgs {
     /// Frozen fixture mapping referenced by `--runtime-interactions`.
     #[arg(long = "runtime-fixtures")]
     pub runtime_fixtures: Option<PathBuf>,
+    /// Host-supplied `legion-graph/1` JSON: an absolute path in a host-owned
+    /// directory outside the audited source and snapshot roots. Absent or
+    /// rejected, the graph context falls back to its labelled lexical floor.
+    #[arg(long = "graph-artifact", value_name = "FILE")]
+    pub graph_artifact: Option<PathBuf>,
     #[arg(long = "visual-spec")]
     pub visual_spec: Option<PathBuf>,
     #[arg(long = "visual-baselines")]
@@ -866,10 +871,12 @@ pub async fn run(mut args: AuditArgs, cancellation: CancellationToken) -> Comman
         legion_audit::source_cache::DEFAULT_MAX_BYTES,
     )
     .map_err(super::io_error)?;
-    let graph_input = legion_env::value_os("LEGION_AUDIT_GRAPH_ARTIFACT")
+    let graph_input = args
+        .graph_artifact
+        .as_deref()
         .map(|path| {
             legion_audit::graph_context::load_host_artifact(
-                std::path::Path::new(path),
+                path,
                 &[source_root.as_path(), root.as_path()],
             )
         })

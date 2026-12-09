@@ -527,23 +527,6 @@ fn bind_copy_workspace_root(
     Ok(())
 }
 
-const BROKER_SOCKET_ENV: &str = "RIGHTKIT_BUILD_BROKER_SOCKET";
-
-/// The broker endpoint is a locator, not a secret. Windows never discovers it
-/// implicitly, so pass it through only when the host sets a non-empty
-/// single-line value; nothing else widens the allowlist.
-fn pass_broker_socket(
-    value: Option<String>,
-    environment: &mut BTreeMap<String, String>,
-    allowlist: &mut BTreeSet<String>,
-) {
-    let Some(value) = value.filter(|v| !v.is_empty() && !v.contains(['\n', '\r', '\0'])) else {
-        return;
-    };
-    environment.insert(BROKER_SOCKET_ENV.into(), value);
-    allowlist.insert(BROKER_SOCKET_ENV.into());
-}
-
 fn request_id(stderr: &[u8]) -> Result<String, String> {
     let text = std::str::from_utf8(stderr).map_err(|_| "request-id-stderr-not-utf8".to_owned())?;
     let ids = text
@@ -1483,11 +1466,6 @@ pub(super) async fn execute(
         ..ExternalToolRequest::default()
     };
     let (mut environment, mut allowlist) = audit_environment(scratch);
-    pass_broker_socket(
-        legion_env::value(BROKER_SOCKET_ENV).map(str::to_owned),
-        &mut environment,
-        &mut allowlist,
-    );
     environment.insert(CANCEL_ON_DISCONNECT.into(), "1".into());
     allowlist.insert(CANCEL_ON_DISCONNECT.into());
     let outputs = approved_outputs(&copy, family, runner_label);

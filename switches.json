@@ -252,13 +252,6 @@
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
     },
     {
-      "name": "LEGION_AUDIT_GRAPH_ARTIFACT",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/commands/audit.rs:1063",
-      "note": "Path of an audit graph artifact input. No cfg gate."
-    },
-    {
       "name": "LEGION_AUDIT_JS_OUTPUT",
       "class": "S6",
       "channel": "env",
@@ -297,20 +290,6 @@
       "anchor": "engine/crates/legion-host/src/detect.rs:55",
       "valueType": "enum",
       "note": "Host session or harness attribution id; selects no mode, root or identity of authority."
-    },
-    {
-      "name": "LEGION_M1_CONFIG",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/apple_mcp.rs:18",
-      "note": "M1 application config path; selects the development runtime origin (RuntimeOriginEvidence::development). No cfg gate."
-    },
-    {
-      "name": "LEGION_M1_CONFIG_PATH",
-      "class": "S4",
-      "channel": "env",
-      "anchor": "engine/bins/legion/src/apple_mcp.rs:18",
-      "note": "Second accepted name of the M1 config path (apple_mcp.rs CONFIG_ENVS). No cfg gate."
     },
     {
       "name": "LEGION_MACOS_ARCH",
@@ -454,13 +433,6 @@
       "anchor": "engine/xtask/src/release/local_windows_development.rs:81",
       "valueType": "enum",
       "note": "OS, Cargo or CI-provided variable; selects no test mode, root, executable or identity by itself. S6 enum, same disposition as sibling RightKit inventories pending a class for OS and Cargo variables."
-    },
-    {
-      "name": "RIGHTKIT_BUILD_BROKER_SOCKET",
-      "class": "S3",
-      "channel": "env",
-      "anchor": "engine/crates/legion-audit/src/native_providers/legacy_checks/disposable_copy.rs:531",
-      "note": "Build broker socket the disposable-copy check connects to (disposable_copy.rs BROKER_SOCKET_ENV, non-literal read). No cfg gate."
     },
     {
       "name": "RIGHT_GIT_ARTIFACT_ROOT",

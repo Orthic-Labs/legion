@@ -15,8 +15,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const CONFIG_ENVS: [&str; 2] = ["LEGION_M1_CONFIG_PATH", "LEGION_M1_CONFIG"];
-
 /// Invoke one canonical Apple operation from CLI or MCP request shape.
 pub async fn invoke(request: &Value) -> Result<Value, RuntimeError> {
     let (operation, arguments) = request_parts(request).map_err(RuntimeError::InvalidTask)?;
@@ -813,27 +811,19 @@ fn canonical_operation(operation: &str) -> &str {
 }
 
 fn load_policy_evaluator() -> Result<PolicyEvaluator, String> {
-    let config_path = if let Some(path) = CONFIG_ENVS
-        .iter()
-        .find_map(|name| legion_env::value_os(name).filter(|value| !value.is_empty()))
-    {
-        PathBuf::from(path)
-    } else {
-        let installed = legion_runtime::release_binding::load_installed_release()
-            .map_err(|error| format!("installed release binding unavailable: {error}"))?;
-        let config_path = installed
-            .manifest_path
-            .parent()
-            .map(|parent| parent.join("composition.json"))
-            .ok_or_else(|| "installed release has no composition path".to_string())?;
-        legion_runtime::release_binding::verify_stable_current_path(
-            &installed.origin_evidence(),
-            &config_path,
-            "stable current composition",
-        )
+    let installed = legion_runtime::release_binding::load_installed_release()
         .map_err(|error| format!("installed release binding unavailable: {error}"))?;
-        config_path
-    };
+    let config_path = installed
+        .manifest_path
+        .parent()
+        .map(|parent| parent.join("composition.json"))
+        .ok_or_else(|| "installed release has no composition path".to_string())?;
+    legion_runtime::release_binding::verify_stable_current_path(
+        &installed.origin_evidence(),
+        &config_path,
+        "stable current composition",
+    )
+    .map_err(|error| format!("installed release binding unavailable: {error}"))?;
     let bytes = fs::read(&config_path)
         .map_err(|error| format!("policy composition unavailable: {error}"))?;
     let composition: Value = serde_json::from_slice(&bytes)
