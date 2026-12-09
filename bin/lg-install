@@ -1024,6 +1024,37 @@ def project_library(suite, lock):
     os.replace(staging, target)
 
 
+LIBRARY_MARKETPLACE = "orthic-shared"
+LIBRARY_PLUGIN = "legion-library"
+
+
+def write_library_marketplace(suite):
+    """Let Claude Code read the shared library in place (decision 11): a local marketplace at the library's
+    tools folder whose one plugin is `current`, so no copy is made for the harness and no link is made."""
+    tools = library_tools_dir(suite)
+    manifest = load_json(os.path.join(tools, "current", "library", "manifest.json"), {})
+    domains = sorted({skill["path"].split("/")[1] for skill in manifest.get("skills", [])})
+    doc = {
+        "name": LIBRARY_MARKETPLACE,
+        "owner": {"name": "Orthic Labs"},
+        "description": "The shared Orthic skill library, read in place from this folder.",
+        "plugins": [{
+            "name": LIBRARY_PLUGIN, "source": "./current", "version": manifest.get("package", {}).get("version"),
+            "description": "Every skill in the shared library, read from current/library.", "strict": False,
+            "skills": ["./library/%s/" % d for d in domains],
+        }],
+    }
+    os.makedirs(os.path.join(tools, ".claude-plugin"), exist_ok=True)
+    write_atomic(os.path.join(tools, ".claude-plugin", "marketplace.json"), json_bytes(doc))
+
+
+def drop_claude_cache_copy():
+    """Claude Code 2.1.340 copies a local-marketplace plugin into its cache at install and then reads the
+    marketplace path, not the copy (its debug log); the copy is the second one P2 forbids, so it goes."""
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(real_home(), ".claude")
+    remove_tree(os.path.join(config, "plugins", "cache", LIBRARY_MARKETPLACE))
+
+
 def library_state(suite, lock):
     current = library_current(suite)
     if not os.path.isfile(os.path.join(current, "library", "manifest.json")):
@@ -1043,6 +1074,8 @@ def ensure_library(suite=None, quiet=False):
         if not quiet:
             sys.stdout.write(library_missing_text(suite, lock, state, problems))
         return False
+    write_library_marketplace(suite)
+    drop_claude_cache_copy()
     project_library(suite, lock)
     return True
 
@@ -1087,8 +1120,10 @@ def claude_commands(root):
     return (
         "/plugin marketplace add %s\n"
         "/plugin install legion@orthic-labs\n"
+        "/plugin marketplace add %s\n"
+        "/plugin install %s@%s\n"
         "claude --plugin-dir %s\n"
-        "claude plugin validate %s\n" % (root, root, root)
+        "claude plugin validate %s\n" % (root, slash(library_tools_dir()), LIBRARY_PLUGIN, LIBRARY_MARKETPLACE, root, root)
     )
 
 

@@ -537,7 +537,7 @@ class GeneratorTest(unittest.TestCase):
         plugin = json.loads(self.outputs()[".claude-plugin/plugin.json"].decode("utf-8"))
         self.assertEqual(plugin["name"], "legion")
         self.assertEqual(plugin["version"], "1.0.1")
-        self.assertEqual(plugin["skills"], ["./skills/", "./library/engineering/", "./library/writing/"])
+        self.assertEqual(plugin["skills"], ["./skills/"])
         self.assertEqual(len(plugin["agents"]), 8)
         self.assertEqual(plugin["agents"], sorted(plugin["agents"], key=lambda a: a[:-3]))
         self.assertTrue(all(a.startswith("./adapters/claude/agents/") and a.endswith(".md") for a in plugin["agents"]))
@@ -719,6 +719,7 @@ class Sandbox:
             "XDG_CONFIG_HOME": os.path.join(self.home, ".config"), "GIT_TERMINAL_PROMPT": "0",
         })
         self.env.pop("CODEX_HOME", None)
+        self.env["CLAUDE_CONFIG_DIR"] = os.path.join(self.home, ".claude")
         self.make_root("1.0.1")
 
     def make_root(self, version, root=None):
@@ -1323,7 +1324,7 @@ class SharedLibraryTest(unittest.TestCase):
         self.library("--from", self.package)
         current = os.path.join(self.suite, "tools", "skill-library", "current", "library")
         self.assertTrue(os.path.isfile(os.path.join(current, "engineering", "alpha", "SKILL.md")))
-        self.assertEqual(sorted(os.listdir(os.path.join(self.suite, "tools", "skill-library"))), ["current"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.suite, "tools", "skill-library"))), [".claude-plugin", "current"])
         projected = os.path.join(self.sb.root, "library")
         self.assertFalse(os.path.islink(projected))
         with open(os.path.join(projected, ".projection.json"), encoding="utf-8") as f:
@@ -1332,6 +1333,20 @@ class SharedLibraryTest(unittest.TestCase):
         r = self.library()
         self.assertIn("projected for the harness", r.stdout)
         self.assertTrue(os.path.isfile(os.path.join(projected, "engineering", "alpha", "SKILL.md")))
+
+    def test_claude_code_reads_the_shared_folder_through_a_local_marketplace(self):
+        cached = os.path.join(self.sb.home, ".claude", "plugins", "cache", "orthic-shared", "legion-library", "1.0.1", "library")
+        self.put(cached, "manifest.json", b"{}\n")
+        self.library("--from", self.package)
+        tools = os.path.join(self.suite, "tools", "skill-library")
+        with open(os.path.join(tools, ".claude-plugin", "marketplace.json"), encoding="utf-8") as f:
+            market = json.load(f)
+        self.assertEqual(market["name"], "orthic-shared")
+        plugin = market["plugins"][0]
+        self.assertEqual((plugin["name"], plugin["source"], plugin["strict"]), ("legion-library", "./current", False))
+        self.assertEqual(plugin["skills"], ["./library/engineering/"])
+        self.assertFalse(os.path.exists(os.path.join(self.sb.home, ".claude", "plugins", "cache", "orthic-shared")))
+        self.assertEqual(sorted(os.listdir(tools)), [".claude-plugin", "current"])
 
     def test_install_from_an_archive(self):
         archive = os.path.join(self.sb.base, "library.tar.gz")
@@ -1371,12 +1386,12 @@ class SharedLibraryTest(unittest.TestCase):
     def test_the_same_library_twice_leaves_one_copy(self):
         self.library("--from", self.package)
         self.library("--from", self.package)
-        self.assertEqual(sorted(os.listdir(os.path.join(self.suite, "tools", "skill-library"))), ["current"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.suite, "tools", "skill-library"))), [".claude-plugin", "current"])
 
     def test_an_earlier_version_folder_is_removed(self):
         self.put(self.suite, "tools/skill-library/1.0.1/library/manifest.json", b"{}\n")
         self.library("--from", self.package)
-        self.assertEqual(sorted(os.listdir(os.path.join(self.suite, "tools", "skill-library"))), ["current"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.suite, "tools", "skill-library"))), [".claude-plugin", "current"])
 
     def test_a_different_library_keeps_the_previous_one_for_rollback(self):
         self.library("--from", self.package)
@@ -1390,6 +1405,6 @@ class SharedLibraryTest(unittest.TestCase):
         self.put(self.sb.root, "adapters/plugin/library.lock.json", json.dumps(self.lock).encode("utf-8"))
         self.library("--from", self.package)
         tools = os.path.join(self.suite, "tools", "skill-library")
-        self.assertEqual(sorted(os.listdir(tools)), ["current", "current.previous"])
+        self.assertEqual(sorted(os.listdir(tools)), [".claude-plugin", "current", "current.previous"])
         with open(os.path.join(tools, "current.previous", "library", "engineering", "alpha", "SKILL.md"), "rb") as f:
             self.assertTrue(f.read().endswith(b"body\n"))

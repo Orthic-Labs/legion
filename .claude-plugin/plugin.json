@@ -19,14 +19,7 @@
     "review"
   ],
   "skills": [
-    "./skills/",
-    "./library/core/",
-    "./library/engineering/",
-    "./library/design/",
-    "./library/writing/",
-    "./library/research/",
-    "./library/marketing/",
-    "./library/operations/"
+    "./skills/"
   ],
   "agents": [
     "./adapters/claude/agents/alchemist.md",

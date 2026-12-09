@@ -564,7 +564,7 @@ def generate(root, previous_catalog=None, library_root=None):
     muse.sort(key=lambda s: s["id"])
     values = {
         "VERSION": version,
-        "CLAUDE_SKILLS": ["./skills/"] + ["./library/%s/" % d for d in domains],
+        "CLAUDE_SKILLS": ["./skills/"],
         "CLAUDE_AGENTS": ["./adapters/claude/agents/%s.md" % s for s in sorted(stems)],
         "MUSE_SKILLS": muse,
     }
