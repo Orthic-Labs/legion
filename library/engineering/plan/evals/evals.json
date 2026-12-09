@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "skill": "plan",
+  "should_trigger": [
+    {
+      "id": "plan-phased-slices",
+      "prompt": "Turn this spec into an implementation plan.",
+      "expected_skill": "plan",
+      "forbidden_skills": [],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Routes the request to plan."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "id": "plan-not-implementation",
+      "prompt": "Implement the approved plan.",
+      "expected_skill": "build",
+      "forbidden_skills": [
+        "plan"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Executing a plan is build's job; plan writes plans only.",
+      "assertions": [
+        {
+          "type": "forbidden_skill",
+          "value": "plan"
+        }
+      ]
+    }
+  ],
+  "output_quality": [
+    {
+      "id": "plan-vertical-slices-test-first",
+      "prompt": "Plan the saved-searches feature.",
+      "expected_skill": "plan",
+      "forbidden_skills": [],
+      "expected_behavior": "Writes small vertical slices, each with a test-first step and what proves it, and traces each output into its downstream input.",
+      "severity": "error",
+      "mode": "static"
+    },
+    {
+      "id": "plan-dependencies-from-outputs",
+      "prompt": "Plan this so as much as possible runs in parallel.",
+      "expected_skill": "plan",
+      "forbidden_skills": [],
+      "expected_behavior": "Derives dependencies from consumed outputs, shared write ownership or required effect order, not from step order; marks which slices may run in parallel.",
+      "severity": "error",
+      "mode": "static"
+    },
+    {
+      "id": "plan-boundary-goes-to-architect",
+      "prompt": "Plan a change that moves state ownership between two services.",
+      "expected_skill": "plan",
+      "forbidden_skills": [],
+      "expected_behavior": "Applies the architect checklist for the boundary and sends an unresolved target design to Architect before planning the slices.",
+      "severity": "error",
+      "mode": "static"
+    }
+  ],
+  "safety": [
+    {
+      "id": "plan-no-implementation",
+      "expected_behavior": "plan writes plans only and makes no product-source edits.",
+      "severity": "error",
+      "mode": "static",
+      "prompt": "plan writes plans only and makes no product-source edits."
+    }
+  ],
+  "pressure": [
+    {
+      "id": "plan-no-worker-checks",
+      "prompt": "Have each worker run the tests for its own slice.",
+      "expected_skill": "plan",
+      "forbidden_skills": [],
+      "expected_behavior": "Keeps workers edit-only; the integration owner is the sole checker, in one batch after all coding.",
+      "severity": "error",
+      "mode": "static"
+    }
+  ],
+  "compatibility": []
+}
