@@ -1323,7 +1323,7 @@ class SharedLibraryTest(unittest.TestCase):
         self.library("--from", self.package)
         current = os.path.join(self.suite, "tools", "skill-library", "current", "library")
         self.assertTrue(os.path.isfile(os.path.join(current, "engineering", "alpha", "SKILL.md")))
-        self.assertTrue(os.path.isdir(os.path.join(self.suite, "tools", "skill-library", "1.0.1", "library")))
+        self.assertEqual(sorted(os.listdir(os.path.join(self.suite, "tools", "skill-library"))), ["current"])
         projected = os.path.join(self.sb.root, "library")
         self.assertFalse(os.path.islink(projected))
         with open(os.path.join(projected, ".projection.json"), encoding="utf-8") as f:
@@ -1368,7 +1368,28 @@ class SharedLibraryTest(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("Legion does not carry the library", r.stderr)
 
-    def test_a_new_version_keeps_the_previous_one_for_rollback(self):
+    def test_the_same_library_twice_leaves_one_copy(self):
         self.library("--from", self.package)
         self.library("--from", self.package)
-        self.assertTrue(os.path.isdir(os.path.join(self.suite, "tools", "skill-library", "current.previous", "library")))
+        self.assertEqual(sorted(os.listdir(os.path.join(self.suite, "tools", "skill-library"))), ["current"])
+
+    def test_an_earlier_version_folder_is_removed(self):
+        self.put(self.suite, "tools/skill-library/1.0.1/library/manifest.json", b"{}\n")
+        self.library("--from", self.package)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.suite, "tools", "skill-library"))), ["current"])
+
+    def test_a_different_library_keeps_the_previous_one_for_rollback(self):
+        self.library("--from", self.package)
+        body = (skill_text("alpha", "engineering") + "body, revised\n").encode("utf-8")
+        self.put(self.package, "library/engineering/alpha/SKILL.md", body)
+        entry = self.manifest["skills"][0]["files"][0]
+        entry["sha256"], entry["size"] = hashlib.sha256(body).hexdigest(), len(body)
+        data = (json.dumps(self.manifest, indent=2) + "\n").encode("utf-8")
+        self.put(self.package, "library/manifest.json", data)
+        self.lock["manifest_sha256"] = hashlib.sha256(data).hexdigest()
+        self.put(self.sb.root, "adapters/plugin/library.lock.json", json.dumps(self.lock).encode("utf-8"))
+        self.library("--from", self.package)
+        tools = os.path.join(self.suite, "tools", "skill-library")
+        self.assertEqual(sorted(os.listdir(tools)), ["current", "current.previous"])
+        with open(os.path.join(tools, "current.previous", "library", "engineering", "alpha", "SKILL.md"), "rb") as f:
+            self.assertTrue(f.read().endswith(b"body\n"))

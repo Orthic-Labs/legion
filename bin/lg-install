@@ -966,6 +966,8 @@ def library_source_tree(source, scratch):
 
 
 def install_library(source, suite, lock):
+    """Install the package as `current`, the one folder (ruling P2, decision 11): no second folder named
+    after its version. `current.previous` stays only as the rollback to a different library."""
     tools = library_tools_dir(suite)
     os.makedirs(tools, exist_ok=True)
     scratch = tempfile.mkdtemp(prefix="incoming-", dir=tools)
@@ -974,17 +976,19 @@ def install_library(source, suite, lock):
         problems = library_problems(tree, lock)
         if problems:
             raise SystemExit("lg-install: this package is not the library the lock pins: %s" % "; ".join(problems[:5]))
-        version_dir = os.path.join(tools, lock["library_version"])
         staging = os.path.join(tools, "current.staging")
         current = os.path.join(tools, "current")
         previous = os.path.join(tools, "current.previous")
-        for target in (version_dir, staging):
-            remove_tree(target)
-            shutil.copytree(os.path.join(tree, "library"), os.path.join(target, "library"))
+        remove_tree(staging)
+        shutil.copytree(os.path.join(tree, "library"), os.path.join(staging, "library"))
         if os.path.lexists(current):
             remove_tree(previous)
             os.replace(current, previous)
         os.replace(staging, current)
+        old_manifest = os.path.join(previous, "library", "manifest.json")
+        if not os.path.isfile(old_manifest) or sha_file(old_manifest) == lock["manifest_sha256"]:
+            remove_tree(previous)
+        remove_tree(os.path.join(tools, lock["library_version"]))
     finally:
         remove_tree(scratch)
     return current
