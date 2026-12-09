@@ -1557,7 +1557,6 @@ pub struct RunGate {
 
 fn custody_label(source: &crate::integrity::PlanKeySource) -> &'static str {
     match source {
-        crate::integrity::PlanKeySource::Environment => "environment",
         crate::integrity::PlanKeySource::HostState => "host-state",
         crate::integrity::PlanKeySource::LegacyRunDirEpoch => "legacy-run-dir-epoch",
     }

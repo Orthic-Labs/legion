@@ -94,7 +94,7 @@ pub fn seal_plan(
             "authenticity": "unsigned",
             "signature": Value::Null,
             "keyId": Value::Null,
-            "semantics": "integrity digest only; authenticity is unproven until AUDIT_PLAN_SIGNING_KEY is supplied",
+            "semantics": "integrity digest only; authenticity is unproven without a host plan key",
         }),
     };
     let mut sealed = unsigned;

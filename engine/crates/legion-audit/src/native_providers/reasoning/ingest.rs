@@ -2358,7 +2358,7 @@ pub fn ingest_lens_result(
     let request = &work.request;
     request.validate().map_err(|error| {
         invalid(format!(
-            "{error}; only signed plans can be ingested (set AUDIT_PLAN_SIGNING_KEY)"
+            "{error}; only signed plans can be ingested (run the audit with --out so its plan is signed)"
         ))
     })?;
     if work.provider_id != provider_id

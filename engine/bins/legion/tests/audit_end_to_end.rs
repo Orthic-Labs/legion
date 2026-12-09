@@ -122,7 +122,6 @@ impl Fixture {
             .env("XDG_DATA_HOME", self.home.join(".local/share"))
             .env("LEGION_STATE_ROOT", &self.state)
             .env("LEGION_PROVIDER_REGISTRY", registry)
-            .env_remove("AUDIT_PLAN_SIGNING_KEY")
             .env_remove("LEGION_NATIVE_APPLICATION_CONFIG")
             .args(args)
             .output()
@@ -413,8 +412,8 @@ fn plan_only_with_out_holds_the_plan_key_in_host_state_not_the_run_dir() {
     let fixture = Fixture::new();
     let repo = fixture.repo.to_str().unwrap();
     let run = fixture.out.to_str().unwrap();
-    // No host key in the environment (`legion()` removes it): `--out` mints a
-    // per-run key that is held in host state, never in the run directory.
+    // `--out` mints a per-run key that is held in host state, never in the
+    // run directory.
     let plan = fixture.legion(&["audit", repo, "--plan-only", "--out", run, "--json"]);
     let stderr = String::from_utf8_lossy(&plan.stderr).into_owned();
     assert!(
@@ -458,13 +457,13 @@ fn plan_only_with_out_holds_the_plan_key_in_host_state_not_the_run_dir() {
 
 #[test]
 #[ignore = "needs the installed native provider registry; a target/ test binary has none"]
-fn plan_only_without_out_still_requires_the_host_key() {
+fn plan_only_without_out_is_refused() {
     let fixture = Fixture::new();
     let repo = fixture.repo.to_str().unwrap();
     let plan = fixture.legion(&["audit", repo, "--plan-only", "--json"]);
     assert_eq!(plan.status.code(), Some(2));
     assert!(
-        String::from_utf8_lossy(&plan.stderr).contains("AUDIT_PLAN_SIGNING_KEY"),
+        String::from_utf8_lossy(&plan.stderr).contains("--plan-only needs --out"),
         "stderr: {}",
         String::from_utf8_lossy(&plan.stderr)
     );

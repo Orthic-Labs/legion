@@ -240,7 +240,7 @@ fn configured_audit_writes_reconciled_json_and_sarif() {
             result_path.to_str().unwrap(),
             &repository_id,
         ])
-        .env("AUDIT_PLAN_SIGNING_KEY", "fixture-signing-key")
+        .env("LEGION_STATE_ROOT", root.join("state"))
         .output()
         .unwrap();
     assert_eq!(
@@ -268,6 +268,25 @@ fn configured_audit_writes_reconciled_json_and_sarif() {
 }
 
 const SEALED_KEY: &str = "fixture-signing-key";
+const SEALED_RUN_ID: &str = "run-fixture";
+
+/// Holds the fixture key in host state, where `legion audit` keeps a run's key.
+fn store_fixture_host_key(state: &std::path::Path, plan_digest: &str) {
+    let directory = state.join("audit-plan-keys");
+    std::fs::create_dir_all(&directory).unwrap();
+    let digest = plan_digest.strip_prefix("sha256:").unwrap();
+    let path = directory.join(format!("{SEALED_RUN_ID}.{digest}.key"));
+    let hex: String = SEALED_KEY
+        .bytes()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    std::fs::write(&path, hex).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+}
 
 fn fixture_specification() -> ProviderSpec {
     ProviderSpec {
@@ -353,7 +372,13 @@ fn run_direct_with_sealed_plan(
         },
         "providers": ["fixture-provider"],
         "providerSpecs": [specification],
+        "planKey": {
+            "runId": SEALED_RUN_ID,
+            "keyId": legion_audit::plan_key_id(SEALED_KEY.as_bytes()),
+            "custody": "host-state",
+        },
     });
+    store_fixture_host_key(&root.join("state"), frozen.digest());
     tamper(&mut plan);
     let result = ProviderResult {
         schema_version: 1,
@@ -402,7 +427,7 @@ fn run_direct_with_sealed_plan(
             result_path.to_str().unwrap(),
             &repository_id,
         ])
-        .env("AUDIT_PLAN_SIGNING_KEY", SEALED_KEY)
+        .env("LEGION_STATE_ROOT", root.join("state"))
         .output()
         .unwrap();
     (output, root)

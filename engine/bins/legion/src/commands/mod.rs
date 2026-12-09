@@ -26,20 +26,6 @@ pub fn native_application_for(
         "native application config is required for repository {repository_id}"
     )))
 }
-/// The host-injected audit plan signing key, from `AUDIT_PLAN_SIGNING_KEY`
-/// when set and non-empty. A value that is not valid UTF-8 is refused rather
-/// than treated as absent or converted lossily.
-pub fn injected_audit_signing_key() -> Result<Option<Vec<u8>>, CommandError> {
-    let key = legion_env::plan_signing_key_checked()
-        .map_err(|error| CommandError::incomplete(error.to_string()))?;
-    Ok(key.map(|key| key.expose().as_bytes().to_vec()))
-}
-
-pub fn audit_signing_key() -> Result<Vec<u8>, CommandError> {
-    injected_audit_signing_key()?.ok_or_else(|| {
-        CommandError::incomplete("native audit requires host-injected AUDIT_PLAN_SIGNING_KEY")
-    })
-}
 /// Legion's sole inventory source: a read-only local filesystem walk. Legion
 /// (Rust) has no dependency on an external context engine — there is no
 /// packet to consume, so there is no degraded/fallback path to report on.

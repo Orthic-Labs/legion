@@ -33,7 +33,8 @@ freeze scope + repository identity
 The plan carries two independent protections:
 
 - a SHA-256 integrity digest over the unsigned plan body;
-- an HMAC-SHA-256 authenticity signature using `AUDIT_PLAN_SIGNING_KEY` supplied by the trusted host.
+- an HMAC-SHA-256 authenticity signature with a per-run key that Legion creates and keeps in host
+  state (`<state>/audit-plan-keys/`), bound to the plan by `planKey`. A run needs `--out` to have one.
 
 Both bind the repository revision, dirty-tree digest, Blueprint generation/manifest, registry digest,
 provider set, and expected denominators. Missing signing material leaves a valid integrity artifact,

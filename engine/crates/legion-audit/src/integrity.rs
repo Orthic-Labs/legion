@@ -67,16 +67,12 @@ pub fn verify(
 
 /// Directory name, beneath the per-user state directory, holding plan keys.
 pub const PLAN_KEY_DIR: &str = "audit-plan-keys";
-/// Environment override for explicit host-injected plan keys.
-pub const PLAN_KEY_ENV: &str = "AUDIT_PLAN_SIGNING_KEY";
 const PLAN_KEY_DOMAIN: &[u8] = b"legion-audit-plan-key-v1\0";
 const LEGACY_EPOCH_KEY_FILE: &str = "epoch.key";
 
 /// Where a run's plan key was found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlanKeySource {
-    /// Explicit `AUDIT_PLAN_SIGNING_KEY`.
-    Environment,
     /// Per-user host state directory (the only custody new runs use).
     HostState,
     /// Legacy `<run>/epoch.key`: readable, but weak custody (key sits beside
@@ -245,26 +241,10 @@ fn read_private_key(path: &std::path::Path) -> Result<Vec<u8>, String> {
 }
 
 /// Resolves the plan-signing key for the persisted run `run_dir` whose
-/// `plan.json` content is `plan`. Order: explicit environment key, host-state
-/// key bound to the run (checked against the recorded key id), legacy
-/// `<run>/epoch.key` only for runs that predate host custody. A run that
+/// `plan.json` content is `plan`. Order: host-state key bound to the run
+/// (checked against the recorded key id), legacy `<run>/epoch.key` only for runs that predate host custody. A run that
 /// declares host custody never falls back to a run-dir key.
 pub fn resolve_plan_key(run_dir: &std::path::Path, plan: &serde_json::Value) -> PlanKeyResolution {
-    match legion_env::plan_signing_key_checked() {
-        Ok(Some(secret)) => {
-            return PlanKeyResolution::Found {
-                key: secret.expose().as_bytes().to_vec(),
-                source: PlanKeySource::Environment,
-            };
-        }
-        Ok(None) => {}
-        // Fail closed: a key that is set but unreadable is never read as absent.
-        Err(error) => {
-            return PlanKeyResolution::Unverifiable {
-                reason: error.to_string(),
-            };
-        }
-    }
     let unverifiable = |reason: String| PlanKeyResolution::Unverifiable { reason };
     if let Some(binding) = plan.get("planKey").filter(|value| !value.is_null()) {
         let run_id = binding.get("runId").and_then(|v| v.as_str());
@@ -288,7 +268,7 @@ pub fn resolve_plan_key(run_dir: &std::path::Path, plan: &serde_json::Value) -> 
             },
             Ok(_) => unverifiable("host plan key does not match the recorded key id".into()),
             Err(error) => unverifiable(format!(
-                "host plan key for {run_id} is unavailable ({error}) and {PLAN_KEY_ENV} is not set"
+                "host plan key for {run_id} is unavailable ({error})"
             )),
         };
     }
@@ -317,7 +297,7 @@ pub fn resolve_plan_key(run_dir: &std::path::Path, plan: &serde_json::Value) -> 
         };
     }
     unverifiable(format!(
-        "no plan signing key: the run records no host key binding, has no {LEGACY_EPOCH_KEY_FILE}, and {PLAN_KEY_ENV} is not set"
+        "no plan signing key: the run records no host key binding and has no {LEGACY_EPOCH_KEY_FILE}"
     ))
 }
 

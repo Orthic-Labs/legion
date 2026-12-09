@@ -85,19 +85,6 @@ impl fmt::Display for Secret {
     }
 }
 
-/// `AUDIT_PLAN_SIGNING_KEY` is set to a value that is not valid UTF-8. Every
-/// reader of the key refuses with this one error, never reading it as absent.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PlanKeyNotUtf8;
-
-impl fmt::Display for PlanKeyNotUtf8 {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("AUDIT_PLAN_SIGNING_KEY is set but is not valid UTF-8")
-    }
-}
-
-impl std::error::Error for PlanKeyNotUtf8 {}
-
 /// The CI signals Legion reads. Each field is the variable's value when it is
 /// set and valid UTF-8.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -337,29 +324,6 @@ impl Env {
         self.value_os("ARCANE_KEY_DIR").map(PathBuf::from)
     }
 
-    /// `AUDIT_PLAN_SIGNING_KEY` as a [`Secret`], when non-empty.
-    #[must_use]
-    pub fn plan_signing_key(&self) -> Option<Secret> {
-        self.secret("AUDIT_PLAN_SIGNING_KEY")
-    }
-
-    /// `AUDIT_PLAN_SIGNING_KEY` for a caller that must fail closed: `Ok(None)`
-    /// when unset or empty, `Ok(Some(..))` when valid UTF-8, and
-    /// `Err(PlanKeyNotUtf8)` when it is set to a value that is not UTF-8.
-    ///
-    /// # Errors
-    /// [`PlanKeyNotUtf8`] when the variable is set, non-empty and not UTF-8.
-    pub fn plan_signing_key_checked(&self) -> Result<Option<Secret>, PlanKeyNotUtf8> {
-        match self.value_os("AUDIT_PLAN_SIGNING_KEY") {
-            None => Ok(None),
-            Some(value) if value.is_empty() => Ok(None),
-            Some(value) => value
-                .to_str()
-                .map(|text| Some(Secret::new(text.to_owned())))
-                .ok_or(PlanKeyNotUtf8),
-        }
-    }
-
     /// The host session id: the first of `CODEX_THREAD_ID`,
     /// `CLAUDE_CODE_SESSION_ID`, `CLAUDE_SESSION_ID`, `CODEX_SESSION_ID` that is
     /// set and non-empty. An empty earlier variable does not hide a later one.
@@ -505,21 +469,6 @@ pub fn claude_config_dir() -> Option<PathBuf> {
 #[must_use]
 pub fn arcane_key_dir() -> Option<PathBuf> {
     global().arcane_key_dir()
-}
-
-/// `AUDIT_PLAN_SIGNING_KEY`; see [`Env::plan_signing_key`].
-#[must_use]
-pub fn plan_signing_key() -> Option<Secret> {
-    global().plan_signing_key()
-}
-
-/// `AUDIT_PLAN_SIGNING_KEY`, refusing a non-UTF-8 value; see
-/// [`Env::plan_signing_key_checked`].
-///
-/// # Errors
-/// [`PlanKeyNotUtf8`] when the variable is set, non-empty and not UTF-8.
-pub fn plan_signing_key_checked() -> Result<Option<Secret>, PlanKeyNotUtf8> {
-    global().plan_signing_key_checked()
 }
 
 /// The host session id; see [`Env::session_id`].
@@ -670,13 +619,10 @@ mod tests {
 
     #[test]
     fn debug_prints_the_count_and_never_a_value() {
-        let e = env(
-            false,
-            &[("AUDIT_PLAN_SIGNING_KEY", "hunter2"), ("HOME", "/h")],
-        );
+        let e = env(false, &[("EXAMPLE_TOKEN", "hunter2"), ("HOME", "/h")]);
         let printed = format!("{e:?}");
         assert!(!printed.contains("hunter2"));
-        assert!(!printed.contains("AUDIT_PLAN_SIGNING_KEY"));
+        assert!(!printed.contains("EXAMPLE_TOKEN"));
         assert!(!printed.contains("/h"));
         assert!(printed.contains('2'));
     }
@@ -745,58 +691,14 @@ mod tests {
 
     #[test]
     fn secret_never_prints_its_value() {
-        let e = env(false, &[("AUDIT_PLAN_SIGNING_KEY", "hunter2")]);
-        let secret = e.plan_signing_key().expect("plan signing key is present");
+        let e = env(false, &[("EXAMPLE_TOKEN", "hunter2")]);
+        let secret = e.secret("EXAMPLE_TOKEN").expect("secret is present");
         assert_eq!(secret.expose(), "hunter2");
         assert!(!format!("{secret:?}").contains("hunter2"));
         assert!(!format!("{secret}").contains("hunter2"));
-        assert!(!format!("{:?}", e.secret("AUDIT_PLAN_SIGNING_KEY")).contains("hunter2"));
-        let empty = env(false, &[("AUDIT_PLAN_SIGNING_KEY", "")]);
-        assert!(empty.plan_signing_key().is_none());
-    }
-
-    #[test]
-    fn checked_plan_key_refuses_a_value_that_is_not_utf8() {
-        assert_eq!(
-            env(false, &[])
-                .plan_signing_key_checked()
-                .map(|k| k.is_some()),
-            Ok(false)
-        );
-        let empty = env(false, &[("AUDIT_PLAN_SIGNING_KEY", "")]);
-        assert!(matches!(empty.plan_signing_key_checked(), Ok(None)));
-        let set = env(false, &[("AUDIT_PLAN_SIGNING_KEY", "hunter2")]);
-        let key = set.plan_signing_key_checked().expect("valid key");
-        assert_eq!(key.expect("key present").expose(), "hunter2");
-        let mut bytes = b"k".to_vec();
-        bytes.push(0xff);
-        let invalid = Env::from_pairs_for(
-            false,
-            [(
-                OsString::from("AUDIT_PLAN_SIGNING_KEY"),
-                bytes_to_os(&bytes),
-            )],
-        );
-        assert!(invalid.plan_signing_key().is_none());
-        assert_eq!(
-            invalid.plan_signing_key_checked().err(),
-            Some(PlanKeyNotUtf8)
-        );
-    }
-
-    #[cfg(unix)]
-    fn bytes_to_os(bytes: &[u8]) -> OsString {
-        use std::os::unix::ffi::OsStringExt;
-        OsString::from_vec(bytes.to_vec())
-    }
-
-    #[cfg(windows)]
-    fn bytes_to_os(bytes: &[u8]) -> OsString {
-        use std::os::windows::ffi::OsStringExt;
-        // 0xD800 is an unpaired surrogate: valid WTF-8 for Windows, not UTF-8.
-        let mut units: Vec<u16> = bytes.iter().map(|byte| u16::from(*byte)).collect();
-        units.push(0xD800);
-        OsString::from_wide(&units)
+        assert!(!format!("{:?}", e.secret("EXAMPLE_TOKEN")).contains("hunter2"));
+        let empty = env(false, &[("EXAMPLE_TOKEN", "")]);
+        assert!(empty.secret("EXAMPLE_TOKEN").is_none());
     }
 
     #[test]

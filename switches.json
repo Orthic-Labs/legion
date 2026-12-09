@@ -46,13 +46,6 @@
       "note": "User-supplied third-party credential or identity read from the environment in release code. Class S2 per the sibling-inventory precedent; owner to confirm."
     },
     {
-      "name": "AUDIT_PLAN_SIGNING_KEY",
-      "class": "S2",
-      "channel": "env",
-      "anchor": "engine/crates/legion-env/src/lib.rs:343",
-      "note": "Audit plan signing key supplied by environment (integrity.rs PLAN_KEY_ENV). No cfg gate."
-    },
-    {
       "name": "CARGO_BUILD_TARGET",
       "class": "S6",
       "channel": "env",
@@ -587,11 +580,11 @@
     },
     {
       "file": "engine/crates/legion-audit/src/integrity.rs",
-      "reason": "The variable name is a named constant (STATE_ROOT_ENV, PLAN_KEY_ENV, COMMAND_ENV, ENV, BROKER_SOCKET_ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
+      "reason": "The variable name is a named constant (STATE_ROOT_ENV, ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
     },
     {
       "file": "engine/crates/legion-audit/src/native_providers/code/mobile_sdk_enrollment.rs",
-      "reason": "The variable name is a named constant (STATE_ROOT_ENV, PLAN_KEY_ENV, COMMAND_ENV, ENV, BROKER_SOCKET_ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
+      "reason": "The variable name is a named constant (STATE_ROOT_ENV, ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
     },
     {
       "file": "engine/crates/legion-audit/src/native_providers/code/tools.rs",
@@ -603,15 +596,15 @@
     },
     {
       "file": "engine/crates/legion-audit/src/native_providers/legacy/governance_ownership.rs",
-      "reason": "The variable name is a named constant (STATE_ROOT_ENV, PLAN_KEY_ENV, COMMAND_ENV, ENV, BROKER_SOCKET_ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
+      "reason": "The variable name is a named constant (STATE_ROOT_ENV, ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
     },
     {
       "file": "engine/crates/legion-audit/src/native_providers/legacy/ownership_sdk.rs",
-      "reason": "The variable name is a named constant (STATE_ROOT_ENV, PLAN_KEY_ENV, COMMAND_ENV, ENV, BROKER_SOCKET_ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
+      "reason": "The variable name is a named constant (STATE_ROOT_ENV, ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
     },
     {
       "file": "engine/crates/legion-audit/src/native_providers/legacy_checks/disposable_copy.rs",
-      "reason": "The variable name is a named constant (STATE_ROOT_ENV, PLAN_KEY_ENV, COMMAND_ENV, ENV, BROKER_SOCKET_ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
+      "reason": "The variable name is a named constant (STATE_ROOT_ENV, ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
     },
     {
       "file": "engine/crates/legion-audit/src/native_providers/legacy_checks/mod.rs",
@@ -627,7 +620,7 @@
     },
     {
       "file": "engine/crates/legion-audit/src/source_cache.rs",
-      "reason": "The variable name is a named constant (STATE_ROOT_ENV, PLAN_KEY_ENV, COMMAND_ENV, ENV, BROKER_SOCKET_ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
+      "reason": "The variable name is a named constant (STATE_ROOT_ENV, ENV, AUTHORIZED_PROVIDER_ENV); each value is registered above."
     },
     {
       "file": "engine/crates/legion-audit/src/trusted_git.rs",

@@ -104,7 +104,6 @@ impl Fixture {
             .env("XDG_DATA_HOME", self.home.join(".local/share"))
             .env("LEGION_STATE_ROOT", &self.state)
             .env("LEGION_PROVIDER_REGISTRY", registry)
-            .env_remove("AUDIT_PLAN_SIGNING_KEY")
             .env_remove("LEGION_NATIVE_APPLICATION_CONFIG")
             .args(args)
             .output()

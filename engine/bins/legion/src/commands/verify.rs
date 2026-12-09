@@ -163,7 +163,7 @@ pub async fn run(args: VerifyArgs, cancellation: CancellationToken) -> CommandRe
     // the stored report to agree with it.
     let verdict = lens_verdict(&root, &mut errors);
     let runtime_calls = runtime_calls(&root, &mut errors);
-    // The plan key lives in host state (or AUDIT_PLAN_SIGNING_KEY). A run
+    // The plan key lives in host state. A run
     // whose key cannot be found is unverifiable, never a pass.
     let mut signature_unverifiable = false;
     let mut warnings: Vec<String> = Vec::new();
@@ -192,7 +192,6 @@ pub async fn run(args: VerifyArgs, cancellation: CancellationToken) -> CommandRe
             legion_audit::PlanKeyResolution::Found { key, source } => {
                 key_source = Some(source.clone());
                 key_custody = match source {
-                    legion_audit::PlanKeySource::Environment => "environment",
                     legion_audit::PlanKeySource::HostState => "host-state",
                     legion_audit::PlanKeySource::LegacyRunDirEpoch => {
                         warnings.push(

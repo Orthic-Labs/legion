@@ -155,8 +155,7 @@ pub fn seal_plan(plan: &Value, signing_key: Option<&str>) -> Result<Value, Strin
         seal.insert(
             "semantics".into(),
             Value::String(
-                "integrity digest only; authenticity is unproven until AUDIT_PLAN_SIGNING_KEY is supplied"
-                    .into(),
+                "integrity digest only; authenticity is unproven without a host plan key".into(),
             ),
         );
     }

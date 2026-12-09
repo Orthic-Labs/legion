@@ -221,7 +221,7 @@ fn native_rules_evaluate_local_inventory_bound_source() {
             result_path.to_str().unwrap(),
             root.to_str().unwrap(),
         ])
-        .env("AUDIT_PLAN_SIGNING_KEY", "fixture-signing-key")
+        .env("LEGION_STATE_ROOT", host_state(&root))
         .output()
         .unwrap();
     assert_eq!(
@@ -350,7 +350,7 @@ fn native_audit_runs_on_local_filesystem_inventory_only() {
             result_path.to_str().unwrap(),
             root.to_str().unwrap(),
         ])
-        .env("AUDIT_PLAN_SIGNING_KEY", "fixture-signing-key")
+        .env("LEGION_STATE_ROOT", host_state(&root))
         .output()
         .unwrap();
     assert_eq!(
@@ -401,7 +401,7 @@ fn native_audit_composes_builtin_rule_executor_without_host_config() {
             root.to_str().unwrap(),
         ])
         .env_remove("LEGION_NATIVE_APPLICATION_CONFIG")
-        .env("AUDIT_PLAN_SIGNING_KEY", "fixture-signing-key")
+        .env("LEGION_STATE_ROOT", host_state(&root))
         .output()
         .unwrap();
     assert_eq!(
@@ -549,7 +549,6 @@ fn native_audit_without_signing_material_runs_source_scan_as_unsigned_incomplete
             root.to_str().unwrap(),
         ])
         .env_remove("LEGION_NATIVE_APPLICATION_CONFIG")
-        .env_remove("AUDIT_PLAN_SIGNING_KEY")
         .env("LEGION_STATE_ROOT", &state)
         .output()
         .unwrap();
@@ -611,4 +610,11 @@ fn native_audit_without_signing_material_runs_source_scan_as_unsigned_incomplete
         Err(error) => eprintln!("test cleanup failed: {error}"),
     }
     remove_fixture(&root);
+}
+
+/// Host state for one fixture, beside its repository and never inside it: the
+/// audit keeps the run's plan key there.
+fn host_state(root: &std::path::Path) -> std::path::PathBuf {
+    let name = root.file_name().unwrap().to_string_lossy();
+    root.with_file_name(format!("{name}-host-state"))
 }

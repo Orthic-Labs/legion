@@ -772,15 +772,13 @@ pub async fn run(mut args: AuditArgs, cancellation: CancellationToken) -> Comman
                 .map_err(|error| CommandError::usage(error.to_string()))?;
         }
     }
-    let signing_key = match super::injected_audit_signing_key()? {
-        // A host-injected key always wins, plan-only or not.
-        Some(key) => Some(key),
+    let signing_key = match resume_context.as_ref() {
+        // A resumed run keeps its original key: a fresh key would invalidate
+        // every receipt, and key creation would wipe the run's lens evidence.
+        Some(context) => Some(context.key.clone()),
         // A run written to `--out` (including `--plan-only --out`) is signed
         // with a fresh per-run key kept in host state, so the run can be
         // verified later on this host without any extra environment.
-        // A resumed run keeps its original key: a fresh key would invalidate
-        // every receipt, and key creation would wipe the run's lens evidence.
-        None if resume_context.is_some() => resume_context.as_ref().map(|c| c.key.clone()),
         None => match args.out.as_ref() {
             Some(out) => {
                 let custody = |error: &dyn std::fmt::Display| {
@@ -813,8 +811,11 @@ pub async fn run(mut args: AuditArgs, cancellation: CancellationToken) -> Comman
                 run_plan_key = Some((run_id, legion_audit::plan_key_id(&key)));
                 Some(key)
             }
-            // A plan with nowhere to keep a run key still needs the host key.
-            None if args.plan_only => Some(super::audit_signing_key()?),
+            None if args.plan_only => {
+                return Err(CommandError::usage(
+                    "--plan-only needs --out <dir>: the plan is signed with a per-run key kept in host state",
+                ))
+            }
             None => None,
         },
     };
@@ -4915,9 +4916,8 @@ fn plan_claimed_signature(value: &serde_json::Value) -> Option<&str> {
         })
 }
 
-/// Key that verifies a sealed plan, resolved like `legion verify` does: an
-/// explicit `AUDIT_PLAN_SIGNING_KEY` wins, else the host-state key bound to the
-/// plan's run id and digest, else (legacy runs only) the `epoch.key` stored
+/// Key that verifies a sealed plan, resolved like `legion verify` does: the
+/// host-state key bound to the plan's run id and digest, else (legacy runs only) the `epoch.key` stored
 /// next to the plan file.
 fn plan_verification_key(plan_path: &std::path::Path) -> Result<Vec<u8>, CommandError> {
     let directory = plan_path
@@ -5165,11 +5165,9 @@ fn prepare_resume(args: &mut AuditArgs) -> Result<Option<ResumeContext>, Command
         .ok_or_else(|| refuse(format!("{JOURNAL_BINDING_FILE} names no plan digest")))?
         .to_owned();
     let plan_key = binding.get("planKey").cloned().unwrap_or(Value::Null);
-    let env_key = legion_env::plan_signing_key_checked()
-        .map_err(|error| CommandError::incomplete(error.to_string()))?;
-    if plan_key.is_null() && env_key.is_none() {
+    if plan_key.is_null() {
         return Err(refuse(
-            "the run was signed with a host-injected key; set AUDIT_PLAN_SIGNING_KEY".into(),
+            "the run records no host plan key; it cannot be resumed".into(),
         ));
     }
     let key_probe = json!({"planKey": plan_key, "seal": {"digest": plan_digest}});

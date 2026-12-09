@@ -95,7 +95,6 @@ impl Fixture {
             .env("XDG_DATA_HOME", self.home.join(".local/share"))
             .env("LEGION_STATE_ROOT", &self.state)
             .env("LEGION_PROVIDER_REGISTRY", registry)
-            .env_remove("AUDIT_PLAN_SIGNING_KEY")
             .env_remove("LEGION_NATIVE_APPLICATION_CONFIG")
             .args(args)
             .output()
@@ -136,7 +135,6 @@ impl Fixture {
             .env("XDG_DATA_HOME", self.home.join(".local/share"))
             .env("LEGION_STATE_ROOT", &self.state)
             .env("LEGION_PROVIDER_REGISTRY", registry)
-            .env_remove("AUDIT_PLAN_SIGNING_KEY")
             .env_remove("LEGION_NATIVE_APPLICATION_CONFIG")
             .args(["audit", "gate", "--run", self.out.to_str().unwrap()])
             .args(extra);
@@ -327,20 +325,16 @@ fn planted_run_dir_key_with_stripped_host_binding_is_refused() {
 
 #[test]
 #[ignore = "needs the installed native provider registry (LEGION_PROVIDER_REGISTRY was a dev switch and is gone); run by the installed-product lane"]
-fn environment_supplied_plan_key_is_refused_at_the_gate() {
+fn environment_supplied_plan_key_is_ignored_at_the_gate() {
     let fixture = Fixture::new();
     fixture.audit_ok(&["--profile", "pre-pr"]);
     let output = fixture.gate_output(
         Some(("AUDIT_PLAN_SIGNING_KEY", "attacker-chosen-signing-key")),
         &["--profile", "pre-pr"],
     );
-    assert_eq!(output.status.code(), Some(5));
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert!(text.contains("plan-key-custody:environment"), "{text}");
+    assert_ne!(output.status.code(), Some(5));
+    let verdict: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(verdict["keyCustody"], json!("host-state"));
 }
 
 #[test]
