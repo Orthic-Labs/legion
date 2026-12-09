@@ -61,18 +61,9 @@
       "qualificationRunnerVariable": "LEGION_QUALIFICATION_RUNNER"
     }
   },
-  "devArtifact": {
-    "windows": "unsigned",
-    "windowsGlob": "dist/local-windows/installer/*",
-    "retentionDays": 7,
-    "dispatch": true,
-    "mac": "unsigned",
-    "macAppPath": "dist/dev-macos/Legion Installer.app"
-  },
   "signExisting": {
     "macSignManifest": "packaging/macos/dev-sign-manifest.json",
     "macPayloadMetadata": "payload.json",
-    "macPayloadMetadataSource": "dist/dev-macos/payload.json",
     "environment": "release"
   },
   "ciAllOs": true,

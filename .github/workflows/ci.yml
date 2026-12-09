@@ -5,7 +5,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
 permissions:
   contents: read
 # concurrency.mainPushes queue, recorded exception to one CI run per repo: Preserve warm native caches & finish one batched qualification before signing its exact artifact.
@@ -29,6 +28,22 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      - name: Name the pull request base for the gate's merge-base rules
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: git update-ref "refs/remotes/origin/main" "$(git rev-parse --verify 'HEAD^1^{commit}')"
+      - name: Attach the pull request checkout to a branch for right-release
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          RIGHT_GIT_PR_HEAD: ${{ github.head_ref }}
+        run: git switch -C "$RIGHT_GIT_PR_HEAD"
+      - name: Fetch the default branch for the gate's merge-base rules
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          RIGHT_GIT_REPO_DEFAULT: ${{ github.event.repository.default_branch }}
+        run: git fetch --no-tags --unshallow origin "+refs/heads/$RIGHT_GIT_REPO_DEFAULT:refs/remotes/origin/main"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "22.23.2"
@@ -81,7 +96,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$RUNNER_OS" = macOS ]; then export RIGHTKIT_DATA_ROOT="$RUNNER_TEMP/rightkit-data"; echo "RIGHTKIT_DATA_ROOT=$RIGHTKIT_DATA_ROOT" >> "$GITHUB_ENV"; fi
+          if [ "$RUNNER_OS" = macOS ]; then for d in /Volumes/D/.rightkit-managed /Volumes/D/.rustright; do sudo mkdir -p "$d"; sudo chown "$(id -u):$(id -g)" /Volumes/D "$d"; chmod 700 "$d"; done; fi
           rk=node_modules/@rightkit/release
           [ -f "$rk/scan-tool-enrolment.mjs" ] || exit 0
           root="$(node --input-type=module -e "import { resolveManagedRoots } from './$rk/managed-roots.mjs'; console.log(resolveManagedRoots().gateRoot)")"
@@ -105,6 +120,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Name the pull request base for the gate's merge-base rules
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: git update-ref "refs/remotes/origin/main" "$(git rev-parse --verify 'HEAD^1^{commit}')"
+      - name: Attach the pull request checkout to a branch for right-release
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          RIGHT_GIT_PR_HEAD: ${{ github.head_ref }}
+        run: git switch -C "$RIGHT_GIT_PR_HEAD"
       - name: Restore last green commit marker
         if: github.event_name != 'pull_request'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -235,7 +260,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$RUNNER_OS" = macOS ]; then export RIGHTKIT_DATA_ROOT="$RUNNER_TEMP/rightkit-data"; echo "RIGHTKIT_DATA_ROOT=$RIGHTKIT_DATA_ROOT" >> "$GITHUB_ENV"; fi
+          if [ "$RUNNER_OS" = macOS ]; then for d in /Volumes/D/.rightkit-managed /Volumes/D/.rustright; do sudo mkdir -p "$d"; sudo chown "$(id -u):$(id -g)" /Volumes/D "$d"; chmod 700 "$d"; done; fi
           rk=node_modules/@rightkit/release
           [ -f "$rk/scan-tool-enrolment.mjs" ] || exit 0
           root="$(node --input-type=module -e "import { resolveManagedRoots } from './$rk/managed-roots.mjs'; console.log(resolveManagedRoots().gateRoot)")"
@@ -275,34 +300,3 @@ jobs:
           path: ${{ runner.temp }}/legion-provider-qualification
           retention-days: 7
           if-no-files-found: ignore
-      - name: Upload unsigned dev build (Windows)
-        if: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch') && runner.os == 'Windows' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: dev-windows-${{ github.sha }}
-          path: dist/local-windows/installer/*
-          retention-days: 7
-          if-no-files-found: error
-      - name: Package unsigned dev app (macOS)
-        if: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch') && runner.os == 'macOS' }}
-        shell: bash
-        env:
-          DEV_APP_PATH: "dist/dev-macos/Legion Installer.app"
-        run: |
-          set -euo pipefail
-          test -d "$DEV_APP_PATH"
-          mkdir -p "$RUNNER_TEMP/dev-unsigned"
-          test -f "dist/dev-macos/payload.json"
-          stage="$RUNNER_TEMP/dev-unsigned-stage"
-          rm -rf "$stage" && mkdir -p "$stage"
-          ditto "$DEV_APP_PATH" "$stage/$(basename "$DEV_APP_PATH")"
-          cp "dist/dev-macos/payload.json" "$stage/payload.json"
-          ditto -c -k "$stage" "$RUNNER_TEMP/dev-unsigned/app.zip"
-      - name: Upload unsigned dev app (macOS)
-        if: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch') && runner.os == 'macOS' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: dev-mac-unsigned-${{ github.sha }}
-          path: ${{ runner.temp }}/dev-unsigned/app.zip
-          retention-days: 7
-          if-no-files-found: error

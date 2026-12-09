@@ -110,7 +110,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$RUNNER_OS" = macOS ]; then export RIGHTKIT_DATA_ROOT="$RUNNER_TEMP/rightkit-data"; echo "RIGHTKIT_DATA_ROOT=$RIGHTKIT_DATA_ROOT" >> "$GITHUB_ENV"; fi
+          if [ "$RUNNER_OS" = macOS ]; then for d in /Volumes/D/.rightkit-managed /Volumes/D/.rustright; do sudo mkdir -p "$d"; sudo chown "$(id -u):$(id -g)" /Volumes/D "$d"; chmod 700 "$d"; done; fi
           rk=node_modules/@rightkit/release
           [ -f "$rk/scan-tool-enrolment.mjs" ] || exit 0
           root="$(node --input-type=module -e "import { resolveManagedRoots } from './$rk/managed-roots.mjs'; console.log(resolveManagedRoots().gateRoot)")"

@@ -1,7 +1,7 @@
 # Managed by right-git — do not hand-edit. Run `right-git sync` to update.
 # Template: profiles/rust-hybrid/sign-existing.yml | Template version: 1.8.0
 # Manual only. Signs an already-qualified artifact of another run of this repository
-# with right-release sign-dev-artifact (fixed per-file identifiers, Developer ID) inside
+# with right-release sign-mac-files (fixed per-file identifiers, Developer ID) inside
 # the protected signing environment. It verifies the run, artifact and source commit
 # through the GitHub API first, never rebuilds and never builds a release.
 name: legion-sign-existing
@@ -108,8 +108,8 @@ jobs:
           [[ "$artifact_name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || fail "artifact name is not a plain name"
           git cat-file -e "$head_sha^{commit}" 2>/dev/null || fail "source commit $head_sha is not in this repository's history"
           git merge-base --is-ancestor "$head_sha" "$GITHUB_SHA" || fail "source commit $head_sha is not an ancestor of the signing revision $GITHUB_SHA"
-          mkdir -p "$RUNNER_TEMP/dev-signed"
-          jq -n --arg r "$GITHUB_REPOSITORY" --arg n "$run_id" --argjson a "$artifact_id" --arg m "$artifact_name" --arg s "$head_sha" --arg q "$INPUT_SOURCE_SHA" --arg g "$GITHUB_SHA" '{schema: 1, repository: $r, runId: $n, artifactId: $a, artifactName: $m, sourceSha: $s, requestedSourceSha: $q, signingRevision: $g}' > "$RUNNER_TEMP/dev-signed/source-verification.json"
+          mkdir -p "$RUNNER_TEMP/existing-signed"
+          jq -n --arg r "$GITHUB_REPOSITORY" --arg n "$run_id" --argjson a "$artifact_id" --arg m "$artifact_name" --arg s "$head_sha" --arg q "$INPUT_SOURCE_SHA" --arg g "$GITHUB_SHA" '{schema: 1, repository: $r, runId: $n, artifactId: $a, artifactName: $m, sourceSha: $s, requestedSourceSha: $q, signingRevision: $g}' > "$RUNNER_TEMP/existing-signed/source-verification.json"
           {
             printf 'run_id=%s\n' "$run_id"
             printf 'artifact_id=%s\n' "$artifact_id"
@@ -148,8 +148,8 @@ jobs:
         run: |
           set -euo pipefail
           downloaded="$RUNNER_TEMP/existing-artifact"
-          work="$RUNNER_TEMP/dev-sign"
-          rm -rf "$work" && mkdir -p "$work" "$RUNNER_TEMP/dev-signed"
+          work="$RUNNER_TEMP/existing-sign"
+          rm -rf "$work" && mkdir -p "$work" "$RUNNER_TEMP/existing-signed"
           zips=()
           while IFS= read -r -d '' file; do zips+=("$file"); done < <(find "$downloaded" -type f -name '*.zip' -print0)
           if [ "${#zips[@]}" -eq 1 ]; then
@@ -162,16 +162,16 @@ jobs:
             echo "sign-existing refused: the artifact holds more than one zip" >&2
             exit 1
           fi
-          pnpm exec right-release sign-dev-artifact --artifact "$work" --manifest "$GITHUB_WORKSPACE/packaging/macos/dev-sign-manifest.json" --metadata "$work/payload.json" --evidence "$RUNNER_TEMP/dev-signed/sign-evidence.json"
-          ditto -c -k "$work" "$RUNNER_TEMP/dev-signed/$out"
+          pnpm exec right-release sign-mac-files --artifact "$work" --manifest "$GITHUB_WORKSPACE/packaging/macos/dev-sign-manifest.json" --metadata "$work/payload.json" --evidence "$RUNNER_TEMP/existing-signed/sign-evidence.json"
+          ditto -c -k "$work" "$RUNNER_TEMP/existing-signed/$out"
       - name: Upload signed existing artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: signed-${{ steps.verify.outputs.artifact_name }}-${{ steps.verify.outputs.head_sha }}
           path: |
-            ${{ runner.temp }}/dev-signed/*.zip
-            ${{ runner.temp }}/dev-signed/sign-evidence.json
-            ${{ runner.temp }}/dev-signed/source-verification.json
+            ${{ runner.temp }}/existing-signed/*.zip
+            ${{ runner.temp }}/existing-signed/sign-evidence.json
+            ${{ runner.temp }}/existing-signed/source-verification.json
           retention-days: 7
           if-no-files-found: error
       - name: Remove Apple signing material
