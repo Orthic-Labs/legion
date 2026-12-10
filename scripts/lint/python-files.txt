@@ -76,6 +76,7 @@ core/lib/seam.py
 core/lib/signer.py
 core/lib/store.py
 core/router/classify.py
+scripts/board/lg_evidence.py
 scripts/ci/audit-capsule-preflight.py
 scripts/ci/audit-ember-bounded.py
 scripts/ci/fixtures/audit-security-controls/projects/absence/literal.py
@@ -88,6 +89,7 @@ scripts/lint/python_lint.py
 scripts/release/macos/test-fixed-install.py
 tests/core/test_adapters.py
 tests/core/test_guard.py
+tests/core/test_lg_evidence.py
 tests/core/test_library.py
 tests/core/test_ports.py
 tests/core/test_python_lint.py
