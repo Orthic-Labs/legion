@@ -3160,9 +3160,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-agents"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "021104b1f0df2cb42c02497d959fceb035a4e030bd78192f70859dcd86060012"
+checksum = "80e1ce879e884cad621ee20d8eb14f474285ffae28e37e9d0eca9db34bd011e5"
 dependencies = [
  "rightkit-child-process",
  "serde",

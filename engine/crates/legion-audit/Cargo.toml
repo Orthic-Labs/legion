@@ -38,7 +38,7 @@ rightkit-browser = "=0.3.16"
 rightkit-child-process = "=0.5.17"
 rightkit-fs = { version = "=0.5.3", default-features = false, features = ["fs", "json"] }
 rightkit-cache = "=0.2.5"
-rightkit-agents = { version = "=0.3.0", features = ["claude"] }
+rightkit-agents = { version = "=0.3.1", features = ["claude"] }
 rightkit-agent-tools = { version = "=0.4.8", default-features = false }
 
 
