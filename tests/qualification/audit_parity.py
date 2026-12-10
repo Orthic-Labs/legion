@@ -273,7 +273,7 @@ def self_check():
     cur = dict(pre, evidence={"[\"a\",1,\"sec\"]": "d2"})
     if [diff["check"] for diff in compare(pre, cur)] != ["evidence"]:
         failures.append("evidence change must be an evidence difference")
-    cur = dict(pre, continue={"exit": 1})
+    cur = dict(pre, **{"continue": {"exit": 1}})
     if [diff["check"] for diff in compare(pre, cur)] != ["continue"]:
         failures.append("continue change must be a continue difference")
     rows = [{"corpus": "bench", "target": "*", "check": "coverage", "key": "*", "reason": "documented"}]
