@@ -964,42 +964,44 @@ class LgDecideTests(unittest.TestCase):
         self.assertIn("accuracy test: not passed", out)
         self.assertIn("sends the diff", out)
 
-    def test_commit_is_off_without_the_scaledown_backend_or_a_key(self):
-        with mock.patch.object(self.script.scaledown, "classify") as classify, mock.patch.object(self.script.scaledown, "_api_key", return_value=""):
+    def test_commit_is_off_by_default_and_makes_no_call_even_with_a_key(self):
+        with mock.patch.object(self.script.scaledown, "classify") as classify, mock.patch.object(self.script.scaledown, "_api_key", return_value="k"):
             code, out, err = self.call(self.script.cmd_commit, self.parse("commit", "--diff", self.diff_file()), self.cfg("off"))
         self.assertEqual(code, 2)
-        self.assertIn("commit classifier is off until a ScaleDown key is set", err)
+        self.assertIn("commit classifier is off", err)
         classify.assert_not_called()
 
-    def test_commit_runs_in_shadow_whenever_a_key_is_set_and_off_turns_it_off(self):
-        with mock.patch.object(self.script.scaledown, "classify", return_value=[("repeat", 0.2)]) as classify, mock.patch.object(self.script.scaledown, "_api_key", return_value="k"):
-            code, out, err = self.call(self.script.cmd_commit, self.parse("commit", "--diff", self.diff_file()), self.cfg("off"))
-            self.assertEqual(code, 0, err)
-            self.assertIn("mode: shadow", out)
-            cfg = self.cfg("off")
-            cfg["decide"]["commit_classifier"] = "off"
+    def test_commit_turned_on_needs_an_approved_corpus_and_a_key(self):
+        cfg = self.cfg("off")
+        cfg["decide"]["commit_classifier"] = "on"
+        with mock.patch.object(self.script.scaledown, "classify") as classify, mock.patch.object(self.script.scaledown, "_api_key", return_value="k"):
             code, out, err = self.call(self.script.cmd_commit, self.parse("commit", "--diff", self.diff_file()), cfg)
         self.assertEqual(code, 2)
-        self.assertIn("decide.commit_classifier is off", err)
-        self.assertEqual(classify.call_count, 1)
+        self.assertIn("has no approved corpus", err)
+        cfg["decide"]["commit_corpus"] = self.diff_file()
+        with mock.patch.object(self.script.scaledown, "classify") as classify, mock.patch.object(self.script.scaledown, "_api_key", return_value=""):
+            code, out, err = self.call(self.script.cmd_commit, self.parse("commit", "--diff", self.diff_file()), cfg)
+        self.assertEqual(code, 2)
+        self.assertIn("no ScaleDown key is set", err)
+        classify.assert_not_called()
 
-    def test_commit_without_a_corpus_uses_the_recorded_repeat_failures(self):
-        store = __import__("store")
-        st = store.open_repo(self.tmp)
-        with st.transaction("loop_guard") as tx:
-            tx.execute("INSERT INTO failures (task_key, sig, n, sessions_json, attempts_json, sample, first_ts, last_ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                       ("k", "s1", 4, "[]", json.dumps(["bumped the timeout"]), "test_io times out on Windows", 1, 2))
-        st.close()
+    def test_commit_turned_on_runs_in_shadow_with_the_approved_corpus(self):
+        corpus = os.path.join(self.tmp, "approved.jsonl")
+        with open(corpus, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"id": "r1", "text": "test_io times out on Windows"}) + "\n")
+        cfg = self.cfg("off")
+        cfg["decide"]["commit_classifier"] = "on"
+        cfg["decide"]["commit_corpus"] = corpus
         seen = {}
 
         def fake(labels, text, host=None, timeout=None):
             seen["text"] = text
             return [("repeat", 0.1)]
-        with mock.patch.object(self.script.scaledown, "classify", side_effect=fake):
-            code, out, err = self.call(self.script.cmd_commit, self.parse("commit", "--diff", self.diff_file()), self.cfg())
+        with mock.patch.object(self.script.scaledown, "classify", side_effect=fake), mock.patch.object(self.script.scaledown, "_api_key", return_value="k"):
+            code, out, err = self.call(self.script.cmd_commit, self.parse("commit", "--diff", self.diff_file()), cfg)
         self.assertEqual(code, 0, err)
-        self.assertIn("RECORDED REPEAT MISTAKES", seen["text"])
-        self.assertIn("test_io times out on Windows (seen 4 times; tried: bumped the timeout)", seen["text"])
+        self.assertIn("mode: shadow", out)
+        self.assertIn("test_io times out on Windows", seen["text"])
 
     def test_generic_commands_refuse_the_scaledown_backend(self):
         with self.assertRaises(SystemExit) as caught:

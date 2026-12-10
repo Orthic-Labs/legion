@@ -636,7 +636,7 @@ hosts.
 
 ## 15. Privacy and network
 
-- Hooks make no network calls. The commit classifier is the tool `lg-decide`, which Legion's `post-commit` git hook starts detached after every commit whenever a ScaleDown key is set (`decide.commit_classifier`, `off` to turn it off). It stays in shadow mode until `commit-accuracy` passes. Without a corpus file it uses the failures the loop guard recorded on that repository. When it is on, it sends the commit's diff (cut at a stated size) and the matching corpus rows to ScaleDown. It never runs in the stop, loop or squeeze hooks.
+- Hooks make no network calls. The commit classifier is the tool `lg-decide`, which Legion's `post-commit` git hook starts detached after every commit. It is off by default and makes no external call until turned on (`decide.commit_classifier` `on`, an approved corpus file in `decide.commit_corpus`, and a ScaleDown key). It stays in shadow mode until `commit-accuracy` passes. When it is on, it sends the commit's diff (cut at a stated size) and the matching corpus rows to ScaleDown. It never runs in the stop, loop or squeeze hooks.
 - Network fetches happen only when you or a skill run a tool: `npx --yes <pkg>@<pin>` for browser tooling, `brew install` for MobileBuildMCP, the SEO CLI's own installer. These are tool installs started by a running skill, not background plugin traffic.
 - Standing orders and prompt records stay in `~/.legion/`.
 - MobileBuildMCP telemetry is switched off by its documented opt-out.
