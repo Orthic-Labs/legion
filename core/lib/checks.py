@@ -933,6 +933,83 @@ def protected_globs(rel: str, cfg: dict) -> bool:
     return False
 
 
+FROZEN_LIST = "frozen-paths.json"
+FROZEN_AUTH = "frozen-authorisations.json"
+FROZEN_AUTH_FIELDS = ("paths", "by", "words", "where", "until")
+_FROZEN_CACHE: dict = {}
+
+
+def _frozen_json(path: str):
+    """A committed frozen-paths file, parsed and cached by size and mtime; None when absent."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    key = (path, st.st_mtime_ns, st.st_size)
+    if key not in _FROZEN_CACHE:
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = None
+        _FROZEN_CACHE[key] = data if isinstance(data, dict) else {"invalid": True}
+    return _FROZEN_CACHE[key]
+
+
+def frozen_rule(rel: str, proj: str):
+    """The repository's frozen-paths.json entry covering rel (orthic V5 A09), or None.
+
+    An unreadable list freezes only itself, so it can be repaired and the Class A check fails meanwhile.
+    """
+    if not proj or not rel:
+        return None
+    data = _frozen_json(os.path.join(proj, FROZEN_LIST))
+    if data is None:
+        return None
+    if data.get("invalid"):
+        return {"path": FROZEN_LIST, "kind": "policy", "why": "the frozen list does not parse"} if rel == FROZEN_LIST else None
+    for rule in data.get("frozen") or []:
+        if frozen_rule_covers(rule, rel):
+            return rule
+    return None
+
+
+def frozen_rule_covers(rule, rel: str) -> bool:
+    """A frozen-paths.json entry covers rel when its `path` glob matches and none of its `except` globs do."""
+    if not isinstance(rule, dict) or not isinstance(rule.get("path"), str) or not lg._glob_match(rel, rule["path"]):
+        return False
+    return not any(isinstance(g, str) and lg._glob_match(rel, g) for g in rule.get("except") or [])
+
+
+def frozen_authorisation(rel: str, proj: str, today: str | None = None):
+    """An owner's authorisation in frozen-authorisations.json that covers rel today, or None.
+
+    Each entry names the paths, who authorised it, their words, where they said them and the last day it holds.
+    """
+    data = _frozen_json(os.path.join(proj, FROZEN_AUTH)) if proj else None
+    if not data or data.get("invalid"):
+        return None
+    today = today or time.strftime("%Y-%m-%d", time.gmtime())
+    for auth in data.get("authorisations") or []:
+        if not isinstance(auth, dict) or any(not auth.get(k) for k in FROZEN_AUTH_FIELDS):
+            continue
+        if not isinstance(auth["paths"], list) or str(auth["until"]) < today:
+            continue
+        if any(isinstance(p, str) and lg._glob_match(rel, p) for p in auth["paths"]):
+            return auth
+    return None
+
+
+def frozen_reason(rel: str, proj: str) -> str:
+    rule = frozen_rule(rel, proj) or {}
+    why = rule.get("why") or "it is on the frozen list"
+    if rule.get("kind") == "generated":
+        return "`%s` is frozen: %s. Change its source and run `python3 adapters/generate.py`; never edit it by hand." % (rel, why)
+    return ("`%s` is frozen: %s. It changes, or is renamed or replaced, only under the owner's authorisation recorded in "
+            "`%s` (the paths, his words, where he said them, the last day it holds); the guard checks that record itself."
+            % (rel, why, FROZEN_AUTH))
+
+
 def path_state(path: str, proj: str, cfg: dict):
     path = os.path.expanduser(path) if path.startswith("~") else path
     lexical = real = None
@@ -953,6 +1030,8 @@ def path_state(path: str, proj: str, cfg: dict):
             return "policy", rel
         if protected_globs(rel, cfg):
             return "protected", rel
+        if frozen_rule(rel, proj) and not frozen_authorisation(rel, proj):
+            return "frozen", rel
     anchored = path if (path.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:[\\/]", path)) else proj.rstrip("/") + "/" + path
     if lg._is_user_state(anchored) or lg._under_git_legion(anchored, proj):
         return "policy", path

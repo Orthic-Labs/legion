@@ -1,0 +1,210 @@
+{
+  "v": 1,
+  "about": "Frozen paths (orthic V5 A09). The edit guard and the shell gate refuse an edit, delete, rename or replacement of any path here unless frozen-authorisations.json holds a current authorisation for it. history and policy files are also checked by content in Class A (scripts/frozen/frozen_paths.py check against frozen-paths.lock); generated files are checked by adapters/generate.py --check.",
+  "frozen": [
+    {
+      "path": "docs/provenance/*",
+      "kind": "history",
+      "why": "frozen history that cites deleted code; not authoritative and not a work index (AGENTS.md). The retirement index and its lane fragments stay open: AGENTS.md puts new retirement rows there",
+      "except": [
+        "docs/provenance/retirements.md",
+        "docs/provenance/retirements.d/*"
+      ]
+    },
+    {
+      "path": "contracts/tools/build_ledger.py",
+      "kind": "history",
+      "why": "the 1.0 build ledger, frozen history; a hand edit to it on 9 Dec 2026 is the A09 incident"
+    },
+    {
+      "path": "frozen-paths.json",
+      "kind": "policy",
+      "why": "this list"
+    },
+    {
+      "path": "frozen-paths.lock",
+      "kind": "policy",
+      "why": "the recorded content of the frozen files, written only by scripts/frozen/frozen_paths.py record"
+    },
+    {
+      "path": ".agents/plugins/marketplace.json",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": ".antigravity-plugin/plugin.json",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": ".claude-plugin/marketplace.json",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": ".claude-plugin/plugin.json",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": ".codex-plugin/README.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": ".codex-plugin/plugin.json",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": ".muse-plugin/plugin.json",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "MANIFEST.package.json",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/cards/alchemist-specialist.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/cards/alchemist.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/cards/arcane.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/cards/council.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/cards/guard.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/cards/legion.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/cards/oracle.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/cards/sage.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/cards/scout.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/cards/sentry.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/catalog/manifest.json",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/claude/agents/alchemist-specialist.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/claude/agents/alchemist.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/claude/agents/council-seat.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/claude/agents/oracle-light.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/claude/agents/oracle.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/claude/agents/sage.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/claude/agents/scout.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/claude/agents/sentry.md",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/codex/agents/alchemist-specialist.toml",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/codex/agents/alchemist.toml",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/codex/agents/council-seat.toml",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/codex/agents/oracle-light.toml",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/codex/agents/oracle.toml",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/codex/agents/sage.toml",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/codex/agents/scout.toml",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/codex/agents/sentry.toml",
+      "kind": "generated",
+      "why": "generated: written only by adapters/generate.py at integration (AGENTS.md)"
+    },
+    {
+      "path": "adapters/plugin/library.lock.json",
+      "kind": "generated",
+      "why": "the skill-library pin: re-pinned only by adapters/generate.py --library (AGENTS.md)"
+    }
+  ]
+}

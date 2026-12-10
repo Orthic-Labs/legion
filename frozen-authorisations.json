@@ -1,0 +1,5 @@
+{
+  "v": 1,
+  "about": "Owner authorisations for changes to frozen paths (orthic V5 A09). Each entry: paths (globs on the frozen list), by (the owner), words (his words, verbatim), where (a link to them), until (the last UTC day it holds, YYYY-MM-DD). The guard honours an entry only while it is current; entries are never deleted, so the record stays.",
+  "authorisations": []
+}

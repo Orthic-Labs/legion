@@ -114,6 +114,29 @@
       ]
     },
     {
+      "id": "frozen-paths",
+      "cmd": "python3 -I scripts/frozen/frozen_paths.py check",
+      "dir": ".",
+      "reads": [
+        "."
+      ],
+      "systems": [
+        "macos",
+        "linux"
+      ]
+    },
+    {
+      "id": "frozen-paths",
+      "cmd": "py -3 -I scripts/frozen/frozen_paths.py check || python -I scripts/frozen/frozen_paths.py check",
+      "dir": ".",
+      "reads": [
+        "."
+      ],
+      "systems": [
+        "windows"
+      ]
+    },
+    {
       "id": "core-tests",
       "cmd": "python3 -I -m unittest discover -s tests/core",
       "dir": ".",

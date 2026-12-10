@@ -183,13 +183,13 @@ def _protected_write(entries, proj, cfg):
         if _entry_writes(e):
             tokens.extend(t for t in re.split(r"[\s'\"`,;|&()]+", e.get("text") or "") if "\\" in t)
         if _entry_writes(e) and any(_policy_hit(t, proj, cfg) for t in tokens):
-            return e
+            return e, None
         for t in _write_targets(e):
             if not t or t.startswith("-"):
                 continue
             state, rel = checks.path_state(t.replace("\\", "/"), proj, cfg)
-            if state in ("policy", "protected", "escape"):
-                return e
+            if state in ("policy", "protected", "escape", "frozen"):
+                return e, (rel if state == "frozen" else None)
     return None
 
 
@@ -431,6 +431,8 @@ def handle(event, cfg):
         return _deny(event, proj, "`%s` loosens a guard or approves a blocked call. Only the owner does that: from their own terminal, or through the enrolled signer (rule changes)." % loosening, "loosen")
 
     hit = _protected_write(entries, proj, cfg)
+    if hit and hit[1]:
+        return _deny(event, proj, checks.frozen_reason(hit[1], proj), "frozen_path")
     if hit:
         return _deny(event, proj, "This command writes Legion's own state, policy or a protected file. Only Legion's tools write the state; ask the owner to change policy.", "protected")
 

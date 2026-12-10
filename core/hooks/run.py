@@ -82,7 +82,7 @@ def classify_op(event, cfg):
             import checks
             for e in event.get("edits") or []:
                 state, _rel = checks.path_state(e.get("abs") or e.get("path") or "", event.get("proj") or "", cfg)
-                if state in ("policy", "protected", "escape"):
+                if state in ("policy", "protected", "escape", "frozen"):
                     return "protected_edit"
         except Exception:
             return "protected_edit"

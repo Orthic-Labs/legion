@@ -46,6 +46,8 @@ export PYTHONDONTWRITEBYTECODE=1
 legion_python="$(command -v python3 || command -v python)"
 "$legion_python" -I scripts/lint/python_lint.py install
 "$legion_python" -I scripts/lint/python_lint.py check
+# frozen-paths (orthic V5 A09; gate.json `frozen-paths`): frozen history and policy files hold their recorded content.
+"$legion_python" -I scripts/frozen/frozen_paths.py check
 
 pnpm install --frozen-lockfile
 

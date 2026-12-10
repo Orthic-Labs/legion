@@ -78,6 +78,8 @@ def _check_one(e, proj, cfg, freeze, scope, task, notes):
     state, rel = checks.path_state(target, proj, cfg)
     if state in ("policy", "protected"):
         return _out("`%s` is protected: it holds Legion's state or policy, or secrets, or version-control internals. Ask the owner to change it." % rel, "protected")
+    if state == "frozen":
+        return _out(checks.frozen_reason(rel, proj), "frozen_path")
     if state == "escape":
         return _out("`%s` resolves outside the repository through a link, and links are not followed for edits. Ask the owner." % (e.get("path") or target), "protected")
     if state == "external" or rel is None:
@@ -130,7 +132,7 @@ def handle(event, cfg):
     task = lg.active_task(proj)
     scope = _worker_scope(proj, task)
     notes = []
-    for e in edits:
+    for e in [x for e in edits for x in (e, {"path": e["moved_to"], "op": "write"} if e.get("moved_to") else None) if x]:
         res = _check_one(e, proj, cfg, freeze, scope, task, notes)
         if res:
             try:
