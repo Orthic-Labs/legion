@@ -552,10 +552,11 @@ def eval_receipts(proj: str, cfg: dict, rung: str, tree: str, st) -> tuple:
         if row is not None and not accept(row["kind"]):
             continue
         ok, payload, why = verify_receipt(proj, cfg, cand["path"], row)
-        rel = cand["path"]
-        if rel.startswith(proj + os.sep):
-            rel = rel[len(proj) + 1:]
-        rel = repo.slash(rel)
+        import lg
+        try:
+            rel = lg.norm_path(cand["path"], proj)
+        except ValueError:
+            rel = repo.slash(cand["path"])
         job = (row or {}).get("job_id") or ((_load_receipt(cand["path"]).get("provenance") or {}).get("payload")
                                             or {}).get("jobId")
         if not ok:
