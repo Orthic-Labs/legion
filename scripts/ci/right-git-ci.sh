@@ -41,6 +41,12 @@ fi
 export PYTHONDONTWRITEBYTECODE=1
 (cd engine && cargo fmt --all -- --check)
 
+# python-lint (orthic V5 A01; gate.json `python-lint`): the pinned ruff, installed with pip --require-hashes,
+# over every tracked Python file in scripts/lint/python-files.txt. Fails on a file missing from that list.
+legion_python="$(command -v python3 || command -v python)"
+"$legion_python" -I scripts/lint/python_lint.py install
+"$legion_python" -I scripts/lint/python_lint.py check
+
 pnpm install --frozen-lockfile
 
 if [[ "$regenerate_workflow" != "true" ]]; then
