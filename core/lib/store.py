@@ -1189,8 +1189,17 @@ def try_user():
         return None
 
 
+def hook_error_repo(repo):
+    if not repo:
+        return repo
+    try:
+        return slash(os.path.realpath(repo))
+    except (OSError, ValueError):
+        return repo
+
+
 def hook_error(harness, event, module, repo, op_class, error, outcome):
-    row = (int(time.time()), harness or "-", event or "-", module or "-", repo, op_class or "other", str(error)[:2000], outcome)
+    row = (int(time.time()), harness or "-", event or "-", module or "-", hook_error_repo(repo), op_class or "other", str(error)[:2000], outcome)
     try:
         st = open_user()
     except Exception:

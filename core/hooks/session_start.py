@@ -46,7 +46,7 @@ def hook_error_count(proj, hours=24):
     if st is None:
         return 0
     try:
-        return int(st.scalar("SELECT COUNT(*) FROM hook_errors WHERE repo = ? AND ts >= ?", (proj, int(time.time()) - hours * 3600), 0))
+        return int(st.scalar("SELECT COUNT(*) FROM hook_errors WHERE repo = ? AND ts >= ?", (store.hook_error_repo(proj), int(time.time()) - hours * 3600), 0))
     except Exception:
         return 0
     finally:

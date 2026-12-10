@@ -460,7 +460,7 @@ def _lexical(p, unc=False):
     return prefix, segs
 
 
-def _norm_parts(path, proj, plat):
+def _split_parts(path, proj, plat):
     p = _prep(path, plat)
     base = _prep(proj, plat)
     if not (p.startswith("/") or _DRIVE.match(p)):
@@ -473,9 +473,25 @@ def _norm_parts(path, proj, plat):
         segs = [s for s in segs if s]
         bsegs = [s.split(":")[0].rstrip(". ") for s in bsegs]
     fold = (lambda s: s.lower()) if plat in ("win32", "darwin") else (lambda s: s)
-    if fold(prefix) != fold(bprefix) or [fold(s) for s in segs[:len(bsegs)]] != [fold(s) for s in bsegs]:
-        raise ValueError("outside the repository")
-    return prefix, segs, bsegs, unc
+    inside = fold(prefix) == fold(bprefix) and [fold(s) for s in segs[:len(bsegs)]] == [fold(s) for s in bsegs]
+    return inside, (prefix, segs, bsegs, unc)
+
+
+def _norm_parts(path, proj, plat):
+    inside, parts = _split_parts(path, proj, plat)
+    if inside:
+        return parts
+    if plat == _store.platform_name() and not parts[3]:
+        prefix, segs = parts[0], parts[1]
+        try:
+            target = os.path.realpath(prefix + "/" + "/".join(segs))
+            base = os.path.realpath(proj)
+        except (OSError, ValueError):
+            raise ValueError("outside the repository")
+        inside, real_parts = _split_parts(target, base, plat)
+        if inside:
+            return real_parts
+    raise ValueError("outside the repository")
 
 
 def norm_path(path, proj, *, real=False):

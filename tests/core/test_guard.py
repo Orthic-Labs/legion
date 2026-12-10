@@ -1592,6 +1592,42 @@ class Integration(Base):
             self.assertEqual(lg._is_typed(text), orders.typed(text) if text else False, text)
 
 
+class SymlinkedProject(Base):
+    def setUp(self):
+        super().setUp()
+        self.real_repo = self.repo
+        link = self.tmp / "linked"
+        try:
+            os.symlink(self.real_repo, link, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            import _winapi
+            _winapi.CreateJunction(str(self.real_repo), str(link))
+        self.repo = link
+        self.proj = str(link)
+
+    def test_a_policy_edit_through_a_linked_project_is_denied(self):
+        for h in HARNESSES:
+            with self.subTest(harness=h):
+                out = self.edit(h, ".legion/config.json", '"rung": 0', '"rung": 2')
+                self.assertEqual(self.decision(h, out), "deny")
+                self.assertIn("Ask the owner", self.reason(h, out))
+
+    def test_the_real_path_of_a_file_in_a_linked_project_is_inside_it(self):
+        out = self.hook("claude", "pre_tool", self.payload(
+            "claude", tool_name="Edit", tool_input={"file_path": str(self.real_repo / ".legion" / "config.json"),
+                                                    "old_string": '"rung": 0', "new_string": '"rung": 2'}))
+        self.assertEqual(self.decision("claude", out), "deny")
+
+    def test_a_path_that_resolves_outside_the_project_gets_no_decision(self):
+        import checks
+        outside = self.tmp / "elsewhere.txt"
+        outside.write_text("x\n")
+        self.assertEqual(checks.path_state(str(outside), str(self.real_repo), {}), ("external", None))
+        out = self.hook("claude", "pre_tool", self.payload(
+            "claude", tool_name="Edit", tool_input={"file_path": str(outside), "old_string": "x", "new_string": "y"}))
+        self.assertIsNone(self.decision("claude", out))
+
+
 class Packaging(unittest.TestCase):
     def load(self, rel):
         return json.loads((ROOT / rel).read_text())
