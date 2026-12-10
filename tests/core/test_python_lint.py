@@ -117,7 +117,7 @@ class PythonLintTests(unittest.TestCase):
         self.write("bin/lg-tool", "#!/usr/bin/env python3\nprint(missing)\n")
         r = self.check()
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("bin/lg-tool:2:7: F821", r.stdout)
+        self.assertIn(os.path.join("bin", "lg-tool") + ":2:7: F821", r.stdout)
 
     @unittest.skipUnless(HAVE_RUFF, "the pinned ruff is not installed; the gate's python-lint check refuses")
     def test_the_audit_parity_parse_error_of_95b435759_fails(self):
@@ -135,8 +135,24 @@ class PythonLintTests(unittest.TestCase):
         env = {**self.env, "LEGION_TOOLS_HOME": str(self.repo / "tools")}
         r = subprocess.run([sys.executable, "-I", str(SCRIPT), "check", "--root", str(self.repo)],
                            env=env, capture_output=True, text=True)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("reports ruff 0.0.1, not ruff 0.17.6", r.stderr)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("not ruff 0.17.6", r.stderr)
+        if os.name != "nt":
+            self.assertIn("reports ruff 0.0.1, not ruff 0.17.6", r.stderr)
+
+    def test_a_ruff_that_cannot_run_is_refused_without_a_traceback(self):
+        fake = self.repo / "tools" / f"ruff-{python_lint.RUFF_VERSION}" / ("Scripts" if os.name == "nt" else "bin")
+        fake.mkdir(parents=True)
+        exe = fake / ("ruff.exe" if os.name == "nt" else "ruff")
+        exe.write_bytes(b"not a program")
+        exe.chmod(0o755)
+        env = {**self.env, "LEGION_TOOLS_HOME": str(self.repo / "tools")}
+        r = subprocess.run([sys.executable, "-I", str(SCRIPT), "check", "--root", str(self.repo)],
+                           env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("reports an error when run", r.stderr)
 
 
 if __name__ == "__main__":

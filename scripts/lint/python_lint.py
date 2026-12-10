@@ -100,7 +100,10 @@ def manifest_errors(root):
 
 
 def ruff_version(ruff):
-    out = subprocess.run([str(ruff), "--version"], capture_output=True, text=True)
+    try:
+        out = subprocess.run([str(ruff), "--version"], capture_output=True, text=True)
+    except OSError as e:
+        return f"an error when run ({e.__class__.__name__}: {e.strerror or e})"
     return out.stdout.strip() if out.returncode == 0 else ""
 
 
