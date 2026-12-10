@@ -48,6 +48,15 @@ legion_python="$(command -v python3 || command -v python)"
 "$legion_python" -I scripts/lint/python_lint.py check
 # frozen-paths (orthic V5 A09; gate.json `frozen-paths`): frozen history and policy files hold their recorded content.
 "$legion_python" -I scripts/frozen/frozen_paths.py check
+# contracts, budgets, generated, core-tests (orthic#36 proposal 50; gate.json's checks of the same ids): the 1.0.1
+# contracts and budgets, the generated files, and the core Python tests. core-tests runs where gate.json lists it
+# (macOS and Linux); gate.json has no Windows entry for it.
+"$legion_python" -I contracts/tools/contract_tests.py
+"$legion_python" -I contracts/tools/check_budgets.py
+"$legion_python" -I adapters/generate.py --check
+if [[ "${RUNNER_OS:-}" != "Windows" ]]; then
+  "$legion_python" -I -m unittest discover -s tests/core
+fi
 
 pnpm install --frozen-lockfile
 
