@@ -1,6 +1,6 @@
 {
  "rule": "no comments in code; a number here may only fall",
- "total": 11688,
+ "total": 11659,
  "files": {
   "engine/bins/legion-dev/src/audit_bench.rs": 61,
   "engine/bins/legion-dev/src/audit_capsule.rs": 27,
@@ -342,7 +342,6 @@
   "scripts/ci/audit-capsule-preflight.py": 7,
   "scripts/ci/linux-audit-artifact.sh": 6,
   "scripts/ci/regenerate.sh": 5,
-  "scripts/ci/right-git-ci.sh": 29,
   "scripts/ci/sign-existing-verify.sh": 1,
   "scripts/release/local-windows-development.ps1": 4,
   "scripts/release/macos/LegionInstaller.swift": 24,
