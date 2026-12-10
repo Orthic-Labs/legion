@@ -219,8 +219,9 @@ def cmd_doctor(a, cfg):
             "opt in: {\"decide\": {\"backend\": \"auto\"}} in .legion/config.json or ~/.legion/config.json "
             "(or LEGION_DECIDE_BACKEND=auto), plus one of SUBQ_API_KEY | TYPESAFE_API_KEY | OPENROUTER_API_KEY | "
             "CLOUDFLARE_API_TOKEN+CLOUDFLARE_ACCOUNT_ID | LEGION_DECIDE_URL (a local server keeps your code on your machine).\n"
-            "The commit classifier is separate: set decide.backend to scaledown with a ScaleDown key; it sends the commit diff "
-            "and matching corpus rows to ScaleDown.\n"
+            "The commit classifier is separate and off by default: it runs only with decide.commit_classifier on (or decide.backend "
+            "scaledown), an approved corpus in decide.commit_corpus, and a ScaleDown key; it then sends the commit diff and the corpus "
+            "rows to ScaleDown.\n"
             "Note: with a backend on, the items you pass go to that provider."
         )
         raise SystemExit(2)
@@ -326,29 +327,29 @@ def classify_text(labels, text, host):
         raise Stop(str(exc) or "classify failed")
 
 
-def classifier_state(cfg):
+def classifier_state(cfg, corpus=None):
     value = (os.environ.get("LEGION_DECIDE_BACKEND") or cfg["decide"].get("backend") or "off").lower()
+    if value != "scaledown" and str(cfg["decide"].get("commit_classifier", "off")).lower() != "on":
+        return "off"
+    if not (corpus or cfg["decide"].get("commit_corpus")):
+        return "no-corpus"
     if value == "scaledown":
         return "on"
-    if str(cfg["decide"].get("commit_classifier", "off")).lower() != "on":
-        return "off"
-    if not cfg["decide"].get("commit_corpus"):
-        return "no-corpus"
     return "on" if scaledown._api_key() else "no-key"
 
 
-def commit_gate(cfg):
-    state = classifier_state(cfg)
+def commit_gate(cfg, corpus=None):
+    state = classifier_state(cfg, corpus)
     if state == "off":
         fail("the commit classifier is off: set decide.commit_classifier on, with an approved corpus (decide.commit_corpus), to send diffs and corpus rows to ScaleDown")
     if state == "no-corpus":
-        fail("the commit classifier is on but has no approved corpus: set decide.commit_corpus")
+        fail("the commit classifier is on but has no approved corpus: set decide.commit_corpus or pass --corpus")
     if state == "no-key":
         fail("the commit classifier is on but no ScaleDown key is set")
 
 
 def cmd_commit(a, cfg):
-    commit_gate(cfg)
+    commit_gate(cfg, a.corpus)
     shadow = bool(cfg["decide"].get("shadow", True))
     if not shadow and not accuracy_passed(a.threshold):
         fail("enforcing mode needs a passing accuracy test; run lg-decide commit-accuracy, or leave decide.shadow true")

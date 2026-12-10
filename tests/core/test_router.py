@@ -924,7 +924,15 @@ class LgDecideTests(unittest.TestCase):
         cfg = default_cfg()
         cfg["decide"]["backend"] = backend
         cfg["decide"]["shadow"] = shadow
+        if backend == "scaledown":
+            cfg["decide"]["commit_corpus"] = self.approved_corpus()
         return cfg
+
+    def approved_corpus(self):
+        path = os.path.join(self.tmp, "approved-corpus.jsonl")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"id": "r1", "text": "a recorded repeat mistake"}) + "\n")
+        return path
 
     def parse(self, *argv):
         return self.script.build_parser().parse_args(list(argv))
@@ -969,6 +977,19 @@ class LgDecideTests(unittest.TestCase):
             code, out, err = self.call(self.script.cmd_commit, self.parse("commit", "--diff", self.diff_file()), self.cfg("off"))
         self.assertEqual(code, 2)
         self.assertIn("commit classifier is off", err)
+        classify.assert_not_called()
+
+    def test_commit_with_the_scaledown_backend_still_needs_an_approved_corpus(self):
+        cfg = self.cfg()
+        cfg["decide"]["commit_corpus"] = ""
+        with mock.patch.object(self.script.scaledown, "classify") as classify:
+            code, out, err = self.call(self.script.cmd_commit, self.parse("commit", "--diff", self.diff_file()), cfg)
+            self.assertEqual(code, 2)
+            self.assertIn("has no approved corpus", err)
+            with mock.patch.dict(os.environ, {"LEGION_DECIDE_BACKEND": "scaledown"}):
+                code, out, err = self.call(self.script.cmd_commit, self.parse("commit", "--diff", self.diff_file()), self.cfg("off"))
+            self.assertEqual(code, 2)
+            self.assertIn("has no approved corpus", err)
         classify.assert_not_called()
 
     def test_commit_turned_on_needs_an_approved_corpus_and_a_key(self):
