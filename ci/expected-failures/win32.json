@@ -191,10 +191,6 @@
     {
       "name": "test_non_ui_changes_and_unchanged_ui_files_never_reopen (test_ports.DesignerTest.test_non_ui_changes_and_unchanged_ui_files_never_reopen)",
       "issue": "Orthic-Labs/legion#168"
-    },
-    {
-      "name": "test_no_module_reads_the_transcript (test_ports.LatencyTest.test_no_module_reads_the_transcript)",
-      "issue": "Orthic-Labs/legion#168"
     }
   ]
 }

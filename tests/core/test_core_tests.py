@@ -80,9 +80,9 @@ class CoreTestsList(unittest.TestCase):
 
     def test_the_windows_list_cites_its_issue_and_only_names(self):
         doc = json.loads((ROOT / "ci" / "expected-failures" / "win32.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(doc["tests"]), 48)
+        self.assertEqual(len(doc["tests"]), 47)
         self.assertTrue(all(t["issue"] == "Orthic-Labs/legion#168" for t in doc["tests"]))
-        self.assertEqual(len({t["name"] for t in doc["tests"]}), 48)
+        self.assertEqual(len({t["name"] for t in doc["tests"]}), 47)
 
     def test_verdict(self):
         self.assertEqual(core_tests.verdict(["a", "b"], ["a", "c"]), (["b"], ["c"]))
