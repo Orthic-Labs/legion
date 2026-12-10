@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -32,11 +33,23 @@ if (!python) {
 }
 const [cmd, pre] = python;
 const only = process.argv.slice(2);
+const logDir = process.env.RUNNER_TEMP ? path.join(process.env.RUNNER_TEMP, "legion-provider-qualification", "python-checks") : null;
+if (logDir) fs.mkdirSync(logDir, { recursive: true });
+
+function runStep(id, args) {
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: "1" };
+  if (!logDir) return spawnSync(cmd, [...pre, ...args], { cwd: root, stdio: "inherit", env });
+  const run = spawnSync(cmd, [...pre, ...args], { cwd: root, env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  process.stdout.write(run.stdout ?? "");
+  process.stderr.write(run.stderr ?? "");
+  fs.appendFileSync(path.join(logDir, `${id}.log`), `$ ${[cmd, ...pre, ...args].join(" ")}\n${run.stdout ?? ""}${run.stderr ?? ""}exit ${run.status ?? run.signal}\n`);
+  return run;
+}
 for (const [id, ...steps] of checks) {
   if (only.length && !only.includes(id)) continue;
   const started = Date.now();
   for (const args of steps) {
-    const run = spawnSync(cmd, [...pre, ...args], { cwd: root, stdio: "inherit", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+    const run = runStep(id, args);
     if (run.status !== 0) {
       console.error(`python-checks: FAIL ${id} (exit ${run.status ?? run.signal}): ${[cmd, ...pre, ...args].join(" ")}`);
       process.exit(1);
