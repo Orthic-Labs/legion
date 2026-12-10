@@ -19,12 +19,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "lint" / "python_lint.py"
 sys.path.insert(0, str(SCRIPT.parent))
-import python_lint  # noqa: E402
+import python_lint
 
 RUFF = python_lint.ruff_path()
 HAVE_RUFF = RUFF.is_file() and python_lint.ruff_version(RUFF) == f"ruff {python_lint.RUFF_VERSION}"
 GIT_ENV = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
-# The line that made tests/qualification/audit_parity.py fail to parse from 95b435759 to c6f687c4c.
 AUDIT_PARITY_95B = 'pre = {}\ncur = dict(pre, continue={"exit": 1})\n'
 
 
@@ -59,8 +58,6 @@ class PythonLintTests(unittest.TestCase):
     def check(self):
         return subprocess.run([sys.executable, "-I", str(SCRIPT), "check", "--root", str(self.repo)],
                               env=self.env, capture_output=True, text=True)
-
-    # The manifest: a tracked Python file cannot slip out of scope.
 
     def test_a_complete_manifest_has_no_errors(self):
         self.assertEqual(self.errors(), [])
@@ -99,8 +96,6 @@ class PythonLintTests(unittest.TestCase):
 
     def test_legions_own_manifest_matches_its_tree(self):
         self.assertEqual(python_lint.manifest_errors(ROOT)[2], [])
-
-    # ruff: parse errors and undefined names fail; JavaScript is a gap, never a pass.
 
     @unittest.skipUnless(HAVE_RUFF, "the pinned ruff is not installed; the gate's python-lint check refuses")
     def test_the_clean_tree_passes_and_reports_javascript_as_a_gap(self):

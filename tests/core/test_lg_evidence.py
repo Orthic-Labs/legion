@@ -20,10 +20,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "board" / "lg_evidence.py"
 sys.path.insert(0, str(SCRIPT.parent))
-import lg_evidence  # noqa: E402
+import lg_evidence
 
 GIT_ENV = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
-STARTED = 1796907890.0  # 10 Dec 2026 13:04:50 UTC, 18:34 IST
+STARTED = 1796907890.0
 
 
 class LgEvidenceTests(unittest.TestCase):

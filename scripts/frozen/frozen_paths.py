@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Frozen paths, Class A (orthic V5 A09): the frozen history and policy files hold their recorded content.
 
-    python3 -I scripts/frozen/frozen_paths.py check    # gate.json `frozen-paths`, and CI
+    python3 -I scripts/frozen/frozen_paths.py check    # gate.json `frozen-paths`
     python3 -I scripts/frozen/frozen_paths.py record   # after an authorised change: rewrites frozen-paths.lock
 
 `frozen-paths.json` lists the frozen paths. For every tracked file under a `history` or `policy` entry,
@@ -23,8 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "core" / "lib"))
-import checks  # noqa: E402
-import lg  # noqa: E402
+import checks
+import lg
 
 LOCK = "frozen-paths.lock"
 KINDS = ("history", "policy", "generated")

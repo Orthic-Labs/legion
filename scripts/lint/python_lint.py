@@ -144,7 +144,6 @@ def cmd_install():
     venv.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, "-m", "venv", "--clear", str(venv)], check=True)
     py = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    # --require-hashes: pip refuses a wheel whose SHA-256 is not one pinned in the requirements file.
     subprocess.run([str(py), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--require-hashes",
                     "--only-binary", ":all:", "--no-deps", "-r", str(REQUIREMENTS)], check=True)
     got = ruff_version(ruff)
