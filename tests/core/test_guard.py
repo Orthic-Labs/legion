@@ -666,6 +666,20 @@ class ShellGate(Base):
             self.assertIn('lg-verify" --status --for "$LG_FOR"', text)
             self.assertTrue(os.access(ROOT / "core/git-hooks" / name, os.X_OK), name)
 
+    def test_the_pre_push_template_fails_closed_without_a_root_and_lets_a_backup_push_go(self):
+        hooks = self.tmp / "loose" / "core" / "git-hooks"
+        hooks.mkdir(parents=True)
+        shutil.copyfile(ROOT / "core/git-hooks/pre-push", hooks / "pre-push")
+        env = {k: v for k, v in self.env.items() if k not in ("LEGION_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT")}
+        line = "refs/heads/w %s %s %s\n" % ("1" * 40, "%s", "0" * 40)
+        normal = subprocess.run(["sh", str(hooks / "pre-push"), "origin", "url"], input=line % "refs/heads/main",
+                                env=env, cwd=self.proj, capture_output=True, text=True)
+        self.assertEqual(normal.returncode, 1, normal.stderr)
+        self.assertIn("refused: no Legion root", normal.stderr)
+        backup = subprocess.run(["sh", str(hooks / "pre-push"), "origin", "url"], input=line % "refs/heads/backup/w",
+                                env=env, cwd=self.proj, capture_output=True, text=True)
+        self.assertEqual(backup.returncode, 0, backup.stderr)
+
 
 class EditGuard(Base):
     def test_weakening_protected_and_freeze_all_harnesses(self):

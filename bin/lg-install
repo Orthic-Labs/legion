@@ -297,23 +297,79 @@ def git_shim(hook, previous):
     ]
     if hook == "post-commit":
         return "\n".join(head + classifier_lines() + tail)
+    if hook == "pre-push":
+        return "\n".join(head + pre_push_lines())
     return "\n".join(head + [
+        "lg_unverified() { mkdir -p \"$HOME/.legion\" && printf '%s unverified git-hook %s: %s\\n' \"$(date +%s)\" \"$LG_HOOK\" \"$1\" >> \"$HOME/.legion/hook-errors.log\"; }",
         "if [ -f \"$LG_ROOT/bin/lg-verify\" ]; then",
         "  ran=0",
         "  for c in \"py -3\" python python3; do",
         "    if $c -c \"\" >/dev/null 2>&1; then",
-        "      $c \"$LG_ROOT/bin/lg-verify\" --status --for %s </dev/null" % ("commit" if hook == "pre-commit" else "push"),
+        "      $c \"$LG_ROOT/bin/lg-verify\" --status --for commit </dev/null",
         "      code=$?",
         "      if [ \"$code\" -ne 0 ]; then exit \"$code\"; fi",
         "      ran=1",
         "      break",
         "    fi",
         "  done",
-        "  if [ \"$ran\" -eq 0 ]; then",
-        "    mkdir -p \"$HOME/.legion\" && printf '%s no-python git-hook %s\\n' \"$(date +%s)\" \"$LG_HOOK\" >> \"$HOME/.legion/hook-errors.log\"",
-        "  fi",
+        "  if [ \"$ran\" -eq 0 ]; then lg_unverified no-python; fi",
+        "else",
+        "  lg_unverified no-legion-root",
         "fi",
     ] + tail)
+
+
+def pre_push_lines():
+    """B02 (orthic V5): a push fails closed.
+
+    Without the Legion root or Python the check cannot run, so the push is refused with the rule and the
+    remedy. The one exception is a push whose every remote ref is under refs/heads/backup/: it only
+    preserves source, so Legion's evidence check is skipped and the repository's own hook (its secret and
+    ownership checks) still runs after this one.
+    """
+    return [
+        "lg_refs=$(cat)",
+        "lg_backup=0",
+        "if [ -n \"$lg_refs\" ]; then",
+        "  lg_backup=1",
+        "  while read -r lg_lref lg_lsha lg_rref lg_rsha; do",
+        "    case \"$lg_rref\" in refs/heads/backup/?*) ;; *) lg_backup=0 ;; esac",
+        "  done <<LG_REFS",
+        "$lg_refs",
+        "LG_REFS",
+        "fi",
+        "lg_refuse() {",
+        "  mkdir -p \"$HOME/.legion\" && printf '%s refused git-hook %s: %s\\n' \"$(date +%s)\" \"$LG_HOOK\" \"$1\" >> \"$HOME/.legion/hook-errors.log\"",
+        "  printf 'legion pre-push: refused: %s.\\n' \"$2\" >&2",
+        "  printf '  rule: Legion checks a push before it leaves this machine; when the check cannot run, the push does not go (B02).\\n' >&2",
+        "  printf '  remedy: %s\\n' \"$3\" >&2",
+        "  printf '  a push whose every ref is under refs/heads/backup/ still goes: it only preserves source.\\n' >&2",
+        "  exit 1",
+        "}",
+        "if [ \"$lg_backup\" -ne 1 ]; then",
+        "  if [ ! -f \"$LG_ROOT/bin/lg-verify\" ]; then",
+        "    lg_refuse no-legion-root \"the Legion root $LG_ROOT has no bin/lg-verify\" \"reinstall Legion, then run lg-install git --repair in this repository\"",
+        "  fi",
+        "  lg_py=",
+        "  for c in \"py -3\" python python3; do",
+        "    if $c -c \"\" >/dev/null 2>&1; then lg_py=$c; break; fi",
+        "  done",
+        "  if [ -z \"$lg_py\" ]; then",
+        "    lg_refuse no-python \"no Python 3 was found (py -3, python, python3)\" \"install Python 3 and put it on PATH\"",
+        "  fi",
+        "  $lg_py \"$LG_ROOT/bin/lg-verify\" --status --for push </dev/null",
+        "  code=$?",
+        "  if [ \"$code\" -ne 0 ]; then exit \"$code\"; fi",
+        "fi",
+        "if [ -n \"$LG_PREVIOUS\" ] && [ \"$LG_PREVIOUS\" != \"$here\" ] && [ -x \"$LG_PREVIOUS/$LG_HOOK\" ]; then",
+        "  if [ -z \"$lg_refs\" ]; then exec \"$LG_PREVIOUS/$LG_HOOK\" \"$@\" </dev/null; fi",
+        "  exec \"$LG_PREVIOUS/$LG_HOOK\" \"$@\" <<LG_REFS",
+        "$lg_refs",
+        "LG_REFS",
+        "fi",
+        "exit 0",
+        "",
+    ]
 
 
 def passthrough_shim(hook, previous):

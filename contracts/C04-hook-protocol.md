@@ -498,6 +498,8 @@ Whether `subagent_start` text reaches a subagent is not verified; L01 runs that 
 2. Write `<git-common-dir>/legion/hooks/{pre-commit,pre-push}` (POSIX sh shims that call `lg-hook`'s resolver and run `lg-verify --status --for commit` or `--for push`) and `<git-common-dir>/legion/hooks/chain.json`:
    `{"v":1,"previous_local":"<value or null>","previous_effective":"<absolute path>","installed_at":<unix>}`.
 3. Set the repository-local `core.hooksPath` to the Legion directory.
+
+The push shim fails closed (orthic V5 B02): when the Legion root has no `bin/lg-verify`, or no Python 3 is found (`py -3`, `python`, `python3`), it refuses the push with the rule and the remedy and logs `refused git-hook pre-push: <why>` to `~/.legion/hook-errors.log`. The one exception is a push whose every remote ref is under `refs/heads/backup/`: it only preserves source, so the evidence check is skipped and the repository's own hook still runs. The commit shim never refuses for a missing runtime; it logs `unverified git-hook pre-commit: <why>`.
 4. Each shim runs the Legion policy first. If it exits non-zero, the shim exits with that status. If it passes, the shim runs `previous_effective/<same hook name>` when that file exists and is executable, with the same arguments and stdin, and exits with its status.
 5. `lg-doctor` compares `git config --get core.hooksPath` with the Legion directory. A mismatch (a tool such as husky rewrote it) is an error, `lg-install git --repair` restores it, and `session_start` reports it.
 6. Rollback, `lg-install git --rollback`: set `core.hooksPath` back to `previous_local` (unset it when `null`), delete `<git-common-dir>/legion/hooks/`, and confirm with `git config --get core.hooksPath`. The previous chain runs again unchanged.

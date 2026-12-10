@@ -1,22 +1,45 @@
 #!/bin/sh
+# B02 (orthic V5): a push fails closed. Without the Legion root or Python the check cannot run, so the push
+# is refused with the rule and the remedy. A push whose every remote ref is under refs/heads/backup/ only
+# preserves source: Legion's evidence check is skipped and the repository's own hook still runs after this one.
 LG_HOOK=pre-push
 LG_FOR=push
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 LG_ROOT=${LEGION_PLUGIN_ROOT:-}
 if [ -z "$LG_ROOT" ] && [ -f "$here/../../bin/lg-verify" ]; then LG_ROOT=$(CDPATH= cd -- "$here/../.." && pwd); fi
 if [ -z "$LG_ROOT" ] && [ -n "$CLAUDE_PLUGIN_ROOT" ] && [ -f "$CLAUDE_PLUGIN_ROOT/bin/lg-verify" ]; then LG_ROOT=$CLAUDE_PLUGIN_ROOT; fi
+lg_refs=$(cat)
+lg_backup=0
+if [ -n "$lg_refs" ]; then
+  lg_backup=1
+  while read -r lg_lref lg_lsha lg_rref lg_rsha; do
+    case "$lg_rref" in refs/heads/backup/?*) ;; *) lg_backup=0 ;; esac
+  done <<LG_REFS
+$lg_refs
+LG_REFS
+fi
+lg_refuse() {
+  mkdir -p "$HOME/.legion" && printf '%s refused git-hook %s: %s\n' "$(date +%s)" "$LG_HOOK" "$1" >> "$HOME/.legion/hook-errors.log"
+  printf 'legion pre-push: refused: %s.\n' "$2" >&2
+  printf '  rule: Legion checks a push before it leaves this machine; when the check cannot run, the push does not go (B02).\n' >&2
+  printf '  remedy: %s\n' "$3" >&2
+  printf '  a push whose every ref is under refs/heads/backup/ still goes: it only preserves source.\n' >&2
+  exit 1
+}
 py=
 for c in "py -3" python python3; do
   if $c -c "" >/dev/null 2>&1; then py=$c; break; fi
 done
-if [ -n "$LG_ROOT" ] && [ -f "$LG_ROOT/bin/lg-verify" ]; then
-  if [ -n "$py" ]; then
-    $py "$LG_ROOT/bin/lg-verify" --status --for "$LG_FOR" </dev/null
-    code=$?
-    if [ "$code" -ne 0 ]; then exit "$code"; fi
-  else
-    mkdir -p "$HOME/.legion" && printf '%s no-python git-hook %s\n' "$(date +%s)" "$LG_HOOK" >> "$HOME/.legion/hook-errors.log"
+if [ "$lg_backup" -ne 1 ]; then
+  if [ -z "$LG_ROOT" ] || [ ! -f "$LG_ROOT/bin/lg-verify" ]; then
+    lg_refuse no-legion-root "no Legion root with bin/lg-verify was found" "reinstall Legion, then run lg-install git --repair in this repository"
   fi
+  if [ -z "$py" ]; then
+    lg_refuse no-python "no Python 3 was found (py -3, python, python3)" "install Python 3 and put it on PATH"
+  fi
+  $py "$LG_ROOT/bin/lg-verify" --status --for "$LG_FOR" </dev/null
+  code=$?
+  if [ "$code" -ne 0 ]; then exit "$code"; fi
 fi
 common=$(git rev-parse --git-common-dir 2>/dev/null)
 previous=
@@ -24,6 +47,9 @@ if [ -n "$py" ] && [ -n "$common" ] && [ -f "$common/legion/hooks/chain.json" ];
   previous=$($py -c 'import json,sys; print(json.load(open(sys.argv[1])).get("previous_effective") or "")' "$common/legion/hooks/chain.json" 2>/dev/null)
 fi
 if [ -n "$previous" ] && [ "$previous" != "$here" ] && [ -x "$previous/$LG_HOOK" ]; then
-  exec "$previous/$LG_HOOK" "$@"
+  if [ -z "$lg_refs" ]; then exec "$previous/$LG_HOOK" "$@" </dev/null; fi
+  exec "$previous/$LG_HOOK" "$@" <<LG_REFS
+$lg_refs
+LG_REFS
 fi
 exit 0

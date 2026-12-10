@@ -9,14 +9,18 @@ py=
 for c in "py -3" python python3; do
   if $c -c "" >/dev/null 2>&1; then py=$c; break; fi
 done
+# A commit only preserves source, so a missing runtime does not refuse it: it is logged as unverified (B02).
+lg_unverified() { mkdir -p "$HOME/.legion" && printf '%s unverified git-hook %s: %s\n' "$(date +%s)" "$LG_HOOK" "$1" >> "$HOME/.legion/hook-errors.log"; }
 if [ -n "$LG_ROOT" ] && [ -f "$LG_ROOT/bin/lg-verify" ]; then
   if [ -n "$py" ]; then
     $py "$LG_ROOT/bin/lg-verify" --status --for "$LG_FOR" </dev/null
     code=$?
     if [ "$code" -ne 0 ]; then exit "$code"; fi
   else
-    mkdir -p "$HOME/.legion" && printf '%s no-python git-hook %s\n' "$(date +%s)" "$LG_HOOK" >> "$HOME/.legion/hook-errors.log"
+    lg_unverified no-python
   fi
+else
+  lg_unverified no-legion-root
 fi
 common=$(git rev-parse --git-common-dir 2>/dev/null)
 previous=

@@ -976,6 +976,91 @@ class GitChainTest(unittest.TestCase):
         r = self.sb.git("push", "-q", "origin", "HEAD:refs/heads/main", check=False)
         self.assertNotEqual(r.returncode, 0)
 
+    def push_setup(self, previous=True):
+        """B02 (orthic V5): a push fails closed when its check cannot run; a backup-only push stays light."""
+        remote = os.path.join(self.sb.base, "remote.git")
+        self.sb.git("init", "-q", "--bare", remote, cwd=self.sb.base)
+        self.sb.git("remote", "add", "origin", remote)
+        out = os.path.join(self.sb.base, "push-out")
+        if previous:
+            self.sb.previous_hook("hooks-prev", "pre-push", "echo \"args: $1\" >> \"%s\"\ncat >> \"%s\"\n" % (out, out))
+            self.sb.git("config", "--local", "core.hooksPath", "hooks-prev")
+        self.sb.install("git")
+        self.sb.commit()
+        return out
+
+    def no_python_env(self):
+        """PATH holds git and the few tools the hook uses, and no python, python3 or py."""
+        tools = os.path.join(self.sb.base, "no-python-bin")
+        os.makedirs(tools)
+        for name in ("git", "cat", "mkdir", "date", "dirname"):
+            os.symlink(shutil.which(name), os.path.join(tools, name))
+        return dict(self.sb.env, PATH=tools)
+
+    def push(self, *refspecs, env=None):
+        return subprocess.run(["git", "push", "-q", "origin"] + list(refspecs), cwd=self.sb.repo,
+                              env=env or self.sb.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              universal_newlines=True)
+
+    def push_calls(self):
+        return [c for c in self.sb.calls() if c.endswith("--for push")]
+
+    def hook_log(self):
+        path = os.path.join(self.sb.home, ".legion", "hook-errors.log")
+        return open(path).read() if os.path.exists(path) else ""
+
+    def test_pre_push_without_the_legion_root_is_refused_with_the_rule_and_the_remedy(self):
+        out = self.push_setup()
+        os.remove(os.path.join(self.sb.root, "bin", "lg-verify"))
+        r = self.push("HEAD:refs/heads/main")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("legion pre-push: refused: the Legion root", r.stderr)
+        self.assertIn("rule: Legion checks a push before it leaves this machine", r.stderr)
+        self.assertIn("remedy: reinstall Legion, then run lg-install git --repair", r.stderr)
+        self.assertFalse(os.path.exists(out), "the repository's own hook must not run after a refusal")
+        self.assertIn("refused git-hook pre-push: no-legion-root", self.hook_log())
+
+    def test_pre_push_without_python_is_refused(self):
+        self.push_setup(previous=False)
+        r = self.push("HEAD:refs/heads/main", env=self.no_python_env())
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("refused: no Python 3 was found", r.stderr)
+        self.assertIn("remedy: install Python 3 and put it on PATH", r.stderr)
+        self.assertEqual(self.push_calls(), [])
+
+    def test_a_backup_only_push_goes_without_the_root_or_python_and_still_runs_the_repositorys_hook(self):
+        out = self.push_setup()
+        os.remove(os.path.join(self.sb.root, "bin", "lg-verify"))
+        r = self.push("HEAD:refs/heads/backup/work", env=self.no_python_env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(out) as f:
+            lines = f.read().splitlines()
+        self.assertEqual(lines[0], "args: origin")
+        self.assertIn("refs/heads/backup/work", lines[1])
+        self.assertEqual(self.sb.git("ls-remote", "origin", "refs/heads/backup/work").stdout.count("\n"), 1)
+
+    def test_a_push_that_mixes_a_backup_ref_and_another_ref_is_checked_and_refused(self):
+        self.push_setup(previous=False)
+        os.remove(os.path.join(self.sb.root, "bin", "lg-verify"))
+        r = self.push("HEAD:refs/heads/backup/work", "HEAD:refs/heads/main")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("refused: the Legion root", r.stderr)
+        self.assertEqual(self.sb.git("ls-remote", "origin").stdout, "")
+
+    def test_a_backup_only_push_skips_the_evidence_check_and_a_normal_push_runs_it(self):
+        self.push_setup(previous=False)
+        self.assertEqual(self.push("HEAD:refs/heads/backup/work").returncode, 0)
+        self.assertEqual(self.push_calls(), [])
+        self.assertEqual(self.push("HEAD:refs/heads/main").returncode, 0)
+        self.assertEqual(self.push_calls(), ["--status --for push"])
+
+    def test_pre_commit_without_the_legion_root_commits_and_logs_unverified(self):
+        self.sb.install("git")
+        os.remove(os.path.join(self.sb.root, "bin", "lg-verify"))
+        r = self.sb.commit(check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("unverified git-hook pre-commit: no-legion-root", self.hook_log())
+
     def test_uninstall_git_is_a_rollback(self):
         self.sb.install("git")
         self.sb.install("uninstall", "git")
