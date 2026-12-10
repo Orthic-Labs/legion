@@ -51,6 +51,12 @@ jobs:
           ref: ${{ inputs.source_revision }}
           fetch-depth: 2
           persist-credentials: false
+      - name: Fetch the default branch for the gate's merge-base rules
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          RIGHT_GIT_REPO_DEFAULT: ${{ github.event.repository.default_branch }}
+        run: git fetch --no-tags --unshallow origin "+refs/heads/$RIGHT_GIT_REPO_DEFAULT:refs/remotes/origin/main"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "22.23.2"
