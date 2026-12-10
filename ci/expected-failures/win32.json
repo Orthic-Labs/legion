@@ -1,0 +1,200 @@
+{
+  "platform": "win32",
+  "issue": "Orthic-Labs/legion#168",
+  "run": "48631800942",
+  "rule": "Each test listed here still runs. A listed test that passes fails the job, so the list only shrinks.",
+  "tests": [
+    {
+      "name": "test_main_thread_outside_scope_is_flagged_at_stop (test_guard.EditGuard.test_main_thread_outside_scope_is_flagged_at_stop)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_install_without_previous_hooks (test_adapters.GitChainTest.test_install_without_previous_hooks)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_path_uninstall_removes_only_legion_wrappers (test_adapters.HarnessInstallTest.test_path_uninstall_removes_only_legion_wrappers)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_legitimate_test_change_named_in_task_is_allowed (test_guard.EditGuard.test_legitimate_test_change_named_in_task_is_allowed)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_policy_and_config_edits_denied (test_guard.EditGuard.test_policy_and_config_edits_denied) (harness='claude')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_policy_and_config_edits_denied (test_guard.EditGuard.test_policy_and_config_edits_denied) (harness='codex')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_policy_and_config_edits_denied (test_guard.EditGuard.test_policy_and_config_edits_denied) (harness='agy')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_policy_and_config_edits_denied (test_guard.EditGuard.test_policy_and_config_edits_denied) (harness='muse')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_tautology_edit_is_flagged (test_guard.EditGuard.test_tautology_edit_is_flagged)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_weakening_protected_and_freeze_all_harnesses (test_guard.EditGuard.test_weakening_protected_and_freeze_all_harnesses) (harness='claude')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_weakening_protected_and_freeze_all_harnesses (test_guard.EditGuard.test_weakening_protected_and_freeze_all_harnesses) (harness='codex')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_weakening_protected_and_freeze_all_harnesses (test_guard.EditGuard.test_weakening_protected_and_freeze_all_harnesses) (harness='agy')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_weakening_protected_and_freeze_all_harnesses (test_guard.EditGuard.test_weakening_protected_and_freeze_all_harnesses) (harness='muse')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_weakening_protected_and_freeze_all_harnesses (test_guard.EditGuard.test_weakening_protected_and_freeze_all_harnesses) (harness='claude', case='state')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_weakening_protected_and_freeze_all_harnesses (test_guard.EditGuard.test_weakening_protected_and_freeze_all_harnesses) (harness='codex', case='state')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_weakening_protected_and_freeze_all_harnesses (test_guard.EditGuard.test_weakening_protected_and_freeze_all_harnesses) (harness='agy', case='state')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_weakening_protected_and_freeze_all_harnesses (test_guard.EditGuard.test_weakening_protected_and_freeze_all_harnesses) (harness='muse', case='state')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_weakening_protected_and_freeze_all_harnesses (test_guard.EditGuard.test_weakening_protected_and_freeze_all_harnesses)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_worker_lane_scope_denies_outside_edits (test_guard.EditGuard.test_worker_lane_scope_denies_outside_edits)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_write_tool_overwriting_test (test_guard.EditGuard.test_write_tool_overwriting_test)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_a_direct_edit_of_a_frozen_file_is_refused_in_every_harness (test_guard.FrozenPaths.test_a_direct_edit_of_a_frozen_file_is_refused_in_every_harness) (harness='claude')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_a_direct_edit_of_a_frozen_file_is_refused_in_every_harness (test_guard.FrozenPaths.test_a_direct_edit_of_a_frozen_file_is_refused_in_every_harness) (harness='codex')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_a_direct_edit_of_a_frozen_file_is_refused_in_every_harness (test_guard.FrozenPaths.test_a_direct_edit_of_a_frozen_file_is_refused_in_every_harness) (harness='agy')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_a_direct_edit_of_a_frozen_file_is_refused_in_every_harness (test_guard.FrozenPaths.test_a_direct_edit_of_a_frozen_file_is_refused_in_every_harness) (harness='muse')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_a_generated_file_is_refused_with_the_generator_named (test_guard.FrozenPaths.test_a_generated_file_is_refused_with_the_generator_named)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_a_rename_out_of_or_onto_a_frozen_path_is_refused (test_guard.FrozenPaths.test_a_rename_out_of_or_onto_a_frozen_path_is_refused) (patch='*** Begin Patch\\n*** Update File: docs/provenance/old.md\\n*** Move to: docs/new.md\\n*** End Patch')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_a_rename_out_of_or_onto_a_frozen_path_is_refused (test_guard.FrozenPaths.test_a_rename_out_of_or_onto_a_frozen_path_is_refused) (patch='*** Begin Patch\\n*** Update File: m.py\\n*** Move to: docs/provenance/old.md\\n*** End Patch')",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_an_edit_through_a_symlink_to_a_frozen_file_is_refused (test_guard.FrozenPaths.test_an_edit_through_a_symlink_to_a_frozen_file_is_refused)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_an_expired_incomplete_or_other_path_authorisation_does_not (test_guard.FrozenPaths.test_an_expired_incomplete_or_other_path_authorisation_does_not) (auth={'paths': ['docs/provenance/old.md'], 'by': 'Adrian', 'words': 'Fix the typo in old.md.', 'where': 'https://github.com/bogusyogi/orthic/issues/36#issuecomment-1', 'until': '2000-01-01'})",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_an_expired_incomplete_or_other_path_authorisation_does_not (test_guard.FrozenPaths.test_an_expired_incomplete_or_other_path_authorisation_does_not) (auth={'paths': ['docs/provenance/old.md'], 'by': 'Adrian', 'words': '', 'where': 'https://github.com/bogusyogi/orthic/issues/36#issuecomment-1', 'until': '2999-12-31'})",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_an_expired_incomplete_or_other_path_authorisation_does_not (test_guard.FrozenPaths.test_an_expired_incomplete_or_other_path_authorisation_does_not) (auth={'paths': ['docs/provenance/other.md'], 'by': 'Adrian', 'words': 'Fix the typo in old.md.', 'where': 'https://github.com/bogusyogi/orthic/issues/36#issuecomment-1', 'until': '2999-12-31'})",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_the_build_ledger_edit_of_9_dec_is_refused (test_guard.FrozenPaths.test_the_build_ledger_edit_of_9_dec_is_refused)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_code_failure_halts_until_an_after_failure_record (test_guard.GoGate.test_code_failure_halts_until_an_after_failure_record)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_infrastructure_allows_one_more_then_blocks (test_guard.GoGate.test_infrastructure_allows_one_more_then_blocks)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_commit_outside_freeze_is_refused (test_guard.Integration.test_commit_outside_freeze_is_refused)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_cli_smoke (test_guard.Misc.test_cli_smoke)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_guard_config_set_loosening_needs_owner (test_guard.Misc.test_guard_config_set_loosening_needs_owner)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_hook_crash_is_operation_specific (test_guard.Misc.test_hook_crash_is_operation_specific)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_hook_errors_are_surfaced (test_guard.Misc.test_hook_errors_are_surfaced)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_postcompact_reinjects_state (test_guard.Misc.test_postcompact_reinjects_state)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_signer_status_reports_unsigned (test_guard.Misc.test_signer_status_reports_unsigned)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_stuck_report_and_status (test_guard.Misc.test_stuck_report_and_status)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_unrelated_commit_is_refused (test_guard.Review12.test_unrelated_commit_is_refused)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_codex_ask_becomes_single_use_user_approval (test_guard.ShellGate.test_codex_ask_becomes_single_use_user_approval)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_freeze_violation_by_shell (test_guard.StopGate.test_freeze_violation_by_shell)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_scope_drift_against_active_plan (test_guard.StopGate.test_scope_drift_against_active_plan)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_non_ui_changes_and_unchanged_ui_files_never_reopen (test_ports.DesignerTest.test_non_ui_changes_and_unchanged_ui_files_never_reopen)",
+      "issue": "Orthic-Labs/legion#168"
+    },
+    {
+      "name": "test_no_module_reads_the_transcript (test_ports.LatencyTest.test_no_module_reads_the_transcript)",
+      "issue": "Orthic-Labs/legion#168"
+    }
+  ]
+}

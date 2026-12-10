@@ -161,7 +161,7 @@
     },
     {
       "id": "core-tests",
-      "cmd": "python3 -I -m unittest discover -s tests/core",
+      "cmd": "python3 -I scripts/ci/core_tests.py",
       "dir": ".",
       "reads": [
         "."

@@ -76,9 +76,11 @@ core/lib/seam.py
 core/lib/signer.py
 core/lib/store.py
 core/router/classify.py
+exclude bench/corpora/javascript/negative/service.py -- a negative-control corpus file: JavaScript-style comments in a .py name, by design; its bytes are part of the javascript corpus digest (src/registry/coverage/index.json), so it is never edited
 scripts/board/lg_evidence.py
 scripts/ci/audit-capsule-preflight.py
 scripts/ci/audit-ember-bounded.py
+scripts/ci/core_tests.py
 scripts/ci/fixtures/audit-security-controls/projects/absence/literal.py
 scripts/ci/fixtures/audit-security-controls/projects/absence/seed.py
 scripts/ci/fixtures/audit-security-controls/projects/absence/variant.py
@@ -89,6 +91,7 @@ scripts/frozen/frozen_paths.py
 scripts/lint/python_lint.py
 scripts/release/macos/test-fixed-install.py
 tests/core/test_adapters.py
+tests/core/test_core_tests.py
 tests/core/test_frozen_paths.py
 tests/core/test_guard.py
 tests/core/test_lg_evidence.py
@@ -107,4 +110,3 @@ tools/brand-identity/color_check.py
 tools/council/seats.py
 tools/foundation/foundation.py
 tools/library/manifest.py
-exclude bench/corpora/javascript/negative/service.py -- a negative-control corpus file: JavaScript-style comments in a .py name, by design; its bytes are part of the javascript corpus digest (src/registry/coverage/index.json), so it is never edited

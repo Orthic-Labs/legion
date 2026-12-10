@@ -23,7 +23,7 @@ const checks = [
   ["generated", ["-I", "adapters/generate.py", "--check"]],
   ["python-lint", ["-I", "scripts/lint/python_lint.py", "install"], ["-I", "scripts/lint/python_lint.py", "check"]],
   ["frozen-paths", ["-I", "scripts/frozen/frozen_paths.py", "check"]],
-  ["core-tests", ["-I", "-m", "unittest", "discover", "-s", "tests/core"]],
+  ["core-tests", ["-I", "scripts/ci/core_tests.py"]],
 ];
 
 const python = findPython();
