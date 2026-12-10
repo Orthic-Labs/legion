@@ -22,6 +22,29 @@
       ]
     },
     {
+      "id": "deny-engine",
+      "cmd": "[ \"$(cargo deny --version)\" = \"cargo-deny 0.20.2\" ] && cargo deny check",
+      "dir": "engine",
+      "reads": [
+        "engine"
+      ],
+      "systems": [
+        "macos",
+        "linux"
+      ]
+    },
+    {
+      "id": "deny-engine",
+      "cmd": "cargo deny check",
+      "dir": "engine",
+      "reads": [
+        "engine"
+      ],
+      "systems": [
+        "windows"
+      ]
+    },
+    {
       "id": "contracts",
       "cmd": "python3 -I contracts/tools/contract_tests.py",
       "dir": ".",
