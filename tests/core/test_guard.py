@@ -684,6 +684,10 @@ class ShellGate(Base):
         self.assertIsNone(self.decision("claude", out), "another repository's tree is not this one's: %s" % out)
         self.shell_result("claude", elsewhere, "")
         self.assertEqual(self.decision("claude", self.shell("claude", elsewhere)), "deny", "a rerun in that repository on its same tree still dedupes")
+        clone = self.tmp / "clone"
+        subprocess.run(["git", "clone", "-q", str(other), str(clone)], env=self.env, capture_output=True, check=True)
+        out = self.shell("claude", "cd %s && go build -o gate ." % clone)
+        self.assertIsNone(self.decision("claude", out), "a new clone at the same commit has no previous result to reuse: %s" % out)
         unknown = 'cd "$W/rustright/src" && go build -o gate .'
         self.assertIsNone(self.decision("claude", self.shell("claude", unknown)), "an unresolvable directory cannot prove identical inputs")
 

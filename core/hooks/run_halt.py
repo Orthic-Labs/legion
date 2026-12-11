@@ -96,7 +96,7 @@ def _record_submission(st, proj, event, cfg, kind, cmd, intent, root=None, code=
     tree = lg.worktree_tree(root)
     rk = store.repo_key(proj)
     now = int(time.time())
-    key = checks.key_for(root, cfg, kind)
+    key = checks.key_for(root, cfg, kind, place=None if root == proj else root)
     digest = store.sha256(cmd + "\0" + head)
     status = "submitted" if code is None else ("succeeded" if code == 0 else "failed")
     with st.transaction("run_halt") as tx:

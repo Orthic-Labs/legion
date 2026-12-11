@@ -843,8 +843,9 @@ def dedupe_key(kind: str, input_digest_hex: str, env_digest_hex: str) -> str:
     return sha256(kind + "\0" + input_digest_hex + "\0" + env_digest_hex)[:32]
 
 
-def key_for(proj: str, cfg: dict, kind: str) -> str:
-    return dedupe_key(kind, input_digest(proj, cfg), env_digest(proj, cfg))
+def key_for(proj: str, cfg: dict, kind: str, place: str | None = None) -> str:
+    """`place` is the root of a repository other than the session's: a different clone is a different place (legion#173)."""
+    return dedupe_key(kind if not place else kind + "@" + place, input_digest(proj, cfg), env_digest(proj, cfg))
 
 
 def command_root(proj: str, cfg: dict, entries):
