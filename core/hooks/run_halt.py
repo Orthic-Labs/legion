@@ -90,18 +90,20 @@ def _nonce(cmd):
     return m.group(1) if m else None
 
 
-def _record_submission(st, proj, event, cfg, kind, cmd, intent):
-    head = lg._head_sha(proj)
-    tree = lg.worktree_tree(proj)
+def _record_submission(st, proj, event, cfg, kind, cmd, intent, root=None, code=None):
+    root = root or proj
+    head = lg._head_sha(root)
+    tree = lg.worktree_tree(root)
     rk = store.repo_key(proj)
     now = int(time.time())
-    key = checks.key_for(proj, cfg, kind)
+    key = checks.key_for(root, cfg, kind)
     digest = store.sha256(cmd + "\0" + head)
+    status = "submitted" if code is None else ("succeeded" if code == 0 else "failed")
     with st.transaction("run_halt") as tx:
         tx.execute(
             "INSERT INTO runs (repo_key, kind, job_id, dedupe_key, commit_sha, tree, status, exit_code, signal, refusal_code, receipt_path, nonce, request_digest, source, session, submitted_at, result_at) "
-            "VALUES (?, ?, NULL, ?, ?, ?, 'submitted', NULL, NULL, NULL, NULL, ?, ?, 'submission', ?, ?, NULL)",
-            (rk, kind, key, head, tree, _nonce(cmd), digest, event.get("session"), now))
+            "VALUES (?, ?, NULL, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, 'submission', ?, ?, ?)",
+            (rk, kind, key, head, tree, status, code, _nonce(cmd), digest, event.get("session"), now, None if code is None else now))
         if intent is not None:
             tx.execute("UPDATE run_records SET status = 'consumed', resolved_at = ? WHERE id = ? AND status = 'open'", (now, intent["id"]))
 
@@ -117,23 +119,6 @@ def _pre(event, cfg):
     entries = checks.parse_shell(cmd)
     kind = checks.submission_kind(cmd, cfg, entries)
     if kind is None:
-        idx = checks.expensive_index(cfg, entries)
-        r0 = ((cfg.get("ladder") or {}).get("R0") or {}).get("cmd")
-        if idx is None or (r0 and cmd == r0.strip()):
-            return None
-        if any(checks.CLASS_A.search(e["text"]) for e in entries):
-            return None
-        if checks.raw_owner(cfg) == "legion":
-            return None
-        st = store.try_repo(proj)
-        if st is None or st.newer:
-            return None
-        try:
-            _record_submission(st, proj, event, cfg, "local:%d" % idx, cmd, None)
-        except Exception as exc:
-            store.hook_error(event.get("harness"), "pre_tool", "run_halt", proj, "build", "%s: %s" % (type(exc).__name__, exc), "allowed")
-        finally:
-            st.close()
         return None
     st = store.try_repo(proj)
     if st is None:
@@ -343,24 +328,27 @@ def _record_gate_reply(event, proj, cmd, kind, text):
         st.close()
 
 
-def _finish_local(event, proj, cmd):
-    code = (event.get("tool") or {}).get("exit_code")
-    if code is None:
+def _record_local(event, proj, cfg, cmd):
+    """A local expensive run is recorded once it has run (post_tool), never at pre_tool, where another hook may still refuse it."""
+    entries = checks.parse_shell(cmd)
+    idx = checks.expensive_index(cfg, entries)
+    r0 = ((cfg.get("ladder") or {}).get("R0") or {}).get("cmd")
+    if idx is None or (r0 and cmd == r0.strip()) or any(checks.CLASS_A.search(e["text"]) for e in entries):
         return
-    st = store.existing_repo(proj)
+    if checks.raw_owner(cfg) == "legion":
+        return
+    root = checks.command_root(proj, cfg, entries)
+    if not root:
+        return
+    st = store.try_repo(proj)
     if st is None:
         return
     try:
         if st.newer:
             return
-        digest = store.sha256(cmd + "\0" + lg._head_sha(proj))
-        row = st.one("SELECT id FROM runs WHERE repo_key = ? AND session IS ? AND request_digest = ? AND status = 'submitted' AND kind LIKE 'local:%' ORDER BY id DESC LIMIT 1",
-                     (store.repo_key(proj), event.get("session"), digest))
-        if row:
-            with st.transaction("run_halt") as tx:
-                tx.execute("UPDATE runs SET status = ?, exit_code = ?, result_at = ? WHERE id = ?", ("succeeded" if code == 0 else "failed", code, int(time.time()), row["id"]))
-    except Exception:
-        return
+        _record_submission(st, proj, event, cfg, "local:%d" % idx, cmd, None, root=root, code=(event.get("tool") or {}).get("exit_code"))
+    except Exception as exc:
+        store.hook_error(event.get("harness"), "post_tool", "run_halt", proj, "build", "%s: %s" % (type(exc).__name__, exc), "allowed")
     finally:
         st.close()
 
@@ -381,7 +369,7 @@ def _post(event, cfg):
         if kind and kind.startswith("gate:"):
             _record_gate_reply(event, proj, cmd, kind, (obj.get("stdout") if isinstance(obj, dict) else None) or tool.get("output") or "")
     if cmd and checks.submission_kind(cmd, cfg) is None:
-        _finish_local(event, proj, cmd)
+        _record_local(event, proj, cfg, cmd)
     return None
 
 

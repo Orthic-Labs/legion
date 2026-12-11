@@ -847,6 +847,26 @@ def key_for(proj: str, cfg: dict, kind: str) -> str:
     return dedupe_key(kind, input_digest(proj, cfg), env_digest(proj, cfg))
 
 
+def command_root(proj: str, cfg: dict, entries):
+    """The repository the expensive entry runs in, after the `cd`s before it; None when it cannot be known."""
+    pats = (cfg.get("budget") or {}).get("expensive") or lg.cfg_get(lg_defaults(), "budget.expensive")
+    here = proj
+    for e in entries:
+        if e.get("exe") == "cd":
+            args = [a for a in e.get("argv") or [] if not a.startswith("-")]
+            target = os.path.expanduser(args[-1]) if args else ""
+            if not target or "$" in target or "`" in target:
+                return None
+            here = os.path.normpath(os.path.join(here, target))
+            if not os.path.isdir(here):
+                return None
+        elif matching(pats, [e]):
+            break
+    if here == proj:
+        return proj
+    return store.toplevel(here)
+
+
 SECRETS = [
     (r"AKIA[0-9A-Z]{16}", "AWS access key"),
     (r"-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----", "private key"),

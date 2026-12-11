@@ -500,8 +500,9 @@ def handle(event, cfg):
             return _out("deny", "A raw build or test command is refused here: it bypasses the build broker, so its result cannot be recorded. Builds go through the repository's broker, not through this shell.", "build_admission")
         if how == "build":
             store.append_event(proj, "raw_build_seen", {"kind": kind}, session=event.get("session"), harness=event.get("harness"))
-        if (cfg.get("budget") or {}).get("dedupe", True) is not False:
-            key = checks.key_for(proj, cfg, kind)
+        root = checks.command_root(proj, cfg, entries) if how == "build" else proj
+        if root and (cfg.get("budget") or {}).get("dedupe", True) is not False:
+            key = checks.key_for(root, cfg, kind)
             blocked = checks.dedupe_blocked(proj, cfg, kind, key)
             if blocked:
                 return _deny(event, proj, blocked, "dedupe")

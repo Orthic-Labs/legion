@@ -654,9 +654,38 @@ class ShellGate(Base):
         self.set_config({"gate": {"raw_build_owner": "build-control-policy"}, "budget": {"expensive": [r"\bcargo\s+build\b"]}})
         first = self.shell("claude", "cargo build --release")
         self.assertIsNone(self.decision("claude", first), first)
+        self.shell_result("claude", "cargo build --release", "Finished release")
         second = self.shell("claude", "cargo build --release")
         self.assertEqual(self.decision("claude", second), "deny")
         self.assertIn("Identical inputs", self.reason("claude", second))
+
+    def test_expensive_call_that_never_ran_is_no_previous_run(self):
+        # legion#173: another hook refused the first call, so no post_tool came and nothing ran.
+        self.set_config({"gate": {"raw_build_owner": "build-control-policy"}, "budget": {"expensive": [r"\bcargo\s+build\b"]}})
+        self.assertIsNone(self.decision("claude", self.shell("claude", "cargo build --release")))
+        again = self.shell("claude", "cargo build --release")
+        self.assertIsNone(self.decision("claude", again), "a call that never ran is not an identical previous run: %s" % again)
+        self.shell_result("claude", "cargo build --release", "Finished release")
+        self.assertEqual(self.decision("claude", self.shell("claude", "cargo build --release")), "deny", "a run that did run still dedupes")
+
+    def test_expensive_run_keys_on_the_repository_it_runs_in(self):
+        # legion#173: a fresh clone at another commit is not this repository's identical inputs.
+        self.set_config({"gate": {"raw_build_owner": "build-control-policy"}, "budget": {"expensive": [r"\bgo\s+build\b"]}})
+        other = self.tmp / "other"
+        other.mkdir()
+        (other / "main.go").write_text("package main\n\nfunc main() {}\n")
+        for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-qm", "init"]):
+            subprocess.run(["git", *args], cwd=other, env=self.env, capture_output=True, check=True)
+        self.shell("claude", "go build -o gate .")
+        self.shell_result("claude", "go build -o gate .", "")
+        self.assertEqual(self.decision("claude", self.shell("claude", "go build -o gate .")), "deny", "same repository, same inputs")
+        elsewhere = "cd %s && go build -o gate ." % other
+        out = self.shell("claude", elsewhere)
+        self.assertIsNone(self.decision("claude", out), "another repository's tree is not this one's: %s" % out)
+        self.shell_result("claude", elsewhere, "")
+        self.assertEqual(self.decision("claude", self.shell("claude", elsewhere)), "deny", "a rerun in that repository on its same tree still dedupes")
+        unknown = 'cd "$W/rustright/src" && go build -o gate .'
+        self.assertIsNone(self.decision("claude", self.shell("claude", unknown)), "an unresolvable directory cannot prove identical inputs")
 
     def test_git_hook_templates_exist_and_call_lg_verify(self):
         for name, scope in (("pre-commit", "commit"), ("pre-push", "push")):

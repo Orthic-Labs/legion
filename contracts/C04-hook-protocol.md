@@ -333,9 +333,12 @@ Dedupe applies to a run submission and to a command matching `budget.expensive` 
 
 - `kind` is the run kind above, or `local:<n>` for the n-th `budget.expensive` pattern that matched.
 - `input_digest` is the sha256 over the sorted lines `<path>\t<git blob id>` of `seam.affected(...)["inputs"]` (C06-R07), plus the files named by `budget.dedupe_inputs` (C08). When the seam is unavailable, it is the repository tree id (`worktree_tree`).
+- The repository is the one the expensive entry runs in (defined here; legion#173): the session's repository, or, after the `cd` entries before it, the top level of the directory they reach. When a `cd` target cannot be resolved without running the shell (a variable, a command substitution, no argument) or does not exist, or the directory is not in a git repository, the inputs are unknown: no key is made, no dedupe applies, and no `runs` row is written.
 - `env_digest` is the sha256 over the contents of `rust-toolchain.toml`, `.nvmrc`, the `packageManager` and `engines` fields of `package.json`, `requires-python` of `pyproject.toml`, and the values of the variables named by `budget.dedupe_env`. No process is spawned.
 
 Dedupe applies only to broker jobs (run submissions) and to commands matching `budget.expensive` (builds). It never applies to a read or a search, and never to Blueprint's `blueprint grep` rewrite or to its escape hatch (the same command again within 2 minutes runs raw), so Legion never refuses what Blueprint passes (defined here; Blueprint rev 2.1; C04-R49).
+
+A `local:<n>` row is written at `post_tool`, once the command has run, with `succeeded` or `failed` from its exit code, or `submitted` when the harness reports none. It is never written at `pre_tool`: another hook may still refuse the call there, and a call that never ran is no previous run (defined here; legion#173).
 
 The command text is not in the key. A `runs` row (C14) with the same `dedupe_key` and a `status` of `submitted`, `succeeded`, `failed` or `refused`, younger than `budget.dedupe_ttl_h`, gives `deny`, code `dedupe`. The message states that the inputs are identical and names the previous result, and says nothing else: `Identical inputs; the previous <kind> run <job_id or row id> ended <result> at <time>.` There is no waiver of any kind: no variable, no token in the command, no flag, no approval.
 
