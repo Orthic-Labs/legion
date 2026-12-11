@@ -264,7 +264,8 @@ pub fn report(root: &Path, stable: bool) -> Report {
         "package.json",
         ".claude-plugin/plugin.json",
         ".codex-plugin/plugin.json",
-        "engine/assets/legion-plugin/plugin.json",
+        ".antigravity-plugin/plugin.json",
+        ".muse-plugin/plugin.json",
         "src/registry/plugin-surface.json",
     ] {
         match read_json(&root.join(path)) {
