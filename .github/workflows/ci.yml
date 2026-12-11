@@ -95,7 +95,7 @@ jobs:
           SHIM
           chmod +x "$shim_dir/unzip"
           echo "$shim_dir" >> "$GITHUB_PATH"
-          echo "unzip: runner has none; shim at $shim_dir/unzip extracts with C:\Windows\System32\tar.exe"
+          echo "unzip: runner has none; shim at $shim_dir/unzip extracts with /c/Windows/System32/tar.exe"
       - name: Install the pinned class A scan tools
         uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
         with:
@@ -287,7 +287,7 @@ jobs:
           SHIM
           chmod +x "$shim_dir/unzip"
           echo "$shim_dir" >> "$GITHUB_PATH"
-          echo "unzip: runner has none; shim at $shim_dir/unzip extracts with C:\Windows\System32\tar.exe"
+          echo "unzip: runner has none; shim at $shim_dir/unzip extracts with /c/Windows/System32/tar.exe"
       - name: Install the pinned class A scan tools
         uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
         with:
