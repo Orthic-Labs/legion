@@ -2,103 +2,72 @@
   "schemaVersion": 1,
   "kind": "legion-plugin-surface",
   "version": "1.0.1",
-  "digest": "sha256:14a6ff70e244475fddb16dfa197642e2bc429711bf9dfc54038ebf35891dc94b",
+  "digest": "sha256:7d2f46cc8e61043382ea94bf2376f0ea7e060e79273a46cd8a84cfbc4a28d9ea",
   "counts": {
-    "skills": 40,
-    "agents": 6,
-    "mcpServers": 1,
-    "hookEvents": 9
+    "skills": 10,
+    "agents": 8,
+    "mcpServers": 0,
+    "hookEvents": 10
   },
   "surface": {
     "skills": [
-      "ads",
       "alchemist",
-      "android-development",
-      "architect",
-      "audit",
-      "audit-fix",
-      "audit-visual",
-      "blueprint",
-      "brand",
-      "brand-identity",
-      "calendar-work",
-      "commit",
       "council",
-      "daily-briefing",
       "debugger",
-            "delivery",
-      "designer",
+      "delivery",
       "dispatch",
-      "file-organization",
-      "foundation",
       "gotchas",
-      "handoff",
-      "image-generation",
-      "inbox-triage",
-      "invoice-filing",
-      "ios-development",
-      "macos-development",
-      "marketing",
-      "meeting-notes",
       "oracle",
-      "prune",
-      "qa",
-      "research",
-      "seo",
-      "session",
-      "social",
       "tasklist",
       "wake",
-      "watchdog",
-      "writing"
+      "watchdog"
     ],
     "agents": [
       {
-        "file": "agents/alchemist-specialist.md",
+        "file": "adapters/claude/agents/alchemist-specialist.md",
         "name": "alchemist-specialist"
       },
       {
-        "file": "agents/alchemist.md",
+        "file": "adapters/claude/agents/alchemist.md",
         "name": "alchemist"
       },
       {
-        "file": "agents/council-seat.md",
+        "file": "adapters/claude/agents/council-seat.md",
         "name": "council-seat"
       },
       {
-        "file": "agents/oracle.md",
+        "file": "adapters/claude/agents/oracle-light.md",
+        "name": "oracle-light"
+      },
+      {
+        "file": "adapters/claude/agents/oracle.md",
         "name": "oracle"
       },
       {
-        "file": "agents/sage.md",
+        "file": "adapters/claude/agents/sage.md",
         "name": "sage"
       },
       {
-        "file": "agents/sentry.md",
+        "file": "adapters/claude/agents/scout.md",
+        "name": "scout"
+      },
+      {
+        "file": "adapters/claude/agents/sentry.md",
         "name": "sentry"
       }
     ],
-    "mcpServers": [
-      {
-        "id": "legion",
-        "command": "legion",
-        "args": [
-          "serve",
-          "--stdio"
-        ],
-        "entry": null
-      }
-    ],
+    "mcpServers": [],
     "hooks": {
       "events": [
         "PostCompact",
+        "PostToolBatch",
         "PostToolUse",
-        "PostToolUseFailure",
+        "PreCompact",
+        "PreModelSwitch",
         "PreToolUse",
         "SessionStart",
         "Stop",
         "SubagentStart",
-        "SubagentStop",
         "UserPromptSubmit"
       ],
       "targets": []
