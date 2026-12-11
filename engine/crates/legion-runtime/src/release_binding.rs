@@ -904,14 +904,20 @@ fn resolved_path_is_within(root: &Path, path: &Path) -> bool {
     let Ok(canonical_path) = fs::canonicalize(path) else {
         return false;
     };
-    if path_is_within(&canonical_root, &canonical_path) {
-        return true;
-    }
-    #[cfg(windows)]
-    if let Some(install_root) = root.parent() {
-        return windows_localcache_within(root, path, install_root)
-            || windows_localcache_within(root, &canonical_path, install_root);
-    }
+    path_is_within(&canonical_root, &canonical_path)
+        || localcache_alias_within(root, path, &canonical_path)
+}
+
+#[cfg(windows)]
+fn localcache_alias_within(root: &Path, path: &Path, canonical_path: &Path) -> bool {
+    root.parent().is_some_and(|install_root| {
+        windows_localcache_within(root, path, install_root)
+            || windows_localcache_within(root, canonical_path, install_root)
+    })
+}
+
+#[cfg(not(windows))]
+fn localcache_alias_within(_root: &Path, _path: &Path, _canonical_path: &Path) -> bool {
     false
 }
 

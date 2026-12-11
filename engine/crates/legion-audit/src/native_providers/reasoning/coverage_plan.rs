@@ -867,7 +867,7 @@ pub fn plan_coverage_with_witnesses(
         for bundle in &present {
             if full_cost[bundle.id] * 100 > budget_tokens[bundle.id] * COMMIT_PERCENT {
                 if let Some(tokens) = budget_tokens.get_mut(bundle.id) {
-                    *tokens += surplus * u64::from(bundle.budget_share_bp) / deficit_share.get();
+                    *tokens += surplus * u64::from(bundle.budget_share_bp) / deficit_share;
                 }
             }
         }
