@@ -92,6 +92,7 @@ scripts/lint/python_lint.py
 scripts/release/macos/test-fixed-install.py
 tests/core/test_adapters.py
 tests/core/test_core_tests.py
+tests/core/test_designer_imports.py
 tests/core/test_frozen_paths.py
 tests/core/test_guard.py
 tests/core/test_lg_evidence.py

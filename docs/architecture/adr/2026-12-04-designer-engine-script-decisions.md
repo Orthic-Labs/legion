@@ -319,6 +319,50 @@ Excused shortcuts found in the same scripts are not decisions and are not record
 - Item: line 154
 - Comment: "--viewport=WxH / --mobile control the rendered viewport for URL scans. Structure rules (fold position, hero geometry) depend on it; run websites at BOTH the default desktop viewport and --mobile."
 
+## `tools/designer/engine/scripts/context.mjs`
+
+Restored in 78 D1 from `ebb349aee^:skills/designer/engine/scripts/context.mjs`; lines refer to that source. The update check (the version poll, its throttle and the UPDATE_AVAILABLE directive) was not restored, so its comments are not listed.
+
+### The loader resolves context in a fixed order and signals absence by empty stdout
+
+- Item: line 1
+- Comment: "Context loader: prints PRODUCT.md (and DESIGN.md if present) as one markdown block on stdout, or exits with empty stdout when no PRODUCT.md is found anywhere. The skill keys off "empty stdout" to branch into the init flow.  Path resolution (first match wins): 1. Active project root, if PRODUCT.md or DESIGN.md is there 2. Active project .agents/context/ then docs/ 3. Monorepo root context, using the same order, as a per-file fallback 4. $IMPECCABLE_CONTEXT_DIR (absolute or cwd-relative) — power-user escape hatch, only consulted when defaults are empty 5. Active project root as a "nothing found" default  `resolveContextDir()` and `loadContext()` are also exported for the server-side scripts (live.mjs, live-server.mjs) that need the structured shape rather than the markdown block."
+
+### A repository with no child apps is its own active project
+
+- Item: line 139
+- Comment: "No discoverable child apps (e.g. `workspaces: ["."]`, a root-only workspace, or a marker file with no apps/packages children): there is nothing to choose, so treat the repo root as the active project rather than blocking on an empty selection prompt that the user cannot answer."
+
+### A monorepo root is recognised before a git boundary
+
+- Item: line 220
+- Comment: "isMonorepoRoot is checked before hasGitBoundary on purpose: a workspace root that also carries its own .git is still recognized. The trade-off is deliberate — a directory with a monorepo *marker* but no workspace patterns and no apps/packages children is not a monorepo root, so its .git stops traversal and a further-up root is not searched. The nested .git is treated as an independent project boundary, which is the intended isolation."
+
+### Negated workspace patterns hide a package from selection
+
+- Item: line 284
+- Comment: "Honor negated workspace patterns (e.g. "!packages/internal"). resolveWorkspaceProjectRoot sends an excluded package back to the repo root, so an excluded folder must not appear as a selectable target — choosing it would silently resolve to the root instead."
+
+### Selection candidates carry one of four statuses
+
+- Item: line 310
+- Comment: "Selection candidates surface one of four statuses: 'child' (a canonical PRODUCT.md/DESIGN.md directly in the app root), 'inherited' (resolved from the repo root in a monorepo), 'missing' (no file found), and 'fallback'. 'fallback' intentionally covers two non-canonical locations: a file inside the project root but in a subdirectory (FALLBACK_DIRS, e.g. `.agents/context/`), and a file outside both the project and repo roots (IMPECCABLE_CONTEXT_DIR override)."
+
+### The register is the first line under a Register heading
+
+- Item: line 694
+- Comment: "Pull the register (`brand` or `product`) out of PRODUCT.md by looking for a `## Register` section and reading the first non-empty line that follows it. Returns null when the file is legacy / register-less."
+
+### An empty result is said in words, not by empty output
+
+- Item: line 859
+- Comment: "Direct stdout message instead of relying on empty output as a signal — cheap models miss the empty case more often than the explicit one."
+
+### The CLI runs only when this module is the entry point, compared by real path
+
+- Item: line 945
+- Comment: "Run cli() only when this module is the entry point. Compare realpaths rather than endsWith(): a loose suffix match also fires for unrelated scripts like `load-context.mjs`, and realpath tolerates symlinked invocation (the test harness symlinks the skill dir)."
+
 ## `tools/designer/engine/scripts/hook-lib.mjs`
 
 ### Sensitive-file skip cannot be turned off by config
@@ -655,6 +699,25 @@ Excused shortcuts found in the same scripts are not decisions and are not record
 
 - Item: line 11147
 - Comment: "SvelteKit (and any framework that hydrates after HTML parse) may add the variant wrapper AFTER init runs. Watch for it and retry resume once it appears. Disconnect on first hit."
+
+## `tools/designer/engine/scripts/live-commit-manual-edits.mjs`
+
+Restored in 78 D1 from `ebb349aee^:skills/designer/engine/scripts/live-commit-manual-edits.mjs`; lines refer to that source.
+
+### Apply commits the staged batch through the local AI runner and clears only what it applied
+
+- Item: line 2
+- Comment: "CLI helper: apply pending live copy edits as one AI-owned batch.  The browser Save path stages copy edits in .impeccable/live. This script is called by /manual-edit-commit when the user clicks Apply copy edits. It gives the local AI runner the full staged batch plus evidence, validates the files the runner reports touching, and clears only entries reported as applied.  Usage: node live-commit-manual-edits.mjs node live-commit-manual-edits.mjs --page-url=/  Output JSON: { applied, failed, files, cleared, count, pageUrl }"
+
+### Coupled leaves of one UI object share data candidates
+
+- Item: line 285
+- Comment: "Manual copy edits often stage coupled leaves from the same UI object, e.g. a card label plus its count. Dynamic source stores both on the label/key line, so the count op may need the sibling label's data candidates."
+
+### Only some read failures may roll back
+
+- Item: line 588
+- Comment: "Other read failures are not safe to roll back."
 
 ## `tools/designer/engine/scripts/live-copy-edit-agent.mjs`
 
