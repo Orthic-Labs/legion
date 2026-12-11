@@ -134,6 +134,8 @@ jobs:
             sum="$( (sha256sum < "$bin" 2>/dev/null || shasum -a 256 < "$bin") | cut -d' ' -f1)"
             node "$rk/scan-tool-enrolment.mjs" enroll --data-root "$root" --tool "$tool" --path "$bin" --sha256 "$sum" --version "${spec#*@}"
           done
+      - name: Run the comment ratchet
+        run: pnpm exec rightkit-lint comments check
       - run: pnpm exec rightkit-gate check --commit HEAD
   ci:
     needs: [private-repo-guard, check]
