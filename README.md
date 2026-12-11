@@ -37,16 +37,16 @@ Ten roles, each in `roster/<role>/` as `agent.yaml`, `SOUL.md` and `DOCTRINE.md`
 
 | Role | Job |
 |---|---|
-| `legion` | Lead. Reads intent, routes, owns delivery state and the final report |
-| `scout` | Read-only investigation with sources |
-| `alchemist` | Bounded implementation of one slice inside its scope |
-| `alchemist-specialist` | Implementation where a plausible mistake would still be wrong |
-| `oracle` | Independent assurance. Never reviews its own fix |
-| `sage` | Design and reassessment of material unresolved calls |
-| `council` | Isolated challenge over a frozen packet, on explicit request |
-| `sentry` | Scheduled mechanical checkpoints, no judgment |
-| `arcane` | Router: role, intent, risk and conditions |
-| `guard` | Hook engine: allow, deny, halt; evidence; the stop arbiter |
+| **Legion** | `legion`: Lead. Reads intent, routes, owns delivery state and the final report |
+| **Scout** | `scout`: Read-only investigation with sources |
+| **Alchemist** | `alchemist`: Bounded implementation of one slice inside its scope |
+| **Alchemist-specialist** | `alchemist-specialist`: Implementation where a plausible mistake would still be wrong |
+| **Oracle** | `oracle`: Independent assurance. Never reviews its own fix |
+| **Sage** | `sage`: Design and reassessment of material unresolved calls |
+| **Council** | `council`: Isolated challenge over a frozen packet, on explicit request |
+| **Sentry** | `sentry`: Scheduled mechanical checkpoints, no judgment |
+| **Arcane** | `arcane`: Router: role, intent, risk and conditions |
+| **Guard** | `guard`: Hook engine: allow, deny, halt; evidence; the stop arbiter |
 
 Roles attach by events and router rules, not because a skill mentions them.
 
