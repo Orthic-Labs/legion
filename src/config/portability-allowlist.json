@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "rules": [
     {
-      "path": "docs/dispatch/2026-08-31-foundation-legion-a.json",
+      "path": "docs/provenance/pre-1.0/dispatch/2026-08-31-foundation-legion-a.json",
       "patterns": [
         "developer-workspace"
       ],
@@ -13,7 +13,7 @@
       "reason": "immutable Foundation Stage 1 dispatch evidence pins source checkout used during executed comparison"
     },
     {
-      "path": "docs/dispatch/2026-08-31-foundation-legion-b.json",
+      "path": "docs/provenance/pre-1.0/dispatch/2026-08-31-foundation-legion-b.json",
       "patterns": [
         "developer-workspace"
       ],
@@ -24,7 +24,7 @@
       "reason": "immutable Foundation Stage 1 dispatch evidence pins source checkout used during executed comparison"
     },
     {
-      "path": "docs/dispatch/2026-08-31-foundation-legion-stage3-a.json",
+      "path": "docs/provenance/pre-1.0/dispatch/2026-08-31-foundation-legion-stage3-a.json",
       "patterns": [
         "developer-workspace"
       ],
@@ -35,7 +35,7 @@
       "reason": "immutable Foundation Stage 3 dispatch evidence pins source checkout used during executed comparison"
     },
     {
-      "path": "docs/dispatch/2026-08-31-foundation-legion-stage3-b.json",
+      "path": "docs/provenance/pre-1.0/dispatch/2026-08-31-foundation-legion-stage3-b.json",
       "patterns": [
         "developer-workspace"
       ],
@@ -46,7 +46,7 @@
       "reason": "immutable Foundation Stage 3 dispatch evidence pins source checkout used during executed comparison"
     },
     {
-      "path": "docs/dispatch/2026-08-31-foundation-legion-stage3-reconcile-r.json",
+      "path": "docs/provenance/pre-1.0/dispatch/2026-08-31-foundation-legion-stage3-reconcile-r.json",
       "patterns": [
         "developer-workspace"
       ],
@@ -57,7 +57,7 @@
       "reason": "immutable Foundation Stage 3 reconciliation evidence pins source checkout used during executed comparison"
     },
     {
-      "path": "docs/dispatch/2026-08-31-foundation-legion-stage3-reconcile.json",
+      "path": "docs/provenance/pre-1.0/dispatch/2026-08-31-foundation-legion-stage3-reconcile.json",
       "patterns": [
         "developer-workspace"
       ],
@@ -145,7 +145,7 @@
       "reason": "immutable Foundation Stage 3 validation records source checkout used during executed comparison"
     },
     {
-      "path": "docs/dispatch/2026-08-31-unresolved-atoms-prompt.md",
+      "path": "docs/provenance/pre-1.0/dispatch/2026-08-31-unresolved-atoms-prompt.md",
       "patterns": [
         "developer-workspace"
       ],
@@ -156,7 +156,7 @@
       "reason": "immutable closure dispatch prompt pins source checkout used by executed workers"
     },
     {
-      "path": "docs/dispatch/2026-08-31-unresolved-atoms.json",
+      "path": "docs/provenance/pre-1.0/dispatch/2026-08-31-unresolved-atoms.json",
       "patterns": [
         "developer-workspace"
       ],
@@ -279,37 +279,70 @@
       "reason": "portable-core release gate names the developer-local paths it rejects in shipped payloads"
     },
     {
-      "path": "engine/bins/legion/src/commands/daily.rs",
+      "path": "contracts/fixtures/orders/orders.jsonl",
+      "patterns": [
+        "developer-workspace"
+      ],
+      "occurrences": {
+        "developer-workspace": 2
+      },
+      "class": "contract-fixture",
+      "reason": "1.0.1 order-capture fixture quotes an owner order naming the maintainer workspace as literal prompt text; no code reads the path"
+    },
+    {
+      "path": "contracts/tools/contract_tests.py",
       "patterns": [
         "developer-workspace"
       ],
       "occurrences": {
         "developer-workspace": 1
       },
-      "class": "maintainer-daily-job",
-      "reason": "the daily maintainer loop (M9) is run only on the maintainer hosts and names their fixed agent-volume paths"
+      "class": "contract-fixture",
+      "reason": "C05-R20 case: an absolute <repo>@<sha> for another repository, written as a maintainer workspace path; the value is test input, never opened"
     },
     {
-      "path": "engine/bins/legion/src/commands/daily/warmth.rs",
+      "path": "docs/plans/2026-11-30-grok-bots-recovery-upstream-plan.md",
+      "patterns": [
+        "developer-workspace"
+      ],
+      "occurrences": {
+        "developer-workspace": 1
+      },
+      "class": "pending-plan",
+      "reason": "workspace-spanning plan names the operator workspace it was written against"
+    },
+    {
+      "path": "docs/plans/2026-11-30-skill-system-recovery-plan.md",
       "patterns": [
         "developer-workspace"
       ],
       "occurrences": {
         "developer-workspace": 2
       },
-      "class": "maintainer-daily-job",
-      "reason": "the daily maintainer loop (M9) reads the maintainer hosts' agent-volume layout and is run only there"
+      "class": "pending-plan",
+      "reason": "workspace-spanning plan names the operator workspace it was written against"
     },
     {
-      "path": "engine/bins/legion/src/commands/daily/probe.rs",
+      "path": "docs/plans/2026-12-04-legion-1.0.1-final-plan.md",
       "patterns": [
-        "developer-workspace"
+        "developer-home"
       ],
       "occurrences": {
-        "developer-workspace": 2
+        "developer-home": 1
       },
-      "class": "maintainer-daily-job",
-      "reason": "the daily warm-cache probe (M9) runs the gate only in the maintainer hosts' primary checkouts and refuses any other root"
+      "class": "pending-plan",
+      "reason": "1.0.1 plan records where its source bundle was read on the maintainer host"
+    },
+    {
+      "path": "docs/plans/2026-12-04-legion-1.0.1-handoff.md",
+      "patterns": [
+        "developer-home"
+      ],
+      "occurrences": {
+        "developer-home": 1
+      },
+      "class": "pending-plan",
+      "reason": "1.0.1 handoff records where its source bundle was read on the maintainer host"
     }
   ]
 }
