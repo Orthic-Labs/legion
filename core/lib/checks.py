@@ -843,9 +843,22 @@ def dedupe_key(kind: str, input_digest_hex: str, env_digest_hex: str) -> str:
     return sha256(kind + "\0" + input_digest_hex + "\0" + env_digest_hex)[:32]
 
 
-def key_for(proj: str, cfg: dict, kind: str, place: str | None = None) -> str:
-    """`place` is the root of a repository other than the session's: a different clone is a different place (legion#173)."""
-    return dedupe_key(kind if not place else kind + "@" + place, input_digest(proj, cfg), env_digest(proj, cfg))
+def key_for(proj: str, cfg: dict, kind: str, place: str | None = None, work: str | None = None) -> str:
+    """`place` is the root of a repository other than the session's: a different clone is a different place (legion#173).
+    `work` is the text of the expensive entries: another output or target is other work (legion#173)."""
+    label = kind if not place else kind + "@" + place
+    if work:
+        label += "\0" + work
+    return dedupe_key(label, input_digest(proj, cfg), env_digest(proj, cfg))
+
+
+def expensive_work(cfg: dict, entries):
+    """The expensive entries' text, which names what the command builds; None when a variable or substitution hides it."""
+    pats = (cfg.get("budget") or {}).get("expensive") or lg.cfg_get(lg_defaults(), "budget.expensive")
+    texts = [" ".join(e["text"].split()) for e in entries if matching(pats, [e])]
+    if not texts or any("$" in t or "`" in t for t in texts):
+        return None
+    return "\n".join(texts)
 
 
 def command_root(proj: str, cfg: dict, entries):

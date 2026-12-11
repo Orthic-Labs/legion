@@ -90,13 +90,13 @@ def _nonce(cmd):
     return m.group(1) if m else None
 
 
-def _record_submission(st, proj, event, cfg, kind, cmd, intent, root=None, code=None):
+def _record_submission(st, proj, event, cfg, kind, cmd, intent, root=None, code=None, work=None):
     root = root or proj
     head = lg._head_sha(root)
     tree = lg.worktree_tree(root)
     rk = store.repo_key(proj)
     now = int(time.time())
-    key = checks.key_for(root, cfg, kind, place=None if root == proj else root)
+    key = checks.key_for(root, cfg, kind, place=None if root == proj else root, work=work)
     digest = store.sha256(cmd + "\0" + head)
     status = "submitted" if code is None else ("succeeded" if code == 0 else "failed")
     with st.transaction("run_halt") as tx:
@@ -338,7 +338,8 @@ def _record_local(event, proj, cfg, cmd):
     if checks.raw_owner(cfg) == "legion":
         return
     root = checks.command_root(proj, cfg, entries)
-    if not root:
+    work = checks.expensive_work(cfg, entries)
+    if not root or not work:
         return
     st = store.try_repo(proj)
     if st is None:
@@ -346,7 +347,7 @@ def _record_local(event, proj, cfg, cmd):
     try:
         if st.newer:
             return
-        _record_submission(st, proj, event, cfg, "local:%d" % idx, cmd, None, root=root, code=(event.get("tool") or {}).get("exit_code"))
+        _record_submission(st, proj, event, cfg, "local:%d" % idx, cmd, None, root=root, code=(event.get("tool") or {}).get("exit_code"), work=work)
     except Exception as exc:
         store.hook_error(event.get("harness"), "post_tool", "run_halt", proj, "build", "%s: %s" % (type(exc).__name__, exc), "allowed")
     finally:

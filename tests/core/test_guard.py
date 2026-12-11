@@ -691,6 +691,18 @@ class ShellGate(Base):
         unknown = 'cd "$W/rustright/src" && go build -o gate .'
         self.assertIsNone(self.decision("claude", self.shell("claude", unknown)), "an unresolvable directory cannot prove identical inputs")
 
+    def test_expensive_run_keys_on_what_the_command_builds(self):
+        # legion#173: the same tree built to another output or target is other work, not a rerun.
+        self.set_config({"gate": {"raw_build_owner": "build-control-policy"}, "budget": {"expensive": [r"\bgo\s+build\b"]}})
+        self.shell("claude", "go build -trimpath -o /scratch/lab/gate .")
+        self.shell_result("claude", "go build -trimpath -o /scratch/lab/gate .", "")
+        self.assertEqual(self.decision("claude", self.shell("claude", "go build -trimpath -o /scratch/lab/gate .")), "deny", "the same build still dedupes")
+        install = "mkdir -p /scratch/install && go build -trimpath -o /scratch/install/gate . && go build -trimpath -o /scratch/install/gate-standard ./standard"
+        out = self.shell("claude", install)
+        self.assertIsNone(self.decision("claude", out), "another output and another target are not the previous run: %s" % out)
+        out = self.shell("claude", 'go build -trimpath -o "$W/gate" .')
+        self.assertIsNone(self.decision("claude", out), "an output named by a variable cannot be shown identical: %s" % out)
+
     def test_git_hook_templates_exist_and_call_lg_verify(self):
         for name, scope in (("pre-commit", "commit"), ("pre-push", "push")):
             text = (ROOT / "core/git-hooks" / name).read_text()
