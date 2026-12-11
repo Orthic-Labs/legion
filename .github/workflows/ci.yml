@@ -341,7 +341,6 @@ jobs:
         shell: bash
         run: pnpm run legion:check
         env:
-          npm_config_script_shell: bash
           SCCACHE_GHA_ENABLED: "true"
           RUSTC_WRAPPER: ""
           CARGO_INCREMENTAL: "1"
