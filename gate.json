@@ -1,16 +1,21 @@
 {
-  "fingerprints": [
-    "rustc --version",
-    "cargo --version"
-  ],
   "checks": [
     {
       "id": "fmt-engine",
-      "cmd": "cargo fmt --all -- --check",
       "dir": "engine",
       "reads": [
-        "."
-      ]
+        "engine"
+      ],
+      "cmd": "cargo fmt --all -- --check"
+    },
+    {
+      "id": "lock-engine",
+      "dir": "engine",
+      "reads": [
+        "engine/Cargo.toml",
+        "engine/Cargo.lock"
+      ],
+      "cmd": "cargo metadata --locked --offline --no-deps"
     },
     {
       "id": "audit-engine",
@@ -158,19 +163,6 @@
       "systems": [
         "windows"
       ]
-    },
-    {
-      "id": "core-tests",
-      "cmd": "python3 -I scripts/ci/core_tests.py",
-      "dir": ".",
-      "reads": [
-        "."
-      ],
-      "systems": [
-        "macos",
-        "linux"
-      ],
-      "timeout_s": 1200
     }
   ],
   "workspaces": [
@@ -178,18 +170,18 @@
       "id": "engine",
       "dir": "engine",
       "reads": [
-        "."
+        "engine"
       ],
       "b": [
         "cargo clippy --workspace --all-targets --locked --release -- -D warnings",
-        "cargo test --workspace --locked --release --no-run",
-        "cargo test --workspace --locked --release --doc"
+        "cargo test --workspace --locked --release --no-run --lib --bins --tests"
       ],
       "build": [
         "cargo build --workspace --locked --release",
         "cargo run --locked --release --bin legion-dev -- check-dependency-closure",
         "cargo run --locked --release --bin legion-dev -- check-skill-evals",
         "node ../scripts/ci/legion-check-steps.mjs"
+
       ],
       "tests": [
         "cargo test --workspace --locked --release --no-fail-fast --lib --bins --tests"

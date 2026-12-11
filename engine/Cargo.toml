@@ -86,3 +86,4 @@ disallowed_methods = "deny"
 
 [profile.release]
 panic = "unwind"
+strip = "symbols"
