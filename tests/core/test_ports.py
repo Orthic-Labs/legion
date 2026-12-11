@@ -868,7 +868,14 @@ class LatencyTest(PortCase):
             worst = max(worst, stamps[len(stamps) // 2])
             if TIMING:
                 print("%s %s %.1f ms" % (module.__name__, ev["event"], stamps[len(stamps) // 2]))
-        self.assertLess(worst, 100.0)
+        bound = 300.0 if sys.platform == "win32" else 100.0
+        self.assertLess(
+            worst,
+            bound,
+            "windows-2025 worst medians before the win32 bound (proposal 50(c) C): "
+            "115.8 ms in run 48631800942, under 100 ms in run 48645312846, "
+            "172.2 ms in run 48661456685, 123.6 ms in run 48670211941",
+        )
 
 
 if __name__ == "__main__":
