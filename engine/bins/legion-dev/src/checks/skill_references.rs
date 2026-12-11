@@ -1,8 +1,7 @@
 // Dead-reference gate for packaged skills. Every `skills/**/*.md` (excluding
 // `skills/manifests/`) must satisfy:
 //   1. every relative markdown link resolves on disk;
-//   2. every `legion script <name>` names an entry in the dispatch table
-//      (`TABLE` in `engine/bins/legion/src/commands/script.rs`);
+//   2. no `legion script <name>` call remains: C09 dropped the dispatcher;
 //   3. every `scripts/<x>.(py|mjs|sh|js)` mention, `node <path>.mjs|js` and
 //      `python3 <path>.py` command points at a file that exists in the bundle;
 //   4. every `hostRequirements` id in SKILL.md frontmatter is declared in
@@ -17,7 +16,6 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-const SCRIPT_DISPATCH_SOURCE: &str = "engine/bins/legion/src/commands/script.rs";
 const CAPABILITY_REGISTRY: &str = "src/registry/capabilities.json";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -33,21 +31,6 @@ fn fail(file: &str, line: usize, message: String) -> Failure {
         line,
         message,
     }
-}
-
-/// Names registered in the `TABLE` of the `legion script` dispatcher.
-pub fn parse_script_table(source: &str) -> BTreeSet<String> {
-    let mut names = BTreeSet::new();
-    let Some(start) = source.find("pub const TABLE") else {
-        return names;
-    };
-    let body = &source[start..];
-    let end = body.find("];").unwrap_or(body.len());
-    let entry = legion_pattern::regex(r#"\(\s*"([^"]+)"\s*,"#);
-    for cap in entry.captures_iter(&body[..end]) {
-        names.insert(cap[1].to_string());
-    }
-    names
 }
 
 fn is_skill_markdown(path: &str) -> bool {
@@ -93,12 +76,7 @@ fn script_file_exists(root: &Path, rel: &str, mention: &str) -> bool {
 }
 
 /// Scans one markdown file. `rel` is root-relative with forward slashes.
-pub fn scan_file(
-    root: &Path,
-    rel: &str,
-    text: &str,
-    script_table: &BTreeSet<String>,
-) -> Vec<Failure> {
+pub fn scan_file(root: &Path, rel: &str, text: &str) -> Vec<Failure> {
     let mut failures = Vec::new();
     let link_re = legion_pattern::regex(r#"\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)"#);
     let script_cmd_re = legion_pattern::regex(r"legion script\s+([A-Za-z0-9_./<>-]+)");
@@ -151,13 +129,11 @@ pub fn scan_file(
             {
                 continue;
             }
-            if !script_table.contains(name) {
-                failures.push(fail(
-                    rel,
-                    line_no,
-                    format!("`legion script {name}` is not in the dispatch table"),
-                ));
-            }
+            failures.push(fail(
+                rel,
+                line_no,
+                format!("`legion script {name}` names a dispatcher C09 dropped"),
+            ));
         }
 
         let mut mentions: BTreeSet<String> = BTreeSet::new();
@@ -259,7 +235,7 @@ pub fn sealed_by_receipt(root: &Path, rel: &str) -> bool {
 }
 
 /// Scans the given root-relative files.
-pub fn check_files(root: &Path, files: &[String], script_table: &BTreeSet<String>) -> Vec<Failure> {
+pub fn check_files(root: &Path, files: &[String]) -> Vec<Failure> {
     let mut failures = Vec::new();
     for rel in files.iter().filter(|f| is_skill_markdown(f)) {
         // A markdown file whose bytes are sealed by a sibling
@@ -270,7 +246,7 @@ pub fn check_files(root: &Path, files: &[String], script_table: &BTreeSet<String
             continue;
         }
         match read_text_checked(&root.join(rel)) {
-            Ok(Some(text)) => failures.extend(scan_file(root, rel, &text, script_table)),
+            Ok(Some(text)) => failures.extend(scan_file(root, rel, &text)),
             Ok(None) => {}
             Err(e) => failures.push(fail(rel, 0, e)),
         }
@@ -279,18 +255,6 @@ pub fn check_files(root: &Path, files: &[String], script_table: &BTreeSet<String
 }
 
 pub fn run(root: &Path) -> bool {
-    let source = match std::fs::read_to_string(root.join(SCRIPT_DISPATCH_SOURCE)) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("check-skill-references: cannot read {SCRIPT_DISPATCH_SOURCE}: {e}");
-            return false;
-        }
-    };
-    let table = parse_script_table(&source);
-    if table.is_empty() {
-        eprintln!("check-skill-references: no entries parsed from {SCRIPT_DISPATCH_SOURCE}");
-        return false;
-    }
     let files = match tracked_files(root) {
         Ok(files) => files,
         Err(e) => {
@@ -299,7 +263,7 @@ pub fn run(root: &Path) -> bool {
         }
     };
     let checked = files.iter().filter(|f| is_skill_markdown(f)).count();
-    let mut failures = check_files(root, &files, &table);
+    let mut failures = check_files(root, &files);
     match super::dangling_paths::check(root, &files) {
         Ok(extra) => failures.extend(extra),
         Err(e) => {
@@ -308,10 +272,7 @@ pub fn run(root: &Path) -> bool {
         }
     }
     if failures.is_empty() {
-        println!(
-            "skill references ok: {checked} markdown files, {} dispatch entries",
-            table.len()
-        );
+        println!("skill references ok: {checked} markdown files");
         return true;
     }
     for f in &failures {
