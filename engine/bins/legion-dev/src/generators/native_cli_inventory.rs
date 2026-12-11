@@ -277,10 +277,7 @@ fn rust_nested_routes(
     let expected: BTreeSet<&str> = expected_routes.iter().map(|s| s.as_str()).collect();
     // (route command, typed clap enum, command module stem). Each enum is
     // declared in its command module; a missing module or enum is an error.
-    let typed: [(&str, &str, &str); 2] = [
-        ("decision", "DecisionCommand", "decision"),
-        ("setup", "SetupCommand", "setup"),
-    ];
+    let typed: [(&str, &str, &str); 1] = [("setup", "SetupCommand", "setup")];
 
     let mut by_route: BTreeMap<String, RouteRow> = BTreeMap::new();
 
