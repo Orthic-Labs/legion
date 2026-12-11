@@ -28,4 +28,3 @@ for (const other of others) {
   console.log(`legion-check-steps: not run here, CI runs it through pnpm run legion:check: ${other.trim()}`);
 }
 console.log(`legion-check-steps: ${devSteps.length} legion-dev steps passed`);
-// mutation B
