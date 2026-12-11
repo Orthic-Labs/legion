@@ -30,11 +30,11 @@
         "sorcerer"
       ],
       "occurrences": {
-        "nemesis": 9,
-        "forge": 62,
-        "seer": 30,
-        "sentinel": 27,
-        "sorcerer": 10
+        "nemesis": 7,
+        "forge": 36,
+        "seer": 7,
+        "sentinel": 11,
+        "sorcerer": 6
       },
       "class": "R2",
       "reason": "legacy-token classification source"
@@ -49,39 +49,6 @@
       },
       "class": "R2",
       "reason": "Upstream trace-helper terminology for an unterminated-duration marker, not an authority alias"
-    },
-    {
-      "path": "skills/ios-development/references/swiftui/donor-lee-environment-patterns.md",
-      "tokens": [
-        "sentinel"
-      ],
-      "occurrences": {
-        "sentinel": 2
-      },
-      "class": "R2",
-      "reason": "Swift data-model terminology for placeholder values, not an authority alias"
-    },
-    {
-      "path": "skills/macos-development/references/swiftui/donor-lee-environment-patterns.md",
-      "tokens": [
-        "sentinel"
-      ],
-      "occurrences": {
-        "sentinel": 2
-      },
-      "class": "R2",
-      "reason": "Swift data-model terminology for placeholder values, not an authority alias"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/validation/dispatch.rs",
-      "tokens": [
-        "seer"
-      ],
-      "occurrences": {
-        "seer": 1
-      },
-      "class": "R3",
-      "reason": "native validator preserves predecessor dispatch wire alias"
     },
     {
       "path": "engine/crates/legion-runtime/src/validation/goalroute.rs",
@@ -112,53 +79,6 @@
       ],
       "class": "R5",
       "reason": "frozen predecessor mapping evidence"
-    },
-    {
-      "path": "engine/bins/legion/src/commands/bind.rs",
-      "tokens": [
-        "forge",
-        "seer",
-        "sentinel",
-        "sorcerer"
-      ],
-      "occurrences": {
-        "forge": 2,
-        "seer": 11,
-        "sentinel": 2,
-        "sorcerer": 2
-      },
-      "class": "R3",
-      "reason": "native bind migrates predecessor role and assurance aliases"
-    },
-    {
-      "path": "engine/bins/legion/src/commands/doctor.rs",
-      "tokens": [
-        "nemesis",
-        "forge",
-        "seer",
-        "sentinel",
-        "sorcerer"
-      ],
-      "occurrences": {
-        "nemesis": 1,
-        "forge": 4,
-        "seer": 4,
-        "sentinel": 4,
-        "sorcerer": 4
-      },
-      "class": "R3",
-      "reason": "native doctor reports legacy bindings without rewriting unowned configuration"
-    },
-    {
-      "path": "engine/bins/legion/tests/native_product_parity.rs",
-      "tokens": [
-        "seer"
-      ],
-      "occurrences": {
-        "seer": 2
-      },
-      "class": "R5",
-      "reason": "native legacy binding diagnosis fixture"
     },
     {
       "path": "src/packages/contracts/schemas/legacy-envelope-v1.schema.json",
@@ -192,39 +112,6 @@
       },
       "class": "R0",
       "reason": "ordinary security verb"
-    },
-    {
-      "path": "skills/designer/engine/reference/interaction-design.md",
-      "tokens": [
-        "forge"
-      ],
-      "occurrences": {
-        "forge": 1
-      },
-      "class": "R0",
-      "reason": "ordinary creative verb"
-    },
-    {
-      "path": "skills/seo/references/local.md",
-      "tokens": [
-        "seer"
-      ],
-      "occurrences": {
-        "seer": 3
-      },
-      "class": "R0",
-      "reason": "third-party company name"
-    },
-    {
-      "path": "skills/seo/references/local-seo-signals.md",
-      "tokens": [
-        "seer"
-      ],
-      "occurrences": {
-        "seer": 3
-      },
-      "class": "R0",
-      "reason": "third-party company name"
     },
     {
       "pathPrefix": "docs/audits/",
@@ -291,127 +178,6 @@
       "reason": "generic source-code-hosting term (Rust port of forges.mjs)"
     },
     {
-      "path": "engine/crates/legion-runtime/src/wf_port/w2_023/seeds.rs",
-      "tokens": [
-        "forge"
-      ],
-      "occurrences": {
-        "forge": 5
-      },
-      "class": "R2",
-      "reason": "forge used as plain English in seed-palette mood/strategy prose, not the legacy authority alias"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/wf_port/w2_045/mod.rs",
-      "tokens": [
-        "seer"
-      ],
-      "occurrences": {
-        "seer": 1
-      },
-      "class": "R2",
-      "reason": "seer cited in module docs as the legacy oracle packet-type alias name being documented, not renamed"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/wf_port/r08/sweep_live.rs",
-      "tokens": [
-        "sentinel"
-      ],
-      "occurrences": {
-        "sentinel": 1
-      },
-      "class": "R2",
-      "reason": "sentinel used as plain English (JS checkStatus's 0 sentinel), not the legacy authority alias"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/wf_port/r13/mod.rs",
-      "tokens": [
-        "sentinel"
-      ],
-      "occurrences": {
-        "sentinel": 1
-      },
-      "class": "R2",
-      "reason": "sentinel used as plain English (matching the JS null sentinel), not the legacy authority alias"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/wf_port/r46/authority_correction.rs",
-      "tokens": [
-        "forge"
-      ],
-      "occurrences": {
-        "forge": 1
-      },
-      "class": "R2",
-      "reason": "forge cited in a regex matching the legacy alchemist|forge:// state URI scheme being parsed, not renamed"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/wf_port/r46/decision_scope.rs",
-      "tokens": [
-        "forge"
-      ],
-      "occurrences": {
-        "forge": 1
-      },
-      "class": "R2",
-      "reason": "forge:// cited in a test fixture URI matching the legacy state binding scheme, not renamed"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/wf_port/r46/goal_route.rs",
-      "tokens": [
-        "forge"
-      ],
-      "occurrences": {
-        "forge": 3
-      },
-      "class": "R2",
-      "reason": "forge cited identifying the legacy alchemist/forge label pairing this module ports, not renamed"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/wf_port/r46/goal_route_validator.rs",
-      "tokens": [
-        "forge"
-      ],
-      "occurrences": {
-        "forge": 8
-      },
-      "class": "R2",
-      "reason": "forge cited identifying the legacy alchemist/forge label pairing this module ports, not renamed"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/wf_port/r46/labels.rs",
-      "tokens": [
-        "forge"
-      ],
-      "occurrences": {
-        "forge": 5
-      },
-      "class": "R2",
-      "reason": "forge is the ported legacy Alchemist->Forge label-migration table's own literal replacement text, not renamed"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/wf_port/w2_044/authority_packet.rs",
-      "tokens": [
-        "seer"
-      ],
-      "occurrences": {
-        "seer": 2
-      },
-      "class": "R2",
-      "reason": "seer cited documenting the legacy oracle/seer packetType alias this module ports, not renamed"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/wf_port/w2_044/mod.rs",
-      "tokens": [
-        "seer"
-      ],
-      "occurrences": {
-        "seer": 2
-      },
-      "class": "R2",
-      "reason": "seer cited documenting the legacy oracle/seer packetType alias this module ports, not renamed"
-    },
-    {
       "path": "engine/bins/legion-dev/src/checks/canonical_names.rs",
       "tokens": [
         "nemesis",
@@ -450,15 +216,15 @@
       "reason": "retirement ledger names retired systems"
     },
     {
-      "path": "skills/audit/references/security-checklist.md",
+      "path": "docs/legion-1.0/MIGRATION-LEDGER.csv",
       "tokens": [
         "forge"
       ],
       "occurrences": {
-        "forge": 3
+        "forge": 18
       },
-      "class": "R0",
-      "reason": "ordinary security verb"
+      "class": "R2",
+      "reason": "forge cited as part of the retained compatibility fixture path src/lib/host/arcane-compatibility/forge/ in ledger rows, not renamed"
     }
   ]
 }
