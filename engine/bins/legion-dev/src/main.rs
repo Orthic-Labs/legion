@@ -212,18 +212,6 @@ enum Command {
         #[arg(long)]
         check: bool,
     },
-    /// Generate the Codex skill sidecar files; `--check` fails on drift.
-    GenerateCodexSkillSidecars {
-        #[arg(long)]
-        check: bool,
-    },
-    /// Refresh the `skills/manifests` digests for the named bundles.
-    RefreshLocalSkillManifests {
-        #[arg(long)]
-        check: bool,
-        #[arg(value_name = "BUNDLE")]
-        bundles: Vec<String>,
-    },
     /// Verify the plugin tree matches its packaged sources; `--structural-only` skips installed-binary checks.
     VerifyPluginParity {
         #[arg(long)]
@@ -430,12 +418,6 @@ fn main() -> ExitCode {
             include_pending,
         ),
         Command::GenerateSkillCatalog { check } => generators::skill_catalog::run(&root, check),
-        Command::GenerateCodexSkillSidecars { check } => {
-            generators::codex_skill_sidecars::run(&root, check)
-        }
-        Command::RefreshLocalSkillManifests { check, bundles } => {
-            generators::refresh_local_skill_manifests::run_with_args(&root, check, &bundles)
-        }
         Command::VerifyPluginParity {
             check,
             structural_only,

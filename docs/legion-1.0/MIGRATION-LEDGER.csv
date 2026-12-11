@@ -872,7 +872,7 @@ engine/bins/legion-dev/src/checks/version_parity.rs,existing,L09,keep,,,dev tool
 engine/bins/legion-dev/src/checks/waivers.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
 engine/bins/legion-dev/src/ci_qualification_child.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
 engine/bins/legion-dev/src/generators/catalogs.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/codex_skill_sidecars.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
+engine/bins/legion-dev/src/generators/codex_skill_sidecars.rs,existing,L09,delete,,,generator with no 1.0.1 reader (78 X4a)
 engine/bins/legion-dev/src/generators/host_adapters.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
 engine/bins/legion-dev/src/generators/host_projection.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
 engine/bins/legion-dev/src/generators/manifest.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
@@ -882,7 +882,7 @@ engine/bins/legion-dev/src/generators/native_cli_inventory.rs,existing,L09,keep,
 engine/bins/legion-dev/src/generators/native_cli_rust_characterization.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
 engine/bins/legion-dev/src/generators/plugin_dev.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
 engine/bins/legion-dev/src/generators/provider_result_cli.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/refresh_local_skill_manifests.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
+engine/bins/legion-dev/src/generators/refresh_local_skill_manifests.rs,existing,L09,delete,,,generator with no 1.0.1 reader (78 X4a)
 engine/bins/legion-dev/src/generators/report_to_sarif.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
 engine/bins/legion-dev/src/generators/schemas.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
 engine/bins/legion-dev/src/generators/skill_catalog.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment

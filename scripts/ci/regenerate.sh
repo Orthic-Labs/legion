@@ -17,14 +17,8 @@ fi
 
 dev() { cargo run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- "$@"; }
 dev generate-schemas
-dev generate-codex-skill-sidecars
 dev generate-skill-catalog
 dev generate-host-projection
-bundles=()
-for skill_md in skills/*/SKILL.md; do
-  bundles+=("$(basename "$(dirname "$skill_md")")")
-done
-dev refresh-local-skill-manifests "${bundles[@]}"
 dev generate-manifest
 dev generate-catalogs
 dev native-cli-inventory
