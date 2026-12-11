@@ -68,6 +68,34 @@ jobs:
           else
             echo "::error::pnpm install --lockfile-only failed; no lockfile patch was produced."
           fi
+      - name: Provide unzip where the Windows runner lacks it
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v unzip >/dev/null 2>&1; then echo "unzip: runner's own at $(command -v unzip)"; exit 0; fi
+          shim_dir="$RUNNER_TEMP/unzip-shim"
+          mkdir -p "$shim_dir"
+          cat > "$shim_dir/unzip" <<'SHIM'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          tar_exe=/c/Windows/System32/tar.exe
+          if [ "$#" -eq 2 ] && [ "$1" = -q ]; then
+            echo "unzip shim: $tar_exe -xf $2" >&2
+            "$tar_exe" -xf "$2" || { echo "unzip shim: tar.exe failed on $2" >&2; exit 1; }
+            exit 0
+          fi
+          if [ "$#" -eq 6 ] && [ "$1" = -o ] && [ "$2" = -q ] && [ "$5" = -d ]; then
+            echo "unzip shim: $tar_exe -xf $3 -C $6 $4" >&2
+            "$tar_exe" -xf "$3" -C "$6" "$4" || { echo "unzip shim: tar.exe failed on $3" >&2; exit 1; }
+            exit 0
+          fi
+          echo "unzip shim: refused arguments: $*" >&2
+          exit 2
+          SHIM
+          chmod +x "$shim_dir/unzip"
+          echo "$shim_dir" >> "$GITHUB_PATH"
+          echo "unzip: runner has none; shim at $shim_dir/unzip extracts with C:\Windows\System32\tar.exe"
       - name: Install the pinned class A scan tools
         uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
         with:
@@ -232,6 +260,34 @@ jobs:
         if: steps.rust-changes.outputs.required == 'true'
         with:
           version: "v0.16.0"
+      - name: Provide unzip where the Windows runner lacks it
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v unzip >/dev/null 2>&1; then echo "unzip: runner's own at $(command -v unzip)"; exit 0; fi
+          shim_dir="$RUNNER_TEMP/unzip-shim"
+          mkdir -p "$shim_dir"
+          cat > "$shim_dir/unzip" <<'SHIM'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          tar_exe=/c/Windows/System32/tar.exe
+          if [ "$#" -eq 2 ] && [ "$1" = -q ]; then
+            echo "unzip shim: $tar_exe -xf $2" >&2
+            "$tar_exe" -xf "$2" || { echo "unzip shim: tar.exe failed on $2" >&2; exit 1; }
+            exit 0
+          fi
+          if [ "$#" -eq 6 ] && [ "$1" = -o ] && [ "$2" = -q ] && [ "$5" = -d ]; then
+            echo "unzip shim: $tar_exe -xf $3 -C $6 $4" >&2
+            "$tar_exe" -xf "$3" -C "$6" "$4" || { echo "unzip shim: tar.exe failed on $3" >&2; exit 1; }
+            exit 0
+          fi
+          echo "unzip shim: refused arguments: $*" >&2
+          exit 2
+          SHIM
+          chmod +x "$shim_dir/unzip"
+          echo "$shim_dir" >> "$GITHUB_PATH"
+          echo "unzip: runner has none; shim at $shim_dir/unzip extracts with C:\Windows\System32\tar.exe"
       - name: Install the pinned class A scan tools
         uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
         with:
