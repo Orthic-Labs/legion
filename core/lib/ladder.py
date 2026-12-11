@@ -388,7 +388,7 @@ def run_entries(proj: str, cfg: dict, entries: list, rung: str, tree: str) -> tu
             r = subprocess.run(entry["cmd"], shell=True, cwd=proj, capture_output=True, text=True, errors="replace",
                                timeout=timeout,
                                env=dict(os.environ, CI=os.environ.get("CI", "1"), FORCE_COLOR="0",
-                                        LEGION_TREE=tree, LEGION_GATE=entry["name"]))
+                                        LEGION_TREE=tree, LEGION_GATE=entry["name"]), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             code, out = r.returncode, (r.stdout or "") + (("\n" + r.stderr) if r.stderr else "")
         except subprocess.TimeoutExpired as exc:
             partial = exc.stdout if isinstance(exc.stdout, str) else ""
@@ -479,7 +479,7 @@ def verify_receipt(proj: str, cfg: dict, path: str, row: dict | None) -> tuple:
                 token = token.replace("{%s}" % key, str(val))
         out.append(token)
     try:
-        r = subprocess.run(out, cwd=proj, capture_output=True, text=True, errors="replace", timeout=60)
+        r = subprocess.run(out, cwd=proj, capture_output=True, text=True, errors="replace", timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, None, "verify_cmd could not run: %s" % exc
     if r.returncode != 0:
@@ -595,7 +595,7 @@ def eval_ci(proj: str, cfg: dict, tree: str) -> tuple:
     cmd = _g(cfg, "ladder.R3.ci_cmd")
     try:
         r = subprocess.run(cmd, shell=True, cwd=proj, capture_output=True, text=True, errors="replace",
-                           timeout=_g(cfg, "verify.timeout_s", 900))
+                           timeout=_g(cfg, "verify.timeout_s", 900), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.TimeoutExpired):
         return rung_obj("pending", "no-receipt", "ci"), {}
     if r.returncode != 0:

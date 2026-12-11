@@ -502,7 +502,7 @@ def _wt_build(cwd):
     if not facts or slash(os.path.realpath(cwd)) != facts["top"]:
         return None
     r = subprocess.run(["git", "--no-optional-locks", "status", "--porcelain=v2", "--branch", "-z", "--no-renames", "--untracked-files=all"],
-                       cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+                       cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode != 0:
         return None
     raw = r.stdout
@@ -648,7 +648,7 @@ def _index_files(state):
         if stored is not None:
             files = [f for f in stored.split("\0") if f]
     if files is None:
-        r = subprocess.run(["git", "ls-files", "-z"], cwd=state["top"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+        r = subprocess.run(["git", "ls-files", "-z"], cwd=state["top"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         files = [_decode(f) for f in r.stdout.split(b"\0") if f] if r.returncode == 0 else None
         if files is not None and not state["racy"]:
             text = "\0".join(files)
@@ -823,7 +823,7 @@ def git_run(args, cwd, timeout=5):
             MEMO["git"][key] = out
             return out
     try:
-        r = subprocess.run(["git"] + list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+        r = subprocess.run(["git"] + list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
     out = r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None

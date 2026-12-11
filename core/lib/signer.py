@@ -114,7 +114,7 @@ def run_command(command, payload, timeout=ROUND_TRIP_TIMEOUT):
     if not command or not isinstance(command, list) or not all(isinstance(x, str) for x in command):
         return _fail("no-signer-command")
     try:
-        r = subprocess.run(command, input=(json.dumps(payload) + "\n").encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+        r = subprocess.run(command, input=(json.dumps(payload) + "\n").encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
         return _fail("signer-timeout")
     except (OSError, ValueError, subprocess.SubprocessError) as exc:

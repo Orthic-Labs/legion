@@ -447,7 +447,7 @@ def new_after_failure(st, *, run: dict, issue: str, cause: str, static: str | No
 
 def _git_ok(proj: str, *args: str) -> bool:
     try:
-        return subprocess.run(["git", *args], cwd=proj, capture_output=True, timeout=15).returncode == 0
+        return subprocess.run(["git", *args], cwd=proj, capture_output=True, timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
 
@@ -474,7 +474,7 @@ def external_fix_ok(proj: str, spec: str) -> tuple:
     env = dict(os.environ, LEGION_PROJECT_DIR=other)
     try:
         r = subprocess.run([sys.executable, script, "--status", "--json"], cwd=other, env=env, capture_output=True,
-                           text=True, timeout=60)
+                           text=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         data = json.loads(r.stdout)
     except (OSError, subprocess.TimeoutExpired, ValueError):
         return False, "the status of %s could not be read" % name

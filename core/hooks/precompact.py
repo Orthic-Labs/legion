@@ -89,7 +89,7 @@ def snapshot(proj, event):
         tool = os.path.join(os.path.dirname(lg._PLUGIN_ROOT), "bin", "lg-handoff")
         env = dict(os.environ)
         env["LEGION_PROJECT_DIR"] = proj
-        r = subprocess.run([sys.executable, tool, "auto-compact"], input="\n".join(parts).encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=proj, env=env, timeout=10)
+        r = subprocess.run([sys.executable, tool, "auto-compact"], input="\n".join(parts).encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=proj, env=env, timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         path = r.stdout.decode("utf-8", "replace").strip()
     store.append_event(proj, "auto_handoff", {"path": path, "method": "snapshot"}, session=event.get("session"), harness=event.get("harness"))
     return path

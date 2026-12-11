@@ -97,7 +97,7 @@ def run_command(command, payload, timeout_ms):
 
     def work():
         try:
-            holder["r"] = subprocess.run(command, input=(json.dumps(payload) + "\n").encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout_ms / 1000.0)
+            holder["r"] = subprocess.run(command, input=(json.dumps(payload) + "\n").encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout_ms / 1000.0, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except subprocess.TimeoutExpired:
             holder["reason"] = "timeout"
         except (OSError, ValueError, subprocess.SubprocessError):

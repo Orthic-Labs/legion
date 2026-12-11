@@ -312,7 +312,7 @@ def verify_plan(proj: str | None = None, cfg: dict | None = None, criteria: list
 
 
 def _run(args, cwd, ok_codes=(0,)):
-    r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, errors="replace")
+    r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return r.stdout if r.returncode in ok_codes else ""
 
 

@@ -441,7 +441,7 @@ def _receipt_ok(proj, cfg, path, run):
                 part = part.replace("{%s}" % key, str(val))
         argv.append(part)
     try:
-        r = subprocess.run(argv, cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+        r = subprocess.run(argv, cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError) as exc:
         return False, "receipt verification could not start (%s)" % type(exc).__name__
     if r.returncode != 0:
@@ -478,7 +478,7 @@ def _fix_shown(proj, cfg, rec, run):
         fix_full = lg._git("rev-parse", "--verify", fix + "^{commit}", cwd=proj).strip()
         if failed_full and failed_full == fix_full:
             return False, "the fix commit %s is the failed commit itself" % fix
-        r = subprocess.run(["git", "merge-base", "--is-ancestor", failed, fix], cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        r = subprocess.run(["git", "merge-base", "--is-ancestor", failed, fix], cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if r.returncode == 0:
             return True, ""
         return False, "the fix commit %s does not descend from the failed commit" % fix
@@ -489,7 +489,7 @@ def _repo_status(repo, sha):
     exe = os.path.join(lg._PLUGIN_ROOT, "..", "bin", "lg-verify")
     try:
         env = dict(os.environ, LEGION_PROJECT_DIR=repo)
-        r = subprocess.run([sys.executable, exe, "--status", "--json"], cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+        r = subprocess.run([sys.executable, exe, "--status", "--json"], cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         data = json.loads(r.stdout.decode("utf-8", "replace"))
     except (OSError, ValueError, subprocess.SubprocessError):
         return False

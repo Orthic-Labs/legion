@@ -103,7 +103,7 @@ CODEISH = re.compile(r"([;{}]\s*$|\w+\([^)]*\)\s*[;:]?\s*$|^\s*(return|import|fr
 
 def _run(args, cwd, ok=(0,)):
     try:
-        r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=15)
+        r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except Exception:
         return None
     return r.stdout if r.returncode in ok else None
@@ -111,7 +111,7 @@ def _run(args, cwd, ok=(0,)):
 
 def _rc(args, cwd) -> int:
     try:
-        return subprocess.run(args, cwd=cwd, capture_output=True, timeout=15).returncode
+        return subprocess.run(args, cwd=cwd, capture_output=True, timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
     except Exception:
         return -1
 
@@ -788,7 +788,7 @@ def _blob_ids(proj: str, paths):
     if existing:
         try:
             r = subprocess.run(["git", "hash-object", "--stdin-paths"], cwd=proj, input="\n".join(existing).encode("utf-8"),
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             hashes = r.stdout.decode("utf-8", "replace").split()
         except (OSError, subprocess.SubprocessError):
             hashes = []
@@ -827,7 +827,7 @@ def input_digest(proj: str, cfg: dict) -> str:
         extras.append((slash_path(item), full))
     for name, full in sorted(extras):
         try:
-            r = subprocess.run(["git", "hash-object", "--", full], cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+            r = subprocess.run(["git", "hash-object", "--", full], cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             blob = r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else "missing"
         except (OSError, subprocess.SubprocessError):
             blob = "missing"

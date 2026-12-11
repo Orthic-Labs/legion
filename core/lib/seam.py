@@ -426,7 +426,7 @@ def _blueprint_affected(paths: list, tree: str, proj: str, cfg: dict):
     timeout = max(int(((cfg.get("seam") or {}).get("timeout_ms")) or 2000), 100) / 1000.0
     try:
         r = subprocess.run([tool, "blueprint", "affected", "--json", "--tree", tree] + list(paths), cwd=proj,
-                           capture_output=True, text=True, timeout=timeout, errors="replace")
+                           capture_output=True, text=True, timeout=timeout, errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
         return _unavailable("blueprint", "timeout", "symbol")
     except OSError as exc:

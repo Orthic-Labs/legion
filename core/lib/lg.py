@@ -592,10 +592,10 @@ def _tree_restricted(cwd, state, ignore, tmp):
     if paths:
         specs = [":(literal)" + p for p in paths] + _pathspec_excludes(ignore)
         r = subprocess.run(["git", "add", "-A", "--ignore-errors", "--pathspec-from-file=-", "--pathspec-file-nul"], cwd=cwd, env=env,
-                           input="\0".join(specs).encode("utf-8", "surrogateescape"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+                           input="\0".join(specs).encode("utf-8", "surrogateescape"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if r.returncode not in (0, 1):
             return None
-    r = subprocess.run(["git", "write-tree"], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    r = subprocess.run(["git", "write-tree"], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else None
 
 
@@ -615,8 +615,8 @@ def _build_tree(cwd, gd, ignore):
         env = dict(os.environ)
         env["GIT_INDEX_FILE"] = tmp
         subprocess.run(["git", "add", "-A", "--ignore-errors", "--", "."] + _pathspec_excludes(ignore), cwd=cwd, env=env,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
-        r = subprocess.run(["git", "write-tree"], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        r = subprocess.run(["git", "write-tree"], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         tree = r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else ""
         if tree:
             os.replace(tmp, cache)
@@ -675,7 +675,7 @@ def _snapshot_compute(proj, extra_base, write):
     if existing:
         try:
             args = ["git", "hash-object"] + (["-w"] if write else []) + ["--stdin-paths"]
-            r = subprocess.run(args, cwd=proj, input="\n".join(existing).encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+            r = subprocess.run(args, cwd=proj, input="\n".join(existing).encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             hashes = r.stdout.decode("utf-8", "replace").split()
         except (OSError, subprocess.SubprocessError):
             hashes = []
@@ -904,7 +904,7 @@ def record_turn(event, cfg):
 def resolve_python():
     for cand in (["py", "-3"], ["python"], ["python3"]):
         try:
-            r = subprocess.run(cand + ["-c", ""], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+            r = subprocess.run(cand + ["-c", ""], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except (OSError, subprocess.SubprocessError):
             continue
         if r.returncode == 0:
@@ -968,7 +968,7 @@ def _broker_read(row):
     else:
         args = [exe, "list"]
     try:
-        r = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2.0)
+        r = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2.0, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError) as exc:
         _store.hook_error("-", "pre_tool", "run_halt", None, "build", "broker store read failed: %s" % type(exc).__name__, "allowed")
         return None
@@ -1021,7 +1021,7 @@ def _gate_read(row):
     if not exe:
         return None
     try:
-        r = subprocess.run([exe, "status", row["job_id"], "--json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2.0)
+        r = subprocess.run([exe, "status", row["job_id"], "--json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2.0, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError) as exc:
         _store.hook_error("-", "pre_tool", "run_halt", None, "build", "gate status read failed: %s" % type(exc).__name__, "allowed")
         return None
