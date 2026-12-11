@@ -660,7 +660,6 @@ class ShellGate(Base):
         self.assertIn("Identical inputs", self.reason("claude", second))
 
     def test_expensive_call_that_never_ran_is_no_previous_run(self):
-        # legion#173: another hook refused the first call, so no post_tool came and nothing ran.
         self.set_config({"gate": {"raw_build_owner": "build-control-policy"}, "budget": {"expensive": [r"\bcargo\s+build\b"]}})
         self.assertIsNone(self.decision("claude", self.shell("claude", "cargo build --release")))
         again = self.shell("claude", "cargo build --release")
@@ -669,7 +668,6 @@ class ShellGate(Base):
         self.assertEqual(self.decision("claude", self.shell("claude", "cargo build --release")), "deny", "a run that did run still dedupes")
 
     def test_expensive_run_keys_on_the_repository_it_runs_in(self):
-        # legion#173: a fresh clone at another commit is not this repository's identical inputs.
         self.set_config({"gate": {"raw_build_owner": "build-control-policy"}, "budget": {"expensive": [r"\bgo\s+build\b"]}})
         other = self.tmp / "other"
         other.mkdir()
@@ -692,7 +690,6 @@ class ShellGate(Base):
         self.assertIsNone(self.decision("claude", self.shell("claude", unknown)), "an unresolvable directory cannot prove identical inputs")
 
     def test_expensive_run_keys_on_what_the_command_builds(self):
-        # legion#173: the same tree built to another output or target is other work, not a rerun.
         self.set_config({"gate": {"raw_build_owner": "build-control-policy"}, "budget": {"expensive": [r"\bgo\s+build\b"]}})
         self.shell("claude", "go build -trimpath -o /scratch/lab/gate .")
         self.shell_result("claude", "go build -trimpath -o /scratch/lab/gate .", "")
