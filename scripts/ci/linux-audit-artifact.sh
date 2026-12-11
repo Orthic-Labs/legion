@@ -25,9 +25,12 @@ actual_sha="$(git rev-parse HEAD)"
 
 toolchain_file="$GITHUB_WORKSPACE/engine/rust-toolchain.toml"
 [[ -f "$toolchain_file" ]] || fail "engine/rust-toolchain.toml is missing"
-grep -Eq '^channel[[:space:]]*=[[:space:]]*"1\.98\.0"$' "$toolchain_file" || fail "Rust toolchain manifest must pin 1.98.0"
+pinned="$(sed -nE 's/^channel[[:space:]]*=[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' "$toolchain_file")"
+[[ -n "$pinned" ]] || fail "Rust toolchain manifest must pin an exact version"
+lane_pin="$(python3 -I -c 'import json; print(json.load(open(".rightgit.json", encoding="utf-8"))["workflows"]["linux-audit-artifact"]["toolchain"]["rust"])')" || fail ".rightgit.json names no Rust toolchain for linux-audit-artifact"
+[[ "$lane_pin" == "$pinned" ]] || fail ".rightgit.json installs Rust $lane_pin but engine/rust-toolchain.toml pins $pinned"
 rust_version="$(cd "$GITHUB_WORKSPACE/engine" && rustc --version)"
-[[ "$rust_version" == "rustc 1.98.0 "* ]] || fail "active Rust is not pinned 1.98.0: $rust_version"
+[[ "$rust_version" == "rustc $pinned "* ]] || fail "active Rust is not the pinned $pinned: $rust_version"
 
 python3 - <<'PY'
 import pathlib
