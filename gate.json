@@ -188,7 +188,8 @@
       "build": [
         "cargo build --workspace --locked --release",
         "cargo run --locked --release --bin legion-dev -- check-dependency-closure",
-        "cargo run --locked --release --bin legion-dev -- check-skill-evals"
+        "cargo run --locked --release --bin legion-dev -- check-skill-evals",
+        "node ../scripts/ci/legion-check-steps.mjs"
       ],
       "tests": [
         "cargo test --workspace --locked --release --no-fail-fast --lib --bins --tests"

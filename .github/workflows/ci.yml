@@ -335,6 +335,16 @@ jobs:
           CARGO_INCREMENTAL: "1"
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
+      - name: Run legion:check
+        shell: bash
+        run: pnpm run legion:check
+        env:
+          npm_config_script_shell: bash
+          SCCACHE_GHA_ENABLED: "true"
+          RUSTC_WRAPPER: ""
+          CARGO_INCREMENTAL: "1"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
       - name: Record last green commit marker
         if: github.event_name != 'pull_request'
         shell: bash
