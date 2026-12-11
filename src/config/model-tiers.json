@@ -23,7 +23,7 @@
     },
     "deliberation": {
       "hosts": {
-        "claude-code": "claude-fable-5-1",
+        "claude-code": "opus",
         "codex": "gpt-6-astra",
         "muse": "muse-wonder-full-1.0"
       },

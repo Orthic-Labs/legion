@@ -38,9 +38,18 @@ CLAUDE_TOOL_NAMES = {
     "read": ["Read"], "search": ["Grep", "Glob"], "edit": ["Edit", "Write"], "shell": ["Bash"],
     "git_read": ["Bash"], "git_write": ["Bash"], "web": ["WebFetch", "WebSearch"], "delegate": ["Agent"],
 }
-CLAUDE_MODEL_ALIAS = {
-    "mechanical-cheap": "haiku", "balanced-executor": "sonnet", "frontier-judgment": "opus", "deliberation": "opus",
-}
+
+
+def load_claude_models():
+    with open(os.path.join(REPO, "src", "config", "model-tiers.json"), encoding="utf-8") as f:
+        tiers = json.load(f)["tiers"]
+    missing = [t for t in TIERS if not isinstance(tiers.get(t, {}).get("hosts", {}).get("claude-code"), str)]
+    if missing:
+        sys.exit("src/config/model-tiers.json names no claude-code model for: " + ", ".join(missing))
+    return {t: tiers[t]["hosts"]["claude-code"] for t in TIERS}
+
+
+CLAUDE_MODEL_ALIAS = load_claude_models()
 LIGHT_MODE_TIER = {"frontier-judgment": "balanced-executor", "deliberation": "balanced-executor"}
 CODEX_EFFORT = {0: "low", 1: "low", 2: "medium", 3: "high"}
 
