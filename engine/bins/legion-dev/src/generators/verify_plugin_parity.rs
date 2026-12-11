@@ -216,10 +216,13 @@ pub fn collect_surface(root: &Path, check_installed_binaries: bool) -> Result<Su
         .collect();
     skills.sort();
 
-    let agents_dir = root.join("agents");
+    let agents_dir = root.join("adapters/claude/agents");
+    let codex_dir = root.join("adapters/codex/agents");
     let mut agents = Vec::new();
     if !agents_dir.is_dir() {
-        problems.push("agents directory missing".to_string());
+        problems.push("adapters/claude/agents directory missing".to_string());
+    } else if !codex_dir.is_dir() {
+        problems.push("adapters/codex/agents directory missing".to_string());
     } else {
         let mut files: Vec<String> = crate::shared::read_dir_entries(&agents_dir)?
             .into_iter()
@@ -233,11 +236,29 @@ pub fn collect_surface(root: &Path, check_installed_binaries: bool) -> Result<Su
                 .lines()
                 .find_map(|l| l.strip_prefix("name:").map(|v| v.trim().to_string()))
                 .filter(|s| !s.is_empty());
-            if name.is_none() {
-                problems.push(format!("agent {f} has no frontmatter name"));
+            match &name {
+                None => problems.push(format!("agent {f} has no frontmatter name")),
+                Some(n) => {
+                    let stem = f.trim_end_matches(".md");
+                    let codex = codex_dir.join(format!("{stem}.toml"));
+                    let codex_name = fs::read_to_string(&codex).ok().and_then(|t| {
+                        t.lines().find_map(|l| {
+                            l.strip_prefix("name = ")
+                                .map(|v| v.trim().trim_matches('"').to_string())
+                        })
+                    });
+                    if codex_name.as_deref() != Some(n.as_str()) {
+                        problems.push(format!(
+                            "agent {f} has no codex agent named {n} at adapters/codex/agents/{stem}.toml"
+                        ));
+                    }
+                }
             }
             let mut o = Map::new();
-            o.insert("file".into(), Value::from(format!("agents/{f}")));
+            o.insert(
+                "file".into(),
+                Value::from(format!("adapters/claude/agents/{f}")),
+            );
             o.insert("name".into(), name.map(Value::from).unwrap_or(Value::Null));
             agents.push(Value::Object(o));
         }
