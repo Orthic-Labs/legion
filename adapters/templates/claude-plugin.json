@@ -3,7 +3,7 @@
   "name": "legion",
   "version": "@VERSION@",
   "displayName": "Legion",
-  "description": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence. Skills, hooks, tools and ten roles for Claude Code.",
+  "description": "Legion routes work to the right role (Sage plans, Alchemist builds, Oracle verifies, Arcane routes), keeps agents inside their scope and checks completion against evidence. Skills, hooks, tools and ten roles for Claude Code.",
   "author": {
     "name": "Orthic Labs"
   },
