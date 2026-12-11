@@ -349,12 +349,28 @@ pub(super) fn snapshot(
         {
             return Err("pnpm-declared-version-mismatch".into());
         }
-        if ["dependencies", "optionalDependencies"].iter().any(|key| {
-            manifest
-                .get(*key)
-                .is_some_and(|v| !v.is_object() || v.as_object().is_some_and(|m| !m.is_empty()))
-        }) {
+        if manifest
+            .get("dependencies")
+            .is_some_and(|v| !v.is_object() || v.as_object().is_some_and(|m| !m.is_empty()))
+        {
             return Err("pnpm-external-dependency-closure-unproven".into());
+        }
+        // pnpm 12 ships its executable as same-version `@pnpm/exe.<target>`
+        // optional dependencies; install hard-links or copies that binary over
+        // this package's `pnpm`, so the package tree below snapshots the bytes
+        // that run. The shell placeholder would reach a binary outside it.
+        if let Some(optional) = manifest
+            .get("optionalDependencies")
+            .filter(|v| !v.as_object().is_some_and(|m| m.is_empty()))
+        {
+            let version = manifest["version"].as_str().unwrap_or_default();
+            let only_exe = optional.as_object().is_some_and(|m| {
+                m.iter()
+                    .all(|(name, v)| name.starts_with("@pnpm/exe.") && v.as_str() == Some(version))
+            });
+            if !only_exe || !native_executable(&package)? {
+                return Err("pnpm-external-dependency-closure-unproven".into());
+            }
         }
         pnpm_version = manifest["version"].as_str().map(str::to_owned);
         Some(tree(&package)?)
@@ -598,7 +614,24 @@ fn output_root(ctx: &ToolContext<'_>) -> PathBuf {
     ctx.scratch.cache_dir().join("javascript-build")
 }
 
-// Pinned pnpm 12.16.1 single-script/inherit mode writes `$ <script>`
+/// True when the package's `pnpm` entry is a native executable (Mach-O, ELF or
+/// PE), not pnpm 12's placeholder that hands over to `bin/pnpm.mjs`.
+fn native_executable(package: &Path) -> Result<bool, String> {
+    let name = if cfg!(windows) { "pnpm.exe" } else { "pnpm" };
+    let mut head = [0u8; 4];
+    fs::File::open(package.join(name))
+        .and_then(|mut f| f.read_exact(&mut head))
+        .map_err(|_| "pnpm-executable-unreadable")?;
+    Ok(matches!(
+        head,
+        [0x7f, b'E', b'L', b'F']
+            | [0xcf, 0xfa, 0xed, 0xfe]
+            | [0xfe, 0xed, 0xfa, 0xcf]
+            | [0xca, 0xfe, 0xba, 0xbe]
+    ) || head.starts_with(b"MZ"))
+}
+
+// Pinned pnpm 12.29.0 single-script/inherit mode writes `$ <script>`
 // to stderr; stdout stays the actual native compiler/test protocol. Frozen
 // script bytes + exact native lifecycle spelling are both required.
 fn lifecycle<'a>(script: &str, text: &'a str, stderr: &[u8]) -> Result<Vec<&'a str>, String> {
@@ -858,7 +891,7 @@ pub(super) fn operation(
         .as_str()
         .ok_or("operation-script-missing")?;
     let text = std::str::from_utf8(bytes).map_err(|_| "operation-output-not-utf8")?;
-    if manifest["packageManager"] != "pnpm@12.16.1" {
+    if manifest["packageManager"] != "pnpm@12.29.0" {
         return Err("operation-manager-protocol-unsupported".into());
     }
     let lines = lifecycle(script, text, stderr)?;
