@@ -1,6 +1,3 @@
-// Structural gate for the skill-eval corpus: `skills/**/evals/*.json` (agent
-// commands) and `library/**/evals/*.json` (library skills).
-//
 // It validates structure only. Routing and behaviour
 // grading needs a model and cannot run in CI, so every such case is reported
 // as `requires-model` and is never counted as passed.
@@ -75,7 +72,6 @@ pub struct Report {
     pub unwired: usize,
 }
 
-/// Directories that hold skills: agent commands and library skills.
 const CORPUS_ROOTS: [&str; 2] = ["skills/", "library/"];
 
 fn in_corpus(path: &str) -> bool {
@@ -95,8 +91,6 @@ fn basename(path: &str) -> &str {
 }
 
 /// Every skill and specialist name a fixture may legitimately point at.
-/// Legion's agent commands. The library's eval cases name them as the skill a
-/// prompt must or must not reach, and the library's source does not hold them.
 const AGENT_COMMANDS: [&str; 10] = [
     "alchemist",
     "oracle",

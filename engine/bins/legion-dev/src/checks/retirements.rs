@@ -1,7 +1,3 @@
-// Retirement-ledger gate. AGENTS.md requires every deleted skill file, script,
-// hook, or rule to get a row in `docs/provenance/retirements.md` or in a lane
-// fragment under `docs/provenance/retirements.d/`.
-//
 // For every path deleted after `BASELINE` (read from
 // `git log --diff-filter=D --name-only BASELINE..HEAD`) under `skills/`,
 // `scripts/`, `hooks/`, `doctrine/`, `docs/agent-rules*`, or

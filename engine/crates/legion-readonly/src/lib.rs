@@ -50,11 +50,6 @@ pub fn remove_tree(path: &Path) -> std::io::Result<()> {
     }
 }
 
-/// `rightkit_fs::remove_tree` 0.5.3 on Windows removes every child and then
-/// keeps the root: it still holds its own pin on the root, opened without
-/// delete sharing, when it asks to delete it. Its handles are closed once it
-/// returns, so an empty root that is a real folder (never a link) is removed
-/// here. True when the root is gone afterwards.
 fn remove_empty_root(root: &Path) -> bool {
     let Ok(metadata) = std::fs::symlink_metadata(root) else {
         return false;
@@ -66,8 +61,6 @@ fn remove_empty_root(root: &Path) -> bool {
     empty && std::fs::remove_dir(root).is_ok()
 }
 
-/// Names what is still under `root` after a removal, up to eight entries, each
-/// with its kind and read-only flag, so a failure says what was kept.
 fn left_behind(root: &Path) -> String {
     let mut found = Vec::new();
     let mut pending = vec![root.to_path_buf()];

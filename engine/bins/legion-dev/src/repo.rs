@@ -1,12 +1,5 @@
 use std::path::{Path, PathBuf};
 
-/// Walk up from the current directory until a directory containing
-/// `package.json` and either an `engine/` directory (Legion) or
-/// `library/manifest.json` (the skill library's source, so the skill-eval
-/// checks run there too) is found. Mirrors the Node
-/// scripts' `resolve(dirname(fileURLToPath(import.meta.url)), '..')`
-/// (repository root, one level above `scripts/`), without depending on the
-/// binary's own install location.
 pub fn find_root() -> Result<PathBuf, String> {
     let start = std::env::current_dir().map_err(|e| format!("cannot read cwd: {e}"))?;
     let mut cursor: Option<&Path> = Some(start.as_path());

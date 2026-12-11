@@ -1,6 +1,3 @@
-// Deterministic executor for the skill-eval corpus (`skills/**/evals/*.json`
-// and `library/**/evals/*.json`).
-//
 // Legion has no native natural-language classifier: per `doctrine/legion.md`
 // the always-on orchestration model performs semantic routing, and the
 // deterministic runtime only validates selected ids and resolves explicit
@@ -674,8 +671,6 @@ fn context_matches(expected: &Value, actual: &Value) -> bool {
         .is_none_or(|want| want == selected)
 }
 
-/// `skills/<parent>/specialists/<branch>/evals/..` or
-/// `library/<domain>/<parent>/specialists/<branch>/evals/..` → `(parent, branch)`.
 /// A specialist is a branch of its parent skill, not a skill of its own, so
 /// an alias resolves to the parent and the fixture names the branch.
 fn specialist_of(path: &str) -> Option<(&str, &str)> {

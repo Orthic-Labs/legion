@@ -439,12 +439,7 @@ fn verify_bundle_dependencies(
         _ => None,
     };
     let missing = declaration.error.as_deref() == Some("missing dependency declaration");
-    // A 1.0.1 skill states its host requirements in `metadata.legion`
-    // (C02), so one with no declaration file declares no package resource and
-    // exactly the host capabilities its frontmatter names.
     let undeclared = missing && legion_frontmatter.is_some();
-    // An agent command carries no `host_requirements` key (C02-R13): its
-    // declaration file alone states what it needs from the host.
     let declaration_only = matches!(legion_frontmatter, Some(None));
     let document = if undeclared {
         Some(serde_json::json!({ "resources": [] }))
@@ -586,10 +581,6 @@ fn verify_bundle_dependencies(
     }
 }
 
-/// Host requirements of a Legion 1.0.1 skill, whose frontmatter keeps
-/// Legion's keys under `metadata.legion` (C02). `None` when the text is not
-/// in that form, so the older top-level form is parsed instead. The inner
-/// `None` is a 1.0.1 skill with no `host_requirements` key: an agent command.
 fn legion_host_requirements(text: &str) -> Option<Option<Vec<String>>> {
     let mut lines = text.lines();
     if lines.next()?.trim_end() != "---" {
@@ -778,8 +769,6 @@ pub fn verify_manifest_consumers(
     findings
 }
 
-/// Ids of the library skills the plugin pins in `adapters/plugin/library.lock.json`.
-/// Legion does not carry the library; an alias may still route to a pinned skill.
 fn pinned_library_ids(package_root: &Path) -> Vec<String> {
     let lock = package_root.join("adapters/plugin/library.lock.json");
     let Ok(text) = std::fs::read_to_string(lock) else {
@@ -811,9 +800,6 @@ fn skill_dirs(parent: &Path) -> Vec<String> {
     ids
 }
 
-/// Every packaged semantic bundle as `(id, directory relative to the package
-/// root)`: agent commands at `skills/<id>` and library skills at
-/// `library/<domain>/<id>`. An agent command wins a name both would claim.
 fn semantic_bundles(package_root: &Path) -> Vec<(String, String)> {
     let mut bundles: Vec<(String, String)> = skill_dirs(&package_root.join("skills"))
         .into_iter()
@@ -850,9 +836,6 @@ fn semantic_bundle_ids(package_root: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The directory of bundle `id` relative to the package root. An id that
-/// names no bundle keeps the agent-command location, so its absence is
-/// reported against that path.
 fn bundle_dir(package_root: &Path, id: &str) -> String {
     semantic_bundles(package_root)
         .into_iter()
@@ -1113,8 +1096,6 @@ pub fn run(root: &Path, plugin_root: Option<&Path>) -> bool {
     let manifest_dir = root.join("skills/manifests");
     let mut manifests: HashMap<String, Value> = HashMap::new();
     if !manifest_dir.is_dir() {
-        // Legion 1.0.1 keeps no per-skill manifest registry: a bundle is a
-        // directory with a SKILL.md, and each one enters the closure.
         for (id, _) in semantic_bundles(root) {
             manifests.insert(id.clone(), serde_json::json!({ "id": id }));
         }
