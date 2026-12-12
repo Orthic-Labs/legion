@@ -71,10 +71,26 @@ func TestStagePythonBytesRefusals(t *testing.T) {
 }
 
 func TestStagePythonBytesPaths(t *testing.T) {
-	for _, p := range []string{"", "/abs.py", "../x.py", "a/../x.py", "a//b.py", "./a.py", "a/", `a\b.py`, "C:/x.py", "a\x00b.py", "a\nb.py"} {
+	for _, p := range []string{"", "/abs.py", "../x.py", "a/../x.py", "a//b.py", "./a.py", "a/", "a\\b.py", "a\x00b.py"} {
 		scope := PythonScope{DigestVerified: true, Entries: []PythonEntry{{Path: p, Digest: blobContentDigest(nil)}}}
 		if _, err := stagePythonBytes(scope, map[string][]byte{p: nil}); !errors.Is(err, ErrPythonStagePath) {
 			t.Errorf("path %q: %v", p, err)
+		}
+	}
+}
+
+func TestPythonStagePathsPOSIXPolicy(t *testing.T) {
+	for _, p := range []string{"a:b.py", "a\nb.py"} {
+		if !pythonStagePathOKForHost(p, false) {
+			t.Errorf("POSIX path %q was rejected", p)
+		}
+	}
+}
+
+func TestPythonStagePathsWindowsPolicy(t *testing.T) {
+	for _, p := range []string{"a:b.py", "a\\b.py", "a\x00b.py", "a\nb.py", "a\x7fb.py"} {
+		if pythonStagePathOKForHost(p, true) {
+			t.Errorf("Windows path %q was accepted", p)
 		}
 	}
 }

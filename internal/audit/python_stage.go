@@ -3,6 +3,7 @@ package audit
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"unicode/utf8"
 )
@@ -105,20 +106,24 @@ func stagePythonBytes(scope PythonScope, files map[string][]byte) (PythonStage, 
 	return out, nil
 }
 
-// pythonStagePathOK accepts a non-empty, valid UTF-8, '/'-separated relative
-// path whose segments are all ordinary names: no leading or trailing slash, no
-// empty, "." or ".." segment, no backslash, NUL or control byte, and no drive
-// or stream colon.
+// Inventory paths use slash separators. NUL is invalid on every host.
+// POSIX permits colons & newlines within names.
 func pythonStagePathOK(p string) bool {
+	return pythonStagePathOKForHost(p, runtime.GOOS == "windows")
+}
+
+func pythonStagePathOKForHost(p string, windows bool) bool {
 	if p == "" || !utf8.ValidString(p) {
 		return false
 	}
-	if strings.ContainsAny(p, "\\:") {
+	if strings.ContainsAny(p, "\\\x00") || (windows && strings.ContainsRune(p, ':')) {
 		return false
 	}
-	for i := 0; i < len(p); i++ {
-		if p[i] < 0x20 || p[i] == 0x7f {
-			return false
+	if windows {
+		for i := 0; i < len(p); i++ {
+			if p[i] < 0x20 || p[i] == 0x7f {
+				return false
+			}
 		}
 	}
 	for _, seg := range strings.Split(p, "/") {
