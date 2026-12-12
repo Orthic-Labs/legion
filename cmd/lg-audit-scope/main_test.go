@@ -248,3 +248,31 @@ func TestWorkspaceEvidenceCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestDeclaredVariantsUseRevisionAndRequirements(t *testing.T) {
+	dir := t.TempDir()
+	req, obs := filepath.Join(dir, "requirements"), filepath.Join(dir, "observations")
+	args := []string{testRevision, "--go-variants", obs, "--go-requirements", req}
+	tree := lsTreeOutput("100644 blob " + testBlob + "\tgo.mod")
+	for _, tc := range []struct {
+		revision, checks string
+		gaps             int
+	}{
+		{testRevision, `["build"]`, 0}, {testRevision, `["build","test"]`, 1}, {strings.Repeat("f", 40), `["build"]`, 1},
+	} {
+		if err := os.WriteFile(req, []byte(`[{"module":"go.mod","checks":`+tc.checks+`}]`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(obs, variantInput(variantExpected, variantObserved(tc.revision, "ok")), 0600); err != nil {
+			t.Fatal(err)
+		}
+		code, out, errout := runWith(t, args, bytes.NewReader(tree))
+		var got report
+		if code != 0 || errout != "" || json.Unmarshal([]byte(out), &got) != nil || got.GoVariantGaps == nil || len(*got.GoVariantGaps) != tc.gaps {
+			t.Fatalf("case %+v got %d %s %s", tc, code, out, errout)
+		}
+	}
+	if code, _, _ := runWith(t, args[:3], bytes.NewReader(tree)); code != 2 {
+		t.Fatal("accepted evidence without requirements")
+	}
+}

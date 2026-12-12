@@ -199,6 +199,89 @@ func TestGoReconcileNoGoScope(t *testing.T) {
 	}
 }
 
+func TestGoReconcileOrphanSources(t *testing.T) {
+	s, err := Classify([]string{"a/go.mod", "a/b/x.go", "a/b/c/go.mod", "orphan/y.go", "z.go", "README.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	exp := []GoVariant{
+		{Module: "a/go.mod", GOOS: "linux", GOARCH: "amd64", Check: "build"},
+		{Module: "a/b/c/go.mod", GOOS: "linux", GOARCH: "amd64", Check: "build"},
+	}
+	got := kinds(ReconcileGoModules(s.Go, exp, goObserved(exp), goRev))
+	if want := []string{"orphan:orphan/y.go", "orphan:z.go"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+	// a root go.mod covers every source beneath it
+	sc, exp2 := goFixture(t)
+	if gaps := ReconcileGoModules(sc, exp2, goObserved(exp2), goRev); len(gaps) != 0 {
+		t.Fatalf("gaps = %v", gaps)
+	}
+}
+
+func TestGoReconcileWorkspaceOnlyAndSourcesWithoutModule(t *testing.T) {
+	s, err := Classify([]string{"go.work", "cmd/m.go", "cmd/m.go.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := kinds(ReconcileGoModules(s.Go, nil, nil, goRev))
+	if want := []string{"orphan:cmd/m.go", "orphan:go.work"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+	s, _ = Classify([]string{"go.work", "m/go.mod"})
+	exp := []GoVariant{{Module: "m/go.mod", GOOS: "linux", GOARCH: "amd64", Check: "build"}}
+	if gaps := ReconcileGoModules(s.Go, exp, goObserved(exp), goRev); len(gaps) != 0 {
+		t.Fatalf("workspace with a module is not orphaned: %v", gaps)
+	}
+	g := Go{Sources: []string{"a.go", "a.go"}}
+	if gaps := ReconcileGoModules(g, nil, nil, goRev); len(gaps) != 1 {
+		t.Fatalf("duplicate source reported once, got %v", gaps)
+	}
+}
+
+func TestGoReconcileNoGapOnNonGoScope(t *testing.T) {
+	s, err := Classify([]string{"README.md", "app/main.py", "Cargo.toml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gaps := ReconcileGoModules(s.Go, nil, nil, goRev); len(gaps) != 0 {
+		t.Fatalf("pure non-Go scope produced %v", gaps)
+	}
+}
+
+func TestGoReconcileTargetSyntaxNotAvailability(t *testing.T) {
+	sc, _ := goFixture(t)
+	mk := func(goos, goarch, check string) []GoVariant {
+		return []GoVariant{
+			{Module: "go.mod", GOOS: goos, GOARCH: goarch, Check: check},
+			{Module: "tools/x/go.mod", GOOS: "linux", GOARCH: "amd64", Check: "build"},
+		}
+	}
+	for _, bad := range [][2]string{{"linux ", "amd64"}, {"linux", " amd64"}, {"li nux", "amd64"}, {"linux", "amd\t64"}, {"linux\n", "amd64"}, {"linux", "amd64/v2"}, {"Linux", "amd64"}, {"linux", "arm64,"}, {"lin-ux", "amd64"}, {"linux", ""}} {
+		exp := mk(bad[0], bad[1], "build")
+		got := kinds(ReconcileGoModules(sc, exp, nil, goRev))
+		want := []string{"missing:go.mod", "missing:tools/x/go.mod", "unrecognized:go.mod"}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("%q/%q: got %v want %v", bad[0], bad[1], got, want)
+		}
+		obs := goObserved(mk("linux", "amd64", "build"))
+		obs[0].GOOS, obs[0].GOARCH = bad[0], bad[1]
+		got = kinds(ReconcileGoModules(sc, mk("linux", "amd64", "build"), obs, goRev))
+		want = []string{"missing:go.mod", "unrecognized:go.mod"}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("observed %q/%q: got %v want %v", bad[0], bad[1], got, want)
+		}
+	}
+	// well-formed targets the host cannot run are valid syntax: no catalog, no gap.
+	for _, tgt := range [][2]string{{"plan9", "386"}, {"madeup", "arch9"}, {"wasip1", "wasm"}, {"linux", "ppc64le"}} {
+		exp := mk(tgt[0], tgt[1], "unsupported")
+		exp = append(exp, GoVariant{Module: "go.mod", GOOS: "linux", GOARCH: "amd64", Check: "build"})
+		if gaps := ReconcileGoModules(sc, exp, goObserved(exp), goRev); len(gaps) != 0 {
+			t.Fatalf("%v: syntax-valid target gapped: %v", tgt, gaps)
+		}
+	}
+}
+
 func TestGoReconcileBadExpectations(t *testing.T) {
 	sc, exp := goFixture(t)
 	bad := append([]GoVariant{}, exp...)

@@ -19,11 +19,16 @@ const (
 
 var fullSHA = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 
-const usageText = `Usage: lg-audit-scope <commit-sha> [--workspace-uses FILE]
+const usageText = `Usage: lg-audit-scope <commit-sha> [--workspace-uses FILE] [--go-variants FILE --go-requirements FILE]
 
 Optional FILE is a JSON array of {"workspace":"sub/go.work","uses":[".","../other"]}.
 Use operands are relative to their workspace. They are supplied observations.
 Matching them to tracked modules does not prove that a build ran.
+
+--go-variants supplies {"expected":[...],"observed":[...]}.
+--go-requirements supplies an independent list of required checks per module,
+for example [{"module":"go.mod","checks":["build","vet","test","race"]}].
+Both inputs are caller declarations. Empty gaps do not prove execution.
 
 Reads the output of "git ls-tree -rz --full-tree <commit-sha>" on stdin and writes
 an audit scope inventory as JSON to stdout. The argument must be the full 40- or
@@ -46,6 +51,7 @@ above from a POSIX shell instead.
 `
 
 type report struct {
+	GoVariantGaps       *[]audit.GoGap           `json:"goVariantGaps,omitempty"`
 	WorkspaceMembership *audit.GoWorkspaceReport `json:"workspaceMembership,omitempty"`
 	SchemaVersion       int                      `json:"schemaVersion"`
 	Kind                string                   `json:"kind"`
@@ -66,10 +72,19 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, usageText)
 		return 0
 	}
-	var evidencePath string
-	if len(args) == 3 && args[1] == "--workspace-uses" && args[2] != "" {
-		evidencePath = args[2]
-		args = args[:1]
+	var evidencePath, variantsPath, requirementsPath string
+	for len(args) >= 3 {
+		dest := map[string]*string{"--workspace-uses": &evidencePath, "--go-variants": &variantsPath, "--go-requirements": &requirementsPath}[args[1]]
+		if dest == nil || *dest != "" || args[2] == "" {
+			fmt.Fprintln(stderr, "lg-audit-scope: invalid or repeated option")
+			return 2
+		}
+		*dest = args[2]
+		args = append(args[:1:1], args[3:]...)
+	}
+	if (variantsPath == "") != (requirementsPath == "") {
+		fmt.Fprintln(stderr, "lg-audit-scope: go variants and requirements must be supplied together")
+		return 2
 	}
 	if len(args) != 1 {
 		fmt.Fprintln(stderr, "lg-audit-scope: exactly one full commit SHA argument is required (run with --help)")
@@ -108,15 +123,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	var membership *audit.GoWorkspaceReport
 	if evidencePath != "" {
-		file, err := os.Open(evidencePath)
+		data, err := readObservation(evidencePath)
 		if err != nil {
-			fmt.Fprintln(stderr, "lg-audit-scope: cannot open workspace observations")
-			return 2
-		}
-		data, err := io.ReadAll(io.LimitReader(file, maxInputBytes+1))
-		file.Close()
-		if err != nil || len(data) > maxInputBytes {
-			fmt.Fprintln(stderr, "lg-audit-scope: invalid workspace input size or read failure")
+			fmt.Fprintln(stderr, "lg-audit-scope: cannot read workspace observations")
 			return 2
 		}
 		matched, err := compareGoWorkspaces(scope, data)
@@ -125,6 +134,24 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return 2
 		}
 		membership = &matched
+	}
+	var variantGaps *[]audit.GoGap
+	if variantsPath != "" {
+		data, err := readObservation(variantsPath)
+		req, reqErr := readObservation(requirementsPath)
+		if err != nil || reqErr != nil {
+			fmt.Fprintln(stderr, "lg-audit-scope: cannot read Go observations or requirements")
+			return 2
+		}
+		gaps, err := compareDeclaredVariants(scope, data, req, revision)
+		if err != nil {
+			fmt.Fprintln(stderr, "lg-audit-scope: invalid Go observations or requirements")
+			return 2
+		}
+		if gaps == nil {
+			gaps = []audit.GoGap{}
+		}
+		variantGaps = &gaps
 	}
 	links := tree.Links
 	if links == nil {
@@ -135,6 +162,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		submodules = []string{}
 	}
 	out, err := json.MarshalIndent(report{
+		GoVariantGaps:       variantGaps,
 		WorkspaceMembership: membership,
 		SchemaVersion:       schemaVersion,
 		Kind:                kindName,
@@ -154,4 +182,17 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 	return 0
+}
+
+func readObservation(name string) ([]byte, error) {
+	file, err := os.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxInputBytes+1))
+	if err != nil || len(data) > maxInputBytes {
+		return nil, fmt.Errorf("invalid observation file")
+	}
+	return data, nil
 }
