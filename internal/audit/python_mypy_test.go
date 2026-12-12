@@ -15,6 +15,20 @@ func TestParseMypyPreservesFindingIdentity(t *testing.T) {
 	if r.CheckedFiles != 2 {
 		t.Fatalf("checked=%d", r.CheckedFiles)
 	}
+	if r.AffectedFiles != 1 {
+		t.Fatalf("affected=%d", r.AffectedFiles)
+	}
+}
+
+func TestMypySummaryUsesDistinctErrorPaths(t *testing.T) {
+	raw := []byte("pkg/a.py:7: error: first\npkg/a.py:8: error: second\npkg/b.py:2: note: detail\nFound 2 errors in 1 file (checked 3 source files)\n")
+	r, err := ParseMypyReport(raw)
+	if err != nil || r.AffectedFiles != 1 || r.CheckedFiles != 3 {
+		t.Fatalf("report=%+v err=%v", r, err)
+	}
+	if _, err := ParseMypyReport([]byte("pkg/a.py:7: error: bad\nFound 1 error in 9 files (checked 1 source file)\n")); err == nil {
+		t.Fatal("inconsistent affected total accepted")
+	}
 }
 
 func TestMypyMissingAndTamperedReportsStayUnknown(t *testing.T) {

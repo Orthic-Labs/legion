@@ -19,9 +19,10 @@ type MypyFinding struct {
 }
 
 type MypyReport struct {
-	Findings     []MypyFinding
-	CheckedFiles int
-	Errors       int
+	Findings      []MypyFinding
+	CheckedFiles  int
+	AffectedFiles int
+	Errors        int
 }
 
 type MypyStatus string
@@ -38,6 +39,8 @@ type MypyOutcome struct {
 	Status            MypyStatus
 	Findings          []MypyFinding
 	FindingsTruncated int
+	CheckedFiles      int
+	AffectedFiles     int
 	Gaps              []string
 }
 
@@ -54,10 +57,11 @@ func ParseMypyReport(raw []byte) (MypyReport, error) {
 	if len(bytes.TrimSpace(raw)) == 0 || !utf8.Valid(raw) {
 		return MypyReport{}, errors.New("mypy-report-missing-or-encoding")
 	}
-	var summaryErrors, summaryFiles int
+	var summaryErrors, summaryAffected, summaryFiles int
 	summarySeen := false
 	findings := make([]MypyFinding, 0)
 	errorsFound := 0
+	errorPaths := make(map[string]struct{})
 	text := strings.ReplaceAll(string(raw), "\r\n", "\n")
 	text = strings.TrimSuffix(text, "\n")
 	for _, line := range strings.Split(text, "\n") {
@@ -72,16 +76,17 @@ func ParseMypyReport(raw []byte) (MypyReport, error) {
 			if err != nil {
 				return MypyReport{}, errors.New("mypy-summary-count")
 			}
-			summarySeen, summaryErrors, summaryFiles = true, 0, files
+			summarySeen, summaryErrors, summaryAffected, summaryFiles = true, 0, 0, files
 			continue
 		}
 		if c := mypyErrorSummary.FindStringSubmatch(line); c != nil {
 			declared, e1 := strconv.Atoi(c[1])
-			files, e2 := strconv.Atoi(c[3])
-			if e1 != nil || e2 != nil {
+			affected, e2 := strconv.Atoi(c[2])
+			files, e3 := strconv.Atoi(c[3])
+			if e1 != nil || e2 != nil || e3 != nil {
 				return MypyReport{}, errors.New("mypy-summary-count")
 			}
-			summarySeen, summaryErrors, summaryFiles = true, declared, files
+			summarySeen, summaryErrors, summaryAffected, summaryFiles = true, declared, affected, files
 			continue
 		}
 		c := mypyDiagnostic.FindStringSubmatch(line)
@@ -95,6 +100,7 @@ func ParseMypyReport(raw []byte) (MypyReport, error) {
 		severity := c[3]
 		if severity == "error" {
 			errorsFound++
+			errorPaths[c[1]] = struct{}{}
 		}
 		if severity != "note" {
 			rule := "mypy:diagnostic"
@@ -107,10 +113,10 @@ func ParseMypyReport(raw []byte) (MypyReport, error) {
 			findings = append(findings, MypyFinding{Rule: rule, Severity: severity, Path: c[1], Line: lineNo, Message: pythonDiagnosticMessage(c[4])})
 		}
 	}
-	if !summarySeen || summaryErrors != errorsFound {
+	if !summarySeen || summaryErrors != errorsFound || summaryAffected != len(errorPaths) || summaryAffected > summaryFiles {
 		return MypyReport{}, errors.New("mypy-completion-mismatch")
 	}
-	return MypyReport{Findings: findings, CheckedFiles: summaryFiles, Errors: errorsFound}, nil
+	return MypyReport{Findings: findings, CheckedFiles: summaryFiles, AffectedFiles: summaryAffected, Errors: errorsFound}, nil
 }
 
 // ClassifyMypyRun classifies only supplied exit/report evidence. Missing exit
@@ -136,6 +142,8 @@ func ClassifyMypyRun(exitCode *int, stdout []byte, maxFindings int) MypyOutcome 
 		out.Gaps = []string{err.Error()}
 		return out
 	}
+	out.CheckedFiles = report.CheckedFiles
+	out.AffectedFiles = report.AffectedFiles
 	if (*exitCode == 0) != (report.Errors == 0) {
 		out.Status = MypyOperationalError
 		out.Gaps = []string{"mypy-exit-diagnostic-mismatch"}
