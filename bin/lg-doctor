@@ -205,7 +205,8 @@ def check_store(rep, proj):
         return
     try:
         if st.newer:
-            rep.add("error", "store", "the repository store is newer than this code (read-only)")
+            rep.add("error", "store", "the repository store is newer than this code (read-only): schema %s, code %s, %s"
+                    % (store._version(st.con), max(store.MIGRATIONS), st.path))
         else:
             rep.add("ok", "store", st.path)
     finally:
