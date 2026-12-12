@@ -31,12 +31,27 @@ func run(args []string, stdout, stderr io.Writer) int {
 	receiptPath := flags.String("receipt", "", "reasoning receipt JSON file")
 	expectedPath := flags.String("expected", "", "independently supplied expectation JSON file")
 	resultPath := flags.String("result", "", "optional supplied result fields JSON file")
+	providerPath := flags.String("provider-result", "", "optional full ProviderResult JSON file")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
-		fmt.Fprintln(stderr, "usage: lg-receipt-check -receipt <receipt.json> -expected <expected.json> [--result <result.json>]")
+		fmt.Fprintln(stderr, "usage: lg-receipt-check -receipt <receipt.json> -expected <expected.json> [--result <fields.json> | --provider-result <provider.json>]")
+		return 2
+	}
+	emptyResult := false
+	flags.Visit(func(f *flag.Flag) {
+		if (f.Name == "provider-result" || f.Name == "result") && f.Value.String() == "" {
+			emptyResult = true
+		}
+	})
+	if emptyResult {
+		fmt.Fprintln(stderr, "result file path cannot be empty")
 		return 2
 	}
 	if *receiptPath == "" || *expectedPath == "" {
 		fmt.Fprintln(stderr, "both -receipt and -expected are required")
+		return 2
+	}
+	if *providerPath != "" && (*resultPath != "" || samePath(*providerPath, *receiptPath) || samePath(*providerPath, *expectedPath)) {
+		fmt.Fprintln(stderr, "use one result format and separate input files")
 		return 2
 	}
 	if samePath(*receiptPath, *expectedPath) ||
@@ -75,6 +90,21 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, "receipt malformed")
 		return 1
+	}
+	if *providerPath != "" {
+		raw, err := readBounded(*providerPath)
+		if err != nil {
+			fmt.Fprintln(stderr, "provider result input rejected")
+			return 1
+		}
+		if err := audit.CompareProviderResult(raw, receiptData, expected); err != nil {
+			fmt.Fprintln(stdout, "provider result: rejected or unsupported (values withheld)")
+			printLimits(stdout)
+			return 1
+		}
+		fmt.Fprintln(stdout, "provider result: structural match, result digest computed")
+		printLimits(stdout)
+		return 0
 	}
 	code := 0
 	if err := audit.BindReasoningReceipt(receipt, expected); err != nil {

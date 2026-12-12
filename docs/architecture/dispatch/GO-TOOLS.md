@@ -74,7 +74,7 @@ One indented JSON object, `schemaVersion` 1, `kind` `legion-audit-shell`.
 
 ## lg-receipt-check
 
-Usage: `lg-receipt-check -receipt <receipt.json> -expected <expected.json> [--result <result.json>]`. Both `-flag` and `--flag` forms are accepted.
+Usage: `lg-receipt-check -receipt <receipt.json> -expected <expected.json> [--result <result.json> | --provider-result <provider.json>]`. Both `-flag` and `--flag` forms are accepted.
 
 **Input**
 
@@ -86,7 +86,9 @@ Usage: `lg-receipt-check -receipt <receipt.json> -expected <expected.json> [--re
 
 **Output**
 
-Plain text on stdout:
+With `--provider-result`, supply the Rust ProviderResult JSON object using snake_case keys. The command removes `details.executionReceipt` before computing a canonical SHA-256 digest. It compares the supplied receipt, result fields & declared coverage against the independent expectation. Finite floating-point detail values use the pinned serializer’s decimal thresholds. Duplicate JSON keys & non-finite values are rejected. A structural match cannot establish that review work ran.
+
+Without `--provider-result`, stdout contains these lines.
 
 - `structural binding: match`, or `structural binding: mismatch (N problems, values withheld)`.
 - With `-result`: `result semantics: match` or `... mismatch (N problems, values withheld)`, then `result digest: supplied, not computed`.
@@ -98,7 +100,7 @@ Input rejections print one line to stderr, exit 1, and nothing to stdout.
 
 **Exit codes:** 0 when binding matches and any given semantics match. 1 for any mismatch or malformed or unreadable input. 2 for bad flags, or two inputs naming one file.
 
-**Does not prove** signature authenticity, that the result digest is correct (supplied, not computed), execution, or coverage. `planSignature` is compared as a value. `audit.BindReasoningReceipt` was not read to confirm its comparison.
+Neither mode authenticates signatures or proves execution or coverage. Only `--provider-result` computes the digest from the result. Both compare `planSignature` as a value.
 
 ---
 
