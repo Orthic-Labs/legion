@@ -107,18 +107,6 @@ type PythonPlan struct {
 	Runnable bool
 }
 
-func pythonRelative(path string) bool {
-	if path == "" || strings.HasPrefix(path, "/") || strings.ContainsAny(path, "\\\x00") {
-		return false
-	}
-	for _, seg := range strings.Split(path, "/") {
-		if seg == "" || seg == "." || seg == ".." {
-			return false
-		}
-	}
-	return true
-}
-
 // SelectPythonFiles ports select_entries for extension "py": the ASCII-
 // lowercased text after the last '.' of the file name, sorted by path.
 func SelectPythonFiles(entries []PythonEntry) []PythonEntry {
@@ -154,7 +142,7 @@ func pythonStageGap(entries []PythonEntry) string {
 	}
 	seen := map[string]bool{}
 	for _, e := range entries {
-		if !pythonRelative(e.Path) {
+		if !pythonStagePathOK(e.Path) {
 			return "python-input-path"
 		}
 		if !kotlinIsSHA256(e.Digest) || seen[e.Path] {
