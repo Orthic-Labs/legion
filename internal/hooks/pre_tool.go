@@ -58,7 +58,7 @@ func RunPreTool(ctx context.Context, env Envelope, disabled string, op Operation
 		if handler == nil {
 			err = errors.New("missing handler callback")
 		} else {
-			result, err = handler(runCtx, name, env)
+			result, err = awaitHandler(runCtx, func() (HookResult, error) { return handler(runCtx, name, env) })
 		}
 		if err != nil {
 			failure := HandlerError{Name: name, Err: err}

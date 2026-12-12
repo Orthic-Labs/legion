@@ -34,7 +34,15 @@ func RunGeneric(ctx context.Context, env Envelope, disabled string, handler Gene
 				failures = append(failures, HandlerError{Name: name, Err: errors.New("missing handler callback")})
 				continue
 			}
-			result, fresh, err := handler(runCtx, name, env)
+			type response struct {
+				result HookResult
+				fresh  bool
+			}
+			out, err := awaitHandler(runCtx, func() (response, error) {
+				result, fresh, err := handler(runCtx, name, env)
+				return response{result, fresh}, err
+			})
+			result, fresh := out.result, out.fresh
 			if name == "pre_invocation" {
 				newPrompt = fresh
 			}

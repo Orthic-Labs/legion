@@ -49,7 +49,7 @@ func RunStop(ctx context.Context, env Envelope, disabled string, handler StopHan
 			failures = append(failures, HandlerError{Name: name, Err: errors.New("missing handler callback")})
 			continue
 		}
-		got, err := handler(runCtx, name, env)
+		got, err := awaitHandler(runCtx, func() ([]StopResult, error) { return handler(runCtx, name, env) })
 		if err != nil {
 			failures = append(failures, HandlerError{Name: name, Err: err})
 			continue
@@ -67,7 +67,7 @@ func RunStop(ctx context.Context, env Envelope, disabled string, handler StopHan
 		failures = append(failures, HandlerError{Name: "stop_arbiter", Err: errors.New("missing arbiter callback")})
 		merged = MergeResults(nil)
 	} else {
-		result, err := arbiter(runCtx, env, results)
+		result, err := awaitHandler(runCtx, func() (HookResult, error) { return arbiter(runCtx, env, results) })
 		if err == nil {
 			merged = MergeResults([]HookResult{result})
 		} else {

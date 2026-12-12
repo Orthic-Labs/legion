@@ -103,3 +103,38 @@ func TestDispatchBudgetReservesEmitTime(t *testing.T) {
 		t.Fatal("wrong dispatch deadline")
 	}
 }
+
+func TestBlockedMandatoryHandlerCannotDelayCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	release := make(chan struct{})
+	defer close(release)
+	type outcome struct {
+		result HookResult
+		err    error
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		got, err := RunPreTool(ctx, Envelope{Hook: "pre_tool", Event: "pre_tool"}, "", OpBuild, func(context.Context, string, Envelope) (HookResult, error) {
+			cancel()
+			<-release
+			return HookResult{Decision: "allow"}, nil
+		})
+		done <- outcome{got, err}
+	}()
+	select {
+	case got := <-done:
+		if !errors.Is(got.err, context.Canceled) || got.result.Decision != "deny" || got.result.Reason == "" {
+			t.Fatalf("unexpected outcome: %+v", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("blocked handler delayed fallback")
+	}
+}
+
+func TestMandatoryPanicIsReportedAndDenied(t *testing.T) {
+	got, err := RunPreTool(context.Background(), Envelope{Hook: "pre_tool", Event: "pre_tool"}, "", OpDestructive, func(context.Context, string, Envelope) (HookResult, error) { panic("failed") })
+	if err == nil || got.Decision != "deny" || got.Reason == "" {
+		t.Fatalf("got %#v %v", got, err)
+	}
+}
