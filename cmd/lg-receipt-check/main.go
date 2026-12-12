@@ -30,16 +30,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 	flags.SetOutput(io.Discard)
 	receiptPath := flags.String("receipt", "", "reasoning receipt JSON file")
 	expectedPath := flags.String("expected", "", "independently supplied expectation JSON file")
+	resultPath := flags.String("result", "", "optional supplied result fields JSON file")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
-		fmt.Fprintln(stderr, "usage: lg-receipt-check -receipt <receipt.json> -expected <expected.json>")
+		fmt.Fprintln(stderr, "usage: lg-receipt-check -receipt <receipt.json> -expected <expected.json> [--result <result.json>]")
 		return 2
 	}
 	if *receiptPath == "" || *expectedPath == "" {
 		fmt.Fprintln(stderr, "both -receipt and -expected are required")
 		return 2
 	}
-	if samePath(*receiptPath, *expectedPath) {
-		fmt.Fprintln(stderr, "receipt and expectation must be separate files")
+	if samePath(*receiptPath, *expectedPath) ||
+		(*resultPath != "" && (samePath(*resultPath, *receiptPath) || samePath(*resultPath, *expectedPath))) {
+		fmt.Fprintln(stderr, "receipt, expectation and result must be separate files")
 		return 2
 	}
 	receiptData, err := readBounded(*receiptPath)
@@ -57,19 +59,106 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "expectation malformed")
 		return 1
 	}
+	var result audit.ResultSemantics
+	if *resultPath != "" {
+		resultData, err := readBounded(*resultPath)
+		if err != nil {
+			fmt.Fprintf(stderr, "result input rejected: %v\n", err)
+			return 1
+		}
+		if result, err = decodeResult(resultData); err != nil {
+			fmt.Fprintln(stderr, "result malformed")
+			return 1
+		}
+	}
 	receipt, err := audit.DecodeReasoningReceipt(receiptData)
 	if err != nil {
 		fmt.Fprintln(stderr, "receipt malformed")
 		return 1
 	}
+	code := 0
 	if err := audit.BindReasoningReceipt(receipt, expected); err != nil {
 		fmt.Fprintf(stdout, "structural binding: mismatch (%d problems, values withheld)\n", problemCount(err))
-		printLimits(stdout)
-		return 1
+		code = 1
+	} else {
+		fmt.Fprintln(stdout, "structural binding: match")
 	}
-	fmt.Fprintln(stdout, "structural binding: match")
+	if *resultPath != "" {
+		if err := audit.ValidateReceiptSemantics(receipt, result); err != nil {
+			fmt.Fprintf(stdout, "result semantics: mismatch (%d problems, values withheld)\n", problemCount(err))
+			code = 1
+		} else {
+			fmt.Fprintln(stdout, "result semantics: match")
+		}
+		fmt.Fprintln(stdout, "result digest: supplied, not computed")
+	}
 	printLimits(stdout)
-	return 0
+	return code
+}
+
+var resultStrings = []string{"resultDigest", "status"}
+
+// decodeResult strictly decodes the caller-supplied result fields: exactly
+// resultDigest, status, complete, gaps and requiredGaps. It rejects missing,
+// unknown, duplicate and null fields, wrong types, invalid UTF-8 and trailing data.
+func decodeResult(data []byte) (audit.ResultSemantics, error) {
+	var result audit.ResultSemantics
+	if !utf8.Valid(data) {
+		return result, errors.New("invalid UTF-8")
+	}
+	fields, err := expectationObject(data)
+	if err != nil {
+		return result, err
+	}
+	if len(fields) != 5 {
+		return result, errors.New("unexpected field set")
+	}
+	targets := map[string]*string{"resultDigest": &result.ResultDigest, "status": &result.Status}
+	for _, name := range resultStrings {
+		raw, ok := fields[name]
+		if !ok || len(raw) == 0 || raw[0] != '"' {
+			return audit.ResultSemantics{}, errors.New("bad string field")
+		}
+		if err := json.Unmarshal(raw, targets[name]); err != nil {
+			return audit.ResultSemantics{}, errors.New("bad string field")
+		}
+	}
+	switch string(fields["complete"]) {
+	case "true":
+		result.Complete = true
+	case "false":
+	default:
+		return audit.ResultSemantics{}, errors.New("bad boolean field")
+	}
+	if result.Gaps, err = decodeStringList(fields["gaps"]); err != nil {
+		return audit.ResultSemantics{}, err
+	}
+	if result.RequiredGaps, err = decodeStringList(fields["requiredGaps"]); err != nil {
+		return audit.ResultSemantics{}, err
+	}
+	return result, nil
+}
+
+func decodeStringList(raw json.RawMessage) ([]string, error) {
+	if len(raw) == 0 || raw[0] != '[' {
+		return nil, errors.New("bad list field")
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(raw, &items); err != nil {
+		return nil, errors.New("bad list field")
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if len(item) == 0 || item[0] != '"' {
+			return nil, errors.New("bad list item")
+		}
+		var value string
+		if err := json.Unmarshal(item, &value); err != nil {
+			return nil, errors.New("bad list item")
+		}
+		out = append(out, value)
+	}
+	return out, nil
 }
 
 func printLimits(out io.Writer) {
