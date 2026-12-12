@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"os"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -120,13 +122,17 @@ func TestMalformedTreeExitsTwo(t *testing.T) {
 }
 
 func TestInventoryOutputCarriesScopeFieldsOnly(t *testing.T) {
-	input := lsTreeOutput(
-		"100644 blob "+testBlob+"\tREADME.md",
-		"100644 blob "+testBlob+"\tcmd/lg-audit-scope/main.go",
-		"160000 commit "+testSubmodule+"\tvendor/sub",
-	)
 	wantKeys := []string{"claim", "declaredRevision", "kind", "links", "schemaVersion", "scope", "submodules", "treeDigest"}
-	for _, revision := range []string{testRevision, testRevision256} {
+	for _, tc := range []struct{ revision, blob, submodule string }{
+		{testRevision, testBlob, testSubmodule},
+		{testRevision256, strings.Repeat("1", 64), strings.Repeat("2", 64)},
+	} {
+		revision := tc.revision
+		input := lsTreeOutput(
+			"100644 blob "+tc.blob+"\tREADME.md",
+			"100644 blob "+tc.blob+"\tcmd/lg-audit-scope/main.go",
+			"160000 commit "+tc.submodule+"\tvendor/sub",
+		)
 		code, stdout, stderr := runWith(t, []string{revision}, bytes.NewReader(input))
 		if code != 0 {
 			t.Fatalf("%s: exit code = %d, want 0; stderr: %s", revision, code, stderr)
@@ -175,11 +181,70 @@ func TestInventoryOutputCarriesScopeFieldsOnly(t *testing.T) {
 	}
 }
 
+func TestRevisionWidthMustMatchTree(t *testing.T) {
+	sha1Input := lsTreeOutput("100644 blob " + testBlob + "\tREADME.md")
+	sha256Input := lsTreeOutput("100644 blob " + strings.Repeat("1", 64) + "\tREADME.md")
+	cases := map[string]struct {
+		revision string
+		input    []byte
+	}{
+		"40-char revision, 64-char tree": {testRevision, sha256Input},
+		"64-char revision, 40-char tree": {testRevision256, sha1Input},
+	}
+	for name, tc := range cases {
+		code, stdout, stderr := runWith(t, []string{tc.revision}, bytes.NewReader(tc.input))
+		if code != 2 {
+			t.Fatalf("%s: exit code = %d, want 2", name, code)
+		}
+		if stdout != "" {
+			t.Fatalf("%s: stdout = %q, want empty", name, stdout)
+		}
+		if !strings.Contains(stderr, "object ids") {
+			t.Fatalf("%s: stderr = %q, want a width mismatch error", name, stderr)
+		}
+	}
+}
+
+func TestRevisionWidthNotCheckedForEmptyTree(t *testing.T) {
+	code, _, stderr := runWith(t, []string{testRevision256}, strings.NewReader(""))
+	if code != 2 {
+		t.Fatalf("exit code = %d, want 2 (empty tree has no paths to classify)", code)
+	}
+	if strings.Contains(stderr, "object ids") {
+		t.Fatalf("stderr = %q, width check must not fire on empty tree", stderr)
+	}
+}
+
 func TestInventoryOutputIsStable(t *testing.T) {
 	input := lsTreeOutput("100644 blob " + testBlob + "\tREADME.md")
 	_, first, _ := runWith(t, []string{testRevision}, bytes.NewReader(input))
 	_, second, _ := runWith(t, []string{testRevision}, bytes.NewReader(input))
 	if first == "" || first != second {
 		t.Fatalf("outputs differ or are empty:\n%s\n---\n%s", first, second)
+	}
+}
+
+func TestWorkspaceEvidenceCLI(t *testing.T) {
+	tree := lsTreeOutput("100644 blob "+testBlob+"\tgo.work", "100644 blob "+testBlob+"\tpkg/go.mod")
+	file := filepath.Join(t.TempDir(), "uses.json")
+	for _, tc := range []struct {
+		data string
+		code int
+	}{
+		{`[{"workspace":"go.work","uses":["./pkg"]}]`, 0},
+		{`[]`, 2},
+		{`[{"workspace":"go.work","uses":["./absent"]}]`, 2},
+		{`[{"workspace":"go.work","uses":["../pkg"]}]`, 2},
+	} {
+		if err := os.WriteFile(file, []byte(tc.data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		code, out, stderr := runWith(t, []string{testRevision, "--workspace-uses", file}, bytes.NewReader(tree))
+		if code != tc.code || (code != 0 && out != "") {
+			t.Fatalf("%s: %d %s %s", tc.data, code, out, stderr)
+		}
+		if code == 0 && !strings.Contains(string(decodeObject(t, out)["workspaceMembership"]), "pkg/go.mod") {
+			t.Fatal(out)
+		}
 	}
 }

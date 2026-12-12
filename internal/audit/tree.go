@@ -15,6 +15,7 @@ type Tree struct {
 	Links      []string
 	Submodules []string
 	Digest     string
+	OIDWidth   int
 }
 
 func ParseTree(data []byte) (Tree, error) {
@@ -76,6 +77,7 @@ func ParseTree(data []byte) (Tree, error) {
 			}
 		}
 	}
+	tree.OIDWidth = oidLen
 	return tree, nil
 }
 

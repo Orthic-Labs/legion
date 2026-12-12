@@ -34,8 +34,15 @@ func TestParseTreeAccepts(t *testing.T) {
 	if got.Digest != hex.EncodeToString(sum[:]) {
 		t.Fatalf("digest %s", got.Digest)
 	}
-	if _, err := ParseTree([]byte(rec("100644", "blob", sha256OID, "a"))); err != nil {
+	if got.OIDWidth != 40 {
+		t.Fatalf("OIDWidth = %d, want 40", got.OIDWidth)
+	}
+	wide, err := ParseTree([]byte(rec("100644", "blob", sha256OID, "a")))
+	if err != nil {
 		t.Fatal(err)
+	}
+	if wide.OIDWidth != 64 {
+		t.Fatalf("OIDWidth = %d, want 64", wide.OIDWidth)
 	}
 	if _, err := ParseTree([]byte(rec("100644", "blob", sha1Letters, "a"))); err != nil {
 		t.Fatal(err)
@@ -45,7 +52,7 @@ func TestParseTreeAccepts(t *testing.T) {
 func TestParseTreeEmpty(t *testing.T) {
 	got, err := ParseTree(nil)
 	empty := sha256.Sum256(nil)
-	if err != nil || len(got.Paths)+len(got.Links)+len(got.Submodules) != 0 || got.Digest != hex.EncodeToString(empty[:]) {
+	if err != nil || got.OIDWidth != 0 || len(got.Paths)+len(got.Links)+len(got.Submodules) != 0 || got.Digest != hex.EncodeToString(empty[:]) {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 }
