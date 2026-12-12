@@ -49,6 +49,17 @@ func TestVerifyJSUnitRejectsWrongVersionAndSource(t *testing.T) {
 	}
 }
 
+func TestVerifyJSUnitRetainsReportWhenProbeIsMissing(t *testing.T) {
+	report := []byte(`{"diagnostics":[{"message":"debugger","code":"eslint(no-debugger)","severity":"warning","filename":"pkg/a.tsx","labels":[{"span":{"line":1}}]}],"number_of_files":1}`)
+	in := jsEvidenceInput(t, JSLinterOxlint, report)
+	in.Probe = JSProbeEvidence{}
+	out, err := VerifyJSUnit(in)
+	wantDigest := jsEvidenceDigest(report)
+	if err != nil || out.Status != string(JSOxlintIncomplete) || len(out.Findings) != 1 || len(out.Gaps) == 0 || out.ReportDigest != wantDigest || out.ExecutionProven || out.ProvenanceProven {
+		t.Fatalf("incomplete report lost evidence: %+v %v", out, err)
+	}
+}
+
 func TestVerifyJSUnitMalformedReportAndNoCoverage(t *testing.T) {
 	in := jsEvidenceInput(t, JSLinterOxlint, []byte(`not-json`))
 	out, err := VerifyJSUnit(in)

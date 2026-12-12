@@ -114,11 +114,6 @@ func VerifyJSUnit(in JSEvidenceInput) (JSEvidenceResult, error) {
 		}
 	}
 	probe := JSProbePin(in.Linter, in.PinVersion, in.PinDigest, in.ToolDigest, in.Probe)
-	if len(probe.Gaps) != 0 || !probe.VersionProven {
-		gaps := append([]string(nil), selection.Gaps...)
-		gaps = append(gaps, probe.Gaps...)
-		return JSEvidenceResult{Status: string(JSOxlintIncomplete), FilesExpected: len(unit.Files), Gaps: gaps, PackageDir: in.PackageDir, ScopeDigest: jsUnitScopeDigest(in, *unit)}, nil
-	}
 	allowed := make(map[string][]byte, len(unit.Files))
 	for _, f := range unit.Files {
 		allowed[f.Path] = in.SourceBytes[f.Path]
@@ -149,6 +144,14 @@ func VerifyJSUnit(in JSEvidenceInput) (JSEvidenceResult, error) {
 		}
 		out.FindingsTruncated = r.FindingsTruncated
 		out.Findings = trimJSFindings(out.Findings, in.MaxFindings, &out.FindingsTruncated)
+	}
+	// A valid source/unit and recorded report remain useful diagnostics even
+	// when pin/probe evidence is missing. Keep report digest, findings and
+	// classifier gaps, but make the result explicitly incomplete: findings are
+	// never confirmed without admissible pin/probe evidence.
+	if len(probe.Gaps) != 0 || !probe.VersionProven {
+		out.Gaps = append(out.Gaps, probe.Gaps...)
+		out.Status = string(JSOxlintIncomplete)
 	}
 	// Preserve findings from a runnable unit even if unrelated sources
 	// were unowned. Incomplete selection can never produce a clean result.
