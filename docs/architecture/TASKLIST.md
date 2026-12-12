@@ -1,0 +1,64 @@
+# Legion delivery checklist
+
+**Owner** Dell Codex · **Baseline** local `234c1a5a`, public `b92ebc1e` · **Updated** 12 Dec 2026 IST
+
+[Execution plan](GO-MIGRATION.md) · [Dispatch cards](dispatch/README.md) · [Board](https://github.com/bogusyogi/orthic/issues/36) · [Skills](https://github.com/bogusyogi/orthic/issues/38) · [CI](https://github.com/bogusyogi/orthic/issues/79) · [Go](https://github.com/Orthic-Labs/legion/issues/175) · [Dispatch](https://github.com/Orthic-Labs/legion/issues/176)
+
+Keep all skill development in Legion through Z1. At Z2 move the complete system to Membrane. Legion keeps role identity, authority, cards, SOUL & doctrine. Prana runs persistent jobs. No permanent Legion skill engine.
+
+## Delivery loop
+
+Every 15 minutes in this chat, & on worker return while active, reconcile the checkout, evidence, board & current assignments. Review returns, fix or reassign failures, integrate verified work, commit scoped changes & update this checklist. Assign up to ten independent ready tasks, one writer per file. Never idle behind one blocked dependency or count an exit as acceptance. Pause on Adrian's stop. Retire the wake after Z2.
+
+Keep receipts in `D:/scratch/legion-integration-20261212/` by assignment ID. Compare worker briefs, process IDs, logs, exit files & actual diffs. Read earlier edits before assigning replacements. Rebind every assignment to current HEAD, dirty paths & Blueprint status. Record release blockers separately. Report changes, blockers, action, batch & full ETA in IST from comparable measured critical paths, then worker assignments & state. If unmeasured, give the first dependency.
+
+## Current queue
+
+- [x] A · Mac owner handed off. Board #36 & issues #38, #79 reflect Dell responsibility. Public Go scaffolding through `acecea27` passed eight Go packages at that revision.
+- [x] I1 · Restore 999 source files, 45 skills & pending A3. Local `234c1a5a` passed 10 Class A checks, seven focused tests & independent source review. Keep released pin unchanged.
+- [x] Collect w15 · Nine Claude returns & Savant review. Four Go files proposed. Proof of worker exit only.
+- [ ] H1 · r1library, r1alias, r1cli. Verify source manifest & alias integrity, reject malformed metadata, missing targets & parent symlinks. Wire separate CLI outcomes. Include library & release lock in Go gate inputs. Verify against real checkout & adverse cases.
+- [ ] G1 · r1hooks. Preserve child refusal on Windows. Verify missing-runtime behavior in each host. Keep mandatory & optional outcomes distinct.
+- [ ] K1 · r1a2 & r1savant. Establish real persisted inventory, selectors, result fields & provenance. Reject circular denominators. Retain UNKNOWN where evidence is absent.
+- [ ] N1 · r1go. Reconcile Go module & variant evidence including nested modules. Keep separate from activation.
+- [ ] O1 · r1matrix. Verify Python selectors, TypeScript tool failure, Rust tool availability, Tauri frontend reachability & Go gaps against source. Record a failing case & control for each.
+- [ ] J1 · r1dispatch. Capture behavior tests for real assignment, guide-only, disjoint ownership, cap, refill, stale base, unavailable executor & cancellation.
+- [ ] Q1 · r1reasons. Trace 17 model obligations & variant follow-up to actual providers. Identify required proof per trigger.
+- [ ] Integration · inspect each changed path, repair defects, obtain independent Oracle review, commit by owner, run authorized checks on exact SHA, record failures & repair. No public push containing the restored library while visibility remains unresolved.
+
+## Remaining work in dependency order
+
+Independent rows may proceed together. Use the linked plan for prerequisites & evidence per surface.
+
+- [ ] B · Inventory all binaries, hooks, Python & shell tools, Rust crates, Apple helpers, projections, consumers, workflows & releases. Record owner, successor, retirement rationale & rollback.
+- [ ] C · Freeze real positive, negative, interruption & unavailable cases per CLI, hook & report. Save inputs, outputs, exit codes, revisions & side effects.
+- [ ] D · Check ten commands, five aliases, host discovery, dependency declarations, Wake policy, Oracle duplication & stale catalog. Verify Codex plugin plus standalone mode against actual install.
+- [ ] E · Confirm Go version, single module, invocation map, supported hosts & reversible switch for every executable.
+- [ ] F · Port paths, identity, state & configuration. Verify historical stores, schema rejection without mutation, Mac schema-2 issue & recovery.
+- [ ] G · Replace Python hooks, Guard, stop/retry, session isolation & cancellation with Go. Verify denial, timeout, missing runtime & latency on Windows, macOS & supported Linux hosts.
+- [ ] H · Port developer CLI, generator, adapter validation, lock handling, packaging, manifest & dependency closure to Go. Compare byte-level artifacts & install behavior.
+- [ ] I2 · Confirm 45 shared skills, ten entries & one resolution per host. Verify Dell plugin refresh, Mac compatibility, terminal & Prana job with same pin, memory isolation, revoked grants, retries & rollback.
+- [ ] J · Prove Dispatch works on real executor connections including offline/manual returns, cap four by default, user-directed ten & immediate independent refill. Verify before closure of #176.
+- [ ] K · Bind Git scope to immutable inputs. Implement Go comparison reader with redacted output, malformed-input handling & complete missing/extra accounting. Inventory alone never proves coverage.
+- [ ] L · Compare actual ShellCheck run without rerunning scanner. Then source-only vs typed Kotlin & disputed model findings. Require match, mismatch & incomplete cases.
+- [ ] M · [Provider map](audit-provider-map.md). Verify every rule, selector, severity, exclusion, candidate consumer, alias & runtime entry for 52 deterministic checks & 30 generators. No retirement from metadata alone.
+- [ ] N · Verify modules, workspaces, packages, tags, target OS/architecture, CGO, skipped packages, race support, vet, dependency & concurrency checks on real projects.
+- [ ] O · [Coverage floor](audit-coverage.md). Prove Python, JS/TS, Node, React, Rust, Tauri & IPC findings with historical defects, controls, real tools & independent semantic review.
+- [ ] P · Prove SQL, native, mobile, JVM, .NET, shell, infrastructure, automation, runtime & visual coverage where applicable. Account for unavailable tools explicitly.
+- [ ] Q · Port reasoning contracts, blind reviewer isolation, sealed inputs, capability & independent follow-up. Reconcile every expected packet & preserve material gaps.
+- [ ] R · Keep review, PR review & Audit separate. Verify trusted base policy, stale revision rejection, adjudication, deduplication, P0/BLOCK, P1, UNKNOWN & no implicit posting.
+- [ ] S · Port remaining CLI, research, platform integration & Apple helper behavior with host-specific negative tests.
+- [ ] T · Exercise every skill, command & role against trigger, misuse, missing context, pressure & recovery cases. Wire live model observations. Static checks alone cannot close evals.
+- [ ] U · Benchmark pinned pstack, Matt Pocock & Superpowers with held-out tasks, matched models/tools, blind scoring, time, usage & reruns. Compare Spark/Haiku separately.
+- [ ] V · Extract Legion-specific policy from RightKit. Preserve shared mechanics. Reconcile Orthic #62, #67, #68, #69 responsibilities. Submit actual RightKit changes to reviewer with PR, SHA, evidence & blockers. Own any resulting authorized package release.
+- [ ] W · Replace Rust CI, build, installer, update & rollback routes. Resolve #79 with no-Rust-change & single-crate evidence. Keep CI disabled until authorized. Check release-candidate & regenerate caches separately.
+- [ ] X · Compare old/new on identical inputs. Investigate missing detections, extra false positives, classification & availability losses. Require real evidence for every retained obligation.
+- [ ] Y · Reconcile C09 & ownership contracts. Remove only proven replacements, Rust implementation, Cargo plumbing, obsolete Python & unused dependencies. Record retirement fragments, retain inert regression data & readable reports.
+- [ ] Z1 · After A–Y, independently verify no Rust implementation or Cargo requirement, installed Go workflows, deterministic & model coverage, recovery & host compatibility.
+- [ ] Z2 · Only after Z1, coordinate Prana Dell & Membrane Mac. Freeze digests, move all skill assets, code, hooks, scripts, binaries, aliases, providers, tests, evals, schemas, packaging & projections together. Verify consumers once each, rollback & retire obsolete copies. Leave Legion roles & doctrine. Close issues & stop wake after proof.
+
+## Holds & evidence
+
+- [ ] Resolve [Orthic #41](https://github.com/bogusyogi/orthic/issues/41) distribution status for audit, audit-fix, audit-visual, brand & foundation before publishing library content. Separate release authorization from source development.
+- [ ] Keep gate, build, install, publication & CI actions within live permissions. Record exact commit, scan results, commands & evidence for decisions.
+- [ ] Batch integration ETA unmeasured until first validated Go comparison on returned inputs. Overall ETA unmeasured until a representative provider reaches verified parity. Never sum concurrent worker times.
