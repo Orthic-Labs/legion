@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestRunStopPlansModulesAndArbitratesInOrder(t *testing.T) {
@@ -45,5 +46,44 @@ func TestStopArbiterErrorDropsPartialDecision(t *testing.T) {
 	})
 	if err == nil || got.Decision != "allow" {
 		t.Fatalf("got %#v, error %v", got, err)
+	}
+}
+
+func TestStopDoesNotWaitForBlockedCallbackAfterCancellation(t *testing.T) {
+	for _, stage := range []string{"handler", "arbiter"} {
+		t.Run(stage, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			release := make(chan struct{})
+			defer close(release)
+			done := make(chan error, 1)
+			go func() {
+				got, err := RunStop(ctx, Envelope{Hook: "stop", Event: "stop"}, "", func(context.Context, string, Envelope) ([]StopResult, error) {
+					if stage == "handler" {
+						cancel()
+						<-release
+					}
+					return nil, nil
+				}, func(context.Context, Envelope, []StopResult) (HookResult, error) {
+					if stage == "arbiter" {
+						cancel()
+						<-release
+					}
+					return HookResult{Decision: "deny"}, nil
+				})
+				if got.Decision != "allow" {
+					err = errors.New("late decision escaped")
+				}
+				done <- err
+			}()
+			select {
+			case err := <-done:
+				if !errors.Is(err, context.Canceled) {
+					t.Fatalf("expected cancellation, got %v", err)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("callback held stop open after cancellation")
+			}
+		})
 	}
 }
