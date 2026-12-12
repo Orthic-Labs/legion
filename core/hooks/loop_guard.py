@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sys
 import time
 
@@ -26,8 +27,48 @@ WINDOW_KEEP = 24
 SAME_BATCH = "~same-batch"
 
 
+GO_FAIL = re.compile(r"^\s*--- FAIL:\s+(\S+)")
+GO_ASSERT = re.compile(r"^\s*([\w./\\-]+_test\.go):\d+(?::\d+)?:\s*(.*)$")
+GO_TIME = re.compile(r"\s*\(\d+(?:\.\d+)?s\)\s*$")
+GO_SUMMARY = re.compile(r"^\s*(FAIL|FAILED|ok)\b", re.I)
+FAM_MARK = "~f"
+RESOLVED = "~resolved"
+
+
+def _norm(ln):
+    s = ln.strip().lower()
+    s = re.sub(r"0x[0-9a-f]+", "#", s)
+    s = re.sub(r"(/tmp|/var/folders|/private/var)[^\s:'\"]*", "<tmp>", s)
+    s = re.sub(r"\b[0-9a-f]{7,40}\b", "#", s)
+    s = re.sub(r"\d+(\.\d+)?", "#", s)
+    return re.sub(r"\s+", " ", s)
+
+
+def _go_evidence(lines):
+    """Go test evidence: failing test names (digits kept, timing dropped) and the assertion text of *_test.go:NN lines (line number dropped)."""
+    out = []
+    for ln in lines:
+        m = GO_FAIL.match(ln)
+        if m:
+            out.append("go-fail " + m.group(1))
+            continue
+        m = GO_ASSERT.match(ln)
+        if m:
+            out.append("go-assert %s: %s" % (re.split(r"[\\/]", m.group(1))[-1].lower(), _norm(m.group(2))))
+    return out
+
+
 def first_error_line(text):
-    for ln in lg._ANSI.sub("", text or "").split("\n"):
+    lines = lg._ANSI.sub("", text or "").split("\n")
+    for i, ln in enumerate(lines):
+        if GO_FAIL.match(ln):
+            head = GO_TIME.sub("", ln.strip())
+            note = next((x.strip() for x in lines[i + 1:] if GO_ASSERT.match(x)), None) or next((x.strip() for x in lines if GO_ASSERT.match(x)), "")
+            return ("%s | %s" % (head, note) if note else head)[:240]
+    for ln in lines:
+        if GO_ASSERT.match(ln):
+            return ln.strip()[:240]
+    for ln in lines:
         if ERRLINE.search(ln):
             return ln.strip()[:240]
     return ""
@@ -36,19 +77,87 @@ def first_error_line(text):
 def error_signature(text):
     if not text:
         return None
-    lines = [ln for ln in lg._ANSI.sub("", text[:20000]).split("\n") if ERRLINE.search(ln)]
-    if not lines:
+    all_lines = lg._ANSI.sub("", text[:20000]).split("\n")
+    go = _go_evidence(all_lines) if any(GO_FAIL.match(ln) or re.match(r"^FAIL\b", ln) for ln in all_lines) else []
+    lines = [ln for ln in all_lines if ERRLINE.search(ln) and not (go and (GO_SUMMARY.match(ln) or GO_FAIL.match(ln)))]
+    if not lines and not go:
         return None
-    norm = []
-    for ln in lines[:12]:
-        s = ln.strip().lower()
-        s = re.sub(r"0x[0-9a-f]+", "#", s)
-        s = re.sub(r"(/tmp|/var/folders|/private/var)[^\s:'\"]*", "<tmp>", s)
-        s = re.sub(r"\b[0-9a-f]{7,40}\b", "#", s)
-        s = re.sub(r"\d+(\.\d+)?", "#", s)
-        s = re.sub(r"\s+", " ", s)
-        norm.append(s)
+    if go:
+        go.extend("go-package " + pkg for status, pkg in GO_RESULT.findall(text) if status == "FAIL")
+    norm = go + [_norm(ln) for ln in lines[:12]]
     return hashlib.sha1("\n".join(sorted(set(norm))).encode("utf-8")).hexdigest()[:12]
+
+
+def _parse_sig(s):
+    """err_sig = <base>[~f<family>][~same-batch] -> (base, family, same_batch)."""
+    batch = s.endswith(SAME_BATCH)
+    if batch:
+        s = s[:-len(SAME_BATCH)]
+    base, _, fam = s.partition(FAM_MARK)
+    return base, fam, batch
+
+
+def _tag(base, fam, batch=False):
+    return base + (FAM_MARK + fam if fam else "") + (SAME_BATCH if batch else "")
+
+
+GO_TEST = re.compile(r"(?:^|[;&\n])\s*(?:go|go\.exe)\s+test(?:\s|$)", re.I)
+GO_RESULT = re.compile(r"^(FAIL|ok)\s+(\S+)\s+(?:[\d.]+s|\(cached\)|\[build failed\])", re.M)
+
+
+def _command_family(call, text, passed):
+    """Return a scope only when a later success could establish recovery."""
+    if (call.get("kind") or harness.kind_of(call.get("name") or "")) != "shell":
+        return ""
+    data = call.get("input") if isinstance(call.get("input"), dict) else {}
+    cmd = str(data.get("command") or data.get("CommandLine") or data.get("cmd") or "").strip()
+    if not cmd or READ_ONLY.search(LEAD.sub("", cmd)):
+        return ""
+    code = call.get("exit_code")
+    clean = lg._ANSI.sub("", text or "")
+    if passed and (call.get("is_error") is True or code not in (None, 0) or isinstance(code, bool)
+                   or re.search(r"(?m)^\s*(?:FAIL\b|--- FAIL:)", clean)):
+        return ""
+    explicit = code == 0 or call.get("is_error") is False
+    runs = list(GO_TEST.finditer(cmd))
+    if len(runs) == 1:
+        args = re.split(r"[;&|\n]", cmd[runs[0].end():], 1)[0].strip()
+        # A green filtered subset cannot resolve a wider failing run.
+        if passed and re.search(r"(?:^|\s)--?(?:run|skip|short|list|bench)(?:=|\s|$)", args):
+            return ""
+        packages = sorted({pkg for status, pkg in GO_RESULT.findall(clean)
+                           if status == ("ok" if passed else "FAIL")})
+        if packages:
+            # The Go summary survives cd, pipelines & wrappers in batch reports.
+            return "go" + _h(packages)
+        if passed and (not explicit or re.search(r"[|;&\n]", LEAD.sub("", cmd))):
+            return ""
+        try:
+            words = shlex.split(args)
+        except ValueError:
+            return ""
+        targets, skip = [], False
+        for word in words:
+            if skip:
+                skip = False
+            elif word in ("-run", "-count", "-timeout", "-skip"):
+                skip = True
+            elif not word.startswith(("-run=", "-count=", "-timeout=", "-skip=")):
+                targets.append(word)
+        return "go" + _h([cmd[:runs[0].start()], targets])
+    if passed and (not explicit or re.search(r"[|;&\n]", LEAD.sub("", cmd))):
+        return ""
+    return "cmd" + _h(cmd)
+
+
+def _reset_family(tx, key, session, fam, seq):
+    """Keep diagnostic history, excluding recovered failures from all loop rules."""
+    suffix = "%" + FAM_MARK + fam
+    tx.execute("UPDATE loop_calls SET err_sig = err_sig || ? WHERE session = ? AND seq < ? AND (err_sig LIKE ? OR err_sig LIKE ?)",
+               (RESOLVED, session, seq, suffix, suffix + SAME_BATCH))
+    rows = tx.rows("SELECT sig FROM failures WHERE task_key = ? AND sig LIKE ?", (key, suffix))
+    tx.execute("DELETE FROM failures WHERE task_key = ? AND sig LIKE ?", (key, suffix))
+    return [r["sig"] for r in rows]
 
 
 def refusal_signature(text):
@@ -67,7 +176,8 @@ def _failure_sig(call, text):
     refused = refusal_signature(text)
     if refused:
         return refused
-    if call.get("is_error") is False or call.get("exit_code") == 0:
+    explicit_pass = call.get("is_error") is False or call.get("exit_code") == 0
+    if explicit_pass and call.get("is_error") is not True and call.get("exit_code") in (None, 0):
         return None
     if kind == "shell":
         cmd = str(data.get("command") or data.get("CommandLine") or data.get("cmd") or "")
@@ -115,7 +225,7 @@ def _stuck_report(proj, reason, window, entry, key):
         lines += ["- this failure: seen %d times across %d session(s)" % (entry["n"], len(entry["sessions"])), "- error: `%s`" % (entry.get("sample") or "?"), "", "## Attempts that hit it"]
         lines += ["- `%s`" % a[:160] for a in entry.get("attempts", [])]
     lines += ["", "## Last calls in this session"]
-    lines += ["- `%s` -> %s" % (r["descr"][:140], ("ERROR " + r["err_sig"]) if r["err_sig"] else "ok") for r in window[-10:]]
+    lines += ["- `%s` -> %s" % (r["descr"][:140], ("ERROR " + _parse_sig(r["err_sig"])[0]) if r["err_sig"] else "ok") for r in window[-10:]]
     lines += ["", "## Reassess before continuing",
               "1. Which assumption do all the attempts above share? Test it directly with one experiment.",
               "2. Is the failing check itself right (wrong expectation, environment, flaky dependency)?",
@@ -153,23 +263,38 @@ def record(event, cfg, calls):
         for c in calls:
             resp = c.get("response")
             text = resp if isinstance(resp, str) else json.dumps(resp, default=str)
-            esig = _failure_sig(c, text)
+            base = _failure_sig(c, text)
             descr = json.dumps(c.get("input"), default=str)[:160]
-            if esig and any(f[0] == esig for f in failures):
-                esig += SAME_BATCH
-            elif esig:
+            family = "" if base and base.startswith("refusal-") else _command_family(c, text, not base)
+            fam = family if base else ""
+            if fam.startswith("go"):
+                base = _h([base, fam])
+            passed = [family] if family and not base else []
+            if base and any(_parse_sig(f[0])[0] == base for f in failures):
+                esig = _tag(base, fam, True)
+            elif base:
+                esig = _tag(base, fam)
                 failures.append((esig, descr, first_error_line(text)))
-            rows.append((c.get("name") or "", _h(c.get("input")), _h(text[:4000] + "|" + fp), esig, descr))
+            else:
+                esig = None
+            if passed:
+                failures = [f for f in failures if _parse_sig(f[0])[1] not in passed]
+            rows.append((c.get("name") or "", _h(c.get("input")), _h(text[:4000] + "|" + fp), esig, descr, passed))
         now = int(time.time())
+        key = lg._task_key(proj)
+        reset_sigs = []
         with st.transaction("loop_guard") as tx:
             seq = tx.scalar("SELECT COALESCE(MAX(seq), 0) FROM loop_calls WHERE session = ?", (session,), 0)
-            for tool, ih, rh, esig, descr in rows:
+            for tool, ih, rh, esig, descr, passed in rows:
                 seq += 1
                 tx.execute("INSERT INTO loop_calls (session, seq, tool, input_hash, result_hash, err_sig, descr, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                            (session, seq, tool, ih, rh, esig, descr, now))
+                for fam in passed:
+                    reset_sigs += _reset_family(tx, key, session, fam, seq)
             tx.execute("DELETE FROM loop_calls WHERE session = ? AND seq <= ?", (session, seq - max(int(lcfg.get("window", 12)), WINDOW_KEEP)))
         window_n = int(lcfg.get("window", 12))
         recent = st.rows("SELECT * FROM loop_calls WHERE session = ? ORDER BY seq DESC LIMIT ?", (session, window_n))[::-1]
+        recent = [r for r in recent if not (r["err_sig"] or "").endswith((RESOLVED, SAME_BATCH))]
         n = int(lcfg.get("repeat_n", 3))
         reason = None
         entry = None
@@ -181,8 +306,8 @@ def record(event, cfg, calls):
                 break
         if not reason:
             counted = [r for r in recent if r["err_sig"] and not r["err_sig"].endswith(SAME_BATCH)]
-            for sig in set(r["err_sig"] for r in counted):
-                hits = [r for r in counted if r["err_sig"] == sig]
+            for sig in set(_parse_sig(r["err_sig"])[0] for r in counted):
+                hits = [r for r in counted if _parse_sig(r["err_sig"])[0] == sig]
                 if sig.startswith("refusal-"):
                     tools = set(r["tool"] for r in hits)
                     passed = [r["seq"] for r in recent if r["tool"] in tools and not r["err_sig"]]
@@ -192,7 +317,7 @@ def record(event, cfg, calls):
                     reason = "%d attempts (%d different) hit the same failure (error signature %s)" % (len(attempts), len(set(attempts)), sig)
                     break
         if not reason:
-            es = [r["err_sig"] for r in recent if r["err_sig"] and not r["err_sig"].endswith(SAME_BATCH)]
+            es = [_parse_sig(r["err_sig"])[0] for r in recent if r["err_sig"] and not r["err_sig"].endswith(SAME_BATCH)]
             if len(es) >= 4 and es[-4] == es[-2] and es[-3] == es[-1] and es[-1] != es[-2]:
                 reason = "oscillating between two failures (%s and %s): each fix breaks the other" % (es[-2], es[-1])
         if not reason and len(recent) >= 6:
@@ -203,10 +328,14 @@ def record(event, cfg, calls):
         nudges = int((turn or {}).get("nudges") or 0)
         last_nudge = int((turn or {}).get("last_nudge_seq") if turn else -99)
         turn_calls = int((turn or {}).get("turn_calls") or 0)
-        task_nudged = json.loads((turn or {}).get("task_nudged_json") or "[]")
-        key = lg._task_key(proj)
+        task_nudged = [s for s in json.loads((turn or {}).get("task_nudged_json") or "[]") if s not in reset_sigs]
         task_ctx = None
-        for sig, descr, sample in failures:
+        for esig, descr, sample in failures:
+            sig, fam, _ = _parse_sig(esig)
+            # Keep cross-command task evidence for generic failures. Go test
+            # packages have independent recovery boundaries in the task ledger.
+            if fam.startswith("go"):
+                sig = esig
             e = _ledger(st, key, sig, session, descr, sample, float(lcfg.get("task_ttl_h", 72)))
             multi = len(e["sessions"]) >= 2
             if multi and e["n"] >= int(lcfg.get("task_halt_n", 8)):

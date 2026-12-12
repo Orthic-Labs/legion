@@ -124,8 +124,11 @@ Guard enforces at the event and at the boundary. Hooks act when a command, edit,
 happens. Git hooks and the build broker enforce again where hooks can be bypassed.
 
 - **Failures.** A failed broker run halts further runs for that repository and run kind until an after-failure record
-  exists (issue, root cause and the Class A rule that fails). Outside the broker, the loop guard's rule of three or
-  A-B-A-B halts and writes a stuck report.
+  exists (issue, root cause and the Class A rule that fails). Outside the broker, three repeats or an A-B-A-B
+  cycle can trigger a warning. Repeated warnings can halt the run & produce a stuck report. For Go tests,
+  the guard compares failing test names & assertion text, ignoring line numbers & elapsed time.
+  A passing rerun clears prior failures for the same Go package set. A filtered run, a read or an unrelated
+  command cannot clear those failures.
 - **Builds.** Any command that compiles goes through the broker, whatever its rung. Receipts are asynchronous and
   tree-bound. Nothing polls. A repeat of an expensive build on identical inputs is refused with the previous result.
 - **Stop.** One stop arbiter decides per turn. It reopens a turn at most once per human turn, shared by every module.

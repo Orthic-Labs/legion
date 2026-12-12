@@ -1157,6 +1157,115 @@ class LoopGuard(Base):
             st.close()
         self.assertEqual(n, 12, "every call is recorded exactly once")
 
+    @staticmethod
+    def _go_output(test, assertion, elapsed):
+        """Go test output for one failing test: the --- FAIL line names the test, the generic FAIL and exit lines do not."""
+        return ("=== RUN   %s\n    add_test.go:12: %s\n--- FAIL: %s (%s)\nFAIL\nexit status 1\nFAIL\texample.com/m\t%s\n"
+                % (test, assertion, test, elapsed, elapsed))
+
+    def _go(self, cmd, text, exit_code, sid="s1"):
+        """One post-batch call with a shell tool response carrying stdout and an explicit exit code."""
+        return self.context("claude", self.hook("claude", "post_batch", self.payload("claude", sid=sid, tool_calls=[
+            {"tool_name": "Bash", "tool_input": {"command": cmd}, "tool_use_id": "g",
+             "tool_response": {"stdout": text, "stderr": "", "exit_code": exit_code}}])))
+
+    def test_three_go_failures_with_different_test_names_do_not_trigger(self):
+        """Different failing tests share only the generic FAIL summary; that is not one repeated failure (#178)."""
+        self.start_turn("claude", prompt="make the go tests pass")
+        cases = [("TestAdd", "got 3 want 4", "0.01s"), ("TestSub", "got 1 want 2", "0.02s"), ("TestMul", "got 9 want 8", "0.03s")]
+        outs = [self._go("go test ./pkg/m -run %s" % t, self._go_output(t, a, e), 1) for t, a, e in cases]
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+
+    def test_go_failure_identity_includes_package(self):
+        self.start_turn("claude", prompt="check Go packages")
+        fail = self._go_output("TestAdd", "got 3 want 4", "0.01s")
+        outs = [self._go("go test ./" + pkg, fail.replace("example.com/m", pkg), 1)
+                for pkg in ("one", "two", "three")]
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+
+    def test_parallel_go_duplicates_count_once(self):
+        self.start_turn("claude", prompt="check Go packages")
+        fail = self._go_output("TestAdd", "got 3 want 4", "0.01s")
+        calls = [{"tool_name": "Bash", "tool_input": {"command": "go test ./pkg/m"},
+                  "tool_use_id": "go%d" % i, "tool_response": {"stdout": fail, "exit_code": 1}}
+                 for i in range(3)]
+        batch = self.hook("claude", "post_batch", self.payload("claude", sid="s1", tool_calls=calls))
+        self.assertNotIn("loop-guard", self.context("claude", batch))
+        self.assertNotIn("loop-guard", self._go("go test ./pkg/m", fail, 1))
+        self.assertIn("loop-guard", self._go("go test ./pkg/m", fail, 1))
+
+    def test_go_package_success_recovers_task_ledger_across_sessions(self):
+        fail = self._go_output("TestAdd", "got 3 want 4", "0.01s")
+        for sid in ("one", "two"):
+            self.start_turn("claude", prompt="check Go packages", sid=sid)
+            self._go("go test ./pkg/m", fail, 1, sid)
+        st = self.db()
+        try:
+            self.assertEqual(st.scalar("SELECT SUM(n) FROM failures WHERE sig LIKE '%~fgo%'", (), 0), 2)
+            self._go("go test ./pkg/m", "ok\texample.com/m\t0.04s\n", 0, "two")
+            self.assertEqual(st.scalar("SELECT COUNT(*) FROM failures WHERE sig LIKE '%~fgo%'", (), 0), 0)
+        finally:
+            st.close()
+
+    def test_repeated_go_failure_with_changing_elapsed_times_triggers(self):
+        """The same failing test with the same assertion triggers on the third repeat, whatever the elapsed times (#178)."""
+        self.start_turn("claude", prompt="make the go tests pass")
+        outs = [self._go("go test ./pkg/m -run TestAdd", self._go_output("TestAdd", "got 3 want 4", "0.0%ds" % i), 1)
+                for i in range(1, 4)]
+        self.assertFalse(any("loop-guard" in o for o in outs[:2]), outs)
+        self.assertIn("loop-guard", outs[2], outs)
+
+    def test_explicit_go_success_on_same_family_clears_the_failures(self):
+        """Two failures, then an exit-0 go test on the same family, then the same failure: no trigger (#178)."""
+        self.start_turn("claude", prompt="make the go tests pass")
+        fail = self._go_output("TestAdd", "got 3 want 4", "0.01s")
+        outs = [self._go("go test ./pkg/m -run TestAdd", fail, 1),
+                self._go("go test ./pkg/m -run TestAdd", fail, 1),
+                self._go("go test ./pkg/m", "ok\texample.com/m\t0.02s\n", 0),
+                self._go("go test ./pkg/m -run TestAdd", fail, 1)]
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+
+    def test_unrelated_shell_success_does_not_clear_go_failures(self):
+        """Two failures, an unrelated exit-0 shell command, then the same failure: the third failure triggers (#178)."""
+        self.start_turn("claude", prompt="make the go tests pass")
+        fail = self._go_output("TestAdd", "got 3 want 4", "0.01s")
+        outs = [self._go("go test ./pkg/m -run TestAdd", fail, 1),
+                self._go("go test ./pkg/m -run TestAdd", fail, 1),
+                self._go("echo unrelated", "hello\n", 0),
+                self._go("go test ./pkg/m -run TestAdd", fail, 1)]
+        self.assertIn("loop-guard", outs[3], outs)
+
+    def test_piped_go_test_success_in_chain_clears_prior_failures(self):
+        """The package summary identifies the passing test in the chained command from #178."""
+        self.start_turn("claude", prompt="make the go tests pass")
+        cmd = "cd /repo; go test -count=1 ./selfcheck 2>&1 | tail -2"
+        fail = self._go_output("TestAdd", "got 3 want 4", "0.01s").replace("example.com/m", "selfcheck")
+        outs = [self._go(cmd, fail, 1),
+                self._go(cmd, fail, 1),
+                self._go(cmd + "; go run ./selfcheck", "ok\tselfcheck\t0.02s\n", 0),
+                self._go(cmd, fail, 1)]
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+
+    def test_successful_unrelated_package_cannot_reset_broad_go_run(self):
+        """Two failures of a broad go test, an ok run of another package, then the same failure: the third failure triggers (#178)."""
+        self.start_turn("claude", prompt="make the go tests pass")
+        fail = self._go_output("TestAdd", "got 3 want 4", "0.01s").replace("example.com/m", "selfcheck")
+        outs = [self._go("go test ./selfcheck", fail, 1),
+                self._go("go test ./selfcheck", fail, 1),
+                self._go("go test ./other", "ok\tother\t0.01s\n", 0),
+                self._go("go test ./selfcheck", fail, 1)]
+        self.assertIn("loop-guard", outs[3], outs)
+
+    def test_successful_filtered_run_cannot_reset_broad_go_run(self):
+        """Two failures of a broad go test, an ok filtered run of the same package, then the same failure: the third failure triggers (#178)."""
+        self.start_turn("claude", prompt="make the go tests pass")
+        fail = self._go_output("TestAdd", "got 3 want 4", "0.01s").replace("example.com/m", "selfcheck")
+        outs = [self._go("go test ./selfcheck", fail, 1),
+                self._go("go test ./selfcheck", fail, 1),
+                self._go("go test ./selfcheck -run TestAdd", "ok\tselfcheck\t0.01s\n", 0),
+                self._go("go test ./selfcheck", fail, 1)]
+        self.assertIn("loop-guard", outs[3], outs)
+
 
 class RunHalt(Base):
     """Q01, Q02, Q33, Q36: submissions through the broker."""
