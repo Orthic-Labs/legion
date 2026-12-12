@@ -4,7 +4,7 @@
 
 ## What I checked
 
-I followed the [Dispatch entry](../../../skills/dispatch/SKILL.md) into the pinned Pulse source, read `membrane/skill-library/library/engineering/build/SKILL.md` & `references/parallel.md`, ran `lg-ctx` & used the rules to author the three first-batch assignments. An independent Oracle inspected the existing procedure. No Savant session, install, model bridge, build or live migration was exercised.
+Paths below that name `membrane/skill-library/` are historical. The active source is now Legion `skill-library/` until the final move. I followed the [Dispatch entry](../../../skills/dispatch/SKILL.md) into the pinned Pulse source, read `membrane/skill-library/library/engineering/build/SKILL.md` & `references/parallel.md`, ran `lg-ctx` & used the rules to author the three first-batch assignments. An independent Oracle inspected the existing procedure. No Savant session, install, model bridge, build or live migration was exercised.
 
 | Finding | Evidence | Recommended change |
 |---|---|---|

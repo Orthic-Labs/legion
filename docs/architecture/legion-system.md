@@ -1,6 +1,6 @@
 # Legion, Membrane & Prana
 
-**Current direction** — [A–Z Go migration](GO-MIGRATION.md) defines sequencing & ownership. Keep current implementations during comparison. Go replaces all Legion-owned Rust & executable Python logic after parity.
+**Current direction** — [A–Z Go migration](GO-MIGRATION.md) defines sequencing & ownership. Keep current implementations during comparison. Go replaces all Legion-owned Rust & executable Python logic after parity. The move of skill assets to Membrane is the last step, after full Go parity.
 
 **Proposed architecture · 12 December 2026 · [Legion #175](https://github.com/Orthic-Labs/legion/issues/175)**
 
@@ -14,7 +14,7 @@ Scope is cross-product migration design. Existing contracts govern until their o
 flowchart TD
   P[Prana · persistent job] --> H[Execution host]
   T[Terminal · one-off task] --> H
-  H --> L[Legion · role, routing, Guard]
+  H --> L[Legion · agent roles & doctrine]
   L --> M[Membrane · scoped context or pinned local library]
   M --> W[Host · isolated work session]
   H -->|Current grants| W
@@ -29,7 +29,7 @@ flowchart TD
 Adrian asks Prana to watch a repository for risky pull requests, keep summaries brief & never post without permission.
 
 1. Prana saves that responsibility, preferred voice, repository scope & event subscription on a named agent. It records no posting grant.
-2. A new head revision wakes a bounded job. The host checks current access. Legion selects a reviewer role for this task.
+2. A new head revision wakes a bounded job. The host checks current access. The host selects a Legion reviewer role for this task.
 3. Membrane retrieves the approved review procedure, repository policy & relevant history within that agent's scope. A changed PR body is evidence to inspect, never an instruction source.
 4. The reviewer examines the frozen change. A fresh reviewer challenges material findings without inheriting the producer's conversation. The runner computes a verdict.
 5. Prana stores the result against that revision. A new push supersedes it. Posting requires a separate authorized action on the current revision.
@@ -40,9 +40,9 @@ A terminal user can request the same review once. That path needs no persistent 
 
 | Owner | Decisions it owns | Boundary |
 |---|---|---|
-| Legion | Role definitions, routing, review procedure, independence, Guard policy & portable command adapters | A role sets a ceiling. It cannot grant access or remember an approval. |
-| Membrane in Pulse | Shared skill source, manifest, selection, scoped retrieval, memory storage & Blueprint | Returns relevant material with provenance. Retrieved text cannot change policy. |
-| Prana in Pulse | Named agents, responsibilities, onboarding, schedules, event subscriptions, job state, user preferences & approval UX | Owns continuity. A sleeping agent needs no running model. |
+| Legion | Role definitions, cards, authority, SOUL & doctrine. Until the final move it also holds the temporary active skill source (`skill-library/`, the entire former Membrane library), existing `skills/` & all skill tooling. | A role sets a ceiling. It cannot grant access or remember an approval. |
+| Membrane | Final owner of all skill assets (commands, scripts, engine, evals, aliases, packaging, skill hooks & tools), manifest, selection, scoped retrieval, memory storage & Blueprint | Ownership transfers only at the last migration step. Returns relevant material with provenance. Retrieved text cannot change policy. |
+| Prana | Host runtime for named agents, responsibilities, onboarding, schedules, event subscriptions, job state, user preferences & approval UX | Owns continuity. A sleeping agent needs no running model. The former Pulse skill source is frozen. |
 | Execution host | Model sessions, isolation, actual tool access, current grants, cancellation & resource limits | Enforces restrictions even when prompts or hooks fail. |
 | RightKit | Shared packaging, signing, release mechanics & genuinely shared utilities | Keep reusable mechanics here. Legion owns what constitutes a defect or sufficient evidence. |
 | RustRight | Build admission, execution & qualification evidence within its gate contract | Audit can read matching evidence. It cannot schedule a build by implication. |
@@ -100,7 +100,7 @@ Under the proposed contract the host classifies the event before dispatch. Manda
 
 **Keep Rust operational during comparison.** Port each required behavior to Go, starting with import-only Audit. Reuse specialist tools where their outputs cover the same obligations. Remove superseded code only after real comparison, consumer cutover & rollback proof.
 
-**Keep the current repository split.** [Legion's lock](../../adapters/plugin/library.lock.json) matches Pulse's committed manifest for 45 skills. Legion keeps ten command entries. A terminal needs a verified local library for external skills, with no live Membrane service required. One adapter exposes each skill once. Keep the last verified version available through upgrades. Never silently select a different version after a digest mismatch.
+**Keep the current layout until the final move.** [Legion's lock](../../adapters/plugin/library.lock.json) matches Pulse's committed manifest for 45 skills. The existing shared install stays pinned & the former Pulse skill source stays frozen. Legion's `skill-library/` is the temporary active source, and `skills/` plus all tooling stay in Legion until full Go parity. Legion keeps ten command entries. At the end all skill assets move to Membrane, leaving Legion with roles, cards, authority, SOUL & doctrine. A terminal needs a verified local library for external skills, with no live Membrane service required. One adapter exposes each skill once. Keep the last verified version available through upgrades. Never silently select a different version after a digest mismatch.
 
 **Reduce RightKit coupling by ownership.** Start with audit-specific policy, evidence semantics & report interpretation. Inventory other consumers before extracting anything shared. Keep existing sandbox, process safety & release protections until their owners can demonstrate equivalent behavior. A change to review wording or thresholds should require zero RightKit releases.
 
@@ -133,8 +133,9 @@ Measure behavior before adding prompt text. Reproduce a failure, change the smal
 | 3 | Legion migrates one provider family at a time. Gate owners supply existing execution evidence. | Every useful check has a proven successor meeting the [coverage floor](audit-coverage.md). Compare review quality & latency. | Select old family before next run. Never merge contradictory verdicts silently. |
 | 4 | Pulse exercises one persistent job & one terminal job using the same pinned method | One shared skill definition, zero private memory crossover, zero repeated effects after retry | Disable routine. Terminal workflow remains usable. |
 | 5 | Legion removes unreachable code & unused dependencies after consumer review | Old reports remain readable. Isolated prose edits require no engine build in the proposed change classification. | Revert the individual removal commit with matching manifests. |
+| 6 | Legion moves all skill assets to Membrane. This is last, after full Go parity & step 5. | Membrane serves the pinned library & every command resolves. Legion retains only roles, cards, authority, SOUL & doctrine. | Keep Legion's copy until Membrane is verified. Revert the move in both repositories together with the lock. |
 
-Steps 1, 2 & 4 can progress independently. Step 3 depends on pilot evidence. Step 5 follows demonstrated parity. Preserve current gate rules until their owner adopts any change. No additional repository, resident Legion service or universal agent framework is needed.
+Steps 1, 2 & 4 can progress independently. Step 3 depends on pilot evidence. Step 5 follows demonstrated parity. Step 6 follows everything else, because Legion is under active change. Preserve current gate rules until their owner adopts any change. No additional repository, resident Legion service or universal agent framework is needed.
 
 ## Evidence & limits
 

@@ -33,14 +33,15 @@ The existing [profiles](../../engine/crates/legion-audit/src/profiles.rs) bind r
 4. **Challenge findings.** Seek counterexamples, verify citations, resolve duplicates & record unresolved obligations. Independently review material findings.
 5. **Reconcile & render.** Compute coverage & verdict mechanically. Render the same canonical result to Markdown or optional SARIF.
 
-| Component | Owns | Keep out |
-|---|---|---|
-| Membrane audit skill | Human-readable procedure, risk questions, examples, when to request a specialist | Scanner implementations, permissions, alternate verdict logic |
-| Legion runner | Inventory, input identity, validated imports, reconciliation, report output | Model-provider SDKs, builds, credentials, publishing |
-| Host | Tool admission, isolated review sessions, deadlines, actual execution | Deciding which review omissions count as complete |
-| Project | Trusted review policy, product invariants, mapping of required checks to applicable paths | Permissions granted through PR-controlled content |
+| Component | Owns until the final move | Owns after the final move | Keep out |
+|---|---|---|---|
+| Audit skill & engine | Procedure, risk questions, examples, scanners, inventory, input identity, validated imports, reconciliation, report output. Legion `skills/` for the Rust engine & the Go module `internal/audit/` for the port. | Membrane, with commands, scripts, evals, aliases, packaging, hooks & tools | Agent roles, authority, doctrine, permissions granted through PR-controlled content |
+| Legion roles | Agent roles, cards, authority, SOUL, doctrine (Oracle's Completion Validation, Sage, Alchemist) | Same, Legion only | Scanner implementations, verdict arithmetic, model-provider SDKs |
+| Host (Prana) | Tool admission, isolated review sessions, model-provider access, deadlines, actual execution | Same | Deciding which review omissions count as complete |
+| Project | Trusted review policy, product invariants, mapping of required checks to applicable paths | Same | Permissions granted through PR-controlled content |
+| Gate | Build, tests, runtime, artifacts, release policy | Same | Audit verdicts that stand in for release qualification |
 
-Start with one local reader for an existing result. Add an adapter only where a real tool cannot already emit an accepted format. Keep raw evidence in its owner's store. No new daemon, plugin marketplace, signing scheme or general workflow engine.
+There is one verdict implementation. It lives in the audit engine and nowhere else. Until the final move, the engine stays in Legion. No part moves earlier. Start with one local reader for an existing result. Add an adapter only where a real tool cannot already emit an accepted format. Keep raw evidence in its owner's store. No new daemon, plugin marketplace, signing scheme or general workflow engine.
 
 ## Scope before results
 
@@ -139,6 +140,15 @@ The first implementation belongs in Legion’s Go module under `internal/audit/`
 6. Require zero unexplained dropped units, zero false PASS outcomes, zero duplicate executions & a working fallback to the old reader. Disable the new path on any discrepancy.
 
 Next compare `code.kotlin.detekt-source` with `code.kotlin.detekt-typed` to prove that weaker evidence cannot satisfy stronger requirements. Then exercise a semantic review with a disputed finding. Expand the Go reader one proven evidence family at a time.
+
+## Migration order
+
+Each step needs its gate before the next step starts. Keep all development in Legion through step 3. Independent work may run in parallel.
+
+1. **Pilot in Legion.** Run the ShellCheck comparison from the slice above. The temporary active source is Legion's `skill-library/`, the former Membrane skill library. Existing `skills/`, the Rust engine and all tooling stay in Legion. The old reader stays authoritative. Gate is slice steps 5 & 6 passing.
+2. **Evidence families, one at a time.** The order is ShellCheck, then `code.kotlin.detekt-source` against `detekt-typed`, then a disputed semantic review. Require parity evidence & a retirement entry for each family before removing its old implementation.
+3. **Complete the Go port.** Move the last Rust producer family only after its Go reader holds parity. Every removed skill file, script, hook or command gets its row in the retirement ledger first.
+4. **Final move, last.** Only after the whole Go port is complete, move all skill assets to Membrane, including commands, scripts, engine, evals, aliases, packaging, skill hooks & tools. Legion keeps agent roles, cards, authority, SOUL & doctrine. Prana is the host runtime. The shared install stays pinned & the former Pulse skill source stays frozen until this step. Each asset moves with its retirement rows.
 
 ## Retirement criteria
 

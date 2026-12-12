@@ -2,6 +2,18 @@
 
 Use the [A–Z plan](../GO-MIGRATION.md) for dependencies & the [acceptance checklist](ACCEPTANCE.md) for evidence. Track migration in [#175](https://github.com/Orthic-Labs/legion/issues/175) & Dispatch in [#176](https://github.com/Orthic-Labs/legion/issues/176). These cards grant no authority.
 
+Card IDs A1–A3, B1–B5, C1–C2 & D are handoff cards, not plan outcomes. They map to plan rows so the letters never collide. A1 serves D. A2 serves K & L. A3 serves J & I. B1 serves D. B2 serves G. B3 serves N. B4 serves Q. B5 serves I. C1 serves M, O & P. C2 serves R & T. Card D serves X, Y & Z1. Z2 is the final cross-repository handoff.
+
+## Ownership & final location
+
+The temporary active source for skill assets is Legion `skill-library/` (the entire former Membrane skill-library). Existing `skills/` & all tooling stay in Legion until full Go parity. The shared install stays pinned & `adapters/plugin/library.lock.json` is not re-pinned. The former Pulse skill source is frozen & read-only. Prana is the host runtime.
+
+The move comes last. After Go parity is verified, one move relocates all skill assets to Membrane. That covers commands, scripts, engine, evals, aliases, packaging, skill hooks & tools. Legion keeps agent roles, cards, authority, SOUL & doctrine only. No card moves anything early. Only skill-library paths move. Pulse runtime & consumer paths stay in Pulse.
+
+## Operator guides
+
+[Frozen scope](FROZEN-SCOPE.md) · [Provider comparison](PROVIDER-CHECK.md) · [Skill evidence](SKILL-EVALS.md)
+
 ## Who does what
 
 Codex integrates. Prefer Claude CLI Haiku for mechanical tasks. Use Sonnet for decisions where valid output could mask incorrect behavior. Pi runs SubQ Savant 1.4 read-only for architecture & adversarial coverage review. Use Muse Spark for paired trials on the same inputs as Haiku, with blind grading & separate outputs. Oracle independently checks completed work.
@@ -18,9 +30,9 @@ Keep up to ten ready assignments active, counting cross-repository owners. Refil
 |---|---|---|---|
 | [A1](A1-commands.md) | Legion | Command metadata & Oracle handoff | Wake explicitly invoked, complete dependencies, one review method |
 | [A2](A2-reader.md) | Legion | Read-only ShellCheck comparison | Real missing-evidence case stays UNKNOWN. No scanner execution. |
-| [A3](A3-dispatch.md) | Pulse / Membrane | Portable assignment procedure | Unambiguous ownership, scheduling, role mapping & return rules |
+| [A3](A3-dispatch.md) | Legion (`skill-library/`) | Portable assignment procedure | Unambiguous ownership, scheduling, role mapping & return rules |
 
-A2 discovery can start immediately. A2 implementation needs the verified baseline & Go layout from steps C & E. A1 & A2 can share a checkout only with disjoint files. A3 requires the Pulse repository owner. Codex coordinates across repositories. Each repository has one integration owner. No parent gitlink updates. The next assignments, including first-class Go coverage, are in [NEXT.md](NEXT.md).
+A2 discovery can start immediately. A2 implementation needs the verified baseline & Go layout from steps C & E. A1, A2 & A3 can share the Legion checkout only with disjoint files, and each file has one writer. A3 needs no Pulse write. Codex coordinates & is the Legion integration owner. No parent gitlink updates. The next assignments, including first-class Go coverage, are in [NEXT.md](NEXT.md).
 
 ## Before any worker writes
 
@@ -58,7 +70,8 @@ Integration owner / independent reviewer =
 
 ## Authored baselines
 
-Legion `3b21fecfd648157c2755874f23471238a121261d` · Blueprint `xxh128:356282023242e9b1c7dec3df477feda9`
-Pulse `648f09d175c29e4d8521265c6f382f0a39ef86ba` · Blueprint `xxh128:f13f45f08bf568eee20c75562cab7a34`
+Legion current `acecea27c74ed1e54db5db72f6a1501d21ec6287` · Blueprint `xxh128:a43e8f86a7de55f27918a585ed3f2bb7`
+Legion authored `3b21fecfd648157c2755874f23471238a121261d` · Blueprint `xxh128:356282023242e9b1c7dec3df477feda9`
+Pulse authored `648f09d175c29e4d8521265c6f382f0a39ef86ba` · Blueprint `xxh128:f13f45f08bf568eee20c75562cab7a34` · frozen, read-only
 
-Both graphs reported fresh at those revisions after Pulse refresh. Rebind every assignment to live source. The migration guides are proposals. Existing contracts govern until their owners adopt changes.
+The authored graphs reported fresh at those revisions after Pulse refresh. The current Legion pair comes from the owner's status at assignment time. Rebind every assignment to live source. The migration guides are proposals. Existing contracts govern until their owners adopt changes.

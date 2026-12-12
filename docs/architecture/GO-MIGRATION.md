@@ -2,7 +2,9 @@
 
 **Execution plan · 12 December 2026 · [#175](https://github.com/Orthic-Labs/legion/issues/175) · [#176](https://github.com/Orthic-Labs/legion/issues/176)**
 
-**Target** — Zero Rust implementation in Legion. Go owns the CLI, hooks, execution, verification, tooling & release helpers. Role cards, skills, prompts, examples & policy remain readable data. Rust projects remain first-class Audit targets. Preserve every useful deterministic check, model review & user command.
+**Order of work** — Bring the complete skill library back under Legion development now. Finish the whole Go port here. Move every skill & its implementation to Membrane together, last. Legion ends with agent roles, identity, authority, SOUL & doctrine. Rust projects remain first-class Audit targets.
+
+**During the port** — Edit shared skills in `skill-library/library/` with package metadata & tools in `skill-library/`. Keep commands in `skills/` & their implementations in this checkout. Pulse's former source is frozen. Keep the released lock, installed copies & projections intact. A source move grants no release permission.
 
 This decision replaces the earlier conditional Go recommendation, permanent Python hooks & Savant executor assignment. Use the [system boundaries](legion-system.md), [coverage floor](audit-coverage.md), [provider map](audit-provider-map.md) & [handoff discipline](dispatch/README.md) where consistent. Reconcile frozen contracts including C09 before changing their enforcement. Existing approval & release rules continue to apply.
 
@@ -20,7 +22,7 @@ Letters identify outcomes. Dependencies determine order. Keep independent work m
 | F | Port foundational paths, identity, state & configuration | C, E | Read compatible history, refuse unsupported schema without mutation, preserve rollback |
 | G | Port hooks, Guard, session isolation, retry & stop logic | F | Denial, timeout, cancellation & platform behavior match. Optional hooks degrade visibly |
 | H | Port developer CLI, manifest validation, adapters & generation | C, E | Same validated projections, lock, counts & dependency closure across hosts |
-| I | Reconcile Membrane skill selection, Prana identity & standalone library | D, H | Same pinned skill in terminal & persistent job, isolated memory, no implicit grant |
+| I | Restore shared skills to Legion now, then verify consumers as H lands | A for transfer, D & H for verification | Account for every file, pending edits & manifest hash. Same pinned skill in terminal & persistent job, isolated memory, no implicit grant |
 | J | Deliver portable Dispatch with explicit prepare-only & execute modes | D | Missing executor, stale base, conflicting writes & manual delivery exercised |
 | K | Implement Go audit inventory, immutable input binding & comparison reader | C, E | Real incomplete case remains UNKNOWN. Every expected obligation has a disposition |
 | L | Prove ShellCheck, source-only versus typed Kotlin, then disputed semantic findings | K | Matching & incomplete evidence, no duplicate execution, no false pass |
@@ -37,7 +39,14 @@ Letters identify outcomes. Dependencies determine order. Keep independent work m
 | W | Replace Rust build, CI, packaging, installation & update paths with Go | G, H, S, V | No Rust build on a docs change. Verified distribution, migration & rollback on supported hosts |
 | X | Compare old/new behavior & investigate every loss | L–U per affected surface | No useful check, severity, independence, availability or validated detection lost |
 | Y | Retire replaced code, Cargo plumbing & unused dependencies incrementally | W, X per surface | No remaining consumer, old reports readable, ledger & reversible commits |
-| Z | Independently verify installed results, report residuals & close tracking | I, J, W, X, Y | No Legion-owned Rust code or Cargo requirement. Verified Go tools, coverage & real host workflows |
+| Z1 | Independently verify complete Go port in Legion | A–Y complete | Zero Rust implementation or Cargo dependency. Installed Go commands, hooks, tooling, deterministic & model coverage, rollback & supported hosts verified |
+| Z2 | Transfer all skill ownership to Membrane once | Z1 passed | Destination passes identical checks. Consumers resolve once, rollback works & Legion contains only role material plus its own maintenance files |
+
+## Final handoff
+
+Freeze source revisions & record per-file hashes, versions, permissions, dependencies, host bindings & consumer paths. Include Audit, Dispatch, review, aliases, agent-facing commands, prompts, skill-specific hooks, scripts, Go executables & source, provider adapters, schemas, fixtures, evals, packaging, installers & skill projections. Keep skill procedures out of role doctrine. Prana runs persistent jobs.
+
+Verify destination against the frozen source before switching any reader. Exercise standalone & persistent jobs, including missing dependencies, cancellations & incomplete evidence. Switch each consumer once. Restore prior pins on failure. Retire the former source with a retirement ledger only after every consumer & recovery path passes. No permanent Legion runner, forwarding shim or second skill catalog.
 
 ## Scope & cutover
 
