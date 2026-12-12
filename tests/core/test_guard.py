@@ -1281,6 +1281,47 @@ class LoopGuard(Base):
                 self._go("go test ./selfcheck", fail, 1)]
         self.assertIn("loop-guard", outs[3], outs)
 
+    def _recovery_outs(self, cmd, passed_text):
+        self.start_turn("claude", prompt="make the go tests pass")
+        fail = self._go_output("TestAdd", "got 3 want 4", "0.01s")
+        return [self._go(cmd, fail, 1), self._go(cmd, fail, 1), self._go(cmd, passed_text, 0), self._go(cmd, fail, 1)]
+
+    def test_different_run_names_sharing_one_package_fail_summary_do_not_trigger(self):
+        self.start_turn("claude", prompt="make the go tests pass")
+        outs = [self._go("go test ./pkg/m -run %s" % t, "FAIL\texample.com/m\t0.01s\nFAIL\n", 1)
+                for t in ("TestAdd", "TestSub", "TestMul", "TestAdd")]
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+
+    def test_passing_union_recovers_an_included_target(self):
+        self.start_turn("claude", prompt="check gate tests")
+        cmd = "go test -run TestFloor ./e2e"
+        fail = "FAIL\tgate/e2e\t0.05s\nFAIL\n"
+        outs = [self._go(cmd, fail, 1), self._go(cmd, fail, 1),
+                self._go("go test -run 'TestFloor|TestSetupARemoved' ./e2e", "ok\tgate/e2e\t19.254s\n", 0),
+                self._go(cmd, fail, 1)]
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+
+    def test_same_run_filter_success_clears_its_earlier_failures(self):
+        outs = self._recovery_outs("go test ./pkg/m -run TestAdd", "ok\texample.com/m\t0.02s\n")
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+
+    def test_same_quoted_alternation_success_clears_its_earlier_failures(self):
+        outs = self._recovery_outs("go test ./pkg/m -run 'TestAdd|TestSub'", "ok\texample.com/m\t0.02s\n")
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+
+    def test_same_run_equals_filter_success_clears_its_earlier_failures(self):
+        outs = self._recovery_outs("go test ./pkg/m -run=TestAdd", "ok\texample.com/m\t0.02s\n")
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+
+    def test_unrelated_green_filtered_run_does_not_clear_a_different_filter(self):
+        self.start_turn("claude", prompt="make the go tests pass")
+        fail = self._go_output("TestAdd", "got 3 want 4", "0.01s")
+        outs = [self._go("go test ./pkg/m -run TestAdd", fail, 1),
+                self._go("go test ./pkg/m -run TestAdd", fail, 1),
+                self._go("go test ./pkg/m -run TestSub", "ok\texample.com/m\t0.02s\n", 0),
+                self._go("go test ./pkg/m -run TestAdd", fail, 1)]
+        self.assertIn("loop-guard", outs[3], outs)
+
 
 class RunHalt(Base):
     """Q01, Q02, Q33, Q36: submissions through the broker."""

@@ -129,7 +129,7 @@ def _masked_go_failure(call, text):
     return any(status == "FAIL" for status, _ in GO_RESULT.findall(clean))
 
 
-def _command_family(call, text, passed):
+def _command_family(call, text, passed, recovered=None):
     """Return a scope only when a later success could establish recovery."""
     if (call.get("kind") or harness.kind_of(call.get("name") or "")) != "shell":
         return ""
@@ -145,36 +145,59 @@ def _command_family(call, text, passed):
     explicit = code == 0 or call.get("is_error") is False
     runs = list(GO_TEST.finditer(cmd))
     if len(runs) == 1:
-        args = re.split(r"[;&|\n]", cmd[runs[0].end():], 1)[0].strip()
-        if passed and re.search(r"(?:^|\s)--?(?:run|skip|short|list|bench)(?:=|\s|$)", args):
+        rest = cmd[runs[0].end():]
+        try:
+            lexer = shlex.shlex(rest, posix=True, punctuation_chars=";&|")
+            lexer.whitespace_split = True
+            words = []
+            for word in lexer:
+                if word in ("|", "||", "&", "&&", ";", "2>"):
+                    break
+                words.append(word)
+        except ValueError:
+            return "" if passed else "cmd" + _h(cmd)
+        filters, targets = {}, []
+        it = iter(words)
+        for word in it:
+            name, eq, value = word.partition("=")
+            flag = name.lstrip("-") if name.startswith("-") else ""
+            if flag in ("run", "skip", "bench", "list", "tags", "count", "timeout"):
+                value = value if eq else next(it, None)
+                if value is None:
+                    return "" if passed else "cmd" + _h(cmd)
+                if flag not in ("count", "timeout"):
+                    filters[flag] = value
+            elif flag in ("short", "race", "failfast"):
+                filters[flag] = value if eq else "true"
+            else:
+                targets.append(word)
+        if passed and ("[no tests to run]" in clean or "list" in filters):
             return ""
         packages = sorted({pkg for status, pkg in GO_RESULT.findall(clean)
                            if status == ("ok" if passed else "FAIL")})
-        if packages:
-            return "go" + _h(packages)
-        if passed and (not explicit or re.search(r"[|;&\n]", LEAD.sub("", cmd))):
+        if not packages and passed and (not explicit or re.search(r"[|;&\n]", LEAD.sub("", cmd))):
             return ""
-        try:
-            words = shlex.split(args)
-        except ValueError:
-            return ""
-        targets, skip = [], False
-        for word in words:
-            if skip:
-                skip = False
-            elif word in ("-run", "-count", "-timeout", "-skip"):
-                skip = True
-            elif not word.startswith(("-run=", "-count=", "-timeout=", "-skip=")):
-                targets.append(word)
-        return "go" + _h([cmd[:runs[0].start()], targets])
+        selection = filters.pop("run", "")
+        package = "go" + _h([packages or [cmd[:runs[0].start()], targets], filters])
+        if not selection:
+            return package
+        if passed and recovered is not None and re.fullmatch(r"\w+(?:\|\w+)+", selection):
+            recovered.extend(package + ":" + _h(name) for name in set(selection.split("|")))
+        return package + ":" + _h(selection)
     if passed and (not explicit or re.search(r"[|;&\n]", LEAD.sub("", cmd))):
         return ""
     return "cmd" + _h(cmd)
 
 
+def _covers_recovery(passed, failed):
+    return passed == failed or (passed.startswith("go") and ":" not in passed and failed.startswith(passed + ":"))
+
+
 def _reset_family(tx, key, session, fam, seq):
     """Keep diagnostic history, excluding recovered failures from all loop rules."""
     suffix = "%" + FAM_MARK + fam
+    if fam.startswith("go") and ":" not in fam:
+        suffix += "%"
     tx.execute("UPDATE loop_calls SET err_sig = err_sig || ? WHERE session = ? AND seq < ? AND (err_sig LIKE ? OR err_sig LIKE ?)",
                (RESOLVED, session, seq, suffix, suffix + SAME_BATCH))
     rows = tx.rows("SELECT sig FROM failures WHERE task_key = ? AND sig LIKE ?", (key, suffix))
@@ -288,11 +311,13 @@ def record(event, cfg, calls):
             text = resp if isinstance(resp, str) else json.dumps(resp, default=str)
             base = _failure_sig(c, text, fp)
             descr = json.dumps(c.get("input"), default=str)[:160]
-            family = "" if base and base.startswith("refusal-") else _command_family(c, text, not base)
+            passed = []
+            family = "" if base and base.startswith("refusal-") else _command_family(c, text, not base, passed)
             fam = family if base else ""
             if fam.startswith("go"):
                 base = _h([base, fam])
-            passed = [family] if family and not base else []
+            if family and not base:
+                passed.append(family)
             if base and any(_parse_sig(f[0])[0] == base for f in failures):
                 esig = _tag(base, fam, True)
             elif base:
@@ -301,7 +326,7 @@ def record(event, cfg, calls):
             else:
                 esig = None
             if passed:
-                failures = [f for f in failures if _parse_sig(f[0])[1] not in passed]
+                failures = [f for f in failures if not any(_covers_recovery(p, _parse_sig(f[0])[1]) for p in passed)]
             rows.append((c.get("name") or "", _h(c.get("input")), _h(text[:4000] + "|" + fp), esig, descr, passed))
         now = int(time.time())
         key = lg._task_key(proj)

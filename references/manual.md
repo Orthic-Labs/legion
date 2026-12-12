@@ -127,8 +127,9 @@ happens. Git hooks and the build broker enforce again where hooks can be bypasse
   exists (issue, root cause and the Class A rule that fails). Outside the broker, three repeats or an A-B-A-B
   cycle can trigger a warning. Repeated warnings can halt the run & produce a stuck report. For Go tests,
   the guard compares failing test names & assertion text, ignoring line numbers & elapsed time.
-  A passing rerun clears prior failures for the same Go package set. A filtered run, a read or an unrelated
-  command cannot clear those failures.
+  A passing rerun clears prior failures for the same Go package set. A passing filtered rerun clears
+  its matching filter & individual names in a simple `TestA|TestB` selection. It preserves failures
+  from broader runs, other packages & unrelated filters.
 - **Builds.** Any command that compiles goes through the broker, whatever its rung. Receipts are asynchronous and
   tree-bound. Nothing polls. A repeat of an expensive build on identical inputs is refused with the previous result.
 - **Stop.** One stop arbiter decides per turn. It reopens a turn at most once per human turn, shared by every module.
