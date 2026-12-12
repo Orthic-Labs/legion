@@ -74,17 +74,21 @@ def first_error_line(text):
     return ""
 
 
-def error_signature(text):
+def error_signature(text, scope=""):
     if not text:
         return None
     all_lines = lg._ANSI.sub("", text[:20000]).split("\n")
-    go = _go_evidence(all_lines) if any(GO_FAIL.match(ln) or re.match(r"^FAIL\b", ln) for ln in all_lines) else []
+    has_go = any(GO_FAIL.match(ln) or re.match(r"^FAIL\b", ln) for ln in all_lines)
+    go = _go_evidence(all_lines) if has_go else []
+    packages = ["go-package " + pkg for status, pkg in GO_RESULT.findall(lg._ANSI.sub("", text)) if status == "FAIL"]
+    summary_only = bool(scope and packages and not go)
+    go.extend(packages)
     lines = [ln for ln in all_lines if ERRLINE.search(ln) and not (go and (GO_SUMMARY.match(ln) or GO_FAIL.match(ln)))]
     if not lines and not go:
         return None
-    if go:
-        go.extend("go-package " + pkg for status, pkg in GO_RESULT.findall(text) if status == "FAIL")
     norm = go + [_norm(ln) for ln in lines[:12]]
+    if summary_only:
+        norm.append("work " + scope)
     return hashlib.sha1("\n".join(sorted(set(norm))).encode("utf-8")).hexdigest()[:12]
 
 
@@ -103,6 +107,26 @@ def _tag(base, fam, batch=False):
 
 GO_TEST = re.compile(r"(?:^|[;&\n])\s*(?:go|go\.exe)\s+test(?:\s|$)", re.I)
 GO_RESULT = re.compile(r"^(FAIL|ok)\s+(\S+)\s+(?:[\d.]+s|\(cached\)|\[build failed\])", re.M)
+
+
+GO_PIPE_TAIL = re.compile(r"^[^;&|\n]*\|(?!\|)")
+
+
+def _masked_go_failure(call, text):
+    if (call.get("kind") or harness.kind_of(call.get("name") or "")) != "shell":
+        return False
+    data = call.get("input") if isinstance(call.get("input"), dict) else {}
+    cmd = str(data.get("command") or data.get("CommandLine") or data.get("cmd") or "").strip()
+    if not cmd or READ_ONLY.search(LEAD.sub("", cmd)):
+        return False
+    runs = list(GO_TEST.finditer(cmd))
+    if len(runs) != 1:
+        return False
+    rest = re.sub(r"\d*>&\d+", " ", cmd[runs[0].end():])
+    if not GO_PIPE_TAIL.match(rest):
+        return False
+    clean = lg._ANSI.sub("", text or "")
+    return any(status == "FAIL" for status, _ in GO_RESULT.findall(clean))
 
 
 def _command_family(call, text, passed):
@@ -168,7 +192,7 @@ def refusal_signature(text):
     return "refusal-" + hashlib.sha1(s.encode("utf-8")).hexdigest()[:10]
 
 
-def _failure_sig(call, text):
+def _failure_sig(call, text, scope=""):
     kind = call.get("kind") or harness.kind_of(call.get("name") or "")
     data = call.get("input") if isinstance(call.get("input"), dict) else {}
     refused = refusal_signature(text)
@@ -176,14 +200,15 @@ def _failure_sig(call, text):
         return refused
     explicit_pass = call.get("is_error") is False or call.get("exit_code") == 0
     if explicit_pass and call.get("is_error") is not True and call.get("exit_code") in (None, 0):
-        return None
+        if not _masked_go_failure(call, text):
+            return None
     if kind == "shell":
         cmd = str(data.get("command") or data.get("CommandLine") or data.get("cmd") or "")
         if READ_ONLY.search(LEAD.sub("", cmd)):
             return None
     elif kind not in ("edit", "write", "patch", "mcp", "other") or (call.get("name") or "").lower() in READ_TOOLS:
         return None
-    sig = error_signature(text)
+    sig = error_signature(text, scope)
     if sig is None and (call.get("is_error") is True or (call.get("exit_code") or 0) != 0):
         sig = hashlib.sha1(("exit|%s" % call.get("exit_code")).encode("utf-8")).hexdigest()[:12]
     return sig
@@ -261,7 +286,7 @@ def record(event, cfg, calls):
         for c in calls:
             resp = c.get("response")
             text = resp if isinstance(resp, str) else json.dumps(resp, default=str)
-            base = _failure_sig(c, text)
+            base = _failure_sig(c, text, fp)
             descr = json.dumps(c.get("input"), default=str)[:160]
             family = "" if base and base.startswith("refusal-") else _command_family(c, text, not base)
             fam = family if base else ""

@@ -1239,11 +1239,26 @@ class LoopGuard(Base):
         """The package summary identifies the passing test in the chained command from #178."""
         self.start_turn("claude", prompt="make the go tests pass")
         cmd = "cd /repo; go test -count=1 ./selfcheck 2>&1 | tail -2"
-        fail = self._go_output("TestAdd", "got 3 want 4", "0.01s").replace("example.com/m", "selfcheck")
-        outs = [self._go(cmd, fail, 1),
-                self._go(cmd, fail, 1),
-                self._go(cmd + "; go run ./selfcheck", "ok\tselfcheck\t0.02s\n", 0),
-                self._go(cmd, fail, 1)]
+        fail = "FAIL\tselfcheck\t0.01s\nFAIL\n"
+        passed = "PASS\nok\tselfcheck\t0.02s\n"
+        outs = [self._go(cmd, fail, 0),
+                self._go(cmd, fail, 0),
+                self._go(cmd + "; go run ./selfcheck", passed, 0),
+                self._go(cmd, fail, 0)]
+        self.assertFalse(any("loop-guard" in o for o in outs), outs)
+
+    def test_three_repeated_piped_go_failures_trigger(self):
+        self.start_turn("claude", prompt="make the go tests pass")
+        cmd = "cd /repo; go test -count=1 ./selfcheck 2>&1 | tail -2"
+        fail = "FAIL\tselfcheck\t0.01s\nFAIL\n"
+        outs = [self._go(cmd, fail.replace("0.01s", elapsed), 0) for elapsed in ("0.01s", "0.02s", "0.03s")]
+        self.assertFalse(any("loop-guard" in o for o in outs[:2]), outs)
+        self.assertIn("loop-guard", outs[2], outs)
+
+    def test_non_go_success_printing_fail_summary_does_not_trigger(self):
+        self.start_turn("claude", prompt="check the suites")
+        cmds = ["./scripts/suite-a.sh | tail -2", "make suite-b | tail -2", "python3 -I run_suite.py c | tail -2"]
+        outs = [self._go(c, "FAIL\tsuite-%s\t0.01s\nFAIL\tsuite-%s\t0.01s\n" % (x, x), 0) for x, c in zip("abc", cmds)]
         self.assertFalse(any("loop-guard" in o for o in outs), outs)
 
     def test_successful_unrelated_package_cannot_reset_broad_go_run(self):
