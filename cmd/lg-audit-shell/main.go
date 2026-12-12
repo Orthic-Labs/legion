@@ -24,7 +24,7 @@ Offline check of a frozen inventory against an independently supplied digest, th
 the ShellCheck default selector. With --report, a raw "shellcheck -f json" file is
 reconciled to the selected paths. With --candidates, each persisted candidate in
 one full root-based JSON array is checked against its position, raw record,
-digests and scope independently of the report. Nothing is executed.
+digests and scope. Supplying both files also compares raw records by ordinal. Nothing is executed.
 
 Output is JSON counts only. Coverage is always unknown. A matching digest proves the
 canonical inventory contents only.
@@ -40,6 +40,7 @@ type reportCounts struct {
 }
 
 type output struct {
+	RawPairs       map[string]int   `json:"rawPairs,omitempty"`
 	SchemaVersion  int              `json:"schemaVersion"`
 	Kind           string           `json:"kind"`
 	Claim          string           `json:"claim"`
@@ -86,12 +87,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		SelectedPaths:  len(scope.Paths),
 		OversizePaths:  len(scope.Oversize),
 	}
+	var report audit.ShellReport
 	if *reportPath != "" {
 		raw, err := readLimited(*reportPath)
 		if err != nil {
 			return fail(stderr, "report file "+err.Error())
 		}
-		report, err := audit.ParseShellReport(raw, scope.Paths)
+		report, err = audit.ParseShellReport(raw, scope.Paths)
 		if err != nil {
 			return fail(stderr, redact(err))
 		}
@@ -108,11 +110,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(stderr, "candidate file "+err.Error())
 		}
-		counts, err := compareCandidates(raw, scope.Paths)
+		var persisted []audit.ShellPersistedRaw
+		counts, err := collectCandidates(raw, scope.Paths, &persisted)
 		if err != nil {
 			return fail(stderr, redact(err))
 		}
 		out.Candidates = &counts
+		if out.Report.Supplied {
+			pairs := audit.CompareShellPairs(report, persisted)
+			out.RawPairs = map[string]int{"invalidCandidate": counts.Records - len(persisted)}
+			for _, entry := range pairs.Entries {
+				out.RawPairs[entry.Status]++
+			}
+		}
 	}
 	enc, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {

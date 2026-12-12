@@ -49,7 +49,7 @@ func TestCandidatesAndReportRemainIndependent(t *testing.T) {
 	var got output
 	if code != 0 || stderr != "" || json.Unmarshal([]byte(stdout), &got) != nil ||
 		got.Coverage != "unknown" || !got.Report.Supplied || got.Report.Records != 0 ||
-		got.Candidates == nil || got.Candidates.Matched != 1 || strings.Contains(stdout, "a.sh") {
+		got.RawPairs["extra"] != 1 || got.Candidates == nil || got.Candidates.Matched != 1 || strings.Contains(stdout, "a.sh") {
 		t.Fatalf("code %d stdout %q stderr %q", code, stdout, stderr)
 	}
 }
@@ -193,5 +193,18 @@ func TestArgumentAndFileErrors(t *testing.T) {
 func TestHelp(t *testing.T) {
 	if code, stdout, _ := exec("--help"); code != 0 || !strings.Contains(stdout, "Coverage is always unknown") {
 		t.Fatalf("code %d stdout %q", code, stdout)
+	}
+}
+
+func TestRawPairComparisonWithholdsRecords(t *testing.T) {
+	dir := t.TempDir()
+	inv, digest := inventoryFor("a.sh")
+	items := "[" + candidate(`"a.sh"`, "3", `"SC2086"`, "0", goodRaw) + "]"
+	for _, tc := range []struct{ raw, status string }{{goodRaw, "match"}, {strings.Replace(goodRaw, `"m"`, `"PRIVATE"`, 1), "different"}} {
+		code, out, errout := exec("--inventory", write(t, dir, "inv", inv), "--digest", digest, "--report", write(t, dir, "report", []byte("["+tc.raw+"]")), "--candidates", write(t, dir, "items", []byte(items)))
+		var got output
+		if code != 0 || errout != "" || json.Unmarshal([]byte(out), &got) != nil || got.RawPairs[tc.status] != 1 || got.Coverage != "unknown" || strings.Contains(out, "PRIVATE") {
+			t.Fatalf("%s code=%d stdout=%s stderr=%s", tc.status, code, out, errout)
+		}
 	}
 }

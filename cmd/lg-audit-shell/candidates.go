@@ -18,6 +18,10 @@ type candidateCounts struct {
 }
 
 func compareCandidates(data []byte, selected []string) (candidateCounts, error) {
+	return collectCandidates(data, selected, nil)
+}
+
+func collectCandidates(data []byte, selected []string, persisted *[]audit.ShellPersistedRaw) (candidateCounts, error) {
 	var items []json.RawMessage
 	if !utf8.Valid(data) || json.Unmarshal(data, &items) != nil || items == nil {
 		return candidateCounts{}, fmt.Errorf("%w", audit.ErrShellReport)
@@ -25,6 +29,9 @@ func compareCandidates(data []byte, selected []string) (candidateCounts, error) 
 	counts := candidateCounts{Records: len(items)}
 	for ordinal, item := range items {
 		anchor, ok := candidateAnchor(item)
+		if ok && persisted != nil {
+			*persisted = append(*persisted, audit.ShellPersistedRaw{Ordinal: anchor.Ordinal, Raw: anchor.Raw})
+		}
 		status := audit.ShellEvidenceUnresolved
 		if ok && anchor.Ordinal != ordinal {
 			status = audit.ShellEvidenceMismatch
