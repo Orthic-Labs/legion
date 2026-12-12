@@ -187,7 +187,9 @@ def _run(proj: str, cfg: dict, ctx, only, as_json: bool) -> int:
                 print("  %s has a check command; a managed repository starts none" % c["id"])
     for c in lifecycle.manual_open(fresh):
         print("  manual %s: %s (needs the owner's confirmation)" % (c["id"], c["text"]))
-    if res["why"] and not ok:
+    if only and rec["rungs"][only[0]]["reason"] == "unavailable":
+        print("  %s has no command here; the owner sets verify.commands or ladder.%s in .legion/config.json" % (only[0], only[0]))
+    elif res["why"] and not ok:
         print("  " + res["why"])
     return code
 

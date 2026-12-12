@@ -326,6 +326,19 @@ class StopGate(Base):
                 self.touch_m(h + "-again")
                 self.assertIsNotNone(self.stop(h), f"{h}: edit after verification must block again")
 
+    def test_a_repository_with_nothing_to_verify_is_not_blocked_as_unverified(self):
+        self.set_config({})
+        self.start_turn("claude", prompt="change add")
+        self.touch_m("nothing-configured")
+        text = self.stop("claude")
+        self.assertTrue(text is None or "unverified" not in text, text)
+        r = self.sh("lg-verify --rung 0", check=False)
+        self.assertNotIn("every required rung passed", r.stdout + r.stderr)
+
+    def test_reading_the_guard_config_is_not_loosening(self):
+        self.assertIsNone(self.decision("claude", self.shell("claude", "lg-guard config show")))
+        self.assertEqual(self.decision("claude", self.shell("claude", "lg-guard config set budget.dedupe false")), "deny")
+
     def test_stop_text_names_no_gate_build_or_test(self):
         import re as _re
         forbidden = _re.compile(r"\b(gate|compiler?|builds?|tests?|cargo)\b|run (the|a|your)? ?(full )?(gate|build|tests?|compile)", _re.I)

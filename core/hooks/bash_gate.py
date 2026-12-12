@@ -114,6 +114,8 @@ def _loosen(entries):
         words = [a.lower() for a in args]
         sub = next((w for w in words if not w.startswith("-")), "")
         if tool == "lg-guard":
+            if sub == "config" and words[words.index("config") + 1:][:1] == ["show"]:
+                continue
             if sub in ("unfreeze", "approve", "config", "signer", "reset-failures"):
                 return "lg-guard " + sub
             if sub in ("careful", "plan") and "off" in words:

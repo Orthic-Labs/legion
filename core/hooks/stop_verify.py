@@ -121,7 +121,7 @@ def handle_all(event, cfg):
             required = checks.required_rungs(cfg, depth, proj=proj)
             view = checks.evidence_view(proj, cfg)
             text = checks.status_text(view, required)
-            verified = view["valid"] and all(checks.rung_passes(view, r) for r in required)
+            verified = not required or (view["valid"] and all(checks.rung_passes(view, r) for r in required))
             if not verified and not (task and state in ("verified", "complete", "pending-acceptance") and view["valid"]):
                 tree = lg.worktree_tree(proj) or ""
                 if managed or state in NO_REOPEN_STATES or int(turn.get("reopened") or 0) >= 1:
