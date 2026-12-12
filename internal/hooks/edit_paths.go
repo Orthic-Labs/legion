@@ -4,7 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
+	"path"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -70,7 +71,7 @@ func NormalizedEditPaths(env Envelope, projectRoot string) ([]string, error) {
 		}
 		raw = []string{path}
 	case "write":
-		path, e := editPath(in)
+		path, e := writePath(in)
 		if e != nil {
 			return nil, e
 		}
@@ -93,7 +94,15 @@ func NormalizedEditPaths(env Envelope, projectRoot string) ([]string, error) {
 }
 
 func editPath(in map[string]json.RawMessage) (string, error) {
-	keys := []string{"file_path", "path", "Path", "notebook_path", "TargetFile"}
+	return pathFromInput(in, []string{"file_path", "path", "Path", "notebook_path", "TargetFile"})
+}
+
+func writePath(in map[string]json.RawMessage) (string, error) {
+	// notebook_path belongs to notebook edit tools, never ordinary writes.
+	return pathFromInput(in, []string{"file_path", "path", "Path", "TargetFile"})
+}
+
+func pathFromInput(in map[string]json.RawMessage, keys []string) (string, error) {
 	var chosen string
 	for _, key := range keys {
 		if v, ok := in[key]; ok {
@@ -104,7 +113,7 @@ func editPath(in map[string]json.RawMessage) (string, error) {
 			if strings.TrimSpace(s) == "" {
 				continue
 			}
-			if chosen != "" && filepath.Clean(strings.ReplaceAll(chosen, "\\", "/")) != filepath.Clean(strings.ReplaceAll(s, "\\", "/")) {
+			if chosen != "" && path.Clean(lexicalInput(chosen, runtime.GOOS)) != path.Clean(lexicalInput(s, runtime.GOOS)) {
 				return "", errors.New("hooks: ambiguous edit paths")
 			}
 			chosen = s
@@ -158,14 +167,111 @@ func relativeEditPath(path, projectRoot string) (string, error) {
 	if strings.ContainsAny(path, "|\x00") {
 		return "", errors.New("hooks: ambiguous approval path")
 	}
-	p := filepath.Clean(filepath.FromSlash(strings.ReplaceAll(path, "\\", "/")))
-	r := filepath.Clean(filepath.FromSlash(strings.ReplaceAll(projectRoot, "\\", "/")))
-	if !filepath.IsAbs(p) {
-		p = filepath.Join(r, p)
+	return relativeEditPathFor(path, projectRoot, runtime.GOOS)
+}
+
+// relativeEditPathFor mirrors lg._split_parts lexically. It intentionally does
+// not stat or otherwise touch the filesystem.
+func relativeEditPathFor(path, projectRoot, platform string) (string, error) {
+	p := lexicalInput(path, platform)
+	r := lexicalInput(projectRoot, platform)
+	if !isAbsoluteLexical(p, platform) {
+		p = strings.TrimRight(r, "/") + "/" + p
 	}
-	rel, err := filepath.Rel(r, p)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+	pp, ps, _ := splitLexical(p, platform)
+	rp, rs, _ := splitLexical(r, platform)
+	if platform == "windows" {
+		for i := range ps {
+			ps[i] = winSegment(ps[i])
+		}
+		for i := range rs {
+			rs[i] = winSegment(rs[i])
+		}
+	}
+	fold := func(s string) string { return s }
+	if platform == "windows" || platform == "darwin" {
+		fold = strings.ToLower
+	}
+	if fold(pp) != fold(rp) || len(ps) < len(rs) {
 		return "", fmt.Errorf("hooks: edit path %q is outside project root", path)
 	}
-	return filepath.ToSlash(rel), nil
+	for i := range rs {
+		if fold(ps[i]) != fold(rs[i]) {
+			return "", fmt.Errorf("hooks: edit path %q is outside project root", path)
+		}
+	}
+	if len(ps) == len(rs) {
+		return ".", nil
+	}
+	return strings.Join(ps[len(rs):], "/"), nil
+}
+
+func lexicalInput(s, platform string) string {
+	p := strings.ReplaceAll(s, "\\", "/")
+	if platform == "windows" {
+		if strings.HasPrefix(p, "//?/UNC/") {
+			p = "//" + p[8:]
+		} else if strings.HasPrefix(p, "//?/") {
+			p = p[4:]
+		}
+		for _, prefix := range []string{"/mnt/", "/"} {
+			rest, ok := strings.CutPrefix(p, prefix)
+			if !ok || len(rest) == 0 || (len(rest) > 1 && rest[1] != '/') {
+				continue
+			}
+			if c := rest[0]; (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+				p = rest[:1] + ":" + rest[1:]
+				if len(rest) == 1 {
+					p += "/"
+				}
+				break
+			}
+		}
+		if len(p) >= 2 && p[1] == ':' {
+			p = strings.ToLower(p[:1]) + p[1:]
+		}
+	}
+	return p
+}
+
+func isAbsoluteLexical(p, platform string) bool {
+	return strings.HasPrefix(p, "/") || (len(p) >= 3 && ((p[0] >= 'a' && p[0] <= 'z') || (p[0] >= 'A' && p[0] <= 'Z')) && p[1] == ':' && p[2] == '/')
+}
+
+func splitLexical(p, platform string) (string, []string, bool) {
+	prefix, rest, unc := "", p, false
+	if platform == "windows" && strings.HasPrefix(p, "//") {
+		unc = true
+		bits := strings.Split(strings.TrimPrefix(p, "//"), "/")
+		if len(bits) >= 2 {
+			prefix = "//" + bits[0] + "/" + bits[1]
+			rest = strings.Join(bits[2:], "/")
+		} else {
+			prefix = p
+			rest = ""
+		}
+	} else if len(p) >= 2 && p[1] == ':' {
+		prefix, rest = p[:2], p[2:]
+	}
+	stack := []string{}
+	for _, s := range strings.Split(rest, "/") {
+		if s == "" || s == "." {
+			continue
+		}
+		if s == ".." {
+			if len(stack) > 0 {
+				stack = stack[:len(stack)-1]
+			}
+			continue
+		}
+		stack = append(stack, s)
+	}
+	return prefix, stack, unc
+}
+
+func winSegment(s string) string {
+	if i := strings.IndexByte(s, ':'); i >= 0 {
+		s = s[:i]
+	}
+	return strings.TrimRight(s, ". ")
 }
