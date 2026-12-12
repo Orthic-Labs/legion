@@ -34,7 +34,7 @@ func RunStop(ctx context.Context, env Envelope, disabled string, handler StopHan
 	runCtx := ctx
 	if plan.TimeoutSeconds > 0 {
 		var cancel context.CancelFunc
-		runCtx, cancel = context.WithTimeout(ctx, durationSeconds(plan.TimeoutSeconds))
+		runCtx, cancel = context.WithTimeout(ctx, dispatchBudget(plan.TimeoutSeconds))
 		defer cancel()
 	}
 

@@ -17,7 +17,7 @@ func RunGeneric(ctx context.Context, env Envelope, disabled string, handler Gene
 	runCtx := ctx
 	if plan.TimeoutSeconds > 0 {
 		var cancel context.CancelFunc
-		runCtx, cancel = context.WithTimeout(ctx, durationSeconds(plan.TimeoutSeconds))
+		runCtx, cancel = context.WithTimeout(ctx, dispatchBudget(plan.TimeoutSeconds))
 		defer cancel()
 	}
 

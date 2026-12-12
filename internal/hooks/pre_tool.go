@@ -43,7 +43,7 @@ func RunPreTool(ctx context.Context, env Envelope, disabled string, op Operation
 	runCtx := ctx
 	if plan.TimeoutSeconds > 0 {
 		var cancel context.CancelFunc
-		runCtx, cancel = context.WithTimeout(ctx, durationSeconds(plan.TimeoutSeconds))
+		runCtx, cancel = context.WithTimeout(ctx, dispatchBudget(plan.TimeoutSeconds))
 		defer cancel()
 	}
 
@@ -65,7 +65,7 @@ func RunPreTool(ctx context.Context, env Envelope, disabled string, op Operation
 			failures = append(failures, failure)
 			if IsMandatoryModule(name) {
 				if decision := FailureDecision("pre_tool", name, op); decision == DecisionDeny {
-					results = append(results, HookResult{Decision: string(decision), Reason: fmt.Sprintf("[legion] a mandatory hook module failed; %s operations are refused until it is repaired (lg-doctor lists the error).", strings.ReplaceAll(string(op), "_", " ")), Code: "hook_failure"})
+					results = append(results, preToolFallback(op))
 				}
 			}
 			// A mandatory denial is a hard stop: no subsequent action may run.
@@ -82,6 +82,12 @@ func RunPreTool(ctx context.Context, env Envelope, disabled string, op Operation
 		}
 	}
 
+	if err := runCtx.Err(); err != nil {
+		if !errors.Is(errors.Join(failures...), err) {
+			failures = append(failures, HandlerError{Name: "dispatcher", Err: err})
+		}
+		return preToolFallback(op), errors.Join(failures...)
+	}
 	merged := MergeResults(results)
 	if len(failures) == 0 {
 		return merged, nil
@@ -89,5 +95,14 @@ func RunPreTool(ctx context.Context, env Envelope, disabled string, op Operation
 	return merged, errors.Join(failures...)
 }
 
-// durationSeconds is kept separate to make timeout arithmetic explicit.
-func durationSeconds(seconds int) (d time.Duration) { return time.Duration(seconds) * time.Second }
+func preToolFallback(op OperationClass) HookResult {
+	if FailureDecision("pre_tool", "dispatcher", op) != DecisionDeny {
+		return FillDecision(HookResult{})
+	}
+	return HookResult{Decision: "deny", Reason: fmt.Sprintf("[legion] a mandatory hook module failed; %s operations are refused until it is repaired (lg-doctor lists the error).", strings.ReplaceAll(string(op), "_", " ")), Code: "hook_failure"}
+}
+
+// Leave a second for the host and 200ms for merge and rendering (run.py).
+func dispatchBudget(timeout int) time.Duration {
+	return time.Duration(max(1, timeout-1))*time.Second - 200*time.Millisecond
+}

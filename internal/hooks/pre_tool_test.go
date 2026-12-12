@@ -87,3 +87,19 @@ func TestRunPreToolPassesDeadlineToHandler(t *testing.T) {
 		t.Fatal("handler did not receive deadline")
 	}
 }
+
+func TestCanceledProtectedOperationsFailClosed(t *testing.T) {
+	for _, op := range []OperationClass{OpBuild, OpProtectedEdit, OpDestructive} {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		got, err := RunPreTool(ctx, Envelope{Hook: "pre_tool", Event: "pre_tool"}, "", op, nil)
+		if !errors.Is(err, context.Canceled) || got.Decision != "deny" || got.Code != "hook_failure" || got.Reason == "" {
+			t.Fatalf("%s: %#v %v", op, got, err)
+		}
+	}
+}
+func TestDispatchBudgetReservesEmitTime(t *testing.T) {
+	if dispatchBudget(8) != 6800*time.Millisecond || dispatchBudget(1) != 800*time.Millisecond {
+		t.Fatal("wrong dispatch deadline")
+	}
+}
