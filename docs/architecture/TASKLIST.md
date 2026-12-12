@@ -18,10 +18,19 @@ Keep receipts in `D:/scratch/legion-integration-20261212/` by assignment ID. Com
 - [x] I1 · Restore 999 source files, 45 skills & pending A3. Local `234c1a5a` passed 10 Class A checks, seven focused tests & independent source review. Keep released pin unchanged.
 - [x] Collect w15 · Nine Claude returns & Savant review. Four Go files integrated in H1.
 - [x] Integrate H1 & N1 source · `fbbcecb9` adds eight Go files, including `cmd/lg-verify-skills/` & source plus pin cache inputs. 10 Class A checks passed. No Go test verdict follows from Class A.
-- [ ] Resolve independent review · Oracle r1 & Savant r2. Confirm root containment, lock ambiguity & adversarial test coverage. Verify exact commit through authorized Go gate.
-- [ ] Integrate R2 returns · r2a2 ShellCheck inventory, r2hook Windows child status, r2hookgo event decoder, r2gaps Go gaps. Inspect against C04, preserve silent missing-interpreter contract until changed by its owner.
-- [ ] Integrate R2 guides · r2matrix stack counterexamples, r2roles reasoning coverage, r2cases Dispatch behavior & r2bench matched evaluation. Confirm source references & strip worker notes before linking.
+- [x] Fix CLI test fixture nesting & require clean real-checkout results in `f2a72169`. Class A passed 10/10. Compilation & Go tests remain separate.
+- [ ] **H1 blocked in independent review.** Oracle r1 & Savant r2 identified discrepancies. Reproduce each against the Python authority. Do not claim parity from a Class A pass.
+  - [ ] r3alias · handle quoted scalar values, reject duplicate description or invocation keys & structurally invalid alias metadata.
+  - [ ] r3library · check parent links, domain roots, shared content & executable policy against the canonical scanner.
+  - [ ] After r3alias · reject symlinks in stub & lock paths, including ancestors. Exercise missing, link, duplicate & malformed cases.
+  - [ ] After r3library · compare required fields against manifest.py, fix incomplete fixture metadata with the CLI owner, test real and malformed inputs.
+  - [ ] Get fresh Oracle verdict on repaired scope & run authorized Go gate on the exact commit. Do not activate or repin until all host evidence passes.
+- [x] R2 source integration · `c26f6781` passed 10 Class A checks & one Windows launcher source assertion. Go behavior & installed hosts await verification.
+- [ ] Independently verify R2 returns · r2a2 ShellCheck inventory, r2hook Windows child status, r2hookgo event decoder, r2gaps Go gaps. Inspect against C04, preserve silent missing-interpreter contract until changed by its owner.
+- [x] Record [stack counterexamples](dispatch/STACK-PARITY.md), [reasoning coverage](dispatch/REASONING-PARITY.md), [Dispatch cases](dispatch/DISPATCH-CASES.md) & [benchmark protocol](dispatch/BENCHMARK.md).
+- [ ] Verify each proposed loss against real inputs. Keep unverified entries open. Record failed checks & negative controls before any provider retirement.
 - [ ] Refill after R2 · K2 report decoder & matching, Q2 reasoning packet reconciliation, T1 shared skill eval inventory, F1 state compatibility, B1 surface inventory, V1 gate input proof. Resolve prerequisites per file first.
+- [ ] R3 · collect r3state (schema-2), r3eval (shared eval discovery), r3install (plugin visibility), r3parity (TS failure), r3typed (Kotlin substitution), r3q (packet identity) & r3app (CLI inventory). Cross-check returns before assigning writes. r3alias & r3library own their respective validators exclusively. r3state returned a source matrix. Identify the Mac writer & verify store history before recovery. Preserve all existing data.
 - [ ] H1 · r1library, r1alias, r1cli. Verify source manifest & alias integrity, reject malformed metadata, missing targets & parent symlinks. Wire separate CLI outcomes. Include library & release lock in Go gate inputs. Verify against real checkout & adverse cases.
 - [ ] G1 · r1hooks. Preserve child refusal on Windows. Verify missing-runtime behavior in each host. Keep mandatory & optional outcomes distinct.
 - [ ] K1 · r1a2 & r1savant. Establish real persisted inventory, selectors, result fields & provenance. Reject circular denominators. Retain UNKNOWN where evidence is absent.
