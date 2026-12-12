@@ -62,6 +62,20 @@ func TestGoReconcileStale(t *testing.T) {
 	}
 }
 
+func TestGoReconcileExactRevision(t *testing.T) {
+	sc, exp := goFixture(t)
+	for _, padded := range []string{" " + goRev, goRev + "\n", goRev + "\t"} {
+		obs := goObserved(exp)
+		obs[0].Revision = padded
+		if gaps := ReconcileGoModules(sc, exp, obs, goRev); len(gaps) != 1 || gaps[0].Kind != GapStale {
+			t.Fatalf("padded observation %q: %v", padded, gaps)
+		}
+		if gaps := ReconcileGoModules(sc, exp, obs, padded); len(gaps) != len(exp) {
+			t.Fatalf("padded expected revision %q: %v", padded, gaps)
+		}
+	}
+}
+
 func TestGoReconcileOmittedRace(t *testing.T) {
 	sc, exp := goFixture(t)
 	obs := goObserved(exp)

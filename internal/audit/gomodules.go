@@ -149,7 +149,7 @@ func ReconcileGoModules(scope Go, expected []GoVariant, observed []GoObservation
 		got[k] = append(got[k], o)
 	}
 
-	rev := strings.TrimSpace(revision)
+	invalidRevision := revision == "" || strings.TrimSpace(revision) != revision
 	for k := range want {
 		obs := got[k]
 		switch {
@@ -159,7 +159,7 @@ func ReconcileGoModules(scope Go, expected []GoVariant, observed []GoObservation
 			gap(GapDuplicate, k.module, k.String(), fmt.Sprintf("%d observations", len(obs)))
 		case strings.TrimSpace(obs[0].Evidence) == "":
 			gap(GapEmpty, k.module, k.String(), "no evidence")
-		case rev == "" || strings.TrimSpace(obs[0].Revision) != rev:
+		case invalidRevision || obs[0].Revision != revision:
 			gap(GapStale, k.module, k.String(), fmt.Sprintf("observed %q, expected %q", obs[0].Revision, revision))
 		}
 	}
