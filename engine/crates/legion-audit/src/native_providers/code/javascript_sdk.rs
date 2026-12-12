@@ -355,10 +355,6 @@ pub(super) fn snapshot(
         {
             return Err("pnpm-external-dependency-closure-unproven".into());
         }
-        // pnpm 12 ships its executable as same-version `@pnpm/exe.<target>`
-        // optional dependencies; install hard-links or copies that binary over
-        // this package's `pnpm`, so the package tree below snapshots the bytes
-        // that run. The shell placeholder would reach a binary outside it.
         if let Some(optional) = manifest
             .get("optionalDependencies")
             .filter(|v| !v.as_object().is_some_and(|m| m.is_empty()))
@@ -614,8 +610,6 @@ fn output_root(ctx: &ToolContext<'_>) -> PathBuf {
     ctx.scratch.cache_dir().join("javascript-build")
 }
 
-/// True when the package's `pnpm` entry is a native executable (Mach-O, ELF or
-/// PE), not pnpm 12's placeholder that hands over to `bin/pnpm.mjs`.
 fn native_executable(package: &Path) -> Result<bool, String> {
     let name = if cfg!(windows) { "pnpm.exe" } else { "pnpm" };
     let mut head = [0u8; 4];
