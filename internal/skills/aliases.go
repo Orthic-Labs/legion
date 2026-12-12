@@ -50,10 +50,10 @@ func (i AliasIssue) String() string {
 }
 
 type aliasStub struct {
-	name, desc, tier, target, body string
-	dmi, legion, targetBad         bool
-	frontmatterOK                  bool
-	err                            *aliasParseError
+	name, desc, tier, domain, target, body string
+	dmi, legion, targetBad                 bool
+	frontmatterOK                          bool
+	err                                    *aliasParseError
 }
 
 type aliasParseError struct {
@@ -192,6 +192,7 @@ func aliasParse(text string) aliasStub {
 	meta, _ := tree["metadata"].(map[string]any)
 	legion, ok := meta["legion"].(map[string]any)
 	s.legion = ok
+	s.domain, _ = legion["domain"].(string)
 	s.tier, _ = legion["tier"].(string)
 	switch v := legion["alias_of"].(type) {
 	case nil:
@@ -346,6 +347,9 @@ func aliasCheckStub(name, rel string, s aliasStub) []AliasIssue {
 	}
 	if s.name != name {
 		add(AliasMalformed, fmt.Sprintf("name %q does not match directory", s.name))
+	}
+	if s.domain != "core" {
+		add(AliasMalformed, "alias requires metadata.legion.domain core")
 	}
 	if s.tier != "alias" {
 		add(AliasMalformed, fmt.Sprintf("tier %q is not alias", s.tier))

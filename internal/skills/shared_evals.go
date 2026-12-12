@@ -133,7 +133,7 @@ func InventoryEvals(root string) (EvalInventory, error) {
 				continue
 			}
 			abs := filepath.Join(root, filepath.FromSlash(s.Path), filepath.FromSlash(f.Path))
-			se.Files = append(se.Files, inspectEvalFile(abs, f.Path))
+			se.Files = append(se.Files, inspectEvalFile(abs, f.Path, s.ID))
 		}
 		sort.Slice(se.Files, func(i, j int) bool { return se.Files[i].Path < se.Files[j].Path })
 		se.Missing = len(se.Files) == 0
@@ -164,7 +164,7 @@ type evalCards struct {
 	} `json:"cases"`
 }
 
-func inspectEvalFile(abs, rel string) EvalFile {
+func inspectEvalFile(abs, rel, skill string) EvalFile {
 	f := EvalFile{Path: rel, Shape: EvalShapeUnknown, Modes: make(map[string]int)}
 	if path.Ext(rel) != ".json" {
 		f.Problem = "not a JSON file"
@@ -195,6 +195,14 @@ func inspectEvalFile(abs, rel string) EvalFile {
 		f.Problem = "both suite groups and cards"
 		return f
 	case len(groups) > 0:
+		owner := skill
+		if parent := path.Dir(path.Dir(rel)); parent != "." {
+			owner = path.Base(parent)
+		}
+		var declared string
+		if err := json.Unmarshal(top["skill"], &declared); err != nil || declared != owner {
+			return f.malformed("suite skill must match " + owner)
+		}
 		return f.suite(top, groups)
 	case hasCards:
 		return f.cards(data)

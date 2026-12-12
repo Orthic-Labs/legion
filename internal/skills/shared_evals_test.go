@@ -96,7 +96,7 @@ func TestInventoryEvalsFixtureShapes(t *testing.T) {
 		"alpha": sharedEvalFiles(
 			libFile{"evals/evals.json", []byte(suite)},
 			libFile{"evals/patterns/cases.json", []byte(cards)},
-			libFile{"specialists/s/evals/evals.json", []byte(`{"schema_version":1,"safety":[{"id":"n","mode":"human"}]}`)},
+			libFile{"specialists/s/evals/evals.json", []byte(`{"schema_version":1,"skill":"s","safety":[{"id":"n","mode":"human"}]}`)},
 			libFile{"references/evals-notes.md", []byte("not an eval\n")},
 		),
 	})
@@ -134,7 +134,7 @@ func TestInventoryEvalsMissingMalformedAndUnknown(t *testing.T) {
 	root := sharedEvalLib(t, map[string][]libFile{
 		"alpha": sharedEvalFiles(),
 		"beta":  sharedEvalFiles(libFile{"evals/evals.json", []byte("{")}),
-		"gamma": sharedEvalFiles(libFile{"evals/evals.json", []byte(`{"schema_version":1,"should_trigger":[{"id":"a","mode":"telepathy"},{"id":"b","mode":""}]}`)}),
+		"gamma": sharedEvalFiles(libFile{"evals/evals.json", []byte(`{"schema_version":1,"skill":"gamma","should_trigger":[{"id":"a","mode":"telepathy"},{"id":"b","mode":""}]}`)}),
 		"delta": sharedEvalFiles(
 			libFile{"evals/evals.json", []byte(`{"schema_version":1,"mystery":[]}`)},
 			libFile{"evals/old.json", []byte(`{"schema_version":2,"safety":[]}`)},
@@ -210,10 +210,10 @@ func TestEvalDeclarationsRejectPhantomCases(t *testing.T) {
 		`"should_trigger":null,"safety":[{"id":"x"}]`,
 	} {
 		p := filepath.Join(t.TempDir(), "evals.json")
-		if err := os.WriteFile(p, []byte(`{"schema_version":1,`+fields+"}"), 0600); err != nil {
+		if err := os.WriteFile(p, []byte(`{"schema_version":1,"skill":"alpha",`+fields+"}"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if f := inspectEvalFile(p, "evals.json"); f.Shape != EvalShapeMalformed || f.Cases != 0 || f.Problem == "" {
+		if f := inspectEvalFile(p, "evals.json", "alpha"); f.Shape != EvalShapeMalformed || f.Cases != 0 || f.Problem == "" {
 			t.Errorf("%s counted as %+v", fields, f)
 		}
 	}
@@ -223,5 +223,15 @@ func TestEvalCardModes(t *testing.T) {
 	got := EvalFile{Modes: make(map[string]int)}.cards([]byte(`{"cases":[{"cases":[{"id":"x","mode":"static","assertions":["text"]},{"id":"y","mode":"new"},{"id":"z","mode":"output"}]}]}`))
 	if got.Modes["output"] != 1 || got.StaticAsserted != 1 || got.NoMode != 0 || !reflect.DeepEqual(got.UnknownModes(), []string{"new"}) {
 		t.Fatalf("card modes: %+v", got)
+	}
+}
+
+func TestInventoryRejectsMisboundSuite(t *testing.T) {
+	for _, data := range []string{`{"schema_version":1,"safety":[{"id":"a"}]}`, `{"schema_version":1,"skill":"beta","safety":[{"id":"a"}]}`} {
+		root := sharedEvalLib(t, map[string][]libFile{"alpha": sharedEvalFiles(libFile{"evals/evals.json", []byte(data)})})
+		inv, err := InventoryEvals(root)
+		if err != nil || inv.Totals().Malformed != 1 || inv.Totals().Cases != 0 {
+			t.Fatalf("misbound suite %s: %+v %v", data, inv, err)
+		}
 	}
 }

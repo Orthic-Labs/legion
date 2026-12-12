@@ -56,7 +56,7 @@ func sha(text string) string {
 }
 
 func aliasStub(alias, target string) string {
-	return fmt.Sprintf("---\nname: %s\ndescription: Alias of legion:%s.\ndisable-model-invocation: true\nmetadata:\n  legion:\n    tier: alias\n    alias_of: %s\n---\nAlias of `legion:%s`. Load that skill.\n", alias, target, target, target)
+	return fmt.Sprintf("---\nname: %s\ndescription: Alias of legion:%s.\ndisable-model-invocation: true\nmetadata:\n  legion:\n    domain: core\n    tier: alias\n    alias_of: %s\n---\nAlias of `legion:%s`. Load that skill.\n", alias, target, target, target)
 }
 
 func writePassingRepo(t *testing.T) string {
@@ -64,7 +64,7 @@ func writePassingRepo(t *testing.T) string {
 	root := t.TempDir()
 	fileSHA := sha(skillBody)
 	digest := sha("SKILL.md\x00" + fileSHA + "\n")
-	manifest := fmt.Sprintf(`{"schema":1,"package":{"kind":"skill-library"},"skills":[{"id":"demo","version":"1.0.0","path":"library/core/demo","digest":%q,"domain":"core","files":[{"path":"SKILL.md","sha256":%q,"size":%d}]}]}`, digest, fileSHA, len(skillBody))
+	manifest := fmt.Sprintf(`{"schema":1,"package":{"kind":"skill-library","name":"legion-skills","version":"1.0.0","source_commit":null,"visibility":"public","stand_in":"membrane-library-format"},"compat":{"manifest_schema":1,"min_host_schema":null},"skills":[{"id":"demo","version":"1.0.0","path":"library/core/demo","digest":%q,"domain":"core","files":[{"path":"SKILL.md","sha256":%q,"size":%d}]}]}`, digest, fileSHA, len(skillBody))
 	writeFile(t, filepath.Join(root, "skill-library", "library", "manifest.json"), manifest)
 	writeFile(t, filepath.Join(root, "skill-library", "library", "core", "demo", "SKILL.md"), skillBody)
 	writeFile(t, filepath.Join(root, "adapters", "plugin", "library.lock.json"), `{"entries":[{"id":"debug"},{"id":"build"},{"id":"plan"},{"id":"commit"},{"id":"learn"}]}`)
@@ -251,7 +251,7 @@ func TestHelpExitsZero(t *testing.T) {
 	}
 }
 
-const validEvals = `{"schema_version":1,"should_trigger":[{"id":"a","mode":"static","assertions":["a"]},{"id":"b","mode":"runtime"}],"safety":[{"id":"c","prompt":"x"}]}`
+const validEvals = `{"schema_version":1,"skill":"demo","should_trigger":[{"id":"a","mode":"static","assertions":["a"]},{"id":"b","mode":"runtime"}],"safety":[{"id":"c","prompt":"x"}]}`
 
 func writeEvalRepo(t *testing.T, evalText string) string {
 	t.Helper()
@@ -259,7 +259,7 @@ func writeEvalRepo(t *testing.T, evalText string) string {
 	fileSHA := sha(skillBody)
 	evalSHA := sha(evalText)
 	digest := sha("SKILL.md\x00" + fileSHA + "\nevals/cases.json\x00" + evalSHA + "\n")
-	manifest := fmt.Sprintf(`{"schema":1,"package":{"kind":"skill-library"},"skills":[{"id":"demo","version":"1.0.0","path":"library/core/demo","digest":%q,"domain":"core","files":[{"path":"SKILL.md","sha256":%q,"size":%d},{"path":"evals/cases.json","sha256":%q,"size":%d}]}]}`, digest, fileSHA, len(skillBody), evalSHA, len(evalText))
+	manifest := fmt.Sprintf(`{"schema":1,"package":{"kind":"skill-library","name":"legion-skills","version":"1.0.0","source_commit":null,"visibility":"public","stand_in":"membrane-library-format"},"compat":{"manifest_schema":1,"min_host_schema":null},"skills":[{"id":"demo","version":"1.0.0","path":"library/core/demo","digest":%q,"domain":"core","files":[{"path":"SKILL.md","sha256":%q,"size":%d},{"path":"evals/cases.json","sha256":%q,"size":%d}]}]}`, digest, fileSHA, len(skillBody), evalSHA, len(evalText))
 	writeFile(t, filepath.Join(root, "skill-library", "library", "manifest.json"), manifest)
 	writeFile(t, filepath.Join(root, "skill-library", "library", "core", "demo", "evals", "cases.json"), evalText)
 	return root
@@ -338,7 +338,7 @@ func TestEvalInventoryUnknownsDoNotFail(t *testing.T) {
 	cases := []struct {
 		name, text, problem string
 	}{
-		{"unknown mode", `{"schema_version":1,"safety":[{"id":"d","mode":"weird"}]}`, "unknown mode weird"},
+		{"unknown mode", `{"schema_version":1,"skill":"demo","safety":[{"id":"d","mode":"weird"}]}`, "unknown mode weird"},
 		{"unknown shape", `{"schema_version":1,"notes":"x"}`, "no known suite group or cards"},
 	}
 	for _, tc := range cases {

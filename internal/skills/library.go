@@ -93,6 +93,9 @@ func VerifyLibrary(root string) (LibraryReport, error) {
 	if err := json.Unmarshal(data, &m); err != nil {
 		return LibraryReport{}, fmt.Errorf("skills: library manifest is invalid JSON: %w", err)
 	}
+	if err := validateLibraryPackage(data); err != nil {
+		return LibraryReport{}, err
+	}
 	v := &libraryVerifier{root: root}
 	v.manifest(m)
 	sort.Strings(v.problems)
@@ -113,12 +116,6 @@ func (v *libraryVerifier) add(format string, args ...any) {
 }
 
 func (v *libraryVerifier) manifest(m libraryManifest) {
-	if m.Schema != libraryManifestSchema {
-		v.add("manifest: schema %d, want %d", m.Schema, libraryManifestSchema)
-	}
-	if m.Package.Kind != libraryPackageKind {
-		v.add("manifest: package kind %q, want %q", m.Package.Kind, libraryPackageKind)
-	}
 	if len(m.Skills) == 0 {
 		v.add("manifest: no skills declared")
 	}

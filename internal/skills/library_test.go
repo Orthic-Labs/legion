@@ -70,7 +70,7 @@ func addSkill(t *testing.T, root, domain, id string, files []libFile) LibrarySki
 
 func writeManifest(t *testing.T, root string, skills ...LibrarySkill) {
 	t.Helper()
-	m := libraryManifest{Schema: 1, Package: libraryPackage{Kind: "skill-library"}, Skills: skills}
+	m := map[string]any{"schema": 1, "package": json.RawMessage("{" + identityPkgOK + "}"), "compat": json.RawMessage("{" + identityCompatOK + "}"), "skills": skills}
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -481,7 +481,7 @@ func TestVerifyLibraryManifestFailures(t *testing.T) {
 	}
 	_, err = VerifyLibrary(root)
 	wantProblem(t, err, "schema 2")
-	wantProblem(t, err, `package kind "other"`)
+	wantProblem(t, err, `package: kind "other"`)
 
 	root = t.TempDir()
 	writeManifest(t, root)
