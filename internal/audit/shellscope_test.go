@@ -163,8 +163,49 @@ func TestShellScopeOversizeRequiresValidDigest(t *testing.T) {
 	}
 }
 
+func TestShellScopeRejectsInvalidUTF8(t *testing.T) {
+	cases := []struct {
+		name string
+		inv  []byte
+		sel  []byte
+		want error
+	}{
+		{"inventory path with extension", shellInv("{\"path\":\"a\xff.sh\"}"), ShellDefaultSelector, ErrShellInventory},
+		{"selector extension", shellInv(shellEnt("a.sh")), []byte("{\"op\":\"anyExtension\",\"extensions\":[\"sh\xff\"]}"), ErrShellSelector},
+		{"selector byte outside string", shellInv(shellEnt("a.sh")), []byte("{\"op\":\"anyExtension\",\"extensions\":[\"sh\"]}\xff"), ErrShellSelector},
+	}
+	for _, c := range cases {
+		got, err := ShellScopeFor(c.inv, c.sel)
+		if !errors.Is(err, c.want) || got.Paths != nil {
+			t.Fatalf("%s: %v %+v", c.name, err, got)
+		}
+	}
+}
+
 func TestShellScopeLimitationsStated(t *testing.T) {
 	if len(ShellScopeLimitations) == 0 {
 		t.Fatal("limitations must be explicit")
+	}
+}
+
+func TestBoundShellScopeNeedsIndependentDigest(t *testing.T) {
+	sum := digestOf(`[1,"r","g",[{"dependencies":[],"digest":null,"packageScripts":[],"path":"a.sh","sourceFile":false,"symbols":[]}]]`)
+	data := []byte(strings.Replace(string(shellInv(shellEnt("a.sh"))), `"digest":"d"`, `"digest":"`+sum+`"`, 1))
+	got, err := BoundShellScope(data, ShellDefaultSelector, sum)
+	if err != nil || !got.DigestVerified || !reflect.DeepEqual(got.Paths, []string{"a.sh"}) {
+		t.Fatalf("valid: %+v %v", got, err)
+	}
+	for _, bad := range []string{"", sum + " "} {
+		if got, err := BoundShellScope(data, ShellDefaultSelector, bad); !errors.Is(err, ErrInventoryDigest) || got.DigestVerified || got.Paths != nil {
+			t.Fatalf("wrong identity: %+v %v", got, err)
+		}
+	}
+}
+
+func TestShellScopeIgnoresUnselectedOversize(t *testing.T) {
+	big := `{"path":"b.py","digest":"oversize:33554433:sha1:` + strings.Repeat("a", 40) + `"}`
+	got, err := ShellScopeFor(shellInv(shellEnt("a.sh"), big), ShellDefaultSelector)
+	if err != nil || len(got.Oversize) != 0 || len(got.Paths) != 1 {
+		t.Fatalf("%+v %v", got, err)
 	}
 }

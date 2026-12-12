@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Sources mirrored here:
@@ -31,10 +32,10 @@ var ShellDefaultSelector = []byte(`{"op":"anyExtension","extensions":["sh","bash
 
 // ShellScopeLimitations lists what a ShellScope result does not prove.
 var ShellScopeLimitations = []string{
-	"inventory digest not recomputed, the Rust canonical digest is not ported",
+	"ShellScopeFor is unbound. Use BoundShellScope with an independent inventory digest",
 	"denominator digest not computed, compare only the path count and paths",
 	"anyPath, anyDependency, anyPackageScript, sourceFilesAtLeast, securityCandidatesSelected and confirmedSecurityFinding are unsupported",
-	"inventory bytes must be the frozen inventory.json bound to the plan, binding is not checked here",
+	"the caller must independently authenticate the plan and its selector",
 }
 
 type ShellScope struct {
@@ -52,14 +53,21 @@ type shellEntry struct {
 }
 
 type shellInventory struct {
-	scope   ShellScope
-	entries []shellEntry
+	oversize map[int]bool
+	scope    ShellScope
+	entries  []shellEntry
 }
 
 // ShellScopeFor derives the expected ShellCheck input paths from frozen inventory
 // bytes and a frozen provider selector. Any structural doubt returns an error and
 // a zero ShellScope, so a caller never sees partial membership.
 func ShellScopeFor(inventory, selector []byte) (ShellScope, error) {
+	if !utf8.Valid(inventory) || rejectUnpairedEscapes(inventory) != nil {
+		return ShellScope{}, fmt.Errorf("%w: invalid Unicode", ErrShellInventory)
+	}
+	if !utf8.Valid(selector) || rejectUnpairedEscapes(selector) != nil {
+		return ShellScope{}, fmt.Errorf("%w: invalid Unicode", ErrShellSelector)
+	}
 	inv, err := parseShellInventory(inventory)
 	if err != nil {
 		return ShellScope{}, err
@@ -77,9 +85,11 @@ func ShellScopeFor(inventory, selector []byte) (ShellScope, error) {
 	for _, i := range picked {
 		out.Paths = append(out.Paths, inv.entries[i].path)
 	}
-	for _, e := range inv.entries {
-		if shellOversize(e.digest) {
-			out.Oversize = append(out.Oversize, e.path)
+	if len(inv.oversize) > 0 {
+		for i, e := range inv.entries {
+			if inv.oversize[i] {
+				out.Oversize = append(out.Oversize, e.path)
+			}
 		}
 	}
 	return out, nil
@@ -395,6 +405,11 @@ func (inv *shellInventory) eval(sel any) ([]int, error) {
 	for _, i := range picked {
 		if !shellOversize(inv.entries[i].digest) {
 			kept = append(kept, i)
+		} else {
+			if inv.oversize == nil {
+				inv.oversize = make(map[int]bool)
+			}
+			inv.oversize[i] = true
 		}
 	}
 	return kept, nil
@@ -417,4 +432,18 @@ func shellASCIILower(s string) string {
 		}
 	}
 	return string(b)
+}
+
+// BoundShellScope authenticates neither the plan nor its selector. DigestVerified
+// records only that the inventory contents match both supplied digests.
+func BoundShellScope(inventory, selector []byte, expectedInventoryDigest string) (ShellScope, error) {
+	if err := verifyInventoryDigest(inventory, expectedInventoryDigest); err != nil {
+		return ShellScope{}, err
+	}
+	scope, err := ShellScopeFor(inventory, selector)
+	if err != nil {
+		return ShellScope{}, err
+	}
+	scope.DigestVerified = true
+	return scope, nil
 }
