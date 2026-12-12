@@ -30,9 +30,9 @@ const (
 type Decision string
 
 const (
-	DecisionAllow      Decision = "allow"
-	DecisionDeny       Decision = "deny"
-	DecisionUnverified Decision = "unverified"
+	DecisionAllow Decision = "allow"
+	DecisionDeny  Decision = "deny"
+	DecisionNone  Decision = ""
 )
 
 func IsMandatoryModule(name string) bool {
@@ -59,6 +59,12 @@ func OptionalDisabled(name, value string) bool {
 	return false
 }
 
+// StopFailureUnverified records evidence separately from host output.
+// A failed stop check never emits a synthetic approval or refusal.
+func StopFailureUnverified(module string) bool {
+	return module == "stop_verify" || module == "stop_arbiter"
+}
+
 // FailureDecision ports fallback(): only protected pre-tool operation classes
 // refuse when a mandatory module fails. Claims remain unverified; all other
 // failures are fail-soft.
@@ -67,7 +73,7 @@ func FailureDecision(event, module string, op OperationClass) Decision {
 		return DecisionAllow
 	}
 	if event == "stop" && op == OpClaim {
-		return DecisionUnverified
+		return DecisionNone
 	}
 	if event != "pre_tool" {
 		return DecisionAllow

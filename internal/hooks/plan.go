@@ -46,7 +46,25 @@ func HookKey(event, toolKind string) string {
 // PlanFor returns ordered enabled handlers and timeout for event. disabled is
 // the comma-separated LEGION_HOOK_OFF value; mandatory/core handlers remain.
 func PlanFor(event, toolKind, disabled string) HookPlan {
-	key := HookKey(CanonicalEvent(event), toolKind)
+	return PlanEnvelope(Envelope{Hook: event, Event: CanonicalEvent(event), Tool: &Tool{Kind: toolKind}}, disabled)
+}
+
+// PlanEnvelope uses normalized host data but retains raw hook identity for
+// pre-invocation dispatch and web timeouts.
+func PlanEnvelope(env Envelope, disabled string) HookPlan {
+	event := env.Hook
+	canonical := env.Event
+	if canonical == "" {
+		canonical = CanonicalEvent(event)
+	}
+	toolKind := ""
+	if env.Tool != nil {
+		toolKind = env.Tool.Kind
+	}
+	key := HookKey(canonical, toolKind)
+	if event == "pre_invocation" {
+		key = event
+	}
 	plan := HookPlan{Key: key, TimeoutSeconds: hookTimeouts[key]}
 	if event == "post_web" {
 		plan.TimeoutSeconds = hookTimeouts[event]
@@ -55,6 +73,9 @@ func PlanFor(event, toolKind, disabled string) HookPlan {
 		plan.OnNewPrompt = PlanFor("prompt", "", disabled).Handlers
 	}
 	for _, name := range hookOrder[key] {
+		if name == "loop_guard" && key == "post_tool" && env.Host == HostClaude {
+			continue
+		}
 		if !OptionalDisabled(name, disabled) {
 			plan.Handlers = append(plan.Handlers, name)
 		}

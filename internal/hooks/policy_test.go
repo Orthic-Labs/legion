@@ -25,7 +25,7 @@ func TestFailureDecision(t *testing.T) {
 			t.Errorf("%s must deny", op)
 		}
 	}
-	if FailureDecision("stop", "stop_verify", OpClaim) != DecisionUnverified {
+	if FailureDecision("stop", "stop_verify", OpClaim) != DecisionNone || !StopFailureUnverified("stop_verify") || !StopFailureUnverified("stop_arbiter") || StopFailureUnverified("progress") {
 		t.Error("claim failure must be unverified")
 	}
 	for _, op := range []OperationClass{OpRead, OpEdit, OpClassA} {

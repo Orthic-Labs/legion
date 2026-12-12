@@ -52,3 +52,23 @@ func TestAliasHandlersAndConditionalPrompt(t *testing.T) {
 		t.Fatalf("conditional prompt: %+v", pre)
 	}
 }
+
+func TestPlanEnvelopeHostSplit(t *testing.T) {
+	for _, tc := range []struct {
+		host, hook string
+		loop       bool
+	}{
+		{HostClaude, "post_tool", false}, {HostClaude, "post_web", false}, {HostClaude, "post_batch", true}, {HostCodex, "post_tool", true},
+	} {
+		got := PlanEnvelope(Envelope{Hook: tc.hook, Host: tc.host, Event: CanonicalEvent(tc.hook)}, "")
+		has := false
+		for _, handler := range got.Handlers {
+			if handler == "loop_guard" {
+				has = true
+			}
+		}
+		if has != tc.loop {
+			t.Fatalf("%+v: %+v", tc, got)
+		}
+	}
+}
