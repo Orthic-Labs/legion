@@ -1,5 +1,7 @@
 # Legion 1.0.1 — Architecture
 
+**12 December ownership amendment** — [Go migration](../architecture/GO-MIGRATION.md) supersedes the source locations below. Develop shared skills in Legion `skill-library/` through full Go parity. Keep installed consumers pinned. Only then transfer all skill assets & execution to Membrane together. Retain role cards, authority & doctrine in Legion.
+
 As of 2026-12-04. Base: `Orthic-Labs/legion` at `ee742afb` (0.3.23 plus 26 local commits, unpushed) and tightloop 1.2.0.
 Companion files:
 

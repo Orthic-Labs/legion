@@ -1,0 +1,6 @@
+interface:
+  display_name: "Invoice Filing"
+  short_description: "Read invoices and receipts, propose consistent names and folders, file on approval and write a ledger; never pays, approves or submits anything."
+  default_prompt: "Use $invoice-filing when the user has invoices or receipts to sort, rename and file for tax or bookkeeping."
+policy:
+  allow_implicit_invocation: true

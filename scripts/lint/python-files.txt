@@ -90,6 +90,9 @@ scripts/ci/fixtures/audit-security-controls/projects/positive/variant.py
 scripts/frozen/frozen_paths.py
 scripts/lint/python_lint.py
 scripts/release/macos/test-fixed-install.py
+skill-library/tools/journey.py
+skill-library/tools/manifest.py
+skill-library/tools/package.py
 tests/core/test_adapters.py
 tests/core/test_core_tests.py
 tests/core/test_designer_imports.py
@@ -99,6 +102,7 @@ tests/core/test_lg_evidence.py
 tests/core/test_library.py
 tests/core/test_ports.py
 tests/core/test_python_lint.py
+tests/core/test_returned_library.py
 tests/core/test_roster.py
 tests/core/test_router.py
 tests/core/test_verify.py

@@ -27,14 +27,12 @@ Legion provides shared routing, execution, and independent semantic validation a
   `HISTORICAL_EVIDENCE`. A reference that fits none of them is a leak.
 - Declare each host capability in the registry with its degradation behaviour, and never ship a
   fallback the package does not contain.
-- Legion carries agents and its ten agent commands, never a copy of the skill library (rulings L1 and P2,
-  9 December 2026). The library is one shared install per machine; `adapters/plugin/library.lock.json` pins
-  the version and manifest digest Legion works with, and `lg-install library` detects the shared copy, refuses
-  one the lock does not pin, and writes the harness projection. No symlink or junction, and no hand-made copy.
+- Keep skill development in Legion until the full Go port passes Z1. Only then move all skills, executable implementations, tests, hooks & packaging together to Membrane under Z2. Keep Legion for role cards, authority, SOUL & doctrine. See `docs/architecture/GO-MIGRATION.md`.
+- The shared release stays pinned by `adapters/plugin/library.lock.json`. The root `library/` is a generated projection only. Keep it separate from `skill-library/library/`. No symlinks or junctions.
 - Every skill file, script, hook, doctrine file, agent-rule file, or native CLI command module deleted after `c1d80c9d` gets a row naming its path (or a parent or glob) and its successor or why it was dropped. The row goes in the owning lane's fragment `docs/provenance/retirements.d/<lane>.md`, and `docs/provenance/retirements.md` indexes the fragments; `legion-dev check-retirements` enforces it.
 - Generated files (`adapters/cards/`, `adapters/catalog/manifest.json`, the plugin manifests, the generated agents) are written only at integration, by `adapters/generate.py`. `adapters/plugin/library.lock.json` is re-pinned only by `adapters/generate.py --library <library source>`. Never edit them by hand.
 
 ## Verification
 - `contracts/tools/contract_tests.py` and `contracts/tools/check_budgets.py` validate the 1.0.1 contracts and budgets. Model-graded cases report `requires-model` and are not proof.
 - Run the focused roster and routing tests after role changes.
-- A library skill is edited in its source (`bogusyogi/pulse`, `membrane/skill-library/`), where its manifest is rebuilt; Legion then re-pins the lock, so digests and consumers stay truthful.
+- Edit shared skills in `skill-library/library/`. Regenerate the development manifest with `skill-library/tools/manifest.py` & verify it with `--check`. Keep the release lock unchanged during source work.

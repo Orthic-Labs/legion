@@ -52,11 +52,9 @@ Roles attach by events and router rules, not because a skill mentions them.
 
 ## Skill library
 
-Legion does not carry the skill library. Its source is Membrane's: `membrane/skill-library/` in `bogusyogi/pulse`,
-45 domain and method skills in `core`, `engineering`, `design`, `writing`, `research`, `marketing` and `operations`.
-This repository keeps the ten agent commands in `skills/` (five role entries and five alias stubs), the tools the
-skills call (`tools/<name>/` behind a `bin/lg-*` launcher), and `adapters/plugin/library.lock.json`, which pins the
-library version and manifest digest Legion works with.
+During the [Go port](docs/architecture/GO-MIGRATION.md), edit the 45 shared skills under `skill-library/library/` in Legion's development checkout. Its three development tools live in `skill-library/tools/`. Keep the ten command entries in `skills/`. The former Pulse source is frozen. After full Go parity, move every skill, command, implementation, test, hook & packaging tool to Membrane together. Legion keeps role definitions, authority & doctrine.
+
+Keep development separate from the installed release. `adapters/plugin/library.lock.json` pins the released version & manifest digest. Never use the plugin's generated `library/` projection as source.
 
 The library is installed once per machine, shared by every app, at `<suite>/tools/skill-library/current`.
 `lg-install library` detects it, verifies every file against the pinned manifest, and writes the harness projection
