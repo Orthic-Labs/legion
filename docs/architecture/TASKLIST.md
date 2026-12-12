@@ -1,6 +1,6 @@
 # Legion delivery checklist
 
-**Owner** Dell Codex · **Latest checked source** local `696cac66`, public `b92ebc1e` · **Updated** 13 Dec 2026 IST
+**Owner** Dell Codex · **Latest checked source** local `102e6d75`, public `b92ebc1e` · **Updated** 13 Dec 2026 IST
 
 [Execution plan](GO-MIGRATION.md) · [Dispatch cards](dispatch/README.md) · [Board](https://github.com/bogusyogi/orthic/issues/36) · [Board checklist](https://github.com/bogusyogi/orthic/issues/38#issuecomment-7654731643) · [CI](https://github.com/bogusyogi/orthic/issues/79) · [Go](https://github.com/Orthic-Labs/legion/issues/175) · [Dispatch](https://github.com/Orthic-Labs/legion/issues/176)
 
@@ -49,7 +49,8 @@ Keep receipts in `D:/scratch/legion-integration-20261212/` by assignment ID. Com
 - [x] [Queue #85](https://github.com/bogusyogi/orthic/issues/85) · RightKit #1292 & #1495 have source, #1849 partial. Evidence posted. No package qualification claimed.
 - [ ] Mac hook reports · RightKit owns git apply & redirect parsing. Investigate assertion count in core/lib/checks.py:249, require evidence before exempting removed helpers. #178 local only, install outstanding.
 - [x] R33–35 · `346aa062` JS Unicode version matching & digest pin checks. `86f71d91` accepts a separate packet & expected digest with full provider results, rejects gaps & withholds values. `696cac66` binds Python file selection, nested package decisions & missing facts to inventory. Oracle source reviews returned. Class A 10/10 each, six executed. No tool ran on target code. Blueprint `xxh128:b7d323cbfce46fd96a9345ee9a759b34` at 9dcc1689 stale after resident timeout, search partial.
-- [ ] R36 · Verify content seals & Python byte checks. Preserve declared oversize gaps. Resolve JS probe, nearest package ownership for eight extensions, MAC verification, Go failure entries & distinct refusal reasons. Check immutable packet request provenance & host delivery separately.
+- [x] R36–38 source · `8b19629a` checks content SHA-256 & Git oversize identities. `67695884` binds Python byte staging to inventory & checks JS probe exits. `102e6d75` ports Go failure entries & refusal signatures. Combined Class A 10/10 on 102e6d75, six ran. The mixed-error objection was not reproduced in source. Only Go test/assert evidence counts against package-only scope in both implementations. Added a two-fingerprint fixture, pending execution.
+- [ ] R38 · Claude DNS errors ended r37jsparse & r37biome. Codex owns recovery including partial Biome source. Reconcile JS selection, both report formats, Python manifest, receipt MAC & full result composition. Retain Rust routes until executable comparison. Blueprint generation `xxh128:f33edb82d42254528eaa855c1ebdb4c5` stale, no revision returned, resident timed out & search partial.
 - [ ] Go route · gate.json:188–205 & RustRight qualification-gate/src/cli.go:51 declare `--workspace go`. Verify installed gate & batch wrapper support before requesting permission. No compilation, install or CI authorized by this record.
 - [ ] F1 · verify both SQLite stores against observed version, investigate newer store independently. No driver or migration authority assumed.
 - [x] Blueprint · `551c627a` generation `xxh128:5006eac110bfe7b90a1dac3450b9b815`, `8e1479e3` generation `xxh128:776b62d8c6b9fb444146242faf5eb766`. Inventory search partial after refresh, direct sources checked.
