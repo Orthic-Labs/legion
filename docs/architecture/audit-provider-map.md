@@ -8,9 +8,24 @@ The [coverage floor](audit-coverage.md) governs every destination below. Preserv
 
 This map assigns each of the 100 IDs in [providers.json](../../src/registry/providers.json) at `84225098` once. A registration proves neither execution nor redundancy. The [alias table](../../src/registry/provider-aliases.json) & [runtime extension](../../src/registry/providers-runtime.json) are separate compatibility inputs. Trace their consumers before retirement. Counts below cover the primary registry only.
 
+## Preserve each provider’s role
+
+An implementation destination never changes the evidence required from a registered role. Diff both catalogs with `lg-compare-providers BEFORE.json AFTER.json`. Its output reports metadata differences only. Compare execution results separately on matched inputs before replacing any provider.
+
+| Registered role | Count | Evidence required before retirement |
+|---|---:|---|
+| Deterministic | 52 | Map each rule, selector, exclusion & severity to executable evidence. A model review cannot replace this portion of a split row. |
+| Candidate generator | 30 | Follow generated candidates into their registered consumers. A missing producer or unaccounted candidate leaves a gap even when the reviewer returns zero findings. |
+| Adjudicator | 17 | Bind each decision to its required inputs. For chain adjudication verify the security model & hypotheses before accepting a negative result. |
+| Variant analysis | 1 | Preserve separate follow-up on a confirmed finding, including related occurrences, excluded units & independent disposition. |
+
+**Additional Go obligation** — Step N owns Go discovery & qualification. Track nested modules, workspaces, OS, architecture, tags, CGO, race support & skipped packages separately. Register new coverage only after real evidence. A root test invocation cannot prove that a nested module ran. This addition is outside the original 100.
+
+## Destination key
+
 | Destination | Proposed action |
 |---|---|
-| Keep | Preserve a narrow deterministic responsibility in Legion or reuse an existing source of facts. |
+| Keep | Preserve the registered role, its inputs, downstream consumers & default policy. |
 | Import | Consume matching evidence from an existing tool. Preserve applicability, execution identity & omissions. |
 | Review | Move the question to a relevant skill or independent reviewer. Preserve deterministic proof where required. |
 | Delegate | Another owner performs the operation. Audit displays its evidence or a gap when required. |
@@ -40,14 +55,14 @@ Existing examples include [OSV & Gitleaks handling](../../engine/crates/legion-a
 | Current IDs | Destination | Evidence to preserve or compare |
 |---|---|---|
 | `architecture.core`, `architecture.structure`, `legacy.architecture.decomposition` | Keep | Reuse Blueprint when current, plus direct inventory. Preserve dependency boundaries, cycles & size triggers. Size alone cannot block. |
-| `compatibility.core`, `docs.contract`, `requirements.traceability` | Review | Trace compatibility, documentation & requirements to changed behavior. Preserve named source, consumer & baseline. |
-| `framework.backend`, `framework.data`, `framework.nginx`, `framework.frontend` | Review | Load relevant backend, data, Nginx or frontend questions. Keep deterministic findings until the replacement addresses each rule. |
-| `governance.policy`, `governance.capability-ownership` | Keep | Read trusted project policy & ownership declarations. Missing mandatory policy remains visible. |
+| `compatibility.core`, `docs.contract`, `requirements.traceability` | Split | Trace compatibility, documentation & requirements to changed behavior. Preserve named source, consumer & baseline. |
+| `framework.backend`, `framework.data`, `framework.nginx`, `framework.frontend` | Split | Load relevant backend, data, Nginx or frontend questions. Keep deterministic findings until the replacement addresses each rule. |
+| `governance.policy`, `governance.capability-ownership` | Keep | Keep policy enforcement. Capability ownership stays advisory where its registry flag is optional. |
 | `imported.sarif` | Keep | Validate SARIF identity & scope once. A list of diagnostics alone cannot establish coverage. |
 | `legacy.core.repo` | Keep | One frozen repository inventory for every reader. Preserve untracked inputs when local scope requires them. |
 | `legacy.accessibility.internal-suite`, `legacy.framework.major-suite`, `legacy.data.internal-suite`, `legacy.infrastructure.internal-suite` | Split | Map accessibility, framework, data & infrastructure rules individually. Route runtime evidence to QA. Retain unique checks until mapped. |
 | `legacy.tauri.capabilities`, `legacy.tauri.contract-mirror` | Keep | Preserve Tauri capability & contract comparison against product-specific source. A general linter cannot establish this. |
-| `test-quality.core` | Review | Inspect public behavior, independent expected values & misleading tests. Import actual test outcomes separately. |
+| `test-quality.core` | Split | Inspect public behavior, independent expected values & misleading tests. Import actual test outcomes separately. |
 
 ## Language & platform evidence
 
@@ -86,7 +101,7 @@ Existing examples include [OSV & Gitleaks handling](../../engine/crates/legion-a
 | `reasoning.security`, `reasoning.data-safety`, `reasoning.resilience` | Review | Challenge trust boundaries, data integrity & recovery against concrete product requirements. Escalate material consequences. |
 | `reasoning.performance`, `reasoning.a11y`, `reasoning.platform-parity` | Review | Examine performance, accessibility & platform parity. Require matching measurements or runtime evidence for empirical claims. |
 | `reasoning.release-readiness` | Split | Keep the independent release-readiness lens in Audit. Gate owns execution evidence & release qualification. |
-| `legacy.security.adjudication`, `legacy.security.variant-analysis`, `security.chain-adjudication` | Review | Keep independent validation, related occurrence checks & adjudication. Each claim needs its own supporting evidence. |
+| `legacy.security.adjudication`, `legacy.security.variant-analysis`, `security.chain-adjudication` | Review | Preserve separate triggers, independent review & required upstream evidence as detailed above. |
 
 ## Existing scanners, policy & coverage
 
