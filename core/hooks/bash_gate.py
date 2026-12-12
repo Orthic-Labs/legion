@@ -504,7 +504,7 @@ def handle(event, cfg):
         work = checks.expensive_work(cfg, entries) if how == "build" else None
         if root and (how != "build" or work) and (cfg.get("budget") or {}).get("dedupe", True) is not False:
             key = checks.key_for(root, cfg, kind, place=None if root == proj else root, work=work)
-            blocked = checks.dedupe_blocked(proj, cfg, kind, key)
+            blocked = checks.dedupe_blocked(proj, cfg, kind, key, session=event.get("session"))
             if blocked:
                 return _deny(event, proj, blocked, "dedupe")
 

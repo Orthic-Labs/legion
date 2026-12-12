@@ -309,9 +309,24 @@ def _discover_python(proj: str, files: list) -> list:
     return out
 
 
+def _discover_go(proj: str, files: list) -> list:
+    out = []
+    for f in files:
+        if f.rsplit("/", 1)[-1] != "go.mod":
+            continue
+        d = _dir(f)
+        text = _read(proj, f)
+        m = re.search(r"^\s*module\s+(\S+)", text, re.M)
+        deps = set(_join(d, p) for p in re.findall(r"=>\s*(\.{1,2}/\S*)", text))
+        extra = [f, _at(d, "go.sum"), "go.work", "go.work.sum"]
+        out.append({"eco": "go", "dir": d, "name": m.group(1) if m else d, "deps": deps,
+                    "extra": [e for e in extra if e in files]})
+    return out
+
+
 def discover(proj: str, files: list) -> list:
     pkgs = []
-    for fn in (_discover_cargo, _discover_npm, _discover_swift, _discover_python):
+    for fn in (_discover_cargo, _discover_npm, _discover_swift, _discover_python, _discover_go):
         pkgs += fn(proj, files)
     return pkgs
 
@@ -357,7 +372,7 @@ def _manifest_affected(paths: list, tree: str, proj: str, cfg: dict) -> dict:
     if time.monotonic() > deadline:
         return _unavailable("manifest", "timeout while reading manifests")
     if not pkgs:
-        return _unavailable("manifest", "no Cargo, npm, SwiftPM or pyproject manifest found")
+        return _unavailable("manifest", "no Cargo, npm, SwiftPM, pyproject or go.mod manifest found")
     shared: dict = {}
     for p in pkgs:
         for f in p["extra"]:

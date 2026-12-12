@@ -700,6 +700,35 @@ class ShellGate(Base):
         out = self.shell("claude", 'go build -trimpath -o "$W/gate" .')
         self.assertIsNone(self.decision("claude", out), "an output named by a variable cannot be shown identical: %s" % out)
 
+    def test_a_changed_file_no_manifest_owns_still_changes_the_key(self):
+        self.set_config({"gate": {"raw_build_owner": "build-control-policy"}, "budget": {"expensive": [r"\bgo\s+test\b"]}})
+        (self.repo / "pkg").mkdir()
+        (self.repo / "pkg" / "package.json").write_text('{"name": "pkg", "version": "1.0.0"}\n')
+        (self.repo / "pkg" / "index.js").write_text("module.exports = 1;\n")
+        (self.repo / "gosrc").mkdir()
+        (self.repo / "gosrc" / "main.go").write_text("package main\n\nfunc main() {}\n")
+        (self.repo / "gosrc" / "go.mod").write_text("module gate\n\ngo 1.26\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "packages")
+        (self.repo / "pkg" / "index.js").write_text("module.exports = 2;\n")
+        (self.repo / "gosrc" / "main.go").write_text("package main\n\nfunc main() { _ = 1 }\n")
+        self.shell("claude", "go test ./gosrc/...")
+        self.shell_result("claude", "go test ./gosrc/...", "ok")
+        self.assertEqual(self.decision("claude", self.shell("claude", "go test ./gosrc/...")), "deny", "nothing changed since")
+        (self.repo / "notes.txt").write_text("unrelated\n")
+        self.assertEqual(self.decision("claude", self.shell("claude", "go test ./gosrc/...")), "deny", "an edit outside every package is no new input")
+        (self.repo / "gosrc" / "main.go").write_text("package main\n\nfunc main() { _ = 2 }\n")
+        out = self.shell("claude", "go test ./gosrc/...")
+        self.assertIsNone(self.decision("claude", out), "a Go edit is new input even when no manifest owns it: %s" % out)
+
+    def test_an_unfinished_local_run_from_another_session_is_no_previous_result(self):
+        self.set_config({"gate": {"raw_build_owner": "build-control-policy"}, "budget": {"expensive": [r"\bcargo\s+build\b"]}})
+        self.shell("claude", "cargo build", sid="a")
+        self.shell_result("claude", "cargo build", "Finished", sid="a")
+        self.assertEqual(self.decision("claude", self.shell("claude", "cargo build", sid="a")), "deny", "the same session saw it run")
+        out = self.shell("claude", "cargo build", sid="b")
+        self.assertIsNone(self.decision("claude", out), "another session has no result to reuse: %s" % out)
+
     def test_git_hook_templates_exist_and_call_lg_verify(self):
         for name, scope in (("pre-commit", "commit"), ("pre-push", "push")):
             text = (ROOT / "core/git-hooks" / name).read_text()
@@ -1024,6 +1053,19 @@ class LoopGuard(Base):
         self.assertFalse(any("loop-guard" in o for o in outs), outs)
         same = [self._batch("again%d" % i, "PreToolUse:Bash hook error: [HOOK:rightkit-heavy-write:block]\nWhy: [undeterminable-destination] %s.\n" % whys[1]) for i in range(3)]
         self.assertTrue(any("loop-guard" in o for o in same), same)
+
+    def test_one_batch_of_parallel_refusals_that_the_next_batch_fixed_is_not_a_loop(self):
+        self.start_turn("claude", prompt="launch the reviewers")
+        why = "PreToolUse:Agent hook error: Sub-agent model not specified. Re-issue with model set to sonnet or haiku."
+        def batch(model, resp):
+            return self.hook("claude", "post_batch", self.payload("claude", tool_calls=[
+                {"tool_name": "Agent", "tool_input": {"description": "review %d" % i, "model": model}, "tool_use_id": "a%d" % i,
+                 "tool_response": resp} for i in range(3)]))
+        outs = [batch(None, why)]
+        outs += [batch("sonnet", "done %d" % i) for i in range(4)]
+        texts = [json.dumps(o) for o in outs]
+        self.assertFalse(any(self.halted(o) for o in outs), texts)
+        self.assertFalse(any("loop-guard" in t for t in texts), texts)
 
     def test_a_reported_error_exit_with_quiet_output_still_counts(self):
         self.start_turn("claude", prompt="make the build pass")
