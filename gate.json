@@ -1,4 +1,14 @@
 {
+  "setup": [
+    {
+      "cmd": "pnpm install --frozen-lockfile --ignore-scripts --offline",
+      "reads": [
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml"
+      ]
+    }
+  ],
   "checks": [
     {
       "id": "fmt-engine",
@@ -162,6 +172,14 @@
       ],
       "systems": [
         "windows"
+      ]
+    },
+    {
+      "id": "comments",
+      "cmd": "pnpm exec rightkit-lint comments check",
+      "dir": ".",
+      "reads": [
+        "."
       ]
     }
   ],

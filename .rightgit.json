@@ -85,7 +85,7 @@
         "cancelInProgress": false
       },
       "toolchain": {
-        "rust": "1.98.0"
+        "rust": "1.100.1"
       },
       "steps": [
         {
