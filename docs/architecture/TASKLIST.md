@@ -1,6 +1,6 @@
 # Legion delivery checklist
 
-**Owner** Dell Codex · **Baseline** local `234c1a5a`, public `b92ebc1e` · **Updated** 12 Dec 2026 IST
+**Owner** Dell Codex · **Latest checked source** local `8ffa1670`, public `b92ebc1e` · **Updated** 12 Dec 2026 IST
 
 [Execution plan](GO-MIGRATION.md) · [Dispatch cards](dispatch/README.md) · [Board](https://github.com/bogusyogi/orthic/issues/36) · [Board checklist](https://github.com/bogusyogi/orthic/issues/38#issuecomment-7654731643) · [CI](https://github.com/bogusyogi/orthic/issues/79) · [Go](https://github.com/Orthic-Labs/legion/issues/175) · [Dispatch](https://github.com/Orthic-Labs/legion/issues/176)
 
@@ -20,9 +20,9 @@ Keep receipts in `D:/scratch/legion-integration-20261212/` by assignment ID. Com
 - [x] Integrate H1 & N1 source · `fbbcecb9` adds eight Go files, including `cmd/lg-verify-skills/` & source plus pin cache inputs. 10 Class A checks passed. No Go test verdict follows from Class A.
 - [x] Fix CLI test fixture nesting & require clean real-checkout results in `f2a72169`. Class A passed 10/10. Compilation & Go tests remain separate.
 - [ ] **H1 blocked in independent review.** Oracle r1 & Savant r2 identified discrepancies. Reproduce each against the Python authority. Do not claim parity from a Class A pass.
-  - [ ] r3alias · handle quoted scalar values, reject duplicate description or invocation keys & structurally invalid alias metadata.
-  - [ ] r3library · check parent links, domain roots, shared content & executable policy against the canonical scanner.
-  - [ ] After r3alias · reject symlinks in stub & lock paths, including ancestors. Exercise missing, link, duplicate & malformed cases.
+  - [x] r3alias source · handle quoted scalar values, reject duplicate description or invocation keys & structurally invalid alias metadata.
+  - [x] r3library source · check parent links, domain roots, shared content & executable policy against the canonical scanner.
+  - [x] r5links source · reject symlinks at root, stub, lock & intervening directories. Added missing, link, duplicate & malformed cases. Execution pending.
   - [ ] After r3library · compare required fields against manifest.py, fix incomplete fixture metadata with the CLI owner, test real and malformed inputs.
   - [ ] Get fresh Oracle verdict on repaired scope & run authorized Go gate on the exact commit. Do not activate or repin until all host evidence passes.
 - [x] R2 source integration · `c26f6781` passed 10 Class A checks & one Windows launcher source assertion. Go behavior & installed hosts await verification.
@@ -30,7 +30,15 @@ Keep receipts in `D:/scratch/legion-integration-20261212/` by assignment ID. Com
 - [x] Record [stack counterexamples](dispatch/STACK-PARITY.md), [reasoning coverage](dispatch/REASONING-PARITY.md), [Dispatch cases](dispatch/DISPATCH-CASES.md) & [benchmark protocol](dispatch/BENCHMARK.md).
 - [ ] Verify each proposed loss against real inputs. Keep unverified entries open. Record failed checks & negative controls before any provider retirement.
 - [ ] Refill after R2 · K2 report decoder & matching, Q2 reasoning packet reconciliation, T1 shared skill eval inventory, F1 state compatibility, B1 surface inventory, V1 gate input proof. Resolve prerequisites per file first.
-- [ ] R3 · collect r3state (schema-2), r3eval (shared eval discovery), r3install (plugin visibility), r3parity (TS failure), r3typed (Kotlin substitution), r3q (packet identity) & r3app (CLI inventory). Cross-check returns before assigning writes. r3alias & r3library own their respective validators exclusively. r3state returned a source matrix. Identify the Mac writer & verify store history before recovery. Preserve all existing data.
+- [x] Collect R3 & R4 · all 12 Claude jobs returned. Preserve schema-2 data until F1 verifies writer & history. TS zero-diagnostic success needs a process check. Kotlin refusal is Partial. Existing Go modules still need callers.
+- [x] Collect R5 · ten Claude returns & Savant. Oracle R2 identified padded revisions accepted as equal. Fixed in `44befc78`. R3 missed three human evaluations. Corrected group, output mode, invalid arrays, duplicate or absent IDs, card modes & linked CLI root in `8ffa1670`. Class A passed 10/10 on that commit, six ran. [Board update](https://github.com/bogusyogi/orthic/issues/38#issuecomment-7655419730).
+- [x] T1 declaration census · independent manifest read counted 845 suite cases plus 144 audit patterns in 65 files across 45 skills. Go CLI now has opt-in `--eval-inventory`. No execution, full structural parity or model proof implied.
+- [ ] R5 review · reconcile independent findings on CLI & alias validation, receipt decoder, canonical inventory encoding & ShellCheck registry test. Keep digest unverified until plan binding & captured vectors agree. No scanner retired.
+- [ ] G1 · Oracle blocked process cwd fallback on C04-R02. r7host owns Go correction. Track Python drift separately, require host evidence.
+- [ ] R6 · package identity & Dispatch R3 source tests await review. Integrate package checks with all fixtures, then per-skill metadata. Legacy ShellCheck uses JSON array, not JSON1. Compare-providers only compares catalogs.
+- [ ] R7 · r7schema ShellCheck output, r7scope mixed-stack cases, r7proof model receipt binding, r7dispatch refill semantics, r7cli cache inputs, r7store schema safety. Verify each return against current files before closing.
+- [ ] Codex discovery · installed 1.0.1 cache has ten SKILL.md files. Four omitted from this thread all set allow_implicit_invocation to false. Trace host visibility before changing any install.
+- [x] Blueprint · `b155b751` generation `xxh128:8e15ba70b19c7af4751c059077d8fe9b`, `44befc78` generation `xxh128:e6f3579e105bcd8812fcd30a91df368d`, `8ffa1670` generation `xxh128:497eef6999bd3687cacce83755959793`. Last search partial, checked direct sources.
 - [ ] H1 · r1library, r1alias, r1cli. Verify source manifest & alias integrity, reject malformed metadata, missing targets & parent symlinks. Wire separate CLI outcomes. Include library & release lock in Go gate inputs. Verify against real checkout & adverse cases.
 - [ ] G1 · r1hooks. Preserve child refusal on Windows. Verify missing-runtime behavior in each host. Keep mandatory & optional outcomes distinct.
 - [ ] K1 · r1a2 & r1savant. Establish real persisted inventory, selectors, result fields & provenance. Reject circular denominators. Retain UNKNOWN where evidence is absent.
