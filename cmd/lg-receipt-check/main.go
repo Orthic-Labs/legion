@@ -32,8 +32,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	expectedPath := flags.String("expected", "", "independently supplied expectation JSON file")
 	resultPath := flags.String("result", "", "optional supplied result fields JSON file")
 	providerPath := flags.String("provider-result", "", "optional full ProviderResult JSON file")
+	packetFlag, packetDigestFlag := &countedString{}, &countedString{}
+	flags.Var(packetFlag, "packet", "optional invocation packet JSON file (with --provider-result)")
+	flags.Var(packetDigestFlag, "packet-digest", "independently supplied packet digest, sha256:<hex>")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
-		fmt.Fprintln(stderr, "usage: lg-receipt-check -receipt <receipt.json> -expected <expected.json> [--result <fields.json> | --provider-result <provider.json>]")
+		fmt.Fprintln(stderr, "usage: lg-receipt-check -receipt <receipt.json> -expected <expected.json> [--result <fields.json> | --provider-result <provider.json> [--packet <packet.json> --packet-digest <sha256:hex>]]")
 		return 2
 	}
 	emptyResult := false
@@ -45,6 +48,29 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if emptyResult {
 		fmt.Fprintln(stderr, "result file path cannot be empty")
 		return 2
+	}
+	if packetFlag.count > 1 || packetDigestFlag.count > 1 {
+		fmt.Fprintln(stderr, "packet flags cannot repeat")
+		return 2
+	}
+	if (packetFlag.count == 1) != (packetDigestFlag.count == 1) {
+		fmt.Fprintln(stderr, "--packet and --packet-digest must be supplied together")
+		return 2
+	}
+	packetPath, packetDigest := packetFlag.value, packetDigestFlag.value
+	if packetFlag.count == 1 {
+		if packetPath == "" || packetDigest == "" {
+			fmt.Fprintln(stderr, "packet path and digest cannot be empty")
+			return 2
+		}
+		if *providerPath == "" {
+			fmt.Fprintln(stderr, "--packet requires --provider-result")
+			return 2
+		}
+		if samePath(packetPath, *receiptPath) || samePath(packetPath, *expectedPath) || samePath(packetPath, *providerPath) {
+			fmt.Fprintln(stderr, "packet must be a separate file")
+			return 2
+		}
 	}
 	if *receiptPath == "" || *expectedPath == "" {
 		fmt.Fprintln(stderr, "both -receipt and -expected are required")
@@ -103,8 +129,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		fmt.Fprintln(stdout, "provider result: structural match, result digest computed")
+		code := 0
+		if packetFlag.count == 1 {
+			code = checkPacket(stdout, packetPath, packetDigest, expected.ProviderID)
+		}
 		printLimits(stdout)
-		return 0
+		return code
 	}
 	code := 0
 	if err := audit.BindReasoningReceipt(receipt, expected); err != nil {
@@ -124,6 +154,48 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	printLimits(stdout)
 	return code
+}
+
+// countedString is a flag value that records how many times it was set.
+type countedString struct {
+	value string
+	count int
+}
+
+func (c *countedString) String() string {
+	if c == nil {
+		return ""
+	}
+	return c.value
+}
+
+func (c *countedString) Set(v string) error {
+	c.value = v
+	c.count++
+	return nil
+}
+
+// checkPacket binds the packet to the expected provider and the independently
+// supplied digest. Structural only: it cannot prove the packet belongs to the
+// request, nor signature or authentication. Any gap rejects, even on a
+// complete result; only the count is printed, never packet content.
+func checkPacket(stdout io.Writer, path, digest, providerID string) int {
+	raw, err := readBounded(path)
+	if err != nil {
+		fmt.Fprintln(stdout, "packet binding: input rejected (values withheld)")
+		return 1
+	}
+	bound, err := audit.BindPacket(raw, audit.PacketExpectation{ProviderID: providerID, Digest: digest})
+	if err != nil {
+		fmt.Fprintln(stdout, "packet binding: rejected (values withheld)")
+		return 1
+	}
+	if len(bound.Gaps) > 0 {
+		fmt.Fprintf(stdout, "packet binding: rejected, %d gaps (values withheld)\n", len(bound.Gaps))
+		return 1
+	}
+	fmt.Fprintln(stdout, "packet binding: structural match, 0 gaps; request linkage, signature and authentication not proven")
+	return 0
 }
 
 var resultStrings = []string{"resultDigest", "status"}
