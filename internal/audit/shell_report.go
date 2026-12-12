@@ -124,13 +124,13 @@ func shellRecord(ordinal int, raw json.RawMessage, want map[string]bool) ShellRe
 		rec.Rule = "shellcheck.unknown"
 	}
 	switch {
-	case !hasFile:
+	case !hasFile || file == "":
 		rec.Reason = ShellReasonNoFile
 	case !hasLine || line == 0:
 		rec.Reason = ShellReasonNoLine
 	case !hasCode:
 		rec.Reason = ShellReasonNoCode
-	case !hasMsg:
+	case !hasMsg || msg == "":
 		rec.Reason = ShellReasonNoMessage
 	}
 	if hasFile {
