@@ -1,6 +1,6 @@
 # Legion delivery checklist
 
-**Owner** Dell Codex · **Latest checked source** local `478aff4b`, public `b92ebc1e` · **Updated** 12 Dec 2026 IST
+**Owner** Dell Codex · **Latest checked source** local `0c303cc8`, public `b92ebc1e` · **Updated** 12 Dec 2026 IST
 
 [Execution plan](GO-MIGRATION.md) · [Dispatch cards](dispatch/README.md) · [Board](https://github.com/bogusyogi/orthic/issues/36) · [Board checklist](https://github.com/bogusyogi/orthic/issues/38#issuecomment-7654731643) · [CI](https://github.com/bogusyogi/orthic/issues/79) · [Go](https://github.com/Orthic-Labs/legion/issues/175) · [Dispatch](https://github.com/Orthic-Labs/legion/issues/176)
 
@@ -42,8 +42,9 @@ Keep receipts in `D:/scratch/legion-integration-20261212/` by assignment ID. Com
 - [ ] K/L · shell source digest, evidence digest & ordinal checks wired for full root array. Compare to independently captured raw report, prove denominator, root normalization & tool execution. R21 pair, Kotlin & receipt work pending. No scanner retirement.
 - [ ] N1 · verify matrix & workspace via execution. Evidence inputs remain caller supplied. Target syntax alone cannot prove availability.
 - [x] R21–24 source · `0a4c90fc` compares supplied receipt result fields. `197d3d8a` checks persisted records against raw ShellCheck reports by ordinal. `93567673` accounts for Go package failures hidden by successful tail pipelines. `478aff4b` separates Kotlin source selection from typed readiness. Class A 10/10 on each, six executed. No runtime or installation proof.
-- [ ] Full provider result · new cmd/lg-receipt-check --provider-result, result_wire, result_canonical, result_coverage & result_compare in working tree. Integrate after Oracle dispositions & independent positive vector. RightKit 0.1.1 evidence source in ../rightkit/crates/rightkit-evidence-contracts/src/provider.rs & canonical.rs. Full authentication, request-derived gaps, delivery & lens checks outstanding.
-- [ ] R25 · review r25vector, r25kts, r25matrix, r25semantic & r25audit with process receipts. Verify CLI positive & negative cases before claiming parity. No further Rust retirement. Blueprint generation `xxh128:8af86750b6e84920ea8bf9d6a2fccd78` indexed `197d3d8a` with partial search, now stale.
+- [x] R25–26 source · `dfebeaca` scopes #178 to Go package & filter, including simple named alternatives. `0c303cc8` adds --provider-result, canonical digest computation, strict wire parsing, coverage binding, independent positive vector & tamper cases. Both passed Class A 10/10, six ran. No runtime proof. RightKit 0.1.1 evidence source is ../rightkit/crates/rightkit-evidence-contracts/src/provider.rs & canonical.rs.
+- [ ] Result parity · verify finite float formatting against Rust, retain explicit duplicate rejection, reject overcounts, confirm malformed inputs & mismatch fixtures. Check Oracle follow-up. Still missing MAC verification, independent request gaps, delivery & lens evidence.
+- [ ] R27 · collect Python selector, Kotlin inventory CLI, packet gaps, Node/React, catalog, hook & receipt checks from D:/scratch/legion-integration-20261212. Verify Kotlin adapter and seal behavior. Review before integrating. Blueprint generation `xxh128:fc8f570bb5d40e5c1d7e5f37d5506595` indexed dfebeaca, search partial, now stale.
 - [ ] F1 · verify both SQLite stores against observed version, investigate newer store independently. No driver or migration authority assumed.
 - [x] Blueprint · `551c627a` generation `xxh128:5006eac110bfe7b90a1dac3450b9b815`, `8e1479e3` generation `xxh128:776b62d8c6b9fb444146242faf5eb766`. Inventory search partial after refresh, direct sources checked.
 - [ ] Codex discovery · installed 1.0.1 cache has ten SKILL.md files. Four omitted from this thread all set allow_implicit_invocation to false. Trace host visibility before changing any install.
