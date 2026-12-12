@@ -114,6 +114,8 @@ def _loosen(entries):
         words = [a.lower() for a in args]
         sub = next((w for w in words if not w.startswith("-")), "")
         if tool == "lg-guard":
+            if sub == "config" and words[words.index("config") + 1:][:1] == ["show"]:
+                continue
             if sub in ("unfreeze", "approve", "config", "signer", "reset-failures"):
                 return "lg-guard " + sub
             if sub in ("careful", "plan") and "off" in words:
@@ -504,7 +506,7 @@ def handle(event, cfg):
         work = checks.expensive_work(cfg, entries) if how == "build" else None
         if root and (how != "build" or work) and (cfg.get("budget") or {}).get("dedupe", True) is not False:
             key = checks.key_for(root, cfg, kind, place=None if root == proj else root, work=work)
-            blocked = checks.dedupe_blocked(proj, cfg, kind, key)
+            blocked = checks.dedupe_blocked(proj, cfg, kind, key, session=event.get("session"))
             if blocked:
                 return _deny(event, proj, blocked, "dedupe")
 

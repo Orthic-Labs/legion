@@ -23,6 +23,7 @@ ERRLINE = re.compile(
 REFUSAL = re.compile(r"(^|\n)\s*(\w+:\w+ hook error:|\[legion rule\])", re.I)
 LEAD = re.compile(r"^\s*(?:(?:[A-Za-z_]\w*=\S*|cd\s+\S+)\s*(?:;|&&)\s*)+")
 WINDOW_KEEP = 24
+SAME_BATCH = "~same-batch"
 
 
 def first_error_line(text):
@@ -154,9 +155,11 @@ def record(event, cfg, calls):
             text = resp if isinstance(resp, str) else json.dumps(resp, default=str)
             esig = _failure_sig(c, text)
             descr = json.dumps(c.get("input"), default=str)[:160]
-            rows.append((c.get("name") or "", _h(c.get("input")), _h(text[:4000] + "|" + fp), esig, descr))
-            if esig:
+            if esig and any(f[0] == esig for f in failures):
+                esig += SAME_BATCH
+            elif esig:
                 failures.append((esig, descr, first_error_line(text)))
+            rows.append((c.get("name") or "", _h(c.get("input")), _h(text[:4000] + "|" + fp), esig, descr))
         now = int(time.time())
         with st.transaction("loop_guard") as tx:
             seq = tx.scalar("SELECT COALESCE(MAX(seq), 0) FROM loop_calls WHERE session = ?", (session,), 0)
@@ -177,14 +180,19 @@ def record(event, cfg, calls):
                 reason = "%s called %d times with the same input and the same result (%s)" % (k[0], keys.count(k), dd[:100])
                 break
         if not reason:
-            errs = [(r["err_sig"], r["input_hash"]) for r in recent if r["err_sig"]]
-            for sig in set(e for e, _ in errs):
-                attempts = [i for e, i in errs if e == sig]
+            counted = [r for r in recent if r["err_sig"] and not r["err_sig"].endswith(SAME_BATCH)]
+            for sig in set(r["err_sig"] for r in counted):
+                hits = [r for r in counted if r["err_sig"] == sig]
+                if sig.startswith("refusal-"):
+                    tools = set(r["tool"] for r in hits)
+                    passed = [r["seq"] for r in recent if r["tool"] in tools and not r["err_sig"]]
+                    hits = [r for r in hits if not passed or r["seq"] > max(passed)]
+                attempts = [r["input_hash"] for r in hits]
                 if len(attempts) >= n:
                     reason = "%d attempts (%d different) hit the same failure (error signature %s)" % (len(attempts), len(set(attempts)), sig)
                     break
         if not reason:
-            es = [r["err_sig"] for r in recent if r["err_sig"]]
+            es = [r["err_sig"] for r in recent if r["err_sig"] and not r["err_sig"].endswith(SAME_BATCH)]
             if len(es) >= 4 and es[-4] == es[-2] and es[-3] == es[-1] and es[-1] != es[-2]:
                 reason = "oscillating between two failures (%s and %s): each fix breaks the other" % (es[-2], es[-1])
         if not reason and len(recent) >= 6:

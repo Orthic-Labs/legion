@@ -65,7 +65,7 @@ Every key, its type, its default and its meaning. A dotted name is a path into t
 | `budget.dedupe_inputs` | list of string | `[]` | Extra files, repository-relative or absolute, folded into the input digest (defined here). A fix made outside the repository (the gate or the broker) changes the key only if a version file of it is listed here |
 | `budget.dedupe_env` | list of string | `[]` | Names of environment variables folded into the environment digest (defined here) |
 | `loops.enabled` | boolean | `true` | Loop guard |
-| `loops.repeat_n` | integer | `3` | Same failure from different attempts, for failures outside the broker. It is not a threshold for broker runs |
+| `loops.repeat_n` | integer | `3` | Same failure from different attempts, for failures outside the broker. It is not a threshold for broker runs. One batch of parallel calls that hit one failure is one attempt, and a hook refusal stops counting once the same tool passes after it (legion#178) |
 | `loops.window` | integer | `12` | Calls examined |
 | `loops.hard_stop_after` | integer | `3` | Trip count that halts the run |
 | `loops.task_nudge_n`, `loops.task_halt_n` | integer | `5`, `8` | Same failure across sessions on one task |

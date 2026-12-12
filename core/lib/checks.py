@@ -1491,7 +1491,8 @@ def kind_label(kind: str) -> str:
     return re.sub(r"(?i)cargo", "rust", kind or "")
 
 
-def dedupe_blocked(proj: str, cfg: dict, kind: str, key: str):
+def dedupe_blocked(proj: str, cfg: dict, kind: str, key: str, session: str | None = None):
+    """A local run still `submitted` has no result; only the session that ran it counts it (legion#177)."""
     budget = cfg.get("budget") or {}
     if budget.get("dedupe") is False:
         return None
@@ -1503,8 +1504,9 @@ def dedupe_blocked(proj: str, cfg: dict, kind: str, key: str):
         rk = store.repo_key(proj)
         floor = release_floor(st, rk, kind)
         row = st.one(
-            "SELECT * FROM runs WHERE dedupe_key = ? AND status IN ('submitted','succeeded','failed','refused') AND submitted_at >= ? AND id > ? ORDER BY id DESC LIMIT 1",
-            (key, int(time.time() - ttl), floor))
+            "SELECT * FROM runs WHERE dedupe_key = ? AND status IN ('submitted','succeeded','failed','refused') AND submitted_at >= ? AND id > ? "
+            "AND NOT (status = 'submitted' AND kind LIKE 'local:%' AND COALESCE(session, '') != ?) ORDER BY id DESC LIMIT 1",
+            (key, int(time.time() - ttl), floor, session or ""))
     except Exception:
         return None
     finally:
