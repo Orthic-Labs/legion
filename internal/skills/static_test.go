@@ -217,6 +217,29 @@ func TestStaticChecksNoStaticCasesYieldsNoChecks(t *testing.T) {
 	}
 }
 
+func TestStaticChecksSkipsMetadataStringArrays(t *testing.T) {
+	root := t.TempDir()
+	evals := `{"skill":"demo","packet_contracts":["packet-only","fresh-verdict"],"extra":[` +
+		staticCase("custom-pass", `[{"type":"required_text","value":"one inspection"}]`) + `,"note"]}`
+	writeBundle(t, root, "demo", bundleDoc, evals)
+	checks, err := StaticChecks(root)
+	if err != nil {
+		t.Fatalf("StaticChecks: %v", err)
+	}
+	if len(checks) != 1 || checks[0].CaseID != "custom-pass" || checks[0].Status != StatusPassed {
+		t.Fatalf("checks = %+v, want one passed custom-pass", checks)
+	}
+}
+
+func TestStaticChecksRejectsMalformedObjectInCustomArray(t *testing.T) {
+	root := t.TempDir()
+	evals := `{"skill":"demo","packet_contracts":["ok",{"id":"x","mode":"static","assertions":[{"type":"required_text","value":3}]}]}`
+	writeBundle(t, root, "demo", bundleDoc, evals)
+	if checks, err := StaticChecks(root); err == nil {
+		t.Fatalf("StaticChecks = %+v, want error", checks)
+	}
+}
+
 func TestStaticChecksRealBundles(t *testing.T) {
 	summaries, err := Inventory("../..")
 	if err != nil {

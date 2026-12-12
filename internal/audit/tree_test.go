@@ -9,8 +9,9 @@ import (
 )
 
 const (
-	sha1OID   = "1111111111111111111111111111111111111111"
-	sha256OID = "2222222222222222222222222222222222222222222222222222222222222222"
+	sha1OID     = "1111111111111111111111111111111111111111"
+	sha1Letters = "abcdef0123456789abcdef0123456789abcdef01"
+	sha256OID   = "2222222222222222222222222222222222222222222222222222222222222222"
 )
 
 func rec(mode, kind, oid, path string) string {
@@ -36,6 +37,9 @@ func TestParseTreeAccepts(t *testing.T) {
 	if _, err := ParseTree([]byte(rec("100644", "blob", sha256OID, "a"))); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := ParseTree([]byte(rec("100644", "blob", sha1Letters, "a"))); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestParseTreeEmpty(t *testing.T) {
@@ -55,7 +59,7 @@ func TestParseTreeRejects(t *testing.T) {
 		"tree mode":      rec("040000", "tree", sha1OID, "d"),
 		"kind mismatch":  rec("100644", "commit", sha1OID, "a"),
 		"submodule blob": rec("160000", "blob", sha1OID, "s"),
-		"uppercase oid":  rec("100644", "blob", strings.ToUpper(sha1OID), "a"),
+		"uppercase oid":  rec("100644", "blob", strings.ToUpper(sha1Letters), "a"),
 		"short oid":      rec("100644", "blob", sha1OID[:39], "a"),
 		"mixed schemes":  rec("100644", "blob", sha1OID, "a") + rec("100644", "blob", sha256OID, "b"),
 		"invalid utf8":   rec("100644", "blob", sha1OID, "\xff"),

@@ -137,7 +137,7 @@ func TestNormalizedAbsUnicodeFold(t *testing.T) {
 		{"sigma before case ignorable then cased is medial", "/ΑΣ'Α", "/ασ'α"},
 		{"sigma after case ignorable then cased is final", "/Α.Σ", "/α.ς"},
 		{"sigma after combining mark", "/Α\u0301Σ", "/α\u0301ς"},
-		{"two sigmas", "/ΣΣ", "/σσ"},
+		{"two sigmas", "/ΣΣ", "/σς"},
 		{"two sigmas after letter", "/ΑΣΣ", "/ασς"},
 		{"latin cased before sigma", "/AΣ", "/aς"},
 	}

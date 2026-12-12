@@ -126,8 +126,8 @@ func staticChecksFor(root, skill, rel string, data []byte) ([]Check, error) {
 		if len(raw) == 0 || raw[0] != '[' {
 			continue
 		}
-		var list []staticEntry
-		if err := json.Unmarshal(raw, &list); err != nil {
+		list, err := decodeEntries(name, raw)
+		if err != nil {
 			return nil, fmt.Errorf("%s: %s: %w", rel, name, err)
 		}
 		for i, e := range list {
@@ -150,6 +150,43 @@ func staticChecksFor(root, skill, rel string, data []byte) ([]Check, error) {
 		}
 	}
 	return checks, nil
+}
+
+func isCaseCategory(name string) bool {
+	if name == modelFreeCategory || name == humanQualityCategory {
+		return true
+	}
+	for _, category := range triggerCategories {
+		if name == category {
+			return true
+		}
+	}
+	return false
+}
+
+func decodeEntries(name string, raw json.RawMessage) ([]staticEntry, error) {
+	if isCaseCategory(name) {
+		var list []staticEntry
+		if err := json.Unmarshal(raw, &list); err != nil {
+			return nil, err
+		}
+		return list, nil
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(raw, &items); err != nil {
+		return nil, err
+	}
+	list := make([]staticEntry, len(items))
+	for i, item := range items {
+		trimmed := bytes.TrimSpace(item)
+		if len(trimmed) == 0 || trimmed[0] != '{' {
+			continue
+		}
+		if err := json.Unmarshal(trimmed, &list[i]); err != nil {
+			return nil, fmt.Errorf("[%d]: %w", i, err)
+		}
+	}
+	return list, nil
 }
 
 func evaluate(skill, id, body string, raw json.RawMessage) (Check, error) {
