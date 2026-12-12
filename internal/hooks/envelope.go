@@ -578,7 +578,11 @@ func dumpValue(dec *json.Decoder, b *strings.Builder) error {
 	case string:
 		writePyString(b, t)
 	case json.Number:
-		b.WriteString(t.String())
+		if s := t.String(); s == "-0" {
+			b.WriteString("0")
+		} else {
+			b.WriteString(s)
+		}
 	case bool:
 		b.WriteString(strconv.FormatBool(t))
 	case nil:

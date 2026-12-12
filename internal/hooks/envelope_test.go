@@ -5,6 +5,12 @@ import (
 	"testing"
 )
 
+func hostileCwdEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("CLAUDE_PROJECT_DIR", `C:\hostile\claude`)
+	t.Setenv("LEGION_PROJECT_DIR", `C:\hostile\legion`)
+}
+
 func TestParseArgs(t *testing.T) {
 	host, hook, err := ParseArgs([]string{"claude", "pre_tool", "extra"})
 	if err != nil || host != "claude" || hook != "pre_tool" {
@@ -90,6 +96,7 @@ func TestDecodeClaudePreToolShell(t *testing.T) {
 }
 
 func TestDecodeMalformedInputYieldsBareEvent(t *testing.T) {
+	hostileCwdEnv(t)
 	cases := []struct {
 		name  string
 		input string
@@ -337,8 +344,99 @@ func TestDecodeCodeRightIsIdentity(t *testing.T) {
 	if string(env.Native["extra"]) != `1` {
 		t.Fatalf("%+v", env.Native)
 	}
+	hostileCwdEnv(t)
 	defaults := mustDecode(t, "coderight", "post_batch", `{}`)
 	if defaults.Event != "post_tool_batch" || defaults.Session != "default" || defaults.Cwd != "" || defaults.StopReentry || defaults.Tool != nil {
 		t.Fatalf("%+v", defaults)
+	}
+	if empty := mustDecode(t, "coderight", "stop", `{"cwd":""}`); empty.Cwd != "" {
+		t.Fatalf("present cwd is kept as sent: %q", empty.Cwd)
+	}
+}
+
+func TestDecodeCwdIsPayloadOnly(t *testing.T) {
+	hostileCwdEnv(t)
+	for _, host := range []string{"claude", "codex", "mystery", "coderight", "agy"} {
+		for _, input := range []string{``, `{}`, `{"cwd":""}`, `{"cwd":null}`, `{"workspacePaths":[]}`} {
+			if got := mustDecode(t, host, "prompt", input).Cwd; got != "" {
+				t.Fatalf("%s %q: cwd must stay empty, got %q", host, input, got)
+			}
+		}
+	}
+	if got := mustDecode(t, "agy", "prompt", `{"workspacePaths":[""],"cwd":"/p"}`).Cwd; got != "/p" {
+		t.Fatalf("agy empty workspace falls to cwd: %q", got)
+	}
+	if got := mustDecode(t, "claude", "prompt", `{"cwd":"/r"}`).Cwd; got != "/r" {
+		t.Fatalf("payload cwd wins: %q", got)
+	}
+}
+
+func TestDecodeStopFinalMessageNullAndFalsy(t *testing.T) {
+	for _, v := range []string{`null`, `false`, `0`, `""`, `[]`, `{}`} {
+		env := mustDecode(t, "claude", "stop", `{"last_assistant_message":`+v+`}`)
+		if env.FinalMessage == nil || *env.FinalMessage != "" {
+			t.Errorf("%s: want empty message, got %v", v, env.FinalMessage)
+		}
+	}
+	if env := mustDecode(t, "claude", "stop", `{}`); env.FinalMessage != nil {
+		t.Fatalf("absent key must stay nil: %v", env.FinalMessage)
+	}
+	if env := mustDecode(t, "claude", "prompt", `{"last_assistant_message":"x"}`); env.FinalMessage != nil {
+		t.Fatalf("final message only on stop: %v", env.FinalMessage)
+	}
+}
+
+func TestDecodeStopReentryTruthiness(t *testing.T) {
+	cases := []struct {
+		value string
+		want  bool
+	}{
+		{`true`, true}, {`1`, true}, {`-1`, true}, {`2.5`, true}, {`1e400`, true},
+		{`"false"`, true}, {`"0"`, true}, {`[0]`, true}, {`{"a":0}`, true},
+		{`false`, false}, {`null`, false}, {`0`, false}, {`-0`, false}, {`0.0`, false},
+		{`""`, false}, {`[]`, false}, {`{}`, false},
+	}
+	for _, tc := range cases {
+		if got := mustDecode(t, "claude", "stop", `{"stop_hook_active":`+tc.value+`}`).StopReentry; got != tc.want {
+			t.Errorf("stop_hook_active %s: got %v want %v", tc.value, got, tc.want)
+		}
+		if got := mustDecode(t, "agy", "stop", `{"continuationActive":`+tc.value+`}`).StopReentry; got != tc.want {
+			t.Errorf("continuationActive %s: got %v want %v", tc.value, got, tc.want)
+		}
+		if got := mustDecode(t, "coderight", "stop", `{"stop_reentry":`+tc.value+`}`).StopReentry; got != tc.want {
+			t.Errorf("stop_reentry %s: got %v want %v", tc.value, got, tc.want)
+		}
+	}
+	if mustDecode(t, "claude", "stop", `{}`).StopReentry {
+		t.Fatal("absent flag must be false")
+	}
+}
+
+func TestDecodeToolOutputText(t *testing.T) {
+	cases := []struct {
+		name, response, want string
+	}{
+		{"key order", `{"stderr":"b","stdout":"a"}`, "a\nb"},
+		{"empty strings fall to dump", `{"stdout":""}`, `{"stdout": ""}`},
+		{"list items", `{"content":[{"text":"a"},{"k":1},"s",3,true,null]}`, "a\n\ns\n3\nTrue\nNone"},
+		{"empty list falls to dump", `{"content":[]}`, `{"content": []}`},
+		{"empty array", `[]`, `[]`},
+		{"scalar", `0`, `0`},
+		{"negative zero int", `{"n":-0}`, `{"n": 0}`},
+		{"non ascii", `{"k":"é\u007f"}`, `{"k": "\u00e9\u007f"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			env := mustDecode(t, "claude", "post_tool", `{"tool_name":"Skill","tool_response":`+tc.response+`}`)
+			if env.Tool.Output == nil || *env.Tool.Output != tc.want {
+				t.Fatalf("got %v want %q", env.Tool.Output, tc.want)
+			}
+			if env.Tool.OutputObj == nil {
+				t.Fatal("non-null response keeps its raw object")
+			}
+		})
+	}
+	if env := mustDecode(t, "claude", "post_tool", `{"tool_name":"Skill"}`); env.Tool.Output != nil || env.Tool.OutputObj != nil {
+		t.Fatalf("absent response: %+v", env.Tool)
 	}
 }
