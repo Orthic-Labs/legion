@@ -128,7 +128,7 @@ Measure behavior before adding prompt text. Reproduce a failure, change the smal
 |---|---|---|---|
 | 1 | Legion reconciles command metadata, dependencies, alias errors & Oracle ownership | All ten entries accounted for across projections. Explicit evidence for each behavior above. | Restore previous command bundle & lock together. |
 | 2 | Legion runs [Audit pilot](audit-design.md#first-migration-slice) alongside existing reports | Zero lost required paths, zero false clean results, zero duplicate scanner executions | Disable new reader. Keep old reports authoritative. |
-| 3 | Legion migrates one provider family at a time. Gate owners supply existing execution evidence. | Every retired check has a successor, narrower explicit scope or accepted removal. Compare review quality & latency. | Select old family before next run. Never merge contradictory verdicts silently. |
+| 3 | Legion migrates one provider family at a time. Gate owners supply existing execution evidence. | Every useful check has a proven successor meeting the [coverage floor](audit-coverage.md). Compare review quality & latency. | Select old family before next run. Never merge contradictory verdicts silently. |
 | 4 | Pulse exercises one persistent job & one terminal job using the same pinned method | One shared skill definition, zero private memory crossover, zero repeated effects after retry | Disable routine. Terminal workflow remains usable. |
 | 5 | Legion removes unreachable code & unused dependencies after consumer review | Old reports remain readable. Isolated prose edits require no engine build in the proposed change classification. | Revert the individual removal commit with matching manifests. |
 

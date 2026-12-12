@@ -4,6 +4,8 @@
 
 [Audit design](audit-design.md) · [System architecture](legion-system.md)
 
+The [coverage floor](audit-coverage.md) governs every destination below. Preserve existing default visibility, on-demand access & evidence quality. A change of owner cannot remove a check.
+
 This map assigns each of the 100 IDs in [providers.json](../../src/registry/providers.json) at `84225098` once. A registration proves neither execution nor redundancy. The [alias table](../../src/registry/provider-aliases.json) & [runtime extension](../../src/registry/providers-runtime.json) are separate compatibility inputs. Trace their consumers before retirement. Counts below cover the primary registry only.
 
 | Destination | Proposed action |
@@ -12,7 +14,7 @@ This map assigns each of the 100 IDs in [providers.json](../../src/registry/prov
 | Import | Consume matching evidence from an existing tool. Preserve applicability, execution identity & omissions. |
 | Review | Move the question to a relevant skill or independent reviewer. Preserve deterministic proof where required. |
 | Delegate | Another owner performs the operation. Audit displays its evidence or a gap when required. |
-| Optional | Expose as maintenance advice unless required by project policy. |
+| Optional | Keep existing maintenance diagnostics available at the same depth & frequency. Preserve mandatory project policy. |
 | Split | Separate responsibilities first. Retain current behavior until each obligation has a verified destination. |
 
 ## What the line counts actually show
@@ -83,7 +85,7 @@ Existing examples include [OSV & Gitleaks handling](../../engine/crates/legion-a
 | `reasoning.ai-slop`, `reasoning.naming`, `reasoning.dead-file`, `reasoning.minimize` | Review | Use standards, naming, reachability & simplification questions selectively. Suppress taste-only observations. |
 | `reasoning.security`, `reasoning.data-safety`, `reasoning.resilience` | Review | Challenge trust boundaries, data integrity & recovery against concrete product requirements. Escalate material consequences. |
 | `reasoning.performance`, `reasoning.a11y`, `reasoning.platform-parity` | Review | Examine performance, accessibility & platform parity. Require matching measurements or runtime evidence for empirical claims. |
-| `reasoning.release-readiness` | Delegate | Gate owns release qualification. Reviewers may summarize unresolved release obligations. |
+| `reasoning.release-readiness` | Split | Keep the independent release-readiness lens in Audit. Gate owns execution evidence & release qualification. |
 | `legacy.security.adjudication`, `legacy.security.variant-analysis`, `security.chain-adjudication` | Review | Keep independent validation, related occurrence checks & adjudication. Each claim needs its own supporting evidence. |
 
 ## Existing scanners, policy & coverage

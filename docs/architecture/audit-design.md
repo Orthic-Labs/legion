@@ -4,6 +4,8 @@
 
 [System architecture](legion-system.md) · [Disposition of all 100 registered providers](audit-provider-map.md)
 
+**Migration requirement** — Preserve all useful deterministic, model-based & integration coverage under the [stack comparison criteria](audit-coverage.md). The default static report is a distinct view. Existing repository & release modes remain available until their replacements demonstrate parity.
+
 **Audit answers one question. What can we establish about this repository at this revision, within this declared scope?** Keep evidence collection, independent judgment & coverage accounting. Stop making a static diagnosis carry the burden of release qualification.
 
 ## User-facing contract
@@ -113,7 +115,7 @@ Illustrative data only.
 
 ## Reviewer allocation
 
-Start with one independent reviewer on routine changes. Add specialist review for material risk such as irreversible migration, cross-component compatibility or data loss. Split large assignments by genuinely distinct questions. Each reviewer receives the same immutable evidence for overlapping scope, their own brief & no peer conclusions. Use a fresh adjudicator for contested or blocking findings. A required reviewer who fails leaves a gap unless reassigned & completed.
+For routine interactive changes, start with one independent reviewer. Full Audit retains every applicable lens, required packet & independent challenge. Add specialist review for material risk such as irreversible migration, cross-component compatibility or data loss. Split large assignments by genuinely distinct questions. Each reviewer receives the same immutable evidence for overlapping scope, their own brief & no peer conclusions. Use a fresh adjudicator for contested or blocking findings. A required reviewer who fails leaves a gap unless reassigned & completed.
 
 The supplied PR prototype has a useful freeze, challenge & verdict sequence. Its `review.py` accepts any truthy gap resolution & permits findings with no candidate IDs. Require evidence references for each closed gap & a complete chain from candidate to decision to finding. Treat a tool-free model's coverage statement as a claim.
 
@@ -138,6 +140,6 @@ Next compare `code.kotlin.detekt-source` with `code.kotlin.detekt-typed` to prov
 
 ## Retirement criteria
 
-Track scanner invocations, review calls, elapsed time, confirmed findings missed, false blockers, false clean results & duplicate work against the same real inputs. Record previous & proposed scopes separately. A deliberate reduction in coverage needs explicit documentation, owner acceptance & a changed claim.
+Track scanner invocations, review calls, elapsed time, confirmed findings missed, false blockers, false clean results & duplicate work against the same real inputs. Record previous & proposed scopes separately. Lost useful coverage stops retirement. Deliberate reductions are outside this migration.
 
 Before removing code, identify all consumers of CLI flags, JSON, SARIF, reports, stored runs, gate projections & registry aliases. Keep historical reports readable. Record required retirements in [Legion's retirement ledger](../provenance/retirements.md). Remove one family per reversible change after evidence & consumer migration. No numerical deletion target substitutes for equivalent outcomes.
