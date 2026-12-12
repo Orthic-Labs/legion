@@ -92,7 +92,7 @@ func TestVerifyPythonEvidenceMypyPositiveNormalizesWindowsPath(t *testing.T) {
 	}
 	exit := 1
 	report := []byte("pkg\\a.py:1: error: bad [misc]\nFound 1 error in 1 file (checked 1 source file)\n")
-	out, err := VerifyPythonEvidence(PythonEvidenceInput{Inventory: inv, ExpectedInventoryDigest: id, RawManifest: manifest.Bytes, ExpectedManifestDigest: manifest.Digest, StageRoot: root, Tool: PythonEvidenceMypy, ExitCode: &exit, Stdout: report, MaxFindings: 10})
+	out, err := VerifyPythonEvidence(PythonEvidenceInput{Inventory: inv, ExpectedInventoryDigest: id, RawManifest: manifest.Bytes, ExpectedManifestDigest: manifest.Digest, StageRoot: root, Tool: PythonEvidenceMypy, ExitCode: &exit, Stdout: report, Stderr: []byte{}, MaxFindings: 10})
 	if err != nil || out.CheckedFiles != 1 || out.AffectedFiles != 1 || len(out.Findings) != 1 || out.Findings[0].Path != "pkg/a.py" {
 		t.Fatalf("out=%+v err=%v", out, err)
 	}
@@ -119,6 +119,7 @@ func TestPythonEvidenceSeparatesConfigFromSource(t *testing.T) {
 		t.Fatalf("compile: %+v %v", out, err)
 	}
 	in.Tool = PythonEvidenceMypy
+	in.Stderr = []byte{}
 	in.Stdout = []byte("Success: no issues found in 1 source file")
 	out, err = VerifyPythonEvidence(in)
 	if err != nil || len(out.Gaps) != 0 || out.CheckedFiles != 1 {

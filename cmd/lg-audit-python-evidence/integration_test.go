@@ -78,3 +78,28 @@ func TestRunOfflinePythonEvidenceFixtures(t *testing.T) {
 		t.Fatalf("tampered code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 }
+
+func TestMypyNeedsCapturedEmptyStderr(t *testing.T) {
+	source, stage, inventory, id, manifest, digest := pythonFixture(t)
+	report := filepath.Join(t.TempDir(), "stdout")
+	if err := os.WriteFile(report, []byte("Success: no issues found in 1 source file"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"--inventory", inventory, "--inventory-digest", id, "--manifest", manifest, "--manifest-digest", digest, "--original-source", source, "--stage-root", stage, "--tool", "mypy", "--exit-code", "0", "--stdout", report}
+	if run(args, &bytes.Buffer{}, &bytes.Buffer{}) != exitInvalid {
+		t.Fatal("missing stderr accepted")
+	}
+	path := filepath.Join(t.TempDir(), "stderr")
+	args = append(args, "--stderr", path)
+	for _, tc := range []struct {
+		data string
+		want int
+	}{{" ", exitInvalid}, {"", exitOK}} {
+		if err := os.WriteFile(path, []byte(tc.data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if got := run(args, &bytes.Buffer{}, &bytes.Buffer{}); got != tc.want {
+			t.Fatalf("stderr %q: %d", tc.data, got)
+		}
+	}
+}

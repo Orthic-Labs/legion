@@ -70,7 +70,7 @@ func VerifyPythonEvidence(in PythonEvidenceInput) (PythonEvidenceResult, error) 
 	if in.Tool != PythonEvidenceCompile && in.Tool != PythonEvidenceRuff && in.Tool != PythonEvidenceMypy {
 		return PythonEvidenceResult{}, ErrPythonEvidenceTool
 	}
-	if in.Tool == PythonEvidenceMypy && len(bytes.TrimSpace(in.Stderr)) != 0 {
+	if in.Tool == PythonEvidenceMypy && (in.Stderr == nil || len(in.Stderr) != 0) {
 		return PythonEvidenceResult{}, ErrPythonEvidenceStderr
 	}
 	if *in.ExitCode != 0 && *in.ExitCode != 1 {

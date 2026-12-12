@@ -38,6 +38,7 @@ type resultJSON struct {
 
 const usageText = `Usage: lg-audit-python-evidence --inventory <file> --inventory-digest <sha256:hex> --manifest <file> --manifest-digest <sha256:hex> --original-source <dir> --stage-root <dir> --tool <compile|ruff|mypy> --exit-code <0|1> --stdout <file> [--stderr <file>] [--max-findings <n>]
 
+For mypy, --stderr must name an empty captured file.
 Verifies recorded Python evidence against digest-authenticated inventory, manifest, source root and stage root. It reads only supplied files and never executes a tool. No execution or coverage claim is made.
 
 Exit status: 0 with no gaps, 1 with gaps, 2 for invalid arguments or rejected evidence.
