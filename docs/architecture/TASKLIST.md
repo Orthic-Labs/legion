@@ -2,7 +2,7 @@
 
 **Owner** Dell Codex · **Baseline** local `234c1a5a`, public `b92ebc1e` · **Updated** 12 Dec 2026 IST
 
-[Execution plan](GO-MIGRATION.md) · [Dispatch cards](dispatch/README.md) · [Board](https://github.com/bogusyogi/orthic/issues/36) · [Skills](https://github.com/bogusyogi/orthic/issues/38) · [CI](https://github.com/bogusyogi/orthic/issues/79) · [Go](https://github.com/Orthic-Labs/legion/issues/175) · [Dispatch](https://github.com/Orthic-Labs/legion/issues/176)
+[Execution plan](GO-MIGRATION.md) · [Dispatch cards](dispatch/README.md) · [Board](https://github.com/bogusyogi/orthic/issues/36) · [Board checklist](https://github.com/bogusyogi/orthic/issues/38#issuecomment-7654731643) · [CI](https://github.com/bogusyogi/orthic/issues/79) · [Go](https://github.com/Orthic-Labs/legion/issues/175) · [Dispatch](https://github.com/Orthic-Labs/legion/issues/176)
 
 Keep all skill development in Legion through Z1. At Z2 move the complete system to Membrane. Legion keeps role identity, authority, cards, SOUL & doctrine. Prana runs persistent jobs. No permanent Legion skill engine.
 
@@ -16,7 +16,12 @@ Keep receipts in `D:/scratch/legion-integration-20261212/` by assignment ID. Com
 
 - [x] A · Mac owner handed off. Board #36 & issues #38, #79 reflect Dell responsibility. Public Go scaffolding through `acecea27` passed eight Go packages at that revision.
 - [x] I1 · Restore 999 source files, 45 skills & pending A3. Local `234c1a5a` passed 10 Class A checks, seven focused tests & independent source review. Keep released pin unchanged.
-- [x] Collect w15 · Nine Claude returns & Savant review. Four Go files proposed. Proof of worker exit only.
+- [x] Collect w15 · Nine Claude returns & Savant review. Four Go files integrated in H1.
+- [x] Integrate H1 & N1 source · `fbbcecb9` adds eight Go files, including `cmd/lg-verify-skills/` & source plus pin cache inputs. 10 Class A checks passed. No Go test verdict follows from Class A.
+- [ ] Resolve independent review · Oracle r1 & Savant r2. Confirm root containment, lock ambiguity & adversarial test coverage. Verify exact commit through authorized Go gate.
+- [ ] Integrate R2 returns · r2a2 ShellCheck inventory, r2hook Windows child status, r2hookgo event decoder, r2gaps Go gaps. Inspect against C04, preserve silent missing-interpreter contract until changed by its owner.
+- [ ] Integrate R2 guides · r2matrix stack counterexamples, r2roles reasoning coverage, r2cases Dispatch behavior & r2bench matched evaluation. Confirm source references & strip worker notes before linking.
+- [ ] Refill after R2 · K2 report decoder & matching, Q2 reasoning packet reconciliation, T1 shared skill eval inventory, F1 state compatibility, B1 surface inventory, V1 gate input proof. Resolve prerequisites per file first.
 - [ ] H1 · r1library, r1alias, r1cli. Verify source manifest & alias integrity, reject malformed metadata, missing targets & parent symlinks. Wire separate CLI outcomes. Include library & release lock in Go gate inputs. Verify against real checkout & adverse cases.
 - [ ] G1 · r1hooks. Preserve child refusal on Windows. Verify missing-runtime behavior in each host. Keep mandatory & optional outcomes distinct.
 - [ ] K1 · r1a2 & r1savant. Establish real persisted inventory, selectors, result fields & provenance. Reject circular denominators. Retain UNKNOWN where evidence is absent.

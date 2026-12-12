@@ -56,7 +56,7 @@ func sha(text string) string {
 }
 
 func aliasStub(alias, target string) string {
-	return fmt.Sprintf("---\nname: %s\ndescription: Alias of legion:%s.\ndisable-model-invocation: true\nmetadata:\n  tier: alias\n  alias_of: %s\n---\nAlias of `legion:%s`. Load that skill.\n", alias, target, target, target)
+	return fmt.Sprintf("---\nname: %s\ndescription: Alias of legion:%s.\ndisable-model-invocation: true\nmetadata:\n  legion:\n    tier: alias\n    alias_of: %s\n---\nAlias of `legion:%s`. Load that skill.\n", alias, target, target, target)
 }
 
 func writePassingRepo(t *testing.T) string {
@@ -79,8 +79,8 @@ func TestVerifyActualRepository(t *testing.T) {
 	if stderr != "" {
 		t.Fatalf("stderr = %q, want empty", stderr)
 	}
-	if code == exitInvalid {
-		t.Fatalf("exit code = %d, want 0 or 1 for a readable repository", code)
+	if code != exitOK {
+		t.Fatalf("real checkout verification failed (exit %d): %s", code, stdout)
 	}
 	rep := decodeReport(t, stdout)
 	if rep.SchemaVersion != 1 || rep.Kind != "legion-skill-verify" {
