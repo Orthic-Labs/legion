@@ -1,5 +1,7 @@
 # Legion, Membrane & Prana
 
+**Current direction** — [A–Z Go migration](GO-MIGRATION.md) supersedes the earlier language choices below. Keep current implementations during comparison. Go replaces all Legion-owned Rust & executable Python logic after parity.
+
 **Proposed architecture · 12 December 2026 · [Legion #175](https://github.com/Orthic-Labs/legion/issues/175)**
 
 Scope is cross-product migration design. Existing contracts govern until their owners adopt changes. No execution or release authority follows from this proposal.

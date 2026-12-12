@@ -1,5 +1,7 @@
 # Follow-up assignments
 
+**Current direction** — Apply the [A–Z plan](../GO-MIGRATION.md) first. Translate proposed Python implementation paths into Go package ownership before dispatch. Keep the earlier reader only as a temporary reference. No Rust runtime remains in the target.
+
 Claude owns sequencing. Use the [live header](README.md#before-any-worker-writes), the complete block below & **one** numbered assignment. Provide the relevant approved acceptance rows from [ACCEPTANCE.md](ACCEPTANCE.md). For discovery work, replace the request to edit with the specified read-only deliverable. Every path is relative to the named repository.
 
 ```text

@@ -1,5 +1,7 @@
 # Legion migration · start here
 
+**Superseded launch instructions** — Start with the [A–Z plan](../GO-MIGRATION.md). Codex integrates. Claude executes. Savant audits. Spark takes matched trials. The earlier Claude-led prompt below is retained for context only. Do not relaunch work already underway.
+
 **Claude leads & integrates. SubQ Savant edits one bounded assignment per fresh session. Oracle reviews independently.** This is a proposed execution guide for [#175](https://github.com/Orthic-Labs/legion/issues/175) & [#176](https://github.com/Orthic-Labs/legion/issues/176). Reading it grants no execution, publication or spending authority.
 
 ## Paste into Claude

@@ -1,5 +1,7 @@
 # Audit design & migration
 
+**Current direction** — [A–Z Go migration](GO-MIGRATION.md) makes Go the target. The Python comparison experiment below is temporary reference work only. Preserve existing evidence & consumers until the Go reader proves parity.
+
 **Proposal · 12 December 2026 · [Legion #175](https://github.com/Orthic-Labs/legion/issues/175)**
 
 [System architecture](legion-system.md) · [Disposition of all 100 registered providers](audit-provider-map.md)
