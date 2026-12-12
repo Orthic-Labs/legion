@@ -122,13 +122,11 @@ def _command_family(call, text, passed):
     runs = list(GO_TEST.finditer(cmd))
     if len(runs) == 1:
         args = re.split(r"[;&|\n]", cmd[runs[0].end():], 1)[0].strip()
-        # A green filtered subset cannot resolve a wider failing run.
         if passed and re.search(r"(?:^|\s)--?(?:run|skip|short|list|bench)(?:=|\s|$)", args):
             return ""
         packages = sorted({pkg for status, pkg in GO_RESULT.findall(clean)
                            if status == ("ok" if passed else "FAIL")})
         if packages:
-            # The Go summary survives cd, pipelines & wrappers in batch reports.
             return "go" + _h(packages)
         if passed and (not explicit or re.search(r"[|;&\n]", LEAD.sub("", cmd))):
             return ""
@@ -332,8 +330,6 @@ def record(event, cfg, calls):
         task_ctx = None
         for esig, descr, sample in failures:
             sig, fam, _ = _parse_sig(esig)
-            # Keep cross-command task evidence for generic failures. Go test
-            # packages have independent recovery boundaries in the task ledger.
             if fam.startswith("go"):
                 sig = esig
             e = _ledger(st, key, sig, session, descr, sample, float(lcfg.get("task_ttl_h", 72)))
