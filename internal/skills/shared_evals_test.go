@@ -20,6 +20,7 @@ func sharedEvalLib(t *testing.T, skills map[string][]libFile) string {
 		if !ok {
 			continue
 		}
+		files[0].data = fixtureSkill(id, "core")
 		list = append(list, addSkill(t, root, "core", id, files))
 	}
 	writeManifest(t, root, list...)
@@ -223,6 +224,17 @@ func TestEvalCardModes(t *testing.T) {
 	got := EvalFile{Modes: make(map[string]int)}.cards([]byte(`{"cases":[{"cases":[{"id":"x","mode":"static","assertions":["text"]},{"id":"y","mode":"new"},{"id":"z","mode":"output"}]}]}`))
 	if got.Modes["output"] != 1 || got.StaticAsserted != 1 || got.NoMode != 0 || !reflect.DeepEqual(got.UnknownModes(), []string{"new"}) {
 		t.Fatalf("card modes: %+v", got)
+	}
+}
+
+func TestInventoryNestedParentAndRoute(t *testing.T) {
+	root := sharedEvalLib(t, map[string][]libFile{"alpha": sharedEvalFiles(
+		libFile{"specialists/s/evals/evals.json", []byte(`{"schema_version":1,"skill":"alpha","safety":[{"id":"n","mode":"human"}]}`)},
+		libFile{"evals/evals.json", []byte(`{"schema_version":1,"skill":"alpha","safety":[{"id":"bad","expected_skill":"alpha","forbidden_skills":["alpha"]}]}`)},
+	)})
+	inv, err := InventoryEvals(root)
+	if err != nil || inv.Totals().Malformed != 1 || inv.Totals().Cases != 1 || inv.Totals().Modes["human"] != 1 {
+		t.Fatalf("inventory: %+v %v", inv, err)
 	}
 }
 

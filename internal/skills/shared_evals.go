@@ -2,6 +2,7 @@ package skills
 
 import (
 	"encoding/json"
+	"fmt"
 	"path"
 	"path/filepath"
 	"sort"
@@ -158,6 +159,17 @@ type evalCase struct {
 	Assertions []json.RawMessage `json:"assertions"`
 }
 
+func (c *evalCase) UnmarshalJSON(raw []byte) error {
+	type wire evalCase
+	if err := json.Unmarshal(raw, (*wire)(c)); err != nil {
+		return err
+	}
+	if issues := EvalCaseRouteProblems(raw); len(issues) > 0 {
+		return fmt.Errorf("case %q: %s", c.ID, strings.Join(issues, ", "))
+	}
+	return nil
+}
+
 type evalCards struct {
 	Cases []struct {
 		Cases []evalCase `json:"cases"`
@@ -200,8 +212,8 @@ func inspectEvalFile(abs, rel, skill string) EvalFile {
 			owner = path.Base(parent)
 		}
 		var declared string
-		if err := json.Unmarshal(top["skill"], &declared); err != nil || declared != owner {
-			return f.malformed("suite skill must match " + owner)
+		if err := json.Unmarshal(top["skill"], &declared); err != nil || (declared != owner && declared != skill) {
+			return f.malformed("suite skill must match its owning skill or nested directory")
 		}
 		return f.suite(top, groups)
 	case hasCards:

@@ -96,8 +96,14 @@ func VerifyLibrary(root string) (LibraryReport, error) {
 	if err := validateLibraryPackage(data); err != nil {
 		return LibraryReport{}, err
 	}
+	var raw struct {
+		Skills []json.RawMessage `json:"skills"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil || len(raw.Skills) != len(m.Skills) {
+		return LibraryReport{}, fmt.Errorf("skills: cannot bind manifest entries")
+	}
 	v := &libraryVerifier{root: root}
-	v.manifest(m)
+	v.manifest(m, raw.Skills)
 	sort.Strings(v.problems)
 	if len(v.problems) > 0 {
 		return v.report, &LibraryError{Problems: v.problems}
@@ -115,7 +121,7 @@ func (v *libraryVerifier) add(format string, args ...any) {
 	v.problems = append(v.problems, fmt.Sprintf(format, args...))
 }
 
-func (v *libraryVerifier) manifest(m libraryManifest) {
+func (v *libraryVerifier) manifest(m libraryManifest, raw []json.RawMessage) {
 	if len(m.Skills) == 0 {
 		v.add("manifest: no skills declared")
 	}
@@ -135,12 +141,12 @@ func (v *libraryVerifier) manifest(m libraryManifest) {
 			continue
 		}
 		paths[s.Path] = true
-		v.skill(s)
+		v.skill(s, raw[i])
 	}
 	v.undeclaredSkills(paths)
 }
 
-func (v *libraryVerifier) skill(s LibrarySkill) {
+func (v *libraryVerifier) skill(s LibrarySkill, entry json.RawMessage) {
 	label := "skill " + s.ID
 	if !libraryIDRE.MatchString(s.ID) {
 		v.add("%s: id is not [a-z0-9-]+", label)
@@ -222,6 +228,14 @@ func (v *libraryVerifier) skill(s LibrarySkill) {
 		if err != nil {
 			v.add("%s: %s: %v", label, p, err)
 			continue
+		}
+		if p == librarySkillFile {
+			if err := compareEntryLists(entry, data); err != nil {
+				v.add("%s: %v", label, err)
+			}
+			if err := compareEntryMetadata(entry, data); err != nil {
+				v.add("%s: %v", label, err)
+			}
 		}
 		norm := libraryNormalize(data)
 		sum := sha256.Sum256(norm)

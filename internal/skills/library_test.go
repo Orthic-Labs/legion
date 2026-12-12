@@ -17,9 +17,12 @@ type libFile struct {
 	data []byte
 }
 
+func fixtureSkill(id, domain string) []byte {
+	return []byte("---\nname: " + id + "\ndescription: Demo skill.\nmetadata:\n  legion:\n    domain: " + domain + "\n    tier: always\n    version: 1.0.1\n    effects: [source-read]\n    host_requirements: []\n    phone_capable: false\n---\nbody\n")
+}
 func defaultLibFiles(id string) []libFile {
 	return []libFile{
-		{"SKILL.md", []byte("---\nname: " + id + "\n---\nbody\n")},
+		{"SKILL.md", fixtureSkill(id, "core")},
 		{"agents/a.md", []byte("line\r\nline\r\n")},
 		{"assets/b.bin", []byte{0, 1, 2, '\r', '\n'}},
 	}
@@ -53,6 +56,9 @@ func addSkill(t *testing.T, root, domain, id string, files []libFile) LibrarySki
 	t.Helper()
 	s := LibrarySkill{ID: id, Version: "1.0.1", Path: "library/" + domain + "/" + id, Domain: domain}
 	for _, f := range files {
+		if f.rel == "SKILL.md" && string(f.data) == string(fixtureSkill(id, "core")) {
+			f.data = fixtureSkill(id, domain)
+		}
 		abs := filepath.Join(root, "library", domain, id, filepath.FromSlash(f.rel))
 		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 			t.Fatal(err)
@@ -70,7 +76,27 @@ func addSkill(t *testing.T, root, domain, id string, files []libFile) LibrarySki
 
 func writeManifest(t *testing.T, root string, skills ...LibrarySkill) {
 	t.Helper()
-	m := map[string]any{"schema": 1, "package": json.RawMessage("{" + identityPkgOK + "}"), "compat": json.RawMessage("{" + identityCompatOK + "}"), "skills": skills}
+	entries := make([]map[string]any, 0, len(skills))
+	for _, s := range skills {
+		data, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var entry map[string]any
+		if err := json.Unmarshal(data, &entry); err != nil {
+			t.Fatal(err)
+		}
+		entry["tier"] = "always"
+		entry["description"] = "Demo skill."
+		entry["phone_capable"] = false
+		entry["disable_model_invocation"] = false
+		entry["effects"] = []string{"source-read"}
+		for _, key := range []string{"paths", "roles", "triggers", "host_requirements"} {
+			entry[key] = []string{}
+		}
+		entries = append(entries, entry)
+	}
+	m := map[string]any{"schema": 1, "package": json.RawMessage("{" + identityPkgOK + "}"), "compat": json.RawMessage("{" + identityCompatOK + "}"), "skills": entries}
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +154,7 @@ func TestVerifyLibraryAcceptsNormalizedTextAndRawBinary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyLibrary: %v", err)
 	}
-	if report != (LibraryReport{Skills: 1, Files: 3, Bytes: int64(len("---\nname: alpha\n---\nbody\n")) + 15}) {
+	if report != (LibraryReport{Skills: 1, Files: 3, Bytes: int64(len(fixtureSkill("alpha", "core"))) + 15}) {
 		t.Fatalf("report = %+v", report)
 	}
 }
@@ -487,4 +513,28 @@ func TestVerifyLibraryManifestFailures(t *testing.T) {
 	writeManifest(t, root)
 	_, err = VerifyLibrary(root)
 	wantProblem(t, err, "no skills declared")
+}
+
+func TestVerifyLibraryRejectsEntryDrift(t *testing.T) {
+	root, _ := newLib(t)
+	p := filepath.Join(root, "library", "manifest.json")
+	original, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ old, new, key string }{
+		{`"tier": "always"`, `"tier": "paths"`, "tier"},
+		{`"phone_capable": false`, `"phone_capable": null`, "phone_capable"},
+		{`"description": "Demo skill."`, `"description": "Foreign."`, "description"},
+	} {
+		data := strings.Replace(string(original), tc.old, tc.new, 1)
+		if data == string(original) {
+			t.Fatal("fixture missing " + tc.key)
+		}
+		if err := os.WriteFile(p, []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+		_, err = VerifyLibrary(root)
+		wantProblem(t, err, tc.key)
+	}
 }

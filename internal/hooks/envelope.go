@@ -185,6 +185,8 @@ func decodeObject(input []byte) (map[string]json.RawMessage, InputState) {
 
 func decodeNative(env *Envelope, m map[string]json.RawMessage) {
 	env.Native = m
+	env.Tool = nativeTool(m["tool"])
+	decodeNativeFields(env, m)
 	if name := orString(m, "event"); name != "" {
 		env.Event = CanonicalEvent(name)
 	}
