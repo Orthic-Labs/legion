@@ -1,6 +1,6 @@
 # Audit design & migration
 
-**Current direction** — [A–Z Go migration](GO-MIGRATION.md) makes Go the target. The Python comparison experiment below is temporary reference work only. Preserve existing evidence & consumers until the Go reader proves parity.
+**Current direction** — [A–Z Go migration](GO-MIGRATION.md) makes Go the target. Preserve existing evidence & consumers until the Go reader proves parity.
 
 **Proposal · 12 December 2026 · [Legion #175](https://github.com/Orthic-Labs/legion/issues/175)**
 
@@ -129,7 +129,7 @@ For GitHub, keep publication in a separate trusted adapter. Recheck both base & 
 
 **Start with a real negative case.** None of the 28 local `.audit/**/plan.json` files examined on 12 December contained ShellCheck. The local `2026-08-27-goal-final-v4/report.json` identifies itself as schema 4, incomplete. Use this historical run to demonstrate that unsupported or missing evidence stays UNKNOWN. Keep the run local. It cannot establish ShellCheck parity.
 
-The first implementation belongs under `tools/audit/` in Legion. Accept a frozen run directory & one requested provider ID, return one comparison on stdout, leave the source untouched. Use existing Python utilities for this experiment. Map [the producer's evidence](../../engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs#L279) from `selectedPaths`, `applicablePaths`, `examinedPaths`, `sourceDigests`, `runs`, `gaps` & both ledgers. Never count the last receipt as proof of every batch.
+The first implementation belongs in Legion’s Go module under `internal/audit/` with a thin `cmd/lg-audit-compare/` entry point. Accept a frozen run directory & one requested provider ID, return one comparison on stdout, leave the source untouched. Use the Go standard library. Existing Python parity utilities provide comparison behavior only. Map [the producer's evidence](../../engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs#L279) from `selectedPaths`, `applicablePaths`, `examinedPaths`, `sourceDigests`, `runs`, `gaps` & both ledgers. Never count the last receipt as proof of every batch.
 
 1. Locate an existing authorized run with shell files, a frozen plan, scanner records & report. If unavailable, record the missing baseline. No parity claim until genuine evidence exists.
 2. Derive expected units from the [registry selector](../../src/registry/providers.json#L6914) & frozen inventory. Preserve actual exclusions, per-batch paths, configuration identity, exit status, parser limits & receipt links from [scanner_tools.rs](../../engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs#L201).
@@ -138,7 +138,7 @@ The first implementation belongs under `tools/audit/` in Legion. Accept a frozen
 5. Accept only after observed cases cover clean input, a real diagnostic, missing tool, invalid or truncated output, partial batch, mismatched revision & justified non-applicability. Missing cases remain unverified. No fabricated scanner receipts.
 6. Require zero unexplained dropped units, zero false PASS outcomes, zero duplicate executions & a working fallback to the old reader. Disable the new path on any discrepancy.
 
-Next compare `code.kotlin.detekt-source` with `code.kotlin.detekt-typed` to prove that weaker evidence cannot satisfy stronger requirements. Then exercise a semantic review with a disputed finding. Only then decide whether a standalone Go runner earns its place.
+Next compare `code.kotlin.detekt-source` with `code.kotlin.detekt-typed` to prove that weaker evidence cannot satisfy stronger requirements. Then exercise a semantic review with a disputed finding. Expand the Go reader one proven evidence family at a time.
 
 ## Retirement criteria
 

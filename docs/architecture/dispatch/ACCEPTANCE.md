@@ -1,4 +1,4 @@
-# Claude's integration checklist
+# Codex's integration checklist
 
 **Source review can accept an edit for integration. Runtime acceptance requires observed behavior on the intended target.** Keep the previous implementation active until both are satisfied. Worker text, model votes & empty reports do not establish coverage.
 
@@ -54,7 +54,7 @@ Return scope, inspected evidence, exclusions & the applicable Oracle verdict.
 Name each unresolved required check explicitly. No pass from missing evidence.
 ```
 
-## Claude's handoff back to Adrian
+## Codex's handoff back to Adrian
 
 ```text
 Integrated locally / commits / unpushed =

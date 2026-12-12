@@ -1,26 +1,12 @@
 # Legion migration · start here
 
-**Superseded launch instructions** — Start with the [A–Z plan](../GO-MIGRATION.md). Codex integrates. Claude executes. Savant audits. Spark takes matched trials. The earlier Claude-led prompt below is retained for context only. Do not relaunch work already underway.
+Use the [A–Z plan](../GO-MIGRATION.md) for dependencies & the [acceptance checklist](ACCEPTANCE.md) for evidence. Track migration in [#175](https://github.com/Orthic-Labs/legion/issues/175) & Dispatch in [#176](https://github.com/Orthic-Labs/legion/issues/176). These cards grant no authority.
 
-**Claude leads & integrates. SubQ Savant edits one bounded assignment per fresh session. Oracle reviews independently.** This is a proposed execution guide for [#175](https://github.com/Orthic-Labs/legion/issues/175) & [#176](https://github.com/Orthic-Labs/legion/issues/176). Reading it grants no execution, publication or spending authority.
+## Who does what
 
-## Paste into Claude
+Codex integrates. Prefer Claude CLI Haiku for mechanical tasks. Use Sonnet for decisions where valid output could mask incorrect behavior. Pi runs SubQ Savant 1.4 read-only for architecture & adversarial coverage review. Use Muse Spark for paired trials on the same inputs as Haiku, with blind grading & separate outputs. Oracle independently checks completed work.
 
-```text
-Begin source implementation of A1, A2 & A3 under my workspace rules.
-Lead the Legion migration from D:/Claude/legion/docs/architecture/dispatch/README.md.
-Use the current approved scope in this chat. Read README, DISPATCH-REVIEW & the four linked designs.
-Stay integration owner. Use fresh SubQ Savant sessions for edit-only assignments when available.
-Confirm the executor can see this same primary checkout. Never silently substitute a model.
-If there is no bridge, give me each complete ready prompt to paste into an existing Savant session.
-Start with the readiness checks below. Issue ready A1, A2 & A3 independently.
-Keep one owner per file. Continue other ready work when one assignment is blocked.
-Preserve every useful deterministic check, model lens, trigger, follow-up & independent challenge.
-No port, provider deletion, coverage downgrade or release change on the strength of the design alone.
-Own verification, approval requests, commits & rollback. Only Adrian grants approvals.
-Report edited, verified & blocked separately.
-After the first batch, use NEXT.md within current scope. Never treat a worker's response as acceptance.
-```
+Keep up to ten ready assignments active, counting cross-repository owners. Refill each free slot from the dependency table. First inspect prior returns & in-flight work. Never duplicate an assignment to fill capacity. Keep two matched read-only samples separate from changes to shared files. If a model is unavailable, report it & advance another ready task.
 
 ## Read once
 
@@ -34,7 +20,7 @@ After the first batch, use NEXT.md within current scope. Never treat a worker's 
 | [A2](A2-reader.md) | Legion | Read-only ShellCheck comparison | Real missing-evidence case stays UNKNOWN. No scanner execution. |
 | [A3](A3-dispatch.md) | Pulse / Membrane | Portable assignment procedure | Unambiguous ownership, scheduling, role mapping & return rules |
 
-These cards are independent. A1 & A2 can share a checkout only with disjoint files. A3 requires the Pulse repository owner. Claude coordinates across repositories. Each repository has one integration owner. No parent gitlink updates. The next assignments, including first-class Go coverage, are in [NEXT.md](NEXT.md).
+A2 discovery can start immediately. A2 implementation needs the verified baseline & Go layout from steps C & E. A1 & A2 can share a checkout only with disjoint files. A3 requires the Pulse repository owner. Codex coordinates across repositories. Each repository has one integration owner. No parent gitlink updates. The next assignments, including first-class Go coverage, are in [NEXT.md](NEXT.md).
 
 ## Before any worker writes
 
@@ -50,21 +36,19 @@ Job / card / attempt =
 Current verbatim request & corrections =
 Repo root / current main SHA / relevant dirty paths =
 Blueprint generation / revision / search / limitations =
-Executor identity / route (native, manual or unavailable) / allowed mode (edit or text proposal) =
+Executor identity / route (CLI, native, manual or unavailable) / allowed mode (edit, read-only or text proposal) =
 Exact OWN paths with expected starting digests or ABSENT =
 Inputs accepted from upstream jobs, with revisions & digests =
 Integration owner / independent reviewer =
 ```
 
-**When pasting manually** — Claude emits the populated header followed by the full card as one message. The worker returns the form at the end of its card. Feed that response back to Claude with the card ID. Claude reads the actual diff. This works without model-to-model messaging.
+**When pasting manually** — Codex emits the populated header followed by the full card as one message. The worker returns the form at the end of its card. Feed that response back to Codex with the card ID. Codex reads the actual diff. This works without model-to-model messaging.
 
-**If a worker cannot see the files** — Claude supplies only authorized relevant excerpts, original paths & digests in text-proposal mode. The worker identifies any missing input instead of guessing. Only the integration owner may apply that patch after confirming current file identity. No required evidence may be inferred from a proposed patch.
+**If a worker cannot see the files** — Codex supplies only authorized relevant excerpts, original paths & digests in text-proposal mode. The worker identifies any missing input instead of guessing. Only the integration owner may apply that patch after confirming current file identity. No required evidence may be inferred from a proposed patch.
 
-**Delivery evidence** — Record one route per card in Claude's ledger. For `native`, require an actual host session or invocation ID plus the executor's matching acknowledgment. For `manual`, record the returned card ID, attempt, base & executor acknowledgment. For `unavailable`, leave the task unassigned & name the missing access. A generated prompt proves preparation only. Neither Savant route was exercised while writing these guides.
+**Delivery evidence** — Record one route per card in Codex’s ledger. For `CLI`, retain invocation ID, requested & reported model, exit status, output & scope. An empty response cannot count as a review. For `native`, require an actual host session or invocation ID plus the executor's matching acknowledgment. For `manual`, record the returned card ID, attempt, base & executor acknowledgment. For `unavailable`, leave the task unassigned & name the missing access. A generated prompt proves preparation only.
 
-**When only one Savant session is available** — Issue one card at a time in a clean context. Start A2 first because its evidence format feeds B3 & B4. Keep the other assignments ready. Do not reuse one model's unverified reasoning as another worker's instructions.
-
-## Claude's acceptance loop
+## Codex’s acceptance loop
 
 - Record one row per task with ID, attempt, owner, base, owned paths, dependencies, acceptance evidence, status & next action. Use `ready → assigned → returned → inspected → verified`. Track `blocked` & `superseded` separately. A returned edit may unblock source inspection. It never proves runtime behavior.
 - Compare scoped pre/post diffs including new files. Verify no overlapping writes, unexpected deletions, generated drift or changed unrelated files. Ask the same owner to repair omissions. After two identical failures, investigate the shared assumption before trying again. Never discard another worker's edits.

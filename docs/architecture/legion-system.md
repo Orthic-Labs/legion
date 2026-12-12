@@ -1,12 +1,12 @@
 # Legion, Membrane & Prana
 
-**Current direction** — [A–Z Go migration](GO-MIGRATION.md) supersedes the earlier language choices below. Keep current implementations during comparison. Go replaces all Legion-owned Rust & executable Python logic after parity.
+**Current direction** — [A–Z Go migration](GO-MIGRATION.md) defines sequencing & ownership. Keep current implementations during comparison. Go replaces all Legion-owned Rust & executable Python logic after parity.
 
 **Proposed architecture · 12 December 2026 · [Legion #175](https://github.com/Orthic-Labs/legion/issues/175)**
 
 Scope is cross-product migration design. Existing contracts govern until their owners adopt changes. No execution or release authority follows from this proposal.
 
-**Keep Legion small enough to use in a terminal without running Prana.** Give Prana a way to keep an agent working across sessions. Let both use one library of skills. Remove redundant work before choosing a new implementation language.
+**Keep Legion small enough to use in a terminal without running Prana.** Give Prana a way to keep an agent working across sessions. Let both use one library of skills. Remove redundant work before porting each behavior to Go.
 
 [Audit design](audit-design.md) · [Provider migration map](audit-provider-map.md) · [Current architecture](../legion-1.0/ARCHITECTURE.md)
 
@@ -94,11 +94,11 @@ Use existing host adapters. The following are fields at boundaries, not new serv
 
 ## What to keep, change & remove
 
-**Keep Python hooks.** Current [hook dispatcher](../../core/hooks/run.py) already handles routing & enforcement. Measure cold start, event latency & launch failures on installed hosts before considering Go. If an interpreter is missing, report reduced coverage. A host that depends on a mandatory control must deny the affected operation. The current [shell launcher](../../core/hooks/lg-hook) can log missing Python & exit successfully.
+**Migrate hooks to Go.** Current [hook dispatcher](../../core/hooks/run.py) already handles routing & enforcement. Measure cold start, event latency & launch failures on installed hosts before & after migration. If an interpreter is missing, report reduced coverage. A host that depends on a mandatory control must deny the affected operation. The current [shell launcher](../../core/hooks/lg-hook) can log missing Python & exit successfully.
 
 Under the proposed contract the host classifies the event before dispatch. Mandatory events require an explicit allow decision bound to this invocation. Missing Python, timeout, malformed response or exit zero without that decision denies the operation. Optional context hooks may return unavailable & continue with a visible limitation. Record required but unavailable review evidence as a gap. Hosts unable to enforce mandatory decisions must leave the affected capability disabled.
 
-**Keep Rust working while reducing its responsibilities.** Retain specialized native code where it carries a measured advantage or a platform requirement. Start Audit with an import-only path. Choose Go if the remaining job needs a portable standalone executable, concurrent process controls or simpler distribution. Use Python if existing host utilities suffice. Avoid maintaining two general runners.
+**Keep Rust operational during comparison.** Port each required behavior to Go, starting with import-only Audit. Reuse specialist tools where their outputs cover the same obligations. Remove superseded code only after real comparison, consumer cutover & rollback proof.
 
 **Keep the current repository split.** [Legion's lock](../../adapters/plugin/library.lock.json) matches Pulse's committed manifest for 45 skills. Legion keeps ten command entries. A terminal needs a verified local library for external skills, with no live Membrane service required. One adapter exposes each skill once. Keep the last verified version available through upgrades. Never silently select a different version after a digest mismatch.
 
