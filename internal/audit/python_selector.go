@@ -17,9 +17,9 @@ import (
 var PythonSelectorLimitations = []string{
 	"selection and gaps are computed from the supplied inventory entries and caller facts only: nothing here proves python, ruff, mypy, pytest or build exists or ran",
 	"Rust has no exclusion list for Python; ruff/mypy config exclusions are unknown to this code, so every planned lint command carries a lint-scope-unproven note and gap (Rust emits no type-scope note)",
-	"frozen digests are checked for sha256 shape and duplicates only; byte hashing, symlink, size and stage-inventory checks need file access and are not ported",
+	"frozen digests are checked for sha256 shape and duplicates only; selection alone does not verify source or staged bytes",
 	"pyproject.toml parsing and pytest-in-config detection are not ported: the caller supplies PythonManifestFacts and PytestConfigMentions, and a missing fact is a named gap, never a guess",
-	"argv, environment, wheel inspection, mypy and ruff output parsing and exit classification are not ported; a planned tool is not coverage",
+	"selection does not run tools or bind recorded Ruff or mypy reports to execution; a planned tool is not coverage",
 	"compile coverage is a plan only: Runnable true denotes planning, never that files were validated or checked",
 	"an unread pyproject.toml is reported as python-package-manifest-malformed like Rust; the missing caller fact stays explicit in the unplanned-root gap and the scope's missing-fact list",
 }
