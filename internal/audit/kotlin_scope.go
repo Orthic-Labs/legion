@@ -6,7 +6,7 @@ import "fmt"
 var KotlinScopeLimitations = []string{
 	"entries are copied from a frozen inventory whose bytes match both its envelope digest and an independently supplied digest; the caller must authenticate that supplied digest",
 	"entry digests are passed through unchanged: only a 'sha256:' plus 64 lowercase hex value counts as sealed by the Kotlin selector, so sha1, oversize and missing digests surface as unsealed gaps and nothing is synthesized",
-	"the inventory digest field is a git blob identity, not proof the file bytes were re-hashed here; no file is read",
+	"ordinary inventory entries carry content SHA-256, oversize entries carry a Git blob identity; this adapter reads no files and does not verify file bytes",
 	"exclusions, tool pin and typed evidence are caller-supplied; this adapter authorizes none of them and makes no typed evidence, execution or coverage claim",
 }
 
