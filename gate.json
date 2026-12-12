@@ -192,7 +192,9 @@
         "cmd",
         "internal",
         "src/registry/providers.json",
-        "skills"
+        "skills",
+        "skill-library/library",
+        "adapters/plugin/library.lock.json"
       ],
       "b": [
         "go build -buildvcs=false ./cmd/... ./internal/..."
