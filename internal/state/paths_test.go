@@ -98,10 +98,9 @@ func TestNormalizedAbsErrors(t *testing.T) {
 		{"triple dot", Windows, `C:\...\a`, ErrUnsupported},
 		{"stream colon", Windows, `C:\a:b`, ErrUnsupported},
 		{"wildcard", Windows, `C:\a*`, ErrUnsupported},
-		{"turkish dotted capital i on darwin", Darwin, "/İstanbul", ErrUnsupported},
-		{"capital sigma on darwin", Darwin, "/ΟΔΟΣ", ErrUnsupported},
-		{"turkish dotted capital i on windows", Windows, `C:\İ`, ErrUnsupported},
-		{"capital sigma on windows", Windows, `C:\Σ`, ErrUnsupported},
+		{"extended prefix forward slashes", Windows, "//?/C:/a", ErrUnsupported},
+		{"unc bad share component", Windows, `\\server\sh*re\a`, ErrUnsupported},
+		{"relative darwin with dotted capital i", Darwin, "İstanbul", ErrNotAbsolute},
 		{"nul byte", Linux, "/a\x00b", ErrInvalidPath},
 		{"invalid utf8", Linux, "/\xff", ErrInvalidPath},
 		{"unknown platform", Platform("plan9"), "/a", ErrUnsupported},
@@ -116,6 +115,56 @@ func TestNormalizedAbsErrors(t *testing.T) {
 				t.Fatalf("NormalizedAbs returned %q alongside an error", got)
 			}
 		})
+	}
+}
+
+func TestNormalizedAbsUnicodeFold(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"dotted capital i", "/İ", "/i\u0307"},
+		{"dotted capital i mid word", "/İstanbul/X", "/i\u0307stanbul/x"},
+		{"sigma alone is medial", "/Σ", "/σ"},
+		{"sigma initial", "/ΣΑ", "/σα"},
+		{"sigma medial", "/ΟΣΑ", "/οσα"},
+		{"sigma final at end", "/ΟΔΟΣ", "/οδος"},
+		{"sigma final before separator", "/ΟΔΟΣ/Α", "/οδος/α"},
+		{"sigma final before digit", "/ΟΣ1", "/ος1"},
+		{"sigma after separator is not final", "/Α/Σ", "/α/σ"},
+		{"sigma final skips trailing case ignorable dot", "/ΑΣ.%", "/ας.%"},
+		{"sigma before case ignorable then cased is medial", "/ΑΣ'Α", "/ασ'α"},
+		{"sigma after case ignorable then cased is final", "/Α.Σ", "/α.ς"},
+		{"sigma after combining mark", "/Α\u0301Σ", "/α\u0301ς"},
+		{"two sigmas", "/ΣΣ", "/σσ"},
+		{"two sigmas after letter", "/ΑΣΣ", "/ασς"},
+		{"latin cased before sigma", "/AΣ", "/aς"},
+	}
+	for _, p := range []Platform{Windows, Darwin} {
+		for _, c := range cases {
+			t.Run(string(p)+" "+c.name, func(t *testing.T) {
+				in, want := c.in, c.want
+				if p == Windows {
+					in = "C:" + in
+					want = "c:" + want
+				}
+				got, err := NormalizedAbs(p, in)
+				if err != nil {
+					t.Fatalf("NormalizedAbs(%q, %q) error: %v", p, in, err)
+				}
+				if got != want {
+					t.Fatalf("NormalizedAbs(%q, %q) = %q, want %q", p, in, got, want)
+				}
+			})
+		}
+	}
+}
+
+func TestNormalizedAbsUnicodeFoldLinuxKept(t *testing.T) {
+	got, err := NormalizedAbs(Linux, "/İΣ")
+	if err != nil || got != "/İΣ" {
+		t.Fatalf("NormalizedAbs(linux) = %q, %v", got, err)
 	}
 }
 
@@ -151,6 +200,28 @@ func TestRepoKey(t *testing.T) {
 	}
 }
 
+func TestRepoKeyPythonGoldens(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{`D:\Claude\legion\.git`, "3a02df74110e278c"},
+		{`C:\Users\Me\Repo`, "c3d7102926e68edb"},
+		{`\\Server\Share\Dir`, "55e7aa688ae5fb47"},
+	}
+	for _, c := range cases {
+		t.Run(c.in, func(t *testing.T) {
+			got, err := RepoKey(Windows, c.in)
+			if err != nil {
+				t.Fatalf("RepoKey error: %v", err)
+			}
+			if got != c.want {
+				t.Fatalf("RepoKey(windows, %q) = %q, want %q", c.in, got, c.want)
+			}
+		})
+	}
+}
+
 func TestRepoKeyCaseSensitivity(t *testing.T) {
 	upper, err := RepoKey(Linux, "/R/.git")
 	if err != nil {
@@ -178,8 +249,8 @@ func TestRepoKeyPropagatesPathErrors(t *testing.T) {
 	if _, err := RepoKey(Linux, "rel/.git"); !errors.Is(err, ErrNotAbsolute) {
 		t.Fatalf("relative: %v", err)
 	}
-	if _, err := RepoKey(Darwin, "/İ/.git"); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("unsupported fold: %v", err)
+	if _, err := RepoKey(Windows, `\\?\C:\Σ\.git`); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("unsupported form: %v", err)
 	}
 }
 
@@ -225,6 +296,7 @@ func TestRepoDBPathWithoutCommonDir(t *testing.T) {
 		{"darwin folds project", Darwin, "/Users/a", "/Work/P", "/Users/a/.legion/nogit/" + sha16("/work/p") + "/state.db"},
 		{"windows", Windows, `C:\Users\a`, `C:\Work\P`, `C:\Users\a\.legion\nogit\` + sha16("c:/work/p") + `\state.db`},
 		{"windows home raw preserved", Windows, "C:/Users/a/", `c:\work\p\..\P`, `C:/Users/a/.legion\nogit\` + sha16("c:/work/p") + `\state.db`},
+		{"windows dotted capital i project", Windows, `C:\Users\a`, `C:\İ`, `C:\Users\a\.legion\nogit\` + sha16("c:/i\u0307") + `\state.db`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

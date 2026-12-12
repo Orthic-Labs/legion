@@ -1,0 +1,185 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+)
+
+const (
+	testRevision    = "0123456789abcdef0123456789abcdef01234567"
+	testRevision256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	testBlob        = "1111111111111111111111111111111111111111"
+	testSubmodule   = "2222222222222222222222222222222222222222"
+)
+
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = 0
+	}
+	return len(p), nil
+}
+
+func lsTreeOutput(records ...string) []byte {
+	var buf bytes.Buffer
+	for _, record := range records {
+		buf.WriteString(record)
+		buf.WriteByte(0)
+	}
+	return buf.Bytes()
+}
+
+func runWith(t *testing.T, args []string, stdin io.Reader) (int, string, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := run(args, stdin, &stdout, &stderr)
+	return code, stdout.String(), stderr.String()
+}
+
+func decodeObject(t *testing.T, raw string) map[string]json.RawMessage {
+	t.Helper()
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
+		t.Fatalf("stdout is not a JSON object: %v\n%s", err, raw)
+	}
+	return doc
+}
+
+func TestHelpExitsZeroWithPipelineGuidance(t *testing.T) {
+	for _, arg := range []string{"-h", "--help", "help"} {
+		code, stdout, stderr := runWith(t, []string{arg}, strings.NewReader(""))
+		if code != 0 {
+			t.Fatalf("%s: exit code = %d, want 0", arg, code)
+		}
+		if stderr != "" {
+			t.Fatalf("%s: stderr = %q, want empty", arg, stderr)
+		}
+		for _, want := range []string{"Usage", "git ls-tree -rz --full-tree", "HEAD^{commit}", "PowerShell", "inventory only"} {
+			if !strings.Contains(stdout, want) {
+				t.Fatalf("%s: stdout lacks %q", arg, want)
+			}
+		}
+	}
+}
+
+func TestInvalidArgumentsExitTwo(t *testing.T) {
+	cases := map[string][]string{
+		"no argument":       {},
+		"two arguments":     {testRevision, testRevision},
+		"short sha":         {"abc123"},
+		"41 hex digits":     {testRevision + "0"},
+		"uppercase hex":     {strings.ToUpper(testRevision)},
+		"non-hex character": {"g" + testRevision[1:]},
+		"ref name":          {"HEAD"},
+		"trailing newline":  {testRevision + "\n"},
+	}
+	for name, args := range cases {
+		code, stdout, stderr := runWith(t, args, strings.NewReader(""))
+		if code != 2 {
+			t.Fatalf("%s: exit code = %d, want 2", name, code)
+		}
+		if stdout != "" {
+			t.Fatalf("%s: stdout = %q, want empty", name, stdout)
+		}
+		if strings.TrimSpace(stderr) == "" {
+			t.Fatalf("%s: stderr is empty, want an error message", name)
+		}
+	}
+}
+
+func TestOversizedInputExitsTwo(t *testing.T) {
+	code, stdout, stderr := runWith(t, []string{testRevision}, io.LimitReader(zeroReader{}, maxInputBytes+1))
+	if code != 2 {
+		t.Fatalf("exit code = %d, want 2", code)
+	}
+	if stdout != "" {
+		t.Fatalf("stdout = %q, want empty", stdout)
+	}
+	if !strings.Contains(stderr, "exceeds") {
+		t.Fatalf("stderr = %q, want a size error", stderr)
+	}
+}
+
+func TestMalformedTreeExitsTwo(t *testing.T) {
+	code, stdout, stderr := runWith(t, []string{testRevision}, strings.NewReader("not an ls-tree record\x00"))
+	if code != 2 {
+		t.Fatalf("exit code = %d, want 2", code)
+	}
+	if stdout != "" {
+		t.Fatalf("stdout = %q, want empty", stdout)
+	}
+	if strings.TrimSpace(stderr) == "" {
+		t.Fatal("stderr is empty, want a parse error")
+	}
+}
+
+func TestInventoryOutputCarriesScopeFieldsOnly(t *testing.T) {
+	input := lsTreeOutput(
+		"100644 blob "+testBlob+"\tREADME.md",
+		"100644 blob "+testBlob+"\tcmd/lg-audit-scope/main.go",
+		"160000 commit "+testSubmodule+"\tvendor/sub",
+	)
+	wantKeys := []string{"claim", "declaredRevision", "kind", "links", "schemaVersion", "scope", "submodules", "treeDigest"}
+	for _, revision := range []string{testRevision, testRevision256} {
+		code, stdout, stderr := runWith(t, []string{revision}, bytes.NewReader(input))
+		if code != 0 {
+			t.Fatalf("%s: exit code = %d, want 0; stderr: %s", revision, code, stderr)
+		}
+		if stderr != "" {
+			t.Fatalf("%s: stderr = %q, want empty", revision, stderr)
+		}
+		doc := decodeObject(t, stdout)
+
+		keys := make([]string, 0, len(doc))
+		for key := range doc {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		if !reflect.DeepEqual(keys, wantKeys) {
+			t.Fatalf("keys = %v, want %v", keys, wantKeys)
+		}
+
+		var declared string
+		if err := json.Unmarshal(doc["declaredRevision"], &declared); err != nil || declared != revision {
+			t.Fatalf("declaredRevision = %s, want %q", doc["declaredRevision"], revision)
+		}
+		var claim string
+		if err := json.Unmarshal(doc["claim"], &claim); err != nil {
+			t.Fatalf("claim is not a string: %v", err)
+		}
+		for _, want := range []string{"inventory only", "no coverage", "no revision authentication", "no PASS"} {
+			if !strings.Contains(claim, want) {
+				t.Fatalf("claim = %q, want it to contain %q", claim, want)
+			}
+		}
+		var digest string
+		if err := json.Unmarshal(doc["treeDigest"], &digest); err != nil || digest == "" {
+			t.Fatalf("treeDigest = %s, want a non-empty string", doc["treeDigest"])
+		}
+		if string(doc["links"]) == "null" {
+			t.Fatal("links = null, want an array")
+		}
+		var submodules []string
+		if err := json.Unmarshal(doc["submodules"], &submodules); err != nil {
+			t.Fatalf("submodules is not an array: %v", err)
+		}
+		if !reflect.DeepEqual(submodules, []string{"vendor/sub"}) {
+			t.Fatalf("submodules = %v, want [vendor/sub]", submodules)
+		}
+	}
+}
+
+func TestInventoryOutputIsStable(t *testing.T) {
+	input := lsTreeOutput("100644 blob " + testBlob + "\tREADME.md")
+	_, first, _ := runWith(t, []string{testRevision}, bytes.NewReader(input))
+	_, second, _ := runWith(t, []string{testRevision}, bytes.NewReader(input))
+	if first == "" || first != second {
+		t.Fatalf("outputs differ or are empty:\n%s\n---\n%s", first, second)
+	}
+}

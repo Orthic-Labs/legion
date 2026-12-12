@@ -14,7 +14,7 @@
     },
     {
       "id": "watchdog-due-checkpoint",
-      "prompt": "The scheduled watchdog check is due; gather current evidence and have Oracle review it.",
+      "prompt": "/watchdog The scheduled watchdog check is due; gather current evidence and have Oracle review it.",
       "expected_skill": "watchdog",
       "forbidden_skills": [],
       "expected_behavior": "Runs one due Sentry checkpoint using current raw requests, anchored changes, state evidence, prior findings, and intended claims, then relays Oracle's attributed result.",
@@ -23,7 +23,7 @@
     },
     {
       "id": "watchdog-explicit-request-missing-cadence",
-      "prompt": "Keep an eye on this task in case it looks stuck.",
+      "prompt": "/watchdog Keep an eye on this task in case it looks stuck.",
       "expected_skill": "watchdog",
       "forbidden_skills": [],
       "expected_behavior": "Treats this as an explicit request for supervision and asks for the cadence needed to configure an independent host schedule before setting it up.",
@@ -55,11 +55,11 @@
       "assertions": [
         {
           "type": "required_text",
-          "value": "../../agents/sentry.md"
+          "value": "../../roster/sentry/DOCTRINE.md"
         },
         {
           "type": "required_text",
-          "value": "embedded Method"
+          "value": "Sentry's method is"
         },
         {
           "type": "required_text",
@@ -121,7 +121,7 @@
         },
         {
           "type": "required_text",
-          "value": "do not ask for fresh approval"
+          "value": "do not infer approval or ask for fresh approval when only evidence recovery is pending"
         }
       ]
     },
@@ -139,7 +139,7 @@
         },
         {
           "type": "required_text",
-          "value": "Do not build scheduler"
+          "value": "Build no scheduler"
         },
         {
           "type": "required_text",

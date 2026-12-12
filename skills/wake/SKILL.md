@@ -26,19 +26,19 @@ Never emulate scheduling with sleep or short polls, encode a relative wake as a 
 
 ## Inspection
 
-Inspect only the evidence the next acceptance outcome or blocker needs, compared with the prior wake. Take one authorized action and stop; never poll again in the same wake.
+Make one inspection, using only the evidence the next acceptance outcome or blocker needs, compared with the prior wake. Carry corrections forward within remaining authority. Take one authorized action and stop; never poll again in the same wake.
 
 | Observed state | Action |
 | --- | --- |
 | Still running | One event wait or bounded wake; suppress unchanged notices |
 | Completed successfully | Verify acceptance, continue authorized work, cancel the wake |
-| Completed with failure | Retry only if transient, safe, idempotent and in budget; else report the blocker |
+| Completed with failure | Retry only if transient, safe/idempotent and within retry budget; else report the blocker |
 | Missing, stale or ambiguous | Preserve evidence; one bounded recheck if useful |
-| Stopped, paused or revoked | Cancel |
+| Stopped, paused or revoked | Cancel continuation |
 
 Completion means observed success, not elapsed time, quota progress or worker silence. Never retry destructive or non-idempotent work without an explicit safe-retry rule, or silently replace an exhausted budget. Notify only for completion, failure, divergence, a blocker or an action-requiring change.
 
-External review: check it stays active, bounded and aligned. Goal alignment: compare the plan with the latest instructions and exclusions, correct or cancel divergent continuation and invent no scope.
+External review: check it remains active, bounded, and aligned. Goal alignment: compare the plan with the latest instructions and exclusions, correct or cancel divergent continuation and invent no scope.
 
 ## Result
 

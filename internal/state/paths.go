@@ -6,6 +6,7 @@ import (
 	"errors"
 	"runtime"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -151,13 +152,53 @@ func parseLocation(p Platform, path string) (location, error) {
 	return parsePosix(path)
 }
 
-func foldCase(text string) (string, error) {
-	for _, r := range text {
-		if r == 0x130 || r == 0x3A3 {
-			return "", ErrUnsupported
+const wordMidLetters = "'.:··՟״‘’․‧︓﹒﹕＇．："
+
+func isCased(r rune) bool {
+	return unicode.IsUpper(r) || unicode.IsLower(r) || unicode.IsTitle(r) ||
+		unicode.Is(unicode.Other_Lowercase, r) || unicode.Is(unicode.Other_Uppercase, r)
+}
+
+func isCaseIgnorable(r rune) bool {
+	return unicode.In(r, unicode.Mn, unicode.Me, unicode.Cf, unicode.Lm, unicode.Sk) ||
+		strings.ContainsRune(wordMidLetters, r)
+}
+
+func isFinalSigma(rs []rune, i int) bool {
+	preceded := false
+	for j := i - 1; j >= 0; j-- {
+		if isCaseIgnorable(rs[j]) {
+			continue
+		}
+		preceded = isCased(rs[j])
+		break
+	}
+	if !preceded {
+		return false
+	}
+	for j := i + 1; j < len(rs); j++ {
+		if isCaseIgnorable(rs[j]) {
+			continue
+		}
+		return !isCased(rs[j])
+	}
+	return true
+}
+
+func foldCase(text string) string {
+	rs := []rune(text)
+	var b strings.Builder
+	for i, r := range rs {
+		switch {
+		case r == 0x130:
+			b.WriteString("i̇")
+		case r == 0x3A3 && isFinalSigma(rs, i):
+			b.WriteRune(0x3C2)
+		default:
+			b.WriteRune(unicode.ToLower(r))
 		}
 	}
-	return strings.ToLower(text), nil
+	return b.String()
 }
 
 func NormalizedAbs(p Platform, path string) (string, error) {
@@ -174,7 +215,7 @@ func NormalizedAbs(p Platform, path string) (string, error) {
 		text = "/"
 	}
 	if p == Windows || p == Darwin {
-		return foldCase(text)
+		return foldCase(text), nil
 	}
 	return text, nil
 }
