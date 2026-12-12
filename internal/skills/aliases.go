@@ -50,11 +50,24 @@ func (i AliasIssue) String() string {
 }
 
 type aliasStub struct {
-	name, desc, dmi, tier, target, body string
-	targetCount, tierCount, nameCount   int
-	metaCount, legionCount              int
-	frontmatterOK                       bool
+	name, desc, tier, target, body string
+	dmi, legion, targetBad         bool
+	frontmatterOK                  bool
+	err                            *aliasParseError
 }
+
+type aliasParseError struct {
+	dup bool
+	msg string
+}
+
+func (e *aliasParseError) Error() string { return e.msg }
+
+type aliasInt string
+
+var aliasLinePattern = regexp.MustCompile(`^([A-Za-z0-9_-]+):(?:\s+(.*))?$`)
+
+var aliasIntPattern = regexp.MustCompile(`^-?[0-9]+$`)
 
 // ValidateAliases checks skills/<alias>/SKILL.md stubs against the library lock.
 // A non-nil error means a file could not be read or parsed; issues are content failures.
@@ -76,7 +89,7 @@ func ValidateAliases(root string) ([]AliasMapping, []AliasIssue, error) {
 	sort.Strings(names)
 	for _, name := range names {
 		rel := "skills/" + name + "/SKILL.md"
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		data, err := readAliasFile(root, rel)
 		if errors.Is(err, fs.ErrNotExist) {
 			issues = append(issues, AliasIssue{name, AliasMissing, rel + " does not exist"})
 			continue
@@ -126,7 +139,7 @@ func ValidateAliases(root string) ([]AliasMapping, []AliasIssue, error) {
 }
 
 func aliasLockIDs(root string) (map[string]int, []AliasIssue, error) {
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(aliasLockPath)))
+	data, err := readAliasFile(root, aliasLockPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("skills: read %s: %w", aliasLockPath, err)
 	}
@@ -158,60 +171,159 @@ func aliasLockIDs(root string) (map[string]int, []AliasIssue, error) {
 func aliasParse(text string) aliasStub {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	var s aliasStub
-	if !strings.HasPrefix(text, "---\n") {
+	if !strings.HasPrefix(text, "---") {
 		return s
 	}
-	rest := text[4:]
-	end := strings.Index(rest, "\n---\n")
+	end := strings.Index(text[3:], "\n---")
 	if end < 0 {
 		return s
 	}
+	end += 3
 	s.frontmatterOK = true
-	s.body = rest[end+5:]
-	inMeta, inLegion := false, false
-	for _, line := range strings.Split(rest[:end], "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		key, val, ok := strings.Cut(trimmed, ":")
-		if !ok {
-			continue
-		}
-		val = strings.TrimSpace(val)
-		switch indent := len(line) - len(strings.TrimLeft(line, " ")); indent {
-		case 0:
-			inLegion = false
-			inMeta = key == "metadata" && val == ""
-			if inMeta {
-				s.metaCount++
-			}
-			switch key {
-			case "name":
-				s.name, s.nameCount = val, s.nameCount+1
-			case "description":
-				s.desc = val
-			case "disable-model-invocation":
-				s.dmi = val
-			}
-		case 2:
-			inLegion = inMeta && key == "legion" && val == ""
-			if inLegion {
-				s.legionCount++
-			}
-		case 4:
-			if !inLegion {
-				continue
-			}
-			switch key {
-			case "tier":
-				s.tier, s.tierCount = val, s.tierCount+1
-			case "alias_of":
-				s.target, s.targetCount = val, s.targetCount+1
-			}
-		}
+	s.body = strings.TrimLeft(text[end+4:], "\n")
+	tree, err := aliasYAML(text[3:end])
+	if err != nil {
+		s.err = err
+		return s
+	}
+	s.name, _ = tree["name"].(string)
+	s.desc, _ = tree["description"].(string)
+	s.dmi, _ = tree["disable-model-invocation"].(bool)
+	meta, _ := tree["metadata"].(map[string]any)
+	legion, ok := meta["legion"].(map[string]any)
+	s.legion = ok
+	s.tier, _ = legion["tier"].(string)
+	switch v := legion["alias_of"].(type) {
+	case nil:
+	case string:
+		s.target = v
+	case map[string]any:
+		s.targetBad = len(v) > 0
+	default:
+		s.targetBad = true
 	}
 	return s
+}
+
+// aliasYAML mirrors parse_yaml in contracts/tools/contract_tests.py and skill-library/tools/manifest.py.
+func aliasYAML(text string) (map[string]any, *aliasParseError) {
+	type frame struct {
+		indent int
+		node   map[string]any
+	}
+	root := map[string]any{}
+	stack := []frame{{-1, root}}
+	for _, raw := range strings.Split(text, "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" {
+			continue
+		}
+		if strings.Contains(raw, "\t") {
+			return nil, &aliasParseError{msg: "tab in frontmatter"}
+		}
+		indent := len(raw) - len(strings.TrimLeft(raw, " "))
+		m := aliasLinePattern.FindStringSubmatch(line)
+		if m == nil {
+			return nil, &aliasParseError{msg: "bad frontmatter line: " + line}
+		}
+		for stack[len(stack)-1].indent >= indent {
+			stack = stack[:len(stack)-1]
+		}
+		parent := stack[len(stack)-1].node
+		key, rest := m[1], strings.TrimSpace(m[2])
+		if _, seen := parent[key]; seen {
+			return nil, &aliasParseError{dup: true, msg: "duplicate key " + key}
+		}
+		if rest == "" {
+			child := map[string]any{}
+			parent[key] = child
+			stack = append(stack, frame{indent, child})
+			continue
+		}
+		v, err := aliasScalar(rest)
+		if err != nil {
+			return nil, &aliasParseError{msg: err.Error()}
+		}
+		parent[key] = v
+	}
+	return root, nil
+}
+
+func aliasScalar(v string) (any, error) {
+	v = strings.TrimSpace(v)
+	switch {
+	case v == "" || v == "null" || v == "~":
+		return nil, nil
+	case v == "true":
+		return true, nil
+	case v == "false":
+		return false, nil
+	case aliasIntPattern.MatchString(v):
+		return aliasInt(v), nil
+	}
+	switch v[0] {
+	case '"':
+		var s string
+		if err := json.Unmarshal([]byte(v), &s); err != nil {
+			return nil, fmt.Errorf("bad quoted scalar %s: %w", v, err)
+		}
+		return s, nil
+	case '\'':
+		if len(v) < 2 || !strings.HasSuffix(v, "'") {
+			return nil, errors.New("unterminated quote: " + v)
+		}
+		return strings.ReplaceAll(v[1:len(v)-1], "''", "'"), nil
+	case '[':
+		if !strings.HasSuffix(v, "]") {
+			return nil, errors.New("unterminated list: " + v)
+		}
+		items := []any{}
+		for _, part := range aliasSplitFlow(v[1 : len(v)-1]) {
+			item, err := aliasScalar(part)
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, item)
+		}
+		return items, nil
+	}
+	if strings.Contains(v, ": ") || strings.Contains(v, " #") || strings.HasSuffix(v, ":") {
+		return nil, errors.New("unquoted scalar needs quotes: " + v)
+	}
+	return v, nil
+}
+
+func aliasSplitFlow(text string) []string {
+	var items []string
+	var cur strings.Builder
+	depth, quote := 0, rune(0)
+	for _, ch := range text {
+		switch {
+		case quote != 0:
+			cur.WriteRune(ch)
+			if ch == quote {
+				quote = 0
+			}
+		case ch == '"' || ch == '\'':
+			quote = ch
+			cur.WriteRune(ch)
+		case ch == '[':
+			depth++
+			cur.WriteRune(ch)
+		case ch == ']':
+			depth--
+			cur.WriteRune(ch)
+		case ch == ',' && depth == 0:
+			items = append(items, strings.TrimSpace(cur.String()))
+			cur.Reset()
+		default:
+			cur.WriteRune(ch)
+		}
+	}
+	if strings.TrimSpace(cur.String()) != "" {
+		items = append(items, strings.TrimSpace(cur.String()))
+	}
+	return items
 }
 
 func aliasCheckStub(name, rel string, s aliasStub) []AliasIssue {
@@ -221,10 +333,15 @@ func aliasCheckStub(name, rel string, s aliasStub) []AliasIssue {
 		add(AliasMalformed, "missing or unterminated frontmatter")
 		return out
 	}
-	if s.nameCount > 1 || s.tierCount > 1 || s.targetCount > 1 || s.metaCount > 1 || s.legionCount > 1 {
-		add(AliasDuplicate, "repeated name, metadata, legion, tier or alias_of key")
+	if s.err != nil {
+		code := AliasMalformed
+		if s.err.dup {
+			code = AliasDuplicate
+		}
+		add(code, "frontmatter does not parse: "+s.err.msg)
+		return out
 	}
-	if s.legionCount == 0 {
+	if !s.legion {
 		add(AliasMalformed, "missing metadata.legion block")
 	}
 	if s.name != name {
@@ -233,11 +350,13 @@ func aliasCheckStub(name, rel string, s aliasStub) []AliasIssue {
 	if s.tier != "alias" {
 		add(AliasMalformed, fmt.Sprintf("tier %q is not alias", s.tier))
 	}
-	if s.dmi != "true" {
+	if !s.dmi {
 		add(AliasMalformed, "alias without disable-model-invocation: true")
 	}
 	switch {
-	case s.targetCount == 0 || s.target == "":
+	case s.targetBad:
+		add(AliasMalformed, "alias_of is not a string")
+	case s.target == "":
 		add(AliasMissing, "alias_of is absent or empty")
 	case !aliasIDPattern.MatchString(s.target):
 		add(AliasMalformed, fmt.Sprintf("alias_of %q is not a skill id", s.target))
@@ -257,20 +376,30 @@ func aliasCheckStub(name, rel string, s aliasStub) []AliasIssue {
 }
 
 func aliasUnexpected(root string) []AliasIssue {
+	if err := libraryDirError(filepath.Join(root, "skills")); err != nil {
+		return []AliasIssue{{"skills", AliasMalformed, err.Error()}}
+	}
 	dirs, err := os.ReadDir(filepath.Join(root, "skills"))
 	if err != nil {
-		return nil
+		return []AliasIssue{{"skills", AliasMalformed, err.Error()}}
 	}
 	var out []AliasIssue
 	for _, d := range dirs {
+		if d.Type()&fs.ModeSymlink != 0 {
+			out = append(out, AliasIssue{d.Name(), AliasMalformed, "symbolic link in skills directory"})
+			continue
+		}
 		if !d.IsDir() {
 			continue
 		}
 		if _, known := aliasExpected[d.Name()]; known {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(root, "skills", d.Name(), "SKILL.md"))
+		data, err := readAliasFile(root, "skills/"+d.Name()+"/SKILL.md")
 		if err != nil {
+			if !errors.Is(err, fs.ErrNotExist) {
+				out = append(out, AliasIssue{d.Name(), AliasMalformed, err.Error()})
+			}
 			continue
 		}
 		if s := aliasParse(string(data)); s.tier == "alias" {

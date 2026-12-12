@@ -212,6 +212,24 @@ func TestVerifyLibraryAdverseCases(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, "library/core/ghost: undeclared skill directory"},
+		{"executable outside assets", func(t *testing.T, root string, s *LibrarySkill) {
+			writeLibFile(t, filepath.Join(root, "library", "core", "alpha", "run.sh"), "x")
+		}, "executable file run.sh outside assets/"},
+		{"nested executable outside assets", func(t *testing.T, root string, s *LibrarySkill) {
+			writeLibFile(t, filepath.Join(root, "library", "core", "alpha", "scripts", "x.PS1.py"), "x")
+		}, "executable file scripts/x.PS1.py outside assets/"},
+		{"shared executable", func(t *testing.T, root string, s *LibrarySkill) {
+			writeLibFile(t, filepath.Join(root, "library", "_shared", "tool.py"), "x")
+		}, "library/_shared: executable file tool.py outside assets/"},
+		{"shared nested executable", func(t *testing.T, root string, s *LibrarySkill) {
+			writeLibFile(t, filepath.Join(root, "library", "_shared", "lib", "tool.mjs"), "x")
+		}, "library/_shared: executable file lib/tool.mjs outside assets/"},
+		{"top level executable", func(t *testing.T, root string, s *LibrarySkill) {
+			writeLibFile(t, filepath.Join(root, "library", "run.cmd"), "x")
+		}, "library/run.cmd: executable file"},
+		{"domain level executable", func(t *testing.T, root string, s *LibrarySkill) {
+			writeLibFile(t, filepath.Join(root, "library", "core", "run.ts"), "x")
+		}, "library/core/run.ts: executable file"},
 		{"unknown library directory", func(t *testing.T, root string, s *LibrarySkill) {
 			if err := os.MkdirAll(filepath.Join(root, "library", "misc"), 0o755); err != nil {
 				t.Fatal(err)
@@ -226,6 +244,71 @@ func TestVerifyLibraryAdverseCases(t *testing.T) {
 			_, err := VerifyLibrary(root)
 			wantProblem(t, err, c.want)
 		})
+	}
+}
+
+func writeLibFile(t *testing.T, abs, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(abs, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestVerifyLibraryAcceptsLegitimateSupportContent(t *testing.T) {
+	root := t.TempDir()
+	files := append(defaultLibFiles("alpha"), libFile{"assets/tool.py", []byte("print()\n")}, libFile{"deep/assets/run.sh", []byte("x\n")}, libFile{".py", []byte("dotfile\n")})
+	writeManifest(t, root, addSkill(t, root, "core", "alpha", files))
+	lib := filepath.Join(root, "library")
+	writeLibFile(t, filepath.Join(lib, "README.md"), "x")
+	writeLibFile(t, filepath.Join(lib, "core", "NOTES.md"), "x")
+	writeLibFile(t, filepath.Join(lib, "_shared", "notes.md"), "x")
+	writeLibFile(t, filepath.Join(lib, "_shared", "assets", "helper.py"), "x")
+	writeLibFile(t, filepath.Join(lib, "_shared", "__pycache__", "m.py"), "x")
+	writeLibFile(t, filepath.Join(lib, "_shared", "m.pyc"), "x")
+	if _, err := VerifyLibrary(root); err != nil {
+		t.Fatalf("VerifyLibrary: %v", err)
+	}
+}
+
+func TestVerifyLibraryRejectsSymlinkInShared(t *testing.T) {
+	root, _ := newLib(t)
+	outside := filepath.Join(t.TempDir(), "outside.md")
+	writeLibFile(t, outside, "secret")
+	shared := filepath.Join(root, "library", "_shared")
+	writeLibFile(t, filepath.Join(shared, "ok.md"), "x")
+	if err := os.Symlink(outside, filepath.Join(shared, "link.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	_, err := VerifyLibrary(root)
+	wantProblem(t, err, "library/_shared: symbolic link link.md")
+
+	if err := os.Remove(filepath.Join(shared, "link.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Dir(outside), filepath.Join(shared, "linkdir")); err != nil {
+		t.Skipf("directory symlinks unavailable: %v", err)
+	}
+	_, err = VerifyLibrary(root)
+	wantProblem(t, err, "library/_shared: symbolic link linkdir")
+}
+
+func TestVerifyLibraryRejectsSymlinkedRoot(t *testing.T) {
+	real, _ := newLib(t)
+	link := filepath.Join(t.TempDir(), "skill-library")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for _, root := range []string{link, link + string(filepath.Separator)} {
+		report, err := VerifyLibrary(root)
+		if err == nil || !strings.Contains(err.Error(), "library root") || !strings.Contains(err.Error(), "symbolic link") {
+			t.Fatalf("root %q error = %v, want root symbolic link rejection", root, err)
+		}
+		if report != (LibraryReport{}) {
+			t.Fatalf("report = %+v, want empty", report)
+		}
 	}
 }
 

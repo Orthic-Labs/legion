@@ -78,6 +78,10 @@ func VerifyLibrary(root string) (LibraryReport, error) {
 	if root == "" {
 		return LibraryReport{}, errors.New("skills: library root is empty")
 	}
+	root = filepath.Clean(root)
+	if err := libraryDirError(root); err != nil {
+		return LibraryReport{}, fmt.Errorf("skills: library root: %w", err)
+	}
 	if err := libraryDirError(filepath.Join(root, "library")); err != nil {
 		return LibraryReport{}, fmt.Errorf("skills: library directory: %w", err)
 	}
@@ -280,6 +284,9 @@ func (v *libraryVerifier) walk(abs, rel, label string, out map[string]string) {
 			v.add("%s: not a regular file %s", label, childRel)
 			continue
 		}
+		if libraryExecutable(childRel) {
+			v.add("%s: executable file %s outside assets/", label, childRel)
+		}
 		out[childRel] = full
 	}
 }
@@ -301,7 +308,17 @@ func (v *libraryVerifier) undeclaredSkills(declared map[string]bool) {
 			v.add("library/%s: symbolic link", name)
 			continue
 		}
-		if !e.IsDir() || name == "_shared" {
+		if !e.IsDir() {
+			switch {
+			case libraryCodeFile(name):
+				v.add("library/%s: executable file", name)
+			case !e.Type().IsRegular():
+				v.add("library/%s: not a domain directory", name)
+			}
+			continue
+		}
+		if name == "_shared" {
+			v.walk(filepath.Join(lib, name), "", "library/_shared", make(map[string]string))
 			continue
 		}
 		if !isDomain[name] {
@@ -318,8 +335,12 @@ func (v *libraryVerifier) undeclaredSkills(declared map[string]bool) {
 			switch {
 			case s.Type()&fs.ModeSymlink != 0:
 				v.add("%s: symbolic link", rel)
-			case s.IsDir() && !declared[rel]:
-				v.add("%s: undeclared skill directory", rel)
+			case s.IsDir():
+				if !declared[rel] {
+					v.add("%s: undeclared skill directory", rel)
+				}
+			case libraryCodeFile(s.Name()):
+				v.add("%s: executable file", rel)
 			}
 		}
 	}
@@ -409,6 +430,20 @@ func safeLibraryRel(p string) bool {
 		}
 	}
 	return true
+}
+
+var libraryCodeExts = map[string]bool{
+	".js": true, ".mjs": true, ".cjs": true, ".ts": true,
+	".py": true, ".sh": true, ".ps1": true, ".cmd": true,
+}
+
+// libraryCodeFile mirrors Python os.path.splitext, which ignores leading dots.
+func libraryCodeFile(name string) bool {
+	return libraryCodeExts[path.Ext(strings.TrimLeft(path.Base(name), "."))]
+}
+
+func libraryExecutable(rel string) bool {
+	return libraryCodeFile(rel) && !strings.HasPrefix(rel, "assets/") && !strings.Contains(rel, "/assets/")
 }
 
 func ignoredLibraryName(name string) bool {
