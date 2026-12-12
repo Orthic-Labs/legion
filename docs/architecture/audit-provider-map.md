@@ -1,0 +1,111 @@
+# Audit provider migration map
+
+**Proposed destinations · 12 December 2026 · [Legion #175](https://github.com/Orthic-Labs/legion/issues/175)**
+
+[Audit design](audit-design.md) · [System architecture](legion-system.md)
+
+This map assigns each of the 100 IDs in [providers.json](../../src/registry/providers.json) at `84225098` once. A registration proves neither execution nor redundancy. The [alias table](../../src/registry/provider-aliases.json) & [runtime extension](../../src/registry/providers-runtime.json) are separate compatibility inputs. Trace their consumers before retirement. Counts below cover the primary registry only.
+
+| Destination | Proposed action |
+|---|---|
+| Keep | Preserve a narrow deterministic responsibility in Legion or reuse an existing source of facts. |
+| Import | Consume matching evidence from an existing tool. Preserve applicability, execution identity & omissions. |
+| Review | Move the question to a relevant skill or independent reviewer. Preserve deterministic proof where required. |
+| Delegate | Another owner performs the operation. Audit displays its evidence or a gap when required. |
+| Optional | Expose as maintenance advice unless required by project policy. |
+| Split | Separate responsibilities first. Retain current behavior until each obligation has a verified destination. |
+
+## What the line counts actually show
+
+Tracked Rust under [native_providers](../../engine/crates/legion-audit/src/native_providers/) totals 85,430 lines. Folder names describe organization. They do not measure replaceable logic.
+
+| Source group | Lines |
+|---|---:|
+| reasoning | 22,373 |
+| code | 19,027 |
+| legacy_checks + legacy | 18,209 |
+| security | 12,364 |
+| architecture | 10,675 |
+| p11d_quality | 2,423 |
+| mod.rs + availability.rs | 359 |
+
+The legacy group is included in those 85,430 lines. Shared modules serve several IDs. Assigning their entire size to each provider would count them repeatedly. Measure unique retired files & surviving shared dependencies after each migration.
+
+Existing examples include [OSV & Gitleaks handling](../../engine/crates/legion-audit/src/native_providers/security/producer.rs#L1109), [source & typed detekt](../../engine/crates/legion-audit/src/native_providers/code/kotlin_detekt.rs) & [scanner result handling](../../engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs#L201). Reuse working integrations first.
+
+## Repository facts & product contracts
+
+| Current IDs | Destination | Evidence to preserve or compare |
+|---|---|---|
+| `architecture.core`, `architecture.structure`, `legacy.architecture.decomposition` | Keep | Reuse Blueprint when current, plus direct inventory. Preserve dependency boundaries, cycles & size triggers. Size alone cannot block. |
+| `compatibility.core`, `docs.contract`, `requirements.traceability` | Review | Trace compatibility, documentation & requirements to changed behavior. Preserve named source, consumer & baseline. |
+| `framework.backend`, `framework.data`, `framework.nginx`, `framework.frontend` | Review | Load relevant backend, data, Nginx or frontend questions. Keep deterministic findings until the replacement addresses each rule. |
+| `governance.policy`, `governance.capability-ownership` | Keep | Read trusted project policy & ownership declarations. Missing mandatory policy remains visible. |
+| `imported.sarif` | Keep | Validate SARIF identity & scope once. A list of diagnostics alone cannot establish coverage. |
+| `legacy.core.repo` | Keep | One frozen repository inventory for every reader. Preserve untracked inputs when local scope requires them. |
+| `legacy.accessibility.internal-suite`, `legacy.framework.major-suite`, `legacy.data.internal-suite`, `legacy.infrastructure.internal-suite` | Split | Map accessibility, framework, data & infrastructure rules individually. Route runtime evidence to QA. Retain unique checks until mapped. |
+| `legacy.tauri.capabilities`, `legacy.tauri.contract-mirror` | Keep | Preserve Tauri capability & contract comparison against product-specific source. A general linter cannot establish this. |
+| `test-quality.core` | Review | Inspect public behavior, independent expected values & misleading tests. Import actual test outcomes separately. |
+
+## Language & platform evidence
+
+| Current IDs | Destination | Evidence to preserve or compare |
+|---|---|---|
+| `code.dotnet` | Import | Use owner-supplied .NET diagnostics. Distinguish project, target framework & configuration. |
+| `code.javascript`, `code.javascript.native` | Split | Reuse existing JS lint & type reports. Reconcile native & other paths per workspace, configuration & ignored files before merging. |
+| `code.jvm` | Import | Use JVM project reports with exact module, classpath & generated-source coverage. |
+| `code.kotlin.detekt-source` | Import | Keep source-only detekt evidence independent of build availability. |
+| `code.kotlin.detekt-typed` | Import | Require matching classpath, generated sources & variant evidence for typed detekt. No source-only fallback. |
+| `code.android.lint` | Import | Read Android lint results by module & variant. Excluded targets remain explicit. |
+| `code.long-tail` | Split | List supported file types from actual selectors. Record uncovered languages instead of inferring analysis from file discovery. |
+| `code.mobile`, `code.apple.targets`, `legacy.apple.platform` | Split | Keep target enumeration separate from mobile & Apple findings. Reuse platform diagnostics for each target actually examined. |
+| `code.python` | Import | Import Python lint & type evidence from project tools, retaining environments, packages & exclusions. |
+| `code.rust`, `code.rust.targets` | Split | Inventory Rust targets separately. Reuse existing lint evidence such as Clippy from authorized runs. Keep feature & target differences. |
+
+## Quality, runtime & lifecycle
+
+| Current IDs | Destination | Evidence to preserve or compare |
+|---|---|---|
+| `legacy.quality.build`, `legacy.quality.test` | Delegate | Gate supplies matching build & test results. Static review never implies they ran. |
+| `legacy.quality.dead-code`, `legacy.quality.duplication` | Import | Use existing dead-code & duplication results. Recheck generated code, dynamic entry points & false matches. |
+| `legacy.quality.debt-markers`, `legacy.stack.node-outdated`, `legacy.stack.rust-outdated` | Optional | Move debt markers & outdated package notices to maintenance reports. Preserve explicit project requirements & separate vulnerability checks. |
+| `legacy.quality.lint`, `legacy.quality.swift-lint`, `legacy.quality.types` | Import | Reuse lint, SwiftLint & type reports. Distinguish no diagnostics from no examined inputs. |
+| `legacy.quality.negative-space`, `legacy.quality.tool-coverage` | Keep | Compare tool coverage against inventory, including excluded packages, ignored paths & missing expected tests. |
+| `legacy.quality.rust-unused-deps` | Import | Use existing Cargo dependency-usage evidence. Retain target-specific exceptions. |
+| `legacy.react.hooks-config` | Split | Import React lint diagnostics. Separately check whether relevant hook rules apply to changed files. |
+| `legacy.runtime.app`, `legacy.visual.core` | Delegate | QA owns actual runtime & visual observations. Preserve artifact, platform & scenario identity. Static review cannot satisfy them. |
+
+## Specialist review prompts
+
+| Current IDs | Destination | Evidence to preserve or compare |
+|---|---|---|
+| `reasoning.doc-drift`, `reasoning.architecture`, `reasoning.correctness`, `reasoning.schema` | Review | Ask separate questions about documented intent, architecture, correctness & schemas. Preserve each required answer. |
+| `reasoning.ai-slop`, `reasoning.naming`, `reasoning.dead-file`, `reasoning.minimize` | Review | Use standards, naming, reachability & simplification questions selectively. Suppress taste-only observations. |
+| `reasoning.security`, `reasoning.data-safety`, `reasoning.resilience` | Review | Challenge trust boundaries, data integrity & recovery against concrete product requirements. Escalate material consequences. |
+| `reasoning.performance`, `reasoning.a11y`, `reasoning.platform-parity` | Review | Examine performance, accessibility & platform parity. Require matching measurements or runtime evidence for empirical claims. |
+| `reasoning.release-readiness` | Delegate | Gate owns release qualification. Reviewers may summarize unresolved release obligations. |
+| `legacy.security.adjudication`, `legacy.security.variant-analysis`, `security.chain-adjudication` | Review | Keep independent validation, related occurrence checks & adjudication. Each claim needs its own supporting evidence. |
+
+## Existing scanners, policy & coverage
+
+| Current IDs | Destination | Evidence to preserve or compare |
+|---|---|---|
+| `container.iac`, `legacy.security.docker` | Split | Use admitted container & infrastructure reports. Compare image, build file & infrastructure scope before consolidating. |
+| `dependency.osv`, `legacy.security.node-dependencies`, `legacy.security.python-dependencies`, `legacy.security.rust-advisories` | Split | Compare OSV & ecosystem reports by lockfile, package, advisory source & database date. Merge repeated findings only after matching affected versions. |
+| `legacy.security.binary-pins`, `legacy.security.dependency-pinning`, `legacy.security.vendored-dependencies` | Keep | Retain binary pin, dependency pin & vendored component accounting. Advisory results cannot answer these policy questions. |
+| `legacy.security.github-actions-lint`, `security.scanner-zizmor` | Import | Compare existing workflow diagnostics with zizmor by rule & workflow. Preserve syntax checks with independent coverage. |
+| `legacy.security.js-licenses`, `legacy.security.rust-policy`, `supply-chain.license-sbom-provenance` | Split | Separate license, dependency policy, SBOM & provenance evidence. Reuse owner reports. An inventory is insufficient proof of policy compliance. |
+| `legacy.security.rust-unsafe` | Import | Consume existing Rust unsafe-code observations with target scope. Presence alone does not establish a material defect. |
+| `legacy.security.sast`, `security.opengrep`, `structural.ast-grep` | Split | Compare SAST, OpenGrep & ast-grep rule by rule. Preserve unique structural checks. Do not deploy another scanner by default. |
+| `legacy.security.secrets`, `secrets.current-history` | Split | Use matching Gitleaks evidence. Explicitly account for current tree, history depth, suppressions & redaction. |
+| `security.credentials`, `security.insecure-defaults`, `security.misuse-resistance`, `security.agentic-ci`, `security.agent-skill-mcp` | Split | Keep project-specific credential handling, defaults, misuse prevention, automation & agent permission requirements. Combine existing diagnostics with independent review. |
+| `security.scanner-squawk`, `security.scanner-sqlfluff` | Import | Consume Squawk & SQLFluff results independently. Preserve migration semantics, dialect & configuration. |
+| `security.scanner-shellcheck` | Import | Pilot ShellCheck. Reconcile selected paths, attempted batches, parse status & actual observations. |
+| `security.suppression-changes` | Keep | Compare suppression changes with trusted baseline. Explain new exclusions before resolving affected units. |
+| `security.surface-model`, `security.attack-path-synthesis` | Review | Use existing scope facts to assess relationships between findings. Keep supporting evidence per claim. No standalone graph service. |
+
+## Per-provider retirement record
+
+Record the original ID, actual consumers, prior selectors, evidence kinds, old & new covered units, known losses, successor, rollback path & links to real comparisons. Count a retirement only after resolving mismatches, migrating consumers & recording any required [retirement entry](../provenance/retirements.md).
+
+Begin with [ShellCheck](audit-design.md#first-migration-slice), then typed versus source-only Kotlin evidence, then a contested semantic finding. These exercise tool output, non-interchangeable coverage & independent judgment respectively.
