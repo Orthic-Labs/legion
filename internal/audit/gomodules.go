@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -58,7 +59,7 @@ func (v GoVariant) key() (goKey, string) {
 	seen := make(map[string]struct{}, len(v.Tags))
 	bad := ""
 	for _, t := range v.Tags {
-		if t == "" || strings.ContainsAny(t, ", \t\n") {
+		if t == "" || strings.ContainsRune(t, ',') || strings.IndexFunc(t, unicode.IsSpace) >= 0 {
 			bad = "invalid tag"
 			continue
 		}
@@ -83,17 +84,25 @@ func (k goKey) String() string {
 	return fmt.Sprintf("%s %s/%s tags=%s cgo=%t", k.check, k.goos, k.goarch, k.tags, k.cgo)
 }
 
-// ReconcileGoModules compares observed Go evidence against the frozen module
-// scope and the explicit expected variants. Module is the go.mod path as
-// Classify reports it, so a nested module is never satisfied by its parent.
+// ReconcileGoModules keys modules by go.mod path, so a parent never satisfies a nested module.
 func ReconcileGoModules(scope Go, expected []GoVariant, observed []GoObservation, revision string) []GoGap {
 	var gaps []GoGap
 	gap := func(kind, module, variant, detail string) {
 		gaps = append(gaps, GoGap{Kind: kind, Module: module, Variant: variant, Detail: detail})
 	}
 	inScope := make(map[string]struct{}, len(scope.Modules))
+	modules := make([]string, 0, len(scope.Modules))
 	for _, m := range scope.Modules {
+		if strings.TrimSpace(m) == "" {
+			gap(GapEmpty, m, "", "blank module in scope")
+			continue
+		}
+		if _, dup := inScope[m]; dup {
+			gap(GapDuplicate, m, "", "module in scope twice")
+			continue
+		}
 		inScope[m] = struct{}{}
+		modules = append(modules, m)
 	}
 
 	want := make(map[goKey]struct{}, len(expected))
@@ -112,11 +121,13 @@ func ReconcileGoModules(scope Go, expected []GoVariant, observed []GoObservation
 			continue
 		}
 		want[k] = struct{}{}
-		covered[v.Module] = struct{}{}
+		if v.Check != "unsupported" {
+			covered[v.Module] = struct{}{}
+		}
 	}
-	for _, m := range scope.Modules {
+	for _, m := range modules {
 		if _, ok := covered[m]; !ok {
-			gap(GapMissing, m, "", "no expected variants")
+			gap(GapMissing, m, "", "no expected build, vet, test or race variant")
 		}
 	}
 
@@ -138,6 +149,7 @@ func ReconcileGoModules(scope Go, expected []GoVariant, observed []GoObservation
 		got[k] = append(got[k], o)
 	}
 
+	rev := strings.TrimSpace(revision)
 	for k := range want {
 		obs := got[k]
 		switch {
@@ -147,7 +159,7 @@ func ReconcileGoModules(scope Go, expected []GoVariant, observed []GoObservation
 			gap(GapDuplicate, k.module, k.String(), fmt.Sprintf("%d observations", len(obs)))
 		case strings.TrimSpace(obs[0].Evidence) == "":
 			gap(GapEmpty, k.module, k.String(), "no evidence")
-		case revision == "" || obs[0].Revision != revision:
+		case rev == "" || strings.TrimSpace(obs[0].Revision) != rev:
 			gap(GapStale, k.module, k.String(), fmt.Sprintf("observed %q, expected %q", obs[0].Revision, revision))
 		}
 	}

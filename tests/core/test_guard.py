@@ -1816,5 +1816,17 @@ class Packaging(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class Launcher(unittest.TestCase):
+    def test_cmd_launcher_preserves_child_status_and_is_silent_without_python(self):
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "hooks", "lg-hook.cmd")
+        with open(script, encoding="utf-8") as source:
+            lines = [line.strip() for line in source]
+        runs = [i for i, line in enumerate(lines) if "run.py" in line]
+        self.assertEqual(len(runs), 3)
+        for i in runs:
+            self.assertEqual(lines[i + 1], "exit /b")
+        self.assertEqual(lines[lines.index(":missing") + 1:], ["exit /b 0"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

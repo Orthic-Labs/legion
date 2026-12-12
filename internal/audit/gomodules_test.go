@@ -138,6 +138,53 @@ func TestGoReconcileDuplicateEmptyUnrecognized(t *testing.T) {
 	}
 }
 
+func TestGoReconcileBlankRevisionNeverCovers(t *testing.T) {
+	sc, exp := goFixture(t)
+	obs := goObserved(exp)
+	for i := range obs {
+		obs[i].Revision = " \t"
+	}
+	if gaps := ReconcileGoModules(sc, exp, obs, " \t"); len(gaps) != len(exp) {
+		t.Fatalf("blank revision must stale every variant, got %v", gaps)
+	}
+}
+
+func TestGoReconcileUnsupportedAloneIsNotCoverage(t *testing.T) {
+	sc, exp := goFixture(t)
+	only := []GoVariant{exp[0], exp[3]}
+	got := kinds(ReconcileGoModules(sc, only, goObserved(only), goRev))
+	if want := []string{"missing:tools/x/go.mod"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+	obs := goObserved(exp)
+	obs[0].Check = "unsupported"
+	got = kinds(ReconcileGoModules(sc, exp, obs, goRev))
+	if want := []string{"missing:go.mod", "unrecognized:go.mod"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("unsupported record satisfied a required check: %v", got)
+	}
+}
+
+func TestGoReconcileScopeAndTagHygiene(t *testing.T) {
+	sc, exp := goFixture(t)
+	sc.Modules = append(sc.Modules, "go.mod", " ")
+	got := kinds(ReconcileGoModules(sc, exp, goObserved(exp), goRev))
+	if want := []string{"duplicate:go.mod", "empty: "}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+	bad := []GoVariant{{Module: "go.mod", GOOS: "linux", GOARCH: "amd64", Tags: []string{"a\r"}, Check: "build"}}
+	sc, _ = goFixture(t)
+	got = kinds(ReconcileGoModules(sc, bad, nil, goRev))
+	if want := []string{"missing:go.mod", "missing:tools/x/go.mod", "unrecognized:go.mod"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+}
+
+func TestGoReconcileNoGoScope(t *testing.T) {
+	if gaps := ReconcileGoModules(Go{}, nil, nil, ""); len(gaps) != 0 {
+		t.Fatalf("gaps = %v", gaps)
+	}
+}
+
 func TestGoReconcileBadExpectations(t *testing.T) {
 	sc, exp := goFixture(t)
 	bad := append([]GoVariant{}, exp...)
