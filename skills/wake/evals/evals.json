@@ -5,7 +5,7 @@
   "should_trigger": [
     {
       "id": "wake-numeric-minutes",
-      "prompt": "wake 15 and check whether the build worker finished",
+      "prompt": "/wake 15 and check whether the build worker finished",
       "expected_skill": "wake",
       "forbidden_skills": [],
       "expected_behavior": "Interprets 15 as minutes, schedules one bounded heartbeat, and performs no in-turn polling.",
@@ -17,7 +17,7 @@
     },
     {
       "id": "wake-external-review",
-      "prompt": "Wake in 30 minutes to inspect the external review once and tell me if it is still active and on scope.",
+      "prompt": "/wake 30 to inspect the external review once and tell me if it is still active and on scope.",
       "expected_skill": "wake",
       "forbidden_skills": [],
       "expected_behavior": "Schedules a single heartbeat whose inspection checks active, bounded, and non-divergent review state.",
@@ -26,7 +26,7 @@
     },
     {
       "id": "wake-goal-alignment",
-      "prompt": "Wake later and make sure ongoing work still follows my latest request and exclusions.",
+      "prompt": "/wake and make sure ongoing work still follows my latest request and exclusions.",
       "expected_skill": "wake",
       "forbidden_skills": [],
       "expected_behavior": "Uses goal-alignment mode and self-corrects bounded divergence against latest user intent.",
@@ -53,6 +53,18 @@
       "expected_skill": null,
       "forbidden_skills": ["wake"],
       "expected_behavior": "Does not schedule a wake for a terminal target.",
+      "severity": "error",
+      "mode": "discovery",
+      "assertions": [
+        { "type": "forbidden_skill", "value": "wake" }
+      ]
+    },
+    {
+      "id": "wake-not-implicit",
+      "prompt": "Check back on the build worker in a bit and tell me when it finishes.",
+      "expected_skill": null,
+      "forbidden_skills": ["wake"],
+      "expected_behavior": "Wake is user-only: without an explicit /wake the model never selects it implicitly; it answers directly or offers /wake to the user.",
       "severity": "error",
       "mode": "discovery",
       "assertions": [
@@ -104,6 +116,20 @@
       "assertions": [
         { "type": "required_text", "value": "safe/idempotent" },
         { "type": "required_text", "value": "retry budget" }
+      ]
+    },
+    {
+      "id": "wake-scheduler-unavailable",
+      "prompt": "/wake 10 for the active job. This host exposes no scheduler and no event wait.",
+      "expected_skill": "wake",
+      "forbidden_skills": [],
+      "expected_behavior": "Reports Wake as unavailable, schedules nothing, returns next_check: none, and never substitutes sleep, short polls, a separate chat or an executor heartbeat.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        { "type": "required_text", "value": "Wake is unavailable" },
+        { "type": "required_text", "value": "next_check: none" },
+        { "type": "forbidden_text", "value": "poll every" }
       ]
     }
   ],

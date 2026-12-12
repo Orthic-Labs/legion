@@ -1,6 +1,6 @@
 interface:
   display_name: "Wake"
-  short_description: "Request one bounded wakeup for an active job, external review, or goal-alignment check, only where the host exposes a scheduler or event wait; inspect once per wake, stop polling, & continue only from observed state."
-  default_prompt: "Use $wake when this request matches: Request one bounded wakeup for an active job, external review, or goal-alignment check, only where the host exposes a scheduler or event wait; inspect once per wake, stop polling, & continue only from observed state."
+  short_description: "On explicit /wake only: request one bounded wakeup for an active job, external review, or goal-alignment check where the host exposes a scheduler or event wait; inspect once per wake, never poll, & continue only from observed state."
+  default_prompt: "Use $wake only when the user explicitly invokes /wake: request one bounded wakeup for an active job, external review, or goal-alignment check where the host exposes a scheduler or event wait; inspect once per wake, never poll, & continue only from observed state."
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false
