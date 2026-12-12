@@ -38,6 +38,7 @@ type resultJSON struct {
 
 const usageText = `Usage: lg-audit-python-evidence --inventory <file> --inventory-digest <sha256:hex> --manifest <file> --manifest-digest <sha256:hex> --original-source <dir> --stage-root <dir> --tool <compile|ruff|mypy> --exit-code <0|1> --stdout <file> [--stderr <file>] [--max-findings <n>]
 
+Use lg-audit-python-evidence wheel --help for recorded wheel validation.
 For mypy, --stderr must name an empty captured file.
 Verifies recorded Python evidence against digest-authenticated inventory, manifest, source root and stage root. It reads only supplied files and never executes a tool. No execution or coverage claim is made.
 
@@ -47,6 +48,9 @@ Exit status: 0 with no gaps, 1 with gaps, 2 for invalid arguments or rejected ev
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "wheel" {
+		return runWheel(args[1:], stdout, stderr)
+	}
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help" || args[0] == "help") {
 		fmt.Fprint(stdout, usageText)
 		return exitOK
