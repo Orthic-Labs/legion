@@ -1,6 +1,7 @@
 package skills
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -31,7 +33,10 @@ var aliasExpected = map[string]string{
 
 var aliasIDPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-const aliasLockPath = "adapters/plugin/library.lock.json"
+const (
+	aliasLockPath   = "adapters/plugin/library.lock.json"
+	aliasLockSchema = 2
+)
 
 type AliasMapping struct {
 	Alias  string `json:"alias"`
@@ -144,18 +149,46 @@ func aliasLockIDs(root string) (map[string]int, []AliasIssue, error) {
 		return nil, nil, fmt.Errorf("skills: read %s: %w", aliasLockPath, err)
 	}
 	var lock struct {
-		Entries []struct {
-			ID *string `json:"id"`
-		} `json:"entries"`
+		Schema  json.RawMessage `json:"schema"`
+		Skills  json.RawMessage `json:"skills"`
+		Entries json.RawMessage `json:"entries"`
 	}
 	if err := json.Unmarshal(data, &lock); err != nil {
 		return nil, nil, fmt.Errorf("skills: %s: invalid JSON: %w", aliasLockPath, err)
 	}
 	ids := make(map[string]int)
 	var issues []AliasIssue
-	for i, e := range lock.Entries {
+	bad := func(format string, args ...any) {
+		issues = append(issues, AliasIssue{"lock", AliasMalformed, fmt.Sprintf(format, args...)})
+	}
+	if n, err := strconv.Atoi(string(lock.Schema)); err != nil || n != aliasLockSchema {
+		bad("schema is %s, want %d", aliasRawText(lock.Schema), aliasLockSchema)
+	}
+	var raws []json.RawMessage
+	if !bytes.HasPrefix(bytes.TrimSpace(lock.Entries), []byte("[")) || json.Unmarshal(lock.Entries, &raws) != nil {
+		bad("entries is %s, want a list", aliasRawText(lock.Entries))
+		raws = nil
+	} else if n, err := strconv.Atoi(string(lock.Skills)); err != nil || n != len(raws) {
+		bad("skills is %s, want the entry count %d", aliasRawText(lock.Skills), len(raws))
+	}
+	for i, raw := range raws {
+		var e struct {
+			ID   *string `json:"id"`
+			Path *string `json:"path"`
+		}
+		if err := json.Unmarshal(raw, &e); err != nil {
+			bad("entries[%d] is not an object with string id and path", i)
+			continue
+		}
+		if e.Path == nil || strings.TrimSpace(*e.Path) == "" {
+			bad("entries[%d] has no path", i)
+		}
 		if e.ID == nil || strings.TrimSpace(*e.ID) == "" {
-			issues = append(issues, AliasIssue{"lock", AliasMalformed, fmt.Sprintf("entries[%d] has no id", i)})
+			bad("entries[%d] has no id", i)
+			continue
+		}
+		if !libraryIDRE.MatchString(*e.ID) {
+			bad("entries[%d] id %q is not a skill id", i, *e.ID)
 			continue
 		}
 		ids[*e.ID]++
@@ -166,6 +199,16 @@ func aliasLockIDs(root string) (map[string]int, []AliasIssue, error) {
 		}
 	}
 	return ids, issues, nil
+}
+
+func aliasRawText(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return "absent"
+	}
+	if len(raw) > 40 {
+		return string(raw[:40]) + "..."
+	}
+	return string(raw)
 }
 
 func aliasParse(text string) aliasStub {

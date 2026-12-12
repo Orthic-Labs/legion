@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -31,15 +32,31 @@ func TestAliasesRealCheckout(t *testing.T) {
 func aliasFixture(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
-	var entries []string
+	var ids []string
 	for _, target := range aliasExpected {
-		entries = append(entries, `{"id":"`+target+`"}`)
+		ids = append(ids, target)
 	}
-	aliasWrite(t, root, aliasLockPath, `{"entries":[`+strings.Join(entries, ",")+`]}`)
+	aliasWrite(t, root, aliasLockPath, aliasLockText(ids...))
 	for name, target := range aliasExpected {
 		aliasWrite(t, root, "skills/"+name+"/SKILL.md", aliasStubText(name, target))
 	}
 	return root
+}
+
+func aliasLockEntry(id string) string {
+	return `{"id":"` + id + `","version":"1.0.1","digest":"` + strings.Repeat("0", 64) + `","domain":"engineering","path":"library/engineering/` + id + `"}`
+}
+
+func aliasLockText(ids ...string) string {
+	var e []string
+	for _, id := range ids {
+		e = append(e, aliasLockEntry(id))
+	}
+	return aliasLockWith(`"schema":2,"skills":`+strconv.Itoa(len(ids)), `"entries":[`+strings.Join(e, ",")+`]`)
+}
+
+func aliasLockWith(parts ...string) string {
+	return `{"kind":"skill-library",` + strings.Join(parts, ",") + `}`
 }
 
 func aliasStubText(name, target string) string {
@@ -74,13 +91,7 @@ func TestAliasesFixtureClean(t *testing.T) {
 }
 
 func TestAliasesFailures(t *testing.T) {
-	lockWith := func(ids ...string) string {
-		var e []string
-		for _, id := range ids {
-			e = append(e, `{"id":"`+id+`"}`)
-		}
-		return `{"entries":[` + strings.Join(e, ",") + `]}`
-	}
+	lockWith := aliasLockText
 	cases := []struct {
 		name, alias, code string
 		mutate            func(t *testing.T, root string)
@@ -329,7 +340,7 @@ func TestAliasesScalarParity(t *testing.T) {
 
 func TestAliasesDuplicateLockIDWithholdsMappings(t *testing.T) {
 	root := aliasFixture(t)
-	aliasWrite(t, root, aliasLockPath, `{"entries":[{"id":"debug"},{"id":"debug"},{"id":"build"},{"id":"plan"},{"id":"commit"},{"id":"learn"}]}`)
+	aliasWrite(t, root, aliasLockPath, aliasLockText("debug", "debug", "build", "plan", "commit", "learn"))
 	m, issues, err := ValidateAliases(root)
 	if err != nil {
 		t.Fatal(err)
@@ -348,7 +359,7 @@ func TestAliasesDuplicateLockIDWithholdsMappings(t *testing.T) {
 
 func TestAliasesAliasNameInLockWithholdsMapping(t *testing.T) {
 	root := aliasFixture(t)
-	aliasWrite(t, root, aliasLockPath, `{"entries":[{"id":"debug"},{"id":"build"},{"id":"plan"},{"id":"commit"},{"id":"learn"},{"id":"gotchas"}]}`)
+	aliasWrite(t, root, aliasLockPath, aliasLockText("debug", "build", "plan", "commit", "learn", "gotchas"))
 	m, issues, _ := ValidateAliases(root)
 	if !aliasHas(issues, "gotchas", AliasAmbiguous) {
 		t.Fatalf("issues = %v", issues)
@@ -357,6 +368,67 @@ func TestAliasesAliasNameInLockWithholdsMapping(t *testing.T) {
 		if x.Alias == "gotchas" {
 			t.Fatalf("mapped %v", x)
 		}
+	}
+}
+
+func TestAliasesLockPinShape(t *testing.T) {
+	five := []string{aliasLockEntry("debug"), aliasLockEntry("build"), aliasLockEntry("plan"), aliasLockEntry("commit"), aliasLockEntry("learn")}
+	entries := `"entries":[` + strings.Join(five, ",") + `]`
+	withExtra := func(extra string) string {
+		return aliasLockWith(`"schema":2,"skills":6`, `"entries":[`+strings.Join(five, ",")+`,`+extra+`]`)
+	}
+	cases := map[string]string{
+		"schema 1":         aliasLockWith(`"schema":1,"skills":5`, entries),
+		"schema string":    aliasLockWith(`"schema":"2","skills":5`, entries),
+		"schema float":     aliasLockWith(`"schema":2.0,"skills":5`, entries),
+		"schema absent":    aliasLockWith(`"skills":5`, entries),
+		"count high":       aliasLockWith(`"schema":2,"skills":6`, entries),
+		"count low":        aliasLockWith(`"schema":2,"skills":4`, entries),
+		"count absent":     aliasLockWith(`"schema":2`, entries),
+		"count string":     aliasLockWith(`"schema":2,"skills":"5"`, entries),
+		"count null":       aliasLockWith(`"schema":2,"skills":null`, entries),
+		"entries absent":   aliasLockWith(`"schema":2,"skills":0`),
+		"entries null":     aliasLockWith(`"schema":2,"skills":0,"entries":null`),
+		"entries object":   aliasLockWith(`"schema":2,"skills":5,"entries":{}`),
+		"entry without id": withExtra(`{"path":"library/core/x"}`),
+		"entry id number":  withExtra(`{"id":7,"path":"library/core/x"}`),
+		"entry id pattern": withExtra(`{"id":"Bad/Id","path":"library/core/x"}`),
+		"entry no path":    withExtra(`{"id":"extra"}`),
+		"entry null":       withExtra(`null`),
+		"entry string":     withExtra(`"extra"`),
+	}
+	for name, lock := range cases {
+		t.Run(name, func(t *testing.T) {
+			root := aliasFixture(t)
+			aliasWrite(t, root, aliasLockPath, lock)
+			_, issues, err := ValidateAliases(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !aliasHas(issues, "lock", AliasMalformed) {
+				t.Fatalf("want lock/%s in %v", AliasMalformed, issues)
+			}
+		})
+	}
+}
+
+func TestAliasLockAcceptsLibraryIDGrammar(t *testing.T) {
+	root := aliasFixture(t)
+	aliasWrite(t, root, aliasLockPath, aliasLockText("debug", "build", "plan", "commit", "learn", "foo--bar", "foo-"))
+	m, issues, err := ValidateAliases(root)
+	if err != nil || len(issues) != 0 || len(m) != 5 {
+		t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
+	}
+}
+
+func TestAliasesLockPinIsNotStagedSource(t *testing.T) {
+	root := aliasFixture(t)
+	if _, err := os.Stat(filepath.Join(root, "library")); !os.IsNotExist(err) {
+		t.Fatalf("fixture carries library: %v", err)
+	}
+	m, issues, err := ValidateAliases(root)
+	if err != nil || len(issues) != 0 || len(m) != 5 {
+		t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
 	}
 }
 
