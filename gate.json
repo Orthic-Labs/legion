@@ -185,6 +185,24 @@
   ],
   "workspaces": [
     {
+      "id": "go",
+      "dir": ".",
+      "reads": [
+        "go.mod",
+        "cmd",
+        "internal",
+        "src/registry/providers.json",
+        "skills"
+      ],
+      "b": [
+        "go build -buildvcs=false ./cmd/... ./internal/..."
+      ],
+      "build": [
+        "go vet ./cmd/... ./internal/...",
+        "go test -count=1 ./cmd/... ./internal/..."
+      ]
+    },
+    {
       "id": "engine",
       "dir": "engine",
       "reads": [
