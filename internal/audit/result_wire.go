@@ -165,6 +165,10 @@ func DecodeProviderResultWire(raw []byte) (*ProviderResultWire, error) {
 	return out, nil
 }
 
+// ValidateEvidenceJSON checks JSON before a command decodes its wire schema.
+// Callers must enforce size and field policy separately.
+func ValidateEvidenceJSON(raw []byte) error { return pwScanDocument(raw) }
+
 // pwScanDocument refuses what serde_json refuses or silently merges before
 // any field decoding: invalid UTF-8, lone surrogate escapes, duplicate object
 // keys at any depth, nesting over 128, trailing data.
