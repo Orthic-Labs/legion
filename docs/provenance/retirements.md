@@ -10,6 +10,22 @@ Reason column: `successor` means a replacement exists; `intentionally dropped` m
 replacement is wanted; `dropped, restoration pending` means the loss is acknowledged and a
 restoration is planned in the audit recovery plan (phase named).
 
+## Go migration · 13 December 2026 · #175
+
+These entries supersede only the file layout in the frozen 1.0.1 L09 keep list (C09). Public Rust paths still resolve to the same providers. No Go consumer cutover is claimed.
+
+| Retired path | Successor or reason |
+| --- | --- |
+| `engine/bins/legion/tests/m2_plugin_root.rs` | Empty Cargo test target. Only the crate-level test attribute remained after plugin-root cases were dropped. |
+| `engine/crates/legion-audit/src/native_providers/architecture/backend.rs` | `architecture::backend` re-exports the framework functions directly, including `analyze_backend` as `analyze`. |
+| `engine/crates/legion-audit/src/native_providers/architecture/frontend.rs` | `architecture::frontend` re-exports `framework::analyze_frontend` under both existing names. |
+| `engine/crates/legion-audit/src/native_providers/architecture/docs_contract.rs` | `architecture::docs_contract` aliases `docs`. |
+| `engine/crates/legion-audit/src/native_providers/legacy/accessibility_internal_suite.rs` | `legacy::accessibility_internal_suite` aliases `accessibility`. |
+| `engine/crates/legion-audit/src/native_providers/legacy/adapter.rs` | `legacy::ProviderExecutorAdapter` now comes directly from `common`. |
+| `engine/crates/legion-audit/src/native_providers/legacy/framework_major_suite.rs` | `legacy::framework_major_suite` aliases `framework`. |
+| `engine/crates/legion-audit/src/native_providers/legacy/governance_policy.rs` | `legacy::governance_policy` aliases `governance`. |
+| `engine/crates/legion-audit/src/native_providers/legacy/visual_core.rs` | `legacy::visual_core` retains its three public exports in `legacy/mod.rs`. |
+
 ## Fragments of the 1.0.1 migration (index)
 
 Each lane writes one fragment, `docs/provenance/retirements.d/<lane>.md` (C11). The rows of those fragments are the 1.0.1 retirement record. They are merged into this index at integration. A lane with no `delete` or `move` ledger rows has a fragment with no rows. The index does not restate them here.

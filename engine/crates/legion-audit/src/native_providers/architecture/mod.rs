@@ -1,16 +1,13 @@
 //! Native Rust ports of source audit providers whose Node implementations are
 //! pure analyzers.  This module intentionally does not load or invoke JS.
 
-pub mod backend;
 pub mod common;
 pub mod compatibility;
 pub mod core;
 pub mod data;
 pub mod docs;
-pub mod docs_contract;
 pub mod evidence;
 pub mod framework;
-pub mod frontend;
 pub mod nginx;
 pub mod postgres;
 pub mod producer;
@@ -20,6 +17,17 @@ pub mod structure;
 pub mod test_quality;
 
 pub use common::Analysis;
+pub use docs as docs_contract;
+
+pub mod backend {
+    pub use super::framework::{
+        analyze_backend, analyze_backend as analyze, analyze_backend_framework,
+    };
+}
+
+pub mod frontend {
+    pub use super::framework::{analyze_frontend, analyze_frontend as analyze};
+}
 
 use crate::{AuditError, AuditProvider, InventoryEntry, InventoryEnvelope, ProviderExecutor};
 use rightkit_evidence_contracts::ProviderResult;
