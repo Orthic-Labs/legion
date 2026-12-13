@@ -127,14 +127,23 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 					row["coverageGaps"] = []string{res.Reason}
 				}
 			}()
-		case "legacy.infrastructure.internal-suite", "legacy.data.internal-suite", "legacy.accessibility.internal-suite", "legacy.framework.major-suite":
+		case "legacy.visual.core", "governance.policy", "governance.capability-ownership", "legacy.infrastructure.internal-suite", "legacy.data.internal-suite", "legacy.accessibility.internal-suite", "legacy.framework.major-suite":
 			if !authenticated {
 				continue
 			}
 			workers.Add(1)
 			go func() {
 				defer workers.Done()
-				observed, e := audit.RunCandidateSuite(root, id, plan, inventory, digest)
+				var observed map[string]any
+				var e error
+				switch id {
+				case "legacy.visual.core":
+					observed, e = audit.RunVisualCore(root, plan, inventory, digest)
+				case "governance.policy", "governance.capability-ownership":
+					observed, e = audit.RunGovernanceSuite(root, id, plan, inventory, digest)
+				default:
+					observed, e = audit.RunCandidateSuite(root, id, plan, inventory, digest)
+				}
 				if e != nil {
 					row["coverageGaps"] = []string{id + "-input-rejected"}
 					row["note"] = e.Error()
