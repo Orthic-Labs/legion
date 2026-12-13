@@ -3,7 +3,85 @@ package hooks
 import (
 	"context"
 	"fmt"
+	"sync"
 )
+
+type dispatchTrackerKey struct{}
+
+// dispatchTracker keeps stores alive until every callback started by a
+// dispatch has returned, including callbacks which outlive its deadline.
+type dispatchTracker struct {
+	mu      sync.Mutex
+	active  int
+	closing bool
+	cleanup func() error
+	cleaned bool
+}
+
+// trackDispatch attaches callback lifetime accounting to ctx. finish runs
+// cleanup synchronously when drained, otherwise the last callback runs it.
+func trackDispatch(ctx context.Context) (context.Context, func(func() error)) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	t := &dispatchTracker{}
+	tracked := context.WithValue(ctx, dispatchTrackerKey{}, t)
+	return tracked, func(cleanup func() error) {
+		t.mu.Lock()
+		if t.closing {
+			t.mu.Unlock()
+			return
+		}
+		t.closing = true
+		t.cleanup = cleanup
+		ready := t.active == 0
+		if ready {
+			t.cleaned = true
+		}
+		t.mu.Unlock()
+		if ready && cleanup != nil {
+			_ = cleanup()
+		}
+	}
+}
+
+func (t *dispatchTracker) start() func() {
+	t.mu.Lock()
+	if t.closing {
+		t.mu.Unlock()
+		return nil
+	}
+	t.active++
+	t.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			var cleanup func() error
+			t.mu.Lock()
+			t.active--
+			if t.active == 0 {
+				if t.closing && !t.cleaned {
+					t.cleaned = true
+					cleanup = t.cleanup
+				}
+			}
+			t.mu.Unlock()
+			if cleanup != nil {
+				_ = cleanup()
+			}
+		})
+	}
+}
+
+func dispatchTrackerFrom(ctx context.Context) *dispatchTracker {
+	if ctx == nil {
+		return nil
+	}
+	// Keep lookup independent of request cancellation. The callback itself
+	// still receives ctx, so awaitHandler can return promptly on timeout.
+	tracker, _ := context.WithoutCancel(ctx).Value(dispatchTrackerKey{}).(*dispatchTracker)
+	return tracker
+}
 
 // awaitHandler bounds the dispatcher's wait even when a handler ignores
 // cancellation. The handler still owns cleanup. A late result cannot replace
@@ -18,6 +96,13 @@ func awaitHandler[T any](ctx context.Context, invoke func() (T, error)) (T, erro
 		err   error
 	}
 	done := make(chan outcome, 1)
+	finishCallback := func() {}
+	if tracker := dispatchTrackerFrom(ctx); tracker != nil {
+		finishCallback = tracker.start()
+		if finishCallback == nil {
+			return zero, context.Canceled
+		}
+	}
 	go func() {
 		var out outcome
 		defer func() {
@@ -25,6 +110,7 @@ func awaitHandler[T any](ctx context.Context, invoke func() (T, error)) (T, erro
 				out = outcome{err: fmt.Errorf("hook panic: %v", v)}
 			}
 			done <- out
+			finishCallback()
 		}()
 		out.value, out.err = invoke()
 	}()
