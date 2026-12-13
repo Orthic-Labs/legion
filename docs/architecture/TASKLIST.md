@@ -66,7 +66,8 @@ Keep receipts in `D:/scratch/legion-integration-20261212/` by assignment ID. Com
 - [x] R54 source · 47ad7180 fixes mounted drive aliases & equivalent edit paths. Blueprint xxh128:7d00b5cae8c3fd9a742d8ad172516fba fresh at 9f1a1a91, search partial.
 - [x] R55–60 source · a12ced73 Git field handling, f0458b1a backup forwarding & chain resolution, 48ead8e9 classification, 43bbd112 dispatch & session state, ccc2e2aa nested command arguments. Corrected cancellation output, empty Claude response expectation, missing-store diagnostic & prompt continuation. Source only. Blueprint stale xxh128:10f1a5897a68407427addb92eacd61e3 at 2f657c96, refresh timed out & search partial.
 - [x] R61–62 source · ae666671 defers classification until failure. f34fe2c0 shares repository & user schema migration with version recheck under BEGIN IMMEDIATE. b1aff05d uses mode=rw for existing files & checks schema before WAL. cb1e533c records dispatch failures separately from repository state. Both DDL sources match Python by inspection. Blueprint refresh blocked by resident at d107ee2f, generation unavailable, search partial. No live SQLite proof.
-- [ ] R63 · Recheck shell parsing, failure recording, opener & migrations. Wire safe creation, future-version diagnostics & SQLite driver. Confirm host process cleanup & run real provider comparisons before switching hosts. First qualified comparison needed for Z2 timing.
+- [x] R63 source · b1b9a40d creates SQLite files exclusively, 93771611 reapplies WAL after inspection & 2dcc17b3 serializes hook writes, logs failures & distinguishes mandatory module failure from operation fallback. Static inspection only. Blueprint d305707d generation xxh128:8c27eb7b83be0596b5c0bb87a7b84f1d, partial search, stale after local edits.
+- [ ] R64–65 · Oracle flagged redirected private directories, optional failure classification & deadline fallback. Check corrections, shell parser, runtime store, schema-newer diagnostics & live driver. Validate host cleanup, then compare first real provider. No activation before proof.
 - [x] Wrapper investigation · Workspace commit 5378a3608 removed the obsolete gate-reset batch script requirement from docs/agent-rules/workspace.md. Dell has gate.exe. No missing wrapper repair. Corrected [#85](https://github.com/bogusyogi/orthic/issues/85).
 - [ ] Legion Dell owns current Class A evidence, qualification & CI coordination. Reconcile stale session instructions with live workspace rules before execution.
 - [ ] F1 · verify both SQLite stores against observed version, investigate newer store independently. No driver or migration authority assumed.
@@ -117,6 +118,7 @@ Independent rows may proceed together. Use the linked plan for prerequisites & e
 
 - [x] [Orthic #41](https://github.com/bogusyogi/orthic/issues/41) · Adrian confirmed skill source is public. Health & brand inputs remain private. C02-R16 records this boundary.
 - [x] Three independent privacy checks found no health or brand inputs in the 999 restored files or 84 subsequent commits through 9f1a1a91. Public source decision recorded. No publication or CI authorized by this review.
-- [ ] Reconcile outgoing changes since 9f1a1a91 for private inputs before any push.
+- [x] R63 Oracle reviewed 15 commits & 30 paths from 9f1a1a91 through d305707d. No private health or brand inputs found.
+- [ ] Check later commits through exact outgoing SHA before CI push.
 - [ ] Keep gate, build, install, publication & CI actions within live permissions. Record exact commit, scan results, commands & evidence for decisions.
 - [ ] R40-41 source integration took 17 minutes from wake to commit. Use that for comparable batches only. Overall ETA unmeasured until a representative provider reaches verified parity. Never sum concurrent worker times.
