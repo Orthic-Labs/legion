@@ -37,7 +37,15 @@ func TestSnapshotInventoryBindsAdjacentManifestAndDeletedPaths(t *testing.T) {
 	}
 	files := map[string]any{"package.json": file(data)}
 	baseline := map[string]any{"old.go": file(old)}
-	scope := map[string]any{"schemaVersion": 1, "changedPaths": []any{"old.go"}}
+	scope := map[string]any{"schemaVersion": 1, "changedPaths": []any{"old.go"}, "spec": map[string]any{"kind": "repo"}, "sourceRoot": root, "headOid": "head", "headKind": "branch", "selectedOid": "head", "indexDigest": blobContentDigest(nil), "statusDigest": blobContentDigest(nil), "gitVersion": "git", "notices": []any{}, "untrackedPaths": []any{}, "selectedEntries": map[string]any{}, "baselineEntries": map[string]any{}}
+	if err := validateResolvedScope(scope); err != nil {
+		t.Fatal(err)
+	}
+	delete(scope, "selectedEntries")
+	if validateResolvedScope(scope) == nil {
+		t.Fatal("scope missing selected entries accepted")
+	}
+	scope["selectedEntries"] = map[string]any{}
 	gaps := []any{}
 	dirty := blobContentDigest(nil)
 	key, err := CanonicalEvidenceDigest(marshalRuntimeJSON([]any{1, scope, files, baseline, dirty, gaps, "read-only-no-project-execution"}))
@@ -67,6 +75,25 @@ func TestSnapshotInventoryBindsAdjacentManifestAndDeletedPaths(t *testing.T) {
 		t.Fatal("unbound manifest accepted")
 	}
 	manifest["dirtyDigest"] = dirty
+	write(path, marshalRuntimeJSON(manifest))
+	delete(manifest, "gaps")
+	write(path, marshalRuntimeJSON(manifest))
+	if _, err := CollectPlanInventory(context.Background(), selected, plan); err == nil {
+		t.Fatal("manifest without gaps accepted")
+	}
+	manifest["gaps"] = gaps
+	delete(manifest, "dirtyDigest")
+	write(path, marshalRuntimeJSON(manifest))
+	if _, err := CollectPlanInventory(context.Background(), selected, plan); err == nil {
+		t.Fatal("manifest without dirty digest accepted")
+	}
+	manifest["dirtyDigest"] = dirty
+	manifest["scope"] = map[string]any{"schemaVersion": 1, "changedPaths": "old.go"}
+	write(path, marshalRuntimeJSON(manifest))
+	if _, err := CollectPlanInventory(context.Background(), selected, plan); err == nil {
+		t.Fatal("manifest with untyped scope accepted")
+	}
+	manifest["scope"] = scope
 	write(path, marshalRuntimeJSON(manifest))
 	write(filepath.Join(base, "old.go"), []byte("package bad"))
 	if _, err := CollectPlanInventory(context.Background(), selected, plan); err == nil {

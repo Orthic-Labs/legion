@@ -46,6 +46,8 @@ type snapshotManifest struct {
 	Uncovered     map[string]snapshotUncovered `json:"uncoveredFiles"`
 	ExecutionRoot string                       `json:"executionRoot"`
 	BaselineRoot  string                       `json:"baselineRoot"`
+	Gaps          []string                     `json:"gaps"`
+	DirtyDigest   string                       `json:"dirtyDigest"`
 
 	Scope struct {
 		SchemaVersion int      `json:"schemaVersion"`
@@ -94,8 +96,20 @@ func CollectSnapshotInventory(ctx context.Context, root string, verifiedPlan []b
 	}
 	var m snapshotManifest
 	docFields, err := decodeVerifyDocument(manifestBytes)
-	if err != nil || json.Unmarshal(manifestBytes, &m) != nil || m.SchemaVersion != 1 || m.Scope.SchemaVersion != 1 || m.Files == nil || m.BaseFiles == nil {
+	if err != nil || json.Unmarshal(manifestBytes, &m) != nil || m.SchemaVersion != 1 || m.Scope.SchemaVersion != 1 || m.Files == nil || m.BaseFiles == nil || m.DirtyDigest == "" {
 		return nil, fmt.Errorf("invalid snapshot schema")
+	}
+	if err := validateSnapshotFields(docFields); err != nil {
+		return nil, err
+	}
+	if err := validateSnapshotScope(docFields["scope"], m.Scope.ChangedPaths); err != nil {
+		return nil, fmt.Errorf("invalid snapshot scope: %w", err)
+	}
+	if err := validateSnapshotStrings(docFields["gaps"], "gaps"); err != nil {
+		return nil, err
+	}
+	if raw, ok := docFields["dirtyDigest"].(string); !ok || raw == "" || raw != m.DirtyDigest {
+		return nil, fmt.Errorf("invalid snapshot dirty digest")
 	}
 	identity := []any{1, docFields["scope"], docFields["files"], docFields["baseFiles"]}
 	if len(m.Uncovered) > 0 {
@@ -212,6 +226,44 @@ func CollectSnapshotInventory(ctx context.Context, root string, verifiedPlan []b
 		return nil, err
 	}
 	return out, verifyInventoryDigest(out, doc.Digest)
+}
+
+func validateSnapshotScope(raw any, changedPaths []string) error {
+	scope, ok := raw.(map[string]any)
+	if !ok {
+		return fmt.Errorf("scope must be an object")
+	}
+	if err := validateResolvedScope(scope); err != nil {
+		return err
+	}
+	version, ok := scope["schemaVersion"].(json.Number)
+	if !ok || version != "1" {
+		return fmt.Errorf("scope schema version must be 1")
+	}
+	paths, ok := scope["changedPaths"].([]any)
+	if !ok || len(paths) != len(changedPaths) {
+		return fmt.Errorf("scope changedPaths must be a string array")
+	}
+	for i, value := range paths {
+		path, ok := value.(string)
+		if !ok || path == "" || !filepath.IsLocal(filepath.FromSlash(path)) || path != changedPaths[i] {
+			return fmt.Errorf("scope changedPaths contains invalid path")
+		}
+	}
+	return nil
+}
+
+func validateSnapshotStrings(raw any, name string) error {
+	values, ok := raw.([]any)
+	if !ok {
+		return fmt.Errorf("snapshot %s must be a string array", name)
+	}
+	for _, value := range values {
+		if _, ok := value.(string); !ok {
+			return fmt.Errorf("snapshot %s must be a string array", name)
+		}
+	}
+	return nil
 }
 
 func parseSnapshotPlan(raw []byte) (snapshotPlan, error) {

@@ -163,9 +163,9 @@ func historyFindingBinding(finding, manifest map[string]any) bool {
 		return false
 	}
 	commit := stringValue(finding["commit"])
-	path := stringValue(finding["path"])
-	if path == "" {
-		path = stringValue(finding["file"])
+	path, ok := historyFindingPath(finding)
+	if !ok || !safeHistoryPath(path) {
+		return false
 	}
 	commits, _ := manifest["commits"].(map[string]any)
 	c, _ := commits[commit].(map[string]any)
@@ -177,6 +177,17 @@ func historyFindingBinding(finding, manifest map[string]any) bool {
 	line, ok := historyNumberOK(finding["line"])
 	blines, _ := historyNumberOK(blob["lines"])
 	return ok && line >= 1 && line == float64(int64(line)) && line <= blines
+}
+
+// Rust gives path precedence over file, even when path is malformed. Do not
+// silently fall back to file: that would bind a different anchor.
+func historyFindingPath(finding map[string]any) (string, bool) {
+	value, exists := finding["path"]
+	if !exists {
+		value, exists = finding["file"]
+	}
+	path, ok := value.(string)
+	return path, exists && ok
 }
 
 func historyNumber(value any) float64 {
@@ -252,7 +263,27 @@ func historyRootBinding(root string, manifest, finding map[string]any) bool {
 	if err != nil || common != manifest["commonRoot"] || manifest["objectIdentity"] != historyDirectoryIdentity(common) {
 		return false
 	}
-	commit, path := stringValue(finding["commit"]), stringValue(finding["path"])
+	for _, relative := range []string{"info/grafts", "shallow", "objects/info/alternates"} {
+		if _, err := os.Lstat(filepath.Join(common, filepath.FromSlash(relative))); err == nil {
+			return false
+		} else if !os.IsNotExist(err) {
+			return false
+		}
+	}
+	referenceBytes, err := runInventoryGit(ctx, root, "for-each-ref", "--format=%(refname)")
+	if err != nil {
+		return false
+	}
+	for _, ref := range strings.Split(strings.TrimSuffix(string(referenceBytes), "\n"), "\n") {
+		if strings.HasPrefix(ref, "refs/replace/") {
+			return false
+		}
+	}
+	commit := stringValue(finding["commit"])
+	path, ok := historyFindingPath(finding)
+	if !ok {
+		return false
+	}
 	blob, ok := nestedMap(manifest, "commits", commit, "files", path)
 	if !ok || !validHistoryOID(commit) || !safeHistoryPath(path) {
 		return false
