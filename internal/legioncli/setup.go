@@ -23,10 +23,13 @@ func runSetup(args []string, out, errOut io.Writer, jsonOut bool) int {
 	if op == "check" {
 		op = "status"
 	}
+	if hostOperationRequested(op, args) {
+		return runSetupHosts(op, args, out, errOut, jsonOut)
+	}
 	switch op {
 	case "status", "preview", "capabilities", "repair":
 	default:
-		fmt.Fprintf(errOut, "legion setup %s: unsupported effect; Go runtime supports status, check, capabilities and explicit Claude repair or preview only\n", op)
+		fmt.Fprintf(errOut, "legion setup %s: unsupported effect; Go runtime supports status, check, capabilities, install, refresh, uninstall, remove, repair and preview only\n", op)
 		return 2
 	}
 	fs := flag.NewFlagSet("legion setup "+op, flag.ContinueOnError)
@@ -39,9 +42,14 @@ func runSetup(args []string, out, errOut io.Writer, jsonOut bool) int {
 	confirm := fs.Bool("confirm", false, "confirm repair")
 	rollback := fs.Bool("rollback", false, "restore the explicit Claude repair backup")
 	repairReceipt := fs.String("repair-receipt", "", "explicit Claude repair receipt JSON path (rollback only)")
+	homeFlag := fs.String("home", "", "user home to inspect for host registrations (status)")
+	currentFlag := fs.String("current", "", "installed payload root (status)")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintf(errOut, "Usage: legion setup %s [--client CLIENT] [--descriptor FILE] [--claude-config FILE] [--plugin-root DIR] [--confirm] [--rollback] [--repair-receipt FILE]\n", op)
+		fmt.Fprintf(errOut, "Usage: legion setup %s [--client CLIENT] [--descriptor FILE] [--claude-config FILE] [--plugin-root DIR] [--home DIR] [--current DIR] [--confirm] [--rollback] [--repair-receipt FILE]\n", op)
 		return 2
+	}
+	if *clientID != "" {
+		*clientID = canonicalHostID(*clientID)
 	}
 	if *action != "" && (op != "preview" || *action != "repair") || op == "preview" && (*confirm || *rollback) {
 		fmt.Fprintln(errOut, "legion setup: preview accepts only --action repair without --confirm")
@@ -160,6 +168,9 @@ func runSetup(args []string, out, errOut io.Writer, jsonOut bool) int {
 			} else {
 				result["projectionReason"] = err.Error()
 			}
+		}
+		for key, value := range setupHostReport(*clientID, *homeFlag, *currentFlag) {
+			result[key] = value
 		}
 	}
 	if op == "capabilities" {

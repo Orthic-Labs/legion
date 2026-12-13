@@ -1,6 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-marketplace.json",
   "name": "orthic-labs",
+  "description": "Legion routes work to the right role, keeps agents inside their scope and checks completion against evidence.",
   "owner": {
     "name": "Orthic Labs"
   },

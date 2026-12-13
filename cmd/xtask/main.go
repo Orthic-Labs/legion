@@ -13,7 +13,7 @@ func main() {
 	manifest := fs.String("manifest", "", "")
 	dist := fs.String("dist-dir", "", "")
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: xtask verify-release --manifest FILE [--dist-dir DIR]")
+		fmt.Fprintln(os.Stderr, "usage: xtask verify-release --manifest FILE [--dist-dir DIR] | build-binaries | assemble-native-release | package-windows-installer | local-windows-development | release-stage-summary | release-evidence-verification")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -49,6 +49,14 @@ func main() {
 		if !r.Valid {
 			os.Exit(1)
 		}
+	case "build-binaries":
+		os.Exit(runBuildBinaries(os.Args[2:]))
+	case "assemble-native-release":
+		os.Exit(runAssemble(os.Args[2:]))
+	case "local-windows-development":
+		os.Exit(runLocalWindowsDevelopment(os.Args[2:]))
+	case "package-windows-installer":
+		os.Exit(runPackageWindowsInstaller(os.Args[2:]))
 	default:
 		fmt.Fprintln(os.Stderr, "unknown xtask command")
 		os.Exit(2)

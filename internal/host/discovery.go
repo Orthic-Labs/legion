@@ -4,6 +4,8 @@ import "os"
 
 // Discover never infers a client from installation directories. A client is
 // discovered only from its session marker or an explicitly supplied selector.
+// The client list is the descriptor list (DefaultHosts), so adding a host there
+// adds it here.
 func Discover(e Evidence) []Client {
 	get := func(name string) string {
 		if e.Environment != nil {
@@ -11,33 +13,35 @@ func Discover(e Evidence) []Client {
 		}
 		return ""
 	}
-	clients := []Client{
-		{ID: "claude-code", DisplayName: "Claude Code", Mechanism: "claude-native-plugin"},
-		{ID: "codex", DisplayName: "Codex", Mechanism: "codex-agent-plugins", ExplicitOnly: true},
-		{ID: "cursor", DisplayName: "Cursor", Mechanism: "cursor-agent-plugins"},
-		{ID: "pi", DisplayName: "Pi", Mechanism: "pi-skills-only", ExplicitOnly: true},
-		{ID: "antigravity", DisplayName: "Antigravity", Mechanism: "antigravity-agent-plugins-portable-core"},
-		{ID: "devin", DisplayName: "Devin", Mechanism: "devin-user-surfaces"},
-	}
-	for i := range clients {
-		switch clients[i].ID {
-		case "claude-code":
-			clients[i].Detected = get("CLAUDECODE") != "" && get("CLAUDE_CODE_SESSION_ID") != ""
-		case "codex":
-			clients[i].Detected = get("CODEX_THREAD_ID") != "" || get("CODEX_SESSION_ID") != ""
-		default:
-			clients[i].Detected = false
+	specs := DefaultHosts()
+	clients := make([]Client, 0, len(specs))
+	for _, s := range specs {
+		detected := false
+		for _, group := range s.SessionEnv {
+			all := len(group) > 0
+			for _, name := range group {
+				if get(name) == "" {
+					all = false
+				}
+			}
+			detected = detected || all
 		}
+		clients = append(clients, Client{ID: s.ID, DisplayName: s.DisplayName, Mechanism: s.Mechanism, Detected: detected, ExplicitOnly: s.ExplicitOnly})
 	}
 	return clients
 }
 
+// EnvironmentEvidence captures only the session markers the descriptor list
+// names.
 func EnvironmentEvidence() Evidence {
-	keys := []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID"}
 	e := Evidence{Environment: map[string]string{}}
-	for _, k := range keys {
-		if v := os.Getenv(k); v != "" {
-			e.Environment[k] = v
+	for _, s := range DefaultHosts() {
+		for _, group := range s.SessionEnv {
+			for _, k := range group {
+				if v := os.Getenv(k); v != "" {
+					e.Environment[k] = v
+				}
+			}
 		}
 	}
 	return e

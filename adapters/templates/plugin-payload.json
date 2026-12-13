@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "kind": "legion-plugin-payload",
+  "description": "What `xtask assemble-native-release` copies from the repository into the installed plugin directory (<install>/current/plugin). Paths are slash-separated and relative; entries marked optional are skipped when the source is absent. Generated manifests are copied, never edited here: manifestFields below only adds the keys a hand-installed copy needs.",
+  "copy": [
+    { "from": ".claude-plugin/plugin.json", "to": ".claude-plugin/plugin.json" },
+    { "from": ".codex-plugin/plugin.json", "to": ".codex-plugin/plugin.json" },
+    { "from": ".antigravity-plugin/plugin.json", "to": ".antigravity-plugin/plugin.json" },
+    { "from": ".muse-plugin/plugin.json", "to": ".muse-plugin/plugin.json" },
+    { "from": "skills", "to": "skills" },
+    { "from": "adapters/claude/agents", "to": "adapters/claude/agents" },
+    { "from": "adapters/codex/agents", "to": "adapters/codex/agents" },
+    { "from": "hooks.json", "to": "hooks.json" },
+    { "from": "hooks/hooks.json", "to": "hooks/claude-hooks.json" },
+    { "from": "core/hooks", "to": "core/hooks", "optional": true },
+    { "from": "core/lib", "to": "core/lib", "optional": true },
+    { "from": "core/router", "to": "core/router", "optional": true },
+    { "from": "LICENSE", "to": "LICENSE", "optional": true }
+  ],
+  "rules": { "from": "adapters/templates/plugin-rules.md", "to": "rules/AGENTS.md" },
+  "logo": { "from": ".github/orthic-labs-mark.svg", "to": "assets/logo.svg" },
+  "exclude": ["__pycache__", ".audit", ".cache", ".git", ".workbuddy-ai"],
+  "excludeSuffixes": [".pyc"],
+  "manifestFields": [
+    {
+      "path": ".claude-plugin/plugin.json",
+      "set": { "hooks": "./hooks/claude-hooks.json" },
+      "reason": "agy reads only the root hooks.json and warns on hooks/hooks.json, so Claude's hook file moves out of the auto-load path and is named explicitly"
+    },
+    {
+      "path": ".antigravity-plugin/plugin.json",
+      "set": { "logo": "assets/logo.svg" },
+      "reason": "agy shows a generic icon without a logo"
+    }
+  ],
+  "marketplaceDescription": "Legion routes work to the right role, keeps agents inside their scope and checks completion against evidence."
+}
