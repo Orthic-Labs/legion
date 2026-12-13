@@ -42,16 +42,18 @@ func VerifySealedPlan(raw, key []byte) error {
 	if len(plan) == 0 {
 		return fmt.Errorf("%w: nativePlan.plan is missing", ErrSealedPlan)
 	}
-	digest := verifyPlanString(envelope["planDigest"])
 	seal, err := objectValue(envelope["seal"])
 	if err != nil || verifyPlanString(seal["authenticity"]) != "hmac-sha256" {
 		return fmt.Errorf("%w: seal authenticity is malformed", ErrSealedPlan)
 	}
-	if digest == "" || !verifyPlanSHA256(digest) || verifyPlanString(seal["digest"]) != digest || verifyPlanString(native["digest"]) != digest {
+	// Full runs persist the seal. Plan-only artifacts also duplicate its
+	// fields at top level. Every supplied copy must agree.
+	digest := verifyPlanString(seal["digest"])
+	if !verifyPlanSHA256(digest) || (envelope["planDigest"] != nil && verifyPlanString(envelope["planDigest"]) != digest) || verifyPlanString(native["digest"]) != digest {
 		return fmt.Errorf("%w: digest binding is invalid", ErrSealedPlan)
 	}
-	signature := verifyPlanString(envelope["planSignature"])
-	if signature == "" || !verifyPlanHMAC(signature) || verifyPlanString(seal["signature"]) != signature || verifyPlanString(native["signature"]) != signature {
+	signature := verifyPlanString(seal["signature"])
+	if !verifyPlanHMAC(signature) || (envelope["planSignature"] != nil && verifyPlanString(envelope["planSignature"]) != signature) || verifyPlanString(native["signature"]) != signature {
 		return fmt.Errorf("%w: signature binding is invalid", ErrSealedPlan)
 	}
 	planCanon, err := canonicalResultJSON(plan)

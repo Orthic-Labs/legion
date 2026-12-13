@@ -57,6 +57,23 @@ func TestVerifySealedPlanAcceptsBoundHMAC(t *testing.T) {
 	}
 }
 
+func TestVerifySealedPlanFullRunWithoutDuplicateFields(t *testing.T) {
+	raw, key := sealedPlanFixture(t)
+	var plan map[string]any
+	if err := json.Unmarshal(raw, &plan); err != nil {
+		t.Fatal(err)
+	}
+	delete(plan, "planSignature")
+	delete(plan, "planDigest")
+	if err := VerifySealedPlan(marshalRuntimeJSON(plan), key); err != nil {
+		t.Fatal(err)
+	}
+	plan["planSignature"] = nil
+	if err := VerifySealedPlan(marshalRuntimeJSON(plan), key); err == nil {
+		t.Fatal("conflicting signature accepted")
+	}
+}
+
 func TestVerifySealedPlanRejectsDigestAndSignatureTampering(t *testing.T) {
 	raw, key := sealedPlanFixture(t)
 	var doc map[string]any

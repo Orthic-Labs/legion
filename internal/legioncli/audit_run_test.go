@@ -2,12 +2,27 @@ package legioncli
 
 import (
 	"bytes"
+	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/audit"
 )
+
+func TestInvalidPlanCannotAuthorizePythonExecution(t *testing.T) {
+	ids, digest, authenticated := frozenAuditProviders(filepath.Join(t.TempDir(), "plan.json"), []byte(`{"providers":["code.python"]}`), []byte("{}"))
+	if authenticated || digest != "" || len(ids) != 1 || ids[0] != "security.scanner-shellcheck" {
+		t.Fatal("unsigned plan authorized new provider")
+	}
+	row := map[string]any{"complete": false}
+	runPythonLint(context.Background(), t.TempDir(), []byte("{}"), "invalid", row)
+	gaps, _ := row["coverageGaps"].([]string)
+	if row["complete"] != false || len(gaps) != 1 || gaps[0] != "python-inventory-rejected" || row["execution"] != nil {
+		t.Fatalf("invalid inventory produced execution evidence: %v", row)
+	}
+}
 
 func TestProviderAuditArgsRequireFrozenInputsOnlyAtExecution(t *testing.T) {
 	var diag bytes.Buffer

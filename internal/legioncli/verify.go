@@ -222,7 +222,7 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 				if source == "legacy-run-dir" {
 					warnings = append(warnings, "weak-custody: lens key resides beside signed receipts. Rerun audit to use host custody.")
 				}
-				projection, err := audit.VerifyLensVerdict(run, key)
+				projection, err := audit.VerifyLensVerdict(run, key, planRaw)
 				if err != nil {
 					errorsOut = append(errorsOut, "lens receipt verification: "+err.Error())
 				} else {
@@ -284,7 +284,7 @@ func checkExecutionBinding(run string, plan map[string]any) (bool, error) {
 	if execution.PlanDigest == "" || execution.PlanDigest != seal["digest"] || execution.Generation != binding["repositoryRevision"] || execution.InventoryDigest != binding["inventoryDigest"] {
 		return true, fmt.Errorf("execution identity differs from plan")
 	}
-	if sig, ok := plan["planSignature"].(string); ok && sig != execution.PlanSignature {
+	if sig, ok := seal["signature"].(string); !ok || sig == "" || sig != execution.PlanSignature {
 		return true, fmt.Errorf("execution signature differs from plan")
 	}
 	ids, _ := plan["providers"].([]any)

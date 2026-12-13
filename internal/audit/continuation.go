@@ -26,24 +26,22 @@ var ErrContinuation = errors.New("continuation validation failed")
 func continuationError(reason string) error { return fmt.Errorf("%w: %s", ErrContinuation, reason) }
 
 func continuationJSON(path string) (map[string]any, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, continuationError("cannot read artifact")
-	}
-	var v map[string]any
-	if json.Unmarshal(b, &v) != nil {
-		return nil, continuationError("invalid continuation JSON")
-	}
-	return v, nil
+	v, _, err := readContinuation(path)
+	return v, err
 }
 
-func continuationDigest(path string) (string, error) {
-	b, err := os.ReadFile(path)
+// Hash exactly the manifest bytes used to resolve the parent.
+func readContinuation(path string) (map[string]any, string, error) {
+	b, err := boundedRead(path, 16<<20)
 	if err != nil {
-		return "", continuationError("cannot read manifest")
+		return nil, "", continuationError("cannot read artifact")
+	}
+	var v map[string]any
+	if ValidateEvidenceJSON(b) != nil || json.Unmarshal(b, &v) != nil || v == nil {
+		return nil, "", continuationError("invalid continuation JSON")
 	}
 	h := sha256.Sum256(b)
-	return hex.EncodeToString(h[:]), nil
+	return v, hex.EncodeToString(h[:]), nil
 }
 
 // LockRoot resolves the root whose lock must be acquired before validating a run.
@@ -53,7 +51,7 @@ func LockRoot(run string) (string, error) {
 		return "", continuationError("invalid run path")
 	}
 	manifestPath := filepath.Join(run, ContinuationFile)
-	if _, statErr := os.Stat(manifestPath); statErr == nil {
+	if _, statErr := os.Lstat(manifestPath); statErr == nil {
 		m, err := continuationJSON(manifestPath)
 		if err != nil {
 			return "", err
@@ -84,10 +82,10 @@ func stringValue(v any) string { s, _ := v.(string); return s }
 // ValidateContinuationLineage verifies immutable parent, recipe, ownership and inherited accounting.
 func ValidateContinuationLineage(run string) (map[string]any, error) {
 	manifestPath := filepath.Join(run, ContinuationFile)
-	if _, err := os.Stat(manifestPath); errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Lstat(manifestPath); errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
-	m, err := continuationJSON(manifestPath)
+	m, digest, err := readContinuation(manifestPath)
 	if err != nil {
 		return nil, err
 	}
@@ -95,14 +93,10 @@ func ValidateContinuationLineage(run string) (map[string]any, error) {
 		return nil, continuationError("continuation ancestry identity/schema invalid")
 	}
 	parent, child := stringValue(m["parent"]), stringValue(m["child"])
-	if !samePath(run, child) || samePath(parent, child) {
+	if !filepath.IsAbs(parent) || !filepath.IsAbs(child) || !samePath(run, child) || samePath(parent, child) {
 		return nil, continuationError("continuation ancestry identity/schema invalid")
 	}
 	active, err := continuationJSON(filepath.Join(parent, continuationActiveFile))
-	if err != nil {
-		return nil, err
-	}
-	digest, err := continuationDigest(manifestPath)
 	if err != nil {
 		return nil, err
 	}

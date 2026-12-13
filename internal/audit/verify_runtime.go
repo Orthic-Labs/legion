@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -32,11 +33,11 @@ func VerifyRuntimeCalls(run string) (map[string]any, error) {
 	calls := []any{}
 	errs := []string{}
 	seenCall, seenReceipt, seenReservation := map[string]bool{}, map[string]bool{}, map[string]bool{}
-	entries, runs := 0, 0
+	entries, runs := runtimeEntryCounts{}, map[string]bool{}
 	root, err = runtimeAccountingRoot(root)
 	if err == nil {
 		result["accountingRoot"] = root
-		err = walkRuntime(root, 0, &entries, &runs, seenCall, seenReceipt, seenReservation, &calls, &errs)
+		err = walkRuntime(root, 0, &entries, runs, seenCall, seenReceipt, seenReservation, &calls, &errs)
 	}
 	if err == nil && len(errs) == 0 {
 		result["nativeReservationCount"], err = reconcileRuntimeReservations(root, calls)
@@ -47,7 +48,7 @@ func VerifyRuntimeCalls(run string) (map[string]any, error) {
 	if err != nil {
 		errs = append(errs, err.Error())
 	}
-	result["count"], result["receiptCount"], result["calls"], result["errors"] = len(calls), entries, calls, errs
+	result["count"], result["receiptCount"], result["calls"], result["errors"] = len(calls), entries.json, calls, errs
 	if len(errs) > 0 {
 		result["status"] = "invalid"
 	} else if len(calls) > 0 {
@@ -99,39 +100,53 @@ func digestString(v any) bool {
 	return ok && len(s) == 71 && strings.HasPrefix(s, "sha256:") && lowerHex(s[7:])
 }
 
-func walkRuntime(run string, depth, entries, runs *int, calls, receipts, reservations map[string]bool, out *[]any, errs *[]string) error {
+type runtimeEntryCounts struct{ all, json int }
+
+func walkRuntime(run string, depth int, entries *runtimeEntryCounts, runs, calls, receipts, reservations map[string]bool, out *[]any, errs *[]string) error {
 	if depth >= maxRuntimeDepth {
 		return errors.New("runtime accounting traversal exceeds 64-run bound")
 	}
-	if *runs >= maxRuntimeCalls {
-		return errors.New("runtime accounting exceeds 4096-run bound")
-	}
-	*runs++
 	if _, err := regularDir(run); err != nil {
 		return err
 	}
+	canonical, e := filepath.EvalSymlinks(run)
+	if e != nil || runs[canonical] || len(runs) >= maxRuntimeCalls {
+		return errors.New("runtime accounting duplicate, cycle or run bound exceeded")
+	}
+	runs[canonical] = true
 	dir := filepath.Join(run, "runtime-calls")
 	before := len(*out)
 	if info, err := os.Lstat(dir); err == nil {
 		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 			return errors.New("runtime-calls must be a regular nonsymlink directory")
 		}
-		items, err := os.ReadDir(dir)
+		f, err := os.Open(dir)
 		if err != nil {
 			return err
 		}
+		st, e := f.Stat()
+		if e != nil || !os.SameFile(info, st) {
+			f.Close()
+			return errors.New("runtime directory changed")
+		}
+		items, err := f.ReadDir(maxRuntimeCalls - entries.all + 1)
+		f.Close()
+		if err != nil && err != io.EOF {
+			return err
+		}
+		entries.all += len(items)
+		if entries.all > maxRuntimeCalls {
+			return errors.New("runtime-calls exceeds 4096-entry bound")
+		}
 		var paths []string
 		for _, item := range items {
-			if strings.EqualFold(filepath.Ext(item.Name()), ".json") {
+			if item.Name() != ".json" && filepath.Ext(item.Name()) == ".json" {
 				paths = append(paths, item.Name())
 			}
 		}
 		sort.Strings(paths)
+		entries.json += len(paths)
 		for _, name := range paths {
-			*entries++
-			if *entries > maxRuntimeCalls {
-				return errors.New("runtime-calls exceeds 4096-entry bound")
-			}
 			receipt, err := boundedRuntimeJSON(filepath.Join(dir, name), maxReceiptBytes)
 			if err != nil {
 				*errs = append(*errs, "runtime call "+name+": "+err.Error())
@@ -153,6 +168,7 @@ func walkRuntime(run string, depth, entries, runs *int, calls, receipts, reserva
 	} else if !os.IsNotExist(err) {
 		return errors.New("runtime directory is unreadable")
 	}
+	var childCalls uint64
 	if summary, e := optionalRuntimePlan(filepath.Join(run, "review-runtime.json")); e != nil {
 		return e
 	} else if summary != nil {
@@ -181,6 +197,15 @@ func walkRuntime(run string, depth, entries, runs *int, calls, receipts, reserva
 		if total > observed {
 			return errors.New("runtime summary exceeds authenticated process count")
 		}
+		if sub, ok := summary["followup"].(map[string]any); ok {
+			if raw, exists := sub["calls"]; exists {
+				n, _ := raw.(json.Number)
+				childCalls, e = strconv.ParseUint(n.String(), 10, 64)
+				if e != nil {
+					return errors.New("invalid runtime follow-up count")
+				}
+			}
+		}
 	}
 	child := filepath.Join(run, "followup")
 	if _, err := os.Lstat(child); err == nil {
@@ -192,6 +217,21 @@ func walkRuntime(run string, depth, entries, runs *int, calls, receipts, reserva
 		}
 	} else if !os.IsNotExist(err) {
 		return errors.New("runtime followup is unreadable")
+	}
+	if childCalls != 0 {
+		for _, raw := range (*out)[before:] {
+			call, _ := raw.(map[string]any)
+			process, _ := call["processIdentity"].(map[string]any)
+			if id, ok := process["processId"].(json.Number); ok && id != "0" && call["receiptRun"] == child {
+				childCalls--
+				if childCalls == 0 {
+					break
+				}
+			}
+		}
+		if childCalls > 0 {
+			return errors.New("runtime follow-up summary exceeds authenticated child process count")
+		}
 	}
 	if next, err := runtimeContinuationChild(run); err != nil {
 		return err

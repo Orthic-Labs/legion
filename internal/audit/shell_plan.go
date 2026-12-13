@@ -105,6 +105,28 @@ func ParseShellPlan(raw []byte) (ShellPlan, error) {
 	if len(artifact.NativePlan.Plan) == 0 || artifact.NativePlan.SchemaVersion != 1 {
 		return fail("nativePlan is missing or unsupported")
 	}
+	var envelope map[string]json.RawMessage
+	if json.Unmarshal(raw, &envelope) != nil {
+		return fail("invalid plan envelope")
+	}
+	if sealRaw, present := envelope["seal"]; present {
+		seal, e := objectValue(sealRaw)
+		if e != nil {
+			return fail("invalid seal")
+		}
+		digest := verifyPlanString(seal["digest"])
+		var signature *string
+		if digest == "" || json.Unmarshal(seal["signature"], &signature) != nil {
+			return fail("invalid plan seal binding")
+		}
+		if _, exists := envelope["planDigest"]; exists && artifact.PlanDigest != digest {
+			return fail("conflicting seal digest")
+		}
+		if _, exists := envelope["planSignature"]; exists && !reflect.DeepEqual(artifact.PlanSignature, signature) {
+			return fail("conflicting seal signature")
+		}
+		artifact.PlanDigest, artifact.PlanSignature = digest, signature
+	}
 	if artifact.NativePlan.Digest == "" || artifact.PlanDigest == "" || artifact.NativePlan.Digest != artifact.PlanDigest {
 		return fail("plan digest is missing or conflicting")
 	}

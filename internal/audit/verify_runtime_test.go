@@ -77,6 +77,33 @@ func TestVerifyRuntimeCallsEmptyRunIsNotRun(t *testing.T) {
 	}
 }
 
+func TestRuntimeDirectoryLimitIncludesNonReceipts(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "runtime-calls")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "note.txt"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	entries := runtimeEntryCounts{all: maxRuntimeCalls}
+	var calls []any
+	var errs []string
+	if err := walkRuntime(root, 0, &entries, map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, &calls, &errs); err == nil || entries.json != 0 {
+		t.Fatal("directory bound did not count non-receipt entries")
+	}
+}
+
+func TestMissingFollowupCannotHavePhysicalCalls(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "review-runtime.json"), []byte(`{"kind":"legion-audit-runtime","calls":0,"followup":{"calls":1}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := VerifyRuntimeCalls(root); err != nil || result["status"] != "invalid" {
+		t.Fatalf("missing child was accepted: %v %v", result, err)
+	}
+}
+
 func TestVerifyRuntimeCallsRejectsUnverifiedReceipt(t *testing.T) {
 	run := t.TempDir()
 	if err := os.Mkdir(filepath.Join(run, "runtime-calls"), 0o700); err != nil {

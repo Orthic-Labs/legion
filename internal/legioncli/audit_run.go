@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/audit"
@@ -35,14 +36,14 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		fmt.Fprintln(errOut, "legion audit:", err)
 		return 1
 	}
-	report := map[string]any{"schemaVersion": 1, "kind": "legion-audit", "repository": map[string]any{"root": root}, "status": "incomplete", "scope": scope, "coverageGaps": []string{}, "providers": []string{"security.scanner-shellcheck"}}
+	report := map[string]any{"schemaVersion": 1, "kind": "legion-audit", "repository": map[string]any{"root": root}, "status": "incomplete", "scope": scope, "coverageGaps": []string{}, "providers": []string{}}
 	if planPath == "" || inventoryPath == "" {
 		report["coverageGaps"] = []string{"provider-plan-or-inventory-unavailable"}
 		report["note"] = "provider execution requires a frozen audit plan and inventory"
 		return finishProviderAudit(report, reportPath, out, errOut)
 	}
-	plan, planErr := os.ReadFile(planPath)
-	inventory, inventoryErr := os.ReadFile(inventoryPath)
+	plan, planErr := verifyRead(planPath)
+	inventory, inventoryErr := verifyRead(inventoryPath)
 	if planErr != nil || inventoryErr != nil {
 		report["coverageGaps"] = []string{"provider-input-unreadable"}
 		report["note"] = "frozen provider inputs could not be read"
@@ -50,27 +51,129 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 	}
 	var expected []byte
 	if expectedPath != "" {
-		expected, err = os.ReadFile(expectedPath)
+		expected, err = verifyRead(expectedPath)
 		if err != nil {
 			report["coverageGaps"] = []string{"provider-comparison-unreadable"}
 			return finishProviderAudit(report, reportPath, out, errOut)
 		}
 	}
-	res, runErr := audit.RunShellCheck(context.Background(), audit.ShellRunConfig{Root: root, Plan: plan, Inventory: inventory, ShellCheck: shellcheck, ExpectedJSON: expected, Timeout: timeout})
-	if runErr != nil {
-		report["coverageGaps"] = []string{"provider-input-rejected"}
-		report["note"] = runErr.Error()
-		return finishProviderAudit(report, reportPath, out, errOut)
+	ids, digest, authenticated := frozenAuditProviders(planPath, plan, inventory)
+	report["providers"] = ids
+	report["planAuthenticated"] = authenticated
+	gaps := []string{"full-provider-coverage-unverified"}
+	if !authenticated {
+		gaps = append(gaps, "native-plan-signature-unverified")
 	}
-	providerResult := map[string]any{"provider": "security.scanner-shellcheck", "required": true, "applicable": true, "status": shellResultStatus(res), "complete": res.Status == audit.ShellRunMatch, "findings": res.Findings, "coverage": map[string]any{"expected": len(res.Selected), "examined": res.Examined}, "coverageGaps": []string{}, "execution": res}
-	gaps := []string{"native-plan-signature-unverified", "full-provider-coverage-unverified"}
-	if res.Status != audit.ShellRunMatch {
-		providerResult["coverageGaps"] = []string{res.Reason}
-		gaps = append(gaps, res.Reason)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	results := make([]map[string]any, len(ids))
+	var workers sync.WaitGroup
+	for index, id := range ids {
+		row := map[string]any{"provider": id, "complete": false, "status": "unproven", "coverageGaps": []string{"provider-execution-unavailable:" + id}}
+		results[index] = row
+		switch id {
+		case "security.scanner-shellcheck":
+			workers.Add(1)
+			go func() {
+				defer workers.Done()
+				cfg := audit.ShellRunConfig{Root: root, Plan: plan, Inventory: inventory, ShellCheck: shellcheck, ExpectedJSON: expected, Timeout: timeout}
+				res, runErr := audit.RunShellCheck(ctx, cfg)
+				if runErr != nil {
+					row["coverageGaps"] = []string{"shellcheck-input-rejected"}
+					row["note"] = runErr.Error()
+					return
+				}
+				row["required"], row["applicable"] = true, true
+				row["status"], row["complete"] = shellResultStatus(res), res.Status == audit.ShellRunMatch
+				row["findings"], row["execution"] = res.Findings, res
+				row["coverage"] = map[string]any{"expected": len(res.Selected), "examined": res.Examined}
+				row["coverageGaps"] = []string{}
+				if res.Status != audit.ShellRunMatch {
+					row["coverageGaps"] = []string{res.Reason}
+				}
+			}()
+		case audit.PythonProviderID:
+			if !authenticated {
+				continue
+			}
+			workers.Add(1)
+			go func() {
+				defer workers.Done()
+				runPythonLint(ctx, root, inventory, digest, row)
+			}()
+		}
+	}
+	workers.Wait()
+	for _, row := range results {
+		if reasons, ok := row["coverageGaps"].([]string); ok {
+			gaps = append(gaps, reasons...)
+		}
 	}
 	report["coverageGaps"] = gaps
-	report["providerResults"] = []any{providerResult}
+	report["providerResults"] = results
 	return finishProviderAudit(report, reportPath, out, errOut)
+}
+
+// Preserve the standalone ShellCheck comparison for legacy plans. Additional
+// providers require a signed selection & matching frozen inventory.
+func frozenAuditProviders(path string, plan, inventory []byte) ([]string, string, bool) {
+	fallback := []string{"security.scanner-shellcheck"}
+	key, err := audit.ResolvePlanKey(filepath.Dir(abs(path)), plan)
+	defer clear(key)
+	if err != nil || audit.VerifySealedPlan(plan, key) != nil {
+		return fallback, "", false
+	}
+	var envelope map[string]json.RawMessage
+	var ids []string
+	var binding map[string]string
+	var repo string
+	if json.Unmarshal(plan, &envelope) != nil || json.Unmarshal(envelope["providers"], &ids) != nil || json.Unmarshal(envelope["repository"], &repo) != nil {
+		return fallback, "", false
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(envelope["binding"], &fields) != nil {
+		return fallback, "", false
+	}
+	binding = map[string]string{}
+	for _, field := range []string{"inventoryDigest", "repositoryRevision"} {
+		var value string
+		if json.Unmarshal(fields[field], &value) != nil || value == "" {
+			return fallback, "", false
+		}
+		binding[field] = value
+	}
+	scope, err := audit.PythonScopeFor(inventory, binding["inventoryDigest"])
+	if err != nil || scope.RepositoryID != repo || scope.Generation != binding["repositoryRevision"] {
+		return fallback, "", false
+	}
+	return ids, binding["inventoryDigest"], true
+}
+
+func runPythonLint(ctx context.Context, root string, inventory []byte, digest string, row map[string]any) {
+	_, selection, missing, err := audit.PlanPythonFromInventory(inventory, digest, audit.PythonConfigFacts{})
+	if err != nil {
+		row["coverageGaps"] = []string{"python-inventory-rejected"}
+		return
+	}
+	row["selection"] = selection
+	row["missingConfigFacts"] = missing
+	gaps := append([]string{"python-provider-coverage-unverified"}, selection.Gaps...)
+	row["coverageGaps"] = gaps
+	if !selection.Runnable || !selection.Tools["lint"].Planned {
+		return
+	}
+	evidence, err := audit.RunRuff(ctx, root, inventory, digest, "ruff")
+	if err != nil {
+		row["coverageGaps"] = append(gaps, "python-ruff-execution-unproven")
+		row["note"] = err.Error()
+		return
+	}
+	row["execution"] = evidence
+	row["findings"] = len(evidence.Findings) + evidence.FindingsTruncated
+	row["coverageGaps"] = append(gaps, evidence.Gaps...)
+	if len(evidence.Findings) > 0 {
+		row["status"] = "candidates"
+	}
 }
 
 func shellResultStatus(res audit.ShellRunResult) string {
