@@ -34,6 +34,8 @@ type ShellPlan struct {
 	DenominatorDigest   string
 	DenominatorCount    uint64
 	Selected            []string
+	sourceSides         map[string]any
+	baseDigests         map[string]string
 }
 
 type shellPlanProvider struct {
@@ -157,6 +159,7 @@ func ParseShellPlan(raw []byte) (ShellPlan, error) {
 		DenominatorDigest: chosen.Configuration.DenominatorDigest,
 		DenominatorCount:  chosen.Configuration.DenominatorCount,
 		Selected:          nil,
+		sourceSides:       chosen.Configuration.SourceSides,
 	}, nil
 }
 
@@ -175,7 +178,8 @@ func ParseShellPlanWithInventory(planRaw, inventoryRaw []byte) (ShellPlan, error
 	if scope.RepositoryID != plan.RepositoryID || scope.Generation != plan.InventoryGeneration {
 		return ShellPlan{}, fmt.Errorf("%w: inventory identity differs from plan", ErrShellPlan)
 	}
-	denDigest, err := shellDenominatorDigest(inventoryRaw, plan.Selector, scope.Paths)
+	plan.baseDigests = map[string]string{}
+	denDigest, err := shellDenominatorDigest(inventoryRaw, plan.Selector, scope.Paths, plan.sourceSides, plan.baseDigests)
 	if err != nil {
 		return ShellPlan{}, fmt.Errorf("%w: denominator: %v", ErrShellPlan, err)
 	}
@@ -187,7 +191,7 @@ func ParseShellPlanWithInventory(planRaw, inventoryRaw []byte) (ShellPlan, error
 	return plan, nil
 }
 
-func shellDenominatorDigest(inventoryRaw, selector []byte, selected []string) (string, error) {
+func shellDenominatorDigest(inventoryRaw, selector []byte, selected []string, sides map[string]any, base map[string]string) (string, error) {
 	var envelope struct {
 		Digest  string            `json:"digest"`
 		Entries []json.RawMessage `json:"entries"`
@@ -202,16 +206,23 @@ func shellDenominatorDigest(inventoryRaw, selector []byte, selected []string) (s
 	entries := make([]json.RawMessage, 0, len(selected))
 	for _, entry := range envelope.Entries {
 		var head struct {
-			Path string `json:"path"`
+			Path   string  `json:"path"`
+			Digest *string `json:"digest"`
 		}
 		if err := json.Unmarshal(entry, &head); err != nil {
 			return "", errors.New("inventory entry is malformed")
 		}
 		if wanted[head.Path] {
+			if side, ok := sides[head.Path]; ok {
+				if side != "base" || head.Digest == nil || !shellReceiptDigest(*head.Digest) {
+					return "", errors.New("unbound deleted source")
+				}
+				base[head.Path] = *head.Digest
+			}
 			entries = append(entries, entry)
 		}
 	}
-	if len(entries) != len(selected) {
+	if len(entries) != len(selected) || len(base) != len(sides) {
 		return "", errors.New("selected inventory entry is missing")
 	}
 	selectorCanon, err := shellSortedJSON(selector)
