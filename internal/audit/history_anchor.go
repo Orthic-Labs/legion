@@ -57,6 +57,14 @@ func historyManifestDigest(manifest map[string]any) string {
 }
 
 func validHistoryManifest(m map[string]any) bool {
+	if objectFields(m, "history manifest", "schemaVersion", "repositoryId", "inventoryDigest", "executionRoot", "sourceRoot", "objectRoot", "commonRoot", "repositoryIdentity", "objectIdentity", "shallow", "refs", "head", "headRef", "tips", "historySelection", "selectedOid", "snapshotDigest", "scopeDigest", "current", "commits") != nil {
+		return false
+	}
+	for _, k := range []string{"headRef", "selectedOid", "snapshotDigest", "scopeDigest"} {
+		if _, ok := m[k].(string); !ok && m[k] != nil {
+			return false
+		}
+	}
 	shallow, shallowOK := m["shallow"].(bool)
 	if historyNumber(m["schemaVersion"]) != 1 || !shallowOK || shallow || stringValue(m["repositoryId"]) == "" || stringValue(m["inventoryDigest"]) == "" {
 		return false
@@ -89,6 +97,15 @@ func validHistoryManifest(m map[string]any) bool {
 		commit, ok := raw.(map[string]any)
 		if !ok {
 			return false
+		}
+		parents, ok := commit["parents"].([]any)
+		if !ok || len(commit) != 2 {
+			return false
+		}
+		for _, parent := range parents {
+			if !validHistoryOID(stringValue(parent)) {
+				return false
+			}
 		}
 		files, ok := commit["files"].(map[string]any)
 		if !ok {
@@ -150,7 +167,7 @@ func validHistoryManifest(m map[string]any) bool {
 
 func validHistoryBlob(raw any) bool {
 	blob, ok := raw.(map[string]any)
-	if !ok || !validHistoryOID(stringValue(blob["oid"])) || !validSHA256Digest(stringValue(blob["digest"])) {
+	if !ok || len(blob) != 4 || !validHistoryOID(stringValue(blob["oid"])) || !validSHA256Digest(stringValue(blob["digest"])) {
 		return false
 	}
 	mode := stringValue(blob["mode"])
