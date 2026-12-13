@@ -3,6 +3,8 @@ package legioncli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -75,5 +77,23 @@ func TestInventoryReconstructionRequiresPlanAuthentication(t *testing.T) {
 	data, err := inventoryForSignedPlan(context.Background(), root, filepath.Join(root, "plan.json"), []byte("{}"))
 	if data != nil || err == nil {
 		t.Fatal("unverified inventory reconstruction")
+	}
+}
+
+func TestAuditWithoutPlanReportsObservedInventoryOnly(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, diag bytes.Buffer
+	code := runAudit([]string{root}, &out, &diag, true)
+	var report map[string]any
+	if code != 1 || json.Unmarshal(out.Bytes(), &report) != nil {
+		t.Fatalf("code=%d report=%q errors=%q", code, out.String(), diag.String())
+	}
+	gen, _ := report["inventoryGeneration"].(string)
+	digest, _ := report["inventoryDigest"].(string)
+	if !strings.HasPrefix(gen, "filesystem:sha256:") || len(digest) != 71 || report["inventoryCount"] != float64(1) || report["planAuthenticated"] != false || report["status"] != "incomplete" || report["providerResults"] != nil {
+		t.Fatalf("unsigned input authorized work or lost inventory: %#v", report)
 	}
 }

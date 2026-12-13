@@ -121,3 +121,13 @@ func TestAssuranceUsesFlattenedReportAndFrozenObligations(t *testing.T) {
 		t.Fatal("untrusted nested extension accepted")
 	}
 }
+
+func TestAssurancePreservesUnknownScope(t *testing.T) {
+	in := verdictFixture()
+	body, _ := nestedMap(in.Plan, "nativePlan", "plan")
+	body["bounds"] = map[string]any{"auditAssuranceV1": validAssuranceDocument()}
+	got, err := RebuildAuditAssurance(in.Plan, in.StoredReport, nil, "pre-pr")
+	if err != nil || got["fullScope"] != nil {
+		t.Fatalf("missing scope marked as filtered: %v %v", got, err)
+	}
+}

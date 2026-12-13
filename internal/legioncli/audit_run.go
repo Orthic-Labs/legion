@@ -23,7 +23,26 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		return code
 	}
 	root = abs(root)
-	paths, err := files(root)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	var paths []string
+	var err error
+	var observed struct {
+		Generation, Digest string
+		Entries            []struct{ Path string }
+	}
+	if planPath == "" {
+		raw, e := audit.ObserveFilesystemInventory(ctx, root)
+		if e != nil || json.Unmarshal(raw, &observed) != nil {
+			fmt.Fprintln(errOut, "legion audit: cannot establish filesystem inventory")
+			return 1
+		}
+		for _, entry := range observed.Entries {
+			paths = append(paths, entry.Path)
+		}
+	} else {
+		paths, err = files(root)
+	}
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)
 		return 1
@@ -39,13 +58,16 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 	}
 	report := map[string]any{"schemaVersion": 1, "kind": "legion-audit", "repository": map[string]any{"root": root}, "status": "incomplete", "scope": scope, "coverageGaps": []string{}, "providers": []string{}}
 	if planPath == "" {
-		report["coverageGaps"] = []string{"provider-plan-or-inventory-unavailable"}
-		report["note"] = "provider execution requires a frozen audit plan and inventory"
+		report["inventorySource"] = "filesystem"
+		report["inventoryGeneration"] = observed.Generation
+		report["inventoryDigest"] = observed.Digest
+		report["inventoryCount"] = len(observed.Entries)
+		report["planAuthenticated"] = false
+		report["coverageGaps"] = []string{"provider-plan-unavailable"}
+		report["note"] = "provider execution requires a signed audit plan bound to this inventory"
 		return finishProviderAudit(report, reportPath, out, errOut)
 	}
 	plan, planErr := verifyRead(planPath)
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
 	var inventory []byte
 	var inventoryErr error
 	if inventoryPath == "" && planErr == nil {
@@ -105,7 +127,7 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 					row["coverageGaps"] = []string{res.Reason}
 				}
 			}()
-		case "legacy.infrastructure.internal-suite", "legacy.data.internal-suite":
+		case "legacy.infrastructure.internal-suite", "legacy.data.internal-suite", "legacy.accessibility.internal-suite", "legacy.framework.major-suite":
 			if !authenticated {
 				continue
 			}

@@ -119,6 +119,11 @@ func validateProductTarget(v any) (map[string]any, error) {
 	if err := objectFields(m, "auditAssuranceV1.productTarget", "product", "snapshots", "target", "variant"); err != nil {
 		return nil, err
 	}
+	if value, present := m["variant"]; present && value != nil {
+		if _, ok := value.(string); !ok {
+			return nil, fmt.Errorf("auditAssuranceV1.productTarget.variant: must be a string or null")
+		}
+	}
 	for _, k := range []string{"product", "target"} {
 		s, ok := m[k].(string)
 		if !ok || strings.TrimSpace(s) == "" {
@@ -154,7 +159,7 @@ func validateProductionObligation(m map[string]any, path string, now time.Time) 
 			return nil, "", nil, fmt.Errorf("%s.requiredIn: invalid profile", path)
 		}
 	}
-	if _, err := assuranceStringArray(m["providerIds"], path+".providerIds"); err != nil {
+	if _, err := optionalAssuranceArray(m, "providerIds", path); err != nil {
 		return nil, "", nil, err
 	}
 	if v, present := m["requiredDenominatorDigest"]; present && v != nil {
@@ -171,7 +176,7 @@ func validateProductionObligation(m map[string]any, path string, now time.Time) 
 	if !ok || !map[string]bool{"satisfied": true, "findings": true, "unmet": true, "deferred": true, "waived": true, "inapplicable": true}[status] {
 		return nil, "", nil, fmt.Errorf("%s.status: invalid", path)
 	}
-	refs, err := assuranceStringArray(m["evidenceRefs"], path+".evidenceRefs")
+	refs, err := optionalAssuranceArray(m, "evidenceRefs", path)
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -270,15 +275,15 @@ func validateDenominator(v any, path string) error {
 	if !e || !er || !ee || !ep || r > u || u-r != p || x > r {
 		return fmt.Errorf("%s: invalid denominator bounds", path)
 	}
-	_, err := assuranceStringArray(m["gaps"], path+".gaps")
+	_, err := optionalAssuranceArray(m, "gaps", path)
 	return err
 }
 func denominatorComplete(m map[string]any) bool {
 	u, e := assuranceUintValue(m["applicableUniverse"])
 	r, er := assuranceUintValue(m["required"])
 	x, ex := assuranceUintValue(m["examined"])
-	g, _ := assuranceStringArray(m["gaps"], "")
-	return e && er && ex && ((u == 0 && r == 0 && len(g) == 0) || (u > 0 && r > 0 && x >= r && len(g) == 0))
+	g, err := optionalAssuranceArray(m, "gaps", "denominator")
+	return err == nil && e && er && ex && ((u == 0 && r == 0 && len(g) == 0) || (u > 0 && r > 0 && x >= r && len(g) == 0))
 }
 func validateWaiver(v any, path string, now time.Time) error {
 	m, ok := v.(map[string]any)
@@ -303,8 +308,13 @@ func validateWaiver(v any, path string, now time.Time) error {
 	if e != nil || len(scope) == 0 {
 		return fmt.Errorf("%s.scope: non-empty scope required", path)
 	}
+	for _, item := range scope {
+		if strings.TrimSpace(item) == "" {
+			return fmt.Errorf("%s.scope: blank scope", path)
+		}
+	}
 	exp, ok := m["expiresAt"].(string)
-	if !ok || !strings.HasSuffix(exp, "Z") || !strings.HasSuffix(now.UTC().Format(time.RFC3339), "Z") {
+	if !ok || !strings.HasSuffix(exp, "Z") {
 		return fmt.Errorf("%s.expiresAt: RFC3339 UTC required", path)
 	}
 	t, e := time.Parse(time.RFC3339, exp)
@@ -325,10 +335,14 @@ func objectFields(m map[string]any, path string, allowed ...string) error {
 	}
 	return nil
 }
-func assuranceStringArray(v any, path string) ([]string, error) {
-	if v == nil {
+func optionalAssuranceArray(m map[string]any, key, path string) ([]string, error) {
+	v, present := m[key]
+	if !present {
 		return []string{}, nil
 	}
+	return assuranceStringArray(v, path+"."+key)
+}
+func assuranceStringArray(v any, path string) ([]string, error) {
 	a, ok := v.([]any)
 	if !ok {
 		return nil, fmt.Errorf("%s: must be an array", path)

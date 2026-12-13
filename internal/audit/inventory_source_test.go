@@ -36,3 +36,37 @@ func TestCollectInventoryLocalSource(t *testing.T) {
 		t.Fatal("cancelled inventory accepted")
 	}
 }
+
+func TestObservedInventoryGenerationTracksContent(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "main.go")
+	observe := func(content string) inventoryDoc {
+		t.Helper()
+		if err := os.WriteFile(source, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := ObserveFilesystemInventory(context.Background(), root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc inventoryDoc
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		digest, err := CanonicalEvidenceDigest(marshalRuntimeJSON(doc.Entries))
+		if err != nil || doc.Generation != "filesystem:"+digest || verifyInventoryDigest(raw, doc.Digest) != nil {
+			t.Fatal("inventory not bound to observed entries")
+		}
+		return doc
+	}
+	first := observe("package main")
+	if observe("package main").Digest != first.Digest || observe("package other").Generation == first.Generation {
+		t.Fatal("unstable or stale content identity")
+	}
+	if err := os.WriteFile(filepath.Join(root, ".legion-audit-snapshot"), []byte("1"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ObserveFilesystemInventory(context.Background(), root); err == nil {
+		t.Fatal("unsigned snapshot treated as live project")
+	}
+}

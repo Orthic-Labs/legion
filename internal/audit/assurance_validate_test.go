@@ -58,3 +58,32 @@ func TestValidateAssuranceDocumentStrictInvariants(t *testing.T) {
 		})
 	}
 }
+
+func TestAssuranceMissingFieldsDifferFromNull(t *testing.T) {
+	now := time.Now().UTC()
+	for _, key := range []string{"providerIds", "evidenceRefs"} {
+		d := validAssuranceDocument()
+		row := anySlice(d["obligations"])[0].(map[string]any)
+		delete(row, key)
+		if err := validateAssuranceDocument(d, now); err != nil {
+			t.Fatalf("absent %s must default empty: %v", key, err)
+		}
+		row[key] = nil
+		if validateAssuranceDocument(d, now) == nil {
+			t.Fatalf("explicit null %s accepted", key)
+		}
+	}
+	d := validAssuranceDocument()
+	d["productTarget"].(map[string]any)["variant"] = true
+	if validateAssuranceDocument(d, now) == nil {
+		t.Fatal("invalid product variant accepted")
+	}
+	denominator := map[string]any{"applicableUniverse": json.Number("2"), "required": json.Number("2"), "examined": json.Number("2")}
+	if err := validateDenominator(denominator, "denominator"); err != nil {
+		t.Fatal(err)
+	}
+	denominator["gaps"] = nil
+	if validateDenominator(denominator, "denominator") == nil {
+		t.Fatal("null denominator gaps accepted")
+	}
+}

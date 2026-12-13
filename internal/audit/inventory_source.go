@@ -28,6 +28,23 @@ const inventoryReadLimit = 32 * 1024 * 1024
 // the Rust filesystem source. It only reads files below root; symlinks are
 // represented by their link text and are never followed.
 func CollectAuditInventory(ctx context.Context, root, repositoryID, generation string) ([]byte, error) {
+	return collectAuditInventory(ctx, root, repositoryID, generation, false)
+}
+
+// ObserveFilesystemInventory derives its generation from the exact entries
+// being returned. It supplies no execution authority or plan signature.
+func ObserveFilesystemInventory(ctx context.Context, root string) ([]byte, error) {
+	resolved, err := filepath.EvalSymlinks(root)
+	if err != nil || !filepath.IsAbs(resolved) {
+		return nil, fmt.Errorf("inventory requires an absolute repository root")
+	}
+	if _, err := os.Lstat(filepath.Join(resolved, ".legion-audit-snapshot")); !os.IsNotExist(err) {
+		return nil, fmt.Errorf("snapshot requires a signed plan")
+	}
+	return collectAuditInventory(ctx, resolved, resolved, "", true)
+}
+
+func collectAuditInventory(ctx context.Context, root, repositoryID, generation string, derive bool) ([]byte, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("inventory context is nil")
 	}
@@ -42,7 +59,7 @@ func CollectAuditInventory(ctx context.Context, root, repositoryID, generation s
 		}
 		return nil, fmt.Errorf("Audit root must be a directory")
 	}
-	if strings.TrimSpace(repositoryID) == "" || strings.TrimSpace(generation) == "" {
+	if strings.TrimSpace(repositoryID) == "" || (!derive && strings.TrimSpace(generation) == "") {
 		return nil, fmt.Errorf("repository and generation are required")
 	}
 	rootDir, err := os.OpenRoot(resolved)
@@ -148,6 +165,13 @@ func CollectAuditInventory(ctx context.Context, root, repositoryID, generation s
 		return nil, err
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Path < entries[j].Path })
+	if derive {
+		digest, err := CanonicalEvidenceDigest(marshalRuntimeJSON(entries))
+		if err != nil {
+			return nil, err
+		}
+		generation = "filesystem:" + digest
+	}
 	doc := inventoryDoc{RepositoryID: repositoryID, Generation: generation, Entries: entries}
 	sum := sha256.Sum256(canonicalInventoryTuple(&doc))
 	doc.Digest = "sha256:" + hex.EncodeToString(sum[:])

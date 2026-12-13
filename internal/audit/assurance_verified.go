@@ -125,7 +125,10 @@ func RebuildAuditAssurance(plan, report map[string]any, receipts map[string]map[
 	if err != nil {
 		return nil, err
 	}
-	result["fullScope"], result["frozenProfile"] = full, profile
+	result["frozenProfile"] = profile
+	if _, present := bounds[selectionScopeBound]; present {
+		result["fullScope"] = full
+	}
 	if ranks[profile] < ranks[required] {
 		gaps = append(gaps, "profile-too-weak:"+profile)
 	}
