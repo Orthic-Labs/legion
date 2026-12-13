@@ -62,7 +62,7 @@ func TestRunProvidersProjectsRegistryFacts(t *testing.T) {
 
 func TestRunUnsupportedCommandFailsExplicitly(t *testing.T) {
 	var out, err bytes.Buffer
-	if code := Run([]string{"audit"}, &out, &err); code != 2 || !strings.Contains(err.String(), "unsupported") {
+	if code := Run([]string{"keys"}, &out, &err); code != 2 || !strings.Contains(err.String(), "unsupported") {
 		t.Fatalf("code=%d err=%q", code, err.String())
 	}
 }
@@ -109,5 +109,14 @@ func TestRunProviderTextUsesContractEnvelope(t *testing.T) {
 	}
 	if _, ok := v["text"].([]any); !ok {
 		t.Fatalf("missing text rows: %#v", v)
+	}
+}
+
+func TestAuditAndVerifyNeverAcceptIncompleteEvidence(t *testing.T) {
+	for _, cmd := range []string{"audit", "verify"} {
+		var out, diag bytes.Buffer
+		if code := Run([]string{cmd, t.TempDir()}, &out, &diag); code == 0 {
+			t.Fatalf("%s accepted incomplete evidence: %s", cmd, out.String())
+		}
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 type Options struct {
 	Query, RouteJSON, Evidence, Claims, Draft, Out, Title, MeterState, Effect, WorkerEvent string
+	RunID, KeyFile, Receipt, Diff, DOIs, Disclosed, RetractionFixture                      string
 	Step                                                                                   string
 	SourceRecords                                                                          []string
 	Units                                                                                  uint64
@@ -197,30 +198,22 @@ func Run(o Options) (map[string]any, *Error) {
 			if o.Out == "" {
 				return nil, usage("--out is required for this --step")
 			}
-			checked := CheckLedger(e, c)
-			if checked["overall_ok"] != true {
-				return envelope(o.Step, "failed", map[string]any{"reason": "ledger validation failed", "check": checked}), nil
+			b, renderErr := renderLedger(e, c, o.Title)
+			if renderErr != nil {
+				return envelope(o.Step, "failed", map[string]any{"reason": renderErr.Error(), "check": CheckLedger(e, c)}), nil
 			}
-			var b strings.Builder
-			title := o.Title
-			if title == "" {
-				title = "Research brief"
-			}
-			fmt.Fprintf(&b, "# %s\n\n", title)
-			for _, r := range c {
-				if id, _ := r["id"].(string); id != "" {
-					fmt.Fprintf(&b, "- %s\n", id)
-				}
-			}
-			if x = os.WriteFile(o.Out, []byte(b.String()), 0600); x != nil {
+			if x = atomicLedgerWrite(o.Out, b, o.Evidence, o.Claims); x != nil {
 				return nil, &Error{3, x.Error()}
 			}
-			_ = e
-			return envelope(o.Step, "ok", map[string]any{"out": o.Out, "bytes": b.Len()}), nil
-		case "meter", "retraction", "issue-patch", "apply-patch":
-			// These effects require host capabilities absent from this package. Keep
-			// the step addressable, typed & denied rather than silently emulating it.
-			return envelope(o.Step, "failed", map[string]any{"reason": "host capability unavailable", "incomplete": true}), &Error{2, o.Step + " requires an unavailable host capability"}
+			return envelope(o.Step, "ok", map[string]any{"out": o.Out, "bytes": len(b)}), nil
+		case "meter":
+			return runMeter(o)
+		case "retraction":
+			return runRetraction(o)
+		case "issue-patch":
+			return runIssuePatch(o)
+		case "apply-patch":
+			return runApplyPatch(o)
 		default:
 			return nil, usage("unknown --step " + o.Step)
 		}

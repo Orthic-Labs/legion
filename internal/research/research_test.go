@@ -60,11 +60,11 @@ func TestLedgerRenderRefusesInvalidLedger(t *testing.T) {
 	}
 }
 
-func TestCapabilityStepsAreTypedDenials(t *testing.T) {
+func TestCapabilityStepsRejectMissingInputs(t *testing.T) {
 	for _, step := range []string{"meter", "retraction", "issue-patch", "apply-patch"} {
 		result, err := Run(Options{Step: step})
-		if err == nil || err.Code != 2 || result["status"] != "failed" {
-			t.Fatalf("%s must be typed denial: result=%v err=%v", step, result, err)
+		if err == nil || err.Code != 4 || result != nil {
+			t.Fatalf("%s must reject absent required inputs: result=%v err=%v", step, result, err)
 		}
 	}
 }

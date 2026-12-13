@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/Orthic-Labs/legion/internal/apple"
+	"github.com/Orthic-Labs/legion/internal/audit"
 	"github.com/Orthic-Labs/legion/internal/research"
 	"io"
 	"os"
@@ -27,7 +28,7 @@ func Run(args []string, out, errOut io.Writer) int {
 		return 0
 	}
 	jsonOut := false
-	rest := args[:0]
+	rest := make([]string, 0, len(args))
 	for _, a := range args {
 		if a == "--json" {
 			jsonOut = true
@@ -76,8 +77,22 @@ func Run(args []string, out, errOut io.Writer) int {
 	case "apple":
 		return runApple(rest[1:], out, errOut)
 	case "research":
-		return runResearch(rest[1:], out, errOut)
-	case "audit", "verify", "explain", "report", "fix", "keys", "quality", "setup":
+		return research.RunCLI(rest[1:], out, errOut)
+	case "audit":
+		return runAudit(rest[1:], out, errOut, jsonOut)
+	case "verify":
+		return runVerify(rest[1:], out, errOut, jsonOut)
+	case "explain":
+		return runExplain(rest[1:], out, errOut, jsonOut)
+	case "report":
+		return runReport(rest[1:], out, errOut, jsonOut)
+	case "fix":
+		return runFix(rest[1:], out, errOut, jsonOut)
+	case "quality":
+		return runQuality(rest[1:], out, errOut, jsonOut)
+	case "setup":
+		return runSetup(rest[1:], out, errOut, jsonOut)
+	case "keys":
 		fmt.Fprintf(errOut, "legion %s: unsupported by Go runtime; use Rust runtime\n", cmd)
 		return 2
 	default:
@@ -98,15 +113,268 @@ func Run(args []string, out, errOut io.Writer) int {
 	return writeText(out, value)
 }
 
+func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
+	root, reportPath, code := auditArgs(args, errOut)
+	if code != 0 {
+		return code
+	}
+	root = abs(root)
+	paths := files(root)
+	if len(paths) == 0 {
+		fmt.Fprintln(errOut, "legion audit: repository has no files")
+		return 1
+	}
+	scope, err := audit.Classify(paths)
+	if err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
+	report := map[string]any{"schemaVersion": 1, "kind": "legion-audit", "repository": map[string]any{"root": root}, "status": "incomplete", "scope": scope, "coverageGaps": []string{"go-provider-runtime-unavailable"}, "note": "Go runtime inventories source scope; provider execution remains owned by Rust runtime"}
+	if reportPath != "" {
+		if err := os.MkdirAll(reportPath, 0o755); err != nil {
+			fmt.Fprintln(errOut, "legion audit:", err)
+			return 1
+		}
+		b, _ := json.MarshalIndent(report, "", "  ")
+		if err := writeNewReport(filepath.Join(reportPath, "report.json"), append(b, '\n')); err != nil {
+			fmt.Fprintln(errOut, "legion audit:", err)
+			return 1
+		}
+		report["out"] = filepath.Join(reportPath, "report.json")
+	}
+	if writeJSON(out, report) != 0 {
+		return 1
+	}
+	fmt.Fprintln(errOut, "legion audit: incomplete provider coverage")
+	return 1
+}
+
+func auditArgs(args []string, errOut io.Writer) (string, string, int) {
+	root, reportPath := ".", ""
+	seenRoot := false
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--out":
+			if reportPath != "" || i+1 >= len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
+				fmt.Fprintln(errOut, "legion audit: --out requires a directory")
+				return "", "", 2
+			}
+			i++
+			reportPath = args[i]
+		default:
+			if strings.HasPrefix(args[i], "-") {
+				fmt.Fprintf(errOut, "legion audit: unsupported option %q\n", args[i])
+				return "", "", 2
+			}
+			if seenRoot {
+				fmt.Fprintln(errOut, "legion audit: expected one repository root")
+				return "", "", 2
+			}
+			root = args[i]
+			seenRoot = true
+		}
+	}
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		fmt.Fprintf(errOut, "legion audit: repository root is not a directory: %s\n", root)
+		return "", "", 1
+	}
+	return root, reportPath, 0
+}
+
+func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
+	if len(args) == 0 || len(args) > 1 {
+		fmt.Fprintln(errOut, "Usage: legion verify RUN")
+		return 2
+	}
+	run := args[0]
+	info, err := os.Stat(run)
+	if err != nil {
+		fmt.Fprintln(errOut, "legion verify:", err)
+		return 1
+	}
+	factsPath := filepath.Join(run, "facts.json")
+	if !info.IsDir() {
+		factsPath = run
+		run = filepath.Dir(run)
+	}
+	factsRaw, factsErr := os.ReadFile(factsPath)
+	planRaw, planErr := os.ReadFile(filepath.Join(run, "plan.json"))
+	result := map[string]any{"schemaVersion": 1, "kind": "legion-verify", "run": abs(run), "status": "incomplete", "errors": []string{}}
+	errorsOut := []string{}
+	var facts, plan map[string]any
+	if factsErr != nil {
+		errorsOut = append(errorsOut, "facts artifact missing")
+	} else if audit.ValidateEvidenceJSON(factsRaw) != nil || json.Unmarshal(factsRaw, &facts) != nil || facts == nil {
+		errorsOut = append(errorsOut, "facts artifact is invalid JSON")
+	}
+	if !info.IsDir() && os.IsNotExist(planErr) && facts["plan"] != nil {
+		var embedded map[string]json.RawMessage
+		if json.Unmarshal(factsRaw, &embedded) == nil {
+			planRaw, planErr = embedded["plan"], nil
+		}
+	}
+	if planErr != nil {
+		errorsOut = append(errorsOut, "plan artifact missing")
+	} else if audit.ValidateEvidenceJSON(planRaw) != nil || json.Unmarshal(planRaw, &plan) != nil || plan == nil {
+		errorsOut = append(errorsOut, "plan artifact is invalid JSON")
+	}
+	if facts != nil {
+		if facts["kind"] != "audit-facts" {
+			errorsOut = append(errorsOut, "facts.kind must be audit-facts")
+		}
+		if _, ok := facts["checks"].([]any); !ok {
+			errorsOut = append(errorsOut, "facts.checks must be an array")
+		}
+		reconciliation, _ := facts["provider_reconciliation"].(map[string]any)
+		if _, ok := reconciliation["providerResults"].([]any); !ok {
+			errorsOut = append(errorsOut, "facts.provider_reconciliation.providerResults must be an array")
+		}
+	}
+	if plan != nil {
+		if plan["schemaVersion"] != float64(1) {
+			errorsOut = append(errorsOut, "plan.schemaVersion must be 1")
+		}
+		seal, _ := plan["seal"].(map[string]any)
+		digest, _ := seal["digest"].(string)
+		if !strings.HasPrefix(digest, "sha256:") || len(digest) != 71 || strings.Trim(digest[7:], "0123456789abcdef") != "" {
+			errorsOut = append(errorsOut, "plan.seal.digest must use canonical sha256 form")
+		}
+		binding, _ := plan["binding"].(map[string]any)
+		rev, _ := binding["repositoryRevision"].(string)
+		if strings.TrimSpace(rev) == "" {
+			errorsOut = append(errorsOut, "plan.binding.repositoryRevision is required")
+		}
+		embedded, _ := facts["plan"].(map[string]any)
+		factsSeal, _ := embedded["seal"].(map[string]any)
+		factsBinding, _ := embedded["binding"].(map[string]any)
+		if fd, exists := factsSeal["digest"]; exists && fd != digest {
+			errorsOut = append(errorsOut, "facts.plan seal differs from plan seal")
+		}
+		if factsBinding["repositoryRevision"] != rev {
+			errorsOut = append(errorsOut, "facts.plan binding differs from plan binding")
+		}
+		if plan["kind"] != "audit-provider-plan" {
+			errorsOut = append(errorsOut, "plan.kind must be audit-provider-plan")
+		}
+		if _, ok := plan["providers"].([]any); !ok {
+			errorsOut = append(errorsOut, "plan.providers must be an array")
+		}
+
+	}
+	if len(errorsOut) > 0 {
+		result["status"] = "fail"
+		result["errors"] = errorsOut
+	}
+	if len(errorsOut) == 0 {
+		result["errors"] = []string{"unverifiable-signature: plan key custody and provider evidence reconciliation incomplete"}
+	}
+	writeJSON(out, result)
+	return 1
+}
+
+func runExplain(args []string, out, errOut io.Writer, jsonOut bool) int {
+	id, run := "", ""
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--run" {
+			if i+1 >= len(args) || args[i+1] == "" {
+				fmt.Fprintln(errOut, "legion explain: --run requires a directory")
+				return 2
+			}
+			i++
+			run = args[i]
+		} else if !strings.HasPrefix(args[i], "-") && id == "" {
+			id = args[i]
+		}
+	}
+	if id == "" {
+		fmt.Fprintln(errOut, "legion explain: requires a finding or gap id")
+		return 2
+	}
+	var source map[string]any
+	if run != "" {
+		raw, err := os.ReadFile(filepath.Join(run, "report.json"))
+		if err != nil {
+			raw, err = os.ReadFile(filepath.Join(run, "facts.json"))
+		}
+		if err == nil {
+			_ = json.Unmarshal(raw, &source)
+		}
+	}
+	var finding, gap map[string]any
+	for _, key := range []string{"findings", "coverage_gaps", "coverageGaps"} {
+		rows, _ := source[key].([]any)
+		for _, row := range rows {
+			m, ok := row.(map[string]any)
+			if !ok {
+				continue
+			}
+			if key == "findings" {
+				if m["id"] == id || m["ruleId"] == id {
+					finding = m
+					break
+				}
+			} else if gap == nil && m["kind"] == id {
+				gap = m
+				break
+			}
+		}
+	}
+	detail := ""
+	switch {
+	case finding != nil:
+		title, ok := finding["title"].(string)
+		if !ok {
+			title, ok = finding["ruleId"].(string)
+			if !ok {
+				title = "finding"
+			}
+		}
+		body, _ := finding["detail"].(string)
+		severity, ok := finding["severity"].(string)
+		if !ok {
+			severity = "unknown"
+		}
+		detail = fmt.Sprintf("%s — %s (severity %s)", title, body, severity)
+	case gap != nil:
+		value := "{}"
+		if d, ok := gap["detail"]; ok {
+			b, _ := json.Marshal(d)
+			value = string(b)
+		}
+		detail = fmt.Sprintf("coverage gap %s: %s", id, value)
+	default:
+		if run == "" {
+			run = "no run supplied"
+		}
+		detail = fmt.Sprintf("no finding or gap with id %s in %s", id, run)
+	}
+	result := map[string]any{"schemaVersion": 1, "kind": "legion-explain", "id": id, "found": finding != nil || gap != nil, "finding": finding, "gap": gap, "detail": detail}
+	return writeJSON(out, result)
+}
+
+func writeNewReport(path string, data []byte) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	_, writeErr := f.Write(data)
+	closeErr := f.Close()
+	if writeErr != nil {
+		return writeErr
+	}
+	return closeErr
+}
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: legion [--json] <status|inspect|targets|components|stacks|controls|languages|providers|rules> [ROOT]")
+	fmt.Fprintln(w, "Usage: legion [--json] <status|inspect|targets|components|stacks|controls|languages|providers|rules|audit|verify|report|explain|apple|research|fix|quality|setup> [ROOT]")
 }
 func writeJSON(w io.Writer, v any) int {
 	b, e := json.MarshalIndent(v, "", "  ")
 	if e != nil {
 		return 1
 	}
-	fmt.Fprintln(w, string(b))
+	if _, err := fmt.Fprintln(w, string(b)); err != nil {
+		return 1
+	}
 	return 0
 }
 func writeText(w io.Writer, v any) int {
@@ -114,7 +382,9 @@ func writeText(w io.Writer, v any) int {
 	if e != nil {
 		return 1
 	}
-	fmt.Fprintln(w, string(b))
+	if _, err := fmt.Fprintln(w, string(b)); err != nil {
+		return 1
+	}
 	return 0
 }
 func writeTextContract(w io.Writer, v any) int {
@@ -146,7 +416,9 @@ func writeTextContract(w io.Writer, v any) int {
 	if e != nil {
 		return 1
 	}
-	fmt.Fprintln(w, string(b))
+	if _, err := fmt.Fprintln(w, string(b)); err != nil {
+		return 1
+	}
 	return 0
 }
 func repoRoot() string {
@@ -433,46 +705,6 @@ func runApple(args []string, out, errOut io.Writer) int {
 	if e := apple.Run(context.Background(), op, raw, out); e != nil {
 		fmt.Fprintln(errOut, "legion apple:", e)
 		return 1
-	}
-	return 0
-}
-
-func runResearch(args []string, out, errOut io.Writer) int {
-	o := research.Options{}
-	fs := flag.NewFlagSet("legion research", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	fs.StringVar(&o.Query, "query", "", "")
-	fs.StringVar(&o.RouteJSON, "route-json", "", "")
-	fs.StringVar(&o.Step, "step", "", "")
-	fs.StringVar(&o.Evidence, "evidence", "", "")
-	fs.StringVar(&o.Claims, "claims", "", "")
-	fs.StringVar(&o.Draft, "draft", "", "")
-	fs.StringVar(&o.Out, "out", "", "")
-	fs.StringVar(&o.Title, "title", "Research brief", "")
-	fs.StringVar(&o.Domain, "domain", "", "")
-	fs.StringVar(&o.Sensitivity, "sensitivity", "", "")
-	fs.StringVar(&o.Effect, "effect", "", "")
-	fs.StringVar(&o.MeterState, "meter-state", "", "")
-	fs.StringVar(&o.WorkerEvent, "worker-event", "", "")
-	records := fs.String("source-record", "", "")
-	if e := fs.Parse(args); e != nil || fs.NArg() != 0 {
-		fmt.Fprintln(errOut, "Usage: legion research --query QUERY [--source-record FILE,...] [--step STEP]")
-		return 2
-	}
-	if *records != "" {
-		for _, p := range strings.Split(*records, ",") {
-			if p = strings.TrimSpace(p); p != "" {
-				o.SourceRecords = append(o.SourceRecords, p)
-			}
-		}
-	}
-	v, e := research.Run(o)
-	if v != nil {
-		_ = writeJSON(out, v)
-	}
-	if e != nil {
-		fmt.Fprintln(errOut, e.Message)
-		return e.Code
 	}
 	return 0
 }
