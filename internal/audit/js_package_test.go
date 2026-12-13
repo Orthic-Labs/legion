@@ -16,7 +16,7 @@ func TestParseJSPackageManifestReact(t *testing.T) {
 	if manifest.Dir != "apps/web" || len(manifest.Frameworks) != 2 {
 		t.Fatalf("manifest: %+v", manifest)
 	}
-	if manifest.PackageManager != "pnpm@9.0.1" || manifest.PackageManagerVersion != "9.0.1" || !manifest.PackageManagerProven {
+	if manifest.PackageManager != "pnpm@9.0.1" || manifest.PackageManagerVersion != "9.0.1" || !manifest.PackageManagerProven || !manifest.BuildScriptDeclared || manifest.TestScriptDeclared {
 		t.Fatalf("package manager facts: %+v", manifest)
 	}
 	if manifest.Frameworks[0].Framework != "react" || manifest.Frameworks[0].ManifestRange != "^18.3.0" || manifest.Frameworks[1].Framework != "react-dom" {
@@ -48,13 +48,13 @@ func TestAggregateJSPackageFactsRetainsUnreadableOwner(t *testing.T) {
 		"package-lock.json":     []byte(`{"packages":{"node_modules/react":{"version":"18.3.1"}}}`),
 		"biome.json":            []byte(`{}`),
 	})
-	if len(facts) != 2 || facts[1].Dir != "apps/bad" || len(facts[1].Gaps) != 1 {
+	if len(facts) != 2 || facts[1].Dir != "apps/bad" || len(facts[1].SDKGaps) != 1 {
 		t.Fatalf("facts: %+v", facts)
 	}
 	if len(facts[0].Frameworks) != 1 || !facts[0].Frameworks[0].VersionProven || facts[0].Frameworks[0].LockedVersion != "18.3.1" {
 		t.Fatalf("framework facts: %+v", facts[0])
 	}
-	if facts[0].PackageManagerVersion != "9.0.1" || !facts[0].PackageManagerProven || len(facts[0].SDKGaps) != 0 {
+	if facts[0].PackageManagerVersion != "9.0.1" || !facts[0].PackageManagerProven || len(facts[0].SDKGaps) != 2 || facts[0].BuildScriptDeclared || facts[0].TestScriptDeclared {
 		t.Fatalf("package manager facts: %+v", facts[0])
 	}
 }
@@ -66,6 +66,23 @@ func TestJSPackageManagerDeclarationGapsStaySeparate(t *testing.T) {
 		})[0]
 		if facts.PackageManager != declaration || facts.PackageManagerProven || facts.PackageManagerVersion != "" || len(facts.SDKGaps) != 1 || len(facts.Gaps) != 0 {
 			t.Fatalf("declaration %q: %+v", declaration, facts)
+		}
+	}
+}
+
+func TestJSPackageScriptsNeedExactPnpmPinAndKeepOnlyBooleans(t *testing.T) {
+	for _, tc := range []struct {
+		manager string
+		wantGap string
+	}{
+		{manager: "pnpm@9.0.0", wantGap: "javascript-script-missing:test:app"},
+		{manager: "npm@9.0.0", wantGap: "javascript-package-manager-unproven:app"},
+	} {
+		facts := AggregateJSPackageFacts(JSSelection{Units: []JSUnit{{Dir: "app"}}}, map[string][]byte{
+			"app/package.json": []byte(`{"packageManager":"` + tc.manager + `","scripts":{"build":"  pnpm build  ","test":42}}`),
+		})[0]
+		if !facts.BuildScriptDeclared || facts.TestScriptDeclared || len(facts.SDKGaps) != 1 || facts.SDKGaps[0] != tc.wantGap {
+			t.Fatalf("manager %q: %+v", tc.manager, facts)
 		}
 	}
 }

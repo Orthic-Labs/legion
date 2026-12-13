@@ -40,6 +40,8 @@ type JSPackageManifest struct {
 	PackageManager        string
 	PackageManagerVersion string
 	PackageManagerProven  bool
+	BuildScriptDeclared   bool
+	TestScriptDeclared    bool
 	Frameworks            []JSFrameworkFact
 }
 
@@ -50,6 +52,8 @@ type JSPackageFacts struct {
 	PackageManager        string
 	PackageManagerVersion string
 	PackageManagerProven  bool
+	BuildScriptDeclared   bool
+	TestScriptDeclared    bool
 	Frameworks            []JSFrameworkFact
 	Lockfile              string
 	ApplicableRepoConfigs []string
@@ -120,8 +124,20 @@ func ParseJSPackageManifest(dir string, raw []byte) (JSPackageManifest, error) {
 		_ = json.Unmarshal(data, &packageManager)
 	}
 	version, proven := ParseJSPnpmPackageManager(packageManager)
+	var scripts map[string]json.RawMessage
+	if data := fields["scripts"]; data != nil && json.Unmarshal(data, &scripts) != nil {
+		scripts = nil
+	}
+	declaredScript := func(name string) bool {
+		var script string
+		value, ok := scripts[name]
+		return ok && json.Unmarshal(value, &script) == nil && strings.TrimSpace(script) != ""
+	}
+	buildScript, testScript := declaredScript("build"), declaredScript("test")
 	return JSPackageManifest{Dir: dir, PackageManager: packageManager,
-		PackageManagerVersion: version, PackageManagerProven: proven, Frameworks: facts}, nil
+		PackageManagerVersion: version, PackageManagerProven: proven,
+		BuildScriptDeclared: buildScript, TestScriptDeclared: testScript,
+		Frameworks: facts}, nil
 }
 
 var jsRepoConfigNames = map[string]bool{
@@ -149,14 +165,25 @@ func AggregateJSPackageFacts(selection JSSelection, files map[string][]byte) []J
 		raw, ok := files[manifestPath]
 		if !ok {
 			pkg.Gaps = append(pkg.Gaps, jsGap("javascript-manifest-unreadable:"+jsLabel(unit.Dir)))
+			pkg.SDKGaps = append(pkg.SDKGaps, "javascript-manifest-unreadable:"+unit.Dir)
 		} else if manifest, err := ParseJSPackageManifest(unit.Dir, raw); err != nil {
 			pkg.Gaps = append(pkg.Gaps, jsGap("javascript-manifest-unreadable:"+jsLabel(unit.Dir)))
+			pkg.SDKGaps = append(pkg.SDKGaps, "javascript-manifest-unreadable:"+unit.Dir)
 		} else {
 			pkg.PackageManager = manifest.PackageManager
 			pkg.PackageManagerVersion = manifest.PackageManagerVersion
 			pkg.PackageManagerProven = manifest.PackageManagerProven
+			pkg.BuildScriptDeclared = manifest.BuildScriptDeclared
+			pkg.TestScriptDeclared = manifest.TestScriptDeclared
 			if !manifest.PackageManagerProven {
-				pkg.SDKGaps = append(pkg.SDKGaps, jsGap("javascript-package-manager-unproven:"+jsLabel(unit.Dir)))
+				pkg.SDKGaps = append(pkg.SDKGaps, "javascript-package-manager-unproven:"+unit.Dir)
+			} else {
+				if !manifest.BuildScriptDeclared {
+					pkg.SDKGaps = append(pkg.SDKGaps, "javascript-script-missing:build:"+unit.Dir)
+				}
+				if !manifest.TestScriptDeclared {
+					pkg.SDKGaps = append(pkg.SDKGaps, "javascript-script-missing:test:"+unit.Dir)
+				}
 			}
 			pkg.Frameworks = append(pkg.Frameworks, manifest.Frameworks...)
 		}
