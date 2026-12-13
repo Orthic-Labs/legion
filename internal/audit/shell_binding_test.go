@@ -12,14 +12,13 @@ func shellBindingInventory(path, repository, generation, digest string) []byte {
 	return []byte(`{"schemaVersion":1,"repositoryId":"` + repository + `","generation":"` + generation + `","entries":[{"path":"` + path + `","digest":"` + shellBindingDigest + `"}],"digest":"` + digest + `"}`)
 }
 
-func shellBindingPlan(t *testing.T, inventory []byte, sum string) []byte {
+func shellBindingPlan(t *testing.T, sum string) []byte {
 	sourceSides := map[string]any{"gone.sh": "base"}
 	t.Helper()
-	selector := ShellDefaultSelector
-	denominator, err := shellDenominatorDigest(inventory, selector, []string{"gone.sh"}, sourceSides, map[string]string{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	// Independent Rust inventory.rs canonical tuple: (inventory digest,
+	// normalized selector, selected InventoryEntry list). Keep bytes literal so
+	// this fixture cannot derive its expected denominator from Go production.
+	denominator := digestOf(`["` + sum + `",{"extensions":["sh","bash","ksh","dash"],"op":"anyExtension"},[{"dependencies":[],"digest":"` + shellBindingDigest + `","packageScripts":[],"path":"gone.sh","sourceFile":false,"symbols":[]}]]`)
 	data := shellPlanFixture(t, nil, sourceSides)
 	var doc map[string]any
 	if err := json.Unmarshal(data, &doc); err != nil {
@@ -46,7 +45,7 @@ func shellDeletedObservation() ShellObservation {
 func TestShellBindingRejectsUntrustedSelectionInputs(t *testing.T) {
 	sum := digestOf(`[1,"repo","gen",[{"dependencies":[],"digest":"` + shellBindingDigest + `","packageScripts":[],"path":"gone.sh","sourceFile":false,"symbols":[]}]]`)
 	validInventory := shellBindingInventory("gone.sh", "repo", "gen", sum)
-	validPlan := shellBindingPlan(t, validInventory, sum)
+	validPlan := shellBindingPlan(t, sum)
 
 	bound, err := ParseShellPlanWithInventory(validPlan, validInventory)
 	if err != nil || len(bound.Selected) != 1 || bound.Selected[0] != "gone.sh" {

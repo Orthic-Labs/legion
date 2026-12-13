@@ -16,6 +16,7 @@ const ShellBatchUnknown = "UNKNOWN"
 // rightkit-evidence-effects executor.rs prefixes the request ID.
 const shellReceiptPrefix = "receipt:security-producer:" + shellPlanProviderID + ":"
 const shellEmptyConfig = "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+const shellPolicyID = "audit-native-owner-admission-v1"
 
 type ShellBatchObservation struct {
 	Status                                                     string
@@ -129,6 +130,35 @@ func shellBatchReceipt(raw json.RawMessage, paths []string, inventoryDigest stri
 	exit, err := pwUint(receipt["exitCode"], 32)
 	if !offline || !complete || err != nil || exit > 1 {
 		return "", "invalid-execution-flags"
+	}
+	state, stateErr := pwString(receipt["state"])
+	policy, policyErr := pwString(receipt["policyId"])
+	if stateErr != nil || state != "completed" {
+		return "", "invalid-execution-state"
+	}
+	if policyErr != nil || policy != shellPolicyID {
+		return "", "invalid-policy-id"
+	}
+	// Successful shell projections omit requestId/providerId/planId. When a
+	// producer includes them, reject only values that contradict known bindings.
+	if raw, present := receipt["planId"]; present {
+		plan, err := pwID(raw)
+		if err != nil || plan != inventoryDigest {
+			return "", "invalid-plan-id"
+		}
+	}
+	if raw, present := receipt["providerId"]; present {
+		provider, err := pwID(raw)
+		if err != nil || provider != shellPlanProviderID {
+			return "", "invalid-provider-id"
+		}
+	}
+	if raw, present := receipt["requestId"]; present {
+		request, err := pwID(raw)
+		expected := "security-producer:" + shellPlanProviderID + ":" + inventoryDigest
+		if err != nil || request != expected {
+			return "", "invalid-request-id"
+		}
 	}
 	tool, _ := shellObject(receipt["tool"])
 	name, _ := pwString(tool["name"])

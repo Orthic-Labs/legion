@@ -37,3 +37,31 @@ func TestShellBatchMalformedRowsNeverSupplyCoverage(t *testing.T) {
 		t.Fatal("accepted duplicate field")
 	}
 }
+
+func TestShellBatchReceiptChecksProjectedStatePolicyAndOptionalIDs(t *testing.T) {
+	// Deliberately incomplete. Exercise identity parsing without manufacturing a
+	// usable receipt. No case can establish that ShellCheck executed.
+	partial := map[string]any{
+		"receiptId": shellReceiptPrefix + shellEmptyConfig,
+		"complete":  true, "offline": true, "exitCode": 0,
+		"state": "completed", "policyId": shellPolicyID,
+	}
+	for _, ids := range []map[string]string{nil, {"requestId": "security-producer:" + shellPlanProviderID + ":" + shellEmptyConfig, "providerId": shellPlanProviderID, "planId": shellEmptyConfig}} {
+		for k, v := range ids {
+			partial[k] = v
+		}
+		if id, reason := shellBatchReceipt(mustJSON(t, partial), nil, shellEmptyConfig); id != "" || reason != "invalid-tool-identity" {
+			t.Fatalf("unexpected identity handling: %s", reason)
+		}
+	}
+	for k, reason := range map[string]string{"requestId": "invalid-request-id", "providerId": "invalid-provider-id", "planId": "invalid-plan-id", "state": "invalid-execution-state", "policyId": "invalid-policy-id"} {
+		orig := partial[k]
+		for _, bad := range []any{nil, "wrong", false} {
+			partial[k] = bad
+			if id, got := shellBatchReceipt(mustJSON(t, partial), nil, shellEmptyConfig); id != "" || got != reason {
+				t.Fatalf("%s: got %q, want %q", k, got, reason)
+			}
+		}
+		partial[k] = orig
+	}
+}
