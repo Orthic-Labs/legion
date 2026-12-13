@@ -1,6 +1,5 @@
 #![forbid(unsafe_code)]
 
-pub mod agent_plugins;
 pub mod capability;
 pub mod codex_skills;
 pub mod descriptor;
@@ -13,10 +12,6 @@ pub mod projection;
 pub mod reasoning;
 pub mod setup_registry;
 
-pub use agent_plugins::{
-    ExternalQualification, ExternalQualificationStatus, RIGHTKIT_AX_SOURCE_COMMIT,
-    RIGHTKIT_AX_VERSION,
-};
 pub use capability::{capabilities, capability, Capability, Fidelity, SURFACES};
 pub use codex_skills::{
     inspect_codex_skills, preview_codex_skills, preview_remove_codex_skills, remove_codex_skills,

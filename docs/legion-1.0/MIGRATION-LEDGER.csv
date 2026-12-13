@@ -1553,7 +1553,7 @@ engine/crates/legion-harness/src/skills.rs,existing,L09,delete,,,used only by do
 engine/crates/legion-harness/src/surfaces.rs,existing,L09,delete,,,used only by doctor and apple_mcp
 engine/crates/legion-host/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-host/KEY-CUSTODY.md,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/agent_plugins.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-host/src/agent_plugins.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-host/src/capability.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-host/src/codex_skills.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-host/src/descriptor.rs,existing,L09,keep,,,in the dependency closure of kept commands

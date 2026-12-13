@@ -96,7 +96,7 @@ GO_RETIREMENTS = {
     "crates/legion-host/src/p4_port/": ["forges", "mod"],
     "crates/legion-runtime/src/validation/": ["dispatch", "goalroute", "minimize", "mod", "tasklist"],
     "crates/legion-runtime/src/workplan/": ["mod", "validation"],
-    "crates/legion-host/src/": ["install", "uninstall", "verify"],
+    "crates/legion-host/src/": ["agent_plugins", "install", "uninstall", "verify"],
     "crates/legion-runtime/src/": ["delivery"],
 }
 for directory, modules in GO_RETIREMENTS.items():
