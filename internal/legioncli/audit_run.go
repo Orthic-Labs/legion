@@ -105,6 +105,23 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 					row["coverageGaps"] = []string{res.Reason}
 				}
 			}()
+		case "legacy.infrastructure.internal-suite", "legacy.data.internal-suite":
+			if !authenticated {
+				continue
+			}
+			workers.Add(1)
+			go func() {
+				defer workers.Done()
+				observed, e := audit.RunCandidateSuite(root, id, plan, inventory, digest)
+				if e != nil {
+					row["coverageGaps"] = []string{id + "-input-rejected"}
+					row["note"] = e.Error()
+					return
+				}
+				for k, v := range observed {
+					row[k] = v
+				}
+			}()
 		case "docs.contract", "imported.sarif":
 			if !authenticated {
 				continue
@@ -404,7 +421,7 @@ func inventoryForSignedPlan(ctx context.Context, root, path string, plan []byte)
 	if json.Unmarshal(plan, &signed) != nil {
 		return nil, fmt.Errorf("invalid plan scope")
 	}
-	data, err := audit.CollectAuditInventory(ctx, root, signed.Repository, signed.Binding.RepositoryRevision)
+	data, err := audit.CollectPlanInventory(ctx, root, plan)
 	if err != nil {
 		return nil, fmt.Errorf("cannot reconstruct frozen inventory")
 	}
