@@ -107,6 +107,9 @@ func withImmediateWrite(ctx context.Context, db *sql.DB, fn func(*sql.Conn) erro
 	}
 	defer conn.Close()
 	if _, err = conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		// A canceled driver call can return after SQLite started the
+		// transaction. Do not pool a connection with uncertain state.
+		_ = conn.Raw(func(any) error { return driver.ErrBadConn })
 		return err
 	}
 	committed := false

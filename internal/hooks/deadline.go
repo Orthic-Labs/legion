@@ -29,12 +29,16 @@ func awaitHandler[T any](ctx context.Context, invoke func() (T, error)) (T, erro
 		out.value, out.err = invoke()
 	}()
 	select {
-	case <-ctx.Done():
-		return zero, ctx.Err()
 	case out := <-done:
-		if err := ctx.Err(); err != nil {
-			return zero, err
-		}
 		return out.value, out.err
+	case <-ctx.Done():
+		// A completed decision wins a simultaneous cancellation. Never wait
+		// for a callback that has not already supplied its result.
+		select {
+		case out := <-done:
+			return out.value, out.err
+		default:
+			return zero, ctx.Err()
+		}
 	}
 }

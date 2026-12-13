@@ -37,6 +37,9 @@ func RequestOrConsume(ctx context.Context, db *sql.DB, event Envelope, what, why
 	}
 	defer tx.Close()
 	if _, err = tx.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		// A canceled driver call can return after SQLite started the
+		// transaction. Do not pool a connection with uncertain state.
+		_ = tx.Raw(func(any) error { return driver.ErrBadConn })
 		return false, fmt.Errorf("hooks: begin approval transaction: %w", err)
 	}
 	committed := false

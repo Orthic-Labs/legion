@@ -50,6 +50,9 @@ func prepareSchema(ctx context.Context, db *sql.DB, ddl string, repo bool) (bool
 
 	// Recheck after taking the writer lock. Another process may have migrated first.
 	if _, err = conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		// A canceled driver call can return after SQLite started the
+		// transaction. Do not pool a connection with uncertain state.
+		_ = conn.Raw(func(any) error { return driver.ErrBadConn })
 		return false, err
 	}
 	committed := false
