@@ -21,7 +21,7 @@ func TestTransitionInvocationSessionChangeIsNew(t *testing.T) {
 
 func TestTransitionInvocationSamePromptIsNotNew(t *testing.T) {
 	prompt := "hello"
-	prior := InvocationState{Prompt: prompt, HasPrompt: true}
+	prior := InvocationState{Session: "default", Prompt: prompt, HasPrompt: true}
 	got := TransitionInvocation(Envelope{Prompt: &prompt}, prior)
 	if got.NewPrompt || got.Next != prior {
 		t.Fatalf("transition = %#v, prior = %#v", got, prior)
@@ -60,5 +60,13 @@ func TestTransitionInvocationDoesNotMutatePrior(t *testing.T) {
 	_ = TransitionInvocation(Envelope{Prompt: &prompt}, prior)
 	if prior.Prompt != "old" || !prior.HasPrompt {
 		t.Fatalf("prior mutated: %#v", prior)
+	}
+}
+
+func TestInvocationNormalizesLegacySession(t *testing.T) {
+	prompt := "repeat"
+	got := TransitionInvocation(Envelope{Prompt: &prompt}, InvocationState{Prompt: prompt, HasPrompt: true})
+	if got.NewPrompt || got.Next.Session != "default" {
+		t.Fatalf("legacy session: %#v", got)
 	}
 }
