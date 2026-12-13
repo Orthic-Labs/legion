@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -99,5 +100,45 @@ func TestReportContradictionsDistinguishUnprovenCoverage(t *testing.T) {
 	b.DuplicatePaths = []string{"a.sh"}
 	if !reportDiffers(c, 0, 0, b, 1, 1) {
 		t.Fatal("duplicate batch path ignored")
+	}
+}
+
+func TestFingerprintListSortsAndRedactsPaths(t *testing.T) {
+	secrets := []string{"reports/customer-token.sh", "scripts/private-key.sh", "reports/customer-token.sh"}
+	got := fingerprintList(secrets)
+	if !sort.StringsAreSorted(got) {
+		t.Fatalf("fingerprints not sorted: %v", got)
+	}
+	if len(got) != len(secrets) {
+		t.Fatalf("got %d fingerprints, want %d", len(got), len(secrets))
+	}
+	for _, secret := range secrets {
+		if strings.Contains(strings.Join(got, "\n"), secret) {
+			t.Fatalf("raw path leaked in fingerprints: %q", secret)
+		}
+	}
+}
+
+func TestWriteJSONReportsOnlyRedactedPathDifferences(t *testing.T) {
+	secret := "customer=alice&token=top-secret.sh"
+	var out bytes.Buffer
+	writeJSON(&out, comparison{
+		PathDifferences: map[string][]string{"missingExamined": fingerprintList([]string{secret})},
+		Unexamined:      fingerprintList([]string{secret}),
+		Missing:         fingerprintList([]string{secret}),
+		Status:          "DIFFERENCE",
+	})
+	if !json.Valid(out.Bytes()) {
+		t.Fatalf("invalid JSON: %s", out.String())
+	}
+	if strings.Contains(out.String(), secret) || strings.Contains(out.String(), "top-secret") {
+		t.Fatalf("raw path or secret leaked in JSON: %s", out.String())
+	}
+	var got comparison
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.PathDifferences["missingExamined"][0] != fingerprint(secret) {
+		t.Fatalf("path difference was not fingerprinted: %v", got.PathDifferences)
 	}
 }

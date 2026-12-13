@@ -435,6 +435,10 @@ pub fn normalize(tool: &str, output: &Value, root: &Path, base: &str) -> Normali
 }
 
 pub fn analyze(input: &Value) -> Value {
+    analyze_for("", input)
+}
+
+pub(super) fn analyze_for(provider: &str, input: &Value) -> Value {
     let files: Vec<String> = super::common::files(input.get("projection"));
     let evidence = input.pointer("/artifacts/scannerEvidence");
     let mut gaps = evidence
@@ -509,5 +513,47 @@ pub fn analyze(input: &Value) -> Value {
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    json!({"status":if !candidates.is_empty(){"candidates"}else if classified_only && gaps.is_empty(){"classified"}else if gaps.is_empty(){"pass"}else{"unproven"},"applicable":!files.is_empty(),"complete":valid && gaps.is_empty() && !files.is_empty(),"denominator":{"kind":"scanner-files","expected":files.len(),"examined":examined.len()},"candidates":candidates,"findings":[],"coverageGaps":gaps,"lossLedger":evidence.and_then(|e|e.get("lossLedger")).cloned().unwrap_or_else(||json!([])),"selectionLedger":evidence.and_then(|e|e.get("selectionLedger")).cloned().unwrap_or_else(||json!([])),"classificationOnly":classified_only,"executionMode":if classified_only{"native-classification"}else{"scanner-required"},"deferredTools":deferred_tools(),"retiredTools":retired_tools()})
+    let mut analysis = json!({"status":if !candidates.is_empty(){"candidates"}else if classified_only && gaps.is_empty(){"classified"}else if gaps.is_empty(){"pass"}else{"unproven"},"applicable":!files.is_empty(),"complete":valid && gaps.is_empty() && !files.is_empty(),"denominator":{"kind":"scanner-files","expected":files.len(),"examined":examined.len()},"candidates":candidates,"findings":[],"coverageGaps":gaps,"lossLedger":evidence.and_then(|e|e.get("lossLedger")).cloned().unwrap_or_else(||json!([])),"selectionLedger":evidence.and_then(|e|e.get("selectionLedger")).cloned().unwrap_or_else(||json!([])),"classificationOnly":classified_only,"executionMode":if classified_only{"native-classification"}else{"scanner-required"},"deferredTools":deferred_tools(),"retiredTools":retired_tools()});
+    // Preserve the producer's claims, including omissions, for offline comparison.
+    // The registered provider must agree with the artifact's tool label.
+    if provider == "security.scanner-shellcheck"
+        && envelope_valid
+        && evidence.and_then(|e| e.get("tool")).and_then(Value::as_str) == Some("shellcheck")
+    {
+        for field in ["applicablePaths", "examinedPaths", "sourceDigests"] {
+            if let Some(value) = evidence.and_then(|e| e.get(field)).cloned() {
+                analysis[field] = value;
+            }
+        }
+    }
+    analysis
+}
+
+#[cfg(test)]
+mod path_evidence_tests {
+    use super::*;
+
+    #[test]
+    fn only_bound_shellcheck_keeps_path_claims_without_granting_completion() {
+        let binding = json!({"repositoryRevision":"g","digest":"inv"});
+        let mut input = json!({
+            "plan":{"binding":binding},
+            "projection":{"files":[{"path":"a.sh"}]},
+            "artifacts":{"scannerEvidence":{
+                "tool":"shellcheck","binding":binding,"selectedPaths":["a.sh"],
+                "applicablePaths":["a.sh"],"examinedPaths":[],"sourceDigests":{}
+            }}
+        });
+        let provider = "security.scanner-shellcheck";
+        let analysis = analyze_for(provider, &input);
+        assert_eq!(analysis["complete"], false);
+        for key in ["applicablePaths", "examinedPaths", "sourceDigests"] {
+            assert_eq!(analysis[key], input["artifacts"]["scannerEvidence"][key]);
+            assert!(analyze_for("security.scanner-squawk", &input)
+                .get(key)
+                .is_none());
+        }
+        input["plan"]["binding"]["digest"] = json!("other");
+        assert!(analyze_for(provider, &input).get("examinedPaths").is_none());
+    }
 }

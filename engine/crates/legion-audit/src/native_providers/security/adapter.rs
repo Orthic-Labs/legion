@@ -138,7 +138,7 @@ impl SecurityProviderExecutor {
     fn analyze_input(provider: &AuditProvider, input: &Value) -> Option<Value> {
         let input = input.clone();
         Some(match provider.id.as_str() {
-            id if scanners::tool_for(id).is_some() => scanners::analyze(&input),
+            id if scanners::tool_for(id).is_some() => scanners::analyze_for(id, &input),
             "security.suppression-changes" => suppressions::analyze(&input),
             "container.iac" => container_iac::analyze(&input),
             "dependency.osv" => dependency_osv::analyze(&input),
