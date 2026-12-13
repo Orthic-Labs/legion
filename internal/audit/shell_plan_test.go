@@ -87,3 +87,27 @@ func TestShellNormalizedEntryPreservesOversizeIdentity(t *testing.T) {
 		t.Fatalf("normalized entry = %s", got)
 	}
 }
+
+func TestShellDenominatorDigestsIncludeOnlySealedSelectedEntries(t *testing.T) {
+	sealed := "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	base := "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	inventory := mustJSON(t, map[string]any{
+		"digest": "sha256:inventory", "entries": []any{
+			map[string]any{"path": "a.sh", "digest": sealed},
+			map[string]any{"path": "b.sh", "digest": nil},
+			map[string]any{"path": "c.sh", "digest": "sha1:unsealed"},
+			map[string]any{"path": "gone.sh", "digest": base},
+		},
+	})
+	baseDigests := map[string]string{}
+	sourceDigests := map[string]string{}
+	if _, err := shellDenominatorDigest(inventory, ShellDefaultSelector, []string{"a.sh", "b.sh", "c.sh", "gone.sh"}, map[string]any{"gone.sh": "base"}, baseDigests, sourceDigests); err != nil {
+		t.Fatal(err)
+	}
+	if sourceDigests["a.sh"] != sealed || sourceDigests["gone.sh"] != base || len(sourceDigests) != 2 {
+		t.Fatalf("source digests = %#v", sourceDigests)
+	}
+	if baseDigests["gone.sh"] != base {
+		t.Fatalf("base digests = %#v", baseDigests)
+	}
+}

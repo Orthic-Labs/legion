@@ -25,23 +25,24 @@ type counts struct {
 }
 
 type comparison struct {
-	Unexamined         []string          `json:"unexamined"`
-	UnexpectedGapPaths []string          `json:"unexpectedGapPaths"`
-	DuplicateGapPaths  []string          `json:"duplicateGapPaths"`
-	SchemaVersion      int               `json:"schemaVersion"`
-	Kind               string            `json:"kind"`
-	Provider           string            `json:"provider"`
-	Status             string            `json:"status"`
-	Input              map[string]string `json:"input"`
-	Expected           counts            `json:"expected"`
-	Observed           counts            `json:"observed"`
-	Missing            []string          `json:"missingBatchInputs"`
-	Unexpected         []string          `json:"unexpectedBatchInputs"`
-	Duplicate          []string          `json:"duplicateBatchInputs"`
-	Diagnostics        []string          `json:"diagnostics"`
-	Evidence           map[string]int    `json:"evidence"`
-	Gaps               []string          `json:"gaps"`
-	Reason             string            `json:"reason"`
+	PathDifferences    map[string][]string `json:"pathDifferences,omitempty"`
+	Unexamined         []string            `json:"unexamined"`
+	UnexpectedGapPaths []string            `json:"unexpectedGapPaths"`
+	DuplicateGapPaths  []string            `json:"duplicateGapPaths"`
+	SchemaVersion      int                 `json:"schemaVersion"`
+	Kind               string              `json:"kind"`
+	Provider           string              `json:"provider"`
+	Status             string              `json:"status"`
+	Input              map[string]string   `json:"input"`
+	Expected           counts              `json:"expected"`
+	Observed           counts              `json:"observed"`
+	Missing            []string            `json:"missingBatchInputs"`
+	Unexpected         []string            `json:"unexpectedBatchInputs"`
+	Duplicate          []string            `json:"duplicateBatchInputs"`
+	Diagnostics        []string            `json:"diagnostics"`
+	Evidence           map[string]int      `json:"evidence"`
+	Gaps               []string            `json:"gaps"`
+	Reason             string              `json:"reason"`
 }
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
@@ -89,7 +90,7 @@ func (r *comparison) compare(dir string) {
 	}
 	r.Observed.Examined = &obs.Coverage.Examined
 	r.Evidence = map[string]int{"analysisGaps": len(obs.CoverageGaps), "providerGaps": obs.ProviderGaps, "coverageGaps": len(obs.Coverage.Gaps), "degradations": obs.Degradations, "selectionRows": len(obs.SelectionLedger), "lossRows": len(obs.LossLedger)}
-	r.Gaps = []string{"producer provenance and run admission unverified", "report lacks per-path source digests, applicable and examined sets"}
+	r.Gaps = []string{"producer provenance and run admission unverified"}
 	if !obs.ProviderComplete || !obs.Coverage.Complete() || obs.ProviderGaps+obs.Degradations+len(obs.CoverageGaps) > 0 {
 		r.Gaps = append(r.Gaps, "provider incomplete or degraded")
 	}
@@ -97,6 +98,42 @@ func (r *comparison) compare(dir string) {
 	if err != nil {
 		r.Reason = "unverified base-side exclusions"
 		return
+	}
+	pathDifference := false
+	paths, present, err := audit.ParseShellPathEvidence(obs.Details)
+	if err != nil {
+		r.Reason = "malformed per-path scanner evidence"
+		return
+	}
+	if !present {
+		r.Gaps = append(r.Gaps, "report lacks per-path source digests, applicable and examined sets")
+	} else {
+		diff, err := audit.CompareShellPaths(plan, obs, paths)
+		if err != nil {
+			r.Reason = "unbound per-path scanner evidence"
+			return
+		}
+		pathDifference = diff.Differs()
+		r.PathDifferences = map[string][]string{}
+		for kind, items := range map[string][]string{
+			"missingApplicable": diff.MissingApplicable, "missingExamined": diff.MissingExamined,
+			"missingDigests": diff.MissingDigests, "unexpectedApplicable": diff.UnexpectedApplicable,
+			"unexpectedExamined": diff.UnexpectedExamined, "unexpectedDigests": diff.UnexpectedDigests,
+			"changedDigests": diff.ChangedDigests,
+		} {
+			if len(items) > 0 {
+				r.PathDifferences[kind] = fingerprintList(items)
+			}
+		}
+		if len(diff.MissingApplicable)+len(diff.MissingExamined)+len(diff.MissingDigests) > 0 {
+			r.Gaps = append(r.Gaps, "incomplete per-path scanner evidence")
+		}
+		r.Evidence["applicablePaths"] = len(paths.Applicable)
+		r.Evidence["examinedPaths"] = len(paths.Examined)
+		r.Evidence["sourceDigests"] = len(paths.SourceDigests)
+		if diff.CountMismatch {
+			r.Gaps = append(r.Gaps, "examined path count contradicts reported denominator")
+		}
 	}
 	omit := map[string]bool{}
 	for _, p := range excluded {
@@ -151,7 +188,7 @@ func (r *comparison) compare(dir string) {
 		r.Diagnostics = append(r.Diagnostics, "inconsistent-denominator-counts")
 		sort.Strings(r.Diagnostics)
 	}
-	if len(gaps.Unexpected)+len(gaps.Duplicates) > 0 || reportDiffers(c, missing, extra, batch, obs.Coverage.Expected, plan.DenominatorCount) {
+	if pathDifference || len(gaps.Unexpected)+len(gaps.Duplicates) > 0 || reportDiffers(c, missing, extra, batch, obs.Coverage.Expected, plan.DenominatorCount) {
 		r.Status = "DIFFERENCE"
 		r.Reason = "report contradicts frozen scope, candidate records or loss ledger"
 		return

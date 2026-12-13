@@ -36,6 +36,7 @@ type ShellPlan struct {
 	Selected            []string
 	sourceSides         map[string]any
 	baseDigests         map[string]string
+	sourceDigests       map[string]string
 }
 
 type shellPlanProvider struct {
@@ -179,7 +180,8 @@ func ParseShellPlanWithInventory(planRaw, inventoryRaw []byte) (ShellPlan, error
 		return ShellPlan{}, fmt.Errorf("%w: inventory identity differs from plan", ErrShellPlan)
 	}
 	plan.baseDigests = map[string]string{}
-	denDigest, err := shellDenominatorDigest(inventoryRaw, plan.Selector, scope.Paths, plan.sourceSides, plan.baseDigests)
+	plan.sourceDigests = map[string]string{}
+	denDigest, err := shellDenominatorDigest(inventoryRaw, plan.Selector, scope.Paths, plan.sourceSides, plan.baseDigests, plan.sourceDigests)
 	if err != nil {
 		return ShellPlan{}, fmt.Errorf("%w: denominator: %v", ErrShellPlan, err)
 	}
@@ -191,7 +193,7 @@ func ParseShellPlanWithInventory(planRaw, inventoryRaw []byte) (ShellPlan, error
 	return plan, nil
 }
 
-func shellDenominatorDigest(inventoryRaw, selector []byte, selected []string, sides map[string]any, base map[string]string) (string, error) {
+func shellDenominatorDigest(inventoryRaw, selector []byte, selected []string, sides map[string]any, base, source map[string]string) (string, error) {
 	var envelope struct {
 		Digest  string            `json:"digest"`
 		Entries []json.RawMessage `json:"entries"`
@@ -213,6 +215,9 @@ func shellDenominatorDigest(inventoryRaw, selector []byte, selected []string, si
 			return "", errors.New("inventory entry is malformed")
 		}
 		if wanted[head.Path] {
+			if head.Digest != nil && shellReceiptDigest(*head.Digest) {
+				source[head.Path] = *head.Digest
+			}
 			if side, ok := sides[head.Path]; ok {
 				if side != "base" || head.Digest == nil || !shellReceiptDigest(*head.Digest) {
 					return "", errors.New("unbound deleted source")
