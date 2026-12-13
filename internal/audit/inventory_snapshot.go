@@ -60,6 +60,19 @@ type snapshotManifest struct {
 // Every manifest path and root must remain below root; live repository walks
 // and Git are deliberately not consulted.
 func CollectSnapshotInventory(ctx context.Context, root string, verifiedPlan []byte) ([]byte, error) {
+	return collectSnapshotInventory(ctx, root, verifiedPlan, nil)
+}
+
+func snapshotHistorySource(ctx context.Context, root string, plan []byte) (string, error) {
+	var source string
+	_, err := collectSnapshotInventory(ctx, root, plan, &source)
+	if err != nil || source == "" {
+		return "", fmt.Errorf("invalid snapshot source")
+	}
+	return source, nil
+}
+
+func collectSnapshotInventory(ctx context.Context, root string, verifiedPlan []byte, source *string) ([]byte, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("snapshot inventory context is nil")
 	}
@@ -225,7 +238,13 @@ func CollectSnapshotInventory(ctx context.Context, root string, verifiedPlan []b
 	if err != nil {
 		return nil, err
 	}
-	return out, verifyInventoryDigest(out, doc.Digest)
+	if err := verifyInventoryDigest(out, doc.Digest); err != nil {
+		return nil, err
+	}
+	if source != nil {
+		*source, _ = nestedString(docFields, "scope", "sourceRoot")
+	}
+	return out, nil
 }
 
 func validateSnapshotScope(raw any, changedPaths []string) error {

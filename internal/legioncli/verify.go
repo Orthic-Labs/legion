@@ -256,6 +256,18 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 				if err != nil {
 					errorsOut = append(errorsOut, "assurance: "+err.Error())
 				} else {
+					if result["keyCustody"] == "host-state" {
+						history := audit.VerifyHostFindingHistory(planRaw, stored)
+						result["findingHistory"] = map[string]any{"custodyProven": history.CustodyProven, "consistent": history.Consistent, "open": len(history.OpenFindingIDs), "known": len(history.KnownFindingIDs), "gaps": history.Gaps}
+						remaining, _ := assurance["gaps"].([]string)
+						merged := []string{}
+						for _, gap := range remaining {
+							if gap != "finding-history-custody-unverified" || !history.CustodyProven {
+								merged = append(merged, gap)
+							}
+						}
+						assurance["gaps"] = append(merged, history.Gaps...)
+					}
 					result["assurance"] = assurance
 					if remaining, ok := assurance["gaps"].([]string); ok {
 						gaps = append(gaps, remaining...)
