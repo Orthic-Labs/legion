@@ -78,23 +78,33 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 	var result HookResult
 	var runErr error
 	var classified OperationClass
-	switch env.Event {
-	case "pre_tool":
-		var classErr error
-		classify := func() (OperationClass, error) {
-			if classified == "" && classErr == nil {
-				classified, classErr = awaitHandler(runCtx, func() (OperationClass, error) {
-					if deps.Classify != nil {
-						return deps.Classify(env)
-					}
-					return ClassifyOperation(env, env.ProjectRoot, deps.Policy)
-				})
-				if classErr == nil && classified == "" {
-					classErr = errors.New("hooks: operation evidence is missing: classification")
-				}
-			}
+	var classErr error
+	classify := func() (OperationClass, error) {
+		if classified != "" || classErr != nil {
 			return classified, classErr
 		}
+		classCtx := runCtx
+		// runCtx may be expired by the handler budget. Preserve a bounded
+		// reserve for fallback classification, while still honoring caller
+		// cancellation and deadline.
+		if errors.Is(runCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
+			var cancel context.CancelFunc
+			classCtx, cancel = context.WithTimeout(ctx, 100*time.Millisecond)
+			defer cancel()
+		}
+		classified, classErr = awaitHandler(classCtx, func() (OperationClass, error) {
+			if deps.Classify != nil {
+				return deps.Classify(env)
+			}
+			return ClassifyOperation(env, env.ProjectRoot, deps.Policy)
+		})
+		if classErr == nil && classified == "" {
+			classErr = errors.New("hooks: operation evidence is missing: classification")
+		}
+		return classified, classErr
+	}
+	switch env.Event {
+	case "pre_tool":
 		result, runErr = runPreTool(runCtx, env, deps.Disabled, classify, deps.PreTool)
 		converted, convertErr := ConvertAsk(runCtx, deps.DB, env, deps.ProjectRoot, deps.Now, deps.Config, result)
 		result = converted

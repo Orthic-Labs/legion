@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -59,6 +60,35 @@ func TestRunPreToolOptionalFailureKeepsOrderAndAsk(t *testing.T) {
 	}
 	if !reflect.DeepEqual(called, []string{"bash_gate", "run_halt", "skill_records"}) {
 		t.Fatalf("called = %#v", called)
+	}
+}
+
+func TestRunPreToolClassifiesOptionalFailureOnce(t *testing.T) {
+	var classified int
+	result, err := runPreTool(context.Background(), Envelope{Hook: "pre_tool", Event: "pre_tool", Tool: &Tool{Kind: "shell"}}, "bash_gate", func() (OperationClass, error) {
+		classified++
+		return OpRead, nil
+	}, func(_ context.Context, name string, _ Envelope) (HookResult, error) {
+		if name == "skill_records" {
+			return HookResult{}, errors.New("optional failure")
+		}
+		return HookResult{}, nil
+	})
+	if err == nil || classified != 1 || result.Decision != "allow" {
+		t.Fatalf("result=%#v classified=%d err=%v", result, classified, err)
+	}
+}
+
+func TestRunPreToolTimeoutAttributesDispatcher(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	classified := 0
+	_, err := runPreTool(ctx, Envelope{Hook: "pre_tool", Event: "pre_tool"}, "", func() (OperationClass, error) {
+		classified++
+		return OpBuild, nil
+	}, func(context.Context, string, Envelope) (HookResult, error) { return HookResult{}, nil })
+	if err == nil || classified != 1 || !strings.Contains(err.Error(), "dispatcher") {
+		t.Fatalf("classified=%d err=%v", classified, err)
 	}
 }
 

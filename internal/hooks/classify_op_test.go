@@ -99,7 +99,7 @@ func TestHeredocDataIsNotACommand(t *testing.T) {
 		want    OperationClass
 	}{
 		{"cat <<EOF\nrightkit-host-gate --to check\nEOF", OpRead},
-		{"cat <<'END'\ngit push\nEND\ngo build ./...", OpBuild},
+		{"cat <<'END'\ngit push\nEND\ngo build ./...", OpDestructive},
 		{"cat <<<VALUE\ngit push", OpDestructive},
 	} {
 		env := classifyTool("shell", "bash", nil)
@@ -176,12 +176,12 @@ func TestBuildCandidatesMaskQuotedDataAndKeepParameters(t *testing.T) {
 	}
 }
 
-func TestQuotedDestructiveTextIsNotOperation(t *testing.T) {
+func TestDestructiveRuleStillAppliesToWholeText(t *testing.T) {
 	cmd := `echo "git push origin main" # git reset --hard`
 	env := classifyTool("shell", "bash", nil)
 	env.Tool.Command = &cmd
 	got, err := ClassifyOperation(env, "", ClassificationPolicy{Build: func(string) bool { return false }})
-	if err != nil || got != OpRead {
+	if err != nil || got != OpDestructive {
 		t.Fatalf("got %v, %v", got, err)
 	}
 }

@@ -55,7 +55,9 @@ func runPreTool(ctx context.Context, env Envelope, disabled string, classify fun
 
 	for _, name := range plan.Handlers {
 		if err := runCtx.Err(); err != nil {
-			failures = append(failures, HandlerError{Name: name, Err: err})
+			// No callback started; the dispatcher owns an already-expired
+			// runner context.
+			failures = append(failures, HandlerError{Name: "dispatcher", Err: err})
 			break
 		}
 
@@ -67,12 +69,22 @@ func runPreTool(ctx context.Context, env Envelope, disabled string, classify fun
 			result, err = awaitHandler(runCtx, func() (HookResult, error) { return handler(runCtx, name, env) })
 		}
 		if err != nil {
+			// If the runner deadline fired while awaiting this handler, the
+			// dispatcher owns timeout attribution. Do not make the handler look
+			// like the source of a deadline it did not control.
+			if runCtx.Err() != nil {
+				break
+			}
 			failure := HandlerError{Name: name, Err: err}
 			failures = append(failures, failure)
+			// Every failure contributes operation evidence, including optional
+			// modules. classify is cached by the caller and therefore runs once.
+			op, classErr := classify()
+			if classErr != nil {
+				failures = append(failures, classErr)
+			}
 			if IsMandatoryModule(name) {
-				op, classErr := classify()
 				if classErr != nil {
-					failures = append(failures, classErr)
 					results = append(results, classifyFailure(classErr.Error()))
 				} else if FailureDecision("pre_tool", name, op) == DecisionDeny {
 					results = append(results, preToolFallback(op))
@@ -93,14 +105,16 @@ func runPreTool(ctx context.Context, env Envelope, disabled string, classify fun
 	}
 
 	if err := runCtx.Err(); err != nil {
+		// A runner timeout is dispatcher-owned even if a handler was the
+		// callback being awaited. Caller cancellation remains caller-owned.
 		if !errors.Is(errors.Join(failures...), err) {
 			failures = append(failures, HandlerError{Name: "dispatcher", Err: err})
 		}
 		op, classErr := classify()
 		if classErr != nil {
-			return classifyFailure(classErr.Error()), errors.Join(append(failures, classErr)...)
+			return MergeResults(append(results, classifyFailure(classErr.Error()))), errors.Join(append(failures, classErr)...)
 		}
-		return preToolFallback(op), errors.Join(failures...)
+		return MergeResults(append(results, preToolFallback(op))), errors.Join(failures...)
 	}
 	merged := MergeResults(results)
 	if len(failures) == 0 {

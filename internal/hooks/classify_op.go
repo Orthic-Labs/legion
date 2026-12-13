@@ -154,8 +154,8 @@ func shellParse(text string, depth int) (entries, nested []string) {
 			}
 		case '$':
 			inWord = true
-			raw.WriteByte(c)
 			if i+1 < len(text) && text[i+1] == '{' {
+				raw.WriteByte(c)
 				end := matchingShell(text, i+1, '{', '}')
 				if end == len(text) {
 					end--
@@ -167,7 +167,7 @@ func shellParse(text string, depth int) (entries, nested []string) {
 				start := i + 2
 				end := matchingShell(text, i+1, '(', ')')
 				nested = append(nested, text[start:end])
-				raw.WriteString("()")
+				raw.WriteString("\"\"")
 				if depth < 3 {
 					inner, more := shellParse(text[start:end], depth+1)
 					entries = append(entries, inner...)
@@ -175,6 +175,7 @@ func shellParse(text string, depth int) (entries, nested []string) {
 				}
 				i = end
 			} else {
+				raw.WriteByte(c)
 				value.WriteByte(c)
 			}
 		case '`':
@@ -190,7 +191,8 @@ func shellParse(text string, depth int) (entries, nested []string) {
 				entries = append(entries, inner...)
 				nested = append(nested, more...)
 			}
-			raw.WriteString("``")
+			inWord = true
+			raw.WriteString("\"\"")
 			i = end
 		default:
 			inWord = true
@@ -334,7 +336,7 @@ func ClassifyOperation(env Envelope, projectRoot string, policy ClassificationPo
 		command := stripHookHeredocs(*env.Tool.Command)
 		entries := commandCandidates(command)
 		// Destructive always wins, including commands hidden in wrappers/chains.
-		if containsOperation(entries, destructiveOperation) {
+		if destructiveOperation.MatchString(*env.Tool.Command) || containsOperation(entries, destructiveOperation) {
 			return OpDestructive, nil
 		}
 		if policy.Build != nil {
