@@ -565,7 +565,10 @@ func (l *setupLifecycleLock) verify() error {
 }
 func (l *setupLifecycleLock) release() { _ = l.file.Close() }
 func acquireSetupLifecycleLock(configPath string) (*setupLifecycleLock, error) {
-	path := configPath + ".legion-lock"
+	return acquireLifecycleFileLock(configPath + ".legion-lock")
+}
+
+func acquireLifecycleFileLock(path string) (*setupLifecycleLock, error) {
 	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("invalid lifecycle lock path")
 	} else if err != nil && !os.IsNotExist(err) {

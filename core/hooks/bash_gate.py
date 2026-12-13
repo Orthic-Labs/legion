@@ -493,6 +493,11 @@ def handle(event, cfg):
                 if problem:
                     return _deny(event, proj, problem["reason"][len(PREFIX):] if problem["reason"].startswith(PREFIX) else problem["reason"], problem["code"])
 
+    if owner == "legion":
+        problem = checks.go_qa_problem(proj, cfg, entries)
+        if problem:
+            return _deny(event, proj, problem, "build_admission")
+
     kind, how = checks.command_kind(text, cfg, entries)
     r0 = ((cfg.get("ladder") or {}).get("R0") or {}).get("cmd")
     class_a = bool(r0 and text.strip() == r0.strip()) or any(checks.CLASS_A.search(e["text"]) for e in entries)

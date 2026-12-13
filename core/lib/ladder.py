@@ -24,7 +24,7 @@ EXPENSIVE = [
     r"\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b",
     r"\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b",
     r"(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b",
-    r"\bgo\s+(build|test|vet)\b",
+    r"\bgo\s+(?:build\b|test\b.*\s--?(?:c|o)(?:[=\s]|$))",
     r"\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b",
     r"\bswift\s+(build|test)\b",
     r"\bdocker\s+(build|compose\s+build)\b",

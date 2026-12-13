@@ -76,7 +76,7 @@ Every key, its type, its default and its meaning. A dotted name is a path into t
 | `stop_verify.require_full` | boolean | `true` | Only a full evaluation counts. Protected |
 | `stop_verify.require_commands` | boolean | `true` | A changed tree with nothing configured to verify it is reported. Protected |
 
-Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify` renamed: `\bcargo\s+(build|test|check|clippy|run|nextest)\b`, `\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b`, `\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b`, `(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b`, `\bgo\s+(build|test|vet)\b`, `\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b`, `\bswift\s+(build|test)\b`, `\bdocker\s+(build|compose\s+build)\b`, `\bmake\b`. `lg-verify` is not in the list.
+Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify` renamed: `\bcargo\s+(build|test|check|clippy|run|nextest)\b`, `\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b`, `\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b`, `(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b`, `\bgo\s+(?:build\b|test\b.*\s--?(?:c|o)(?:[=\s]|$))`, `\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b`, `\bswift\s+(build|test)\b`, `\bdocker\s+(build|compose\s+build)\b`, `\bmake\b`. `lg-verify` is not in the list.
 
 ### gate, edits, approvals
 

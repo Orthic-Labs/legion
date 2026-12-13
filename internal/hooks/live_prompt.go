@@ -14,12 +14,15 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // livePromptTyped mirrors core/hooks/orders.py's typed() gate. Host-generated
 // notices must not create turns or wake prompt-only handlers.
 func livePromptTyped(prompt string) bool {
-	text := strings.TrimLeft(prompt, " \t\r\n")
+	// Rust's transcript gate uses trim_start, which removes Unicode whitespace;
+	// keep Go hook classification identical for non-ASCII host framing.
+	text := strings.TrimLeftFunc(prompt, unicode.IsSpace)
 	if text == "" {
 		return false
 	}

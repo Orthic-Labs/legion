@@ -709,6 +709,59 @@ def submission_kind(command: str, cfg: dict, entries=None):
     return None
 
 
+def go_qa_problem(proj, cfg, entries):
+    """G20. Read RustRight's exact Class A verdict. Never submit or cache Go QA."""
+    here = proj
+    for entry in entries:
+        args = entry.get("argv") or []
+        exe = entry.get("exe")
+        if exe == "cd":
+            target = args[-1] if args else ""
+            here = os.path.realpath(os.path.join(here, target)) if here and target and not re.search(r"[$~\x60]", target) else None
+            continue
+        if exe != "go":
+            continue
+        if args and (args[0] == "-C" or args[0].startswith("-C=")):
+            return "Run Go from the module directory so Class A can be matched to its repository."
+        if args[:1] != ["test"] or any(re.match(r"^--?(c|o)(=|$)", arg) for arg in args[1:]):
+            continue
+        if not here or not os.path.isdir(here) or store.toplevel(here) != store.toplevel(proj):
+            return "Go QA needs Class A in the repository being tested."
+        if any(arg.startswith(("-overlay", "--overlay", "-exec", "--exec", "-toolexec", "--toolexec")) for arg in args[1:]):
+            return "Go QA must use the code and tools checked by Class A."
+        if not go_qa_verified(proj, cfg):
+            return "Go QA needs green Class A on this clean commit. Run rightkit-gate --to check first."
+    return None
+
+
+def go_qa_verified(proj, cfg):
+    from ladder import VERDICT_SCHEMA, read_verdict
+    if store.git_run(["status", "--porcelain=v1", "--untracked-files=all"], proj) != "":
+        return False
+    head = (store.git_run(["rev-parse", "HEAD"], proj) or "").strip()
+    tree = (store.git_run(["rev-parse", "HEAD^{tree}"], proj) or "").strip()
+    common = store.git_common_dir(proj)
+    if not common or not all(re.fullmatch("[0-9a-f]{40}", value) for value in (head, tree)):
+        return False
+    # RustRight commit.go repoKey folds the drive letter only, unlike Legion's store key.
+    directory = os.path.realpath(common).replace("\\", "/").rstrip("/")
+    if directory[1:2] == ":":
+        directory = directory[0].lower() + directory[1:]
+    key = sha256(directory)[:16]
+    if not ((cfg.get("ladder") or {}).get("R0") or {}).get("verdict_file"):
+        home = os.environ.get("GATE_HOME") or os.path.expanduser("~/.simple-gate")
+        path = os.path.join(home, "verdicts", key, "{commit}.json")
+        cfg = {"ladder": {"R0": {"verdict_file": path}}}
+    data, _, _ = read_verdict(proj, cfg, head, tree)
+    if not data or data.get("schema") != VERDICT_SCHEMA or data.get("producer") != "simple-gate":
+        return False
+    scans = data.get("scans", [])
+    return (data.get("commit") == head and data.get("tree") == tree and data.get("repoKey") == key
+            and data.get("workspace") == "." and data.get("status") == "pass"
+            and bool(scans) and data.get("scanCount") == len(scans)
+            and all(isinstance(row, dict) and row.get("id") and row.get("status") == "pass" for row in scans))
+
+
 def expensive_index(cfg: dict, entries):
     pats = (cfg.get("budget") or {}).get("expensive") or lg.cfg_get(lg_defaults(), "budget.expensive")
     hit = matching(pats, entries)

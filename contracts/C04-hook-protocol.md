@@ -575,6 +575,8 @@ Run halt and dedupe
 
 Owners and orders
 
+G20 · Go QA. Where Legion owns build admission, allow `go vet` during Class A. Allow direct `go test` after matching green Class A on a clean commit. Go owns QA caching. Keep `go build`, `go test -c` & `go test -o` under build admission.
+
 - C04-R32. Where build-control-policy is installed, Legion records `raw_build_seen` and does not refuse raw builds. In every other repository Legion refuses them (`gate.rules`).
 - C04-R33. A prompt that starts with a listed prefix, or contains the suggestion marker, is never recorded as typed words and never becomes an order. The six recorded false orders, a relayed file chunk, a scheduled-task prompt, a cross-session message and Codex's suggestion prompt are test negatives (Q22).
 - C04-R34. Standing orders past 4096 bytes are delivered in full with a visible warning. They are never cut silently.
