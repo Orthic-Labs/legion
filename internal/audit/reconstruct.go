@@ -67,6 +67,7 @@ func ReconstructVerdict(in VerdictReconstructionInput) (map[string]any, error) {
 	}
 	notes := stringSet(ex["coverageNotes"])
 	inventoryDigest, _ := ex["inventoryDigest"].(string)
+	repositoryRoot, _ := in.Plan["repository"].(string)
 	gaps := stringSet(ex["gaps"])
 	resolved := map[string]bool{}
 	inherited := map[string]bool{}
@@ -112,13 +113,13 @@ func ReconstructVerdict(in VerdictReconstructionInput) (map[string]any, error) {
 		if slot["id"] != id {
 			return nil, errors.New("invalid frozen provider order")
 		}
-		if e := validateVerdictResult(slot, value, skipped, in.Inventory, inventoryDigest); e != nil {
+		if e := validateVerdictResult(slot, value, skipped, in.Inventory, inventoryDigest, repositoryRoot); e != nil {
 			return nil, fmt.Errorf("invalid result for %s: %w", id, e)
 		}
 		repl, verified := in.Replacements[id]
 		if verified {
 			value, skipped = repl, false
-			if e := validateVerdictResult(slot, value, skipped, in.Inventory, inventoryDigest); e != nil {
+			if e := validateVerdictResult(slot, value, skipped, in.Inventory, inventoryDigest, repositoryRoot); e != nil {
 				return nil, fmt.Errorf("invalid replacement for %s: %w", id, e)
 			}
 		}
@@ -241,13 +242,31 @@ func sortedSet(set map[string]bool) []string {
 	return out
 }
 
-func validateVerdictResult(slot, value map[string]any, skipped bool, inventory []byte, inventoryDigest string) error {
+func validateVerdictResult(slot, value map[string]any, skipped bool, inventory []byte, inventoryDigest, repositoryRoot string) error {
 	wire, err := DecodeProviderResultWire(marshalRuntimeJSON(value))
 	if err != nil {
 		return err
 	}
 	if skipped && (wire.Complete || wire.Status != "cancelled") {
 		return errors.New("skipped result must be cancelled")
+	}
+	required, ok := slot["required"].(bool)
+	if !ok || wire.Required != required || (!wire.Applicable && !skipped) {
+		return errors.New("provider applicability or requirement differs from frozen plan")
+	}
+	details, _ := nestedMap(value, "details")
+	role, _ := slot["role"].(string)
+	candidate := strings.Contains(role, "candidate")
+	if candidate && (len(wire.Findings) != 0 || details["adjudicated"] == true) {
+		return errors.New("candidate generator cannot adjudicate findings")
+	}
+	if (candidate || slot["kind"] == "host-service") && (details["selfCertifies"] == true || details["closesFindings"] == true) {
+		return errors.New("provider cannot self-certify findings")
+	}
+	if slot["kind"] == "typed-external-project-tool" && !skipped {
+		if err := validateExternalProjection(wire.ProviderID, details, wire.Complete); err != nil {
+			return err
+		}
 	}
 	config, _ := nestedMap(slot, "configuration")
 	digest, _ := config["denominatorDigest"].(string)
@@ -281,7 +300,7 @@ func validateVerdictResult(slot, value map[string]any, skipped bool, inventory [
 			}
 			continue
 		}
-		if len(anchors) == 0 || evidence["mode"] == "history" {
+		if len(anchors) == 0 {
 			return fmt.Errorf("missing or unproven source for %s", f.ID)
 		}
 		for _, a := range anchors {
@@ -289,7 +308,16 @@ func validateVerdictResult(slot, value map[string]any, skipped bool, inventory [
 			if pos := strings.LastIndexByte(location, ':'); pos >= 0 {
 				location = location[:pos]
 			}
-			if location == "" || !paths[strings.ReplaceAll(location, "\\", "/")] {
+			location = strings.ReplaceAll(location, "\\", "/")
+			if evidence["mode"] == "history" {
+				proof, _ := nestedMap(details, "analysis", "historyProof")
+				line, ok := numberAny(evidence["line"])
+				if wire.ProviderID != "secrets.current-history" || !ok || location == "" || location != evidence["path"] || a != fmt.Sprintf("%s:%d", location, line) || !verifyHistoryAnchor(repositoryRoot, evidence, proof) {
+					return fmt.Errorf("finding %s lacks historical proof", f.ID)
+				}
+				continue
+			}
+			if location == "" || !paths[location] {
 				return fmt.Errorf("finding %s outside frozen denominator", f.ID)
 			}
 		}

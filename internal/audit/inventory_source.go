@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Orthic-Labs/legion/internal/env"
 	"hash"
 	"io"
 	"os"
@@ -19,6 +18,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/env"
 )
 
 const inventoryReadLimit = 32 * 1024 * 1024
@@ -218,7 +219,7 @@ func runInventoryGit(ctx context.Context, root string, args ...string) ([]byte, 
 	}
 	gitArgs = append(gitArgs, "-C", root)
 	cmd := exec.CommandContext(gitCtx, git, append(gitArgs, args...)...)
-	cmd.Env = []string{"LC_ALL=C", "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0"}
+	cmd.Env = []string{"LC_ALL=C", "GIT_NO_REPLACE_OBJECTS=1", "GIT_NO_LAZY_FETCH=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0"}
 	host := env.Capture()
 	for _, k := range []string{"SystemRoot", "TEMP", "TMP", "TMPDIR"} {
 		if v, ok := host.NonEmpty(k); ok {

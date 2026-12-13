@@ -94,8 +94,8 @@ func denominatorCount(v any) (int, bool) {
 
 func denominatorNormalize(v any) (any, error) {
 	if s, ok := v.(string); ok {
-		if s == "always" {
-			return map[string]any{"op": "always"}, nil
+		if s == "always" || s == "confirmedSecurityFinding" {
+			return map[string]any{"op": s}, nil
 		}
 		return nil, fmt.Errorf("unsupported compact selector %q", s)
 	}
@@ -104,7 +104,7 @@ func denominatorNormalize(v any) (any, error) {
 		return nil, fmt.Errorf("provider selector must be string or object")
 	}
 	if op, ok := m["op"].(string); ok {
-		if op == "securityCandidatesSelected" || op == "confirmedSecurityFinding" {
+		if op == "securityCandidatesSelected" {
 			return nil, fmt.Errorf("unsupported provider selector operation: %s", op)
 		}
 		if op == "any" || op == "all" {
@@ -254,7 +254,12 @@ func denominatorEval(entries []inventoryEntryDoc, sel any) ([]inventoryEntryDoc,
 			return src, nil
 		}
 		return []inventoryEntryDoc{}, nil
-	case "securityCandidatesSelected", "confirmedSecurityFinding":
+	case "confirmedSecurityFinding":
+		if _, present := m["paths"]; !present || len(anySlice(m["paths"])) == 0 {
+			return []inventoryEntryDoc{}, nil
+		}
+		return denominatorEval(entries, map[string]any{"op": "paths", "paths": m["paths"]})
+	case "securityCandidatesSelected":
 		return nil, fmt.Errorf("unsupported provider selector operation: %s", op)
 	default:
 		return nil, fmt.Errorf("unsupported provider selector operation: %s", op)

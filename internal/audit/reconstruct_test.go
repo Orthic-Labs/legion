@@ -5,7 +5,7 @@ import "testing"
 func verdictFixture() VerdictReconstructionInput {
 	ids := []any{"native"}
 	hash := "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	native := map[string]any{"plan": map[string]any{"providers": []any{map[string]any{"id": "native", "configuration": map[string]any{"denominatorDigest": hash, "denominatorCount": 1}}}}}
+	native := map[string]any{"plan": map[string]any{"providers": []any{map[string]any{"id": "native", "required": true, "configuration": map[string]any{"denominatorDigest": hash, "denominatorCount": 1}}}}}
 	row := map[string]any{"schema_version": 1, "coverage": map[string]any{"denominator_digest": hash, "expected": 1, "examined": 1, "gaps": []any{}}, "provider": "native", "applicable": true, "required": true, "complete": true, "status": "complete", "details": map[string]any{}, "degradation": []any{}, "coverage_gaps": []any{}, "findings": []any{}}
 	return VerdictReconstructionInput{
 		Plan:         map[string]any{"providers": ids, "nativePlan": native, "seal": map[string]any{"signature": "sig", "digest": "d"}},
@@ -74,6 +74,28 @@ func TestVerdictRejectsChangedCoverageClaims(t *testing.T) {
 		in.StoredReport["claims"].(map[string]any)[key] = []any{"forged"}
 		if _, err := ReconstructVerdict(in); err == nil {
 			t.Fatal("accepted unbound claim", key)
+		}
+	}
+}
+
+func TestVerdictProviderCannotGrantItselfAuthority(t *testing.T) {
+	for _, field := range []string{"required", "applicable", "selfCertifies", "closesFindings", "adjudicated", "receipt"} {
+		in := verdictFixture()
+		body, _ := nestedMap(in.Plan, "nativePlan", "plan")
+		slot := anySlice(body["providers"])[0].(map[string]any)
+		row, _ := nestedMap(anySlice(in.Execution["results"])[0].(map[string]any), "result")
+		details, _ := nestedMap(row, "details")
+		switch field {
+		case "required", "applicable":
+			row[field] = false
+		case "receipt":
+			slot["kind"] = "typed-external-project-tool"
+		default:
+			slot["role"] = "candidate-generator"
+			details[field] = true
+		}
+		if _, err := ReconstructVerdict(in); err == nil {
+			t.Fatal("accepted provider escalation", field)
 		}
 	}
 }

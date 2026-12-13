@@ -41,3 +41,13 @@ func TestInventoryGlobUsesLiteralBracketsAndByteWildcards(t *testing.T) {
 		}
 	}
 }
+
+func TestConfirmedFindingUsesOnlyFrozenPaths(t *testing.T) {
+	es := []inventoryEntryDoc{{Path: "a"}, {Path: "b"}}
+	for _, paths := range [][]any{{}, {"./a"}} {
+		selected, err := denominatorEval(es, map[string]any{"op": "confirmedSecurityFinding", "paths": paths})
+		if err != nil || len(selected) != len(paths) || len(selected) > 0 && selected[0].Path != "a" {
+			t.Fatal(selected, err)
+		}
+	}
+}
