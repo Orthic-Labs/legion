@@ -23,7 +23,24 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 			return runAuditContinue(args[1:], out, errOut, jsonOut)
 		case "run-reasoning":
 			return runAuditReasoning(args[1:], out, errOut, jsonOut)
+		case "--help", "-h", "help":
+			fmt.Fprint(out, auditUsage)
+			return 0
 		}
+	}
+	if len(args) > 0 {
+		switch args[0] {
+		case "gate":
+			return runAuditGate(args[1:], out, errOut, jsonOut)
+		case "ingest":
+			return runAuditIngest(args[1:], out, errOut, jsonOut)
+		case "findings":
+			return runAuditFindings(args[1:], out, errOut, jsonOut)
+		}
+	}
+	native, args, code := extractNativeAuditOptions(args, errOut)
+	if code != 0 {
+		return code
 	}
 	assets := map[audit.JSLinter]string{}
 	root, reportPath, planPath, inventoryPath, expectedPath, shellcheck, timeout, code := providerAuditArgsWithAssets(args, errOut, assets)
@@ -31,6 +48,12 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		return code
 	}
 	root = abs(root)
+	if code := native.validateRoute(planPath, reportPath, errOut); code != 0 {
+		return code
+	}
+	if planPath == "" && reportPath != "" {
+		return runNativeAudit(root, reportPath, expectedPath, shellcheck, timeout, assets, native, out, errOut)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	var providerSelection map[string]any
@@ -46,8 +69,8 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 			fmt.Fprintln(errOut, "legion audit: cannot establish provider scope:", e)
 			return 1
 		}
-		if json.Unmarshal(raw, &observed) != nil {
-			fmt.Fprintln(errOut, "legion audit: cannot establish filesystem inventory")
+		if e := json.Unmarshal(raw, &observed); e != nil {
+			fmt.Fprintf(errOut, "legion audit: cannot establish filesystem inventory: %v (inventory observation %d bytes)\n", e, len(raw))
 			return 1
 		}
 		providerSelection = selection
@@ -65,7 +88,7 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		fmt.Fprintln(errOut, "legion audit: repository has no files")
 		return 1
 	}
-	scope, err := audit.Classify(paths)
+	scope, err := audit.ClassifyAudit(paths)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)
 		return 1
@@ -79,7 +102,7 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		report["inventoryCount"] = len(observed.Entries)
 		report["planAuthenticated"] = false
 		report["coverageGaps"] = []string{"provider-plan-unavailable"}
-		report["note"] = "provider execution requires a signed audit plan bound to this inventory"
+		report["note"] = "provider execution requires a signed audit plan bound to this inventory; pass --out <run-dir> to plan, sign and execute, or --plan with --inventory to execute a signed plan"
 		return finishProviderAudit(report, reportPath, out, errOut)
 	}
 	plan, planErr := verifyRead(planPath)
@@ -271,6 +294,12 @@ func runPythonLint(ctx context.Context, root string, inventory []byte, digest st
 		return
 	}
 	row["execution"] = evidence
+	row["attempts"] = 1
+	records := make([]audit.ResultFinding, 0, len(evidence.Findings))
+	for _, f := range evidence.Findings {
+		records = append(records, toolFinding(audit.PythonProviderID, "ruff", f.Rule, f.Severity, f.Path, f.Message, f.Line))
+	}
+	row["findingRecords"] = records
 	row["findings"] = len(evidence.Findings) + evidence.FindingsTruncated
 	row["coverageGaps"] = append(gaps, evidence.Gaps...)
 	if len(evidence.Findings) > 0 {
@@ -440,11 +469,19 @@ func runJavaScriptLint(ctx context.Context, root string, inventory []byte, diges
 		}()
 	}
 	workers.Wait()
-	count := 0
+	count, attempts := 0, 0
+	records := []audit.ResultFinding{}
 	for _, obs := range results {
 		count += obs.Findings
 		gaps = append(gaps, obs.Gaps...)
+		for _, unit := range obs.Units {
+			attempts++
+			for _, f := range unit.Findings {
+				records = append(records, toolFinding("code.javascript.native", string(obs.Tool), f.Rule, f.Severity, f.Path, f.Message, f.Line))
+			}
+		}
 	}
+	row["findingRecords"], row["attempts"] = records, attempts
 	if count > 0 {
 		row["status"] = "candidates"
 	}
