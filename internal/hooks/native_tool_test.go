@@ -45,13 +45,23 @@ func TestNativeToolDoesNotGuess(t *testing.T) {
 }
 
 func TestNativeToolNullAndMistypedFields(t *testing.T) {
-	cases := []string{
-		`{"name":"x","kind":null,"input":null,"command":null,"output":null,"output_obj":null,"exit_code":null}`,
+	validNulls := json.RawMessage(`{"name":"x","kind":null,"input":null,"command":null,"output":null,"output_obj":null,"exit_code":null}`)
+	tool := nativeTool(validNulls)
+	if tool == nil {
+		t.Fatal("nil for valid name with null siblings")
+	}
+	if tool.Name != "x" || tool.Kind != "" {
+		t.Fatalf("valid name not preserved: %q %q", tool.Name, tool.Kind)
+	}
+	if tool.Input == nil || len(tool.Input) != 0 || tool.Command != nil || tool.Output != nil || tool.ExitCode != nil || tool.OutputObj != nil {
+		t.Fatalf("null fields not ignored: %+v", tool)
+	}
+
+	for _, c := range []string{
 		`{"name":7,"kind":[],"input":"ls","command":5,"output":{},"exit_code":"1"}`,
 		`{"exit_code":true}`,
 		`{"exit_code":1.5}`,
-	}
-	for _, c := range cases {
+	} {
 		tool := nativeTool(json.RawMessage(c))
 		if tool == nil {
 			t.Fatalf("nil for %s", c)

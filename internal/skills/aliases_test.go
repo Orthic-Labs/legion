@@ -243,7 +243,6 @@ func TestAliasesQuotedScalarsAccepted(t *testing.T) {
 		"escaped desc":      {"description: Alias of legion:build.", `description: "Alias of legion:build."`},
 		"trailing blank":    {"alias_of: build", "alias_of: build\n\n"},
 		"list sibling":      {"domain: core", "domain: core\n    triggers: [\"a, b\", 'c']"},
-		"comment-free int":  {"domain: core", "domain: core\n    version: 3"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -252,6 +251,44 @@ func TestAliasesQuotedScalarsAccepted(t *testing.T) {
 			m, issues, err := ValidateAliases(root)
 			if err != nil || len(issues) != 0 || len(m) != 5 {
 				t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
+			}
+		})
+	}
+}
+
+func TestAliasesSupportedMetadataKeysAccepted(t *testing.T) {
+	root := aliasFixture(t)
+	s := aliasStubText("dispatch", "build")
+	s = strings.Replace(s, "    alias_of: build\n", "    alias_of: build\n    triggers: [\"a\"]\n    roles: [legion]\n", 1)
+	aliasWrite(t, root, "skills/dispatch/SKILL.md", s)
+	m, issues, err := ValidateAliases(root)
+	if err != nil || len(issues) != 0 || len(m) != 5 {
+		t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
+	}
+}
+
+func TestAliasesRejectUnknownAndLibraryKeys(t *testing.T) {
+	cases := []struct {
+		name, insert string
+	}{
+		{"unknown top-level", "kind: x\n"},
+		{"unknown metadata", "    mystery: x\n"},
+		{"library version", "    version: 1.0.1\n"},
+		{"numeric library version", "    version: 3\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := aliasFixture(t)
+			s := aliasStubText("dispatch", "build")
+			if strings.HasPrefix(c.insert, "    ") {
+				s = strings.Replace(s, "    alias_of: build\n", "    alias_of: build\n"+c.insert, 1)
+			} else {
+				s = strings.Replace(s, "name: dispatch\n", "name: dispatch\n"+c.insert, 1)
+			}
+			aliasWrite(t, root, "skills/dispatch/SKILL.md", s)
+			_, issues, err := ValidateAliases(root)
+			if err != nil || !aliasHas(issues, "dispatch", AliasMalformed) {
+				t.Fatalf("issues=%v err=%v", issues, err)
 			}
 		})
 	}
@@ -317,6 +354,7 @@ func TestAliasesScalarParity(t *testing.T) {
 		"true":        true,
 		"false":       false,
 		"-12":         aliasInt("-12"),
+		"3":           aliasInt("3"),
 		`"a: b"`:      "a: b",
 		`'it''s'`:     "it's",
 		"plain text":  "plain text",

@@ -68,7 +68,7 @@ func TestValidInventoryNoReport(t *testing.T) {
 	if got.Coverage != "unknown" || !got.DigestVerified || got.SelectedPaths != 2 || got.Report.Supplied {
 		t.Fatalf("unexpected output %+v", got)
 	}
-	if strings.Contains(stdout, "a.sh") || strings.Contains(stdout, "repo") {
+	if strings.Contains(stdout, "a.sh") || strings.Contains(stdout, `"repo"`) {
 		t.Fatalf("output leaks inventory data: %s", stdout)
 	}
 }

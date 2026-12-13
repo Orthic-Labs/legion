@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -55,7 +56,7 @@ func TestInventoryEvalsRealSharedLibrary(t *testing.T) {
 	if tot.Skills != 45 {
 		t.Fatalf("skills = %d, want 45", tot.Skills)
 	}
-	if tot.Cases != 989 || tot.Malformed != 0 || tot.UnknownShape != 0 {
+	if tot.Cases != 989 || tot.SuiteCases != 845 || tot.PatternCases != 144 || tot.Malformed != 0 || tot.UnknownShape != 0 {
 		t.Fatalf("expected 845 suite cases plus 144 audit patterns, got %+v", tot)
 	}
 	if tot.Files != 65 {
@@ -73,6 +74,11 @@ func TestInventoryEvalsRealSharedLibrary(t *testing.T) {
 	}
 	t.Logf("real shared evals: %+v", tot)
 
+	research := sharedEvalFile(t, inv, "research", "evals/evals.json")
+	if research.Shape != EvalShapeSuite || research.Cases != 19 || research.Modes["runtime"] != 10 ||
+		research.Modes["discovery"] != 3 || research.Modes["static"] != 6 {
+		t.Fatalf("research inventory = %+v", research)
+	}
 	patterns := sharedEvalFile(t, inv, "audit", "evals/patterns/cases.json")
 	if patterns.Shape != EvalShapeCards || patterns.Cases == 0 || patterns.NoMode != patterns.Cases {
 		t.Fatalf("audit patterns = %+v", patterns)
@@ -118,6 +124,10 @@ func TestInventoryEvalsFixtureShapes(t *testing.T) {
 	if pat.Shape != EvalShapeCards || pat.Cases != 3 || pat.NoMode != 3 {
 		t.Fatalf("cards = %+v", pat)
 	}
+	tot := inv.Totals()
+	if tot.Cases != 9 || tot.SuiteCases != 6 || tot.PatternCases != 3 {
+		t.Fatalf("mixed-shape totals = %+v", tot)
+	}
 	nested := sharedEvalFile(t, inv, "alpha", "specialists/s/evals/evals.json")
 	if nested.Shape != EvalShapeSuite || nested.Modes["human"] != 1 {
 		t.Fatalf("nested = %+v", nested)
@@ -138,7 +148,7 @@ func TestInventoryEvalsMissingMalformedAndUnknown(t *testing.T) {
 		"gamma": sharedEvalFiles(libFile{"evals/evals.json", []byte(`{"schema_version":1,"skill":"gamma","should_trigger":[{"id":"a","mode":"telepathy"},{"id":"b","mode":""}]}`)}),
 		"delta": sharedEvalFiles(
 			libFile{"evals/evals.json", []byte(`{"schema_version":1,"mystery":[]}`)},
-			libFile{"evals/old.json", []byte(`{"schema_version":2,"safety":[]}`)},
+			libFile{"evals/old.json", []byte(`{"schema_version":3,"safety":[]}`)},
 			libFile{"evals/both.json", []byte(`{"schema_version":1,"safety":[],"cases":[]}`)},
 			libFile{"evals/notes.md", []byte("text\n")},
 			libFile{"evals/bad-case.json", []byte(`{"schema_version":1,"safety":[{"mode":7}]}`)},
@@ -183,6 +193,33 @@ func TestInventoryEvalsMissingMalformedAndUnknown(t *testing.T) {
 	if tot.Skills != 4 || tot.Missing != 1 || tot.Files != 7 || tot.Malformed != 2 || tot.UnknownShape != 4 ||
 		tot.Cases != 2 || !reflect.DeepEqual(tot.UnknownModes, []string{"", "telepathy"}) {
 		t.Fatalf("totals = %+v", tot)
+	}
+}
+
+func TestResearchSchemaTwoRejectsMalformedDeclarations(t *testing.T) {
+	base := `"schema_version":2,"skill":"research","should_trigger":[{"id":"x","prompt":"p","expected_behavior":"b","expected_skill":"research","forbidden_skills":[],"severity":"error","mode":"runtime"}],"should_not_trigger":[],"output_quality":[],"safety":[],"pressure":[],"compatibility":[],"human_quality":[]`
+	cases := map[string]string{
+		"missing prompt":         strings.Replace(base, `"prompt":"p",`, "", 1),
+		"bad expected skill":     strings.Replace(base, `"expected_skill":"research"`, `"expected_skill":7`, 1),
+		"bad forbidden skills":   strings.Replace(base, `"forbidden_skills":[]`, `"forbidden_skills":7`, 1),
+		"null forbidden skills":  strings.Replace(base, `"forbidden_skills":[]`, `"forbidden_skills":null`, 1),
+		"incomplete suite":       `"schema_version":2,"safety":[]`,
+		"bad severity":           strings.Replace(base, `"severity":"error"`, `"severity":"urgent"`, 1),
+		"bad mode":               strings.Replace(base, `"mode":"runtime"`, `"mode":"telepathy"`, 1),
+		"missing required group": strings.Replace(base, `,"compatibility":[]`, "", 1),
+		"cards shape":            `"schema_version":2,"skill":"research","cases":[]`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			p := filepath.Join(t.TempDir(), "evals.json")
+			if err := os.WriteFile(p, []byte("{"+body+"}"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			f := inspectEvalFile(p, "evals.json", "research")
+			if f.Shape != EvalShapeMalformed || f.Cases != 0 || f.Problem == "" {
+				t.Fatalf("malformed schema 2 counted as %+v", f)
+			}
+		})
 	}
 }
 

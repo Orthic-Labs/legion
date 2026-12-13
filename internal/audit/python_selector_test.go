@@ -38,7 +38,7 @@ func TestSelectPythonFilesSortsAndFoldsCase(t *testing.T) {
 func TestPythonNestedScopesUseNearestProjectDir(t *testing.T) {
 	p := PlanPythonSelection(PythonInputs{Entries: pyEntries(
 		"pyproject.toml", "a.py", "svc/setup.py", "svc/x.py", "svc/deep/y.py", "other/z.py")})
-	if len(p.Scopes[""]) != 2 || len(p.Scopes["svc"]) != 2 {
+	if strings.Join(p.Scopes[""], ",") != "a.py,other/z.py" || strings.Join(p.Scopes["svc"], ",") != "svc/deep/y.py,svc/setup.py,svc/x.py" {
 		t.Fatalf("scopes %v", p.Scopes)
 	}
 }

@@ -2,14 +2,20 @@ package audit
 
 import (
 	"errors"
+	"sort"
 	"strings"
 	"testing"
 )
 
+func sortedPythonInventory(t *testing.T, entries []inventoryEntryDoc) ([]byte, string) {
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Path < entries[j].Path })
+	return kotlinScopeInventory(t, entries)
+}
+
 func TestPythonScopePreservesEntriesAndNestedRoots(t *testing.T) {
 	good := "sha256:" + strings.Repeat("a", 64)
 	sha1 := "sha1:" + strings.Repeat("b", 40)
-	inv, digest := kotlinScopeInventory(t, []inventoryEntryDoc{
+	inv, digest := sortedPythonInventory(t, []inventoryEntryDoc{
 		{Path: "pyproject.toml", Digest: &good},
 		{Path: "top.py", Digest: &good},
 		{Path: "pkg/pyproject.toml", Digest: &good},
@@ -27,7 +33,12 @@ func TestPythonScopePreservesEntriesAndNestedRoots(t *testing.T) {
 	if !scope.DigestVerified || scope.RepositoryID != "repo" || scope.Generation != "g1" || scope.InventoryDigest != digest {
 		t.Fatalf("scope header: %+v", scope)
 	}
-	if len(scope.Entries) != 9 || scope.Entries[7] != (PythonEntry{"README.md", sha1}) || scope.Entries[8] != (PythonEntry{"pkg/c.py", ""}) {
+	byPath := map[string]string{}
+	for _, e := range scope.Entries {
+		byPath[e.Path] = e.Digest
+	}
+	unsealed, present := byPath["pkg/c.py"]
+	if len(scope.Entries) != 9 || byPath["README.md"] != sha1 || !present || unsealed != "" {
 		t.Fatalf("entries not preserved verbatim: %+v", scope.Entries)
 	}
 
@@ -56,7 +67,7 @@ func TestPythonScopePreservesEntriesAndNestedRoots(t *testing.T) {
 
 func TestPythonScopeNestedScopesAndMissingFactGaps(t *testing.T) {
 	good := "sha256:" + strings.Repeat("c", 64)
-	inv, digest := kotlinScopeInventory(t, []inventoryEntryDoc{
+	inv, digest := sortedPythonInventory(t, []inventoryEntryDoc{
 		{Path: "pyproject.toml", Digest: &good},
 		{Path: "top.py", Digest: &good},
 		{Path: "pkg/pyproject.toml", Digest: &good},
@@ -166,7 +177,7 @@ func TestPythonScopeRejectsTamperingAndMalformed(t *testing.T) {
 func TestAuditPythonFromInventoryEndToEnd(t *testing.T) {
 	files := map[string][]byte{"pyproject.toml": []byte("[project]"), "pkg/app.py": []byte("pass"), "requirements.txt": {}}
 	manifest, source, requirements := blobContentDigest(files["pyproject.toml"]), blobContentDigest(files["pkg/app.py"]), blobContentDigest(files["requirements.txt"])
-	inv, digest := kotlinScopeInventory(t, []inventoryEntryDoc{
+	inv, digest := sortedPythonInventory(t, []inventoryEntryDoc{
 		{Path: "pyproject.toml", Digest: &manifest},
 		{Path: "pkg/app.py", Digest: &source},
 		{Path: "requirements.txt", Digest: &requirements},

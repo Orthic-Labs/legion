@@ -1,11 +1,26 @@
 package state
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
 )
+
+func makeManagedDirectoryLink(link, target string) error {
+	if err := os.Symlink(target, link); err == nil {
+		return nil
+	} else if runtime.GOOS != "windows" {
+		return err
+	}
+	cmd := exec.Command("cmd", "/c", "mklink", "/J", link, target)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("symlink failed and junction failed: %w (%s)", err, output)
+	}
+	return nil
+}
 
 func TestEnsurePrivateStoreFileCreatesPrivatePath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "state.db")
@@ -57,9 +72,6 @@ func TestEnsurePrivateStoreFileDoesNotTruncateExisting(t *testing.T) {
 }
 
 func TestEnsurePrivateStoreFileRejectsManagedSymlink(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symbolic-link test requires Windows link privilege")
-	}
 	for _, managed := range []string{".legion", "nogit", "hash", "legion"} {
 		t.Run(managed, func(t *testing.T) {
 			root := t.TempDir()
@@ -67,7 +79,7 @@ func TestEnsurePrivateStoreFileRejectsManagedSymlink(t *testing.T) {
 			switch managed {
 			case ".legion":
 				path = filepath.Join(root, ".legion", "nogit", "hash", "state.db")
-				if err := os.Symlink(root, filepath.Join(root, ".legion")); err != nil {
+				if err := makeManagedDirectoryLink(filepath.Join(root, ".legion"), root); err != nil {
 					t.Fatal(err)
 				}
 			case "nogit":
@@ -75,7 +87,7 @@ func TestEnsurePrivateStoreFileRejectsManagedSymlink(t *testing.T) {
 					t.Fatal(err)
 				}
 				path = filepath.Join(root, ".legion", "nogit", "hash", "state.db")
-				if err := os.Symlink(root, filepath.Join(root, ".legion", "nogit")); err != nil {
+				if err := makeManagedDirectoryLink(filepath.Join(root, ".legion", "nogit"), root); err != nil {
 					t.Fatal(err)
 				}
 			case "hash":
@@ -83,7 +95,7 @@ func TestEnsurePrivateStoreFileRejectsManagedSymlink(t *testing.T) {
 					t.Fatal(err)
 				}
 				path = filepath.Join(root, ".legion", "nogit", "hash", "state.db")
-				if err := os.Symlink(root, filepath.Join(root, ".legion", "nogit", "hash")); err != nil {
+				if err := makeManagedDirectoryLink(filepath.Join(root, ".legion", "nogit", "hash"), root); err != nil {
 					t.Fatal(err)
 				}
 			case "legion":
@@ -91,7 +103,7 @@ func TestEnsurePrivateStoreFileRejectsManagedSymlink(t *testing.T) {
 					t.Fatal(err)
 				}
 				path = filepath.Join(root, "common", "legion", "state.db")
-				if err := os.Symlink(root, filepath.Join(root, "common", "legion")); err != nil {
+				if err := makeManagedDirectoryLink(filepath.Join(root, "common", "legion"), root); err != nil {
 					t.Fatal(err)
 				}
 			}

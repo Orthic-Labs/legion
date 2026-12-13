@@ -12,8 +12,8 @@ func shellPathComparisonFixture() (ShellPlan, ShellObservation) {
 }
 
 func TestShellPathComparisonSeparatesMissingAndContradictoryEvidence(t *testing.T) {
-	plan := ShellPlan{RepositoryID: "r", ProviderID: shellPlanProviderID, DenominatorDigest: "d", DenominatorCount: 2, Selected: []string{"a.sh", "b.sh"}, sourceDigests: map[string]string{"a.sh": "a", "b.sh": "b"}, baseDigests: map[string]string{}}
-	obs := ShellObservation{RepositoryID: "r", AnalysisExamined: 1, Coverage: ResultCoverage{DenominatorDigest: "d", Examined: 1}}
+	plan := ShellPlan{RepositoryID: "r", PlanDigest: "p", InventoryGeneration: "g", InventoryDigest: "i", ProviderID: shellPlanProviderID, DenominatorDigest: "d", DenominatorCount: 2, Selected: []string{"a.sh", "b.sh"}, sourceDigests: map[string]string{"a.sh": "a", "b.sh": "b"}, baseDigests: map[string]string{}}
+	obs := ShellObservation{RepositoryID: "r", PlanDigest: "p", InventoryGeneration: "g", InventoryDigest: "i", AnalysisExamined: 1, Coverage: ResultCoverage{DenominatorDigest: "d", Examined: 1}}
 	paths := ShellPathEvidence{Applicable: []string{"a.sh"}, Examined: []string{"a.sh"}, SourceDigests: map[string]string{"a.sh": "a"}}
 	c, err := CompareShellPaths(plan, obs, paths)
 	if err != nil || c.Differs() || len(c.MissingExamined) != 1 || len(c.MissingApplicable) != 1 || len(c.MissingDigests) != 1 {

@@ -58,6 +58,7 @@ type aliasStub struct {
 	name, desc, tier, domain, target, body string
 	dmi, legion, targetBad                 bool
 	frontmatterOK                          bool
+	unknownTop, unknownLegion, libraryKeys []string
 	err                                    *aliasParseError
 }
 
@@ -235,6 +236,22 @@ func aliasParse(text string) aliasStub {
 	meta, _ := tree["metadata"].(map[string]any)
 	legion, ok := meta["legion"].(map[string]any)
 	s.legion = ok
+	for key := range tree {
+		switch key {
+		case "name", "description", "disable-model-invocation", "paths", "allowed-tools", "argument-hint", "context", "agent", "metadata":
+		default:
+			s.unknownTop = append(s.unknownTop, key)
+		}
+	}
+	for key := range legion {
+		switch key {
+		case "domain", "tier", "triggers", "roles", "alias_of":
+		case "version", "effects", "host_requirements", "phone_capable":
+			s.libraryKeys = append(s.libraryKeys, key)
+		default:
+			s.unknownLegion = append(s.unknownLegion, key)
+		}
+	}
 	s.domain, _ = legion["domain"].(string)
 	s.tier, _ = legion["tier"].(string)
 	switch v := legion["alias_of"].(type) {
@@ -384,6 +401,15 @@ func aliasCheckStub(name, rel string, s aliasStub) []AliasIssue {
 		}
 		add(code, "frontmatter does not parse: "+s.err.msg)
 		return out
+	}
+	if len(s.unknownTop) != 0 {
+		add(AliasMalformed, "unknown top-level key "+s.unknownTop[0])
+	}
+	if len(s.unknownLegion) != 0 {
+		add(AliasMalformed, "unknown metadata.legion key "+s.unknownLegion[0])
+	}
+	if len(s.libraryKeys) != 0 {
+		add(AliasMalformed, "alias carries metadata.legion."+s.libraryKeys[0])
 	}
 	if !s.legion {
 		add(AliasMalformed, "missing metadata.legion block")

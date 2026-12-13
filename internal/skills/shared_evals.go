@@ -15,7 +15,8 @@ const (
 	EvalShapeUnknown   = "unknown"
 	EvalShapeMalformed = "malformed"
 
-	evalSchemaVersion = 1
+	evalSchemaVersion  = 1
+	evalSchemaResearch = 2
 )
 
 var (
@@ -66,6 +67,8 @@ type EvalTotals struct {
 	Missing        int
 	Files          int
 	Cases          int
+	SuiteCases     int
+	PatternCases   int
 	NoMode         int
 	StaticCases    int
 	StaticAsserted int
@@ -86,6 +89,12 @@ func (inv EvalInventory) Totals() EvalTotals {
 		for _, f := range s.Files {
 			t.Files++
 			t.Cases += f.Cases
+			switch f.Shape {
+			case EvalShapeSuite:
+				t.SuiteCases += f.Cases
+			case EvalShapeCards:
+				t.PatternCases += f.Cases
+			}
 			t.NoMode += f.NoMode
 			t.StaticCases += f.StaticCases
 			t.StaticAsserted += f.StaticAsserted
@@ -191,8 +200,8 @@ func inspectEvalFile(abs, rel, skill string) EvalFile {
 		return f.malformed(err.Error())
 	}
 	var version int
-	if err := json.Unmarshal(top["schema_version"], &version); err != nil || version != evalSchemaVersion {
-		f.Problem = "schema_version is not 1"
+	if err := json.Unmarshal(top["schema_version"], &version); err != nil || (version != evalSchemaVersion && version != evalSchemaResearch) {
+		f.Problem = "schema_version is unsupported"
 		return f
 	}
 	var groups []string
@@ -202,6 +211,11 @@ func inspectEvalFile(abs, rel, skill string) EvalFile {
 		}
 	}
 	_, hasCards := top["cases"]
+	if version == evalSchemaResearch {
+		if problem := validateResearchSchema(top, groups, hasCards); problem != "" {
+			return f.malformed(problem)
+		}
+	}
 	switch {
 	case len(groups) > 0 && hasCards:
 		f.Problem = "both suite groups and cards"
@@ -221,6 +235,67 @@ func inspectEvalFile(abs, rel, skill string) EvalFile {
 	}
 	f.Problem = "no known suite group or cards"
 	return f
+}
+
+// validateResearchSchema checks schema-2 declarations before counting them.
+// Extra fields remain available to the runtime evaluator, while malformed
+// required routing metadata cannot be silently inventoried as a valid case.
+func validateResearchSchema(top map[string]json.RawMessage, groups []string, hasCards bool) string {
+	if hasCards {
+		return "schema_version 2 does not support cards"
+	}
+	for _, group := range evalSuiteGroups {
+		// Research declares six routing groups. Human review is optional.
+		if group == "human_quality" {
+			continue
+		}
+		if _, ok := top[group]; !ok {
+			return group + ": expected array"
+		}
+	}
+	for _, group := range groups {
+		var rows []json.RawMessage
+		if err := json.Unmarshal(top[group], &rows); err != nil || rows == nil {
+			return group + ": expected array"
+		}
+		for i, raw := range rows {
+			var c map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &c); err != nil || c == nil {
+				return fmt.Sprintf("%s[%d]: case must be an object", group, i)
+			}
+			for _, key := range []string{"id", "prompt", "expected_behavior"} {
+				var value string
+				if err := json.Unmarshal(c[key], &value); err != nil || strings.TrimSpace(value) == "" {
+					return fmt.Sprintf("%s[%d]: missing or empty %s", group, i, key)
+				}
+			}
+			if rawSeverity, ok := c["severity"]; ok {
+				var severity string
+				if err := json.Unmarshal(rawSeverity, &severity); err != nil || (severity != "error" && severity != "warning" && severity != "info") {
+					return fmt.Sprintf("%s[%d]: invalid severity", group, i)
+				}
+			}
+			if rawMode, ok := c["mode"]; ok {
+				var mode string
+				if err := json.Unmarshal(rawMode, &mode); err != nil || !evalKnownModes[mode] {
+					return fmt.Sprintf("%s[%d]: invalid mode", group, i)
+				}
+			}
+			if rawExpected, ok := c["expected_skill"]; ok && string(rawExpected) != "null" {
+				var expected string
+				if err := json.Unmarshal(rawExpected, &expected); err != nil || strings.TrimSpace(expected) == "" {
+					return fmt.Sprintf("%s[%d]: invalid expected_skill", group, i)
+				}
+			}
+			if rawForbidden, ok := c["forbidden_skills"]; ok {
+				var forbidden []string
+				if err := json.Unmarshal(rawForbidden, &forbidden); err != nil || forbidden == nil {
+					return fmt.Sprintf("%s[%d]: invalid forbidden_skills", group, i)
+				}
+			}
+		}
+	}
+	return ""
 }
 
 func (f EvalFile) malformed(problem string) EvalFile {
