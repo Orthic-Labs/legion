@@ -13,14 +13,10 @@ inputs:
 runs:
   using: composite
   steps:
-    # The native `legion` binary is the only audit runner. Use one already on PATH
-    # (an installed release); otherwise build it from this checkout with the pinned toolchain.
+    # Only an installed Legion runner may execute an audit.
     - shell: bash
       run: |
-        if ! command -v legion >/dev/null 2>&1; then
-          cargo build --release --locked --manifest-path "${{ github.action_path }}/engine/Cargo.toml" -p legion
-          echo "${{ github.action_path }}/engine/target/release" >> "$GITHUB_PATH"
-        fi
+        command -v legion >/dev/null || { echo "Installed Legion CLI required" >&2; exit 1; }
     # `--out` must stay under <root>/.audit/. Writes plan.json, facts.json, report.json,
     # report.sarif, and execution.json.
     - shell: bash

@@ -258,10 +258,6 @@ jobs:
           cache-workspace-crates: true
           cache-on-failure: false
           save-if: ${{ github.event_name != 'pull_request' }}
-      - uses: Mozilla-Actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
-        if: steps.rust-changes.outputs.required == 'true'
-        with:
-          version: "v0.16.0"
       - name: Provide unzip where the Windows runner lacks it
         if: runner.os == 'Windows'
         shell: bash
@@ -332,8 +328,6 @@ jobs:
         env:
           RIGHT_GIT_RUST_CHANGED: ${{ steps.rust-changes.outputs.changed }}
           RIGHT_GIT_RUST_REQUIRED: ${{ steps.rust-changes.outputs.required }}
-          SCCACHE_GHA_ENABLED: "true"
-          RUSTC_WRAPPER: ""
           CARGO_INCREMENTAL: "1"
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
@@ -342,8 +336,6 @@ jobs:
         shell: bash
         run: pnpm run legion:check
         env:
-          SCCACHE_GHA_ENABLED: "true"
-          RUSTC_WRAPPER: ""
           CARGO_INCREMENTAL: "1"
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"

@@ -19,7 +19,40 @@
       "cmd": "python3 -I contracts/tools/contract_tests.py",
       "dir": ".",
       "reads": [
-        "."
+        "contracts",
+        "core",
+        "bin",
+        "hooks",
+        "hooks.json",
+        "skills",
+        "skill-library",
+        "roster",
+        "src",
+        "adapters",
+        "scripts",
+        "tests",
+        "tools",
+        "docs/legion-1.0",
+        "docs/architecture",
+        "cmd",
+        "internal",
+        "engine",
+        "schemas",
+        "packs",
+        ".agents",
+        ".claude-plugin",
+        ".codex-plugin",
+        ".github/workflows",
+        "package.json",
+        "manifest.json",
+        "MANIFEST.package.json",
+        "AGENTS.md",
+        "gate.json",
+        "switches.json",
+        "tasks",
+        "qualification",
+        "references",
+        "packaging"
       ],
       "systems": [
         "macos",
@@ -31,7 +64,40 @@
       "cmd": "py -3 -I contracts/tools/contract_tests.py || python -I contracts/tools/contract_tests.py",
       "dir": ".",
       "reads": [
-        "."
+        "contracts",
+        "core",
+        "bin",
+        "hooks",
+        "hooks.json",
+        "skills",
+        "skill-library",
+        "roster",
+        "src",
+        "adapters",
+        "scripts",
+        "tests",
+        "tools",
+        "docs/legion-1.0",
+        "docs/architecture",
+        "cmd",
+        "internal",
+        "engine",
+        "schemas",
+        "packs",
+        ".agents",
+        ".claude-plugin",
+        ".codex-plugin",
+        ".github/workflows",
+        "package.json",
+        "manifest.json",
+        "MANIFEST.package.json",
+        "AGENTS.md",
+        "gate.json",
+        "switches.json",
+        "tasks",
+        "qualification",
+        "references",
+        "packaging"
       ],
       "systems": [
         "windows"
@@ -42,7 +108,12 @@
       "cmd": "python3 -I contracts/tools/check_budgets.py",
       "dir": ".",
       "reads": [
-        "."
+        "contracts/tools/check_budgets.py",
+        "skills",
+        "roster",
+        "adapters/cards",
+        "adapters/claude/agents",
+        "adapters/codex/agents"
       ],
       "systems": [
         "macos",
@@ -54,7 +125,12 @@
       "cmd": "py -3 -I contracts/tools/check_budgets.py || python -I contracts/tools/check_budgets.py",
       "dir": ".",
       "reads": [
-        "."
+        "contracts/tools/check_budgets.py",
+        "skills",
+        "roster",
+        "adapters/cards",
+        "adapters/claude/agents",
+        "adapters/codex/agents"
       ],
       "systems": [
         "windows"
@@ -65,7 +141,22 @@
       "cmd": "python3 -I adapters/generate.py --check",
       "dir": ".",
       "reads": [
-        "."
+        "adapters",
+        "tools/library",
+        "src/config",
+        "roster",
+        "skills",
+        "skill-library",
+        ".agents",
+        ".claude-plugin",
+        ".codex-plugin",
+        ".antigravity-plugin",
+        ".muse-plugin",
+        "manifest.json",
+        "MANIFEST.package.json",
+        "hooks.json",
+        "hooks",
+        "bin"
       ],
       "systems": [
         "macos",
@@ -77,7 +168,22 @@
       "cmd": "py -3 -I adapters/generate.py --check || python -I adapters/generate.py --check",
       "dir": ".",
       "reads": [
-        "."
+        "adapters",
+        "tools/library",
+        "src/config",
+        "roster",
+        "skills",
+        "skill-library",
+        ".agents",
+        ".claude-plugin",
+        ".codex-plugin",
+        ".antigravity-plugin",
+        ".muse-plugin",
+        "manifest.json",
+        "MANIFEST.package.json",
+        "hooks.json",
+        "hooks",
+        "bin"
       ],
       "systems": [
         "windows"
@@ -88,7 +194,16 @@
       "cmd": "python3 -I scripts/lint/python_lint.py check",
       "dir": ".",
       "reads": [
-        "."
+        "adapters",
+        "bench",
+        "bin",
+        "contracts",
+        "core",
+        "hooks",
+        "scripts",
+        "skill-library",
+        "tests",
+        "tools"
       ],
       "systems": [
         "macos",
@@ -100,7 +215,16 @@
       "cmd": "py -3 -I scripts/lint/python_lint.py check || python -I scripts/lint/python_lint.py check",
       "dir": ".",
       "reads": [
-        "."
+        "adapters",
+        "bench",
+        "bin",
+        "contracts",
+        "core",
+        "hooks",
+        "scripts",
+        "skill-library",
+        "tests",
+        "tools"
       ],
       "systems": [
         "windows"
@@ -111,7 +235,13 @@
       "cmd": "python3 -I scripts/frozen/frozen_paths.py check",
       "dir": ".",
       "reads": [
-        "."
+        "scripts/frozen",
+        "core/lib",
+        "docs/provenance",
+        "contracts/tools/build_ledger.py",
+        "frozen-paths.json",
+        "frozen-paths.lock",
+        "frozen-authorisations.json"
       ],
       "systems": [
         "macos",
@@ -123,7 +253,13 @@
       "cmd": "py -3 -I scripts/frozen/frozen_paths.py check || python -I scripts/frozen/frozen_paths.py check",
       "dir": ".",
       "reads": [
-        "."
+        "scripts/frozen",
+        "core/lib",
+        "docs/provenance",
+        "contracts/tools/build_ledger.py",
+        "frozen-paths.json",
+        "frozen-paths.lock",
+        "frozen-authorisations.json"
       ],
       "systems": [
         "windows"
@@ -134,7 +270,23 @@
       "cmd": "pnpm exec rightkit-lint comments check",
       "dir": ".",
       "reads": [
-        "."
+        "rightkit-lint.json",
+        "package.json",
+        "pnpm-lock.yaml",
+        "cmd",
+        "internal",
+        "src",
+        "engine",
+        "bin",
+        "contracts",
+        "core",
+        "hooks",
+        "scripts",
+        "tools",
+        "adapters",
+        "tests",
+        "skill-library",
+        ".github/workflows"
       ]
     },
     {
