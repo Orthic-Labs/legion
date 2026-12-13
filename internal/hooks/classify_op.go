@@ -378,6 +378,9 @@ func ClassifyOperation(env Envelope, projectRoot string, policy ClassificationPo
 			return OpProtectedEdit, nil
 		}
 		if len(paths) == 0 {
+			if scratchOnlyEdit(env) {
+				return OpEdit, nil
+			}
 			return "", errors.New("hooks: operation evidence is missing: edit path")
 		}
 		for _, path := range paths {

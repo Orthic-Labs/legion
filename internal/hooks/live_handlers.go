@@ -14,18 +14,21 @@ func LiveDependencies() DispatchDependencies {
 
 func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 	db := deps.DB
+	cfg := deps.Config
 	deps.Policy.Build = bashGateBuilds.MatchString
-	deps.Policy.ProtectedPath = liveProtectedPath
+	deps.Policy.ProtectedPath = func(rel string) bool {
+		return liveProtectedPath(rel) || hgProtectedPolicy(rel) || hgProtectedGlobs(rel, cfg)
+	}
 	deps.PreTool = func(ctx context.Context, name string, env Envelope) (HookResult, error) {
 		switch name {
 		case "run_halt":
 			return liveRunHalt(ctx, db, env)
 		case "bash_gate":
-			return liveShellGate(ctx, db, env)
+			return liveShellGateCfg(ctx, db, env, cfg)
 		case "skill_records":
 			return liveSkillRecords(ctx, db, env)
 		case "edit_guard":
-			return liveEditGuard(ctx, db, env)
+			return liveEditGuardCfg(ctx, db, env, cfg)
 		default:
 			return HookResult{}, fmt.Errorf("pre-tool handler %s unavailable", name)
 		}
@@ -58,7 +61,7 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		case "subagent_start":
 			return genericResult(liveSubagentStart(ctx, db, env))
 		case "model_switch":
-			return genericResult(liveModelSwitch(ctx, db, env))
+			return genericResult(liveModelSwitchCfg(env, cfg))
 		case "blueprint_status":
 			return genericResult(liveBlueprintStatus(ctx, db, env))
 		case "precompact":

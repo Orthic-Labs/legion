@@ -1,8 +1,9 @@
-// Command lg-hook is the one-shot host adapter for Claude Code and Codex.
+// Command lg-hook is the one-shot host adapter for Claude Code, Codex, agy, Muse and CodeRight.
 // It reads exactly one JSON request from stdin and writes one host decision.
 package main
 
 import (
+	"bytes"
 	"context"
 	"flag"
 	"fmt"
@@ -31,7 +32,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	project := fs.String("project", "", "project root (defaults to current directory)")
 	common := fs.String("common-dir", "", "optional shared repository state directory")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 2 {
-		fmt.Fprintln(stderr, "usage: lg-hook [--timeout duration] [--home path] [--project path] [--common-dir path] <claude|codex> <event>")
+		fmt.Fprintln(stderr, "usage: lg-hook [--timeout duration] [--home path] [--project path] [--common-dir path] <claude|codex|agy|muse|coderight> <event>")
 		return 2
 	}
 	if *timeout <= 0 {
@@ -46,6 +47,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return 1
 		}
 	}
+	explicitProject := *project != ""
 	if *project == "" {
 		var err error
 		*project, err = os.Getwd()
@@ -64,6 +66,23 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, *timeout)
 	defer cancel()
+	// A host reports its own working directory (agy runs hooks in the plugin
+	// directory), so the project comes from the payload unless --project says
+	// otherwise. The payload is read once here and handed on unchanged.
+	if !explicitProject && stdin != nil {
+		raw, readErr := hooks.ReadHostInput(ctx, stdin)
+		if readErr != nil {
+			stdin = failedReader{readErr}
+		} else {
+			stdin = bytes.NewReader(raw)
+			if cwd := hooks.PayloadCwd(fs.Arg(0), raw); cwd != "" {
+				native := filepath.FromSlash(cwd)
+				if info, statErr := os.Stat(native); statErr == nil && info.IsDir() && filepath.IsAbs(native) {
+					*project = filepath.Clean(native)
+				}
+			}
+		}
+	}
 	// modernc's driver is pure Go and its zero-value driver has no optional
 	// registrations; this keeps one process per request and no global state.
 	if *common == "" {
@@ -80,3 +99,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	deps.Disabled = os.Getenv("LEGION_HOOK_OFF")
 	return hooks.RunHost(ctx, fs.Args(), stdin, stdout, stderr, deps, &sqlite.Driver{}, *home, *project, *common)
 }
+
+// failedReader reports a payload read failure to RunHost unchanged.
+type failedReader struct{ err error }
+
+func (r failedReader) Read([]byte) (int, error) { return 0, r.err }

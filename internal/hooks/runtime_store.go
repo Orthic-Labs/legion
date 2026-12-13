@@ -96,6 +96,9 @@ func (s *RuntimeStore) Dependencies(deps DispatchDependencies, project string) (
 	}
 	deps.ProjectRoot = project
 	if deps.live {
+		if len(deps.Config) == 0 {
+			deps.Config = LoadHookConfig(s.home, project)
+		}
 		bindLiveHandlers(&deps, liveManagedMode(s.home, project))
 	}
 	deps.Failures = &FailureRecorder{

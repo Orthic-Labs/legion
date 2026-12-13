@@ -23,46 +23,7 @@ var (
 // liveEditGuard ports core/hooks/edit_guard.py. It is intentionally side-effect
 // free except for the task-depth escalation recorded in the supplied database.
 func liveEditGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	paths, err := NormalizedEditPaths(env, env.ProjectRoot)
-	if err != nil {
-		return HookResult{}, err
-	}
-	if len(paths) == 0 {
-		return HookResult{}, nil
-	}
-	freeze, scope, taskID, taskScope, err := liveGuardState(ctx, db)
-	if err != nil {
-		return HookResult{}, err
-	}
-	if len(scope) == 0 && os.Getenv("LEGION_WORKER") != "" && len(taskScope) > 0 {
-		scope = taskScope
-	}
-	notes := make([]string, 0, 2)
-	for _, rel := range paths {
-		rel = strings.ReplaceAll(rel, "\\", "/")
-		if liveProtectedPath(rel) {
-			return liveEditDeny(fmt.Sprintf("`%s` is protected: it holds Legion's state or policy, or secrets, or version-control internals. Ask the owner to change it.", rel), "protected"), nil
-		}
-		if freeze != "" && !liveUnder(rel, freeze) && !strings.HasPrefix(rel, ".legion/") {
-			return liveEditDeny(fmt.Sprintf("Edits are frozen to `%s/`. `%s` is outside it; ask the owner before widening scope.", strings.TrimRight(freeze, "/"), rel), "frozen"), nil
-		}
-		if len(scope) > 0 && !liveInScope(rel, scope) {
-			return liveEditDeny(fmt.Sprintf("`%s` is outside this assignment's scope (%s). Report it to the lead instead of editing it.", rel, strings.Join(scope, ", ")), "scope"), nil
-		}
-		if why := liveWeakened(env, rel); why != "" && !liveTaskNames(taskID, rel, db) {
-			return liveEditDeny(why+" Restore it, or have the task name this change.", "test_weakened"), nil
-		}
-		if liveSuppress.MatchString(liveEditText(env, rel)) {
-			notes = append(notes, fmt.Sprintf("adds a lint or type suppression to `%s`: only acceptable with a reason stated in your reply", rel))
-		}
-	}
-	if len(notes) > 0 {
-		return HookResult{Context: "legion: this edit " + strings.Join(notes, " and ") + "."}, nil
-	}
-	return HookResult{}, nil
+	return liveEditGuardCfg(ctx, db, env, DefaultHookConfig())
 }
 
 func liveEditDeny(reason, code string) HookResult {

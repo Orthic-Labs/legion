@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 )
 
 const maxHostInputBytes = 1 << 20
@@ -114,4 +115,37 @@ func emitHostResponse(stdout, stderr io.Writer, response DispatchResponse, err e
 		}
 	}
 	return 0
+}
+
+// ReadHostInput reads one bounded host payload and observes cancellation. The
+// command reads the payload itself when it must pick the project from it.
+func ReadHostInput(ctx context.Context, stdin io.Reader) ([]byte, error) {
+	return readHostInput(ctx, stdin)
+}
+
+func firstEnv(names ...string) string {
+	for _, name := range names {
+		if v := os.Getenv(name); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// PayloadCwd ports harness.payload_cwd: the working directory a host reports,
+// with "/" separators. agy runs hooks in the plugin directory, so its
+// workspace path comes first. When the payload names none, the host's project
+// variables are used. The caller falls back to the process directory.
+func PayloadCwd(host string, raw []byte) string {
+	m, _ := decodeObject(raw)
+	if host == HostAgy {
+		if cwd := agyCwd(m); cwd != "" {
+			return cwd
+		}
+		return slash(firstEnv("LEGION_PROJECT_DIR", "CLAUDE_PROJECT_DIR"))
+	}
+	if cwd := slash(orString(m, "cwd")); cwd != "" {
+		return cwd
+	}
+	return slash(firstEnv("CLAUDE_PROJECT_DIR", "LEGION_PROJECT_DIR"))
 }

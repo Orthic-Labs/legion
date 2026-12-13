@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -230,7 +231,12 @@ func decodeAgy(env *Envelope, m map[string]json.RawMessage) {
 
 func decodeGeneric(env *Envelope, m map[string]json.RawMessage) {
 	env.Cwd = slash(orString(m, "cwd"))
-	env.Session = sanitizeSession(orString(m, "session_id"))
+	// Muse supplies its session through the environment when the payload has none.
+	sessionID := orString(m, "session_id")
+	if sessionID == "" {
+		sessionID = os.Getenv("MUSE_SESSION_ID")
+	}
+	env.Session = sanitizeSession(sessionID)
 	event := env.Event
 	if _, ok := m["tool_name"]; ok || event == "pre_tool" || event == "post_tool" {
 		name := orString(m, "tool_name")

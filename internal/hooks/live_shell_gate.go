@@ -2,13 +2,8 @@ package hooks
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -22,15 +17,37 @@ var bashGateForcePush = regexp.MustCompile(`(?i)\bgit\s+push\b.*(?:--force(?:-wi
 var bashGateBranchDelete = regexp.MustCompile(`(?i)\bgit\s+branch\s+-D\b`)
 var bashGateStateChange = regexp.MustCompile(`(?i)\b(?:git\s+(?:reset\s+--hard|clean\b|rebase\b)|rm\s+-[^\s]*r\b|Remove-Item\b.*-Recurse|\b(?:rd|rmdir|del)\s+/s)`)
 
-// liveShellGate ports bash_gate's admission boundary. It is intentionally
-// pure apart from reading durable Class A evidence for direct Go tests.
+// liveShellGate ports bash_gate with the default configuration. The
+// dispatcher binds liveShellGateCfg with the layered configuration.
 func liveShellGate(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
+	return liveShellGateCfg(ctx, db, env, DefaultHookConfig())
+}
+
+// liveShellGateCfg runs bash_gate's rules (gate_rules.go) in their original
+// order, then Legion's build admission: a raw build or test command is refused
+// unless it is Class A, or a plain "go test" with matching durable Class A
+// evidence.
+func liveShellGateCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (HookResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if env.Tool == nil || strings.ToLower(env.Tool.Kind) != "shell" || env.Tool.Command == nil {
 		return HookResult{}, nil
 	}
 	command := strings.TrimSpace(*env.Tool.Command)
 	if command == "" {
 		return HookResult{}, nil
+	}
+	if cfg == nil {
+		cfg = DefaultHookConfig()
+	}
+	if !cfgBool(cfg, "gate.enabled", true) {
+		return HookResult{}, nil
+	}
+	text := strings.ReplaceAll(command, "\r", "")
+	parsed := ParseShellEntries(text)
+	if result, handled := hgRunGateRules(ctx, db, env, cfg, parsed, text); handled {
+		return result, nil
 	}
 	entries := commandCandidates(stripHookHeredocs(command))
 	if bashGateCatastrophic.MatchString(command) {
@@ -45,25 +62,69 @@ func liveShellGate(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 		}
 	}
 	if hasClassA && len(entries) == 1 {
-		return HookResult{}, nil
+		return hgNoteResult(text), nil
 	}
 	class, err := ClassifyOperation(env, env.ProjectRoot, policy)
 	if err != nil {
 		return HookResult{Decision: "deny", Reason: "[legion rule] operation evidence is missing; sensitive operation refused until evidence is available.", Code: "operation_classification"}, nil
 	}
 	if class == OpDestructive {
-		return bashGateApproval(command), nil
+		// The precise rules above found nothing to ask about. A push still
+		// needs the owner until the ladder push policy is ported.
+		for _, e := range parsed {
+			if g := hgGitPartsOf(e); g.ok && g.sub == "push" {
+				return bashGateApproval(command), nil
+			}
+		}
+		return hgNoteResult(text), nil
 	}
 	if class != OpBuild {
-		return HookResult{}, nil
+		if hgConfiguredBuild(cfg, parsed) {
+			hgGateLog(ctx, db, env, "deny", "build_admission")
+			return hgGateOut("deny", hgBuildRefusal, "build_admission", ""), nil
+		}
+		return hgNoteResult(text), nil
 	}
 	// Plain go test is permitted only after matching durable Class A evidence.
 	if bashGatePlainGoTest(command) {
-		if liveClassAGreen(ctx, db, env) {
-			return HookResult{}, nil
+		if hgGoQAVerified(ctx, env.ProjectRoot, cfg) {
+			return hgNoteResult(text), nil
 		}
 	}
 	return HookResult{Decision: "deny", Reason: "[legion rule] required admission evidence is missing; operation refused.", Code: "build_admission"}, nil
+}
+
+const hgBuildRefusal = "A raw build or test command is refused here: it bypasses the build broker, so its result cannot be recorded. Builds go through the repository's broker, not through this shell."
+
+func hgNoteResult(text string) HookResult {
+	if note := hgNoteContext(text); note != "" {
+		return HookResult{Context: note}
+	}
+	return HookResult{}
+}
+
+// hgConfiguredBuild reports a budget.expensive match that is not Class A.
+func hgConfiguredBuild(cfg map[string]any, entries []ShellEntry) bool {
+	r0 := strings.TrimSpace(cfgString(cfg, "ladder.R0.cmd"))
+	var rest []ShellEntry
+	for _, e := range entries {
+		if hgClassARx.MatchString(e.Text) || (r0 != "" && strings.TrimSpace(e.Text) == r0) {
+			continue
+		}
+		rest = append(rest, e)
+	}
+	for _, p := range cfgStrings(cfg, "budget.expensive") {
+		rx, err := regexp.Compile(p)
+		if err != nil {
+			continue
+		}
+		for _, e := range rest {
+			if loc := rx.FindStringIndex(e.Text); loc != nil && loc[0] == 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func bashGatePlainGoTest(command string) bool {
@@ -74,59 +135,10 @@ func bashGatePlainGoTest(command string) bool {
 	return !regexp.MustCompile(`(?i)(?:^|\s)--?(?:c|o|C|exec|toolexec|overlay)(?:\s|=|$)`).MatchString(entries[0])
 }
 
-// Read the gate's receipt for the actual worktree. Hook payloads and earlier
-// task events cannot attest to the current checkout.
+// liveClassAGreen reads the gate's receipt for the actual worktree. Hook
+// payloads and earlier task events cannot attest to the current checkout.
 func liveClassAGreen(ctx context.Context, _ *sql.DB, env Envelope) bool {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	if !filepath.IsAbs(env.ProjectRoot) {
-		return false
-	}
-	git := func(args ...string) (string, error) {
-		cmd := exec.CommandContext(ctx, "git", args...)
-		cmd.Dir = env.ProjectRoot
-		raw, err := cmd.Output()
-		return strings.TrimSpace(string(raw)), err
-	}
-	dirty, err := git("status", "--porcelain=v1", "--untracked-files=all")
-	if err != nil || dirty != "" {
-		return false
-	}
-	identity, err := readLiveRunIdentity(ctx, env.ProjectRoot)
-	if err != nil || len(identity.commit) != 40 || len(identity.tree) != 40 {
-		return false
-	}
-	common, err := git("rev-parse", "--path-format=absolute", "--git-common-dir")
-	if err != nil || !filepath.IsAbs(common) {
-		return false
-	}
-	common, err = filepath.EvalSymlinks(common)
-	if err != nil {
-		return false
-	}
-	common = strings.TrimRight(filepath.ToSlash(common), "/")
-	if len(common) > 1 && common[1] == ':' {
-		common = strings.ToLower(common[:1]) + common[1:]
-	}
-	digest := sha256.Sum256([]byte(common))
-	key := hex.EncodeToString(digest[:8])
-	home := os.Getenv("GATE_HOME")
-	if home == "" {
-		user, err := os.UserHomeDir()
-		if err != nil {
-			return false
-		}
-		home = filepath.Join(user, ".simple-gate")
-	}
-	if !filepath.IsAbs(home) {
-		return false
-	}
-	raw, err := os.ReadFile(filepath.Join(home, "verdicts", key, identity.commit+".json"))
-	if err != nil {
-		return false
-	}
-	return matchesLiveVerdict(raw, identity.commit, identity.tree, key)
+	return hgGoQAVerified(ctx, env.ProjectRoot, DefaultHookConfig())
 }
 
 func matchesLiveVerdict(raw []byte, commit, tree, key string) bool {

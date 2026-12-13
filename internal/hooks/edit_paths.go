@@ -85,12 +85,45 @@ func NormalizedEditPaths(env Envelope, projectRoot string) ([]string, error) {
 	for _, p := range raw {
 		rel, e := relativeEditPath(p, projectRoot)
 		if e != nil {
+			if inScratchRoot(p) && scratchResolvesInside(p) {
+				continue
+			}
 			return nil, e
 		}
 		out = append(out, rel)
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// scratchRootsFor are the workspace's sanctioned run-output locations (workspace
+// rules: run output goes under D:\scratch or /Volumes/D/scratch). Each host has
+// one: a Windows drive path never names a POSIX location and a /Volumes path
+// never names one on Windows, so a root is honoured only where it means what it
+// says. An edit outside the project and inside a root is not guarded; a path
+// inside the project is always guarded.
+func scratchRootsFor(goos string) []string {
+	if goos == "windows" {
+		return []string{"D:/scratch"}
+	}
+	return []string{"/Volumes/D/scratch"}
+}
+
+// inScratchRoot reports whether path is absolute and lexically inside a scratch
+// root. A relative path never qualifies: it resolves against the project.
+func inScratchRoot(path string) bool {
+	if strings.ContainsAny(path, "|\x00") {
+		return false
+	}
+	if !isAbsoluteLexical(lexicalInput(path, runtime.GOOS), runtime.GOOS) {
+		return false
+	}
+	for _, root := range scratchRootsFor(runtime.GOOS) {
+		if rel, err := relativeEditPathFor(path, root, runtime.GOOS); err == nil && rel != "." {
+			return true
+		}
+	}
+	return false
 }
 
 func editPath(in map[string]json.RawMessage) (string, error) {
@@ -274,4 +307,50 @@ func winSegment(s string) string {
 		s = s[:i]
 	}
 	return strings.TrimRight(s, ". ")
+}
+
+// scratchOnlyEdit reports whether every path of an edit call is a sanctioned
+// scratch path. NormalizedEditPaths returns no project paths for such a call;
+// classification must see an ordinary edit, not missing evidence.
+func scratchOnlyEdit(env Envelope) bool {
+	if env.Tool == nil || env.Tool.Input == nil {
+		return false
+	}
+	in := env.Tool.Input
+	var raw []string
+	switch strings.ToLower(env.Tool.Kind) {
+	case "patch":
+		text, ok := firstString(in, "command", "patch", "input")
+		if !ok {
+			return false
+		}
+		paths, err := patchPaths(text)
+		if err != nil {
+			return false
+		}
+		raw = paths
+	case "edit":
+		p, err := editPath(in)
+		if err != nil {
+			return false
+		}
+		raw = []string{p}
+	case "write":
+		p, err := writePath(in)
+		if err != nil {
+			return false
+		}
+		raw = []string{p}
+	default:
+		return false
+	}
+	if len(raw) == 0 {
+		return false
+	}
+	for _, p := range raw {
+		if !inScratchRoot(p) || !scratchResolvesInside(p) {
+			return false
+		}
+	}
+	return true
 }
