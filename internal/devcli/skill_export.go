@@ -770,6 +770,9 @@ func CheckSkillExport(root, host, out string, sel []string, pending bool) error 
 	}
 	got, e := readExportTree(out)
 	if e != nil {
+		if os.IsNotExist(e) {
+			return fmt.Errorf("check-export: the generated %s export is missing at %s; run `legion-dev export-skills` to generate it, then check again", h.PluginName, out)
+		}
 		return fmt.Errorf("check-export: %w", e)
 	}
 	var p []string

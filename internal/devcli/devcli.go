@@ -19,6 +19,11 @@ func Run(args []string, out, errOut io.Writer) int {
 		usage(out)
 		return 0
 	}
+	// Gate tooling ported from the Python gate scripts takes its own arguments,
+	// so it must see them before the repository-root filter below.
+	if code, handled := RunGateTool(args, out, errOut); handled {
+		return code
+	}
 	root := "."
 	// Accept optional repo root anywhere after command, while preserving flags
 	// and consuming --observations' value as its value rather than as root.
@@ -473,8 +478,15 @@ func dependencies(root string, out, errOut io.Writer) int {
 				return 1
 			}
 			for key := range v {
-				if key != "kind" && key != "resources" {
+				if key != "schemaVersion" && key != "kind" && key != "resources" {
 					fmt.Fprintf(errOut, "legion-dev: unknown dependency field %s\n", key)
+					return 1
+				}
+			}
+			if raw, ok := v["schemaVersion"]; ok {
+				var version int
+				if json.Unmarshal(raw, &version) != nil || version != 1 {
+					fmt.Fprintf(errOut, "legion-dev: unsupported dependency schemaVersion %s in %s\n", strings.TrimSpace(string(raw)), p)
 					return 1
 				}
 			}
