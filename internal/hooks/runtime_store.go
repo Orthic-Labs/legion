@@ -13,10 +13,11 @@ import (
 // RuntimeStore owns the two state stores used by one dispatch. It is scoped:
 // callers must close it when they retain it beyond DispatchWithRuntime.
 type RuntimeStore struct {
-	Repo    *state.Store
-	User    *state.Store
-	home    string
-	project string
+	Repo        *state.Store
+	User        *state.Store
+	home        string
+	project     string
+	diagnostics []error
 }
 
 // OpenRuntimeStore validates every supplied location before CreateOrOpen* can
@@ -43,9 +44,25 @@ func OpenRuntimeStore(ctx context.Context, sqlite driver.Driver, home, project, 
 	stores := &RuntimeStore{home: home, project: filepath.Clean(project)}
 	// Repository and user state are independent. A failed optional store must
 	// not prevent dispatch, nor leave an unrelated caller database in use.
-	stores.Repo, _ = state.CreateOrOpenRepo(ctx, sqlite, p, home, project, commonDir)
-	stores.User, _ = state.CreateOrOpenUser(ctx, sqlite, p, home)
+	var openErr error
+	stores.Repo, openErr = state.CreateOrOpenRepo(ctx, sqlite, p, home, project, commonDir)
+	if openErr != nil {
+		stores.diagnostics = append(stores.diagnostics, redactedStoreDiagnostic("repository", openErr))
+	}
+	stores.User, openErr = state.CreateOrOpenUser(ctx, sqlite, p, home)
+	if openErr != nil {
+		stores.diagnostics = append(stores.diagnostics, redactedStoreDiagnostic("user", openErr))
+	}
 	return stores, nil
+}
+
+// redactedStoreDiagnostic keeps per-store failures useful without retaining
+// paths, driver messages, or other raw details that could reach persistence.
+func redactedStoreDiagnostic(kind string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("hooks: %s store unavailable (%s)", kind, errorTypeName(err))
 }
 
 // Close releases both stores. It reports both failures while always attempting
@@ -129,6 +146,13 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 			schemaDiagnostic = diagnostic
 		}
 	}
+	// Only the validated runtime root can identify the repository in persisted rows.
+	env.ProjectRoot = deps.ProjectRoot
+	var storeDiagnostic error
+	for _, diagnostic := range stores.diagnostics {
+		recordErr := deps.Failures.Record(ctx, env, "", HookResult{Decision: "allow"}, HandlerError{Name: "store", Err: diagnostic})
+		storeDiagnostic = errors.Join(storeDiagnostic, diagnostic, recordErr)
+	}
 	response, dispatchErr = Dispatch(ctx, req, deps)
-	return response, errors.Join(dispatchErr, schemaDiagnostic)
+	return response, errors.Join(dispatchErr, schemaDiagnostic, storeDiagnostic)
 }

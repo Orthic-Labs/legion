@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -48,6 +49,30 @@ func TestRuntimeStoreDependenciesDegradeUserStoreIndependently(t *testing.T) {
 	}
 	if deps.ProjectRoot != `C:/work/repo` {
 		t.Fatalf("project root = %q", deps.ProjectRoot)
+	}
+}
+
+func TestOpenRuntimeStoreCapturesRedactedIndependentFailures(t *testing.T) {
+	home := t.TempDir()
+	project := filepath.Join(home, "repo")
+	stores, err := OpenRuntimeStore(context.Background(), nil, home, project, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stores.Repo != nil || stores.User != nil {
+		t.Fatal("failed stores unexpectedly opened")
+	}
+	if len(stores.diagnostics) != 2 {
+		t.Fatalf("diagnostic count = %d, want 2", len(stores.diagnostics))
+	}
+	for _, diagnostic := range stores.diagnostics {
+		text := diagnostic.Error()
+		if strings.Contains(text, home) || strings.Contains(text, project) || strings.Contains(text, "nil SQLite driver") {
+			t.Fatalf("diagnostic leaked raw store detail: %q", text)
+		}
+		if !strings.Contains(text, "store unavailable") {
+			t.Fatalf("diagnostic = %q", text)
+		}
 	}
 }
 

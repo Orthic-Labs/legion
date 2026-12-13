@@ -58,7 +58,7 @@ func CompareShellGaps(obs ShellObservation, selected []string) (ShellGapSummary,
 		}
 	}
 	out := ShellGapSummary{Known: map[string]int{}}
-	seen := map[string]bool{}
+	seenByKind := map[string]map[string]bool{}
 	for _, raw := range obs.CoverageGaps {
 		if ValidateEvidenceJSON(raw) != nil {
 			return ShellGapSummary{}, ErrShellGaps
@@ -77,40 +77,49 @@ func CompareShellGaps(obs ShellObservation, selected []string) (ShellGapSummary,
 		} else {
 			out.Known[kind]++
 		}
+		seen := seenByKind[kind]
+		if seen == nil {
+			seen = map[string]bool{}
+			seenByKind[kind] = seen
+		}
+		recordPath := func(path string) {
+			if !wanted[path] {
+				out.Unexpected = append(out.Unexpected, path)
+			} else if kind == "scanner-input-unexamined" {
+				if !seen[path] {
+					out.Unexamined = append(out.Unexamined, path)
+				}
+			}
+			if seen[path] {
+				out.Duplicates = append(out.Duplicates, path)
+			}
+			seen[path] = true
+		}
 		pathRaw, hasPath := fields["path"]
-		if hasPath || kind == "scanner-input-unexamined" || kind == "scanner-input-unreadable" || kind == "scanner-input-changed-since-inventory" || kind == "scanner-input-changed-during-execution" {
+		list, hasList := fields["paths"]
+		switch kind {
+		case "scanner-input-unexamined", "scanner-input-unreadable", "scanner-input-changed-since-inventory", "scanner-input-changed-during-execution":
+			if !hasPath && !hasList {
+				return ShellGapSummary{}, ErrShellGaps
+			}
+		}
+		if hasPath {
 			path, err := pwString(pathRaw)
 			if err != nil || !validGapPath(path) {
 				return ShellGapSummary{}, ErrShellGaps
 			}
-			if !wanted[path] {
-				out.Unexpected = append(out.Unexpected, path)
-			} else if kind == "scanner-input-unexamined" {
-				if seen[path] {
-					out.Duplicates = append(out.Duplicates, path)
-				} else {
-					seen[path] = true
-					out.Unexamined = append(out.Unexamined, path)
-				}
-			}
+			recordPath(path)
 		}
-		if list, ok := fields["paths"]; ok {
+		if hasList {
 			paths, err := pwStringArray(list)
 			if err != nil || len(paths) == 0 {
 				return ShellGapSummary{}, ErrShellGaps
 			}
-			inRow := map[string]bool{}
 			for _, p := range paths {
 				if !validGapPath(p) {
 					return ShellGapSummary{}, ErrShellGaps
 				}
-				if !wanted[p] {
-					out.Unexpected = append(out.Unexpected, p)
-				}
-				if inRow[p] {
-					out.Duplicates = append(out.Duplicates, p)
-				}
-				inRow[p] = true
+				recordPath(p)
 			}
 		}
 	}

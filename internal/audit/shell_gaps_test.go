@@ -45,3 +45,30 @@ func TestShellGapContradictionsRemainVisible(t *testing.T) {
 		t.Fatal("duplicate selection")
 	}
 }
+
+func TestCompareShellGapsDeduplicatesUnexaminedAcrossRowsButNotReasons(t *testing.T) {
+	obs := ShellObservation{CoverageGaps: []json.RawMessage{
+		json.RawMessage(`{"kind":"scanner-input-unexamined","path":"one.sh"}`),
+		json.RawMessage(`{"kind":"scanner-input-unexamined","paths":["one.sh","two.sh"]}`),
+		json.RawMessage(`{"kind":"scanner-input-unreadable","path":"one.sh"}`),
+		json.RawMessage(`{"kind":"scanner-input-unreadable","paths":["one.sh"]}`),
+	}}
+	got, err := CompareShellGaps(obs, []string{"one.sh", "two.sh"})
+	if err != nil || len(got.Unexamined) != 2 || len(got.Duplicates) != 2 {
+		t.Fatalf("got=%+v err=%v", got, err)
+	}
+	if got.Duplicates[0] != "one.sh" || got.Duplicates[1] != "one.sh" {
+		t.Fatalf("duplicates=%v", got.Duplicates)
+	}
+}
+
+func TestCompareShellGapsTracksUnknownKindPathsConservatively(t *testing.T) {
+	obs := ShellObservation{CoverageGaps: []json.RawMessage{
+		json.RawMessage(`{"kind":"future-scanner-gap","path":"one.sh"}`),
+		json.RawMessage(`{"kind":"future-scanner-gap","paths":["one.sh"]}`),
+	}}
+	got, err := CompareShellGaps(obs, []string{"one.sh"})
+	if err != nil || got.Unresolved != 2 || len(got.Duplicates) != 1 || got.Duplicates[0] != "one.sh" {
+		t.Fatalf("got=%+v err=%v", got, err)
+	}
+}
