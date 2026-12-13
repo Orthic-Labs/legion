@@ -104,7 +104,7 @@ func RunShellCheck(ctx context.Context, cfg ShellRunConfig) (ShellRunResult, err
 	}
 	cmd := exec.CommandContext(ctx, cfg.ShellCheck, args...)
 	cmd.Dir = root
-	cmd.Env = append(cmd.Environ(), "HOME="+home, "USERPROFILE="+home)
+	cmd.Env = shellCheckEnv(home)
 	var stdout bytes.Buffer
 	cmd.Stdout = &boundedBuffer{buf: &stdout, limit: maxShellReportBytes}
 	err = cmd.Run()
@@ -129,6 +129,35 @@ func RunShellCheck(ctx context.Context, cfg ShellRunConfig) (ShellRunResult, err
 	}
 	compareShellReports(&res)
 	return res, nil
+}
+
+// shellCheckEnv mirrors native scanner execution: only process-discovery and
+// platform scratch variables cross the runner boundary. In particular,
+// SHELLCHECK_OPTS and project configuration variables must not alter a bound
+// run while still producing apparently valid JSON.
+func shellCheckEnv(home string) []string {
+	allowed := map[string]bool{
+		"PATH": true, "PATHEXT": true, "SystemRoot": true, "COMSPEC": true,
+		"TEMP": true, "TMP": true,
+	}
+	var env []string
+	for _, entry := range os.Environ() {
+		name, _, ok := strings.Cut(entry, "=")
+		if !ok || strings.EqualFold(name, "HOME") || strings.EqualFold(name, "USERPROFILE") {
+			continue
+		}
+		keep := false
+		for candidate := range allowed {
+			if strings.EqualFold(name, candidate) {
+				keep = true
+				break
+			}
+		}
+		if keep {
+			env = append(env, entry)
+		}
+	}
+	return append(env, "HOME="+home, "USERPROFILE="+home)
 }
 
 func verifyShellSources(ctx context.Context, root string, plan ShellPlan) error {

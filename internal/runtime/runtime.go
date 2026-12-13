@@ -230,10 +230,12 @@ func (s *Scheduler) Run(ctx context.Context, work []Work) ([]Result, error) {
 		if w.Run == nil {
 			r.Err = errors.New("work has no runner")
 		} else {
-			r.Err = runBounded(lease.Context(), w.Run, s.CleanupGrace)
+			r.Err = runBounded(lease.Context(), w.Run, s.CleanupGrace, lease.Release)
 		}
 		r.Finished = time.Now()
-		lease.Release()
+		if w.Run == nil {
+			lease.Release()
+		}
 		state := "complete"
 		if r.Err != nil {
 			state = "failed"
@@ -253,33 +255,35 @@ func (s *Scheduler) Run(ctx context.Context, work []Work) ([]Result, error) {
 	}
 	return results, nil
 }
-func runBounded(ctx context.Context, fn func(context.Context) error, grace time.Duration) error {
+func runBounded(ctx context.Context, fn func(context.Context) error, grace time.Duration, onExit func()) error {
 	done := make(chan error, 1)
-	go func() { done <- fn(ctx) }()
+	go func() {
+		err := fn(ctx)
+		// Snapshot cancellation before releasing the lease cancels its own context.
+		if err == nil {
+			err = workContextError(ctx)
+		}
+		onExit()
+		done <- err
+	}()
 	select {
 	case err := <-done:
-		if err == nil && ctx.Err() != nil {
-			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				return ErrDeadline
-			}
-			return ctx.Err()
-		}
 		return err
 	case <-ctx.Done():
+		timer := time.NewTimer(grace)
+		defer timer.Stop()
 		select {
 		case err := <-done:
-			if err == nil && ctx.Err() != nil {
-				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-					return ErrDeadline
-				}
-				return ctx.Err()
-			}
 			return err
-		case <-time.After(grace):
-			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				return ErrDeadline
-			}
-			return ctx.Err()
+		case <-timer.C:
+			return workContextError(ctx)
 		}
 	}
+}
+
+func workContextError(ctx context.Context) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return ErrDeadline
+	}
+	return ctx.Err()
 }

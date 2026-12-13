@@ -175,3 +175,12 @@ func canonResultObject(dec *json.Decoder, depth int) ([]byte, error) {
 	}
 	return append(out, '}'), nil
 }
+
+// CanonicalEvidenceDigest computes the RightKit canonical digest of an
+// unambiguous evidence document, including sealed remediation plans.
+func CanonicalEvidenceDigest(raw []byte) (string, error) {
+	if err := ValidateEvidenceJSON(raw); err != nil {
+		return "", err
+	}
+	return canonicalResultDigest(raw)
+}

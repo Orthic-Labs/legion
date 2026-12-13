@@ -88,3 +88,47 @@ func TestDeadlineAndBudget(t *testing.T) {
 		t.Fatalf("deadline: %v", err)
 	}
 }
+
+func TestRunBoundedKeepsLeaseUntilDetachedWorkExits(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	exited := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		if err := runBounded(ctx, func(context.Context) error {
+			close(started)
+			<-release
+			return nil
+		}, time.Millisecond, func() { close(exited) }); err != context.Canceled {
+			t.Errorf("runBounded error = %v", err)
+		}
+		close(done)
+	}()
+	<-started
+	cancel()
+	select {
+	case <-exited:
+		t.Fatal("lease released before detached work exited")
+	case <-time.After(5 * time.Millisecond):
+	}
+	close(release)
+	<-done
+	select {
+	case <-exited:
+	case <-time.After(time.Second):
+		t.Fatal("detached work did not release lease")
+	}
+}
+
+func TestRunBoundedReleaseCannotCancelSuccess(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := runBounded(ctx, func(context.Context) error { return nil }, time.Second, cancel); err != nil {
+		t.Fatalf("release changed successful outcome: %v", err)
+	}
+	if ctx.Err() == nil {
+		t.Fatal("work completed before release")
+	}
+}

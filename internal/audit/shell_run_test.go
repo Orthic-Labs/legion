@@ -3,9 +3,27 @@ package audit
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"strings"
 
 	"testing"
 )
+
+func TestShellCheckEnvIsAllowlisted(t *testing.T) {
+	const home = "C:\\scratch\\shell"
+	old := os.Getenv("SHELLCHECK_OPTS")
+	if err := os.Setenv("SHELLCHECK_OPTS", "--severity=error"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Setenv("SHELLCHECK_OPTS", old) })
+	env := strings.Join(shellCheckEnv(home), "\x00")
+	if strings.Contains(env, "SHELLCHECK_OPTS=") {
+		t.Fatal("shellcheck options leaked into scanner environment")
+	}
+	if !strings.Contains(env, "HOME="+home) || !strings.Contains(env, "USERPROFILE="+home) {
+		t.Fatal("scanner scratch home not pinned")
+	}
+}
 
 func TestShellRunVerifierRecomputesVerdict(t *testing.T) {
 	for _, tt := range []struct{ name, expected, status string }{

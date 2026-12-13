@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"path"
 	"runtime"
 	"strings"
 )
@@ -54,6 +55,9 @@ func Invoke(ctx context.Context, operation string, args map[string]any) (map[str
 	}
 	if operation == "preflight" {
 		return preflight(), nil
+	}
+	if err := validatePaths(args); err != nil {
+		return nil, err
 	}
 	if !execute {
 		return plan(operation, args)
@@ -118,6 +122,50 @@ func plan(operation string, args map[string]any) (map[string]any, error) {
 	}
 	p["command"] = append([]string{name}, argv...)
 	return p, nil
+}
+
+// validatePaths mirrors the native adapter's boundary checks. Plans may be
+// inspected without touching the filesystem, but malformed or dangerously
+// broad paths are rejected before they can become an effect target.
+func validatePaths(args map[string]any) error {
+	output := map[string]bool{
+		"output": true, "output_path": true, "export_path": true,
+		"archive_path": true, "derived_data_path": true, "result_bundle_path": true,
+	}
+	pathKeys := []string{
+		"cwd", "developer_dir", "project", "project_path", "workspace", "workspace_path",
+		"package_path", "app_path", "archive_path", "export_path", "export_options_plist",
+		"derived_data_path", "result_bundle_path", "trace_path", "memgraph_path", "binary_path",
+		"output", "output_path", "file", "spec_path", "axe_path",
+	}
+	for _, key := range pathKeys {
+		value, present := args[key]
+		if !present {
+			continue
+		}
+		path, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("%s must be a string", key)
+		}
+		if path == "" || strings.IndexByte(path, 0) >= 0 {
+			return fmt.Errorf("%s is invalid", key)
+		}
+		if output[key] && isRootPath(path) {
+			return fmt.Errorf("%s is too broad", key)
+		}
+	}
+	return nil
+}
+
+func isRootPath(path string) bool {
+	return broadOutput(strings.ReplaceAll(path, "\\", "/"))
+}
+func broadOutput(p string) bool {
+	if len(p) >= 2 && p[1] == ':' {
+		p = p[2:]
+	}
+	clean := path.Clean(p)
+	return clean == "/" || clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || (strings.HasPrefix(p, "//") && strings.Count(clean, "/") <= 2)
 }
 
 func commandFor(operation string, a map[string]any) ([]string, string, error) {

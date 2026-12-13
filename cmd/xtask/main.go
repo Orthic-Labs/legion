@@ -17,12 +17,26 @@ func main() {
 		os.Exit(2)
 	}
 	switch os.Args[1] {
+	case "release-evidence-verification", "release-stage-summary":
+		if len(os.Args) != 2 {
+			fmt.Fprintln(os.Stderr, "unexpected release arguments")
+			os.Exit(2)
+		}
+		result, err := releaseCommand(os.Args[1], releaseEnvironment())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		if err := json.NewEncoder(os.Stdout).Encode(result); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	case "verify-release":
 		if err := fs.Parse(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
 		}
-		if *manifest == "" {
+		if fs.NArg() != 0 || *manifest == "" {
 			fmt.Fprintln(os.Stderr, "--manifest is required")
 			os.Exit(2)
 		}
