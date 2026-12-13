@@ -17,7 +17,8 @@ type ShellCandidateComparison struct {
 
 // CompareShellCandidates compares a complete persisted candidates array with
 // its source records. Source recordOrdinal is authoritative; array position is
-// deliberately ignored. Ambiguous duplicate ordinals stay unresolved.
+// deliberately ignored. Producer batches may reset ordinals, so ambiguous
+// duplicate ordinals stay unresolved rather than inventing an ordering.
 func CompareShellCandidates(raw json.RawMessage, selected []string) (ShellCandidateComparison, error) {
 	var items []json.RawMessage
 	if ValidateEvidenceJSON(raw) != nil || json.Unmarshal(raw, &items) != nil || items == nil {
@@ -30,6 +31,13 @@ func CompareShellCandidates(raw json.RawMessage, selected []string) (ShellCandid
 		anchors[i], _ = parseShellCandidate(item)
 		if anchors[i].ok {
 			ordinals[anchors[i].ordinal]++
+			continue
+		}
+		// Even a malformed sibling makes this source ordinal ambiguous.
+		fields, _ := shellObject(item)
+		source, _ := shellObject(fields["source"])
+		if n, ok := parseInt(source["recordOrdinal"]); ok {
+			ordinals[n]++
 		}
 	}
 	wanted := selectedSet(selected)
@@ -51,15 +59,18 @@ func CompareShellCandidates(raw json.RawMessage, selected []string) (ShellCandid
 }
 
 type candidateParts struct {
-	ok       bool
-	fields   map[string]json.RawMessage
-	source   map[string]json.RawMessage
-	evidence map[string]json.RawMessage
-	path     string
-	line     uint64
-	rule     string
-	ordinal  int
-	raw      json.RawMessage
+	ok           bool
+	fields       map[string]json.RawMessage
+	source       map[string]json.RawMessage
+	evidence     map[string]json.RawMessage
+	path         string
+	line         uint64
+	rule         string
+	title        string
+	adjudication string
+	anchorKind   string
+	ordinal      int
+	raw          json.RawMessage
 }
 
 func parseShellCandidate(item json.RawMessage) (candidateParts, bool) {
@@ -79,20 +90,45 @@ func parseShellCandidate(item json.RawMessage) (candidateParts, bool) {
 	pathRaw, pathOK := c.fields["path"]
 	lineRaw, lineOK := c.fields["line"]
 	ruleRaw, ruleOK := c.fields["ruleId"]
+	titleRaw, titleOK := c.fields["title"]
+	adjudicationRaw, adjudicationOK := c.fields["adjudication"]
+	anchorKindRaw, anchorKindOK := c.fields["anchorKind"]
 	ordRaw, ordOK := c.source["recordOrdinal"]
 	c.raw, ok = c.source["raw"]
-	if !pathOK || !lineOK || !ruleOK || !ordOK || !ok || !bytes.HasPrefix(bytes.TrimSpace(c.raw), []byte("{")) {
+	if !pathOK || !lineOK || !ruleOK || !titleOK || !adjudicationOK || !anchorKindOK || !ordOK || !ok ||
+		string(bytes.TrimSpace(pathRaw)) == "null" || string(bytes.TrimSpace(lineRaw)) == "null" ||
+		bytes.Equal(bytes.TrimSpace(titleRaw), []byte("null")) || bytes.Equal(bytes.TrimSpace(adjudicationRaw), []byte("null")) ||
+		bytes.Equal(bytes.TrimSpace(anchorKindRaw), []byte("null")) || !bytes.HasPrefix(bytes.TrimSpace(c.raw), []byte("{")) {
 		return candidateParts{}, false
 	}
-	if string(pathRaw) != "null" && json.Unmarshal(pathRaw, &c.path) != nil {
+	if json.Unmarshal(pathRaw, &c.path) != nil || c.path == "" {
 		return candidateParts{}, false
 	}
-	if string(lineRaw) != "null" {
-		if c.line, ok = parseUint(lineRaw); !ok {
-			return candidateParts{}, false
-		}
+	if c.line, ok = parseUint(lineRaw); !ok || c.line == 0 {
+		return candidateParts{}, false
 	}
 	if json.Unmarshal(ruleRaw, &c.rule) != nil || c.rule == "" {
+		return candidateParts{}, false
+	}
+	if json.Unmarshal(titleRaw, &c.title) != nil || c.title == "" ||
+		json.Unmarshal(adjudicationRaw, &c.adjudication) != nil || c.adjudication == "" ||
+		json.Unmarshal(anchorKindRaw, &c.anchorKind) != nil || c.anchorKind == "" {
+		return candidateParts{}, false
+	}
+	if c.evidence == nil {
+		return candidateParts{}, false
+	}
+	evidencePath, evidencePathOK := c.evidence["path"]
+	evidenceLine, evidenceLineOK := c.evidence["line"]
+	if !evidencePathOK || !evidenceLineOK || string(bytes.TrimSpace(evidencePath)) == "null" || string(bytes.TrimSpace(evidenceLine)) == "null" {
+		return candidateParts{}, false
+	}
+	var evidencePathValue string
+	if json.Unmarshal(evidencePath, &evidencePathValue) != nil || evidencePathValue == "" {
+		return candidateParts{}, false
+	}
+	evidenceLineValue, evidenceLineOK := parseUint(evidenceLine)
+	if !evidenceLineOK || evidenceLineValue == 0 {
 		return candidateParts{}, false
 	}
 	if c.ordinal, ok = parseInt(ordRaw); !ok {
@@ -145,7 +181,8 @@ func compareShellCandidate(c candidateParts, wanted map[string]bool) string {
 		wantStatus = "unresolved"
 	}
 	d := ShellDigestAnchor{Raw: c.raw, RawFindingDigest: digest, EvidenceDigest: evidenceDigest, Ordinal: c.ordinal, CandidateID: id}
-	if c.rule != rec.Rule || domain != shellParityDomain(rec.Rule) || severity != wantSeverity || claim != rec.Message || status != wantStatus ||
+	if c.rule != rec.Rule || c.title != rec.Message || c.adjudication != "required" || c.anchorKind != "line" ||
+		domain != shellParityDomain(rec.Rule) || severity != wantSeverity || claim != rec.Message || status != wantStatus ||
 		len(VerifyShellDigests(d)) != 0 || c.evidencePathDiffers() {
 		return ShellEvidenceMismatch
 	}
