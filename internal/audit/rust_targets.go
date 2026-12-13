@@ -15,8 +15,7 @@ type RustFeatureSelection struct {
 }
 
 func (s RustFeatureSelection) Label() string {
-	f := append([]string(nil), s.Features...)
-	sort.Strings(f)
+	f := sortedUniqueStrings(s.Features)
 	switch s.Mode {
 	case "default":
 		return "default"
@@ -35,9 +34,22 @@ func (s RustFeatureSelection) ExplicitFeatures() []string {
 	if s.Mode == "all-features" {
 		return []string{"all-features"}
 	}
-	f := append([]string(nil), s.Features...)
+	return sortedUniqueStrings(s.Features)
+}
+
+func sortedUniqueStrings(values []string) []string {
+	f := append([]string(nil), values...)
 	sort.Strings(f)
-	return f
+	if len(f) < 2 {
+		return f
+	}
+	out := f[:1]
+	for _, value := range f[1:] {
+		if value != out[len(out)-1] {
+			out = append(out, value)
+		}
+	}
+	return out
 }
 
 type RustFeatureConstraints struct {

@@ -17,6 +17,14 @@ import (
 // runAudit reports evidence per provider. Matching one supplied observation
 // cannot establish completeness or authenticate the full native provider plan.
 func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "continue":
+			return runAuditContinue(args[1:], out, errOut, jsonOut)
+		case "run-reasoning":
+			return runAuditReasoning(args[1:], out, errOut, jsonOut)
+		}
+	}
 	assets := map[audit.JSLinter]string{}
 	root, reportPath, planPath, inventoryPath, expectedPath, shellcheck, timeout, code := providerAuditArgsWithAssets(args, errOut, assets)
 	if code != 0 {
@@ -25,6 +33,7 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 	root = abs(root)
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
+	var providerSelection map[string]any
 	var paths []string
 	var err error
 	var observed struct {
@@ -32,11 +41,16 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		Entries            []struct{ Path string }
 	}
 	if planPath == "" {
-		raw, e := audit.ObserveFilesystemInventory(ctx, root)
-		if e != nil || json.Unmarshal(raw, &observed) != nil {
+		raw, selection, e := audit.ObserveProviderScope(ctx, root, nil, nil)
+		if e != nil {
+			fmt.Fprintln(errOut, "legion audit: cannot establish provider scope:", e)
+			return 1
+		}
+		if json.Unmarshal(raw, &observed) != nil {
 			fmt.Fprintln(errOut, "legion audit: cannot establish filesystem inventory")
 			return 1
 		}
+		providerSelection = selection
 		for _, entry := range observed.Entries {
 			paths = append(paths, entry.Path)
 		}
@@ -58,6 +72,7 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 	}
 	report := map[string]any{"schemaVersion": 1, "kind": "legion-audit", "repository": map[string]any{"root": root}, "status": "incomplete", "scope": scope, "coverageGaps": []string{}, "providers": []string{}}
 	if planPath == "" {
+		report["providerSelection"] = providerSelection
 		report["inventorySource"] = "filesystem"
 		report["inventoryGeneration"] = observed.Generation
 		report["inventoryDigest"] = observed.Digest

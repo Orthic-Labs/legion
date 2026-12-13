@@ -97,3 +97,12 @@ func TestAuditWithoutPlanReportsObservedInventoryOnly(t *testing.T) {
 		t.Fatalf("unsigned input authorized work or lost inventory: %#v", report)
 	}
 }
+
+func TestAuditSubcommandsRequireExplicitRun(t *testing.T) {
+	for _, sub := range []string{"continue", "run-reasoning"} {
+		var out, diag bytes.Buffer
+		if code := runAudit([]string{sub}, &out, &diag, true); code != 2 || out.Len() != 0 || !strings.Contains(diag.String(), "run") {
+			t.Fatalf("%s without run: code=%d out=%q diag=%q", sub, code, out.String(), diag.String())
+		}
+	}
+}

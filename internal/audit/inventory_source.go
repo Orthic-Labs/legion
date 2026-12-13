@@ -28,12 +28,16 @@ const inventoryReadLimit = 32 * 1024 * 1024
 // the Rust filesystem source. It only reads files below root; symlinks are
 // represented by their link text and are never followed.
 func CollectAuditInventory(ctx context.Context, root, repositoryID, generation string) ([]byte, error) {
-	return collectAuditInventory(ctx, root, repositoryID, generation, false)
+	return collectAuditInventory(ctx, root, repositoryID, generation, false, nil)
 }
 
 // ObserveFilesystemInventory derives its generation from the exact entries
 // being returned. It supplies no execution authority or plan signature.
 func ObserveFilesystemInventory(ctx context.Context, root string) ([]byte, error) {
+	return observeFilesystem(ctx, root, nil)
+}
+
+func observeFilesystem(ctx context.Context, root string, capture func(string, []byte)) ([]byte, error) {
 	resolved, err := filepath.EvalSymlinks(root)
 	if err != nil || !filepath.IsAbs(resolved) {
 		return nil, fmt.Errorf("inventory requires an absolute repository root")
@@ -41,10 +45,10 @@ func ObserveFilesystemInventory(ctx context.Context, root string) ([]byte, error
 	if _, err := os.Lstat(filepath.Join(resolved, ".legion-audit-snapshot")); !os.IsNotExist(err) {
 		return nil, fmt.Errorf("snapshot requires a signed plan")
 	}
-	return collectAuditInventory(ctx, resolved, resolved, "", true)
+	return collectAuditInventory(ctx, resolved, resolved, "", true, capture)
 }
 
-func collectAuditInventory(ctx context.Context, root, repositoryID, generation string, derive bool) ([]byte, error) {
+func collectAuditInventory(ctx context.Context, root, repositoryID, generation string, derive bool, capture func(string, []byte)) ([]byte, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("inventory context is nil")
 	}
@@ -137,6 +141,9 @@ func collectAuditInventory(ctx context.Context, root, repositoryID, generation s
 				data, err = readInventoryFile(rootDir, rel, st)
 				if err != nil {
 					return fmt.Errorf("could not read inventory file %s: %w", path, err)
+				}
+				if capture != nil {
+					capture(rel, data)
 				}
 			}
 		}
