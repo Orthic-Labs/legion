@@ -39,10 +39,24 @@ func verifyRead(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !st.Mode().IsRegular() {
-		return nil, fmt.Errorf("artifact must be a regular file")
+	const limit = 64 << 20
+	if !st.Mode().IsRegular() || st.Size() > limit {
+		return nil, fmt.Errorf("artifact must be a bounded regular file")
 	}
-	return readQualityFile(path, 64<<20)
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(st, opened) || opened.Size() != st.Size() {
+		return nil, fmt.Errorf("artifact changed before reading")
+	}
+	raw, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil || int64(len(raw)) != st.Size() {
+		return nil, fmt.Errorf("artifact unreadable or changed during read")
+	}
+	return raw, nil
 }
 
 func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
@@ -127,7 +141,7 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 
 	}
 	result["signingAuthority"] = "same-user"
-	result["warnings"] = []string{}
+	warnings := []string{}
 	result["complete"] = false
 	result["valid"] = false
 	result["verdict"] = nil
@@ -157,13 +171,16 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 	gaps := []string{}
 	unverifiable := false
 	if len(errorsOut) == 0 {
-		key, keyErr := audit.ResolvePlanKey(run, planRaw)
+		key, source, keyErr := audit.ResolveVerificationKey(run, planRaw, false)
 		defer clear(key)
 		if keyErr != nil {
 			unverifiable = true
 			errorsOut = append(errorsOut, "unverifiable-signature: host plan key unavailable or binding invalid")
 		} else {
-			result["keyCustody"] = "host-state"
+			result["keyCustody"] = source
+			if source == "legacy-run-dir" {
+				warnings = append(warnings, "weak-custody: plan key resides beside signed artifacts. Rerun audit to use host custody.")
+			}
 			if e := audit.VerifySealedPlan(planRaw, key); e != nil {
 				errorsOut = append(errorsOut, "plan authentication failed: "+e.Error())
 			} else {
@@ -193,8 +210,29 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 	}
 	if !hasEvidence {
 		gaps = append(gaps, "no audit verdict: the directory has no execution.json and report.json")
-	} else {
-		gaps = append(gaps, "independent verdict reconstruction from authenticated lens receipts is unavailable")
+	} else if len(errorsOut) == 0 {
+		if _, statErr := os.Lstat(filepath.Join(run, "lens-receipts")); statErr == nil {
+			key, source, keyErr := audit.ResolveVerificationKey(run, planRaw, true)
+			defer clear(key)
+			result["lensKeyCustody"] = source
+			if keyErr != nil {
+				unverifiable = true
+				errorsOut = append(errorsOut, "unverifiable-signature: lens epoch key unavailable")
+			} else {
+				if source == "legacy-run-dir" {
+					warnings = append(warnings, "weak-custody: lens key resides beside signed receipts. Rerun audit to use host custody.")
+				}
+				projection, err := audit.VerifyLensVerdict(run, key)
+				if err != nil {
+					errorsOut = append(errorsOut, "lens receipt verification: "+err.Error())
+				} else {
+					result["lensReceipts"] = projection
+				}
+			}
+		} else if !os.IsNotExist(statErr) {
+			errorsOut = append(errorsOut, "lens receipts unavailable")
+		}
+		gaps = append(gaps, "packet ownership, provider coverage & full verdict reconstruction remain unverified")
 	}
 	switch {
 	case unverifiable:
@@ -207,6 +245,7 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 		result["valid"] = !hasEvidence
 	}
 	result["gaps"] = gaps
+	result["warnings"] = warnings
 	result["errors"] = errorsOut
 	result["contentErrors"] = errorsOut
 	// A partial verification must not provide a successful process exit.

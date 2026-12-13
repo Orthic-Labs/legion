@@ -19,84 +19,118 @@ const (
 	planKeyDomain = "legion-audit-plan-key-v1\x00"
 )
 
-// ResolvePlanKey returns key held by host custody for run & planRaw. Artifact
-// fields select custody only; key bytes are never accepted from planRaw.
-// No caller-visible error contains paths, key material, or OS diagnostics.
+// ResolvePlanKey is for callers that require host custody.
 func ResolvePlanKey(run string, planRaw []byte) ([]byte, error) {
-	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
-		return nil, errors.New("plan key custody unsupported on this platform")
+	key, source, err := ResolveVerificationKey(run, planRaw, false)
+	if err == nil && source != "host-state" {
+		clear(key)
+		return nil, errors.New("host custody required")
 	}
-	if strings.TrimSpace(run) == "" {
-		return nil, errors.New("run directory is invalid")
+	return key, err
+}
+
+// ResolveVerificationKey selects the plan or lens key. Callers must surface
+// legacy custody explicitly. A host-bound plan never admits a run-local key.
+func ResolveVerificationKey(run string, planRaw []byte, lens bool) ([]byte, string, error) {
+	fail := func(reason string) ([]byte, string, error) { return nil, "unavailable", errors.New(reason) }
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+		return fail("plan key custody unsupported on this platform")
 	}
 	var plan map[string]json.RawMessage
-	if ValidateEvidenceJSON(planRaw) != nil || json.Unmarshal(planRaw, &plan) != nil {
-		return nil, errors.New("plan is invalid")
+	if ValidateEvidenceJSON(planRaw) != nil || json.Unmarshal(planRaw, &plan) != nil || plan == nil {
+		return fail("plan is invalid")
 	}
 	state, ok := hostStateRoot()
 	if !ok {
-		return nil, errors.New("host plan key custody unavailable")
+		return fail("host plan key custody unavailable")
 	}
 	resolvedRun, runErr := filepath.EvalSymlinks(run)
+	if runErr != nil || !filepath.IsAbs(resolvedRun) {
+		return fail("run directory is invalid")
+	}
 	resolvedState, stateErr := filepath.EvalSymlinks(state)
-	if runErr != nil || stateErr != nil || !filepath.IsAbs(resolvedRun) || !filepath.IsAbs(resolvedState) {
-		return nil, errors.New("host custody paths unavailable")
+	if stateErr != nil {
+		if !os.IsNotExist(stateErr) {
+			return fail("host custody paths unavailable")
+		}
+		resolvedState = state
 	}
-	rel, relErr := filepath.Rel(resolvedRun, resolvedState)
-	if relErr != nil || filepath.IsLocal(rel) {
-		return nil, errors.New("host custody must be outside run")
+	if !outsideCustodyRun(resolvedRun, resolvedState) {
+		return fail("host custody must be outside run")
 	}
-	state = resolvedState
-	pathRel, err := filepath.Rel(resolvedRun, filepath.Join(state, "audit-plan-keys"))
-	if err != nil || filepath.IsLocal(pathRel) {
-		return nil, errors.New("plan keys must be outside run")
-	}
-	if binding, present := plan["planKey"]; present && string(binding) != "null" {
+	binding, present := plan["planKey"]
+	bound := present && string(binding) != "null"
+	if bound && !lens {
 		var b struct {
 			RunID string `json:"runId"`
 			KeyID string `json:"keyId"`
 		}
 		if json.Unmarshal(binding, &b) != nil || !plainToken(b.RunID) || !keyID(b.KeyID) {
-			return nil, errors.New("plan key binding is invalid")
+			return fail("plan key binding is invalid")
 		}
 		digest, ok := planDigest(plan)
 		if !ok {
-			return nil, errors.New("plan digest binding is invalid")
+			return fail("plan digest binding is invalid")
 		}
-		key, ok := readCustodyKey(filepath.Join(state, "audit-plan-keys", b.RunID+"."+digest[7:]+".key"))
+		dir := filepath.Join(resolvedState, "audit-plan-keys")
+		if !outsideCustodyRun(resolvedRun, dir) {
+			return fail("plan keys must be outside run")
+		}
+		key, ok := readCustodyKey(filepath.Join(dir, b.RunID+"."+digest[7:]+".key"))
 		if !ok || planKeyID(key) != b.KeyID {
 			clear(key)
-			return nil, errors.New("host plan key is unavailable or mismatched")
+			return fail("host plan key is unavailable or mismatched")
 		}
-		return key, nil
+		return key, "host-state", nil
 	}
-
-	// An epoch reference selects a key in host state, never a key from the run.
 	var epoch struct {
 		Digest string `json:"digest"`
 	}
 	if raw := plan["epoch"]; len(raw) > 0 && json.Unmarshal(raw, &epoch) != nil {
-		return nil, errors.New("invalid epoch selector")
+		return fail("invalid epoch selector")
 	}
 	if epoch.Digest == "" {
-		raw, e := boundedRead(filepath.Join(run, "epoch.ref"), 16<<10)
+		raw, e := boundedRead(filepath.Join(resolvedRun, "epoch.ref"), 16<<10)
 		if e != nil || ValidateEvidenceJSON(raw) != nil || json.Unmarshal(raw, &epoch) != nil {
-			return nil, errors.New("verified host plan key binding required")
+			return fail("verified epoch digest required")
 		}
 	}
 	if !canonicalDigest(epoch.Digest) {
-		return nil, errors.New("invalid host epoch digest")
+		return fail("invalid epoch digest")
 	}
-	dir := filepath.Join(state, "audit-lens-epoch-keys")
-	if rel, err := filepath.Rel(resolvedRun, dir); err != nil || filepath.IsLocal(rel) {
-		return nil, errors.New("epoch custody must be outside run")
+	dir := filepath.Join(resolvedState, "audit-lens-epoch-keys")
+	if !outsideCustodyRun(resolvedRun, dir) {
+		return fail("epoch custody must be outside run")
 	}
-	key, ok := readCustodyKey(filepath.Join(dir, epoch.Digest[7:]+".key"))
+	path := filepath.Join(dir, epoch.Digest[7:]+".key")
+	source := "host-state"
+	if _, err := os.Lstat(path); os.IsNotExist(err) && !bound {
+		// Only absence permits fallback. Unreadable, malformed or mismatched
+		// host keys must never be replaced with material supplied by a run.
+		if st, e := os.Lstat(dir); (e != nil && !os.IsNotExist(e)) || (e == nil && !st.IsDir()) {
+			return fail("invalid host epoch directory")
+		}
+		path = filepath.Join(resolvedRun, "epoch.key")
+		source = "legacy-run-dir"
+	}
+	key, ok := readPrivateVerificationKey(path, source == "host-state")
 	if !ok || domainDigest("legion-audit-epoch:v1", key) != epoch.Digest {
 		clear(key)
-		return nil, errors.New("host epoch key unavailable or mismatched")
+		return fail("epoch key unavailable or mismatched")
 	}
-	return key, nil
+	return key, source, nil
+}
+
+func outsideCustodyRun(run, path string) bool {
+	if !filepath.IsAbs(run) || !filepath.IsAbs(path) {
+		return false
+	}
+	// Windows commonly keeps user state on C: and run artifacts on D:.
+	if !strings.EqualFold(filepath.VolumeName(run), filepath.VolumeName(path)) {
+		return true
+	}
+	rel, err := filepath.Rel(run, path)
+	return err == nil && !filepath.IsLocal(rel)
 }
 
 func hostStateRoot() (string, bool) {
@@ -147,10 +181,11 @@ func planDigest(plan map[string]json.RawMessage) (string, bool) {
 	return digest, true
 }
 
-func readCustodyKey(path string) ([]byte, bool) {
+func readCustodyKey(path string) ([]byte, bool) { return readPrivateVerificationKey(path, true) }
+func readPrivateVerificationKey(path string, privateParent bool) ([]byte, bool) {
 	dir := filepath.Dir(path)
 	parent, err := os.Lstat(dir)
-	if err != nil || !parent.IsDir() || (runtime.GOOS != "windows" && parent.Mode().Perm()&0077 != 0) {
+	if err != nil || !parent.IsDir() || (privateParent && runtime.GOOS != "windows" && parent.Mode().Perm()&0077 != 0) {
 		return nil, false
 	}
 	info, err := os.Lstat(path)
