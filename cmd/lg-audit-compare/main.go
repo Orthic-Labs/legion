@@ -25,20 +25,23 @@ type counts struct {
 }
 
 type comparison struct {
-	SchemaVersion int               `json:"schemaVersion"`
-	Kind          string            `json:"kind"`
-	Provider      string            `json:"provider"`
-	Status        string            `json:"status"`
-	Input         map[string]string `json:"input"`
-	Expected      counts            `json:"expected"`
-	Observed      counts            `json:"observed"`
-	Missing       []string          `json:"missingBatchInputs"`
-	Unexpected    []string          `json:"unexpectedBatchInputs"`
-	Duplicate     []string          `json:"duplicateBatchInputs"`
-	Diagnostics   []string          `json:"diagnostics"`
-	Evidence      map[string]int    `json:"evidence"`
-	Gaps          []string          `json:"gaps"`
-	Reason        string            `json:"reason"`
+	Unexamined         []string          `json:"unexamined"`
+	UnexpectedGapPaths []string          `json:"unexpectedGapPaths"`
+	DuplicateGapPaths  []string          `json:"duplicateGapPaths"`
+	SchemaVersion      int               `json:"schemaVersion"`
+	Kind               string            `json:"kind"`
+	Provider           string            `json:"provider"`
+	Status             string            `json:"status"`
+	Input              map[string]string `json:"input"`
+	Expected           counts            `json:"expected"`
+	Observed           counts            `json:"observed"`
+	Missing            []string          `json:"missingBatchInputs"`
+	Unexpected         []string          `json:"unexpectedBatchInputs"`
+	Duplicate          []string          `json:"duplicateBatchInputs"`
+	Diagnostics        []string          `json:"diagnostics"`
+	Evidence           map[string]int    `json:"evidence"`
+	Gaps               []string          `json:"gaps"`
+	Reason             string            `json:"reason"`
 }
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
@@ -105,6 +108,18 @@ func (r *comparison) compare(dir string) {
 			inputs = append(inputs, p)
 		}
 	}
+	gaps, err := audit.CompareShellGaps(obs, plan.Selected)
+	if err != nil {
+		r.Reason = "malformed scanner gap evidence"
+		return
+	}
+	r.Unexamined = fingerprintList(gaps.Unexamined)
+	r.UnexpectedGapPaths = fingerprintList(gaps.Unexpected)
+	r.DuplicateGapPaths = fingerprintList(gaps.Duplicates)
+	r.Evidence["unresolvedGapKinds"] = gaps.Unresolved
+	for kind, count := range gaps.Known {
+		r.Evidence[kind] = count
+	}
 	batch, err := audit.ParseShellBatchObservation(obs.Details, inputs, plan.InventoryDigest)
 	if err != nil {
 		r.Reason = "unreadable batch evidence"
@@ -136,7 +151,7 @@ func (r *comparison) compare(dir string) {
 		r.Diagnostics = append(r.Diagnostics, "inconsistent-denominator-counts")
 		sort.Strings(r.Diagnostics)
 	}
-	if reportDiffers(c, missing, extra, batch, obs.Coverage.Expected, plan.DenominatorCount) {
+	if len(gaps.Unexpected)+len(gaps.Duplicates) > 0 || reportDiffers(c, missing, extra, batch, obs.Coverage.Expected, plan.DenominatorCount) {
 		r.Status = "DIFFERENCE"
 		r.Reason = "report contradicts frozen scope, candidate records or loss ledger"
 		return
