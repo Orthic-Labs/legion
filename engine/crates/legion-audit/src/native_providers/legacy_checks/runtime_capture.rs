@@ -17,11 +17,6 @@
 //! performance evidence. Findings are bounded, with excess axe output marked
 //! as truncated rather than clean.
 //!
-//! `wf_port::wf064::runtime::ChromeRuntimeDriver` is deliberately not used:
-//! it holds an in-process browser outside the process-receipt path, types
-//! and clicks into the audited app, and injects its instrumentation before
-//! navigation, where it does not survive.
-//!
 //! - a11y: axe-core 4.14.0 is bundled as the default; a project-installed copy
 //!   overrides it. Both run the historical WCAG 2 A/AA tag set.
 //!
@@ -762,7 +757,7 @@ fn parse_performance(json: &str) -> Option<Value> {
     Some(value)
 }
 
-/// Parse the `[qa] ...` lines the route prints (see `wf_port::r54::run`).
+/// Parse the `[qa] ...` lines the route prints.
 fn parse_qa_output(text: &str) -> QaOutput {
     let mut out = QaOutput::default();
     for line in text.lines() {

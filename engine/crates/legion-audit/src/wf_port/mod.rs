@@ -1,2 +1,3 @@
-pub mod wf010;
-pub mod wf064;
+pub mod wf010 {
+    pub mod provider_registry;
+}

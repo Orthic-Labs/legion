@@ -12,7 +12,7 @@ restoration is planned in the audit recovery plan (phase named).
 
 ## Go migration · 13 December 2026 · #175
 
-These entries supersede only the file layout in the frozen 1.0.1 L09 keep list (C09). Public Rust paths still resolve to the same providers. No Go consumer cutover is claimed.
+These entries record changes since the frozen 1.0.1 L09 keep list (C09). Active Rust consumers retain their provider paths. No Go consumer cutover is claimed.
 
 | Retired path | Successor or reason |
 | --- | --- |
@@ -25,6 +25,16 @@ These entries supersede only the file layout in the frozen 1.0.1 L09 keep list (
 | `engine/crates/legion-audit/src/native_providers/legacy/framework_major_suite.rs` | `legacy::framework_major_suite` aliases `framework`. |
 | `engine/crates/legion-audit/src/native_providers/legacy/governance_policy.rs` | `legacy::governance_policy` aliases `governance`. |
 | `engine/crates/legion-audit/src/native_providers/legacy/visual_core.rs` | `legacy::visual_core` retains its three public exports in `legacy/mod.rs`. |
+| `engine/crates/legion-audit/src/wf_port/wf010/external_process.rs` | Unused external process adapter in the unpublished audit crate. |
+| `engine/crates/legion-audit/src/wf_port/wf010/mod.rs` | The parent declares `wf010::provider_registry` directly for the live `legion-dev` manifest generator. |
+| `engine/crates/legion-audit/src/wf_port/wf010/registry.rs` | Unused alias resolver. Manifest generation uses `provider_registry`. |
+| `engine/crates/legion-audit/src/wf_port/wf010/tool_identity.rs` | Tool identity helper used only by the retired adapter. |
+| `engine/crates/legion-audit/src/wf_port/wf064/common.rs` | Manifest hashing now uses `p12_pipeline::sha256_value` with the same raw string & canonical JSON rules. |
+| `engine/crates/legion-audit/src/wf_port/wf064/complete.rs` | Unused completion port. Live audit verification stays in `verify.rs`. |
+| `engine/crates/legion-audit/src/wf_port/wf064/mod.rs` | Unused workflow module declaration. |
+| `engine/crates/legion-audit/src/wf_port/wf064/plan.rs` | Unused planning port. Live audit planning stays in `plan.rs`. |
+| `engine/crates/legion-audit/src/wf_port/wf064/run.rs` | Unused runner port. Live audit execution stays in `execution.rs`. |
+| `engine/crates/legion-audit/src/wf_port/wf064/runtime.rs` | Unused Chrome driver. Runtime capture already uses the process receipt path in `legacy_checks/runtime_capture.rs`. Removed the sole `headless_chrome` dependency. |
 
 ## Fragments of the 1.0.1 migration (index)
 

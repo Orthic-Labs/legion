@@ -38,9 +38,3 @@ allow = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-
-# auto_generate_cdp is only a [build-dependencies] code generator of headless_chrome: it runs at
-# build time to emit CDP bindings and is not linked into any Legion binary.
-[[licenses.exceptions]]
-crate = "auto_generate_cdp"
-allow = ["GPL-3.0-or-later"]

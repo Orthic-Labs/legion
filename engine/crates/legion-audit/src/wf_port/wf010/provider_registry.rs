@@ -2,8 +2,7 @@
 //! "legion-provider-registry"` (checked at port time), so `loadProviderRegistry`'s
 //! live path is `adaptProviderV2Registry` → `validateProviderRegistry`; that
 //! path is what this module ports in full, against `serde_json::Value` to
-//! match this crate's convention for open (non-fixed-schema) JS objects
-//! (see `wf064::plan`'s gap note naming this exact file as its blocker).
+//! match this crate's convention for open (non-fixed-schema) JS objects.
 //!
 //! NOT ported (file I/O, not pure logic — a loader composes these with a
 //! JSON reader): `loadProviderRegistry`'s `readFileSync`/`JSON.parse`, the
@@ -22,7 +21,7 @@ use std::collections::HashSet;
 
 use serde_json::{json, Map, Value};
 
-use crate::wf_port::wf064::common::sha256_value;
+use crate::p12_pipeline::sha256_value;
 
 fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     value.get(key)

@@ -1815,9 +1815,6 @@ fn build_invocations_with_docs(
                 .map_err(AuditError::Invalid)?
                 .unwrap_or(Value::Null);
         }
-        // === LANE B BOUNDARY: security adjudicator packet construction. ===
-        // Everything inside this `if` belongs to security_adjudication.rs and
-        // wf064 finalize (batched adjudication); lane A does not edit it.
         if provider.id == ADJUDICATOR_PROVIDER_ID {
             let child_work = match scanner_candidates {
                 Some(candidates) => {

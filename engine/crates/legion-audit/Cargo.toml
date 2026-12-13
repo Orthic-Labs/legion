@@ -17,7 +17,6 @@ legion-host = { path = "../legion-host" }
 rightkit-evidence-report = "=0.1.1"
 rightkit-code-audit-provider-sdk = "=0.1.1"
 rightkit-evidence-effects = "=0.1.2"
-headless_chrome.workspace = true
 hmac.workspace = true
 hex.workspace = true
 getrandom = "0.4.3"
