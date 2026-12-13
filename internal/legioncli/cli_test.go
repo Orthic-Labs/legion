@@ -14,7 +14,11 @@ func TestRunRegistryCommandsEmitContractKinds(t *testing.T) {
 		if command == "controls" {
 			args = append(args, "--registry")
 		}
-		if code := Run(args, &out, &err); code != 0 {
+		want := 0
+		if command == "status" {
+			want = 2
+		}
+		if code := Run(args, &out, &err); code != want {
 			t.Fatalf("%s: code %d: %s", command, code, err.String())
 		}
 		var v map[string]any
@@ -78,14 +82,17 @@ func TestRunRejectsMissingRepositoryRoot(t *testing.T) {
 	}
 }
 
-func TestRunStatusUsesBuildMetadataField(t *testing.T) {
+func TestRunStatusRequiresInstalledBinding(t *testing.T) {
 	var out, err bytes.Buffer
-	if code := Run([]string{"--json", "status"}, &out, &err); code != 0 {
+	if code := Run([]string{"--json", "status"}, &out, &err); code != 2 {
 		t.Fatal(err.String())
 	}
 	var v map[string]any
 	if e := json.Unmarshal(out.Bytes(), &v); e != nil {
 		t.Fatal(e)
+	}
+	if v["origin"] != "development" || v["status"] != "failed" || v["native"] != nil || v["gaps"] == nil {
+		t.Fatalf("unbound status: %s", out.String())
 	}
 	if _, ok := v["version"]; !ok {
 		t.Fatal("status missing version metadata")
@@ -141,6 +148,21 @@ func TestProviderRegistryIndependentOfInspectedRepository(t *testing.T) {
 		}
 		if items, ok := report[cmd].([]any); !ok || len(items) == 0 {
 			t.Fatalf("empty registry for %s", cmd)
+		}
+	}
+}
+
+func TestStatusConfigAndUsage(t *testing.T) {
+	for _, args := range [][]string{{"status", "--config", "missing.json"}, {"status", "--config=missing.json", "--json"}} {
+		var out, diag bytes.Buffer
+		if code := Run(args, &out, &diag); code != 2 || !strings.Contains(out.String(), "missing.json") {
+			t.Fatalf("%v: %d %s %s", args, code, out.String(), diag.String())
+		}
+	}
+	for _, args := range [][]string{{"status", "--config"}, {"status", "--config="}, {"status", "extra"}, {"status", "--config", "--wrong"}} {
+		var out, diag bytes.Buffer
+		if code := Run(args, &out, &diag); code != 4 || out.Len() != 0 || diag.Len() == 0 {
+			t.Fatalf("bad usage %v: %d", args, code)
 		}
 	}
 }

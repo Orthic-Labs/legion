@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/Orthic-Labs/legion/internal/apple"
+	"github.com/Orthic-Labs/legion/internal/productstatus"
 	"github.com/Orthic-Labs/legion/internal/research"
 	"github.com/Orthic-Labs/legion/internal/topology"
 	registrydata "github.com/Orthic-Labs/legion/src/registry"
@@ -13,7 +14,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime/debug"
 	"sort"
 	"strings"
 )
@@ -21,7 +21,7 @@ import (
 // Run dispatches Legion commands. Discovery reads the checked-in registry.
 func Run(args []string, out, errOut io.Writer) int {
 	if len(args) == 1 && (args[0] == "--version" || args[0] == "-V") {
-		fmt.Fprintln(out, "legion dev")
+		fmt.Fprintln(out, "legion "+productstatus.Version)
 		return 0
 	}
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
@@ -42,7 +42,7 @@ func Run(args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	cmd := rest[0]
-	if (cmd == "status" || cmd == "providers" || cmd == "rules") && len(rest) > 1 {
+	if (cmd == "providers" || cmd == "rules") && len(rest) > 1 {
 		fmt.Fprintf(errOut, "legion %s: unexpected argument %q\n", cmd, rest[1])
 		return 2
 	}
@@ -58,7 +58,7 @@ func Run(args []string, out, errOut io.Writer) int {
 	var err error
 	switch cmd {
 	case "status":
-		value, err = status()
+		return runStatus(rest[1:], out, errOut)
 	case "inspect", "targets", "components", "stacks", "controls":
 		if cmd == "controls" && root == "--registry" {
 			value, err = controls()
@@ -329,15 +329,30 @@ func controls() (map[string]any, error) {
 	}
 	return map[string]any{"schemaVersion": 1, "kind": "legion-controls", "packs": paths, "controls": all}, nil
 }
-func status() (map[string]any, error) {
-	exe, _ := os.Executable()
-	real, _ := filepath.Abs(exe)
-	version := ""
-	if info, ok := debug.ReadBuildInfo(); ok {
-		version = info.Main.Version
+func runStatus(args []string, out, errOut io.Writer) int {
+	const usage = "Usage: legion status [--config PATH] [--json]"
+	config := ""
+	if len(args) > 0 {
+		switch {
+		case len(args) == 1 && (args[0] == "--help" || args[0] == "-h"):
+			fmt.Fprintln(out, usage)
+			return 0
+		case len(args) == 2 && args[0] == "--config" && !strings.HasPrefix(args[1], "-"):
+			config = args[1]
+		case len(args) == 1 && strings.HasPrefix(args[0], "--config="):
+			config = strings.TrimPrefix(args[0], "--config=")
+		}
+		if config == "" {
+			fmt.Fprintln(errOut, usage)
+			return 4
+		}
 	}
-	return map[string]any{"schemaVersion": 1, "kind": "legion-m1-status", "status": "unknown", "fidelity": "unknown", "scope": "legion-product", "executable": real, "origin": "development", "version": version, "unverifiedChecks": []string{"release-binding", "composition", "native-health"}}, nil
+	if code := writeJSON(out, productstatus.Status(config)); code != 0 {
+		return code
+	}
+	return 2
 }
+
 func abs(p string) string {
 	x, e := filepath.Abs(p)
 	if e == nil {
