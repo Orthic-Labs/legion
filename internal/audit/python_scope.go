@@ -102,3 +102,15 @@ func PlanPythonFromInventory(inventory []byte, expectedInventoryDigest string, f
 	})
 	return scope, plan, PythonMissingFacts(scope.Entries, facts), nil
 }
+
+// AuditPythonFromInventory authenticates inventory, plans Python selection and
+// discovers package/environment/test evidence from that same frozen scope.
+// It performs no file reads, digest verification beyond PythonScopeFor, or
+// execution claims.
+func AuditPythonFromInventory(inventory []byte, expectedInventoryDigest string, facts PythonConfigFacts) (PythonScope, PythonPlan, PythonRootDiscovery, error) {
+	scope, plan, _, err := PlanPythonFromInventory(inventory, expectedInventoryDigest, facts)
+	if err != nil {
+		return PythonScope{}, PythonPlan{}, PythonRootDiscovery{}, err
+	}
+	return scope, plan, DiscoverPythonRoots(scope, facts), nil
+}

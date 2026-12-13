@@ -162,3 +162,52 @@ func TestPythonScopeRejectsTamperingAndMalformed(t *testing.T) {
 		t.Fatal("malformed inventory must fail")
 	}
 }
+
+func TestAuditPythonFromInventoryEndToEnd(t *testing.T) {
+	files := map[string][]byte{"pyproject.toml": []byte("[project]"), "pkg/app.py": []byte("pass"), "requirements.txt": {}}
+	manifest, source, requirements := blobContentDigest(files["pyproject.toml"]), blobContentDigest(files["pkg/app.py"]), blobContentDigest(files["requirements.txt"])
+	inv, digest := kotlinScopeInventory(t, []inventoryEntryDoc{
+		{Path: "pyproject.toml", Digest: &manifest},
+		{Path: "pkg/app.py", Digest: &source},
+		{Path: "requirements.txt", Digest: &requirements},
+	})
+	scope, plan, discovery, err := AuditPythonFromInventory(inv, digest, PythonConfigFacts{Manifests: map[string]PythonManifestFacts{"": {BackendValid: true, StaticMetadataSet: true}}})
+	if err != nil || !scope.DigestVerified || !plan.Runnable {
+		t.Fatalf("audit result: scope=%+v plan=%+v err=%v", scope, plan, err)
+	}
+	if _, err := stagePythonBytes(scope, files); err != nil {
+		t.Fatal(err)
+	}
+	files["pkg/app.py"] = []byte("changed")
+	if _, err := stagePythonBytes(scope, files); !errors.Is(err, ErrPythonStageDigest) {
+		t.Fatalf("changed bytes: %v", err)
+	}
+	if len(discovery.Roots) != 1 || len(discovery.Roots[0].SourcePaths) != 1 || discovery.Roots[0].SourcePaths[0] != "pkg/app.py" || len(discovery.Environment) != 1 {
+		t.Fatalf("discovery: %+v", discovery)
+	}
+}
+
+func TestAuditPythonFromInventoryReportsMissingFacts(t *testing.T) {
+	good := "sha256:" + strings.Repeat("1", 64)
+	inv, digest := kotlinScopeInventory(t, []inventoryEntryDoc{{Path: "pyproject.toml", Digest: &good}, {Path: "pytest.ini", Digest: &good}})
+	_, _, discovery, err := AuditPythonFromInventory(inv, digest, PythonConfigFacts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(discovery.Unknown, "|")
+	for _, want := range []string{"pyproject-manifest:", "pytest-config-mention:pytest.ini"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %q in %v", want, discovery.Unknown)
+		}
+	}
+}
+
+func TestAuditPythonFromInventoryRejectsTampering(t *testing.T) {
+	good := "sha256:" + strings.Repeat("2", 64)
+	inv, digest := kotlinScopeInventory(t, []inventoryEntryDoc{{Path: "a.py", Digest: &good}})
+	tampered := []byte(strings.Replace(string(inv), `"a.py"`, `"b.py"`, 1))
+	scope, plan, discovery, err := AuditPythonFromInventory(tampered, digest, PythonConfigFacts{})
+	if !errors.Is(err, ErrInventoryDigest) || scope.DigestVerified || len(plan.Selected) != 0 || len(discovery.Roots) != 0 {
+		t.Fatalf("tampered result: scope=%+v plan=%+v discovery=%+v err=%v", scope, plan, discovery, err)
+	}
+}
