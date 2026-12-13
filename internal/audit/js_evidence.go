@@ -35,18 +35,19 @@ type JSEvidenceInput struct {
 // JSEvidenceResult is deliberately not an execution, provenance or coverage
 // receipt.  Gaps are retained even when a report contains findings.
 type JSEvidenceResult struct {
-	Status            string
-	Findings          []JSFinding
-	FindingsTruncated int
-	FilesExpected     int
-	FilesScanned      *int
-	Gaps              []string
-	ReportDigest      string
-	PackageDir        string
-	ScopeDigest       string
-	ExecutionProven   bool
-	ProvenanceProven  bool
-	CoverageProven    bool
+	DistributionDigest, ExecutableDigest string
+	Status                               string
+	Findings                             []JSFinding
+	FindingsTruncated                    int
+	FilesExpected                        int
+	FilesScanned                         *int
+	Gaps                                 []string
+	ReportDigest                         string
+	PackageDir                           string
+	ScopeDigest                          string
+	ExecutionProven                      bool
+	ProvenanceProven                     bool
+	CoverageProven                       bool
 }
 
 type JSFinding struct {

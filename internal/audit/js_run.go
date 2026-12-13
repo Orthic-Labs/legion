@@ -1,0 +1,380 @@
+package audit
+
+// This file is the process boundary for the JavaScript native providers. It
+// stages only digest-bound sources, runs an explicitly supplied executable in
+// an empty temporary tree, and feeds its bounded output to the pure adapters.
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+const (
+	jsRunTimeout    = 30 * time.Second
+	jsRunMaxBytes   = 8 * 1024 * 1024
+	jsRunMaxSource  = 512 * 1024
+	jsRunProbeBytes = 64 * 1024
+	jsRunMaxFiles   = 2000
+	jsRunMaxTool    = 64 * 1024 * 1024
+)
+
+var (
+	ErrJSRun       = errors.New("javascript native run rejected")
+	ErrJSRunRoot   = fmt.Errorf("%w: invalid root", ErrJSRun)
+	ErrJSRunTool   = fmt.Errorf("%w: invalid executable", ErrJSRun)
+	ErrJSRunOutput = fmt.Errorf("%w: bounded output exceeded", ErrJSRun)
+)
+
+// JSRunConfig contains caller-owned signed selection and pin evidence. The
+// runner never reads package.json or linter configuration.
+type JSRunConfig struct {
+	Root, Inventory, ExpectedInventoryDigest, PackageDir string
+	Distribution                                         JSDistribution
+	ConfigDigest                                         string
+	Linter                                               JSLinter
+
+	Timeout     time.Duration
+	MaxFindings int
+}
+
+// RunJSNative executes one pinned Biome or Oxlint unit. A result with gaps is
+// intentionally returned for partial coverage; clean means only Oxlint proved
+// its reported denominator.
+func RunJSNative(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error) {
+	if ctx == nil || cfg.Distribution.linter != cfg.Linter || cfg.Linter == "" || !cfg.Linter.Known() || cfg.Distribution.executable == "" || strings.ContainsAny(cfg.Distribution.executable, "\x00\r\n") {
+		return JSEvidenceResult{}, ErrJSRun
+	}
+	if !validSHA256Digest(cfg.ConfigDigest) || cfg.ConfigDigest != JSOwnedConfigDigest(cfg.Linter) || cfg.Distribution.version == "" || !validSHA256Digest(cfg.Distribution.distributionDigest) {
+		return JSEvidenceResult{}, fmt.Errorf("%w: config pin", ErrJSRun)
+	}
+	if cfg.Timeout <= 0 || cfg.Timeout > jsRunTimeout {
+		cfg.Timeout = jsRunTimeout
+	}
+	root, err := filepath.Abs(cfg.Root)
+	if err != nil {
+		return JSEvidenceResult{}, ErrJSRunRoot
+	}
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		return JSEvidenceResult{}, ErrJSRunRoot
+	}
+	st, err := os.Stat(root)
+	if err != nil || !st.IsDir() {
+		return JSEvidenceResult{}, ErrJSRunRoot
+	}
+	selection, err := SelectJSNativeFromInventory([]byte(cfg.Inventory), cfg.ExpectedInventoryDigest)
+	if err != nil {
+		return JSEvidenceResult{}, fmt.Errorf("%w: selection: %v", ErrJSRun, err)
+	}
+	var unit *JSUnit
+	for i := range selection.Units {
+		if selection.Units[i].Dir == cfg.PackageDir {
+			unit = &selection.Units[i]
+			break
+		}
+	}
+	if unit == nil || unit.ZeroFiles || unit.OverCap || len(unit.Gaps) != 0 || len(unit.Files) == 0 || len(unit.Files) > jsRunMaxFiles {
+		return JSEvidenceResult{}, fmt.Errorf("%w: selection unit", ErrJSRun)
+	}
+	files := make(map[string][]byte, len(unit.Files))
+
+	if !filepath.IsAbs(cfg.Distribution.executable) {
+		return JSEvidenceResult{}, ErrJSRunTool
+	}
+	bin := filepath.Clean(cfg.Distribution.executable)
+	bin, err = filepath.EvalSymlinks(bin)
+	if err != nil {
+		return JSEvidenceResult{}, ErrJSRunTool
+	}
+	toolStat, err := os.Stat(bin)
+	if err != nil || !toolStat.Mode().IsRegular() || toolStat.Size() > jsRunMaxTool {
+		return JSEvidenceResult{}, ErrJSRunTool
+	}
+	if strings.EqualFold(filepath.VolumeName(root), filepath.VolumeName(bin)) {
+		if rel, relErr := filepath.Rel(root, bin); relErr != nil || rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))) {
+			return JSEvidenceResult{}, ErrJSRunTool
+		}
+	}
+	toolFile, err := os.Open(bin)
+	if err != nil {
+		return JSEvidenceResult{}, ErrJSRunTool
+	}
+	toolBytes, err := io.ReadAll(io.LimitReader(toolFile, jsRunMaxTool+1))
+	_ = toolFile.Close()
+	if err != nil || len(toolBytes) > jsRunMaxTool {
+		return JSEvidenceResult{}, ErrJSRunTool
+	}
+	sum := sha256.Sum256(toolBytes)
+	toolDigest := "sha256:" + hex.EncodeToString(sum[:])
+	if gaps := JSDistributionDigestGaps(cfg.Linter, cfg.Distribution.executableDigest, toolDigest); len(gaps) != 0 {
+		return JSEvidenceResult{Status: string(JSOxlintIncomplete), Gaps: gaps}, fmt.Errorf("%w: executable pin", ErrJSRun)
+	}
+	// Use only authenticated bytes, even if the original path changes.
+	stagedTool, _, _, releaseTool, err := writeJSDistributionBinary(toolBytes, cfg.Distribution.version, func() {})
+	if err != nil {
+		return JSEvidenceResult{}, ErrJSRunTool
+	}
+	defer releaseTool()
+	bin = stagedTool
+	remaining := 64 << 20
+	for _, f := range unit.Files {
+		data, readErr := readJSBounded(root, f.Path)
+		if readErr != nil {
+			return JSEvidenceResult{}, fmt.Errorf("%w: source: %v", ErrJSRun, readErr)
+		}
+		if _, sealErr := SealInventoryBlob(&f.Digest, data); sealErr != nil {
+			return JSEvidenceResult{}, fmt.Errorf("%w: source digest", ErrJSRun)
+		}
+		remaining -= len(data)
+		if remaining < 0 || ctx.Err() != nil {
+			return JSEvidenceResult{}, ErrJSRun
+		}
+		files[f.Path] = data
+	}
+	stage, err := os.MkdirTemp("", "legion-js-")
+	if err != nil {
+		return JSEvidenceResult{}, fmt.Errorf("%w: stage", ErrJSRun)
+	}
+	defer os.RemoveAll(stage)
+	for path, data := range files {
+		full := filepath.Join(stage, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(full), 0700); err != nil {
+			return JSEvidenceResult{}, err
+		}
+		if err := os.WriteFile(full, data, 0600); err != nil {
+			return JSEvidenceResult{}, err
+		}
+	}
+	configName, configBytes := JSOwnedConfig(cfg.Linter)
+	if err := os.WriteFile(filepath.Join(stage, configName), configBytes, 0600); err != nil {
+		return JSEvidenceResult{}, fmt.Errorf("%w: config stage", ErrJSRun)
+	}
+	probeCtx, cancelProbe := context.WithTimeout(ctx, cfg.Timeout)
+	probeCmd := exec.CommandContext(probeCtx, bin, "--version")
+	probeCmd.Dir, probeCmd.Env = stage, jsRunEnvironment()
+	var probeStdout, probeStderr jsRunBuffer
+	probeStdout.limit, probeStdout.buf = jsRunProbeBytes, bytes.Buffer{}
+	probeStderr.limit, probeStderr.buf = jsRunProbeBytes, bytes.Buffer{}
+	probeCmd.Stdout, probeCmd.Stderr = &probeStdout, &probeStderr
+	probeErr := probeCmd.Run()
+	probe := JSProbeEvidence{Available: true, HasExit: probeErr == nil && !probeStdout.overflow && !probeStderr.overflow, Output: probeStdout.buf.Bytes()}
+	if ee, ok := probeErr.(*exec.ExitError); ok {
+		probe.ExitCode = ee.ExitCode()
+	}
+	if probeCtx.Err() != nil {
+		probe.HasExit = false
+	}
+	cancelProbe()
+	preflight := JSProbePin(cfg.Linter, cfg.Distribution.version, cfg.Distribution.pinnedDigest, cfg.Distribution.distributionDigest, probe)
+	if len(preflight.Gaps) != 0 {
+		return JSEvidenceResult{Status: string(JSOxlintIncomplete), Gaps: preflight.Gaps}, fmt.Errorf("%w: pin or probe", ErrJSRun)
+	}
+
+	args := []string{}
+	if cfg.Linter == JSLinterBiome {
+		args = []string{"lint", "--config-path", ".", "--reporter=json", "--max-diagnostics=1000"}
+	} else {
+		args = []string{"--config", "./" + configName, "--format", "json", "--disable-nested-config"}
+	}
+	for _, f := range unit.Files {
+		args = append(args, "./"+filepath.ToSlash(f.Path))
+	}
+	runCtx, cancel := context.WithTimeout(ctx, cfg.Timeout)
+	defer cancel()
+	cmd := exec.CommandContext(runCtx, bin, args...)
+	cmd.Dir = stage
+	cmd.Env = jsRunEnvironment()
+	var stdout, stderr jsRunBuffer
+	stdout.limit, stderr.limit = jsRunMaxBytes/2, jsRunMaxBytes/2
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	runErr := cmd.Run()
+	if stdout.overflow || stderr.overflow {
+		return JSEvidenceResult{Status: string(JSOxlintIncomplete), Gaps: []string{"javascript-native-output-limit"}}, ErrJSRunOutput
+	}
+	if runCtx.Err() != nil {
+		return JSEvidenceResult{Status: string(JSOxlintIncomplete), Gaps: []string{"javascript-native-execution-incomplete"}}, ErrJSRun
+	}
+	exit := jsRunExitCode(runErr)
+	if exit == nil {
+		return JSEvidenceResult{}, ErrJSRun
+	}
+	input := JSEvidenceInput{Inventory: []byte(cfg.Inventory), ExpectedInventoryDigest: cfg.ExpectedInventoryDigest, PackageDir: cfg.PackageDir, SourceBytes: files, Linter: cfg.Linter, PinVersion: cfg.Distribution.version, PinDigest: cfg.Distribution.pinnedDigest, ToolDigest: cfg.Distribution.distributionDigest, ConfigDigest: cfg.ConfigDigest, Probe: probe, ExitCode: exit, Stdout: stdout.buf.Bytes(), Stderr: stderr.buf.Bytes(), MaxFindings: cfg.MaxFindings}
+	result, err := VerifyJSUnit(input)
+	result.DistributionDigest = cfg.Distribution.distributionDigest
+	result.ExecutableDigest = toolDigest
+	return result, err
+}
+
+func RunBiome(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error) {
+	cfg.Linter = JSLinterBiome
+	return RunJSNative(ctx, cfg)
+}
+func RunOxlint(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error) {
+	cfg.Linter = JSLinterOxlint
+	return RunJSNative(ctx, cfg)
+}
+
+func readJSBounded(root, rel string) ([]byte, error) {
+	if !filepath.IsLocal(filepath.FromSlash(rel)) || strings.HasPrefix(rel, "-") {
+		return nil, ErrJSRunRoot
+	}
+	full := filepath.Join(root, filepath.FromSlash(rel))
+	clean, err := filepath.Abs(full)
+	if err != nil || !strings.HasPrefix(clean, root+string(filepath.Separator)) {
+		return nil, ErrJSRunRoot
+	}
+	for p := filepath.Dir(clean); p != root; p = filepath.Dir(p) {
+		if p == filepath.Dir(p) {
+			return nil, ErrJSRunRoot
+		}
+		s, e := os.Lstat(p)
+		if e != nil || s.Mode()&os.ModeSymlink != 0 {
+			return nil, ErrJSRunRoot
+		}
+	}
+	s, err := os.Lstat(clean)
+	if err != nil || !s.Mode().IsRegular() || s.Mode()&os.ModeSymlink != 0 || s.Size() > jsRunMaxSource {
+		return nil, ErrJSRunRoot
+	}
+	f, err := os.Open(clean)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, jsRunMaxSource+1))
+	if err != nil || len(b) > jsRunMaxSource {
+		return nil, ErrJSRunRoot
+	}
+	return b, nil
+}
+
+type jsRunBuffer struct {
+	buf      bytes.Buffer
+	overflow bool
+	limit    int
+}
+
+func (b *jsRunBuffer) Write(p []byte) (int, error) {
+	limit := b.limit
+	if limit <= 0 {
+		limit = jsRunMaxBytes
+	}
+	if b.buf.Len()+len(p) > limit {
+		b.overflow = true
+		return len(p), nil
+	}
+	return b.buf.Write(p)
+}
+func jsRunExitCode(err error) *int {
+	if err == nil {
+		n := 0
+		return &n
+	}
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		n := ee.ExitCode()
+		return &n
+	}
+	return nil
+}
+func jsRunEnvironment() []string {
+	return []string{"CI=true", "COREPACK_ENABLE_NETWORK=0", "NODE_OPTIONS=--no-addons", "NO_COLOR=1", "PATH="}
+}
+
+// JSON order is part of the Rust scope digest. These bytes follow
+// javascript_native.rs NATIVE_RULES and serde_json preserve_order.
+func JSOwnedConfig(linter JSLinter) (string, []byte) {
+	switch linter {
+	case JSLinterOxlint:
+		return "legion-owned-oxlint.json", []byte(ownedOxlintJSON)
+	case JSLinterBiome:
+		return "biome.json", []byte(ownedBiomeJSON)
+	default:
+		return "", nil
+	}
+}
+func JSOwnedConfigDigest(linter JSLinter) string {
+	_, b := JSOwnedConfig(linter)
+	return jsDistributionDigest(b)
+}
+
+const ownedOxlintJSON = `{
+  "plugins": [
+    "eslint",
+    "jsx-a11y",
+    "react",
+    "typescript"
+  ],
+  "rules": {
+    "eslint/no-debugger": "error",
+    "eslint/no-eval": "error",
+    "eslint/eqeqeq": "error",
+    "eslint/no-unused-vars": "error",
+    "eslint/no-dupe-keys": "error",
+    "eslint/no-unreachable": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/jsx-key": "error",
+    "react/no-danger": "error",
+    "jsx-a11y/alt-text": "error",
+    "jsx-a11y/anchor-is-valid": "error",
+    "jsx-a11y/click-events-have-key-events": "error",
+    "jsx-a11y/no-static-element-interactions": "error",
+    "jsx-a11y/label-has-associated-control": "error",
+    "jsx-a11y/heading-has-content": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error"
+  }
+}`
+const ownedBiomeJSON = `{
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": false,
+      "a11y": {
+        "useAltText": "error",
+        "useValidAnchor": "error",
+        "useKeyWithClickEvents": "error",
+        "noStaticElementInteractions": "error",
+        "noLabelWithoutControl": "error",
+        "useHeadingContent": "error"
+      },
+      "correctness": {
+        "noUnusedVariables": "error",
+        "noUnreachable": "error",
+        "useHookAtTopLevel": "error",
+        "useExhaustiveDependencies": "error",
+        "useJsxKeyInIterable": "error"
+      },
+      "security": {
+        "noGlobalEval": "error",
+        "noDangerouslySetInnerHtml": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error"
+      },
+      "suspicious": {
+        "noDebugger": "error",
+        "noDoubleEquals": "error",
+        "noDuplicateObjectKeys": "error",
+        "noExplicitAny": "error"
+      }
+    }
+  }
+}`

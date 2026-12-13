@@ -7,7 +7,7 @@ import (
 	"io/fs"
 )
 
-//go:embed providers.json controls/packs rules
+//go:embed providers.json native-lint-pins.json controls/packs rules
 var registry embed.FS
 
 func Files() fs.FS { return registry }

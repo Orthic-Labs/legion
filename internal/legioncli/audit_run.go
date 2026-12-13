@@ -17,7 +17,8 @@ import (
 // runAudit reports evidence per provider. Matching one supplied observation
 // cannot establish completeness or authenticate the full native provider plan.
 func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
-	root, reportPath, planPath, inventoryPath, expectedPath, shellcheck, timeout, code := providerAuditArgs(args, errOut)
+	assets := map[audit.JSLinter]string{}
+	root, reportPath, planPath, inventoryPath, expectedPath, shellcheck, timeout, code := providerAuditArgsWithAssets(args, errOut, assets)
 	if code != 0 {
 		return code
 	}
@@ -91,6 +92,35 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 				if res.Status != audit.ShellRunMatch {
 					row["coverageGaps"] = []string{res.Reason}
 				}
+			}()
+		case "docs.contract", "imported.sarif":
+			if !authenticated {
+				continue
+			}
+			workers.Add(1)
+			go func() {
+				defer workers.Done()
+				analyze := audit.RunDocsContract
+				if id == "imported.sarif" {
+					analyze = audit.RunImportedSARIF
+				}
+				observed, e := analyze(root, inventory, digest)
+				if e != nil {
+					row["coverageGaps"] = []string{id + "-input-rejected"}
+					return
+				}
+				for k, v := range observed {
+					row[k] = v
+				}
+			}()
+		case "code.javascript.native":
+			if !authenticated {
+				continue
+			}
+			workers.Add(1)
+			go func() {
+				defer workers.Done()
+				runJavaScriptLint(ctx, root, inventory, digest, assets, row)
 			}()
 		case audit.PythonProviderID:
 			if !authenticated {
@@ -211,6 +241,10 @@ func finishProviderAudit(report map[string]any, reportPath string, out, errOut i
 }
 
 func providerAuditArgs(args []string, errOut io.Writer) (root, reportPath, planPath, inventoryPath, expectedPath, shellcheck string, timeout time.Duration, code int) {
+	return providerAuditArgsWithAssets(args, errOut, map[audit.JSLinter]string{})
+}
+
+func providerAuditArgsWithAssets(args []string, errOut io.Writer, assets map[audit.JSLinter]string) (root, reportPath, planPath, inventoryPath, expectedPath, shellcheck string, timeout time.Duration, code int) {
 	root, shellcheck, timeout = ".", "shellcheck", 5*time.Minute
 	seenRoot := false
 	seen := make(map[string]bool)
@@ -236,6 +270,12 @@ func providerAuditArgs(args []string, errOut io.Writer) (root, reportPath, planP
 				inventoryPath = value
 			case "--expected":
 				expectedPath = value
+			case "--biome-asset", "--oxlint-asset":
+				if !filepath.IsAbs(value) {
+					fmt.Fprintf(errOut, "legion audit: %s requires an absolute distribution path\n", arg)
+					return "", "", "", "", "", "", 0, 2
+				}
+				assets[audit.JSLinter(strings.TrimSuffix(strings.TrimPrefix(arg, "--"), "-asset"))] = value
 			case "--shellcheck":
 				shellcheck = value
 			case "--timeout":
@@ -267,4 +307,74 @@ func providerAuditArgs(args []string, errOut io.Writer) (root, reportPath, planP
 		return "", "", "", "", "", "", 0, 1
 	}
 	return root, reportPath, planPath, inventoryPath, expectedPath, shellcheck, timeout, 0
+}
+
+// Each linter gets a private staging tree. Record results in fixed tool order
+// even when the two workers complete out of order.
+func runJavaScriptLint(ctx context.Context, root string, inventory []byte, digest string, assets map[audit.JSLinter]string, row map[string]any) {
+	selection, err := audit.SelectJSNativeFromInventory(inventory, digest)
+	if err != nil || !selection.DigestVerified {
+		row["coverageGaps"] = []string{"javascript-inventory-rejected"}
+		return
+	}
+	row["selection"] = selection
+	gaps := append([]string{"javascript-provider-coverage-unverified"}, selection.Gaps...)
+	tools := []audit.JSLinter{audit.JSLinterBiome, audit.JSLinterOxlint}
+	type observations struct {
+		Units    []audit.JSEvidenceResult
+		Gaps     []string
+		Findings int
+		Tool     audit.JSLinter
+	}
+	results := make([]observations, len(tools))
+	var workers sync.WaitGroup
+	for i, linter := range tools {
+		obs := &results[i]
+		obs.Tool = linter
+		asset := assets[linter]
+		if asset == "" {
+			obs.Gaps = []string{string(linter) + "-asset-unavailable"}
+			continue
+		}
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			distribution, cleanup, e := audit.ResolveJSDistribution(linter, asset)
+			if e != nil {
+				obs.Gaps = []string{string(linter) + "-distribution-rejected"}
+				return
+			}
+			defer cleanup()
+			cfg := audit.JSRunConfig{Root: root, Inventory: string(inventory), ExpectedInventoryDigest: digest, Linter: linter, Distribution: distribution, ConfigDigest: audit.JSOwnedConfigDigest(linter), MaxFindings: 200}
+			for _, unit := range selection.Units {
+				if ctx.Err() != nil {
+					obs.Gaps = append(obs.Gaps, string(linter)+"-timeout")
+					return
+				}
+				if unit.ZeroFiles || unit.OverCap || len(unit.Gaps) > 0 {
+					obs.Gaps = append(obs.Gaps, string(linter)+"-unit-unavailable:"+unit.Dir)
+					continue
+				}
+				cfg.PackageDir = unit.Dir
+				evidence, runErr := audit.RunJSNative(ctx, cfg)
+				obs.Gaps = append(obs.Gaps, evidence.Gaps...)
+				if runErr != nil {
+					obs.Gaps = append(obs.Gaps, string(linter)+"-execution-unproven:"+unit.Dir)
+					continue
+				}
+				obs.Units = append(obs.Units, evidence)
+				obs.Findings += len(evidence.Findings) + evidence.FindingsTruncated
+			}
+		}()
+	}
+	workers.Wait()
+	count := 0
+	for _, obs := range results {
+		count += obs.Findings
+		gaps = append(gaps, obs.Gaps...)
+	}
+	if count > 0 {
+		row["status"] = "candidates"
+	}
+	row["execution"], row["findings"], row["coverageGaps"] = results, count, gaps
 }

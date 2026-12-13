@@ -52,3 +52,20 @@ func TestShellResultStatusFailsClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestJavaScriptAssetScope(t *testing.T) {
+	var diag bytes.Buffer
+	assets := map[audit.JSLinter]string{}
+	path := filepath.Join(t.TempDir(), "biome")
+	if _, _, _, _, _, _, _, code := providerAuditArgsWithAssets([]string{"--biome-asset", path}, &diag, assets); code != 0 || assets[audit.JSLinterBiome] != path {
+		t.Fatal(diag.String())
+	}
+	if _, _, _, _, _, _, _, code := providerAuditArgsWithAssets([]string{"--oxlint-asset", "repo-relative.zip"}, &diag, assets); code != 2 {
+		t.Fatal("accepted relative tool")
+	}
+	row := map[string]any{"complete": false}
+	runJavaScriptLint(context.Background(), t.TempDir(), []byte("{}"), "invalid", assets, row)
+	if row["execution"] != nil || row["complete"] != false || row["coverageGaps"].([]string)[0] != "javascript-inventory-rejected" {
+		t.Fatal(row)
+	}
+}
