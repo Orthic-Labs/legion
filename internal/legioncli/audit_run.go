@@ -38,13 +38,27 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		return 1
 	}
 	report := map[string]any{"schemaVersion": 1, "kind": "legion-audit", "repository": map[string]any{"root": root}, "status": "incomplete", "scope": scope, "coverageGaps": []string{}, "providers": []string{}}
-	if planPath == "" || inventoryPath == "" {
+	if planPath == "" {
 		report["coverageGaps"] = []string{"provider-plan-or-inventory-unavailable"}
 		report["note"] = "provider execution requires a frozen audit plan and inventory"
 		return finishProviderAudit(report, reportPath, out, errOut)
 	}
 	plan, planErr := verifyRead(planPath)
-	inventory, inventoryErr := verifyRead(inventoryPath)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	var inventory []byte
+	var inventoryErr error
+	if inventoryPath == "" && planErr == nil {
+		inventory, inventoryErr = inventoryForSignedPlan(ctx, root, planPath, plan)
+		if inventoryErr != nil {
+			report["coverageGaps"] = []string{"frozen-inventory-reconstruction-unverified"}
+			report["note"] = inventoryErr.Error()
+			return finishProviderAudit(report, reportPath, out, errOut)
+		}
+		report["inventorySource"] = "reconstructed"
+	} else {
+		inventory, inventoryErr = verifyRead(inventoryPath)
+	}
 	if planErr != nil || inventoryErr != nil {
 		report["coverageGaps"] = []string{"provider-input-unreadable"}
 		report["note"] = "frozen provider inputs could not be read"
@@ -65,8 +79,6 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 	if !authenticated {
 		gaps = append(gaps, "native-plan-signature-unverified")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
 	results := make([]map[string]any, len(ids))
 	var workers sync.WaitGroup
 	for index, id := range ids {
@@ -144,10 +156,9 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 	return finishProviderAudit(report, reportPath, out, errOut)
 }
 
-// Preserve the standalone ShellCheck comparison for legacy plans. Additional
-// providers require a signed selection & matching frozen inventory.
+// Never downgrade failed authentication to a runnable provider selection.
 func frozenAuditProviders(path string, plan, inventory []byte) ([]string, string, bool) {
-	fallback := []string{"security.scanner-shellcheck"}
+	fallback := []string{}
 	key, err := audit.ResolvePlanKey(filepath.Dir(abs(path)), plan)
 	defer clear(key)
 	if err != nil || audit.VerifySealedPlan(plan, key) != nil {
@@ -377,4 +388,29 @@ func runJavaScriptLint(ctx context.Context, root string, inventory []byte, diges
 		row["status"] = "candidates"
 	}
 	row["execution"], row["findings"], row["coverageGaps"] = results, count, gaps
+}
+
+// Inventory reconstruction may only reproduce the exact signed denominator.
+func inventoryForSignedPlan(ctx context.Context, root, path string, plan []byte) ([]byte, error) {
+	key, err := audit.ResolvePlanKey(filepath.Dir(abs(path)), plan)
+	defer clear(key)
+	if err != nil || audit.VerifySealedPlan(plan, key) != nil {
+		return nil, fmt.Errorf("inventory requires a verified plan")
+	}
+	var signed struct {
+		Repository string
+		Binding    struct{ InventoryDigest, RepositoryRevision string }
+	}
+	if json.Unmarshal(plan, &signed) != nil {
+		return nil, fmt.Errorf("invalid plan scope")
+	}
+	data, err := audit.CollectAuditInventory(ctx, root, signed.Repository, signed.Binding.RepositoryRevision)
+	if err != nil {
+		return nil, fmt.Errorf("cannot reconstruct frozen inventory")
+	}
+	scope, err := audit.PythonScopeFor(data, signed.Binding.InventoryDigest)
+	if err != nil || scope.RepositoryID != signed.Repository || scope.Generation != signed.Binding.RepositoryRevision {
+		return nil, fmt.Errorf("repository differs from signed inventory")
+	}
+	return data, nil
 }

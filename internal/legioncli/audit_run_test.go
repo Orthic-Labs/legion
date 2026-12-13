@@ -11,9 +11,9 @@ import (
 	"github.com/Orthic-Labs/legion/internal/audit"
 )
 
-func TestInvalidPlanCannotAuthorizePythonExecution(t *testing.T) {
+func TestInvalidPlanCannotAuthorizeAnyExecution(t *testing.T) {
 	ids, digest, authenticated := frozenAuditProviders(filepath.Join(t.TempDir(), "plan.json"), []byte(`{"providers":["code.python"]}`), []byte("{}"))
-	if authenticated || digest != "" || len(ids) != 1 || ids[0] != "security.scanner-shellcheck" {
+	if authenticated || digest != "" || len(ids) != 0 {
 		t.Fatal("unsigned plan authorized new provider")
 	}
 	row := map[string]any{"complete": false}
@@ -67,5 +67,13 @@ func TestJavaScriptAssetScope(t *testing.T) {
 	runJavaScriptLint(context.Background(), t.TempDir(), []byte("{}"), "invalid", assets, row)
 	if row["execution"] != nil || row["complete"] != false || row["coverageGaps"].([]string)[0] != "javascript-inventory-rejected" {
 		t.Fatal(row)
+	}
+}
+
+func TestInventoryReconstructionRequiresPlanAuthentication(t *testing.T) {
+	root := t.TempDir()
+	data, err := inventoryForSignedPlan(context.Background(), root, filepath.Join(root, "plan.json"), []byte("{}"))
+	if data != nil || err == nil {
+		t.Fatal("unverified inventory reconstruction")
 	}
 }
