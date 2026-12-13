@@ -17,7 +17,7 @@ Use it for an active job, external review or goal-alignment check. `wake N` mean
 ## Choose
 
 1. Prefer an existing completion or event wait that notifies on a state change.
-2. Else use the host scheduler (`host-scheduler`) for one time-based follow-up. With neither, Wake is unavailable: schedule nothing and report `next_check: none`.
+2. Otherwise use the host harness's scheduler (`host-scheduler`) for one time-based follow-up. With neither, Wake is unavailable: schedule nothing and report `next_check: none`.
 3. Keep exactly one next check per target, with one question: what changed toward the requested outcome, and what authorized action remains?
 4. Before calling a check placeable, name its mechanism, target, owner, trigger or interval, and question; scheduler availability alone is not a fit. A dry run reports it as proposed and unregistered.
 5. Report only the scheduler-observed next occurrence; never claim timing, execution or enforcement the host has not exposed.
