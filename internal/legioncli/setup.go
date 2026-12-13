@@ -434,7 +434,7 @@ func rollbackClaudeMCP(configPath, pluginRoot string, receiptPaths ...string) (m
 	if err := tmp.Close(); err != nil {
 		return nil, fmt.Errorf("cannot close atomic rollback: %w", err)
 	}
-	currentInfo, err = os.Lstat(configPath)
+	currentInfo, err := os.Lstat(configPath)
 	if err != nil || !os.SameFile(configInfo, currentInfo) || !currentInfo.Mode().IsRegular() {
 		return nil, fmt.Errorf("config identity changed before rollback")
 	}
