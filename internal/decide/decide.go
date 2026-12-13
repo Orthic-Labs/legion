@@ -233,7 +233,11 @@ func (c *Client) decide(ctx context.Context, req Request) (Result, error) {
 	} else {
 		size = utf8.RuneCountInString(pyjson.Dumps(state, pyjson.Options{Indent: -1}))
 	}
-	if long, known := backendTable[s.LongBackend]; known && int64(size) > s.LongContextChars &&
+	// The long-context switch only moves a request between providers the user
+	// enabled. With the model off (backend == "") it must never choose one:
+	// "off" means no state leaves the machine. (Python's lg.decide switched
+	// even when off; that is a data-egress defect, not behavior to keep.)
+	if long, known := backendTable[s.LongBackend]; known && backend != "" && int64(size) > s.LongContextChars &&
 		backend != s.LongBackend && c.env.key(long.keys) != "" {
 		backend, model = s.LongBackend, long.model(c.env)
 	}
