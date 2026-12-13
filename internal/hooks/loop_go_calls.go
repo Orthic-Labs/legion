@@ -44,8 +44,11 @@ type GoCallEvidence struct {
 	// Signatures are the ordered Go evidence strings; only set when Failure.
 	Signatures []string
 	// GenericSignatureNeeded: Failure without Go evidence; the generic
-	// error_signature/exit fallback (not ported here) would decide.
+	// error_signature/exit fallback determines its identity.
 	GenericSignatureNeeded bool
+	// GenericSignature is the canonical non-Go error signature, when this
+	// call has no Go evidence. Exit failures use the exit|N fallback.
+	GenericSignature string
 	// FamilyKnown is false when argv was needed but not supplied.
 	FamilyKnown bool
 	Family      FamilyResult
@@ -108,6 +111,9 @@ func AnalyzeGoCall(in GoCallInput) GoCallEvidence {
 		ev.Signatures = GoFailureSignatures(c.Output)
 		ev.Failure = ev.Masked || len(ev.Signatures) != 0 || (c.IsError != nil && *c.IsError) || (c.ExitCode != nil && *c.ExitCode != 0)
 		ev.GenericSignatureNeeded = len(ev.Signatures) == 0
+		if ev.GenericSignatureNeeded && ev.Failure {
+			ev.GenericSignature = GenericErrorSignature(c.Output, c.ExitCode)
+		}
 	}
 
 	// A masked failure is a failure for family purposes.

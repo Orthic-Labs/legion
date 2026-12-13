@@ -135,3 +135,13 @@ func TestPackageFailureWithDiagnosticKeepsWorktreeScope(t *testing.T) {
 		}
 	}
 }
+
+func TestGenericErrorSignatureAndExitFallback(t *testing.T) {
+	if got := GenericErrorSignature("panic: boom\n", nil); got != rawSHA("panic: boom", 12) {
+		t.Fatalf("generic signature = %q", got)
+	}
+	code := 7
+	if got := GenericErrorSignature("unexpected output\n", &code); got != rawSHA("exit|7", 12) {
+		t.Fatalf("exit signature = %q", got)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -14,8 +15,8 @@ import (
 // ledger, no persistence, no enforcement, no shell parsing (the caller supplies
 // argv through GoCallInput). Anything that is not Go test evidence is refused.
 //
-// Not ported here: the input hash (_h of arbitrary tool input), descr, the
-// generic non-Go error_signature fallback and the exit|N fallback.
+// The generic non-Go error_signature and exit|N fallback are also exposed for
+// callers that share loop bookkeeping with Go calls.
 
 const (
 	loopFamMark   = "~f"
@@ -30,6 +31,46 @@ var (
 	ErrEntryUnknown    = errors.New("loop entry: family unknown or empty")
 	ErrEntryRefusal    = errors.New("loop entry: output is a hook refusal, not a Go failure")
 )
+
+// GenericErrorSignature ports error_signature for non-Go output. It returns
+// an empty string when output has no canonical error line; non-zero exit then gets the
+// Python-compatible exit|N signature.
+func GenericErrorSignature(output string, exitCode *int) string {
+	head := output
+	if r := []rune(head); len(r) > 20000 {
+		head = string(r[:20000])
+	}
+	head = loopANSI.ReplaceAllString(head, "")
+	var lines []string
+	for _, ln := range strings.Split(head, "\n") {
+		if loopEntErrLine.MatchString(ln) {
+			lines = append(lines, loopNorm(ln))
+			if len(lines) == 12 {
+				break
+			}
+		}
+	}
+	if len(lines) == 0 && exitCode != nil && *exitCode != 0 {
+		return loopEntSHA("exit|"+strconv.Itoa(*exitCode), 12)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	sort.Strings(lines)
+	return loopEntSHA(strings.Join(uniqueStrings(lines), "\n"), 12)
+}
+
+func uniqueStrings(in []string) []string {
+	out := make([]string, 0, len(in))
+	seen := map[string]bool{}
+	for _, s := range in {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
 
 const (
 	loopEntWS  = `[\s\p{Z}]`
@@ -55,7 +96,7 @@ func loopEntSHA(s string, n int) string {
 // GoErrorSignature ports error_signature for Go test output: sha1 (12 hex) of
 // the sorted unique evidence plus up to 12 other error lines. scope is the
 // worktree fingerprint (Python passes it as `scope`). ok is false when no Go
-// evidence exists (the generic path is not ported).
+// evidence exists.
 func GoErrorSignature(output, scope string) (sig string, ok bool) {
 	evidence := GoFailureSignatures(output)
 	if len(evidence) == 0 {

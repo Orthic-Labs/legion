@@ -24,9 +24,9 @@ func runSetup(args []string, out, errOut io.Writer, jsonOut bool) int {
 		op = "status"
 	}
 	switch op {
-	case "status", "capabilities", "repair":
+	case "status", "preview", "capabilities", "repair":
 	default:
-		fmt.Fprintf(errOut, "legion setup %s: unsupported effect; Go runtime supports status, check, capabilities and explicit Claude repair only\n", op)
+		fmt.Fprintf(errOut, "legion setup %s: unsupported effect; Go runtime supports status, check, capabilities and explicit Claude repair or preview only\n", op)
 		return 2
 	}
 	fs := flag.NewFlagSet("legion setup "+op, flag.ContinueOnError)
@@ -35,12 +35,17 @@ func runSetup(args []string, out, errOut io.Writer, jsonOut bool) int {
 	descriptorPath := fs.String("descriptor", "", "host descriptor JSON for capability negotiation")
 	configPath := fs.String("claude-config", "", "explicit Claude config JSON path (repair only)")
 	pluginRoot := fs.String("plugin-root", "", "explicit Claude plugin root (repair only)")
+	action := fs.String("action", "", "preview action (repair)")
 	confirm := fs.Bool("confirm", false, "confirm repair")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		fmt.Fprintf(errOut, "Usage: legion setup %s [--client CLIENT] [--descriptor FILE] [--claude-config FILE] [--plugin-root DIR] [--confirm]\n", op)
 		return 2
 	}
-	if op == "repair" {
+	if *action != "" && (op != "preview" || *action != "repair") || op == "preview" && *confirm {
+		fmt.Fprintln(errOut, "legion setup: preview accepts only --action repair without --confirm")
+		return 2
+	}
+	if op == "repair" || op == "preview" {
 		if *clientID != "claude-code" {
 			fmt.Fprintln(errOut, "legion setup repair: unsupported effect; only Claude MCP duplicate repair is supported")
 			return 2
@@ -53,6 +58,27 @@ func runSetup(args []string, out, errOut io.Writer, jsonOut bool) int {
 		if err != nil {
 			fmt.Fprintf(errOut, "legion setup repair: %v\n", err)
 			return 1
+		}
+		if op == "preview" {
+			result["effects"] = "read-only"
+			result["request"] = map[string]any{"action": "repair", "selector": *clientID, "dry_run": true, "config": *configPath, "pluginRoot": *pluginRoot}
+			result["clients"] = []string{*clientID}
+			if result["mutations"] == nil {
+				result["mutations"] = []any{}
+				result["backups"] = []any{}
+				result["rollback"] = nil
+			}
+			result["external_qualification"] = map[string]any{"status": "external_qualification_blocked", "missing_evidence": []string{"installed release binding"}}
+			raw, e := json.Marshal(result)
+			if e != nil {
+				return 1
+			}
+			digest, e := audit.CanonicalEvidenceDigest(raw)
+			if e != nil {
+				return 1
+			}
+			result["plan_digest"] = digest
+			result["plan_id"] = "repair-" + strings.TrimPrefix(digest, "sha256:")
 		}
 		result["schemaVersion"] = 1
 		result["kind"] = "legion-setup-preview"
@@ -180,6 +206,15 @@ func repairClaudeMCP(configPath, pluginRoot string, confirm bool) (map[string]an
 		return nil, fmt.Errorf("registration is not Legion stdio")
 	}
 	result := map[string]any{"status": "planned", "mutationApplied": false, "scope": []string{"mcpServers.legion"}, "evidence": []string{"explicit Claude config", "explicit plugin MCP manifest", "owner=claude-code"}}
+	updated, err := removeClaudeMCPEntry(config, "legion")
+	if err != nil {
+		return nil, fmt.Errorf("cannot encode scoped repair: %w", err)
+	}
+	updated = append(updated, '\n')
+	backup := configPath + ".legion-backup"
+	result["mutations"] = []any{map[string]any{"target": configPath, "operation": "remove-owned-duplicate", "digest": host.DigestBytes(updated)}}
+	result["backups"] = []any{map[string]any{"target": configPath, "snapshot": backup, "digest": host.DigestBytes(config)}}
+	result["rollback"] = map[string]any{"generation": mark["generation"], "snapshot": backup, "originalDigest": host.DigestBytes(config)}
 	if !confirm {
 		return result, nil
 	}
@@ -191,7 +226,6 @@ func repairClaudeMCP(configPath, pluginRoot string, confirm bool) (map[string]an
 	if err != nil || !bytes.Equal(current, config) {
 		return nil, fmt.Errorf("config bytes changed; refusing mutation")
 	}
-	backup := configPath + ".legion-backup"
 	if _, err := os.Lstat(backup); err == nil {
 		return nil, fmt.Errorf("safe backup already exists: %s", backup)
 	} else if !os.IsNotExist(err) {
@@ -212,11 +246,7 @@ func repairClaudeMCP(configPath, pluginRoot string, confirm bool) (map[string]an
 	if err := backupFile.Close(); err != nil {
 		return nil, fmt.Errorf("cannot create safe backup: %w", err)
 	}
-	updated, err := removeClaudeMCPEntry(config, "legion")
-	if err != nil {
-		return nil, fmt.Errorf("cannot encode scoped repair: %w", err)
-	}
-	updated = append(updated, '\n')
+
 	tmp, err := os.CreateTemp(filepath.Dir(configPath), ".legion-repair-*")
 	if err != nil {
 		return nil, fmt.Errorf("cannot create atomic replacement: %w", err)

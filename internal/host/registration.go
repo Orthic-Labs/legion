@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"sort"
+	"strings"
 )
 
 type Mutation struct {
@@ -30,18 +31,24 @@ func PlanRegistration(client Client, existing map[string][]byte, projections map
 	}
 	sort.Strings(paths)
 	for _, path := range paths {
+		if !safeProjectionPath(path) {
+			return RegistrationPlan{}, fmt.Errorf("registration: refusing unsafe path %q", path)
+		}
 		bytes := projections[path]
 		before, exists := existing[path]
+		if !owned(bytes, client.ID) {
+			return RegistrationPlan{}, fmt.Errorf("registration: unowned projection %q", path)
+		}
 		if exists && string(before) == string(bytes) {
 			continue
 		}
-		if exists && !owned(before) {
+		if exists && !owned(before, client.ID) {
 			return RegistrationPlan{}, fmt.Errorf("registration: refusing foreign path %q", path)
 		}
-		m := Mutation{Path: path, After: digest(bytes), Bytes: bytes}
+		m := Mutation{Path: path, After: digest(bytes), Bytes: append([]byte(nil), bytes...)}
 		if exists {
 			m.Before = digest(before)
-			p.Rollback = append(p.Rollback, Mutation{Path: path, After: m.Before, Bytes: before})
+			p.Rollback = append(p.Rollback, Mutation{Path: path, After: m.Before, Bytes: append([]byte(nil), before...)})
 		} else {
 			p.Rollback = append(p.Rollback, Mutation{Path: path})
 		}
@@ -52,9 +59,22 @@ func PlanRegistration(client Client, existing map[string][]byte, projections map
 
 func Rollback(plan RegistrationPlan, current map[string][]byte) error {
 	for _, m := range plan.Rollback {
-		if now, ok := current[m.Path]; ok && digest(now) != planDigest(plan, m.Path) {
+		expected := planDigest(plan, m.Path)
+		if expected == "" || !safeProjectionPath(m.Path) || m.Bytes != nil && (digest(m.Bytes) != m.After || !owned(m.Bytes, plan.Client.ID)) {
+			return fmt.Errorf("registration: invalid rollback for %q", m.Path)
+		}
+		now, ok := current[m.Path]
+		if !ok {
+			if m.Bytes != nil {
+				return fmt.Errorf("registration: refusing rollback of missing path %q", m.Path)
+			}
+			continue
+		}
+		if digest(now) != expected {
 			return fmt.Errorf("registration: refusing rollback of changed path %q", m.Path)
 		}
+	}
+	for _, m := range plan.Rollback {
 		if m.Bytes == nil {
 			delete(current, m.Path)
 		} else {
@@ -74,4 +94,23 @@ func planDigest(plan RegistrationPlan, path string) string {
 }
 
 func digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
-func owned(b []byte) bool    { return len(b) >= 8 && string(b[:8]) == "# legion" }
+
+func owned(b []byte, owner string) bool {
+	remaining, ok := RemoveOwnedBlock(string(b), owner)
+	return ok && remaining == ""
+}
+
+func safeProjectionPath(path string) bool {
+	if strings.TrimSpace(path) != path || strings.ContainsAny(path, "\\\x00") {
+		return false
+	}
+	if path == "" || strings.HasPrefix(path, "/") || strings.Contains(path, ":") {
+		return false
+	}
+	for _, part := range strings.Split(path, "/") {
+		if part == "" || part == "." || part == ".." || strings.TrimRight(part, " .") != part {
+			return false
+		}
+	}
+	return true
+}

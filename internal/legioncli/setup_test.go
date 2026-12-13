@@ -29,6 +29,37 @@ func TestRunSetupStatusUsesHostEvidence(t *testing.T) {
 	}
 }
 
+func TestRunSetupPreviewIsReadOnly(t *testing.T) {
+	var out, diag bytes.Buffer
+	if code := runSetup([]string{"preview", "--confirm"}, &out, &diag, true); code != 2 {
+		t.Fatal("preview accepted confirmation")
+	}
+	dir := t.TempDir()
+	file := filepath.Join(dir, ".claude.json")
+	if err := os.WriteFile(file, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code := runSetup([]string{"preview", "--action", "repair", "--client", "claude-code", "--claude-config", file, "--plugin-root", dir}, &out, &diag, true); code != 0 {
+		t.Fatalf("code=%d: %s", code, diag.String())
+	}
+	var got struct {
+		Kind    string `json:"kind"`
+		Effects string `json:"effects"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(file + ".legion-backup"); !os.IsNotExist(err) {
+		t.Fatal("preview created backup")
+	}
+	if !strings.Contains(out.String(), "plan_digest") || !strings.Contains(out.String(), "mutations") {
+		t.Fatal(out.String())
+	}
+	if got.Kind != "legion-setup-preview" || got.Effects != "read-only" {
+		t.Fatalf("unexpected preview: %+v", got)
+	}
+}
+
 func TestRunSetupCapabilitiesRejectsUndetectedClient(t *testing.T) {
 	t.Setenv("CLAUDECODE", "")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
