@@ -2,6 +2,7 @@ package legioncli
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -92,9 +93,11 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 			planRaw, planErr = embedded["plan"], nil
 		}
 	}
+	planDecoder := json.NewDecoder(bytes.NewReader(planRaw))
+	planDecoder.UseNumber()
 	if planErr != nil {
 		errorsOut = append(errorsOut, "plan artifact missing")
-	} else if audit.ValidateEvidenceJSON(planRaw) != nil || json.Unmarshal(planRaw, &plan) != nil || plan == nil {
+	} else if audit.ValidateEvidenceJSON(planRaw) != nil || planDecoder.Decode(&plan) != nil || plan == nil {
 		errorsOut = append(errorsOut, "plan artifact is invalid JSON")
 	}
 	if facts != nil {
@@ -110,7 +113,7 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 		}
 	}
 	if plan != nil {
-		if plan["schemaVersion"] != float64(1) {
+		if plan["schemaVersion"] != json.Number("1") {
 			errorsOut = append(errorsOut, "plan.schemaVersion must be 1")
 		}
 		seal, _ := plan["seal"].(map[string]any)
@@ -170,6 +173,7 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 	}
 	gaps := []string{}
 	unverifiable := false
+	var receipts map[string]map[string]any
 	if len(errorsOut) == 0 {
 		key, source, keyErr := audit.ResolveVerificationKey(run, planRaw, false)
 		defer clear(key)
@@ -190,6 +194,11 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 					errorsOut = append(errorsOut, "journal verification: "+e.Error())
 				} else if journal["status"] != "verified" {
 					errorsOut = append(errorsOut, "journal authentication failed")
+				} else {
+					var missing []string
+					receipts, missing = audit.VerifyProviderSettlements(run, plan, journal, key)
+					gaps = append(gaps, missing...)
+					result["verifiedProviderCount"] = len(receipts)
 				}
 				if e := audit.VerifyProviderFacts(factsRaw, planRaw); e != nil {
 					errorsOut = append(errorsOut, "provider reconciliation: "+e.Error())
@@ -206,7 +215,8 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 	}
 	var execution, stored map[string]any
 	replacements := map[string]map[string]any{}
-	hasEvidence, e := checkExecutionBinding(run, plan, &execution, &stored)
+	verifiedJournal, _ := result["journal"].(map[string]any)
+	hasEvidence, e := checkExecutionBinding(run, plan, verifiedJournal, &execution, &stored)
 	if e != nil {
 		errorsOut = append(errorsOut, e.Error())
 	}
@@ -237,11 +247,20 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 		if len(errorsOut) == 0 {
 			journal, _ := result["journal"].(map[string]any)
 			inventory, _ := verifyRead(filepath.Join(run, "inventory.json"))
-			rebuilt, rebuildErr := audit.ReconstructVerdict(audit.VerdictReconstructionInput{Inventory: inventory, Plan: plan, Execution: execution, StoredReport: stored, Journal: journal, Replacements: replacements})
+			rebuilt, rebuildErr := audit.ReconstructVerdict(audit.VerdictReconstructionInput{Receipts: receipts, Inventory: inventory, Plan: plan, Execution: execution, StoredReport: stored, Journal: journal, Replacements: replacements})
 			if rebuildErr != nil {
 				errorsOut = append(errorsOut, "verdict reconstruction: "+rebuildErr.Error())
 			} else {
 				result["reconstruction"] = rebuilt
+				assurance, err := audit.RebuildAuditAssurance(plan, stored, receipts, "release")
+				if err != nil {
+					errorsOut = append(errorsOut, "assurance: "+err.Error())
+				} else {
+					result["assurance"] = assurance
+					if remaining, ok := assurance["gaps"].([]string); ok {
+						gaps = append(gaps, remaining...)
+					}
+				}
 				if remaining, ok := rebuilt["gaps"].([]string); ok {
 					gaps = append(gaps, remaining...)
 				}
@@ -267,7 +286,7 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 	return 1
 }
 
-func checkExecutionBinding(run string, plan map[string]any, exOut, reportOut *map[string]any) (bool, error) {
+func checkExecutionBinding(run string, plan, journal map[string]any, exOut, reportOut *map[string]any) (bool, error) {
 	execRaw, execErr := verifyRead(filepath.Join(run, "execution.json"))
 	reportRaw, reportErr := verifyRead(filepath.Join(run, "report.json"))
 	if os.IsNotExist(execErr) && os.IsNotExist(reportErr) {
@@ -275,6 +294,9 @@ func checkExecutionBinding(run string, plan map[string]any, exOut, reportOut *ma
 	}
 	if execErr != nil || reportErr != nil {
 		return true, fmt.Errorf("incomplete or unreadable execution/report pair")
+	}
+	if journal["status"] == "verified" && journal["finalReportDigest"] != fmt.Sprintf("sha256:%x", sha256.Sum256(reportRaw)) {
+		return true, fmt.Errorf("report bytes differ from finalized journal")
 	}
 	if audit.ValidateEvidenceJSON(execRaw) != nil || audit.ValidateEvidenceJSON(reportRaw) != nil {
 		return true, fmt.Errorf("invalid execution or report JSON")

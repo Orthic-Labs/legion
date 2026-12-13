@@ -11,6 +11,7 @@ import (
 // function is deliberately pure: callers authenticate receipts and journal
 // bytes before supplying these values.
 type VerdictReconstructionInput struct {
+	Receipts                               map[string]map[string]any
 	Plan, Execution, StoredReport, Journal map[string]any
 	Inventory                              []byte
 	Replacements                           map[string]map[string]any
@@ -129,7 +130,11 @@ func ReconstructVerdict(in VerdictReconstructionInput) (map[string]any, error) {
 		} else if value["required"] == true && value["applicable"] == true {
 			gaps["provider-incomplete:"+id] = true
 		}
-		if !verified {
+		if receipt, ok := in.Receipts[id]; ok {
+			if receipt["provider"] != id || receipt["planDigest"] != ex["planDigest"] || !sameJSON(receipt["execution"], row) {
+				return nil, fmt.Errorf("execution differs from authenticated receipt for %s", id)
+			}
+		} else if !verified {
 			gaps["provider-execution-unverified:"+id] = true
 		}
 		for _, gap := range stringSlice(value["coverage_gaps"]) {

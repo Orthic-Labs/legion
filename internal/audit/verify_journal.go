@@ -87,6 +87,17 @@ func VerifyRunJournal(run string, planRaw, key []byte) (map[string]any, error) {
 	result["defects"] = defects
 	if len(defects) == 0 {
 		result["status"] = "verified"
+		settled, kinds := map[string]string{}, map[string]string{}
+		for _, event := range events {
+			switch event.Kind {
+			case "provider_finished", "provider_skipped", "provider_failed":
+				settled[event.Subject] = event.PayloadDigest
+				kinds[event.Subject] = event.Kind
+			}
+		}
+		result["providerSettlements"] = settled
+		result["providerOutcomes"] = kinds
+		result["finalReportDigest"] = currentReportDigest(events)
 	}
 	return result, nil
 }
