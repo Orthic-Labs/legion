@@ -1,0 +1,27 @@
+exit=0
+--stdout--
+{
+  "seats": {
+    "improvement-path": {
+      "name": "Wonder full",
+      "model": "muse-wonder-full-1.0",
+      "transport": "muse"
+    },
+    "red-team": {
+      "name": "Astra 6",
+      "model": "gpt-6-astra",
+      "transport": "codex"
+    },
+    "security-ops": {
+      "name": "GLM 5.3",
+      "model": "z-ai/glm-5.3",
+      "transport": "nim"
+    }
+  },
+  "adjudicator": {
+    "name": "Fable 5.1",
+    "model": "claude-fable-5-1",
+    "transport": "claude"
+  }
+}
+--stderr--

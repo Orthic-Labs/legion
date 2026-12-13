@@ -1,0 +1,8 @@
+exit=1
+--stdout--
+FAIL: 4 packet defect(s)
+- Exact request must include substantive verbatim quote
+- failure table row 1 is incomplete
+- old-context dependency: as discussed
+- possible secret detected: literal secret
+--stderr--

@@ -1,0 +1,4 @@
+exit=2
+--stdout--
+--stderr--
+error: unknown artifact type nope; known: ad, blogs, brand-voice, business-plan, code, compliance-risk, content-strategy, design, idea, image, launch, offer, plan, priority, seo, video

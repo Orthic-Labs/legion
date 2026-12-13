@@ -1,0 +1,61 @@
+exit=1
+--stdout--
+FAIL: 57 record defect(s)
+- $.schemaVersion must equal 2
+- $.recordId does not match ^CV-\d+$
+- $.requestId does not match ^req_[0-9A-HJKMNP-TV-Z]{26}$
+- $.round is not an allowed value
+- $.packetDigest does not match ^sha256:[0-9a-f]{64}$
+- $.sourceRevision is shorter than 7
+- $.seats[5].seatId is required
+- $.seats[5].side is required
+- $.seats[5].lens is required
+- $.seats[5].cli is required
+- $.seats[5].requestedModel is required
+- $.seats[5].reportedModel is required
+- $.seats[5].status is required
+- $.seats[5].isolated is required
+- $.seats[5].timing is required
+- $.adjudication.model is shorter than 1
+- $.adjudication.findingRulings[0].ruling is required
+- $.adjudication.findingRulings[0].reason is required
+- $.adjudication.findings[0].statement is required
+- $.adjudication.findings[0].classification is required
+- $.adjudication.findings[0].findingId does not match ^F-\d+$
+- $.adjudication.findings[1].statement is required
+- $.adjudication.findings[1].classification is required
+- $.adjudication.findings[1].raisedBy is required
+- $.adjudication.findings[1].findingId does not match ^F-\d+$
+- $.adjudication.userOverride.originalVerdict is required
+- $.adjudication.userOverride.reason is required
+- $.adjudication.userOverride.x is not an allowed property
+- $.integrity.baselineHead is required
+- $.integrity.baselineStatusDigest is required
+- $.extra is not an allowed property
+- $.requestId does not match request
+- $.packetDigest does not match computed request digest
+- $.sourceRevision does not match request
+- $.round does not match request
+- $.round must be 1 or 2
+- $ contains forbidden authority token DECISION_SEALED
+- $.integrity.digestVerified cannot be accepted without a matching request digest
+- $.integrity.mutationDetected invalidates review
+- $.seats improvement-path/code:senior-developer must be isolated
+- $.seats improvement-path/code:senior-developer is HELPFUL and must not carry position (advice only)
+- $.seats lens user-outcome/code:qa-test-lead does not start with its stance scope-alternatives/
+- $.seats lens user-outcome/code:qa-test-lead is used by more than one seat
+- $.seats card code:qa-test-lead appears more than once on the HELPFUL side
+- $.seats red-team/code:lead-architect scores must each be a number 1-10
+- $.seats <no lens> must be isolated
+- $.seats every seat needs a lens id
+- $.seats <no lens> side must be HELPFUL or CHALLENGING
+- $.seats <no lens> status must be RETURNED or FAILED
+- $.seats DECISION_CHALLENGE is missing the CHALLENGING stance minimize
+- $.seats DECISION_CHALLENGE needs exactly 3 CHALLENGING seats, found 2
+- $.adjudication.userOverride requires ruledBy USER
+- $.adjudication.verdict SUPPORTED conflicts with a merged P0 finding or a MISSING requirement; the verdict must be REVISE
+- $.adjudication.findings F1 raisedBy nobody is not a seat in this record
+- $.adjudication.findingRulings missing ruling for F2
+- $.adjudication.findings F2 needs raisedBy seat lenses
+- $.outcome SUPPORTED does not follow the verdict rule (expected UNRESOLVED)
+--stderr--

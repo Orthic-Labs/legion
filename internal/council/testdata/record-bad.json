@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 3,
+  "kind": "legion-council-record",
+  "recordId": "CV-x",
+  "requestId": "req_bad",
+  "mode": "DECISION_CHALLENGE",
+  "round": 3,
+  "packetDigest": "sha256:zz",
+  "sourceRevision": "abc",
+  "seats": [
+    {
+      "seatId": "s-improvement-path",
+      "side": "HELPFUL",
+      "stance": "improvement-path",
+      "lens": "improvement-path/code:senior-developer",
+      "cli": "x",
+      "requestedModel": "m",
+      "reportedModel": "m",
+      "status": "RETURNED",
+      "isolated": false,
+      "timing": {
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": 5
+      },
+      "requirementTrace": [
+        {
+          "requirement": "r",
+          "status": "MET",
+          "evidence": "e"
+        }
+      ],
+      "framingCheck": {
+        "matchesUserIntent": true
+      },
+      "position": "SUPPORTED"
+    },
+    {
+      "seatId": "s-scope-alternatives",
+      "side": "HELPFUL",
+      "stance": "scope-alternatives",
+      "lens": "user-outcome/code:qa-test-lead",
+      "cli": "x",
+      "requestedModel": "m",
+      "reportedModel": "m",
+      "status": "RETURNED",
+      "isolated": true,
+      "timing": {
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": 5
+      },
+      "requirementTrace": [
+        {
+          "requirement": "r",
+          "status": "MET",
+          "evidence": "e"
+        }
+      ],
+      "framingCheck": {
+        "matchesUserIntent": true
+      }
+    },
+    {
+      "seatId": "s-user-outcome",
+      "side": "HELPFUL",
+      "stance": "user-outcome",
+      "lens": "user-outcome/code:qa-test-lead",
+      "cli": "x",
+      "requestedModel": "m",
+      "reportedModel": "m",
+      "status": "RETURNED",
+      "isolated": true,
+      "timing": {
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": 5
+      },
+      "requirementTrace": [
+        {
+          "requirement": "r",
+          "status": "MET",
+          "evidence": "e"
+        }
+      ],
+      "framingCheck": {
+        "matchesUserIntent": true
+      }
+    },
+    {
+      "seatId": "s-red-team",
+      "side": "CHALLENGING",
+      "stance": "red-team",
+      "lens": "red-team/code:lead-architect",
+      "cli": "x",
+      "requestedModel": "m",
+      "reportedModel": "m",
+      "status": "RETURNED",
+      "isolated": true,
+      "timing": {
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": 5
+      },
+      "requirementTrace": [
+        {
+          "requirement": "r",
+          "status": "MET",
+          "evidence": "e"
+        }
+      ],
+      "framingCheck": {
+        "matchesUserIntent": true
+      },
+      "position": "SUPPORTED",
+      "score": 8,
+      "scores": {
+        "a": 11
+      }
+    },
+    {
+      "seatId": "s-security-ops",
+      "side": "CHALLENGING",
+      "stance": "security-ops",
+      "lens": "security-ops/code:security-reliability-reviewer",
+      "cli": "x",
+      "requestedModel": "m",
+      "reportedModel": "m",
+      "status": "FAILED",
+      "isolated": true,
+      "timing": {
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": 5
+      },
+      "requirementTrace": [
+        {
+          "requirement": "r",
+          "status": "MET",
+          "evidence": "e"
+        }
+      ],
+      "framingCheck": {
+        "matchesUserIntent": true
+      },
+      "position": "SUPPORTED",
+      "score": 8,
+      "scores": {
+        "a": 7,
+        "b": 9.5
+      }
+    },
+    {
+      "stance": "red-team"
+    }
+  ],
+  "adjudication": {
+    "model": "",
+    "requirementTrace": [
+      {
+        "requirement": "r",
+        "status": "MISSING",
+        "evidence": "e"
+      }
+    ],
+    "findingRulings": [
+      {
+        "findingId": "F1"
+      }
+    ],
+    "findings": [
+      {
+        "findingId": "F1",
+        "tier": "P0",
+        "raisedBy": [
+          "nobody"
+        ]
+      },
+      {
+        "findingId": "F2",
+        "tier": "P2"
+      }
+    ],
+    "dissents": [],
+    "verdict": "SUPPORTED",
+    "ruledBy": "ADJUDICATOR",
+    "userOverride": {
+      "x": 1
+    }
+  },
+  "outcome": "SUPPORTED",
+  "integrity": {
+    "digestVerified": true,
+    "mutationDetected": true
+  },
+  "extra": "DECISION_SEALED"
+}

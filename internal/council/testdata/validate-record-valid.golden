@@ -1,0 +1,4 @@
+exit=0
+--stdout--
+PASS: Council record is valid
+--stderr--

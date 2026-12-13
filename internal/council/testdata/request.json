@@ -1,0 +1,21 @@
+{
+  "requestId": "req_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "mode": "DECISION_CHALLENGE",
+  "round": 1,
+  "sourceRevision": "abc1234",
+  "question": "Is naïve café ok? 日本 😀",
+  "weights": [
+    1,
+    2.5,
+    1e-07,
+    100.0,
+    1e+16,
+    -0.5
+  ],
+  "nested": {
+    "b": null,
+    "a": true,
+    "packetDigest": "keep"
+  },
+  "packetDigest": "sha256:a731caa3199d7e945022c88158b15c6ca555e19016d18ddd8b1fa2d02cdd6222"
+}

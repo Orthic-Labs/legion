@@ -1,0 +1,41 @@
+exit=0
+--stdout--
+[
+  {
+    "stance": "improvement-path",
+    "domain": "code",
+    "role": "Senior Developer",
+    "lens": "improvement-path/code:senior-developer"
+  },
+  {
+    "stance": "scope-alternatives",
+    "domain": "code",
+    "role": "Lead Architect",
+    "lens": "scope-alternatives/code:lead-architect"
+  },
+  {
+    "stance": "user-outcome",
+    "domain": "code",
+    "role": "QA/Test Lead",
+    "lens": "user-outcome/code:qa-test-lead"
+  },
+  {
+    "stance": "red-team",
+    "domain": "code",
+    "role": "Lead Architect",
+    "lens": "red-team/code:lead-architect"
+  },
+  {
+    "stance": "security-ops",
+    "domain": "code",
+    "role": "Security/Reliability Reviewer",
+    "lens": "security-ops/code:security-reliability-reviewer"
+  },
+  {
+    "stance": "minimize",
+    "domain": "code",
+    "role": "Senior Developer",
+    "lens": "minimize/code:senior-developer"
+  }
+]
+--stderr--

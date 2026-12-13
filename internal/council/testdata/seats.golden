@@ -1,0 +1,42 @@
+exit=0
+--stdout--
+{
+  "seats": {
+    "improvement-path": {
+      "name": "Wonder full",
+      "model": "muse-wonder-full-1.0",
+      "transport": "muse"
+    },
+    "scope-alternatives": {
+      "name": "DeepSeek V4.1 Flash",
+      "model": "deepseek-ai/deepseek-v4.1-flash",
+      "transport": "nim"
+    },
+    "user-outcome": {
+      "name": "Kimi K2.6",
+      "model": "moonshotai/kimi-k2.6",
+      "transport": "nim"
+    },
+    "red-team": {
+      "name": "Fable 5.1",
+      "model": "claude-fable-5-1",
+      "transport": "claude"
+    },
+    "security-ops": {
+      "name": "GLM 5.3",
+      "model": "z-ai/glm-5.3",
+      "transport": "nim"
+    },
+    "minimize": {
+      "name": "GLM 5.3 Flash",
+      "model": "z-ai/glm-5.3-flash",
+      "transport": "nim"
+    }
+  },
+  "adjudicator": {
+    "name": "Astra 6",
+    "model": "gpt-6-astra",
+    "transport": "codex"
+  }
+}
+--stderr--

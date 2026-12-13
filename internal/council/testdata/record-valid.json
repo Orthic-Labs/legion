@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 2,
+  "kind": "legion-council-record",
+  "recordId": "CV-12",
+  "requestId": "req_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "mode": "DECISION_CHALLENGE",
+  "round": 1,
+  "packetDigest": "sha256:a731caa3199d7e945022c88158b15c6ca555e19016d18ddd8b1fa2d02cdd6222",
+  "sourceRevision": "abc1234",
+  "seats": [
+    {
+      "seatId": "s-improvement-path",
+      "side": "HELPFUL",
+      "stance": "improvement-path",
+      "lens": "improvement-path/code:senior-developer",
+      "cli": "x",
+      "requestedModel": "m",
+      "reportedModel": "m",
+      "status": "RETURNED",
+      "isolated": true,
+      "timing": {
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": 5
+      },
+      "requirementTrace": [
+        {
+          "requirement": "r",
+          "status": "MET",
+          "evidence": "e"
+        }
+      ],
+      "framingCheck": {
+        "matchesUserIntent": true
+      }
+    },
+    {
+      "seatId": "s-scope-alternatives",
+      "side": "HELPFUL",
+      "stance": "scope-alternatives",
+      "lens": "scope-alternatives/code:lead-architect",
+      "cli": "x",
+      "requestedModel": "m",
+      "reportedModel": "m",
+      "status": "RETURNED",
+      "isolated": true,
+      "timing": {
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": 5
+      },
+      "requirementTrace": [
+        {
+          "requirement": "r",
+          "status": "MET",
+          "evidence": "e"
+        }
+      ],
+      "framingCheck": {
+        "matchesUserIntent": true
+      }
+    },
+    {
+      "seatId": "s-user-outcome",
+      "side": "HELPFUL",
+      "stance": "user-outcome",
+      "lens": "user-outcome/code:qa-test-lead",
+      "cli": "x",
+      "requestedModel": "m",
+      "reportedModel": "m",
+      "status": "RETURNED",
+      "isolated": true,
+      "timing": {
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": 5
+      },
+      "requirementTrace": [
+        {
+          "requirement": "r",
+          "status": "MET",
+          "evidence": "e"
+        }
+      ],
+      "framingCheck": {
+        "matchesUserIntent": true
+      }
+    },
+    {
+      "seatId": "s-red-team",
+      "side": "CHALLENGING",
+      "stance": "red-team",
+      "lens": "red-team/code:lead-architect",
+      "cli": "x",
+      "requestedModel": "m",
+      "reportedModel": "m",
+      "status": "RETURNED",
+      "isolated": true,
+      "timing": {
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": 5
+      },
+      "requirementTrace": [
+        {
+          "requirement": "r",
+          "status": "MET",
+          "evidence": "e"
+        }
+      ],
+      "framingCheck": {
+        "matchesUserIntent": true
+      },
+      "position": "SUPPORTED",
+      "score": 8,
+      "scores": {
+        "a": 7,
+        "b": 9.5
+      }
+    },
+    {
+      "seatId": "s-security-ops",
+      "side": "CHALLENGING",
+      "stance": "security-ops",
+      "lens": "security-ops/code:security-reliability-reviewer",
+      "cli": "x",
+      "requestedModel": "m",
+      "reportedModel": "m",
+      "status": "RETURNED",
+      "isolated": true,
+      "timing": {
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": 5
+      },
+      "requirementTrace": [
+        {
+          "requirement": "r",
+          "status": "MET",
+          "evidence": "e"
+        }
+      ],
+      "framingCheck": {
+        "matchesUserIntent": true
+      },
+      "position": "SUPPORTED",
+      "score": 8,
+      "scores": {
+        "a": 7,
+        "b": 9.5
+      }
+    },
+    {
+      "seatId": "s-minimize",
+      "side": "CHALLENGING",
+      "stance": "minimize",
+      "lens": "minimize/code:senior-developer",
+      "cli": "x",
+      "requestedModel": "m",
+      "reportedModel": "m",
+      "status": "RETURNED",
+      "isolated": true,
+      "timing": {
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": 5
+      },
+      "requirementTrace": [
+        {
+          "requirement": "r",
+          "status": "MET",
+          "evidence": "e"
+        }
+      ],
+      "framingCheck": {
+        "matchesUserIntent": true
+      },
+      "position": "SUPPORTED",
+      "score": 8,
+      "scores": {
+        "a": 7,
+        "b": 9.5
+      }
+    }
+  ],
+  "adjudication": {
+    "model": "m",
+    "requirementTrace": [
+      {
+        "requirement": "r",
+        "status": "MET",
+        "evidence": "e"
+      }
+    ],
+    "findingRulings": [],
+    "findings": [],
+    "dissents": [],
+    "verdict": "SUPPORTED",
+    "ruledBy": "ADJUDICATOR"
+  },
+  "outcome": "SUPPORTED",
+  "integrity": {
+    "digestVerified": true,
+    "mutationDetected": false,
+    "baselineHead": "abc1234",
+    "baselineStatusDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}

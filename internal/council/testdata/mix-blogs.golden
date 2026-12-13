@@ -1,0 +1,41 @@
+exit=0
+--stdout--
+[
+  {
+    "stance": "improvement-path",
+    "domain": "blogs",
+    "role": "Editor",
+    "lens": "improvement-path/blogs:editor"
+  },
+  {
+    "stance": "scope-alternatives",
+    "domain": "blogs",
+    "role": "SEO/Discovery Reviewer",
+    "lens": "scope-alternatives/blogs:seo-discovery-reviewer"
+  },
+  {
+    "stance": "user-outcome",
+    "domain": "blogs",
+    "role": "Brand Voice Editor",
+    "lens": "user-outcome/blogs:brand-voice-editor"
+  },
+  {
+    "stance": "red-team",
+    "domain": "blogs",
+    "role": "Fact Checker",
+    "lens": "red-team/blogs:fact-checker"
+  },
+  {
+    "stance": "security-ops",
+    "domain": "compliance-risk",
+    "role": "Claims/Substantiation Reviewer",
+    "lens": "security-ops/compliance-risk:claims-substantiation-reviewer"
+  },
+  {
+    "stance": "minimize",
+    "domain": "blogs",
+    "role": "Editor",
+    "lens": "minimize/blogs:editor"
+  }
+]
+--stderr--

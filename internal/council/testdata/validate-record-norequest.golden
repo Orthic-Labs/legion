@@ -1,0 +1,6 @@
+exit=1
+--stdout--
+FAIL: 2 record defect(s)
+- $.request is required to verify packet digest
+- $.integrity.digestVerified cannot be accepted without a matching request digest
+--stderr--

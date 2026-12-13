@@ -1,0 +1,4 @@
+exit=0
+--stdout--
+PASS: Council packet is zero-context complete & packet-only
+--stderr--

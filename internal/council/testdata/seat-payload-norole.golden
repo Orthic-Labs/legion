@@ -1,0 +1,4 @@
+exit=2
+--stdout--
+--stderr--
+error: no role card Nobody in lenses/code.md

@@ -1,0 +1,10 @@
+exit=1
+--stdout--
+FAIL: 6 isolation defect(s)
+- payload 2 repeats lens red-team/code:lead-architect
+- payload 2 packet carries seat or record fields seats
+- seat payloads do not share one identical packet
+- payload 1 mentions the lens of payload 2
+- payload 2 mentions the lens of payload 1
+- payload 2 packet carries a seat reply field requirement_trace
+--stderr--
