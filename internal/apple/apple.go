@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os/exec"
 	"path"
 	"runtime"
 	"strings"
@@ -54,7 +53,7 @@ func Invoke(ctx context.Context, operation string, args map[string]any) (map[str
 		return nil, errors.New("execute must be boolean")
 	}
 	if operation == "preflight" {
-		return preflight(), nil
+		return preflight(args)
 	}
 	if err := validatePaths(args); err != nil {
 		return nil, err
@@ -92,16 +91,6 @@ func Catalog() map[string]any {
 		"mobile":        []string{"simulator.list", "simulator.boot", "simulator.install", "simulator.launch", "simulator.terminate", "simulator.screenshot", "device.list", "device.install", "device.launch", "device.terminate", "mac.launch", "mac.stop", "ui.read", "ui.tap", "ui.type"},
 		"swiftui-trace": "SwiftUI trace analysis", "profile.parse": "Parse exported Instruments data", "profile.symbols": "Prepare bounded atos symbols", "flamegraph": "Bounded trace analysis", "memgraph": "Bounded memory diagnostic analysis", "build-log": "Bounded Xcode build log analysis",
 	}}
-}
-
-func preflight() map[string]any {
-	tools := []string{"xcodebuild", "xcrun", "simctl", "atos", "instruments", "leaks", "open", "osascript"}
-	available := map[string]any{}
-	for _, tool := range tools {
-		p, err := exec.LookPath(tool)
-		available[tool] = map[string]any{"available": err == nil, "path": p}
-	}
-	return map[string]any{"operation": "preflight", "platform": runtime.GOOS, "tools": available}
 }
 
 func plan(operation string, args map[string]any) (map[string]any, error) {
