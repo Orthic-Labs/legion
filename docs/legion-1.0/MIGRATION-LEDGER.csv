@@ -709,6 +709,7 @@ skills/qa/references/browser-automation.md,existing,L08,move,library/engineering
 skills/qa/references/manual.md,existing,L08,move,library/engineering/qa/references/manual.md,,library skill; qa.mjs restored as tools/qa from git history
 skills/qa/references/quality-observations.md,existing,L08,move,library/engineering/qa/references/quality-observations.md,,library skill; qa.mjs restored as tools/qa from git history
 skills/qa/references/skill-evaluation.md,existing,L08,move,library/engineering/qa/references/skill-evaluation.md,,library skill; qa.mjs restored as tools/qa from git history
+tools/designer/engine/scripts/context.mjs,new,L08,create,,git history: skills/designer/engine/scripts/context.mjs at ebb349ae^,"restored from git history (78 D1) without its update check: lib/impeccable-paths.mjs imports it; an executable helper, so a tool and never library content (C02-R15)"
 tools/designer/engine/scripts/detector/browser/injected/index.mjs,new,L08,create,,git history: skills/designer/engine/scripts/detector/browser/injected/index.mjs at ebb349ae or cae05d40,"restored from git history; an executable helper, so a tool and never library content (C02-R15)"
 tools/designer/engine/scripts/detector/cli/main.mjs,new,L08,create,,git history: skills/designer/engine/scripts/detector/cli/main.mjs at ebb349ae or cae05d40,"restored from git history; an executable helper, so a tool and never library content (C02-R15)"
 tools/designer/engine/scripts/detector/design-system.mjs,new,L08,create,,git history: skills/designer/engine/scripts/detector/design-system.mjs at ebb349ae or cae05d40,"restored from git history; an executable helper, so a tool and never library content (C02-R15)"
@@ -733,10 +734,9 @@ tools/designer/engine/scripts/hook-lib.mjs,new,L08,create,,git history: skills/d
 tools/designer/engine/scripts/lib/design-parser.mjs,new,L08,create,,git history: skills/designer/engine/scripts/lib/design-parser.mjs at ebb349ae or cae05d40,"restored from git history; an executable helper, so a tool and never library content (C02-R15)"
 tools/designer/engine/scripts/lib/impeccable-config.mjs,new,L08,create,,git history: skills/designer/engine/scripts/lib/impeccable-config.mjs at ebb349ae or cae05d40,"restored from git history; an executable helper, so a tool and never library content (C02-R15)"
 tools/designer/engine/scripts/lib/impeccable-paths.mjs,new,L08,create,,git history: skills/designer/engine/scripts/lib/impeccable-paths.mjs at ebb349ae or cae05d40,"restored from git history; an executable helper, so a tool and never library content (C02-R15)"
-tools/designer/engine/scripts/context.mjs,new,L08,create,,git history: skills/designer/engine/scripts/context.mjs at ebb349ae^,"restored from git history (78 D1) without its update check: lib/impeccable-paths.mjs imports it; an executable helper, so a tool and never library content (C02-R15)"
-tools/designer/engine/scripts/live-commit-manual-edits.mjs,new,L08,create,,git history: skills/designer/engine/scripts/live-commit-manual-edits.mjs at ebb349ae^,"restored from git history (78 D1): live/manual-edit-routes.mjs imports it; an executable helper, so a tool and never library content (C02-R15)"
 tools/designer/engine/scripts/lib/is-generated.mjs,new,L08,create,,git history: skills/designer/engine/scripts/lib/is-generated.mjs at ebb349ae or cae05d40,"restored from git history; an executable helper, so a tool and never library content (C02-R15)"
 tools/designer/engine/scripts/lib/target-args.mjs,new,L08,create,,git history: skills/designer/engine/scripts/lib/target-args.mjs at ebb349ae or cae05d40,"restored from git history; an executable helper, so a tool and never library content (C02-R15)"
+tools/designer/engine/scripts/live-commit-manual-edits.mjs,new,L08,create,,git history: skills/designer/engine/scripts/live-commit-manual-edits.mjs at ebb349ae^,"restored from git history (78 D1): live/manual-edit-routes.mjs imports it; an executable helper, so a tool and never library content (C02-R15)"
 tools/designer/engine/scripts/live-copy-edit-agent.mjs,new,L08,create,,git history: skills/designer/engine/scripts/live-copy-edit-agent.mjs at ebb349ae or cae05d40,"restored from git history; an executable helper, so a tool and never library content (C02-R15)"
 tools/designer/engine/scripts/live-discard-manual-edits.mjs,new,L08,create,,git history: skills/designer/engine/scripts/live-discard-manual-edits.mjs at ebb349ae or cae05d40,"restored from git history; an executable helper, so a tool and never library content (C02-R15)"
 tools/designer/engine/scripts/live-manual-edit-evidence.mjs,new,L08,create,,git history: skills/designer/engine/scripts/live-manual-edit-evidence.mjs at ebb349ae or cae05d40,"restored from git history; an executable helper, so a tool and never library content (C02-R15)"
@@ -1003,7 +1003,7 @@ engine/bins/legion/tests/fixtures/native-consume-v1-golden.json,existing,L09,kee
 engine/bins/legion/tests/frozen_scope_cli.rs,existing,L09,delete,,,tests a dropped command
 engine/bins/legion/tests/languages_root.rs,existing,L09,keep,,,kept command or its tests/fixtures
 engine/bins/legion/tests/m1_vertical_slice.rs,existing,L09,delete,,,tests a dropped command
-engine/bins/legion/tests/m2_plugin_root.rs,existing,L09,edit,,,remove cases for dropped commands
+engine/bins/legion/tests/m2_plugin_root.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/bins/legion/tests/minimize_cli.rs,existing,L09,delete,,,tests a dropped command
 engine/bins/legion/tests/native_cutover_cli.rs,existing,L09,edit,,,remove cases for dropped commands
 engine/bins/legion/tests/native_migration_paths.rs,existing,L09,edit,,,remove cases for dropped commands
@@ -1027,7 +1027,7 @@ engine/crates/legion-apple/src/profiling.rs,existing,L09,keep,,,in the dependenc
 engine/crates/legion-apple/src/swiftui_trace.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-application/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-application/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/Cargo.toml,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
 engine/crates/legion-audit/assets/axe-core-4.14.0.LICENSE-3RD-PARTY.txt,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/assets/axe-core-4.14.0.LICENSE.txt,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/assets/axe-core-4.14.0.min.js,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1051,17 +1051,17 @@ engine/crates/legion-audit/src/inventory.rs,existing,L09,keep,,,in the dependenc
 engine/crates/legion-audit/src/journal.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/metrics.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/backend.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/architecture/backend.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/architecture/common.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/architecture/compatibility.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/architecture/core.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/architecture/data.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/architecture/docs.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/docs_contract.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/architecture/docs_contract.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/architecture/evidence.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/architecture/framework.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/frontend.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/architecture/frontend.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/mod.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
 engine/crates/legion-audit/src/native_providers/architecture/nginx.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/architecture/postgres.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/architecture/producer.rs,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1100,19 +1100,19 @@ engine/crates/legion-audit/src/native_providers/code/tools.rs,existing,L09,keep,
 engine/crates/legion-audit/src/native_providers/code/xcode_bridge.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/code/xcode_targets.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/legacy/accessibility.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy/accessibility_internal_suite.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy/adapter.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/legacy/accessibility_internal_suite.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy/adapter.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/legacy/candidate_suites.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/legacy/common.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/legacy/framework.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy/framework_major_suite.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/legacy/framework_major_suite.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/legacy/governance.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/legacy/governance_ownership.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy/governance_policy.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/legacy/governance_policy.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy/mod.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
 engine/crates/legion-audit/src/native_providers/legacy/ownership_sdk.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/legacy/visual.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy/visual_core.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/legacy/visual_core.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/legacy/visual_png.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/legacy_checks/attested_runs.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/legacy_checks/contracts.rs,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1124,7 +1124,7 @@ engine/crates/legion-audit/src/native_providers/legacy_checks/parsers.rs,existin
 engine/crates/legion-audit/src/native_providers/legacy_checks/python_requirements.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/legacy_checks/registry.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/legacy_checks/resolver.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/runtime_capture.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/legacy_checks/runtime_capture.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
 engine/crates/legion-audit/src/native_providers/legacy_checks/rust_outdated.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/legacy_checks/semgrep.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1137,7 +1137,7 @@ engine/crates/legion-audit/src/native_providers/reasoning/followup.rs,existing,L
 engine/crates/legion-audit/src/native_providers/reasoning/ingest.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/reasoning/lens_plan.rs,existing,L09,edit,,,include_str path follows the audit skill to library/engineering/audit
 engine/crates/legion-audit/src/native_providers/reasoning/lens_schemas.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/reasoning/mod.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
 engine/crates/legion-audit/src/native_providers/reasoning/packet_context.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/reasoning/pattern_cards.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/native_providers/reasoning/security_adjudication.rs,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1190,18 +1190,18 @@ engine/crates/legion-audit/src/snapshot.rs,existing,L09,keep,,,in the dependency
 engine/crates/legion-audit/src/source_cache.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/trusted_git.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/src/verify.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/wf010/external_process.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/wf010/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/wf010/provider_registry.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/wf010/registry.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/wf010/tool_identity.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/wf064/common.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/wf064/complete.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/wf064/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/wf064/plan.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/wf064/run.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/wf064/runtime.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/wf_port/mod.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
+engine/crates/legion-audit/src/wf_port/wf010/external_process.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/wf_port/wf010/mod.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/wf_port/wf010/provider_registry.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
+engine/crates/legion-audit/src/wf_port/wf010/registry.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/wf_port/wf010/tool_identity.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/wf_port/wf064/common.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/wf_port/wf064/complete.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/wf_port/wf064/mod.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/wf_port/wf064/plan.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/wf_port/wf064/run.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/wf_port/wf064/runtime.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/worktree.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/android-lint/baselines/baseline-clean.xml,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/android-lint/baselines/baseline-stale.xml,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1559,18 +1559,18 @@ engine/crates/legion-host/src/codex_skills.rs,existing,L09,keep,,,in the depende
 engine/crates/legion-host/src/descriptor.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-host/src/detect.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-host/src/error.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/install.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-host/src/install.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-host/src/legacy_claude.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-host/src/lib.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
 engine/crates/legion-host/src/marketplace.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-host/src/ownership.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/p4_port/forges.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/p4_port/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-host/src/p4_port/forges.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-host/src/p4_port/mod.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-host/src/projection.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-host/src/reasoning.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-host/src/setup_registry.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/uninstall.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/verify.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-host/src/uninstall.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-host/src/verify.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-identity/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-identity/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-pattern/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1580,7 +1580,7 @@ engine/crates/legion-readonly/Cargo.toml,existing,L09,keep,,,in the dependency c
 engine/crates/legion-readonly/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-runtime/Cargo.toml,existing,L09,edit,,,drop deps only the removed modules used
 engine/crates/legion-runtime/src/budget.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/delivery.rs,existing,L09,keep,,,needed by legion-application (audit)
+engine/crates/legion-runtime/src/delivery.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-runtime/src/engine.rs,existing,L09,keep,,,needed by legion-application (audit)
 engine/crates/legion-runtime/src/error.rs,existing,L09,keep,,,needed by legion-application (audit)
 engine/crates/legion-runtime/src/l6_designer_checks/css_color.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
@@ -1619,11 +1619,11 @@ engine/crates/legion-runtime/src/release_binding.rs,existing,L09,keep,,,needed b
 engine/crates/legion-runtime/src/route.rs,existing,L09,keep,,,needed by legion-application (audit)
 engine/crates/legion-runtime/src/scheduler.rs,existing,L09,keep,,,needed by legion-application (audit)
 engine/crates/legion-runtime/src/task.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/validation/dispatch.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/validation/goalroute.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/validation/minimize.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/validation/mod.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/validation/tasklist.rs,existing,L09,keep,,,needed by legion-application (audit)
+engine/crates/legion-runtime/src/validation/dispatch.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/validation/goalroute.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/validation/minimize.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/validation/mod.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/validation/tasklist.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-runtime/src/wf_port/mod.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
 engine/crates/legion-runtime/src/wf_port/q_q1/mod.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
 engine/crates/legion-runtime/src/wf_port/q_q1/paths.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
@@ -1857,8 +1857,8 @@ engine/crates/legion-runtime/src/wf_port/w2_045/design_gate.rs,existing,L09,dele
 engine/crates/legion-runtime/src/wf_port/w2_045/mod.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
 engine/crates/legion-runtime/src/wf_port/w2_045/open_for_review.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
 engine/crates/legion-runtime/src/wf_port/w2_045/path_utils.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
-engine/crates/legion-runtime/src/workplan/mod.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/workplan/validation.rs,existing,L09,keep,,,needed by legion-application (audit)
+engine/crates/legion-runtime/src/workplan/mod.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/workplan/validation.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-runtime/tests/delivery-ready.json,existing,L09,keep,,,needed by legion-application (audit)
 engine/crates/legion-runtime/tests/fixtures/wf_w2_005/external-review-packet-template.md,existing,L09,keep,,,needed by legion-application (audit)
 engine/crates/legion-runtime/tests/fixtures/wf_w2_010/next-inline-headers/next.config.js,existing,L09,keep,,,needed by legion-application (audit)
@@ -1897,7 +1897,7 @@ engine/crates/legion-topology/src/projection.rs,existing,L09,keep,,,"inspect, ta
 engine/crates/legion-wait/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-wait/clippy.toml,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-wait/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/deny.toml,existing,L09,keep,,,"xtask, toolchain, lint config"
+engine/deny.toml,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
 engine/rust-toolchain.toml,existing,L09,keep,,,"xtask, toolchain, lint config"
 engine/xtask/Cargo.toml,existing,L09,keep,,,"xtask, toolchain, lint config"
 engine/xtask/src/assemble_native_release.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
@@ -2057,7 +2057,7 @@ skills/audit/references/semantic-review.md,existing,L09,move,library/engineering
 skills/audit/references/sqlite-local-first.md,existing,L09,move,library/engineering/audit/references/sqlite-local-first.md,,library skill; frontmatter normalised (C02)
 src/config/capability-aliases.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/config/model-tiers.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
-src/config/naming-legacy-allowlist.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
+src/config/naming-legacy-allowlist.json,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
 src/config/naming-registry.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/config/portability-allowlist.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/evals/architecture/authority-adoption-observations.jsonl,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
@@ -3193,7 +3193,7 @@ tasks/approvals/2026-11-03-rightkit-port-compile.md,existing,L13,edit,,,
 .rightkit/fixture-files.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
 .rightkit/secret-scan-records.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
 action.yml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
-ci/comment-baseline.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
+ci/comment-baseline.json,existing,L14,edit,,,Go migration #175: remove retired entries and lower counts
 ci/gate.config.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
 docs/provenance/retirements.d/L14.md,new,L14,create,,,
 package.json,existing,L14,edit,,,version and qualification outputs

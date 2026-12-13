@@ -29,7 +29,7 @@ DROP_CMDS = ["authority", "bind", "budget", "catalog", "completion", "contract",
              "state", "sweep"]
 DEAD_TESTS = ["script_cli.rs", "minimize_cli.rs", "frozen_scope_cli.rs", "plan_key_custody.rs", "m1_vertical_slice.rs"]
 EDIT_TESTS = ["engineering_cli.rs", "native_product_parity.rs", "native_cutover_cli.rs", "native_migration_paths.rs",
-              "cli_truthfulness.rs", "m2_plugin_root.rs"]
+              "cli_truthfulness.rs"]
 HOOK_SUCCESSORS = {
     "words.rs": "core/hooks/orders.py", "transcript.rs": "core/hooks/orders.py (typed-words filters)",
     "skills.rs": "core/hooks/named_skill.py", "progress.rs": "core/hooks/progress.py",
@@ -39,6 +39,21 @@ HOOK_SUCCESSORS = {
     "evidence.rs": "core/hooks/stop_arbiter.py + core/lib/evidence.py (the claim-word table is not ported)",
     "approvals.rs": "bin/lg-guard + core/lib/signer.py",
 }
+
+for path in (
+    "engine/crates/legion-audit/Cargo.toml",
+    "engine/crates/legion-audit/src/native_providers/architecture/mod.rs",
+    "engine/crates/legion-audit/src/native_providers/legacy/mod.rs",
+    "engine/crates/legion-audit/src/native_providers/legacy_checks/runtime_capture.rs",
+    "engine/crates/legion-audit/src/native_providers/reasoning/mod.rs",
+    "engine/crates/legion-audit/src/wf_port/mod.rs",
+    "engine/crates/legion-audit/src/wf_port/wf010/provider_registry.rs",
+    "engine/crates/legion-host/src/lib.rs",
+    "engine/deny.toml",
+    "src/config/naming-legacy-allowlist.json",
+):
+    rule(path, "L09", "edit", "", "Go migration #175: update callers, modules, dependencies or naming exceptions")
+rule("ci/comment-baseline.json", "L14", "edit", "", "Go migration #175: remove retired entries and lower counts")
 
 rule("engine/assets/legion-plugin/", "L09", "delete", "", "successor: the repo root is the plugin for every harness (adapters/templates)")
 for p in [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", ".codex-plugin/plugin.json", "MANIFEST.package.json"]:
@@ -66,12 +81,38 @@ rule("engine/crates/legion-apple/src/preflight.rs", "L09", "edit", "", "include_
 rule("engine/bins/legion/src/commands/mod.rs", "L09", "edit", "", "remove dropped modules")
 rule("engine/bins/legion/src/cli.rs", "L09", "edit", "", "remove dropped subcommands")
 rule("engine/bins/legion/src/main.rs", "L09", "edit", "", "remove dropped subcommands")
+GO_RETIREMENTS = {
+    "bins/legion/tests/": ["m2_plugin_root"],
+    "crates/legion-audit/src/native_providers/architecture/": ["backend", "frontend", "docs_contract"],
+    "crates/legion-audit/src/native_providers/legacy/": [
+        "accessibility_internal_suite",
+        "adapter",
+        "framework_major_suite",
+        "governance_policy",
+        "visual_core",
+    ],
+    "crates/legion-audit/src/wf_port/wf010/": ["external_process", "mod", "registry", "tool_identity"],
+    "crates/legion-audit/src/wf_port/wf064/": ["common", "complete", "mod", "plan", "run", "runtime"],
+    "crates/legion-host/src/p4_port/": ["forges", "mod"],
+    "crates/legion-runtime/src/validation/": ["dispatch", "goalroute", "minimize", "mod", "tasklist"],
+    "crates/legion-runtime/src/workplan/": ["mod", "validation"],
+    "crates/legion-host/src/": ["install", "uninstall", "verify"],
+    "crates/legion-runtime/src/": ["delivery"],
+}
+for directory, modules in GO_RETIREMENTS.items():
+    for module in modules:
+        rule(f"engine/{directory}{module}.rs", "L09", "delete", "",
+             "Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md")
+
 for t in DEAD_TESTS:
     rule(f"engine/bins/legion/tests/{t}", "L09", "delete", "", "tests a dropped command")
 for t in EDIT_TESTS:
     rule(f"engine/bins/legion/tests/{t}", "L09", "edit", "", "remove cases for dropped commands")
 rule("engine/bins/legion/Cargo.toml", "L09", "edit", "", "drop deps of removed modules")
 rule("engine/bins/legion/", "L09", "keep", "", "kept command or its tests/fixtures")
+for tool in ("codex_skill_sidecars", "refresh_local_skill_manifests"):
+    rule(f"engine/bins/legion-dev/src/generators/{tool}.rs", "L09", "delete", "",
+         "generator with no 1.0.1 reader (78 X4a)")
 rule("engine/bins/legion-dev/", "L09", "keep", "", "dev tooling; trimming needs a ledger amendment")
 rule("engine/crates/legion-harness/", "L09", "delete", "", "used only by doctor and apple_mcp")
 rule("engine/crates/legion-topology/", "L09", "keep", "", "inspect, targets, components, stacks and controls dispatch through commands/topology.rs (C09 keep-list)")
@@ -320,6 +361,12 @@ new("bin/lg-qa", "L08", "", "named tool the qa skill calls (C10)")
 for rel in RESTORED:
     dest = "tools/" + rel.replace("designer/", "designer/", 1) if rel.startswith("designer/") else "tools/" + rel
     new(dest, "L08", "git history: skills/" + rel + " at ebb349ae or cae05d40", "restored from git history; an executable helper, so a tool and never library content (C02-R15)")
+new("tools/designer/engine/scripts/context.mjs", "L08",
+    "git history: skills/designer/engine/scripts/context.mjs at ebb349ae^",
+    "restored from git history (78 D1) without its update check: lib/impeccable-paths.mjs imports it; an executable helper, so a tool and never library content (C02-R15)")
+new("tools/designer/engine/scripts/live-commit-manual-edits.mjs", "L08",
+    "git history: skills/designer/engine/scripts/live-commit-manual-edits.mjs at ebb349ae^",
+    "restored from git history (78 D1): live/manual-edit-routes.mjs imports it; an executable helper, so a tool and never library content (C02-R15)")
 new("docs/provenance/retirements.d/L08.md", "L08")
 
 new("docs/provenance/retirements.d/L09.md", "L09")

@@ -5,6 +5,10 @@ Sources: `IMPLEMENTATION-PLAN.md` §3 (C09) and §4 (L09), `ARCHITECTURE.md` §1
 
 The ledger's L09 rows are authoritative. Where this list and the ledger differ, the ledger wins, and the difference is listed under Not verified.
 
+## Go migration amendment · #175 · 13 December 2026
+
+The generated L09 rows for `GO_RETIREMENTS` supersede the 1.0.1 keep list & the `m2_plugin_root.rs` edit in C09-R04. These are source retirements of an empty target, redundant provider wrappers & unused modules in unpublished crates. See [L09](../docs/provenance/retirements.d/L09.md#go-migration-175) for each disposition. The setup registry, hook binary, command entry points & fixtures remain live. Compiler confirmation & Go consumer qualification remain open.
+
 ## Shape: keep and delete entries
 
 Each entry is a path or a directory prefix, with the ledger action.

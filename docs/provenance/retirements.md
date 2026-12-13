@@ -12,7 +12,7 @@ restoration is planned in the audit recovery plan (phase named).
 
 ## Go migration · 13 December 2026 · #175
 
-These entries record changes since the frozen 1.0.1 L09 keep list (C09). Active Rust consumers retain their provider paths. No Go consumer cutover is claimed.
+These entries implement the [L09 amendment](retirements.d/L09.md#go-migration-175) to C09. Active Rust consumers retain their provider paths. No Go consumer cutover is claimed.
 
 | Retired path | Successor or reason |
 | --- | --- |
@@ -44,6 +44,10 @@ These entries record changes since the frozen 1.0.1 L09 keep list (C09). Active 
 | `engine/crates/legion-runtime/src/validation/mod.rs` | Diagnostic types private to the unused legacy validation tree. |
 | `engine/crates/legion-runtime/src/workplan/mod.rs` | Unused work-plan parser in the unpublished runtime crate. Live planning uses `plan.rs`. |
 | `engine/crates/legion-runtime/src/workplan/validation.rs` | Only reachable from the retired work-plan module. RightKit has distinct scope rules. No equivalence assumed. |
+| `engine/crates/legion-host/src/install.rs` | Unused generic FileEffects installer. Active setup & rollback use setup_registry.rs. |
+| `engine/crates/legion-host/src/uninstall.rs` | Unused generic FileEffects removal API. Active setup uses setup_registry.rs. |
+| `engine/crates/legion-host/src/verify.rs` | Unused FileEffects projection check. Live setup verification remains in setup_registry.rs. |
+| `engine/crates/legion-runtime/src/delivery.rs` | No Legion callers. RightKit owns identical delivery assessment in rightkit-agent-orchestration/src/delivery.rs. |
 
 ## Fragments of the 1.0.1 migration (index)
 
