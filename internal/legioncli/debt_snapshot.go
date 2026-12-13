@@ -79,13 +79,15 @@ func debtSnapshotRead(root, name string, expected debtSnapshotFile) ([]byte, err
 			return nil, fmt.Errorf("snapshot path parent is not directory: %s", name)
 		}
 	}
-	info, err := os.Stat(current)
+	info, err := os.Lstat(current)
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("snapshot path is not regular: %s", name)
 	}
 	if info.Size() != expected.Bytes {
 		return nil, fmt.Errorf("snapshot length changed: %s", name)
 	}
+	// Git mode describes source, while snapshot files are materialized
+	// read-only on both platforms. Validate mode in the manifest only.
 	f, err := os.Open(current)
 	if err != nil {
 		return nil, err
@@ -97,8 +99,10 @@ func debtSnapshotRead(root, name string, expected debtSnapshotFile) ([]byte, err
 	}
 	if expected.Bytes > 4<<20 {
 		h := sha256.New()
-		n, err := io.Copy(h, f)
-		if err != nil || n != expected.Bytes || expected.Digest != "sha256:"+hex.EncodeToString(h.Sum(nil)) {
+		n, err := io.CopyN(h, f, expected.Bytes)
+		var extra [1]byte
+		_, end := f.Read(extra[:])
+		if err != nil || end != io.EOF || n != expected.Bytes || expected.Digest != "sha256:"+hex.EncodeToString(h.Sum(nil)) {
 			return nil, fmt.Errorf("snapshot digest changed: %s", name)
 		}
 		return nil, nil
@@ -115,6 +119,62 @@ func debtSnapshotRead(root, name string, expected debtSnapshotFile) ([]byte, err
 		return nil, fmt.Errorf("snapshot digest changed: %s", name)
 	}
 	return b, nil
+}
+
+func debtSnapshotVerifyTree(root string, files map[string]debtSnapshotFile) error {
+	actual := make(map[string]bool)
+	expectedDirs := make(map[string]bool)
+	for name := range files {
+		parts := strings.Split(name, "/")
+		for i := 1; i < len(parts); i++ {
+			expectedDirs[strings.Join(parts[:i], "/")] = true
+		}
+	}
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if path == root {
+			return nil
+		}
+		name, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		name = filepath.ToSlash(name)
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if entry.Type()&os.ModeSymlink != 0 || (!entry.IsDir() && !info.Mode().IsRegular()) {
+			return fmt.Errorf("snapshot contains non-regular entry: %s", name)
+		}
+		if entry.IsDir() {
+			if !expectedDirs[name] {
+				return fmt.Errorf("snapshot path set differs from sealed manifest: %s", name)
+			}
+			return nil
+		}
+		if name == ".git" || name == ".legion-audit-snapshot" {
+			return nil
+		}
+		expected, ok := files[name]
+		if !ok {
+			return fmt.Errorf("snapshot path set differs from sealed manifest: %s", name)
+		}
+		actual[name] = true
+		if _, err := debtSnapshotRead(root, name, expected); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if len(actual) != len(files) {
+		return fmt.Errorf("snapshot path set differs from sealed manifest")
+	}
+	return nil
 }
 
 func debtSnapshotMarker(root, name, want string) error {
@@ -205,9 +265,9 @@ func debtFrozenSnapshot(root string) (*debtSnapshot, error) {
 			if !debtSafeSnapshotPath(name) || expected.Bytes < 0 || expected.Digest == "" || !oneOf(expected.Mode, "100644", "100755") {
 				return nil, fmt.Errorf("invalid snapshot file entry: %s", name)
 			}
-			if _, err := debtSnapshotRead(dir, name, expected); err != nil {
-				return nil, err
-			}
+		}
+		if err := debtSnapshotVerifyTree(dir, entries); err != nil {
+			return nil, err
 		}
 	}
 	return &debtSnapshot{root: canonicalRoot, files: files}, nil

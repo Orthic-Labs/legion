@@ -130,7 +130,7 @@ func parseJournalEvents(raw []byte, plan string, defects *[]string) ([]journalEv
 			}
 		}
 		var e journalEvent
-		if json.Unmarshal([]byte(line), &e) != nil || e.Subject == "" || e.PayloadDigest == "" || fields["at"] == nil || e.Sequence == 0 || e.Digest == "" || e.PlanDigest == "" || e.Kind == "" {
+		if json.Unmarshal([]byte(line), &e) != nil || e.Subject == "" || e.PayloadDigest == "" || fields["at"] == nil || string(fields["at"]) == "null" || e.Sequence == 0 || e.Digest == "" || e.PlanDigest == "" || e.Kind == "" {
 			*defects = append(*defects, fmt.Sprintf("journal-defect:malformed: line %d", i+1))
 			continue
 		}
@@ -236,6 +236,22 @@ func boundedRead(path string, max int) ([]byte, error) {
 	}
 	return buf, nil
 }
+
+// Go struct decoding matches names case-insensitively. Require exact wire
+// keys first so case variants cannot replace signed fields.
+func exactJournalRecord(raw []byte, dest any, keys ...string) bool {
+	var fields map[string]json.RawMessage
+	if ValidateEvidenceJSON(raw) != nil || json.Unmarshal(raw, &fields) != nil || len(fields) != len(keys) {
+		return false
+	}
+	for _, key := range keys {
+		if fields[key] == nil || string(fields[key]) == "null" {
+			return false
+		}
+	}
+	return json.Unmarshal(raw, dest) == nil
+}
+
 func verifyJournalHead(raw []byte, es []journalEvent, plan string, defects *[]string) {
 	var h struct {
 		PlanDigest string  `json:"planDigest"`
@@ -243,7 +259,7 @@ func verifyJournalHead(raw []byte, es []journalEvent, plan string, defects *[]st
 		Digest     *string `json:"digest"`
 		Finalized  bool    `json:"finalized"`
 	}
-	if ValidateEvidenceJSON(raw) != nil || json.Unmarshal(raw, &h) != nil {
+	if !exactJournalRecord(raw, &h, "planDigest", "sequence", "digest", "finalized") {
 		*defects = append(*defects, "journal-defect:seal_mismatch: invalid head")
 		return
 	}
@@ -260,7 +276,7 @@ func verifyJournalAnchor(raw []byte, es []journalEvent, plan string, key []byte,
 		Sequence                                uint64
 		Digest, Signature                       string
 	}
-	if ValidateEvidenceJSON(raw) != nil || json.Unmarshal(raw, &a) != nil {
+	if !exactJournalRecord(raw, &a, "format", "planDigest", "effectivePlanDigest", "sequence", "digest", "signature") {
 		*defects = append(*defects, "journal-defect:anchor_invalid: invalid anchor")
 		return
 	}

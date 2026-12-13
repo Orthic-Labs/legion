@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func writeStoredReport(t *testing.T, root, body string) {
@@ -63,5 +64,38 @@ func TestAssuranceProjectionReadsAuditAssuranceExtension(t *testing.T) {
 	ext["summary"].(map[string]any)["completion"] = "complete"
 	if _, err := assuranceProjection(report, "json"); err == nil {
 		t.Fatal("accepted invented completeness")
+	}
+}
+
+func TestExaminedObligationRequiresFullCoverage(t *testing.T) {
+	snapshots := []any{map[string]any{"repositoryId": "repo", "snapshotDigest": "sha256:" + strings.Repeat("a", 64)}}
+	target := map[string]any{"product": "demo", "target": "repository", "snapshots": snapshots}
+	id := map[string]any{"product": "demo", "target": "repository", "snapshots": snapshots, "concern": "build", "evidenceKind": "build", "ruleProfileRevision": "r1"}
+	for _, status := range []string{"satisfied", "findings"} {
+		for _, tc := range []struct {
+			raw           string
+			waived, valid bool
+		}{
+			{`{"applicableUniverse":1,"required":1,"examined":1}`, false, true},
+			{`{"applicableUniverse":0,"required":0,"examined":0}`, false, true},
+			{`{"applicableUniverse":1,"required":1,"examined":0}`, false, false},
+			{`{"applicableUniverse":1,"required":1,"examined":1,"gaps":["missing"]}`, false, false},
+			{`{"applicableUniverse":1,"required":0,"examined":0,"provenInapplicable":1}`, false, false},
+			{`{"applicableUniverse":1,"required":1,"examined":1}`, true, false},
+		} {
+			d := json.NewDecoder(strings.NewReader(tc.raw))
+			d.UseNumber()
+			var denominator map[string]any
+			if err := d.Decode(&denominator); err != nil {
+				t.Fatal(err)
+			}
+			o := map[string]any{"id": id, "requiredIn": []any{"repository"}, "status": status, "denominator": denominator, "evidenceRefs": []any{"result"}}
+			if tc.waived {
+				o["waiver"] = map[string]any{"grantedBy": "owner", "rationale": "accepted", "scope": []any{"build"}, "expiresAt": "2030-01-01T00:00:00Z"}
+			}
+			if got := validObligation(o, target, snapshots, "repository", "r1", time.Unix(0, 0), map[string]bool{}); got != tc.valid {
+				t.Errorf("%s %s waived=%t: got %t", status, tc.raw, tc.waived, got)
+			}
+		}
 	}
 }

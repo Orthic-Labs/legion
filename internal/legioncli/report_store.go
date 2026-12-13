@@ -499,7 +499,7 @@ func validObligation(o, target map[string]any, targetSnapshots []any, profile, r
 	}
 	if denominator, exists := o["denominator"]; exists && denominator != nil {
 		d, ok := denominator.(map[string]any)
-		if !ok || !validDenominator(d) {
+		if !ok || !validDenominator(d, o["status"] == "satisfied" || o["status"] == "findings") {
 			return false
 		}
 	}
@@ -515,7 +515,7 @@ func validObligation(o, target map[string]any, targetSnapshots []any, profile, r
 	seen[key] = true
 	evidence, _ := o["evidenceRefs"].([]any)
 	reason, _ := o["reason"].(string)
-	if (status == "satisfied" || status == "findings") && len(evidence) == 0 {
+	if (status == "satisfied" || status == "findings") && (len(evidence) == 0 || o["waiver"] != nil) {
 		return false
 	}
 	if (status == "unmet" || status == "deferred") && strings.TrimSpace(reason) == "" {
@@ -571,20 +571,26 @@ func assuranceKeys(value map[string]any, allowed ...string) bool {
 	return true
 }
 
-func validDenominator(value map[string]any) bool {
+func validDenominator(value map[string]any, requireComplete bool) bool {
 	if !assuranceKeys(value, "applicableUniverse", "required", "examined", "gaps", "provenInapplicable") {
 		return false
 	}
 	applicable, aok := assuranceInt(value["applicableUniverse"])
 	required, rok := assuranceInt(value["required"])
 	examined, eok := assuranceInt(value["examined"])
-	proven, pok := assuranceInt(value["provenInapplicable"])
+	proven, pok := int64(0), true
+	if raw, exists := value["provenInapplicable"]; exists {
+		proven, pok = assuranceInt(raw)
+	}
 	if !aok || !rok || !eok || !pok || applicable < 0 || required < 0 || examined < 0 || proven < 0 || required > applicable || applicable-required != proven || examined > required {
+		return false
+	}
+	if requireComplete && (examined != required || (applicable > 0 && required == 0)) {
 		return false
 	}
 	if gaps, exists := value["gaps"]; exists {
 		items, ok := gaps.([]any)
-		if !ok {
+		if !ok || (requireComplete && len(items) != 0) {
 			return false
 		}
 		for _, item := range items {
