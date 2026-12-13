@@ -332,81 +332,81 @@ func catalog(root string, args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, "legion-dev: generation is read-only in Go port; use --check")
 		return 2
 	}
-	ids, err := skillIDs(filepath.Join(root, "skills"))
+	// The development library is canonical during the Go port. The old
+	// src/registry/skills/index.json is a frozen legacy projection and must not
+	// be used as evidence that the library is current.
+	report, err := skills.VerifyLibrary(filepath.Join(root, "skill-library"))
 	if err != nil {
 		fmt.Fprintln(errOut, err)
 		return 1
 	}
-	index, err := readObject(filepath.Join(root, "src", "registry", "skills", "index.json"))
+	libraryIDs, err := librarySkillIDs(filepath.Join(root, "skill-library", "library", "manifest.json"))
 	if err != nil {
 		fmt.Fprintln(errOut, err)
 		return 1
 	}
-	domains, err := readObject(filepath.Join(root, "src", "registry", "routing", "domains.json"))
+	if len(libraryIDs) != report.Skills {
+		fmt.Fprintf(errOut, "legion-dev: canonical library manifest count mismatch: manifest=%d verified=%d\n", len(libraryIDs), report.Skills)
+		return 1
+	}
+	commandIDs, err := skillIDs(filepath.Join(root, "skills"))
 	if err != nil {
 		fmt.Fprintln(errOut, err)
 		return 1
 	}
-	if n, ok := index["schemaVersion"].(float64); !ok || n != 2 {
-		fmt.Fprintln(errOut, "legion-dev: index schemaVersion must be 2")
+	if err := checkLocalCommands(commandIDs); err != nil {
+		fmt.Fprintln(errOut, err)
 		return 1
 	}
-	bundles, ok := index["bundles"].([]any)
-	if !ok {
-		fmt.Fprintln(errOut, "legion-dev: index bundles must be an array")
-		return 1
-	}
-	seen := map[string]bool{}
-	for _, raw := range bundles {
-		b, ok := raw.(map[string]any)
-		if !ok {
-			fmt.Fprintln(errOut, "legion-dev: bundle must be an object")
-			return 1
-		}
-		id, ok := b["id"].(string)
-		if !ok || id == "" || seen[id] {
-			fmt.Fprintln(errOut, "legion-dev: invalid or duplicate bundle id")
-			return 1
-		}
-		seen[id] = true
-		if b["source"] != "skills/"+id+"/SKILL.md" || b["manifest"] != "skills/manifests/"+id+".json" {
-			fmt.Fprintln(errOut, "legion-dev: bundle source/manifest drift for", id)
-			return 1
-		}
-	}
-	if len(seen) != len(ids) {
-		fmt.Fprintln(errOut, "legion-dev: skill catalog drift: bundle coverage differs from skills/")
-		return 1
-	}
-	for _, id := range ids {
-		if !seen[id] {
-			fmt.Fprintln(errOut, "legion-dev: missing bundle", id)
-			return 1
-		}
-	}
-	if n, ok := domains["schemaVersion"].(float64); !ok || n != 2 {
-		fmt.Fprintln(errOut, "legion-dev: domains schemaVersion must be 2")
-		return 1
-	}
-	if _, ok := domains["domains"].([]any); !ok {
-		fmt.Fprintln(errOut, "legion-dev: domains must be an array")
-		return 1
-	}
-	fmt.Fprintf(out, "skill catalog: no drift (%d bundles)\n", len(ids))
+	fmt.Fprintf(out, "skill catalog: canonical library verified (%d skills, %d files); local commands verified (%d)\n", report.Skills, report.Files, len(commandIDs))
+	fmt.Fprintln(out, "legacy src/registry/skills/index.json: excluded (stale generated projection; not canonical)")
 	return 0
 }
 
-func readObject(name string) (map[string]any, error) {
-	b, e := os.ReadFile(name)
-	if e != nil {
-		return nil, e
-	}
-	var v map[string]any
-	if json.Unmarshal(b, &v) != nil || v == nil {
-		return nil, fmt.Errorf("%s: invalid JSON object", name)
-	}
-	return v, nil
+var localCommandIDs = map[string]bool{
+	"alchemist": true, "council": true, "debugger": true, "delivery": true,
+	"dispatch": true, "gotchas": true, "oracle": true, "tasklist": true,
+	"wake": true, "watchdog": true,
 }
+
+func checkLocalCommands(ids []string) error {
+	if len(ids) != len(localCommandIDs) {
+		return fmt.Errorf("legion-dev: local command catalog drift: want %d entries, found %d", len(localCommandIDs), len(ids))
+	}
+	for _, id := range ids {
+		if !localCommandIDs[id] {
+			return fmt.Errorf("legion-dev: unknown local command skill %q", id)
+		}
+	}
+	return nil
+}
+
+func librarySkillIDs(name string) ([]string, error) {
+	data, err := os.ReadFile(name)
+	if err != nil {
+		return nil, err
+	}
+	var m struct {
+		Skills []struct {
+			ID string `json:"id"`
+		} `json:"skills"`
+	}
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, fmt.Errorf("%s: invalid JSON: %w", name, err)
+	}
+	ids := make([]string, 0, len(m.Skills))
+	seen := make(map[string]bool, len(m.Skills))
+	for _, s := range m.Skills {
+		if s.ID == "" || seen[s.ID] {
+			return nil, fmt.Errorf("%s: invalid or duplicate skill id %q", name, s.ID)
+		}
+		seen[s.ID] = true
+		ids = append(ids, s.ID)
+	}
+	sort.Strings(ids)
+	return ids, nil
+}
+
 func skillIDs(dir string) ([]string, error) {
 	es, e := os.ReadDir(dir)
 	if e != nil {
