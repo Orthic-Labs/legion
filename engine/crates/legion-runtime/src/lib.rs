@@ -33,7 +33,3 @@ pub use scheduler::{
     SchedulerEvent, SchedulerOutput, SchedulerPolicy, TrajectoryRecord,
 };
 pub use task::{validate_task, ContextRequest};
-
-// LEG-026 owns validation.rs; this declaration is intentionally reserved.
-pub mod validation;
-pub mod workplan;

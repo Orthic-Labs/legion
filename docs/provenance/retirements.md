@@ -35,6 +35,15 @@ These entries record changes since the frozen 1.0.1 L09 keep list (C09). Active 
 | `engine/crates/legion-audit/src/wf_port/wf064/plan.rs` | Unused planning port. Live audit planning stays in `plan.rs`. |
 | `engine/crates/legion-audit/src/wf_port/wf064/run.rs` | Unused runner port. Live audit execution stays in `execution.rs`. |
 | `engine/crates/legion-audit/src/wf_port/wf064/runtime.rs` | Unused Chrome driver. Runtime capture already uses the process receipt path in `legacy_checks/runtime_capture.rs`. Removed the sole `headless_chrome` dependency. |
+| `engine/crates/legion-host/src/p4_port/forges.rs` | Unused MCP configuration helper after C09-R03 retired `mcp_config`. Active server settings use `setup_registry.rs`. |
+| `engine/crates/legion-host/src/p4_port/mod.rs` | Re-exported only the retired MCP helper. |
+| `engine/crates/legion-runtime/src/validation/dispatch.rs` | Unused legacy Recovery data type. |
+| `engine/crates/legion-runtime/src/validation/goalroute.rs` | Legacy goal-route validator had no consumers. Wire schemas remain in place. |
+| `engine/crates/legion-runtime/src/validation/minimize.rs` | The minimize command & associated CLI test retired under C09-R03 & R04. |
+| `engine/crates/legion-runtime/src/validation/tasklist.rs` | Unused legacy task wire type. Live scheduling retains `task.rs`. |
+| `engine/crates/legion-runtime/src/validation/mod.rs` | Diagnostic types private to the unused legacy validation tree. |
+| `engine/crates/legion-runtime/src/workplan/mod.rs` | Unused work-plan parser in the unpublished runtime crate. Live planning uses `plan.rs`. |
+| `engine/crates/legion-runtime/src/workplan/validation.rs` | Only reachable from the retired work-plan module. RightKit has distinct scope rules. No equivalence assumed. |
 
 ## Fragments of the 1.0.1 migration (index)
 

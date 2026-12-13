@@ -31,7 +31,7 @@
       ],
       "occurrences": {
         "nemesis": 7,
-        "forge": 36,
+        "forge": 32,
         "seer": 7,
         "sentinel": 11,
         "sorcerer": 6
@@ -49,17 +49,6 @@
       },
       "class": "R2",
       "reason": "Upstream trace-helper terminology for an unterminated-duration marker, not an authority alias"
-    },
-    {
-      "path": "engine/crates/legion-runtime/src/validation/goalroute.rs",
-      "tokens": [
-        "forge"
-      ],
-      "occurrences": {
-        "forge": 1
-      },
-      "class": "R3",
-      "reason": "native validator preserves predecessor GoalRoute wire alias"
     },
     {
       "path": "schemas/goal-route.v1.schema.json",
@@ -165,17 +154,6 @@
       },
       "class": "R2",
       "reason": "consumer-grounded re-triage names real src/packages/arcane/compatibility/forge/* paths awaiting disposition"
-    },
-    {
-      "path": "engine/crates/legion-host/src/p4_port/forges.rs",
-      "tokens": [
-        "forge"
-      ],
-      "occurrences": {
-        "forge": 2
-      },
-      "class": "R0",
-      "reason": "generic source-code-hosting term (Rust port of forges.mjs)"
     },
     {
       "path": "engine/bins/legion-dev/src/checks/canonical_names.rs",
