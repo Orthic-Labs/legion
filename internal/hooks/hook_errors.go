@@ -3,6 +3,7 @@ package hooks
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -70,22 +71,59 @@ func (r FailureRecorder) Record(ctx context.Context, env Envelope, opClass Opera
 	if event == "" {
 		event = "-"
 	}
-	for _, failure := range HandlerFailures(err) {
-		outcome := failureOutcome(event, failure.Module, opClass)
-		if failure.Module == "dispatcher" && result.Decision == "deny" {
-			outcome = "denied"
+	if writeErr := withImmediateWrite(ctx, r.DB, func(conn *sql.Conn) error {
+		for _, failure := range HandlerFailures(err) {
+			outcome := failureOutcome(event, failure.Module, opClass)
+			if failure.Module == "dispatcher" && result.Decision == "deny" {
+				outcome = "denied"
+			}
+			moduleOp = operationName(opClass)
+			if failure.Module == "squeeze" {
+				moduleOp = "squeeze"
+			}
+			if _, execErr := conn.ExecContext(ctx,
+				"INSERT INTO hook_errors (ts, harness, event, module, repo, op_class, error, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+				time.Now().Unix(), harness, event, failure.Module, canonicalRepo(env.ProjectRoot), moduleOp, failure.Error, outcome,
+			); execErr != nil {
+				return execErr
+			}
 		}
-		moduleOp = operationName(opClass)
-		if failure.Module == "squeeze" {
-			moduleOp = "squeeze"
-		}
-		if _, execErr := r.DB.ExecContext(ctx,
-			"INSERT INTO hook_errors (ts, harness, event, module, repo, op_class, error, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-			time.Now().Unix(), harness, event, failure.Module, canonicalRepo(env.ProjectRoot), moduleOp, failure.Error, outcome,
-		); execErr != nil {
-			return r.recordFallback(execErr, env, opClass, result, err)
-		}
+		return nil
+	}); writeErr != nil {
+		return r.recordFallback(writeErr, env, opClass, result, err)
 	}
+	return nil
+}
+
+// withImmediateWrite keeps BEGIN IMMEDIATE and all statements on one SQLite
+// connection. Cancellation never leaves an uncertain transaction in the pool.
+func withImmediateWrite(ctx context.Context, db *sql.DB, fn func(*sql.Conn) error) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err = conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			if _, rollbackErr := conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK"); rollbackErr != nil {
+				_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+			}
+		}
+	}()
+	if err = fn(conn); err != nil {
+		return err
+	}
+	if _, err = conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return err
+	}
+	committed = true
 	return nil
 }
 
@@ -146,7 +184,12 @@ func failureOutcome(event, module string, op OperationClass) string {
 		}
 		return "allowed"
 	}
-	if event == "pre_tool" && (module == "dispatcher" || IsMandatoryModule(module)) {
+	// Python records a failed mandatory check as denied even when the
+	// separate operation fallback allows the caller to proceed.
+	if event == "pre_tool" && IsMandatoryModule(module) {
+		return "denied"
+	}
+	if event == "pre_tool" && module == "dispatcher" {
 		switch op {
 		case OpProtectedEdit, OpBuild, OpDestructive:
 			return "denied"

@@ -45,3 +45,14 @@ func TestDispatchFailureLoggingPreservesDenial(t *testing.T) {
 		t.Fatal("missing fallback log")
 	}
 }
+
+func TestMandatoryFailureOutcomeIsIndependentOfOperationFallback(t *testing.T) {
+	for _, op := range []OperationClass{OpRead, OpEdit, OpClassA, OpBuild, OpProtectedEdit, OpDestructive} {
+		if got := failureOutcome("pre_tool", "bash_gate", op); got != "denied" {
+			t.Fatalf("mandatory %s outcome %q", op, got)
+		}
+		if got := failureOutcome("pre_tool", "optional", op); got != "allowed" {
+			t.Fatalf("optional %s outcome %q", op, got)
+		}
+	}
+}
