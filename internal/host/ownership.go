@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -28,8 +29,23 @@ func (m OwnershipMark) Marker() string {
 }
 
 func DigestBytes(bytes []byte) string {
-	digest := sha256.Sum256(bytes)
-	return "sha256:" + hex.EncodeToString(digest[:])
+	// Rust canonical_digest(&bytes.to_vec()) serializes the byte vector
+	// as an array of decimal integers. json.Marshal([]byte) uses base64.
+	h := sha256.New()
+	buf := make([]byte, 0, 4096)
+	buf = append(buf, '[')
+	for i, b := range bytes {
+		if i != 0 {
+			buf = append(buf, ',')
+		}
+		buf = strconv.AppendUint(buf, uint64(b), 10)
+		if len(buf) > 4090 {
+			h.Write(buf)
+			buf = buf[:0]
+		}
+	}
+	h.Write(append(buf, ']'))
+	return "sha256:" + hex.EncodeToString(h.Sum(nil))
 }
 
 func ParseMarker(text string) (OwnershipMark, bool) {

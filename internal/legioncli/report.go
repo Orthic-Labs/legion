@@ -55,9 +55,32 @@ func runReport(args []string, out, errOut io.Writer, jsonOut bool) int {
 		fmt.Fprintln(errOut, "legion report: report path is required")
 		return 2
 	}
-	if kind == "trend" || kind == "debt" || kind == "assurance" {
-		fmt.Fprintf(errOut, "legion report: --report %s requires audit store projection, unavailable in Go runtime\n", kind)
-		return 2
+	if kind == "trend" || kind == "debt" {
+		root, err := reportStoreRoot(pathName)
+		if err != nil {
+			fmt.Fprintln(errOut, "legion report:", err)
+			return 2
+		}
+		var rendered string
+		switch kind {
+		case "trend":
+			rendered, err = trendProjection(root, format)
+		case "debt":
+			rendered, err = debtProjection(root, format)
+		}
+		if err != nil {
+			fmt.Fprintln(errOut, "legion report:", err)
+			return 2
+		}
+		if outPath != "" {
+			if err := writeNewReport(outPath, []byte(rendered)); err != nil {
+				fmt.Fprintln(errOut, "legion report:", err)
+				return 1
+			}
+			return 0
+		}
+		fmt.Fprint(out, rendered)
+		return 0
 	}
 	raw, err := os.ReadFile(pathName)
 	if err != nil {
@@ -386,6 +409,8 @@ func renderReport(v map[string]any, schema int, kind, format string, fileOutput 
 		return string(append(b, '\n')), nil
 	}
 	switch kind {
+	case "assurance":
+		return assuranceProjection(v, format)
 	case "audit":
 		switch format {
 		case "md", "markdown":
@@ -442,6 +467,12 @@ func reportMarkdown(v map[string]any) string {
 	for _, x := range reportList(v, "gaps", "coverageGaps", "coverage_gaps") {
 		fmt.Fprintf(&b, "- %v\n", x)
 	}
+	for _, field := range []string{"claims", "auditAssuranceV1"} {
+		if value, ok := v[field]; ok {
+			raw, _ := json.MarshalIndent(value, "", "  ")
+			fmt.Fprintf(&b, "\n## %s\n\n\x60\x60\x60json\n%s\n\x60\x60\x60\n", field, raw)
+		}
+	}
 	b.WriteString("\n## Findings\n\n")
 	findings := reportList(v, "findings")
 	if len(findings) == 0 {
@@ -453,6 +484,14 @@ func reportMarkdown(v map[string]any) string {
 			title := firstString(f, "title", "message")
 			msg := firstString(f, "message", "detail")
 			fmt.Fprintf(&b, "### %s — %s\n\n- Severity: `%s`\n- Message: %s\n\n", id, title, firstString(f, "severity"), msg)
+			if provider, ok := f["provider"].(string); ok {
+				fmt.Fprintf(&b, "- Provider: %s\n", provider)
+			}
+			for _, location := range reportList(f, "locations") {
+				fmt.Fprintf(&b, "- Location: %v\n", location)
+			}
+			raw, _ := json.MarshalIndent(f["evidence"], "", "  ")
+			fmt.Fprintf(&b, "\nEvidence\n\n\x60\x60\x60json\n%s\n\x60\x60\x60\n\n", raw)
 		}
 	}
 	return b.String()
