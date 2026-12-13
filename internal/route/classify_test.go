@@ -1,0 +1,212 @@
+package route
+
+import (
+	"bufio"
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+)
+
+type goldenRow struct {
+	Prompt string `json:"prompt"`
+	Route  struct {
+		Role       *string `json:"role"`
+		Intent     string  `json:"intent"`
+		Risk       string  `json:"risk"`
+		Conditions struct {
+			Domain       string `json:"domain"`
+			CriticalPath bool   `json:"critical_path"`
+			Failure      bool   `json:"failure"`
+		} `json:"conditions"`
+		Why       string `json:"why"`
+		TierUsed  int    `json:"tier_used"`
+		Abstained bool   `json:"abstained"`
+	} `json:"route"`
+}
+
+// TestClassifyMatchesPythonGolden compares every route with the output of
+// core/router/classify.py (tier 0, no facts) over the router fixture prompts.
+func TestClassifyMatchesPythonGolden(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatalf("DefaultRules: %v", err)
+	}
+	f, err := os.Open("testdata/route_golden.jsonl")
+	if err != nil {
+		t.Fatalf("open golden: %v", err)
+	}
+	defer f.Close()
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 1<<20), 1<<20)
+	for scanner.Scan() {
+		var row goldenRow
+		if err := json.Unmarshal(scanner.Bytes(), &row); err != nil {
+			t.Fatalf("golden row: %v", err)
+		}
+		got, err := Classify(row.Prompt, Config{}, rules, Facts{})
+		if err != nil {
+			t.Fatalf("Classify(%q): %v", row.Prompt, err)
+		}
+		wantRole := ""
+		if row.Route.Role != nil {
+			wantRole = *row.Route.Role
+		}
+		if got.Role != wantRole || got.Intent != row.Route.Intent || got.Risk != row.Route.Risk ||
+			got.Conditions.Domain != row.Route.Conditions.Domain ||
+			got.Conditions.CriticalPath != row.Route.Conditions.CriticalPath ||
+			got.Conditions.Failure != row.Route.Conditions.Failure ||
+			got.Why != row.Route.Why || got.TierUsed != row.Route.TierUsed || got.Abstained != row.Route.Abstained {
+			t.Errorf("prompt %q:\n got  role=%q intent=%s risk=%s cond=%+v why=%q tier=%d abstained=%v\n want role=%q intent=%s risk=%s cond=%+v why=%q tier=%d abstained=%v",
+				row.Prompt, got.Role, got.Intent, got.Risk, got.Conditions, got.Why, got.TierUsed, got.Abstained,
+				wantRole, row.Route.Intent, row.Route.Risk, row.Route.Conditions, row.Route.Why, row.Route.TierUsed, row.Route.Abstained)
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		t.Fatalf("scan golden: %v", err)
+	}
+}
+
+func TestCleanPath(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{`C:\repo\src\a.go`, "repo/src/a.go"},
+		{"./src/x.go", "src/x.go"},
+		{"`src/x.go`", "src/x.go"},
+		{"/abs/path.go", "abs/path.go"},
+		{"", ""},
+	}
+	for _, c := range cases {
+		if got := cleanPath(c.in); got != c.want {
+			t.Errorf("cleanPath(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestCriticalPathGlobs(t *testing.T) {
+	cases := []struct {
+		path string
+		cfg  Config
+		want bool
+	}{
+		{"db/migrations/001.sql", Config{}, true},
+		{"src/auth/session.go", Config{}, true},
+		{`src\auth\session.go`, Config{}, true},
+		{"src/app.go", Config{}, false},
+		{"", Config{}, false},
+		{"src/payments/x.go", Config{CriticalPaths: []string{}}, false},
+		{"src/custom/x.go", Config{CriticalPaths: []string{"src/custom/**"}}, true},
+	}
+	for _, c := range cases {
+		if got := isCriticalPath(c.path, c.cfg); got != c.want {
+			t.Errorf("isCriticalPath(%q) = %v, want %v", c.path, got, c.want)
+		}
+	}
+}
+
+func TestDepthAtEdit(t *testing.T) {
+	cases := []struct{ path, want string }{
+		{"docs/readme.md", "L0"},
+		{"src/main.go", "L1"},
+		{"db/migrations/002.sql", "L3"},
+		{"assets/logo.png", "L0"},
+	}
+	for _, c := range cases {
+		if got := DepthAtEdit(c.path, Config{}); got != c.want {
+			t.Errorf("DepthAtEdit(%q) = %s, want %s", c.path, got, c.want)
+		}
+	}
+}
+
+func TestDepthFromDiff(t *testing.T) {
+	cases := []struct {
+		name   string
+		paths  []string
+		lines  int
+		pkgs   []string
+		newDep bool
+		pubAPI bool
+		want   string
+	}{
+		{"no paths", nil, 0, nil, false, false, "L0"},
+		{"docs only small", []string{"README.md"}, 3, nil, false, false, "L0"},
+		{"one code file", []string{"a/x.go"}, 5, []string{"a"}, false, false, "L1"},
+		{"two packages", []string{"a/x.go"}, 5, []string{"a", "b"}, false, false, "L2"},
+		{"three packages", []string{"a/x.go"}, 5, []string{"a", "b", "c"}, false, false, "L3"},
+		{"new dependency", []string{"a/x.go"}, 5, []string{"a"}, true, false, "L2"},
+		{"critical path", []string{"db/migrations/1.sql"}, 1, nil, false, false, "L3"},
+	}
+	for _, c := range cases {
+		if got := DepthFromDiff(c.paths, c.lines, c.pkgs, c.newDep, c.pubAPI, Config{}); got != c.want {
+			t.Errorf("%s: DepthFromDiff = %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
+func TestCheckRouteNegative(t *testing.T) {
+	valid := makeRoute("alchemist", "do", "L1", "engineering", false, false, "bounded change", 0)
+	if problems := CheckRoute(valid); len(problems) != 0 {
+		t.Errorf("valid route reported problems: %v", problems)
+	}
+	bad := Route{Role: "", Intent: "do", Risk: "L0", Conditions: Conditions{Domain: "other"}, Abstained: false}
+	if problems := CheckRoute(bad); !contains(problems, "role and abstained disagree") {
+		t.Errorf("abstain mismatch not reported: %v", problems)
+	}
+	unknown := Route{Role: "arcane", Intent: "do", Risk: "L0", Conditions: Conditions{Domain: "other"}}
+	if problems := CheckRoute(unknown); !contains(problems, "role") {
+		t.Errorf("unknown role not reported: %v", problems)
+	}
+}
+
+func TestRouteLine(t *testing.T) {
+	r := Route{Role: "", Intent: "do", Risk: "L0", Conditions: Conditions{Domain: "other"}}
+	if got, want := RouteLine(r), "legion route: role=none; intent=do; risk=L0; domain=other"; got != want {
+		t.Errorf("RouteLine = %q, want %q", got, want)
+	}
+	r = Route{Role: "scout", Intent: "do", Risk: "L0", Conditions: Conditions{Domain: "engineering", CriticalPath: true, Failure: true}}
+	if got := RouteLine(r); !strings.HasSuffix(got, "; critical_path; failure") {
+		t.Errorf("RouteLine flags missing: %q", got)
+	}
+}
+
+func TestTrimWhy(t *testing.T) {
+	short := "short reason"
+	if got := trimWhy(short); got != short {
+		t.Errorf("trimWhy changed a short reason: %q", got)
+	}
+	long := strings.Repeat("a", 250)
+	got := trimWhy(long)
+	if RuneLen(got) != whyMax || !strings.HasSuffix(got, "~") {
+		t.Errorf("trimWhy(long) len=%d suffix=%q", RuneLen(got), got[len(got)-1:])
+	}
+}
+
+func TestIsTyped(t *testing.T) {
+	cases := []struct {
+		in   string
+		want bool
+	}{
+		{"fix the parser", true},
+		{"", false},
+		{"   ", false},
+		{"<system-reminder>context</system-reminder>", false},
+		{"Generate 0 to 3 hyperpersonalized suggestions now", false},
+	}
+	for _, c := range cases {
+		if got := IsTyped(c.in); got != c.want {
+			t.Errorf("IsTyped(%q) = %v, want %v", c.in, got, c.want)
+		}
+	}
+}
+
+func TestCheckRulesAcceptsShippedRules(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatalf("DefaultRules: %v", err)
+	}
+	if problems := CheckRules(rules); len(problems) != 0 {
+		t.Errorf("shipped rules report problems: %v", problems)
+	}
+	if _, err := LoadRules([]byte("{not json")); err == nil {
+		t.Errorf("LoadRules accepted malformed JSON")
+	}
+}

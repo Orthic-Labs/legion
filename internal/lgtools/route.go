@@ -1,0 +1,99 @@
+package lgtools
+
+import (
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/Orthic-Labs/legion/internal/repoctx"
+	"github.com/Orthic-Labs/legion/internal/route"
+)
+
+const routeUsage = "lg-route [--line] [--no-record] [--cwd DIR] [PROMPT ...]  (reads the prompt from stdin when none is given)"
+
+// routeObject is the JSON form of a route, with keys in classify's order.
+func routeObject(r route.Route) repoctx.Object {
+	var role any
+	if r.Role != "" {
+		role = r.Role
+	}
+	return repoctx.Object{
+		{Key: "role", Value: role},
+		{Key: "intent", Value: r.Intent},
+		{Key: "risk", Value: r.Risk},
+		{Key: "conditions", Value: repoctx.Object{
+			{Key: "domain", Value: r.Conditions.Domain},
+			{Key: "critical_path", Value: r.Conditions.CriticalPath},
+			{Key: "failure", Value: r.Conditions.Failure},
+		}},
+		{Key: "why", Value: r.Why},
+		{Key: "tier_used", Value: r.TierUsed},
+		{Key: "abstained", Value: r.Abstained},
+	}
+}
+
+// RunRoute is bin/lg-route: route one prompt and print it as JSON or one line.
+// The host facts (active task, recorded failures) and the repository
+// configuration are not read by this port yet, and the route event is not
+// written; the route itself is the tier-0 classification.
+func RunRoute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	line, record := false, true
+	cwd := ""
+	var words []string
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; a {
+		case "-h", "--help", "help":
+			fmt.Fprintln(stdout, routeUsage)
+			return 0
+		case "--line":
+			line = true
+		case "--no-record":
+			record = false
+		case "--cwd":
+			if i+1 >= len(args) {
+				fmt.Fprintln(stderr, "--cwd takes a directory")
+				return 2
+			}
+			i++
+			cwd = args[i]
+		default:
+			words = append(words, a)
+		}
+	}
+	var prompt string
+	if len(words) > 0 {
+		prompt = strings.Join(words, " ")
+	} else {
+		raw, err := io.ReadAll(stdin)
+		if err != nil {
+			return fail(stderr, "lg-route", err.Error())
+		}
+		prompt = repoctx.NormalizeText(string(raw))
+	}
+	if strings.TrimSpace(prompt) == "" {
+		fmt.Fprintln(stderr, routeUsage)
+		return 2
+	}
+	// The project root for --cwd is resolved for the host facts and the route
+	// record, which this port does not read or write yet.
+	if cwd != "" {
+		_ = repoctx.ProjectRootFor(cwd)
+	}
+	rules, err := route.DefaultRules()
+	if err != nil {
+		return fail(stderr, "lg-route", err.Error())
+	}
+	r, err := route.Classify(prompt, route.Config{}, rules, route.Facts{})
+	if err != nil {
+		return fail(stderr, "lg-route", err.Error())
+	}
+	if record {
+		fmt.Fprintln(stderr, "route event not recorded: the state writer is not ported to Go yet")
+	}
+	if line {
+		fmt.Fprintln(stdout, route.RouteLine(r))
+		return 0
+	}
+	fmt.Fprintln(stdout, dumpValue(routeObject(r), 0))
+	return 0
+}
