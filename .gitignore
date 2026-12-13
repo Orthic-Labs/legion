@@ -43,6 +43,9 @@ _audit/
 /_selfcheck/
 evidence/
 !contracts/fixtures/evidence/
+# internal/evidence is the Go evidence-ledger package (source code), not run receipts.
+!internal/evidence/
+!internal/evidence/**
 *.receipt.json
 
 # Run receipts are evidence and stay out. A receipt under skills/*/examples/
