@@ -209,7 +209,7 @@
         "go.sum",
         "cmd",
         "internal",
-        "src/registry/providers.json",
+        "src/registry",
         "skills",
         "skill-library/library",
         "adapters/plugin/library.lock.json"

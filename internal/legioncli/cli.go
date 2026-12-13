@@ -8,7 +8,9 @@ import (
 	"github.com/Orthic-Labs/legion/internal/apple"
 	"github.com/Orthic-Labs/legion/internal/audit"
 	"github.com/Orthic-Labs/legion/internal/research"
+	registrydata "github.com/Orthic-Labs/legion/src/registry"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -16,8 +18,7 @@ import (
 	"strings"
 )
 
-// Run implements read-only Legion discovery commands. It reads the checked-in
-// registry as data; no command shells out to Rust or invents catalog entries.
+// Run dispatches Legion commands. Discovery reads the checked-in registry.
 func Run(args []string, out, errOut io.Writer) int {
 	if len(args) == 1 && (args[0] == "--version" || args[0] == "-V") {
 		fmt.Fprintln(out, "legion dev")
@@ -69,6 +70,10 @@ func Run(args []string, out, errOut io.Writer) int {
 	case "controls":
 		value, err = controls()
 	case "languages":
+		if st, e := os.Stat(root); e != nil || !st.IsDir() {
+			fmt.Fprintln(errOut, "legion languages: repository root is not a directory")
+			return 1
+		}
 		value, err = languages(root)
 	case "providers":
 		value, err = providers()
@@ -93,8 +98,7 @@ func Run(args []string, out, errOut io.Writer) int {
 	case "setup":
 		return runSetup(rest[1:], out, errOut, jsonOut)
 	case "keys":
-		fmt.Fprintf(errOut, "legion %s: unsupported by Go runtime; use Rust runtime\n", cmd)
-		return 2
+		return runKeys(rest[1:], out, errOut)
 	default:
 		fmt.Fprintf(errOut, "legion: unknown command %q\n", cmd)
 		usage(errOut)
@@ -119,7 +123,11 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		return code
 	}
 	root = abs(root)
-	paths := files(root)
+	paths, err := files(root)
+	if err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
 	if len(paths) == 0 {
 		fmt.Fprintln(errOut, "legion audit: repository has no files")
 		return 1
@@ -365,7 +373,7 @@ func writeNewReport(path string, data []byte) error {
 	return closeErr
 }
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: legion [--json] <status|inspect|targets|components|stacks|controls|languages|providers|rules|audit|verify|report|explain|apple|research|fix|quality|setup> [ROOT]")
+	fmt.Fprintln(w, "Usage: legion [--json] <status|inspect|targets|components|stacks|controls|languages|providers|rules|audit|verify|report|explain|apple|research|fix|quality|setup|keys> [ROOT]")
 }
 func writeJSON(w io.Writer, v any) int {
 	b, e := json.MarshalIndent(v, "", "  ")
@@ -400,64 +408,40 @@ func writeTextContract(w io.Writer, v any) int {
 			}
 		}
 	}
-	if a, ok := m["languages"].([]string); ok {
-		for _, x := range a {
-			rows = append(rows, x+"\t")
+	if m["kind"] == "legion-languages" {
+		encoded, err := json.Marshal(m["languages"])
+		if err != nil {
+			return 1
+		}
+		var items []struct {
+			ID            string
+			Qualification string
+		}
+		if json.Unmarshal(encoded, &items) != nil {
+			return 1
+		}
+		for _, item := range items {
+			rows = append(rows, item.ID+"\t"+item.Qualification)
+		}
+		if len(rows) == 0 {
+			rows = append(rows, "no recognised language or framework manifest found")
 		}
 	}
-	if len(rows) == 0 && m["languages"] != nil {
-		if a, ok := m["languages"].([]any); ok {
-			for _, x := range a {
-				rows = append(rows, fmt.Sprint(x)+"\t")
-			}
+	for _, row := range rows {
+		if _, err := fmt.Fprintln(w, row); err != nil {
+			return 1
 		}
-	}
-	b, e := json.Marshal(map[string]any{"json": false, "text": rows})
-	if e != nil {
-		return 1
-	}
-	if _, err := fmt.Fprintln(w, string(b)); err != nil {
-		return 1
 	}
 	return 0
 }
-func repoRoot() string {
-	if x := os.Getenv("LEGION_ROOT"); x != "" {
-		return x
-	}
-	wd, e := os.Getwd()
-	if e != nil {
-		return "."
-	}
-	for dir := wd; ; dir = filepath.Dir(dir) {
-		if _, e := os.Stat(filepath.Join(dir, "go.mod")); e == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
-		}
-	}
-	return wd
-}
 func load(rel string) (map[string]any, error) {
-	b, e := os.ReadFile(filepath.Join(repoRoot(), "src", "registry", filepath.FromSlash(rel)))
+	b, e := fs.ReadFile(registrydata.Files(), rel)
 	if e != nil {
 		return nil, e
 	}
 	var v map[string]any
 	if e = json.Unmarshal(b, &v); e != nil {
 		return nil, e
-	}
-	return v, nil
-}
-func registryFile(rel, kind string) (map[string]any, error) {
-	v, e := load(rel)
-	if e != nil {
-		return nil, e
-	}
-	if _, ok := v["kind"]; !ok {
-		v["kind"] = kind
 	}
 	return v, nil
 }
@@ -471,7 +455,7 @@ func controls() (map[string]any, error) {
 	for _, raw := range paths {
 		rel, ok := raw.(string)
 		if !ok {
-			continue
+			return nil, fmt.Errorf("malformed control pack path")
 		}
 		pack, e := load(strings.TrimPrefix(rel, "registry/"))
 		if e != nil {
@@ -496,19 +480,16 @@ func status() (map[string]any, error) {
 	return map[string]any{"schemaVersion": 1, "kind": "legion-m1-status", "status": "unknown", "fidelity": "unknown", "scope": "legion-product", "executable": real, "origin": "development", "version": version, "unverifiedChecks": []string{"release-binding", "composition", "native-health"}}, nil
 }
 func inspect(root string) (map[string]any, error) {
-	t, e := topology(root, "targets")
-	if e != nil {
-		return nil, e
+	root = abs(root)
+	paths, err := files(root)
+	if err != nil {
+		return nil, err
 	}
-	c, e := topology(root, "components")
-	if e != nil {
-		return nil, e
+	result := map[string]any{"schemaVersion": 1, "kind": "legion-inspection", "repository": map[string]any{"root": root}}
+	for _, kind := range []string{"targets", "components", "stacks"} {
+		result[kind] = topologyView(root, kind, paths)
 	}
-	s, e := topology(root, "stacks")
-	if e != nil {
-		return nil, e
-	}
-	return map[string]any{"schemaVersion": 1, "kind": "legion-inspection", "repository": map[string]any{"root": abs(root)}, "targets": t, "components": c, "stacks": s}, nil
+	return result, nil
 }
 func abs(p string) string {
 	x, e := filepath.Abs(p)
@@ -517,40 +498,64 @@ func abs(p string) string {
 	}
 	return p
 }
-func files(root string) []string {
-	var out []string
-	_ = filepath.Walk(root, func(p string, i os.FileInfo, e error) error {
-		if e != nil || i == nil || i.IsDir() {
-			return nil
-		}
-		rel, _ := filepath.Rel(root, p)
-		if !strings.Contains(filepath.ToSlash(rel), "/.git/") && !strings.HasPrefix(filepath.ToSlash(rel), ".git/") {
-			out = append(out, filepath.ToSlash(rel))
-		}
-		return nil
-	})
-	sort.Strings(out)
-	return out
-}
-func topology(root, what string) (map[string]any, error) {
-	root = abs(root)
-	info, err := os.Stat(root)
+func files(root string) ([]string, error) {
+	resolved, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, err
+	}
+	info, err := os.Stat(resolved)
 	if err != nil {
 		return nil, err
 	}
 	if !info.IsDir() {
 		return nil, fmt.Errorf("repository root is not a directory: %s", root)
 	}
-	fs := files(root)
+	var out []string
+	err = filepath.WalkDir(resolved, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if path != resolved && entry.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if entry.Name() == ".git" {
+			return nil
+		}
+		rel, err := filepath.Rel(resolved, path)
+		if err != nil {
+			return err
+		}
+		out = append(out, filepath.ToSlash(rel))
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(out)
+	return out, nil
+}
+func topology(root, what string) (map[string]any, error) {
+	root = abs(root)
+	paths, err := files(root)
+	if err != nil {
+		return nil, err
+	}
+	return topologyView(root, what, paths), nil
+}
+func topologyView(root, what string, fs []string) map[string]any {
 	vals := []string{}
 	for _, f := range fs {
 		l := strings.ToLower(f)
 		hit := false
 		switch what {
 		case "targets":
-			hit = strings.HasSuffix(l, "package.json") || strings.HasSuffix(l, "cargo.toml") || strings.HasSuffix(l, "go.mod") || strings.Contains(l, ".xcodeproj/") || strings.HasSuffix(l, "dockerfile")
+			name := filepath.Base(l)
+			hit = name == "package.json" || name == "cargo.toml" || name == "go.mod" || strings.Contains(l, ".xcodeproj/") || name == "dockerfile"
 		case "components":
-			hit = strings.Contains(l, "/src/") || strings.HasPrefix(l, "src/") || strings.Contains(l, "/api/") || strings.Contains(l, "/ui/")
+			hit = strings.Contains(l, "/src/") || strings.HasPrefix(l, "src/") || strings.Contains("/"+l, "/api/") || strings.Contains("/"+l, "/ui/")
 		case "stacks":
 			hit = strings.HasSuffix(l, ".go") || strings.HasSuffix(l, ".rs") || strings.HasSuffix(l, ".py") || strings.HasSuffix(l, ".js") || strings.HasSuffix(l, ".ts") || strings.HasSuffix(l, ".tsx") || strings.HasSuffix(l, ".sql")
 		}
@@ -558,36 +563,7 @@ func topology(root, what string) (map[string]any, error) {
 			vals = append(vals, f)
 		}
 	}
-	return map[string]any{"schemaVersion": 1, "kind": "legion-" + what, "repository": map[string]any{"root": root}, what: vals}, nil
-}
-func languages(root string) (map[string]any, error) {
-	s, err := topology(root, "stacks")
-	if err != nil {
-		return nil, err
-	}
-	fs := s["stacks"].([]string)
-	seen := map[string]bool{}
-	for _, f := range fs {
-		l := strings.ToLower(f)
-		switch {
-		case strings.HasSuffix(l, ".go"):
-			seen["go"] = true
-		case strings.HasSuffix(l, ".rs"):
-			seen["rust"] = true
-		case strings.HasSuffix(l, ".py"):
-			seen["python"] = true
-		case strings.HasSuffix(l, ".ts") || strings.HasSuffix(l, ".tsx"):
-			seen["typescript"] = true
-		case strings.HasSuffix(l, ".js"):
-			seen["javascript"] = true
-		}
-	}
-	rows := []string{}
-	for k := range seen {
-		rows = append(rows, k)
-	}
-	sort.Strings(rows)
-	return map[string]any{"schemaVersion": 1, "kind": "legion-languages", "repository": map[string]any{"root": abs(root)}, "languages": rows}, nil
+	return map[string]any{"schemaVersion": 1, "kind": "legion-" + what, "repository": map[string]any{"root": root}, what: vals}
 }
 func providers() (map[string]any, error) {
 	v, e := load("providers.json")
@@ -631,22 +607,21 @@ func providers() (map[string]any, error) {
 	return map[string]any{"schemaVersion": 1, "kind": "legion-providers", "providers": a}, nil
 }
 func rules() (map[string]any, error) {
-	root := repoRoot()
-	if info, err := os.Stat(filepath.Join(root, "src", "registry", "rules")); err != nil || !info.IsDir() {
-		return nil, fmt.Errorf("rule registry unavailable")
-	}
 	set := map[string]bool{}
-	_ = filepath.Walk(filepath.Join(root, "src", "registry", "rules"), func(p string, i os.FileInfo, e error) error {
-		if e != nil || i == nil || i.IsDir() || filepath.Ext(p) != ".json" {
+	err := fs.WalkDir(registrydata.Files(), "rules", func(p string, i fs.DirEntry, e error) error {
+		if e != nil {
+			return e
+		}
+		if i.IsDir() || filepath.Ext(p) != ".json" {
 			return nil
 		}
-		v, e := os.ReadFile(p)
+		v, e := fs.ReadFile(registrydata.Files(), p)
 		if e != nil {
-			return nil
+			return e
 		}
 		var d map[string]any
-		if json.Unmarshal(v, &d) != nil {
-			return nil
+		if e = json.Unmarshal(v, &d); e != nil {
+			return fmt.Errorf("invalid rule registry %s: %w", p, e)
 		}
 		if a, ok := d["rules"].([]any); ok {
 			for _, x := range a {
@@ -659,6 +634,9 @@ func rules() (map[string]any, error) {
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
 	ids := make([]string, 0, len(set))
 	for id := range set {
 		ids = append(ids, id)

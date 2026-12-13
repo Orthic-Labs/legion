@@ -60,9 +60,9 @@ func TestRunProvidersProjectsRegistryFacts(t *testing.T) {
 	}
 }
 
-func TestRunUnsupportedCommandFailsExplicitly(t *testing.T) {
+func TestRunKeysRequiresExplicitInit(t *testing.T) {
 	var out, err bytes.Buffer
-	if code := Run([]string{"keys"}, &out, &err); code != 2 || !strings.Contains(err.String(), "unsupported") {
+	if code := Run([]string{"keys"}, &out, &err); code != 2 || !strings.Contains(err.String(), "keys init") {
 		t.Fatalf("code=%d err=%q", code, err.String())
 	}
 }
@@ -95,20 +95,19 @@ func TestRunRejectsUnexpectedRegistryArgument(t *testing.T) {
 	}
 }
 
-func TestRunProviderTextUsesContractEnvelope(t *testing.T) {
-	var out, err bytes.Buffer
-	if code := Run([]string{"providers"}, &out, &err); code != 0 {
-		t.Fatal(err.String())
+func TestRunDiscoveryTextPrintsRows(t *testing.T) {
+	var out, diag bytes.Buffer
+	if code := Run([]string{"providers"}, &out, &diag); code != 0 {
+		t.Fatal(diag.String())
 	}
-	var v map[string]any
-	if e := json.Unmarshal(out.Bytes(), &v); e != nil {
-		t.Fatal(e)
+	for _, row := range strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n") {
+		if strings.Count(row, "\t") != 3 || strings.Contains(row, "<nil>") {
+			t.Fatalf("invalid provider row %q", row)
+		}
 	}
-	if v["json"] != false {
-		t.Fatalf("unexpected text envelope: %#v", v)
-	}
-	if _, ok := v["text"].([]any); !ok {
-		t.Fatalf("missing text rows: %#v", v)
+	out.Reset()
+	if code := Run([]string{"languages", t.TempDir()}, &out, &diag); code != 0 || out.String() != "no recognised language or framework manifest found\n" {
+		t.Fatalf("code=%d text=%q diag=%q", code, out.String(), diag.String())
 	}
 }
 
@@ -117,6 +116,23 @@ func TestAuditAndVerifyNeverAcceptIncompleteEvidence(t *testing.T) {
 		var out, diag bytes.Buffer
 		if code := Run([]string{cmd, t.TempDir()}, &out, &diag); code == 0 {
 			t.Fatalf("%s accepted incomplete evidence: %s", cmd, out.String())
+		}
+	}
+}
+
+func TestProviderRegistryIndependentOfInspectedRepository(t *testing.T) {
+	t.Setenv("LEGION_ROOT", t.TempDir())
+	for _, cmd := range []string{"providers", "rules", "controls"} {
+		var out, diag bytes.Buffer
+		if Run([]string{cmd, "--json"}, &out, &diag) != 0 {
+			t.Fatalf("%s: %s", cmd, diag.String())
+		}
+		var report map[string]any
+		if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+			t.Fatal(err)
+		}
+		if items, ok := report[cmd].([]any); !ok || len(items) == 0 {
+			t.Fatalf("empty registry for %s", cmd)
 		}
 	}
 }
