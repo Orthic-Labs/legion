@@ -46,6 +46,9 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		return nil, fmt.Errorf("stop handler %s unavailable", name)
 	}
 	deps.Arbiter = func(ctx context.Context, env Envelope, results []StopResult) (HookResult, error) {
+		if result, handled := supervisionStop(ctx, db, env); handled {
+			return result, nil
+		}
 		return arbitrateConfiguredStop(ctx, db, env, results, managed)
 	}
 	deps.Generic = func(ctx context.Context, name string, env Envelope) (HookResult, bool, error) {

@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -64,6 +66,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	defer cancel()
 	// modernc's driver is pure Go and its zero-value driver has no optional
 	// registrations; this keeps one process per request and no global state.
+	if *common == "" {
+		cmd := exec.CommandContext(ctx, "git", "-C", *project, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir")
+		if raw, e := cmd.Output(); e == nil {
+			paths := strings.Split(strings.TrimRight(string(raw), "\r\n"), "\n")
+			if len(paths) == 2 && filepath.IsAbs(paths[0]) && filepath.IsAbs(paths[1]) {
+				*project = filepath.Clean(strings.TrimSuffix(paths[0], "\r"))
+				*common = filepath.Clean(paths[1])
+			}
+		}
+	}
 	deps := hooks.LiveDependencies()
 	deps.Disabled = os.Getenv("LEGION_HOOK_OFF")
 	return hooks.RunHost(ctx, fs.Args(), stdin, stdout, stderr, deps, &sqlite.Driver{}, *home, *project, *common)
