@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 
 pub mod budget;
-pub mod delivery;
 pub mod engine;
 pub mod error;
 pub mod plan;

@@ -6,15 +6,12 @@ pub mod codex_skills;
 pub mod descriptor;
 pub mod detect;
 pub mod error;
-pub mod install;
 pub mod legacy_claude;
 pub mod marketplace;
 pub mod ownership;
 pub mod projection;
 pub mod reasoning;
 pub mod setup_registry;
-pub mod uninstall;
-pub mod verify;
 
 pub use agent_plugins::{
     ExternalQualification, ExternalQualificationStatus, RIGHTKIT_AX_SOURCE_COMMIT,
@@ -32,10 +29,6 @@ pub use detect::{
     current_harness, current_harness_from_environment, detect, CurrentHarness, HostEvidence,
 };
 pub use error::{FailureCode, HostError};
-pub use install::{
-    apply, digest, install, plan, rollback, FileEffects, Mutation, MutationKind, MutationPlan,
-    TransactionPreimage,
-};
 pub use legacy_claude::{
     inspect_claude_legacy, repair_claude_legacy, ClaudeLegacyInput, ClaudeLegacyInspection,
     ClaudeLegacyRepair, ClaudePluginCacheGeneration, ClaudeProjectionOwnership,
@@ -55,5 +48,3 @@ pub use setup_registry::{
     SetupExecution, SetupPreview, SetupRegistry, SetupRequest, SetupState, SetupStore, StateLock,
     SETUP_REGISTRY_SCHEMA_VERSION,
 };
-pub use uninstall::{plan_uninstall, uninstall, OwnedTarget, UninstallResult};
-pub use verify::{verify, Verification};

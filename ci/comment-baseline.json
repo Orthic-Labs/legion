@@ -1,6 +1,6 @@
 {
  "rule": "no comments in code; a number here may only fall",
- "total": 11361,
+ "total": 11354,
  "files": {
   "engine/bins/legion-dev/src/audit_bench.rs": 61,
   "engine/bins/legion-dev/src/audit_capsule.rs": 27,
@@ -253,7 +253,6 @@
   "engine/crates/legion-host/src/agent_plugins.rs": 3,
   "engine/crates/legion-host/src/codex_skills.rs": 27,
   "engine/crates/legion-host/src/detect.rs": 8,
-  "engine/crates/legion-host/src/install.rs": 2,
   "engine/crates/legion-host/src/legacy_claude.rs": 25,
   "engine/crates/legion-host/src/marketplace.rs": 22,
   "engine/crates/legion-host/src/projection.rs": 43,
@@ -263,7 +262,6 @@
   "engine/crates/legion-pattern/src/lib.rs": 12,
   "engine/crates/legion-pattern/tests/patterns.rs": 6,
   "engine/crates/legion-readonly/src/lib.rs": 46,
-  "engine/crates/legion-runtime/src/delivery.rs": 5,
   "engine/crates/legion-runtime/src/engine.rs": 2,
   "engine/crates/legion-runtime/src/profile.rs": 1,
   "engine/crates/legion-runtime/src/release_binding.rs": 66,
