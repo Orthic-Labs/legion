@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 const skillExportKind = "legion-skill-export"
@@ -117,9 +118,35 @@ func fm(t, key string) (string, bool) {
 	if i < 0 {
 		return "", false
 	}
-	for _, l := range strings.Split(t[4:i], "\n") {
+	lines := strings.Split(t[4:i], "\n")
+	for n, l := range lines {
 		if strings.HasPrefix(l, key+":") {
-			return strings.Trim(strings.TrimSpace(strings.TrimPrefix(l, key+":")), "\"'"), true
+			value := strings.TrimSpace(strings.TrimPrefix(l, key+":"))
+			if strings.HasPrefix(value, ">") || strings.HasPrefix(value, "|") {
+				parts := make([]string, 0)
+				for _, next := range lines[n+1:] {
+					if strings.TrimSpace(next) == "" {
+						continue
+					}
+					if strings.TrimLeftFunc(next, unicode.IsSpace) == next {
+						break
+					}
+					parts = append(parts, strings.TrimSpace(next))
+				}
+				if strings.HasPrefix(value, ">") {
+					return strings.Join(parts, " "), true
+				}
+				return strings.Join(parts, "\n"), true
+			}
+			if len(value) >= 2 && value[0] == value[len(value)-1] {
+				switch value[0] {
+				case '"':
+					return strings.ReplaceAll(value[1:len(value)-1], "\\\"", "\""), true
+				case '\'':
+					return value[1 : len(value)-1], true
+				}
+			}
+			return value, true
 		}
 	}
 	return "", false

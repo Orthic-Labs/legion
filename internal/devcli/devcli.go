@@ -43,6 +43,19 @@ func Run(args []string, out, errOut io.Writer) int {
 	args = filtered
 	root = filepath.Clean(root)
 	switch args[0] {
+	case "check-canonical-names", "check-portability", "check-version-parity":
+		if len(args) != 1 {
+			usage(errOut)
+			return 2
+		}
+		switch args[0] {
+		case "check-canonical-names":
+			return checkCanonicalNames(root, out, errOut)
+		case "check-portability":
+			return checkPortability(root, out, errOut)
+		default:
+			return checkVersionParity(root, out, errOut)
+		}
 	case "check-retirements":
 		if len(args) != 1 {
 			usage(errOut)
@@ -68,7 +81,7 @@ func Run(args []string, out, errOut io.Writer) int {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: legion-dev <check-retirements|check-skill-evals|run-skill-evals|generate-skill-catalog|export-skills|check-export|check-dependency-closure> [repo-root] [flags]")
+	fmt.Fprintln(w, "Usage: legion-dev <check-canonical-names|check-portability|check-version-parity|check-retirements|check-skill-evals|run-skill-evals|generate-skill-catalog|export-skills|check-export|check-dependency-closure> [repo-root] [flags]")
 }
 
 func exportSkills(root string, args []string, out, errOut io.Writer) int {
@@ -283,14 +296,14 @@ func runEvals(root string, args []string, out, errOut io.Writer) int {
 		if result := writeJSON(out, summary); result != 0 {
 			return result
 		}
+		if len(summary.Bundles) == 0 {
+			fmt.Fprintln(errOut, "run-skill-evals: no matching skills/**/evals/*.json bundles found")
+			return 1
+		}
 		if !summary.OK {
 			return 1
 		}
 		return 0
-	}
-	if len(summary.Bundles) == 0 {
-		fmt.Fprintln(errOut, "run-skill-evals: no matching skills/**/evals/*.json bundles found")
-		return 1
 	}
 	fmt.Fprintln(out, "bundle                        obs-pass obs-cases alias-pass   fail requires-model skipped")
 	var total evalRunBundle
@@ -337,7 +350,7 @@ func catalog(root string, args []string, out, errOut io.Writer) int {
 	// be used as evidence that the library is current.
 	report, err := skills.VerifyLibrary(filepath.Join(root, "skill-library"))
 	if err != nil {
-		fmt.Fprintln(errOut, err)
+		fmt.Fprintln(errOut, "legion-dev: catalog drift:", err)
 		return 1
 	}
 	libraryIDs, err := librarySkillIDs(filepath.Join(root, "skill-library", "library", "manifest.json"))

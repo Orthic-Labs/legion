@@ -829,6 +829,8 @@ func expectedDimensions(c map[string]json.RawMessage, cat string) map[string]any
 	}
 	if v, ok := lookup("shouldRoute", "should_route", "expected_route", "expectedRoute", "should_route", "shouldRoute"); ok {
 		out["shouldRoute"] = v
+	} else if v, ok := assertionValue(c, "should_route"); ok {
+		out["shouldRoute"] = v
 	} else if cat == "should_trigger" {
 		out["shouldRoute"] = true
 	} else if cat == "should_not_trigger" {
@@ -836,14 +838,17 @@ func expectedDimensions(c map[string]json.RawMessage, cat string) map[string]any
 	}
 	if _, ok := out["shouldRoute"]; !ok {
 		if v, found := rawValue(c, "expected_skill"); found {
-			out["shouldRoute"] = v != nil
-		} else if v, found := assertionValue(c, "expected_skill"); found {
-			out["shouldRoute"] = v != nil
+			_, isString := v.(string)
+			out["shouldRoute"] = isString
 		}
 	}
 	if v, ok := lookup("firstRankedCapability", "first_ranked_capability", "expected_first_ranked_capability", "expectedFirstRankedCapability", "expected_first_capability", "expectedFirstCapability", "expected_skill", "expectedSkill"); ok {
 		out["firstRankedCapability"] = v
 	} else if v, ok := assertionValue(c, "expected_skill"); ok {
+		out["firstRankedCapability"] = v
+	} else if v, ok := assertionValue(c, "first_ranked_capability"); ok {
+		out["firstRankedCapability"] = v
+	} else if v, ok := assertionValue(c, "first_capability"); ok {
 		out["firstRankedCapability"] = v
 	}
 	for _, d := range []struct {
@@ -852,6 +857,16 @@ func expectedDimensions(c map[string]json.RawMessage, cat string) map[string]any
 	}{{"authority", "authority", "authority", []string{"expected_authority", "expectedAuthority", "expected_attached_authority", "expected_attached_authorities", "expected_authorities", "expectedAttachedAuthority", "expectedAttachedAuthorities", "authority", "authorities", "attached_authority", "attached_authorities"}}, {"routeMode", "routeMode", "route_mode", []string{"expected_route_mode", "expectedRouteMode", "execution_mode", "executionMode", "expected_execution_mode", "expectedExecutionMode", "route_mode", "routeMode"}}, {"semanticRequirement", "semanticRequirement", "semantic_requirement", []string{"expected_semantic_requirement", "expectedSemanticRequirement", "semantic_requirement_classification", "semanticRequirementClassification", "semantic_requirement", "semanticRequirement"}}, {"contextSelection", "contextSelection", "context_selection", []string{"expected_context_selection", "expectedContextSelection", "expected_context_sources", "expectedContextSources", "context_sources", "contextSources", "context_selection", "contextSelection"}}} {
 		if v, ok := lookup(d.camel, d.snake, d.direct...); ok {
 			out[d.key] = v
+			continue
+		}
+		if d.key != "authority" {
+			continue
+		}
+		for _, kind := range []string{"authority", "attached_authority", "attached_authorities"} {
+			if v, found := assertionValue(c, kind); found {
+				out[d.key] = v
+				break
+			}
 		}
 	}
 	return out

@@ -14,8 +14,6 @@ import (
 
 const retirementBaseline = "c1d80c9d"
 
-var retirementGlobChars = regexp.MustCompile(`[\\.^$+?(){}|]`)
-
 func retirementSurface(path string) bool {
 	path = filepath.ToSlash(path)
 	if strings.HasPrefix(path, "skills/manifests/") {
@@ -89,12 +87,12 @@ func retirementGlob(pattern, path string) bool {
 			}
 			continue
 		}
-		c := string(pattern[i])
-		if retirementGlobChars.MatchString(c) {
-			b.WriteByte('\\')
+		end := strings.IndexByte(pattern[i:], '*')
+		if end < 0 {
+			end = len(pattern) - i
 		}
-		b.WriteString(c)
-		i++
+		b.WriteString(regexp.QuoteMeta(pattern[i : i+end]))
+		i += end
 	}
 	b.WriteString(`(?:/.*)?$`)
 	r, err := regexp.Compile(b.String())

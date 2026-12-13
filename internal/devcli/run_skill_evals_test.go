@@ -22,6 +22,20 @@ func TestExpectedDimensionsUsesNestedRoutingAndCategoryDefaults(t *testing.T) {
 	}
 }
 
+func TestExpectedDimensionsUsesRoutingAssertions(t *testing.T) {
+	got := expectedDimensions(map[string]json.RawMessage{
+		"assertions": json.RawMessage(`[{"type":"should_route","value":false},{"type":"attached_authorities","value":["oracle"]},{"type":"route_mode","value":"prepare"},{"type":"semantic_requirement","value":"typed"},{"type":"context_selection","value":["AGENTS.md"]}]`),
+	}, "should_trigger")
+	if got["shouldRoute"] != false || !reflect.DeepEqual(got["authority"], []any{"oracle"}) {
+		t.Fatalf("routing assertions lost: %#v", got)
+	}
+	for _, key := range []string{"contextSelection", "routeMode", "semanticRequirement"} {
+		if _, found := got[key]; found {
+			t.Fatalf("unexpected dimension from assertions: %s", key)
+		}
+	}
+}
+
 func TestContextMatchesRequiredForbiddenAndSelected(t *testing.T) {
 	actual := []any{"AGENTS.md", "prompt"}
 	if !contextMatches(map[string]any{"required": []any{"AGENTS.md"}, "forbidden": []any{"secrets"}}, actual) {
