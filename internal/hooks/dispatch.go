@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // OperationClassifier supplies the caller's policy classification. Dispatch
@@ -22,6 +23,7 @@ type DispatchRequest struct {
 // DB is caller-owned and scoped; Dispatch never opens or closes it.
 type DispatchDependencies struct {
 	DB          *sql.DB
+	Failures    *FailureRecorder // Separate user database, never the repository store.
 	ProjectRoot string
 	Now         int64
 	Config      map[string]any
@@ -75,9 +77,9 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 
 	var result HookResult
 	var runErr error
+	var classified OperationClass
 	switch env.Event {
 	case "pre_tool":
-		var classified OperationClass
 		var classErr error
 		classify := func() (OperationClass, error) {
 			if classified == "" && classErr == nil {
@@ -98,6 +100,7 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 		result = converted
 		runErr = errors.Join(runErr, convertErr)
 	case "stop":
+		classified = OpClaim
 		result, runErr = RunStop(runCtx, env, deps.Disabled, deps.Stop, deps.Arbiter)
 	default:
 		handler := deps.Generic
@@ -119,7 +122,18 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 	// Rendering is pure and must still run after a handler deadline.
 	output, renderErr := Render(env.Host, env.Event, result)
 	response := DispatchResponse{Envelope: env, Result: result, Output: output}
-	return response, errors.Join(runErr, renderErr)
+	diagnostic := errors.Join(runErr, renderErr)
+	if diagnostic != nil && deps.Failures != nil {
+		// Use part of the reserved emit margin after a dispatch deadline.
+		recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 100*time.Millisecond)
+		defer cancel()
+		recorder := *deps.Failures
+		_, recordErr := awaitHandler(recordCtx, func() (struct{}, error) {
+			return struct{}{}, recorder.Record(recordCtx, env, classified, result, diagnostic)
+		})
+		return response, errors.Join(diagnostic, recordErr)
+	}
+	return response, diagnostic
 }
 
 func classifyFailure(reason string) HookResult {
