@@ -1,0 +1,70 @@
+// Command lg-hook is the one-shot host adapter for Claude Code and Codex.
+// It reads exactly one JSON request from stdin and writes one host decision.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"github.com/Orthic-Labs/legion/internal/hooks"
+	"modernc.org/sqlite"
+)
+
+const defaultTimeout = 20 * time.Second
+
+func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
+
+func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("lg-hook", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	timeout := fs.Duration("timeout", defaultTimeout, "maximum hook duration")
+	home := fs.String("home", "", "state home (defaults to user home)")
+	project := fs.String("project", "", "project root (defaults to current directory)")
+	common := fs.String("common-dir", "", "optional shared repository state directory")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 2 {
+		fmt.Fprintln(stderr, "usage: lg-hook [--timeout duration] [--home path] [--project path] [--common-dir path] <claude|codex> <event>")
+		return 2
+	}
+	if *timeout <= 0 {
+		fmt.Fprintln(stderr, "timeout must be positive")
+		return 2
+	}
+	if *home == "" {
+		var err error
+		*home, err = os.UserHomeDir()
+		if err != nil {
+			fmt.Fprintln(stderr, "cannot resolve home")
+			return 1
+		}
+	}
+	if *project == "" {
+		var err error
+		*project, err = os.Getwd()
+		if err != nil {
+			fmt.Fprintln(stderr, "cannot resolve project")
+			return 1
+		}
+	}
+	*home = filepath.Clean(*home)
+	*project = filepath.Clean(*project)
+	if *common != "" {
+		*common = filepath.Clean(*common)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, *timeout)
+	defer cancel()
+	// modernc's driver is pure Go and its zero-value driver has no optional
+	// registrations; this keeps one process per request and no global state.
+	deps := hooks.LiveDependencies()
+	deps.Disabled = os.Getenv("LEGION_HOOK_OFF")
+	return hooks.RunHost(ctx, fs.Args(), stdin, stdout, stderr, deps, &sqlite.Driver{}, *home, *project, *common)
+}

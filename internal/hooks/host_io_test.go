@@ -4,8 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"testing"
+	"time"
+
+	"modernc.org/sqlite"
 )
 
 func TestRunHostRejectsMissingDriver(t *testing.T) {
@@ -46,5 +50,34 @@ func TestHostPreservesDenialOnDiagnostic(t *testing.T) {
 	}
 	if emitHostResponse(&out, &diag, DispatchResponse{}, failure) == 0 || emitHostResponse(nil, &diag, resp, nil) == 0 {
 		t.Fatal("lost decision reported as success")
+	}
+}
+
+func TestRunHostRendersCancellationDenial(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out, diag bytes.Buffer
+	if code := RunHost(ctx, []string{HostCodex, "pre_tool"}, strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"pwd"}}`), &out, &diag, DispatchDependencies{}, &sqlite.Driver{}, t.TempDir(), t.TempDir(), ""); code != 0 {
+		t.Fatalf("code=%d diag=%s", code, diag.String())
+	}
+	if !strings.Contains(out.String(), `"permissionDecision":"deny"`) || !strings.Contains(out.String(), "hook canceled") {
+		t.Fatalf("output=%q", out.String())
+	}
+}
+
+func TestRunHostCancellationUnblocksReader(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	var out, diag bytes.Buffer
+	started := time.Now()
+	reader, writer := io.Pipe()
+	defer reader.Close()
+	defer writer.Close()
+	code := RunHost(ctx, []string{HostCodex, "pre_tool"}, reader, &out, &diag, DispatchDependencies{}, &sqlite.Driver{}, t.TempDir(), t.TempDir(), "")
+	if elapsed := time.Since(started); elapsed > time.Second {
+		t.Fatalf("blocked reader was not canceled: %s", elapsed)
+	}
+	if code != 0 || !strings.Contains(out.String(), "hook timed out") {
+		t.Fatalf("code=%d output=%q diag=%q", code, out.String(), diag.String())
 	}
 }

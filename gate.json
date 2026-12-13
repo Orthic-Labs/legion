@@ -11,6 +11,10 @@
   ],
   "checks": [
     {
+      "id": "standard",
+      "standard": true
+    },
+    {
       "id": "fmt-engine",
       "dir": "engine",
       "reads": [
@@ -181,14 +185,28 @@
       "reads": [
         "."
       ]
+    },
+    {
+      "id": "go-vet",
+      "cmd": "go vet ./cmd/... ./internal/...",
+      "dir": ".",
+      "reads": [
+        "go.mod",
+        "go.sum",
+        "cmd",
+        "internal"
+      ]
     }
   ],
   "workspaces": [
     {
       "id": "go",
       "dir": ".",
+      "kind": "go",
+      "toolchain": "go1.27.5",
       "reads": [
         "go.mod",
+        "go.sum",
         "cmd",
         "internal",
         "src/registry/providers.json",
@@ -196,11 +214,7 @@
         "skill-library/library",
         "adapters/plugin/library.lock.json"
       ],
-      "b": [
-        "go build -buildvcs=false ./cmd/... ./internal/..."
-      ],
-      "build": [
-        "go vet ./cmd/... ./internal/...",
+      "tests": [
         "go test -count=1 ./cmd/... ./internal/..."
       ]
     },

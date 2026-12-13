@@ -1,0 +1,260 @@
+package hooks
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Orthic-Labs/legion/internal/state"
+)
+
+var liveRunCommand = regexp.MustCompile(`(?i)(^|[;&|]\s*)(go\s+(test|build|install)|cargo\s+(test|build|install)|\b(gate|lg-gate)\s+run\b|\b(npm|pnpm|yarn)\s+(test|build|pack)|\bpython(?:3)?\s+-m\s+(pytest|unittest))`)
+
+// liveRunHalt records or refuses a real run request against the caller-owned
+// repository database. It never claims verification: a missing DB, malformed
+// state, or absent intent is an explicit denial.
+func liveRunHalt(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
+	if env.Event == "post_tool" {
+		return liveRunResult(ctx, db, env)
+	}
+	if env.Tool == nil || env.Tool.Kind != "shell" || env.Tool.Command == nil {
+		return HookResult{}, nil
+	}
+	command := strings.TrimSpace(*env.Tool.Command)
+	if command == "" || !liveRunCommand.MatchString(command) || bashGatePlainGoTest(command) || (len(commandCandidates(command)) == 1 && bashGateClassA.MatchString(command)) {
+		return HookResult{}, nil
+	}
+	deny := func(reason string) (HookResult, error) {
+		if db == nil {
+			return HookResult{Decision: "deny", Reason: "[legion rule] The run record could not be opened, so this submission cannot be recorded. Try again.", Code: "run_halt"}, nil
+		}
+		if err := liveRunHaltEvent(ctx, db, env, reason); err != nil {
+			return HookResult{Decision: "deny", Reason: "[legion rule] The run record failed, so this submission cannot be recorded. Try again.", Code: "run_halt"}, err
+		}
+		return HookResult{Decision: "deny", Reason: "[legion rule] " + reason, Code: "run_halt"}, nil
+	}
+	if db == nil {
+		return deny("The run record could not be opened, so this submission cannot be recorded. Try again.")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	identity, err := readLiveRunIdentity(ctx, env.ProjectRoot)
+	if err != nil {
+		return deny("The repository identity could not be read. Try again.")
+	}
+	kind := liveRunKind(command)
+	var failedID int64
+	var outcome sql.NullString
+	err = db.QueryRowContext(ctx, "SELECT id, outcome FROM runs WHERE repo_key = ? AND kind = ? AND status IN ('succeeded','failed','refused') ORDER BY id DESC LIMIT 1", identity.repoKey, kind).Scan(&failedID, &outcome)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return deny("The run record could not be read. Try again.")
+	}
+	if err == nil && outcome.Valid && (outcome.String == "code-failure" || outcome.String == "infrastructure" || outcome.String == "refused") {
+		var accepted int
+		checkErr := db.QueryRowContext(ctx, "SELECT 1 FROM run_records WHERE type = 'after_failure' AND status IN ('accepted','consumed') AND repo_key = ? AND kind = ? AND run_id = ? LIMIT 1", identity.repoKey, kind, failedID).Scan(&accepted)
+		if errors.Is(checkErr, sql.ErrNoRows) {
+			return deny(fmt.Sprintf("The last %s run failed (run %d) and no accepted after-failure record exists for it.", kind, failedID))
+		}
+		if checkErr != nil {
+			return deny("The after-failure record could not be read. Try again.")
+		}
+	}
+	var intentID int64
+	err = db.QueryRowContext(ctx, "SELECT id FROM run_records WHERE type = 'intent' AND status = 'open' AND repo_key = ? AND kind = ? AND commit_sha = ? AND purpose IS NOT NULL ORDER BY id LIMIT 1", identity.repoKey, kind, identity.commit).Scan(&intentID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return deny(fmt.Sprintf("A %s request needs an intent record for this commit with a purpose. Record it with lg-task intent; the request then consumes it.", kind))
+	}
+	if err != nil {
+		return deny("The intent record could not be read. Try again.")
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return deny("The run intent could not be opened. Try again.")
+	}
+	defer tx.Rollback()
+	commandDigest := sha256.Sum256([]byte(command + "\x00" + identity.commit))
+	requestDigest := hex.EncodeToString(commandDigest[:])
+	if _, err = tx.ExecContext(ctx, "INSERT INTO runs (repo_key, kind, dedupe_key, commit_sha, tree, status, request_digest, source, session, submitted_at) VALUES (?, ?, ?, ?, ?, 'submitted', ?, 'submission', ?, ?)", identity.repoKey, kind, requestDigest, identity.commit, identity.tree, requestDigest, env.Session, time.Now().Unix()); err != nil {
+		_ = tx.Rollback()
+		return deny("The run record could not be written. Try again.")
+	}
+	updated, err := tx.ExecContext(ctx, "UPDATE run_records SET status = 'consumed', resolved_at = ? WHERE id = ? AND status = 'open'", time.Now().Unix(), intentID)
+	if err != nil {
+		_ = tx.Rollback()
+		return deny("The run intent could not be consumed. Try again.")
+	}
+	rows, err := updated.RowsAffected()
+	if err != nil || rows != 1 {
+		_ = tx.Rollback()
+		return deny("The run intent changed before it could be consumed. Try again.")
+	}
+	if err = tx.Commit(); err != nil {
+		return deny("The run record could not be committed. Try again.")
+	}
+	return HookResult{}, nil
+}
+
+type liveRunIdentity struct{ repoKey, commit, tree string }
+
+func readLiveRunIdentity(ctx context.Context, project string) (liveRunIdentity, error) {
+	if project == "" {
+		return liveRunIdentity{}, errors.New("missing project")
+	}
+	git := func(args ...string) (string, error) {
+		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.Dir = project
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err
+	}
+	commit, err := git("rev-parse", "HEAD")
+	if err != nil || commit == "" {
+		return liveRunIdentity{}, errors.New("missing commit")
+	}
+	tree, err := git("rev-parse", "HEAD^{tree}")
+	if err != nil {
+		return liveRunIdentity{}, err
+	}
+	common, err := git("rev-parse", "--git-common-dir")
+	if err != nil {
+		return liveRunIdentity{}, err
+	}
+	if !filepath.IsAbs(common) {
+		common = filepath.Join(project, common)
+	}
+	repoKey, err := state.RepoKey(state.HostPlatform(), common)
+	if err != nil {
+		return liveRunIdentity{}, err
+	}
+	return liveRunIdentity{repoKey: repoKey, commit: commit, tree: tree}, nil
+}
+
+func liveRunResult(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
+	if env.Tool == nil || env.Tool.Kind != "shell" || env.Tool.Command == nil || db == nil {
+		return HookResult{}, nil
+	}
+	text := ""
+	if env.Tool.Output != nil {
+		text = *env.Tool.Output
+	}
+	if env.Tool.OutputObj != nil {
+		var obj map[string]any
+		if json.Unmarshal(env.Tool.OutputObj, &obj) == nil {
+			if s, ok := obj["stdout"].(string); ok {
+				text += "\n" + s
+			}
+			if s, ok := obj["stderr"].(string); ok {
+				text += "\n" + s
+			}
+		}
+	}
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "rustright-result ") {
+			continue
+		}
+		var obj map[string]json.RawMessage
+		if json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "rustright-result "))), &obj) != nil {
+			continue
+		}
+		identity, err := readLiveRunIdentity(ctx, env.ProjectRoot)
+		if err != nil {
+			return HookResult{}, err
+		}
+		var requestID string
+		if raw, ok := obj["requestId"]; !ok || json.Unmarshal(raw, &requestID) != nil || requestID == "" {
+			return HookResult{}, nil
+		}
+		command := strings.TrimSpace(*env.Tool.Command)
+		digest := sha256.Sum256([]byte(command + "\x00" + identity.commit))
+		requestDigest := hex.EncodeToString(digest[:])
+		rows, err := db.QueryContext(ctx, "SELECT id, job_id FROM runs WHERE repo_key = ? AND session = ? AND commit_sha = ? AND tree = ? AND request_digest = ? AND status = 'submitted' AND (job_id = ? OR job_id IS NULL)", identity.repoKey, env.Session, identity.commit, identity.tree, requestDigest, requestID)
+		if err != nil {
+			return HookResult{}, err
+		}
+		var id int64
+		var jobID sql.NullString
+		matches := 0
+		for rows.Next() {
+			matches++
+			if matches == 1 {
+				if err := rows.Scan(&id, &jobID); err != nil {
+					rows.Close()
+					return HookResult{}, err
+				}
+			}
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return HookResult{}, err
+		}
+		rows.Close()
+		if matches != 1 {
+			return HookResult{}, nil
+		}
+		status, outcome := "succeeded", "pass"
+		exit, validExit := liveRunExit(obj["exit"])
+		_, refused := obj["code"]
+		if !validExit && !refused {
+			return HookResult{}, nil
+		}
+		if refused {
+			status, outcome = "refused", "refused"
+			if !validExit {
+				exit = 125
+			}
+		} else if exit != 0 {
+			status, outcome = "failed", "code-failure"
+		}
+		_, err = db.ExecContext(ctx, "UPDATE runs SET status = ?, outcome = ?, exit_code = ?, job_id = COALESCE(job_id, ?), source = 'result-line', result_at = ? WHERE id = ? AND status = 'submitted'", status, outcome, exit, requestID, time.Now().Unix(), id)
+		return HookResult{}, err
+	}
+	return HookResult{}, nil
+}
+
+func liveRunExit(raw json.RawMessage) (int64, bool) {
+	if len(raw) == 0 || raw[0] == '"' || string(raw) == "null" {
+		return 0, false
+	}
+	var number json.Number
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&number); err != nil {
+		return 0, false
+	}
+	value, err := strconv.ParseInt(string(number), 10, 64)
+	return value, err == nil
+}
+
+func liveRunKind(command string) string {
+	lower := strings.ToLower(command)
+	if strings.Contains(lower, "gate run") || strings.Contains(lower, "lg-gate run") {
+		return "gate"
+	}
+	if strings.Contains(lower, "install") {
+		return "install"
+	}
+	if strings.Contains(lower, "package") || strings.Contains(lower, " pack") {
+		return "package"
+	}
+	return "compile"
+}
+
+func liveRunHaltEvent(ctx context.Context, db *sql.DB, env Envelope, reason string) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	_, err := db.ExecContext(ctx, "INSERT INTO events (ts, kind, session, harness, task_id, data_json) VALUES (?, 'run_halt_deny', ?, ?, NULL, ?)", time.Now().Unix(), env.Session, env.Host, fmt.Sprintf(`{"reason":%q}`, reason))
+	return err
+}

@@ -1,0 +1,105 @@
+package hooks
+
+import (
+	"context"
+	"fmt"
+	"time"
+)
+
+// LiveDependencies defers callback binding until the host has opened the
+// repository store. Each request closes over only its own DB and clock.
+func LiveDependencies() DispatchDependencies {
+	return DispatchDependencies{live: true, Now: time.Now().Unix()}
+}
+
+func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
+	db := deps.DB
+	deps.Policy.Build = bashGateBuilds.MatchString
+	deps.Policy.ProtectedPath = liveProtectedPath
+	deps.PreTool = func(ctx context.Context, name string, env Envelope) (HookResult, error) {
+		switch name {
+		case "run_halt":
+			return liveRunHalt(ctx, db, env)
+		case "bash_gate":
+			return liveShellGate(ctx, db, env)
+		case "skill_records":
+			return liveSkillRecords(ctx, db, env)
+		case "edit_guard":
+			return liveEditGuard(ctx, db, env)
+		default:
+			return HookResult{}, fmt.Errorf("pre-tool handler %s unavailable", name)
+		}
+	}
+	deps.Stop = func(ctx context.Context, name string, env Envelope) ([]StopResult, error) {
+		switch name {
+		case "named_skill":
+			return liveNamedSkill(ctx, db, env)
+		case "progress":
+			result, err := liveProgressStop(ctx, db, env)
+			return []StopResult{result}, err
+		case "designer":
+			result, err := liveDesignerStop(ctx, db, env)
+			return []StopResult{result}, err
+		case "stop_verify":
+			return liveStopChecks(ctx, db, env)
+		}
+		return nil, fmt.Errorf("stop handler %s unavailable", name)
+	}
+	deps.Arbiter = func(ctx context.Context, env Envelope, results []StopResult) (HookResult, error) {
+		return arbitrateConfiguredStop(ctx, db, env, results, managed)
+	}
+	deps.Generic = func(ctx context.Context, name string, env Envelope) (HookResult, bool, error) {
+		switch name {
+		case "session_start":
+			return genericResult(liveSessionStart(ctx, db, env))
+		case "subagent_start":
+			return genericResult(liveSubagentStart(ctx, db, env))
+		case "model_switch":
+			return genericResult(liveModelSwitch(ctx, db, env))
+		case "blueprint_status":
+			return genericResult(liveBlueprintStatus(ctx, db, env))
+		case "precompact":
+			return genericResult(livePreCompact(ctx, db, env))
+		case "postcompact":
+			return genericResult(livePostCompact(ctx, db, env))
+		case "skill_records":
+			return genericResult(liveSkillRecords(ctx, db, env))
+		case "named_skill":
+			_, err := liveNamedSkill(ctx, db, env)
+			return HookResult{}, false, err
+		case "progress":
+			return genericResult(liveProgressPost(ctx, db, env))
+		case "designer":
+			return genericResult(liveDesignerPost(ctx, db, env))
+		case "squeeze":
+			return genericResult(liveSqueezePost(ctx, db, env))
+		case "injection_screen":
+			return genericResult(liveInjectionScreen(ctx, db, env))
+		case "router":
+			return genericResult(livePromptRouter(ctx, env))
+		case "orders":
+			if deps.Failures == nil || deps.Failures.DB == nil || deps.Failures.Newer {
+				return HookResult{}, false, nil
+			}
+			if env.Event == "session_start" {
+				return livePromptDeliver(ctx, deps.Failures.DB, sanitizeSession(env.Session), true, 4096), false, nil
+			}
+			return genericResult(livePromptOrders(ctx, deps.Failures.DB, env, 4096))
+		case "record_turn":
+			return HookResult{}, false, livePromptRecordTurn(ctx, db, env)
+		case "run_halt":
+			if env.Event == "post_tool" {
+				result, err := liveRunResult(ctx, db, env)
+				return result, false, err
+			}
+			return HookResult{}, false, nil
+		case "loop_guard":
+			result, err := liveLoopGuard(ctx, db, env)
+			return result, false, err
+		default:
+			return HookResult{}, false, fmt.Errorf("hook handler %s unavailable", name)
+		}
+	}
+}
+
+func genericResult(r HookResult, err error) (HookResult, bool, error) { return r, false, err }

@@ -95,6 +95,9 @@ func (s *RuntimeStore) Dependencies(deps DispatchDependencies, project string) (
 		project = s.project
 	}
 	deps.ProjectRoot = project
+	if deps.live {
+		bindLiveHandlers(&deps, liveManagedMode(s.home, project))
+	}
 	deps.Failures = &FailureRecorder{
 		Log: NewFailureLog(filepath.Join(s.home, ".legion")),
 	}

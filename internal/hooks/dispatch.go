@@ -22,6 +22,7 @@ type DispatchRequest struct {
 // DispatchDependencies contains all effect and policy seams for one request.
 // DB is caller-owned and scoped; Dispatch never opens or closes it.
 type DispatchDependencies struct {
+	live        bool
 	DB          *sql.DB
 	Failures    *FailureRecorder // Separate user database, never the repository store.
 	ProjectRoot string
