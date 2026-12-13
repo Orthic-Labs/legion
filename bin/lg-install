@@ -325,18 +325,29 @@ def pre_push_lines():
     Without the Legion root or Python the check cannot run, so the push is refused with the rule and the
     remedy. The one exception is a push whose every remote ref is under refs/heads/backup/: it only
     preserves source, so Legion's evidence check is skipped and the repository's own hook (its secret and
-    ownership checks) still runs after this one.
+    ownership checks) still runs after this one. Previous-hook chaining is static; an unresolved chain is
+    refused rather than skipped. Shell input cannot represent NUL bytes.
     """
     return [
-        "lg_refs=$(cat)",
+        "lg_sentinel=__LEGION_PRE_PUSH_SENTINEL__",
+        "lg_refs=$(cat; printf '%s' \"$lg_sentinel\")",
+        "lg_refs=${lg_refs%$lg_sentinel}",
         "lg_backup=0",
-        "if [ -n \"$lg_refs\" ]; then",
+        "lg_backup_only() {",
+        "  lg_seen=0",
+        "  while IFS= read -r lg_line || [ -n \"$lg_line\" ]; do",
+        "    case \"$lg_line\" in *\"$(printf '\\r')\") lg_line=${lg_line%\"$(printf '\\r')\"};; esac",
+        "    IFS=' \t'",
+        "    set -- $lg_line",
+        "    if [ \"$#\" -ne 4 ]; then return 1; fi",
+        "    case \"$3\" in refs/heads/backup/?*) ;; *) return 1;; esac",
+        "    lg_seen=1",
+        "  done",
+        "  [ \"$lg_seen\" -eq 1 ]",
+        "}",
+        "set -f",
+        "if [ -n \"$lg_refs\" ] && printf '%s' \"$lg_refs\" | lg_backup_only; then",
         "  lg_backup=1",
-        "  while read -r lg_lref lg_lsha lg_rref lg_rsha; do",
-        "    case \"$lg_rref\" in refs/heads/backup/?*) ;; *) lg_backup=0 ;; esac",
-        "  done <<LG_REFS",
-        "$lg_refs",
-        "LG_REFS",
         "fi",
         "lg_refuse() {",
         "  mkdir -p \"$HOME/.legion\" && printf '%s refused git-hook %s: %s\\n' \"$(date +%s)\" \"$LG_HOOK\" \"$1\" >> \"$HOME/.legion/hook-errors.log\"",
@@ -363,9 +374,8 @@ def pre_push_lines():
         "fi",
         "if [ -n \"$LG_PREVIOUS\" ] && [ \"$LG_PREVIOUS\" != \"$here\" ] && [ -x \"$LG_PREVIOUS/$LG_HOOK\" ]; then",
         "  if [ -z \"$lg_refs\" ]; then exec \"$LG_PREVIOUS/$LG_HOOK\" \"$@\" </dev/null; fi",
-        "  exec \"$LG_PREVIOUS/$LG_HOOK\" \"$@\" <<LG_REFS",
-        "$lg_refs",
-        "LG_REFS",
+        "  printf '%s' \"$lg_refs\" | \"$LG_PREVIOUS/$LG_HOOK\" \"$@\"",
+        "  exit $?",
         "fi",
         "exit 0",
         "",
