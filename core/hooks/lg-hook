@@ -1,5 +1,13 @@
 #!/bin/sh
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+case "$1" in
+  claude|codex)
+    if [ -f "$here/../../release/go-binaries.json" ] && [ -f "$here/../../release/install.json" ]; then
+      exe="$here/../../bin/lg-hook"
+      if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
+      exec "$exe" "$@"
+    fi ;;
+esac
 for c in "py -3" python python3; do
   if $c -c "" >/dev/null 2>&1; then exec $c "$here/run.py" "$@"; fi
 done

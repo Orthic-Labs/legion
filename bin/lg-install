@@ -565,6 +565,119 @@ def remove_tree(path):
             os.remove(path)
 
 
+def verify_native(root, commit):
+    info = load_json(os.path.join(root, "release", "go-binaries.json"), {})
+    hook = "lg-hook.exe" if os.name == "nt" else "lg-hook"
+    files = {f["file"]: f["sha256"].lower() for f in info.get("files", [])}
+    if info.get("commit") != commit or hook not in files:
+        raise SystemExit("lg-install: update requires the matching Go release including " + hook)
+    for name, digest in files.items():
+        if not name or os.path.basename(name) != name or ":" in name or sha_file(os.path.join(root, "bin", name)) != digest:
+            raise SystemExit("lg-install: invalid Go release file " + name)
+
+
+def host_projection(txn, base, rel, data, mode=None):
+    path = os.path.abspath(os.path.join(base, rel))
+    if os.path.realpath(path) != path or os.path.commonpath([path, base]) != base:
+        raise SystemExit("lg-install: refusing redirected plugin path " + slash(path))
+    if os.path.isfile(path):
+        with open(path, "rb") as f:
+            if f.read() == data:
+                return
+    txn.write_file(path, data, mode)
+
+
+def project_files(txn, source, dest, name=None):
+    for parent, dirs, files in os.walk(source):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        for file in files:
+            src = os.path.join(parent, file)
+            rel = os.path.relpath(src, source)
+            with open(src, "rb") as f:
+                data = f.read()
+            if name and rel == "SKILL.md":
+                data = skill_text(data, name)
+            host_projection(txn, dest, rel, data, stat.S_IMODE(os.stat(src).st_mode) | stat.S_IWUSR)
+
+
+def codex_plugin_hooks(home):
+    standalone = load_json(os.path.join(home, "hooks.json"), {}).get("hooks", {})
+    source = load_json(os.path.join(ROOT, "core", "hooks", "codex.json"))
+    for event, groups in list(source["hooks"].items()):
+        def duplicate(group):
+            if len(group["hooks"]) != 1:
+                return False
+            command = group["hooks"][0]["command"]
+            variants = {convert_command(command, sh) for sh in (True, False)}
+            return any(g.get("enabled", True) and g.get("matcher") == group.get("matcher") and
+                       h.get("enabled", True) and h.get("type") == "command" and h.get("command") in variants
+                       for g in standalone.get(event, []) for h in g.get("hooks", []))
+        kept = [g for g in groups if not duplicate(g)]
+        if kept:
+            source["hooks"][event] = kept
+        else:
+            del source["hooks"][event]
+    return json_bytes(source)
+
+
+def cmd_refresh_hosts(a):
+    refuse_checkout()
+    current = os.path.join(default_app_root(), "current")
+    if not os.path.samefile(ROOT, current) or os.path.realpath(current) != current:
+        raise SystemExit("lg-install: refresh requires installed current")
+    receipt = load_json(os.path.join(ROOT, "release", "install.json"))
+    verify_native(ROOT, receipt["commit"])
+    txn = Txn("refresh-hosts", receipt["commit"])
+    codex = os.environ.get("CODEX_HOME") or os.path.join(user_home(), ".codex")
+    claude = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(user_home(), ".claude")
+    launcher = ("#!/bin/sh\nexec sh " + sh_quote(slash(os.path.join(ROOT, "core", "hooks", "lg-hook"))) + ' "$@"\n').encode()
+    hosts = []
+    try:
+        for host, home, market in [("codex", codex, "legion"), ("claude", claude, "orthic-labs")]:
+            if not os.path.isabs(home):
+                raise SystemExit("lg-install: host home must be absolute")
+            manifest = "." + host + "-plugin"
+            version = load_json(os.path.join(ROOT, manifest, "plugin.json"))["version"]
+            if not re.fullmatch(r"\d+\.\d+\.\d+[-+a-zA-Z0-9.]*", version):
+                raise SystemExit("lg-install: invalid plugin version")
+            cache = os.path.join(home, "plugins", "cache", market, "legion", version)
+            plugin = load_json(os.path.join(cache, manifest, "plugin.json"), {})
+            if plugin.get("name") != "legion" or plugin.get("version") != version:
+                continue
+            host_projection(txn, cache, "core/hooks/lg-hook", launcher, 0o755)
+            if host == "codex":
+                host_projection(txn, cache, "core/hooks/codex.json", codex_plugin_hooks(home))
+            else:
+                project_files(txn, os.path.join(ROOT, "hooks"), os.path.join(cache, "hooks"))
+            for folder in ("skills", "agents"):
+                project_files(txn, os.path.join(ROOT, folder), os.path.join(cache, folder))
+            hosts.append(host)
+        sources = {}
+        library = os.path.join(ROOT, "skill-library", "library")
+        if os.path.isdir(library):
+            for domain in sorted(os.listdir(library)):
+                base = os.path.join(library, domain)
+                if os.path.isdir(base) and not domain.startswith("_"):
+                    sources.update((n, os.path.join(base, n)) for n in os.listdir(base))
+        cmds = os.path.join(ROOT, "skills")
+        sources.update((n, os.path.join(cmds, n)) for n in os.listdir(cmds))
+        for name, src in sources.items():
+            dest = os.path.join(codex_skills_root(None), "legion-" + name)
+            target = os.path.join(dest, "SKILL.md")
+            if os.path.isfile(target) and os.path.isfile(os.path.join(src, "SKILL.md")):
+                with open(target, encoding="utf-8") as f:
+                    if not re.search(r"(?m)^name: legion-" + re.escape(name) + r"[ \t]*$", f.read()):
+                        continue
+                project_files(txn, src, dest, name)
+        if txn.actions:
+            txn.commit()
+    except BaseException:
+        undo_actions({"id": txn.id, "actions": txn.actions})
+        raise
+    print("refreshed %s (%d changes) %s" % (",".join(hosts), len(txn.actions), receipt["commit"]))
+    return 0
+
+
 def cmd_app(a):
     root = os.path.abspath(os.path.expanduser(a.root or default_app_root()))
     versions = os.path.join(root, "versions")
@@ -595,6 +708,9 @@ def cmd_app(a):
     finally:
         remove_tree(work)
     current = os.path.join(root, "current")
+    native_release = os.path.isfile(os.path.join(final, "release", "go-binaries.json"))
+    if native_release or os.path.isfile(os.path.join(current, "release", "go-binaries.json")):
+        verify_native(final, sha)
     previous = os.path.join(root, "current.previous")
     nxt = os.path.join(root, ".current-next")
     remove_tree(nxt)
@@ -607,6 +723,14 @@ def cmd_app(a):
         set_tree_mode(previous, False)
     os.rename(nxt, current)
     set_tree_mode(current, False)
+    if native_release and os.path.normcase(root) == os.path.normcase(default_app_root()):
+        try:
+            subprocess.run([sys.executable, "-I", os.path.join(current, "bin", "lg-install"), "refresh-hosts"], check=True)
+        except BaseException:
+            os.rename(current, nxt)
+            if os.path.isdir(previous):
+                os.rename(previous, current)
+            raise
     state = load_state()
     state["history"].append({"id": str(time.time_ns()), "at": int(time.time()), "kind": "app", "label": slash(current),
                              "version": version, "root": slash(current), "commit": sha, "actions": []})
@@ -697,15 +821,19 @@ def skill_sources():
     return sorted(out)
 
 
+def skill_text(data, name):
+    text = re.sub(r"(?m)^name: %s[ \t]*$" % re.escape(name), "name: legion-%s" % name, data.decode("utf-8"), count=1)
+    return text.replace("${CLAUDE_PLUGIN_ROOT}", slash(ROOT)).encode("utf-8")
+
+
 def rename_skill(name):
     def fix(dest):
         path = os.path.join(dest, "SKILL.md")
         with open(path, "rb") as f:
-            text = f.read().decode("utf-8")
-        text = re.sub(r"(?m)^name: %s[ \t]*$" % re.escape(name), "name: legion-%s" % name, text, count=1)
-        text = text.replace("${CLAUDE_PLUGIN_ROOT}", slash(ROOT))
+            data = skill_text(f.read(), name)
+        os.chmod(path, 0o644)
         with open(path, "wb") as f:
-            f.write(text.encode("utf-8"))
+            f.write(data)
     return fix
 
 
@@ -1357,6 +1485,7 @@ def build_parser():
     ap = argparse.ArgumentParser(prog="lg-install", description="Wire Legion into an agent harness, with rollback.")
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("doctor")
+    sub.add_parser("refresh-hosts")
     p = sub.add_parser("app")
     p.add_argument("--commit")
     p.add_argument("--repo", default=RELEASE_REPO)
@@ -1407,6 +1536,7 @@ def main(argv=None):
         ap.print_help()
         return 0
     handlers = {
+        "refresh-hosts": cmd_refresh_hosts,
         "doctor": cmd_doctor, "app": cmd_app, "path": cmd_path, "git": cmd_git, "git-hooks": cmd_git, "codex": cmd_codex,
         "agy": cmd_agy, "muse": cmd_muse, "library": cmd_library, "claude": cmd_claude, "uninstall": cmd_uninstall, "rollback": cmd_rollback,
     }
