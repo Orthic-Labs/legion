@@ -45,7 +45,7 @@ func OpenExisting(ctx context.Context, sqlite driver.Driver, path, kind string, 
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if err := rejectManagedSymlinks(filepath.Dir(path)); err != nil {
+	if err := CheckManagedDirectory(filepath.Dir(path)); err != nil {
 		return nil, err
 	}
 	info, err := os.Lstat(path)

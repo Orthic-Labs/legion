@@ -52,7 +52,7 @@ func CreateOrOpenUser(ctx context.Context, sqlite driver.Driver, p Platform, hom
 
 func ensurePrivateStoreFile(path string) error {
 	parent := filepath.Dir(path)
-	if err := rejectManagedSymlinks(parent); err != nil {
+	if err := CheckManagedDirectory(parent); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(parent, 0o700); err != nil {
@@ -81,10 +81,10 @@ func ensurePrivateStoreFile(path string) error {
 	return fmt.Errorf("state: create store %q: %w", path, err)
 }
 
-// rejectManagedSymlinks checks managed directories before MkdirAll can follow
+// CheckManagedDirectory checks managed directories before MkdirAll can follow
 // one. The absolute home/common base is trusted (including macOS /var aliases).
 // A concurrent replacement after this check remains a TOCTOU race.
-func rejectManagedSymlinks(parent string) error {
+func CheckManagedDirectory(parent string) error {
 	var ancestors []string
 	managed := -1
 	for current := parent; ; current = filepath.Dir(current) {
