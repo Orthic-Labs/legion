@@ -4,10 +4,10 @@ import "strings"
 
 // PrePushBackupOnly reports whether refs is a non-empty, well-formed stream of
 // pre-push records whose remote refs are all under refs/heads/backup/.
-// Git supplies four whitespace-separated fields per record. A malformed or
-// missing record never grants the backup exception.
+// Git supplies four fields separated by ASCII spaces or tabs per record. A
+// malformed or missing record never grants the backup exception.
 func PrePushBackupOnly(refs string) bool {
-	if strings.TrimSpace(refs) == "" {
+	if refs == "" {
 		return false
 	}
 	seen := false
@@ -18,7 +18,7 @@ func PrePushBackupOnly(refs string) bool {
 			continue
 		}
 		line = strings.TrimSuffix(line, "\r")
-		fields := strings.Fields(line)
+		fields := strings.FieldsFunc(line, func(r rune) bool { return r == ' ' || r == '\t' })
 		if len(fields) != 4 {
 			return false
 		}

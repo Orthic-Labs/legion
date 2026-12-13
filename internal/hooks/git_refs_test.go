@@ -14,6 +14,17 @@ func TestPrePushBackupOnly(t *testing.T) {
 	if PrePushBackupOnly("refs/heads/main abc refs/heads/backup/save def\nrefs/heads/main abc refs/heads/topic def") {
 		t.Fatal("mixed refs must not grant exception")
 	}
+	if !PrePushBackupOnly("refs/heads/main abc refs/heads/backup/säv e def\r\n") {
+		t.Fatal("unicode ref name and trailing CR should be preserved")
+	}
+	for _, refs := range []string{
+		"refs/heads/main\vabc refs/heads/backup/save def\n",
+		"refs/heads/main abc refs/heads/backup/save\u2003def\n",
+	} {
+		if PrePushBackupOnly(refs) {
+			t.Errorf("non-separator created a fourth field: %q", refs)
+		}
+	}
 }
 
 func TestMissingRuntimeActionFromRefs(t *testing.T) {
