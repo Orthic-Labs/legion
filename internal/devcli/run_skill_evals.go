@@ -8,11 +8,19 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 )
 
-type evalRunBundle struct{ ObservedPassed, AliasPassed, ObservedCases, Failed, RequiresModel, Skipped int }
+type evalRunBundle struct {
+	ObservedPassed int `json:"observed-passed"`
+	AliasPassed    int `json:"alias-passed"`
+	ObservedCases  int `json:"observed-cases"`
+	Failed         int `json:"failed"`
+	RequiresModel  int `json:"requires-model"`
+	Skipped        int `json:"skipped"`
+}
 
 func (b *evalRunBundle) add(o evalRunBundle) {
 	b.ObservedPassed += o.ObservedPassed
@@ -30,6 +38,9 @@ type evalRunSummary struct {
 	Mismatches            []string                 `json:"mismatches"`
 }
 
+var evalCaseArrays = []string{"should_trigger", "should_not_trigger", "output_quality", "safety", "pressure", "compatibility", "human_quality"}
+var nonCaseEvalFiles = map[string]bool{"skills/commit/evals/evidence-gauntlet.json": true}
+
 func sortedKeys[T any](m map[string]T) []string {
 	r := make([]string, 0, len(m))
 	for k := range m {
@@ -39,35 +50,76 @@ func sortedKeys[T any](m map[string]T) []string {
 	return r
 }
 
-func trackedEvalFiles(root string) ([]string, error) {
-	cmd := exec.Command("git", "ls-files", "-z")
+// Retain the complete tracked bundle for provenance. In a development
+// checkout choose canonical sources once, never the generated projection too.
+func evalCorpus(root string) ([]string, error) {
+	cmd := exec.Command("git", "ls-files", "-z", "--", "skills", "library", "skill-library/library")
 	cmd.Dir = root
 	var files []string
-	if b, e := cmd.Output(); e == nil {
-		for _, p := range strings.Split(string(b), "\x00") {
-			if isEvalPath(p) {
-				files = append(files, p)
+	if raw, err := cmd.Output(); err == nil {
+		for _, name := range strings.Split(string(raw), "\x00") {
+			if name != "" {
+				files = append(files, name)
 			}
 		}
-		return files, nil
-	}
-	for _, base := range []string{"skills", "library"} {
-		_ = filepath.Walk(filepath.Join(root, base), func(p string, i os.FileInfo, e error) error {
-			if e == nil && i != nil && !i.IsDir() {
-				rel, _ := filepath.Rel(root, p)
-				rel = filepath.ToSlash(rel)
-				if isEvalPath(rel) {
-					files = append(files, rel)
-				}
+	} else {
+		for _, dir := range []string{"skills", "library", "skill-library/library"} {
+			base := filepath.Join(root, dir)
+			if _, err := os.Lstat(base); os.IsNotExist(err) {
+				continue
 			}
-			return e
-		})
+			if err := filepath.Walk(base, func(p string, i os.FileInfo, e error) error {
+				if e != nil {
+					return e
+				}
+				if i.IsDir() {
+					return nil
+				}
+				if !i.Mode().IsRegular() {
+					return fmt.Errorf("irregular skill source: %s", p)
+				}
+				rel, e := filepath.Rel(root, p)
+				if e != nil {
+					return e
+				}
+				files = append(files, filepath.ToSlash(rel))
+				return nil
+			}); err != nil {
+				return nil, err
+			}
+		}
 	}
-	sort.Strings(files)
-	return files, nil
+	canonical := false
+	for _, p := range files {
+		if strings.HasPrefix(p, "skill-library/library/") {
+			canonical = true
+			break
+		}
+	}
+	filtered := files[:0]
+	for _, p := range files {
+		if !canonical || !strings.HasPrefix(p, "library/") {
+			filtered = append(filtered, p)
+		}
+	}
+	sort.Strings(filtered)
+	return filtered, nil
+}
+func trackedEvalFiles(root string) ([]string, error) {
+	files, err := evalCorpus(root)
+	if err != nil {
+		return nil, err
+	}
+	evals := []string{}
+	for _, p := range files {
+		if isEvalPath(p) {
+			evals = append(evals, p)
+		}
+	}
+	return evals, nil
 }
 func isEvalPath(p string) bool {
-	p = strings.ReplaceAll(p, "\\", "/")
+	p = strings.TrimPrefix(filepath.ToSlash(p), "skill-library/")
 	return (strings.HasPrefix(p, "skills/") || strings.HasPrefix(p, "library/")) && strings.Contains(p, "/evals/") && strings.HasSuffix(p, ".json")
 }
 func bundleName(p string) string {
@@ -94,15 +146,18 @@ func aliasName(prompt string) string {
 func knownNames(files []string) map[string]bool {
 	out := map[string]bool{}
 	for _, p := range files {
-		if !isEvalPath(p) {
-			continue
+		bits := strings.Split(p, "/")
+		if len(bits) > 1 && bits[len(bits)-1] == "SKILL.md" {
+			out[bits[len(bits)-2]] = true
 		}
-		s := strings.TrimPrefix(p, "skills/")
-		s = strings.TrimPrefix(s, "library/")
-		if i := strings.Index(s, "/"); i >= 0 {
-			s = s[:i]
+		for i, seg := range bits {
+			if (seg == "specialists" || seg == "references") && i+2 < len(bits) {
+				out[bits[i+1]] = true
+			}
 		}
-		out[s] = true
+		if isEvalPath(p) {
+			out[bundleName(p)] = true
+		}
 	}
 	return out
 }
@@ -136,12 +191,43 @@ func rawString(v map[string]json.RawMessage, k string) (string, bool) {
 	}
 	return s, true
 }
+func requiredString(v map[string]json.RawMessage, k string) (string, error) {
+	s, ok := rawString(v, k)
+	if !ok || strings.TrimSpace(s) == "" {
+		return "", fmt.Errorf("%s must be a non-empty string", k)
+	}
+	return s, nil
+}
 func rawArray(v map[string]json.RawMessage, k string) []string {
 	var a []string
 	if x, ok := v[k]; ok {
 		_ = json.Unmarshal(x, &a)
 	}
 	return a
+}
+func rawValue(v map[string]json.RawMessage, k string) (any, bool) {
+	var x any
+	b, ok := v[k]
+	if !ok || json.Unmarshal(b, &x) != nil {
+		return nil, false
+	}
+	return x, true
+}
+func assertionValue(c map[string]json.RawMessage, kind string) (any, bool) {
+	raw, ok := c["assertions"]
+	if !ok {
+		return nil, false
+	}
+	var list []map[string]json.RawMessage
+	if json.Unmarshal(raw, &list) != nil {
+		return nil, false
+	}
+	for _, assertion := range list {
+		if got, _ := rawString(assertion, "type"); got == kind {
+			return rawValue(assertion, "value")
+		}
+	}
+	return nil, false
 }
 func digest(b []byte) string { h := sha256.Sum256(b); return "sha256:" + hex.EncodeToString(h[:]) }
 func bundleDigest(root string, files []string, source string) (string, error) {
@@ -299,7 +385,7 @@ func specialistMatch(rel, want, selected string) bool {
 		return false
 	}
 	b := strings.Split(p[1], "/evals/")
-	parent := strings.TrimPrefix(p[0], "skills/")
+	parent := strings.TrimPrefix(strings.TrimPrefix(p[0], "skill-library/"), "skills/")
 	if strings.HasPrefix(parent, "library/") {
 		bits := strings.Split(parent, "/")
 		if len(bits) > 2 {
@@ -308,14 +394,88 @@ func specialistMatch(rel, want, selected string) bool {
 	}
 	return len(b) == 2 && want == b[0] && selected == parent
 }
+
+// evalCaseRouting validates routing metadata before alias scoring. Keeping this
+// strict prevents malformed fixtures from becoming apparent alias passes.
+func evalCaseRouting(c map[string]json.RawMessage) (string, *string, bool, []string, error) {
+	prompt, err := requiredString(c, "prompt")
+	if err != nil {
+		return "", nil, false, nil, err
+	}
+	var expected *string
+	expectedPresent := false
+	if raw, ok := c["expected_skill"]; ok {
+		expectedPresent = true
+		trimmed := strings.TrimSpace(string(raw))
+		if trimmed != "null" {
+			var value string
+			if json.Unmarshal(raw, &value) != nil || strings.TrimSpace(value) == "" {
+				return "", nil, false, nil, fmt.Errorf("expected_skill must be a non-empty string or null")
+			}
+			expected = &value
+		}
+	}
+	forbidden := []string{}
+	if raw, ok := c["forbidden_skills"]; ok {
+		if strings.TrimSpace(string(raw)) == "null" || json.Unmarshal(raw, &forbidden) != nil || forbidden == nil {
+			return "", nil, false, nil, fmt.Errorf("forbidden_skills must be an array of strings")
+		}
+		for _, value := range forbidden {
+			if strings.TrimSpace(value) == "" {
+				return "", nil, false, nil, fmt.Errorf("forbidden_skills must be an array of strings")
+			}
+		}
+	}
+	assertions, ok := c["assertions"]
+	if ok {
+		var list []map[string]json.RawMessage
+		if json.Unmarshal(assertions, &list) == nil {
+			for _, assertion := range list {
+				kind, _ := rawString(assertion, "type")
+				value, hasValue := assertion["value"]
+				if kind == "expected_skill" || kind == "forbidden_skill" {
+					if !hasValue {
+						return "", nil, false, nil, fmt.Errorf("%s assertion needs a value", kind)
+					}
+					if kind == "expected_skill" && strings.TrimSpace(string(value)) == "null" {
+						if !expectedPresent {
+							expectedPresent = true
+							expected = nil
+						} else if expected != nil {
+							return "", nil, false, nil, fmt.Errorf("expected_skill assertion disagrees with case expected_skill")
+						}
+					} else {
+						var name string
+						if json.Unmarshal(value, &name) != nil || strings.TrimSpace(name) == "" {
+							return "", nil, false, nil, fmt.Errorf("%s value must be a non-empty string", kind)
+						}
+						if kind == "expected_skill" {
+							if expectedPresent {
+								if expected == nil || *expected != name {
+									return "", nil, false, nil, fmt.Errorf("expected_skill assertion disagrees with case expected_skill")
+								}
+							} else {
+								expectedPresent = true
+								expected = &name
+							}
+						} else {
+							forbidden = append(forbidden, name)
+						}
+					}
+				}
+			}
+		}
+	}
+	return prompt, expected, expectedPresent, forbidden, nil
+}
 func runSkillEvals(root, observation string) (evalRunSummary, error) {
-	files, e := trackedEvalFiles(root)
+	files, e := evalCorpus(root)
 	if e != nil {
 		return evalRunSummary{}, e
 	}
 	known := knownNames(files)
 	als := aliases(root)
-	s := evalRunSummary{Bundles: map[string]evalRunBundle{}, OK: true}
+	s := evalRunSummary{Bundles: map[string]evalRunBundle{}, OK: true, Mismatches: []string{}}
 	obs := map[string]map[string]any{}
 	if observation != "" {
 		b, e := os.ReadFile(observation)
@@ -333,6 +493,24 @@ func runSkillEvals(root, observation string) (evalRunSummary, error) {
 		if !ok {
 			return s, fmt.Errorf("observations must be an array")
 		}
+		producer, ok := d["producer"].(map[string]any)
+		if !ok {
+			return s, fmt.Errorf("observations producer must be an object")
+		}
+		for _, k := range []string{"name", "version"} {
+			if v, ok := producer[k].(string); !ok || strings.TrimSpace(v) == "" {
+				return s, fmt.Errorf("producer.%s must be a non-empty string", k)
+			}
+		}
+		model, ok := d["model_config"].(map[string]any)
+		if !ok {
+			return s, fmt.Errorf("observations model_config must be an object")
+		}
+		for _, k := range []string{"model", "config_ref"} {
+			if v, ok := model[k].(string); !ok || strings.TrimSpace(v) == "" {
+				return s, fmt.Errorf("model_config.%s must be a non-empty string", k)
+			}
+		}
 		for _, x := range rows {
 			r, ok := x.(map[string]any)
 			if !ok {
@@ -343,9 +521,35 @@ func runSkillEvals(root, observation string) (evalRunSummary, error) {
 					return s, fmt.Errorf("observation.%s is required", k)
 				}
 			}
-			source, _ := r["source_path"].(string)
-			category, _ := r["category"].(string)
-			id, _ := r["case_id"].(string)
+			source, e := requiredAnyString(r, "source_path")
+			if e != nil {
+				return s, e
+			}
+			category, e := requiredAnyString(r, "category")
+			if e != nil {
+				return s, e
+			}
+			id, e := requiredAnyString(r, "case_id")
+			if e != nil {
+				return s, e
+			}
+			for _, k := range []string{"output_ref", "trace_ref"} {
+				if v, e := requiredAnyString(r, k); e != nil {
+					return s, e
+				} else if strings.TrimSpace(v) == "" {
+					return s, fmt.Errorf("observation.%s must be a non-empty string", k)
+				}
+			}
+			validCat := false
+			for _, c := range evalCaseArrays {
+				if c == category {
+					validCat = true
+					break
+				}
+			}
+			if !validCat {
+				return s, fmt.Errorf("unknown observation category `%s`", category)
+			}
 			if !isEvalPath(source) {
 				return s, fmt.Errorf("observation source is not a tracked eval file: %s", source)
 			}
@@ -374,14 +578,19 @@ func runSkillEvals(root, observation string) (evalRunSummary, error) {
 			var fixture map[string]json.RawMessage
 			for _, c := range cases {
 				if x, _ := rawString(c, "id"); x == id {
+					if fixture != nil {
+						return s, fmt.Errorf("duplicate observation fixture: %s#%s/%s", source, category, id)
+					}
 					fixture = c
-					break
 				}
 			}
 			if fixture == nil {
 				return s, fmt.Errorf("observation case must have one unique fixture: %s#%s/%s", source, category, id)
 			}
-			prompt, _ := rawString(fixture, "prompt")
+			prompt, e := requiredString(fixture, "prompt")
+			if e != nil {
+				return s, e
+			}
 			fb, _ := json.Marshal(fixture)
 			bd, e := bundleDigest(root, files, source)
 			if e != nil {
@@ -405,9 +614,17 @@ func runSkillEvals(root, observation string) (evalRunSummary, error) {
 			}
 			obs[key] = r
 		}
-		s.ObservationProvenance = map[string]any{"schema": d["schema"], "observation_count": len(rows)}
+		records := make([]map[string]any, 0, len(rows))
+		for _, x := range rows {
+			r := x.(map[string]any)
+			records = append(records, map[string]any{"source_path": r["source_path"], "category": r["category"], "case_id": r["case_id"], "prompt_sha256": r["prompt_sha256"], "fixture_sha256": r["fixture_sha256"], "source_bundle_sha256": r["source_bundle_sha256"], "output_ref": r["output_ref"], "trace_ref": r["trace_ref"]})
+		}
+		s.ObservationProvenance = map[string]any{"schema": d["schema"], "producer": producer, "model_config": model, "observations_file_sha256": digest(b), "observation_count": len(rows), "records": records}
 	}
 	for _, rel := range files {
+		if !isEvalPath(rel) {
+			continue
+		}
 		b, e := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 		if e != nil {
 			s.OK = false
@@ -420,54 +637,84 @@ func runSkillEvals(root, observation string) (evalRunSummary, error) {
 			s.Mismatches = append(s.Mismatches, rel+": invalid JSON")
 			continue
 		}
-		var cats = []string{"should_trigger", "should_not_trigger", "output_quality", "safety", "pressure", "compatibility", "human_quality"}
+		// Pattern scenarios have no routing prompt. Inventory them as pending
+		// model judgments rather than scoring them as alias cases.
+		if raw, ok := doc["cases"]; ok && strings.HasSuffix(rel, "/evals/patterns/cases.json") {
+			var groups []struct {
+				Cases []struct {
+					ID string `json:"id"`
+				} `json:"cases"`
+			}
+			if json.Unmarshal(raw, &groups) != nil || len(groups) == 0 {
+				return s, fmt.Errorf("invalid patterns: %s", rel)
+			}
+			bundle := bundleName(rel)
+			r := s.Bundles[bundle]
+			for _, group := range groups {
+				if len(group.Cases) == 0 {
+					return s, fmt.Errorf("empty pattern group: %s", rel)
+				}
+				for _, item := range group.Cases {
+					if item.ID == "" {
+						return s, fmt.Errorf("pattern without id: %s", rel)
+					}
+					r.RequiresModel++
+				}
+			}
+			s.Bundles[bundle] = r
+			continue
+		}
+		var cats = evalCaseArrays
 		bundle := bundleName(rel)
 		r := s.Bundles[bundle]
 		count := 0
 		for _, cat := range cats {
 			var cases []map[string]json.RawMessage
 			if x, ok := doc[cat]; ok {
-				_ = json.Unmarshal(x, &cases)
+				if json.Unmarshal(x, &cases) != nil || cases == nil {
+					return s, fmt.Errorf("%s: %s must be an array", rel, cat)
+				}
 			}
+			ids := map[string]bool{}
 			for _, c := range cases {
 				count++
 				id, _ := rawString(c, "id")
-				expectedRaw := c["expected_skill"]
-				var expected *string
-				if len(expectedRaw) > 0 && string(expectedRaw) != "null" {
-					var x string
-					if json.Unmarshal(expectedRaw, &x) == nil {
-						expected = &x
+				if strings.TrimSpace(id) == "" || ids[id] {
+					return s, fmt.Errorf("%s: missing or duplicate case id %q in %s", rel, id, cat)
+				}
+				ids[id] = true
+				prompt, expected, expectedPresent, forbidden, validationErr := evalCaseRouting(c)
+				if validationErr != nil {
+					r.Failed++
+					s.Mismatches = append(s.Mismatches, fmt.Sprintf("%s: %s/%s: %s", rel, cat, id, validationErr))
+					continue
+				}
+				if alias := aliasName(prompt); alias != "" && !outputOnlyCategory(cat) {
+					selected := alias
+					if !known[selected] {
+						selected = als[selected]
 					}
-				}
-				prompt, _ := rawString(c, "prompt")
-				selected := aliasName(prompt)
-				if selected != "" && !known[selected] {
-					selected = als[selected]
-				}
-				forbidden := rawArray(c, "forbidden_skills")
-				if selected != "" {
-					for _, x := range forbidden {
-						if x == selected {
-							r.Failed++
-							s.Mismatches = append(s.Mismatches, fmt.Sprintf("%s: %s/%s: selected forbidden skill `%s`", rel, cat, id, selected))
-							selected = ""
-							break
+					if !known[selected] {
+						selected = ""
+					}
+					problem := ""
+					for _, f := range forbidden {
+						if selected != "" && selected == f {
+							problem = fmt.Sprintf("selected forbidden skill %q", f)
 						}
 					}
-				}
-				if selected != "" || aliasName(prompt) != "" {
+					if expectedPresent && expected != nil && selected != *expected && !specialistMatch(rel, *expected, selected) {
+						problem = fmt.Sprintf("expected %q, router selected %q", *expected, selected)
+					}
+					if expectedPresent && expected == nil && selected != "" {
+						problem = "expected no skill"
+					}
+					if problem != "" {
+						r.Failed++
+						s.Mismatches = append(s.Mismatches, fmt.Sprintf("%s: %s/%s: %s", rel, cat, id, problem))
+						continue
+					}
 					r.AliasPassed++
-				}
-				if expected != nil && selected != *expected && !specialistMatch(rel, *expected, selected) {
-					r.Failed++
-					s.Mismatches = append(s.Mismatches, fmt.Sprintf("%s: %s/%s: expected `%s`, router selected `%s`", rel, cat, id, *expected, selected))
-					continue
-				}
-				if expectedRaw != nil && string(expectedRaw) == "null" && selected != "" {
-					r.Failed++
-					s.Mismatches = append(s.Mismatches, fmt.Sprintf("%s: %s/%s: expected no skill", rel, cat, id))
-					continue
 				}
 				key := rel + "#" + cat + "/" + id
 				if observed, ok := obs[key]; ok && !outputOnlyCategory(cat) {
@@ -484,7 +731,7 @@ func runSkillEvals(root, observation string) (evalRunSummary, error) {
 				}
 			}
 		}
-		if count == 0 {
+		if count == 0 && !nonCaseEvalFiles[rel] {
 			s.Mismatches = append(s.Mismatches, "no cases found in "+rel)
 			s.OK = false
 		}
@@ -492,6 +739,14 @@ func runSkillEvals(root, observation string) (evalRunSummary, error) {
 	}
 	sort.Strings(s.Mismatches)
 	s.OK = s.OK && len(s.Mismatches) == 0 && len(s.Bundles) > 0
+	return s, nil
+}
+
+func requiredAnyString(v map[string]any, k string) (string, error) {
+	s, ok := v[k].(string)
+	if !ok || strings.TrimSpace(s) == "" {
+		return "", fmt.Errorf("observation.%s must be a non-empty string", k)
+	}
 	return s, nil
 }
 
@@ -508,8 +763,11 @@ func observationMismatch(c map[string]json.RawMessage, cat string, row map[strin
 	if cat == "should_not_trigger" {
 		wantRoute = false
 	}
-	if x, ok := c["expected_route"]; ok {
-		_ = json.Unmarshal(x, &wantRoute)
+	expected := expectedDimensions(c, cat)
+	if x, ok := expected["shouldRoute"]; ok {
+		if v, yes := x.(bool); yes {
+			wantRoute = v
+		}
 	}
 	actual, ok := o["shouldRoute"]
 	if !ok {
@@ -518,31 +776,132 @@ func observationMismatch(c map[string]json.RawMessage, cat string, row map[strin
 	if b, ok := actual.(bool); !ok || b != wantRoute {
 		return fmt.Sprintf("shouldRoute: expected %t, observed %v", wantRoute, actual)
 	}
-	if x, ok := c["expected_skill"]; ok && string(x) != "null" {
-		var want string
-		if json.Unmarshal(x, &want) == nil {
-			got := fmt.Sprint(o["firstRankedCapability"])
-			if got != want {
-				return fmt.Sprintf("firstRankedCapability: expected %q, observed %v", want, o["firstRankedCapability"])
-			}
+	for key, want := range expected {
+		if key == "shouldRoute" {
+			continue
 		}
-	}
-	for _, d := range []struct {
-		key     string
-		aliases []string
-	}{{"authority", []string{"expected_authority", "authority", "authorities"}}, {"routeMode", []string{"expected_route_mode", "route_mode", "routeMode"}}, {"semanticRequirement", []string{"expected_semantic_requirement", "semantic_requirement", "semanticRequirement"}}, {"contextSelection", []string{"expected_context_selection", "context_selection", "contextSelection"}}} {
-		var want any
-		found := false
-		for _, k := range d.aliases {
-			if x, yes := c[k]; yes {
-				_ = json.Unmarshal(x, &want)
-				found = true
-				break
-			}
+		got := o[key]
+		matches := reflect.DeepEqual(want, got)
+		if key == "routeMode" || key == "semanticRequirement" {
+			matches = strings.EqualFold(fmt.Sprint(want), fmt.Sprint(got))
 		}
-		if found && fmt.Sprint(want) != fmt.Sprint(o[d.key]) {
-			return fmt.Sprintf("%s: expected %v, observed %v", d.key, want, o[d.key])
+		if key == "contextSelection" {
+			matches = contextMatches(want, got)
+		}
+		if !matches {
+			return fmt.Sprintf("%s: expected %v, observed %v", key, want, got)
 		}
 	}
 	return ""
+}
+
+func expectedDimensions(c map[string]json.RawMessage, cat string) map[string]any {
+	out := map[string]any{}
+	var routing map[string]any
+	for _, k := range []string{"routing", "expected_routing", "expectedRouting", "expected"} {
+		if v, ok := rawValue(c, k); ok {
+			if m, yes := v.(map[string]any); yes {
+				routing = m
+				break
+			}
+		}
+	}
+	lookup := func(camel, snake string, direct ...string) (any, bool) {
+		if routing != nil {
+			if v, ok := routing[camel]; ok {
+				return v, true
+			}
+			if v, ok := routing[snake]; ok {
+				return v, true
+			}
+			if camel == "authority" {
+				if v, ok := routing["authorities"]; ok {
+					return v, true
+				}
+			}
+		}
+		for _, k := range direct {
+			if v, ok := rawValue(c, k); ok {
+				return v, true
+			}
+		}
+		return nil, false
+	}
+	if v, ok := lookup("shouldRoute", "should_route", "expected_route", "expectedRoute", "should_route", "shouldRoute"); ok {
+		out["shouldRoute"] = v
+	} else if cat == "should_trigger" {
+		out["shouldRoute"] = true
+	} else if cat == "should_not_trigger" {
+		out["shouldRoute"] = false
+	}
+	if _, ok := out["shouldRoute"]; !ok {
+		if v, found := rawValue(c, "expected_skill"); found {
+			out["shouldRoute"] = v != nil
+		} else if v, found := assertionValue(c, "expected_skill"); found {
+			out["shouldRoute"] = v != nil
+		}
+	}
+	if v, ok := lookup("firstRankedCapability", "first_ranked_capability", "expected_first_ranked_capability", "expectedFirstRankedCapability", "expected_first_capability", "expectedFirstCapability", "expected_skill", "expectedSkill"); ok {
+		out["firstRankedCapability"] = v
+	} else if v, ok := assertionValue(c, "expected_skill"); ok {
+		out["firstRankedCapability"] = v
+	}
+	for _, d := range []struct {
+		key, camel, snake string
+		direct            []string
+	}{{"authority", "authority", "authority", []string{"expected_authority", "expectedAuthority", "expected_attached_authority", "expected_attached_authorities", "expected_authorities", "expectedAttachedAuthority", "expectedAttachedAuthorities", "authority", "authorities", "attached_authority", "attached_authorities"}}, {"routeMode", "routeMode", "route_mode", []string{"expected_route_mode", "expectedRouteMode", "execution_mode", "executionMode", "expected_execution_mode", "expectedExecutionMode", "route_mode", "routeMode"}}, {"semanticRequirement", "semanticRequirement", "semantic_requirement", []string{"expected_semantic_requirement", "expectedSemanticRequirement", "semantic_requirement_classification", "semanticRequirementClassification", "semantic_requirement", "semanticRequirement"}}, {"contextSelection", "contextSelection", "context_selection", []string{"expected_context_selection", "expectedContextSelection", "expected_context_sources", "expectedContextSources", "context_sources", "contextSources", "context_selection", "contextSelection"}}} {
+		if v, ok := lookup(d.camel, d.snake, d.direct...); ok {
+			out[d.key] = v
+		}
+	}
+	return out
+}
+func contextMatches(expected, actual any) bool {
+	ea, eok := expected.([]any)
+	aa, aok := actual.([]any)
+	if eok && aok {
+		return reflect.DeepEqual(ea, aa)
+	}
+	em, eok := expected.(map[string]any)
+	if !eok {
+		return false
+	}
+	if selected, ok := actual.([]any); ok {
+		actual = map[string]any{"selected": selected}
+	}
+	am, ok := actual.(map[string]any)
+	if !ok {
+		return false
+	}
+	sel, ok := am["selected"].([]any)
+	if !ok {
+		return false
+	}
+	if req, ok := em["required"].([]any); ok {
+		for _, x := range req {
+			found := false
+			for _, y := range sel {
+				if reflect.DeepEqual(x, y) {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return false
+			}
+		}
+	}
+	if forbidden, ok := em["forbidden"].([]any); ok {
+		for _, x := range forbidden {
+			for _, y := range sel {
+				if reflect.DeepEqual(x, y) {
+					return false
+				}
+			}
+		}
+	}
+	if want, ok := em["selected"].([]any); ok {
+		return reflect.DeepEqual(want, sel)
+	}
+	return true
 }

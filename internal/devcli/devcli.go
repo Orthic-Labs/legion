@@ -22,9 +22,10 @@ func Run(args []string, out, errOut io.Writer) int {
 	root := "."
 	// Accept optional repo root anywhere after command, while preserving flags
 	// and consuming --observations' value as its value rather than as root.
+	rootSet := false
 	filtered := []string{args[0]}
 	for i := 1; i < len(args); i++ {
-		if args[i] == "--observations" {
+		if args[i] == "--observations" || args[i] == "--host" || args[i] == "--out" || args[i] == "--skill" {
 			filtered = append(filtered, args[i])
 			if i+1 < len(args) {
 				filtered = append(filtered, args[i+1])
@@ -32,7 +33,8 @@ func Run(args []string, out, errOut io.Writer) int {
 			}
 			continue
 		}
-		if !strings.HasPrefix(args[i], "-") && root == "." {
+		if !strings.HasPrefix(args[i], "-") && !rootSet {
+			rootSet = true
 			root = args[i]
 			continue
 		}
@@ -41,12 +43,22 @@ func Run(args []string, out, errOut io.Writer) int {
 	args = filtered
 	root = filepath.Clean(root)
 	switch args[0] {
+	case "check-retirements":
+		if len(args) != 1 {
+			usage(errOut)
+			return 2
+		}
+		return CheckRetirements(root, out, errOut)
 	case "check-skill-evals":
 		return checkEvals(root, out, errOut)
 	case "run-skill-evals":
 		return runEvals(root, args[1:], out, errOut)
 	case "generate-skill-catalog":
 		return catalog(root, args[1:], out, errOut)
+	case "export-skills":
+		return exportSkills(root, args[1:], out, errOut)
+	case "check-export":
+		return checkExport(root, args[1:], out, errOut)
 	case "check-dependency-closure":
 		return dependencies(root, out, errOut)
 	default:
@@ -56,7 +68,88 @@ func Run(args []string, out, errOut io.Writer) int {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: legion-dev <check-skill-evals|run-skill-evals|generate-skill-catalog|check-dependency-closure> [repo-root] [flags]")
+	fmt.Fprintln(w, "Usage: legion-dev <check-retirements|check-skill-evals|run-skill-evals|generate-skill-catalog|export-skills|check-export|check-dependency-closure> [repo-root] [flags]")
+}
+
+func exportSkills(root string, args []string, out, errOut io.Writer) int {
+	host, dir := "grok-bot", ""
+	pending := false
+	var skills []string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--host":
+			if i+1 >= len(args) {
+				return 2
+			}
+			i++
+			host = args[i]
+		case "--out":
+			if i+1 >= len(args) {
+				return 2
+			}
+			i++
+			dir = args[i]
+		case "--skill":
+			if i+1 >= len(args) {
+				return 2
+			}
+			i++
+			skills = append(skills, args[i])
+		case "--include-pending":
+			pending = true
+		default:
+			fmt.Fprintln(errOut, "legion-dev: invalid export-skills argument", args[i])
+			return 2
+		}
+	}
+	if host == "" {
+		fmt.Fprintln(errOut, "legion-dev: --host is required")
+		return 2
+	}
+	if err := ExportSkills(root, host, dir, skills, pending); err != nil {
+		fmt.Fprintln(errOut, "legion-dev: export-skills:", err)
+		return 1
+	}
+	fmt.Fprintln(out, "export-skills: export written")
+	return 0
+}
+func checkExport(root string, args []string, out, errOut io.Writer) int {
+	host, dir := "grok-bot", ""
+	pending := false
+	var skills []string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--host":
+			if i+1 >= len(args) {
+				return 2
+			}
+			i++
+			host = args[i]
+		case "--out":
+			if i+1 >= len(args) {
+				return 2
+			}
+			i++
+			dir = args[i]
+		case "--skill":
+			if i+1 >= len(args) {
+				return 2
+			}
+			i++
+			skills = append(skills, args[i])
+		case "--include-pending":
+			pending = true
+		default:
+			fmt.Fprintln(errOut, "legion-dev: invalid check-export argument", args[i])
+			return 2
+		}
+	}
+	if err := CheckSkillExport(root, host, dir, skills, pending); err != nil {
+		fmt.Fprintln(errOut, "legion-dev:", err)
+		return 1
+	}
+	fmt.Fprintln(out, "check-export: source files match")
+	return 0
 }
 
 type evalReport struct {
@@ -187,7 +280,13 @@ func runEvals(root string, args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	if jsonOut {
-		return writeJSON(out, summary)
+		if result := writeJSON(out, summary); result != 0 {
+			return result
+		}
+		if !summary.OK {
+			return 1
+		}
+		return 0
 	}
 	if len(summary.Bundles) == 0 {
 		fmt.Fprintln(errOut, "run-skill-evals: no matching skills/**/evals/*.json bundles found")
