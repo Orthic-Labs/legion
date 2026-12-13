@@ -73,9 +73,17 @@ func TestParseGoListRetainsModuleReplaceAndError(t *testing.T) {
 }
 
 func TestParseGoListRejectsMalformedImportPath(t *testing.T) {
-	for _, importPath := range []string{".", "../escape", "/absolute", "example//app", "foo?bar", "foo*bar", "foo:bar", "example/é", "pkg./bad", "pkg/..."} {
+	for _, importPath := range []string{".", "../escape", "/absolute", "example//app", "foo?bar", "foo*bar", "foo:bar", "example/é", "pkg./bad", "pkg/...", "example/CON/pkg", "example/com1/pkg", "example/LPT9.txt/pkg", "example/cache~1/pkg", "example/cache~12/pkg"} {
 		if _, err := ParseGoListVariant([]byte(`{"ImportPath":"`+importPath+`"}`), GoVariant{Module: "go.mod", GOOS: "linux", GOARCH: "amd64", Check: "build"}); err == nil {
 			t.Fatalf("malformed ImportPath accepted: %q", importPath)
+		}
+	}
+}
+
+func TestParseGoListAcceptsNonReservedImportPathElements(t *testing.T) {
+	for _, importPath := range []string{"example/CONN/pkg", "example/com10/pkg", "example/cache~x/pkg", "example/cache~1x/pkg", "example/app [example/app.test]"} {
+		if _, err := ParseGoListVariant([]byte(`{"ImportPath":"`+importPath+`"}`), GoVariant{Module: "go.mod", GOOS: "windows", GOARCH: "amd64", Check: "test"}); err != nil {
+			t.Fatalf("valid ImportPath rejected: %q: %v", importPath, err)
 		}
 	}
 }

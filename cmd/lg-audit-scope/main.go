@@ -19,7 +19,7 @@ const (
 
 var fullSHA = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 
-const usageText = `Usage: lg-audit-scope <commit-sha> [--workspace-uses FILE] [--go-variants FILE --go-requirements FILE]
+const usageText = `Usage: lg-audit-scope <commit-sha> [--workspace-uses FILE] [--go-variants FILE --go-requirements FILE [--go-packages FILE]]
 
 Optional FILE is a JSON array of {"workspace":"sub/go.work","uses":[".","../other"]}.
 Use operands are relative to their workspace. They are supplied observations.
@@ -29,6 +29,8 @@ Matching them to tracked modules does not prove that a build ran.
 --go-requirements supplies an independent list of required checks per module,
 for example [{"module":"go.mod","checks":["build","vet","test","race"]}].
 Both inputs are caller declarations. Empty gaps do not prove execution.
+--go-packages supplies package observations for the declared variants. It is
+permitted only with both --go-variants and --go-requirements.
 
 Reads the output of "git ls-tree -rz --full-tree <commit-sha>" on stdin and writes
 an audit scope inventory as JSON to stdout. The argument must be the full 40- or
@@ -52,6 +54,7 @@ above from a POSIX shell instead.
 
 type report struct {
 	GoVariantGaps       *[]audit.GoGap           `json:"goVariantGaps,omitempty"`
+	GoPackageGaps       *[]audit.GoGap           `json:"goPackageGaps,omitempty"`
 	WorkspaceMembership *audit.GoWorkspaceReport `json:"workspaceMembership,omitempty"`
 	SchemaVersion       int                      `json:"schemaVersion"`
 	Kind                string                   `json:"kind"`
@@ -72,9 +75,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, usageText)
 		return 0
 	}
-	var evidencePath, variantsPath, requirementsPath string
+	var evidencePath, variantsPath, requirementsPath, packagesPath string
 	for len(args) >= 3 {
-		dest := map[string]*string{"--workspace-uses": &evidencePath, "--go-variants": &variantsPath, "--go-requirements": &requirementsPath}[args[1]]
+		dest := map[string]*string{"--workspace-uses": &evidencePath, "--go-variants": &variantsPath, "--go-requirements": &requirementsPath, "--go-packages": &packagesPath}[args[1]]
 		if dest == nil || *dest != "" || args[2] == "" {
 			fmt.Fprintln(stderr, "lg-audit-scope: invalid or repeated option")
 			return 2
@@ -84,6 +87,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if (variantsPath == "") != (requirementsPath == "") {
 		fmt.Fprintln(stderr, "lg-audit-scope: go variants and requirements must be supplied together")
+		return 2
+	}
+	if packagesPath != "" && (variantsPath == "" || requirementsPath == "") {
+		fmt.Fprintln(stderr, "lg-audit-scope: go packages requires both go variants and requirements")
 		return 2
 	}
 	if len(args) != 1 {
@@ -136,6 +143,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		membership = &matched
 	}
 	var variantGaps *[]audit.GoGap
+	var packageGaps *[]audit.GoGap
 	if variantsPath != "" {
 		data, err := readObservation(variantsPath)
 		req, reqErr := readObservation(requirementsPath)
@@ -152,6 +160,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			gaps = []audit.GoGap{}
 		}
 		variantGaps = &gaps
+		if packagesPath != "" {
+			packageData, packageErr := readObservation(packagesPath)
+			if packageErr != nil {
+				fmt.Fprintln(stderr, "lg-audit-scope: cannot read Go package observations")
+				return 2
+			}
+			gaps, packageErr := compareGoPackages(scope.Go, data, packageData, revision, tree.Digest)
+			if packageErr != nil {
+				fmt.Fprintln(stderr, "lg-audit-scope: invalid Go package observations")
+				return 2
+			}
+			if gaps == nil {
+				gaps = []audit.GoGap{}
+			}
+			packageGaps = &gaps
+		}
 	}
 	links := tree.Links
 	if links == nil {
@@ -163,6 +187,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	out, err := json.MarshalIndent(report{
 		GoVariantGaps:       variantGaps,
+		GoPackageGaps:       packageGaps,
 		WorkspaceMembership: membership,
 		SchemaVersion:       schemaVersion,
 		Kind:                kindName,

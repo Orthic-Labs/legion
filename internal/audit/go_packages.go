@@ -188,6 +188,21 @@ func goListImport(s string) error {
 			return errors.New("malformed import")
 		}
 	}
+	for _, elem := range strings.Split(s, "/") {
+		short := elem
+		if i := strings.IndexByte(short, '.'); i >= 0 {
+			short = short[:i]
+		}
+		if reservedDevice(short) {
+			return errors.New("malformed import")
+		}
+		if tilde := strings.LastIndexByte(short, '~'); tilde >= 0 && tilde < len(short)-1 {
+			suffix := short[tilde+1:]
+			if suffix != "" && strings.Trim(suffix, "0123456789") == "" {
+				return errors.New("malformed import")
+			}
+		}
+	}
 	return goListPath(s, false)
 }
 

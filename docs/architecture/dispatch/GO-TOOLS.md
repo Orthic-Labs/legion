@@ -6,7 +6,7 @@ These six commands inspect supplied evidence. Record the checkout revision & Blu
 
 ## lg-audit-scope
 
-Usage: `lg-audit-scope <commit-sha> [--workspace-uses FILE] [--go-variants FILE --go-requirements FILE]`
+Usage: `lg-audit-scope <commit-sha> [--workspace-uses FILE] [--go-variants FILE --go-requirements FILE [--go-packages FILE]]`
 
 **Input**
 
@@ -17,6 +17,11 @@ Usage: `lg-audit-scope <commit-sha> [--workspace-uses FILE] [--go-variants FILE 
 - `--go-variants` and `--go-requirements` must be given together, or exit 2.
   - Variants: `{"expected":[...],"observed":[...]}`. Entries take `module`, `goos`, `goarch`, `tags`, `cgo`, `check`; observed entries also take `revision` and `evidence`.
   - Requirements: `[{"module":...,"checks":[...]}]`, both fields required.
+- `--go-packages FILE` is valid only with both Go matrix flags, or exit 2.
+  - The file is one JSON object with `revision`, `treeDigest`, and `variants`.
+  - Each variant row has `variant` with `module`, `goos`, `goarch`, `tags`, `cgo`, `check`, plus `imports` and `packages`.
+  - `imports` is an independently declared primary-import array. `packages` is a JSON array of `go list` objects with primary module metadata. Missing module identity creates a gap. Matching paths alone cannot authenticate a checkout.
+  - `revision` and `treeDigest` must match the declared scope. Duplicate or unknown variant rows are invalid and exit 2. Missing variant evidence is reported as a gap.
 
 **Output**
 
@@ -26,10 +31,11 @@ One indented JSON object, `schemaVersion` 1, `kind` `legion-audit-scope`.
 - `declaredRevision`, `treeDigest`, `scope`, `links`, `submodules`.
 - `workspaceMembership`: only with `--workspace-uses`.
 - `goVariantGaps`: only with the paired flags. Required checks missing from expected, plus expected-against-observed reconciliation at the declared revision.
+- `goPackageGaps`: only with `--go-packages`. Package reconciliation uses independently declared `imports` against supplied `packages` for each expected variant.
 
 **Exit codes:** 0 on success, including when gaps are reported. 2 for bad arguments, unpaired variant flags, oversized or unparseable input, bad observation files.
 
-**Does not prove** revision authenticity, that any check or build ran, or path coverage. Workspace uses and variant observations are caller declarations; empty gaps do not prove execution.
+**Does not prove** revision authenticity, that any check or build ran, or path coverage. Workspace uses, variant observations, and package evidence are caller declarations. Empty gaps do not prove execution or authentication.
 
 ---
 
