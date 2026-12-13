@@ -134,6 +134,34 @@ func runSetup(args []string, out, errOut io.Writer, jsonOut bool) int {
 		"clients":       clients,
 		"effects":       "read-only",
 	}
+	if op == "status" {
+		exe, exeErr := os.Executable()
+		home, homeErr := os.UserHomeDir()
+		result["projectionStatus"] = "unavailable"
+		if exeErr == nil && homeErr == nil {
+			if inputs, err := host.InstalledProjectionInputs(exe, home, *clientID); err == nil {
+				projections := make([]map[string]any, 0, len(inputs))
+				current := len(inputs) > 0
+				for _, in := range inputs {
+					inspection, inspectErr := host.InspectClientProjection(in)
+					if inspectErr != nil {
+						inspection = map[string]any{"clientId": in.ClientID, "state": "unavailable", "reason": inspectErr.Error()}
+					}
+					if inspection["state"] != "current" {
+						current = false
+					}
+					projections = append(projections, inspection)
+				}
+				result["clientProjections"] = projections
+				result["projectionStatus"] = "incomplete"
+				if current {
+					result["projectionStatus"] = "current"
+				}
+			} else {
+				result["projectionReason"] = err.Error()
+			}
+		}
+	}
 	if op == "capabilities" {
 		if *descriptorPath == "" {
 			fmt.Fprintln(errOut, "legion setup capabilities: --descriptor is required")
