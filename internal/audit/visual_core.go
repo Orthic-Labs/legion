@@ -277,7 +277,7 @@ func RunVisualCoreWithRuntime(root string, plan, inventory []byte, digest string
 	if _, err := frozenProviderPaths(inventory, digest, config); err != nil {
 		return nil, err
 	}
-	if visual == nil || visual["spec"] == nil {
+	if _, supplied := visual["spec"]; !supplied {
 		if _, present := visual["captureSource"]; present {
 			native, _ := nestedMap(envelope, "nativePlan")
 			source, _ := nestedMap(visual, "captureSource")
@@ -323,7 +323,10 @@ func RunVisualCoreWithRuntime(root string, plan, inventory []byte, digest string
 		}
 		return map[string]any{"provider": visualProviderID, "status": "unproven", "complete": false, "coverageGaps": []string{"visual-spec-not-supplied"}, "degradation": []string{"visual-spec-not-supplied"}}, nil
 	}
-	spec, _ := visual["spec"].(map[string]any)
+	spec, valid := visual["spec"].(map[string]any)
+	if !valid {
+		return map[string]any{"provider": visualProviderID, "status": "unproven", "complete": false, "coverageGaps": []string{"visual-spec-invalid"}, "degradation": []string{"visual-spec-invalid"}}, nil
+	}
 	if !canonicalDigest(stringValue(visual["specDigest"])) {
 		return nil, fmt.Errorf("visual spec digest missing")
 	}
@@ -361,6 +364,7 @@ func RunVisualCoreWithRuntime(root string, plan, inventory []byte, digest string
 			img, decodeErr := decodeVisualPNG(actual)
 			if decodeErr != nil {
 				row["status"], row["reason"] = "unproven", "capture-decode-failed"
+				row["detail"] = decodeErr.Error()
 				gaps = append(gaps, "capture-decode-failed")
 				rows = append(rows, row)
 				continue
@@ -372,6 +376,7 @@ func RunVisualCoreWithRuntime(root string, plan, inventory []byte, digest string
 			rows = append(rows, row)
 			continue
 		}
+		row["baseline"] = baselineName
 		if listing != nil && listing[baselineName] == "" {
 			row["status"], row["reason"] = "unproven", "baseline-missing"
 			gaps = append(gaps, "baseline-missing")
@@ -396,6 +401,7 @@ func RunVisualCoreWithRuntime(root string, plan, inventory []byte, digest string
 		if e != nil {
 			row["status"] = "unproven"
 			row["reason"] = "pixel-comparison-unproven"
+			row["detail"], row["baseline"] = e.Error(), baselineName
 			gaps = append(gaps, "pixel-comparison-unproven")
 			rows = append(rows, row)
 			continue
@@ -410,6 +416,7 @@ func RunVisualCoreWithRuntime(root string, plan, inventory []byte, digest string
 				severity, title, detail = "high", "Visual dimensions changed in "+id, "Rendered image dimensions differ from the baseline."
 				row["reason"], row["actualDimensions"], row["baselineDimensions"] = diff["reason"], diff["actual"], diff["baseline"]
 				delete(row, "diff")
+				delete(diff, "status")
 			}
 			evidence := map[string]any{"kind": "visual-artifact-difference", "captureId": id, "actual": map[string]any{"path": path, "digest": visualDigest(actual), "bytes": len(actual)}, "baseline": map[string]any{"path": baselineName, "digest": visualDigest(baseline), "bytes": len(baseline)}, "diff": diff}
 			findings = append(findings, map[string]any{"id": visualDigest([]byte("visual-regression\x00" + id)), "ruleId": "visual.regression", "severity": severity, "title": title, "detail": detail, "evidence": evidence})

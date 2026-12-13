@@ -38,3 +38,26 @@ func TestGovernanceUnavailableAndCounts(t *testing.T) {
 		t.Fatal(result)
 	}
 }
+
+func TestGovernanceProviderWireStaysIncompleteWithoutHost(t *testing.T) {
+	data := []byte("policy")
+	doc := inventoryDoc{RepositoryID: "repo", Generation: "g", Entries: []inventoryEntryDoc{snapshotEntry("policy.md", data, blobContentDigest(data))}}
+	doc.Digest = blobContentDigest(canonicalInventoryTuple(&doc))
+	inventory := marshalRuntimeJSON(struct {
+		SchemaVersion int `json:"schemaVersion"`
+		*inventoryDoc
+	}{1, &doc})
+	for _, id := range []string{"governance.policy", "governance.capability-ownership"} {
+		config := map[string]any{"selector": "always", "denominatorCount": 1, "denominatorDigest": doc.Digest, "policies": []any{map[string]any{"status": "verified"}}}
+		slot := map[string]any{"id": id, "configuration": config, "required": false}
+		plan := marshalRuntimeJSON(map[string]any{"nativePlan": map[string]any{"plan": map[string]any{"inventoryDigest": doc.Digest, "providers": []any{slot}}}})
+		result, err := RunArtifactProvider(t.TempDir(), id, plan, inventory, doc.Digest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wire, err := DecodeProviderResultWire(marshalRuntimeJSON(result["result"]))
+		if err != nil || wire.Complete || wire.Required || wire.Status != "partial" || len(wire.Gaps) == 0 {
+			t.Fatal(wire, err)
+		}
+	}
+}

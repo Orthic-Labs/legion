@@ -137,10 +137,8 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 				var observed map[string]any
 				var e error
 				switch id {
-				case "legacy.visual.core":
-					observed, e = audit.RunVisualCore(root, plan, inventory, digest)
-				case "governance.policy", "governance.capability-ownership":
-					observed, e = audit.RunGovernanceSuite(root, id, plan, inventory, digest)
+				case "legacy.visual.core", "governance.policy", "governance.capability-ownership":
+					observed, e = audit.RunArtifactProvider(root, id, plan, inventory, digest)
 				default:
 					observed, e = audit.RunCandidateSuite(root, id, plan, inventory, digest)
 				}

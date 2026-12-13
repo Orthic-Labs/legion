@@ -282,6 +282,11 @@ func validateVerdictResult(slot, value map[string]any, skipped bool, inventory [
 	if err := ValidateResultCoverage(wire.Coverage, wire.Complete, wire.Status, wire.Gaps, CoverageExpectation{DenominatorDigest: digest, Expected: count}); err != nil {
 		return err
 	}
+	if !skipped && wire.Applicable && wire.ProviderID == visualProviderID && (wire.Status == "complete" || wire.Status == "partial" || wire.Status == "ok") {
+		if err := verifyVisualObservation(repositoryRoot, slot, value, inventory, inventoryDigest); err != nil {
+			return err
+		}
+	}
 	if wire.Complete && !skipped && wire.Applicable {
 		// Validate affirmative evidence even for reports with zero findings.
 		// Absence of findings alone says nothing about dependency coverage.

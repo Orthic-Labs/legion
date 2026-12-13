@@ -40,14 +40,20 @@ func TestVisualCoreBindsListingAndReportsMatrix(t *testing.T) {
 	config := map[string]any{"selector": "always", "denominatorCount": 1, "denominatorDigest": doc.Digest, "runner": map[string]any{"visual": visual}}
 	run := func() map[string]any {
 		visual["specDigest"] = visualDigest(marshalRuntimeJSON(spec))
-		plan := marshalRuntimeJSON(map[string]any{"nativePlan": map[string]any{"plan": map[string]any{"inventoryDigest": doc.Digest, "providers": []any{map[string]any{"id": visualProviderID, "configuration": config}}}}})
-		res, err := RunVisualCore(root, plan, inventory, doc.Digest)
+		plan := marshalRuntimeJSON(map[string]any{"nativePlan": map[string]any{"plan": map[string]any{"inventoryDigest": doc.Digest, "providers": []any{map[string]any{"id": visualProviderID, "required": true, "configuration": config}}}}})
+		res, err := RunArtifactProvider(root, visualProviderID, plan, inventory, doc.Digest)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return res
 	}
-	if result := run(); result["status"] != "pass" || result["complete"] != true || result["inventoryDigest"] != doc.Digest {
+	clean := run()
+	slot := map[string]any{"id": visualProviderID, "required": true, "configuration": config}
+	sealed, _ := decodeVerifyDocument(marshalRuntimeJSON(clean["result"]))
+	if err := validateVerdictResult(slot, sealed, false, inventory, doc.Digest, root); err != nil {
+		t.Fatal(err)
+	}
+	if result := clean; result["status"] != "pass" || result["complete"] != true || result["inventoryDigest"] != doc.Digest {
 		t.Fatal(result)
 	}
 	spec["expected"] = map[string]any{"themes": []any{"default", "dark"}}
@@ -58,6 +64,9 @@ func TestVisualCoreBindsListingAndReportsMatrix(t *testing.T) {
 	}
 	delete(spec, "expected")
 	write("base.png", visualPNG(t, color.RGBA{A: 255}))
+	if err := validateVerdictResult(slot, sealed, false, inventory, doc.Digest, root); err == nil {
+		t.Fatal("replayed clean verdict despite changed baseline")
+	}
 	if result := run(); result["status"] != "unproven" || result["complete"] != false {
 		t.Fatal(result)
 	}
@@ -67,7 +76,12 @@ func TestVisualCoreBindsListingAndReportsMatrix(t *testing.T) {
 		t.Fatal(err)
 	}
 	write("actual.png", resized.Bytes())
-	if result := run(); result["status"] != "fail" || result["complete"] != true || len(anySlice(result["findings"])) != 1 {
+	regression := run()
+	regressionWire, _ := decodeVerifyDocument(marshalRuntimeJSON(regression["result"]))
+	if err := validateVerdictResult(slot, regressionWire, false, inventory, doc.Digest, root); err != nil {
+		t.Fatal(err)
+	}
+	if result := regression; result["status"] != "fail" || result["complete"] != true || len(anySlice(result["findings"])) != 1 {
 		t.Fatal(result)
 	}
 	delete(capture, "baseline")
@@ -109,12 +123,25 @@ func TestVisualRuntimeUsesFrozenCasesBeforeReceipt(t *testing.T) {
 	runtimeInputs := map[string]any{"url": "entry", "unsupportedSurfaces": []any{"mobile"}}
 	runtimeConfig := map[string]any{"runner": map[string]any{"runtime": runtimeInputs}}
 	planDigest := bytesDigest([]byte("plan"))
-	plan := marshalRuntimeJSON(map[string]any{"nativePlan": map[string]any{"digest": planDigest, "plan": map[string]any{"inventoryDigest": doc.Digest, "providers": []any{map[string]any{"id": visualProviderID, "configuration": config}, map[string]any{"id": runtimeVisualProviderID, "configuration": runtimeConfig}}}}})
+	plan := marshalRuntimeJSON(map[string]any{"nativePlan": map[string]any{"digest": planDigest, "plan": map[string]any{"inventoryDigest": doc.Digest, "providers": []any{map[string]any{"id": visualProviderID, "required": true, "configuration": config}, map[string]any{"id": runtimeVisualProviderID, "configuration": runtimeConfig}}}}})
 	root := t.TempDir()
-	result, err := RunVisualCore(root, plan, inventory, doc.Digest)
+	result, err := RunArtifactProvider(root, visualProviderID, plan, inventory, doc.Digest)
+	wire, wireErr := DecodeProviderResultWire(marshalRuntimeJSON(result["result"]))
+	if wireErr != nil || wire.Complete || !wire.Required || wire.Status != "partial" {
+		t.Fatal(wireErr, wire)
+	}
 	matrix, _ := nestedMap(result, "details", "analysis", "coverage")
 	if err != nil || matrix["expectedCount"] != 2 || matrix["capturedCount"] != 0 || result["complete"] != false {
 		t.Fatal(result, err)
+	}
+	decoded, _ := decodeVerifyDocument(plan)
+	body, _ := nestedMap(decoded, "nativePlan", "plan")
+	visualSlot, _ := anySlice(body["providers"])[0].(map[string]any)
+	visualRunner, _ := nestedMap(visualSlot, "configuration", "runner", "visual")
+	visualRunner["spec"] = nil
+	invalid, err := RunArtifactProvider(root, visualProviderID, marshalRuntimeJSON(decoded), inventory, doc.Digest)
+	if err != nil || !sameJSON(invalid["coverageGaps"], []string{"visual-spec-invalid"}) {
+		t.Fatal(invalid, err)
 	}
 	prior := &RuntimeVisualCapture{PlanDigest: planDigest, InventoryDigest: doc.Digest, SourceProviderID: runtimeVisualProviderID, RuntimeInputs: runtimeInputs, ArtifactDir: root}
 	if _, err := RunVisualCoreWithRuntime(root, plan, inventory, doc.Digest, prior); err == nil {
