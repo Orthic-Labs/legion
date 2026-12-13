@@ -50,9 +50,14 @@ def _parser():
 
     p = add("new")
     p.add_argument("title")
+    p.add_argument("--supervised", action="store_true")
     p.add_argument("--accept", action="append", default=[])
     p.add_argument("--scope", action="append", default=[])
     p.add_argument("--replace", action="store_true")
+    p = add("supervise")
+    p.add_argument("plan")
+    p = add("supervision")
+    p.add_argument("--pause", action="store_true")
     p = add("show")
     p.add_argument("--json", action="store_true")
     add("list")
@@ -159,6 +164,9 @@ def _new(st, proj: str, cfg: dict, a) -> int:
                                           cur["criteria_digest"]):
         return 6
     criteria = [lifecycle.parse_criterion(text, i + 1) for i, text in enumerate(a.accept)]
+    if a.supervised and not criteria:
+        _err("supervision requires an --accept criterion for each job")
+        return 2
     for c in criteria:
         if not c["text"]:
             _err("a criterion needs text")
@@ -168,7 +176,7 @@ def _new(st, proj: str, cfg: dict, a) -> int:
         if cur:
             lifecycle.close_task(st, cur["id"], "replaced")
         task = lifecycle.create_task(st, tid=tid, title=a.title.strip(), criteria=criteria,
-                                     scope=[repo.slash(s) for s in a.scope])
+                                     scope=[repo.slash(s) for s in a.scope], supervised=a.supervised)
     _write_projection(proj, task)
     print("task %s created" % tid)
     for c in criteria:
@@ -255,6 +263,7 @@ def _close(st, proj: str, cfg: dict, a) -> int:
     if state != "complete":
         _err("task %s is %s, not complete; only a complete task is closed" % (task["id"], state))
         return 1
+    lifecycle.require_supervision(st, task["id"])
     lifecycle.close_task(st, task["id"], "complete")
     print("task %s closed" % task["id"])
     return 0
@@ -442,6 +451,9 @@ def main(argv=None) -> int:
                                             t["title"], "  (closed)" if t["status"] == "closed" else ""))
             return 0
         try:
+            if a.cmd in ("supervise", "supervision"):
+                import supervision
+                return supervision.command(st, proj, a)
             return HANDLERS[a.cmd](st, proj, cfg, a)
         except (lifecycle.Refused, lifecycle.StoreError) as exc:
             _err(str(exc))

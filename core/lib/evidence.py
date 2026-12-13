@@ -364,6 +364,12 @@ def status(proj: str, cfg: dict, st, *, context: str = "completion") -> dict:
         out["exit"] = 3 if context in ("completion",) and not p["app"].get("R0") and not any(p["app"].values()) else 0
     else:
         out["exit"] = 0 if ok else (1 if failed else 4)
+    if task:
+        try:
+            lifecycle.require_supervision(st, task["id"])
+        except lifecycle.Refused as exc:
+            out.update(satisfied=False, exit=4, status=str(exc), invalid=reasons + ["supervision"],
+                       revision=None, rungs=None)
     return out
 
 

@@ -131,6 +131,15 @@ def _run(proj: str, cfg: dict, ctx, only, as_json: bool) -> int:
     with lifecycle.open_store(proj, "lg-task") as tst:
         task = lifecycle.ensure_implicit_task(tst, repo.current_branch(proj))
     with lifecycle.open_store(proj, "lg-verify") as st:
+        if not only:
+            try:
+                lifecycle.require_supervision(st, task["id"])
+            except lifecycle.Refused as exc:
+                if as_json:
+                    print(json.dumps({"task": task["id"], "satisfied": False, "exit": 4, "message": str(exc)}))
+                else:
+                    print("lg-verify: " + str(exc))
+                return 4
         res = evidence.evaluate_task(proj, cfg, st, task, context=ctx or "completion", only=only)
         rec = res["record"]
         state = lifecycle.state_of(st, task["id"])

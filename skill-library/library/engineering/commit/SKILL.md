@@ -1,7 +1,7 @@
 ---
 name: commit
 description: Split the working tree into atomic commits by hunk id, review the frozen diff, push only when asked, read back remote HEAD.
-allowed-tools: [lg-verify, "Bash(lg-hunks *)", "Bash(git commit *)", "Bash(git status *)"]
+allowed-tools: [lg-verify, "Bash(lg-task supervision)", "Bash(lg-hunks *)", "Bash(git commit *)", "Bash(git status *)"]
 metadata:
   legion:
     domain: engineering
@@ -15,9 +15,11 @@ metadata:
 ---
 # commit: atomic commits from hunk ids
 
-Start with `lg-hunks --worktree`. Ids renumber after every commit, so rerun it before the next group.
+For supervised work require `lg-task supervision` exit zero before delivery.
 
-1. **Scope one delivery unit.** Local changes can be several tasks; group the hunks by intent (a feature slice, a refactor, a fix, tests with their code). Unrelated clusters become separate commits; say which files fall into which and let the user pick. Read a hunk only when its one-liner is ambiguous: `lg-hunks --show h3 h7`.
+Rerun `lg-hunks --worktree` before each group. Commits renumber ids.
+
+1. Group hunks by intent, tests with code. Separate unrelated commits, list files per group & let user pick. Read ambiguous hunks via `lg-hunks --show h3 h7`.
 2. **Freeze.** `lg-hunks --stage <ids>`, then record `git write-tree`. After committing, `git rev-parse HEAD^{tree}` must equal it; a mismatch means the shipped content is not the validated content: do not push.
 3. **Review the frozen diff** (`references/review.md`). Every changed file gets a recorded disposition and the summary carries a coverage line, `reviewed N of M changed files`. A file left unreviewed for any reason other than binary or generated makes the result `incomplete`, never clean. Repair only in-scope defects, at most two repair-or-recheck cycles; then report `incomplete` and do not commit or push. A finding is withdrawn only by citing the line that disproves it.
 4. **Check.** `lg-verify --for commit`. The commit hook scans the staged diff for secrets and checks the staged scope. A red test is a hard stop. A commit never needs more than the rungs this reports.

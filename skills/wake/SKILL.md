@@ -10,7 +10,7 @@ metadata:
 
 # Wake
 
-`/wake` requests one bounded later inspection through the host scheduler or an event wait. It runs only on the user's explicit `/wake`, never implicitly, and is not polling, a retry loop or permission to continue stopped work.
+Only explicit `/wake` requests one later inspection via host scheduler or event wait. Never poll, loop or restart stopped work. For supervised tasks inspect `lg-task supervision`. A heartbeat cannot prove delivery.
 
 Use it for an active job, external review or goal-alignment check. `wake N` means `N` minutes; bare `/wake` is five. Do not schedule for a missing or terminal target, or after a stop, pause or revoke. Narrowed scope cancels only excluded work; continue the rest.
 

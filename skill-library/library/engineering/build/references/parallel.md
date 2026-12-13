@@ -8,7 +8,7 @@ Delegate only when it adds useful parallelism, isolation, machine access or focu
 
 ## Mode by ready slices
 
-`dispatch` is an alias of `build`: the same caller, inline execution and gates. Count only ready slices (dependencies done) whose write scopes are disjoint.
+`dispatch` is an alias of `build`: the same caller, inline execution and gates. Count only ready slices (dependencies done) whose write scopes are disjoint. Required parallel or supervised work must use `lg-task new --supervised TITLE --accept TEXT [--accept TEXT ...]` followed by `lg-task supervise <reviewed-plan.json>` before workers start. Plan names trusted-worker argv, alternates, evidence files, independent verifier per criterion, timeout and absolute deadline. No unenforced default, silent restart, or native-chat-worker control claim.
 
 | Ready disjoint slices | Mode |
 | --- | --- |

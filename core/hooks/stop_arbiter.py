@@ -35,6 +35,25 @@ def _warning(results):
     return " ".join(notes)
 
 
+def _supervision(st, turn):
+    if st is None:
+        return ""
+    import lifecycle
+    task = st.one("SELECT id FROM tasks WHERE active=1")
+    if lifecycle.dispatch_requested(turn):
+        registered = st.one("SELECT t.id FROM tasks t JOIN lifecycle l ON t.id=l.task_id "
+                            "WHERE l.from_state IS NULL AND l.reason=? AND (t.active=1 OR t.closed_state='complete')",
+                            (lifecycle.dispatch_marker(turn),))
+        if not registered:
+            return "Dispatch requires a new supervised task. No matching run was registered."
+    if task:
+        try:
+            lifecycle.require_supervision(st, task["id"])
+        except lifecycle.Refused as exc:
+            return str(exc)
+    return ""
+
+
 def handle(event, cfg):
     results = [r for r in (event.get("stop_results") or []) if isinstance(r, dict)]
     proj = event.get("proj") or lg.project_root(event.get("cwd"))
@@ -44,18 +63,27 @@ def handle(event, cfg):
         managed = (cfg.get("ladder") or {}).get("mode") == "managed"
         blocked = ((event.get("extra") or {}).get("bp") or {}).get("blocked_conditions") or []
         allow = {"decision": "allow", "reason": "", "context": "", "user_message": _warning(results)}
-        if event.get("stop_reentry") or reopened >= 1 or state in BLOCKED_STATES:
+        reason = _supervision(st, turn)
+        final = event.get("final_message") or ""
+        if reason:
+            # A paused task must never cause a restart. Only request a corrected report.
+            allow["user_message"] = reason
+            if re.match(r"^\s*(paused|blocked|failed|in progress|incomplete|stopped|expired)\b", final, re.I) and not re.search(
+                    r"\b(done|finished|delivered|complete[d]?|shipped|verified|passed)\b", final, re.I):
+                return allow
+        if event.get("stop_reentry") or reopened >= 1 or (not reason and state in BLOCKED_STATES):
             if reopened >= 1 and any(r.get("reopen") for r in results) and st is not None:
                 store.append_event(proj, "stop_unverified", {"state": state, "reasons": [r["reason"][:120] for r in results if r.get("reopen")]},
                                    session=session, harness=event.get("harness"))
             return allow
-        final = event.get("final_message")
-        if isinstance(final, str) and HONEST.search(final):
+        if not reason and isinstance(final, str) and HONEST.search(final):
             return allow
         items = [r for r in results if r.get("reopen")]
         items = [r for r in items if not (r.get("bp_condition") is not None and r["bp_condition"] in blocked)]
         if managed:
             items = [r for r in items if r.get("kind") != "verification"]
+        if reason:
+            items = [{"reason": reason + " Report actual status. Do not restart stopped work."}]
         if not items:
             return allow
         if st is not None and turn:

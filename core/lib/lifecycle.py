@@ -296,6 +296,33 @@ def history(st: Store, tid: str) -> list:
     return st.rows("SELECT * FROM lifecycle WHERE task_id = ? ORDER BY id", (tid,))
 
 
+SUPERVISED = "supervised task created/"
+
+
+def dispatch_requested(turn):
+    prompt = (turn or {}).get("prompt") or ""
+    return bool(re.match(r"^\s*/(?:legion:)?(?:dispatch(?!\s+guide\b)|build(?=.*\b(?:parallel|supervised)\b))(?:\s|$)",
+                         prompt, re.I | re.S))
+
+
+def dispatch_marker(turn):
+    # Bind creation to a specific prompt, even when several arrive in one second.
+    return SUPERVISED + (sha256(canonical([turn["session"], turn["turn"]])) if turn else "cli")
+
+
+def supervised(st, tid):
+    return bool(st.rows("SELECT 1 FROM lifecycle WHERE task_id = ? AND from_state IS NULL AND reason LIKE ?",
+                        (tid, SUPERVISED + "%")))
+
+
+def require_supervision(st, tid):
+    if supervised(st, tid):
+        import supervision
+        state = supervision.status(st, tid)["state"]
+        if state != "passed":
+            raise Refused("supervision %s prevents completion. Inspect lg-task supervision." % state)
+
+
 def transition(task, to: str, reason: str = "", *, proj: str | None = None, writer: str = "lg-verify",
                blocker: str | None = None, evidence_id: int | None = None, store: Store | None = None):
     tid = task["id"] if isinstance(task, dict) else task
@@ -307,6 +334,8 @@ def transition(task, to: str, reason: str = "", *, proj: str | None = None, writ
             frm = cur["to_state"] if cur else None
             if not allowed(frm, to):
                 raise Refused("lifecycle transition refused: %s to %s" % (frm or "none", to))
+            if to in ("verified", "pending-acceptance", "complete"):
+                require_supervision(st, tid)
             if to == "blocked" and not blocker:
                 raise Refused("blocked needs a named blocker")
             try:
@@ -323,8 +352,15 @@ def transition(task, to: str, reason: str = "", *, proj: str | None = None, writ
 
 
 def create_task(st: Store, *, tid: str, title: str, criteria: list, scope: list, implicit: bool = False,
-                depth: int = 0) -> dict:
+                depth: int = 0, supervised: bool = False) -> dict:
     with st.tx():
+        reason = "implicit task" if implicit else "task created"
+        if not implicit:
+            turn = st.row("SELECT session, turn, prompt FROM turns ORDER BY rowid DESC LIMIT 1")
+            if supervised or dispatch_requested(turn):
+                if not criteria:
+                    raise Refused("supervision requires an --accept criterion for each job")
+                reason = dispatch_marker(turn)
         st.insert("tasks", {
             "id": tid, "title": title, "status": "open", "active": 1, "implicit": 1 if implicit else 0,
             "criteria_json": canonical(criteria), "criteria_digest": criteria_digest(criteria),
@@ -332,7 +368,8 @@ def create_task(st: Store, *, tid: str, title: str, criteria: list, scope: list,
         })
         st.insert("lifecycle", {
             "task_id": tid, "from_state": None, "to_state": "active",
-            "reason": "implicit task" if implicit else "task created", "blocker": None, "evidence_id": None,
+            "reason": reason,
+            "blocker": None, "evidence_id": None,
             "writer": st.writer, "ts": now(),
         })
     return get_task(st, tid)

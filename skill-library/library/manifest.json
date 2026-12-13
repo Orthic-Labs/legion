@@ -1525,7 +1525,7 @@
       "id": "build",
       "version": "1.1.0",
       "path": "library/engineering/build",
-      "digest": "5b1d62436413862c62e663517393595a044e79ed46c0db8b1a2b2b57913ff0e7",
+      "digest": "cc2241f96f938b2dc5b1b9b53a661f3c0b681a03d2b0292ca06174689b8feb3a",
       "domain": "engineering",
       "tier": "always",
       "description": "Execute an approved plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.",
@@ -1557,8 +1557,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "a7ab12788815139c859155194582bf6774162841cb0a5102ee2b04e09a5f7bd1",
-          "size": 3598
+          "sha256": "89d3fde7416bfe075308f847f8ddb2fba6722ba954455795a45845a8b519c60b",
+          "size": 3463
         },
         {
           "path": "evals/evals.json",
@@ -1567,8 +1567,8 @@
         },
         {
           "path": "references/parallel.md",
-          "sha256": "c29156356380d2d92fbb6f8470f39b760b392bba085f546de3cc205c6e4ed905",
-          "size": 14009
+          "sha256": "fe299b3392fd48a59cbcc24cef600012399376d846abdb61ac573ead036969a9",
+          "size": 14400
         }
       ]
     },
@@ -1657,7 +1657,7 @@
       "id": "commit",
       "version": "1.0.1",
       "path": "library/engineering/commit",
-      "digest": "b8a14bb5a2f2bf95c9381e9260f8d82681dde7042b63e0b38225a6021ad15291",
+      "digest": "abe31a4938dcc129da44dcb054402eea6567f3b726a32a686541b31b437ea8c4",
       "domain": "engineering",
       "tier": "always",
       "description": "Split the working tree into atomic commits by hunk id, review the frozen diff, push only when asked, read back remote HEAD.",
@@ -1688,8 +1688,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "721ee0c6d68e5507872e85ab0d56df3377a4baa5ab9db02ebd48b2fa0c6b268f",
-          "size": 3565
+          "sha256": "5ba195a3fb4dc17d70f85d00b1651b2e42efc3a2872791d43751bb5bb3155249",
+          "size": 3469
         },
         {
           "path": "evals/evals.json",
