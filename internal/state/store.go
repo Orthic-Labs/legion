@@ -45,7 +45,10 @@ func OpenExisting(ctx context.Context, sqlite driver.Driver, path, kind string, 
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	info, err := os.Stat(path)
+	if err := rejectManagedSymlinks(filepath.Dir(path)); err != nil {
+		return nil, err
+	}
+	info, err := os.Lstat(path)
 	if err != nil {
 		return nil, fmt.Errorf("state: stat %q: %w", path, err)
 	}
@@ -79,18 +82,6 @@ func OpenExisting(ctx context.Context, sqlite driver.Driver, path, kind string, 
 		return nil, err
 	}
 	version, err := repoSchemaVersionOf(ctx, conn)
-	if err == nil && version <= repoSchemaVersion {
-		var journal string
-		err = conn.QueryRowContext(ctx, "PRAGMA journal_mode=WAL").Scan(&journal)
-		if err == nil && !strings.EqualFold(journal, "wal") {
-			err = fmt.Errorf("state: SQLite refused WAL mode")
-		}
-		if err == nil {
-			// WAL is persistent, but only a known-current schema may be changed.
-			// Replacement connections inherit this decision through connector.
-			wal.Store(true)
-		}
-	}
 	if closeErr := conn.Close(); err == nil {
 		err = closeErr
 	}
@@ -103,6 +94,18 @@ func OpenExisting(ctx context.Context, sqlite driver.Driver, path, kind string, 
 	}
 	if err != nil {
 		return nil, fmt.Errorf("state: prepare %q: %w", path, err)
+	}
+	// A migration can still reject an apparently current schema. Leave the
+	// persistent journal mode untouched until preparation has succeeded.
+	if !newer {
+		var journal string
+		if err := db.QueryRowContext(ctx, "PRAGMA journal_mode=WAL").Scan(&journal); err != nil {
+			return nil, fmt.Errorf("state: enable WAL: %w", err)
+		}
+		if !strings.EqualFold(journal, "wal") {
+			return nil, fmt.Errorf("state: SQLite refused WAL mode")
+		}
+		wal.Store(true)
 	}
 	if newer {
 		readOnly.Store(true)

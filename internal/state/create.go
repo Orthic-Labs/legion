@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // CreateOrOpenRepo creates the private parent and repository state file when
@@ -51,6 +52,9 @@ func CreateOrOpenUser(ctx context.Context, sqlite driver.Driver, p Platform, hom
 
 func ensurePrivateStoreFile(path string) error {
 	parent := filepath.Dir(path)
+	if err := rejectManagedSymlinks(parent); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return fmt.Errorf("state: create private directory %q: %w", parent, err)
 	}
@@ -75,4 +79,43 @@ func ensurePrivateStoreFile(path string) error {
 		return nil
 	}
 	return fmt.Errorf("state: create store %q: %w", path, err)
+}
+
+// rejectManagedSymlinks checks managed directories before MkdirAll can follow
+// one. The absolute home/common base is trusted (including macOS /var aliases).
+// A concurrent replacement after this check remains a TOCTOU race.
+func rejectManagedSymlinks(parent string) error {
+	var ancestors []string
+	managed := -1
+	for current := parent; ; current = filepath.Dir(current) {
+		ancestors = append(ancestors, current)
+		name := filepath.Base(current)
+		if strings.EqualFold(name, ".legion") || strings.EqualFold(name, "legion") {
+			managed = len(ancestors) - 1
+			break
+		}
+		next := filepath.Dir(current)
+		if next == current {
+			break
+		}
+	}
+	if managed < 0 {
+		return nil
+	}
+	for i := managed; i >= 0; i-- {
+		info, err := os.Lstat(ancestors[i])
+		if errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if err != nil {
+			return fmt.Errorf("state: inspect private directory %q: %w", ancestors[i], err)
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("state: private directory %q is a symbolic link", ancestors[i])
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("state: private path %q is not a directory", ancestors[i])
+		}
+	}
+	return nil
 }

@@ -55,3 +55,49 @@ func TestEnsurePrivateStoreFileDoesNotTruncateExisting(t *testing.T) {
 		t.Fatalf("existing file mode changed to %#o", got)
 	}
 }
+
+func TestEnsurePrivateStoreFileRejectsManagedSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symbolic-link test requires Windows link privilege")
+	}
+	for _, managed := range []string{".legion", "nogit", "hash", "legion"} {
+		t.Run(managed, func(t *testing.T) {
+			root := t.TempDir()
+			var path string
+			switch managed {
+			case ".legion":
+				path = filepath.Join(root, ".legion", "nogit", "hash", "state.db")
+				if err := os.Symlink(root, filepath.Join(root, ".legion")); err != nil {
+					t.Fatal(err)
+				}
+			case "nogit":
+				if err := os.MkdirAll(filepath.Join(root, ".legion"), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				path = filepath.Join(root, ".legion", "nogit", "hash", "state.db")
+				if err := os.Symlink(root, filepath.Join(root, ".legion", "nogit")); err != nil {
+					t.Fatal(err)
+				}
+			case "hash":
+				if err := os.MkdirAll(filepath.Join(root, ".legion", "nogit"), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				path = filepath.Join(root, ".legion", "nogit", "hash", "state.db")
+				if err := os.Symlink(root, filepath.Join(root, ".legion", "nogit", "hash")); err != nil {
+					t.Fatal(err)
+				}
+			case "legion":
+				if err := os.MkdirAll(filepath.Join(root, "common"), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				path = filepath.Join(root, "common", "legion", "state.db")
+				if err := os.Symlink(root, filepath.Join(root, "common", "legion")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := ensurePrivateStoreFile(path); err == nil {
+				t.Fatal("expected managed symbolic link rejection")
+			}
+		})
+	}
+}
