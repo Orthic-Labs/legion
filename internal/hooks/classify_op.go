@@ -76,7 +76,10 @@ func commandCandidates(command string) []string {
 		if strings.HasSuffix(exe, "bash") || strings.HasSuffix(exe, "sh") || strings.HasSuffix(exe, "zsh") || strings.HasSuffix(exe, "powershell") || strings.HasSuffix(exe, "pwsh") || strings.HasSuffix(exe, "cmd") {
 			for i := 1; i+1 < len(fields); i++ {
 				if fields[i] == "-c" || fields[i] == "-command" || fields[i] == "/c" || fields[i] == "/k" {
-					inner := strings.Trim(fields[i+1], "'\"")
+					inner := strings.Join(fields[i+1:], " ")
+					if len(inner) >= 2 && (inner[0] == '\'' || inner[0] == '"') && inner[0] == inner[len(inner)-1] {
+						inner = inner[1 : len(inner)-1]
+					}
 					for _, nested := range shellEntries(inner) {
 						entries = append(entries, executableCommand(nested))
 					}
