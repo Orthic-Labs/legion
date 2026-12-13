@@ -36,17 +36,24 @@ type JSFrameworkFact struct {
 // JSPackageManifest contains only facts that can be read from package.json.
 // It makes no type-check, lint, test, build, or coverage claim.
 type JSPackageManifest struct {
-	Dir        string
-	Frameworks []JSFrameworkFact
+	Dir                   string
+	PackageManager        string
+	PackageManagerVersion string
+	PackageManagerProven  bool
+	Frameworks            []JSFrameworkFact
 }
 
 // JSPackageFacts is the in-memory, data-only package context used by the JS
 // planner. It makes no claim that a linter ran or that coverage exists.
 type JSPackageFacts struct {
 	Dir                   string
+	PackageManager        string
+	PackageManagerVersion string
+	PackageManagerProven  bool
 	Frameworks            []JSFrameworkFact
 	Lockfile              string
 	ApplicableRepoConfigs []string
+	SDKGaps               []string
 	Gaps                  []string
 }
 
@@ -108,7 +115,13 @@ func ParseJSPackageManifest(dir string, raw []byte) (JSPackageManifest, error) {
 			})
 		}
 	}
-	return JSPackageManifest{Dir: dir, Frameworks: facts}, nil
+	var packageManager string
+	if data := fields["packageManager"]; data != nil {
+		_ = json.Unmarshal(data, &packageManager)
+	}
+	version, proven := ParseJSPnpmPackageManager(packageManager)
+	return JSPackageManifest{Dir: dir, PackageManager: packageManager,
+		PackageManagerVersion: version, PackageManagerProven: proven, Frameworks: facts}, nil
 }
 
 var jsRepoConfigNames = map[string]bool{
@@ -139,6 +152,12 @@ func AggregateJSPackageFacts(selection JSSelection, files map[string][]byte) []J
 		} else if manifest, err := ParseJSPackageManifest(unit.Dir, raw); err != nil {
 			pkg.Gaps = append(pkg.Gaps, jsGap("javascript-manifest-unreadable:"+jsLabel(unit.Dir)))
 		} else {
+			pkg.PackageManager = manifest.PackageManager
+			pkg.PackageManagerVersion = manifest.PackageManagerVersion
+			pkg.PackageManagerProven = manifest.PackageManagerProven
+			if !manifest.PackageManagerProven {
+				pkg.SDKGaps = append(pkg.SDKGaps, jsGap("javascript-package-manager-unproven:"+jsLabel(unit.Dir)))
+			}
 			pkg.Frameworks = append(pkg.Frameworks, manifest.Frameworks...)
 		}
 		for path := range files {

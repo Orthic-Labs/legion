@@ -8,13 +8,16 @@ import (
 func TestParseJSPackageManifestReact(t *testing.T) {
 	manifest, err := ParseJSPackageManifest("apps/web", []byte(`{
       "name":"web", "dependencies":{"react":"^18.3.0","react-dom":"^18.3.0"},
-      "devDependencies":{"typescript":"^5.0.0"}, "scripts":{"build":"next build"}
+      "devDependencies":{"typescript":"^5.0.0"}, "packageManager":"pnpm@9.0.1", "scripts":{"build":"next build"}
     }`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if manifest.Dir != "apps/web" || len(manifest.Frameworks) != 2 {
 		t.Fatalf("manifest: %+v", manifest)
+	}
+	if manifest.PackageManager != "pnpm@9.0.1" || manifest.PackageManagerVersion != "9.0.1" || !manifest.PackageManagerProven {
+		t.Fatalf("package manager facts: %+v", manifest)
 	}
 	if manifest.Frameworks[0].Framework != "react" || manifest.Frameworks[0].ManifestRange != "^18.3.0" || manifest.Frameworks[1].Framework != "react-dom" {
 		t.Fatalf("framework facts: %+v", manifest.Frameworks)
@@ -41,7 +44,7 @@ func TestParseJSPackageManifestRejectsNullRange(t *testing.T) {
 func TestAggregateJSPackageFactsRetainsUnreadableOwner(t *testing.T) {
 	selection := JSSelection{Units: []JSUnit{{Dir: "apps/web"}, {Dir: "apps/bad"}}}
 	facts := AggregateJSPackageFacts(selection, map[string][]byte{
-		"apps/web/package.json": []byte(`{"dependencies":{"react":"^18"}}`),
+		"apps/web/package.json": []byte(`{"dependencies":{"react":"^18"},"packageManager":"pnpm@9.0.1"}`),
 		"package-lock.json":     []byte(`{"packages":{"node_modules/react":{"version":"18.3.1"}}}`),
 		"biome.json":            []byte(`{}`),
 	})
@@ -50,6 +53,20 @@ func TestAggregateJSPackageFactsRetainsUnreadableOwner(t *testing.T) {
 	}
 	if len(facts[0].Frameworks) != 1 || !facts[0].Frameworks[0].VersionProven || facts[0].Frameworks[0].LockedVersion != "18.3.1" {
 		t.Fatalf("framework facts: %+v", facts[0])
+	}
+	if facts[0].PackageManagerVersion != "9.0.1" || !facts[0].PackageManagerProven || len(facts[0].SDKGaps) != 0 {
+		t.Fatalf("package manager facts: %+v", facts[0])
+	}
+}
+
+func TestJSPackageManagerDeclarationGapsStaySeparate(t *testing.T) {
+	for _, declaration := range []string{"", "npm@9.0.0", "pnpm@^9.0.0", "pnpm@9.0.0+sha512.x", " pnpm@9.0.0"} {
+		facts := AggregateJSPackageFacts(JSSelection{Units: []JSUnit{{Dir: "app"}}}, map[string][]byte{
+			"app/package.json": []byte(`{"packageManager":"` + declaration + `"}`),
+		})[0]
+		if facts.PackageManager != declaration || facts.PackageManagerProven || facts.PackageManagerVersion != "" || len(facts.SDKGaps) != 1 || len(facts.Gaps) != 0 {
+			t.Fatalf("declaration %q: %+v", declaration, facts)
+		}
 	}
 }
 
