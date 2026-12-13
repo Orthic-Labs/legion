@@ -74,38 +74,26 @@ func debtAssessment(item debtSuppression, today string) map[string]any {
 }
 
 func debtGitFiles(root string) (map[string]bool, error) {
-	if _, err := os.Lstat(filepath.Join(root, ".legion-audit-snapshot")); !os.IsNotExist(err) {
-		return nil, fmt.Errorf("frozen inventory requires verified snapshot manifest")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	// Git unavailable or outside a worktree: Rust falls back to a plain
+	// walk with the same generated-directory exclusions.
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return nil, nil
 	}
 	if err = cmd.Start(); err != nil {
-		return nil, err
+		return nil, nil
 	}
 	const limit = 256 << 20
 	raw, err := io.ReadAll(io.LimitReader(pipe, limit+1))
 	if err != nil || len(raw) > limit {
 		cancel()
 		_ = cmd.Wait()
-		return nil, fmt.Errorf("git inventory failed or exceeded limit")
+		return nil, nil
 	}
 	if err = cmd.Wait(); err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		for p := root; ; p = filepath.Dir(p) {
-			if _, e := os.Lstat(filepath.Join(p, ".git")); !os.IsNotExist(e) {
-				return nil, fmt.Errorf("cannot establish repository inventory: %w", err)
-			}
-			if filepath.Dir(p) == p {
-				break
-			}
-		}
 		return nil, nil
 	}
 	set := map[string]bool{}
@@ -121,9 +109,21 @@ func debtProjection(root, format string) (string, error) {
 	if !oneOf(format, "json", "md", "markdown") {
 		return "", fmt.Errorf("unsupported debt format %s", format)
 	}
-	gitFiles, err := debtGitFiles(root)
+	snapshot, err := debtFrozenSnapshot(root)
 	if err != nil {
 		return "", err
+	}
+	var gitFiles map[string]bool
+	if snapshot != nil {
+		gitFiles = make(map[string]bool, len(snapshot.files))
+		for name := range snapshot.files {
+			gitFiles[name] = true
+		}
+	} else {
+		gitFiles, err = debtGitFiles(root)
+		if err != nil {
+			return "", err
+		}
 	}
 	dir, err := os.OpenRoot(root)
 	if err != nil {
@@ -145,7 +145,7 @@ func debtProjection(root, format string) (string, error) {
 			}
 			return nil
 		}
-		if !entry.Type().IsRegular() {
+		if !entry.Type().IsRegular() && entry.Type()&os.ModeSymlink == 0 {
 			return nil
 		}
 		rel, err := filepath.Rel(root, path)
@@ -156,24 +156,40 @@ func debtProjection(root, format string) (string, error) {
 		if gitFiles != nil && !gitFiles[name] {
 			return nil
 		}
+		var raw []byte
 		const limit = 4 << 20
-		info, err := entry.Info()
-		if err != nil {
-			return err
+		if entry.Type()&os.ModeSymlink != 0 {
+			if snapshot != nil {
+				return fmt.Errorf("snapshot path uses symlink: %s", name)
+			}
+			target, readErr := os.Readlink(path)
+			if readErr != nil {
+				return readErr
+			}
+			raw = []byte(target)
+		} else {
+			info, infoErr := entry.Info()
+			if infoErr != nil {
+				return infoErr
+			}
+			if !info.Mode().IsRegular() || info.Size() > limit {
+				return nil
+			}
+			if snapshot != nil {
+				raw, err = debtSnapshotRead(snapshot.root, name, snapshot.files[name])
+			} else {
+				f, openErr := dir.Open(rel)
+				if openErr != nil {
+					return openErr
+				}
+				defer f.Close()
+				opened, statErr := f.Stat()
+				if statErr != nil || !os.SameFile(info, opened) {
+					return fmt.Errorf("inventory changed: %s", name)
+				}
+				raw, err = io.ReadAll(io.LimitReader(f, limit+1))
+			}
 		}
-		if !info.Mode().IsRegular() || info.Size() > limit {
-			return nil
-		}
-		f, err := dir.Open(rel)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		opened, err := f.Stat()
-		if err != nil || !os.SameFile(info, opened) {
-			return fmt.Errorf("inventory changed: %s", name)
-		}
-		raw, err := io.ReadAll(io.LimitReader(f, limit+1))
 		if err != nil {
 			return err
 		}

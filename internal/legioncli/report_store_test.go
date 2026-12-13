@@ -39,7 +39,7 @@ func TestTrendProjectionUsesGapsForCompleteness(t *testing.T) {
 
 func TestAssuranceProjectionReadsAuditAssuranceExtension(t *testing.T) {
 	root := t.TempDir()
-	body := `{"schema_version":1,"report_id":"r1","status":"findings","findings":[],"gaps":[],"claims":{},"targets":["` + reportTarget(root) + `"],"auditAssuranceV1":{"schemaVersion":1,"profile":{"profile":"repository","revision":"legion-audit-profile/1"},"runtimeConstraint":"no-node-python","productTarget":{},"obligations":[],"summary":{"total":0,"satisfied":0,"findings":0,"unmet":0,"deferred":0,"waived":0,"inapplicable":0}}}`
+	body := `{"schema_version":1,"report_id":"r1","status":"findings","findings":[],"gaps":[],"claims":{},"targets":["` + reportTarget(root) + `"],"auditAssuranceV1":{"schemaVersion":1,"profile":{"profile":"repository","revision":"legion-audit-profile/1","runtimeConstraint":"no-node-python","mandatoryEvidenceKinds":["provider-execution","test","build"]},"runtimeConstraint":"no-node-python","productTarget":{"product":"demo","target":"repository","snapshots":[{"repositoryId":"repo","snapshotDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]},"obligations":[],"summary":{"completion":"not-examined","findingOutcome":"unproven","releaseEligibility":"not-assessed","total":0,"satisfied":0,"findings":0,"unmet":0,"deferred":0,"waived":0,"inapplicable":0}}}`
 	var report map[string]any
 	dec := json.NewDecoder(strings.NewReader(body))
 	dec.UseNumber()
@@ -52,5 +52,16 @@ func TestAssuranceProjectionReadsAuditAssuranceExtension(t *testing.T) {
 	}
 	if !strings.Contains(out, "audit-assurance-projection") {
 		t.Fatal("missing assurance projection kind")
+	}
+	ext := report["auditAssuranceV1"].(map[string]any)
+	profile := ext["profile"].(map[string]any)
+	delete(profile, "runtimeConstraint")
+	if _, err := assuranceProjection(report, "json"); err == nil {
+		t.Fatal("accepted missing runtime constraint")
+	}
+	profile["runtimeConstraint"] = "no-node-python"
+	ext["summary"].(map[string]any)["completion"] = "complete"
+	if _, err := assuranceProjection(report, "json"); err == nil {
+		t.Fatal("accepted invented completeness")
 	}
 }

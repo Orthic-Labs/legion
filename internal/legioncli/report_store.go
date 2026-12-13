@@ -160,8 +160,9 @@ func trendProjection(root, format string) (string, error) {
 		if scope, ok := report["scope"]; ok {
 			point["cohort"] = map[string]any{"scopeDigest": canonicalDigest(scope)}
 		}
-		if ext := assuranceExtension(report); ext != nil {
-			if !assuranceValid(ext) {
+		if raw, present := report["auditAssuranceV1"]; present {
+			ext, _ := raw.(map[string]any)
+			if ext == nil || !assuranceValid(ext) {
 				point["complete"] = false
 			} else {
 				profile, _ := ext["profile"].(map[string]any)
@@ -174,6 +175,9 @@ func trendProjection(root, format string) (string, error) {
 				cohort["profile"] = firstString(profile, "profile")
 				cohort["targetsDigest"] = canonicalDigest(ext["productTarget"])
 				cohort["rulesDigest"] = firstString(profile, "revision")
+				if summary["completion"] != "complete" {
+					point["complete"] = false
+				}
 				point["denominator"] = summary["total"]
 				point["examined"] = numberSum(summary, "satisfied", "findings")
 				point["excluded"] = summary["inapplicable"]
@@ -201,8 +205,9 @@ func assuranceProjection(report map[string]any, format string) (string, error) {
 	if format != "json" && format != "md" && format != "markdown" {
 		return "", fmt.Errorf("unsupported report/format combination: --report assurance --format %s", format)
 	}
-	if ext := assuranceExtension(report); ext != nil {
-		if !assuranceValid(ext) {
+	if raw, present := report["auditAssuranceV1"]; present {
+		ext, _ := raw.(map[string]any)
+		if ext == nil || !assuranceValid(ext) {
 			return "", fmt.Errorf("invalid assurance extension")
 		}
 		projection := map[string]any{"schemaVersion": 1, "kind": "audit-assurance-projection", "status": report["status"], "gaps": report["gaps"], "assurance": ext}
@@ -240,42 +245,361 @@ func assuranceExtension(report map[string]any) map[string]any {
 }
 
 func assuranceValid(ext map[string]any) bool {
-	if n, ok := ext["schemaVersion"].(json.Number); !ok || n.String() != "1" {
-		return false
+	return validateAssurance(ext, time.Now().UTC()).valid
+}
+
+// validateAssurance mirrors AuditAssuranceV1::from_value/validate. Reports
+// are untrusted JSON: malformed or future values must never become a clean
+// projection merely because their summary fields look plausible.
+func validateAssurance(ext map[string]any, now time.Time) (result struct {
+	valid  bool
+	counts map[string]int64
+}) {
+	result.counts = map[string]int64{}
+	if !assuranceKeys(ext, "schemaVersion", "profile", "runtimeConstraint", "productTarget", "obligations", "summary") {
+		return
+	}
+	version, ok := assuranceInt(ext["schemaVersion"])
+	if !ok || version != 1 {
+		return
 	}
 	profile, ok := ext["profile"].(map[string]any)
-	if !ok || firstString(profile, "profile") == "" || firstString(profile, "revision") == "" {
-		return false
+	if !ok {
+		return
 	}
-	if _, ok := ext["productTarget"].(map[string]any); !ok {
-		return false
+	if !assuranceKeys(profile, "profile", "revision", "runtimeConstraint", "mandatoryEvidenceKinds") {
+		return
 	}
+	profileName, ok := profile["profile"].(string)
+	if !ok || !validAssuranceProfile(profileName) {
+		return
+	}
+	revision, ok := profile["revision"].(string)
+	if !ok || strings.TrimSpace(revision) == "" {
+		return
+	}
+	constraint, ok := ext["runtimeConstraint"].(string)
+	if !ok || (constraint != "no-node-python" && constraint != "unrestricted") {
+		return
+	}
+	if c, ok := profile["runtimeConstraint"].(string); !ok || c != constraint {
+		return
+	}
+	if kinds, ok := profile["mandatoryEvidenceKinds"].([]any); ok {
+		expected := map[string][]string{"pre-pr": {"provider-execution"}, "repository": {"provider-execution", "test", "build"}, "release": {"provider-execution", "test", "build", "runtime", "artifact", "review"}}[profileName]
+		if len(kinds) != len(expected) {
+			return
+		}
+		for i, raw := range kinds {
+			s, ok := raw.(string)
+			if !ok || s != expected[i] {
+				return
+			}
+		}
+	} else {
+		return
+	}
+	target, ok := ext["productTarget"].(map[string]any)
+	if !ok || !validProductTarget(target) {
+		return
+	}
+	targetSnapshots, _ := target["snapshots"].([]any)
 	obligations, ok := ext["obligations"].([]any)
 	if !ok {
-		return false
+		return
+	}
+	seen := map[string]bool{}
+	for _, raw := range obligations {
+		o, ok := raw.(map[string]any)
+		if !ok || !validObligation(o, target, targetSnapshots, profileName, revision, now, seen) {
+			return
+		}
+		status, _ := o["status"].(string)
+		result.counts[status]++
 	}
 	summary, ok := ext["summary"].(map[string]any)
 	if !ok {
+		return
+	}
+	if !assuranceKeys(summary, "completion", "findingOutcome", "releaseEligibility", "total", "satisfied", "findings", "unmet", "deferred", "waived", "inapplicable") {
+		return
+	}
+	for _, key := range []string{"total", "satisfied", "findings", "unmet", "deferred", "waived", "inapplicable"} {
+		n, ok := assuranceInt(summary[key])
+		if !ok || n < 0 || n != result.counts[key] && key != "total" {
+			return
+		}
+		result.counts[key] = n
+	}
+	if result.counts["total"] != int64(len(obligations)) {
+		return
+	}
+	if result.counts["total"] != result.counts["satisfied"]+result.counts["findings"]+result.counts["unmet"]+result.counts["deferred"]+result.counts["waived"]+result.counts["inapplicable"] {
+		return
+	}
+	applicable := result.counts["total"] - result.counts["inapplicable"]
+	examined := result.counts["satisfied"] + result.counts["findings"]
+	allHost := true
+	for _, raw := range obligations {
+		o := raw.(map[string]any)
+		if o["status"] == "inapplicable" {
+			reason, _ := o["reason"].(string)
+			if !strings.HasPrefix(reason, "host-proven:") && !strings.HasPrefix(reason, "provider-not-applicable-at-freeze:") {
+				allHost = false
+			}
+		}
+	}
+	completion := "not-examined"
+	if applicable == 0 && len(obligations) > 0 && allHost {
+		completion = "complete"
+	} else if examined > 0 && result.counts["unmet"] == 0 && result.counts["deferred"] == 0 && result.counts["waived"] == 0 {
+		completion = "complete"
+	} else if examined > 0 {
+		completion = "partial"
+	}
+	findingOutcome := "unproven"
+	if result.counts["findings"] > 0 {
+		findingOutcome = "findings"
+	} else if completion == "complete" {
+		findingOutcome = "clean"
+	}
+	release := "not-assessed"
+	if profileName == "release" {
+		release = "not-eligible"
+		if completion == "complete" && findingOutcome == "clean" && result.counts["waived"] == 0 {
+			release = "eligible"
+		}
+	}
+	if summary["completion"] != completion || summary["findingOutcome"] != findingOutcome || summary["releaseEligibility"] != release {
+		return
+	}
+	result.valid = true
+	return
+}
+
+func assuranceInt(value any) (int64, bool) {
+	n, ok := value.(json.Number)
+	if !ok {
+		return 0, false
+	}
+	v, err := n.Int64()
+	return v, err == nil
+}
+func validAssuranceProfile(s string) bool {
+	return s == "pre-pr" || s == "repository" || s == "release"
+}
+
+func validProductTarget(target map[string]any) bool {
+	if !assuranceKeys(target, "product", "snapshots", "target", "variant") {
 		return false
 	}
-	var counted int64
-	for _, key := range []string{"satisfied", "findings", "unmet", "deferred", "waived", "inapplicable"} {
-		n, ok := summary[key].(json.Number)
+	if variant, exists := target["variant"]; exists && variant != nil {
+		if _, ok := variant.(string); !ok {
+			return false
+		}
+	}
+	product, pOK := target["product"].(string)
+	name, tOK := target["target"].(string)
+	snapshots, sOK := target["snapshots"].([]any)
+	if !pOK || !tOK || strings.TrimSpace(product) == "" || strings.TrimSpace(name) == "" || !sOK || len(snapshots) == 0 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, raw := range snapshots {
+		s, ok := raw.(map[string]any)
 		if !ok {
 			return false
 		}
-		v, err := n.Int64()
-		if err != nil || v < 0 || v > int64(len(obligations))-counted {
+		if !assuranceKeys(s, "repositoryId", "snapshotDigest") {
 			return false
 		}
-		counted += v
+		repo, rok := s["repositoryId"].(string)
+		digest, dok := s["snapshotDigest"].(string)
+		if !rok || !dok || strings.TrimSpace(repo) == "" || !strings.HasPrefix(digest, "sha256:") || len(digest) != 71 || strings.Trim(digest[7:], "0123456789abcdef") != "" || seen[repo] {
+			return false
+		}
+		seen[repo] = true
 	}
-	total, ok := summary["total"].(json.Number)
+	return true
+}
+
+func validObligation(o, target map[string]any, targetSnapshots []any, profile, revision string, now time.Time, seen map[string]bool) bool {
+	if !assuranceKeys(o, "id", "requiredIn", "providerIds", "denominator", "requiredDenominatorDigest", "status", "evidenceRefs", "reason", "waiver") {
+		return false
+	}
+	id, ok := o["id"].(map[string]any)
 	if !ok {
 		return false
 	}
-	n, err := total.Int64()
-	return err == nil && n == int64(len(obligations)) && counted == n
+	if !assuranceKeys(id, "product", "snapshots", "target", "variant", "concern", "evidenceKind", "ruleProfileRevision") {
+		return false
+	}
+	for _, key := range []string{"product", "target", "concern", "ruleProfileRevision"} {
+		s, ok := id[key].(string)
+		if !ok || strings.TrimSpace(s) == "" {
+			return false
+		}
+	}
+	if id["product"] != target["product"] || id["target"] != target["target"] || id["ruleProfileRevision"] != revision || strings.TrimSpace(fmt.Sprint(id["concern"])) == "" {
+		return false
+	}
+	evidenceKind, ok := id["evidenceKind"].(string)
+	if !ok || !map[string]bool{"provider-execution": true, "authenticated-upstream-receipt": true, "build": true, "test": true, "runtime": true, "artifact": true, "review": true}[evidenceKind] {
+		return false
+	}
+	if !equalJSON(id["snapshots"], targetSnapshots) {
+		return false
+	}
+	if !equalJSON(id["variant"], target["variant"]) {
+		return false
+	}
+	required, ok := o["requiredIn"].([]any)
+	if !ok || len(required) == 0 {
+		return false
+	}
+	requiredHere := false
+	for _, raw := range required {
+		s, ok := raw.(string)
+		if !ok || !validAssuranceProfile(s) {
+			return false
+		}
+		if s == profile {
+			requiredHere = true
+		}
+	}
+	if !requiredHere && o["status"] != "inapplicable" {
+		return false
+	}
+	if providers, exists := o["providerIds"]; exists {
+		items, ok := providers.([]any)
+		if !ok {
+			return false
+		}
+		for _, item := range items {
+			if _, ok := item.(string); !ok {
+				return false
+			}
+		}
+	}
+	if refs, exists := o["evidenceRefs"]; exists {
+		items, ok := refs.([]any)
+		if !ok {
+			return false
+		}
+		for _, item := range items {
+			if _, ok := item.(string); !ok {
+				return false
+			}
+		}
+	}
+	if digest, exists := o["requiredDenominatorDigest"]; exists && digest != nil {
+		if _, ok := digest.(string); !ok {
+			return false
+		}
+	}
+	if denominator, exists := o["denominator"]; exists && denominator != nil {
+		d, ok := denominator.(map[string]any)
+		if !ok || !validDenominator(d) {
+			return false
+		}
+	}
+	status, ok := o["status"].(string)
+	if !ok || !map[string]bool{"satisfied": true, "findings": true, "unmet": true, "deferred": true, "waived": true, "inapplicable": true}[status] {
+		return false
+	}
+	keyBytes, _ := json.Marshal(id)
+	key := string(keyBytes)
+	if seen[key] {
+		return false
+	}
+	seen[key] = true
+	evidence, _ := o["evidenceRefs"].([]any)
+	reason, _ := o["reason"].(string)
+	if (status == "satisfied" || status == "findings") && len(evidence) == 0 {
+		return false
+	}
+	if (status == "unmet" || status == "deferred") && strings.TrimSpace(reason) == "" {
+		return false
+	}
+	if status == "inapplicable" && strings.TrimSpace(reason) == "" && len(evidence) == 0 {
+		return false
+	}
+	if status == "waived" {
+		waiver, ok := o["waiver"].(map[string]any)
+		if !ok {
+			return false
+		}
+		if !assuranceKeys(waiver, "grantedBy", "rationale", "scope", "expiresAt") {
+			return false
+		}
+		grant, gok := waiver["grantedBy"].(string)
+		rationale, rok := waiver["rationale"].(string)
+		scope, sok := waiver["scope"].([]any)
+		expires, eok := waiver["expiresAt"].(string)
+		if !gok || !rok || !sok || !eok || strings.TrimSpace(grant) == "" || strings.TrimSpace(rationale) == "" || len(scope) == 0 || !strings.HasSuffix(expires, "Z") {
+			return false
+		}
+		lower := strings.ToLower(grant)
+		for _, bad := range []string{"tool", "model", "provider", "agent", "bot", "ci"} {
+			if lower == bad || strings.HasPrefix(lower, bad+":") {
+				return false
+			}
+		}
+		parsed, err := time.Parse(time.RFC3339, expires)
+		if err != nil || !parsed.After(now) {
+			return false
+		}
+		for _, item := range scope {
+			if s, ok := item.(string); !ok || strings.TrimSpace(s) == "" {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func assuranceKeys(value map[string]any, allowed ...string) bool {
+	set := make(map[string]bool, len(allowed))
+	for _, key := range allowed {
+		set[key] = true
+	}
+	for key := range value {
+		if !set[key] {
+			return false
+		}
+	}
+	return true
+}
+
+func validDenominator(value map[string]any) bool {
+	if !assuranceKeys(value, "applicableUniverse", "required", "examined", "gaps", "provenInapplicable") {
+		return false
+	}
+	applicable, aok := assuranceInt(value["applicableUniverse"])
+	required, rok := assuranceInt(value["required"])
+	examined, eok := assuranceInt(value["examined"])
+	proven, pok := assuranceInt(value["provenInapplicable"])
+	if !aok || !rok || !eok || !pok || applicable < 0 || required < 0 || examined < 0 || proven < 0 || required > applicable || applicable-required != proven || examined > required {
+		return false
+	}
+	if gaps, exists := value["gaps"]; exists {
+		items, ok := gaps.([]any)
+		if !ok {
+			return false
+		}
+		for _, item := range items {
+			if _, ok := item.(string); !ok {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func equalJSON(a, b any) bool {
+	left, _ := json.Marshal(a)
+	right, _ := json.Marshal(b)
+	return bytes.Equal(left, right)
 }
 
 func numberSum(v map[string]any, keys ...string) any {

@@ -1,0 +1,270 @@
+package legioncli
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/Orthic-Labs/legion/internal/audit"
+)
+
+func verifyArgs(args []string) (run, other string, err error) {
+	bad := fmt.Errorf("Usage: legion verify RUN [--replay OTHER_RUN]")
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--replay" {
+			if other != "" || i+1 >= len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
+				return "", "", bad
+			}
+			i++
+			other = abs(args[i])
+		} else if run == "" && arg != "" && !strings.HasPrefix(arg, "-") {
+			run = arg
+		} else {
+			return "", "", bad
+		}
+	}
+	if run == "" {
+		return "", "", bad
+	}
+	return run, other, nil
+}
+
+func verifyRead(path string) ([]byte, error) {
+	st, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("artifact must be a regular file")
+	}
+	return readQualityFile(path, 64<<20)
+}
+
+func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
+	run, replay, err := verifyArgs(args)
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 2
+	}
+	run = abs(run)
+	info, err := os.Lstat(run)
+	if err != nil {
+		fmt.Fprintln(errOut, "legion verify:", err)
+		return 1
+	}
+	factsPath := filepath.Join(run, "facts.json")
+	if !info.IsDir() {
+		factsPath = run
+		run = filepath.Dir(run)
+	}
+	factsRaw, factsErr := verifyRead(factsPath)
+	planRaw, planErr := verifyRead(filepath.Join(run, "plan.json"))
+	result := map[string]any{"schemaVersion": 1, "kind": "legion-verify", "run": abs(run), "status": "incomplete", "errors": []string{}}
+	errorsOut := []string{}
+	var facts, plan map[string]any
+	if factsErr != nil {
+		errorsOut = append(errorsOut, "facts artifact missing")
+	} else if audit.ValidateEvidenceJSON(factsRaw) != nil || json.Unmarshal(factsRaw, &facts) != nil || facts == nil {
+		errorsOut = append(errorsOut, "facts artifact is invalid JSON")
+	}
+	if !info.IsDir() && os.IsNotExist(planErr) && facts["plan"] != nil {
+		var embedded map[string]json.RawMessage
+		if json.Unmarshal(factsRaw, &embedded) == nil {
+			planRaw, planErr = embedded["plan"], nil
+		}
+	}
+	if planErr != nil {
+		errorsOut = append(errorsOut, "plan artifact missing")
+	} else if audit.ValidateEvidenceJSON(planRaw) != nil || json.Unmarshal(planRaw, &plan) != nil || plan == nil {
+		errorsOut = append(errorsOut, "plan artifact is invalid JSON")
+	}
+	if facts != nil {
+		if facts["kind"] != "audit-facts" {
+			errorsOut = append(errorsOut, "facts.kind must be audit-facts")
+		}
+		if _, ok := facts["checks"].([]any); !ok {
+			errorsOut = append(errorsOut, "facts.checks must be an array")
+		}
+		reconciliation, _ := facts["provider_reconciliation"].(map[string]any)
+		if _, ok := reconciliation["providerResults"].([]any); !ok {
+			errorsOut = append(errorsOut, "facts.provider_reconciliation.providerResults must be an array")
+		}
+	}
+	if plan != nil {
+		if plan["schemaVersion"] != float64(1) {
+			errorsOut = append(errorsOut, "plan.schemaVersion must be 1")
+		}
+		seal, _ := plan["seal"].(map[string]any)
+		digest, _ := seal["digest"].(string)
+		if !strings.HasPrefix(digest, "sha256:") || len(digest) != 71 || strings.Trim(digest[7:], "0123456789abcdef") != "" {
+			errorsOut = append(errorsOut, "plan.seal.digest must use canonical sha256 form")
+		}
+		binding, _ := plan["binding"].(map[string]any)
+		rev, _ := binding["repositoryRevision"].(string)
+		if strings.TrimSpace(rev) == "" {
+			errorsOut = append(errorsOut, "plan.binding.repositoryRevision is required")
+		}
+		embedded, _ := facts["plan"].(map[string]any)
+		factsSeal, _ := embedded["seal"].(map[string]any)
+		factsBinding, _ := embedded["binding"].(map[string]any)
+		if fd, exists := factsSeal["digest"]; exists && fd != digest {
+			errorsOut = append(errorsOut, "facts.plan seal differs from plan seal")
+		}
+		if factsBinding["repositoryRevision"] != rev {
+			errorsOut = append(errorsOut, "facts.plan binding differs from plan binding")
+		}
+		if plan["kind"] != "audit-provider-plan" {
+			errorsOut = append(errorsOut, "plan.kind must be audit-provider-plan")
+		}
+		if _, ok := plan["providers"].([]any); !ok {
+			errorsOut = append(errorsOut, "plan.providers must be an array")
+		}
+
+	}
+	result["signingAuthority"] = "same-user"
+	result["warnings"] = []string{}
+	result["complete"] = false
+	result["valid"] = false
+	result["verdict"] = nil
+	result["replay"] = nil
+	result["keyCustody"] = "none"
+	result["lensKeyCustody"] = "none"
+	result["journal"] = nil
+	result["runtimeCalls"] = nil
+	repository, _ := facts["workspace"].(string)
+	if repository == "" {
+		repository, _ = plan["repository"].(string)
+	}
+	if repository == "" {
+		repository = run
+	}
+	result["repository"] = repository
+	for field, raw := range map[string][]byte{"factsDigest": factsRaw, "planContentDigest": planRaw} {
+		if digest, e := audit.CanonicalEvidenceDigest(raw); e == nil {
+			result[field] = strings.TrimPrefix(digest, "sha256:")
+		} else if len(errorsOut) == 0 {
+			errorsOut = append(errorsOut, field+" cannot be calculated")
+		}
+	}
+	if replay != "" {
+		result["replay"] = replayComparison(run, replay)
+	}
+	gaps := []string{}
+	unverifiable := false
+	if len(errorsOut) == 0 {
+		key, keyErr := audit.ResolvePlanKey(run, planRaw)
+		defer clear(key)
+		if keyErr != nil {
+			unverifiable = true
+			errorsOut = append(errorsOut, "unverifiable-signature: host plan key unavailable or binding invalid")
+		} else {
+			result["keyCustody"] = "host-state"
+			if e := audit.VerifySealedPlan(planRaw, key); e != nil {
+				errorsOut = append(errorsOut, "plan authentication failed: "+e.Error())
+			} else {
+				journal, e := audit.VerifyRunJournal(run, planRaw, key)
+				result["journal"] = journal
+				if e != nil {
+					errorsOut = append(errorsOut, "journal verification: "+e.Error())
+				} else if journal["status"] != "verified" {
+					errorsOut = append(errorsOut, "journal authentication failed")
+				}
+				if e := audit.VerifyProviderFacts(factsRaw, planRaw); e != nil {
+					errorsOut = append(errorsOut, "provider reconciliation: "+e.Error())
+				}
+				runtimeCalls, e := audit.VerifyRuntimeCalls(run)
+				result["runtimeCalls"] = runtimeCalls
+				if e != nil {
+					errorsOut = append(errorsOut, "runtime accounting: "+e.Error())
+				} else if runtimeCalls["status"] != "verified" && runtimeCalls["status"] != "not-run" {
+					errorsOut = append(errorsOut, "runtime receipts unverified")
+				}
+			}
+		}
+	}
+	hasEvidence, e := checkExecutionBinding(run, plan)
+	if e != nil {
+		errorsOut = append(errorsOut, e.Error())
+	}
+	if !hasEvidence {
+		gaps = append(gaps, "no audit verdict: the directory has no execution.json and report.json")
+	} else {
+		gaps = append(gaps, "independent verdict reconstruction from authenticated lens receipts is unavailable")
+	}
+	switch {
+	case unverifiable:
+		result["status"] = "unverifiable-signature"
+	case len(errorsOut) > 0:
+		result["status"] = "failed"
+	default:
+		// Plan integrity alone cannot establish a completed audit.
+		result["status"] = "incomplete"
+		result["valid"] = !hasEvidence
+	}
+	result["gaps"] = gaps
+	result["errors"] = errorsOut
+	result["contentErrors"] = errorsOut
+	// A partial verification must not provide a successful process exit.
+	writeJSON(out, result)
+	return 1
+}
+
+func checkExecutionBinding(run string, plan map[string]any) (bool, error) {
+	execRaw, execErr := verifyRead(filepath.Join(run, "execution.json"))
+	reportRaw, reportErr := verifyRead(filepath.Join(run, "report.json"))
+	if os.IsNotExist(execErr) && os.IsNotExist(reportErr) {
+		return false, nil
+	}
+	if execErr != nil || reportErr != nil {
+		return true, fmt.Errorf("incomplete or unreadable execution/report pair")
+	}
+	if audit.ValidateEvidenceJSON(execRaw) != nil || audit.ValidateEvidenceJSON(reportRaw) != nil {
+		return true, fmt.Errorf("invalid execution or report JSON")
+	}
+	var execution struct {
+		PlanDigest       string
+		PlanSignature    string
+		Generation       string
+		InventoryDigest  string
+		PlannedProviders []string
+		Results          []struct {
+			Provider string
+			Result   map[string]any
+		}
+	}
+	if json.Unmarshal(execRaw, &execution) != nil {
+		return true, fmt.Errorf("invalid execution schema")
+	}
+	seal, _ := plan["seal"].(map[string]any)
+	binding, _ := plan["binding"].(map[string]any)
+	if execution.PlanDigest == "" || execution.PlanDigest != seal["digest"] || execution.Generation != binding["repositoryRevision"] || execution.InventoryDigest != binding["inventoryDigest"] {
+		return true, fmt.Errorf("execution identity differs from plan")
+	}
+	if sig, ok := plan["planSignature"].(string); ok && sig != execution.PlanSignature {
+		return true, fmt.Errorf("execution signature differs from plan")
+	}
+	ids, _ := plan["providers"].([]any)
+	if len(ids) == 0 || len(ids) != len(execution.PlannedProviders) || len(ids) != len(execution.Results) {
+		return true, fmt.Errorf("execution provider coverage differs from plan")
+	}
+	seen := map[string]bool{}
+	for i, provider := range execution.PlannedProviders {
+		if provider == "" || seen[provider] || ids[i] != provider || execution.Results[i].Provider != provider || execution.Results[i].Result == nil {
+			return true, fmt.Errorf("execution provider result differs from frozen order")
+		}
+		seen[provider] = true
+	}
+	var report map[string]any
+	dec := json.NewDecoder(bytes.NewReader(reportRaw))
+	dec.UseNumber()
+	if dec.Decode(&report) != nil {
+		return true, fmt.Errorf("invalid report")
+	}
+	_, err := reportSchema(reportRaw, report)
+	return true, err
+}

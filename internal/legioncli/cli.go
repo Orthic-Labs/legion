@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"github.com/Orthic-Labs/legion/internal/apple"
-	"github.com/Orthic-Labs/legion/internal/audit"
 	"github.com/Orthic-Labs/legion/internal/research"
 	registrydata "github.com/Orthic-Labs/legion/src/registry"
 	"io"
@@ -115,97 +114,6 @@ func Run(args []string, out, errOut io.Writer) int {
 		return writeTextContract(out, value)
 	}
 	return writeText(out, value)
-}
-
-func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
-	if len(args) == 0 || len(args) > 1 {
-		fmt.Fprintln(errOut, "Usage: legion verify RUN")
-		return 2
-	}
-	run := args[0]
-	info, err := os.Stat(run)
-	if err != nil {
-		fmt.Fprintln(errOut, "legion verify:", err)
-		return 1
-	}
-	factsPath := filepath.Join(run, "facts.json")
-	if !info.IsDir() {
-		factsPath = run
-		run = filepath.Dir(run)
-	}
-	factsRaw, factsErr := os.ReadFile(factsPath)
-	planRaw, planErr := os.ReadFile(filepath.Join(run, "plan.json"))
-	result := map[string]any{"schemaVersion": 1, "kind": "legion-verify", "run": abs(run), "status": "incomplete", "errors": []string{}}
-	errorsOut := []string{}
-	var facts, plan map[string]any
-	if factsErr != nil {
-		errorsOut = append(errorsOut, "facts artifact missing")
-	} else if audit.ValidateEvidenceJSON(factsRaw) != nil || json.Unmarshal(factsRaw, &facts) != nil || facts == nil {
-		errorsOut = append(errorsOut, "facts artifact is invalid JSON")
-	}
-	if !info.IsDir() && os.IsNotExist(planErr) && facts["plan"] != nil {
-		var embedded map[string]json.RawMessage
-		if json.Unmarshal(factsRaw, &embedded) == nil {
-			planRaw, planErr = embedded["plan"], nil
-		}
-	}
-	if planErr != nil {
-		errorsOut = append(errorsOut, "plan artifact missing")
-	} else if audit.ValidateEvidenceJSON(planRaw) != nil || json.Unmarshal(planRaw, &plan) != nil || plan == nil {
-		errorsOut = append(errorsOut, "plan artifact is invalid JSON")
-	}
-	if facts != nil {
-		if facts["kind"] != "audit-facts" {
-			errorsOut = append(errorsOut, "facts.kind must be audit-facts")
-		}
-		if _, ok := facts["checks"].([]any); !ok {
-			errorsOut = append(errorsOut, "facts.checks must be an array")
-		}
-		reconciliation, _ := facts["provider_reconciliation"].(map[string]any)
-		if _, ok := reconciliation["providerResults"].([]any); !ok {
-			errorsOut = append(errorsOut, "facts.provider_reconciliation.providerResults must be an array")
-		}
-	}
-	if plan != nil {
-		if plan["schemaVersion"] != float64(1) {
-			errorsOut = append(errorsOut, "plan.schemaVersion must be 1")
-		}
-		seal, _ := plan["seal"].(map[string]any)
-		digest, _ := seal["digest"].(string)
-		if !strings.HasPrefix(digest, "sha256:") || len(digest) != 71 || strings.Trim(digest[7:], "0123456789abcdef") != "" {
-			errorsOut = append(errorsOut, "plan.seal.digest must use canonical sha256 form")
-		}
-		binding, _ := plan["binding"].(map[string]any)
-		rev, _ := binding["repositoryRevision"].(string)
-		if strings.TrimSpace(rev) == "" {
-			errorsOut = append(errorsOut, "plan.binding.repositoryRevision is required")
-		}
-		embedded, _ := facts["plan"].(map[string]any)
-		factsSeal, _ := embedded["seal"].(map[string]any)
-		factsBinding, _ := embedded["binding"].(map[string]any)
-		if fd, exists := factsSeal["digest"]; exists && fd != digest {
-			errorsOut = append(errorsOut, "facts.plan seal differs from plan seal")
-		}
-		if factsBinding["repositoryRevision"] != rev {
-			errorsOut = append(errorsOut, "facts.plan binding differs from plan binding")
-		}
-		if plan["kind"] != "audit-provider-plan" {
-			errorsOut = append(errorsOut, "plan.kind must be audit-provider-plan")
-		}
-		if _, ok := plan["providers"].([]any); !ok {
-			errorsOut = append(errorsOut, "plan.providers must be an array")
-		}
-
-	}
-	if len(errorsOut) > 0 {
-		result["status"] = "fail"
-		result["errors"] = errorsOut
-	}
-	if len(errorsOut) == 0 {
-		result["errors"] = []string{"unverifiable-signature: plan key custody and provider evidence reconciliation incomplete"}
-	}
-	writeJSON(out, result)
-	return 1
 }
 
 func runExplain(args []string, out, errOut io.Writer, jsonOut bool) int {
