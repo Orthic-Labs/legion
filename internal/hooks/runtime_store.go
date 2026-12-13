@@ -90,7 +90,7 @@ func (s *RuntimeStore) Dependencies(deps DispatchDependencies, project string) (
 
 // DispatchWithRuntime opens the real repository/user stores for one request,
 // reports a newer repository schema, dispatches, and closes both stores.
-func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps DispatchDependencies, sqlite driver.Driver, home, project, commonDir string) (DispatchResponse, error) {
+func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps DispatchDependencies, sqlite driver.Driver, home, project, commonDir string) (response DispatchResponse, dispatchErr error) {
 	// Decode before opening stores: malformed host input must not create state.
 	env, err := DecodeEnvelope(req.Host, req.Hook, req.Input)
 	if err != nil {
@@ -102,16 +102,23 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 	if ctx != nil && ctx.Err() != nil {
 		return DispatchResponse{}, ctx.Err()
 	}
-	ctx, finish := trackDispatch(ctx)
 	stores, err := OpenRuntimeStore(ctx, sqlite, home, project, commonDir)
 	if err != nil {
 		return DispatchResponse{}, err
 	}
-	defer finish(stores.Close)
 	deps, err = stores.Dependencies(deps, project)
 	if err != nil {
-		return DispatchResponse{}, err
+		return DispatchResponse{}, errors.Join(err, stores.Close())
 	}
+	// Capture only the file sink. The DB is closing, and a newer user schema
+	// suppresses normal writes. Never persist raw driver errors or paths.
+	log := deps.Failures.Log
+	ctx, finish := trackDispatchWithCleanupReporter(ctx, func(error) {
+		if log != nil {
+			_ = log("hooks: runtime store cleanup failed")
+		}
+	})
+	defer func() { dispatchErr = errors.Join(dispatchErr, finish(stores.Close)) }()
 	var schemaDiagnostic error
 	if stores.Repo != nil && stores.Repo.Newer {
 		env := Envelope{Host: "-", Event: "-", ProjectRoot: deps.ProjectRoot}
@@ -122,6 +129,6 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 			schemaDiagnostic = diagnostic
 		}
 	}
-	response, dispatchErr := Dispatch(ctx, req, deps)
+	response, dispatchErr = Dispatch(ctx, req, deps)
 	return response, errors.Join(dispatchErr, schemaDiagnostic)
 }

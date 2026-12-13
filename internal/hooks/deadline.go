@@ -16,21 +16,27 @@ type dispatchTracker struct {
 	closing bool
 	cleanup func() error
 	cleaned bool
+	report  func(error)
 }
 
 // trackDispatch attaches callback lifetime accounting to ctx. finish runs
 // cleanup synchronously when drained, otherwise the last callback runs it.
 func trackDispatch(ctx context.Context) (context.Context, func(func() error)) {
+	tracked, finish := trackDispatchWithCleanupReporter(ctx, nil)
+	return tracked, func(cleanup func() error) { _ = finish(cleanup) }
+}
+
+func trackDispatchWithCleanupReporter(ctx context.Context, report func(error)) (context.Context, func(func() error) error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	t := &dispatchTracker{}
+	t := &dispatchTracker{report: report}
 	tracked := context.WithValue(ctx, dispatchTrackerKey{}, t)
-	return tracked, func(cleanup func() error) {
+	return tracked, func(cleanup func() error) error {
 		t.mu.Lock()
 		if t.closing {
 			t.mu.Unlock()
-			return
+			return nil
 		}
 		t.closing = true
 		t.cleanup = cleanup
@@ -40,9 +46,18 @@ func trackDispatch(ctx context.Context) (context.Context, func(func() error)) {
 		}
 		t.mu.Unlock()
 		if ready && cleanup != nil {
-			_ = cleanup()
+			return t.runCleanup(cleanup)
 		}
+		return nil
 	}
+}
+
+func (t *dispatchTracker) runCleanup(cleanup func() error) error {
+	err := cleanup()
+	if err != nil && t.report != nil {
+		t.report(err)
+	}
+	return err
 }
 
 func (t *dispatchTracker) start() func() {
@@ -67,7 +82,7 @@ func (t *dispatchTracker) start() func() {
 			}
 			t.mu.Unlock()
 			if cleanup != nil {
-				_ = cleanup()
+				_ = t.runCleanup(cleanup)
 			}
 		})
 	}
