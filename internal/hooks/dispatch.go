@@ -77,23 +77,23 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 	var runErr error
 	switch env.Event {
 	case "pre_tool":
-		classified, classifyErr := awaitHandler(runCtx, func() (OperationClass, error) {
-			if deps.Classify != nil {
-				return deps.Classify(env)
+		var classified OperationClass
+		var classErr error
+		classify := func() (OperationClass, error) {
+			if classified == "" && classErr == nil {
+				classified, classErr = awaitHandler(runCtx, func() (OperationClass, error) {
+					if deps.Classify != nil {
+						return deps.Classify(env)
+					}
+					return ClassifyOperation(env, env.ProjectRoot, deps.Policy)
+				})
+				if classErr == nil && classified == "" {
+					classErr = errors.New("hooks: operation evidence is missing: classification")
+				}
 			}
-			return ClassifyOperation(env, env.ProjectRoot, deps.Policy)
-		})
-		if classifyErr == nil && classified == "" {
-			classifyErr = errors.New("hooks: operation evidence is missing: classification")
+			return classified, classErr
 		}
-		if classifyErr != nil {
-			// Without evidence, a sensitive operation must not fall through as
-			// read. Refuse before invoking effectful hook modules.
-			result = classifyFailure(classifyErr.Error())
-			runErr = classifyErr
-			break
-		}
-		result, runErr = RunPreTool(runCtx, env, deps.Disabled, classified, deps.PreTool)
+		result, runErr = runPreTool(runCtx, env, deps.Disabled, classify, deps.PreTool)
 		converted, convertErr := ConvertAsk(runCtx, deps.DB, env, deps.ProjectRoot, deps.Now, deps.Config, result)
 		result = converted
 		runErr = errors.Join(runErr, convertErr)

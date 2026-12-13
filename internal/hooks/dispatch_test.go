@@ -75,3 +75,17 @@ func TestDispatchUsesResolvedProjectAndDefaultClassification(t *testing.T) {
 		t.Fatalf("unexpected fallback %+v", res)
 	}
 }
+
+func TestSuccessfulPreToolDoesNotNeedFailureClassifier(t *testing.T) {
+	called := false
+	res, err := Dispatch(context.Background(), DispatchRequest{Host: HostCodex, Hook: "pre_tool", Input: []byte(`{"tool_name":"Bash","tool_input":{"command":"pwd"}}`)}, DispatchDependencies{
+		Classify: func(Envelope) (OperationClass, error) {
+			called = true
+			return "", errors.New("unexpected classification")
+		},
+		PreTool: func(context.Context, string, Envelope) (HookResult, error) { return HookResult{}, nil },
+	})
+	if err != nil || called || res.Result.Decision != "allow" {
+		t.Fatalf("got %+v, classified=%v, err=%v", res, called, err)
+	}
+}

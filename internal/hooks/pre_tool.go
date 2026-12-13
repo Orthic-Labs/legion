@@ -31,6 +31,12 @@ func (e HandlerError) Unwrap() error { return e.Err }
 // mandatory module then receives FailureDecision's safe fallback. Failures are
 // joined in dispatch order, after the merged decision has been computed.
 func RunPreTool(ctx context.Context, env Envelope, disabled string, op OperationClass, handler PreToolHandler) (HookResult, error) {
+	return runPreTool(ctx, env, disabled, func() (OperationClass, error) { return op, nil }, handler)
+}
+
+// Classification is only needed on failure. In particular, a missing build
+// classifier must not stop working mandatory handlers from running.
+func runPreTool(ctx context.Context, env Envelope, disabled string, classify func() (OperationClass, error), handler PreToolHandler) (HookResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -64,7 +70,11 @@ func RunPreTool(ctx context.Context, env Envelope, disabled string, op Operation
 			failure := HandlerError{Name: name, Err: err}
 			failures = append(failures, failure)
 			if IsMandatoryModule(name) {
-				if decision := FailureDecision("pre_tool", name, op); decision == DecisionDeny {
+				op, classErr := classify()
+				if classErr != nil {
+					failures = append(failures, classErr)
+					results = append(results, classifyFailure(classErr.Error()))
+				} else if FailureDecision("pre_tool", name, op) == DecisionDeny {
 					results = append(results, preToolFallback(op))
 				}
 			}
@@ -85,6 +95,10 @@ func RunPreTool(ctx context.Context, env Envelope, disabled string, op Operation
 	if err := runCtx.Err(); err != nil {
 		if !errors.Is(errors.Join(failures...), err) {
 			failures = append(failures, HandlerError{Name: "dispatcher", Err: err})
+		}
+		op, classErr := classify()
+		if classErr != nil {
+			return classifyFailure(classErr.Error()), errors.Join(append(failures, classErr)...)
 		}
 		return preToolFallback(op), errors.Join(failures...)
 	}
