@@ -10,7 +10,11 @@ import (
 func TestRunRegistryCommandsEmitContractKinds(t *testing.T) {
 	for _, command := range []string{"status", "providers", "rules", "controls"} {
 		var out, err bytes.Buffer
-		if code := Run([]string{"--json", command}, &out, &err); code != 0 {
+		args := []string{"--json", command}
+		if command == "controls" {
+			args = append(args, "--registry")
+		}
+		if code := Run(args, &out, &err); code != 0 {
 			t.Fatalf("%s: code %d: %s", command, code, err.String())
 		}
 		var v map[string]any
@@ -124,7 +128,11 @@ func TestProviderRegistryIndependentOfInspectedRepository(t *testing.T) {
 	t.Setenv("LEGION_ROOT", t.TempDir())
 	for _, cmd := range []string{"providers", "rules", "controls"} {
 		var out, diag bytes.Buffer
-		if Run([]string{cmd, "--json"}, &out, &diag) != 0 {
+		args := []string{cmd, "--json"}
+		if cmd == "controls" {
+			args = append(args, "--registry")
+		}
+		if Run(args, &out, &diag) != 0 {
 			t.Fatalf("%s: %s", cmd, diag.String())
 		}
 		var report map[string]any

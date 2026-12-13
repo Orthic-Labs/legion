@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/Orthic-Labs/legion/internal/apple"
 	"github.com/Orthic-Labs/legion/internal/research"
+	"github.com/Orthic-Labs/legion/internal/topology"
 	registrydata "github.com/Orthic-Labs/legion/src/registry"
 	"io"
 	"io/fs"
@@ -41,11 +42,11 @@ func Run(args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	cmd := rest[0]
-	if (cmd == "status" || cmd == "providers" || cmd == "rules" || cmd == "controls") && len(rest) > 1 {
+	if (cmd == "status" || cmd == "providers" || cmd == "rules") && len(rest) > 1 {
 		fmt.Fprintf(errOut, "legion %s: unexpected argument %q\n", cmd, rest[1])
 		return 2
 	}
-	if (cmd == "inspect" || cmd == "targets" || cmd == "components" || cmd == "stacks" || cmd == "languages") && len(rest) > 2 {
+	if (cmd == "inspect" || cmd == "targets" || cmd == "components" || cmd == "stacks" || cmd == "controls" || cmd == "languages") && len(rest) > 2 {
 		fmt.Fprintf(errOut, "legion %s: unexpected argument %q\n", cmd, rest[2])
 		return 2
 	}
@@ -58,16 +59,12 @@ func Run(args []string, out, errOut io.Writer) int {
 	switch cmd {
 	case "status":
 		value, err = status()
-	case "inspect":
-		value, err = inspect(root)
-	case "targets":
-		value, err = topology(root, "targets")
-	case "components":
-		value, err = topology(root, "components")
-	case "stacks":
-		value, err = topology(root, "stacks")
-	case "controls":
-		value, err = controls()
+	case "inspect", "targets", "components", "stacks", "controls":
+		if cmd == "controls" && root == "--registry" {
+			value, err = controls()
+		} else {
+			return runTopology(cmd, root, out, errOut)
+		}
 	case "languages":
 		if st, e := os.Stat(root); e != nil || !st.IsDir() {
 			fmt.Fprintln(errOut, "legion languages: repository root is not a directory")
@@ -210,6 +207,7 @@ func writeNewReport(path string, data []byte) error {
 }
 func usage(w io.Writer) {
 	fmt.Fprintln(w, "Usage: legion [--json] <status|inspect|targets|components|stacks|controls|languages|providers|rules|audit|verify|report|explain|apple|research|fix|quality|setup|keys> [ROOT]")
+	fmt.Fprintln(w, "       legion controls --registry [--json]")
 }
 func writeJSON(w io.Writer, v any) int {
 	b, e := json.MarshalIndent(v, "", "  ")
@@ -281,6 +279,31 @@ func load(rel string) (map[string]any, error) {
 	}
 	return v, nil
 }
+func runTopology(cmd, root string, out, errOut io.Writer) int {
+	if strings.HasPrefix(root, "-") {
+		fmt.Fprintf(errOut, "legion %s: unexpected argument %q\n", cmd, root)
+		return 2
+	}
+	if _, err := os.Stat(root); err != nil {
+		fmt.Fprintln(errOut, err)
+		return 3
+	}
+	view, err := topology.Inspect(root, cmd)
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 2
+	}
+	encoder := json.NewEncoder(out)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(view); err != nil {
+		return 1
+	}
+	if view["complete"] != true {
+		return 2
+	}
+	return 0
+}
+
 func controls() (map[string]any, error) {
 	index, err := load("controls/packs/index.json")
 	if err != nil {
@@ -314,18 +337,6 @@ func status() (map[string]any, error) {
 		version = info.Main.Version
 	}
 	return map[string]any{"schemaVersion": 1, "kind": "legion-m1-status", "status": "unknown", "fidelity": "unknown", "scope": "legion-product", "executable": real, "origin": "development", "version": version, "unverifiedChecks": []string{"release-binding", "composition", "native-health"}}, nil
-}
-func inspect(root string) (map[string]any, error) {
-	root = abs(root)
-	paths, err := files(root)
-	if err != nil {
-		return nil, err
-	}
-	result := map[string]any{"schemaVersion": 1, "kind": "legion-inspection", "repository": map[string]any{"root": root}}
-	for _, kind := range []string{"targets", "components", "stacks"} {
-		result[kind] = topologyView(root, kind, paths)
-	}
-	return result, nil
 }
 func abs(p string) string {
 	x, e := filepath.Abs(p)
@@ -372,34 +383,6 @@ func files(root string) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
-}
-func topology(root, what string) (map[string]any, error) {
-	root = abs(root)
-	paths, err := files(root)
-	if err != nil {
-		return nil, err
-	}
-	return topologyView(root, what, paths), nil
-}
-func topologyView(root, what string, fs []string) map[string]any {
-	vals := []string{}
-	for _, f := range fs {
-		l := strings.ToLower(f)
-		hit := false
-		switch what {
-		case "targets":
-			name := filepath.Base(l)
-			hit = name == "package.json" || name == "cargo.toml" || name == "go.mod" || strings.Contains(l, ".xcodeproj/") || name == "dockerfile"
-		case "components":
-			hit = strings.Contains(l, "/src/") || strings.HasPrefix(l, "src/") || strings.Contains("/"+l, "/api/") || strings.Contains("/"+l, "/ui/")
-		case "stacks":
-			hit = strings.HasSuffix(l, ".go") || strings.HasSuffix(l, ".rs") || strings.HasSuffix(l, ".py") || strings.HasSuffix(l, ".js") || strings.HasSuffix(l, ".ts") || strings.HasSuffix(l, ".tsx") || strings.HasSuffix(l, ".sql")
-		}
-		if hit {
-			vals = append(vals, f)
-		}
-	}
-	return map[string]any{"schemaVersion": 1, "kind": "legion-" + what, "repository": map[string]any{"root": root}, what: vals}
 }
 func providers() (map[string]any, error) {
 	v, e := load("providers.json")
