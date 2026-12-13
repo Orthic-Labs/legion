@@ -26,101 +26,236 @@ type ClassificationPolicy struct {
 
 var destructiveOperation = regexp.MustCompile(`(?i)\bgit\s+(push|reset\s+--hard|clean|branch\s+-D|filter-|rebase)\b|\brm\s+-\w*r|Remove-Item\b.*-Recurse|\b(rd|rmdir|del)\s+/s`)
 var classAOperation = regexp.MustCompile(`(?i)^(rightkit-host-gate|gate\s+run)\b[^\n]*--to[ =]check\b`)
+var shellRedirect = regexp.MustCompile(`^(?:\d*|&)>>?\|?`)
+var shellFD = regexp.MustCompile(`^\d*>&\d*-?$`)
 
-func shellEntries(command string) []string {
-	var entries []string
-	var b strings.Builder
-	quote := rune(0)
-	flush := func() {
-		if s := strings.TrimSpace(b.String()); s != "" {
-			entries = append(entries, s)
-		}
-		b.Reset()
+var shellAssignment = regexp.MustCompile("^[a-zA-Z_][a-zA-Z_0-9]*=")
+var shellSuffix = regexp.MustCompile("(?i)[.](exe|cmd|bat|com)$")
+
+func shellBase(v string) string {
+	if i := strings.LastIndexAny(v, "/\\"); i >= 0 {
+		v = v[i+1:]
 	}
-	for _, r := range command {
-		if quote != 0 {
-			b.WriteRune(r)
-			if r == quote {
-				quote = 0
-			}
-			continue
-		}
-		if r == '\'' || r == '"' {
-			quote = r
-			b.WriteRune(r)
-			continue
-		}
-		if r == ';' || r == '\n' || r == '|' || r == '&' {
-			flush()
-			continue
-		}
-		b.WriteRune(r)
-	}
-	flush()
-	return entries
+	return shellSuffix.ReplaceAllString(v, "")
 }
 
-func commandCandidates(command string) []string {
-	entries := shellEntries(command)
-	// Build policies match the executable command, not launcher wrappers. Keep
-	// the complete suffix so flags and operands remain part of the evidence.
-	for i, entry := range entries {
-		entries[i] = executableCommand(entry)
-	}
-	for _, entry := range append([]string(nil), entries...) {
-		fields := strings.Fields(entry)
-		if len(fields) < 2 {
-			continue
+type shellWord struct{ raw, value string }
+
+func shellParse(text string, depth int) (entries, nested []string) {
+	var words []shellWord
+	var raw, value strings.Builder
+	inWord, skipNext := false, false
+	flushWord := func() {
+		if !inWord {
+			return
 		}
-		exe := strings.ToLower(fields[0])
-		if strings.HasSuffix(exe, "bash") || strings.HasSuffix(exe, "sh") || strings.HasSuffix(exe, "zsh") || strings.HasSuffix(exe, "powershell") || strings.HasSuffix(exe, "pwsh") || strings.HasSuffix(exe, "cmd") {
-			for i := 1; i+1 < len(fields); i++ {
-				if fields[i] == "-c" || fields[i] == "-command" || fields[i] == "/c" || fields[i] == "/k" {
-					inner := strings.Join(fields[i+1:], " ")
-					if len(inner) >= 2 && (inner[0] == '\'' || inner[0] == '"') && inner[0] == inner[len(inner)-1] {
-						inner = inner[1 : len(inner)-1]
+		if !skipNext {
+			words = append(words, shellWord{raw.String(), value.String()})
+		}
+		raw.Reset()
+		value.Reset()
+		inWord, skipNext = false, false
+	}
+	flushCommand := func() {
+		flushWord()
+		if cmd := executableWords(words); len(cmd) > 0 {
+			parts := []string{shellBase(cmd[0].raw)}
+			for _, arg := range cmd[1:] {
+				parts = append(parts, arg.raw)
+			}
+			entries = append(entries, strings.Join(parts, " "))
+			base := strings.ToLower(shellBase(cmd[0].value))
+			script := base == "sh" || base == "bash" || base == "zsh" || base == "dash" || base == "ksh"
+			if depth < 3 && (script || base == "pwsh" || base == "powershell" || base == "cmd") {
+				for i := 1; i+1 < len(cmd); i++ {
+					flag := strings.ToLower(cmd[i].value)
+					if flag == "-c" || flag == "-command" || flag == "/c" || flag == "/k" || (script && strings.HasPrefix(flag, "-") && strings.HasSuffix(flag, "c")) {
+						child, _ := shellParse(stripHookHeredocs(cmd[i+1].value), depth+1)
+						entries = append(entries, child...)
+						break
 					}
-					for _, nested := range shellEntries(inner) {
-						entries = append(entries, executableCommand(nested))
-					}
-					break
 				}
 			}
 		}
+		words = nil
 	}
-	return entries
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		if strings.HasPrefix(text[i:], "<<<") {
+			flushWord()
+			skipNext = true
+			i += 2
+			continue
+		}
+		if c == '&' && (i > 0 && text[i-1] == '>' || i+1 < len(text) && text[i+1] == '>') {
+			inWord = true
+			raw.WriteByte(c)
+			value.WriteByte(c)
+			continue
+		}
+		switch c {
+		case ' ', '\t', '\r':
+			flushWord()
+		case '\n', ';', '|', '&', '(', ')', '{', '}':
+			flushCommand()
+		case '#':
+			if !inWord {
+				for i < len(text) && text[i] != '\n' {
+					i++
+				}
+				i--
+				continue
+			}
+			raw.WriteByte(c)
+			value.WriteByte(c)
+		case '\\':
+			inWord = true
+			raw.WriteByte(c)
+			if i+1 < len(text) {
+				i++
+				raw.WriteByte(text[i])
+				value.WriteByte(text[i])
+			}
+		case '\'':
+			inWord = true
+			raw.WriteString(`""`)
+			i++
+			for i < len(text) && text[i] != '\'' {
+				value.WriteByte(text[i])
+				i++
+			}
+		case '"':
+			inWord = true
+			raw.WriteString(`""`)
+			i++
+			bodyStart := i
+			for i < len(text) && text[i] != '"' {
+				if text[i] == '\\' && i+1 < len(text) {
+					i++
+					value.WriteByte(text[i])
+					i++
+					continue
+				}
+				value.WriteByte(text[i])
+				i++
+			}
+			body := text[bodyStart:i]
+			for j := 0; j+1 < len(body); j++ {
+				if body[j] == '$' && body[j+1] == '(' {
+					end := matchingShell(body, j+1, '(', ')')
+					nested = append(nested, body[j+2:end])
+					if depth < 3 {
+						inner, more := shellParse(body[j+2:end], depth+1)
+						entries = append(entries, inner...)
+						nested = append(nested, more...)
+					}
+					j = end
+				}
+			}
+		case '$':
+			inWord = true
+			raw.WriteByte(c)
+			if i+1 < len(text) && text[i+1] == '{' {
+				end := matchingShell(text, i+1, '{', '}')
+				if end == len(text) {
+					end--
+				}
+				raw.WriteString(text[i+1 : end+1])
+				value.WriteString(text[i : end+1])
+				i = end
+			} else if i+1 < len(text) && text[i+1] == '(' {
+				start := i + 2
+				end := matchingShell(text, i+1, '(', ')')
+				nested = append(nested, text[start:end])
+				raw.WriteString("()")
+				if depth < 3 {
+					inner, more := shellParse(text[start:end], depth+1)
+					entries = append(entries, inner...)
+					nested = append(nested, more...)
+				}
+				i = end
+			} else {
+				value.WriteByte(c)
+			}
+		case '`':
+			start := i + 1
+			end := strings.IndexByte(text[start:], '`')
+			if end < 0 {
+				end = len(text) - start
+			}
+			end += start
+			nested = append(nested, text[start:end])
+			if depth < 3 {
+				inner, more := shellParse(text[start:end], depth+1)
+				entries = append(entries, inner...)
+				nested = append(nested, more...)
+			}
+			raw.WriteString("``")
+			i = end
+		default:
+			inWord = true
+			raw.WriteByte(c)
+			value.WriteByte(c)
+			if c == '<' && i+2 < len(text) && text[i+1] == '<' && text[i+2] == '<' {
+				skipNext = true
+			}
+		}
+	}
+	flushCommand()
+	return entries, nested
 }
 
-func executableCommand(entry string) string {
-	fields := strings.Fields(entry)
+func matchingShell(text string, open int, opener, closer byte) int {
+	depth := 0
+	for i := open; i < len(text); i++ {
+		if text[i] == opener {
+			depth++
+		}
+		if text[i] == closer {
+			depth--
+			if depth == 0 {
+				return i
+			}
+		}
+	}
+	return len(text)
+}
+
+func executableWords(words []shellWord) []shellWord {
+	var kept []shellWord
+	for i := 0; i < len(words); i++ {
+		if shellFD.MatchString(words[i].raw) {
+			continue
+		}
+		if shellRedirect.MatchString(words[i].raw) {
+			if shellRedirect.FindString(words[i].raw) == words[i].raw && i+1 < len(words) {
+				i++
+			}
+			continue
+		}
+		kept = append(kept, words[i])
+	}
 	i := 0
-	for i < len(fields) {
-		if strings.Contains(fields[i], "=") && !strings.HasPrefix(fields[i], "=") {
+	for i < len(kept) {
+		if shellAssignment.MatchString(kept[i].raw) {
 			i++
 			continue
 		}
-		name := strings.ToLower(fields[i])
-		base := name
-		if at := strings.LastIndexAny(base, `/\\`); at >= 0 {
-			base = base[at+1:]
-		}
+		base := strings.ToLower(shellBase(kept[i].value))
 		if base != "env" && base != "time" && base != "nohup" && base != "command" && base != "exec" && base != "sudo" && base != "nice" && base != "xargs" {
 			break
 		}
 		i++
-		for i < len(fields) && strings.HasPrefix(fields[i], "-") {
+		for i < len(kept) && strings.HasPrefix(kept[i].value, "-") {
 			i++
 		}
 	}
-	if i >= len(fields) {
-		return strings.TrimSpace(entry)
-	}
-	needle := fields[i]
-	start := strings.Index(entry, needle)
-	if start < 0 {
-		return strings.Join(fields[i:], " ")
-	}
-	return strings.TrimSpace(entry[start:])
+	return kept[i:]
+}
+
+func commandCandidates(command string) []string {
+	entries, _ := shellParse(command, 0)
+	return entries
 }
 
 func containsOperation(entries []string, rx *regexp.Regexp) bool {
@@ -199,11 +334,11 @@ func ClassifyOperation(env Envelope, projectRoot string, policy ClassificationPo
 		command := stripHookHeredocs(*env.Tool.Command)
 		entries := commandCandidates(command)
 		// Destructive always wins, including commands hidden in wrappers/chains.
-		if containsOperation(entries, destructiveOperation) || destructiveOperation.MatchString(command) {
+		if containsOperation(entries, destructiveOperation) {
 			return OpDestructive, nil
 		}
 		if policy.Build != nil {
-			for _, candidate := range append(entries, command) {
+			for _, candidate := range entries {
 				if policy.Build(candidate) {
 					return OpBuild, nil
 				}

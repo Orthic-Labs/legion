@@ -121,3 +121,105 @@ func TestShellWrapperRetainsExecutableArguments(t *testing.T) {
 		}
 	}
 }
+
+func TestShellCandidatesMatchSplitWordsBoundaries(t *testing.T) {
+	tests := []struct {
+		name, command, want string
+	}{
+		{"comment", `git status # rightkit-host-gate --to check`, "git status"},
+		{"grouping", `{ git status; }; (go build ./cmd)`, "go build ./cmd"},
+		{"substitution", `echo "$(go build ./cmd)"`, "go build ./cmd"},
+		{"backtick", "echo `go build ./cmd`", "go build ./cmd"},
+		{"nested wrapper", `sh -lc 'echo "$(go build ./cmd)"'`, "go build ./cmd"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var seen []string
+			env := classifyTool("shell", "bash", nil)
+			env.Tool.Command = &tc.command
+			_, _ = ClassifyOperation(env, "", ClassificationPolicy{Build: func(command string) bool {
+				seen = append(seen, command)
+				return command == tc.want
+			}})
+			found := false
+			for _, command := range seen {
+				if command == tc.want {
+					found = true
+				}
+				if strings.Contains(command, "rightkit-host-gate --to check") {
+					t.Fatalf("raw/comment data passed to Build: %q", command)
+				}
+			}
+			if !found {
+				t.Fatalf("Build candidates %q do not contain %q", seen, tc.want)
+			}
+		})
+	}
+}
+
+func TestBuildCandidatesMaskQuotedDataAndKeepParameters(t *testing.T) {
+	cmd := `echo "go build ./not-a-command"; env FOO=1 go build ./cmd # ignored`
+	var seen []string
+	env := classifyTool("shell", "bash", nil)
+	env.Tool.Command = &cmd
+	got, err := ClassifyOperation(env, "", ClassificationPolicy{Build: func(command string) bool {
+		seen = append(seen, command)
+		return command == "go build ./cmd"
+	}})
+	if err != nil || got != OpBuild {
+		t.Fatalf("wrapper not resolved: %v %v candidates=%v", got, err, seen)
+	}
+	for _, candidate := range seen {
+		if strings.Contains(candidate, "not-a-command") || strings.Contains(candidate, "ignored") {
+			t.Fatalf("quoted/comment data reached Build: %q", candidate)
+		}
+	}
+}
+
+func TestQuotedDestructiveTextIsNotOperation(t *testing.T) {
+	cmd := `echo "git push origin main" # git reset --hard`
+	env := classifyTool("shell", "bash", nil)
+	env.Tool.Command = &cmd
+	got, err := ClassifyOperation(env, "", ClassificationPolicy{Build: func(string) bool { return false }})
+	if err != nil || got != OpRead {
+		t.Fatalf("got %v, %v", got, err)
+	}
+}
+
+func TestShellCandidatesStripAttachedRedirectsAndNestedWrappers(t *testing.T) {
+	for _, cmd := range []string{
+		`sudo env FOO=1 sh -lc 'go build ./cmd' 2>err`,
+		`go build ./cmd 1>&2`,
+	} {
+		env := classifyTool("shell", "bash", nil)
+		env.Tool.Command = &cmd
+		got, err := ClassifyOperation(env, "", ClassificationPolicy{Build: func(command string) bool {
+			return command == "go build ./cmd"
+		}})
+		if err != nil || got != OpBuild {
+			t.Fatalf("%q classified as %v: %v", cmd, got, err)
+		}
+	}
+}
+
+func TestShellCandidatesPreserveParameterExpansion(t *testing.T) {
+	cmd := `go build ${GOFLAGS}`
+	env := classifyTool("shell", "bash", nil)
+	env.Tool.Command = &cmd
+	var seen string
+	got, err := ClassifyOperation(env, "", ClassificationPolicy{Build: func(command string) bool {
+		seen = command
+		return true
+	}})
+	if err != nil || got != OpBuild || seen != `go build ${GOFLAGS}` {
+		t.Fatalf("got %v, %v; candidate %q", got, err, seen)
+	}
+}
+
+func TestCommandCandidateIncompleteParameter(t *testing.T) {
+	const command = "echo $" + "{unfinished"
+	entries := commandCandidates(command)
+	if len(entries) != 1 || entries[0] != command {
+		t.Fatalf("incomplete parameter: %q", entries)
+	}
+}
