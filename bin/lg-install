@@ -205,7 +205,14 @@ def undo_actions(entry):
         if op == "file":
             if held is not None:
                 os.makedirs(os.path.dirname(path), exist_ok=True)
-                shutil.copyfile(held, path)
+                mode = action.get("prior_mode")
+                if mode is not None and os.path.isfile(path):
+                    os.chmod(path, mode | stat.S_IWUSR)
+                try:
+                    shutil.copyfile(held, path)
+                finally:
+                    if mode is not None:
+                        os.chmod(path, mode)
             elif os.path.isfile(path):
                 os.remove(path)
         elif op == "dir":
@@ -578,13 +585,22 @@ def verify_native(root, commit):
 
 def host_projection(txn, base, rel, data, mode=None):
     path = os.path.abspath(os.path.join(base, rel))
-    if os.path.realpath(path) != path or os.path.commonpath([path, base]) != base:
+    if os.path.normcase(os.path.realpath(path)) != os.path.normcase(path) or os.path.commonpath([path, base]) != base:
         raise SystemExit("lg-install: refusing redirected plugin path " + slash(path))
     if os.path.isfile(path):
         with open(path, "rb") as f:
             if f.read() == data:
                 return
-    txn.write_file(path, data, mode)
+    restore = stat.S_IMODE(os.stat(path).st_mode) if os.path.isfile(path) else None
+    locked = restore is not None and not restore & stat.S_IWUSR
+    if locked:
+        os.chmod(path, restore | stat.S_IWUSR)
+    try:
+        txn.write_file(path, data, mode)
+    finally:
+        if locked:
+            os.chmod(path, restore)
+    txn.actions[-1]["prior_mode"] = restore
 
 
 def project_files(txn, source, dest, name=None):
