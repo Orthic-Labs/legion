@@ -41,7 +41,7 @@ func TestRunReportRejectsUnsupportedSchemaAndFormat(t *testing.T) {
 	if code := runReport([]string{path}, &out, &diag, false); code != 2 || !strings.Contains(diag.String(), "schema_version") {
 		t.Fatalf("code=%d diag=%q", code, diag.String())
 	}
-	if err := os.WriteFile(path, []byte(`{"schema_version":1}`), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"schema_version":1,"report_id":"r","status":"findings","findings":[],"gaps":[],"claims":{},"targets":[]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	diag.Reset()

@@ -59,7 +59,7 @@ func QualifyTool(ctx context.Context, name, executable string, versionArgs []str
 		return result
 	}
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
+		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
 			result.Status = ToolMissingExecutable
 		} else {
 			result.Status = ToolProbeError

@@ -7,6 +7,11 @@ import (
 
 func TestFrozenPathsValidateCountDigestAndScope(t *testing.T) {
 	doc := inventoryDoc{RepositoryID: "r", Generation: "g", Entries: []inventoryEntryDoc{{Path: "a.go", SourceFile: true}, {Path: "b.md"}}}
+	for i := range doc.Entries {
+		doc.Entries[i].Symbols = []string{}
+		doc.Entries[i].Dependencies = []string{}
+		doc.Entries[i].PackageScripts = []string{}
+	}
 	doc.Digest = digestOf(string(canonicalInventoryTuple(&doc)))
 	raw := marshalRuntimeJSON(struct {
 		SchemaVersion int `json:"schemaVersion"`

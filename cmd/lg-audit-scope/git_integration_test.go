@@ -149,8 +149,10 @@ func TestCommittedLegionTreeInventory(t *testing.T) {
 	if _, ok := rawPaths["go.mod"]; !ok {
 		t.Fatal("top-level go.mod missing from the committed tree")
 	}
-	if !hasSuffixIn(report.Scope.Stacks.Rust, ".rs") {
-		t.Fatalf("no Rust source discovered in %d rust entries", len(report.Scope.Stacks.Rust))
+	for path, mode := range rawPaths {
+		if mode != "120000" && mode != "160000" && strings.HasSuffix(strings.ToLower(path), ".rs") && !containsString(report.Scope.Stacks.Rust, path) {
+			t.Fatalf("Rust source %q missing from committed inventory", path)
+		}
 	}
 	if !hasSuffixIn(report.Scope.Stacks.Python, ".py") {
 		t.Fatalf("no Python source discovered in %d python entries", len(report.Scope.Stacks.Python))

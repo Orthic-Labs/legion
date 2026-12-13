@@ -2,6 +2,7 @@ package devcli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,8 +31,19 @@ func TestRunSkillEvalsRejectsCorruptObservations(t *testing.T) {
 func TestRunSkillEvalsKeepsRootWhenFlagsFollow(t *testing.T) {
 	d := t.TempDir()
 	var out, errOut bytes.Buffer
-	if got := Run([]string{"run-skill-evals", d, "--json"}, &out, &errOut); got != 1 || !strings.Contains(errOut.String(), "no matching") {
+	if got := Run([]string{"run-skill-evals", d, "--json"}, &out, &errOut); got != 1 || errOut.Len() != 0 {
 		t.Fatalf("code=%d err=%q", got, errOut.String())
+	}
+	var result struct {
+		OK      *bool          `json:"ok"`
+		Bundles map[string]any `json:"bundles"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &result); err != nil || result.OK == nil || *result.OK || result.Bundles == nil || len(result.Bundles) != 0 {
+		t.Fatalf("expected empty evaluation for explicit root, got %q", out.String())
+	}
+	out.Reset()
+	if got := Run([]string{"run-skill-evals", d}, &out, &errOut); got != 1 || !strings.Contains(errOut.String(), "no matching") {
+		t.Fatalf("text code=%d err=%q", got, errOut.String())
 	}
 }
 
@@ -62,16 +74,8 @@ func TestCatalogRejectsUnknownFlagAndDrift(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(d, "skills", "demo", "SKILL.md"), []byte("---\nname: demo\n---\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(d, "src", "registry", "skills"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(d, "src", "registry", "routing"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(d, "src", "registry", "skills", "index.json"), []byte(`{"schemaVersion":2,"bundles":[]}`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(d, "src", "registry", "routing", "domains.json"), []byte(`{"schemaVersion":2,"domains":[]}`), 0600); err != nil {
+	library := filepath.Join("..", "..", "skill-library", "library")
+	if err := os.CopyFS(filepath.Join(d, "skill-library", "library"), os.DirFS(library)); err != nil {
 		t.Fatal(err)
 	}
 	errOut.Reset()
