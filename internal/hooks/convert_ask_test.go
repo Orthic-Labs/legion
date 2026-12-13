@@ -3,9 +3,19 @@ package hooks
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"testing"
 )
+
+func TestConvertAskDeniesCanceledContextBeforeStore(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	got, err := ConvertAsk(ctx, nil, Envelope{Host: HostCodex}, t.TempDir(), 1, nil, HookResult{Decision: "ask", Reason: "confirm"})
+	if !errors.Is(err, context.Canceled) || got.Decision != "deny" {
+		t.Fatalf("got %#v, err %v", got, err)
+	}
+}
 
 func TestConvertAskPreservesAskForSupportedHost(t *testing.T) {
 	got, err := ConvertAsk(context.Background(), nil, Envelope{Host: HostClaude}, t.TempDir(), 1, nil, HookResult{Decision: "ask", Reason: "confirm"})

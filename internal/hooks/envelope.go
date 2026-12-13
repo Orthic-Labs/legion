@@ -77,6 +77,7 @@ type Envelope struct {
 	Input          InputState
 	Session        string
 	Cwd            string
+	ProjectRoot    string // Resolved by the host, never taken from the input payload.
 	StopReentry    bool
 	Tool           *Tool
 	Calls          []Call

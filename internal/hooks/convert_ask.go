@@ -14,6 +14,12 @@ func ConvertAsk(ctx context.Context, db *sql.DB, event Envelope, projectRoot str
 	if merged.Decision != "ask" {
 		return merged, nil
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return denyAsk(merged, "approval conversion canceled: "+err.Error()), err
+	}
 	policy := "minimal"
 	if interrupt, ok := cfg["interrupt"].(map[string]any); ok {
 		if value, ok := interrupt["policy"].(string); ok && value != "" {

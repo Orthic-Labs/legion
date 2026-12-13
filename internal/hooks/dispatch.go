@@ -1,0 +1,131 @@
+package hooks
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+)
+
+// OperationClassifier supplies the caller's policy classification. Dispatch
+// does not inspect commands or invent a fallback classification.
+type OperationClassifier func(Envelope) (OperationClass, error)
+
+// DispatchRequest is one host hook invocation. Input is the raw host payload.
+type DispatchRequest struct {
+	Host  string
+	Hook  string
+	Input []byte
+}
+
+// DispatchDependencies contains all effect and policy seams for one request.
+// DB is caller-owned and scoped; Dispatch never opens or closes it.
+type DispatchDependencies struct {
+	DB          *sql.DB
+	ProjectRoot string
+	Now         int64
+	Config      map[string]any
+	Disabled    string
+	Classify    OperationClassifier
+	Policy      ClassificationPolicy
+	PreTool     PreToolHandler
+	Stop        StopHandler
+	Arbiter     StopArbiter
+	Generic     GenericHandler
+}
+
+// DispatchResponse retains normalized input, merged decision, and host output.
+// Result remains available when a downstream stage reports an error.
+type DispatchResponse struct {
+	Envelope Envelope
+	Result   HookResult
+	Output   string
+}
+
+// Dispatch composes decode, one planned runner, ask conversion, and render.
+// Handler diagnostics are returned with their merged result; denials are never
+// replaced by an empty result when a later stage fails.
+func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencies) (DispatchResponse, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if req.Hook == "" {
+		return DispatchResponse{}, fmt.Errorf("%w: missing hook", ErrUsage)
+	}
+	env, err := DecodeEnvelope(req.Host, req.Hook, req.Input)
+	if err != nil {
+		return DispatchResponse{}, err
+	}
+	env.ProjectRoot = deps.ProjectRoot
+	if env.Cwd == "" {
+		env.Cwd = env.ProjectRoot
+	}
+	if deps.Config == nil {
+		deps.Config = map[string]any{}
+	}
+	// Keep one caller-owned deadline across handlers, approval conversion, and
+	// host rendering. Individual runners may use a shorter internal budget.
+	runCtx := ctx
+	plan := PlanEnvelope(env, deps.Disabled)
+	if plan.TimeoutSeconds > 0 {
+		var cancel context.CancelFunc
+		runCtx, cancel = context.WithTimeout(ctx, dispatchBudget(plan.TimeoutSeconds))
+		defer cancel()
+	}
+
+	var result HookResult
+	var runErr error
+	switch env.Event {
+	case "pre_tool":
+		classified, classifyErr := awaitHandler(runCtx, func() (OperationClass, error) {
+			if deps.Classify != nil {
+				return deps.Classify(env)
+			}
+			return ClassifyOperation(env, env.ProjectRoot, deps.Policy)
+		})
+		if classifyErr == nil && classified == "" {
+			classifyErr = errors.New("hooks: operation evidence is missing: classification")
+		}
+		if classifyErr != nil {
+			// Without evidence, a sensitive operation must not fall through as
+			// read. Refuse before invoking effectful hook modules.
+			result = classifyFailure(classifyErr.Error())
+			runErr = classifyErr
+			break
+		}
+		result, runErr = RunPreTool(runCtx, env, deps.Disabled, classified, deps.PreTool)
+		converted, convertErr := ConvertAsk(runCtx, deps.DB, env, deps.ProjectRoot, deps.Now, deps.Config, result)
+		result = converted
+		runErr = errors.Join(runErr, convertErr)
+	case "stop":
+		result, runErr = RunStop(runCtx, env, deps.Disabled, deps.Stop, deps.Arbiter)
+	default:
+		handler := deps.Generic
+		if req.Hook == "pre_invocation" {
+			invocation := NewPreInvocationHandler(deps.DB, deps.ProjectRoot)
+			handler = func(handlerCtx context.Context, name string, event Envelope) (HookResult, bool, error) {
+				if name == "pre_invocation" {
+					return invocation(handlerCtx, name, event)
+				}
+				if deps.Generic == nil {
+					return HookResult{}, false, errors.New("missing handler callback")
+				}
+				return deps.Generic(handlerCtx, name, event)
+			}
+		}
+		result, runErr = RunGeneric(runCtx, env, deps.Disabled, handler)
+	}
+
+	// Rendering is pure and must still run after a handler deadline.
+	output, renderErr := Render(env.Host, env.Event, result)
+	response := DispatchResponse{Envelope: env, Result: result, Output: output}
+	return response, errors.Join(runErr, renderErr)
+}
+
+func classifyFailure(reason string) HookResult {
+	return HookResult{
+		Decision: "deny",
+		Reason:   "[legion] operation classification unavailable; sensitive operations are refused until evidence is available: " + reason,
+		Code:     "operation_classification",
+	}
+}
