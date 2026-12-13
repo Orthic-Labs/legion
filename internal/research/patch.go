@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -267,8 +268,9 @@ func applyUnified(src, diff string) (string, int, error) {
 	if len(m) == 0 || len(m) > maxHunks {
 		return "", 0, fmt.Errorf("patch contains invalid or too many hunks")
 	}
-	off := 0
-	for i := len(m) - 1; i >= 0; i-- {
+	var output strings.Builder
+	cursor, produced := 0, 0
+	for i := range m {
 		headerEnd := m[i][1]
 		bodyEnd := len(diff)
 		if i+1 < len(m) {
@@ -305,42 +307,80 @@ func applyUnified(src, diff string) (string, int, error) {
 		if len(old) != oldCount || len(new) != newCount {
 			return "", 0, fmt.Errorf("hunk line counts do not match")
 		}
-		start := atoi(diff[m[i][2]:m[i][3]]) - 1 + off
-		if start < 0 || start+len(old) > len(lines) {
+		// Nonempty ranges start at a one-based line. An empty range
+		// denotes the boundary after the named line, including line zero.
+		start := atoi(diff[m[i][2]:m[i][3]])
+		newStart := atoi(diff[m[i][6]:m[i][7]])
+		if oldCount != 0 {
+			start--
+		}
+		if newCount != 0 {
+			newStart--
+		}
+		if start < cursor || start > len(lines) || len(old) > len(lines)-start {
 			return "", 0, fmt.Errorf("context not found")
+		}
+		if newStart != produced+(start-cursor) {
+			return "", 0, fmt.Errorf("inconsistent target hunk offset")
 		}
 		for j := range old {
 			if lines[start+j] != old[j] {
 				return "", 0, fmt.Errorf("context not found")
 			}
 		}
-		lines = append(append(append([]string{}, lines[:start]...), new...), lines[start+len(old):]...)
-		off += len(new) - len(old)
+		for _, line := range lines[cursor:start] {
+			output.WriteString(line)
+		}
+		for _, line := range new {
+			output.WriteString(line)
+		}
+		produced = newStart + len(new)
+		cursor = start + len(old)
 	}
-	return strings.Join(lines, ""), len(m), nil
+	for _, line := range lines[cursor:] {
+		output.WriteString(line)
+	}
+	return output.String(), len(m), nil
 }
 func validateDiffHeaders(diff string) error {
 	lines := strings.Split(diff, "\n")
-	var oldPath, newPath string
-	git := 0
+	var oldPath, newPath, gitPath string
 	for _, line := range lines {
+		if strings.HasPrefix(line, "@@ ") {
+			break
+		}
 		if strings.HasPrefix(line, "diff --git ") {
-			git++
-			if git > 1 {
+			if gitPath != "" || oldPath != "" || newPath != "" {
 				return fmt.Errorf("multi-file diffs are not allowed")
 			}
 			p := strings.Fields(strings.TrimPrefix(line, "diff --git "))
 			if len(p) != 2 || !strings.HasPrefix(p[0], "a/") || !strings.HasPrefix(p[1], "b/") || strings.TrimPrefix(p[0], "a/") != strings.TrimPrefix(p[1], "b/") {
 				return fmt.Errorf("diff changes more than one file path")
 			}
+			gitPath = strings.TrimPrefix(p[0], "a/")
+			if gitPath == "" {
+				return fmt.Errorf("missing git file path")
+			}
 		}
 		if strings.HasPrefix(line, "--- ") {
+			if oldPath != "" || newPath != "" {
+				return fmt.Errorf("unexpected source header")
+			}
 			oldPath = strings.TrimSpace(strings.TrimPrefix(line, "--- "))
 			oldPath = strings.Split(oldPath, "\t")[0]
+			if oldPath == "" {
+				return fmt.Errorf("missing source path")
+			}
 		}
 		if strings.HasPrefix(line, "+++ ") {
+			if oldPath == "" || newPath != "" {
+				return fmt.Errorf("unexpected target header")
+			}
 			newPath = strings.TrimSpace(strings.TrimPrefix(line, "+++ "))
 			newPath = strings.Split(newPath, "\t")[0]
+			if newPath == "" {
+				return fmt.Errorf("missing target path")
+			}
 		}
 	}
 	if oldPath == "" || newPath == "" {
@@ -348,7 +388,7 @@ func validateDiffHeaders(diff string) error {
 	}
 	oldPath = strings.TrimPrefix(oldPath, "a/")
 	newPath = strings.TrimPrefix(newPath, "b/")
-	if oldPath != newPath || oldPath == "/dev/null" || strings.HasPrefix(oldPath, "/") || strings.Contains(oldPath, "\\") {
+	if oldPath != newPath || (gitPath != "" && gitPath != oldPath) || oldPath == "/dev/null" || strings.HasPrefix(oldPath, "/") || strings.Contains(oldPath, "\\") {
 		return fmt.Errorf("diff changes more than one file path")
 	}
 	for _, part := range strings.Split(oldPath, "/") {
@@ -359,9 +399,9 @@ func validateDiffHeaders(diff string) error {
 	return nil
 }
 func atoi(s string) int {
-	n := 0
-	for _, r := range s {
-		n = n*10 + int(r-'0')
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return -1
 	}
 	return n
 }

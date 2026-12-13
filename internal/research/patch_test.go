@@ -32,3 +32,25 @@ func TestReceiptValidRejectsScopeAndTamper(t *testing.T) {
 		t.Fatal("expected hunk bound rejection")
 	}
 }
+
+func TestUnifiedHunkCoordinates(t *testing.T) {
+	const header = "--- a/draft\n+++ b/draft\n"
+	for _, tc := range []struct {
+		src, diff, want string
+		hunks           int
+	}{
+		{"", "@@ -0,0 +1 @@\n+first\n", "first\n", 1},
+		{"a\nb\nc\n", "@@ -1 +1,2 @@\n-a\n+A\n+x\n@@ -3 +4,0 @@\n-c\n", "", 0},
+		{"a\nb\nc\n", "@@ -1 +1,2 @@\n-a\n+A\n+x\n@@ -3 +3,0 @@\n-c\n", "A\nx\nb\n", 2},
+		{"a\nb\nc\n", "@@ -1 +0,0 @@\n-a\n@@ -3 +2,2 @@\n-c\n+C\n+d\n", "b\nC\nd\n", 2},
+		{"a\n", "@@ -1 +1 @@\n-a\n+A\n@@ -1 +1 @@\n-a\n+B\n", "", 0},
+		{"a\n", "@@ -18446744073709551617 +1 @@\n-a\n+A\n", "", 0},
+		{"a\n", "--- a/other\n+++ b/other\n@@ -1 +1 @@\n-a\n+A\n", "", 0},
+		{"-- x\n", "@@ -1 +1 @@\n--- x\n+++ x\n", "++ x\n", 1},
+	} {
+		got, n, err := applyUnified(tc.src, header+tc.diff)
+		if (err == nil) != (tc.hunks != 0) || n != tc.hunks || got != tc.want {
+			t.Errorf("diff %q: got %q (%d hunks), err=%v", tc.diff, got, n, err)
+		}
+	}
+}
