@@ -17,6 +17,7 @@ const ShellBatchUnknown = "UNKNOWN"
 const shellReceiptPrefix = "receipt:security-producer:" + shellPlanProviderID + ":"
 const shellEmptyConfig = "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 const shellPolicyID = "audit-native-owner-admission-v1"
+const shellOwnerPolicyID = "audit-native-owner-admission-v2"
 
 type ShellBatchObservation struct {
 	Status                                                     string
@@ -136,7 +137,9 @@ func shellBatchReceipt(raw json.RawMessage, paths []string, inventoryDigest stri
 	if stateErr != nil || state != "completed" {
 		return "", "invalid-execution-state"
 	}
-	if policyErr != nil || policy != shellPolicyID {
+	// producer.rs projects policyId only. Neither the legacy fallback
+	// nor the owner policy identifier authenticates admission offline.
+	if policyErr != nil || (policy != shellPolicyID && policy != shellOwnerPolicyID) {
 		return "", "invalid-policy-id"
 	}
 	// Successful shell projections omit requestId/providerId/planId. When a

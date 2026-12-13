@@ -65,3 +65,19 @@ func TestShellBatchReceiptChecksProjectedStatePolicyAndOptionalIDs(t *testing.T)
 		partial[k] = orig
 	}
 }
+
+func TestShellPolicyIDNeverSubstitutesForExecutionEvidence(t *testing.T) {
+	for _, id := range []string{shellPolicyID, shellOwnerPolicyID, shellOwnerPolicyID + "-other"} {
+		partial := map[string]any{
+			"receiptId": shellReceiptPrefix + shellEmptyConfig, "complete": true, "offline": true,
+			"exitCode": 0, "state": "completed", "policyId": id,
+		}
+		want := "invalid-tool-identity"
+		if id != shellPolicyID && id != shellOwnerPolicyID {
+			want = "invalid-policy-id"
+		}
+		if receipt, reason := shellBatchReceipt(mustJSON(t, partial), nil, shellEmptyConfig); receipt != "" || reason != want {
+			t.Fatalf("policy %q: got %q want %q", id, reason, want)
+		}
+	}
+}
