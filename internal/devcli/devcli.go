@@ -1,0 +1,386 @@
+package devcli
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/Orthic-Labs/legion/internal/skills"
+)
+
+// Run implements the retained deterministic legion-dev skill/eval routes.
+func Run(args []string, out, errOut io.Writer) int {
+	if len(args) == 0 || args[0] == "--help" || args[0] == "help" {
+		usage(out)
+		return 0
+	}
+	root := "."
+	// Accept optional repo root anywhere after command, while preserving flags
+	// and consuming --observations' value as its value rather than as root.
+	filtered := []string{args[0]}
+	for i := 1; i < len(args); i++ {
+		if args[i] == "--observations" {
+			filtered = append(filtered, args[i])
+			if i+1 < len(args) {
+				filtered = append(filtered, args[i+1])
+				i++
+			}
+			continue
+		}
+		if !strings.HasPrefix(args[i], "-") && root == "." {
+			root = args[i]
+			continue
+		}
+		filtered = append(filtered, args[i])
+	}
+	args = filtered
+	root = filepath.Clean(root)
+	switch args[0] {
+	case "check-skill-evals":
+		return checkEvals(root, out, errOut)
+	case "run-skill-evals":
+		return runEvals(root, args[1:], out, errOut)
+	case "generate-skill-catalog":
+		return catalog(root, args[1:], out, errOut)
+	case "check-dependency-closure":
+		return dependencies(root, out, errOut)
+	default:
+		fmt.Fprintf(errOut, "legion-dev: unknown command %q\n", args[0])
+		return 2
+	}
+}
+
+func usage(w io.Writer) {
+	fmt.Fprintln(w, "Usage: legion-dev <check-skill-evals|run-skill-evals|generate-skill-catalog|check-dependency-closure> [repo-root] [flags]")
+}
+
+type evalReport struct {
+	OK               bool     `json:"ok"`
+	Skills           int      `json:"skills"`
+	Files            int      `json:"files"`
+	Cases            int      `json:"cases"`
+	StructuralErrors []string `json:"structuralErrors"`
+	Unknowns         []string `json:"unknowns"`
+}
+
+func checkEvals(root string, out, errOut io.Writer) int {
+	inv, err := skills.InventoryEvals(filepath.Join(root, "skill-library"))
+	if err != nil {
+		fmt.Fprintln(errOut, "legion-dev:", err)
+		return 1
+	}
+	r := evalReport{OK: true, Skills: len(inv.Skills), StructuralErrors: []string{}, Unknowns: []string{}}
+	t := inv.Totals()
+	r.Files, r.Cases = t.Files, t.Cases
+	local := trackedSkillEvalReport(root)
+	r.Skills += local.Skills
+	r.Files += local.Files
+	r.Cases += local.Cases
+	r.StructuralErrors = append(r.StructuralErrors, local.StructuralErrors...)
+	if len(local.StructuralErrors) > 0 {
+		r.OK = false
+	}
+	for _, s := range inv.Skills {
+		for _, f := range s.Files {
+			if f.Shape == skills.EvalShapeMalformed {
+				r.OK = false
+				r.StructuralErrors = append(r.StructuralErrors, s.ID+":"+f.Path+": "+f.Problem)
+			}
+			if f.Shape == skills.EvalShapeUnknown {
+				r.OK = false
+				r.Unknowns = append(r.Unknowns, s.ID+":"+f.Path+": "+f.Problem)
+			}
+			for _, m := range f.UnknownModes() {
+				r.OK = false
+				r.Unknowns = append(r.Unknowns, s.ID+":"+f.Path+": unknown mode "+m)
+			}
+		}
+	}
+	if err := json.NewEncoder(out).Encode(r); err != nil {
+		return 2
+	}
+	if !r.OK {
+		return 1
+	}
+	return 0
+}
+
+// trackedSkillEvalReport covers role cards in skills/, which are outside the
+// shared skill-library manifest consumed by InventoryEvals.
+func trackedSkillEvalReport(root string) evalReport {
+	r := evalReport{OK: true, StructuralErrors: []string{}, Unknowns: []string{}}
+	seen := map[string]bool{}
+	files, err := trackedEvalFiles(root)
+	if err != nil {
+		r.OK = false
+		r.StructuralErrors = append(r.StructuralErrors, err.Error())
+		return r
+	}
+	for _, rel := range files {
+		if !strings.HasPrefix(rel, "skills/") {
+			continue
+		}
+		parts := strings.Split(rel, "/")
+		if len(parts) < 4 {
+			continue
+		}
+		seen[parts[1]] = true
+		r.Files++
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			r.StructuralErrors = append(r.StructuralErrors, rel+": unreadable")
+			continue
+		}
+		var doc map[string]json.RawMessage
+		if json.Unmarshal(b, &doc) != nil || doc == nil {
+			r.StructuralErrors = append(r.StructuralErrors, rel+": invalid JSON")
+			continue
+		}
+		found := false
+		for _, cat := range []string{"should_trigger", "should_not_trigger", "output_quality", "safety", "pressure", "compatibility", "human_quality"} {
+			raw, ok := doc[cat]
+			if !ok {
+				continue
+			}
+			found = true
+			var rows []json.RawMessage
+			if json.Unmarshal(raw, &rows) != nil || rows == nil {
+				r.StructuralErrors = append(r.StructuralErrors, rel+"#"+cat+": must be an array")
+				continue
+			}
+			r.Cases += len(rows)
+		}
+		if !found {
+			r.StructuralErrors = append(r.StructuralErrors, rel+": no recognized eval categories")
+		}
+	}
+	r.Skills = len(seen)
+	return r
+}
+
+func runEvals(root string, args []string, out, errOut io.Writer) int {
+	jsonOut, observation := false, ""
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--json":
+			jsonOut = true
+		case "--observations":
+			if i+1 >= len(args) {
+				fmt.Fprintln(errOut, "legion-dev: --observations needs a path")
+				return 2
+			}
+			i++
+			observation = args[i]
+		default:
+			fmt.Fprintln(errOut, "legion-dev: invalid run-skill-evals arguments")
+			return 2
+		}
+	}
+	summary, err := runSkillEvals(root, observation)
+	if err != nil {
+		fmt.Fprintln(errOut, "legion-dev: run-skill-evals:", err)
+		return 2
+	}
+	if jsonOut {
+		return writeJSON(out, summary)
+	}
+	if len(summary.Bundles) == 0 {
+		fmt.Fprintln(errOut, "run-skill-evals: no matching skills/**/evals/*.json bundles found")
+		return 1
+	}
+	fmt.Fprintln(out, "bundle                        obs-pass obs-cases alias-pass   fail requires-model skipped")
+	var total evalRunBundle
+	for _, name := range sortedKeys(summary.Bundles) {
+		r := summary.Bundles[name]
+		fmt.Fprintf(out, "%-28s %8d %8d %10d %6d %14d %7d\n", name, r.ObservedPassed, r.ObservedCases, r.AliasPassed, r.Failed, r.RequiresModel, r.Skipped)
+		total.add(r)
+	}
+	fmt.Fprintf(out, "%-28s %8d %8d %10d %6d %14d %7d\n", "TOTAL", total.ObservedPassed, total.ObservedCases, total.AliasPassed, total.Failed, total.RequiresModel, total.Skipped)
+	fmt.Fprintln(out, "observed results compare supplied six-dimension routing observations; this command does not run a model. Alias-pass is separate, and routing observations cannot pass output-quality cases.")
+	for _, m := range summary.Mismatches {
+		fmt.Fprintln(errOut, m)
+	}
+	if !summary.OK {
+		fmt.Fprintf(errOut, "\nrun-skill-evals failed: %d deterministic mismatch(es)\n", len(summary.Mismatches))
+		return 1
+	}
+	return 0
+}
+
+func writeJSON(w io.Writer, v any) int {
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		return 2
+	}
+	return 0
+}
+
+func catalog(root string, args []string, out, errOut io.Writer) int {
+	check := false
+	for _, a := range args {
+		if a == "--check" {
+			check = true
+		} else {
+			fmt.Fprintln(errOut, "legion-dev: unknown catalog flag", a)
+			return 2
+		}
+	}
+	if !check {
+		fmt.Fprintln(errOut, "legion-dev: generation is read-only in Go port; use --check")
+		return 2
+	}
+	ids, err := skillIDs(filepath.Join(root, "skills"))
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	index, err := readObject(filepath.Join(root, "src", "registry", "skills", "index.json"))
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	domains, err := readObject(filepath.Join(root, "src", "registry", "routing", "domains.json"))
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	if n, ok := index["schemaVersion"].(float64); !ok || n != 2 {
+		fmt.Fprintln(errOut, "legion-dev: index schemaVersion must be 2")
+		return 1
+	}
+	bundles, ok := index["bundles"].([]any)
+	if !ok {
+		fmt.Fprintln(errOut, "legion-dev: index bundles must be an array")
+		return 1
+	}
+	seen := map[string]bool{}
+	for _, raw := range bundles {
+		b, ok := raw.(map[string]any)
+		if !ok {
+			fmt.Fprintln(errOut, "legion-dev: bundle must be an object")
+			return 1
+		}
+		id, ok := b["id"].(string)
+		if !ok || id == "" || seen[id] {
+			fmt.Fprintln(errOut, "legion-dev: invalid or duplicate bundle id")
+			return 1
+		}
+		seen[id] = true
+		if b["source"] != "skills/"+id+"/SKILL.md" || b["manifest"] != "skills/manifests/"+id+".json" {
+			fmt.Fprintln(errOut, "legion-dev: bundle source/manifest drift for", id)
+			return 1
+		}
+	}
+	if len(seen) != len(ids) {
+		fmt.Fprintln(errOut, "legion-dev: skill catalog drift: bundle coverage differs from skills/")
+		return 1
+	}
+	for _, id := range ids {
+		if !seen[id] {
+			fmt.Fprintln(errOut, "legion-dev: missing bundle", id)
+			return 1
+		}
+	}
+	if n, ok := domains["schemaVersion"].(float64); !ok || n != 2 {
+		fmt.Fprintln(errOut, "legion-dev: domains schemaVersion must be 2")
+		return 1
+	}
+	if _, ok := domains["domains"].([]any); !ok {
+		fmt.Fprintln(errOut, "legion-dev: domains must be an array")
+		return 1
+	}
+	fmt.Fprintf(out, "skill catalog: no drift (%d bundles)\n", len(ids))
+	return 0
+}
+
+func readObject(name string) (map[string]any, error) {
+	b, e := os.ReadFile(name)
+	if e != nil {
+		return nil, e
+	}
+	var v map[string]any
+	if json.Unmarshal(b, &v) != nil || v == nil {
+		return nil, fmt.Errorf("%s: invalid JSON object", name)
+	}
+	return v, nil
+}
+func skillIDs(dir string) ([]string, error) {
+	es, e := os.ReadDir(dir)
+	if e != nil {
+		return nil, e
+	}
+	var ids []string
+	for _, x := range es {
+		if x.IsDir() {
+			if _, e := os.Stat(filepath.Join(dir, x.Name(), "SKILL.md")); e == nil {
+				ids = append(ids, x.Name())
+			}
+		}
+	}
+	sort.Strings(ids)
+	return ids, nil
+}
+
+func dependencies(root string, out, errOut io.Writer) int {
+	base := filepath.Join(root, "skill-library", "library")
+	domains, e := os.ReadDir(base)
+	if e != nil {
+		fmt.Fprintln(errOut, e)
+		return 1
+	}
+	checked := 0
+	for _, d := range domains {
+		if !d.IsDir() {
+			continue
+		}
+		ss, e := os.ReadDir(filepath.Join(base, d.Name()))
+		if e != nil {
+			fmt.Fprintln(errOut, e)
+			return 1
+		}
+		for _, s := range ss {
+			if !s.IsDir() {
+				continue
+			}
+			p := filepath.Join(base, d.Name(), s.Name(), "dependencies.json")
+			b, e := os.ReadFile(p)
+			if errors.Is(e, os.ErrNotExist) {
+				continue
+			}
+			if e != nil {
+				fmt.Fprintln(errOut, e)
+				return 1
+			}
+			var v map[string]json.RawMessage
+			if json.Unmarshal(b, &v) != nil || v == nil {
+				fmt.Fprintf(errOut, "legion-dev: invalid dependency declaration %s\n", p)
+				return 1
+			}
+			for key := range v {
+				if key != "kind" && key != "resources" {
+					fmt.Fprintf(errOut, "legion-dev: unknown dependency field %s\n", key)
+					return 1
+				}
+			}
+			var kind string
+			if json.Unmarshal(v["kind"], &kind) != nil || kind != "legion-skill-dependencies" {
+				fmt.Fprintf(errOut, "legion-dev: unsupported dependency declaration %s\n", p)
+				return 1
+			}
+			if raw, ok := v["resources"]; ok {
+				var a []json.RawMessage
+				if json.Unmarshal(raw, &a) != nil || a == nil {
+					fmt.Fprintf(errOut, "legion-dev: resources must be an array %s\n", p)
+					return 1
+				}
+			}
+			checked++
+		}
+	}
+	fmt.Fprintf(out, "dependency closure: checked %d declarations\n", checked)
+	return 0
+}
