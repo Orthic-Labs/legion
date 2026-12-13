@@ -26,6 +26,9 @@ const (
 	jsRunProbeBytes = 64 * 1024
 	jsRunMaxFiles   = 2000
 	jsRunMaxTool    = 64 * 1024 * 1024
+	// Inventory permits up to jsRunMaxFiles files at jsRunMaxSource each.
+	// Keep this aggregate bound aligned with that per-file contract.
+	jsRunMaxSourceBytes = int64(jsRunMaxFiles) * int64(jsRunMaxSource)
 )
 
 var (
@@ -126,7 +129,7 @@ func RunJSNative(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error)
 	}
 	defer releaseTool()
 	bin = stagedTool
-	remaining := 64 << 20
+	remaining := jsRunMaxSourceBytes
 	for _, f := range unit.Files {
 		data, readErr := readJSBounded(root, f.Path)
 		if readErr != nil {
@@ -135,7 +138,7 @@ func RunJSNative(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error)
 		if _, sealErr := SealInventoryBlob(&f.Digest, data); sealErr != nil {
 			return JSEvidenceResult{}, fmt.Errorf("%w: source digest", ErrJSRun)
 		}
-		remaining -= len(data)
+		remaining -= int64(len(data))
 		if remaining < 0 || ctx.Err() != nil {
 			return JSEvidenceResult{}, ErrJSRun
 		}
@@ -161,6 +164,7 @@ func RunJSNative(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error)
 	}
 	probeCtx, cancelProbe := context.WithTimeout(ctx, cfg.Timeout)
 	probeCmd := exec.CommandContext(probeCtx, bin, "--version")
+	probeCmd.WaitDelay = 2 * time.Second
 	probeCmd.Dir, probeCmd.Env = stage, jsRunEnvironment()
 	var probeStdout, probeStderr jsRunBuffer
 	probeStdout.limit, probeStdout.buf = jsRunProbeBytes, bytes.Buffer{}
@@ -192,6 +196,7 @@ func RunJSNative(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error)
 	runCtx, cancel := context.WithTimeout(ctx, cfg.Timeout)
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, bin, args...)
+	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = stage
 	cmd.Env = jsRunEnvironment()
 	var stdout, stderr jsRunBuffer
@@ -246,13 +251,25 @@ func readJSBounded(root, rel string) ([]byte, error) {
 	if err != nil || !s.Mode().IsRegular() || s.Mode()&os.ModeSymlink != 0 || s.Size() > jsRunMaxSource {
 		return nil, ErrJSRunRoot
 	}
-	f, err := os.Open(clean)
+	f, err := os.OpenInRoot(root, filepath.FromSlash(rel))
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(s, opened) || opened.Size() != s.Size() {
+		return nil, ErrJSRunRoot
+	}
 	b, err := io.ReadAll(io.LimitReader(f, jsRunMaxSource+1))
 	if err != nil || len(b) > jsRunMaxSource {
+		return nil, ErrJSRunRoot
+	}
+	readStat, err := f.Stat()
+	if err != nil || !os.SameFile(opened, readStat) || readStat.Size() != opened.Size() || int64(len(b)) != opened.Size() || !readStat.ModTime().Equal(opened.ModTime()) {
+		return nil, ErrJSRunRoot
+	}
+	after, err := os.Lstat(clean)
+	if err != nil || !after.Mode().IsRegular() || after.Mode()&os.ModeSymlink != 0 || !os.SameFile(opened, after) || after.Size() != readStat.Size() {
 		return nil, ErrJSRunRoot
 	}
 	return b, nil

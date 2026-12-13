@@ -3,6 +3,8 @@ package audit
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -54,5 +56,28 @@ func TestJSOwnedConfigMatchesRustRuleOrder(t *testing.T) {
 	}
 	if JSOwnedConfigDigest(JSLinterBiome) != "sha256:e33b338796dc2bf691076eab846751a1b45a84bb74794c57673e31c1554bcda8" {
 		t.Fatal("Biome config order drift")
+	}
+}
+
+func TestJSBoundedSourceRejectsEscapeAndOversize(t *testing.T) {
+	root := t.TempDir()
+	write := func(name string, b []byte) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), b, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("ok.js", []byte("source"))
+	write("large.js", make([]byte, jsRunMaxSource+1))
+	if b, e := readJSBounded(root, "ok.js"); e != nil || string(b) != "source" {
+		t.Fatal(e)
+	}
+	for _, bad := range []string{"../escape.js", "large.js", "-option.js", "."} {
+		if _, e := readJSBounded(root, bad); e == nil {
+			t.Fatal(bad)
+		}
+	}
+	if jsRunMaxSourceBytes != 2000*512*1024 {
+		t.Fatal("unexpected source budget")
 	}
 }
