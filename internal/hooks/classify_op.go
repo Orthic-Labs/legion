@@ -154,6 +154,21 @@ func shellParse(text string, depth int) (entries, nested []string) {
 			}
 		case '$':
 			inWord = true
+			// checks.split_words retains the payload for sh -c but masks
+			// the original token when matching executable build words.
+			if i+1 < len(text) && text[i+1] == '\'' {
+				raw.WriteString("\"\"")
+				i += 2
+				for i < len(text) && text[i] != '\'' {
+					if text[i] == '\\' && i+1 < len(text) {
+						value.WriteByte(text[i])
+						i++
+					}
+					value.WriteByte(text[i])
+					i++
+				}
+				continue
+			}
 			if i+1 < len(text) && text[i+1] == '{' {
 				raw.WriteByte(c)
 				end := matchingShell(text, i+1, '{', '}')

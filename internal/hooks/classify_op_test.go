@@ -112,7 +112,7 @@ func TestHeredocDataIsNotACommand(t *testing.T) {
 }
 
 func TestShellWrapperRetainsExecutableArguments(t *testing.T) {
-	for _, cmd := range []string{"bash -c 'go build ./cmd'", "pwsh -command \"go build ./cmd\""} {
+	for _, cmd := range []string{"bash -c $'go build ./cmd'", "bash -c 'go build ./cmd'", "pwsh -command \"go build ./cmd\""} {
 		env := classifyTool("shell", "bash", nil)
 		env.Tool.Command = &cmd
 		got, err := ClassifyOperation(env, "", ClassificationPolicy{Build: func(s string) bool { return s == "go build ./cmd" }})
