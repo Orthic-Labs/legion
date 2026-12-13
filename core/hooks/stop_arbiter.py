@@ -66,7 +66,6 @@ def handle(event, cfg):
         reason = _supervision(st, turn)
         final = event.get("final_message") or ""
         if reason:
-            # A paused task must never cause a restart. Only request a corrected report.
             allow["user_message"] = reason
             if re.match(r"^\s*(paused|blocked|failed|in progress|incomplete|stopped|expired)\b", final, re.I) and not re.search(
                     r"\b(done|finished|delivered|complete[d]?|shipped|verified|passed)\b", final, re.I):

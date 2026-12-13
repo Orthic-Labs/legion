@@ -179,7 +179,11 @@ func PlanRustObligations(m RustTargetMatrix, kinds []RustObligationKind) RustTar
 	}
 	seen := map[string]bool{}
 	for _, e := range m.Entries {
-		gaps := RustSelectionProblems(e, m.Constraints[e.Package])
+		var constraints *RustFeatureConstraints
+		if declared, ok := m.Constraints[e.Package]; ok {
+			constraints = &declared
+		}
+		gaps := RustSelectionProblems(e, constraints)
 		for _, k := range kinds {
 			id := fmt.Sprintf("rust:%s:%s:%s:%s:%s", k, e.TargetTriple, e.Package, e.Profile, e.Features.Label())
 			if seen[id] {

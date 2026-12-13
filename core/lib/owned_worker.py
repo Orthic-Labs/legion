@@ -40,10 +40,9 @@ def _windows(argv, cwd, deadline, cancelled):
         raise ctypes.WinError(ctypes.get_last_error())
     try:
         info = Extended()
-        info.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        info.basic.flags = 0x2000
         if not kernel.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
             raise ctypes.WinError(ctypes.get_last_error())
-        # Only inherit NUL. Create suspended so no worker code runs before assignment.
         with open(os.devnull, "r+b") as null:
             handle = msvcrt.get_osfhandle(null.fileno())
             os.set_handle_inheritable(handle, True)
@@ -69,7 +68,6 @@ def _windows(argv, cwd, deadline, cancelled):
             try:
                 if not kernel.TerminateJobObject(job, 125):
                     raise ctypes.WinError(ctypes.get_last_error())
-                # JobObjectBasicAccountingInformation includes ActiveProcesses.
                 stats = (wt.DWORD * 12)()
                 until = time.monotonic() + 3
                 while True:

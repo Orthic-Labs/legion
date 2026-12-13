@@ -69,7 +69,7 @@ func DecodeReasoningInvocation(raw []byte) (ReasoningInvocation, error) {
 	if len(fields["denominatorPaths"]) == 0 || fields["denominatorPaths"][0] != '[' {
 		return ReasoningInvocation{}, errors.New("field denominatorPaths: expected array")
 	}
-	if err := receiptArray(fields["denominatorPaths"], &paths); err != nil {
+	if err := json.Unmarshal(fields["denominatorPaths"], &paths); err != nil {
 		return ReasoningInvocation{}, fmt.Errorf("field denominatorPaths: %w", err)
 	}
 	if len(paths) != int(out.DenominatorCount) || !sort.StringsAreSorted(paths) {

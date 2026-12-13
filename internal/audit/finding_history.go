@@ -184,7 +184,8 @@ func strictJSON(raw []byte, dst any) error {
 		return err
 	}
 	var extra any
-	if err := dec.Decode(&extra); err == nil {
+	err := dec.Decode(&extra)
+	if err == nil {
 		return errors.New("trailing JSON")
 	}
 	if err != io.EOF {

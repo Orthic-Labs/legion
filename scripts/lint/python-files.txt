@@ -70,11 +70,13 @@ core/lib/harness.py
 core/lib/ladder.py
 core/lib/lg.py
 core/lib/lifecycle.py
+core/lib/owned_worker.py
 core/lib/repo.py
 core/lib/scaledown.py
 core/lib/seam.py
 core/lib/signer.py
 core/lib/store.py
+core/lib/supervision.py
 core/router/classify.py
 exclude bench/corpora/javascript/negative/service.py -- a negative-control corpus file: JavaScript-style comments in a .py name, by design; its bytes are part of the javascript corpus digest (src/registry/coverage/index.json), so it is never edited
 scripts/board/lg_evidence.py
@@ -100,11 +102,13 @@ tests/core/test_frozen_paths.py
 tests/core/test_guard.py
 tests/core/test_lg_evidence.py
 tests/core/test_library.py
+tests/core/test_owned_worker.py
 tests/core/test_ports.py
 tests/core/test_python_lint.py
 tests/core/test_returned_library.py
 tests/core/test_roster.py
 tests/core/test_router.py
+tests/core/test_supervision.py
 tests/core/test_verify.py
 tests/qualification/audit_parity.py
 tests/qualification/harness.py

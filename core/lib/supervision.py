@@ -188,7 +188,6 @@ def _run(st, root, directory, plan, record):
                 try:
                     proof, why = f.result()
                 except (OSError, ValueError, RuntimeError) as exc:
-                    # Never start a replacement if process cleanup is uncertain.
                     event("failed", id=j["id"], reason=type(exc).__name__)
                     continue
                 if proof:
@@ -225,7 +224,6 @@ def command(st, proj, args):
             with st.tx():
                 record = _current(st, tid)
                 _validate(plan, record, root)
-                # Exclusive claim survives a crash, deadline or pause.
                 directory.mkdir(parents=True, exist_ok=False)
                 record.update(root=str(root), deadline=plan["deadline"], events=[], proof={}, state="running")
                 _save(directory, record)

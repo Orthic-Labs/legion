@@ -306,7 +306,6 @@ def dispatch_requested(turn):
 
 
 def dispatch_marker(turn):
-    # Bind creation to a specific prompt, even when several arrive in one second.
     return SUPERVISED + (sha256(canonical([turn["session"], turn["turn"]])) if turn else "cli")
 
 
