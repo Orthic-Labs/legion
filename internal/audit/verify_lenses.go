@@ -12,8 +12,16 @@ import (
 )
 
 // VerifyLensVerdict checks single & partitioned receipt/result pairs. The
-// projection cannot establish candidate unions or a repository verdict.
+// projection alone cannot establish a repository verdict.
 func VerifyLensVerdict(run string, epochKey, verifiedPlan []byte) (map[string]any, error) {
+	return VerifyLensResults(run, epochKey, verifiedPlan, map[string]map[string]any{})
+}
+
+// VerifyLensResults fills replacements only after all receipts & claims agree.
+func VerifyLensResults(run string, epochKey, verifiedPlan []byte, output map[string]map[string]any) (map[string]any, error) {
+	if output == nil || len(output) != 0 {
+		return nil, errors.New("empty lens output map required")
+	}
 	if strings.TrimSpace(run) == "" || len(epochKey) == 0 {
 		return nil, errors.New("run and epoch key are required")
 	}
@@ -57,9 +65,9 @@ func VerifyLensVerdict(run string, epochKey, verifiedPlan []byte) (map[string]an
 	if len(entries) > 4096 {
 		return nil, errors.New("too many lens receipt entries")
 	}
-	seen := map[string]bool{}
-	parts := map[string]uint64{}
-	unresolved := map[string]bool{}
+	groups := map[string][]lensPart{}
+	replacements := map[string]map[string]any{}
+	owned := map[string]bool{}
 	ingested := []string{}
 	ran := []string{}
 	gaps := []string{}
@@ -83,7 +91,6 @@ func VerifyLensVerdict(run string, epochKey, verifiedPlan []byte) (map[string]an
 		if !ok || envelope["kind"] != "legion-lens-receipt" || envelope["schemaVersion"] != json.Number("1") || strings.TrimSpace(provider) == "" || !pendingHost[provider] || name != wantName || partErr != nil {
 			return nil, fmt.Errorf("%s: malformed receipt envelope", name)
 		}
-		resultRaw, _ := json.Marshal(result)
 		receiptRaw, ok := resultDetailsReceipt(result)
 		if !ok {
 			return nil, fmt.Errorf("%s: authenticated execution receipt is missing", name)
@@ -100,31 +107,28 @@ func VerifyLensVerdict(run string, epochKey, verifiedPlan []byte) (map[string]an
 			receipt.InventoryGeneration != generation || receipt.InventoryDigest != inventoryDigest {
 			return nil, fmt.Errorf("%s: receipt is not bound to this run", name)
 		}
-		expected, e := lensPacketExpectation(run, provider, name, number, total, plan, result)
-		if e != nil {
-			return nil, e
-		}
-		if e = VerifyAuthenticatedResult(receiptRaw, expected, resultRaw, epochKey); e != nil {
-			return nil, fmt.Errorf("%s: authenticated result rejected", name)
-		}
-		if seen[provider] && (total == 0 || parts[provider] != total) {
-			return nil, fmt.Errorf("duplicate receipt for %s", provider)
-		}
-		if !seen[provider] {
+		if len(groups[provider]) == 0 {
 			ingested = append(ingested, provider)
 		}
-		seen[provider] = true
-		if total > 0 {
-			parts[provider] = total
-			gaps = append(gaps, "partitioned-lens-union-unverified:"+provider)
-			for _, lens := range resultDetailsStrings(result, "lensIds") {
-				unresolved[lens] = true
-			}
-			continue
+		groups[provider] = append(groups[provider], lensPart{number: number, total: total, result: result})
+	}
+	for _, provider := range ingested {
+		group := groups[provider]
+		if err := bindLensGroup(run, provider, group, plan, epochKey, owned); err != nil {
+			return nil, fmt.Errorf("%s: %w", provider, err)
 		}
+		result := group[0].result
+		if group[0].total > 0 {
+			result, err = mergeLensParts(provider, group)
+			if err != nil {
+				return nil, err
+			}
+		}
+		replacements[provider] = result
+		gaps = append(gaps, stringSlice(result["coverage_gaps"])...)
 		complete, _ := result["complete"].(bool)
 		status, _ := result["status"].(string)
-		if !complete || status != "pass" && status != "fail" && status != "candidates" || len(stringSlice(result["coverageGaps"])) != 0 || !receipt.Complete {
+		if !complete || status != "complete" && status != "ok" || len(stringSlice(result["coverage_gaps"])) != 0 {
 			gaps = append(gaps, "reasoning-lens-pending:"+provider)
 			continue
 		}
@@ -141,7 +145,7 @@ func VerifyLensVerdict(run string, epochKey, verifiedPlan []byte) (map[string]an
 		findingCount += len(anySlice(result["findings"]))
 	}
 	for provider := range pendingHost {
-		if !seen[provider] {
+		if len(groups[provider]) == 0 {
 			gaps = append(gaps, "reasoning-lens-pending:"+provider)
 		}
 	}
@@ -158,13 +162,24 @@ func VerifyLensVerdict(run string, epochKey, verifiedPlan []byte) (map[string]an
 	claims, _ := report["claims"].(map[string]any)
 	stored := stringSet(claims["lensesRan"])
 	for lens := range selected {
-		if !unresolved[lens] && stored[lens] != contains(ran, lens) {
+		if stored[lens] != contains(ran, lens) {
 			return nil, errors.New("stored lens completion differs from authenticated receipts")
 		}
 	}
-	gaps = append(gaps, "packet ownership & complete provider verdict remain unverified")
+	for lens := range stored {
+		if !selected[lens] {
+			return nil, errors.New("stored report claims an unselected lens")
+		}
+	}
+	for id, v := range replacements {
+		output[id] = v
+	}
+	state := "incomplete"
+	if len(gaps) == 0 {
+		state = "verified"
+	}
 	return map[string]any{
-		"status": "incomplete", "gaps": gaps, "findingCount": findingCount,
+		"status": state, "gaps": gaps, "findingCount": findingCount,
 		"lensesRan": ran, "ingestedLenses": ingested,
 		"pendingLenses": sortedKeys(selected, ran), "clean": false,
 	}, nil
@@ -183,42 +198,88 @@ func lensPartNumbers(raw any) (uint64, uint64, error) {
 	}
 	number, e := read("number")
 	total, f := read("total")
-	if e != nil || f != nil || number == 0 || number > total {
+	if e != nil || f != nil || number == 0 || number > total || total > 4096 {
 		return 0, 0, errors.New("invalid logical packet part")
 	}
 	return number, total, nil
 }
 
-func lensPacketExpectation(run, provider, name string, number, total uint64, plan, result map[string]any) (ReceiptExpectation, error) {
-	var empty ReceiptExpectation
-	invalid := errors.New("lens packet does not match frozen request")
-	if !reasoningPacketProviders[provider] {
-		return empty, invalid
+func bindLensGroup(run, provider string, group []lensPart, plan map[string]any, key []byte, owned map[string]bool) error {
+	invalid := errors.New("invalid logical packet manifest")
+	if len(group) == 0 || !reasoningPacketProviders[provider] {
+		return invalid
+	}
+	total := group[0].total
+	if total > 4096 {
+		return invalid
+	}
+	byNumber := map[uint64]*lensPart{}
+	for i := range group {
+		p := &group[i]
+		if p.total != total || p.number > total || (p.number == 0) != (total == 0) || byNumber[p.number] != nil {
+			return invalid
+		}
+		byNumber[p.number] = p
 	}
 	dir, err := regularDir(filepath.Join(run, "lens-packets"))
 	if err != nil {
-		return empty, invalid
+		return invalid
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return empty, invalid
+		return invalid
 	}
-	var count uint64
+	count := uint64(0)
 	for _, entry := range entries {
-		if total > 0 && entry.Name() == provider+".json" {
-			return empty, invalid
-		}
-		if strings.HasPrefix(entry.Name(), provider+".part-") && strings.HasSuffix(entry.Name(), ".json") {
-			n, err := strconv.ParseUint(strings.TrimSuffix(strings.TrimPrefix(entry.Name(), provider+".part-"), ".json"), 10, 32)
-			if err != nil || n == 0 || n > total || entry.Name() != fmt.Sprintf("%s.part-%04d.json", provider, n) {
-				return empty, invalid
+		name := entry.Name()
+		var number uint64
+		switch {
+		case name == provider+".json":
+			if total != 0 {
+				return invalid
 			}
-			count++
+		case strings.HasPrefix(name, provider+".part-") && strings.HasSuffix(name, ".json"):
+			number, err = strconv.ParseUint(strings.TrimSuffix(strings.TrimPrefix(name, provider+".part-"), ".json"), 10, 32)
+			if err != nil || number == 0 || number > total || name != fmt.Sprintf("%s.part-%04d.json", provider, number) {
+				return invalid
+			}
+		default:
+			continue
+		}
+		count++
+		part := byNumber[number]
+		if part == nil {
+			part = &lensPart{number: number, total: total}
+		}
+		expected, err := lensPacketExpectation(run, dir, provider, name, part, plan, owned)
+		if err != nil {
+			return err
+		}
+		if part.result == nil {
+			continue
+		}
+		raw, ok := resultDetailsReceipt(part.result)
+		if !ok || VerifyAuthenticatedResult(raw, expected, marshalRuntimeJSON(part.result), key) != nil {
+			return errors.New("authenticated result rejected")
+		}
+		request := part.invocation
+		if err := verifyIngestDelivery(run, request, part.result, domainDigest("legion-audit-epoch:v1", key)); err != nil {
+			return err
+		}
+		if err := verifyLensSchema(provider, part.packet, part.result); err != nil {
+			return err
 		}
 	}
-	if count != total {
-		return empty, invalid
+	if count != max(uint64(1), total) {
+		return invalid
 	}
+	return nil
+}
+
+func lensPacketExpectation(run, dir, provider, name string, part *lensPart, plan map[string]any, owned map[string]bool) (ReceiptExpectation, error) {
+	var empty ReceiptExpectation
+	invalid := errors.New("lens packet does not match frozen request")
+	number, total, result := part.number, part.total, part.result
 	work, err := readLensJSON(filepath.Join(dir, name))
 	if err != nil || work["providerId"] != provider || work["status"] != "pending-host" {
 		return empty, invalid
@@ -249,7 +310,17 @@ func lensPacketExpectation(run, provider, name string, number, total uint64, pla
 	if !found {
 		return empty, invalid
 	}
-	digest, _ := nestedString(result, "details", "ingest", "packetDigest")
+	digest, err := CanonicalEvidenceDigest(r.Packet)
+	if err != nil {
+		return empty, invalid
+	}
+	if result != nil {
+
+		claimed, _ := nestedString(result, "details", "ingest", "packetDigest")
+		if claimed != digest {
+			return empty, invalid
+		}
+	}
 	bound, err := BindPacket(r.Packet, PacketExpectation{ProviderID: provider, Digest: digest})
 	if err != nil {
 		return empty, invalid
@@ -262,16 +333,29 @@ func lensPacketExpectation(run, provider, name string, number, total uint64, pla
 	if e != nil || n != number || t != total {
 		return empty, invalid
 	}
-	if number != 0 {
+	if number != 0 && result != nil {
 		coverage, _ := nestedMap(result, "details", "packetCoverage")
 		n, t, e = lensPartNumbers(coverage["part"])
 		if e != nil || n != number || t != total {
 			return empty, invalid
 		}
 	}
-	for _, gap := range bound.Gaps {
-		if !contains(stringSlice(result["coverageGaps"]), gap) {
-			return empty, errors.New("lens result omitted packet coverage gap")
+	part.packet = packet
+	part.invocation = r
+	if err := verifyLensReviewSet(run, provider, plan, packet, r.DenominatorPaths); err != nil {
+		return empty, err
+	}
+	if err := verifyLensCandidates(provider, packet, result, owned); err != nil {
+		return empty, err
+	}
+	if !validContinuation(r, packet, result) {
+		return empty, invalid
+	}
+	if result != nil {
+		for _, gap := range bound.Gaps {
+			if !contains(stringSlice(result["coverage_gaps"]), gap) {
+				return empty, errors.New("lens result omitted packet coverage gap")
+			}
 		}
 	}
 	identity := map[string]any{
@@ -285,6 +369,41 @@ func lensPacketExpectation(run, provider, name string, number, total uint64, pla
 		return empty, invalid
 	}
 	return ReceiptExpectation{RequestID: id, ProviderID: provider, RepositoryID: r.RepositoryID, Contract: r.Contract, PlanDigest: r.PlanDigest, PlanSignature: r.PlanSignature, InventoryGeneration: r.InventoryGeneration, InventoryDigest: r.InventoryDigest, DenominatorDigest: r.DenominatorDigest, DenominatorCount: r.DenominatorCount}, nil
+}
+
+// Candidate continuations own dispositions only. Source coverage from these
+// packets would count the same path twice when the provider is reconstructed.
+func validContinuation(r ReasoningInvocation, packet, result map[string]any) bool {
+	part, _ := nestedMap(packet, "part")
+	excerpt, _ := nestedMap(packet, "excerptCoverage")
+	if part["kind"] != "candidate-context" && excerpt["basis"] != "candidate-context" {
+		return true
+	}
+	if part["kind"] != "candidate-context" || excerpt["basis"] != "candidate-context" || r.ProviderID == AdjudicatorProviderID || len(anySlice(packet["candidateContext"])) == 0 {
+		return false
+	}
+	blank := func(obj map[string]any, fields ...string) bool {
+		for _, k := range fields {
+			a, ok := obj[k].([]any)
+			if !ok || len(a) != 0 {
+				return false
+			}
+		}
+		return true
+	}
+	binding, _ := nestedMap(packet, "binding")
+	if binding["denominatorDigest"] != r.DenominatorDigest || !sameJSON(binding["denominatorCount"], r.DenominatorCount) || binding["planDigest"] != r.PlanDigest || binding["inventoryDigest"] != r.InventoryDigest {
+		return false
+	}
+	if !blank(part, "paths", "continuedPaths") || !blank(packet, "excerpts") || !blank(excerpt, "selectedPaths", "materializedPaths", "examinedPaths", "chunkedPaths", "omittedPaths", "truncatedPaths", "aliasedPaths") {
+		return false
+	}
+	if result == nil {
+		return true
+	}
+	cov, _ := nestedMap(result, "coverage")
+	detail, _ := nestedMap(result, "details", "packetCoverage")
+	return sameJSON(cov["examined"], 0) && detail["basis"] == "candidate-context" && blank(detail, "examinedPaths", "chunkedPaths", "omittedPaths", "truncatedPaths")
 }
 
 func readLensJSON(path string) (map[string]any, error) {

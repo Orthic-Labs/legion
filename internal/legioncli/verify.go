@@ -204,7 +204,9 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 			}
 		}
 	}
-	hasEvidence, e := checkExecutionBinding(run, plan)
+	var execution, stored map[string]any
+	replacements := map[string]map[string]any{}
+	hasEvidence, e := checkExecutionBinding(run, plan, &execution, &stored)
 	if e != nil {
 		errorsOut = append(errorsOut, e.Error())
 	}
@@ -222,7 +224,7 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 				if source == "legacy-run-dir" {
 					warnings = append(warnings, "weak-custody: lens key resides beside signed receipts. Rerun audit to use host custody.")
 				}
-				projection, err := audit.VerifyLensVerdict(run, key, planRaw)
+				projection, err := audit.VerifyLensResults(run, key, planRaw, replacements)
 				if err != nil {
 					errorsOut = append(errorsOut, "lens receipt verification: "+err.Error())
 				} else {
@@ -232,7 +234,19 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 		} else if !os.IsNotExist(statErr) {
 			errorsOut = append(errorsOut, "lens receipts unavailable")
 		}
-		gaps = append(gaps, "packet ownership, provider coverage & full verdict reconstruction remain unverified")
+		if len(errorsOut) == 0 {
+			journal, _ := result["journal"].(map[string]any)
+			inventory, _ := verifyRead(filepath.Join(run, "inventory.json"))
+			rebuilt, rebuildErr := audit.ReconstructVerdict(audit.VerdictReconstructionInput{Inventory: inventory, Plan: plan, Execution: execution, StoredReport: stored, Journal: journal, Replacements: replacements})
+			if rebuildErr != nil {
+				errorsOut = append(errorsOut, "verdict reconstruction: "+rebuildErr.Error())
+			} else {
+				result["reconstruction"] = rebuilt
+				if remaining, ok := rebuilt["gaps"].([]string); ok {
+					gaps = append(gaps, remaining...)
+				}
+			}
+		}
 	}
 	switch {
 	case unverifiable:
@@ -253,7 +267,7 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 	return 1
 }
 
-func checkExecutionBinding(run string, plan map[string]any) (bool, error) {
+func checkExecutionBinding(run string, plan map[string]any, exOut, reportOut *map[string]any) (bool, error) {
 	execRaw, execErr := verifyRead(filepath.Join(run, "execution.json"))
 	reportRaw, reportErr := verifyRead(filepath.Join(run, "report.json"))
 	if os.IsNotExist(execErr) && os.IsNotExist(reportErr) {
@@ -304,6 +318,12 @@ func checkExecutionBinding(run string, plan map[string]any) (bool, error) {
 	if dec.Decode(&report) != nil {
 		return true, fmt.Errorf("invalid report")
 	}
+	dec = json.NewDecoder(bytes.NewReader(execRaw))
+	dec.UseNumber()
+	if dec.Decode(exOut) != nil {
+		return true, fmt.Errorf("invalid execution")
+	}
+	*reportOut = report
 	_, err := reportSchema(reportRaw, report)
 	return true, err
 }
