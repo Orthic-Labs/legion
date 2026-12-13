@@ -58,7 +58,8 @@ func OpenExisting(ctx context.Context, sqlite driver.Driver, path, kind string, 
 		return nil, err
 	}
 	readOnly := &atomic.Bool{}
-	db := sql.OpenDB(&pragmaConnector{sqlite: sqlite, dsn: dsn, readOnly: readOnly})
+	wal := &atomic.Bool{}
+	db := sql.OpenDB(&pragmaConnector{sqlite: sqlite, dsn: dsn, readOnly: readOnly, wal: wal})
 	// Limit bootstrap to one connection. No idle connection can bypass a
 	// later query_only decision on a database from a newer release.
 	db.SetMaxOpenConns(1)
@@ -83,6 +84,11 @@ func OpenExisting(ctx context.Context, sqlite driver.Driver, path, kind string, 
 		err = conn.QueryRowContext(ctx, "PRAGMA journal_mode=WAL").Scan(&journal)
 		if err == nil && !strings.EqualFold(journal, "wal") {
 			err = fmt.Errorf("state: SQLite refused WAL mode")
+		}
+		if err == nil {
+			// WAL is persistent, but only a known-current schema may be changed.
+			// Replacement connections inherit this decision through connector.
+			wal.Store(true)
 		}
 	}
 	if closeErr := conn.Close(); err == nil {
@@ -155,6 +161,7 @@ type pragmaConnector struct {
 	sqlite   driver.Driver
 	dsn      string
 	readOnly *atomic.Bool
+	wal      *atomic.Bool
 }
 
 func (c *pragmaConnector) Driver() driver.Driver { return c.sqlite }
@@ -167,23 +174,30 @@ func (c *pragmaConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := configureConnection(ctx, conn, c.readOnly.Load()); err != nil {
+	if err := configureConnection(ctx, conn, c.readOnly.Load(), c.wal.Load()); err != nil {
 		_ = conn.Close()
 		return nil, err
 	}
 	return conn, nil
 }
 
-func configureConnection(ctx context.Context, conn driver.Conn, readOnly bool) error {
+func connectionPragmas(readOnly, wal bool) []string {
 	statements := []string{
 		"PRAGMA busy_timeout=5000",
 		"PRAGMA synchronous=NORMAL",
 		"PRAGMA foreign_keys=ON",
 	}
+	if wal && !readOnly {
+		statements = append(statements, "PRAGMA journal_mode=WAL")
+	}
 	if readOnly {
 		statements = append(statements, "PRAGMA query_only=ON")
 	}
-	for _, statement := range statements {
+	return statements
+}
+
+func configureConnection(ctx context.Context, conn driver.Conn, readOnly, wal bool) error {
+	for _, statement := range connectionPragmas(readOnly, wal) {
 		if err := execDriver(ctx, conn, statement); err != nil {
 			return fmt.Errorf("state: %s: %w", statement, err)
 		}
