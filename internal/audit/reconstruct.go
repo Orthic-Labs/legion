@@ -282,6 +282,26 @@ func validateVerdictResult(slot, value map[string]any, skipped bool, inventory [
 	if err := ValidateResultCoverage(wire.Coverage, wire.Complete, wire.Status, wire.Gaps, CoverageExpectation{DenominatorDigest: digest, Expected: count}); err != nil {
 		return err
 	}
+	if wire.Complete && !skipped && wire.Applicable {
+		// Validate affirmative evidence even for reports with zero findings.
+		// Absence of findings alone says nothing about dependency coverage.
+		if wire.ProviderID == "legacy.stack.rust-outdated" || wire.ProviderID == "legacy.security.python-dependencies" {
+			if err := validateExternalProjection(wire.ProviderID, details, true); err != nil {
+				return err
+			}
+		}
+		switch wire.ProviderID {
+		case "legacy.stack.node-outdated":
+			err = verifyNodeOutdatedObservation(repositoryRoot, slot, value, inventory, inventoryDigest)
+		case "legacy.stack.rust-outdated":
+			err = verifyRustOutdatedObservation(repositoryRoot, slot, value, inventory, inventoryDigest)
+		case "legacy.security.python-dependencies":
+			err = verifyPythonDependencyObservation(repositoryRoot, slot, value, inventory, inventoryDigest)
+		}
+		if err != nil {
+			return fmt.Errorf("dependency evidence: %w", err)
+		}
+	}
 	if len(wire.Findings) == 0 {
 		return nil
 	}

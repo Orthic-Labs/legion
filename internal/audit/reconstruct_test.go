@@ -99,3 +99,16 @@ func TestVerdictProviderCannotGrantItselfAuthority(t *testing.T) {
 		}
 	}
 }
+
+func TestDependencyProviderCannotClaimCleanWithoutBoundEvidence(t *testing.T) {
+	for _, id := range []string{"legacy.stack.node-outdated", "legacy.stack.rust-outdated", "legacy.security.python-dependencies"} {
+		in := verdictFixture()
+		slot := anySlice(in.Plan["nativePlan"].(map[string]any)["plan"].(map[string]any)["providers"])[0].(map[string]any)
+		row := anySlice(in.Execution["results"])[0].(map[string]any)
+		value := row["result"].(map[string]any)
+		value["provider"], slot["id"] = id, id
+		if err := validateVerdictResult(slot, value, false, nil, "", t.TempDir()); err == nil {
+			t.Fatalf("accepted %s with no observations", id)
+		}
+	}
+}
