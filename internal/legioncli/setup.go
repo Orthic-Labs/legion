@@ -37,11 +37,13 @@ func runSetup(args []string, out, errOut io.Writer, jsonOut bool) int {
 	pluginRoot := fs.String("plugin-root", "", "explicit Claude plugin root (repair only)")
 	action := fs.String("action", "", "preview action (repair)")
 	confirm := fs.Bool("confirm", false, "confirm repair")
+	rollback := fs.Bool("rollback", false, "restore the explicit Claude repair backup")
+	repairReceipt := fs.String("repair-receipt", "", "explicit Claude repair receipt JSON path (rollback only)")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintf(errOut, "Usage: legion setup %s [--client CLIENT] [--descriptor FILE] [--claude-config FILE] [--plugin-root DIR] [--confirm]\n", op)
+		fmt.Fprintf(errOut, "Usage: legion setup %s [--client CLIENT] [--descriptor FILE] [--claude-config FILE] [--plugin-root DIR] [--confirm] [--rollback] [--repair-receipt FILE]\n", op)
 		return 2
 	}
-	if *action != "" && (op != "preview" || *action != "repair") || op == "preview" && *confirm {
+	if *action != "" && (op != "preview" || *action != "repair") || op == "preview" && (*confirm || *rollback) {
 		fmt.Fprintln(errOut, "legion setup: preview accepts only --action repair without --confirm")
 		return 2
 	}
@@ -54,7 +56,25 @@ func runSetup(args []string, out, errOut io.Writer, jsonOut bool) int {
 			fmt.Fprintln(errOut, "legion setup repair: explicit --claude-config and --plugin-root are required; refusing implicit user settings")
 			return 2
 		}
-		result, err := repairClaudeMCP(*configPath, *pluginRoot, *confirm)
+		if *rollback && op != "repair" {
+			fmt.Fprintln(errOut, "legion setup rollback: rollback requires repair operation")
+			return 2
+		}
+		if *rollback && !*confirm {
+			fmt.Fprintln(errOut, "legion setup rollback: --confirm is required for rollback")
+			return 2
+		}
+		if *repairReceipt != "" && !*rollback {
+			fmt.Fprintln(errOut, "legion setup repair: --repair-receipt requires --rollback")
+			return 2
+		}
+		var result map[string]any
+		var err error
+		if *rollback {
+			result, err = rollbackClaudeMCP(*configPath, *pluginRoot, *repairReceipt)
+		} else {
+			result, err = repairClaudeMCP(*configPath, *pluginRoot, *confirm)
+		}
 		if err != nil {
 			fmt.Fprintf(errOut, "legion setup repair: %v\n", err)
 			return 1
@@ -215,9 +235,16 @@ func repairClaudeMCP(configPath, pluginRoot string, confirm bool) (map[string]an
 	result["mutations"] = []any{map[string]any{"target": configPath, "operation": "remove-owned-duplicate", "digest": host.DigestBytes(updated)}}
 	result["backups"] = []any{map[string]any{"target": configPath, "snapshot": backup, "digest": host.DigestBytes(config)}}
 	result["rollback"] = map[string]any{"generation": mark["generation"], "snapshot": backup, "originalDigest": host.DigestBytes(config)}
+	receipt := claudeRepairReceipt{SchemaVersion: 1, Kind: "legion-claude-repair", Operation: "remove-owned-duplicate", ConfigPath: configPath, PluginRoot: pluginRoot, BackupPath: backup, Generation: stringValue(mark["generation"]), OriginalDigest: host.DigestBytes(config), UpdatedDigest: host.DigestBytes(updated), SnapshotDigest: host.DigestBytes(config)}
+	result["repairReceipt"] = receipt
 	if !confirm {
 		return result, nil
 	}
+	lock, err := acquireSetupLifecycleLock(configPath)
+	if err != nil {
+		return nil, err
+	}
+	defer lock.release()
 	currentInfo, err := os.Lstat(configPath)
 	if err != nil || !os.SameFile(configInfo, currentInfo) {
 		return nil, fmt.Errorf("config identity changed; refusing mutation")
@@ -276,11 +303,265 @@ func repairClaudeMCP(configPath, pluginRoot string, confirm bool) (map[string]an
 	if err != nil || !bytes.Equal(current, config) || !claudePluginStartsMCP(pluginRoot) {
 		return nil, fmt.Errorf("repair inputs changed before replacement")
 	}
+	if err := lock.verify(); err != nil {
+		return nil, err
+	}
 	if err := os.Rename(tmpPath, configPath); err != nil {
 		return nil, fmt.Errorf("cannot atomically replace Claude config: %w", err)
 	}
 	result["status"], result["mutationApplied"], result["backup"] = "applied", true, backup
 	return result, nil
+}
+
+func rollbackClaudeMCP(configPath, pluginRoot string, receiptPaths ...string) (map[string]any, error) {
+	configPath, pluginRoot = filepath.Clean(configPath), filepath.Clean(pluginRoot)
+	if !filepath.IsAbs(configPath) || !filepath.IsAbs(pluginRoot) {
+		return nil, fmt.Errorf("exact scope requires absolute config and plugin paths")
+	}
+	if filepath.Base(configPath) != ".claude.json" {
+		return nil, fmt.Errorf("unsupported effect; Claude config path must end in .claude.json")
+	}
+	if len(receiptPaths) != 1 || strings.TrimSpace(receiptPaths[0]) == "" {
+		return nil, fmt.Errorf("explicit repair receipt is required for rollback")
+	}
+	receiptPath := filepath.Clean(receiptPaths[0])
+	if !filepath.IsAbs(receiptPath) {
+		return nil, fmt.Errorf("repair receipt path must be absolute")
+	}
+	receipt, err := readClaudeRepairReceipt(receiptPath)
+	if err != nil {
+		return nil, err
+	}
+	if receipt.ConfigPath != configPath || receipt.PluginRoot != pluginRoot || receipt.BackupPath != configPath+".legion-backup" {
+		return nil, fmt.Errorf("repair receipt scope does not match explicit config and plugin paths")
+	}
+	configInfo, err := os.Lstat(configPath)
+	if err != nil || !configInfo.Mode().IsRegular() {
+		return nil, fmt.Errorf("unsupported effect; Claude config is not a regular file")
+	}
+	pluginInfo, err := os.Lstat(pluginRoot)
+	if err != nil || !pluginInfo.IsDir() || !claudePluginStartsMCP(pluginRoot) {
+		return nil, fmt.Errorf("unsupported effect; plugin MCP evidence absent, refusing rollback")
+	}
+	backup := receipt.BackupPath
+	backupInfo, err := os.Lstat(backup)
+	if err != nil || !backupInfo.Mode().IsRegular() {
+		return nil, fmt.Errorf("rollback snapshot is absent or not a regular file")
+	}
+	snapshot, err := os.ReadFile(backup)
+	if err != nil || audit.ValidateEvidenceJSON(snapshot) != nil {
+		return nil, fmt.Errorf("rollback snapshot is invalid")
+	}
+	if host.DigestBytes(snapshot) != receipt.OriginalDigest || host.DigestBytes(snapshot) != receipt.SnapshotDigest {
+		return nil, fmt.Errorf("rollback snapshot digest does not match repair receipt")
+	}
+	if err := validateClaudeRepairOwnership(snapshot, receipt.Generation); err != nil {
+		return nil, err
+	}
+	current, err := os.ReadFile(configPath)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read explicit Claude config: %w", err)
+	}
+	if host.DigestBytes(current) != receipt.UpdatedDigest {
+		return nil, fmt.Errorf("current config digest does not match repair receipt")
+	}
+	updated, err := removeClaudeMCPEntry(snapshot, "legion")
+	if err != nil {
+		return nil, fmt.Errorf("rollback snapshot is not a JSON object: %w", err)
+	}
+	updated = append(updated, '\n')
+	if !bytes.Equal(current, updated) {
+		return nil, fmt.Errorf("config drifted since repair; refusing rollback")
+	}
+	result := map[string]any{
+		"status":          "planned",
+		"mutationApplied": false,
+		"scope":           []string{"mcpServers.legion"},
+		"rollback":        map[string]any{"snapshot": backup, "snapshotDigest": host.DigestBytes(snapshot), "currentDigest": host.DigestBytes(current)},
+		"evidence":        []string{"explicit Claude config", "explicit rollback snapshot", "explicit plugin MCP manifest"},
+	}
+	lock, err := acquireSetupLifecycleLock(configPath)
+	if err != nil {
+		return nil, err
+	}
+	defer lock.release()
+	tmp, err := os.CreateTemp(filepath.Dir(configPath), ".legion-rollback-*")
+	if err != nil {
+		return nil, fmt.Errorf("cannot create atomic rollback: %w", err)
+	}
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+	if err := tmp.Chmod(0600); err != nil {
+		tmp.Close()
+		return nil, fmt.Errorf("cannot secure atomic rollback: %w", err)
+	}
+	if _, err := tmp.Write(snapshot); err != nil {
+		tmp.Close()
+		return nil, fmt.Errorf("cannot write atomic rollback: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return nil, fmt.Errorf("cannot sync atomic rollback: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return nil, fmt.Errorf("cannot close atomic rollback: %w", err)
+	}
+	currentInfo, err = os.Lstat(configPath)
+	if err != nil || !os.SameFile(configInfo, currentInfo) || !currentInfo.Mode().IsRegular() {
+		return nil, fmt.Errorf("config identity changed before rollback")
+	}
+	current, err = os.ReadFile(configPath)
+	if err != nil || !bytes.Equal(current, updated) || !claudePluginStartsMCP(pluginRoot) {
+		return nil, fmt.Errorf("rollback inputs changed before replacement")
+	}
+	if err := lock.verify(); err != nil {
+		return nil, err
+	}
+	if checked, err := os.Lstat(backup); err != nil || !os.SameFile(backupInfo, checked) {
+		return nil, fmt.Errorf("rollback backup identity changed")
+	}
+	if checked, err := os.ReadFile(backup); err != nil || !bytes.Equal(checked, snapshot) {
+		return nil, fmt.Errorf("rollback backup changed")
+	}
+	if err := os.Rename(tmpPath, configPath); err != nil {
+		return nil, fmt.Errorf("cannot atomically restore Claude config: %w", err)
+	}
+	result["status"], result["mutationApplied"] = "rolled-back", true
+	return result, nil
+}
+
+type claudeRepairReceipt struct {
+	SchemaVersion  int    `json:"schemaVersion"`
+	Kind           string `json:"kind"`
+	Operation      string `json:"operation"`
+	ConfigPath     string `json:"configPath"`
+	PluginRoot     string `json:"pluginRoot"`
+	BackupPath     string `json:"backupPath"`
+	Generation     string `json:"generation"`
+	OriginalDigest string `json:"originalDigest"`
+	UpdatedDigest  string `json:"updatedDigest"`
+	SnapshotDigest string `json:"snapshotDigest"`
+}
+
+func readClaudeRepairReceipt(path string) (claudeRepairReceipt, error) {
+	raw, err := verifyRead(path)
+	if err != nil {
+		return claudeRepairReceipt{}, fmt.Errorf("cannot read repair receipt: %w", err)
+	}
+	if len(raw) > 1<<20 || audit.ValidateEvidenceJSON(raw) != nil {
+		return claudeRepairReceipt{}, fmt.Errorf("invalid repair receipt JSON")
+	}
+	var envelope map[string]json.RawMessage
+	if json.Unmarshal(raw, &envelope) != nil {
+		return claudeRepairReceipt{}, fmt.Errorf("repair receipt must be an object")
+	}
+	if inner, ok := envelope["repairReceipt"]; ok {
+		if string(envelope["status"]) != "\"applied\"" || string(envelope["mutationApplied"]) != "true" {
+			return claudeRepairReceipt{}, fmt.Errorf("repair was not applied")
+		}
+		raw = inner
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var receipt claudeRepairReceipt
+	if err := dec.Decode(&receipt); err != nil {
+		return claudeRepairReceipt{}, fmt.Errorf("invalid repair receipt: %w", err)
+	}
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		return claudeRepairReceipt{}, fmt.Errorf("invalid repair receipt: trailing data")
+	}
+	if receipt.SchemaVersion != 1 || receipt.Kind != "legion-claude-repair" || receipt.Operation != "remove-owned-duplicate" || receipt.Generation == "" || !validRepairDigest(receipt.OriginalDigest) || !validRepairDigest(receipt.UpdatedDigest) || !validRepairDigest(receipt.SnapshotDigest) {
+		return claudeRepairReceipt{}, fmt.Errorf("invalid repair receipt fields")
+	}
+	if !filepath.IsAbs(receipt.ConfigPath) || !filepath.IsAbs(receipt.PluginRoot) || !filepath.IsAbs(receipt.BackupPath) {
+		return claudeRepairReceipt{}, fmt.Errorf("invalid repair receipt paths")
+	}
+	return receipt, nil
+}
+
+func validRepairDigest(value string) bool {
+	if len(value) != len("sha256:")+64 || !strings.HasPrefix(value, "sha256:") {
+		return false
+	}
+	for _, r := range value[len("sha256:"):] {
+		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) {
+			return false
+		}
+	}
+	return true
+}
+
+func validateClaudeRepairOwnership(raw []byte, generation string) error {
+	var root map[string]any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&root); err != nil {
+		return fmt.Errorf("rollback snapshot is not a JSON object: %w", err)
+	}
+	servers, ok := root["mcpServers"].(map[string]any)
+	if !ok {
+		return fmt.Errorf("rollback snapshot lacks mcpServers")
+	}
+	entry, ok := servers["legion"].(map[string]any)
+	if !ok || !legionServer(entry) {
+		return fmt.Errorf("rollback snapshot lacks Legion stdio registration")
+	}
+	mark, ok := entry["_legionOwnership"].(map[string]any)
+	if !ok || mark["owner"] != "claude-code" || stringValue(mark["generation"]) != generation {
+		return fmt.Errorf("rollback snapshot ownership is not proven")
+	}
+	payload, err := claudeOwnedPayload(raw)
+	if err != nil || host.DigestBytes(payload) != stringValue(mark["digest"]) {
+		return fmt.Errorf("rollback snapshot ownership digest is invalid")
+	}
+	return nil
+}
+
+// Keep the file in place. Removing it while contenders have it open could
+// create two lock identities. The OS releases the lock even on process death.
+type setupLifecycleLock struct {
+	file     *os.File
+	identity os.FileInfo
+}
+
+func (l *setupLifecycleLock) verify() error {
+	info, err := os.Lstat(l.file.Name())
+	if err != nil || !info.Mode().IsRegular() || !os.SameFile(info, l.identity) || info.Size() != l.identity.Size() || !info.ModTime().Equal(l.identity.ModTime()) {
+		return fmt.Errorf("lifecycle lock changed")
+	}
+	if _, err := l.file.Stat(); err != nil {
+		return fmt.Errorf("lifecycle lock closed")
+	}
+	return nil
+}
+func (l *setupLifecycleLock) release() { _ = l.file.Close() }
+func acquireSetupLifecycleLock(configPath string) (*setupLifecycleLock, error) {
+	path := configPath + ".legion-lock"
+	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("invalid lifecycle lock path")
+	} else if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0600)
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		f.Close()
+		return nil, fmt.Errorf("invalid lifecycle lock file")
+	}
+	if err := claimSetupLock(f); err != nil {
+		f.Close()
+		return nil, fmt.Errorf("cannot acquire lifecycle lock: %w", err)
+	}
+	lock := &setupLifecycleLock{f, info}
+	if err := lock.verify(); err != nil {
+		lock.release()
+		return nil, err
+	}
+	return lock, nil
 }
 
 func stringValue(value any) string { text, _ := value.(string); return text }
