@@ -5,7 +5,11 @@ Sources: `IMPLEMENTATION-PLAN.md` §3 (C09) and §4 (L09), `ARCHITECTURE.md` §1
 
 The ledger's L09 rows are authoritative. Where this list and the ledger differ, the ledger wins, and the difference is listed under Not verified.
 
-## Go migration amendment · #175 · 13 December 2026
+## Owner cutoff · #175 · 13 December 2026
+
+On 13 December 2026 the owner directed removal of all Rust before qualification. Commit `aa43a0ee` removed the final 376 Rust files. Compare against `f5fa8d9d` for those paths or `9ae64ac9` for all 409 original files. Use `git show <revision>:<path>` for source & regression inputs. A deletion does not certify Go parity, host cutover or Z1. The cutoff supersedes the earlier keep list, pending hook removal & latency hold. Hook latency remains a qualification obligation.
+
+## Earlier Go migration amendment · #175 · 13 December 2026
 
 The generated L09 rows for `GO_RETIREMENTS` supersede the 1.0.1 keep list & the `m2_plugin_root.rs` edit in C09-R04. These are source retirements of an empty target, redundant provider wrappers & unused modules in unpublished crates. See [L09](../docs/provenance/retirements.d/L09.md#go-migration-175) for each disposition. The setup registry, hook binary, command entry points & fixtures remain live. Compiler confirmation & Go consumer qualification remain open.
 

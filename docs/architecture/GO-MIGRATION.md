@@ -50,6 +50,8 @@ Verify destination against the frozen source before switching any reader. Exerci
 
 ## Scope & cutover
 
+On 13 December 2026 the owner directed removal of all Rust before qualification. Commit `aa43a0ee` removed the final 376 Rust files. Compare against `f5fa8d9d` for those paths or `9ae64ac9` for all 409 original files. Use `git show <revision>:<path>` for source & regression inputs. A deletion does not certify Go parity, host cutover or Z1. This supersedes retirement sequencing for Rust. Preserve all coverage, rollback & destination checks for qualification.
+
 Inventory begins at Legion `dcaa564c`. Tracked Rust includes 407 files under `engine/` & two in benchmark corpora. The workspace includes three command binaries, twelve crates & xtask. Treat archived Rust inputs as data. Store benchmark source as inert, clearly labelled test data when needed. Do not delete a regression example to satisfy an extension count.
 
 Port behavior in small vertical slices. Reuse existing tools where they cover the same obligations. No wholesale transliteration. Existing Python is a reference or temporary comparison aid during migration. New durable application logic goes in Go. Thin host launchers may only forward arguments, standard streams & exit status. No hidden business logic in shell scripts.

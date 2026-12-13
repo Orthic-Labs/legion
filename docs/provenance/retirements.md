@@ -12,10 +12,28 @@ restoration is planned in the audit recovery plan (phase named).
 
 ## Go migration · 13 December 2026 · #175
 
-These entries implement the [L09 amendment](retirements.d/L09.md#go-migration-175) to C09. Active Rust consumers retain their provider paths. No Go consumer cutover is claimed.
+These entries implement the [L09 amendment](retirements.d/L09.md#go-migration-175) to C09. On 13 December 2026 the owner directed removal of all Rust before qualification. Commit `aa43a0ee` removed the final 376 Rust files. Compare against `f5fa8d9d` for those paths or `9ae64ac9` for all 409 original files. Use `git show <revision>:<path>` for source & regression inputs. A deletion does not certify Go parity, host cutover or Z1.
 
 | Retired path | Successor or reason |
 | --- | --- |
+| `engine/bins/legion/src/commands/` | Go command routing lives in `internal/legioncli/`. Compare each route against Git before claiming equivalence. |
+| `engine/bins/legion/**/*.rs` | CLI sources & regression tests are available in Git. Go entry point is `cmd/legion`. |
+| `engine/bins/legion-hook/**/*.rs` | Go hook entry point is `cmd/lg-hook`. Installed enforcement & latency remain unverified. |
+| `engine/bins/legion-dev/**/*.rs` | Development checks move to `cmd/legion-dev`. Generator coverage remains open. |
+| `engine/crates/**/*.rs` | Library implementations removed at owner cutoff. Use Git for missing behavior & regression fixtures. |
+| `engine/xtask/**/*.rs` | Go release tooling lives in `cmd/xtask`. Delivery remains unqualified. |
+| `bench/corpora/rust/**/*.rs` | Historical positive & denominator inputs remain in Git for audit comparison. |
+| `engine/**/Cargo.toml` | Nested Cargo manifests & fixture manifests are retired with Rust sources. |
+| `engine/**/Cargo.lock` | Nested lockfiles remain in Git with their fixtures. |
+| `engine/Cargo.toml` | No Rust workspace remains. |
+| `engine/Cargo.lock` | No Rust dependency graph remains. |
+| `engine/rust-toolchain.toml` | No Rust compiler required for Legion implementation. |
+| `engine/clippy.toml` | No Rust lint targets remain. |
+| `engine/crates/**/clippy.toml` | Crate lint configurations retired. |
+| `engine/.cargo/audit.toml` | Workspace Cargo audit retired. |
+| `engine/deny.toml` | Workspace Cargo deny configuration retired. |
+| `engine/.rightkit/advisory-exceptions.json` | Obsolete RustSec exceptions retired. |
+| `scripts/cargo.sh` | Cargo forwarding retired. Go QA remains under G20. |
 | `engine/bins/legion/tests/m2_plugin_root.rs` | Empty Cargo test target. Only the crate-level test attribute remained after plugin-root cases were dropped. |
 | `engine/crates/legion-audit/src/native_providers/architecture/backend.rs` | `architecture::backend` re-exports the framework functions directly, including `analyze_backend` as `analyze`. |
 | `engine/crates/legion-audit/src/native_providers/architecture/frontend.rs` | `architecture::frontend` re-exports `framework::analyze_frontend` under both existing names. |

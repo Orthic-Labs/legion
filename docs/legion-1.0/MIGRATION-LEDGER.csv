@@ -809,9 +809,9 @@ bench/corpora/python/negative/app.js,existing,L09,keep,,,"engine data, corpora, 
 bench/corpora/python/positive/service.py,existing,L09,keep,,,"engine data, corpora, release tooling"
 bench/corpora/python/qualification.json,existing,L09,keep,,,"engine data, corpora, release tooling"
 bench/corpora/python/unsupported/notes.qqq,existing,L09,keep,,,"engine data, corpora, release tooling"
-bench/corpora/rust/denominator/main.rs,existing,L09,keep,,,"engine data, corpora, release tooling"
+bench/corpora/rust/denominator/main.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 bench/corpora/rust/negative/app.js,existing,L09,keep,,,"engine data, corpora, release tooling"
-bench/corpora/rust/positive/lib.rs,existing,L09,keep,,,"engine data, corpora, release tooling"
+bench/corpora/rust/positive/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 bench/corpora/rust/qualification.json,existing,L09,keep,,,"engine data, corpora, release tooling"
 bench/corpora/rust/unsupported/notes.qqq,existing,L09,keep,,,"engine data, corpora, release tooling"
 bench/fixtures/001-hardcoded-secret/app.js,existing,L09,keep,,,"engine data, corpora, release tooling"
@@ -837,65 +837,65 @@ bench/rule-output/duplication.fixtures.json,existing,L09,keep,,,"engine data, co
 bench/rule-output/secrets.fixtures.json,existing,L09,keep,,,"engine data, corpora, release tooling"
 bench/rule-output/types.fixtures.json,existing,L09,keep,,,"engine data, corpora, release tooling"
 docs/provenance/retirements.d/L09.md,new,L09,create,,,
-engine/.cargo/audit.toml,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/.rightkit/advisory-exceptions.json,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/Cargo.lock,existing,L09,edit,,,follows workspace
-engine/Cargo.toml,existing,L09,edit,,,workspace members
+engine/.cargo/audit.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/.rightkit/advisory-exceptions.json,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/Cargo.lock,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/an.json,existing,L09,keep,,,"xtask, toolchain, lint config"
 engine/assets/legion-plugin/mcp.json,existing,L09,delete,,,successor: the repo root is the plugin for every harness (adapters/templates)
 engine/assets/legion-plugin/plugin.json,existing,L09,delete,,,successor: the repo root is the plugin for every harness (adapters/templates)
 engine/assets/legion-plugin/skills/legion/SKILL.md,existing,L09,delete,,,successor: the repo root is the plugin for every harness (adapters/templates)
-engine/bins/legion-dev/Cargo.toml,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/audit_bench.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/audit_capsule.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/audit_security_controls.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/authority_parity.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/authority_replay.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/blueprint_config.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/canonical_names.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/dangling_paths.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/dependency_closure.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/distribution_contract.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/mod.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/native_cli_surface.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/packed_import_closure.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/portability.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/publication_policy.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/publication_surface.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/release_obligations.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/retirements.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/run_skill_evals.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/skill_eval_judging.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/skill_evals.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/skill_references.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/version_parity.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/checks/waivers.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/ci_qualification_child.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/catalogs.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
+engine/bins/legion-dev/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/audit_bench.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/audit_capsule.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/audit_security_controls.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/authority_parity.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/authority_replay.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/blueprint_config.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/canonical_names.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/dangling_paths.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/dependency_closure.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/distribution_contract.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/native_cli_surface.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/packed_import_closure.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/portability.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/publication_policy.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/publication_surface.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/release_obligations.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/retirements.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/run_skill_evals.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/skill_eval_judging.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/skill_evals.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/skill_references.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/version_parity.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/checks/waivers.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/ci_qualification_child.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/catalogs.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion-dev/src/generators/codex_skill_sidecars.rs,existing,L09,delete,,,generator with no 1.0.1 reader (78 X4a)
-engine/bins/legion-dev/src/generators/host_adapters.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/host_projection.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/manifest.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/mod.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/native_cli_installed_parity.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/native_cli_inventory.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/native_cli_rust_characterization.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/plugin_dev.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/provider_result_cli.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
+engine/bins/legion-dev/src/generators/host_adapters.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/host_projection.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/manifest.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/native_cli_installed_parity.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/native_cli_inventory.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/native_cli_rust_characterization.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/plugin_dev.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/provider_result_cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion-dev/src/generators/refresh_local_skill_manifests.rs,existing,L09,delete,,,generator with no 1.0.1 reader (78 X4a)
-engine/bins/legion-dev/src/generators/report_to_sarif.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/schemas.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/skill_catalog.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/skill_export.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/generators/verify_plugin_parity.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/main.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/native_cli_gate.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/native_lint_qualification.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/repo.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/shared/capabilities.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/shared/mod.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/shared/route_resources.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
-engine/bins/legion-dev/src/shared/skill_frontmatter.rs,existing,L09,keep,,,dev tooling; trimming needs a ledger amendment
+engine/bins/legion-dev/src/generators/report_to_sarif.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/schemas.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/skill_catalog.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/skill_export.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/generators/verify_plugin_parity.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/main.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/native_cli_gate.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/native_lint_qualification.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/repo.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/shared/capabilities.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/shared/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/shared/route_resources.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion-dev/src/shared/skill_frontmatter.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion-hook/Cargo.toml,existing,L09,delete,,,"successor: core/hooks (Python Guard engine); deleted last, after Python hook latency is measured on both hosts"
 engine/bins/legion-hook/src/approvals.rs,existing,L09,delete,,,"successor: bin/lg-guard + core/lib/signer.py; deleted last, after Python hook latency is measured on both hosts"
 engine/bins/legion-hook/src/classify.rs,existing,L09,delete,,,"successor: core/lib/scaledown.py (ScaleDown Classify client); deleted last, after Python hook latency is measured on both hosts"
@@ -919,25 +919,25 @@ engine/bins/legion-mcp/src/error.rs,existing,L09,delete,,,successor: none; no MC
 engine/bins/legion-mcp/src/lib.rs,existing,L09,delete,,,successor: none; no MCP server (nothing stays running)
 engine/bins/legion-mcp/src/server.rs,existing,L09,delete,,,successor: none; no MCP server (nothing stays running)
 engine/bins/legion-mcp/src/tools.rs,existing,L09,delete,,,successor: none; no MCP server (nothing stays running)
-engine/bins/legion/Cargo.toml,existing,L09,edit,,,drop deps of removed modules
-engine/bins/legion/src/apple_mcp.rs,existing,L09,edit,,,kept: commands/apple.rs calls apple_mcp::invoke; drop only tool_definitions and the MCP registration in cli.rs
-engine/bins/legion/src/cli.rs,existing,L09,edit,,,remove dropped subcommands
-engine/bins/legion/src/commands/apple.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/audit.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/audit_assurance.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/audit_runtime.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/apple_mcp.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/apple.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/audit.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/audit_assurance.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/audit_runtime.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/src/commands/authority.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/bind.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/budget.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/catalog.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
-engine/bins/legion/src/commands/comments/baseline.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/comments/lex.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/comments/mod.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/comments/model.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/comments/tests.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/src/commands/comments/baseline.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/comments/lex.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/comments/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/comments/model.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/comments/tests.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/src/commands/completion.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/contract.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
-engine/bins/legion/src/commands/coverage.rs,existing,L09,edit,,,carries its own command_path now that doctor is deleted
+engine/bins/legion/src/commands/coverage.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/src/commands/daily.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/daily/buckets.rs,existing,L09,delete,,,command dropped (C09)
 engine/bins/legion/src/commands/daily/dell.rs,existing,L09,delete,,,command dropped (C09)
@@ -950,9 +950,9 @@ engine/bins/legion/src/commands/daily/time.rs,existing,L09,delete,,,command drop
 engine/bins/legion/src/commands/daily/warmth.rs,existing,L09,delete,,,command dropped (C09)
 engine/bins/legion/src/commands/decision.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/doctor.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
-engine/bins/legion/src/commands/engineering.rs,existing,L09,edit,,,keep Quality only
-engine/bins/legion/src/commands/explain.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/fix.rs,existing,L09,edit,,,home and MCP registrations no longer come from the deleted hooks module
+engine/bins/legion/src/commands/engineering.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/explain.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/fix.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/src/commands/freeze.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/freeze_consumer.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/freeze_delivery.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
@@ -967,233 +967,233 @@ engine/bins/legion/src/commands/hooks.rs,existing,L09,delete,,,command dropped (
 engine/bins/legion/src/commands/host.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/host_runtime.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/init.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
-engine/bins/legion/src/commands/keys.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/languages.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/src/commands/keys.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/languages.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/src/commands/mcp_config.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/minimize.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
-engine/bins/legion/src/commands/mod.rs,existing,L09,edit,,,remove dropped modules
+engine/bins/legion/src/commands/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/src/commands/nim_seat.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/plan.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/policy.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
-engine/bins/legion/src/commands/providers.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/report.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/research.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/src/commands/providers.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/report.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/research.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/src/commands/review.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
-engine/bins/legion/src/commands/rules.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/src/commands/rules.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/src/commands/run.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/schedule.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/script.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
-engine/bins/legion/src/commands/setup.rs,existing,L09,edit,,,Codex role projection through the deleted bind module is retired
-engine/bins/legion/src/commands/setup/freshness.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/src/commands/setup.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/setup/freshness.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/src/commands/skills.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/state.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
 engine/bins/legion/src/commands/sweep.rs,existing,L09,delete,,,command dropped (C09); successor in CAPABILITIES.md
-engine/bins/legion/src/commands/topology.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/commands/verify.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/src/main.rs,existing,L09,edit,,,remove dropped subcommands
-engine/bins/legion/tests/apple_cli.rs,existing,L09,edit,,,remove the case that ran the dropped script command
-engine/bins/legion/tests/audit_artifacts.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/tests/audit_assurance_cli.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/tests/audit_end_to_end.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/tests/audit_gate_authenticity.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/tests/audit_journal_cli.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/tests/cli_truthfulness.rs,existing,L09,edit,,,remove cases for dropped commands
-engine/bins/legion/tests/engineering_cli.rs,existing,L09,edit,,,remove cases for dropped commands
+engine/bins/legion/src/commands/topology.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/commands/verify.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/src/main.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/tests/apple_cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/tests/audit_artifacts.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/tests/audit_assurance_cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/tests/audit_end_to_end.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/tests/audit_gate_authenticity.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/tests/audit_journal_cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/tests/cli_truthfulness.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/tests/engineering_cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/tests/fixtures/native-consume-v1-golden.json,existing,L09,keep,,,kept command or its tests/fixtures
 engine/bins/legion/tests/frozen_scope_cli.rs,existing,L09,delete,,,tests a dropped command
-engine/bins/legion/tests/languages_root.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/tests/languages_root.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/tests/m1_vertical_slice.rs,existing,L09,delete,,,tests a dropped command
 engine/bins/legion/tests/m2_plugin_root.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/bins/legion/tests/minimize_cli.rs,existing,L09,delete,,,tests a dropped command
-engine/bins/legion/tests/native_cutover_cli.rs,existing,L09,edit,,,remove cases for dropped commands
-engine/bins/legion/tests/native_migration_paths.rs,existing,L09,edit,,,remove cases for dropped commands
-engine/bins/legion/tests/native_product_parity.rs,existing,L09,edit,,,remove cases for dropped commands
+engine/bins/legion/tests/native_cutover_cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/tests/native_migration_paths.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/tests/native_product_parity.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/tests/plan_key_custody.rs,existing,L09,delete,,,tests a dropped command
-engine/bins/legion/tests/research_cli.rs,existing,L09,keep,,,kept command or its tests/fixtures
-engine/bins/legion/tests/rules_cli.rs,existing,L09,keep,,,kept command or its tests/fixtures
+engine/bins/legion/tests/research_cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/bins/legion/tests/rules_cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/bins/legion/tests/script_cli.rs,existing,L09,delete,,,tests a dropped command
-engine/clippy.toml,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/crates/legion-apple/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-apple/src/app_store.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-apple/src/app_store_openapi.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-apple/src/app_store_upload.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-apple/src/build_analysis.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-apple/src/diagnostics.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-apple/src/docs.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-apple/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-apple/src/mobile.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-apple/src/preflight.rs,existing,L09,edit,,,include_str path follows the ios-development skill to library/engineering
-engine/crates/legion-apple/src/profiling.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-apple/src/swiftui_trace.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-application/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-application/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/Cargo.toml,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
+engine/clippy.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/src/app_store.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/src/app_store_openapi.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/src/app_store_upload.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/src/build_analysis.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/src/diagnostics.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/src/docs.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/src/mobile.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/src/preflight.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/src/profiling.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-apple/src/swiftui_trace.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-application/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-application/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/assets/axe-core-4.14.0.LICENSE-3RD-PARTY.txt,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/assets/axe-core-4.14.0.LICENSE.txt,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/assets/axe-core-4.14.0.min.js,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/amendment.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/artifact_evidence.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/assurance.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/continuation.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/dag.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/debt.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/dependency_inventory.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/domain_contract.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/error.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/evidence_issuers.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/execution.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/execution_policy.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/finding_history.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/graph_context.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/host_owner.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/integrity.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/inventory.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/journal.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/metrics.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/amendment.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/artifact_evidence.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/assurance.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/continuation.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/dag.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/debt.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/dependency_inventory.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/domain_contract.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/error.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/evidence_issuers.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/execution.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/execution_policy.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/finding_history.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/graph_context.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/host_owner.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/integrity.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/inventory.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/journal.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/metrics.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/architecture/backend.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-audit/src/native_providers/architecture/common.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/compatibility.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/core.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/data.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/docs.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/architecture/common.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/compatibility.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/core.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/data.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/docs.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/architecture/docs_contract.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-audit/src/native_providers/architecture/evidence.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/framework.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/architecture/evidence.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/framework.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/architecture/frontend.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-audit/src/native_providers/architecture/mod.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
-engine/crates/legion-audit/src/native_providers/architecture/nginx.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/postgres.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/producer.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/report_compatibility.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/requirements.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/structure.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/architecture/test_quality.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/availability.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/android.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/applicability.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/common.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/dotnet.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/dotnet_sdk.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/evidence.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/architecture/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/nginx.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/postgres.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/producer.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/report_compatibility.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/requirements.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/structure.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/architecture/test_quality.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/availability.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/android.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/applicability.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/common.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/dotnet.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/dotnet_sdk.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/evidence.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/code/gradle_model.init.gradle,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/gradle_model.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/javascript.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/javascript_native.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/javascript_sdk.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/jvm.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/jvm_sdk.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/kotlin_detekt.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/long_tail.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/mobile.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/mobile_sdk.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/mobile_sdk_enrollment.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/native_commands.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/producer.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/python.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/python_commands.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/rust.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/rust_dependency.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/rust_targets.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/tools.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/xcode_bridge.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/code/xcode_targets.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy/accessibility.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/code/gradle_model.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/javascript.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/javascript_native.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/javascript_sdk.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/jvm.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/jvm_sdk.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/kotlin_detekt.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/long_tail.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/mobile.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/mobile_sdk.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/mobile_sdk_enrollment.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/native_commands.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/producer.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/python.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/python_commands.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/rust.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/rust_dependency.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/rust_targets.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/tools.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/xcode_bridge.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/code/xcode_targets.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy/accessibility.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/legacy/accessibility_internal_suite.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/legacy/adapter.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-audit/src/native_providers/legacy/candidate_suites.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy/common.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy/framework.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/legacy/candidate_suites.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy/common.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy/framework.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/legacy/framework_major_suite.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-audit/src/native_providers/legacy/governance.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy/governance_ownership.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/legacy/governance.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy/governance_ownership.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/legacy/governance_policy.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-audit/src/native_providers/legacy/mod.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
-engine/crates/legion-audit/src/native_providers/legacy/ownership_sdk.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy/visual.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/native_providers/legacy/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy/ownership_sdk.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy/visual.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/native_providers/legacy/visual_core.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-audit/src/native_providers/legacy/visual_png.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/attested_runs.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/contracts.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/disposable_copy.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/node_outdated.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/owner_request.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/parsers.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/python_requirements.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/registry.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/resolver.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/runtime_capture.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
-engine/crates/legion-audit/src/native_providers/legacy_checks/rust_outdated.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/legacy_checks/semgrep.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/p11d_quality/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/p11d_quality/security_suite.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/candidate_routing.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/coverage_plan.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/excerpts.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/followup.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/ingest.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/lens_plan.rs,existing,L09,edit,,,include_str path follows the audit skill to library/engineering/audit
-engine/crates/legion-audit/src/native_providers/reasoning/lens_schemas.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/mod.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
-engine/crates/legion-audit/src/native_providers/reasoning/packet_context.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/pattern_cards.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/security_adjudication.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/reasoning/triggers.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/adapter.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/ast_grep.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/attack_paths.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/chain_adjudication.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/common.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/container_iac.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/dependency_osv.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/history.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/imported_sarif.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/opengrep.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/packs.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/pipeline.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/producer.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/scanners.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/secrets.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/supply_chain.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/supply_chain_documents.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/suppressions.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/native_providers/security/surface_model.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/next.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/normalize.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/owner_admission.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/p12_pipeline/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/p12_pipeline/store.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/plan.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/profiles.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/quality_observation.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/report.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/resume.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/review_runtime/batch.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/review_runtime/cost.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/review_runtime/gather.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/review_runtime/mod.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/review_runtime/model.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/review_runtime/native.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/review_runtime/partial.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/review_runtime/projection.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/review_runtime/tools.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/review_runtime/verification.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/runtime_obligations.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/scheduler.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/scope.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/snapshot.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/source_cache.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/trusted_git.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/verify.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/src/wf_port/mod.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
+engine/crates/legion-audit/src/native_providers/legacy/visual_png.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/attested_runs.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/contracts.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/disposable_copy.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/node_outdated.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/owner_request.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/parsers.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/python_requirements.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/registry.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/resolver.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/runtime_capture.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/rust_outdated.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/legacy_checks/semgrep.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/p11d_quality/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/p11d_quality/security_suite.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/candidate_routing.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/coverage_plan.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/excerpts.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/followup.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/ingest.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/lens_plan.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/lens_schemas.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/packet_context.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/pattern_cards.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/security_adjudication.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/reasoning/triggers.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/adapter.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/ast_grep.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/attack_paths.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/chain_adjudication.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/common.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/container_iac.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/dependency_osv.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/history.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/imported_sarif.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/opengrep.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/packs.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/pipeline.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/producer.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/scanners.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/secrets.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/supply_chain.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/supply_chain_documents.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/suppressions.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/native_providers/security/surface_model.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/next.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/normalize.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/owner_admission.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/p12_pipeline/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/p12_pipeline/store.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/plan.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/profiles.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/quality_observation.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/report.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/resume.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/review_runtime/batch.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/review_runtime/cost.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/review_runtime/gather.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/review_runtime/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/review_runtime/model.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/review_runtime/native.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/review_runtime/partial.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/review_runtime/projection.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/review_runtime/tools.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/review_runtime/verification.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/runtime_obligations.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/scheduler.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/scope.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/snapshot.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/source_cache.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/trusted_git.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/verify.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/src/wf_port/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/wf_port/wf010/external_process.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/wf_port/wf010/mod.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-audit/src/wf_port/wf010/provider_registry.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
+engine/crates/legion-audit/src/wf_port/wf010/provider_registry.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/wf_port/wf010/registry.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/wf_port/wf010/tool_identity.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/wf_port/wf064/common.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
@@ -1202,7 +1202,7 @@ engine/crates/legion-audit/src/wf_port/wf064/mod.rs,existing,L09,delete,,,Go mig
 engine/crates/legion-audit/src/wf_port/wf064/plan.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/wf_port/wf064/run.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/src/wf_port/wf064/runtime.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-audit/src/worktree.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/src/worktree.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/android-lint/baselines/baseline-clean.xml,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/android-lint/baselines/baseline-stale.xml,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/android-lint/baselines/lint-config.xml,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1272,55 +1272,55 @@ engine/crates/legion-audit/tests/fixtures/bench/012-negative-doc-matches/client.
 engine/crates/legion-audit/tests/fixtures/bench/013-negative-type-ok/app.ts,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/bench/013-negative-type-ok/tsconfig.json,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/bench/manifest.json,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-audit/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/cargo-audit/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/cargo-audit/RUSTSEC-2019-0009.md,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-audit/absence/Cargo.lock,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/cargo-audit/absence/Cargo.lock,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/cargo-audit/audit.toml.in,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-audit/positive/Cargo.lock,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/cargo-audit/positive/Cargo.lock,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/cargo-audit/upstream-pins.json,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/cargo-deny/RUSTSEC-2021-0145.md,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/cargo-deny/absence.toml,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/cargo-deny/positive.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-deny/source/Cargo.lock,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-deny/source/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-deny/source/dependency/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-deny/source/dependency/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-deny/source/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/cargo-deny/source/Cargo.lock,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-deny/source/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-deny/source/dependency/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-deny/source/dependency/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-deny/source/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/cargo-deny/upstream.json,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/absence/Cargo.lock,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/absence/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/absence/build.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/absence/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/positive/Cargo.lock,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/positive/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/positive/build.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/positive/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/process-error/Cargo.lock,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/process-error/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/process-error/build.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/process-error/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/absence/Cargo.lock,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/absence/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/absence/build.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/absence/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/positive/Cargo.lock,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/positive/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/positive/build.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/positive/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/process-error/Cargo.lock,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/process-error/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/process-error/build.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/process-error/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream.json,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/Cargo.lock,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger-serde/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger-serde/src/report.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/args.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/cli.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/format.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/main.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/mapping/geiger.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/mapping/metadata.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/scan.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/scan/default.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/scan/forbid.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/scan/rs_file.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/scan/rs_file/custom_executor.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/geiger/src/geiger_syn_visitor.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/geiger/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/Cargo.lock,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger-serde/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger-serde/src/report.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/args.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/format.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/main.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/mapping/geiger.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/mapping/metadata.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/scan.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/scan/default.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/scan/forbid.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/scan/rs_file.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/cargo-geiger/src/scan/rs_file/custom_executor.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/geiger/src/geiger_syn_visitor.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/geiger/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/tag.json,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/cargo-geiger/upstream/tree.json,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/code-long-tail/controls.json,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/dependency-health/Cargo.lock,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/dependency-health/Cargo.lock,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/dependency-health/Package.resolved,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/dependency-health/osv-scan.json,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/dependency-health/package-lock.json,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1477,11 +1477,11 @@ engine/crates/legion-audit/tests/fixtures/quality-test/controls.json,existing,L0
 engine/crates/legion-audit/tests/fixtures/runtime-obligations/journeys.json,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/runtime-obligations/performance.json,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/security-surface-model/cli-app/.mcp.json,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/security-surface-model/cli-app/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/security-surface-model/cli-app/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/security-surface-model/cli-app/mcp/server.js,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/security-surface-model/cli-app/src/main.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/security-surface-model/cli-app/src/main.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/security-surface-model/tauri-app/src-tauri/capabilities/default.json,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/security-surface-model/tauri-app/src-tauri/src/main.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/security-surface-model/tauri-app/src-tauri/src/main.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/security-surface-model/tauri-app/src-tauri/tauri.conf.json,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/security-surface-model/web-app/.github/workflows/nightly.yml,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/security-surface-model/web-app/db/schema.sql,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1497,20 +1497,20 @@ engine/crates/legion-audit/tests/fixtures/sqlfluff/planted_am02.sql.txt,existing
 engine/crates/legion-audit/tests/fixtures/structure-quality/barrel/config.ts,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/structure-quality/barrel/index.ts,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/structure-quality/clean-large/Profile.tsx,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/structure-quality/di-seam/store.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/structure-quality/duplicates/left.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/structure-quality/di-seam/store.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/structure-quality/duplicates/left.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/structure-quality/duplicates/near_left.ts,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/structure-quality/duplicates/near_right.ts,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/structure-quality/duplicates/right.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/structure-quality/duplicates/right.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/structure-quality/dynamic/Reflected.swift,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/structure-quality/dynamic/Screen.kt,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/structure-quality/dynamic/routes.ts,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/structure-quality/excluded/api.g.ts,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/structure-quality/excluded/vendor/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/structure-quality/mechanical-split/widget.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/structure-quality/mechanical-split/widget_parts/part01.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/structure-quality/mechanical-split/widget_parts/part02.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-audit/tests/fixtures/structure-quality/unsupported/broken.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-audit/tests/fixtures/structure-quality/excluded/vendor/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/structure-quality/mechanical-split/widget.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/structure-quality/mechanical-split/widget_parts/part01.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/structure-quality/mechanical-split/widget_parts/part02.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-audit/tests/fixtures/structure-quality/unsupported/broken.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-audit/tests/fixtures/xcode-targets/diagnostics/clean-actor-isolation.txt,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/xcode-targets/diagnostics/periphery.json,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/xcode-targets/diagnostics/strict-concurrency.txt,existing,L09,keep,,,in the dependency closure of kept commands
@@ -1529,16 +1529,16 @@ engine/crates/legion-audit/tests/fixtures/xcode-targets/ios-app/App/App/PrivacyI
 engine/crates/legion-audit/tests/fixtures/xcode-targets/ios-app/App/AppTests/AppTests.swift,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/xcode-targets/macos-swiftpm/Package.swift,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-audit/tests/fixtures/xcode-targets/macos-swiftpm/Sources/Tool/main.swift,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-catalog/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-catalog/src/catalog.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-catalog/src/discovery.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-catalog/src/error.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-catalog/src/frontmatter.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-catalog/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-catalog/src/projection.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-env/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-env/clippy.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-env/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-catalog/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-catalog/src/catalog.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-catalog/src/discovery.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-catalog/src/error.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-catalog/src/frontmatter.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-catalog/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-catalog/src/projection.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-env/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-env/clippy.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-env/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-harness/Cargo.toml,existing,L09,delete,,,used only by doctor and apple_mcp
 engine/crates/legion-harness/src/assets.rs,existing,L09,delete,,,used only by doctor and apple_mcp
 engine/crates/legion-harness/src/descriptor.rs,existing,L09,delete,,,used only by doctor and apple_mcp
@@ -1551,42 +1551,42 @@ engine/crates/legion-harness/src/markers.rs,existing,L09,delete,,,used only by d
 engine/crates/legion-harness/src/registry.rs,existing,L09,delete,,,used only by doctor and apple_mcp
 engine/crates/legion-harness/src/skills.rs,existing,L09,delete,,,used only by doctor and apple_mcp
 engine/crates/legion-harness/src/surfaces.rs,existing,L09,delete,,,used only by doctor and apple_mcp
-engine/crates/legion-host/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-host/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-host/KEY-CUSTODY.md,existing,L09,keep,,,in the dependency closure of kept commands
 engine/crates/legion-host/src/agent_plugins.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-host/src/capability.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/codex_skills.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/descriptor.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/detect.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/error.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-host/src/capability.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-host/src/codex_skills.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-host/src/descriptor.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-host/src/detect.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-host/src/error.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-host/src/install.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-host/src/legacy_claude.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/lib.rs,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
-engine/crates/legion-host/src/marketplace.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/ownership.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-host/src/legacy_claude.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-host/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-host/src/marketplace.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-host/src/ownership.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-host/src/p4_port/forges.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-host/src/p4_port/mod.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-host/src/projection.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/reasoning.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-host/src/setup_registry.rs,existing,L09,keep,,,in the dependency closure of kept commands
+engine/crates/legion-host/src/projection.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-host/src/reasoning.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-host/src/setup_registry.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-host/src/uninstall.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-host/src/verify.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-identity/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-identity/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-pattern/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-pattern/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-pattern/tests/patterns.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-readonly/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-readonly/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-runtime/Cargo.toml,existing,L09,edit,,,drop deps only the removed modules used
-engine/crates/legion-runtime/src/budget.rs,existing,L09,keep,,,needed by legion-application (audit)
+engine/crates/legion-identity/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-identity/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-pattern/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-pattern/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-pattern/tests/patterns.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-readonly/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-readonly/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/budget.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-runtime/src/delivery.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
-engine/crates/legion-runtime/src/engine.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/error.rs,existing,L09,keep,,,needed by legion-application (audit)
+engine/crates/legion-runtime/src/engine.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/error.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-runtime/src/l6_designer_checks/css_color.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
 engine/crates/legion-runtime/src/l6_designer_checks/mod.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
 engine/crates/legion-runtime/src/l6_designer_checks/pure_checks.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
-engine/crates/legion-runtime/src/lib.rs,existing,L09,edit,,,remove the five ported-script module declarations
+engine/crates/legion-runtime/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-runtime/src/p7_host/capabilities.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
 engine/crates/legion-runtime/src/p7_host/content.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
 engine/crates/legion-runtime/src/p7_host/coverage.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
@@ -1613,12 +1613,12 @@ engine/crates/legion-runtime/src/p9_skills/mod.rs,existing,L09,delete,,,unreacha
 engine/crates/legion-runtime/src/p9_skills/qa.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
 engine/crates/legion-runtime/src/p9_skills/render_gap.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
 engine/crates/legion-runtime/src/p9_skills/seo.rs,existing,L09,delete,,,unreachable once `script`/`doctor` are gone (reference scan); successor: restored scripts (L08) or none
-engine/crates/legion-runtime/src/plan.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/profile.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/release_binding.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/route.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/scheduler.rs,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-runtime/src/task.rs,existing,L09,keep,,,needed by legion-application (audit)
+engine/crates/legion-runtime/src/plan.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/profile.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/release_binding.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/route.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/scheduler.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-runtime/src/task.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 engine/crates/legion-runtime/src/validation/dispatch.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-runtime/src/validation/goalroute.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
 engine/crates/legion-runtime/src/validation/minimize.rs,existing,L09,delete,,,Go migration #175 (C09 amendment); see docs/provenance/retirements.d/L09.md
@@ -1888,52 +1888,52 @@ engine/crates/legion-runtime/tests/fixtures/wf_wf034/src/registry/routing/domain
 engine/crates/legion-runtime/tests/fixtures/wf_wf034/src/registry/skills/index.json,existing,L09,keep,,,needed by legion-application (audit)
 engine/crates/legion-runtime/tests/rounds-approved.json,existing,L09,keep,,,needed by legion-application (audit)
 engine/crates/legion-runtime/tests/workplan-ready.json,existing,L09,keep,,,needed by legion-application (audit)
-engine/crates/legion-topology/Cargo.toml,existing,L09,keep,,,"inspect, targets, components, stacks and controls dispatch through commands/topology.rs (C09 keep-list)"
-engine/crates/legion-topology/src/binding.rs,existing,L09,keep,,,"inspect, targets, components, stacks and controls dispatch through commands/topology.rs (C09 keep-list)"
-engine/crates/legion-topology/src/inspect.rs,existing,L09,keep,,,"inspect, targets, components, stacks and controls dispatch through commands/topology.rs (C09 keep-list)"
-engine/crates/legion-topology/src/lib.rs,existing,L09,keep,,,"inspect, targets, components, stacks and controls dispatch through commands/topology.rs (C09 keep-list)"
-engine/crates/legion-topology/src/packs.rs,existing,L09,keep,,,"inspect, targets, components, stacks and controls dispatch through commands/topology.rs (C09 keep-list)"
-engine/crates/legion-topology/src/projection.rs,existing,L09,keep,,,"inspect, targets, components, stacks and controls dispatch through commands/topology.rs (C09 keep-list)"
-engine/crates/legion-wait/Cargo.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-wait/clippy.toml,existing,L09,keep,,,in the dependency closure of kept commands
-engine/crates/legion-wait/src/lib.rs,existing,L09,keep,,,in the dependency closure of kept commands
-engine/deny.toml,existing,L09,edit,,,"Go migration #175: update callers, modules, dependencies or naming exceptions"
-engine/rust-toolchain.toml,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/Cargo.toml,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/assemble_native_release.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/clear_tree.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/finalize_macos_candidate.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/main.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/native_installed_smoke.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/package_windows_release/cli.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/package_windows_release/evidence.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/package_windows_release/finalize.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/package_windows_release/mod.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/package_windows_release/prepare.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/portable_core.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/prepare_unsigned_candidate.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/prepare_windows_candidate_finalization.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/process_boundary.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/qualify_windows/cli.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/qualify_windows/journal.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/qualify_windows/lifecycle.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/qualify_windows/mod.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/qualify_windows/proofs.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/qualify_windows/tree.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/release/admission.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/release/installer_release_chain.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/release/local_windows_development.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/release/macos_build_installer.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/release/macos_finalize.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/release/mod.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/release/paths.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/release/windows_finalize.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/release/windows_finalize_installer.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/release/windows_qualify_installed.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/rightkit_release_bridge.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/verify_release.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/windows_release_config.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
-engine/xtask/src/windows_release_support.rs,existing,L09,keep,,,"xtask, toolchain, lint config"
+engine/crates/legion-topology/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-topology/src/binding.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-topology/src/inspect.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-topology/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-topology/src/packs.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-topology/src/projection.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-wait/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-wait/clippy.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/crates/legion-wait/src/lib.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/deny.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/rust-toolchain.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/Cargo.toml,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/assemble_native_release.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/clear_tree.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/finalize_macos_candidate.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/main.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/native_installed_smoke.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/package_windows_release/cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/package_windows_release/evidence.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/package_windows_release/finalize.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/package_windows_release/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/package_windows_release/prepare.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/portable_core.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/prepare_unsigned_candidate.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/prepare_windows_candidate_finalization.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/process_boundary.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/qualify_windows/cli.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/qualify_windows/journal.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/qualify_windows/lifecycle.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/qualify_windows/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/qualify_windows/proofs.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/qualify_windows/tree.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/release/admission.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/release/installer_release_chain.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/release/local_windows_development.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/release/macos_build_installer.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/release/macos_finalize.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/release/mod.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/release/paths.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/release/windows_finalize.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/release/windows_finalize_installer.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/release/windows_qualify_installed.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/rightkit_release_bridge.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/verify_release.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/windows_release_config.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
+engine/xtask/src/windows_release_support.rs,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 evals/audit-bench/README.md,existing,L09,keep,,,"engine data, corpora, release tooling"
 evals/audit-bench/build-fixtures.sh,existing,L09,keep,,,"engine data, corpora, release tooling"
 evals/audit-bench/capsules/conditional.json,existing,L09,keep,,,"engine data, corpora, release tooling"
@@ -2001,7 +2001,7 @@ schemas/route-outcome-trace.v1.md,existing,L09,keep,,,"engine data, corpora, rel
 schemas/route-outcome-trace.v1.schema.json,existing,L09,keep,,,"engine data, corpora, release tooling"
 schemas/route-outcome-trace.v2.md,existing,L09,keep,,,"engine data, corpora, release tooling"
 schemas/route-outcome-trace.v2.schema.json,existing,L09,keep,,,"engine data, corpora, release tooling"
-scripts/cargo.sh,existing,L09,keep,,,"engine data, corpora, release tooling"
+scripts/cargo.sh,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
 scripts/release/local-windows-development.ps1,existing,L09,keep,,,"engine data, corpora, release tooling"
 scripts/release/macos/LegionInstaller.swift,existing,L09,keep,,,"engine data, corpora, release tooling"
 scripts/release/macos/test-fixed-install.py,existing,L09,keep,,,"engine data, corpora, release tooling"

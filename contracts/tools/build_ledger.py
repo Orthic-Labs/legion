@@ -408,6 +408,19 @@ for p in [".agents/plugins/marketplace.json", ".antigravity-plugin/plugin.json",
 
 
 def resolve(path):
+    if path == "scripts/cargo.sh" or (
+        path.startswith(("engine/", "bench/corpora/rust/")) and (
+            path.endswith((".rs", "/Cargo.toml", "/Cargo.lock", "/clippy.toml"))
+            or path in {"engine/.cargo/audit.toml", "engine/.rightkit/advisory-exceptions.json",
+                        "engine/deny.toml", "engine/rust-toolchain.toml"}
+        )
+    ):
+        for match, lane, action, dest, note in R:
+            if path == match or (match.endswith("/") and path.startswith(match)):
+                if action == "delete":
+                    return lane, action, "", note
+                break
+        return "L09", "delete", "", "Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md"
     for match, lane, action, dest, note in R:
         if (match.endswith("/") and path.startswith(match)) or path == match:
             d = ""
