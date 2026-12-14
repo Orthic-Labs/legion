@@ -251,6 +251,7 @@ SCHEMA = [
     ("decide.backend", "enum:" + DECIDE_BACKENDS, "off"),
     ("decide.shadow", "bool", True),
     ("decide.local_only", "bool", False),
+    ("cognition.enabled", "bool", True),
     ("decide.commit_classifier", "enum:on|off", "off"),
     ("decide.commit_corpus", "str", ""),
     ("decide.long_backend", "str", "subq"),
@@ -1262,7 +1263,8 @@ def check_event(ev):
             if key not in tool:
                 add_to(v, "C04-R01", "tool.%s missing" % key)
         for key in tool:
-            if key not in ("name", "kind", "input", "command", "output", "output_obj", "exit_code"):
+            if key not in ("name", "kind", "input", "command", "output", "output_obj", "exit_code",
+                           "tool_use_id", "failure", "is_error", "interrupted"):
                 add_to(v, "C04-R01", "tool.%s unknown" % key)
         if not isinstance(tool.get("name"), str):
             add_to(v, "C04-R01", "tool.name")

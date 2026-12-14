@@ -1525,7 +1525,7 @@
       "id": "build",
       "version": "1.1.0",
       "path": "library/engineering/build",
-      "digest": "c411ded7e0638c1fb6acb8af20d335a4fa143f3c4bd6188368121af5c1fb8c3e",
+      "digest": "7e4e63233613fc611f17b7e4b731b2b96b7500f9e7f9797bf7c8c9a88f18e779",
       "domain": "engineering",
       "tier": "always",
       "description": "Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.",
@@ -1557,8 +1557,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "5d2218cd557f2470ea5a06182d34cc588f5b9ac392002099d5f487e9ad695bd9",
-          "size": 3678
+          "sha256": "a92752afeda368452600f596245e8ed271dce123a5d355164a347d8fcdadea74",
+          "size": 3960
         },
         {
           "path": "evals/evals.json",
@@ -5217,7 +5217,7 @@
       "id": "plan",
       "version": "1.0.1",
       "path": "library/engineering/plan",
-      "digest": "e3f52884487e10d307200d30a03b8a34e87c2013f16f395ae293351075aecc3e",
+      "digest": "09eeab96fbe4cc80d331c9318c22f972c9efa279e3fe3f2461f853551429d504",
       "domain": "engineering",
       "tier": "always",
       "description": "Turn a spec or goal into a phased plan of small vertical slices, each with a test-first step; also task lists and run preflights.",
@@ -5248,8 +5248,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "d2d41ef5d8e001cf57aea27482a87d723dac6b13367c0ae1c5560d83b2de0fff",
-          "size": 4251
+          "sha256": "20b932853c2b3ffb116a9f2d62a94569de5be82f4708323fde81f08324f69ea9",
+          "size": 4362
         },
         {
           "path": "evals/evals.json",
@@ -5959,7 +5959,7 @@
       "id": "verify",
       "version": "1.0.1",
       "path": "library/engineering/verify",
-      "digest": "0a0c0e94d5886fa658eb3b644b1031aabfbe6efce1b4af92e775fae01c01d3d5",
+      "digest": "e5cc611d745a4e1a7751afb1143913370890579481f4aad7aba4fbcd7cd13cae",
       "domain": "engineering",
       "tier": "always",
       "description": "Before saying done, fixed or passing: run every gate with lg-verify and exercise the real behavior.",
@@ -5985,8 +5985,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "f3eb7d661f6c0cba2349993f02f5ed5bf0b658f5383592b7d8b63528650a909e",
-          "size": 3376
+          "sha256": "bee9b58ef0837b040ac8519f343b4ea4b814c748000f61d7bf935a41c97c8681",
+          "size": 3623
         },
         {
           "path": "evals/evals.json",

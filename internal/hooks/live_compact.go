@@ -93,6 +93,7 @@ func livePostCompactCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[s
 	if h := latestHandoff(proj); h != "" {
 		lines = append(lines, "latest handoff: "+h+" (read it first if the summary is thin)")
 	}
+	lines = append(lines, cognitionCarry(ctx, db, env, cfg)...)
 	return HookResult{Context: strings.Join(lines, "\n")}, nil
 }
 
@@ -354,6 +355,9 @@ func compactSnapshot(ctx context.Context, db *sql.DB, env Envelope, cfg map[stri
 	}
 	if prompt != "" {
 		parts = append(parts, "- last user request: "+compactCut(prompt, 300))
+	}
+	if carried := cognitionCarry(ctx, db, env, cfg); len(carried) > 0 {
+		parts = append(parts, "## Open at compaction\n- "+strings.Join(carried, "\n- "))
 	}
 	if len(open) > 0 {
 		parts = append(parts, "## Open plan items\n- "+strings.Join(open, "\n- "))

@@ -351,6 +351,34 @@ def _runs_outcome(con):
                     raise
 
 
+ENTRIES_DDL = """
+CREATE TABLE IF NOT EXISTS evidence_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  evidence_id INTEGER REFERENCES evidence(id) ON DELETE CASCADE,
+  owner TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('criterion','slice')),
+  entry TEXT NOT NULL,
+  phase TEXT NOT NULL CHECK (phase IN ('baseline','verify')),
+  command_sha TEXT NOT NULL,
+  result TEXT NOT NULL CHECK (result IN ('pass','fail','blocked','not-run')),
+  exit_code INTEGER,
+  reason TEXT,
+  inputs_sha TEXT NOT NULL,
+  issuer TEXT NOT NULL CHECK (issuer IN ('legion','gate','broker','ci','self')),
+  expected_fail INTEGER NOT NULL DEFAULT 0 CHECK (expected_fail IN (0,1)),
+  stale_at INTEGER,
+  ts INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS evidence_entries_entry ON evidence_entries(kind, owner, entry, id);
+"""
+
+
+def _evidence_entries(con):
+    for stmt in ENTRIES_DDL.split(";"):
+        if stmt.strip():
+            con.execute(stmt)
+
+
 MIGRATIONS = {1: REPO_DDL}
 USER_MIGRATIONS = {1: USER_DDL}
 
@@ -362,6 +390,7 @@ WRITERS = {
     "lifecycle_allowed": {"store"},
     "evidence": {"lg-verify"},
     "rungs": {"lg-verify"},
+    "evidence_entries": {"lg-verify", "post_tool", "lg-guard"},
     "failures": {"loop_guard", "lg-guard"},
     "approvals": {"pre_tool", "lg-guard", "lg-verify"},
     "findings": {"lg-task"},
@@ -1152,6 +1181,7 @@ def _open(path, kind, migrations):
             con.execute("PRAGMA query_only=ON")
         elif kind == "repo":
             _runs_outcome(con)
+            _evidence_entries(con)
     except Exception:
         con.close()
         raise

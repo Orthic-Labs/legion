@@ -588,6 +588,12 @@ func (s *Store) runPlan(root, dir string, plan *supervisePlan, record state.OMap
 			for len(queue) > 0 && len(active) < plan.Slots && !cancelled() {
 				item := queue[0]
 				queue = queue[1:]
+				if s.WaitingJob != nil {
+					if why := s.WaitingJob(item.job.ID); why != "" {
+						event("not-started", state.OMap{{Key: "id", Value: item.job.ID}, {Key: "reason", Value: why}})
+						continue
+					}
+				}
 				event("started", state.OMap{{Key: "id", Value: item.job.ID}, {Key: "attempt", Value: item.index + 1}})
 				active[item.job.ID] = item
 				wg.Add(1)

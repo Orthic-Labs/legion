@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "app.py", line 3, in <module>
+    requests.fetch("x")
+AttributeError: module 'requests' has no attribute 'fetch'

@@ -11,7 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Orthic-Labs/legion/internal/ladder"
 	"github.com/Orthic-Labs/legion/internal/lifecycle"
+	"github.com/Orthic-Labs/legion/internal/planstate"
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
@@ -25,6 +27,8 @@ lg-guard unfreeze              owner only (rule change)
 lg-guard careful on|off        off is an owner-only rule change
 lg-guard plan FILE|off         FILE must pass the slice-table check; off is an owner-only rule change
 lg-guard plan check FILE       run the plan check only; changes nothing
+lg-guard plan status           state of each slice of the active plan, and which are ready now
+                               (a plan file literally named "status" is not supported)
 lg-guard lane GLOB...|off      limit this checkout's edits to the globs (one lane's owned paths)
 lg-guard pending               list calls waiting for approval
 lg-guard approve [KEY]         allow ONE blocked call once; run it in your own terminal
@@ -248,6 +252,9 @@ func (g *guard) cmdPlan(argv []string) (int, error) {
 	if len(argv) == 0 {
 		return g.fail("plan needs a file or off"), nil
 	}
+	if argv[0] == "status" {
+		return g.planStatus(argv[1:]), nil
+	}
 	if argv[0] == "off" {
 		if _, err := g.authorize("guard.plan_off", nil, g.getAny("plan"), nil); err != nil {
 			return 1, err
@@ -255,7 +262,7 @@ func (g *guard) cmdPlan(argv []string) (int, error) {
 		if err := g.del("plan"); err != nil {
 			return 1, err
 		}
-		if err := g.del("plan_slices"); err != nil {
+		if err := g.del(planstate.KeySlices); err != nil {
 			return 1, err
 		}
 		g.env.outln("active plan: none")
@@ -273,7 +280,7 @@ func (g *guard) cmdPlan(argv []string) (int, error) {
 	if err != nil {
 		return g.fail("cannot read plan file %s: %s", rel, err), nil
 	}
-	slices, defects := parsePlanSlices(string(raw))
+	slices, defects := planstate.Parse(string(raw))
 	task, _ := g.activeTask()
 	var criteria []string
 	if task != nil {
@@ -282,7 +289,16 @@ func (g *guard) cmdPlan(argv []string) (int, error) {
 		}
 	}
 	if len(slices) > 0 {
-		defects = append(defects, validatePlan(slices, criteria, task != nil, planExists(g.proj))...)
+		defects = append(defects, planstate.Validate(slices, criteria, task != nil, planstate.Exists(g.proj))...)
+	}
+	if task != nil && len(task.Scope) > 0 {
+		for _, sl := range slices {
+			for _, file := range sl.Files {
+				if !scopeCovers(task.Scope, file) {
+					defects = append(defects, fmt.Sprintf("%s: writes %s, which is outside the scope of the active task", sl.ID, file))
+				}
+			}
+		}
 	}
 	if len(defects) > 0 {
 		for _, d := range defects {
@@ -291,31 +307,58 @@ func (g *guard) cmdPlan(argv []string) (int, error) {
 		fmt.Fprintf(g.env.Stderr, "plan refused: %d defect(s)\n", len(defects))
 		return 1, nil
 	}
+	if !checkOnly && (task == nil || task.Implicit || len(task.Criteria) == 0) {
+		return g.fail("activating a plan needs an active task with at least one acceptance criterion, so that coverage is checked: create one with lg-task new. lg-guard plan check %s runs without one", rel), nil
+	}
+	sum := sha256.Sum256(raw)
+	plan := planstate.Doc{Schema: 1, Plan: rel, SHA256: hex.EncodeToString(sum[:]), Slices: slices}
+	proofs := sliceProofs(g.env.ctx(), g.st, plan)
+	inputs := planstate.Inputs(g.proj, plan)
 	if !checkOnly {
-		sum := sha256.Sum256(raw)
-		doc, err := json.Marshal(planDoc{Schema: 1, Plan: rel, SHA256: hex.EncodeToString(sum[:]), Slices: slices})
+		doc, err := json.Marshal(plan)
 		if err != nil {
 			return 1, err
 		}
 		if err := g.set("plan", rel); err != nil {
 			return 1, err
 		}
-		if err := g.set("plan_slices", string(doc)); err != nil {
+		if err := g.set(planstate.KeySlices, string(doc)); err != nil {
+			return 1, err
+		}
+		var stale []string
+		for _, sl := range slices {
+			if p, ok := proofs[sl.ID]; ok && p.Result == "pass" && !p.Stale && (p.CommandSHA != planstate.CommandSHA(sl) || p.InputsSHA != inputs(sl)) {
+				stale = append(stale, sl.ID)
+			}
+		}
+		if err := markSlicesStale(g.lst, plan, stale); err != nil {
 			return 1, err
 		}
 		g.env.out("active plan: %s (the stop gate flags changed files this plan never mentions)\n", rel)
 	}
-	var ready []string
-	for _, s := range slices {
-		if len(s.Depends) == 0 {
-			ready = append(ready, s.ID)
-		}
-	}
-	g.env.out("plan check: %d slices, ready now: %s\n", len(slices), strings.Join(ready, ", "))
+	states := planstate.Derive(plan, proofs, heavyOf(g.cfg), inputs)
+	g.env.out("plan check: %d slices, %s\n", len(slices), readyLine(states))
 	if task == nil {
 		g.env.outln("plan check: criterion coverage was not checked because no task is active")
 	}
 	return 0, nil
+}
+
+func (g *guard) planStatus(extra []string) int {
+	if len(extra) > 0 {
+		return g.fail("plan status takes no arguments")
+	}
+	raw, _ := g.get(planstate.KeySlices)
+	doc, ok := planstate.LoadDoc(raw)
+	if !ok {
+		return g.fail("no active plan with slices")
+	}
+	states := g.env.sliceStates(g.proj, g.cfg, g.st, doc)
+	for _, line := range stateLines(states) {
+		g.env.outln(line)
+	}
+	g.env.outln(readyLine(states))
+	return 0
 }
 
 func (g *guard) cmdLane(argv []string) (int, error) {
@@ -718,4 +761,19 @@ func RunGuard(env *Env, args []string) int {
 		return 1
 	}
 	return code
+}
+
+func scopeCovers(scope []string, file string) bool {
+	file = strings.TrimSuffix(strings.TrimSuffix(filepath.ToSlash(strings.TrimSpace(file)), "/**"), "/")
+	for _, raw := range scope {
+		g := filepath.ToSlash(strings.TrimSpace(raw))
+		base := strings.TrimRight(strings.TrimRight(g, "*"), "/")
+		if (strings.HasSuffix(g, "*") || strings.HasSuffix(g, "/")) && (file == base || strings.HasPrefix(file, base+"/") || base == "") {
+			return true
+		}
+		if file == g || ladder.GlobMatch(file, g) {
+			return true
+		}
+	}
+	return false
 }

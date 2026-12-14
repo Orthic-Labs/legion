@@ -18,7 +18,7 @@ const doctorUsage = "lg-doctor [--json]   check the runtime, git, hook wiring, g
 
 var (
 	doctorOptionalTools = []string{"legion", "mobilebuildmcp", "node"}
-	doctorClaudeEvents  = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolBatch", "Stop", "PreCompact", "PostCompact", "SubagentStart", "PreModelSwitch"}
+	doctorClaudeEvents  = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch", "Stop", "PreCompact", "PostCompact", "SubagentStart", "PreModelSwitch"}
 )
 
 // doctorRow is one line of the lg-doctor report.

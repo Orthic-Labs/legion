@@ -1928,7 +1928,23 @@ class Packaging(unittest.TestCase):
                     self.assertIn(h["args"][2], run.HOOKS, ev)
                     self.assertLessEqual(h["timeout"], 20 if h["args"][2] == "stop" else 15)
         self.assertNotIn("SubagentStop", self.load("hooks/hooks.json")["hooks"])
-        self.assertNotIn("PostToolUseFailure", self.load("hooks/hooks.json")["hooks"])
+        hooks = self.load("hooks/hooks.json")["hooks"]
+        self.assertEqual(hooks["PostToolUseFailure"], hooks["PostToolUse"])
+
+    def test_failure_event_normalizes_like_the_go_dispatcher(self):
+        import harness
+        fixture = self.load("internal/hooks/testdata/claude_2_1_346_failure_probe.json")
+        tool = harness.normalize("claude", "post_tool", fixture["failure"])["tool"]
+        self.assertEqual((tool["exit_code"], tool["is_error"], tool["interrupted"], tool["failure"]), (3, True, False, True))
+        self.assertEqual((tool["output"], tool["output_obj"], tool["tool_use_id"]), ("Exit code 3\nprobe-out\nprobe-err", None, "toolu_01ProYjSTz3pr5TiCMxNvjZX"))
+        self.assertNotIn("failure", harness.normalize("claude", "post_tool", fixture["success"])["tool"])
+        unknown = dict(fixture["failure"], error="Command timed out", is_interrupt=True)
+        tool = harness.normalize("claude", "post_tool", unknown)["tool"]
+        self.assertEqual((tool["exit_code"], tool["interrupted"]), (None, True))
+        calls = harness.normalize("claude", "post_tool_batch", fixture["batch"])["calls"]
+        self.assertEqual([c["exit_code"] for c in calls], [3, None])
+        self.assertEqual(calls[0]["tool_use_id"], "toolu_01ProYjSTz3pr5TiCMxNvjZX")
+        self.assertNotIn("is_error", calls[0])
 
     def test_codex_hook_table_matches_the_dispatcher(self):
         import run

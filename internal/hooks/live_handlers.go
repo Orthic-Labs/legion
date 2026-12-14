@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -45,6 +46,7 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 			result, err := liveDesignerStop(ctx, db, env)
 			return []StopResult{result}, err
 		case "stop_verify":
+			followAtStop(ctx, db, env, cfg)
 			return liveStopChecksCfg(ctx, db, deps.Repo, env, cfg)
 		}
 		return nil, fmt.Errorf("stop handler %s unavailable", name)
@@ -60,7 +62,11 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		case "session_start":
 			return genericResult(liveSessionStartCfg(ctx, liveSessionStores{DB: db, Repo: deps.Repo, User: deps.User}, env, cfg))
 		case "subagent_start":
-			return genericResult(liveSubagentStart(ctx, db, env))
+			result, err := liveSubagentStart(ctx, db, env)
+			if line := subagentPlanLine(ctx, db, env, cfg); line != "" {
+				result.Context = strings.TrimSpace(result.Context + "\n" + line)
+			}
+			return result, false, err
 		case "model_switch":
 			return genericResult(liveModelSwitchCfg(env, cfg))
 		case "blueprint_status":
@@ -81,11 +87,18 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		case "squeeze":
 			reopenErr := liveReopenOnEdit(ctx, db, env, cfg)
 			result, handled, err := genericResult(liveSqueezePost(ctx, db, env))
+			if line := groundEdit(ctx, db, env, cfg); line != "" {
+				result.Context = strings.TrimSpace(result.Context + "\n" + line)
+			}
 			return result, handled, errors.Join(err, reopenErr)
 		case "injection_screen":
 			return genericResult(liveInjectionScreenCfg(ctx, db, env, cfg))
 		case "router":
-			return genericResult(livePromptRouterCfg(ctx, db, env, cfg))
+			result, err := livePromptRouterCfg(ctx, db, env, cfg)
+			if line := groundPrompt(ctx, db, env, cfg); line != "" {
+				result.Context = strings.TrimSpace(result.Context + "\n" + line)
+			}
+			return result, false, err
 		case "orders":
 			if deps.User == nil || deps.User.Newer {
 				return HookResult{}, false, nil
@@ -104,6 +117,10 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 			return HookResult{}, false, nil
 		case "loop_guard":
 			result, err := liveLoopGuard(ctx, db, env)
+			followRetrieve(ctx, db, env, cfg)
+			if line := groundFailure(ctx, db, env, cfg); line != "" && result.Decision == "" {
+				result.Context = strings.TrimSpace(result.Context + " " + line)
+			}
 			return result, false, err
 		default:
 			return HookResult{}, false, fmt.Errorf("hook handler %s unavailable", name)

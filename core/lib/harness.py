@@ -18,6 +18,7 @@ WEB_TOOLS = {"webfetch", "websearch", "web_fetch", "web_search", "search_web"}
 
 HOOK_EVENT_NAMES = {
     "session_start": "SessionStart", "prompt": "UserPromptSubmit", "pre_tool": "PreToolUse", "post_tool": "PostToolUse",
+    "post_tool_failure": "PostToolUseFailure",
     "post_tool_batch": "PostToolBatch", "stop": "Stop", "pre_compact": "PreCompact", "post_compact": "PostCompact",
     "subagent_start": "SubagentStart", "model_switch": "PreModelSwitch",
 }
@@ -122,7 +123,18 @@ def response_text(resp):
         return str(resp)
 
 
+_EXIT_LINE = re.compile(r"^Exit code (-?[0-9]+)$")
+
+
+def exit_code_from_text(text):
+    first = (text or "").split("\n", 1)[0].rstrip("\r ")
+    m = _EXIT_LINE.match(first)
+    return int(m.group(1)) if m else None
+
+
 def exit_code_of(resp):
+    if isinstance(resp, str):
+        return exit_code_from_text(resp)
     if isinstance(resp, dict):
         for key in ("exit_code", "exitCode", "returncode"):
             v = resp.get(key)
@@ -261,6 +273,12 @@ def normalize(harness, event, raw, proj=None):
             "output": response_text(resp) if "tool_response" in raw else None,
             "output_obj": resp, "exit_code": exit_code_of(resp),
         }
+        if raw.get("tool_use_id"):
+            ev["tool"]["tool_use_id"] = raw["tool_use_id"]
+        if event == "post_tool" and raw.get("hook_event_name") == "PostToolUseFailure":
+            text = raw.get("error") if isinstance(raw.get("error"), str) else ""
+            ev["tool"].update({"output": text, "output_obj": None, "exit_code": exit_code_from_text(text),
+                               "is_error": True, "interrupted": raw.get("is_interrupt") is True, "failure": True})
         if kind in ("edit", "write", "patch"):
             ev["edits"] = _finish_edits(_raw_edits(kind, name, ti, base), base)
     if event == "prompt":
@@ -275,6 +293,8 @@ def normalize(harness, event, raw, proj=None):
             cn = c.get("tool_name") or ""
             resp = c.get("tool_response")
             call = {"name": cn, "kind": kind_of(cn), "input": c.get("tool_input"), "output": response_text(resp), "exit_code": exit_code_of(resp)}
+            if c.get("tool_use_id"):
+                call["tool_use_id"] = c["tool_use_id"]
             flag = error_flag(c, resp)
             if flag is not None:
                 call["is_error"] = flag

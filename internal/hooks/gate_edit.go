@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/planstate"
 )
 
 // This file ports core/hooks/edit_guard.py with the edit computation of
@@ -461,6 +463,8 @@ func liveEditGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 	freeze := hgGuardValue(ctx, db, "freeze")
 	task, haveTask := hgActiveTask(ctx, db)
 	scope, scoped := hgWorkerScope(ctx, db, task, haveTask)
+	planDoc, planStates, havePlan := planStored(ctx, db, cfg)
+	havePlan = havePlan && cognitionEnabled(cfg)
 	var notes []string
 
 	type item struct {
@@ -509,6 +513,16 @@ func liveEditGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 			}
 			r := hgEditDeny(fmt.Sprintf("`%s` is outside this assignment's scope (%s). Report it to the lead instead of editing it.", rel, strings.Join(shown, ", ")), "scope")
 			deny = &r
+		}
+		if deny == nil && havePlan && rel != "" && !strings.HasPrefix(rel, ".legion/") {
+			// C04 15D: a file that only waiting slices cover is not edited
+			// yet. The states come from stored rows; no file is read here.
+			if why := planstate.EditBlock(planDoc, planStates, rel); why != "" {
+				r := hgEditDeny(why, "plan_order")
+				deny = &r
+				owners := planstate.OwnersOf(planDoc, rel)
+				cognitionLog(ctx, db, env, cognitionNote{Handler: "edit_guard", Type: "check", Trigger: "waiting_slice", Slice: strings.Join(owners, ",")})
+			}
 		}
 		if deny == nil {
 			if why := hgWeakened(it.edit, rel); why != "" && !hgTaskNames(task, haveTask, rel) {

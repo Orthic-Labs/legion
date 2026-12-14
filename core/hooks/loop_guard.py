@@ -446,7 +446,7 @@ def _normalize_calls(event):
     if not tool.get("name"):
         return []
     return [{"name": tool.get("name"), "kind": tool.get("kind"), "input": tool.get("input"), "response": tool.get("output") or "",
-             "exit_code": tool.get("exit_code"), "is_error": harness.error_flag({}, tool.get("output_obj"))}]
+             "exit_code": tool.get("exit_code"), "is_error": tool["is_error"] if isinstance(tool.get("is_error"), bool) else harness.error_flag({}, tool.get("output_obj"))}]
 
 
 def handle(event, cfg):

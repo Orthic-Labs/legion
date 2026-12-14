@@ -145,6 +145,7 @@ var ctSchema = []ctSchemaEntry{
 	{"decide.backend", "enum:" + ctDecideBackends, "off"},
 	{"decide.shadow", "bool", true},
 	{"decide.local_only", "bool", false},
+	{"cognition.enabled", "bool", true},
 	{"decide.commit_classifier", "enum:on|off", "off"},
 	{"decide.commit_corpus", "str", ""},
 	{"decide.long_backend", "str", "subq"},
@@ -429,8 +430,9 @@ func ctCheckEvent(evv any) ctViol {
 				v.add("C04-R01", "tool."+key+" missing")
 			}
 		}
+		optional := []string{"tool_use_id", "failure", "is_error", "interrupted"}
 		for _, key := range sortedKeys(tool) {
-			if !libContains(toolKeys, key) {
+			if !libContains(toolKeys, key) && !libContains(optional, key) {
 				v.add("C04-R01", "tool."+key+" unknown")
 			}
 		}

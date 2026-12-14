@@ -1,0 +1,3 @@
+# example.com/app
+./main.go:12:9: undefined: chi.NewMux
+./main.go:13:2: undefined: helper

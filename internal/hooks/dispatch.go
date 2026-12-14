@@ -135,7 +135,12 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 	}
 
 	// Rendering is pure and must still run after a handler deadline.
-	output, renderErr := Render(env.Host, env.Event, result)
+	renderEvent := env.Event
+	if env.Tool != nil && env.Tool.Failure {
+		// C04 15D-1: the host names its failure event in the reply.
+		renderEvent = "post_tool_failure"
+	}
+	output, renderErr := Render(env.Host, renderEvent, result)
 	response := DispatchResponse{Envelope: env, Result: result, Output: output}
 	diagnostic := errors.Join(runErr, renderErr)
 	if diagnostic != nil && deps.Failures != nil {

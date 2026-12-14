@@ -133,6 +133,7 @@ Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify`
 | `decide.commit_corpus` | string | `""` | Path to the approved corpus file the commit classifier compares a commit with. Empty means none, and the classifier refuses to run (C07-R14) |
 | `decide.shadow` | boolean | `true` | Calls the model and logs, acts on rules only. Replaces tightloop's `mode` `shadow` or `active` (defined here) |
 | `decide.local_only` | boolean | `false` | `true` keeps every decision request on this machine: only `systemone` at a loopback address is used, the long-context move is off, an oversized request is refused, and no proxy or redirect to another host is followed. `LEGION_DECIDE_LOCAL_ONLY=1` turns it on and cannot turn it off (added 14 Dec 2026, 14D-2 below) |
+| `cognition.enabled` | boolean | `true` | `false` turns off what Cognition V1 adds in the hooks: the grounding line, the plan-order refusal and stop finding, the unproven-criteria list at the stop, and the carry-over at compaction (C04, amendment of 15 December). The loop guard, the evidence table and `lg-verify` are not affected. |
 | `decide.long_backend`, `decide.long_context_chars`, `decide.model`, `decide.timeout_s`, `decide.hook_timeout_s`, `decide.cache_ttl_s`, `decide.breaker_failures`, `decide.breaker_cooldown_s`, `decide.max_items_per_call`, `decide.max_chars_per_item` | as tightloop | `"subq"`, `90000`, `null`, `6.0`, `1.5`, `604800`, `3`, `600`, `48`, `3500` | Ported unchanged |
 | `land.health_cmd` | string | `""` | Ported unchanged |
 
@@ -316,6 +317,13 @@ Adrian approved decisions D1, D2 and D3 of `docs/plans/2026-12-14-engineering-fi
 
 - 14D-1. The built-in `budget.expensive` has eight patterns. The Go pattern (`go build`, `go test -c`, `go test -o`) is removed: Go commands run directly (C04 14D-1). C08-R21 follows the list, so `lg-verify` starts a Go command in a managed repository as it starts any other command that compiles nothing under Rust.
 - 14D-2. `decide.local_only` is added (E14-19). With it on, the decision client refuses, before any connection, every backend but `systemone` at a loopback address (`127.0.0.0/8`, `::1`, `localhost`), refuses a request longer than `decide.long_context_chars` instead of moving it to `decide.long_backend`, ignores proxy settings and refuses a redirect or a dial to another host. In hook mode the refusal is a skip. The Go client implements it (`internal/decide/localonly.go`); the Python reference `lg.decide` sends nothing at all while the setting is on.
+
+## Amendment of 15 December 2026: Cognition V1
+
+Adrian approved the frozen scope of Cognition V1 (`docs/plans/2026-12-14-engineering-first/ENGINEERING-FIRST.md`, section 13) on 15 December 2026.
+
+- 15D-1. `cognition.enabled` is added, default `true` (the row in the keys table). `false` switches off C04 items 15D-8 to 15D-14: the grounding line, the `plan_order` refusal and the plan-order stop finding, the list of unproven criteria in the verification reason, the carry-over at compaction, the subagent line and the `cognition` event rows. It does not switch off the failure event, the loop guard, the evidence entries or `lg-verify`. It is an ordinary key: a repository or a user may set it, and no environment variable overrides it.
+- 15D-2. Whether a slice's verify command is compile-dependent is read from `budget.expensive`, the same list the gate boundary uses (C05 15D-6). No new key.
 
 ## Not verified
 

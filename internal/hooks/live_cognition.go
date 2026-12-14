@@ -1,0 +1,581 @@
+package hooks
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/Orthic-Labs/legion/internal/cognition"
+	"github.com/Orthic-Labs/legion/internal/evidence"
+	"github.com/Orthic-Labs/legion/internal/ladder"
+	"github.com/Orthic-Labs/legion/internal/lifecycle"
+	"github.com/Orthic-Labs/legion/internal/planstate"
+	"github.com/Orthic-Labs/legion/internal/state"
+)
+
+const (
+	cognitionScan     = 300
+	cognitionCarryMax = 3
+)
+
+func storeOf(db *sql.DB) *state.Store { return &state.Store{DB: db, Kind: "repo"} }
+
+func cognitionEnabled(cfg map[string]any) bool {
+	return cfgBool(cfg, "cognition.enabled", true)
+}
+
+type cognitionNote struct {
+	Handler   string `json:"handler"`
+	Type      string `json:"type"`
+	Trigger   string `json:"trigger"`
+	Package   string `json:"package,omitempty"`
+	Version   string `json:"version,omitempty"`
+	Signature string `json:"signature,omitempty"`
+	Criterion string `json:"criterion,omitempty"`
+	Slice     string `json:"slice,omitempty"`
+	Of        int64  `json:"of,omitempty"`
+	Outcome   string `json:"outcome,omitempty"`
+}
+
+type cognitionRow struct {
+	ID int64
+	TS int64
+	cognitionNote
+}
+
+func cognitionLog(ctx context.Context, db *sql.DB, env Envelope, n cognitionNote) {
+	_ = liveEmit(ctx, db, env, "cognition", n)
+}
+
+func cognitionSession(env Envelope) string {
+	if env.Session == "" {
+		return "default"
+	}
+	return env.Session
+}
+
+func cognitionRows(ctx context.Context, db *sql.DB, env Envelope) []cognitionRow {
+	if db == nil {
+		return nil
+	}
+	rows, err := db.QueryContext(ctx, "SELECT id, ts, data_json FROM events WHERE kind = 'cognition' AND session = ? ORDER BY id DESC LIMIT ?", cognitionSession(env), cognitionScan)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []cognitionRow
+	for rows.Next() {
+		var r cognitionRow
+		var raw string
+		if rows.Scan(&r.ID, &r.TS, &raw) == nil && json.Unmarshal([]byte(raw), &r.cognitionNote) == nil {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func cognitionOpen(rows []cognitionRow, typ string) []cognitionRow {
+	closed := map[int64]bool{}
+	for _, r := range rows {
+		if r.Type == "followup" {
+			closed[r.Of] = true
+		}
+	}
+	var out []cognitionRow
+	for _, r := range rows {
+		if r.Type == typ && !closed[r.ID] {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func turnStart(ctx context.Context, db *sql.DB, env Envelope) int64 {
+	var ts sql.NullInt64
+	if db == nil || db.QueryRowContext(ctx, "SELECT ts FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1", cognitionSession(env)).Scan(&ts) != nil {
+		return 0
+	}
+	return ts.Int64
+}
+
+func planHeavy(cfg map[string]any) func(string) bool {
+	return func(cmd string) bool { return ladder.IsExpensive(cfg, cmd) }
+}
+
+func planProofs(ctx context.Context, db *sql.DB, doc planstate.Doc) planstate.Proofs {
+	out := planstate.Proofs{}
+	for id, row := range evidence.LatestEntries(ctx, db, evidence.EntrySlice, doc.Plan, evidence.PhaseVerify) {
+		out[id] = planstate.Proof{Result: row.Result, CommandSHA: row.CommandSHA, InputsSHA: row.InputsSHA, Stale: row.Stale}
+	}
+	return out
+}
+
+func planStored(ctx context.Context, db *sql.DB, cfg map[string]any) (planstate.Doc, []planstate.SliceState, bool) {
+	doc, ok := planstate.LoadDoc(hgGuardValue(ctx, db, planstate.KeySlices))
+	if !ok {
+		return planstate.Doc{}, nil, false
+	}
+	return doc, planstate.Derive(doc, planProofs(ctx, db, doc), planHeavy(cfg), nil), true
+}
+
+func planChecked(ctx context.Context, db *sql.DB, proj string, cfg map[string]any) (planstate.Doc, []planstate.SliceState, bool) {
+	doc, ok := planstate.LoadDoc(hgGuardValue(ctx, db, planstate.KeySlices))
+	if !ok || proj == "" {
+		return planstate.Doc{}, nil, false
+	}
+	return doc, planstate.Derive(doc, planProofs(ctx, db, doc), planHeavy(cfg), planstate.Inputs(proj, doc)), true
+}
+
+func planUnprove(ctx context.Context, db *sql.DB, rels []string) error {
+	doc, ok := planstate.LoadDoc(hgGuardValue(ctx, db, planstate.KeySlices))
+	if !ok {
+		return nil
+	}
+	hit := planstate.Affected(doc, rels)
+	if len(hit) == 0 {
+		return nil
+	}
+	lst := lifecycle.Wrap(ctx, storeOf(db), "post_tool")
+	return evidence.MarkStale(lst, evidence.EntrySlice, doc.Plan, hit)
+}
+
+func planOrderItems(ctx context.Context, db *sql.DB, env Envelope, proj string, cfg map[string]any, touched []string) []StopResult {
+	if !cognitionEnabled(cfg) {
+		return nil
+	}
+	doc, states, ok := planChecked(ctx, db, proj, cfg)
+	if !ok {
+		return nil
+	}
+	byID := planstate.ByID(states)
+	var parts, slices []string
+	seen := map[string]bool{}
+	for _, rel := range touched {
+		owners, blocked := planstate.WaitingOnly(doc, states, rel)
+		if !blocked {
+			continue
+		}
+		var waits []string
+		for _, id := range owners {
+			waits = append(waits, byID[id].Missing...)
+			if !seen[id] {
+				seen[id] = true
+				slices = append(slices, id)
+			}
+		}
+		parts = append(parts, fmt.Sprintf("`%s` (slice %s, which waits for %s)", rel, strings.Join(owners, ", "), strings.Join(uniqueStrings(waits), ", ")))
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "waiting_slice_changed", Slice: strings.Join(slices, ",")})
+	return []StopResult{stopItem("Changed out of plan order: "+strings.Join(parts, "; ")+". Verify each prerequisite first (lg-verify --slice <id>), or revert the change.", "integrity", true)}
+}
+
+type openCriterion struct {
+	ID, Text, Result string
+}
+
+func unprovenCriteria(ctx context.Context, db *sql.DB, task *lifecycle.Task, tree string) []openCriterion {
+	if db == nil || task == nil || len(task.Criteria) == 0 {
+		return nil
+	}
+	latest := evidence.LatestEntries(ctx, db, evidence.EntryCriterion, task.ID, evidence.PhaseVerify)
+	var out []openCriterion
+	for _, c := range task.Criteria {
+		id, cmd := lifecycle.CritString(c, "id"), lifecycle.CritString(c, "cmd")
+		item := openCriterion{ID: id, Text: lifecycle.CritString(c, "text"), Result: evidence.ResultNotRun}
+		if cmd == "" {
+			if lifecycle.CritConfirmed(c) {
+				continue
+			}
+			item.Result = "manual, not confirmed"
+			out = append(out, item)
+			continue
+		}
+		if got, ok := latest[id]; ok && tree != "" && got.InputsSHA == tree && got.CommandSHA == evidence.CommandSHA(cmd) {
+			if got.Result == evidence.ResultPass {
+				continue
+			}
+			item.Result = got.Result
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
+func criteriaText(open []openCriterion) string {
+	parts := make([]string, len(open))
+	for i, c := range open {
+		text := []rune(c.Text)
+		if len(text) > 80 {
+			text = append(text[:80], '…')
+		}
+		parts[i] = fmt.Sprintf("%s \"%s\" (%s)", c.ID, string(text), c.Result)
+	}
+	return strings.Join(parts, "; ")
+}
+
+func criteriaIDs(open []openCriterion) string {
+	ids := make([]string, len(open))
+	for i, c := range open {
+		ids[i] = c.ID
+	}
+	return strings.Join(ids, ",")
+}
+
+func groundCachePath(proj string) string {
+	dir, err := ladder.LegionDir(proj, "cache")
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, "ground-index.json")
+}
+
+func groundCached(proj string) (cognition.Index, bool) {
+	var ix cognition.Index
+	path := groundCachePath(proj)
+	if path == "" {
+		return ix, false
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || json.Unmarshal(raw, &ix) != nil {
+		return cognition.Index{}, false
+	}
+	return ix, true
+}
+
+func groundIndex(proj string) (now cognition.Index, before cognition.Index, had bool) {
+	key := cognition.IndexKey(proj)
+	before, had = groundCached(proj)
+	if had && before.Key == key {
+		return before, before, true
+	}
+	if key == "" {
+		return cognition.Index{}, before, had
+	}
+	now = cognition.BuildIndex(proj, cognition.EnvFromOS())
+	if path := groundCachePath(proj); path != "" {
+		if raw, err := json.Marshal(now); err == nil {
+			_ = os.WriteFile(path, raw, 0o600)
+		}
+	}
+	return now, before, had
+}
+
+func groundSeen(rows []cognitionRow, since int64, match func(cognitionNote) bool) bool {
+	for _, r := range rows {
+		if r.Type == "retrieve" && r.TS >= since && match(r.cognitionNote) {
+			return true
+		}
+	}
+	return false
+}
+
+func groundEmit(ctx context.Context, db *sql.DB, env Envelope, trigger string, dep cognition.Dep, symbol, signature string) string {
+	cognitionLog(ctx, db, env, cognitionNote{Handler: "ground", Type: "retrieve", Trigger: trigger, Package: dep.Name, Version: dep.Version, Signature: signature})
+	return cognition.Line(dep, symbol)
+}
+
+func groundPreventive(ctx context.Context, db *sql.DB, env Envelope, trigger string, deps []cognition.Dep) string {
+	if len(deps) == 0 {
+		return ""
+	}
+	rows := cognitionRows(ctx, db, env)
+	for _, dep := range deps {
+		dep := dep
+		if groundSeen(rows, 0, func(n cognitionNote) bool {
+			return n.Trigger != "api_failure" && n.Package == dep.Name && n.Version == dep.Version
+		}) {
+			continue
+		}
+		return groundEmit(ctx, db, env, trigger, dep, "", "")
+	}
+	return ""
+}
+
+func groundPrompt(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) string {
+	if env.Prompt == nil || env.ProjectRoot == "" || !cognitionEnabled(cfg) || !livePromptTyped(*env.Prompt) {
+		return ""
+	}
+	ix, _, _ := groundIndex(env.ProjectRoot)
+	return groundPreventive(ctx, db, env, "prompt", ix.Named(*env.Prompt))
+}
+
+func groundChanged(now, before cognition.Index) []cognition.Dep {
+	old := map[string]string{}
+	for _, d := range before.Deps {
+		old[d.Ecosystem+"\x00"+d.Name] = d.Version
+	}
+	var out []cognition.Dep
+	for _, d := range now.Deps {
+		if v, ok := old[d.Ecosystem+"\x00"+d.Name]; !ok || v != d.Version {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func groundEdit(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) string {
+	if env.Tool == nil || env.ProjectRoot == "" || !cognitionEnabled(cfg) {
+		return ""
+	}
+	switch strings.ToLower(env.Tool.Kind) {
+	case "edit", "write", "patch":
+	default:
+		return ""
+	}
+	proj := env.ProjectRoot
+	rels, err := NormalizedEditPaths(env, proj)
+	if err != nil || len(rels) == 0 {
+		return ""
+	}
+	manifest := false
+	for _, rel := range rels {
+		manifest = manifest || cognition.IsManifest(rel)
+	}
+	now, before, had := groundIndex(proj)
+	if manifest {
+		if !had {
+			return ""
+		}
+		return groundPreventive(ctx, db, env, "manifest", groundChanged(now, before))
+	}
+	var deps []cognition.Dep
+	for _, edit := range hgEditsOf(env, proj) {
+		rel, rerr := filepath.Rel(proj, edit.abs)
+		if rerr != nil || edit.new == "" {
+			continue
+		}
+		already := map[string]bool{}
+		for _, d := range now.Imported(filepath.ToSlash(rel), edit.old) {
+			already[d.Name] = true
+		}
+		for _, d := range now.Imported(filepath.ToSlash(rel), edit.new) {
+			if !already[d.Name] {
+				deps = append(deps, d)
+			}
+		}
+	}
+	return groundPreventive(ctx, db, env, "import", deps)
+}
+
+func callFailed(c liveLoopCall) bool {
+	return (c.isError != nil && *c.isError) || (c.exitCode != nil && *c.exitCode != 0)
+}
+
+func groundFailure(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) string {
+	if env.ProjectRoot == "" || !cognitionEnabled(cfg) {
+		return ""
+	}
+	var failed []liveLoopCall
+	for _, c := range liveLoopCalls(env) {
+		if callFailed(c) && c.kind == "shell" {
+			failed = append(failed, c)
+		}
+	}
+	if len(failed) == 0 {
+		return ""
+	}
+	ix, _, _ := groundIndex(env.ProjectRoot)
+	if len(ix.Deps) == 0 {
+		return ""
+	}
+	rows := cognitionRows(ctx, db, env)
+	since := turnStart(ctx, db, env)
+	for _, c := range failed {
+		if _, refusal := RefusalSignature(c.output); refusal {
+			continue
+		}
+		dep, symbol, ok := ix.Failure(c.output)
+		if !ok {
+			continue
+		}
+		signature := liveLoopHash(dep.Name + "|" + symbol)
+		if groundSeen(rows, since, func(n cognitionNote) bool {
+			return n.Trigger == "api_failure" && n.Package == dep.Name && n.Signature == signature
+		}) {
+			continue
+		}
+		return groundEmit(ctx, db, env, "api_failure", dep, symbol, signature)
+	}
+	return ""
+}
+
+var docTools = []string{"context7", "groundwork", "webfetch", "websearch", "web_fetch", "web_search", "search_web", "docs"}
+
+func callLooksUp(c liveLoopCall, dep cognition.Dep) bool {
+	name := strings.ToLower(c.name)
+	for _, tool := range docTools {
+		if strings.Contains(name, tool) {
+			return true
+		}
+	}
+	return dep.Source != "" && strings.Contains(filepath.ToSlash(c.input), filepath.ToSlash(dep.Source))
+}
+
+func callEditsWith(c liveLoopCall, dep cognition.Dep) bool {
+	if c.kind != "edit" && c.kind != "write" && c.kind != "patch" {
+		return false
+	}
+	return strings.Contains(c.input, dep.Name) || (dep.Alias != "" && strings.Contains(c.input, dep.Alias))
+}
+
+func followRetrieve(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) {
+	if env.ProjectRoot == "" || !cognitionEnabled(cfg) {
+		return
+	}
+	calls := liveLoopCalls(env)
+	if len(calls) == 0 {
+		return
+	}
+	open := cognitionOpen(cognitionRows(ctx, db, env), "retrieve")
+	if len(open) == 0 {
+		return
+	}
+	ix, _, _ := groundIndex(env.ProjectRoot)
+	for _, item := range open {
+		dep := cognition.Dep{Name: item.Package}
+		for _, d := range ix.Deps {
+			if d.Name == item.Package {
+				dep = d
+			}
+		}
+		for _, c := range calls {
+			outcome := ""
+			switch {
+			case callLooksUp(c, dep):
+				outcome = "lookup"
+			case callEditsWith(c, dep):
+				outcome = "edit-without-lookup"
+			}
+			if outcome != "" {
+				cognitionLog(ctx, db, env, cognitionNote{Handler: "ground", Type: "followup", Trigger: item.Trigger, Package: item.Package, Of: item.ID, Outcome: outcome})
+				break
+			}
+		}
+	}
+}
+
+func followAtStop(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) {
+	if db == nil || !cognitionEnabled(cfg) {
+		return
+	}
+	rows := cognitionRows(ctx, db, env)
+	for _, item := range cognitionOpen(rows, "correct") {
+		var n int
+		outcome := "not-repeated"
+		if item.Signature != "" && db.QueryRowContext(ctx, "SELECT count(*) FROM loop_calls WHERE session = ? AND ts > ? AND err_sig LIKE ?", cognitionSession(env), item.TS, item.Signature+"%").Scan(&n) == nil && n > 0 {
+			outcome = "repeated"
+		}
+		cognitionLog(ctx, db, env, cognitionNote{Handler: item.Handler, Type: "followup", Trigger: item.Trigger, Signature: item.Signature, Of: item.ID, Outcome: outcome})
+	}
+	checks := cognitionOpen(rows, "check")
+	if len(checks) == 0 || env.ProjectRoot == "" {
+		return
+	}
+	since := turnStart(ctx, db, env)
+	unproven := map[string]bool{}
+	if task, err := lifecycle.Wrap(ctx, storeOf(db), "stop_verify").ActiveTask(); err == nil && task != nil {
+		tree := hgLadderEnvFor(cfg).WorktreeTree(env.ProjectRoot, ladder.IgnoreList(cfg))
+		for _, c := range unprovenCriteria(ctx, db, task, tree) {
+			unproven[c.ID] = true
+		}
+	}
+	states := map[string]planstate.SliceState{}
+	if _, list, ok := planChecked(ctx, db, env.ProjectRoot, cfg); ok {
+		states = planstate.ByID(list)
+	}
+	for _, item := range checks {
+		if item.TS >= since {
+			continue
+		}
+		outcome := "proven"
+		for _, id := range strings.Split(item.Criterion, ",") {
+			if id != "" && unproven[id] {
+				outcome = "unproven"
+			}
+		}
+		for _, id := range strings.Split(item.Slice, ",") {
+			if st, ok := states[id]; id != "" && ok && st.State == planstate.Waiting {
+				outcome = "unproven"
+			}
+		}
+		cognitionLog(ctx, db, env, cognitionNote{Handler: item.Handler, Type: "followup", Trigger: item.Trigger, Criterion: item.Criterion, Slice: item.Slice, Of: item.ID, Outcome: outcome})
+	}
+}
+
+func openSignatures(ctx context.Context, db *sql.DB, env Envelope) []string {
+	if db == nil {
+		return nil
+	}
+	rows, err := db.QueryContext(ctx, "SELECT err_sig, COALESCE(descr,'') FROM loop_calls WHERE session = ? AND err_sig IS NOT NULL ORDER BY seq DESC LIMIT ?", cognitionSession(env), liveLoopKeep)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	seen := map[string]bool{}
+	var out []string
+	for rows.Next() {
+		var sig, descr string
+		if rows.Scan(&sig, &descr) != nil || strings.HasSuffix(sig, "~resolved") {
+			continue
+		}
+		base, _, _ := ParseErrSig(sig)
+		if base == "" || seen[base] || strings.HasPrefix(base, "refusal-") || len(out) == cognitionCarryMax {
+			continue
+		}
+		seen[base] = true
+		out = append(out, base+" ("+liveLoopDescBody(descr)+")")
+	}
+	return out
+}
+
+func cognitionCarry(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) []string {
+	if !cognitionEnabled(cfg) || db == nil || env.ProjectRoot == "" {
+		return nil
+	}
+	var lines []string
+	if task, err := lifecycle.Wrap(ctx, storeOf(db), "stop_verify").ActiveTask(); err == nil && task != nil {
+		tree := hgLadderEnvFor(cfg).WorktreeTree(env.ProjectRoot, ladder.IgnoreList(cfg))
+		if open := unprovenCriteria(ctx, db, task, tree); len(open) > 0 {
+			lines = append(lines, "unproven criteria: "+criteriaText(open))
+		}
+	}
+	if doc, states, ok := planChecked(ctx, db, env.ProjectRoot, cfg); ok {
+		lines = append(lines, fmt.Sprintf("plan `%s` slices: %s", doc.Plan, planstate.Summary(states)))
+	}
+	open := cognitionOpen(cognitionRows(ctx, db, env), "retrieve")
+	if len(open) > 0 {
+		ix, _, _ := groundIndex(env.ProjectRoot)
+		n := 0
+		for i := len(open) - 1; i >= 0 && n < cognitionCarryMax; i-- {
+			for _, d := range ix.Deps {
+				if d.Name == open[i].Package {
+					lines = append(lines, "no lookup followed: "+cognition.Line(d, ""))
+					n++
+					break
+				}
+			}
+		}
+	}
+	if sigs := openSignatures(ctx, db, env); len(sigs) > 0 {
+		lines = append(lines, "failure signatures still open: "+strings.Join(sigs, "; "))
+	}
+	return lines
+}
+
+func subagentPlanLine(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) string {
+	if !cognitionEnabled(cfg) {
+		return ""
+	}
+	doc, states, ok := planStored(ctx, db, cfg)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("Active plan `%s`: %s. Edit only files of a ready slice; a waiting slice's files are refused until its prerequisite passes lg-verify --slice <id>.", doc.Plan, planstate.Summary(states))
+}

@@ -144,6 +144,7 @@ var hookCfgSchema = []hookCfgEntry{
 	{"decide.backend", "enum:" + hgDecideBackends, "off"},
 	{"decide.shadow", "bool", true},
 	{"decide.local_only", "bool", false},
+	{"cognition.enabled", "bool", true},
 	{"decide.commit_classifier", "enum:on|off", "off"},
 	{"decide.commit_corpus", "str", ""},
 	{"decide.long_backend", "str", "subq"},

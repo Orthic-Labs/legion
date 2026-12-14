@@ -1,0 +1,7 @@
+error[E0599]: no method named `serve` found for struct `axum::Router` in the current scope
+  --> src/main.rs:10:8
+   |
+10 |     app.serve(listener).await.unwrap();
+   |         ^^^^^ method not found in `axum::Router`
+
+For more information about this error, try `rustc --explain E0599`.

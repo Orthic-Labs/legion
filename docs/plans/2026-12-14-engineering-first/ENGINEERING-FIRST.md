@@ -412,10 +412,299 @@ Names (owner, 14 December): Cognition is the always-on executable middleware and
 
 Proof, both languages: on an uncommitted tree with Legion owning raw builds, `go vet`, `go build`, `go test`, `go test -c`, `go install` and `python3 -I -m unittest` are allowed; `cargo build|test|check|clippy|run|nextest` is refused alone, after a Go command in a chain, behind `env`, inside `bash -c`, and after a Class A command (`tests/core/test_guard.py`, `internal/hooks/gate_rules_test.go`, `internal/hooks/live_shell_gate_test.go`, and end to end through the `lg-hook` binary in `cmd/lg-hook/main_test.go`). Residual, stated in 14D-4: a Go test can itself start another program, and the shell gate cannot see that.
 
-**E14-29. The plan check is a program (R14-7).** `lg-guard plan <file>` now refuses a plan that fails the check and names every defect; `lg-guard plan check <file>` runs the check and changes nothing. A plan carries one table under `## Slices` with the columns `id, goal, files, needs, depends, parallel, verify, criteria, final`. Refused: a missing verify command, an unknown, self or cyclic dependency, parallel slices that write one file (globs and directories included), a needed file that nothing earlier writes and that does not exist, a final slice that does not wait for every other, and, with a task active, a criterion no slice proves or a criterion the task does not have. The accepted slices are stored as guard key `plan_slices`, which the progression control (E14-31) reads. Go only: `internal/lgtask/planvalidate.go`, 28 table cases and one end-to-end case through `RunGuard`; tried by hand on a good and a cyclic plan. The `plan` skill teaches the table and the command. A plan without the table can no longer be activated.
+**E14-29. The plan check is a program (R14-7).** `lg-guard plan <file>` now refuses a plan that fails the check and names every defect; `lg-guard plan check <file>` runs the check and changes nothing. A plan carries one table under `## Slices` with the columns `id, goal, files, needs, depends, parallel, verify, criteria, final`. Refused: a missing verify command, an unknown, self or cyclic dependency, parallel slices that write one file (globs and directories included), a needed file that nothing earlier writes and that does not exist, a final slice that does not wait for every other, and, with a task active, a criterion no slice proves or a criterion the task does not have. The accepted slices are stored as guard key `plan_slices`, which the progression control (E14-39) reads. Go only: `internal/lgtask/planvalidate.go`, 28 table cases and one end-to-end case through `RunGuard`; tried by hand on a good and a cyclic plan. The `plan` skill teaches the table and the command. A plan without the table can no longer be activated.
 
 **E14-30. Local-only mode for the decision client (E14-19).** `decide.local_only`, or `LEGION_DECIDE_LOCAL_ONLY=1`, which can only turn it on (C08 item 14D-2). With it on, only `systemone` at a loopback address is used; every other backend, an oversized request, a proxy, a redirect and a dial to another host are refused before any connection. Proof on loopback test servers only: with cloud keys present an oversized request makes zero connections and the long-context backend is never chosen (`internal/decide/local_only_test.go`). The Python reference client sends nothing at all while the setting is on. Nothing was sent to any provider.
 
 **E14-31. D2 is applied: an honest note excuses only the verification reason.** Contract C04 item 14D-5. Before, any closing message with a phrase such as "tests not run" ended the turn whatever else the stop checks had found. Now such a message removes the reason of kind `verification` and nothing else: weakened tests, a change outside the freeze or the plan, changed gates, added suppressions, a named skill not called, and the progress and designer reasons still reopen the turn. One reopen per human turn stays (C04-R17). `core/hooks/stop_arbiter.py`, `internal/hooks/live_stop_checks.go`. Proof: a weakened test with an honest note is reopened with "Tests weakened" and without "Verification:", and the second stop is allowed (`tests/core/test_guard.py`, 152 tests pass; `internal/hooks/live_stop_checks_test.go`).
 
 **E14-32. D3 is applied: a missing hook program is reported.** Contract C04 items 14D-6 and 14D-7, which carry the table of E14-22. The launcher logs, writes to standard error on every event, and at session start tells the session that nothing is being checked and that nothing may be reported as verified. It also covers a case the old launcher did not: the release files name the native binary and the binary is absent. Proof: the shell launcher run with no interpreter and with a missing binary (`tests/core/test_guard.py`, class `Launcher`). Not proven: the Windows launcher `lg-hook.cmd` was changed the same way and checked by reading only; it runs on the Dell in the installed qualification (E14-14). Not proven on any host: that Codex adds the session-start line to the session as Claude Code does.
+
+## 13. Cognition V1, frozen scope (15 December)
+
+**E14-33. Status at `e7a56ff`.** Read in source and rebuilt in a Linux container on go1.24.7: `gofmt` is clean, `go build ./...` and `go vet` pass, and `go test` passes in 43 packages and fails in `internal/audit` only, where three tests need `shellcheck` installed. Nothing was run on the Mac or the Dell.
+
+| Item | State | Where |
+|---|---|---|
+| Go baseline, D1, D2, D3 | Applied (E14-27, 28, 31, 32) | Do not redo |
+| Plan check as a program | Applied (E14-29) | `internal/lgtask/planvalidate.go` |
+| Local-only decision client | Applied (E14-30) | `internal/decide/localonly.go` |
+| Failure event on Claude Code | Missing | `hooks/hooks.json` has no `PostToolUseFailure`; `tests/core/test_guard.py:1931` asserts its absence |
+| Failure feedback | Generic | `internal/hooks/live_loop_guard.go:213` |
+| Grounding | Rule text only | No mark in `internal/route`, no lookup |
+| Evidence per criterion | Missing | The record holds four rungs and nothing per criterion (`internal/evidence/record.go:37`) |
+| Baseline recording | Missing | `lg-verify` has no `--baseline` (`internal/lgtask/verify.go:16`) |
+| Progression by prerequisites | Missing | "ready now" lists slices with no dependency (`internal/lgtask/guard.go:308`); nothing is refused |
+| Stop feedback | Per rung | `internal/hooks/stop_verify.go:519` |
+| Installed qualification | Not run | E14-14 item 3 |
+
+Small repairs, in the first commit: `go.mod:3` says 1.24 and `gate.json:309` pins go1.27.5, so state one supported version in both. E14-29 points to "E14-31" for the progression control; it is E14-39. E14-26 names `COGNITION-SPEC.md` in this folder and the file is not there; add it as the reference or remove the sentence.
+
+**E14-34. What V1 is.** Cognition is the name of the capability and Reflect is its correction method (E14-26). V1 is handlers in the existing dispatcher (`internal/hooks`) and checks in the existing task, plan and evidence commands. No new process, store, role, MCP server or model call. A small `internal/cognition` package is allowed only for code that two handlers share. On Claude Code and Codex it acts at the host's hook points: it adds text for the model, refuses a tool call, and reopens a stop once. It cannot change an answer before the host shows it.
+
+| When | What V1 does | Item |
+|---|---|---|
+| Before work | Route and task facts, as today; one grounding line on a concrete dependency cue | E14-37 |
+| During work | Real tool results; grounding on an API-shaped failure; failure feedback from recorded facts | E14-36, E14-37 |
+| Before completion | Each unproven criterion named; out-of-order work refused | E14-38 to E14-40 |
+| After compaction | Open criteria, slice states and open grounding items carried over | E14-40 |
+
+**E14-35. One rule for every intervention.** An intervention is an observable trigger plus text built from recorded facts. It fires at most once per checkpoint, says one thing, and is logged (E14-41).
+
+- What needs judgement stays with the model, through the rule and skill text already in place: whether an assumption is material, what was expected, whether the answer covers the request. No handler guesses these from wording.
+- A selected skill, a role or design intent alone triggers nothing.
+- The advisory result has a type: `noop`, `retrieve` (a fact to fetch), `correct` (a repeated or mistaken approach) or `check` (a criterion or prerequisite without proof). It carries the reason and the record it rests on. It is never a second allow or deny. `narrow`, `escalate` and `uncertain` join when a handler produces them.
+- No line is added to the session-start rules, which stand at 1,196 of 1,200 bytes.
+
+**E14-36. Failure events and failure feedback.**
+
+1. Prove the gap first, on the installed Claude Code: run a harmless failing command and record which events arrive and what they carry. The Claude Code hooks page says a command that exits non-zero arrives as `PostToolUseFailure` and not as `PostToolUse`.
+2. If that holds, register `PostToolUseFailure` with the matchers `PostToolUse` has, and normalize it into `post_tool` with the failure fields: the exit code from the first line of `error`, `is_error` true, and `interrupted` from `is_interrupt`. Keep the host's `tool_use_id` on per-call and batch calls. Change `hooks/hooks.json` and what generates or mirrors it, the C04 wiring table and envelope, the plugin surface, and `tests/core/test_guard.py:1931` in one commit.
+3. One failed call makes one record in each ledger and at most one message. Per-call recorders (the run ledger, progress, skill records) read the per-call event. The loop ledger keeps counting from the batch event where the host has one (`internal/hooks/plan.go:76`). `tool_use_id` is the duplicate key. If the live run shows that the batch event does not carry failed calls, the loop guard counts from the per-call event instead, and the rule stays.
+4. A failure's class comes from a record, never from wording:
+
+| Class | Recognized by | Effect |
+|---|---|---|
+| Interruption | `is_interrupt`, or a cancel | Not counted, no message |
+| Refusal | A hook or permission denial | The existing refusal signature; no failure feedback |
+| Expected red | A baseline result or a declared expected failure for that criterion (E14-10) | Not counted |
+| Pending | A submitted run without a result, or `awaiting-run` | No retry and no polling |
+| Infrastructure | Run outcome `infrastructure` | Reported as such |
+| Actual failure | Everything else | Counted; feedback at the existing thresholds |
+
+5. Feedback states facts: the signature, the count in this turn, the command, and the files edited between the identical failures. For that, the ledger's description of an edit call keeps its path, which it does not today. "Expected against observed" appears only when a criterion or a baseline supplies the expected value. This replaces the sentence at `internal/hooks/live_loop_guard.go:213`. The thresholds and the halt after three nudges do not change. When a failure is both a repeat and API-shaped (E14-37), the two lines go out as one message.
+6. Codex and the other hosts: prove what each delivers, and do not copy Claude Code's protocol. What a host does not deliver is listed as not covered.
+
+- Proof, installed: a harmless failing command appears once in the loop ledger; three identical failures give one message that names the signature and the edited files; an interrupted command gives none; a failing submission (a harmless script behind a `run_halt.submit` pattern that prints a result line and exits non-zero) is recorded `failed` in `runs`.
+
+**E14-37. Grounding, preventive and corrective.** The trigger list is closed for V1.
+
+| Path | Trigger | Event |
+|---|---|---|
+| Preventive | The prompt names a direct dependency of the repository together with a version cue: a version number, or upgrade, migrate, bump, deprecated, breaking, latest | `prompt` |
+| Preventive | An edit changes a manifest or a lockfile | `post_tool` |
+| Preventive | An edit adds an import of a direct dependency not yet seen in this session | `post_tool` |
+| Corrective | A failed call whose output has an API-shaped signature and names a module or symbol that resolves to a dependency | Failure event |
+
+- API-shaped means an undefined or unresolved symbol, a missing method, field or export, or a wrong argument. It is a fixed table per language with one fixture per row. Examples: Go `undefined: pkg.Name`; Rust `E0599` and `E0432`; TypeScript `TS2339` and `TS2305`; Python `AttributeError: module ... has no attribute` and `ImportError: cannot import name`. A signature that does not resolve to a dependency gets no grounding line.
+- The handler resolves the exact installed version and the directory of the installed source from the manifest and lockfile, and puts both in one line. Example: `legion ground: axum 0.7.5 (Cargo.lock); installed source <registry>/axum-0.7.5. Read the interface there, or the docs for this version, before the next edit that uses it.` On the corrective path the line adds the failing symbol and says the version or interface is a possible cause. It is not a diagnosis.
+- The resolver is the lookup half of Reflect v2's resolver, ported (`bogusyogi/claude@5f239b77`, `mcps/reflect/lib/docs.js`): Go modules and Cargo first, then npm and pnpm as there. Local files only: no network, no index, and no documentation text inside the hook. It runs only on a trigger, reads a bounded amount, is cached by the lockfile's size and time, and stays inside C12's hook budget. When it cannot resolve, the line says "version not resolved". It never guesses.
+- Retrieval is the model's, with the tools the host already has: the installed source, and the documentation tools registered on that host (Groundwork, Context7, the web). A line is not proof of a lookup; E14-41 records whether one followed.
+- Bounds: once per package per session on the preventive path; once per package and signature per turn on the corrective path.
+- Groundwork stays registered where it is. It is retired only after a host shows equivalent retrieval without it: for a named dependency, documentation or source for the exact installed version reaches the model. Until then `docs/FORGE.md` in `bogusyogi/claude`, which says not to restore it, is corrected to say this.
+- E14-13 item 2 is delivered by the first row for a version and a library surface. A mark for a price or a current event is deferred (E14-43).
+
+- Proof: fixtures for each trigger, for silence on a routine prompt, and for silence on an API-shaped failure in the repository's own code. Installed: each trigger fires once with the right version on a small fixture repository.
+
+**E14-38. Evidence per criterion, and the baseline.**
+
+1. `lg-verify` stores one result per named entry under the evidence record it already writes: the criterion or slice id, the digest of the command, the result (`pass`, `fail`, `blocked` or `not-run`), the digest of the entry's inputs, and the issuer. The inputs are the tree for a criterion and the slice's declared files for a slice (E14-39). One child table of `evidence` in the existing store. Only the runner writes it; no field comes from the model.
+2. `not-run` covers a command that did not run, was skipped or filtered, or ran no test: fixed patterns for the runners in use (Go `[no tests to run]` and `no test files`, Cargo `running 0 tests`, pytest `collected 0 items`).
+3. A criterion is proven only by a `pass` of its own entry for its current inputs or, when it is manual, by its recorded confirmation. Another green command proves nothing about it.
+4. `lg-verify --baseline` (E14-10) records each criterion's result before the first edit, in the same table. It records and never refuses. The final report prints before and after for each criterion.
+
+- Proof: an unrelated green command leaves the criterion unproven; a run that executed no test is `not-run`; a bug fix shows fail then pass; a refactor shows pass then pass; a task with no baseline shows `not-run` then pass.
+
+**E14-39. Progression controlled by prerequisites.** The owner's ruling in E14-26. It applies only while a plan with a slice table is active (`plan_slices`); with no active plan nothing here runs.
+
+1. A slice is proven when its `verify` entry passed (E14-38) for the current content of the files its `files` and `needs` name or, for a manual slice, when its confirmation is recorded. It is ready when every slice in `depends` is proven, and waiting otherwise. States are derived from records; nobody sets them.
+2. Refusals, at boundaries that exist:
+
+| Boundary | Rule |
+|---|---|
+| Edit guard (`pre_tool_edit`) | An edit to a path that only waiting slices cover is refused. The reason names the slice, the unproven prerequisite and its verify command |
+| `lg-verify` | A waiting slice's entry is not recorded as proof. The final slice is proven last |
+| Supervised jobs (`internal/lifecycle/supervision.go`) | A job that names a waiting slice is not started |
+| Stop | A changed file that only waiting slices cover is an `integrity` finding: one reopen, and an honest note does not excuse it (14D-5) |
+
+3. A ready slice is never blocked by another slice's failure. A path that no slice covers behaves as it does today.
+4. An edit to a proven slice's file unproves that slice at once, as `InvalidateOnEdit` does for the tree today, and its dependents wait until it is verified again. The edit guard reads stored state and hashes nothing. `lg-verify` and the stop recheck the digest.
+5. The stop row is how an edit made through the shell is caught, because the edit guard does not see it. This is the residual E14-14 already records for a test weakened through the shell.
+6. `lg-guard plan status` prints each slice's state and the reason. The "ready now" line of the plan check uses the same derivation. `subagent_start` adds one line with the ready and waiting slices.
+7. Slice proof orders the work and nothing else. Completion is still decided by the evidence for the final tree and the per-criterion results. Legion admits or refuses and starts nothing, so this is not a scheduler.
+8. `lg-guard plan off` lifts it, and already needs authorization.
+
+- Proof: an edit to a waiting slice's file is refused; after `lg-verify` proves the prerequisite the same edit is allowed; an independent slice is allowed throughout; a shell edit to a waiting slice's file reopens the stop once; a failed prerequisite leaves its dependents waiting and nothing else.
+
+**E14-40. Stop, compaction and input checks.**
+
+1. Stop. When the task has criteria, the verification reason lists each unproven criterion by id and text, in place of the rung sentence (`internal/hooks/stop_verify.go:519`). Its kind stays `verification`, so 14D-5 holds: an honest note ends the turn, recorded `unverified`, with the list shown to the user. D2 is not reopened.
+2. Compaction and handoff. The existing snapshot adds the unproven criteria, the slice states, the grounding lines that no lookup followed, and the failure signatures still open. The session-start notice after compaction lists them. Codex registers no `PostCompact`; prove what it delivers and list the rest as not covered.
+3. Input checks, in the commands that exist. Activating a plan needs an active task with at least one criterion, so coverage is always checked; `lg-guard plan check` alone still runs without one. Every path in the plan's `files` lies inside the task's scope, where the task has one. No separate validator.
+
+**E14-41. Measured in real work.**
+
+1. Every intervention writes one row in the existing `events` table: the handler, the type, the trigger, and the package and version, signature hash, criterion id or slice id it concerns. No prompt text, file content or model output. Nothing leaves the machine.
+2. What followed is recorded from later events, not judged. After `retrieve`: a read under the named source directory or a documentation tool call, before the next edit that uses the package. After `correct`: whether the same signature came back. After `check`: whether the criterion or slice was proven in the reopened turn.
+3. Review after two weeks of use or thirty firings of a line, whichever comes first; the owner may set other numbers before the data arrives. Keep, tighten or remove the line, and write the decision in E14-43. This is the test Reflect v2 named and never ran.
+4. The four arms of E14-16 and any matched model sample are measurement in the parallel lane (E14-26 item 2). They are not a condition for release.
+
+**E14-42. Qualification and release.**
+
+1. Fixtures: one positive and one negative case for each rule in E14-36 to E14-40. The cloud lane may run them.
+2. Installed checks, on the real install, for each machine and each harness in use: the ten cases of E14-14 item 3, the three of E14-21, and the proof lines of E14-36 to E14-40. Each records the event, the hook source (the Go binary, with its identity) and the decision. No second enforcement path runs beside it.
+3. A machine starts audit and gate work when 1 and 2 pass on that machine. The other machine qualifies in parallel and is not called qualified before its own run. This amends "on the Mac and the Dell" in E14-26 item 1 and the last line of E14-16.
+4. One integration review and one repair recheck. A new concrete failure is fixed; the scope is not reopened.
+5. Contract text, code and fixtures change in one commit: the C04 wiring table and envelope (E14-36), the edit-guard refusal and the stop finding (E14-39), the evidence table (E14-38, C05). No memos and no separate acknowledgments. E14-43 is the only record of what was left out.
+6. Order: E14-36 and E14-38 first and in parallel, one writer per file; E14-37 on E14-36; E14-39 on E14-38; then E14-40 and E14-41; integrate once.
+
+**E14-43. Deferred, on record.**
+
+| Deferred | Taken up when |
+|---|---|
+| Decision-client wiring, classifier questions, a model's stop check, claim and omission detection | Parallel lane (E14-26 item 2); a contract amendment and evidence of benefit before any production use |
+| Changing an answer before it is shown | A harness that owns the model loop |
+| `narrow`, `escalate`, `uncertain` | A handler produces them |
+| A grounding mark for a price or a current event | A trigger as concrete as those of E14-37 |
+| Resolver beyond Go, Cargo, npm and pnpm | The first repository that needs it |
+| Retiring Groundwork | E14-37's condition is shown on each host |
+| Codex hooks before and after a model request | Read the Codex hook list once; not verified |
+| CI | The owner re-enables the workflows |
+| Windows launcher | The Dell run (E14-32) |
+
+## 14. Packaging and distribution, agreed scope (14 December)
+
+Appended on the owner's word of 15 December ("do this too"), after the Cognition V1 section, from the agreed scope document. The text is the document's; only the item numbers are new: its P1 to P12 are E14-44 to E14-55 here, and a reference to "P6" below means E14-49. Three reviews agree on this design and no further architecture review is needed. Only E14-44 to E14-46 (P1 to P3) block Cognition V1 qualification. The rest runs in the Go migration lane (row W of `docs/architecture/GO-MIGRATION.md`) and must not delay the audit and the gate. It builds on the Go code that exists (`internal/xtask/assemble.go`, `internal/host/hostreg_spec.go`, `internal/legioncli/setup_hosts.go`, `internal/install`); no second installer is written.
+
+### The design in one paragraph
+
+One release identity binds the runtime, the hooks, the skills and every harness manifest. The assembler produces one install tree: `<install root>/current/` with `bin/`, `share/legion/` and `plugin/`. There are two ways in. The native installer puts that tree on the machine and registers each harness against a local marketplace at `current`. A public marketplace entry offers the same generated `plugin/` folder for people who start from a harness. An update stages a new tree, swaps `current`, and refreshes only the harnesses that keep their own copy.
+
+### Verified at `e7a56ff`
+
+| Fact | Where |
+|---|---|
+| The assembled plugin omits `release/` and `bin/`, but the launcher looks for `release/go-binaries.json`, `release/install.json` and `bin/lg-hook` under the plugin root. An installed Go hook is therefore never chosen and Python runs. | `adapters/templates/plugin-payload.json`, `core/hooks/lg-hook` |
+| The plugin gets only the ten command skills. The 45 library skills go to `share/legion/assets/skills`. | same file, `assembleFlattenLibrary` |
+| Refresh for Claude Code, Codex and Antigravity is uninstall then reinstall, because the version string does not change. | `internal/host/hostreg_spec.go:117-119, 191-193` |
+| No workflow builds Go. `package.json` release scripts still call the Rust `xtask`. | `.github/workflows/`, `package.json:65-89` |
+| The only release channel is a Windows PowerShell bootstrap, status `blocked`. No macOS or Linux installer. | `packaging/channels.json` |
+| `release/distribution-contract.json` says the native release excludes the plugin, hooks and skills. The assembler includes them. | both files |
+| No root `plugin.json`. v0.3.22 had one. | repository root; `v0.3.22:engine/assets/legion-plugin/plugin.json` |
+| SQLite is `modernc.org/sqlite` (pure Go), so static Linux builds with `CGO_ENABLED=0` are possible. | `go.mod:5` |
+| Claude Code hooks are registered as `sh` plus arguments with no shell. Claude Code's docs say this form needs a real executable on `PATH` on Windows. | `hooks/hooks.json` |
+| The 45 library skills are already tracked in this public repository. | `skill-library/` |
+
+### Blocks Cognition V1 qualification
+
+**E14-44 (P1). The installed plugin runs the installed Go hook.** The launcher finds the runtime in this order: `LEGION_HOME` if set, then `current/bin` relative to the plugin when it is loaded in place, then the fixed install root for the operating system. This must work when a harness has copied the plugin into its own cache.
+
+**E14-45 (P2). No silent Python in a Go install.** When an install record exists and the Go hook is missing or will not start, the launcher reports it (the D3 notice) and does not fall back to `run.py`. Python stays only for a development checkout with no install record.
+
+**E14-46 (P3). Version handshake.** The plugin carries the release identity it was assembled with. At session start the hook compares it with the runtime's identity and reports a mismatch in one line. Qualification records the hook program path and version each harness actually ran.
+
+### Go migration lane
+
+**E14-47 (P4). One version source.** `release/version.json` is the only hand-edited version. The assembler writes it into every manifest and marketplace entry. Every release changes the string, so harnesses see an update without a reinstall. CI fails if any manifest disagrees.
+
+**E14-48 (P5). Complete, standard plugin folder.** The generated `plugin/` contains:
+- a root `plugin.json` with `$schema` `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`, and Codex settings under `extensions.com.openai`;
+- `skills/` holding the ten commands and the 45 library skills, generated from the canonical library, with a build check for name collisions;
+- `.claude-plugin/plugin.json`, because Claude Code reads only that;
+- the other harness manifests only where that harness still needs them;
+- no MCP server and no top-level `bin/` (claude.ai and Cowork refuse a plugin that has one).
+
+Validate the generated skills against the Agent Skills specification. Keep Legion's structured metadata in the source and project only what the specification allows. Measure the always-on context cost with 55 skills and report it against the existing budget; do not trim silently. Do not adopt the Agent Plugins 1.1 hooks draft until it is published.
+
+**E14-49 (P6). Host registration uses native updates.** Keep the local marketplace at `current`. Claude Code's docs say a plugin from a local-path marketplace loads in place and is not pinned by `version`; confirm this on the Mac and the Dell, and if true, a swap of `current` needs no Claude Code command at all. For harnesses that copy (Codex, Antigravity), use their upgrade command with the bumped version. Keep uninstall then reinstall only inside `legion setup repair`. Retire the cache-patching `refresh-hosts` in the Python `bin/lg-install`. Nothing writes into a harness's plugin cache.
+
+**E14-50 (P7). Bare `lg-*` commands.** With no plugin `bin/`, `legion setup install` puts `current/bin` on `PATH` (the existing `path` step). Do not wait for the single-binary consolidation; ship the `bin/` directory as it is.
+
+**E14-51 (P8). Windows hook registration.** The Windows plugin must not depend on `sh` being on `PATH`. Generate a registration that Claude Code can start directly, and prove it on the Dell.
+
+**E14-52 (P9). Build and release pipeline.** CI builds Go for macOS arm64, Windows x64, Linux amd64 and Linux arm64 (Linux static, `CGO_ENABLED=0`), runs the assembler, and produces one archive per platform with checksums, the signed manifest, SBOM and provenance through RightKit Release. Remove the Rust release scripts and the `rust-hybrid` profile. Rewrite `release/distribution-contract.json`, `release/publication-policy.json`, `packaging/channels.json`, `packaging/README.md`, `README.md`, `docs/legion-1.0/MIGRATION.md` and row 31 of `CAPABILITIES.md` to describe this design. "The repository root is the plugin" ends; a development checkout is tested by assembling and loading the output.
+
+**E14-53 (P10). One-command install.** `install.sh` for macOS and Linux and `install.ps1` for Windows. Each downloads the platform archive, verifies it, installs under the user's home with no `sudo`, swaps `current`, and runs `legion setup install` for every detected harness. Both support `--non-interactive`, a pinned `LEGION_VERSION`, and `GITHUB_TOKEN` for private downloads. Harness trust prompts for hooks are shown, never bypassed.
+
+**E14-54 (P11). Update, status, rollback.** `legion update` stages and verifies the new tree, swaps `current`, refreshes hosts per P6 and reads back what each harness loaded; on failure it restores the previous tree. A running session keeps the version it started with; the new one applies at the next session. `legion setup status` shows the available, installed and loaded version per harness. A hook never waits on the network: a background check at most once in 24 hours writes a cached result, and session start prints one line from that cache. Automatic apply is opt-in. Stable is the default channel; a development channel and exact pins are supported.
+
+**E14-55 (P12). Public marketplace door.** A generated branch holds only the `plugin/` folder, and the marketplace file on `main` points at it by ref. A plugin installed this way with no runtime prints the one-line install command at session start and does nothing else. It never downloads an executable from a hook.
+
+### Qualification
+
+Three journeys, each on the Mac, the Dell and a clean Linux container with no toolchains: fresh install, upgrade from the previous release, and a failed upgrade that rolls back. Each journey starts a real harness session, fires a Cognition hook, and records the version and hook program path that harness reports.
+
+### Not in scope
+
+- Membrane ownership transfer. Keep the public name `legion` and the install root unchanged so the later move needs no reinstall.
+- Selective skill packs. Deferred to Membrane.
+- Vendor directory submissions. After the first public release. Codex's directory does not accept hooks.
+- Homebrew, npm, winget. Not now.
+
+### Needs the owner before publishing
+
+Build and qualify everything locally and privately first. Do not publish a public release, the installer URLs or the plugin branch until the owner rules on these:
+
+1. Unblock the public release channel once the three journeys pass. Recommended: yes.
+2. Ship the 45 library skills in the public plugin. Recommended: yes; their source is already in this public repository.
+3. Host the public plugin as a generated branch of `Orthic-Labs/legion`. Recommended over a second repository.
+
+## 15. Cognition V1, applied (15 December)
+
+Items below record what is applied on branch `claude/lucid-ritchie-0o8nnt` and how it was checked. They change nothing above. Everything here ran in a cloud Linux container. Nothing here ran on the Mac or the Dell, and nothing here is installed qualification (E14-42 item 2).
+
+**E14-56. Sections 13 and 14 are appended, and the small repairs of E14-33 are made.** `go.mod` now says `go 1.27.5`, the version `gate.json` pins. E14-29 points to E14-39. `COGNITION-SPEC.md` is in this folder, unchanged but for a closing section that says section 13 rules for V1. The owner's four implementation safeguards of 15 December are applied inside the items below: Rust build batching (E14-59), freshness from real dependencies (E14-59), truthful failure and grounding records (E14-57, E14-58, E14-60), and CI (E14-63).
+
+**E14-57. E14-36 is applied: the failure event and feedback from recorded facts.** C04 items 15D-1 to 15D-7.
+
+- Measured on Claude Code 2.1.346 with a probe hook: a command that exits non-zero arrives only as `PostToolUseFailure`, never as `PostToolUse`; the batch event carries both calls; and text a hook returns on the failure event reaches the model. Before this change Legion saw no per-call failure on Claude Code at all.
+- `hooks/hooks.json` registers the event as it registers `PostToolUse`. The exit code is read from the first line `Exit code N` and stays unknown when that line is absent. One failed call makes one record: the call id is the duplicate key.
+- An interruption, a refusal, a declared red and a pending submission are not counted as failures. A declared red is the baseline entry with the same command and exit code; exit 126 or 127 or an unknown exit is never a declared red.
+- The message states facts and no advice: the signature, the count in this turn, the command, and the files edited between the identical failures. "Stop repeating and test one shared assumption" is gone.
+- Proof: `internal/hooks/live_loop_guard_test.go`, `internal/hooks/envelope_test.go`, `TestFailureFeedbackNamesTheFactsOnTheThirdSameFailure` and `TestFailingSubmissionIsRecordedAsFailed` through the built hook program, and the Python normalization case in `tests/core/test_guard.py`.
+
+**E14-58. E14-38 is applied: evidence per criterion, and the baseline.** C05 items 15D-1 to 15D-4, C14 items 15D-1 and 15D-2.
+
+- One child table of `evidence`, `evidence_entries`. Only `lg-verify` inserts rows.
+- `lg-verify` writes one row per criterion and prints one line per criterion. A criterion is proven only by its own pass for the current tree and command.
+- A command that exits 0 and ran no test is `not-run`, and the task stays `active`. A command that did not run to a verdict (exit 124, 126, 127) is `blocked`.
+- `lg-verify --baseline [--expect-fail <id>]` records the starting result and enforces nothing. A declared failure is stored as expected only when the command really failed on its own.
+- Proof: `TestCriterionJourneyFromBaselineToProof`, `TestACommandThatRanNoTestProvesNothing` (`internal/lgtask`), `TestNoTestsRanReadsTheRunnersOwnWords` (`internal/evidence`).
+
+**E14-59. E14-39 is applied: progression is enforced by prerequisites.** C04 items 15D-10, 15D-11 and 15D-14; C05 items 15D-5 to 15D-7.
+
+- A slice is `proven`, `ready` or `waiting`, derived from stored proofs. `lg-guard plan status` prints each with its reason.
+- The edit guard refuses an edit to a file that only waiting slices own, with code `plan_order`, and names the prerequisite, its state, its command and what is ready. It reads stored state and hashes nothing.
+- `lg-verify --slice <id>` refuses, and records nothing, while a prerequisite has no current pass. The stop adds an `integrity` finding for a file changed out of plan order. A supervised job for a waiting slice is not started and is recorded `not-started`.
+- Rust build batching (safeguard 1): slices that name the same verify command are one verification boundary. One run proves the group in dependency order, and a prerequisite whose command is expensive does not block edits to its dependents. No compile is required between dependent slices. Class A is never a slice's pass.
+- Freshness (safeguard 2): a slice's digest covers its own files, the files it needs, the root manifests and lockfiles, and each prerequisite's command and digest. A change to any of those unproves the slice and its dependents; an edit to a file no slice consumes unproves nothing.
+- Proof: `TestProgressionFollowsRecordedProof`, `TestFreshnessFollowsWhatASliceConsumes`, `TestStoredStateNeedsNoFileRead`, `TestCompileBoundaryGroupsDependentSlices` (`internal/planstate`); `TestSliceJourneyFromRefusalToProof`, `TestSharedCompileCommandIsOneVerificationBoundary`, `TestManualSliceNeedsTheOwnerAtATerminal`, `TestSupervisedJobForAWaitingSliceIsNotStarted` (`internal/lgtask`).
+
+**E14-60. E14-37 is applied: grounding on four concrete triggers.** C04 item 15D-9.
+
+- The triggers are the four of E14-37 and nothing else: a prompt that names a dependency with a version cue, an edit to a manifest or lockfile, an edit that imports a dependency, and a failed call with an API-shaped signature that names a dependency.
+- The line gives the resolved version, where it was read, and the installed source directory. A lockfile's version and an installed copy are reported as separate facts; a dependency with no installed copy says so; a version that does not resolve says "version not resolved". Nothing is guessed.
+- The resolver is `internal/cognition`: local files only, Go, Cargo, npm and pnpm, cached, no network. It ports the lookup half of Reflect v2's resolver in behaviour, written new in Go.
+- Not covered: a nested `go.mod` or `package.json`, a renamed Go import and Python dependencies resolve to nothing, so no line is printed for them. The Groundwork note in `docs/FORGE.md` of `bogusyogi/claude` is not corrected: this session can read that repository and cannot write to it.
+- Proof: `TestResolve`, `TestTriggers`, `TestFailures` (`internal/cognition`), and the grounding steps of `TestCognitionV1Journey`.
+
+**E14-61. E14-40 and E14-41 are applied: the stop, compaction, input checks and the record.** C04 items 15D-8, 15D-12 and 15D-13; C05 item 15D-7; C08 item 15D-1.
+
+- The verification reason at the stop names each unproven criterion with its text and latest result. Its kind stays `verification`, so D2 and the one reopen per turn hold.
+- Compaction carries over the unproven criteria, the slice states, grounding lines no lookup followed, and failure signatures still open, each read from the store.
+- `lg-guard plan <file>` activates an enforced plan only with an active task that has acceptance criteria, and refuses a slice outside the task's scope.
+- Every intervention writes one `events` row of kind `cognition`; what followed is a `followup` row read from later events. No model call, no new store, no new process.
+- Removed, because E14-35 forbids a handler that guesses from wording: the prompt line chosen from wording, the stop reopen for "obligations", and the quoted request at the stop, all from the earlier draft and never pushed.
+- `cognition.enabled` `false` turns V1's additions off.
+- The two-week or thirty-firing review of E14-41 starts when a machine is qualified. The query for it is `SELECT detail FROM events WHERE kind = 'cognition'`.
+- Proof: `TestCognitionV1Journey` runs one story through the built hook program for Claude Code and for Codex payloads: baseline, plan activation, a refused out-of-order edit, the slice proofs, each grounding trigger, the stop reason, compaction, and the follow-up rows. `TestCognitionCanBeTurnedOff` is the control.
+
+**E14-62. Checks, 15 December.** On go1.27.5 in the cloud container.
+
+| Check | Result |
+|---|---|
+| `gofmt -l cmd internal` | pass, no file listed |
+| `go build ./...` | pass |
+| `go vet ./cmd/... ./internal/...` | pass |
+| `go test -count=1 ./cmd/... ./internal/...` | pass, 46 packages (`shellcheck` 0.9.0 is installed here, so `internal/audit` runs) |
+| `python3 -I contracts/tools/contract_tests.py` | pass, 481 checks |
+| `python3 -I contracts/tools/check_budgets.py` | pass |
+| `python3 -I tests/core/test_guard.py` | pass, 154 tests |
+| `python3 -I adapters/generate.py --check` | pass, 35 generated files |
+| `python3 -I skill-library/tools/manifest.py --check` | pass, 45 skills |
+| `python3 -I scripts/frozen/frozen_paths.py check` | pass |
+| `python3 -I scripts/lint/python_lint.py check` | not run: the pinned `ruff` is not installed here |
+| `legion-dev check-retirements` | not run: it skips on a shallow clone |
+| Mac, Dell, Codex, Windows launcher, CI | not run |
+
+Not covered by V1 as applied, in addition to E14-43: the Python hook path implements only the failure-event normalization and the table; a `retrieve` follow-up needs the host's batch event; what Codex delivers for a failed command and after compaction is not verified.

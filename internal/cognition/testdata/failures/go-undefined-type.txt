@@ -1,0 +1,2 @@
+# example.com/app
+./main.go:20:4: mux.Foo undefined (type *chi.Mux has no field or method Foo)

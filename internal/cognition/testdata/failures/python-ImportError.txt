@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "app.py", line 1, in <module>
+    from requests import fetch
+ImportError: cannot import name 'fetch' from 'requests' (/usr/lib/python3/requests/__init__.py)

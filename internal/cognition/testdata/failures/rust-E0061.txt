@@ -1,0 +1,8 @@
+error[E0061]: this function takes 2 arguments but 1 argument was supplied
+ --> src/main.rs:6:5
+  |
+6 |     tokio::time::timeout(Duration::from_secs(1));
+  |     ^^^^^^^^^^^^^^^^^^^^ ------------------------ argument #2 is missing
+  |
+note: function defined here
+ --> /home/u/.cargo/registry/src/index.crates.io-6f17d22bba15001f/tokio-1.38.0/src/time/timeout.rs:20:8

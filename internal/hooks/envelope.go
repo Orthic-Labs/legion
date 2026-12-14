@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -59,6 +60,11 @@ type Tool struct {
 	Output    *string
 	OutputObj json.RawMessage
 	ExitCode  *int
+
+	ToolUseID   string
+	Failure     bool
+	IsError     *bool
+	Interrupted bool
 }
 
 type Call struct {
@@ -68,6 +74,9 @@ type Call struct {
 	Output   string
 	ExitCode *int
 	IsError  *bool
+
+	ToolUseID   string
+	Interrupted bool
 }
 
 type Envelope struct {
@@ -242,12 +251,20 @@ func decodeGeneric(env *Envelope, m map[string]json.RawMessage) {
 		name := orString(m, "tool_name")
 		input := toolInput(m["tool_input"])
 		kind := ToolKind(name)
-		tool := &Tool{Name: name, Kind: kind, Input: input}
+		tool := &Tool{Name: name, Kind: kind, Input: input, ToolUseID: orString(m, "tool_use_id")}
 		if kind == "shell" {
 			command := shellCommand(input)
 			tool.Command = &command
 		}
-		if resp, ok := m["tool_response"]; ok {
+		if event == "post_tool" && orString(m, "hook_event_name") == "PostToolUseFailure" {
+			text := orString(m, "error")
+			isError := true
+			tool.Failure = true
+			tool.IsError = &isError
+			tool.Interrupted = string(bytes.TrimSpace(m["is_interrupt"])) == "true"
+			tool.Output = &text
+			tool.ExitCode = exitCodeFromText(text)
+		} else if resp, ok := m["tool_response"]; ok {
 			out := responseText(resp)
 			tool.Output = &out
 			if !isNull(resp) {
@@ -301,12 +318,13 @@ func decodeCalls(v json.RawMessage) []Call {
 		}
 		name := orString(c, "tool_name")
 		resp := c["tool_response"]
-		call := Call{Name: name, Kind: ToolKind(name), Output: responseText(resp), ExitCode: exitCodeOf(resp)}
+		call := Call{Name: name, Kind: ToolKind(name), Output: responseText(resp), ExitCode: exitCodeOf(resp), ToolUseID: orString(c, "tool_use_id")}
 		if in := c["tool_input"]; !isNull(in) {
 			call.Input = in
 		}
 		respObj, _ := asObject(resp)
 		call.IsError = errorFlag(c, respObj)
+		call.Interrupted = string(bytes.TrimSpace(respObj["interrupted"])) == "true" || string(bytes.TrimSpace(c["is_interrupt"])) == "true"
 		calls = append(calls, call)
 	}
 	return calls
@@ -411,7 +429,25 @@ func responseText(v json.RawMessage) string {
 	return pyDumps(v)
 }
 
+var exitCodeLine = regexp.MustCompile(`^Exit code (-?[0-9]+)$`)
+
+func exitCodeFromText(text string) *int {
+	first, _, _ := strings.Cut(text, "\n")
+	m := exitCodeLine.FindStringSubmatch(strings.TrimRight(first, "\r "))
+	if m == nil {
+		return nil
+	}
+	n, err := strconv.Atoi(m[1])
+	if err != nil {
+		return nil
+	}
+	return &n
+}
+
 func exitCodeOf(v json.RawMessage) *int {
+	if s, ok := asString(v); ok {
+		return exitCodeFromText(s)
+	}
 	obj, ok := asObject(v)
 	if !ok {
 		return nil

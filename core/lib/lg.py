@@ -139,6 +139,7 @@ _SCHEMA = [
     ("decide.backend", "enum:" + _DECIDE_BACKENDS, "off"),
     ("decide.shadow", "bool", True),
     ("decide.local_only", "bool", False),
+    ("cognition.enabled", "bool", True),
     ("decide.commit_classifier", "enum:on|off", "off"),
     ("decide.commit_corpus", "str", ""),
     ("decide.long_backend", "str", "subq"),

@@ -1,4 +1,4 @@
-package lgtask
+package planstate
 
 import (
 	"fmt"
@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-type planSlice struct {
+type Slice struct {
 	ID       string   `json:"id"`
 	Goal     string   `json:"goal"`
 	Files    []string `json:"files"`
@@ -22,11 +22,11 @@ type planSlice struct {
 	Final    bool     `json:"final"`
 }
 
-type planDoc struct {
-	Schema int         `json:"schema"`
-	Plan   string      `json:"plan"`
-	SHA256 string      `json:"sha256"`
-	Slices []planSlice `json:"slices"`
+type Doc struct {
+	Schema int     `json:"schema"`
+	Plan   string  `json:"plan"`
+	SHA256 string  `json:"sha256"`
+	Slices []Slice `json:"slices"`
 }
 
 var sliceIDPattern = regexp.MustCompile(`^S[0-9]+$`)
@@ -117,7 +117,7 @@ func tableLines(text string) []string {
 	return table
 }
 
-func parsePlanSlices(text string) ([]planSlice, []string) {
+func Parse(text string) ([]Slice, []string) {
 	table := tableLines(text)
 	if table == nil {
 		if !strings.Contains(strings.ToLower(text), "slices") {
@@ -148,13 +148,13 @@ func parsePlanSlices(text string) ([]planSlice, []string) {
 		}
 		return ""
 	}
-	var slices []planSlice
+	var slices []Slice
 	for n, line := range table[1:] {
 		cells := splitRow(line)
 		if isSeparatorRow(cells) {
 			continue
 		}
-		s := planSlice{
+		s := Slice{
 			ID:       cell(cells, "id"),
 			Goal:     cell(cells, "goal"),
 			Files:    splitList(cell(cells, "files")),
@@ -213,7 +213,7 @@ func splitDirPattern(p string) (string, bool) {
 	return p, dir
 }
 
-func pathCovers(pattern, name string) bool {
+func PathCovers(pattern, name string) bool {
 	pat, dir := splitDirPattern(pattern)
 	lit, _ := splitDirPattern(name)
 	patSegs := strings.Split(pat, "/")
@@ -235,7 +235,7 @@ func pathCovers(pattern, name string) bool {
 }
 
 func pathsOverlap(a, b string) bool {
-	return pathCovers(a, b) || pathCovers(b, a)
+	return PathCovers(a, b) || PathCovers(b, a)
 }
 
 func anyOverlap(as, bs []string) (string, bool) {
@@ -252,7 +252,7 @@ func anyOverlap(as, bs []string) (string, bool) {
 	return "", false
 }
 
-func planExists(proj string) func(string) bool {
+func Exists(proj string) func(string) bool {
 	return func(p string) bool {
 		pat, dir := splitDirPattern(p)
 		full := filepath.Join(proj, filepath.FromSlash(pat))
@@ -268,9 +268,9 @@ func planExists(proj string) func(string) bool {
 	}
 }
 
-func validatePlan(slices []planSlice, criteria []string, haveTask bool, exists func(string) bool) []string {
+func Validate(slices []Slice, criteria []string, haveTask bool, exists func(string) bool) []string {
 	var defects []string
-	byID := map[string]*planSlice{}
+	byID := map[string]*Slice{}
 	for i := range slices {
 		s := &slices[i]
 		if _, dup := byID[s.ID]; dup {
@@ -382,7 +382,7 @@ func validatePlan(slices []planSlice, criteria []string, haveTask bool, exists f
 	return defects
 }
 
-func dependencyCycles(slices []planSlice, byID map[string]*planSlice) []string {
+func dependencyCycles(slices []Slice, byID map[string]*Slice) []string {
 	const (
 		visiting = 1
 		done     = 2

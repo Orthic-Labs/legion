@@ -151,6 +151,7 @@ func RunTask(env *Env, args []string) int {
 	case "list":
 		return t.list()
 	case "supervise", "supervision":
+		st.WaitingJob = env.waitingJob(proj, st)
 		code, serr := st.SupervisionCommand(proj, parsed.Str("plan"), name == "supervise", parsed.Flag("pause"), env.Stdout, env.Stderr)
 		if serr != nil {
 			env.errf(taskProg, "%s", serr)

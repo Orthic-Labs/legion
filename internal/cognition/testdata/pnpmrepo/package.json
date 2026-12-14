@@ -1,0 +1,11 @@
+{
+  "name": "app",
+  "dependencies": {
+    "react": "^18.2.0",
+    "@tanstack/react-query": "^5.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "left-pad": "^1.3.0"
+  }
+}

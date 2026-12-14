@@ -62,6 +62,7 @@
         "PostCompact",
         "PostToolBatch",
         "PostToolUse",
+        "PostToolUseFailure",
         "PreCompact",
         "PreModelSwitch",
         "PreToolUse",

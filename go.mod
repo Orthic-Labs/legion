@@ -1,6 +1,6 @@
 module github.com/Orthic-Labs/legion
 
-go 1.24
+go 1.27.5
 
 require modernc.org/sqlite v1.34.5
 
