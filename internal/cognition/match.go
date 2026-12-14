@@ -50,11 +50,18 @@ func nameTokens(d Dep) []string {
 	return toks
 }
 
+func HasCue(prompt string) bool {
+	if len(prompt) > maxText {
+		prompt = prompt[:maxText]
+	}
+	return versionCue.MatchString(prompt) || cueWord.MatchString(prompt)
+}
+
 func (ix Index) Named(prompt string) []Dep {
 	if len(prompt) > maxText {
 		prompt = prompt[:maxText]
 	}
-	if !versionCue.MatchString(prompt) && !cueWord.MatchString(prompt) {
+	if !HasCue(prompt) {
 		return nil
 	}
 	low := strings.ToLower(prompt)

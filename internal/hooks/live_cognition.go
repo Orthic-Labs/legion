@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	cognitionScan     = 300
+	cognitionScan     = 1000
 	cognitionCarryMax = 3
 )
 
@@ -32,6 +32,7 @@ type cognitionNote struct {
 	Handler   string `json:"handler"`
 	Type      string `json:"type"`
 	Trigger   string `json:"trigger"`
+	Call      string `json:"call,omitempty"`
 	Package   string `json:"package,omitempty"`
 	Version   string `json:"version,omitempty"`
 	Signature string `json:"signature,omitempty"`
@@ -92,6 +93,15 @@ func cognitionOpen(rows []cognitionRow, typ string) []cognitionRow {
 		}
 	}
 	return out
+}
+
+func cognitionLogged(rows []cognitionRow, since int64, trigger, slice string) bool {
+	for _, r := range rows {
+		if r.TS >= since && r.Type == "check" && r.Trigger == trigger && r.Slice == slice {
+			return true
+		}
+	}
+	return false
 }
 
 func turnStart(ctx context.Context, db *sql.DB, env Envelope) int64 {
@@ -276,8 +286,29 @@ func groundSeen(rows []cognitionRow, since int64, match func(cognitionNote) bool
 	return false
 }
 
-func groundEmit(ctx context.Context, db *sql.DB, env Envelope, trigger string, dep cognition.Dep, symbol, signature string) string {
-	cognitionLog(ctx, db, env, cognitionNote{Handler: "ground", Type: "retrieve", Trigger: trigger, Package: dep.Name, Version: dep.Version, Signature: signature})
+func groundCurrent(proj string, dep cognition.Dep) cognition.Dep {
+	if dep.Source != "" {
+		if _, err := os.Stat(dep.Source); err == nil {
+			return dep
+		}
+	}
+	fresh := cognition.BuildIndex(proj, cognition.EnvFromOS())
+	if path := groundCachePath(proj); path != "" {
+		if raw, err := json.Marshal(fresh); err == nil {
+			_ = os.WriteFile(path, raw, 0o600)
+		}
+	}
+	for _, d := range fresh.Deps {
+		if d.Ecosystem == dep.Ecosystem && d.Name == dep.Name {
+			return d
+		}
+	}
+	return dep
+}
+
+func groundEmit(ctx context.Context, db *sql.DB, env Envelope, trigger, call string, dep cognition.Dep, symbol, signature string) string {
+	dep = groundCurrent(env.ProjectRoot, dep)
+	cognitionLog(ctx, db, env, cognitionNote{Handler: "ground", Type: "retrieve", Trigger: trigger, Call: call, Package: dep.Name, Version: dep.Version, Signature: signature})
 	return cognition.Line(dep, symbol)
 }
 
@@ -293,13 +324,17 @@ func groundPreventive(ctx context.Context, db *sql.DB, env Envelope, trigger str
 		}) {
 			continue
 		}
-		return groundEmit(ctx, db, env, trigger, dep, "", "")
+		call := ""
+		if env.Tool != nil {
+			call = env.Tool.ToolUseID
+		}
+		return groundEmit(ctx, db, env, trigger, call, dep, "", "")
 	}
 	return ""
 }
 
 func groundPrompt(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) string {
-	if env.Prompt == nil || env.ProjectRoot == "" || !cognitionEnabled(cfg) || !livePromptTyped(*env.Prompt) {
+	if env.Prompt == nil || env.ProjectRoot == "" || !cognitionEnabled(cfg) || !livePromptTyped(*env.Prompt) || !cognition.HasCue(*env.Prompt) {
 		return ""
 	}
 	ix, _, _ := groundIndex(env.ProjectRoot)
@@ -374,11 +409,11 @@ func groundFailure(ctx context.Context, db *sql.DB, env Envelope, cfg map[string
 	}
 	var failed []liveLoopCall
 	for _, c := range liveLoopCalls(env) {
-		if callFailed(c) && c.kind == "shell" {
+		if callFailed(c) && c.kind == "shell" && !c.interrupted {
 			failed = append(failed, c)
 		}
 	}
-	if len(failed) == 0 {
+	if len(failed) == 0 || db == nil {
 		return ""
 	}
 	ix, _, _ := groundIndex(env.ProjectRoot)
@@ -391,6 +426,9 @@ func groundFailure(ctx context.Context, db *sql.DB, env Envelope, cfg map[string
 		if _, refusal := RefusalSignature(c.output); refusal {
 			continue
 		}
+		if class := classifyLoopFailure(ctx, db, cognitionSession(env), env.ProjectRoot, c); class == loopFailureExpected || class == loopFailurePending {
+			continue
+		}
 		dep, symbol, ok := ix.Failure(c.output)
 		if !ok {
 			continue
@@ -401,7 +439,7 @@ func groundFailure(ctx context.Context, db *sql.DB, env Envelope, cfg map[string
 		}) {
 			continue
 		}
-		return groundEmit(ctx, db, env, "api_failure", dep, symbol, signature)
+		return groundEmit(ctx, db, env, "api_failure", c.id, dep, symbol, signature)
 	}
 	return ""
 }
@@ -445,7 +483,16 @@ func followRetrieve(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 				dep = d
 			}
 		}
-		for _, c := range calls {
+		later := calls
+		if item.Call != "" {
+			for i, c := range calls {
+				if c.id == item.Call {
+					later = calls[i+1:]
+					break
+				}
+			}
+		}
+		for _, c := range later {
 			outcome := ""
 			switch {
 			case callLooksUp(c, dep):
@@ -469,8 +516,16 @@ func followAtStop(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]
 	for _, item := range cognitionOpen(rows, "correct") {
 		var n int
 		outcome := "not-repeated"
-		if item.Signature != "" && db.QueryRowContext(ctx, "SELECT count(*) FROM loop_calls WHERE session = ? AND ts > ? AND err_sig LIKE ?", cognitionSession(env), item.TS, item.Signature+"%").Scan(&n) == nil && n > 0 {
-			outcome = "repeated"
+		if item.Signature != "" {
+			if db.QueryRowContext(ctx, "SELECT count(*) FROM loop_calls WHERE session = ? AND ts > ? AND err_sig LIKE ?", cognitionSession(env), item.TS, item.Signature+"%").Scan(&n) == nil && n > 0 {
+				outcome = "repeated"
+			}
+		} else {
+			for _, later := range rows {
+				if later.ID > item.ID && later.Type == "correct" && later.Handler == item.Handler && later.Trigger == item.Trigger {
+					outcome = "repeated"
+				}
+			}
 		}
 		cognitionLog(ctx, db, env, cognitionNote{Handler: item.Handler, Type: "followup", Trigger: item.Trigger, Signature: item.Signature, Of: item.ID, Outcome: outcome})
 	}
@@ -491,7 +546,7 @@ func followAtStop(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]
 		states = planstate.ByID(list)
 	}
 	for _, item := range checks {
-		if item.TS >= since {
+		if item.TS >= since || (item.Criterion == "" && item.Slice == "") {
 			continue
 		}
 		outcome := "proven"
@@ -513,24 +568,30 @@ func openSignatures(ctx context.Context, db *sql.DB, env Envelope) []string {
 	if db == nil {
 		return nil
 	}
-	rows, err := db.QueryContext(ctx, "SELECT err_sig, COALESCE(descr,'') FROM loop_calls WHERE session = ? AND err_sig IS NOT NULL ORDER BY seq DESC LIMIT ?", cognitionSession(env), liveLoopKeep)
+	rows, err := db.QueryContext(ctx, "SELECT COALESCE(err_sig,''), COALESCE(descr,'') FROM loop_calls WHERE session = ? ORDER BY seq DESC LIMIT ?", cognitionSession(env), liveLoopKeep)
 	if err != nil {
 		return nil
 	}
 	defer rows.Close()
 	seen := map[string]bool{}
+	passedLater := map[string]bool{}
 	var out []string
 	for rows.Next() {
 		var sig, descr string
-		if rows.Scan(&sig, &descr) != nil || strings.HasSuffix(sig, "~resolved") {
+		if rows.Scan(&sig, &descr) != nil {
+			continue
+		}
+		body := liveLoopDescBody(descr)
+		if sig == "" || strings.HasSuffix(sig, "~resolved") {
+			passedLater[body] = true
 			continue
 		}
 		base, _, _ := ParseErrSig(sig)
-		if base == "" || seen[base] || strings.HasPrefix(base, "refusal-") || len(out) == cognitionCarryMax {
+		if base == "" || seen[base] || passedLater[body] || strings.HasPrefix(base, "refusal-") || len(out) == cognitionCarryMax {
 			continue
 		}
 		seen[base] = true
-		out = append(out, base+" ("+liveLoopDescBody(descr)+")")
+		out = append(out, base+" ("+body+")")
 	}
 	return out
 }
@@ -540,15 +601,23 @@ func cognitionCarry(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 		return nil
 	}
 	var lines []string
+	note := cognitionNote{Handler: "compact", Type: "check", Trigger: "carry_over"}
 	if task, err := lifecycle.Wrap(ctx, storeOf(db), "stop_verify").ActiveTask(); err == nil && task != nil {
 		tree := hgLadderEnvFor(cfg).WorktreeTree(env.ProjectRoot, ladder.IgnoreList(cfg))
 		if open := unprovenCriteria(ctx, db, task, tree); len(open) > 0 {
 			lines = append(lines, "unproven criteria: "+criteriaText(open))
+			note.Criterion = criteriaIDs(open)
 		}
 	}
 	if doc, states, ok := planChecked(ctx, db, env.ProjectRoot, cfg); ok {
 		lines = append(lines, fmt.Sprintf("plan `%s` slices: %s", doc.Plan, planstate.Summary(states)))
+		note.Slice = strings.Join(planstate.IDs(states, planstate.Waiting), ",")
 	}
+	defer func() {
+		if len(lines) > 0 {
+			cognitionLog(ctx, db, env, note)
+		}
+	}()
 	open := cognitionOpen(cognitionRows(ctx, db, env), "retrieve")
 	if len(open) > 0 {
 		ix, _, _ := groundIndex(env.ProjectRoot)

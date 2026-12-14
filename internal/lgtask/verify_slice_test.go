@@ -215,6 +215,31 @@ func TestSharedCompileCommandIsOneVerificationBoundary(t *testing.T) {
 	}
 }
 
+func TestAHeavyPrerequisiteThatCannotStartHereHoldsNothingBack(t *testing.T) {
+	te := newTestEnv(t)
+	te.repo(t)
+	te.write(t, ".legion/config.json", `{"budget": {"expensive": ["^sh build\\.sh"]}}`)
+	te.write(t, "build.sh", "echo run >> runs.log\n")
+	te.write(t, ".gitignore", ".legion/\nruns.log\n")
+	activatePlan(t, te, planOf(
+		"| S1 | types | a.txt | - | - | no | `sh build.sh` | ac1 | no |",
+		"| S2 | docs | b.txt | - | S1 | no | `test -f b.txt` | - | no |"))
+	code, out, _ := te.run(RunVerify, "--slice", "S1")
+	if rows := te.entries(t, "kind = 'slice'"); code == 0 || strings.Join(rows, "; ") != "slice S1 verify blocked by legion" {
+		t.Fatalf("the compile-dependent command is not started here and its exit is unknown: exit %d out %q rows %v", code, out, rows)
+	}
+	out = te.mustRun(t, RunVerify, "--slice", "S2")
+	if !strings.Contains(out, "S1 is not proven here") || !strings.Contains(out, "integrated verification boundary") || !strings.Contains(out, "slice S2: pass") {
+		t.Fatalf("the dependent slice must still be verifiable: %q", out)
+	}
+	if _, err := os.Stat(filepath.Join(te.proj, "runs.log")); err == nil {
+		t.Fatal("the heavy command ran")
+	}
+	if out := te.mustRun(t, RunGuard, "plan", "status"); !strings.Contains(out, "S2 ready: S1 is proven at the shared compile boundary") || strings.Contains(out, "waiting") {
+		t.Fatalf("status %q", out)
+	}
+}
+
 func TestManualSliceNeedsTheOwnerAtATerminal(t *testing.T) {
 	te := newTestEnv(t)
 	te.repo(t)

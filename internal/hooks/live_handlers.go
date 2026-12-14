@@ -64,6 +64,7 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		case "subagent_start":
 			result, err := liveSubagentStart(ctx, db, env)
 			if line := subagentPlanLine(ctx, db, env, cfg); line != "" {
+				cognitionLog(ctx, db, env, cognitionNote{Handler: "subagent_start", Type: "check", Trigger: "plan_state"})
 				result.Context = strings.TrimSpace(result.Context + "\n" + line)
 			}
 			return result, false, err
@@ -85,10 +86,16 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		case "designer":
 			return genericResult(liveDesignerPost(ctx, db, env))
 		case "squeeze":
-			reopenErr := liveReopenOnEdit(ctx, db, env, cfg)
+			failed := env.Tool != nil && env.Tool.Failure
+			var reopenErr error
+			if !failed {
+				reopenErr = liveReopenOnEdit(ctx, db, env, cfg)
+			}
 			result, handled, err := genericResult(liveSqueezePost(ctx, db, env))
-			if line := groundEdit(ctx, db, env, cfg); line != "" {
-				result.Context = strings.TrimSpace(result.Context + "\n" + line)
+			if !failed {
+				if line := groundEdit(ctx, db, env, cfg); line != "" {
+					result.Context = strings.TrimSpace(result.Context + "\n" + line)
+				}
 			}
 			return result, handled, errors.Join(err, reopenErr)
 		case "injection_screen":
@@ -118,8 +125,10 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		case "loop_guard":
 			result, err := liveLoopGuard(ctx, db, env)
 			followRetrieve(ctx, db, env, cfg)
-			if line := groundFailure(ctx, db, env, cfg); line != "" && result.Decision == "" {
-				result.Context = strings.TrimSpace(result.Context + " " + line)
+			if result.Decision == "" {
+				if line := groundFailure(ctx, db, env, cfg); line != "" {
+					result.Context = strings.TrimSpace(result.Context + " " + line)
+				}
 			}
 			return result, false, err
 		default:

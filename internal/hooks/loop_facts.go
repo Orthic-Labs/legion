@@ -76,11 +76,14 @@ func liveLoopFailureNote(ctx context.Context, q loopQuerier, session, sig string
 		}
 	}
 	if len(hits) == 0 {
-		return note, fmt.Errorf("loop guard: no recorded call for signature %s", sig)
+		return note, nil
 	}
 	subject := fmt.Sprintf("%d of the last %d calls", n, scanned)
-	if floor >= 0 {
-		subject = fmt.Sprintf("%d attempts in this turn", len(hits))
+	switch {
+	case floor >= 0 && len(hits) == n:
+		subject = fmt.Sprintf("%d attempts in this turn", n)
+	case floor >= 0:
+		subject = fmt.Sprintf("%d of the last %d calls, %d of them in this turn,", n, scanned, len(hits))
 	}
 	if strings.HasPrefix(sig, loopInfraPrefix) {
 		note.reason = fmt.Sprintf("%s hit the same infrastructure failure (run outcome infrastructure, error signature %s)", subject, sig)

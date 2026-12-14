@@ -517,7 +517,7 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 			if cognitionEnabled(cfg) {
 				open = unprovenCriteria(ctx, db, view.Task, tree)
 			}
-			if len(open) > 0 && turn.reopened < 1 {
+			if len(open) > 0 {
 				cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "unproven_criteria", Criterion: criteriaIDs(open)})
 			}
 			switch {

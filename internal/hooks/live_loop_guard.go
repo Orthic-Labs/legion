@@ -178,6 +178,9 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 			if noteErr != nil {
 				return HookResult{}, noteErr
 			}
+			if note.reason == "" {
+				continue
+			}
 			return liveLoopRecord(ctx, tx, session, now, note, false)
 		}
 	}

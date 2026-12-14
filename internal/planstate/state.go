@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -68,6 +69,48 @@ func (d Doc) Slice(id string) (Slice, bool) {
 		}
 	}
 	return Slice{}, false
+}
+
+func repoFiles(proj string) ([]string, bool) {
+	raw, err := exec.Command("git", "-C", proj, "ls-files", "-co", "--exclude-standard", "-z").Output()
+	if err != nil {
+		return nil, false
+	}
+	return strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00"), true
+}
+
+func listedFiles(listing, patterns []string) []string {
+	seen := map[string]bool{}
+	for _, pattern := range patterns {
+		if pat, dir := splitDirPattern(pattern); !dir && !strings.ContainsAny(pat, "*?[") && pat != "" {
+			seen[pat] = true
+		}
+	}
+	for _, rel := range listing {
+		if rel == "" || seen[rel] {
+			continue
+		}
+		for _, pattern := range patterns {
+			if PathCovers(pattern, rel) {
+				seen[rel] = true
+				break
+			}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for rel := range seen {
+		out = append(out, rel)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func statMark(proj, rel string) string {
+	info, err := os.Stat(filepath.Join(proj, filepath.FromSlash(rel)))
+	if err != nil {
+		return "absent"
+	}
+	return fmt.Sprintf("stat:%d:%d", info.Size(), info.ModTime().UnixNano())
 }
 
 func patternFiles(proj string, patterns []string) []string {
@@ -147,6 +190,7 @@ func Inputs(proj string, doc Doc) func(Slice) string {
 		fmt.Fprintf(config, "%s\x00%s\n", rel, contentMark(proj, rel))
 	}
 	configSum := hex.EncodeToString(config.Sum(nil))
+	listing, listed := repoFiles(proj)
 	var eval func(s Slice) string
 	eval = func(s Slice) string {
 		if got, ok := memo[s.ID]; ok {
@@ -158,8 +202,17 @@ func Inputs(proj string, doc Doc) func(Slice) string {
 		visiting[s.ID] = true
 		h := sha256.New()
 		fmt.Fprintf(h, "config\x00%s\n", configSum)
-		for _, rel := range patternFiles(proj, append(append([]string{}, s.Files...), s.Needs...)) {
-			fmt.Fprintf(h, "file\x00%s\x00%s\n", rel, contentMark(proj, rel))
+		patterns := append(append([]string{}, s.Files...), s.Needs...)
+		files := patternFiles(proj, patterns)
+		if listed {
+			files = listedFiles(listing, patterns)
+		}
+		for i, rel := range files {
+			mark := statMark(proj, rel)
+			if i < walkLimit {
+				mark = contentMark(proj, rel)
+			}
+			fmt.Fprintf(h, "file\x00%s\x00%s\n", rel, mark)
 		}
 		deps := append([]string{}, s.Depends...)
 		sort.Strings(deps)

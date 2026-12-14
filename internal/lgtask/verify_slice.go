@@ -111,8 +111,25 @@ func outsideText(doc planstate.Doc, states []planstate.SliceState, outside []str
 	return strings.Join(parts, ", ")
 }
 
-func (e *Env) sliceGate(doc planstate.Doc, s planstate.Slice, states []planstate.SliceState, confirm bool) (members []string, code int, stop bool) {
-	members, outside := planstate.Group(doc, states, s.ID)
+func boundaryOnly(proj string, cfg map[string]any, doc planstate.Doc, states []planstate.SliceState, id string) (string, bool) {
+	dep, ok := doc.Slice(id)
+	if !ok || dep.Manual || planstate.ByID(states)[id].State != planstate.Ready {
+		return "", false
+	}
+	can, why := ladder.CanStart(cfg, proj, ladder.Entry{Name: dep.ID, Cmd: dep.Verify})
+	return why, !can
+}
+
+func (e *Env) sliceGate(proj string, cfg map[string]any, doc planstate.Doc, s planstate.Slice, states []planstate.SliceState, confirm bool) (members []string, code int, stop bool) {
+	members, all := planstate.Group(doc, states, s.ID)
+	var outside []string
+	for _, id := range all {
+		if why, deferred := boundaryOnly(proj, cfg, doc, states, id); deferred {
+			e.outln(fmt.Sprintf("%s is not proven here: its command is compile-dependent and cannot start in this repository (%s). It is proven at the integrated verification boundary, and it does not hold %s back.", id, why, s.ID))
+			continue
+		}
+		outside = append(outside, id)
+	}
 	if len(outside) > 0 {
 		e.errf(verifyProg, "slice %s cannot be verified yet: %s. Nothing was recorded.", s.ID, outsideText(doc, states, outside))
 		return nil, exitRefused, true
@@ -164,7 +181,7 @@ func (e *Env) verifySlice(proj string, cfg map[string]any, id string, confirm, a
 		e.errf(verifyProg, "the plan changed since it was activated; run lg-guard plan <file> again")
 		return exitRefused
 	}
-	members, code, stop := e.sliceGate(doc, slice, e.sliceStates(proj, cfg, st.S, doc), confirm)
+	members, code, stop := e.sliceGate(proj, cfg, doc, slice, e.sliceStates(proj, cfg, st.S, doc), confirm)
 	if stop {
 		return code
 	}

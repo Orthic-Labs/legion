@@ -199,6 +199,11 @@ func TestCognitionV1Journey(t *testing.T) {
 
 			has(t, "the prerequisite is verified", j.must(lgtask.RunVerify, "--slice", "S1"), "slice S1: pass", "ready now: S2")
 			lacks(t, "the dependent opens when its prerequisite is proven", j.edit("src/b.go"), "belongs to slice")
+			if host == "claude" {
+				j.hook("post_tool", map[string]any{"hook_event_name": "PostToolUseFailure", "tool_name": "Edit", "tool_use_id": "failed-edit", "error": "String to replace not found in file.",
+					"tool_input": map[string]any{"file_path": filepath.Join(j.project, "src", "a.go"), "old_string": "nothing", "new_string": "import \"golang.org/x/sync/errgroup\"\n"}})
+				lacks(t, "an edit that failed changed nothing, so it unproves nothing", j.edit("src/b.go"), "belongs to slice")
+			}
 			j.write("src/a.go", "package src\n\nvar x = 1\n")
 			j.edited("src/a.go", "package src\n\nvar x = 1\n")
 			has(t, "an edit to a proven slice's file unproves it at once", j.edit("src/b.go"), "belongs to slice S2")

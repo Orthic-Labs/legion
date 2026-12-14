@@ -146,6 +146,9 @@ func TestLiveLoopGuardDoesNotCountInterruptedExpectedOrPendingFailures(t *testin
 		t.Fatalf("interrupted calls are not recorded, got %d", loopRows(t, db))
 	}
 	command := "go test ./pkg/red"
+	if _, err := db.Exec("INSERT INTO tasks (id, title, active, criteria_digest, created_at) VALUES ('t','red first',1,'d',1)"); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Exec("INSERT INTO evidence_entries (owner, kind, entry, phase, command_sha, result, exit_code, inputs_sha, issuer, expected_fail, ts) VALUES ('t','criterion','c1','baseline',?, 'fail', 1, 'x','legion',1,1)", loopCommandSHA(command)); err != nil {
 		t.Fatal(err)
 	}
@@ -158,6 +161,12 @@ func TestLiveLoopGuardDoesNotCountInterruptedExpectedOrPendingFailures(t *testin
 	got, err := liveLoopGuard(ctx, db, loopFailure(t, root, "", command, "Exit code 127\ngo: command not found", false))
 	if err != nil || loopRows(t, db) != 1 {
 		t.Fatalf("a broken harness is not the declared failure: %+v %v rows=%d", got, err, loopRows(t, db))
+	}
+	if _, err := db.Exec("INSERT INTO evidence_entries (owner, kind, entry, phase, command_sha, result, exit_code, inputs_sha, issuer, expected_fail, ts) VALUES ('t','criterion','c1','verify',?, 'pass', 0, 'x','legion',0,2)", loopCommandSHA(command)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = liveLoopGuard(ctx, db, loopFailure(t, root, "", command, "Exit code 1\nFAIL pkg/red", false)); err != nil || loopRows(t, db) != 2 {
+		t.Fatalf("once the criterion has passed, a failure of its command is a real one: %+v %v rows=%d", got, err, loopRows(t, db))
 	}
 }
 
@@ -192,5 +201,26 @@ func TestLiveLoopGuardPendingAndInfrastructureRuns(t *testing.T) {
 	}
 	if !strings.Contains(message, "same infrastructure failure (run outcome infrastructure") {
 		t.Fatalf("infrastructure is reported as such: %q", message)
+	}
+}
+
+func TestLiveLoopGuardAnOldRepeatDoesNotFailANewTurn(t *testing.T) {
+	ctx := context.Background()
+	db, root := loopGuardDB(t), t.TempDir()
+	for i := 0; i < 3; i++ {
+		if _, err := liveLoopGuard(ctx, db, loopFailure(t, root, "old"+strconv.Itoa(i), "make check", "Exit code 2\nmake: *** [check] Error 2", false)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Exec("INSERT INTO turns (session, turn, fp, ts, turn_calls) VALUES ('s1', 2, 'fp2', 2, 0)"); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]any{"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Bash", "tool_use_id": "new1",
+		"tool_input": map[string]any{"command": "ls"}, "tool_response": map[string]any{"stdout": "a", "stderr": "", "interrupted": false}})
+	env := mustDecode(t, HostClaude, "post_tool", string(body))
+	env.ProjectRoot = root
+	got, err := liveLoopGuard(ctx, db, env)
+	if err != nil || strings.Contains(got.Context, "attempts in this turn") {
+		t.Fatalf("a repeat from the turn before is neither an error nor this turn's count: %+v %v", got, err)
 	}
 }

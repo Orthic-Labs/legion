@@ -92,7 +92,7 @@ func LatestEntries(ctx context.Context, db *sql.DB, kind, owner, phase string) m
 		ctx = context.Background()
 	}
 	rows, err := db.QueryContext(ctx, `SELECT id, evidence_id, entry, command_sha, result, exit_code, COALESCE(reason,''), inputs_sha, issuer, expected_fail, stale_at, ts
-		FROM evidence_entries WHERE kind = ? AND owner = ? AND phase = ? ORDER BY id DESC`, kind, owner, phase)
+		FROM evidence_entries WHERE id IN (SELECT max(id) FROM evidence_entries WHERE kind = ? AND owner = ? AND phase = ? GROUP BY entry)`, kind, owner, phase)
 	if err != nil {
 		return out
 	}

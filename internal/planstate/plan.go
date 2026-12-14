@@ -216,22 +216,26 @@ func splitDirPattern(p string) (string, bool) {
 func PathCovers(pattern, name string) bool {
 	pat, dir := splitDirPattern(pattern)
 	lit, _ := splitDirPattern(name)
-	patSegs := strings.Split(pat, "/")
-	litSegs := strings.Split(lit, "/")
-	if dir {
-		if len(litSegs) < len(patSegs) {
-			return false
+	return coverSegs(strings.Split(pat, "/"), strings.Split(lit, "/"), dir)
+}
+
+func coverSegs(pat, lit []string, dir bool) bool {
+	if len(pat) == 0 {
+		return dir || len(lit) == 0
+	}
+	if pat[0] == "**" {
+		for i := 0; i <= len(lit); i++ {
+			if coverSegs(pat[1:], lit[i:], dir) {
+				return true
+			}
 		}
-		litSegs = litSegs[:len(patSegs)]
-	} else if len(litSegs) != len(patSegs) {
 		return false
 	}
-	for i := range patSegs {
-		if ok, err := path.Match(patSegs[i], litSegs[i]); err != nil || !ok {
-			return false
-		}
+	if len(lit) == 0 {
+		return false
 	}
-	return true
+	ok, err := path.Match(pat[0], lit[0])
+	return err == nil && ok && coverSegs(pat[1:], lit[1:], dir)
 }
 
 func pathsOverlap(a, b string) bool {

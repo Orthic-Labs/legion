@@ -105,6 +105,8 @@ func harnessExit(code int) bool { return code == 124 || code == 126 || code == 1
 
 func outcomeOfRun(code int, output string) runOutcome {
 	switch {
+	case code < 0:
+		return runOutcome{Result: evidence.ResultBlocked, Reason: "the command could not be started"}
 	case harnessExit(code):
 		return runOutcome{Result: evidence.ResultBlocked, Exit: &code, Reason: fmt.Sprintf("exit %d: the command did not run to a verdict", code)}
 	case code != 0:
