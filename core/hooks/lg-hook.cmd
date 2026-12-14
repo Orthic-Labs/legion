@@ -1,15 +1,33 @@
 @echo off
 set "LG_WHY=no-python"
+set "LG_CUR="
 if /i "%~1"=="codex" goto native
 if /i "%~1"=="claude" goto native
 goto python_hook
 :native
-if not exist "%~dp0..\..\release\install.json" goto python_hook
-if not exist "%~dp0..\..\release\go-binaries.json" goto python_hook
+if not defined LEGION_HOME goto in_place
+set "LG_WHY=no-install-at-LEGION_HOME"
+if not exist "%LEGION_HOME%\current\share\legion\release.json" goto missing
+set "LG_CUR=%LEGION_HOME%\current"
+goto run_native
+:in_place
+if exist "%~dp0..\..\..\share\legion\release.json" if exist "%~dp0..\..\..\plugin\core\hooks\lg-hook.cmd" set "LG_CUR=%~dp0..\..\.."
+if defined LG_CUR goto run_native
+if defined LOCALAPPDATA if exist "%LOCALAPPDATA%\Orthic Labs\Legion\current\share\legion\release.json" set "LG_CUR=%LOCALAPPDATA%\Orthic Labs\Legion\current"
+if defined LG_CUR goto run_native
+if exist "%~dp0..\..\release\install.json" if exist "%~dp0..\..\release\go-binaries.json" set "LG_CUR=%~dp0..\.."
+if defined LG_CUR goto run_native
+if not exist "%~dp0..\..\legion-release.json" goto python_hook
+set "LG_WHY=no-runtime"
+goto missing
+:run_native
 set "LG_WHY=no-native-hook"
-if not exist "%~dp0..\..\bin\lg-hook.exe" goto missing
-"%~dp0..\..\bin\lg-hook.exe" %*
-exit /b %errorlevel%
+if not exist "%LG_CUR%\bin\lg-hook.exe" goto missing
+set "LEGION_PLUGIN_ROOT=%~dp0..\.."
+"%LG_CUR%\bin\lg-hook.exe" %*
+if not errorlevel 9009 exit /b %errorlevel%
+set "LG_WHY=native-hook-will-not-start"
+goto missing
 :python_hook
 py -3 -c "" >nul 2>&1
 if errorlevel 1 goto try_python

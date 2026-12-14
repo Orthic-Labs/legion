@@ -686,7 +686,7 @@ Items below record what is applied on branch `claude/lucid-ritchie-0o8nnt` and h
 - Every intervention writes one `events` row of kind `cognition`; what followed is a `followup` row read from later events. No model call, no new store, no new process.
 - Removed, because E14-35 forbids a handler that guesses from wording: the prompt line chosen from wording, the stop reopen for "obligations", and the quoted request at the stop, all from the earlier draft and never pushed.
 - `cognition.enabled` `false` turns V1's additions off.
-- The two-week or thirty-firing review of E14-41 starts when a machine is qualified. The query for it is `SELECT detail FROM events WHERE kind = 'cognition'`.
+- The two-week or thirty-firing review of E14-41 starts when a machine is qualified. The query for it is `SELECT data_json FROM events WHERE kind = 'cognition'`.
 - Proof: `TestCognitionV1Journey` runs one story through the built hook program for Claude Code and for Codex payloads: baseline, plan activation, a refused out-of-order edit, the slice proofs, each grounding trigger, the stop reason, compaction, and the follow-up rows. `TestCognitionCanBeTurnedOff` is the control.
 
 **E14-62. Checks, 15 December.** On go1.27.5 in the cloud container.

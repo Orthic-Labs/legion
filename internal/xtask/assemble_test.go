@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Orthic-Labs/legion/internal/hooks"
 	"github.com/Orthic-Labs/legion/internal/productstatus"
 )
 
@@ -225,6 +226,16 @@ func TestAssembledPluginHasTheLayoutEveryHarnessReads(t *testing.T) {
 	}
 	if got := readFile(t, out, "plugin/hooks/claude-hooks.json"); got != `{"hooks":{}}` {
 		t.Errorf("claude hook file = %q", got)
+	}
+	var identity struct {
+		Kind           string `json:"kind"`
+		ReleaseVersion string `json:"releaseVersion"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, out, "plugin/"+hooks.PluginIdentityFile)), &identity); err != nil || identity.Kind != "legion-plugin-release" || identity.ReleaseVersion != "1.0.1" {
+		t.Errorf("plugin identity = %+v (%v): the plugin must carry the release it was assembled with", identity, err)
+	}
+	if assemblePluginIdentity != hooks.PluginIdentityFile {
+		t.Errorf("the assembler writes %s and the hook reads %s", assemblePluginIdentity, hooks.PluginIdentityFile)
 	}
 	if !strings.Contains(readFile(t, out, "plugin/rules/AGENTS.md"), "## Output contract") {
 		t.Error("rules/AGENTS.md is not the rules template")

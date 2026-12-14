@@ -569,6 +569,8 @@ var assemblePluginManifests = []string{
 	".muse-plugin/plugin.json",
 }
 
+const assemblePluginIdentity = "legion-release.json"
+
 func assemblePlugin(repo, out, version string) error {
 	specRaw, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(assemblePayloadSpecRel)))
 	if err != nil {
@@ -639,6 +641,13 @@ func assemblePlugin(repo, out, version string) error {
 		if doc["name"] != "legion" || doc["version"] != version {
 			return fmt.Errorf("assemble: plugin manifest %s declares %v %v, the release is legion %s; regenerate the adapters first", rel, doc["name"], doc["version"], version)
 		}
+	}
+	identity := map[string]any{"schemaVersion": 1, "kind": "legion-plugin-release", "releaseVersion": version}
+	if revision := assembleGitHead(repo); revision != "" {
+		identity["sourceRevision"] = revision
+	}
+	if err := assembleWriteJSON(filepath.Join(plugin, assemblePluginIdentity), identity); err != nil {
+		return err
 	}
 	return assembleMarketplaces(repo, out, spec.MarketplaceDescription)
 }

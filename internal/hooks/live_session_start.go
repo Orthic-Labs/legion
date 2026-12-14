@@ -79,6 +79,9 @@ func liveSessionStartCfg(ctx context.Context, stores liveSessionStores, env Enve
 		}
 		lines = append(lines, fmt.Sprintf("legion tools: %s (if `lg-verify` is not found, call it by that path, or have the user run `lg-install path` once)", strings.ReplaceAll(bin, "\\", "/")))
 	}
+	if line := liveHookIdentity(ctx, stores.DB, env); line != "" {
+		lines = append(lines, line)
+	}
 	lines = append(lines, "decision model: "+liveDecisionModel(cfg))
 	if env.Host == HostCodex || env.Host == HostAgy {
 		lines = append(lines, "approvals: commands that need the user's OK are blocked; the user runs `lg-guard approve <key>` in their own terminal, then you retry.")

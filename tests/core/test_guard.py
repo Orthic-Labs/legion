@@ -2037,7 +2037,13 @@ class Launcher(unittest.TestCase):
         self.assertEqual(len(said), 1)
         self.assertEqual(tail[said[0] - 1], 'if /i not "%~2"=="session_start" exit /b 0')
         native = lines.index(":native")
-        self.assertIn('if not exist "%~dp0..\\..\\bin\\lg-hook.exe" goto missing', lines[native:lines.index(":python_hook")])
+        block = lines[native:lines.index(":python_hook")]
+        self.assertIn('if not exist "%LG_CUR%\\bin\\lg-hook.exe" goto missing', block)
+        order = [next(i for i, line in enumerate(block) if mark in line) for mark in
+                 ("%LEGION_HOME%\\current", "%~dp0..\\..\\..\\share\\legion\\release.json", "%LOCALAPPDATA%\\Orthic Labs\\Legion\\current", "legion-release.json")]
+        self.assertEqual(order, sorted(order), "LEGION_HOME, then the plugin in place, then the fixed install root")
+        self.assertIn('if not exist "%~dp0..\\..\\legion-release.json" goto python_hook', block)
+        self.assertFalse(any("run.py" in line for line in block), "an install never falls back to Python")
 
     def launcher_sandbox(self, native):
         base = tempfile.mkdtemp(prefix="lg-launcher-")
