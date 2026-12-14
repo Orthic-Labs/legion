@@ -187,10 +187,10 @@ where text changes, the replacement text. "Read" means read in full on this bran
 
 Corrects the "leaf crates" line in section 1, the "tdd reference" row and section 5.
 
-"One test per acceptance criterion" still grows tests one for one. "Most tests sit in leaf
-crates" asks for a unit-test-heavy suite, which is the opposite of your standing rule in Pulse:
-"Pulse allows end-to-end journeys only; a unit, component, property or mutation test there needs
-the owner's written approval" (`LEGION-INTEGRATION.md`, item PL9).
+The wording "one test per acceptance criterion" still grows tests one for one. The line "most
+tests sit in leaf crates" asks for a unit-test-heavy suite, which is the opposite of your
+standing rule in Pulse: "Pulse allows end-to-end journeys only; a unit, component, property or
+mutation test there needs the owner's written approval" (`LEGION-INTEGRATION.md`, item PL9).
 
 Replacement for "What one test covers" in `tdd/references/test-quality.md`:
 
@@ -221,7 +221,8 @@ Pulse has that lint: not verified.
 ### R14-2. The build rule
 
 1. The Commands rule in `AGENTS.md` and `docs/agent-rules.md` said "after each change" for the
-   whole suite. It now states the four moments. Applied on this branch.
+   whole suite. It now names the Go checks for the edit, the commit and the push, and exempts a
+   documentation-only change. Applied on this branch.
 2. The ladder in section 1 gains a row above the others: a documentation-only change runs the
    documentation and contract checks and no build.
 3. Defect 1 in section 2 and the "Raw build admission" row in section 4 name one of three
@@ -253,7 +254,7 @@ reporting only.
 
 | Debt | Action | Where the rule is today |
 | --- | --- | --- |
-| Unrelated, already there | Leave it; record it as a finding | `build` step 7; the worker doctrine |
+| Unrelated, already there | Leave it; record it as a finding | The worker doctrine (`roster/alchemist/DOCTRINE.md:7`). `build` step 7 says only that new work becomes a new plan item |
 | It blocks the requested result | Fix it inside the task's scope | Missing: add to `build` step 7 |
 | Complexity the change itself adds | Remove it before completion | `review` step 5; the stop gate's "Complexity added" reason |
 | A compromise that must stay for now | Record its owner, its reason and the condition that retires it, in an issue | `prune` sends an excused shortcut to an issue. The three fields are missing: add them to `review` step 6 |
@@ -398,7 +399,7 @@ check; the second journeys list; the Go version.
 | A git worktree per worker, with scoped tests | Not taken. The reform assumes no worktree exception. R14-3 answers the concern |
 | A `.legion/flow.json` ledger enforced at stop | Not taken as a file. R14-7 and the acceptance criteria in `lg-task` do its work with no second store |
 | `grill` in rounds | Taken in part: R14-6 |
-| Split review into spec and quality; stop debugging after two failed fixes | Already there. `review` step 3 and the Oracle doctrine judge the two separately. `debug` stops at two fixes that share an assumption, and at three in any case |
+| Split review into spec and quality; stop debugging after two failed fixes | Already there. The Oracle doctrine judges standards and spec separately and reports each verdict on its own (`roster/oracle/DOCTRINE.md:58`); `review` step 3 sends it the spec question. `debug` stops at two fixes that share an assumption, and at three in any case |
 
 ### R14-15. Verdicts in section 3 that change
 
