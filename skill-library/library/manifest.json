@@ -1525,7 +1525,7 @@
       "id": "build",
       "version": "1.1.0",
       "path": "library/engineering/build",
-      "digest": "cc2241f96f938b2dc5b1b9b53a661f3c0b681a03d2b0292ca06174689b8feb3a",
+      "digest": "eb3e1035ed3f260b6c56e10696ceeac922704dc93ed5a68cba525765bc1a2ceb",
       "domain": "engineering",
       "tier": "always",
       "description": "Execute an approved plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.",
@@ -1557,8 +1557,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "89d3fde7416bfe075308f847f8ddb2fba6722ba954455795a45845a8b519c60b",
-          "size": 3463
+          "sha256": "c5bb779d1e201e49253c67ff32d6aeda83bab4d93338aa3408fb8b2c9b8a700c",
+          "size": 3522
         },
         {
           "path": "evals/evals.json",
@@ -5880,7 +5880,7 @@
       "id": "tdd",
       "version": "1.0.1",
       "path": "library/engineering/tdd",
-      "digest": "86477c7273d79b50cb388faa84c77d27a51f02323edaa7cce79418666aca639e",
+      "digest": "8cf0e1cfba02fcef8db5ea87555701c845ebd1e1be4dd915f1899e56b23c2b80",
       "domain": "engineering",
       "tier": "always",
       "description": "Red-green-refactor one behavior at a time when a fast local test path exists.",
@@ -5904,8 +5904,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "25c6ae6681ed533c1ec4acaa52d234634168aaea3736620862c18da79ba21b9a",
-          "size": 1670
+          "sha256": "b041a4050ecc0e2641796a3af189c6703911b44339db8389a2d5f62919578b2e",
+          "size": 1756
         },
         {
           "path": "evals/evals.json",
@@ -5914,8 +5914,8 @@
         },
         {
           "path": "references/test-quality.md",
-          "sha256": "ba84bc0e66be3e316eba5b83813ddda14fb491a97d5fdbdd15918dfb81f4bc63",
-          "size": 3003
+          "sha256": "7879c38d6b42f295c8717585c0cc50276316dff7e5b97355d02a0044fc698556",
+          "size": 3006
         }
       ]
     },

@@ -76,17 +76,20 @@ Push policy follows the same depth table. A repository can tighten it, never loo
 
 Full detail, including the lifecycle states and the budgets checked in CI, is in [references/manual.md](references/manual.md).
 
-## Audit engine
+## Audit
 
-The Rust audit engine stays. It freezes a revision and inventory, seals a provider plan, runs checks and adjudicates
-candidates. Output includes JSON, SARIF and Markdown.
+The audit runs in the Go program. It freezes the file list, runs the checks it has code for and reports every other
+check as a coverage gap. Output includes JSON, SARIF and Markdown.
 
 ```sh
-legion audit .
+legion audit . --out .audit/<run>
 legion verify .audit/<run>
+legion report .audit/<run>/report.json --format md
 ```
 
-Skipped required checks, stale inventory, missing adjudication or unproven coverage prevent a clean verdict.
+Skipped required checks, stale inventory, missing adjudication or unproven coverage prevent a clean verdict. Today 12
+of the 100 registered checks have Go code, so a run ends `incomplete`. The plan to finish the audit is in
+[docs/plans/2026-12-14-audit-recovery](docs/plans/2026-12-14-audit-recovery/AUDIT-RECOVERY-PLAN.md).
 
 ## Repository
 

@@ -55,5 +55,5 @@ one.
 ## Reporting
 
 Name each test with the behaviour it encodes and its state: `pass`, `fail`, `blocked` or `not-run`.
-A test that needs a compile in a managed repository is `not-run` until the integrated batch. Never
+A test that needs a Rust build in a managed repository is `not-run` until the integrated batch. Never
 report a red that was not observed.

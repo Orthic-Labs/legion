@@ -19,7 +19,7 @@ metadata:
 4. **Refactor**: only what you touched; run it again.
 5. Repeat per behavior. At the end of the slice: `lg-verify`.
 
-In a managed repository, a command that compiles goes through the broker, whatever its rung; admit it as the repository's rules say and never poll it. Write the tests that need compiling first and run them in the integrated batch; until then their red is `not-run`, never claimed. A failing test is reported, never changed: change a test only when the task names it.
+In a managed repository, a command that compiles Rust goes through the broker, whatever its rung; admit it as the repository's rules say and never poll it. Write the tests that need a Rust build first and run them in the integrated batch; until then their red is `not-run`, never claimed. Every other test runs at once: see it fail before the code and pass after it. A failing test is reported, never changed: change a test only when the task names it.
 
 A test that passes on first run, asserts only that a mock was called, or fails for the wrong reason proves nothing: `references/test-quality.md` (right red, cases per behaviour, doubles, legacy code).
 
