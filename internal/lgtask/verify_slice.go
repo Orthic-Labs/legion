@@ -125,7 +125,7 @@ func (e *Env) sliceGate(proj string, cfg map[string]any, doc planstate.Doc, s pl
 	var outside []string
 	for _, id := range all {
 		if why, deferred := boundaryOnly(proj, cfg, doc, states, id); deferred {
-			e.outln(fmt.Sprintf("%s is not proven here: its command is compile-dependent and cannot start in this repository (%s). It is proven at the integrated verification boundary, and it does not hold %s back.", id, why, s.ID))
+			fmt.Fprintf(e.Stderr, "%s: %s is not proven here: its command is compile-dependent and cannot start in this repository (%s). It is proven at the integrated verification boundary, and it does not hold %s back.\n", verifyProg, id, why, s.ID)
 			continue
 		}
 		outside = append(outside, id)

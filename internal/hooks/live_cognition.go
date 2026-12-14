@@ -95,13 +95,16 @@ func cognitionOpen(rows []cognitionRow, typ string) []cognitionRow {
 	return out
 }
 
-func cognitionLogged(rows []cognitionRow, since int64, trigger, slice string) bool {
-	for _, r := range rows {
-		if r.TS >= since && r.Type == "check" && r.Trigger == trigger && r.Slice == slice {
-			return true
-		}
+func cognitionLogged(ctx context.Context, db *sql.DB, env Envelope, since int64, trigger, slice string) bool {
+	if db == nil {
+		return false
 	}
-	return false
+	want, err := json.Marshal(cognitionNote{Handler: "edit_guard", Type: "check", Trigger: trigger, Slice: slice})
+	if err != nil {
+		return false
+	}
+	var one int
+	return db.QueryRowContext(ctx, "SELECT 1 FROM events WHERE kind = 'cognition' AND session = ? AND ts >= ? AND data_json = ? LIMIT 1", cognitionSession(env), since, string(want)).Scan(&one) == nil
 }
 
 func turnStart(ctx context.Context, db *sql.DB, env Envelope) int64 {
@@ -307,7 +310,6 @@ func groundCurrent(proj string, dep cognition.Dep) cognition.Dep {
 }
 
 func groundEmit(ctx context.Context, db *sql.DB, env Envelope, trigger, call string, dep cognition.Dep, symbol, signature string) string {
-	dep = groundCurrent(env.ProjectRoot, dep)
 	cognitionLog(ctx, db, env, cognitionNote{Handler: "ground", Type: "retrieve", Trigger: trigger, Call: call, Package: dep.Name, Version: dep.Version, Signature: signature})
 	return cognition.Line(dep, symbol)
 }
@@ -317,11 +319,16 @@ func groundPreventive(ctx context.Context, db *sql.DB, env Envelope, trigger str
 		return ""
 	}
 	rows := cognitionRows(ctx, db, env)
-	for _, dep := range deps {
-		dep := dep
-		if groundSeen(rows, 0, func(n cognitionNote) bool {
+	seen := func(dep cognition.Dep) bool {
+		return groundSeen(rows, 0, func(n cognitionNote) bool {
 			return n.Trigger != "api_failure" && n.Package == dep.Name && n.Version == dep.Version
-		}) {
+		})
+	}
+	for _, dep := range deps {
+		if seen(dep) {
+			continue
+		}
+		if dep = groundCurrent(env.ProjectRoot, dep); seen(dep) {
 			continue
 		}
 		call := ""
@@ -439,7 +446,7 @@ func groundFailure(ctx context.Context, db *sql.DB, env Envelope, cfg map[string
 		}) {
 			continue
 		}
-		return groundEmit(ctx, db, env, "api_failure", c.id, dep, symbol, signature)
+		return groundEmit(ctx, db, env, "api_failure", c.id, groundCurrent(env.ProjectRoot, dep), symbol, signature)
 	}
 	return ""
 }
@@ -583,7 +590,9 @@ func openSignatures(ctx context.Context, db *sql.DB, env Envelope) []string {
 		}
 		body := liveLoopDescBody(descr)
 		if sig == "" || strings.HasSuffix(sig, "~resolved") {
-			passedLater[body] = true
+			if strings.HasSuffix(descr, liveLoopPassMark) || sig != "" {
+				passedLater[body] = true
+			}
 			continue
 		}
 		base, _, _ := ParseErrSig(sig)

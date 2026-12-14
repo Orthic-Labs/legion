@@ -11,6 +11,7 @@ import (
 const (
 	loopInfraPrefix  = "infra-"
 	liveLoopIDMark   = "\x1fid="
+	liveLoopPassMark = "\x1fok"
 	liveLoopCommandN = 200
 	liveLoopEditsMax = 8
 )
@@ -58,7 +59,7 @@ func liveLoopEditPaths(c liveLoopCall, root string) []string {
 }
 
 func liveLoopDescBody(descr string) string {
-	body, _, _ := strings.Cut(descr, liveLoopIDMark)
+	body, _, _ := strings.Cut(descr, "\x1f")
 	return body
 }
 

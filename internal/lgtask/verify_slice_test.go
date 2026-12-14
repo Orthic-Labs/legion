@@ -223,20 +223,27 @@ func TestAHeavyPrerequisiteThatCannotStartHereHoldsNothingBack(t *testing.T) {
 	te.write(t, ".gitignore", ".legion/\nruns.log\n")
 	activatePlan(t, te, planOf(
 		"| S1 | types | a.txt | - | - | no | `sh build.sh` | ac1 | no |",
-		"| S2 | docs | b.txt | - | S1 | no | `test -f b.txt` | - | no |"))
+		"| S2 | docs | b.txt | - | S1 | no | `test -f b.txt` | - | no |",
+		"| S3 | notes | notes.txt | b.txt | S2 | no | `test -f notes.txt` | - | no |"))
 	code, out, _ := te.run(RunVerify, "--slice", "S1")
 	if rows := te.entries(t, "kind = 'slice'"); code == 0 || strings.Join(rows, "; ") != "slice S1 verify blocked by legion" {
 		t.Fatalf("the compile-dependent command is not started here and its exit is unknown: exit %d out %q rows %v", code, out, rows)
 	}
-	out = te.mustRun(t, RunVerify, "--slice", "S2")
-	if !strings.Contains(out, "S1 is not proven here") || !strings.Contains(out, "integrated verification boundary") || !strings.Contains(out, "slice S2: pass") {
-		t.Fatalf("the dependent slice must still be verifiable: %q", out)
+	code, out, errOut := te.run(RunVerify, "--slice", "S2")
+	if code != 0 || !strings.Contains(errOut, "S1 is not proven here") || !strings.Contains(errOut, "integrated verification boundary") || !strings.Contains(out, "slice S2: pass") {
+		t.Fatalf("the dependent slice must still be verifiable: exit %d out %q err %q", code, out, errOut)
+	}
+	if code, out, _ := te.run(RunVerify, "--slice", "S2", "--json"); code != 0 || !strings.HasPrefix(strings.TrimSpace(out), "{") {
+		t.Fatalf("the note must not break the JSON output: exit %d out %q", code, out)
 	}
 	if _, err := os.Stat(filepath.Join(te.proj, "runs.log")); err == nil {
 		t.Fatal("the heavy command ran")
 	}
-	if out := te.mustRun(t, RunGuard, "plan", "status"); !strings.Contains(out, "S2 ready: S1 is proven at the shared compile boundary") || strings.Contains(out, "waiting") {
+	if out := te.mustRun(t, RunGuard, "plan", "status"); !strings.Contains(out, "S2 proven") || !strings.Contains(out, "S1 is proven at the compile boundary") || !strings.Contains(out, "S3 ready") || strings.Contains(out, "waiting") {
 		t.Fatalf("status %q", out)
+	}
+	if out := te.mustRun(t, RunVerify, "--slice", "S3"); !strings.Contains(out, "slice S3: pass") {
+		t.Fatalf("what depends on the dependent is provable too: %q", out)
 	}
 }
 

@@ -688,7 +688,7 @@ Adrian approved the frozen scope of Cognition V1 (`docs/plans/2026-12-14-enginee
   - 15D-8: a `retrieve` row carries `call`, the id of the tool call that triggered it, and only calls after that one in a batch count as what followed. A `correct` row with no signature (`repeat_call`, `oscillation`, `ping_pong`) is `repeated` when the same trigger fired again later and `not-repeated` otherwise. The subagent line (15D-14, trigger `plan_state`), the carry-over (15D-13, trigger `carry_over`) and every stop message that lists unproven criteria each write their row; a `check` row that names no criterion and no slice gets no follow-up. A refused edit writes its `waiting_slice` row once per slice in a turn; the refusal itself is given every time.
   - 15D-9: an interrupted call, a declared red and a pending submission never fire a grounding line, and no row is written for a line that a loop-guard halt displaces. Whether a dependency's source is installed is checked again when a line is written, not taken from the cache.
   - 15D-11: a failed edit (`PostToolUseFailure` of an edit tool) changed nothing: it reopens no task, marks no proof stale and fires no grounding line.
-  - 15D-13: a failure signature is not carried as open when the same command passed later.
+  - 15D-13: a failure signature is not carried as open when the same command passed later. A pass is a recorded fact: the ledger marks a call that exited 0 (`loop_calls.descr` ends with a pass mark). A later call with no error signature and no pass mark clears nothing.
 
 ## Amendment of 15 December 2026: the installed hook program
 

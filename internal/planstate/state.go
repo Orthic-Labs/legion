@@ -263,8 +263,11 @@ func Derive(doc Doc, proofs Proofs, heavy func(string) bool, inputs func(Slice) 
 		same := have && got.CommandSHA == CommandSHA(s)
 		fresh := same && !got.Stale && (inputs == nil || got.InputsSHA == inputs(s))
 		switch {
-		case fresh && got.Result == "pass" && len(st.Missing) == 0 && len(st.Deferred) == 0:
+		case fresh && got.Result == "pass" && len(st.Missing) == 0:
 			st.State, st.Reason = Proven, "its verify entry passed for the current content of its files"
+			if len(st.Deferred) > 0 {
+				st.Reason += "; " + strings.Join(st.Deferred, ", ") + " is proven at the compile boundary"
+			}
 		case len(st.Missing) > 0:
 			st.State, st.Reason = Waiting, "waits for "+strings.Join(st.Missing, ", ")
 		default:

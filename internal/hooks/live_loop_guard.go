@@ -104,7 +104,11 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 			errSig = TagErrSig(base, family, seenBatch[base])
 			seenBatch[base] = true
 		}
-		if _, err = tx.ExecContext(ctx, "INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,err_sig,descr,ts) VALUES(?,?,?,?,?,?,?,?)", session, seq, call.name, inputHash, resultHash, nullString(errSig), liveLoopDescription(call, env.ProjectRoot), now); err != nil {
+		descr := liveLoopDescription(call, env.ProjectRoot)
+		if passed && base == "" {
+			descr += liveLoopPassMark
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,err_sig,descr,ts) VALUES(?,?,?,?,?,?,?,?)", session, seq, call.name, inputHash, resultHash, nullString(errSig), descr, now); err != nil {
 			return HookResult{}, err
 		}
 		if passed && family != "" {

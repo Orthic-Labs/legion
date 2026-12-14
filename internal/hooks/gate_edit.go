@@ -522,7 +522,7 @@ func liveEditGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 				deny = &r
 				owners := strings.Join(planstate.OwnersOf(planDoc, rel), ",")
 				since := turnStart(ctx, db, env)
-				if !cognitionLogged(cognitionRows(ctx, db, env), since, "waiting_slice", owners) {
+				if !cognitionLogged(ctx, db, env, since, "waiting_slice", owners) {
 					cognitionLog(ctx, db, env, cognitionNote{Handler: "edit_guard", Type: "check", Trigger: "waiting_slice", Slice: owners})
 				}
 			}
