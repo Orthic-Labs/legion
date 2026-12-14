@@ -14,7 +14,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
-const doctorUsage = "lg-doctor [--json]   check the runtime, git, hook wiring, git hooks, config, signer, hook errors and optional tools\n"
+const doctorUsage = "lg-doctor [--json]   check the runtime, git, hook wiring, git hooks, config, signer, hook errors and optional tools\n" + qualifyUsage
 
 var (
 	doctorOptionalTools = []string{"legion", "mobilebuildmcp", "node"}
@@ -54,6 +54,9 @@ func (r *doctorReport) has(area string) bool {
 // RunDoctor is lg-doctor. The Python launcher and interpreter checks have no
 // Go counterpart: the binary is the runtime.
 func RunDoctor(env *Env, args []string) int {
+	if len(args) > 0 && args[0] == "qualify" {
+		return env.runQualify(args[1:])
+	}
 	asJSON := false
 	for _, a := range args {
 		switch a {

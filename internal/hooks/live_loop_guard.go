@@ -185,21 +185,21 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 			if note.reason == "" {
 				continue
 			}
-			return liveLoopRecord(ctx, tx, session, now, note, false)
+			return liveLoopRecord(ctx, tx, session, env.Host, now, note, false)
 		}
 	}
 	for k, n := range counts {
 		if n >= liveLoopRepeatN {
-			return liveLoopRecord(ctx, tx, session, now, liveLoopNote{reason: fmt.Sprintf("%s called %d times with the same input and the same result", k.tool, n), trigger: "repeat_call"}, false)
+			return liveLoopRecord(ctx, tx, session, env.Host, now, liveLoopNote{reason: fmt.Sprintf("%s called %d times with the same input and the same result", k.tool, n), trigger: "repeat_call"}, false)
 		}
 	}
 	if len(signatures) >= 4 && signatures[0] == signatures[2] && signatures[1] == signatures[3] && signatures[0] != signatures[1] {
-		return liveLoopRecord(ctx, tx, session, now, liveLoopNote{reason: "oscillating between two failures: " + signatures[0] + " and " + signatures[1], trigger: "oscillation"}, false)
+		return liveLoopRecord(ctx, tx, session, env.Host, now, liveLoopNote{reason: "oscillating between two failures: " + signatures[0] + " and " + signatures[1], trigger: "oscillation"}, false)
 	}
 	if len(recent) >= 6 {
 		k := func(i int) key { r := recent[i]; return key{r.tool, r.input, r.result} }
 		if k(0) == k(2) && k(2) == k(4) && k(1) == k(3) && k(3) == k(5) && k(0) != k(1) {
-			return liveLoopRecord(ctx, tx, session, now, liveLoopNote{reason: fmt.Sprintf("alternating between %s and %s with the same inputs and results", recent[0].tool, recent[1].tool), trigger: "ping_pong"}, false)
+			return liveLoopRecord(ctx, tx, session, env.Host, now, liveLoopNote{reason: fmt.Sprintf("alternating between %s and %s with the same inputs and results", recent[0].tool, recent[1].tool), trigger: "ping_pong"}, false)
 		}
 	}
 	if err = tx.Commit(); err != nil {
@@ -260,7 +260,7 @@ type liveLoopNote struct {
 	reason, facts, trigger, signature string
 }
 
-func liveLoopRecord(ctx context.Context, tx *sql.Tx, session string, now int64, note liveLoopNote, halted bool) (HookResult, error) {
+func liveLoopRecord(ctx context.Context, tx *sql.Tx, session, harness string, now int64, note liveLoopNote, halted bool) (HookResult, error) {
 	var turn, nudges, last, seq, priorHalt int
 	err := tx.QueryRowContext(ctx, "SELECT turn,nudges,last_nudge_seq,halted,(SELECT COALESCE(MAX(seq),0) FROM loop_calls WHERE session=?) FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1", session, session).Scan(&turn, &nudges, &last, &priorHalt, &seq)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -277,7 +277,7 @@ func liveLoopRecord(ctx context.Context, tx *sql.Tx, session string, now int64, 
 		}
 	}
 	payload, _ := json.Marshal(map[string]any{"reason": note.reason, "nudge": nudges, "halt": halted})
-	if _, err := tx.ExecContext(ctx, "INSERT INTO events(ts,kind,session,data_json) VALUES(?,'loop',?,?)", now, session, string(payload)); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO events(ts,kind,session,harness,data_json) VALUES(?,'loop',?,?,?)", now, session, harness, string(payload)); err != nil {
 		return HookResult{}, err
 	}
 	cognition := map[string]any{"handler": "loop_guard", "type": "correct", "trigger": note.trigger}
@@ -285,7 +285,7 @@ func liveLoopRecord(ctx context.Context, tx *sql.Tx, session string, now int64, 
 		cognition["signature"] = note.signature
 	}
 	cognitionPayload, _ := json.Marshal(cognition)
-	if _, err := tx.ExecContext(ctx, "INSERT INTO events(ts,kind,session,data_json) VALUES(?,'cognition',?,?)", now, session, string(cognitionPayload)); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO events(ts,kind,session,harness,data_json) VALUES(?,'cognition',?,?,?)", now, session, harness, string(cognitionPayload)); err != nil {
 		return HookResult{}, err
 	}
 	if halted {

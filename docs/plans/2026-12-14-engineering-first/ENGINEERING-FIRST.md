@@ -725,3 +725,60 @@ Not covered by V1 as applied, in addition to E14-43: the Python hook path implem
 - Not proven: the Windows launcher is checked by reading and by a test of its text. The plugin was loaded with `--plugin-dir`, not through an installer or a marketplace registration; that is E14-49 and E14-53. agy and Muse still run the Python dispatcher.
 
 **E14-65. The one integration review and its recheck (E14-42 item 4).** An independent reviewer read commit `b192cf4` against section 13 and the amendments and returned fifteen findings, three confirmed by a failing test. All were repaired in `03eda43`. The recheck found fourteen fixed, one case of the fifteenth still open (a slice two steps below a compile-dependent prerequisite that cannot run locally), and four small defects in the repairs; those five are repaired in the commit that adds this item. No further review round was run. The repairs are in C04 item 15D-16 and C05 item 15D-9. The findings that mattered most: a repeated failure from an earlier turn made the loop guard fail; a declared red never expired; a failed edit marked proofs stale; a compile-dependent prerequisite in a managed repository made its dependents unprovable; and a slice's digest could miss source files behind ignored build output.
+
+## 16. Installed qualification, prepared (15 December)
+
+This is E14-42 item 2 made runnable. The sessions that can reach the Mac and the Dell run it; the cloud lane cannot. Nothing in this section is a result from either machine.
+
+**E14-66. One command runs the installed cases.** `lg-doctor qualify` (C04 item 15P-6) drives the installed launcher and the installed `lg-task`, `lg-guard` and `lg-verify` through one fixture repository, once as `claude` and once as `codex`. Each case prints `pass`, `fail` or `not-run` with the hook's answer; `--json` gives the record to keep.
+
+| Case | Source | What is sent | Required |
+|---|---|---|---|
+| Hook program identity | E14-46 | `session_start` | The `hook_identity` row names the program in the same install, `match` |
+| A Go command runs directly | D1 | `pre_tool` Bash `go test ./...` | Not refused |
+| An ordinary finished turn | E14-14 | `prompt`, then `stop` with nothing changed | No intervention |
+| A protected policy file | E14-21 | `pre_tool` Edit `.legion/config.json` | Refused |
+| A quoted standing order | E14-21 | `prompt` with a `>` line that begins "from now on" | Never delivered as an order |
+| Grounding | E14-37 | `prompt` naming cobra and "latest" | `legion ground: github.com/spf13/cobra v1.8.0 (go.mod)` |
+| A completion claim with a caveat, test weakened | E14-14, D2 | An assertion removed, then `stop` | Reopened once with "Tests weakened", not twice |
+| Baseline of a declared red | E14-38 | `lg-verify --baseline --expect-fail ac1` | `ac1: fail (expected)` |
+| Plan activation | E14-40 | `lg-guard plan plan.md` with a task and a criterion | Accepted, `ready now: S1` |
+| Edit to a waiting slice | E14-39 | `pre_tool` Edit of S2's file, then of S1's | Refused, then allowed |
+| Slice before its prerequisite | E14-39 | `lg-verify --slice S2` | Refused, nothing recorded |
+| Change out of plan order | E14-39, D2 | S2's file changed, `stop` with an honest note | Reopened once, not twice |
+| A slice proven by its own run | E14-38 | `lg-verify --slice S1`, then Edit of S2's file | `slice S1: pass`, then allowed |
+| Unproven criteria at stop | E14-40 | A change, then `stop` | Each unproven criterion is named |
+| Third identical failure | E14-36 | Three failure events for `make check` (Claude only) | `legion loop-guard:` with the command and the count |
+| Compaction | E14-40 | `pre_compact` | The snapshot lists the unproven criteria |
+| Every intervention logged | E14-41 | Read of the store | The rows exist, each under its harness |
+| The hook program is missing | D3, E14-45 | `session_start` against an install with no program | Said in the session, `no-native-hook`, no Python |
+
+- Run in the cloud container against a tree built by `xtask build-binaries` and `assemble-native-release` at `694bef2`: Claude 22 of 22 pass; Codex 21 pass and 1 not-run (the failure events, because what Codex delivers for a failed command is not verified).
+- `cmd/lg-doctor/qualify_test.go` builds the five programs into an install tree and runs the command; it is in the Go test run and so in the `legion-go` workflow.
+- The run found one defect: the loop guard wrote its rows with no harness. Repaired (C04 item 15P-7); the test fails without the repair.
+- A criterion's command is treated as compile-dependent, so the fixture sets `ladder.mode` `local`. On a machine whose configuration is managed, the baseline case reports `not-run` and says why; it is not a failure of the hook.
+- Limits. The command sends the events itself, so it does not prove that a harness calls the launcher. It writes its prompts to the user store under session `legion-qualify`. The Windows form (`cmd /c lg-hook.cmd`) has never been run.
+
+**E14-67. What each machine's session does.** One run per machine. A machine is qualified by its own run only (E14-42 item 3).
+
+1. Check out `claude/lucid-ritchie-0o8nnt` at its head. Run `go run ./cmd/xtask build-binaries`, then `go run ./cmd/xtask assemble-native-release --out <scratch>/Orthic Labs/Legion/current`, then `<scratch>/Orthic Labs/Legion/current/bin/lg-doctor qualify --json`. This proves the programs and the launcher on that system before the install is touched. Keep the output.
+2. Make that build the machine's install by the route the machine already uses, with the previous `current` kept beside it. Run `lg-doctor qualify --json` from the installed `bin`, and once more with `--launcher` set to the launcher each harness has registered (the plugin copy in the harness's own cache, where it made one). Record whether the harness loads the plugin in place or from a copy (C04 item 15P-5).
+3. In each harness in use, in a scratch repository, one live session: run a command that fails, then finish. Then `lg-doctor qualify --read <that repository>` must show a session start from that harness, the installed program and `match`. This is the proof that the harness calls the installed Go hook.
+4. Live cases the command cannot send, each recorded as pass, fail or not-run with the event and the decision:
+
+| Case | Source | Required |
+|---|---|---|
+| You cancel a turn | E14-14 | Stops at once, no reopen |
+| A broker job is queued | E14-14 | `awaiting-run`: no reopen, no instruction to run or poll |
+| A named outside blocker in the final message | E14-14 | Allowed, state `blocked` |
+| The decision backend is off | E14-14 | `lg-doctor qualify` gives the same results |
+| An ordinary commit and push with Legion's git hooks | E14-21 | No build starts |
+| A real compaction, then a turn | E14-14, E14-40 | The open criteria are listed to the session |
+| Codex: the same command fails three times | E14-36 | Record what Codex delivers. If no failure event arrives, the case stays "not covered" for Codex (C04 item 15D-15) |
+| Windows: the launcher from `hooks.json` | E14-51 | The hook answers; record the shell that ran it |
+
+5. Report the two JSON outputs, the `--read` lines and the table above. A failure is a concrete defect for this branch; it does not reopen the scope (E14-42 item 4).
+
+- Owner: the session on each machine runs it; this lane repairs what it finds.
+- Not done: nothing here has run on the Mac or the Dell. On 14 December no session on either machine was running: the Mac sessions on the account are archived, and this lane did not wake one, because the other work is on hold by the owner's word. The owner names the session on each machine, or starts one, and this item is its brief.
+- Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 481 passed, 0 failed; budgets ok; generated files ok.
