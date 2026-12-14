@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// ToolNames lists the lg-* programs in the installed bin directory.
+// ToolNames lists legion and the lg-* programs in the installed bin directory.
 func (e Env) ToolNames() ([]string, error) {
 	dir := filepath.Join(e.Root, "bin")
 	entries, err := os.ReadDir(dir)
@@ -18,7 +18,8 @@ func (e Env) ToolNames() ([]string, error) {
 	var names []string
 	for _, ent := range entries {
 		name := ent.Name()
-		if !strings.HasPrefix(name, "lg-") || ent.IsDir() {
+		base := strings.TrimSuffix(strings.ToLower(name), ".exe")
+		if (!strings.HasPrefix(name, "lg-") && base != "legion") || ent.IsDir() {
 			continue
 		}
 		if e.GOOS == "windows" {

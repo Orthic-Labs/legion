@@ -26,7 +26,7 @@ const usageText = `usage: lg-install <command>
   doctor                          check the install, change nothing
   refresh-hosts                   register or refresh every harness (legion setup refresh --confirm)
   path [--dir D] [--style sh|cmd] [--dry-run]
-                                  write a launcher for each lg-* tool
+                                  write a launcher for legion and each lg-* tool
   git [--repo D] [--repair] [--rollback] [--dry-run]
                                   chain Legion's git hooks in front of the repository's own
   uninstall <git|path|codex|agy|muse|claude> [--repo D] [--dir D] [--style S] [--dry-run]

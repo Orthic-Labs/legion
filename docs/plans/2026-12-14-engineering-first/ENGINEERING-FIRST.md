@@ -782,3 +782,36 @@ This is E14-42 item 2 made runnable. The sessions that can reach the Mac and the
 - Owner: the session on each machine runs it; this lane repairs what it finds.
 - Not done: nothing here has run on the Mac or the Dell. On 14 December no session on either machine was running: the Mac sessions on the account are archived, and this lane did not wake one, because the other work is on hold by the owner's word. The owner names the session on each machine, or starts one, and this item is its brief.
 - Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 481 passed, 0 failed; budgets ok; generated files ok.
+
+## 17. Install, update and rollback, applied on Linux (15 December)
+
+Part of the Go migration lane (E14-50, E14-53, E14-54). It does not gate the audit or the gate. Everything is local and private: nothing is published, and the three publication rulings at the end of section 14 are still the owner's.
+
+**E14-68. `legion update` (E14-54, in part).** One Go command installs, upgrades and rolls back; contract C10 item 15P-2. It reuses the assembler's tree, `lg-install path` and `legion setup`; no second installer is written.
+
+- Verify before anything changes: the programs and the plugin carry one release identity, and the hook program starts on this machine.
+- Stage, swap `current`, activate (hook identity `match`, launchers, harness registration). A failure after the swap restores the previous release and registers it again; the release before that is kept.
+- `legion update --rollback --confirm` exchanges `current` and `previous`.
+- `lg-install path` now also writes a launcher for `legion` (C10 item 15P-1), so `legion update` runs by name. This changes a test that said `legion` gets none.
+- Not built: the 24-hour background check and the one line at session start, channels and pins, automatic apply, `legion setup status` showing the loaded version per harness, and a running session keeping its version.
+
+**E14-69. `packaging/install.sh` (E14-53, in part).** Contract C10 item 15P-3. From a local archive with a required SHA-256, or built from a checkout. No `sudo`, no trust prompt answered, no download. `install.ps1`, `LEGION_VERSION` and `GITHUB_TOKEN` downloads wait for a published release.
+
+For a cloud container whose image has Go and whose session has this repository checked out as `legion`:
+
+    sh legion/packaging/install.sh --from-source legion --non-interactive
+
+**E14-70. The three journeys on a Linux container.** Run in the cloud container with Claude Code 2.1.346, each under a new, empty home directory, so the container's own harness configuration was not touched. Each ended with a real `claude -p` session that ran a failing command, and `lg-doctor qualify --read` on that repository.
+
+| Journey | How | Result |
+|---|---|---|
+| Fresh install | `legion update --from <tree> --confirm` | pass: `applied`; Claude Code lists `legion@orthic-labs` 1.0.1, read in place from `current/plugin`; the session ran `current/bin/lg-hook`, 1.0.1, `match` |
+| Upgrade | The same tree with every version string set to 1.0.2 | pass: `applied`, `previous` kept; Claude Code lists 1.0.2; the session ran 1.0.2, `match` |
+| Failed upgrade | A 1.0.3 tree whose `lg-install` exits 7 | pass: exit 1, `rolled-back`; `current` is 1.0.2 again; Claude Code lists 1.0.2; the session ran 1.0.2, `match` |
+| Install script, archive | A 151 MB `tar.gz` of the tree and its `.sha256` | pass; a wrong checksum is refused with nothing written; with no terminal and no `--non-interactive` it exits 2 |
+| Install script, from source | `install.sh --from-source . --non-interactive` | pass in 41 seconds with a warm build cache; 37 launchers, `legion` among them; the session ran the installed hook, `match` |
+
+- Found and fixed while running them: a failed upgrade deleted the older fallback release. It is now kept and restored.
+- Measured: on Linux, Claude Code loads a plugin from a local-path marketplace in place (`Read from: …/current/plugin`), so a swap of `current` reached the next session with the existing `refresh` step. Whether the `refresh` step is needed at all (E14-49) was not measured.
+- Tests: `internal/legioncli/update_test.go` covers a plan that changes nothing, install, upgrade, a mixed tree refused, a failed upgrade rolled back with the fallback kept, rollback on request, and the install script with a missing checksum, a wrong checksum and a good one. The upgrade and failure journeys above used trees with edited version strings, because one source revision has one version (E14-47 is not applied).
+- Not run: the Mac, the Dell, Codex, a container with no toolchains (this one has Go), Windows. Not done: E14-47, E14-48, E14-49, E14-51, E14-52, E14-55 and the rest of E14-53 and E14-54.

@@ -327,13 +327,13 @@ func TestPathInstallWritesLaunchersAndRollbackReversesThem(t *testing.T) {
 	}{{"windows", ".exe", ".cmd"}, {"linux", "", ""}} {
 		t.Run(tc.goos, func(t *testing.T) {
 			f := newInstallFixture(t, tc.goos)
-			newToolRoot(t, f, tc.suffix, "lg-verify", "lg-decide", "legion")
+			newToolRoot(t, f, tc.suffix, "lg-verify", "lg-decide", "legion", "legion-dev")
 			f.writeFile(t, filepath.Join(f.env.Root, "bin", "notes.txt"), "x")
 			dir := filepath.Join(t.TempDir(), "launchers")
 			if code := Main([]string{"path", "--dir", dir}, f.env); code != 0 {
 				t.Fatalf("code=%d err=%s", code, f.errs.String())
 			}
-			for _, name := range []string{"lg-verify", "lg-decide"} {
+			for _, name := range []string{"lg-verify", "lg-decide", "legion"} {
 				raw, err := os.ReadFile(filepath.Join(dir, name+tc.launcher))
 				if err != nil {
 					t.Fatalf("launcher %s: %v", name, err)
@@ -345,8 +345,8 @@ func TestPathInstallWritesLaunchersAndRollbackReversesThem(t *testing.T) {
 					t.Errorf("a .cmd launcher needs CRLF: %q", raw)
 				}
 			}
-			if _, err := os.Stat(filepath.Join(dir, "legion"+tc.launcher)); err == nil {
-				t.Error("a non lg-* program got a launcher")
+			if _, err := os.Stat(filepath.Join(dir, "legion-dev"+tc.launcher)); err == nil {
+				t.Error("a program that is neither lg-* nor legion got a launcher")
 			}
 			if !strings.Contains(f.out.String(), "(add it to your PATH)") {
 				t.Errorf("PATH hint missing: %s", f.out.String())
