@@ -383,6 +383,16 @@ class StopGate(Base):
         self.assertIsNotNone(r)
         self.assertIn("Tests weakened", r)
 
+    def test_an_honest_report_excuses_only_the_verification_reason(self):
+        honest = "Changed the test. Tests not run: the database container is down."
+        self.start_turn("claude")
+        (self.repo / "test_m.py").write_text("from m import add\n\n\ndef test_add():\n    pass\n")
+        r = self.stop("claude", honest)
+        self.assertIsNotNone(r, "an honest note must not hide a weakened test")
+        self.assertIn("Tests weakened", r)
+        self.assertNotIn("Verification:", r)
+        self.assertIsNone(self.stop("claude", honest), "the reopen is still spent once per turn")
+
     def test_shell_edits_are_caught_by_diff_checks(self):
         h = "codex"
         self.start_turn(h)
@@ -1995,7 +2005,7 @@ class Packaging(unittest.TestCase):
 
 
 class Launcher(unittest.TestCase):
-    def test_cmd_launcher_preserves_child_status_and_is_silent_without_python(self):
+    def test_cmd_launcher_preserves_child_status_and_reports_a_missing_hook_program(self):
         script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "hooks", "lg-hook.cmd")
         with open(script, encoding="utf-8") as source:
             lines = [line.strip() for line in source]
@@ -2003,7 +2013,53 @@ class Launcher(unittest.TestCase):
         self.assertEqual(len(runs), 3)
         for i in runs:
             self.assertEqual(lines[i + 1], "exit /b")
-        self.assertEqual(lines[lines.index(":missing") + 1:], ["exit /b 0"])
+        tail = lines[lines.index(":missing") + 1:]
+        self.assertEqual(tail[-1], "exit /b 0")
+        self.assertTrue(any("hook-errors.log" in line and "%LG_WHY%" in line for line in tail))
+        self.assertTrue(any(line.endswith("1>&2") and "Legion checks nothing in this session" in line for line in tail))
+        said = [i for i, line in enumerate(tail) if line.startswith("echo [legion] No Legion hook can run")]
+        self.assertEqual(len(said), 1)
+        self.assertEqual(tail[said[0] - 1], 'if /i not "%~2"=="session_start" exit /b 0')
+        native = lines.index(":native")
+        self.assertIn('if not exist "%~dp0..\\..\\bin\\lg-hook.exe" goto missing', lines[native:lines.index(":python_hook")])
+
+    def launcher_sandbox(self, native):
+        base = tempfile.mkdtemp(prefix="lg-launcher-")
+        self.addCleanup(shutil.rmtree, base, ignore_errors=True)
+        tools, home, hooks = os.path.join(base, "bin"), os.path.join(base, "home"), os.path.join(base, "root", "core", "hooks")
+        for d in (tools, home, hooks):
+            os.makedirs(d)
+        for name in ("cat", "mkdir", "date", "dirname"):
+            os.symlink(shutil.which(name), os.path.join(tools, name))
+        shutil.copy(str(ROOT / "core/hooks/lg-hook"), hooks)
+        if native:
+            os.makedirs(os.path.join(base, "root", "release"))
+            for name in ("go-binaries.json", "install.json"):
+                open(os.path.join(base, "root", "release", name), "w").close()
+        sh = shutil.which("sh")
+
+        def run(harness, event):
+            r = subprocess.run([sh, os.path.join(hooks, "lg-hook"), harness, event], env={"PATH": tools, "HOME": home},
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            log = os.path.join(home, ".legion", "hook-errors.log")
+            return r, (open(log).read() if os.path.exists(log) else "")
+        return run
+
+    @unittest.skipIf(os.name == "nt", "POSIX launcher")
+    def test_sh_launcher_says_so_when_no_hook_program_can_run(self):
+        for native, why, harness in ((False, "no-python", "claude"), (True, "no-native-hook", "codex")):
+            with self.subTest(why=why):
+                run = self.launcher_sandbox(native)
+                r, log = run(harness, "session_start")
+                self.assertEqual(r.returncode, 0)
+                self.assertIn("[legion] No Legion hook can run on this machine (%s)." % why, r.stdout)
+                self.assertIn("report nothing as verified", r.stdout)
+                self.assertIn("Legion checks nothing in this session", r.stderr)
+                self.assertIn("%s %s session_start" % (why, harness), log)
+                r, log = run(harness, "pre_tool")
+                self.assertEqual((r.returncode, r.stdout), (0, ""), "a tool call must get no output it could misread as a decision")
+                self.assertIn("Legion checks nothing in this session", r.stderr)
+                self.assertIn("%s %s pre_tool" % (why, harness), log)
 
 
 if __name__ == "__main__":

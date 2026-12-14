@@ -469,9 +469,9 @@ Not applied, and why:
 
 | Item | State |
 | --- | --- |
-| The plan check as a program in `lg-guard plan` (R14-7) | Not built. `plan` step 5 asks the agent to check; a program must still enforce it |
+| The plan check as a program in `lg-guard plan` (R14-7) | Built after this record was written: ENGINEERING-FIRST, E14-29 |
 | `verify.journeys` and other hook or gate code | Not touched |
-| D1, D2, D3: the shell rule G20, the stop caveat, the launcher | Not applied. Contract C04 and hook code |
+| D1, D2, D3: the shell rule G20, the stop caveat, the launcher | Applied after this record was written: ENGINEERING-FIRST, E14-28, E14-31, E14-32 |
 | `adapters/plugin/library.lock.json` and the root `library/` projection | Unchanged, as the repository rules require during source work |
 
 Checked after the edits by four independent reviewers, each finding re-checked by a second: 12 findings confirmed and fixed (stale descriptions, the worker host rule, this record's marks, a count of 18 that is 17), 2 refuted, 1 unclear and fixed anyway. The size-limit change had none.

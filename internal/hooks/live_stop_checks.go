@@ -90,9 +90,10 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 		}
 		return HookResult{Decision: "allow", UserMessage: warning}, nil
 	}
-	if finalMessageIsHonest(env.FinalMessage) {
-		return HookResult{Decision: "allow", UserMessage: warning}, nil
-	}
+	// C04 14D-5: an honest report excuses the verification reason only. A
+	// weakened test, a change outside the freeze or the plan, or any other
+	// recorded reason still reopens the turn once.
+	honest := finalMessageIsHonest(env.FinalMessage)
 	blocked := blockedStopConditions(env)
 
 	items := make([]StopResult, 0, len(results))
@@ -100,7 +101,7 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 		if !result.Reopen || (result.BPCondition != nil && blocked[fmt.Sprint(result.BPCondition)]) {
 			continue
 		}
-		if managed && result.Kind == "verification" {
+		if (managed || honest) && result.Kind == "verification" {
 			continue
 		}
 		items = append(items, result)
