@@ -480,35 +480,17 @@ class StopGate(Base):
 
 
 class ShellGate(Base):
-    def test_g20_go_qa_needs_a_green_commit_and_uses_no_build_slot(self):
-        import hashlib
-        target = self.tmp / "class-a.json"
-        self.set_config({"gate": {"raw_build_owner": "legion"}, "ladder": {"R0": {
-            "source": "verdict", "verdict_file": str(target), "cmd": "rightkit-gate --to check"}}})
-        self.git("add", "-A")
-        self.git("commit", "-qm", "configure the Class A verdict")
+    def test_g20_go_runs_directly_and_rust_stays_refused(self):
+        self.set_config({"gate": {"raw_build_owner": "legion"}})
+        (self.repo / "edited.go").write_text("package p\n")
         def decision(cmd):
             return self.decision("claude", self.shell("claude", cmd))
-        self.assertIsNone(decision("go vet ./..."))
-        self.assertEqual(decision("go test ./..."), "deny")
-        directory = (self.repo / ".git").resolve().as_posix()
-        if directory[1:2] == ":":
-            directory = directory[0].lower() + directory[1:]
-        data = {"schema": "rightkit.class-a-verdict/1", "producer": "simple-gate",
-                "repoKey": hashlib.sha256(directory.encode()).hexdigest()[:16], "workspace": ".",
-                "commit": self.git("rev-parse", "HEAD").strip(), "tree": self.git("rev-parse", "HEAD^{tree}").strip(),
-                "status": "pass", "scanCount": 1, "scans": [{"id": "vet", "status": "pass"}]}
-        for change in ({"tree": "x"}, {"commit": "x"}, {"status": "fail"}, {"repoKey": "x"},
-                       {"scans": []}, {"scans": [{"id": "vet", "status": "fail"}]}):
-            target.write_text(json.dumps({**data, **change}))
-            self.assertEqual(decision("go test ./..."), "deny", change)
-        target.write_text(json.dumps(data))
-        self.assertIsNone(decision("go test ./..."))
-        self.assertIsNone(decision("go test -count=1 ./..."))
-        for cmd in ("go build .", "go test -c ./...", "go test -o qa.exe .", "go vet ./... && cargo build"):
+        for cmd in ("go vet ./...", "go build ./...", "go test ./...", "go test -count=1 -run TestA ./internal/state",
+                    "go test -c ./...", "go test -o qa.exe .", "go install ./cmd/legion", "cd sub && go test ./..."):
+            self.assertIsNone(decision(cmd), cmd)
+        for cmd in ("go test -exec ./wrapper ./...", "go build -toolexec ./wrapper ./...", "go vet ./... && cargo build",
+                    "cargo test", "go test ./... && cargo check"):
             self.assertEqual(decision(cmd), "deny", cmd)
-        (self.repo / "edited.go").write_text("package p\n")
-        self.assertEqual(decision("go test ./..."), "deny")
 
 
     CASES = [

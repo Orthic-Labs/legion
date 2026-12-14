@@ -132,7 +132,6 @@ EXPENSIVE = [
     r"\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b",
     r"\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b",
     r"(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b",
-    r"\bgo\s+(?:build\b|test\b.*\s--?(?:c|o)(?:[=\s]|$))",
     r"\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b",
     r"\bswift\s+(build|test)\b",
     r"\bdocker\s+(build|compose\s+build)\b",
@@ -251,6 +250,7 @@ SCHEMA = [
     ("model_switch.warn_over_usd", "num", 0.50),
     ("decide.backend", "enum:" + DECIDE_BACKENDS, "off"),
     ("decide.shadow", "bool", True),
+    ("decide.local_only", "bool", False),
     ("decide.commit_classifier", "enum:on|off", "off"),
     ("decide.commit_corpus", "str", ""),
     ("decide.long_backend", "str", "subq"),
@@ -2739,7 +2739,7 @@ def part_a_config():
             R.check(rule, "config mutation %s is refused" % label, rule in check_config(c))
     d = default_cfg()
     R.check("C08-R02", "the defaults table yields a valid config", check_config(d) == {}, str(check_config(d)))
-    R.check("C08-R06", "budget.expensive default has the nine built-in patterns", len(d["budget"]["expensive"]) == 9 and all(re.compile(p) for p in d["budget"]["expensive"]))
+    R.check("C08-R06", "budget.expensive default has the eight built-in patterns", len(d["budget"]["expensive"]) == 8 and all(re.compile(p) for p in d["budget"]["expensive"]))
     R.check("C08-R17", "blueprint is off by default with a 2000 ms deadline", d["blueprint"]["enabled"] is False and d["blueprint"]["timeout_ms"] == 2000)
 
 

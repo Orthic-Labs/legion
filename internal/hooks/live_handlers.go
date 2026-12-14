@@ -16,14 +16,14 @@ func LiveDependencies() DispatchDependencies {
 func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 	db := deps.DB
 	cfg := deps.Config
-	deps.Policy.Build = bashGateBuilds.MatchString
+	deps.Policy.Build = func(candidate string) bool { return hgExpensiveText(cfg, candidate) }
 	deps.Policy.ProtectedPath = func(rel string) bool {
 		return liveProtectedPath(rel) || hgProtectedPolicy(rel) || hgProtectedGlobs(rel, cfg)
 	}
 	deps.PreTool = func(ctx context.Context, name string, env Envelope) (HookResult, error) {
 		switch name {
 		case "run_halt":
-			return liveRunHalt(ctx, db, env)
+			return liveRunHaltCfg(ctx, db, env, cfg)
 		case "bash_gate":
 			return liveShellGateCfg(ctx, db, env, cfg)
 		case "skill_records":

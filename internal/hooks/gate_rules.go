@@ -1188,7 +1188,7 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 		return result, true
 	}
 	if owner == "legion" {
-		if problem := hgGoQAProblem(ctx, proj, cfg, entries); problem != "" {
+		if problem := hgGoQAProblem(entries); problem != "" {
 			return hgGateDeny(ctx, db, env, problem, "build_admission", ""), true
 		}
 	}

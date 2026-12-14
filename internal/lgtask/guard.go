@@ -1,6 +1,9 @@
 package lgtask
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -20,7 +23,8 @@ const guardUsage = `lg-guard status
 lg-guard freeze DIR            edits outside DIR are denied by the edit hook and flagged by the stop gate
 lg-guard unfreeze              owner only (rule change)
 lg-guard careful on|off        off is an owner-only rule change
-lg-guard plan FILE|off         off is an owner-only rule change
+lg-guard plan FILE|off         FILE must pass the slice-table check; off is an owner-only rule change
+lg-guard plan check FILE       run the plan check only; changes nothing
 lg-guard lane GLOB...|off      limit this checkout's edits to the globs (one lane's owned paths)
 lg-guard pending               list calls waiting for approval
 lg-guard approve [KEY]         allow ONE blocked call once; run it in your own terminal
@@ -251,17 +255,66 @@ func (g *guard) cmdPlan(argv []string) (int, error) {
 		if err := g.del("plan"); err != nil {
 			return 1, err
 		}
+		if err := g.del("plan_slices"); err != nil {
+			return 1, err
+		}
 		g.env.outln("active plan: none")
 		return 0, nil
+	}
+	checkOnly := argv[0] == "check" && len(argv) > 1
+	if checkOnly {
+		argv = argv[1:]
 	}
 	rel, _ := g.relInside(argv[0])
 	if info, err := os.Stat(filepath.Join(g.proj, filepath.FromSlash(rel))); err != nil || !info.Mode().IsRegular() {
 		return g.fail("no such plan file: %s", rel), nil
 	}
-	if err := g.set("plan", rel); err != nil {
-		return 1, err
+	raw, err := os.ReadFile(filepath.Join(g.proj, filepath.FromSlash(rel)))
+	if err != nil {
+		return g.fail("cannot read plan file %s: %s", rel, err), nil
 	}
-	g.env.out("active plan: %s (the stop gate flags changed files this plan never mentions)\n", rel)
+	slices, defects := parsePlanSlices(string(raw))
+	task, _ := g.activeTask()
+	var criteria []string
+	if task != nil {
+		for _, c := range task.Criteria {
+			criteria = append(criteria, lifecycle.CritString(c, "id"))
+		}
+	}
+	if len(slices) > 0 {
+		defects = append(defects, validatePlan(slices, criteria, task != nil, planExists(g.proj))...)
+	}
+	if len(defects) > 0 {
+		for _, d := range defects {
+			fmt.Fprintf(g.env.Stderr, "plan: %s\n", d)
+		}
+		fmt.Fprintf(g.env.Stderr, "plan refused: %d defect(s)\n", len(defects))
+		return 1, nil
+	}
+	if !checkOnly {
+		sum := sha256.Sum256(raw)
+		doc, err := json.Marshal(planDoc{Schema: 1, Plan: rel, SHA256: hex.EncodeToString(sum[:]), Slices: slices})
+		if err != nil {
+			return 1, err
+		}
+		if err := g.set("plan", rel); err != nil {
+			return 1, err
+		}
+		if err := g.set("plan_slices", string(doc)); err != nil {
+			return 1, err
+		}
+		g.env.out("active plan: %s (the stop gate flags changed files this plan never mentions)\n", rel)
+	}
+	var ready []string
+	for _, s := range slices {
+		if len(s.Depends) == 0 {
+			ready = append(ready, s.ID)
+		}
+	}
+	g.env.out("plan check: %d slices, ready now: %s\n", len(slices), strings.Join(ready, ", "))
+	if task == nil {
+		g.env.outln("plan check: criterion coverage was not checked because no task is active")
+	}
 	return 0, nil
 }
 

@@ -19,20 +19,83 @@ import (
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
-var liveRunCommand = regexp.MustCompile(`(?i)(^|[;&|]\s*)(go\s+(test|build|install)|cargo\s+(test|build|install)|\b(gate|lg-gate)\s+run\b|\b(npm|pnpm|yarn)\s+(test|build|pack)|\bpython(?:3)?\s+-m\s+(pytest|unittest))`)
+type hgSubmitPattern struct{ match, kind string }
 
-// liveRunHalt records or refuses a real run request against the caller-owned
+var hgSubmitBuiltin = []hgSubmitPattern{
+	{`\brightkit-host-gate\b[^\n]*?--to[ =]([a-z]+)`, "gate:${1}"},
+	{`\bgate\s+run\b[^\n]*?--to[ =](b|build|package)\b`, "gate:${1}"},
+	{`\brustright\s+cargo\s+([\w-]+)`, "cargo:${1}"},
+	{`\brustright\s+adapter\s+([\w-]+)`, "adapter:${1}"},
+	{`\brun-batch\.sh\s+([\w-]+)`, "batch:${1}"},
+	{`\bgh\s+(?:workflow\s+run|run\s+rerun)\b`, "ci"},
+}
+
+var hgSubmitGroupRef = regexp.MustCompile(`\\(\d)`)
+
+// hgSubmissionKind ports checks.submission_kind: the kind of the first
+// command that is a real submission (the gate past Class A, rustright, a
+// batch script, a CI run, or a configured run_halt.submit pattern). A raw
+// build or test command is not a submission and returns "".
+func hgSubmissionKind(command string, cfg map[string]any, entries []ShellEntry) string {
+	text := strings.TrimSpace(command)
+	if r0 := strings.TrimSpace(cfgString(cfg, "ladder.R0.cmd")); r0 != "" && text == r0 {
+		return ""
+	}
+	patterns := append([]hgSubmitPattern{}, hgSubmitBuiltin...)
+	for _, item := range cfgList(cfg, "run_halt.submit") {
+		row, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		match, okMatch := row["match"].(string)
+		kind, okKind := row["kind"].(string)
+		if okMatch && okKind {
+			patterns = append(patterns, hgSubmitPattern{match, hgSubmitGroupRef.ReplaceAllStringFunc(strings.ReplaceAll(kind, "$", "$$"), func(m string) string { return "${" + m[1:] + "}" })})
+		}
+	}
+	for _, e := range entries {
+		if hgClassARx.MatchString(e.Text) {
+			continue
+		}
+		for _, p := range patterns {
+			rx, err := regexp.Compile(p.match)
+			if err != nil {
+				continue
+			}
+			loc := rx.FindStringSubmatchIndex(e.Text)
+			if loc == nil || loc[0] != 0 {
+				continue
+			}
+			return string(rx.ExpandString(nil, p.kind, e.Text, loc))
+		}
+	}
+	return ""
+}
+
+// liveRunHalt runs liveRunHaltCfg with the default configuration.
+func liveRunHalt(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
+	return liveRunHaltCfg(ctx, db, env, DefaultHookConfig())
+}
+
+// liveRunHaltCfg records or refuses a real run request against the caller-owned
 // repository database. It never claims verification: a missing DB, malformed
 // state, or absent intent is an explicit denial.
-func liveRunHalt(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
+func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (HookResult, error) {
 	if env.Event == "post_tool" {
 		return liveRunResult(ctx, db, env)
 	}
 	if env.Tool == nil || env.Tool.Kind != "shell" || env.Tool.Command == nil {
 		return HookResult{}, nil
 	}
+	if cfg == nil {
+		cfg = DefaultHookConfig()
+	}
 	command := strings.TrimSpace(*env.Tool.Command)
-	if command == "" || !liveRunCommand.MatchString(command) || bashGatePlainGoTest(command) || (len(commandCandidates(command)) == 1 && bashGateClassA.MatchString(command)) {
+	if command == "" {
+		return HookResult{}, nil
+	}
+	kind := hgSubmissionKind(command, cfg, ParseShellEntries(strings.ReplaceAll(command, "\r", "")))
+	if kind == "" {
 		return HookResult{}, nil
 	}
 	deny := func(reason string) (HookResult, error) {
@@ -54,7 +117,6 @@ func liveRunHalt(ctx context.Context, db *sql.DB, env Envelope) (HookResult, err
 	if err != nil {
 		return deny("The repository identity could not be read. Try again.")
 	}
-	kind := liveRunKind(command)
 	var failedID int64
 	var outcome sql.NullString
 	err = db.QueryRowContext(ctx, "SELECT id, outcome FROM runs WHERE repo_key = ? AND kind = ? AND status IN ('succeeded','failed','refused') ORDER BY id DESC LIMIT 1", identity.repoKey, kind).Scan(&failedID, &outcome)
@@ -235,20 +297,6 @@ func liveRunExit(raw json.RawMessage) (int64, bool) {
 	}
 	value, err := strconv.ParseInt(string(number), 10, 64)
 	return value, err == nil
-}
-
-func liveRunKind(command string) string {
-	lower := strings.ToLower(command)
-	if strings.Contains(lower, "gate run") || strings.Contains(lower, "lg-gate run") {
-		return "gate"
-	}
-	if strings.Contains(lower, "install") {
-		return "install"
-	}
-	if strings.Contains(lower, "package") || strings.Contains(lower, " pack") {
-		return "package"
-	}
-	return "compile"
 }
 
 func liveRunHaltEvent(ctx context.Context, db *sql.DB, env Envelope, reason string) error {

@@ -575,7 +575,7 @@ Run halt and dedupe
 
 Owners and orders
 
-G20 · Go QA. Where Legion owns build admission, allow `go vet` during Class A. Allow direct `go test` after matching green Class A on a clean commit. Go owns QA caching. Keep `go build`, `go test -c` & `go test -o` under build admission.
+G20 · Go QA (replaced 14 Dec 2026 by 14D-1 below; the text here is the 13 December rule). Where Legion owns build admission, allow `go vet` during Class A. Allow direct `go test` after matching green Class A on a clean commit. Go owns QA caching. Keep `go build`, `go test -c` & `go test -o` under build admission.
 
 - C04-R32. Where build-control-policy is installed, Legion records `raw_build_seen` and does not refuse raw builds. In every other repository Legion refuses them (`gate.rules`).
 - C04-R33. A prompt that starts with a listed prefix, or contains the suggestion marker, is never recorded as typed words and never becomes an order. The six recorded false orders, a relayed file chunk, a scheduled-task prompt, a cross-session message and Codex's suggestion prompt are test negatives (Q22).
@@ -600,6 +600,15 @@ Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`
 - 6D-4. A gate result is classified by `outcome`, never by `status`. `pass` is `succeeded`; `code-failure` is `failed`; `infrastructure` is `failed` with outcome `infrastructure`; `refused` is `refused`; `cancelled` is `cancelled`. A missing or unknown outcome on a finished result is `infrastructure`; this covers the gate's `interrupted` status and a `fail` with no failed step (runner error), which the 6 December documents do not list. `reason` is the result's reason or the first failed step's reason (`unexpected-rebuild`, `edited-the-commit`, a timeout).
 - 6D-5. Only outcome `code-failure` halts (step 3 above, for the Go gate). `infrastructure` allows one more request; a second in a row for the same repository and kind moves the task to `blocked` and the next request is refused with a report to the owner, until the owner runs `lg-guard reset-failures`. `refused`, `cancelled`, `busy` and `class-a-failed` leave the state as it is. `unexpected-rebuild` needs no after-failure record. Rows from the old broker keep the classification above.
 - 6D-6. `PostToolBatch` calls carry `exit_code` and, when the harness reports it, `is_error`. The loop guard counts a call as failed only when the harness says so, or, with no such report, when its output has a line that reports an error; a refusal by a hook is signed by its reason line, so different refusals are different failures.
+
+## Amendment of 14 December 2026: the engineering foundation
+
+Adrian approved decisions D1, D2 and D3 of `docs/plans/2026-12-14-engineering-first/ENGINEERING-FIRST.md` in chat on 14 December 2026. Items are added here, dated and numbered; nothing above is rewritten except the marker on G20.
+
+- 14D-1 (D1; replaces G20). Go commands run directly: `go vet`, `go build`, `go test` (with `-c` or `-o` too) and `go install` need no clean commit, no Class A verdict and no build admission, on any tree. No Go command is in `budget.expensive` (C08). One refusal remains where Legion owns raw builds: a Go command with `-exec` or `-toolexec` is denied with code `build_admission`, because the program it names could start work this shell does not admit. A direct Go run is not evidence; evidence still comes only from `lg-verify` for the exact tree (C05).
+- 14D-2 (D1). Rust is unchanged. `cargo build|test|check|clippy|run|nextest` and every other `budget.expensive` command is still refused where Legion owns raw builds and recorded as `raw_build_seen` where build-control-policy owns them (C04-R32), also when it follows a Go command in a chain or sits inside a wrapper. Effect authorization, protected delivery and push rules are unchanged.
+- 14D-3 (D1). `run_halt` acts only on a run submission (`checks.submission_kind`: the gate past Class A, `rustright`, a batch script, a CI run, a `run_halt.submit` pattern). A raw build or test command is not a submission and needs no intent record. The Go port had treated `go`, `cargo`, `npm` and `python -m` commands as submissions and had refused `budget.expensive` commands whatever the owner; both are corrected to this contract.
+- 14D-4 (D1, residual). A Go test or `go generate` can itself start another program. The shell gate reads the command line and does not see that. The Rust build broker and build-control-policy remain the owners of Rust compilation admission at their own boundary.
 
 ## Not verified
 

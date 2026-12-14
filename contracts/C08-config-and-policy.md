@@ -76,7 +76,7 @@ Every key, its type, its default and its meaning. A dotted name is a path into t
 | `stop_verify.require_full` | boolean | `true` | Only a full evaluation counts. Protected |
 | `stop_verify.require_commands` | boolean | `true` | A changed tree with nothing configured to verify it is reported. Protected |
 
-Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify` renamed: `\bcargo\s+(build|test|check|clippy|run|nextest)\b`, `\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b`, `\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b`, `(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b`, `\bgo\s+(?:build\b|test\b.*\s--?(?:c|o)(?:[=\s]|$))`, `\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b`, `\bswift\s+(build|test)\b`, `\bdocker\s+(build|compose\s+build)\b`, `\bmake\b`. `lg-verify` is not in the list.
+Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify` renamed: `\bcargo\s+(build|test|check|clippy|run|nextest)\b`, `\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b`, `\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b`, `(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b`, `\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b`, `\bswift\s+(build|test)\b`, `\bdocker\s+(build|compose\s+build)\b`, `\bmake\b`. `lg-verify` is not in the list. No Go command is in the list (amended 14 Dec 2026, 14D-1 below).
 
 ### gate, edits, approvals
 
@@ -132,6 +132,7 @@ Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify`
 | `decide.commit_classifier` | string | `"off"` | `on` runs the commit classifier after every commit, which sends the diff and corpus rows to ScaleDown; it also needs `decide.commit_corpus` and a ScaleDown key. `off` makes no external call (C07-R14) |
 | `decide.commit_corpus` | string | `""` | Path to the approved corpus file the commit classifier compares a commit with. Empty means none, and the classifier refuses to run (C07-R14) |
 | `decide.shadow` | boolean | `true` | Calls the model and logs, acts on rules only. Replaces tightloop's `mode` `shadow` or `active` (defined here) |
+| `decide.local_only` | boolean | `false` | `true` keeps every decision request on this machine: only `systemone` at a loopback address is used, the long-context move is off, an oversized request is refused, and no proxy or redirect to another host is followed. `LEGION_DECIDE_LOCAL_ONLY=1` turns it on and cannot turn it off (added 14 Dec 2026, 14D-2 below) |
 | `decide.long_backend`, `decide.long_context_chars`, `decide.model`, `decide.timeout_s`, `decide.hook_timeout_s`, `decide.cache_ttl_s`, `decide.breaker_failures`, `decide.breaker_cooldown_s`, `decide.max_items_per_call`, `decide.max_chars_per_item` | as tightloop | `"subq"`, `90000`, `null`, `6.0`, `1.5`, `604800`, `3`, `600`, `48`, `3500` | Ported unchanged |
 | `land.health_cmd` | string | `""` | Ported unchanged |
 
@@ -308,6 +309,13 @@ Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`
 - 6D-1. Managed example for the Go gate, used at cutover: `"R0": {"source": "verdict", "cmd": "gate run --to check", "verdict_file": "<output of gate verdict-path>"}` and `"R3": {"source": "receipt", "cmd": "gate run --to build"}`; `receipt.verify_cmd` is unchanged until the gate's item 2. The example above stays on `rightkit-host-gate` until cutover, because the hosts run that gate today.
 - 6D-2. `push.qualification` `ci` is confirmed for public repositories qualified by hosted CI (G8): `ladder.R3.ci_cmd` reports the `gate ci` workflow run for the pushed tree. `local` stays the default for private repositories.
 - 6D-3. `run_halt.submit` additions sit beside the built-in `gate run` pattern of C04 6D-1.
+
+## Amendment of 14 December 2026: the engineering foundation
+
+Adrian approved decisions D1, D2 and D3 of `docs/plans/2026-12-14-engineering-first/ENGINEERING-FIRST.md` in chat on 14 December 2026. Items are added here, dated and numbered.
+
+- 14D-1. The built-in `budget.expensive` has eight patterns. The Go pattern (`go build`, `go test -c`, `go test -o`) is removed: Go commands run directly (C04 14D-1). C08-R21 follows the list, so `lg-verify` starts a Go command in a managed repository as it starts any other command that compiles nothing under Rust.
+- 14D-2. `decide.local_only` is added (E14-19). With it on, the decision client refuses, before any connection, every backend but `systemone` at a loopback address (`127.0.0.0/8`, `::1`, `localhost`), refuses a request longer than `decide.long_context_chars` instead of moving it to `decide.long_backend`, ignores proxy settings and refuses a redirect or a dial to another host. In hook mode the refusal is a skip. The Go client implements it (`internal/decide/localonly.go`); the Python reference `lg.decide` sends nothing at all while the setting is on.
 
 ## Not verified
 

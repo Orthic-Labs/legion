@@ -31,6 +31,8 @@ type Settings struct {
 	BreakerCooldownS int64
 	MaxItemsPerCall  int64
 	MaxCharsPerItem  int64
+	// LocalOnly keeps every request on this machine (decide.local_only).
+	LocalOnly bool
 }
 
 // DefaultSettings returns the schema defaults.
@@ -155,6 +157,9 @@ func applyDecideKeys(s *Settings, layer *pyjson.Object) {
 	}
 	if v, ok := enumValue(d.Value("backend"), Backends); ok {
 		s.Backend = v
+	}
+	if v, ok := d.Value("local_only").(bool); ok {
+		s.LocalOnly = v
 	}
 	if v, ok := d.Value("shadow").(bool); ok {
 		s.Shadow = v

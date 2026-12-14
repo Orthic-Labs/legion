@@ -83,8 +83,8 @@ func TestRefNormPathTable(t *testing.T) {
 
 func TestRefCommandWordRows(t *testing.T) {
 	patterns := ctExpensivePatterns()
-	if len(patterns) != 9 {
-		t.Fatalf("the nine built-in patterns, got %d", len(patterns))
+	if len(patterns) != 8 {
+		t.Fatalf("the eight built-in patterns, got %d", len(patterns))
 	}
 	for _, row := range ctCommandWordRows {
 		if got := ctRefMatching(patterns, row.command) != ""; got != row.expensive {

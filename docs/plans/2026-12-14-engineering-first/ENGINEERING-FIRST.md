@@ -387,3 +387,31 @@ Before any recorded session is evaluated: a local-only setting under which the a
 | R1, R2 | Open. No skill text depends on them |
 
 **E14-25. The skill size limit (your question, 14 December).** You asked why a skill has a size limit and said to take it out if it is arbitrary, or to make a skill an index that routes to detail. Found: the idea is sound and already the rule (C02-R06: the body is short and depth goes to `references/`, which is the index you describe). The number was not. Its recorded reason was the Claude Code listing, which carries only descriptions; a body loads only when its skill runs. 17 of 55 bodies sat within 100 bytes of 3,072 before this session's edits (measured at `50551a2`), and I had cut words from `plan`, `build` and `review` to fit. The limit is now 6 KB, a ceiling and not a target, in C02, C12, the architecture, both checkers, the Go port and their tests; the wording cut for size is restored. The session-start budget (1,200 bytes) stays: that text is paid in every session. You also said the end state: skills move to Membrane in Pulse, and Legion stays the roles system. So nothing here builds a new skill router in Legion; whether Membrane keeps any limit is its choice (C02, open items).
+
+## 12. The engineering foundation, applied from 14 December
+
+Adrian approved D1, D2 and D3 on 14 December, with one safeguard each, and set two delivery boundaries. Items below record what is applied on branch `claude/lucid-ritchie-0o8nnt` and how it was checked. They change nothing above.
+
+**E14-26. Two delivery boundaries (owner, 14 December).** Replaces the order in section 10.3 where they differ.
+
+1. Engineering foundation, required before the audit and the gate start: the Go build, test and CI baseline; D1, D2 and D3; the plan check as a program; baseline recording; evidence per criterion; progression controlled by prerequisites; the minimum Cognition capability inside the existing hook dispatcher; the installed Go hooks qualified on the Mac and the Dell.
+2. Cognition enhancement, in parallel with the audit and the gate and never a condition for them: decision-client integration, classifier evaluations, semantic drift detection, unsupported-claim detection, postflight refinement and model comparisons. Nothing private leaves a machine without the owner's approval, and no new production stop intervention by a model without a contract amendment and evidence of benefit.
+
+Names (owner, 14 December): Cognition is the always-on executable middleware and the successor of Reflect; Reflect is the evidence-directed self-correction method inside it. `COGNITION-SPEC.md` in this folder is the capability specification. No further architecture review and no competing plan.
+
+**E14-27. The Go baseline is restored.** Commit `5fff945`. `go build ./...` had seven compile errors and eight test packages failed; each was traced to its reference before either side changed (E14-17). Now `gofmt -l cmd internal` is clean, and `go build ./...`, `go vet ./cmd/... ./internal/...` and `go test -count=1 ./cmd/... ./internal/...` pass on 44 packages, on go1.24.7 and on go1.27.5. Run in the cloud container only. CI did not run: all six workflows are disabled by the owner.
+
+**E14-28. D1 is applied: Go runs directly.** Contract C04 items 14D-1 to 14D-4 and C08 item 14D-1.
+
+| What | Where |
+|---|---|
+| No Go command is on the expensive list, in every copy of it | `core/lib/lg.py`, `core/lib/ladder.py`, `internal/hooks/hook_config.go`, `internal/ladder/ladder.go`, both contract runners |
+| G20 is one refusal: a Go command with `-exec` or `-toolexec` | `core/lib/checks.py`, `internal/hooks/gate_go_qa.go` |
+| The Go shell gate follows the owner of raw builds, as the reference and C04-R32 say; it had refused whatever the owner | `internal/hooks/live_shell_gate.go` |
+| The Go run-halt hook acts only on real submissions; it had asked for an intent record before `go test`, `cargo`, `npm` and `python -m` | `internal/hooks/live_run_halt.go` |
+
+Proof, both languages: on an uncommitted tree with Legion owning raw builds, `go vet`, `go build`, `go test`, `go test -c`, `go install` and `python3 -I -m unittest` are allowed; `cargo build|test|check|clippy|run|nextest` is refused alone, after a Go command in a chain, behind `env`, inside `bash -c`, and after a Class A command (`tests/core/test_guard.py`, `internal/hooks/gate_rules_test.go`, `internal/hooks/live_shell_gate_test.go`, and end to end through the `lg-hook` binary in `cmd/lg-hook/main_test.go`). Residual, stated in 14D-4: a Go test can itself start another program, and the shell gate cannot see that.
+
+**E14-29. The plan check is a program (R14-7).** `lg-guard plan <file>` now refuses a plan that fails the check and names every defect; `lg-guard plan check <file>` runs the check and changes nothing. A plan carries one table under `## Slices` with the columns `id, goal, files, needs, depends, parallel, verify, criteria, final`. Refused: a missing verify command, an unknown, self or cyclic dependency, parallel slices that write one file (globs and directories included), a needed file that nothing earlier writes and that does not exist, a final slice that does not wait for every other, and, with a task active, a criterion no slice proves or a criterion the task does not have. The accepted slices are stored as guard key `plan_slices`, which the progression control (E14-31) reads. Go only: `internal/lgtask/planvalidate.go`, 28 table cases and one end-to-end case through `RunGuard`; tried by hand on a good and a cyclic plan. The `plan` skill teaches the table and the command. A plan without the table can no longer be activated.
+
+**E14-30. Local-only mode for the decision client (E14-19).** `decide.local_only`, or `LEGION_DECIDE_LOCAL_ONLY=1`, which can only turn it on (C08 item 14D-2). With it on, only `systemone` at a loopback address is used; every other backend, an oversized request, a proxy, a redirect and a dial to another host are refused before any connection. Proof on loopback test servers only: with cloud keys present an oversized request makes zero connections and the long-context backend is never chosen (`internal/decide/local_only_test.go`). The Python reference client sends nothing at all while the setting is on. Nothing was sent to any provider.

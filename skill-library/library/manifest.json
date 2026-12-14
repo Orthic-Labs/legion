@@ -5217,7 +5217,7 @@
       "id": "plan",
       "version": "1.0.1",
       "path": "library/engineering/plan",
-      "digest": "0daa21f3b858e8a589e170b67c7aa35948ed95138500e0e4e0614907e622c1ba",
+      "digest": "e3f52884487e10d307200d30a03b8a34e87c2013f16f395ae293351075aecc3e",
       "domain": "engineering",
       "tier": "always",
       "description": "Turn a spec or goal into a phased plan of small vertical slices, each with a test-first step; also task lists and run preflights.",
@@ -5248,8 +5248,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "c954cc32ae9b7e28ea75bfd705765816a08c15dab39b09f4f530e6a73698e095",
-          "size": 3749
+          "sha256": "d2d41ef5d8e001cf57aea27482a87d723dac6b13367c0ae1c5560d83b2de0fff",
+          "size": 4251
         },
         {
           "path": "evals/evals.json",

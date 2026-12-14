@@ -12,6 +12,8 @@ import (
 func TestRunReopensSQLiteForClaudeAndCodex(t *testing.T) {
 	t.Setenv("LEGION_HOOK_OFF", "")
 	home, project := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	path, err := state.RepoDBPath(state.HostPlatform(), home, project, "")
 	if err != nil {
 		t.Fatal(err)
@@ -52,8 +54,11 @@ func TestRunReopensSQLiteForClaudeAndCodex(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, host := range []string{"claude", "codex"} {
-		if decision := invoke(host, "go build ./..."); decision != "deny" {
+		if decision := invoke(host, "cargo build"); decision != "deny" {
 			t.Fatalf("%s build decision %q", host, decision)
+		}
+		if decision := invoke(host, "go build ./... && go test ./..."); decision != "" && decision != "allow" {
+			t.Fatalf("%s Go commands run directly (C04 14D-1): %q", host, decision)
 		}
 		if decision := invoke(host, "pwd"); decision != "" {
 			t.Fatalf("%s read decision %q", host, decision)

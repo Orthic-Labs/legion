@@ -133,6 +133,7 @@ var schema = []schemaKey{
 	{"model_switch.warn_over_usd", "num", 0.50, false},
 	{"decide.backend", "enum:" + decideBackends, "off", false},
 	{"decide.shadow", "bool", true, false},
+	{"decide.local_only", "bool", false, false},
 	{"decide.commit_classifier", "enum:on|off", "off", false},
 	{"decide.commit_corpus", "str", "", false},
 	{"decide.long_backend", "str", "subq", false},
