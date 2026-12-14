@@ -93,7 +93,7 @@ The word appears in 317 tracked files, on 1,083 lines. They fall into three grou
 | History: `docs/provenance/`, `docs/foundation/`, dated plans and audits, the changelog, the 1.0 migration ledger | Kept unless you say otherwise. The package rules require the retirement records, and they describe what was removed |
 | Rust as a language of the projects Legion works on: the Rust and Tauri skills, audit checks for Cargo projects, test fixtures | Kept. Removing them would stop Legion auditing and building your Rust apps |
 
-The check command for job 5 prints nothing when the job is done. Today it prints 662 lines in 110 files:
+The check command for job 5 prints nothing when the job is done. On `main` it prints 662 lines in 110 files; on this branch, with the README corrected, 661 lines in 109 files:
 
 ```sh
 git grep -n -i -E "rust (audit )?(engine|binary|binaries|cli|port|crate|hook)|native rust|rust-hybrid|engine/crates|engine/bins" -- . ":!docs/provenance" ":!docs/plans" ":!docs/audits" ":!docs/foundation" ":!docs/apple-absorption" ":!docs/verification" ":!docs/CHANGELOG.md" ":!docs/legion-1.0/MIGRATION-LEDGER.csv"
