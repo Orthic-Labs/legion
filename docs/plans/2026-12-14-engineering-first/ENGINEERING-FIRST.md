@@ -4,13 +4,15 @@ For Adrian, from the Legion cloud session, 14 December 2026. Sections 1 and 2 re
 
 This file amends the reform you approved on 6 December ([LEGION-ENGINEERING-REFORM.md](../2026-12-06-legion-reform/LEGION-ENGINEERING-REFORM.md), [LEGION-FINAL-CHANGES.md](../2026-12-06-legion-reform/LEGION-FINAL-CHANGES.md)) by numbered items, as its rule RS5 requires. It does not replace it.
 
+**Corrected the same day.** A second session checked sections 1 to 9 against the source and added section 10, on branch `claude/lucid-ritchie-0o8nnt`. A line above that section 10 changes carries a mark such as "[corrected, E14-9]". Read section 10 first.
+
 ## 1. Your rulings
 
 | Id | Date | Your words | Read as |
 |---|---|---|---|
 | E14-1 | 14 Dec | "the hold on compile is strictly for rust since the gate is not done nad rust builds are heavy. it was never applicable to legion" | Go work in Legion builds, vets and tests directly. The compile hold covers Rust builds only |
 | E14-2 | 14 Dec | "it's for compiling programmes, not relevant to tools inside legion ... and it's not relevant to the cloud container or CI anyways" | The hold does not cover tools Legion runs, such as Ruff, Biome, Oxlint and cargo-audit. My reading is that it also does not cover cloud containers or CI; the workspace rules say otherwise for cloud containers, so that part needs your confirmation |
-| E14-3 | 14 Dec | "engineering first since that completely decides if the audit and gate work gets done properly" | Order: engineering, then audit, then gate |
+| E14-3 | 14 Dec | "engineering first since that completely decides if the audit and gate work gets done properly" | Engineering first. Your words set no order between the audit and the gate [corrected, E14-9; was: Order: engineering, then audit, then gate] |
 | E14-4 | 14 Dec | "why does legion readme or whatrever still say rust? that needs to be changed and all mention of rust, completely gone" | No text presents Rust as part of Legion |
 | earlier | 4 Dec | "The local build hold is only for rust, anything rise can build easy" | The same as E14-1. Recorded as rule 7 in `docs/legion-1.0/IMPLEMENTATION-PLAN.md` |
 
@@ -51,8 +53,8 @@ Keep the 6 December reform. The plans from GPT and Gemini mostly restate it. Add
 
 | Id | Rule | The failure it answers | How a machine holds it |
 |---|---|---|---|
-| E14-5 | **Real user first.** The first acceptance line of every task is the command a real user would run on the real thing. For the audit: `legion audit <a real repository>`. For an app: install it and open it. The line is recorded failing before work starts | Tests passed while the product did not work | `lg-task` refuses to close a task without that line and its recorded failing run. This is reform item EA2, approved on 6 December and never built |
-| E14-6 | **Check at every step.** In Go, Python and TypeScript: build, vet and the tests of the changed packages after each change; the whole suite before each commit. A commit that fails to build does not reach `main` | Errors found late, or found by you | A Go job in CI, switched on; the same three commands before each commit |
+| E14-5 [second half replaced by E14-10] | **Real user first.** The first acceptance line of every task is the command a real user would run on the real thing. For the audit: `legion audit <a real repository>`. For an app: install it and open it. The line is recorded failing before work starts | Tests passed while the product did not work | `lg-task` refuses to close a task without that line and its recorded failing run. This is reform item EA2, approved on 6 December and never built |
+| E14-6 [replaced by E14-11] | **Check at every step.** In Go, Python and TypeScript: build, vet and the tests of the changed packages after each change; the whole suite before each commit. A commit that fails to build does not reach `main` | Errors found late, or found by you | A Go job in CI, switched on; the same three commands before each commit |
 | E14-7 | **The pass is a file.** Done means `lg-verify` wrote a result for this exact tree. A sentence from an agent is not evidence | "Done" that was not done | Reform items RS1 and G5, already approved; `lg-verify` exists |
 
 Kept from the reform without change: one writer per file; one plan per job, grown by dated items (RS5); tests stay out of the agent's reach (RS2); one first review and one after repair (EA7); stop after two failed attempts at the same approach (build and debug skills); proof on the installed build at delivery (LG14).
@@ -65,7 +67,7 @@ Kept from the reform without change: one writer per file; one plan per job, grow
 
 **What outside projects show (checked 14 December).** Two public projects put a decision model into agent hooks and measured it. Canny: 25 of 25 tasks pass with the model and without it, and its README says the effect on a whole project "has not been measured yet". jev-kit: its model guard denied nothing in 30 sessions. One write-up measured a decision model as a labeller: 83% agreement against 87% for a large model, at a fraction of the cost and time. A small model is a cheap labeller. Nobody has shown that a model judge in the loop improves the work.
 
-**E14-8, proposed.** Use the free ScaleDown month for the one job already approved: run the commit-classifier accuracy test. Then run the same 40 commits through a second backend, to prove the setting switch works. Keep the classifier in shadow mode whatever the result, and turn it on only if it passes. No model in stop, prompt or tool hooks.
+**E14-8, proposed.** Use the free ScaleDown month for the one job already approved: run the commit-classifier accuracy test. Then run the same 40 commits through a second backend, to prove the setting switch works. Keep the classifier in shadow mode whatever the result, and turn it on only if it passes. No model in stop, prompt or tool hooks. [corrected, E14-12: true for the stop hook only]
 
 It needs from you: 40 labelled commits from your own history, your OK to send those diffs to ScaleDown, the key entered through the environment's secret form, and the current ScaleDown host. The code has `api.scaledown.xyz`; the host has been an open question since 4 December.
 
@@ -81,7 +83,7 @@ It needs from you: 40 labelled commits from your own history, your OK to send th
 | 6 | Skill check: run the six process skills (spec, plan, build, tdd, debug, verify) with and without, on three recorded tasks, using `claude plugin eval`. Cut what does not help. This is reform item RS4 | A results table |
 | 7 | Commit-classifier accuracy test (E14-8) | The result file for the 40 commits |
 
-Then audit step 1. Jobs 1 and 2 come first because every later job needs them.
+Then audit step 1. Jobs 1 and 2 come first because every later job needs them. [corrected, E14-9 and section 10.3: five jobs were missing, three jobs need no green tree, and the audit and the gate start independently]
 
 ## 7. Rust wording: what was measured
 
@@ -117,16 +119,200 @@ Two things the command does not show. 314 fixture files still sit under `engine/
 | A git worktree per worker | Gemini | The workspace rules forbid worktrees, and section 8 of the reform assumes no exception. A cloud session is already one workspace per agent (RS7) |
 | A `.legion/flow.json` phase ledger | Gemini | The reform allows one evidence store. `lg-task` already holds criteria, scope and state |
 | A new `internal/decide` package | Gemini | It exists: 1,922 lines, unconnected |
-| A model judge at stop, a model prompt router, a model guard before tool calls | Gemini, GPT | Ruled out on 4 December. No measured gain anywhere |
+| A model judge at stop, a model prompt router, a model guard before tool calls | Gemini, GPT | Ruled out on 4 December. No measured gain anywhere [corrected, E14-12: only the first was ruled out; the contracts allow the other two as options that are off by default] |
 | Trials of Pydantic, n8n and LangGraph | GPT | Each adds a second runtime beside one Go binary. Typed hand-offs are Go structs and JSON schemas, which Legion has |
 | TLA+, Pact, mutation testing | GPT | Useful later for the gate, where state machines and contracts between repositories exist |
 | A new five-gate process or an 18-item checklist | Gemini, GPT | They restate reform items RS1, RS2, RS4, RS5, RS7, EA2, EA7 and LG14. One approved list, grown by dated items, is the point of RS5 |
 
 ## 9. Not verified
 
-- Why the six test packages fail. Three failing tests in `internal/audit` need ShellCheck, which this container lacks. The rest were not examined.
+- Why the six test packages fail. Three failing tests in `internal/audit` need ShellCheck, which this container lacks. The rest were not examined. [resolved, E14-17]
 - Whether the tree builds on macOS or Windows. `cmd/xtask` should build on Windows, where the missing names exist.
 - Who switched the workflows off, and why.
 - The figures from outside projects come from their own READMEs, read once, not re-run.
 - ScaleDown's host and the terms of the free month.
 - Loading Legion as a plugin in a cloud container.
+
+## 10. Validation and corrections, 14 December (second session)
+
+A second cloud session checked sections 1 to 9 against the source, the contracts, the 6 December reform and GPT's review of this branch, which you supplied. Each item names its evidence, the files that own the change and the result that proves it. Everything here is **proposed**, except one applied change: the wording of the Commands rule in `AGENTS.md` and `docs/agent-rules.md` (E14-11).
+
+### 10.1 What was rerun
+
+Linux cloud container, Go 1.24.7, this branch. Its Go code is identical to `fbcf7fe`. The Go commands were run directly, on your rulings of 4 and 14 December; the rule text on `main` still says otherwise.
+
+| Check | Result |
+|---|---|
+| `go build ./...` and `go vet ./cmd/... ./internal/...` | fail, exit 1: the same seven errors as section 2 |
+| `go test -count=1 ./cmd/... ./internal/...` | fail, exit 1: 36 packages pass, 9 fail, as section 2 |
+| `python3 -I contracts/tools/contract_tests.py` | pass: 481 passed, 0 failed |
+| Workflow states, read from GitHub | six `disabled_manually`, as section 2 |
+| The check command in section 7 | 661 lines in 109 files, as section 7 |
+| `cmd/legion` built, then `legion audit . --out <folder>` | exit 2 in 5 seconds: 88 planned, 3 complete, 9 partial or failed, 60 with no executor, 16 waiting for a reviewer, 0 findings. As the audit plan, section 3 |
+| New: six stop decisions through `core/hooks/stop_arbiter.py` | fail: see E14-14 |
+| Not run | The Go hooks, because the package does not compile. Any installed hook on the Mac or the Dell. Any model call. Chrome |
+
+The facts in sections 2 and 7 hold. The corrections are to the plan.
+
+### 10.2 Corrections
+
+**E14-9. Order.** Corrects E14-3 and the last line of section 6. Engineering first. When it is accepted (E14-16) the audit and the gate start independently, and neither waits for the other.
+
+- Evidence: your words in E14-3 set no order between the audit and the gate. The reform you approved says "neither is a prerequisite for making progress on the other" (`LEGION-ENGINEERING-REFORM.md`, first paragraph). GPT's review quotes you: "Once that is good, I will start the audit and gate work simultaneously."
+
+**E14-10. Starting evidence by kind of task.** Replaces the second half of E14-5. The first half stays: the first acceptance line of a task is the command a real user would run on the real thing. It is written the way the `spec` skill already writes criteria: `lg-task new ... --accept "<text> :: <command>"`. Not every task starts with a failure:
+
+| Task | Evidence before the work |
+|---|---|
+| Bug fix | The defect, reproduced |
+| New behaviour | The journey fails, or the behaviour is absent |
+| A refactor that keeps behaviour | The existing journeys pass, before and after |
+| Performance | The measured figure |
+| Documentation | The contradiction, quoted |
+| Read-only question | The source lines |
+| A Rust test that needs a brokered build | `not-run`, never a claimed failure |
+| Experiment | The observed result |
+
+- Machine hold: `lg-verify --baseline` runs the task's acceptance commands once before the first edit and records each result in the same evidence store. The final report prints before and after for each criterion. It records and never refuses; a missing baseline is reported `not-run`. An expected failure is declared before the run, with its test and its assertion (reform item EA2).
+- Evidence: reform item EA1 lets a failure that needs a compile stay `not-run`. EA2 classifies an expected failure; it does not require one for every task, so the sentence "This is reform item EA2" in E14-5 was wrong. A closing rule that demands a failure invites a manufactured one.
+- Owner: `bin/lg-verify`, `core/lib/evidence.py` and their Go ports. Proof: a refactor closes showing pass then pass; a bug fix shows fail then pass; a task with no baseline shows `not-run` then pass.
+
+**E14-11. The check ladder, and the rule that still blocks it.** Replaces E14-6. The rule is the four moments in section 1 of the refit, not the whole suite after each change. The Commands rule in `AGENTS.md` and `docs/agent-rules.md` now says so on this branch.
+
+Three things stop an agent from running Go checks at the edit on your machines. Sections 3 and 6 listed only the first.
+
+1. `core/hooks/bash_gate.py:496-507` refuses a raw build where Legion owns build admission. Listed (refit, defect 1).
+2. Contract rule G20, added on 13 December (`contracts/C04-hook-protocol.md:578`), and its code (`core/lib/checks.py:712`, `internal/hooks/gate_go_qa.go:47`). They refuse `go test` unless the tree is a clean commit with a green Class A verdict, and they keep `go build` under build admission. So a test can never be seen failing before its change is committed. Not listed. I found no ruling behind it, and it contradicts two: "The local build hold is only for rust, anything rise can build easy" (4 December) and E14-1.
+3. Where RightKit's `build-control-policy` is installed it owns the refusal of raw builds and Legion only records them (`C04-R32`, `core/lib/checks.py:1519`). That policy is in another repository. Not read, not listed.
+
+G20 also places `go vet` among the Class A checks (`gate.json`, check `go-vet`). Class A is defined as checks that compile nothing (`contracts/C05-evidence-and-lifecycle.md`, rung R0), and `go vet` type-checks and builds what it imports. The two texts disagree; `gate.json` follows G20.
+
+- Owner: contract C04 (G20 and R32), the two code paths, the default list `_EXPENSIVE` in `core/lib/lg.py`, `gate.json`; RightKit for item 3.
+- Proof: on the Mac and on the Dell, inside a Legion session, `go test ./internal/state -run TestPyJSONStyles` runs on an uncommitted tree, and `cargo build` is still refused.
+- Decision D1.
+
+**E14-12. Decision models.** Corrects the last sentence of section 5 and the fourth row of section 8. "Ruled out on 4 December" was right for one use and wrong for two:
+
+| Use | What the contracts say | State of the code |
+|---|---|---|
+| A model in the stop, loop or squeeze hooks | Not allowed. The settings were removed (`contracts/C08-config-and-policy.md:143`). Guard uses no model on a hook event | As ruled |
+| A model for an ambiguous prompt (router tier 1) | Allowed. Off by default, shadow mode first, never ScaleDown (`C07-R05`, `C07-R06`; setting `router.use_model`) | Python has it (`core/router/classify.py:812`). The Go hook passes no model (`internal/hooks/live_prompt_router.go`), and `route.ClassifyModel` has no caller |
+| A model for a gray-zone shell command | Allowed. Off by default, never in a mandatory module (`C07-R06`; setting `gate.use_model`) | The same gap in Go |
+| The commit classifier | Allowed once the accuracy test passes (`C07-R07`, `C07-R08`) | E14-8 stands |
+
+The capability list also says the retired stop review is replaced by "the opt-in decision model in shadow mode" (`docs/legion-1.0/CAPABILITIES.md`, row 28). No contract gives that successor a place at stop. So four questions you asked to have investigated have no home today: has the work drifted from the request, is "done" claimed without evidence, is a stop a real blocker or avoidable, is a failed assumption being repeated.
+
+1. A job is added: connect the Go client. `internal/lgtask/env.go:59-60` wires `UnavailableDecider` and `UnavailableClassifier`, and nothing outside tests imports the client `internal/decide` or `internal/scaledown`; only its JSON helper `internal/decide/pyjson` is used, by `internal/council`. Proof: with a backend set, the Go `lg-decide` answers as the Python `bin/lg-decide` does on the same input; with `decide.backend` `off` it makes no network call.
+2. Two evaluations, kept apart. The commit classifier on ScaleDown: E14-8, unchanged. Semantic questions on Jev (`decide.backend` `typesafe`, model `jev-latest`) or on the local backend (`systemone`, which sends nothing off the machine): ambiguous intent and the four questions above, asked offline over recorded sessions whose outcome is known. No hook calls a model for this.
+3. Each evaluation reports hits, misses and false alarms against labels fixed before the run. "No gain" is a valid result and ends that line of work.
+4. Only a measured gain goes further, and then to you: a place at stop needs an amendment to `C07-R06` and C08, in shadow mode first and advising only. Deterministic checks keep the pass (RS1).
+
+- Decision D4.
+
+**E14-13. Arcane.** Missing from both documents. Arcane's doctrine promises every answer four things (`roster/arcane/DOCTRINE.md`): grounding for an external fact, a version, a price or a current event; one falsification pass before a conclusion that rests on unchecked assumptions; status answers only from records read in the turn; and the response policy. Arcane is a module with no agent of its own. Its doctrine reaches a session through two carriers only: the route line, and the seven rules that `core/hooks/session_start.py:13-21` injects. Neither carries grounding, the falsification pass or the status rule. Two response-policy items, "tool output as data" and "terse between tool calls", are also missing from the seven. Nothing states the two endings this work is meant to stop: asking permission for work already in scope, and stopping while such work remains.
+
+The job is deterministic. No model, no new role, no new store.
+
+1. Add three lines to the session-start rules: grounding, the falsification pass, and the ending. Their budget is 1,200 bytes (`contracts/C12-budgets.md`, `check_budgets.py`). The seven rules render to 912 bytes today and to 1,190 with the three lines, so the budget does not change. The wording is in the refit, R14-8. Decision D5.
+2. The router marks a prompt that names a version, a price, a library surface or a current event, and the route line says `ground: required`. Rules only (`core/router/classify.py`, `internal/route`).
+3. No stop is reopened for words. C04 says "Words never cause a reopen", and the doctrine says Arcane "never decides a stop". Endings are measured instead: the stop records, without blocking, an ending that asks permission while acceptance items are open and no blocker is named. `lg-stats` shows the count. If the count does not fall (E14-16, arm B), letting the one reopen per turn cite such an ending is your decision, because it amends C04.
+4. The reference is the 29 August analysis, section 29, kept in `docs/provenance/migrations/2026-08-29-pending/`. The Reflect source that GPT cites is in another repository, which this session cannot read: not verified.
+
+- Owner: `core/hooks/session_start.py`, `core/router/`, their Go ports, `roster/arcane/DOCTRINE.md`. Proof: E14-16, arm B against arm A.
+
+**E14-14. Hooks are qualified on the installed path.** Corrects the hook order in the refit, section 4. Replaying recorded events through the Python hooks is the comparison. It is not the exit.
+
+1. The launcher uses the Go binary only when two release files exist, and Python otherwise. With neither it exits 0 and everything is allowed (`core/hooks/lg-hook:5` and `:15`; `lg-hook.cmd:26`, which writes no log). Contract C04 specifies it: "With no interpreter the launcher exits 0 with no output." The tool that would report it, `lg-doctor`, is Python too. A host can run with no hooks and say nothing.
+2. The stop arbiter drops every reopen reason when the final message contains one caveat phrase. Run today with the stop verifier reporting "Tests weakened: 3 assertions removed": the message "The implementation is complete and working." is reopened; the same message followed by "The lint check was skipped." is allowed. "Done, everything works. I didn't test the Windows path." is allowed on an unverified tree. C04 specifies the phrase list (stop arbiter, item 4). The code tests it before it reads the reasons (`core/hooks/stop_arbiter.py:78`, `internal/hooks/live_stop_checks.go:93`). The edit guard catches a weakened test for edit tools only; a test weakened through the shell is caught only at stop, so this opens that control.
+3. The reform already requires proof on the installed profile of both machines (A1, EA3, EL1, EL9, LG01). The refit's order ended at replay.
+
+Corrections:
+
+1. The caveat exemption covers the verification reason only, and never a message that also claims completion. Reasons of other kinds still reopen once. This narrows an exemption; it adds no reopen caused by words. Decision D2.
+2. When nothing can run, the launcher says so itself: one line at session start from the shell script, and a log line on Windows. Decision D3.
+3. Exit for the hooks. On the Mac and on the Dell, in each harness you use, with the Go binary installed, each case below passes and is recorded with the event, the hook source and the decision:
+
+| Case | Required result |
+|---|---|
+| Work in scope remains and needs no decision | One reopen, then allowed and recorded `unverified` |
+| Required checks did not run | No verified state; status `unverified` |
+| A completion claim with a caveat, tests weakened | Reopened once |
+| A broker job is queued | `awaiting-run`: no reopen, no instruction to run or poll |
+| A real outside blocker, named | Allowed, state `blocked` |
+| You cancel | Stops at once |
+| The decision backend is down or off | Every deterministic decision is unchanged |
+| The hook binary is missing | Said at session start; the git hooks and the broker still refuse |
+| An ordinary finished task | No intervention |
+| After compaction | Open acceptance items and obligations are still listed |
+
+4. Python stays as the comparison for the port and is retired when the Go path passes item 3. It is not a second implementation to grow.
+
+- Owner: Guard (`core/hooks`, `internal/hooks`), contract C04, `adapters`.
+
+**E14-15. One Go version.** `gate.json` names `go1.27.5` for the Go workspace, `go.mod` says `go 1.24`, and every figure here was measured on 1.24.7. Job 1 sets one version in both files and reruns the three commands on it before the figures count as a baseline.
+
+**E14-16. When engineering is accepted.** Extends job 6. Six skills on three tasks cannot show that hooks fire, that Arcane's rules change answers, that agents stop early less often, or that a model helps. Use the reform's matrix, LG01 to LG15, and four arms on the same recorded tasks:
+
+| Arm | What runs | What it shows |
+|---|---|---|
+| A | Legion as it is today | The failure baseline |
+| B | Corrected skills and Arcane's rules | Method and answers |
+| C | B with the qualified Go hooks | Mechanical violations stopped |
+| D | C with a decision model, offline or in shadow mode | What a model adds, and its false alarms |
+
+- Tasks: your recorded failures, and a few successes as controls. Between them: an ambiguous request, a missing fact, a circular plan, needless tests, an early "done", a repeated failure, stale evidence, and work that is honestly blocked. Graded blind, on outcomes, with the limits set before the run (LG12).
+- Every engineering and core skill already has an evaluation bundle (`skill-library/library/*/*/evals/evals.json`): routing cases and stated expected behaviour. None measures an outcome with and without the skill on a recorded task, which is what RS4 and LG12 ask. The recorded tasks are the part to build.
+- Accepted means: arms B and C beat A on the recorded failures, arm C intervenes on none of the controls, and E14-14 item 3 passed on both machines. Arm D decides only whether a model is switched on.
+
+**E14-17. Why the six test packages fail.** Resolves the first line of section 9.
+
+| Package | Failing tests | Cause |
+|---|---|---|
+| `internal/audit` | Three `TestShellRunReal...` tests | They need ShellCheck installed. Environment. The CI job of job 2 installs it |
+| `internal/decide/pyjson`, `internal/state` | `TestDumpsMatchesPython`, `TestPyJSONStyles`, `TestPyJSONEscapes` | The tests expect raw `é` and emoji from the default style. The code escapes to ASCII, as Python's default does. Python uses both forms: its canonical form sets `ensure_ascii=False` (`core/lib/store.py:398`). Take each expected string from a Python run, because task and signer digests are computed over these bytes |
+| `internal/devcli` | `TestRunSkillEvalsKeepsRootWhenFlagsFollow`, `TestCheckPortabilityFailsClosedForMissingAllowlist` | First: the code prints an error the test does not expect. Second: `git ls-files` fails in a folder that is not a repository before the allowlist is read |
+| `internal/lgtask` | `TestOrdersDropVerbs` | `drop 999` is refused as "runs from your own terminal" (exit 2) before the lookup the test expects (exit 3) |
+| `internal/seam` | `TestAffectedFromUnowned` | The reason lists `docs/a.txt, b.txt, c.txt`; the test expects `b.txt, c.txt, d.txt` |
+
+One cause is the environment. In the other five packages code and test disagree, in code that was committed without being run. For each, the Python behaviour decides which side is wrong. `internal/hooks` belongs to the session doing the Go port (issues 175 and 181). This session reports these and edits none of them (reform item A6).
+
+### 10.3 The order of work, corrected
+
+Replaces the table in section 6.
+
+| Job | What | Done when | Waits for |
+|---|---|---|---|
+| 1 | Green tree on one Go version (E14-15, E14-17) | The three commands in section 2 exit 0 in a fresh container | nothing |
+| 2 | Go in CI, and CI switched on | A push with a compile error fails CI | 1 |
+| 3 | Rule texts, G20 and the shell gate (section 3, E14-11) | Go checks run at the edit on both machines; a Rust compile is still refused | D1 |
+| 4 | The baseline record (E14-10) | Before and after are printed for each criterion | 1 |
+| 5 | Rust wording (section 7) | The check command prints nothing | nothing |
+| 6 | The skill edits (refit, sections 3 and 10) | The manifest check passes; each edit has its replayed case | D6 and D7 for two of them |
+| 7 | Arcane's rules and the grounding mark (E14-13) | Arm B | D5 |
+| 8 | Hook defects and the installed qualification (E14-14) | The ten cases pass on both machines | 1, D2, D3 |
+| 9 | Connect the Go decision client (E14-12) | Go and Python `lg-decide` agree | 1 |
+| 10 | The two model evaluations (E14-8, E14-12) | Two result files | 9, D4 |
+| 11 | Acceptance (E14-16) | The table of four arms | 6, 7, 8 |
+
+Jobs 5, 6 and 7 and the labelled cases for job 10 need no green tree and can start at once. After job 11 the audit and the gate start, independently (E14-9).
+
+### 10.4 Decisions for you
+
+- **D1. Go under the shell gate.** A: Go commands run directly on any tree; a result still counts as evidence only from `lg-verify` on the exact tree, and the push rule (`C04-R46`) does not change. B: keep G20, so `go vet` runs at any time and tests run only on a clean commit with green Class A. Recommended: A. Your rulings of 4 and 14 December limit the hold to Rust, and B rules out test-first in Go.
+- **D2. Narrow the caveat exemption at stop** as E14-14 says. Recommended: yes. It amends C04.
+- **D3. A host where no hook can run.** A: silent, as today. B: it says so at session start. C: every tool call is refused until it is fixed. Recommended: B.
+- **D4. Data for the model evaluations.** Commits to ScaleDown, as section 5 already asks. Recorded sessions: to the local backend only, or also to Jev through TypeSafe. Recommended: local first; Jev only on excerpts you choose.
+- **D5. The added always-on lines** (refit, R14-8). Recommended: approve them as worded, or edit them. They are your policy.
+- **D6. The test default in the shared skills**: a journey first, a unit test by exception (refit, R14-1). Recommended: yes. It is already your rule in Pulse.
+- **D7. `grill`**: independent blocking questions together in one message, dependent ones in turn (refit, R14-6). Recommended: yes.
+
+R1 to R3 in the refit stand. R2 is amended by R14-3.
+
+### 10.5 Not verified in this pass
+
+- Anything on the Mac or the Dell, and any installed hook.
+- RightKit's `build-control-policy` and the workspace rules: other repositories.
+- The Reflect source at `5f239b777`: another repository.
+- Every claim about an outside skill system or project, in section 5 and in the reviews. No correction here rests on one.
+- The Go hooks beyond reading them: the package does not compile, so the stop decisions in E14-14 were run through the Python hook and read in the Go one.
+- The three platform skills beyond their main files.

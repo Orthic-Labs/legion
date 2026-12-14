@@ -17,7 +17,7 @@ Legion provides shared routing, execution, and independent semantic validation a
 - `docs/provenance/**` (including `docs/provenance/canon/` & `docs/provenance/pending/`) is frozen history that cites deleted code. It is not authoritative and not a pending-work index.
 
 ## Commands
-- Build, vet and test Go directly, after each change and before each commit: `go build ./...`, `go vet ./cmd/... ./internal/...` and `go test -count=1 ./cmd/... ./internal/...`. The compile hold in the workspace rules covers Rust builds only, and Legion has none (Adrian, 4 and 14 December 2026). GitHub CI qualifies; it never discovers compile errors.
+- Go builds, vets and tests directly: the compile hold in the workspace rules covers Rust builds only, and Legion has none (Adrian, 4 and 14 December 2026). Check in proportion: `gofmt -l` and `go vet` on the changed package at the edit; `go build ./...` and `go test -count=1` on the changed packages before a commit; `go vet ./cmd/... ./internal/...` and `go test -count=1 ./cmd/... ./internal/...` before a push. A documentation-only change needs no Go build. Where the shell hook refuses one of these (contract C04, rule G20), report it and never route around it. GitHub CI qualifies; it never discovers compile errors.
 - Windows installer commands (native check, unsigned development build, CI route) live in `docs/reference/release/local-windows-development.md`. Read it before any installer work.
 - Python checks run without the gate: `python3 -I -m unittest` and `python3 -I contracts/tools/contract_tests.py`.
 - `gate.json` is the gate's step list for this repository: its Class A checks and the tests of the Go workspace. A check added to CI or to this file is added to the other.

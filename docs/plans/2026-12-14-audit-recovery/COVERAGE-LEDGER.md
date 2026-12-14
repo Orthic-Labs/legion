@@ -4,7 +4,7 @@ Companion to [AUDIT-RECOVERY-PLAN.md](AUDIT-RECOVERY-PLAN.md). Built once, on 14
 
 The provider map owns the destination of each check. This file tracks only whether the check works yet.
 
-**State values.** `open`: not yet shown working. `runs`: the check ran on a real repository and its result was read. `reviewed`: a reviewer lens covered it in a real report. `imported`: the result came from the gate or from QA and was shown. `gap by design`: the audit reports it as a gap on purpose, with the reason and the command.
+**State values.** `open`: not yet shown working. `runs`: the check ran on a real repository and its result was read. `reviewed`: a reviewer lens covered it in a real report. `imported`: the result came from the gate or from QA and was shown. `gap by design`: the audit reports it as a gap on purpose, with the reason and the command. Each row in this state needs the owner's approval by name [added by the second session, 14 December; audit plan A14-3].
 
 ## The 100 checks in the registry
 

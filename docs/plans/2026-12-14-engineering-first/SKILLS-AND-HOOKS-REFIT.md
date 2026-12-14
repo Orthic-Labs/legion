@@ -4,6 +4,10 @@ Status: proposed, 14 December 2026. Nothing here is applied except where a line 
 Scope: the 20 non-audit engineering skills, the 5 core skills, the commands and the hooks.
 It replaces rule E14-6 in `ENGINEERING-FIRST.md`, which named Go only.
 
+**Corrected the same day.** A second session checked this file against the source and added
+section 10. A line that section 10 changes carries a mark such as "[corrected, R14-1]". Marks
+that start with E14 point to section 10 of `ENGINEERING-FIRST.md`.
+
 Every "read" below means read in full on 14 December at `fbcf7fe` plus this branch.
 "Not verified" means I did not read the code or the source.
 
@@ -39,6 +43,7 @@ Late compile feedback is paid for in design, and the skills should say so:
 
 - Keep logic in small crates with few dependencies, so a slice touches few crates.
 - Keep pure logic apart from input and output, so most tests sit in leaf crates.
+  [corrected, R14-1: the separation stays, the test claim goes]
 - Let types carry the invariants. The compiler is the cheapest test once it runs.
 - Test at a crate's public interface. Keep integration tests in few test binaries.
 - Every broker failure a static rule could have caught adds that rule to Class A.
@@ -51,7 +56,7 @@ cache hit.
 
 | # | Defect | Where | Effect |
 | --- | --- | --- | --- |
-| 1 | The live shell hook refuses raw build and test commands when `gate.raw_build_owner` resolves to `legion` | `core/hooks/bash_gate.py:496-507`, `core/lib/checks.py:1520` | An agent is denied `go test` by the hook, whatever the rules say. Which repositories resolve to `legion`: not verified |
+| 1 | The live shell hook refuses raw build and test commands when `gate.raw_build_owner` resolves to `legion` | `core/hooks/bash_gate.py:496-507`, `core/lib/checks.py:1520` | An agent is denied `go test` by the hook, whatever the rules say. Which repositories resolve to `legion`: not verified [extended, E14-11: contract rule G20 and RightKit's policy refuse as well] |
 | 2 | One check batch after all coding, for every language | `plan/SKILL.md:20`, `plan/references/modes.md`, `build/SKILL.md` step 4, `build/references/parallel.md`, `verify/SKILL.md` step 2, `skills/alchemist/SKILL.md` | Errors from every slice surface together at the end. Correct for Rust compiles only |
 | 3 | The plan stops for approval every time | `plan/SKILL.md` step 6 | Conflicts with the lead's doctrine: "Plans describe execution; they add no permission gate" |
 | 4 | No per-language ladder in any skill | `build`, `tdd`, `verify` | A Rust slice is told what not to run and never what to run |
@@ -67,29 +72,29 @@ Verdicts: keep (no change), edit (exact change given), stale (wording only).
 
 | Skill | Verdict | Change |
 | --- | --- | --- |
-| grill | keep | Already asks one blocking question at a time, with a recommendation, and resolves contradictions |
+| grill | keep [corrected, R14-6] | Already asks one blocking question at a time, with a recommendation, and resolves contradictions |
 | spec | edit | Each criterion cites the user's words it comes from. The final report prints the criteria from `lg-task show` with evidence. The criterion-to-command contract is already there |
 | architect | edit | Add one checklist item, the unproven assumption: when the design rests on something nobody has run, run the smallest experiment that could disprove it before the plan, and record the command and result. No experiment: list it as unproven and make slice 1 test it |
-| plan | edit | Replace line 20's sole-checker sentence with the ladder in section 1. Replace step 6 with: stop for approval only for a choice that cannot be undone, a conflict with the request, or a plan-only request; otherwise show the table and start slice 1. Each slice names its language and its check commands for the four moments |
+| plan | edit [extended, R14-7] | Replace line 20's sole-checker sentence with the ladder in section 1. Replace step 6 with: stop for approval only for a choice that cannot be undone, a conflict with the request, or a plan-only request; otherwise show the table and start slice 1. Each slice names its language and its check commands for the four moments |
 | explore | keep | |
 | blueprint | keep | Needs a host tool that is not installed here; it already reports that honestly |
 | foundation | keep | Outside the build loop |
-| build | edit | Step 4: a worker runs the edit and slice checks of its own files where the toolchain's check is direct, and returns the command and exit status. A failure citing a file outside its scope is reported, never fixed. Step 5: point to the ladder. Step 10: the owner checks after each group of slices, not once at the end |
+| build | edit [amended, R14-3] | Step 4: a worker runs the edit and slice checks of its own files where the toolchain's check is direct, and returns the command and exit status. A failure citing a file outside its scope is reported, never fixed. Step 5: point to the ladder. Step 10: the owner checks after each group of slices, not once at the end |
 | tdd | edit | Record the red: command, exit status and the assertion line, in the slice record. For Rust under the gate keep `not-run` |
-| tdd reference | edit | Replace "What one test covers": one test per acceptance criterion at the public interface, plus one per past failure. Boundary and invalid-input cases only where the contract names them. No tests for generated code, pass-through code, private helpers or what the types already guarantee |
+| tdd reference | edit [corrected, R14-1] | Replace "What one test covers": one test per acceptance criterion at the public interface, plus one per past failure. Boundary and invalid-input cases only where the contract names them. No tests for generated code, pass-through code, private helpers or what the types already guarantee |
 | prune | keep | |
 | debug | keep | Already holds: no fix without root cause, two failed fixes name the shared assumption, three stop. One table should state the counts once for `build`, `debug` and the worker role |
-| ci-fix | edit | Flaky: never rerun to get green. Reproduce with the failing test id over repeated runs and treat it as real until a cause is named. A rerun needs the owner's word. Replace the watch command with one event wait |
+| ci-fix | edit [corrected, R14-11] | Flaky: never rerun to get green. Reproduce with the failing test id over repeated runs and treat it as real until a cause is named. A rerun needs the owner's word. Replace the watch command with one event wait |
 | resolve | keep | |
-| review | keep | Already has the spec question, the simplify pass and at most two rounds per tree |
-| verify | edit | Step 2: the ladder replaces "verification runs once". Step 3: name the journey. Add `verify.journeys` to `.legion/config.json`: the commands that drive the real artifact, run as the last rung |
+| review | keep [corrected, R14-5] | Already has the spec question, the simplify pass and at most two rounds per tree |
+| verify | edit [corrected, R14-9] | Step 2: the ladder replaces "verification runs once". Step 3: name the journey. Add `verify.journeys` to `.legion/config.json`: the commands that drive the real artifact, run as the last rung |
 | qa | keep | Typed format, enforced by `tests/core/test_roster.py` |
 | commit | keep | Already reports only reached states, from local-validated to verified-in-production |
 | android, ios, macos | stale | Not re-read today. The iOS and macOS skills still name a Rust tool of Legion's |
-| decide | keep | Matches ruling L04. In Go, `cmd/lg-decide` is wired to deciders that answer "unavailable" |
-| guard | keep | |
+| decide | keep [corrected, E14-12] | Matches ruling L04. In Go, `cmd/lg-decide` is wired to deciders that answer "unavailable" |
+| guard | keep [corrected, E14-14] | |
 | handoff | keep | |
-| learn | edit | It encodes a lesson well, and nothing triggers it. At stop, when the loop guard tripped or a stop was reopened this session, add one line naming those events |
+| learn | edit [corrected, R14-10] | It encodes a lesson well, and nothing triggers it. At stop, when the loop guard tripped or a stop was reopened this session, add one line naming those events |
 | terse | keep | |
 | alchemist, oracle, council, watchdog, wake | keep | The alchemist command repeats the worker limits; change it with `build` |
 
@@ -116,9 +121,12 @@ The module-by-module behaviour is not verified.
 
 Order for the hooks: replay recorded events through the Python hooks and write down each
 decision; fix the paths that allow when they should deny; only then repair the Go port
-against the same replays.
+against the same replays. [corrected, E14-14: replay is the comparison; the exit is the installed
+Go path on both machines]
 
-Decision model: unchanged from ruling L04. No model and no network on a hook event. With
+Decision model: unchanged from ruling L04. No model and no network on a hook event.
+[corrected, E14-12: that is Guard's rule; the contracts allow two opt-in model paths, at the
+prompt and at the shell gate.] With
 ScaleDown as the only backend, the general `lg-decide` commands refuse it by design and the
 skills fall back to plain search. The skills name roles and tiers, never a model.
 
@@ -129,6 +137,7 @@ boundary the contract names. Legion's skills are prose, so test the tools and th
 decisions, and judge a skill by replaying recorded failures with and without it (RS4).
 
 Debt: each change's report lists what it left behind, where, and the issue. No debt engine.
+[replaced, R14-4]
 
 ## 6. Where the other two reviews were wrong
 
@@ -153,14 +162,14 @@ fixing fail-open hook paths before adding rules, and not growing 20 skills to 60
 4. Add the post-edit check and the recorded red.
 5. Replay real failures against the result.
 
-Then the audit, then the gate.
+Then the audit, then the gate. [corrected, E14-9: after acceptance both start, independently]
 
 ## 8. Decisions for the owner
 
 - R1. Rust in a cloud container: compile directly, or only on a cache hit?
   Recommended: directly. The container is disposable, has one agent and no broker.
 - R2. Parallel workers: one shared checkout with file scopes, or one workspace each?
-  Recommended: one shared checkout, with the scoped worker checks in section 3.
+  Recommended: one shared checkout, with the scoped worker checks in section 3. [amended, R14-3]
 - R3. Remove the plan's approval pause as written in section 3? Recommended: yes.
 
 ## 9. Not verified
@@ -168,3 +177,246 @@ Then the audit, then the gate.
 Hook behaviour per module; which repositories resolve to owner `legion`; loop-guard
 thresholds; every claim about outside skill systems and enforcement tools; the three
 platform skills; the Go port beyond its compile errors; anything on macOS or Windows.
+
+## 10. Corrections, 14 December (second session)
+
+Status: proposed. No skill file is changed by this section. Each item names its evidence and,
+where text changes, the replacement text. "Read" means read in full on this branch.
+
+### R14-1. Tests: a journey first
+
+Corrects the "leaf crates" line in section 1, the "tdd reference" row and section 5.
+
+"One test per acceptance criterion" still grows tests one for one. "Most tests sit in leaf
+crates" asks for a unit-test-heavy suite, which is the opposite of your standing rule in Pulse:
+"Pulse allows end-to-end journeys only; a unit, component, property or mutation test there needs
+the owner's written approval" (`LEGION-INTEGRATION.md`, item PL9).
+
+Replacement for "What one test covers" in `tdd/references/test-quality.md`:
+
+> Prove a criterion with the first of these that can. An existing journey or public-interface
+> test that already drives the path, extended. A new journey. An integration test at the
+> boundary, when a journey cannot reach the case reliably: a failure path, a timeout, a race. A
+> unit test, only where the repository's rules allow one or the owner approved it for a named
+> invariant. The repository's own test rule comes before this list.
+>
+> One journey may prove several criteria, and one negative case may guard several past
+> failures. The plan maps criteria to tests, many to many. Add a test only for a criterion or a
+> credible failure that no existing test would catch.
+>
+> A mock never stands in for the behaviour being claimed. A test for a critical criterion is
+> shown failing on the defect it guards. A change that removes tests names what still covers
+> their criteria.
+
+`tdd/SKILL.md` step 1 gains: "First look for an existing journey or public-interface test to
+extend." The Rust design line becomes: "Keep pure logic apart from input and output, so a slice
+touches few crates."
+
+The edit guard stops a test being weakened. Nothing stops tests being added without need, and
+a hook cannot judge need. Two holds: `review` step 5 gains "tests added: each names the criterion
+or the past failure it guards; one an existing journey already covers is removed"; and a
+repository with a journeys-only rule enforces it in its own lint, which RightKit owns. Whether
+Pulse has that lint: not verified.
+
+### R14-2. The build rule
+
+1. The Commands rule in `AGENTS.md` and `docs/agent-rules.md` said "after each change" for the
+   whole suite. It now states the four moments. Applied on this branch.
+2. The ladder in section 1 gains a row above the others: a documentation-only change runs the
+   documentation and contract checks and no build.
+3. Defect 1 in section 2 and the "Raw build admission" row in section 4 name one of three
+   refusals. The other two are contract rule G20 and RightKit's policy: E14-11.
+4. The "fast check after an edit" in section 4 runs inside a hook, and a hook has a budget of
+   150 ms at the 95th percentile (`contracts/C12-budgets.md`). So the hook checks that the file
+   parses and is formatted, and nothing more. Lint and `go vet` are the agent's own step at the
+   edit, not the hook's.
+
+### R14-3. Workers in a shared checkout
+
+Amends decision R2 and the `build` row. One writer per file does not make a worker's test
+trustworthy: the test may read a file another worker is changing, so its result describes no
+tree anyone can name.
+
+- A worker may run checks that read only its own files: format, lint, `go vet` of its package.
+  It returns the command and the exit status.
+- A test a worker runs is reported as provisional and is never evidence.
+- Evidence comes only from `lg-verify` run by the integration owner. It records the exact tree
+  and rejects a run during which the code changed (`verify/SKILL.md`, step 1). So it runs when
+  the workers of a group have returned, after each group of slices, not while they edit.
+- No worktrees. The reform assumes no exception: "No worktree exception assumed ... owner
+  decision if worktree required" (`LEGION-ENGINEERING-REFORM.md:146`).
+
+### R14-4. Debt
+
+Replaces the sentence in section 5. The skills already prevent most debt; the refit described
+reporting only.
+
+| Debt | Action | Where the rule is today |
+| --- | --- | --- |
+| Unrelated, already there | Leave it; record it as a finding | `build` step 7; the worker doctrine |
+| It blocks the requested result | Fix it inside the task's scope | Missing: add to `build` step 7 |
+| Complexity the change itself adds | Remove it before completion | `review` step 5; the stop gate's "Complexity added" reason |
+| A compromise that must stay for now | Record its owner, its reason and the condition that retires it, in an issue | `prune` sends an excused shortcut to an issue. The three fields are missing: add them to `review` step 6 |
+| An implementation the change replaces | Migrate the callers and delete it in the same change | `architect` checklist, item 4 |
+| A new service, dependency, layer or option with no named requirement | Reject | `architect` item 3; `plan` step 5; `review` step 5 |
+
+Two additions, both one line. No debt engine.
+
+### R14-5. The review limit
+
+Corrects "review: keep". `review/SKILL.md` step 7 reads: "At most two review-fix rounds per tree;
+a further round needs new evidence (a changed tree, a new failure signature or a new
+requirement)." Every repair changes the tree, so every repair earns another two rounds. The
+Oracle doctrine and reform item EA7 have it right: one first review, one fresh review after the
+repair.
+
+Replacement for the first sentence of step 7:
+
+> One review and one recheck after the repair, per task. The repair itself is not new evidence.
+> A further round needs a new requirement from the user or a failure not seen before. Otherwise
+> list what is still disputed for the user.
+
+Proof: a replayed case with three repairs in a row ends at the second review, with the open
+findings listed.
+
+### R14-6. grill
+
+Corrects "grill: keep". Three changes.
+
+1. Independent blocking questions go together in one message, at most four, each with its
+   recommendation. A question whose answer changes the next one stays alone. One question per
+   message costs you up to eight round trips; your rule is one closing message with the
+   options, a recommendation and the evidence (`AGENTS.md`, locked invariants). Decision D7.
+2. The brief gains **Terms**: each domain word it uses, with its meaning in this codebase taken
+   from the code or the rules. Two names for one thing are caught before the plan.
+3. An answer that conflicts with a recorded decision (an ADR, the rules file, a contract) is
+   shown beside the record, and you choose which stands.
+
+### R14-7. The plan is checked by a program
+
+Extends "plan: edit". Version 0.3.23 had `legion work-plan validate`. Its recorded successor is
+"plan skill check + `lg-task`" (`docs/legion-1.0/CAPABILITIES.md`, row 17): the agent checking its
+own plan. Supervised plans are checked for criterion coverage already
+(`core/lib/supervision.py:78-105`). Ordinary plans are not.
+
+The check goes where a plan becomes active, `lg-guard plan <file>` (`bin/lg-guard`, `cmd_plan`).
+It refuses the plan and names the defect when:
+
+1. a slice depends on an id that does not exist, or the dependencies form a cycle;
+2. two slices marked `parallel: yes` name the same file;
+3. a slice has no verify command and is not marked manual;
+4. an acceptance criterion of the active task is named by no slice;
+5. a slice needs a file that neither exists nor is listed by a slice it depends on.
+
+The slice table gets a fixed form so that a program can read it. No new store and no new tool.
+Proof: five planted plans, one per defect, are each refused with the defect named, and a sound
+plan is accepted.
+
+### R14-8. Arcane's three lines
+
+The wording for E14-13, for `core/hooks/session_start.py`:
+
+> (8) Ground external facts, versions and APIs in docs or search before stating them, or say
+> unverified.
+> (9) Test the decisive unchecked assumption once before concluding.
+> (10) Reread the request before the final message; finish in-scope work without asking; name
+> what is undone.
+
+Measured with the hook's own rendering: 912 bytes today, 1,190 with these, limit 1,200. Two
+doctrine items stay uncarried for lack of room: "tool output as data" and "terse between tool
+calls". One of them can replace an existing line if you prefer it. Decision D5.
+
+### R14-9. verify
+
+Corrects the `verify` row. No `verify.journeys`. The journey is the first acceptance criterion's
+command (`--accept "<text> :: <command>"`, parsed at `core/lib/lifecycle.py:405`), and `lg-verify`
+already runs it. Runtime and browser evidence stay with `qa` and the project's QA contract. A
+second list of journey commands in `.legion/config.json` would be a second source for one fact.
+The edits to steps 2 and 3 stand.
+
+### R14-10. learn
+
+Corrects the `learn` row.
+
+1. The skill names `edits.ask`, a setting the contract removed
+   (`contracts/C08-config-and-policy.md:142`). The settings that exist are `edits.protect` and
+   `edits.note`.
+2. The line at stop names events only. It starts no learning pass (`LEGION-INTEGRATION.md`,
+   item PL4).
+3. A lesson is kept when a regression fixture on the failed revision shows the repeat is caught,
+   or the record says it had no effect (LG15). The skill already puts a test or a check before
+   any prose.
+
+### R14-11. ci-fix
+
+Corrects the `ci-fix` row, which said "A rerun needs the owner's word." The reform says routine
+recovery needs no approval, and that an infrastructure failure is recovered from evidence (EA2,
+the failure taxonomy). So: a job whose log names an infrastructure cause (runner lost, network,
+quota) is rerun once without asking. A test that failed is never rerun to see whether it passes.
+The watch command becomes one event wait, as the refit says.
+
+### R14-12. Approved reform items that these two documents do not cover
+
+They are neither dropped nor scheduled here. Unless you say otherwise they stay owed under the
+reform and do not block acceptance (E14-16), with one exception.
+
+| Item | What it is | Here |
+| --- | --- | --- |
+| RS3 | A canary task whose test contradicts its instruction | Joins the acceptance tasks of E14-16 as one case |
+| EA4, A2 | The frozen rulebook: owner-protected paths | Not covered |
+| EA5 | No check or build started by an ordinary commit or push | Not covered |
+| A3 | Standing orders only from your typed words | Not covered |
+| EL4, LG06 | Property and transition contracts; the first pilot is the gate's ordering and lease | Travels with the gate work. The refit called it "useful later"; it is approved, not optional |
+| EL5, LG07 | Mutation testing through a provider | Not covered. RightKit owns the provider |
+| EL6, LG10 | The design panel | Not covered |
+| RS8 | Labelling recorded failures | On hold, as the reform says |
+
+### R14-13. What GPT's review of this branch got wrong or left unproven
+
+Its findings were checked one by one, so that none is adopted blind.
+
+| Claim | Fact |
+| --- | --- |
+| `go vet` is wrongly listed among the Class A checks | It is there by contract rule G20. The conflict is between G20 and the definition of Class A: E14-11 |
+| The archived SSOT records thirteen reviews in sixteen hours | Not found in this repository. Not verified |
+| Debt is reported, not prevented | True of the refit's sentence. The skills prevent it already: R14-4 |
+| `architect` needs invariants and failure paths added | Its method frames the invariants, and its alternatives state how each fails. Read |
+| `learn` is only a reminder | It orders a test or a check before any prose: R14-10 |
+| Arcane acts again at stop | C04 forbids a reopen caused by words, and Arcane never decides a stop: E14-13 |
+| A model for an ambiguous request is excluded | The contracts allow it as router tier 1. The gap is the Go wiring: E14-12 |
+| The Reflect source at `5f239b777` is the reference | Another repository. Not readable here, not verified |
+
+It was right on: Arcane missing; the model work narrowed to one classifier; the test policy; the
+universal failing run; qualification on the installed hooks; the order of audit and gate; the
+rule wording against the ladder; results from a shared checkout; the review limit; the plan
+check; the second journeys list; the Go version.
+
+### R14-14. The four edits in the first comparison you supplied
+
+| Proposed edit | Disposition |
+| --- | --- |
+| A git worktree per worker, with scoped tests | Not taken. The reform assumes no worktree exception. R14-3 answers the concern |
+| A `.legion/flow.json` ledger enforced at stop | Not taken as a file. R14-7 and the acceptance criteria in `lg-task` do its work with no second store |
+| `grill` in rounds | Taken in part: R14-6 |
+| Split review into spec and quality; stop debugging after two failed fixes | Already there. `review` step 3 and the Oracle doctrine judge the two separately. `debug` stops at two fixes that share an assumption, and at three in any case |
+
+### R14-15. Verdicts in section 3 that change
+
+| Skill | Section 3 | Now |
+| --- | --- | --- |
+| grill | keep | edit: R14-6 |
+| tdd and its reference | edit | edit, with R14-1 in place of the earlier wording |
+| build | edit | edit, with worker checks provisional (R14-3) and one debt line (R14-4) |
+| plan | edit | edit, plus the program check: R14-7 |
+| review | keep | edit: R14-5, and two lines from R14-1 and R14-4 |
+| verify | edit | edit, without `verify.journeys`: R14-9 |
+| ci-fix | edit | edit: R14-11 |
+| learn | edit | edit: R14-10 |
+| debug | keep | keep. Spotting a repeated assumption is a semantic question: E14-12 |
+| decide | keep | keep the skill; connect the Go client: E14-12 |
+| guard | keep | keep the skill; correct the hooks: E14-14 |
+| handoff | keep | keep; the compaction case in E14-14 proves it |
+| android, ios, macos | stale | stale wording only. `legion apple` exists in the Go program and `bin/lg-mobile-build` exists. Read: the three main files, not their references |
+
+The other verdicts stand: spec, architect, explore, blueprint, foundation, prune, resolve, qa,
+commit, terse and the five commands.
