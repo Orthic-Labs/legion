@@ -170,15 +170,6 @@ func TestLoadConfigLayersAndProblems(t *testing.T) {
 	}
 }
 
-func contains(list []string, want string) bool {
-	for _, s := range list {
-		if s == want {
-			return true
-		}
-	}
-	return false
-}
-
 // TestOrdersListIsScopedToTheCallingSession is the two-session test of issue
 // #181: an order captured in one session is never visible to another.
 func TestOrdersListIsScopedToTheCallingSession(t *testing.T) {

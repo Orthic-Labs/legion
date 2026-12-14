@@ -197,7 +197,6 @@ func TestPyJSONMatchesPythonDumps(t *testing.T) {
 	cases := []struct {
 		name string
 		in   any
-		want string
 	}{
 		{"object", Object{{Key: "id", Value: `a"b`}, {Key: "n", Value: 1}, {Key: "ok", Value: true}, {Key: "z", Value: nil}}},
 		{"non-ascii", Object{{Key: "t", Value: "é"}}},

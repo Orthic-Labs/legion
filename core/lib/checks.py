@@ -743,7 +743,6 @@ def go_qa_verified(proj, cfg):
     common = store.git_common_dir(proj)
     if not common or not all(re.fullmatch("[0-9a-f]{40}", value) for value in (head, tree)):
         return False
-    # RustRight commit.go repoKey folds the drive letter only, unlike Legion's store key.
     directory = os.path.realpath(common).replace("\\", "/").rstrip("/")
     if directory[1:2] == ":":
         directory = directory[0].lower() + directory[1:]
