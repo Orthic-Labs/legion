@@ -18,8 +18,8 @@ func TestPyJSONStyles(t *testing.T) {
 		want  string
 	}{
 		{"canonical", CanonStyle, `{"a":{"y":{},"z":1},"b":[1,"é",null,true,2.5],"c":[]}`},
-		{"default python", DefaultStyle, `{"b": [1, "é", null, true, 2.5], "a": {"z": 1, "y": {}}, "c": []}`},
-		{"sorted python", SortedStyle, `{"a": {"y": {}, "z": 1}, "b": [1, "é", null, true, 2.5], "c": []}`},
+		{"default python", DefaultStyle, `{"b": [1, "\u00e9", null, true, 2.5], "a": {"z": 1, "y": {}}, "c": []}`},
+		{"sorted python", SortedStyle, `{"a": {"y": {}, "z": 1}, "b": [1, "\u00e9", null, true, 2.5], "c": []}`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -51,7 +51,7 @@ func TestPyJSONEscapes(t *testing.T) {
 	}{
 		{"a\"b\\c\n\t", false, `"a\"b\\c\n\t"`},
 		{"\x01", false, `"\u0001"`},
-		{"\U0001F600", true, `"😀"`},
+		{"\U0001F600", true, `"\ud83d\ude00"`},
 		{"\U0001F600", false, "\"\U0001F600\""},
 		{"<>& ", false, "\"<>& \""},
 	}

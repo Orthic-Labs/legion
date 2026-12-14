@@ -230,7 +230,7 @@ func compactRecentEvents(ctx context.Context, db *sql.DB, hours int64, limit int
 
 // compactHandoffFacts is checks.handoff_facts.
 func compactHandoffFacts(ctx context.Context, db *sql.DB, lenv ladder.Env, cfg map[string]any, proj string) string {
-	base := lenv.BaseBranch(proj)
+	base := hgBaseBranch(lenv, proj)
 	mb := strings.TrimSpace(lenv.Git(proj, "merge-base", base, "HEAD"))
 	if mb == "" {
 		mb = base

@@ -96,7 +96,7 @@ func liveSessionStartCfg(ctx context.Context, stores liveSessionStores, env Enve
 
 func liveSessionRepoLines(ctx context.Context, stores liveSessionStores, lenv ladder.Env, env Envelope, cfg map[string]any, proj string) []string {
 	branch := lenv.CurrentBranch(proj)
-	base := lenv.BaseBranch(proj)
+	base := hgBaseBranch(lenv, proj)
 	counts := append(strings.Fields(lenv.Git(proj, "rev-list", "--left-right", "--count", base+"...HEAD")), "?", "?")
 	dirty := len(hgSplitLines(lenv.Git(proj, "status", "--porcelain")))
 	view := hgEvidenceView(ctx, stores.DB, lenv, proj, cfg)

@@ -30,15 +30,15 @@ var portabilityPatterns = map[string]*regexp.Regexp{
 }
 
 func checkPortability(root string, out, errOut io.Writer) int {
-	files, err := trackedPortabilityFiles(root)
-	if err != nil {
-		fmt.Fprintf(errOut, "portability: %v\n", err)
-		return 1
-	}
 	var allow portabilityAllowlist
 	b, err := os.ReadFile(filepath.Join(root, "src/config/portability-allowlist.json"))
 	if err != nil || json.Unmarshal(b, &allow) != nil || allow.SchemaVersion != 1 || allow.Rules == nil {
 		fmt.Fprintln(errOut, "src/config/portability-allowlist.json: invalid portability allowlist")
+		return 1
+	}
+	files, err := trackedPortabilityFiles(root)
+	if err != nil {
+		fmt.Fprintf(errOut, "portability: %v\n", err)
 		return 1
 	}
 	set := map[string]bool{}

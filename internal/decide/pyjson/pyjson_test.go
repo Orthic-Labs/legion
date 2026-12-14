@@ -41,7 +41,7 @@ func TestDumpsMatchesPython(t *testing.T) {
 	obj := NewObject()
 	obj.Set("k", "hé\U0001F600\x7f")
 	obj.Set("f", []any{1.0, 1e16, 1e-5, 123456789.125, 0.1, 100.0, -2.5e-7})
-	want := `{"k": "hé😀\u007f", "f": [1.0, 1e+16, 1e-05, 123456789.125, 0.1, 100.0, -2.5e-07]}`
+	want := `{"k": "h\u00e9\ud83d\ude00\u007f", "f": [1.0, 1e+16, 1e-05, 123456789.125, 0.1, 100.0, -2.5e-07]}`
 	if got := Dumps(obj, Default); got != want {
 		t.Errorf("Dumps = %s\nwant    %s", got, want)
 	}

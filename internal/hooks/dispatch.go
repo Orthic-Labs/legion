@@ -26,6 +26,7 @@ type DispatchRequest struct {
 type DispatchDependencies struct {
 	live        bool
 	DB          *sql.DB
+	Repo        *state.Store     // Repository store; nil when unavailable.
 	User        *state.Store     // User store (orders, failures); caller-owned.
 	Failures    *FailureRecorder // Separate user database, never the repository store.
 	ProjectRoot string

@@ -24,7 +24,7 @@ func checkVersionParity(root string, out, errOut io.Writer) int {
 		var v struct {
 			SchemaVersion int    `json:"schemaVersion"`
 			Kind          string `json:"kind"`
-			Version      string `json:"version"`
+			Version       string `json:"version"`
 		}
 		if err := json.Unmarshal(b, &v); err != nil || v.Version == "" {
 			issues = append(issues, fmt.Sprintf("%s: invalid version record", rel))

@@ -24,6 +24,16 @@ import (
 // the router's depth classifier (checks.depth_value), which GitEnv lacks.
 type hgLadderEnv struct{ ladder.GitEnv }
 
+// hgBaseBranch is the branch changes are measured against. ladder.Env does not
+// carry it; GitEnv does. An environment without it measures against HEAD, as
+// lgtask's handoff does.
+func hgBaseBranch(lenv ladder.Env, proj string) string {
+	if b, ok := lenv.(interface{ BaseBranch(proj string) string }); ok {
+		return b.BaseBranch(proj)
+	}
+	return "HEAD"
+}
+
 // DepthFromDiff is classify.depth_from_diff over the paths' own signals when
 // the seam supplied none, like checks.depth_value.
 func (e hgLadderEnv) DepthFromDiff(paths []string, changedLines int, packages []string, newDep, publicAPI bool, cfg map[string]any) (int, bool) {
