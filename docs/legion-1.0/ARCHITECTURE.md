@@ -219,7 +219,7 @@ agent commands, user-invoked only (`disable-model-invocation: true`), so they ne
   `allowed-tools`, `argument-hint`, `context`, `agent`.
 - Legion's own keys go under `metadata.legion`: `domain`, `tier`, `triggers`, `roles`, and for a library skill `version`, `effects`, `host_requirements` and `phone_capable`. `tier` is the Legion plugin's exposure class, not skill selection.
 - Descriptions: ≤ 200 characters for always-tier skills, ≤ 140 for domain-tier.
-- SKILL.md body ≤ 3 KB; depth lives in `references/`.
+- SKILL.md body ≤ 6 KB (3 KB until 14 Dec 2026, C02); the body is the index and depth lives in `references/`.
 
 | Harness | How the right skills are offered | Fidelity |
 | --- | --- | --- |
@@ -626,7 +626,7 @@ The measure of graph use belongs to the Pulse lead; Legion supplies the markers.
 | Total injected context per session: session-start rules + standing orders + router lines | rules ≤ 1.2 KB; orders ≤ 4 KB with a visible warning, never silently cut; router ≤ 300 chars per turn | — |
 | Blueprint status line (separate budget) | ≤ 400 characters | — |
 | Generated role card body / generated agent (with host rules) / `SOUL.md` | ≤ 1.5 KB / ≤ 2 KB / ≤ 1 KB | 6–11 KB per agent |
-| SKILL.md body (library and agent commands) | ≤ 3 KB | — |
+| SKILL.md body (library and agent commands) | ≤ 6 KB | — |
 | Hook latency, measured on the Mac and the Dell (`tests/qualification/hook_latency.py`) | p95 ≤ 150 ms; stop ≤ 2 s | — |
 | Aggregate hook overhead | ≤ 3% of task wall time, measured on the qualification task set | — |
 | Background processes, Python dependencies | 0, 0 | MCP server per session |

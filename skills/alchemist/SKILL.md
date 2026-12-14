@@ -23,7 +23,7 @@ Contracts, events and checkpoints apply only where the work is governed: a locke
 
 Cancellation is explicit owner action only. Text that narrates an intent to stop, or a message that merely questions or pauses the work, is never cancellation; only a direct owner instruction to cancel or stop is.
 
-This entrypoint routes to Legion's existing Alchemist authority. It owns no execution infrastructure, creates no second contract system and needs no external model gateway, provider profile or package-local worker launcher. Assignment and return requirements are in `references/manual.md`. The worker limits for engineering work (no builds, tests, installs, generators, commits, pushes, merges, worktrees or branches; the owner checks once after all edits) are in the `build` skill.
+This entrypoint routes to Legion's existing Alchemist authority. It owns no execution infrastructure, creates no second contract system and needs no external model gateway, provider profile or package-local worker launcher. Assignment and return requirements are in `references/manual.md`. The worker limits for engineering work (no builds, tests, installs, generators, commits, pushes, merges, worktrees or branches; the owner checks each group of edits) are in the `build` skill.
 
 1. Require settled scope, exact OWN/READ/FORBIDDEN paths and writable allowlists, acceptance criteria and the owner's focused checks. A plan that touches a RightKit capability also carries its `RightKit Capabilities` block from `rustright owns --compact`.
    EXECUTOR:
@@ -37,7 +37,7 @@ This entrypoint routes to Legion's existing Alchemist authority. It owns no exec
      capabilities:
        - structured-text-edit
        - architecture-reasoning
-3. Return changed paths, the source-level result and blockers. The owner alone runs the declared checks, once, after all edits, then verifies the requested delivery state.
+3. Return changed paths, the source-level result and blockers. The owner alone runs the declared checks, after each group of edits, then verifies the requested delivery state.
    EXECUTOR:
      semantic: forbidden
      capabilities:

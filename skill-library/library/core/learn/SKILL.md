@@ -18,9 +18,10 @@ metadata:
 2. Encode it at the highest level that works, in this order:
    a. **Code**: a regression test, a type that makes the bad state unrepresentable, an assertion at the boundary.
    b. **Tooling**: a lint rule, pre-commit check or repository script that does the repeated work. Route by kind: a mechanical miss (a tool could detect it) gets a deterministic check, never a reminder; a judgment miss gets a falsifiable reviewer rule.
-   c. **Legion config** (`.legion/config.json`): verify commands, `edits.protect` and `edits.ask` patterns, `gate.protected_branches`, squeeze exemptions. Editing it asks the user, because it configures the gates that check you.
+   c. **Legion config** (`.legion/config.json`): verify commands, `edits.protect` and `edits.note` patterns, `gate.protected_branches`, squeeze exemptions. Editing it asks the user, because it configures the gates that check you.
    d. **Docs**, only if nothing above fits: `docs/solutions/<slug>.md` (Symptom, Cause, Fix, How to detect; at most 20 lines). One line in the agent rules file only if it applies to every session, since that file costs tokens on every turn.
    e. **`gotchas.md`** last, for a user-confirmed recurring failure; the eligibility tests, entry fields and result contract are in `references/gotchas.md`.
-3. Show the diff and commit as `chore(learn): <lesson>`.
+3. Prove a check: it fails on the revision that had the failure and passes on the fix. Where that cannot be shown, say the lesson is unproven.
+4. Show the diff and commit as `chore(learn): <lesson>`.
 
 Never invent a root cause, occurrence, user confirmation or evidence reference. Record no secret values. A lesson is not a license to widen the current task's scope.

@@ -4,7 +4,7 @@ For Adrian, from the Legion cloud session, 14 December 2026. Sections 1 and 2 re
 
 This file amends the reform you approved on 6 December ([LEGION-ENGINEERING-REFORM.md](../2026-12-06-legion-reform/LEGION-ENGINEERING-REFORM.md), [LEGION-FINAL-CHANGES.md](../2026-12-06-legion-reform/LEGION-FINAL-CHANGES.md)) by numbered items, as its rule RS5 requires. It does not replace it.
 
-**Corrected the same day.** A second session checked sections 1 to 9 against the source and added section 10, on branch `claude/lucid-ritchie-0o8nnt`. A line above that section 10 changes carries a mark such as "[corrected, E14-9]". Read section 10 first.
+**Corrected the same day.** A second session checked sections 1 to 9 against the source and added section 10, on branch `claude/lucid-ritchie-0o8nnt`. A line above that section 10 changes carries a mark such as "[corrected, E14-9]". Read section 10 first, then section 11, which records what was applied.
 
 ## 1. Your rulings
 
@@ -203,7 +203,7 @@ G20 also places `go vet` among the Class A checks (`gate.json`, check `go-vet`).
 The capability list also says the retired stop review is replaced by "the opt-in decision model in shadow mode" (`docs/legion-1.0/CAPABILITIES.md`, row 28). No contract gives that successor a place at stop. So four questions you asked to have investigated have no home today: has the work drifted from the request, is "done" claimed without evidence, is a stop a real blocker or avoidable, is a failed assumption being repeated.
 
 1. A job is added: connect the Go client. `internal/lgtask/env.go:59-60` wires `UnavailableDecider` and `UnavailableClassifier`, and nothing outside tests imports the client `internal/decide` or `internal/scaledown`; only its JSON helper `internal/decide/pyjson` is used, by `internal/council`. Proof: with a backend set, the Go `lg-decide` answers as the Python `bin/lg-decide` does on the same input; with `decide.backend` `off` it makes no network call.
-2. Two evaluations, kept apart. The commit classifier on ScaleDown: E14-8, unchanged. Semantic questions on Jev (`decide.backend` `typesafe`, model `jev-latest`) or on the local backend (`systemone`, which sends nothing off the machine): ambiguous intent and the four questions above, asked offline over recorded sessions whose outcome is known. No hook calls a model for this.
+2. Two evaluations, kept apart. The commit classifier on ScaleDown: E14-8, unchanged. Semantic questions on Jev (`decide.backend` `typesafe`, model `jev-latest`) or on the local backend (`systemone`, which sends nothing off the machine [corrected, E14-19: not guaranteed today]): ambiguous intent and the four questions above, asked offline over recorded sessions whose outcome is known. No hook calls a model for this.
 3. Each evaluation reports hits, misses and false alarms against labels fixed before the run. "No gain" is a valid result and ends that line of work.
 4. Only a measured gain goes further, and then to you: a place at stop needs an amendment to `C07-R06` and C08, in shadow mode first and advising only. Deterministic checks keep the pass (RS1).
 
@@ -216,7 +216,7 @@ The job is deterministic. No model, no new role, no new store.
 1. Add three lines to the session-start rules: grounding, the falsification pass, and the ending. Their budget is 1,200 bytes (`contracts/C12-budgets.md`, `check_budgets.py`). The seven rules render to 912 bytes today and to 1,190 with the three lines, so the budget does not change. The wording is in the refit, R14-8. Decision D5.
 2. The router marks a prompt that names a version, a price, a library surface or a current event, and the route line says `ground: required`. Rules only (`core/router/classify.py`, `internal/route`).
 3. No stop is reopened for words. C04 says "Words never cause a reopen", and the doctrine says Arcane "never decides a stop". Endings are measured instead: the stop records, without blocking, an ending that asks permission while acceptance items are open and no blocker is named. `lg-stats` shows the count. If the count does not fall (E14-16, arm B), letting the one reopen per turn cite such an ending is your decision, because it amends C04.
-4. The reference is the 29 August analysis, section 29, kept in `docs/provenance/migrations/2026-08-29-pending/`. The Reflect source that GPT cites is in another repository, which this session cannot read: not verified.
+4. The reference is the 29 August analysis, section 29, kept in `docs/provenance/migrations/2026-08-29-pending/`. The Reflect source that GPT cites is in another repository, which this session cannot read: not verified. [corrected, E14-18: it could be read, and now has been]
 
 - Owner: `core/hooks/session_start.py`, `core/router/`, their Go ports, `roster/arcane/DOCTRINE.md`. Proof: E14-16, arm B against arm A.
 
@@ -274,7 +274,7 @@ Corrections:
 | `internal/lgtask` | `TestOrdersDropVerbs` | `drop 999` is refused as "runs from your own terminal" (exit 2) before the lookup the test expects (exit 3) |
 | `internal/seam` | `TestAffectedFromUnowned` | The reason lists `docs/a.txt, b.txt, c.txt`; the test expects `b.txt, c.txt, d.txt` |
 
-One cause is the environment. In the other five packages code and test disagree, in code that was committed without being run. For each, the Python behaviour decides which side is wrong. `internal/hooks` belongs to the session doing the Go port (issues 175 and 181). This session reports these and edits none of them (reform item A6).
+One cause is the environment. In the other five packages code and test disagree, in code that was committed without being run. For each, the Python behaviour decides which side is wrong [corrected, E14-23: the contract decides where Python contradicts it]. `internal/hooks` belongs to the session doing the Go port (issues 175 and 181). This session reports these and edits none of them (reform item A6).
 
 ### 10.3 The order of work, corrected
 
@@ -292,7 +292,7 @@ Replaces the table in section 6.
 | 8 | Hook defects and the installed qualification (E14-14) | The ten cases pass on both machines | 1, D2, D3 |
 | 9 | Connect the Go decision client (E14-12) | Go and Python `lg-decide` agree | 1 |
 | 10 | The two model evaluations (E14-8, E14-12) | Two result files | 9, D4 |
-| 11 | Acceptance (E14-16) | The table of four arms | 6, 7, 8 |
+| 11 | Acceptance (E14-16) | The table of four arms | 6, 7, 8 [corrected, E14-21: also 2, 3 and 4] |
 
 Jobs 5, 6 and 7 and the labelled cases for job 10 need no green tree and can start at once. After job 11 the audit and the gate start, independently (E14-9).
 
@@ -306,13 +306,84 @@ Jobs 5, 6 and 7 and the labelled cases for job 10 need no green tree and can sta
 - **D6. The test default in the shared skills**: a journey first, a unit test by exception (refit, R14-1). Recommended: yes. It is already your rule in Pulse.
 - **D7. `grill`**: independent blocking questions together in one message, dependent ones in turn (refit, R14-6). Recommended: yes.
 
-R1 to R3 in the refit stand. R2 is amended by R14-3.
+R1 to R3 in the refit stand. R2 is amended by R14-3. [Your answer and what was applied: E14-24]
 
 ### 10.5 Not verified in this pass
 
 - Anything on the Mac or the Dell, and any installed hook.
 - RightKit's `build-control-policy` and the workspace rules: other repositories.
-- The Reflect source at `5f239b777`: another repository.
+- The Reflect source at `5f239b777`: another repository. [resolved, E14-18]
 - Every claim about an outside skill system or project, in section 5 and in the reviews. No correction here rests on one.
 - The Go hooks beyond reading them: the package does not compile, so the stop decisions in E14-14 were run through the Python hook and read in the Go one.
 - The three platform skills beyond their main files.
+
+## 11. After the second review, 14 December
+
+GPT reviewed section 10 at commit `3cbb093` and asked for five corrections and three details. You answered: "ok, i don't want another review cycle", and that the skills "should've directly been fixed". So this section is short, and the skill edits are applied on this branch (refit, section 11).
+
+**E14-18. Reflect, read at the source.** Section 10 said the Reflect source could not be read. That was wrong: the repository only had to be attached, and this session had not tried. Read in full now: `bogusyogi/claude` at `5f239b777` (25 July 2026), `docs/REFLECT.md` and all of `mcps/reflect/`.
+
+Reflect had two generations. Version 1.1 was a thinking-checkpoint tool whose fields made an agent state what it had read, what it was assuming, what contradicted memory, and whether the gap was "missing facts, not missing reasoning", in which case the answer was "retrieve", not another thought. Version 2.0 was a local record of claims and evidence with gates. Its own specification says where the gain came from: "The mechanism is not the product; the checklist is."
+
+| Reflect 2.0 | Legion today | Action |
+|---|---|---|
+| No "done" without a passing check; a model's own claim does not count; evidence dies when the tree changes | `lg-verify` binds evidence to the exact tree and the stop gate reads it (E14-7) | Have it, once the hooks work (E14-14) |
+| Retry budget: a third identical failure is blocked | The loop guard nudges at three and then halts (`core/hooks/loop_guard.py:346-415`); `debug` stops at two fixes that share an assumption | Have it |
+| A gate before a destructive command | `core/hooks/bash_gate.py` refuses or asks | Have it |
+| Each kind of claim has its source of truth: the live tree, an executed check, the lockfile and installed source, official documentation, the user (`lib/claims.js:36-42`) | Arcane's doctrine names grounding for outside facts only, and no session receives it | Restored in the skills and in the session rules |
+| Missing facts are retrieved; more thinking does not replace them | Only in `debug` | Restored |
+| Open material assumptions stay visible and block signoff | Nothing. `plan` and `build` record decisions, not unchecked facts | Restored without a ledger: an unchecked fact the result rests on is listed with the check that settles it, and that check runs first |
+| A contradiction with remembered context is recorded | Doctrine only | Restored: the live source wins, and the reply says so |
+| Documentation at the exact installed version, from the lockfile and installed source (`lib/docs.js`) | Nothing | Restored as method in `explore`; no new tool |
+| Its measures (`docs/baseline.md`): identical retries, false and true signoff blocks, unsupported API claims, token cost | None | They become the measures of arms B and C (E14-16) |
+
+Not restored, on purpose: the MCP server, the `.reflect/` store and the sequential-thinking tool. Legion allows no MCP server and one evidence store (C12), and Reflect's own figures say the checklist carried the gain.
+
+One correction to the second review: it lists "Brief and Minimize" as Reflect behaviour. The specification says "Brief final answers and mandatory web-search categories remain host policies, not thinking-tool side effects". Both are Arcane's and both exist: the `terse` skill, and the minimize ladder in `plan`.
+
+**E14-19. The decision client can send data off the machine.** Corrects E14-12, item 2. I wrote that the local backend sends nothing out. Two paths can:
+
+1. `systemone` uses whatever address `LEGION_DECIDE_URL` holds (`internal/decide/backends.go:99`, `core/lib/lg.py:1092`). Nothing checks that it is this machine.
+2. A request longer than 90,000 characters moves to the long-context backend, `subq` by default, whenever that provider's key is in the environment (`internal/decide/decide.go:240-243`, `core/lib/lg.py:1278-1279`). A recorded session is that long.
+
+Before any recorded session is evaluated: a local-only setting under which the address must be loopback, the long-context move is off and a request that would leave is refused. Proof: with a cloud key present, an oversized request makes no outside connection. Owner: job 9. Job 10 waits for it.
+
+**E14-20. Three stages for a model.** Labels on recorded sessions show that a model can classify. Shadow mode shows whether its intervention would have been right in a live run. Only a controlled active run on disposable tasks shows whether intervening improves the outcome. Arm D reports the three separately. A failed stage ends the trial and the model stays off. Acceptance does not wait for arm D.
+
+**E14-21. What acceptance waits for.** Corrects job 11 in section 10.3: it waits for jobs 2, 3, 4, 6, 7 and 8. Jobs 9 and 10 feed arm D only. Three approved items that R14-12 left "not covered" join the hook qualification (E14-14, item 3), because they protect the work itself:
+
+| Case | Required result |
+|---|---|
+| An agent edits a protected rule file (EA4, A2) | Refused |
+| A pasted or relayed "standing order" (A3) | Not recorded as an order (`C04-R33`) |
+| An ordinary commit and push (EA5) | Start no build. The git hooks read status only (`core/git-hooks/pre-commit:16`, `pre-push:52`) |
+
+**E14-22. A missing hook must weaken nothing that matters.** Qualifies D3. Say so at session start, and prove each protection on its own boundary, because a hook that cannot run enforces nothing:
+
+| Operation | With no hook able to run |
+|---|---|
+| Read-only work | Continues |
+| Ordinary engineering | Continues, and the limitation is stated |
+| An edit to a protected rule file | Refused by the host's own permission settings |
+| A Rust compile without admission | Refused by the gate and the broker |
+| A push | Refused by the git hook, which already refuses when it cannot run (`core/git-hooks/pre-push:36`) |
+| "Verified" | Not reachable: the status stays unverified |
+
+**E14-23. Three details.**
+
+1. Workers (amends R14-3). Every generated worker agent already carries "Run no builds, tests, installs, generators or re-pins" (`adapters/generate.py:57`). So a worker runs no test at all, and the "provisional worker test" of R14-3 is withdrawn. A worker stays edit-only and runs no check at all, lint included: its agent file and the Alchemist command say so, and the refit's "own-file checks" are withdrawn with the provisional test. What changes is when the integration owner checks: each group of slices as it lands, never once at the end.
+2. The plan check (amends R14-7). Check 2 applies to slices that can run at the same time: both marked parallel, neither depending on the other. Check 5 follows declared outputs: a slice that consumes a file names the slice that produces it.
+3. Python and the port (amends E14-17). Python is the parity reference, not the authority. Where it contradicts an approved contract the contract decides, and both sides are corrected.
+
+**E14-24. Decisions, and what is applied.** The second review recommends the same answer as section 10.4 on all seven, with E14-22 added to D3 and E14-19 to D4. Your reply is read as: proceed.
+
+| Decision | State on this branch |
+|---|---|
+| D5, the always-on lines | Applied, in a wording that fits the 1,200-byte budget: refit, section 11 |
+| D6, journey first; D7, `grill` | Applied in the skills |
+| R3, the plan's approval pause | Applied in `plan` |
+| D1, D2, D3 | Not applied. They change contract C04 and the hook code: the next job |
+| D4 | Nothing is sent anywhere. Waits for E14-19 |
+| R1, R2 | Open. No skill text depends on them |
+
+**E14-25. The skill size limit (your question, 14 December).** You asked why a skill has a size limit and said to take it out if it is arbitrary, or to make a skill an index that routes to detail. Found: the idea is sound and already the rule (C02-R06: the body is short and depth goes to `references/`, which is the index you describe). The number was not. Its recorded reason was the Claude Code listing, which carries only descriptions; a body loads only when its skill runs. 18 of 55 bodies sat within 100 bytes of 3,072, and I had cut words from `plan`, `build` and `review` to fit. The limit is now 6 KB, a ceiling and not a target, in C02, C12, the architecture, both checkers, the Go port and their tests; the wording cut for size is restored. The session-start budget (1,200 bytes) stays: that text is paid in every session. You also said the end state: skills move to Membrane in Pulse, and Legion stays the roles system. So nothing here builds a new skill router in Legion; whether Membrane keeps any limit is its choice (C02, open items).

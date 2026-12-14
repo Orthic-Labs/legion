@@ -25,7 +25,7 @@ The skills that call an agent or Legion itself are not library skills. They stay
 
 ## Frontmatter
 
-Every library skill carries the keys of C02 under `metadata.legion`: `domain`, `tier`, `version`, `effects`, `host_requirements` and `phone_capable`, with an optional `triggers` and `roles`. A skill's body is at most 3 KB; anything longer moves into `references/`. A skill calls its tools by bare `lg-*` name. A skill is `phone_capable` only when its effects include no `process-exec` and it needs no host capability.
+Every library skill carries the keys of C02 under `metadata.legion`: `domain`, `tier`, `version`, `effects`, `host_requirements` and `phone_capable`, with an optional `triggers` and `roles`. A skill's body is at most 6 KB; it is the index, and detail moves into `references/`. A skill calls its tools by bare `lg-*` name. A skill is `phone_capable` only when its effects include no `process-exec` and it needs no host capability.
 
 ## Public-repository rule
 

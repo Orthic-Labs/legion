@@ -36,7 +36,7 @@ var (
 )
 
 const (
-	libSkillBodyLimit = 3072
+	libSkillBodyLimit = 6144
 	libDefaultVersion = "1.0.1"
 )
 

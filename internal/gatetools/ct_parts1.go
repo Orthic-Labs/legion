@@ -378,7 +378,7 @@ func (c *ct) partASkills() {
 		_, found := ctCheckSkill(withKey, "debugger", "command")["C02-R13"]
 		R.check("C02-R13", "an alias stub that carries a library key is refused", found)
 	}
-	R.check("C02-R06", "skill body limit is 3072 bytes in check_budgets", BudgetLimits["skill_body"] == 3072)
+	R.check("C02-R06", "skill body limit is 6144 bytes in check_budgets", BudgetLimits["skill_body"] == 6144)
 }
 
 func (c *ct) partALibrary() {

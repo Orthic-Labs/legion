@@ -19,7 +19,7 @@ Amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (assumed, pack rec
 | Role card body (generated, `adapters/cards/<name>.md`) | at most 1.5 KB | `check_budgets.py` (C03) |
 | `SOUL.md` | at most 1 KB (1,024 bytes) (defined here) | `check_budgets.py` (C03-R13) |
 | Generated agent, including the host rules block | at most 2 KB | `check_budgets.py` |
-| SKILL.md body, in `library/` and in `skills/` | at most 3 KB | `check_budgets.py` (C02-R06) |
+| SKILL.md body, in `library/` and in `skills/` | at most 6 KB (amended 14 Dec 2026, C02) | `check_budgets.py` (C02-R06) |
 | Hook latency, per host | p95 at most 150 ms; a single stop at most 2 s | Measurement, below |
 | Aggregate hook overhead | at most 3% of task wall time, on the qualification task set | Qualification |
 | Background processes | 0 | CI |

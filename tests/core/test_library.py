@@ -289,10 +289,10 @@ class LibraryTest(unittest.TestCase):
         self.tree.skill("engineering", "alpha", tier="domain", description="x" * 140)
         self.assertEqual(self.tree.errors(), [])
 
-    def test_body_limit_is_three_kilobytes(self):
-        self.tree.skill("engineering", "alpha", body="a" * 3072)
+    def test_body_limit_is_six_kilobytes(self):
+        self.tree.skill("engineering", "alpha", body="a" * 6144)
         self.assertEqual(self.tree.errors(), [])
-        self.tree.skill("engineering", "alpha", body="a" * 3073)
+        self.tree.skill("engineering", "alpha", body="a" * 6145)
         self.assertTrue(self.has("C02-R06"))
 
     def test_paths_tier_needs_paths(self):

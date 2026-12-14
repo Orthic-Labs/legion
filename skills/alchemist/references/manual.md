@@ -26,5 +26,5 @@ post-merge verification, worktrees, & branches are prohibited. Return changed pa
 result, remaining work, & exact blockers. Escalate changed requirements, public boundaries, or material tradeoffs to
 Legion/Sage. Keep independent assurance with Oracle when requested or justified by concrete risk.
 
-Root integration alone verifies worker output on primary checkout after all coding completes,
+Root integration alone verifies worker output on primary checkout, each group as it lands,
 then owns commits & delivery. Worker claims alone never prove delivery.

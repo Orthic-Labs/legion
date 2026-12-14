@@ -2067,8 +2067,8 @@ def part_a_skills():
         with_key = stubs[0].replace("    alias_of: debug\n", "    alias_of: debug\n    version: 1.0.1\n", 1)
         R.check("C02-R13", "an alias stub that carries a library key is refused", "C02-R13" in check_skill(with_key, "debugger", "command"))
     R.check(
-        "C02-R06", "skill body limit is 3072 bytes in check_budgets",
-        BUDGETS.LIMITS["skill_body"] == 3072,
+        "C02-R06", "skill body limit is 6144 bytes in check_budgets",
+        BUDGETS.LIMITS["skill_body"] == 6144,
     )
 
 

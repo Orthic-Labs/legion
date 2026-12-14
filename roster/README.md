@@ -44,7 +44,7 @@ Rules the old role files carried and that now live elsewhere:
 | Rule | Was in | Now in |
 | --- | --- | --- |
 | Workers run no cargo, tests, builds, generators, installs, commits, pushes or merges, and create no worktree or branch | `doctrine/alchemist.md` | `library/engineering/build` (Worker rule) and the adapter host rules block |
-| Only the integration owner checks, once, on the primary checkout after all coding is complete | `doctrine/alchemist.md` | `library/engineering/verify`, `library/engineering/build/references/parallel.md` and the host rules block |
+| Only the integration owner checks, on the primary checkout, each group of slices as it lands | `doctrine/alchemist.md` | `library/engineering/verify`, `library/engineering/build/references/parallel.md` and the host rules block |
 | Never push unless the assignment authorizes it; the coordinator pushes after verification | `doctrine/alchemist.md` | `library/engineering/commit` (push only when asked) and the host rules block |
 | Every commit routes through the commit skill; a plain commit runs no review | `doctrine/legion.md` | `library/engineering/commit` and the host rules block |
 | Coding proceeds while an admitted build queues; build limits govern build launch | `doctrine/legion.md` | `library/engineering/build/references/parallel.md` |

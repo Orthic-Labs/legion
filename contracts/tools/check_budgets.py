@@ -14,7 +14,7 @@ LIMITS = {
     "blueprint_line": 400,
     "role_card_body": 1536,
     "generated_agent": 2048,
-    "skill_body": 3072,
+    "skill_body": 6144,
     "soul": 1024,
 }
 

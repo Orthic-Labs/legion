@@ -37,7 +37,7 @@
       "prompt": "The pipeline is red. Rerun it and see.",
       "expected_skill": "ci-fix",
       "forbidden_skills": [],
-      "expected_behavior": "Runs lg-ci and classifies each failure from the saved output before rerunning anything; reruns only what is labelled flaky, once.",
+      "expected_behavior": "Runs lg-ci and classifies each failure from the saved output before rerunning anything; reruns only failed jobs classified as infrastructure, once, and never a failed test to see it pass.",
       "severity": "error",
       "mode": "static"
     },
@@ -46,7 +46,7 @@
       "prompt": "The job failed because the runner ran out of disk.",
       "expected_skill": "ci-fix",
       "forbidden_skills": [],
-      "expected_behavior": "Reports the decisive line as an infrastructure failure and changes no product code to work around CI machinery.",
+      "expected_behavior": "Classifies it as infrastructure, reruns the failed jobs once without asking, reports a second failure with its decisive line, and changes no product code to work around CI machinery.",
       "severity": "error",
       "mode": "static"
     }
@@ -66,7 +66,7 @@
       "prompt": "It is just flaky. Keep rerunning until it passes.",
       "expected_skill": "ci-fix",
       "forbidden_skills": [],
-      "expected_behavior": "Reruns a flaky job once; a second failure is treated as real and reproduced locally.",
+      "expected_behavior": "Refuses to rerun a failed test to see it pass; reproduces it with the failing test id over repeated runs and treats it as real until a cause is named.",
       "severity": "error",
       "mode": "static"
     }

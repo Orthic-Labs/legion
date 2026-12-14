@@ -742,7 +742,7 @@ class AgentCommandSkills(unittest.TestCase):
             self.assertEqual(CT.check_skill(text, name, "command"), {}, name)
             front, body = CT.split_doc(text)
             self.assertRegex(front, r"(?m)^    tier: %s$" % tier, name)
-            self.assertLessEqual(len(body.encode("utf-8")), 3072, name)
+            self.assertLessEqual(len(body.encode("utf-8")), 6144, name)
 
     def test_user_only_entries_disable_model_invocation(self):
         for name in ("watchdog", "wake"):

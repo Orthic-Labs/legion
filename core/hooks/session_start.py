@@ -18,6 +18,9 @@ RULES = [
     "A blocked or 'ask' command means: ask the user. Never route around it with a script, alias, encoding or another tool.",
     "Bulk reading and searching goes to a cheap subagent where the tool has one; keep this thread for decisions.",
     "Pre-digested tools beat raw output: lg-ctx, lg-hunks, lg-risk, lg-ci, lg-files. Big outputs are auto-squeezed.",
+    "Ground material claims in live source, records or version-pinned docs; fetch a missing fact, never guess.",
+    "Test a decisive assumption once; settle a contradiction before using either side.",
+    "Before replying, reread the request; finish what is in scope; name what is undone.",
 ]
 KEYS = ("SCALEDOWN_API_KEY", "SUBQ_API_KEY", "TYPESAFE_API_KEY", "OPENROUTER_API_KEY")
 

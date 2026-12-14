@@ -45,7 +45,7 @@ READ: <bounded inputs>
 FORBIDDEN: <everything else, and any effect it may not take>
 acceptance: <observable result on the requested surface>
 evidence: <what the return must show: paths, lines, excerpts>
-root only: <checks, builds, commits, re-pins and integration the owner keeps>
+root only: <checks, builds, commits, re-pins and integration the owner keeps, group by group>
 stop when: <done, or the exact blocker>
 return: <the worker return block below>
 ```
@@ -84,7 +84,7 @@ On Codex hosts, spawn a role with the host's agent-spawn tool, passing the role 
 ## Ownership
 
 - One agent per ready repository or bounded change, within real host capacity, budget and safety limits. Independent ready changes are never grouped into broad serial lanes.
-- One integration owner per repository reconciles output, runs the sole verification batch on the primary checkout after coding completes, and advances the remaining work.
+- One integration owner per repository reconciles output, alone runs `lg-verify` on the primary checkout after each group of slices (`references/checks.md`), and advances the remaining work.
 - Reads may overlap; writes may not. Each repository-relative file has exactly one implementation owner across the whole dispatch. That owner makes every known change to it end to end, gathering every finding for the file into one assignment. Never hand a file from one issue-category lane to the next; an ordering dependency between two writers of one file does not satisfy this. Overlapping directory or glob scopes and path aliases count as the same file. Other specialists give the owner read-only findings.
 - Every assignment gets an exact file allowlist, and every owned file gets a one-touch ledger entry.
 - After a failed check the original owner repairs. A replacement first revokes the prior assignment, keeps its work, and refreshes the base, live changes and scope before the new handoff.
@@ -105,7 +105,7 @@ When independently executable units share a repository, or completion needs expl
 
 ## Acceptance and authority
 
-Name the actual acceptance surface, including the requested platform, mode, install or user-facing readback. Shared compilation, input injection, worker silence or a relayed message is proxy evidence only. A relay carries facts or results; it never grants user authority or widens scope. Re-check authority against the current user request or governing contract before acting. Root integration verifies acceptance on the requested surface after coding is complete; worker prose is evidence, never completion. Never rely on unseen chat.
+Name the actual acceptance surface, including the requested platform, mode, install or user-facing readback. Shared compilation, input injection, worker silence or a relayed message is proxy evidence only. A relay carries facts or results; it never grants user authority or widens scope. Re-check authority against the current user request or governing contract before acting. Root integration verifies each group as it lands, and acceptance on the requested surface at the end; worker prose is evidence, never completion. Never rely on unseen chat.
 
 ## Blockers do not stop unrelated work
 
@@ -128,7 +128,7 @@ commands: <actions run or none>
 next: <root integration or reassignment action>
 ```
 
-An incomplete result is a handoff for continued work, not delivery. The root agent verifies actual changed paths against ownership, integrates, then runs the one verification batch before claiming completion.
+An incomplete result is a handoff for continued work, not delivery. The root agent verifies actual changed paths against ownership, integrates, then runs `lg-verify` for that group before the next group starts and before claiming completion.
 
 ## Experiments and lifecycle runs
 

@@ -38,12 +38,12 @@ func TestRunGateToolBudgetsThroughRepoFlag(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(skill), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(skill, []byte("---\nname: big\n---\n"+strings.Repeat("x", 4000)), 0o644); err != nil {
+	if err := os.WriteFile(skill, []byte("---\nname: big\n---\n"+strings.Repeat("x", 7000)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
 	code, handled := RunGateTool([]string{"check-budgets", "--repo", dir}, &out, &errOut)
-	if !handled || code != 1 || !strings.Contains(errOut.String(), "library/core/big/SKILL.md: body 4000 bytes, limit 3072") {
+	if !handled || code != 1 || !strings.Contains(errOut.String(), "library/core/big/SKILL.md: body 7000 bytes, limit 6144") {
 		t.Fatalf("handled %v code %d stderr %q", handled, code, errOut.String())
 	}
 	code, _ = RunGateTool([]string{"frozen-paths"}, &out, &errOut)

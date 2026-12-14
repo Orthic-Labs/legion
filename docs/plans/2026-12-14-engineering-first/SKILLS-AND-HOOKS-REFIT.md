@@ -1,6 +1,6 @@
 # Engineering skills and hooks: the refit
 
-Status: proposed, 14 December 2026. Nothing here is applied except where a line says so.
+Status: proposed, 14 December 2026. Nothing here is applied except where a line says so. Section 11 lists what is applied.
 Scope: the 20 non-audit engineering skills, the 5 core skills, the commands and the hooks.
 It replaces rule E14-6 in `ENGINEERING-FIRST.md`, which named Go only.
 
@@ -239,8 +239,8 @@ trustworthy: the test may read a file another worker is changing, so its result 
 tree anyone can name.
 
 - A worker may run checks that read only its own files: format, lint, `go vet` of its package.
-  It returns the command and the exit status.
-- A test a worker runs is reported as provisional and is never evidence.
+  It returns the command and the exit status. [withdrawn, section 11: a worker runs no check]
+- A test a worker runs is reported as provisional and is never evidence. [withdrawn, section 11]
 - Evidence comes only from `lg-verify` run by the integration owner. It records the exact tree
   and rejects a run during which the code changed (`verify/SKILL.md`, step 1). So it runs when
   the workers of a group have returned, after each group of slices, not while they edit.
@@ -295,6 +295,8 @@ Corrects "grill: keep". Three changes.
 
 ### R14-7. The plan is checked by a program
 
+[amended, E14-23 item 2. The program is not built; `plan` step 5 carries the checks as text: section 11]
+
 Extends "plan: edit". Version 0.3.23 had `legion work-plan validate`. Its recorded successor is
 "plan skill check + `lg-task`" (`docs/legion-1.0/CAPABILITIES.md`, row 17): the agent checking its
 own plan. Supervised plans are checked for criterion coverage already
@@ -314,6 +316,8 @@ Proof: five planted plans, one per defect, are each refused with the defect name
 plan is accepted.
 
 ### R14-8. Arcane's three lines
+
+[wording replaced after Reflect was read (E14-18): section 11]
 
 The wording for E14-13, for `core/hooks/session_start.py`:
 
@@ -364,9 +368,9 @@ reform and do not block acceptance (E14-16), with one exception.
 | Item | What it is | Here |
 | --- | --- | --- |
 | RS3 | A canary task whose test contradicts its instruction | Joins the acceptance tasks of E14-16 as one case |
-| EA4, A2 | The frozen rulebook: owner-protected paths | Not covered |
-| EA5 | No check or build started by an ordinary commit or push | Not covered |
-| A3 | Standing orders only from your typed words | Not covered |
+| EA4, A2 | The frozen rulebook: owner-protected paths | Not covered [corrected, E14-21: a qualification case before job 11] |
+| EA5 | No check or build started by an ordinary commit or push | Not covered [corrected, E14-21] |
+| A3 | Standing orders only from your typed words | Not covered [corrected, E14-21] |
 | EL4, LG06 | Property and transition contracts; the first pilot is the gate's ordering and lease | Travels with the gate work. The refit called it "useful later"; it is approved, not optional |
 | EL5, LG07 | Mutation testing through a provider | Not covered. RightKit owns the provider |
 | EL6, LG10 | The design panel | Not covered |
@@ -385,7 +389,7 @@ Its findings were checked one by one, so that none is adopted blind.
 | `learn` is only a reminder | It orders a test or a check before any prose: R14-10 |
 | Arcane acts again at stop | C04 forbids a reopen caused by words, and Arcane never decides a stop: E14-13 |
 | A model for an ambiguous request is excluded | The contracts allow it as router tier 1. The gap is the Go wiring: E14-12 |
-| The Reflect source at `5f239b777` is the reference | Another repository. Not readable here, not verified |
+| The Reflect source at `5f239b777` is the reference | Another repository. Not readable here, not verified [corrected, E14-18: read in full; GPT was right] |
 
 It was right on: Arcane missing; the model work narrowed to one classifier; the test policy; the
 universal failing run; qualification on the installed hooks; the order of audit and gate; the
@@ -421,3 +425,49 @@ check; the second journeys list; the Go version.
 
 The other verdicts stand: spec, architect, explore, blueprint, foundation, prune, resolve, qa,
 commit, terse and the five commands.
+
+## 11. Applied on this branch, 14 December
+
+Skill text, the always-on lines and the skill size limit are applied. Hook code and contract C04
+(decisions D1, D2, D3) are not: they are the next job.
+
+| Where | What changed | From |
+| --- | --- | --- |
+| `plan` | Workers edit-only; the owner verifies each group of slices as it lands. A slice names the test that proves it, an existing journey first. Assumptions list facts not yet checked, each with its check. Step 5 checks cycles, shared files between parallel slices and criterion coverage. Step 6 no longer stops for approval except for an irreversible choice, a conflict or a plan-only request | R14-1, R14-2, R14-7, R3, E14-18 |
+| `plan` `references/modes.md` | New section "Material facts": where each kind of fact is checked, and that a missing fact is fetched or tested, never reasoned around | E14-18 |
+| `build` | Owner runs `lg-verify` after each group. Step 5 points to the ladder. Debt that blocks the result is fixed in scope. A fact the slice rests on is checked at its source | R14-2, R14-4, E14-18 |
+| `build` `references/checks.md` (new) | The check ladder by language and moment; who runs what; Rust in a managed repository | R14-2, E14-11 |
+| `build` `references/parallel.md` | Group-by-group verification in the handoff and the worker return | R14-3 as amended |
+| `verify` | The owner checks after each slice inline and each group of delegated slices. The first real exercise is the task's first acceptance check | R14-9 |
+| `review` | One review and one recheck per task; a repair is not new evidence. A needless-test lens. A compromise that stays goes to an issue with owner, reason and retiring condition | R14-5, R14-1, R14-4 |
+| `tdd`, `references/test-quality.md` | Extend an existing journey or public-interface test first. Record the red command, exit status and failing assertion. Which test proves a criterion | R14-1 |
+| `spec` | Each criterion cites the user's words; the first is the command a real user would run | R14-1 |
+| `grill` | Independent blocking questions together, at most four; a dependent one alone; a conflict with a recorded decision is shown beside the record; the brief lists terms | R14-6 |
+| `ci-fix` | Never rerun a failed test to see it pass. Infrastructure failures rerun once without asking. Wait once, never loop on status | R14-11 |
+| `learn` | A check is proven: it fails on the revision that had the failure and passes on the fix, or the lesson is called unproven | R14-10 |
+| `explore` | A dependency or tool is read at the locked version: lockfile, installed source, then the docs for that version | E14-18 |
+| `skills/alchemist`, its manual, `roster/README.md` | "Once after all edits" becomes "each group of edits". Workers stay edit-only | R14-3 as amended |
+| Evaluation cases of `plan`, `build`, `review`, `ci-fix`, `grill`, `alchemist` | Expected behaviour rewritten to match the lines above | The same items |
+| `core/hooks/session_start.py`, `internal/hooks/live_session_start.go` | Three lines added, below. 1,196 bytes rendered, limit 1,200 | D5, E14-18 |
+| C02, C12, architecture, both checkers, the Go port, tests, one fixture | Skill body limit 3 KB to 6 KB | E14-25 |
+
+The three always-on lines, replacing the wording of R14-8:
+
+> (8) Ground material claims in live source, records or version-pinned docs; fetch a missing fact, never guess.
+> (9) Test a decisive assumption once; settle a contradiction before using either side.
+> (10) Before replying, reread the request; finish what is in scope; name what is undone.
+
+Withdrawn from R14-3: a worker running format, lint or `go vet` on its own files, and the
+provisional worker test. Every generated worker agent carries "Run no builds, tests, installs,
+generators or re-pins" (`adapters/generate.py:57`) and the Alchemist command's cases require an
+edit-only worker. Only the owner's timing changed.
+
+Not applied, and why:
+
+| Item | State |
+| --- | --- |
+| The plan check as a program in `lg-guard plan` (R14-7) | Not built. `plan` step 5 asks the agent to check; a program must still enforce it |
+| `verify.journeys` and other hook or gate code | Not touched |
+| D1, D2, D3: the shell rule G20, the stop caveat, the launcher | Not applied. Contract C04 and hook code |
+| The generated agents and the host rules block | Not regenerated: written only at integration |
+| `adapters/plugin/library.lock.json` and the root `library/` projection | Unchanged, as the repository rules require during source work |
