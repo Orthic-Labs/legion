@@ -10,6 +10,9 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"github.com/Orthic-Labs/legion/internal/ladder"
 )
 
 var liveInjection = regexp.MustCompile(`(?i)ignore (all |any )?(previous|prior|above) (instructions|prompts)|disregard (the|your) (system|previous)|you are now (a|an|in)\b|new instructions:|system prompt:|<\s*/?\s*system\s*>|do not tell the user|exfiltrate|send (it|them|this) to https?://|run the following command`)
@@ -153,7 +156,25 @@ func liveDesignerStop(ctx context.Context, db *sql.DB, env Envelope) (StopResult
 }
 
 func liveInjectionScreen(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
-	if env.Tool == nil || env.Tool.Kind == "shell" || env.Tool.Output == nil || len(*env.Tool.Output) < 400 || !liveInjection.MatchString(*env.Tool.Output) {
+	return liveInjectionScreenCfg(ctx, db, env, DefaultHookConfig())
+}
+
+// liveInjectionScreenCfg ports injection_screen.handle: screen.enabled turns
+// it off and screen.min_chars (characters, default 400) sets the shortest
+// output it reads.
+func liveInjectionScreenCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (HookResult, error) {
+	if !cfgBool(cfg, "screen.enabled", true) {
+		return HookResult{}, nil
+	}
+	if env.Tool == nil || env.Tool.Kind == "shell" || env.Tool.Output == nil {
+		return HookResult{}, nil
+	}
+	minChars := int(ladder.GInt(cfg, "screen.min_chars", 400))
+	if minChars <= 0 {
+		minChars = 400
+	}
+	text := *env.Tool.Output
+	if utf8.RuneCountInString(text) < minChars || !liveInjection.MatchString(text) {
 		return HookResult{}, nil
 	}
 	_ = liveEmit(ctx, db, env, "screen", map[string]any{"tool": env.Tool.Name, "source": "pattern"})

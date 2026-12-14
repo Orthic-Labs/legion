@@ -1,0 +1,146 @@
+package hooks
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestStopTouchedMatchesTheTurnSnapshotRule(t *testing.T) {
+	proj := t.TempDir()
+	if err := os.WriteFile(filepath.Join(proj, "kept.go"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before := map[string]string{"same.go": "h1", "changed.go": "h1", "gone.go": "h1", "kept.go": "h1", "predeleted.go": "deleted"}
+	after := map[string]string{"same.go": "h1", "changed.go": "h2", "new.go": "h3"}
+	got := stopTouched(before, after, proj)
+	want := []string{"changed.go", "gone.go", "new.go"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("touched = %v, want %v (kept.go still exists, predeleted.go was already gone)", got, want)
+	}
+}
+
+func TestStopParseUnifiedKeepsLineNumbers(t *testing.T) {
+	var res hgChange
+	stopParseUnified("diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -3,2 +3,3 @@\n-old one\n-old two\n+new one\n+new two\n+new three\n@@ -20 +21 @@\n-gone\n+here\n", &res)
+	if len(res.added) != 4 || res.added[0].no != 3 || res.added[2].text != "new three" || res.added[3].no != 21 {
+		t.Fatalf("added = %+v", res.added)
+	}
+	if strings.Join(res.removed, "|") != "old one|old two|gone" {
+		t.Fatalf("removed = %v", res.removed)
+	}
+}
+
+func stopRepoWithTest(t *testing.T) (repo, head string) {
+	t.Helper()
+	repo = hgTestRepo(t)
+	if err := os.WriteFile(filepath.Join(repo, "calc_test.go"), []byte("assert.Equal(t, 1, 1)\nassert.Equal(t, 2, 2)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hgGitIn(t, repo, "add", "calc_test.go")
+	hgGitIn(t, repo, "commit", "-q", "-m", "tests")
+	return repo, strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+}
+
+func TestAnalyzeFindsWeakenedTestsGatesAndSuppressions(t *testing.T) {
+	repo, head := stopRepoWithTest(t)
+	if err := os.WriteFile(filepath.Join(repo, "calc_test.go"), []byte("assert.Equal(t, 1, 1)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, ".github", "workflows"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".github", "workflows", "ci.yml"), []byte("on: push\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "b.go"), []byte("package b\n//nolint\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	touched := []string{".github/workflows/ci.yml", "b.go", "calc_test.go"}
+	f := hgAnalyze(context.Background(), nil, repo, head, touched, DefaultHookConfig(), map[string]string{}, nil)
+	if len(f.weakening) != 1 || f.weakening[0] != "calc_test.go: 1 fewer assertion(s) than before" {
+		t.Errorf("weakening = %v", f.weakening)
+	}
+	if len(f.gates) != 1 || f.gates[0] != ".github/workflows/ci.yml: quality-gate / CI config changed" {
+		t.Errorf("gates = %v", f.gates)
+	}
+	if len(f.suppressions) != 1 || f.suppressions[0] != "b.go:2: //nolint" {
+		t.Errorf("suppressions = %v", f.suppressions)
+	}
+	if len(f.drift) != 0 || len(f.freeze) != 0 {
+		t.Errorf("no plan, no scope, no freeze: drift=%v freeze=%v", f.drift, f.freeze)
+	}
+}
+
+func TestAnalyzeCapsEachListAndReportsTheRest(t *testing.T) {
+	if got := stopCap([]string{"a", "b", "c"}, 2); strings.Join(got, "|") != "a|b|… and 1 more" {
+		t.Fatalf("cap = %v", got)
+	}
+	if got := stopCap([]string{"a"}, 2); len(got) != 1 {
+		t.Fatalf("under the cap = %v", got)
+	}
+}
+
+func TestStopChecksReportAWeakenedTestAfterATurn(t *testing.T) {
+	repo, head := stopRepoWithTest(t)
+	db := hgGuardDB(t)
+	ctx := context.Background()
+	files := livePromptFiles(ctx, repo)
+	filesJSON, _ := json.Marshal(files)
+	fp := livePromptTree(ctx, repo)
+	if _, err := db.Exec("INSERT INTO turns (session, turn, fp, head, files_json, prompt, reopened, nudges, last_nudge_seq, turn_calls, halted, task_nudged_json, ts) VALUES (?, 1, ?, ?, ?, 'p', 0, 0, -99, 0, 0, '[]', 1)",
+		"s1", fp, head, string(filesJSON)); err != nil {
+		t.Fatal(err)
+	}
+	env := Envelope{Host: HostClaude, Session: "s1", ProjectRoot: repo}
+	cfg := DefaultHookConfig()
+
+	// Nothing changed since the turn began: nothing to report.
+	if items, err := liveStopChecksCfg(ctx, db, nil, env, cfg); err != nil || len(items) != 0 {
+		t.Fatalf("unchanged tree: %+v, %v", items, err)
+	}
+
+	if err := os.WriteFile(filepath.Join(repo, "calc_test.go"), []byte("assert.Equal(t, 1, 1)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	items, err := liveStopChecksCfg(ctx, db, nil, env, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Kind != "integrity" || !items[0].Reopen ||
+		items[0].Reason != "Tests weakened: calc_test.go: 1 fewer assertion(s) than before. Restore them, or have the task name each change." {
+		t.Fatalf("items = %+v", items)
+	}
+	// The turn ended with a diff, so an implicit task now sits in "implemented".
+	var life string
+	if err := db.QueryRow("SELECT to_state FROM lifecycle_now").Scan(&life); err != nil || life != "implemented" {
+		t.Fatalf("lifecycle = %q, %v", life, err)
+	}
+
+	// The checks can be turned off.
+	off := DefaultHookConfig()
+	off["checks"] = map[string]any{"enabled": false}
+	if items, _ := liveStopChecksCfg(ctx, db, nil, env, off); len(items) != 0 {
+		t.Fatalf("checks.enabled=false: %+v", items)
+	}
+	off = DefaultHookConfig()
+	off["stop_verify"] = map[string]any{"enabled": false}
+	if items, _ := liveStopChecksCfg(ctx, db, nil, env, off); len(items) != 0 {
+		t.Fatalf("stop_verify.enabled=false: %+v", items)
+	}
+}
+
+func TestStopChecksWithoutATurnOrRepositoryReportNothing(t *testing.T) {
+	db := hgGuardDB(t)
+	ctx := context.Background()
+	repo := hgTestRepo(t)
+	if items, err := liveStopChecksCfg(ctx, db, nil, Envelope{Session: "none", ProjectRoot: repo}, DefaultHookConfig()); err != nil || len(items) != 0 {
+		t.Fatalf("no recorded turn: %+v, %v", items, err)
+	}
+	if items, err := liveStopChecksCfg(ctx, db, nil, Envelope{Session: "s", ProjectRoot: t.TempDir()}, DefaultHookConfig()); err != nil || len(items) != 0 {
+		t.Fatalf("not a git repository: %+v, %v", items, err)
+	}
+}

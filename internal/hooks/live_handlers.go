@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -44,7 +45,7 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 			result, err := liveDesignerStop(ctx, db, env)
 			return []StopResult{result}, err
 		case "stop_verify":
-			return liveStopChecks(ctx, db, env)
+			return liveStopChecksCfg(ctx, db, deps.Repo, env, cfg)
 		}
 		return nil, fmt.Errorf("stop handler %s unavailable", name)
 	}
@@ -57,17 +58,17 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 	deps.Generic = func(ctx context.Context, name string, env Envelope) (HookResult, bool, error) {
 		switch name {
 		case "session_start":
-			return genericResult(liveSessionStart(ctx, db, env))
+			return genericResult(liveSessionStartCfg(ctx, liveSessionStores{DB: db, Repo: deps.Repo, User: deps.User}, env, cfg))
 		case "subagent_start":
 			return genericResult(liveSubagentStart(ctx, db, env))
 		case "model_switch":
 			return genericResult(liveModelSwitchCfg(env, cfg))
 		case "blueprint_status":
-			return genericResult(liveBlueprintStatus(ctx, db, env))
+			return genericResult(liveBlueprintStatusCfg(ctx, deps.User, env, cfg))
 		case "precompact":
-			return genericResult(livePreCompact(ctx, db, env))
+			return genericResult(livePreCompactCfg(ctx, db, env, cfg))
 		case "postcompact":
-			return genericResult(livePostCompact(ctx, db, env))
+			return genericResult(livePostCompactCfg(ctx, db, env, cfg))
 		case "skill_records":
 			return genericResult(liveSkillRecords(ctx, db, env))
 		case "named_skill":
@@ -78,19 +79,21 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		case "designer":
 			return genericResult(liveDesignerPost(ctx, db, env))
 		case "squeeze":
-			return genericResult(liveSqueezePost(ctx, db, env))
+			reopenErr := liveReopenOnEdit(ctx, db, env, cfg)
+			result, handled, err := genericResult(liveSqueezePost(ctx, db, env))
+			return result, handled, errors.Join(err, reopenErr)
 		case "injection_screen":
-			return genericResult(liveInjectionScreen(ctx, db, env))
+			return genericResult(liveInjectionScreenCfg(ctx, db, env, cfg))
 		case "router":
-			return genericResult(livePromptRouter(ctx, env))
+			return genericResult(livePromptRouterCfg(ctx, db, env, cfg))
 		case "orders":
-			if deps.Failures == nil || deps.Failures.DB == nil || deps.Failures.Newer {
+			if deps.User == nil || deps.User.Newer {
 				return HookResult{}, false, nil
 			}
 			if env.Event == "session_start" {
-				return livePromptDeliver(ctx, deps.Failures.DB, sanitizeSession(env.Session), true, 4096), false, nil
+				return livePromptDeliver(ctx, deps.User, env, true, 4096), false, nil
 			}
-			return genericResult(livePromptOrders(ctx, deps.Failures.DB, env, 4096))
+			return genericResult(livePromptOrders(ctx, deps.User, env, 4096))
 		case "record_turn":
 			return HookResult{}, false, livePromptRecordTurn(ctx, db, env)
 		case "run_halt":

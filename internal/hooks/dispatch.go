@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/state"
 )
 
 // OperationClassifier supplies the caller's policy classification. Dispatch
@@ -24,6 +26,7 @@ type DispatchRequest struct {
 type DispatchDependencies struct {
 	live        bool
 	DB          *sql.DB
+	User        *state.Store     // User store (orders, failures); caller-owned.
 	Failures    *FailureRecorder // Separate user database, never the repository store.
 	ProjectRoot string
 	Now         int64

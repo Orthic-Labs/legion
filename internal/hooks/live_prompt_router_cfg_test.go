@@ -1,0 +1,71 @@
+package hooks
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+)
+
+func routeOf(t *testing.T, prompt string, cfg map[string]any) string {
+	t.Helper()
+	got, err := livePromptRouterCfg(context.Background(), nil, Envelope{Prompt: &prompt}, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got.Context
+}
+
+func TestPromptRouterSilentAndGatedCases(t *testing.T) {
+	cfg := DefaultHookConfig()
+	for name, prompt := range map[string]string{
+		"chatter is silent":        "hello",
+		"empty":                    "   ",
+		"system reminder is typed": "<system-reminder>fix the code in src/app.go</system-reminder>",
+	} {
+		if got := routeOf(t, prompt, cfg); got != "" {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	off := DefaultHookConfig()
+	off["router"] = map[string]any{"enabled": false}
+	if got := routeOf(t, "fix the code in src/app.go", off); got != "" {
+		t.Errorf("router.enabled=false still routes: %q", got)
+	}
+	got := routeOf(t, "fix the code in src/app.go", cfg)
+	if got != "legion route: role=alchemist; intent=do; risk=L1; domain=engineering" {
+		t.Errorf("route line = %q", got)
+	}
+}
+
+func TestPromptRouterRecordsRouteAndReadsFailureFacts(t *testing.T) {
+	db := hgGuardDB(t)
+	prompt := "fix the code in src/app.go"
+	env := Envelope{Host: HostClaude, Session: "s1", Prompt: &prompt}
+	if _, err := livePromptRouterCfg(context.Background(), db, env, DefaultHookConfig()); err != nil {
+		t.Fatal(err)
+	}
+	var kind, data string
+	if err := db.QueryRow("SELECT kind, data_json FROM events ORDER BY id DESC LIMIT 1").Scan(&kind, &data); err != nil {
+		t.Fatal(err)
+	}
+	if kind != "route" || !strings.Contains(data, `"role":"alchemist"`) || !strings.Contains(data, `"session":"s1"`) {
+		t.Fatalf("route event = %s %s", kind, data)
+	}
+
+	// A recent failure on the branch is a router fact; an old one is not.
+	envWithRoot := Envelope{Host: HostClaude, Session: "s1", Prompt: &prompt, ProjectRoot: hgTestRepo(t)}
+	branch := strings.TrimSpace(hgLadderEnvFor(DefaultHookConfig()).CurrentBranch(envWithRoot.ProjectRoot))
+	if _, err := db.Exec("INSERT INTO failures (task_key, sig, n, first_ts, last_ts) VALUES (?, 'x', 1, ?, ?)", "branch:"+branch, time.Now().Unix()-7200, time.Now().Unix()-7200); err != nil {
+		t.Fatal(err)
+	}
+	if facts := liveRouteFacts(context.Background(), db, envWithRoot, DefaultHookConfig()); facts.Failure {
+		t.Fatal("a failure older than an hour is not a fact")
+	}
+	if _, err := db.Exec("UPDATE failures SET last_ts = ?", time.Now().Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if facts := liveRouteFacts(context.Background(), db, envWithRoot, DefaultHookConfig()); !facts.Failure {
+		t.Fatal("a failure within the hour must be a router fact")
+	}
+}

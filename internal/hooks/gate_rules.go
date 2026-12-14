@@ -1184,6 +1184,9 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 			return hgGateDeny(ctx, db, env, reason, code, ""), true
 		}
 	}
+	if result, denied := hgDeliveryAndPushRules(ctx, db, env, proj, cfg, entries); denied {
+		return result, true
+	}
 	if owner == "legion" {
 		if problem := hgGoQAProblem(ctx, proj, cfg, entries); problem != "" {
 			return hgGateDeny(ctx, db, env, problem, "build_admission", ""), true

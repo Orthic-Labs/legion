@@ -88,6 +88,8 @@ func (s *RuntimeStore) Dependencies(deps DispatchDependencies, project string) (
 		return DispatchDependencies{}, errors.New("hooks: runtime stores are unavailable")
 	}
 	deps.DB = nil
+	deps.User = s.User
+	deps.Repo = s.Repo
 	if s.Repo != nil {
 		deps.DB = s.Repo.DB
 	}

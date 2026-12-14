@@ -2,81 +2,20 @@ package hooks
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
-	"fmt"
-	"regexp"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/state"
 )
 
-var liveOrderDrop = regexp.MustCompile(`(?i)\bdrop\s+(?:standing\s+)?orders?\s+(#?[0-9]+(?:\s*(?:,|and|&)\s*#?[0-9]+)*)`)
+// Standing orders in the prompt hook (core/hooks/orders.py _start and
+// _prompt), scoped per issue #181: an order captured in one session is never
+// injected into another. The classification, scope and delivery rules live in
+// internal/state (Classify, InsertOrder, DeliverOrders); this file only binds
+// them to one hook event.
 
-// livePromptOrders ports orders._prompt/deliver against caller-owned user DB.
-// budget is bytes; zero selects Python's 4096-byte default.
-func livePromptOrders(ctx context.Context, db *sql.DB, env Envelope, budget int) (HookResult, error) {
-	if db == nil || env.Prompt == nil || !livePromptTyped(*env.Prompt) {
-		return HookResult{}, nil
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	if budget <= 0 {
-		budget = 4096
-	}
-	session := env.Session
-	if session == "" {
-		session = "default"
-	}
-	prompt := *env.Prompt
-	stamp := time.Now().Unix()
-	drops := liveOrderDrop.FindStringSubmatch(prompt)
-	var dropJSON string
-	if len(drops) > 1 {
-		ids := []int{}
-		for _, part := range strings.FieldsFunc(drops[1], func(r rune) bool {
-			return r == '#' || r == ',' || r == '&' || r == ' ' || r == 'a' || r == 'n' || r == 'd'
-		}) {
-			var id int
-			if _, err := fmt.Sscanf(part, "%d", &id); err == nil && id > 0 {
-				ids = append(ids, id)
-			}
-		}
-		encoded, _ := json.Marshal(ids)
-		dropJSON = string(encoded)
-	}
-	order := ""
-	trimmed := strings.TrimSpace(prompt)
-	if strings.HasPrefix(trimmed, "/order ") {
-		order = strings.TrimSpace(trimmed[7:])
-	} else if livePromptLooksLikeOrder(prompt) {
-		order = strings.TrimSpace(prompt)
-	}
-	if len(order) > 2000 {
-		order = truncatePrompt(order, 2000)
-	}
-	if dropJSON == "" {
-		dropJSON = "[]"
-	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return HookResult{}, nil
-	}
-	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, "INSERT INTO prompts (t, session, cwd, prompt) VALUES (?, ?, ?, ?)", stamp, session, env.Cwd, prompt); err != nil {
-		return HookResult{}, nil
-	}
-	if len(drops) > 1 || order != "" {
-		if _, err = tx.ExecContext(ctx, "INSERT INTO orders (t, session, text, drop_json) VALUES (?, ?, ?, ?)", stamp, session, orderOrPrompt(order, prompt), dropJSON); err != nil {
-			return HookResult{}, nil
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return HookResult{}, err
-	}
-	return livePromptDeliver(ctx, db, session, false, budget), nil
-}
-
+// livePromptLooksLikeOrder is the coarse opener check kept for callers that
+// only need a cheap pre-filter; state.Classify is the authority.
 func livePromptLooksLikeOrder(prompt string) bool {
 	low := strings.ToLower(strings.TrimSpace(prompt))
 	for _, opener := range []string{"from now on", "always", "never", "no more", "every time", "standing rule", "pass this to all", "all chats"} {
@@ -87,74 +26,87 @@ func livePromptLooksLikeOrder(prompt string) bool {
 	return false
 }
 
-func orderOrPrompt(order, prompt string) string {
-	if order != "" {
-		return order
+// liveOrderScope names the asking session and repository.
+func liveOrderScope(env Envelope) (session, repo string) {
+	session = sanitizeSession(env.Session)
+	proj := env.ProjectRoot
+	if proj == "" {
+		proj = env.Cwd
 	}
-	return strings.TrimSpace(prompt)[:minInt(2000, len(strings.TrimSpace(prompt)))]
+	return session, state.RepoScopeKey(proj, state.GitCommonDir(proj))
 }
 
-func livePromptDeliver(ctx context.Context, db *sql.DB, session string, startup bool, budget int) HookResult {
-	rows, err := db.QueryContext(ctx, "SELECT id, session, text, drop_json FROM orders ORDER BY id")
-	if err != nil {
-		return HookResult{}
+// livePromptOrders records the prompt, captures an order or a drop, and
+// returns the orders to inject. st is the caller-owned user store.
+func livePromptOrders(ctx context.Context, st *state.Store, env Envelope, budget int) (HookResult, error) {
+	if st == nil || st.DB == nil || st.Newer || env.Prompt == nil || !livePromptTyped(*env.Prompt) {
+		return HookResult{}, nil
 	}
-	defer rows.Close()
-	type row struct {
-		id                   int64
-		session, text, drops string
+	if ctx == nil {
+		ctx = context.Background()
 	}
-	var all []row
-	for rows.Next() {
-		var r row
-		if rows.Scan(&r.id, &r.session, &r.text, &r.drops) == nil {
-			all = append(all, r)
+	session, repo := liveOrderScope(env)
+	prompt := *env.Prompt
+	verdict := state.Classify(prompt)
+	if !verdict.Typed {
+		return HookResult{}, nil
+	}
+	if err := state.EnsureOrderScope(ctx, st); err != nil {
+		return HookResult{}, err
+	}
+	stamp := time.Now().Unix()
+	if _, err := st.Exec(ctx, state.OrdersWriter,
+		"INSERT INTO prompts (t, session, cwd, prompt) VALUES (?, ?, ?, ?)", stamp, session, env.Cwd, prompt); err != nil {
+		return HookResult{}, err
+	}
+	switch {
+	case len(verdict.Drop) > 0:
+		// A chat drops only orders it owns; ids that are not its live orders
+		// are ignored so another session's order is never removed from here.
+		all, err := state.ListOrders(ctx, st)
+		if err != nil {
+			return HookResult{}, err
 		}
-	}
-	if len(all) == 0 {
-		return HookResult{}
-	}
-	var seen int64
-	_ = db.QueryRowContext(ctx, "SELECT last_id FROM orders_seen WHERE session = ?", session).Scan(&seen)
-	newest := all[len(all)-1].id
-	_, _ = db.ExecContext(ctx, "INSERT OR REPLACE INTO orders_seen (session, last_id, ts) VALUES (?, ?, ?)", session, newest, time.Now().Unix())
-	dropped := map[int64]bool{}
-	for _, r := range all {
+		missing := map[int64]bool{}
+		for _, id := range state.DropMissing(all, verdict.Drop, session, repo, false) {
+			missing[id] = true
+		}
 		var ids []int64
-		if json.Unmarshal([]byte(r.drops), &ids) != nil {
-			return HookResult{}
-		}
-		for _, id := range ids {
-			if id < r.id {
-				dropped[id] = true
+		for _, id := range verdict.Drop {
+			if !missing[id] {
+				ids = append(ids, id)
 			}
 		}
-	}
-	lines := []string{}
-	for i := len(all) - 1; i >= 0; i-- {
-		r := all[i]
-		if dropped[r.id] || r.drops != "[]" || (!startup && (r.id <= seen || r.session == session)) {
-			continue
+		if len(ids) > 0 {
+			if _, err := state.InsertOrder(ctx, st, state.OrdersWriter, state.Order{
+				T: stamp, Session: session, Repo: repo, Text: strings.TrimSpace(prompt), Drops: ids,
+			}); err != nil {
+				return HookResult{}, err
+			}
 		}
-		lines = append(lines, fmt.Sprintf("#%d: %s", r.id, r.text))
+	case verdict.Order != "":
+		if _, err := state.InsertOrder(ctx, st, state.OrdersWriter, state.Order{
+			T: stamp, Session: session, Repo: repo, Text: verdict.Order,
+		}); err != nil {
+			return HookResult{}, err
+		}
 	}
-	if len(lines) == 0 {
-		return HookResult{}
-	}
-	header := "New standing orders Adrian typed in another chat, his own words; follow them from now on:"
-	if startup {
-		header = "Adrian's standing orders, his own words recorded by the hook, each holding until he drops it:"
-	}
-	text := header + "\n" + strings.Join(lines, "\n")
-	if len([]byte(text)) > budget {
-		text += fmt.Sprintf("\nStanding orders are over the %d byte budget; consolidate them.", budget)
-	}
-	return HookResult{Context: text}
+	return livePromptDeliver(ctx, st, env, false, budget), nil
 }
 
-func minInt(a, b int) int {
-	if a < b {
-		return a
+// livePromptDeliver returns the orders to inject for this session and
+// repository. A store problem injects nothing, as Python's deliver did.
+func livePromptDeliver(ctx context.Context, st *state.Store, env Envelope, startup bool, budget int) HookResult {
+	if st == nil || st.DB == nil || st.Newer {
+		return HookResult{}
 	}
-	return b
+	session, repo := liveOrderScope(env)
+	if err := state.EnsureOrderScope(ctx, st); err != nil {
+		return HookResult{}
+	}
+	text, err := state.DeliverOrders(ctx, st, session, repo, startup, budget, time.Now().Unix())
+	if err != nil || text == "" {
+		return HookResult{}
+	}
+	return HookResult{Context: text}
 }

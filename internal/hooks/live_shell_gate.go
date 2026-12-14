@@ -69,13 +69,8 @@ func liveShellGateCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 		return HookResult{Decision: "deny", Reason: "[legion rule] operation evidence is missing; sensitive operation refused until evidence is available.", Code: "operation_classification"}, nil
 	}
 	if class == OpDestructive {
-		// The precise rules above found nothing to ask about. A push still
-		// needs the owner until the ladder push policy is ported.
-		for _, e := range parsed {
-			if g := hgGitPartsOf(e); g.ok && g.sub == "push" {
-				return bashGateApproval(command), nil
-			}
-		}
+		// The precise rules above found nothing to ask about; a push was
+		// judged by push_problem (gate_ladder.go) with the ladder evidence.
 		return hgNoteResult(text), nil
 	}
 	if class != OpBuild {
