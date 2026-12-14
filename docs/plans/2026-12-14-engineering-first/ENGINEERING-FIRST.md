@@ -815,3 +815,9 @@ For a cloud container whose image has Go and whose session has this repository c
 - Measured: on Linux, Claude Code loads a plugin from a local-path marketplace in place (`Read from: …/current/plugin`), so a swap of `current` reached the next session with the existing `refresh` step. Whether the `refresh` step is needed at all (E14-49) was not measured.
 - Tests: `internal/legioncli/update_test.go` covers a plan that changes nothing, install, upgrade, a mixed tree refused, a failed upgrade rolled back with the fallback kept, rollback on request, and the install script with a missing checksum, a wrong checksum and a good one. The upgrade and failure journeys above used trees with edited version strings, because one source revision has one version (E14-47 is not applied).
 - Not run: the Mac, the Dell, Codex, a container with no toolchains (this one has Go), Windows. Not done: E14-47, E14-48, E14-49, E14-51, E14-52, E14-55 and the rest of E14-53 and E14-54.
+
+**E14-71. E14-47 measured: the version already has one source.** Tested by setting `release/version.json` to 1.0.2 and changing nothing else, then restoring it:
+
+- `adapters/generate.py --check` fails and names each manifest that disagrees: the four harness plugin manifests, `.claude-plugin/marketplace.json` and `adapters/catalog/manifest.json`. The `legion-go` workflow and `gate.json` run that check.
+- `xtask assemble-native-release` refuses: "plugin manifest .claude-plugin/plugin.json declares legion 1.0.1, the release is legion 1.0.2; regenerate the adapters first".
+- So nothing is left to build for "one source" and "CI fails if any manifest disagrees". What remains of E14-47 is a release rule, not code: every release changes the string. It belongs to the release pipeline (E14-52).
