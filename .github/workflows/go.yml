@@ -1,0 +1,44 @@
+name: legion-go
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: legion-go-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install the test dependencies
+        run: |
+          set -euo pipefail
+          command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
+          shellcheck --version
+          go version
+      - name: gofmt
+        run: |
+          set -euo pipefail
+          files="$(gofmt -l cmd internal)"
+          if [ -n "$files" ]; then printf 'gofmt needed:\n%s\n' "$files"; exit 1; fi
+      - name: go build
+        run: go build ./...
+      - name: go vet
+        run: go vet ./cmd/... ./internal/...
+      - name: go test
+        run: go test -count=1 ./cmd/... ./internal/...
+      - name: Contract and budget checks
+        run: |
+          set -euo pipefail
+          python3 -I contracts/tools/contract_tests.py
+          python3 -I contracts/tools/check_budgets.py
+          python3 -I adapters/generate.py --check
