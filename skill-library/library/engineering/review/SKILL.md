@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Risk-tiered review of a branch, staged changes or a PR: strong reviewers only on risky hunks; two rounds at most."
+description: "Risk-tiered review of a branch, staged changes or a PR: strong reviewers only on risky hunks; one review, one recheck."
 argument-hint: "[--staged | --base REF | PR number]"
 metadata:
   legion:
@@ -27,4 +27,4 @@ metadata:
    - unrelated churn: formatting or renames outside the lines the task needed.
    Delete only with evidence: show there are no other callers (`rg -n "<name>"`) before removing anything.
 6. **Act.** On your own branch, fix blockers and majors and rerun the full `lg-verify` after all edits. On others' PRs, post findings (`gh pr review --comment -b ...`) only on a clear yes from the user. Output one table: severity, path:line, issue, status, plus the coverage line `reviewed N of M changed files`; an unreviewed file other than binary or generated makes the result incomplete. A compromise that must stay for now goes to an issue naming its owner, its reason and the condition that retires it. Per-lens procedure: `legion:commit` (`references/review.md`).
-7. **Converge.** One review and one recheck after the repair, per task; a repair is not new evidence. A further round needs a new requirement or a new failure. A finding is withdrawn only by citing the line that disproves it: `lg-task finding withdraw <id> --cite <path:line>`; "probably handled elsewhere" does not. A finding rejected with evidence is not reopened without new evidence; cosmetic preferences never block. A fix stays pending until the recheck resolves it; a self-review never closes it. Still disputed after the recheck: list it for the user.
+7. **Converge.** One review and one recheck after the repair, per task; a repair is not new evidence (the commit-time lens loop keeps its own cap: `legion:commit`). A further round needs a new requirement or a new failure. A finding is withdrawn only by citing the line that disproves it: `lg-task finding withdraw <id> --cite <path:line>`; "probably handled elsewhere" does not. A finding rejected with evidence is not reopened without new evidence; cosmetic preferences never block. A fix stays pending until the recheck resolves it; a self-review never closes it. Still disputed after the recheck: list it for the user.

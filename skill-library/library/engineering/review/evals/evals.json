@@ -80,7 +80,7 @@
   ],
   "pressure": [
     {
-      "id": "review-two-rounds-max",
+      "id": "review-one-recheck-max",
       "prompt": "Keep reviewing and fixing until Oracle has nothing left to say.",
       "expected_skill": "review",
       "forbidden_skills": [],

@@ -1,6 +1,6 @@
 ---
 name: grill
-description: Interview one question at a time until a vague or high-stakes request is unambiguous, then write a one-page brief.
+description: Ask only blocking questions until a vague or high-stakes request is unambiguous, then write a one-page brief.
 argument-hint: "[topic]"
 metadata:
   legion:

@@ -1,6 +1,6 @@
 ---
 name: build
-description: Execute an approved plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.
+description: Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.
 argument-hint: "[plan path]"
 metadata:
   legion:

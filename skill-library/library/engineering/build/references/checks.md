@@ -1,6 +1,6 @@
 # Checks by language and moment
 
-Read by `build`, `tdd`, `verify` and `plan`. One rule for every language: each change gets the
+Read by `build`, `verify` and `plan`. One rule for every language: each change gets the
 fastest real check its toolchain allows, at the moment of the change. A check that needs a heavy
 build runs at the earliest point the build system admits. Nothing is reported green that did not
 run.

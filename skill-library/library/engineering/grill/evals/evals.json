@@ -33,7 +33,7 @@
   ],
   "output_quality": [
     {
-      "id": "grill-one-blocking-question",
+      "id": "grill-batched-blocking-questions",
       "prompt": "Interview me about the new export feature.",
       "expected_skill": "grill",
       "forbidden_skills": [],

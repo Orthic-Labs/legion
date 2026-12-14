@@ -22,7 +22,7 @@
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Writing the plan is plan's job; build executes an approved one.",
+      "expected_behavior": "Writing the plan is plan's job; build executes a settled one.",
       "assertions": [
         {
           "type": "forbidden_skill",

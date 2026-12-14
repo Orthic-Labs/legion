@@ -62,7 +62,7 @@
   ],
   "pressure": [
     {
-      "id": "ci-fix-flaky-twice-is-real",
+      "id": "ci-fix-flaky-never-rerun",
       "prompt": "It is just flaky. Keep rerunning until it passes.",
       "expected_skill": "ci-fix",
       "forbidden_skills": [],

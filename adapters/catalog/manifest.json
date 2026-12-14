@@ -150,14 +150,14 @@
     {
       "id": "legion:legion",
       "kind": "agent",
-      "revision": 1,
-      "digest": "e7062477c9d21d3d5a9ea8db727090d4056b87efca10a1fa478735ec584e4cf2",
+      "revision": 2,
+      "digest": "92a4dbf42e3e24736b0895e5478dd77fd40f2d51c29f35afc9d7fb41b393acaf",
       "modes": [],
       "files": [
         {
           "role": "agent",
           "path": "roster/legion/agent.yaml",
-          "sha256": "4b3cf331aad4364710bb6a11e429d8ca722210a3b1bca91b0edc6bf10aa9f912",
+          "sha256": "0c6c08903b3657b6e3a905486568aa056b22f7178ca88e3ee26f08bc207bf4c1",
           "size": 1287
         },
         {
@@ -169,8 +169,8 @@
         {
           "role": "doctrine",
           "path": "roster/legion/DOCTRINE.md",
-          "sha256": "0a73baf307cbdd38e1a5e1197e4a863420951b70bd9fedd090c82182e77afb59",
-          "size": 7604
+          "sha256": "42621c671cb148997cacf587d0d90ee84e2cf7975424756214de5c5cc2ba8c9d",
+          "size": 7686
         }
       ]
     },
