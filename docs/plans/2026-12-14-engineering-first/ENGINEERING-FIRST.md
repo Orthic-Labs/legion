@@ -1046,3 +1046,31 @@ Defects these runs found, all fixed on the branch:
 **E14-94. Two earlier releases are kept, and a rollback can discard** (contract C10 item 15P-12). A successful update deleted `older`, so the machine's earlier release would have been lost by the second build in E14-93, and the `older` slot the running-session rule reads never existed. Now `previous` and `older` are kept, and `legion update --rollback --discard --confirm` removes the release it rolls back from. Test: `TestUpdateInstallsUpgradesAndRollsBack` gains both cases.
 
 - Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass for Linux and Windows; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 482 passed, 0 failed; budgets ok; generated files ok; frozen paths ok; retirements ok.
+
+**E14-95. `81ee878` on GitHub, with real Claude Code on all three systems.** Run 49445902826: `go`, `archives`, `windows-2025` and `macos-15` all passed, every step. Each system ran `qualify-machine` under a scratch home with Claude Code 2.1.347 installed and no sign-in.
+
+| Check | Linux x64 | macOS arm64 | Windows x64 |
+|---|---|---|---|
+| The programs build and assemble | pass | pass | pass |
+| The build passes `lg-doctor qualify` (51 cases) | pass | pass | pass |
+| The build installs | pass | pass | pass |
+| The install passes `lg-doctor qualify` (51 cases) | pass | pass | pass |
+| Claude Code reads the plugin in place | pass | pass | pass |
+| A live Claude Code session calls the installed hook, `match` | pass | pass | pass: `current\bin\lg-hook.exe`, started from the registered `hooks.json` |
+| The skill listing budget (E14-78) | not-run: no sign-in | not-run: no sign-in | not-run: no sign-in |
+| A session across an upgrade (E14-87) | not-run: no sign-in | not-run: no sign-in | not-run: no sign-in |
+
+- This is the first proof that Claude Code itself starts the installed Go hook on macOS and on Windows. On Windows it closes the last row of the E14-67 table for a GitHub machine: the launcher from `hooks.json` answers.
+- It is still not the owner's Mac or Dell. Their run is the same command with `--install` (E14-93), and with a sign-in it also runs the two rows above.
+
+**E14-96. The cloud install in a real cloud container home.** A second cloud session was started on this branch as a disposable machine, ran the two commands against its own home and configuration, reported and was archived.
+
+| Step | Result |
+|---|---|
+| `sh packaging/cloud-install.sh --strict` | exit 0: Legion 1.0.1 under `/root/.local/share/Orthic Labs/Legion/current` |
+| `claude plugin list` | `legion@orthic-labs` 1.0.1, enabled, read in place |
+| `go run ./cmd/xtask qualify-machine --install` | exit 0: 9 checks, 9 pass, with a live session and a resumed session under the container's own Claude Code configuration |
+| The session that ran the install, on its next turn | No Legion hook ran in it: `lg-doctor qualify --read` finds no state. Claude Code loads plugins when its process starts, and that process started before the install |
+
+- So the install works in a cloud container, and a Claude Code process started after it loads Legion. A session gets Legion from its first turn only when the install runs before Claude starts, which is what an environment's setup script is for. Saving that script on the owner's environment is his approval; it is not done.
+- This replaces the "not verified" line of E14-90 except for one point: no session has yet been started in an environment whose setup script ran the install.
