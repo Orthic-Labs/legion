@@ -377,8 +377,7 @@ jobs:
           }
           function Read-Slot([string]$slot, [string]$name) {
             $file = Join-Path $root "$slot\$name"
-            if (Test-Path -LiteralPath $file) { return (Get-Content -Raw -LiteralPath $file) }
-            return ""
+            try { return [string](Get-Content -Raw -LiteralPath $file -ErrorAction Stop) } catch { return "" }
           }
           function Wait-Releases([string]$label, [string]$current, [string]$previous) {
             $reached = $false

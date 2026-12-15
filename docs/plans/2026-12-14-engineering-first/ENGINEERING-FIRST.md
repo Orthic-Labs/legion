@@ -1363,3 +1363,9 @@ What a release still needs, all of it the owner's: the three publication rulings
 - `windows-2025` failed in `lg-doctor qualify` and in its test, one case on each harness: "a missing hook program is said at session start". The edit of E14-128 had saved `core/hooks/lg-hook.cmd` with bare line feeds in place of CRLF. `cmd.exe` then loses labels, and `goto missing` ended the launcher with no output. No Linux or macOS check reads that file's line endings, so it passed there.
 - Repaired: the file has CRLF again and differs from the reviewed one by the three lines of E14-128 only. `TestTheWindowsLauncherKeepsCRLFLineEndings` now fails on any system when a line of it ends in a bare line feed or a label is missing.
 - Because the qualification step failed first, the Windows steps after it did not run on this head: the daily-check journey (it passed on Windows in run 49504352672) and the new no-runtime line of `lg-hook.cmd`.
+
+**E14-134. `e63411c9` on GitHub.** Runs 49511370920 (pull request) and 49511361054 (push).
+
+- The pull-request run passed: `go`, `archives`, `macos-15` and `windows-2025`, every step. That is the first Windows result for the no-runtime line of `lg-hook.cmd` (E14-128) and the Windows result for the launcher repair of E14-133.
+- The push run passed `go`, `archives` and `macos-15`. `windows-2025` failed in the step "legion update --from and --rollback through the installed program". The update it ran reported `ok`. The step's own reader tested that a release file existed and then read it; the swap renamed the folder between the two, and the read stopped the step. The same step passed in the pull-request run on the same commit.
+- Repaired in the workflow only: the reader reads once and treats a file that is not there as not there yet, as the loop around it already expected. No program changed.
