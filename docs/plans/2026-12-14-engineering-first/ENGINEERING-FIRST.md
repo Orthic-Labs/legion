@@ -1142,3 +1142,5 @@ Once a release exists the install is:
 
 - Repair: an entry is a line of a marker and a `name@marketplace`, whatever the marker. The test now holds both forms.
 - Run 49454318513 (manual, `sign_rehearsal`): `sign-macos` and `sign-windows` did not start. GitHub's answer for both: "Branch claude/lucid-ritchie-0o8nnt is not allowed to deploy to release due to environment protection rules." The `release` environment exists and was last used from `main` on 6 November. So the signing steps have not run yet. They run from a ref that environment allows: the owner adds this branch or the `v*` tags to the environment's allowed refs, or the work is merged to `main` first.
+
+**E14-104. `022fc99` on GitHub.** Run 49460117795: `go`, `archives`, `windows-2025` and `macos-15` all passed, every step, with the listing repair of E14-103. The signing and release jobs were skipped, as they are on every push that is not a tag. The signing jobs have still not run: the `release` environment's allowed refs are the owner's to change (E14-103).
