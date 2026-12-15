@@ -1074,3 +1074,9 @@ Defects these runs found, all fixed on the branch:
 
 - So the install works in a cloud container, and a Claude Code process started after it loads Legion. A session gets Legion from its first turn only when the install runs before Claude starts, which is what an environment's setup script is for. Saving that script on the owner's environment is his approval; it is not done.
 - This replaces the "not verified" line of E14-90 except for one point: no session has yet been started in an environment whose setup script ran the install.
+
+**E14-97. What this lane tried for the two machines and the schema, and where it stopped.** `abc12ca` on GitHub: run 49447171875, all four jobs passed.
+
+- The Mac: the only sessions with access are archived. Waking the Mac's Legion session from here was refused by this session's permission rules, and was not done another way. There is no Dell session on the account, and cloud sessions on this account cannot attach a computer.
+- The schema: the specification's repository holds `plugin.schema.json`, but adding that repository to this session was refused by the same rules, and the file was not fetched another way. The root manifest stays unvalidated against its schema.
+- What remains for each machine is E14-93's one command, run there.
