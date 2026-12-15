@@ -58,6 +58,21 @@ func npmInstalled(root, name string) (string, string) {
 	return real, version
 }
 
+func Refresh(root string, d Dep) Dep {
+	if d.Ecosystem != "npm" {
+		return d
+	}
+	if abs, err := filepath.Abs(root); err == nil {
+		root = abs
+	}
+	src, installed := npmInstalled(root, d.Name)
+	d.Source, d.Installed = src, ""
+	if d.Version != "" && installed != "" && installed != d.Version {
+		d.Installed = installed
+	}
+	return d
+}
+
 func npmDeps(root string) []Dep {
 	data, ok := readCapped(filepath.Join(root, "package.json"))
 	if !ok {

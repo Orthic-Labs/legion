@@ -500,10 +500,19 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 				}
 			}
 		}
+		tree := ""
+		var open []openCriterion
+		if view.Task != nil && len(view.Task.Criteria) > 0 {
+			tree = lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))
+			open = unprovenCriteria(ctx, db, view.Task, tree)
+		}
+		proven := unprovenCommandCount(open) == 0
 		heldByState := view.Task != nil && hgContains([]string{"verified", "complete", "pending-acceptance"}, life) && view.Valid
-		if !verified && !heldByState {
+		if !(verified && proven) && !(heldByState && proven) {
 			text := view.statusText(required)
-			tree := lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))
+			if tree == "" {
+				tree = lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))
+			}
 			short := tree
 			if len(short) > 7 {
 				short = short[:7]
@@ -517,12 +526,11 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 				highest = view.Rec.HighestRung
 			}
 			var item StopResult
-			var open []openCriterion
-			if cognitionEnabled(cfg) {
-				open = unprovenCriteria(ctx, db, view.Task, tree)
+			if !cognitionEnabled(cfg) && (proven || !verified) {
+				open = nil
 			}
-			if len(open) > 0 {
-				cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "unproven_criteria", Criterion: criteriaIDs(open)})
+			if len(open) > 0 && cognitionEnabled(cfg) {
+				cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "unproven_criteria", Criterion: criteriaIDs(open), Task: view.Task.ID})
 			}
 			switch {
 			case len(open) > 0 && (ladder.IsManaged(cfg) || hgContains(stopNoReopenStates, life) || turn.reopened >= 1):

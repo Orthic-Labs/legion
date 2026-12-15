@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/cognition"
@@ -38,6 +39,8 @@ type cognitionNote struct {
 	Signature string `json:"signature,omitempty"`
 	Criterion string `json:"criterion,omitempty"`
 	Slice     string `json:"slice,omitempty"`
+	Task      string `json:"task,omitempty"`
+	Plan      string `json:"plan,omitempty"`
 	Of        int64  `json:"of,omitempty"`
 	Outcome   string `json:"outcome,omitempty"`
 }
@@ -95,11 +98,11 @@ func cognitionOpen(rows []cognitionRow, typ string) []cognitionRow {
 	return out
 }
 
-func cognitionLogged(ctx context.Context, db *sql.DB, env Envelope, since int64, trigger, slice string) bool {
+func cognitionLogged(ctx context.Context, db *sql.DB, env Envelope, since int64, trigger, slice, plan string) bool {
 	if db == nil {
 		return false
 	}
-	want, err := json.Marshal(cognitionNote{Handler: "edit_guard", Type: "check", Trigger: trigger, Slice: slice})
+	want, err := json.Marshal(cognitionNote{Handler: "edit_guard", Type: "check", Trigger: trigger, Slice: slice, Plan: plan})
 	if err != nil {
 		return false
 	}
@@ -185,40 +188,24 @@ func planOrderItems(ctx context.Context, db *sql.DB, env Envelope, proj string, 
 	if len(parts) == 0 {
 		return nil
 	}
-	cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "waiting_slice_changed", Slice: strings.Join(slices, ",")})
+	cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "waiting_slice_changed", Slice: strings.Join(slices, ","), Plan: planMark(doc)})
 	return []StopResult{stopItem("Changed out of plan order: "+strings.Join(parts, "; ")+". Verify each prerequisite first (lg-verify --slice <id>), or revert the change.", "integrity", true)}
 }
 
-type openCriterion struct {
-	ID, Text, Result string
-}
+type openCriterion = evidence.OpenCriterion
 
 func unprovenCriteria(ctx context.Context, db *sql.DB, task *lifecycle.Task, tree string) []openCriterion {
-	if db == nil || task == nil || len(task.Criteria) == 0 {
-		return nil
-	}
-	latest := evidence.LatestEntries(ctx, db, evidence.EntryCriterion, task.ID, evidence.PhaseVerify)
-	var out []openCriterion
-	for _, c := range task.Criteria {
-		id, cmd := lifecycle.CritString(c, "id"), lifecycle.CritString(c, "cmd")
-		item := openCriterion{ID: id, Text: lifecycle.CritString(c, "text"), Result: evidence.ResultNotRun}
-		if cmd == "" {
-			if lifecycle.CritConfirmed(c) {
-				continue
-			}
-			item.Result = "manual, not confirmed"
-			out = append(out, item)
-			continue
+	return evidence.UnprovenCriteria(ctx, db, task, tree)
+}
+
+func unprovenCommandCount(open []openCriterion) int {
+	n := 0
+	for _, c := range open {
+		if !c.Manual {
+			n++
 		}
-		if got, ok := latest[id]; ok && tree != "" && got.InputsSHA == tree && got.CommandSHA == evidence.CommandSHA(cmd) {
-			if got.Result == evidence.ResultPass {
-				continue
-			}
-			item.Result = got.Result
-		}
-		out = append(out, item)
 	}
-	return out
+	return n
 }
 
 func criteriaText(open []openCriterion) string {
@@ -290,6 +277,9 @@ func groundSeen(rows []cognitionRow, since int64, match func(cognitionNote) bool
 }
 
 func groundCurrent(proj string, dep cognition.Dep) cognition.Dep {
+	if dep.Ecosystem == "npm" {
+		return cognition.Refresh(proj, dep)
+	}
 	if dep.Source != "" {
 		if _, err := os.Stat(dep.Source); err == nil {
 			return dep
@@ -362,6 +352,63 @@ func groundChanged(now, before cognition.Index) []cognition.Dep {
 	return out
 }
 
+func linesNaming(text, name string) string {
+	var out []string
+	for _, line := range strings.Split(text, "\n") {
+		if line = strings.TrimSpace(line); line != "" && strings.Contains(line, name) {
+			out = append(out, line)
+		}
+	}
+	sort.Strings(out)
+	return strings.Join(out, "\n")
+}
+
+func groundPayloadChanged(ctx context.Context, env Envelope, proj string, now cognition.Index) []cognition.Dep {
+	var out []cognition.Dep
+	seen := map[string]bool{}
+	for _, edit := range hgEditsOf(env, proj) {
+		rel, err := filepath.Rel(proj, edit.abs)
+		if err != nil || edit.new == "" || !cognition.IsManifest(rel) {
+			continue
+		}
+		old := edit.old
+		if edit.op == "write" {
+			old = livePromptGit(ctx, proj, "show", "HEAD:"+filepath.ToSlash(rel))
+		}
+		for _, d := range now.Deps {
+			key := d.Ecosystem + "\x00" + d.Name
+			named := linesNaming(edit.new, d.Name)
+			if seen[key] || named == "" || named == linesNaming(old, d.Name) {
+				continue
+			}
+			seen[key] = true
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func groundWarm(env Envelope, cfg map[string]any) {
+	if env.Tool == nil || env.ProjectRoot == "" || !cognitionEnabled(cfg) {
+		return
+	}
+	switch strings.ToLower(env.Tool.Kind) {
+	case "edit", "write", "patch":
+	default:
+		return
+	}
+	rels, err := NormalizedEditPaths(env, env.ProjectRoot)
+	if err != nil {
+		return
+	}
+	for _, rel := range rels {
+		if cognition.IsManifest(rel) {
+			groundIndex(env.ProjectRoot)
+			return
+		}
+	}
+}
+
 func groundEdit(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) string {
 	if env.Tool == nil || env.ProjectRoot == "" || !cognitionEnabled(cfg) {
 		return ""
@@ -383,7 +430,7 @@ func groundEdit(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]an
 	now, before, had := groundIndex(proj)
 	if manifest {
 		if !had {
-			return ""
+			return groundPreventive(ctx, db, env, "manifest", groundPayloadChanged(ctx, env, proj, now))
 		}
 		return groundPreventive(ctx, db, env, "manifest", groundChanged(now, before))
 	}
@@ -574,34 +621,94 @@ func followAtStop(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]
 		return
 	}
 	since := turnStart(ctx, db, env)
-	unproven := map[string]bool{}
-	if task, err := lifecycle.Wrap(ctx, storeOf(db), "stop_verify").ActiveTask(); err == nil && task != nil {
-		tree := hgLadderEnvFor(cfg).WorktreeTree(env.ProjectRoot, ladder.IgnoreList(cfg))
-		for _, c := range unprovenCriteria(ctx, db, task, tree) {
-			unproven[c.ID] = true
-		}
-	}
-	states := map[string]planstate.SliceState{}
-	if _, list, ok := planChecked(ctx, db, env.ProjectRoot, cfg); ok {
-		states = planstate.ByID(list)
-	}
+	lst := lifecycle.Wrap(ctx, storeOf(db), "stop_verify")
+	tree := ""
+	doc, list, planned := planChecked(ctx, db, env.ProjectRoot, cfg)
+	states := planstate.ByID(list)
 	for _, item := range checks {
 		if item.TS >= since || (item.Criterion == "" && item.Slice == "") {
 			continue
 		}
-		outcome := "proven"
-		for _, id := range strings.Split(item.Criterion, ",") {
-			if id != "" && unproven[id] {
-				outcome = "unproven"
+		outcome := followProven
+		if item.Criterion != "" {
+			if tree == "" {
+				tree = hgLadderEnvFor(cfg).WorktreeTree(env.ProjectRoot, ladder.IgnoreList(cfg))
 			}
+			outcome = worseFollow(outcome, criteriaFollow(ctx, db, lst, item, tree))
 		}
-		for _, id := range strings.Split(item.Slice, ",") {
-			if st, ok := states[id]; id != "" && ok && st.State == planstate.Waiting {
-				outcome = "unproven"
-			}
+		if item.Slice != "" {
+			outcome = worseFollow(outcome, slicesFollow(doc, states, planned, item))
 		}
-		cognitionLog(ctx, db, env, cognitionNote{Handler: item.Handler, Type: "followup", Trigger: item.Trigger, Criterion: item.Criterion, Slice: item.Slice, Of: item.ID, Outcome: outcome})
+		cognitionLog(ctx, db, env, cognitionNote{Handler: item.Handler, Type: "followup", Trigger: item.Trigger, Criterion: item.Criterion, Slice: item.Slice, Task: item.Task, Plan: item.Plan, Of: item.ID, Outcome: outcome})
 	}
+}
+
+const (
+	followProven   = "proven"
+	followUnproven = "unproven"
+	followGone     = "gone"
+)
+
+func planMark(doc planstate.Doc) string {
+	if len(doc.SHA256) > 12 {
+		return doc.SHA256[:12]
+	}
+	return doc.SHA256
+}
+
+func worseFollow(a, b string) string {
+	rank := map[string]int{followProven: 0, followUnproven: 1, followGone: 2}
+	if rank[b] > rank[a] {
+		return b
+	}
+	return a
+}
+
+func criteriaFollow(ctx context.Context, db *sql.DB, lst *lifecycle.Store, item cognitionRow, tree string) string {
+	if item.Task == "" || tree == "" {
+		return followGone
+	}
+	task, err := lst.GetTask(item.Task)
+	if err != nil || task == nil {
+		return followGone
+	}
+	known := map[string]bool{}
+	for _, c := range task.Criteria {
+		known[lifecycle.CritString(c, "id")] = true
+	}
+	open := map[string]bool{}
+	for _, c := range unprovenCriteria(ctx, db, task, tree) {
+		open[c.ID] = true
+	}
+	outcome := followProven
+	for _, id := range strings.Split(item.Criterion, ",") {
+		switch {
+		case id == "":
+		case !known[id]:
+			outcome = worseFollow(outcome, followGone)
+		case open[id]:
+			outcome = worseFollow(outcome, followUnproven)
+		}
+	}
+	return outcome
+}
+
+func slicesFollow(doc planstate.Doc, states map[string]planstate.SliceState, planned bool, item cognitionRow) string {
+	if !planned || item.Plan == "" || item.Plan != planMark(doc) {
+		return followGone
+	}
+	outcome := followProven
+	for _, id := range strings.Split(item.Slice, ",") {
+		st, ok := states[id]
+		switch {
+		case id == "":
+		case !ok:
+			outcome = worseFollow(outcome, followGone)
+		case st.State != planstate.Proven:
+			outcome = worseFollow(outcome, followUnproven)
+		}
+	}
+	return outcome
 }
 
 func openSignatures(ctx context.Context, db *sql.DB, env Envelope) []string {
@@ -648,12 +755,14 @@ func cognitionCarry(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 		tree := hgLadderEnvFor(cfg).WorktreeTree(env.ProjectRoot, ladder.IgnoreList(cfg))
 		if open := unprovenCriteria(ctx, db, task, tree); len(open) > 0 {
 			lines = append(lines, "unproven criteria: "+criteriaText(open))
-			note.Criterion = criteriaIDs(open)
+			note.Criterion, note.Task = criteriaIDs(open), task.ID
 		}
 	}
 	if doc, states, ok := planChecked(ctx, db, env.ProjectRoot, cfg); ok {
 		lines = append(lines, fmt.Sprintf("plan `%s` slices: %s", doc.Plan, planstate.Summary(states)))
-		note.Slice = strings.Join(planstate.IDs(states, planstate.Waiting), ",")
+		if note.Slice = strings.Join(planstate.IDs(states, planstate.Waiting), ","); note.Slice != "" {
+			note.Plan = planMark(doc)
+		}
 	}
 	defer func() {
 		if len(lines) > 0 {

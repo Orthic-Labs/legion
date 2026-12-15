@@ -23,22 +23,37 @@ const (
 )
 
 type entryRun struct {
-	Ran    bool
-	Code   int
-	Why    string
-	Output string
-	Failed string
+	Ran     bool
+	Changed bool
+	Code    int
+	Why     string
+	Output  string
+	Failed  string
+}
+
+const changedReason = "the tree changed while the command ran"
+
+func outcomeOfEntry(run entryRun) runOutcome {
+	if !run.Ran {
+		return runOutcome{Result: evidence.ResultBlocked, Reason: run.Why}
+	}
+	out := outcomeOfRun(run.Code, run.Output)
+	if run.Changed && out.Result == evidence.ResultPass {
+		return runOutcome{Result: evidence.ResultNotRun, Exit: out.Exit, Reason: changedReason}
+	}
+	return out
 }
 
 func (e *Env) runEntry(proj string, cfg map[string]any, en ladder.Entry, tree string) entryRun {
 	if ok, why := ladder.CanStart(cfg, proj, en); !ok {
 		return entryRun{Why: why}
 	}
-	_, det := ladder.RunEntries(e.ladderEnv(), proj, cfg, []ladder.Entry{en}, "R2", tree)
+	rung, det := ladder.RunEntries(e.ladderEnv(), proj, cfg, []ladder.Entry{en}, "R2", tree)
 	if len(det.Commands) == 0 {
 		return entryRun{Why: "not started"}
 	}
 	run := entryRun{Ran: true, Code: det.Commands[0].Code, Output: logText(proj, det.Commands[0].Log)}
+	run.Changed = rung.Result == "not-run" && rung.ReasonText() == "changed-during-run"
 	if len(det.FailedOutput) > 0 {
 		run.Failed = det.FailedOutput[0][1]
 	}
@@ -154,10 +169,17 @@ func (e *Env) sliceOutcome(proj string, cfg map[string]any, s planstate.Slice) (
 	}
 	tree := e.ladderEnv().WorktreeTree(proj, ladder.IgnoreList(cfg))
 	run := e.runEntry(proj, cfg, ladder.Entry{Name: s.ID, Cmd: s.Verify}, tree)
-	if !run.Ran {
-		return runOutcome{Result: evidence.ResultBlocked, Reason: run.Why}, ""
+	return outcomeOfEntry(run), run.Failed
+}
+
+func movedInputs(doc planstate.Doc, ids []string, before map[string]string, after func(planstate.Slice) string) []string {
+	var moved []string
+	for _, name := range ids {
+		if s, ok := doc.Slice(name); ok && after(s) != before[name] {
+			moved = append(moved, name)
+		}
 	}
-	return outcomeOfRun(run.Code, run.Output), run.Failed
+	return moved
 }
 
 func (e *Env) verifySlice(proj string, cfg map[string]any, id string, confirm, asJSON bool) int {
@@ -185,17 +207,27 @@ func (e *Env) verifySlice(proj string, cfg map[string]any, id string, confirm, a
 	if stop {
 		return code
 	}
+	group := append(append([]string{}, members...), id)
+	checked := map[string]string{}
+	inputs := planstate.Inputs(proj, doc)
+	for _, name := range group {
+		if s, ok := doc.Slice(name); ok {
+			checked[name] = inputs(s)
+		}
+	}
 	out, failed := e.sliceOutcome(proj, cfg, slice)
+	if moved := movedInputs(doc, group, checked, planstate.Inputs(proj, doc)); out.Result == evidence.ResultPass && len(moved) > 0 {
+		out = runOutcome{Result: evidence.ResultNotRun, Exit: out.Exit, Reason: "the inputs of " + strings.Join(moved, ", ") + " changed while the command ran"}
+	}
 	proven := []string{id}
 	if out.Result == evidence.ResultPass {
-		proven = append(append([]string{}, members...), id)
+		proven = group
 	}
-	inputs := planstate.Inputs(proj, doc)
 	for _, name := range proven {
 		s, _ := doc.Slice(name)
 		if err := evidence.InsertEntry(st, evidence.Entry{
 			Owner: doc.Plan, Kind: evidence.EntrySlice, Name: name, Phase: evidence.PhaseVerify, CommandSHA: planstate.CommandSHA(s),
-			Result: out.Result, Exit: out.Exit, Reason: out.Reason, InputsSHA: inputs(s), TS: e.now().Unix(),
+			Result: out.Result, Exit: out.Exit, Reason: out.Reason, InputsSHA: checked[name], TS: e.now().Unix(),
 		}); err != nil {
 			e.errf(verifyProg, "%s", err)
 			return 1

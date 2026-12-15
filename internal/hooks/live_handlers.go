@@ -30,6 +30,7 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		case "skill_records":
 			return liveSkillRecords(ctx, db, env)
 		case "edit_guard":
+			groundWarm(env, cfg)
 			return liveEditGuardCfg(ctx, db, env, cfg)
 		default:
 			return HookResult{}, fmt.Errorf("pre-tool handler %s unavailable", name)

@@ -364,7 +364,7 @@ func TestACommandThatRanNoTestProvesNothing(t *testing.T) {
 	newCriteriaTask(t, te, "the parser test passes :: echo 'ok  	example/pkg	0.01s [no tests to run]'", "always fine :: true")
 	code, out, _ := te.run(RunVerify)
 	if code == 0 || !strings.Contains(out, "ac1: not-run -> not-run") || !strings.Contains(out, "ac2: not-run -> pass") ||
-		!strings.Contains(out, "not proven: the command of ac1 ran no test") {
+		!strings.Contains(out, "not proven: ac1 (not-run: the command ran no test)") {
 		t.Fatalf("an unrelated green command and an empty run prove nothing about ac1: exit %d out %q", code, out)
 	}
 	if show := te.mustRun(t, RunTask, "show"); strings.Contains(show, "lifecycle: verified") {

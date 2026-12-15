@@ -267,8 +267,8 @@ func TestCognitionV1Journey(t *testing.T) {
 			notes := strings.Join(j.notes(), "\n")
 			has(t, "every intervention is one logged row", notes,
 				`{"handler":"ground","type":"retrieve","trigger":"prompt","package":"github.com/spf13/cobra","version":"v1.8.0"}`,
-				`{"handler":"edit_guard","type":"check","trigger":"waiting_slice","slice":"S2"}`,
-				`{"handler":"stop_verify","type":"check","trigger":"waiting_slice_changed","slice":"S2"}`,
+				`{"handler":"edit_guard","type":"check","trigger":"waiting_slice","slice":"S2","plan":"`,
+				`{"handler":"stop_verify","type":"check","trigger":"waiting_slice_changed","slice":"S2","plan":"`,
 				`"trigger":"import","package":"golang.org/x/sync","version":"v0.7.0"`)
 			if host == "claude" {
 				has(t, "what followed is recorded from later events", notes, `"trigger":"api_failure","package":"github.com/spf13/cobra"`, `"outcome":"lookup"`)

@@ -117,7 +117,7 @@ func outcomeOfRun(code int, output string) runOutcome {
 	return runOutcome{Result: evidence.ResultPass, Exit: &code}
 }
 
-func critOutcomeOf(proj string, c lifecycle.Criterion, details map[string]ladder.Detail) runOutcome {
+func critOutcomeOf(proj string, c lifecycle.Criterion, details map[string]ladder.Detail, rungs ladder.RungSet) runOutcome {
 	id := lifecycle.CritString(c, "id")
 	if lifecycle.CritString(c, "cmd") == "" {
 		if lifecycle.CritConfirmed(c) {
@@ -125,10 +125,11 @@ func critOutcomeOf(proj string, c lifecycle.Criterion, details map[string]ladder
 		}
 		return runOutcome{Result: evidence.ResultNotRun, Reason: "manual; not confirmed"}
 	}
-	for _, det := range details {
+	for name, det := range details {
 		for _, cmd := range det.Commands {
 			if cmd.Name == id {
-				return outcomeOfRun(cmd.Code, logText(proj, cmd.Log))
+				changed := rungs[name].Result == "not-run" && rungs[name].ReasonText() == "changed-during-run"
+				return outcomeOfEntry(entryRun{Ran: true, Changed: changed, Code: cmd.Code, Output: logText(proj, cmd.Log)})
 			}
 		}
 		for _, b := range det.Blocked {
@@ -140,23 +141,56 @@ func critOutcomeOf(proj string, c lifecycle.Criterion, details map[string]ladder
 	return runOutcome{Result: evidence.ResultNotRun, Reason: "not started"}
 }
 
-func criteriaOutcomes(proj string, task *lifecycle.Task, details map[string]ladder.Detail) map[string]runOutcome {
+func criteriaOutcomes(proj string, task *lifecycle.Task, details map[string]ladder.Detail, rungs ladder.RungSet) map[string]runOutcome {
 	out := map[string]runOutcome{}
 	for _, c := range task.Criteria {
-		out[lifecycle.CritString(c, "id")] = critOutcomeOf(proj, c, details)
+		out[lifecycle.CritString(c, "id")] = critOutcomeOf(proj, c, details, rungs)
 	}
 	return out
 }
 
-func ranNoTest(task *lifecycle.Task, outcomes map[string]runOutcome) []string {
-	var ids []string
+func (e *Env) proveCriteria(proj string, cfg map[string]any, task *lifecycle.Task, tree string, outcomes map[string]runOutcome) {
 	for _, c := range task.Criteria {
 		id := lifecycle.CritString(c, "id")
-		if o := outcomes[id]; o.Result == evidence.ResultNotRun && o.Exit != nil {
-			ids = append(ids, id)
+		if o := outcomes[id]; lifecycle.CritString(c, "cmd") != "" && o.Result == evidence.ResultNotRun && o.Exit == nil {
+			outcomes[id] = e.baselineOutcome(proj, cfg, c, tree)
 		}
 	}
-	return ids
+}
+
+func unprovenCommands(task *lifecycle.Task, outcomes map[string]runOutcome) (failed, open []string) {
+	for _, c := range task.Criteria {
+		id := lifecycle.CritString(c, "id")
+		o := outcomes[id]
+		if lifecycle.CritString(c, "cmd") == "" || o.Result == evidence.ResultPass {
+			continue
+		}
+		text := id + " (" + o.Result
+		if o.Reason != "" {
+			text += ": " + o.Reason
+		}
+		text += ")"
+		if o.Result == evidence.ResultFail {
+			failed = append(failed, text)
+			continue
+		}
+		open = append(open, text)
+	}
+	return failed, open
+}
+
+func criteriaTarget(target, why string, task *lifecycle.Task, outcomes map[string]runOutcome) (string, string) {
+	if target != "verified" {
+		return target, why
+	}
+	failed, open := unprovenCommands(task, outcomes)
+	switch {
+	case len(failed) > 0:
+		return "failed", "criterion failed: " + strings.Join(append(failed, open...), ", ")
+	case len(open) > 0:
+		return "active", "criterion not proven: " + strings.Join(open, ", ")
+	}
+	return target, why
 }
 
 func (e *Env) recordCriteria(st *lifecycle.Store, task *lifecycle.Task, rec evidence.Record, outcomes map[string]runOutcome) {
@@ -199,13 +233,9 @@ func unknownCriteria(task *lifecycle.Task, ids []string) []string {
 func (e *Env) baselineOutcome(proj string, cfg map[string]any, c lifecycle.Criterion, tree string) runOutcome {
 	cmd := lifecycle.CritString(c, "cmd")
 	if cmd == "" {
-		return critOutcomeOf(proj, c, nil)
+		return critOutcomeOf(proj, c, nil, nil)
 	}
-	run := e.runEntry(proj, cfg, ladder.Entry{Name: lifecycle.CritString(c, "id"), Cmd: cmd, Rung: 2, Compiles: true, Criterion: true}, tree)
-	if !run.Ran {
-		return runOutcome{Result: evidence.ResultBlocked, Reason: run.Why}
-	}
-	return outcomeOfRun(run.Code, run.Output)
+	return outcomeOfEntry(e.runEntry(proj, cfg, ladder.Entry{Name: lifecycle.CritString(c, "id"), Cmd: cmd, Rung: 2, Compiles: true, Criterion: true}, tree))
 }
 
 func (e *Env) verifyBaseline(proj string, cfg map[string]any, expect []string, asJSON bool) int {

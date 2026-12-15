@@ -575,6 +575,10 @@ func (t *taskCmd) closeTask(a *parsedArgs) taskResult {
 		t.err("task %s is %s, not complete; only a complete task is closed", task.ID, stateText(cur))
 		return done(1)
 	}
+	if open := t.unprovenAtCompletion(task); len(open) > 0 {
+		t.err("task %s is complete on record, but no pass of its own is recorded for %s on the tree that completed it; run lg-verify, or close it without completion with --force", task.ID, strings.Join(open, ", "))
+		return done(1)
+	}
 	if err := t.st.RequireSupervision(task.ID); err != nil {
 		return failWith(err)
 	}
@@ -583,6 +587,18 @@ func (t *taskCmd) closeTask(a *parsedArgs) taskResult {
 	}
 	t.env.out("task %s closed\n", task.ID)
 	return done(0)
+}
+
+func (t *taskCmd) unprovenAtCompletion(task *lifecycle.Task) []string {
+	tree := ""
+	if rec, err := evidence.Latest(t.st, task.ID, ""); err == nil && rec != nil {
+		tree = rec.Tree
+	}
+	var out []string
+	for _, c := range evidence.UnprovenCommands(t.env.ctx(), t.st.S.DB, task, tree) {
+		out = append(out, c.ID+" ("+c.Result+")")
+	}
+	return out
 }
 
 func (t *taskCmd) off() taskResult {

@@ -243,10 +243,11 @@ func (e *Env) verifyRun(proj string, cfg map[string]any, ctx string, only []stri
 	case res.Partial && !idle:
 		st.S.AppendEvent(e.ctx(), "verify_partial", map[string]any{"task": task.ID, "record": rec.Map()}, "", "", "")
 	case !idle:
-		outcomes = criteriaOutcomes(proj, task, res.Details)
-		if empty := ranNoTest(task, outcomes); res.Target == "verified" && len(empty) > 0 {
-			res.Target, res.Why = "active", "a criterion's command ran no test: "+strings.Join(empty, ", ")
+		outcomes = criteriaOutcomes(proj, task, res.Details, rec.Rungs)
+		if res.Target == "verified" {
+			e.proveCriteria(proj, cfg, task, rec.Tree, outcomes)
 		}
+		res.Target, res.Why = criteriaTarget(res.Target, res.Why, task, outcomes)
 		current, gerr := st.GetTask(task.ID)
 		if gerr != nil {
 			e.errf(verifyProg, "%s", gerr)
@@ -269,7 +270,7 @@ func (e *Env) verifyRun(proj string, cfg map[string]any, ctx string, only []stri
 		if again, aerr := st.GetTask(task.ID); aerr == nil && again != nil {
 			fresh = again
 		}
-		e.recordCriteria(st, fresh, rec, criteriaOutcomes(proj, fresh, res.Details))
+		e.recordCriteria(st, fresh, rec, outcomes)
 	}
 	if idle {
 		msg := "nothing is configured to verify here; set verify.commands or a managed ladder in .legion/config.json"
@@ -294,6 +295,7 @@ func (e *Env) verifyRun(proj string, cfg map[string]any, ctx string, only []stri
 	default:
 		required = res.Required
 		satisfied = res.Target == "verified"
+		failed = res.Target == "failed"
 		for _, n := range required {
 			failed = failed || rec.Rungs[n].Result == "fail"
 		}
@@ -349,13 +351,13 @@ func (e *Env) verifyRun(proj string, cfg map[string]any, ctx string, only []stri
 		e.out("  manual %s: %s (needs the owner's confirmation)\n", lifecycle.CritString(c, "id"), lifecycle.CritString(c, "text"))
 	}
 	e.printCriterionLines(e.criterionLines(st, fresh, rec.Tree))
-	if empty := ranNoTest(fresh, outcomes); len(empty) > 0 {
-		e.out("  not proven: the command of %s ran no test\n", strings.Join(empty, ", "))
+	if bad, open := unprovenCommands(fresh, outcomes); outcomes != nil && len(bad)+len(open) > 0 {
+		e.out("  not proven: %s\n", strings.Join(append(bad, open...), ", "))
 	}
 	switch {
 	case len(only) > 0 && rec.Rungs[only[0]].ReasonText() == "unavailable":
 		e.out("  %s has no command here; the owner sets verify.commands or ladder.%s in .legion/config.json\n", only[0], only[0])
-	case res.Why != "" && !satisfied:
+	case res.Why != "" && !satisfied && !strings.HasPrefix(res.Why, "criterion "):
 		e.outln("  " + res.Why)
 	}
 	return code
