@@ -97,6 +97,9 @@ func TestMachinePluginSourceReadsLegionsOwnEntry(t *testing.T) {
 	if got := machinePluginSource(listed, "legion@"); got != "Read from: /root/Legion/current/plugin" {
 		t.Fatalf("got %q", got)
 	}
+	if got := machinePluginSource("  \u276f pulse@right-plugins\n    Read from: /elsewhere\n\n  \u276f legion@orthic-labs\n    Read from: /root/Legion/current/plugin\n    Status: \u2714 enabled\n", "legion@"); got != "Read from: /root/Legion/current/plugin" {
+		t.Fatalf("the marker a full terminal prints was not read: %q", got)
+	}
 	if got := machinePluginSource("  > pulse@right-plugins\n    Read from: /elsewhere\n  > legion@orthic-labs\n    Version: 1.0.1\n", "legion@"); got != "" {
 		t.Fatalf("another plugin's folder was taken for Legion's: %q", got)
 	}

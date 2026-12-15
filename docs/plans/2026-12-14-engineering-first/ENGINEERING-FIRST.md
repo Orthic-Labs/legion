@@ -1128,3 +1128,17 @@ Once a release exists the install is:
 
 - Not done: no tag is pushed, so nothing is published. `release/publication-policy.json` still closes every channel; it changes in the commit that follows the owner's word to publish.
 - Not built yet: `legion update` with no source (download the newest release), the 24-hour check of E14-54, a Homebrew tap, a Scoop bucket and winget. The first is next; the package managers follow the first signed release.
+
+**E14-103. `358f25c` on GitHub, and the signing rehearsal.** Run 49454296782 (push): `archives` passed; `go`, `macos-15` and `windows-2025` each failed one step, the machine qualification, on one check.
+
+| Step | Result |
+|---|---|
+| The plugin manifest against its published schema (first run) | pass. This closes "Not verified: the root manifest against its schema" in C10 item 15P-6 |
+| Installed qualification on Windows with no Unix tools on `PATH` | pass |
+| `install.ps1` from a download, a missing release and a wrong checksum | pass |
+| Stage the release files without publishing | pass |
+| `qualify-machine`, "Claude Code reads the plugin in place" | fail on all three systems: the repair of E14-98 defect 2 looked for `>` before a plugin's name, and Claude Code prints `❯` unless the terminal is the plain Linux console, which this lane's container is |
+| Every other step, `go test` on three systems included | pass |
+
+- Repair: an entry is a line of a marker and a `name@marketplace`, whatever the marker. The test now holds both forms.
+- Run 49454318513 (manual, `sign_rehearsal`): `sign-macos` and `sign-windows` did not start. GitHub's answer for both: "Branch claude/lucid-ritchie-0o8nnt is not allowed to deploy to release due to environment protection rules." The `release` environment exists and was last used from `main` on 6 November. So the signing steps have not run yet. They run from a ref that environment allows: the owner adds this branch or the `v*` tags to the environment's allowed refs, or the work is merged to `main` first.

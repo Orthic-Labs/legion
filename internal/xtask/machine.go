@@ -257,8 +257,8 @@ func machinePluginSource(listed, prefix string) string {
 	inside := false
 	for _, line := range strings.Split(listed, "\n") {
 		text := strings.TrimSpace(line)
-		if name, ok := strings.CutPrefix(text, "> "); ok {
-			inside = strings.HasPrefix(name, prefix)
+		if fields := strings.Fields(text); len(fields) == 2 && strings.Contains(fields[1], "@") && !strings.HasSuffix(fields[0], ":") {
+			inside = strings.HasPrefix(fields[1], prefix)
 			continue
 		}
 		if inside && strings.HasPrefix(text, "Read from:") {
