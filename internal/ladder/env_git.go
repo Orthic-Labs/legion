@@ -254,6 +254,13 @@ func (g GitEnv) WorktreeTree(proj string, ignore []string) string {
 		if err := copyFile(src, tmp); err != nil {
 			return ""
 		}
+		// git trusts an entry whose file was last changed before the index was
+		// written, and it reads that time from the index file. A copy made now
+		// would look newer than a change made in the second of the last check,
+		// and a same-size change would be missed; so the copy keeps the time.
+		if info, err := os.Stat(src); err == nil {
+			_ = os.Chtimes(tmp, info.ModTime(), info.ModTime())
+		}
 	}
 	env := []string{"GIT_INDEX_FILE=" + tmp}
 	add := append([]string{"add", "-A", "--ignore-errors", "--", "."}, pathspecExcludes(ignore)...)

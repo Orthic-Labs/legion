@@ -3417,6 +3417,8 @@ def part_a_budgets():
     BUDGETS.check_new_file_comments(errors, [SELF_REL])
     R.check("C12-R02", "this runner has no comment lines", not errors, "; ".join(errors))
     R.check("C12-R01", "the check_budgets limits are the C12 numbers", BUDGETS.LIMITS["orders"] == 4096 and BUDGETS.LIMITS["router_line"] == 300 and BUDGETS.LIMITS["blueprint_line"] == 400 and BUDGETS.LIMITS["generated_agent"] == 2048 and BUDGETS.LIMITS["session_rules"] == 1200)
+    listing_total, listing_entries = BUDGETS.skill_listing(BUDGETS.plugin_skill_files())
+    R.check("C12-R01", "the skill listing limits are the C12 numbers and the plugin's skills are inside them", BUDGETS.LIMITS["skill_listing"] == 9000 and BUDGETS.LIMITS["skill_description"] == 250 and 0 < listing_total <= 9000 and len(listing_entries) >= 40 and max(n for _, n in listing_entries) <= 250)
 
 
 def make_git(repo, *args):

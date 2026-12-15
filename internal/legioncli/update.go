@@ -197,6 +197,9 @@ func updateHostSummary(raw string) string {
 			ID, State, InstalledVersion string
 			Detected                    bool
 		} `json:"hosts"`
+		Steps []struct {
+			Kind, File, Status, Detail string
+		} `json:"steps"`
 	}
 	if json.Unmarshal([]byte(raw), &got) != nil {
 		return lastLine(raw)
@@ -209,6 +212,11 @@ func updateHostSummary(raw string) string {
 	}
 	if len(parts) == 0 {
 		return "no harness detected on this machine"
+	}
+	for _, st := range got.Steps {
+		if st.Kind == "edit" && st.Status != "skipped" && st.Status != "planned" && st.File != "" {
+			parts = append(parts, st.File+": "+st.Detail)
+		}
 	}
 	return strings.Join(parts, "; ")
 }

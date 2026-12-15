@@ -3,6 +3,7 @@ package ladder
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -482,4 +483,54 @@ func TestAMissingCommandOnWindowsIsNotTheCommandsOwnFailure(t *testing.T) {
 			t.Errorf("missingCommand(%s, %d, %q) = %v, want %v", c.goos, c.code, c.stderr, got, c.want)
 		}
 	}
+}
+
+func TestWorktreeTreeSeesASameSizeChangeMadeInTheSameSecond(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skipf("git is not installed: %v", err)
+	}
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	git := func(args ...string) {
+		t.Helper()
+		full := append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)
+		if out, err := exec.Command("git", full...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	write := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nextSecond := func() {
+		time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second + 30*time.Millisecond)))
+	}
+	git("init", "-q")
+	write("zero\n")
+	git("add", "-A")
+	git("commit", "-q", "-m", "start")
+	env := GitEnv{HomeDir: t.TempDir()}
+	for attempt := 0; attempt < 6; attempt++ {
+		nextSecond()
+		second := time.Now().Unix()
+		write("one1\n")
+		first := env.WorktreeTree(dir, nil)
+		if again := env.WorktreeTree(dir, nil); again != first || first == "" {
+			t.Fatalf("an unchanged tree changed its identity: %q then %q", first, again)
+		}
+		write("two2\n")
+		if time.Now().Unix() != second {
+			continue
+		}
+		nextSecond()
+		if after := env.WorktreeTree(dir, nil); after == first {
+			t.Fatalf("a same-size change made in the second of the last check was missed: tree %s both times", first)
+		}
+		return
+	}
+	t.Skip("this machine could not fit two writes and two checks inside one second")
 }

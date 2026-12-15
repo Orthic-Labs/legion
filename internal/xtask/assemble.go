@@ -40,10 +40,6 @@ type AssembleOptions struct {
 	Architecture string
 	// Provenance defaults to local-build://<platform>-<arch>/<runtime sha256>.
 	Provenance string
-	// LibrarySkills also puts the library skills in the plugin's skills
-	// directory. It is off by default: the harness lists every plugin skill in
-	// every session, and 55 skills exceed the always-on budget of contract C12.
-	LibrarySkills bool
 }
 
 // AssembleResult is what the command prints.
@@ -180,7 +176,7 @@ func AssembleNativeRelease(opts AssembleOptions) (AssembleResult, error) {
 		return AssembleResult{}, err
 	}
 
-	if err := assemblePlugin(repo, out, version, platform, opts.LibrarySkills); err != nil {
+	if err := assemblePlugin(repo, out, version, platform); err != nil {
 		return AssembleResult{}, err
 	}
 
@@ -678,17 +674,11 @@ func assembleFlatValue(value string) string {
 	return strings.Join(items, ", ")
 }
 
-// assemblePluginSkills checks and projects every skill in the plugin's skills
-// directory. With librarySkills it first adds the library skills beside the
-// agent commands.
-func assemblePluginSkills(repo, plugin string, librarySkills bool) error {
+// assemblePluginSkills adds the library skills to the plugin's skills
+// directory, beside the agent commands, then checks and projects every skill.
+func assemblePluginSkills(repo, plugin string) error {
 	skills := filepath.Join(plugin, "skills")
-	library := filepath.Join(repo, "skill-library", "library")
-	if librarySkills {
-		if err := assembleFlattenLibrary(library, skills); err != nil {
-			return err
-		}
-	} else if err := assembleCheckLibrarySkills(library); err != nil {
+	if err := assembleFlattenLibrary(filepath.Join(repo, "skill-library", "library"), skills); err != nil {
 		return err
 	}
 	entries, err := os.ReadDir(skills)
@@ -701,36 +691,6 @@ func assemblePluginSkills(repo, plugin string, librarySkills bool) error {
 		}
 		if err := assembleProjectSkill(filepath.Join(skills, e.Name()), e.Name()); err != nil {
 			return err
-		}
-	}
-	return nil
-}
-
-// assembleCheckLibrarySkills holds the library to the same rules while its
-// skills stay out of the plugin, so the option can be switched on at any time.
-func assembleCheckLibrarySkills(library string) error {
-	domains, err := os.ReadDir(library)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("assemble: %w", err)
-	}
-	for _, d := range domains {
-		if !d.IsDir() || d.Name() == "_shared" {
-			continue
-		}
-		members, err := os.ReadDir(filepath.Join(library, d.Name()))
-		if err != nil {
-			return fmt.Errorf("assemble: %w", err)
-		}
-		for _, m := range members {
-			if !m.IsDir() {
-				continue
-			}
-			if _, err := assembleProjectedSkill(filepath.Join(library, d.Name(), m.Name()), m.Name()); err != nil {
-				return err
-			}
 		}
 	}
 	return nil
@@ -777,6 +737,7 @@ func assembleWindowsClaudeHooks(plugin string) error {
 		return fmt.Errorf("assemble: %s is not JSON: %w", assembleClaudeHooksRel, err)
 	}
 	events, _ := doc["hooks"].(map[string]any)
+	changed := false
 	for _, groups := range events {
 		list, _ := groups.([]any)
 		for _, group := range list {
@@ -794,13 +755,17 @@ func assembleWindowsClaudeHooks(plugin string) error {
 				}
 				hook["command"] = "cmd"
 				hook["args"] = append([]any{"/d", "/c", strings.ReplaceAll(launcher, "/", `\`) + ".cmd"}, args[1:]...)
+				changed = true
 			}
 		}
+	}
+	if !changed {
+		return nil
 	}
 	return assembleWriteJSON(path, doc)
 }
 
-func assemblePlugin(repo, out, version, platform string, librarySkills bool) error {
+func assemblePlugin(repo, out, version, platform string) error {
 	specRaw, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(assemblePayloadSpecRel)))
 	if err != nil {
 		return fmt.Errorf("assemble: %w", err)
@@ -880,7 +845,7 @@ func assemblePlugin(repo, out, version, platform string, librarySkills bool) err
 			return err
 		}
 	}
-	if err := assemblePluginSkills(repo, plugin, librarySkills); err != nil {
+	if err := assemblePluginSkills(repo, plugin); err != nil {
 		return err
 	}
 	if err := assembleRootManifest(plugin, version); err != nil {

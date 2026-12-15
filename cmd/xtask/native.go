@@ -60,12 +60,11 @@ func runAssemble(args []string) int {
 	platform := fs.String("platform", "", "target platform (default: this host)")
 	arch := fs.String("architecture", "", "target architecture (default: this host)")
 	provenance := fs.String("provenance", "", "runtime provenance (default local-build://...)")
-	librarySkills := fs.Bool("library-skills", false, "also put the library skills in the plugin (over the always-on budget of contract C12)")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: xtask assemble-native-release [--repo DIR] [--bin-dir DIR] [--out DIR] [--force] [--platform P] [--architecture A] [--provenance P] [--library-skills]")
+		fmt.Fprintln(os.Stderr, "usage: xtask assemble-native-release [--repo DIR] [--bin-dir DIR] [--out DIR] [--force] [--platform P] [--architecture A] [--provenance P]")
 		return 2
 	}
-	result, err := xtask.AssembleNativeRelease(xtask.AssembleOptions{RepoRoot: *repo, BinDir: *binDir, Out: *out, Force: *force, Platform: *platform, Architecture: *arch, Provenance: *provenance, LibrarySkills: *librarySkills})
+	result, err := xtask.AssembleNativeRelease(xtask.AssembleOptions{RepoRoot: *repo, BinDir: *binDir, Out: *out, Force: *force, Platform: *platform, Architecture: *arch, Provenance: *provenance})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

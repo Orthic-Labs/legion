@@ -154,9 +154,6 @@ func TestAssembleNativeReleaseWritesAVerifiedPayload(t *testing.T) {
 	if !exists(out, "plugin/plugin.json") {
 		t.Error("payload lacks the root plugin manifest")
 	}
-	if exists(out, "plugin/skills/plan") || exists(out, "plugin/skills/_shared") {
-		t.Error("the library skills entered the plugin without being asked for")
-	}
 	if got := readFile(t, out, "share/legion/assets/skills/plan/SKILL.md"); got != fixtureLibrarySkill {
 		t.Errorf("the runtime copy of a library skill must keep the structured metadata: %q", got)
 	}
@@ -165,7 +162,7 @@ func TestAssembleNativeReleaseWritesAVerifiedPayload(t *testing.T) {
 func TestThePluginCarriesEverySkillInTheStandardShape(t *testing.T) {
 	repo := newAssembleRepo(t)
 	out := filepath.Join(t.TempDir(), "payload")
-	if _, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, hostSuffix()), Out: out, LibrarySkills: true}); err != nil {
+	if _, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, hostSuffix()), Out: out}); err != nil {
 		t.Fatal(err)
 	}
 	if !exists(out, "plugin/skills/_shared/shared.md") {
@@ -212,11 +209,9 @@ func TestAPluginSkillThatBreaksTheStandardStopsTheBuild(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			repo := newAssembleRepo(t)
 			writeAssembleFile(t, repo, c.rel, c.body)
-			for _, library := range []bool{true, false} {
-				_, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, hostSuffix()), Out: filepath.Join(t.TempDir(), "payload"), LibrarySkills: library})
-				if err == nil || !strings.Contains(err.Error(), c.want) {
-					t.Fatalf("library skills in the plugin %v: err = %v, want %q", library, err, c.want)
-				}
+			_, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, hostSuffix()), Out: filepath.Join(t.TempDir(), "payload")})
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("err = %v, want %q", err, c.want)
 			}
 		})
 	}

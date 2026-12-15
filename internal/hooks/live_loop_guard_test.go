@@ -224,3 +224,21 @@ func TestLiveLoopGuardAnOldRepeatDoesNotFailANewTurn(t *testing.T) {
 		t.Fatalf("a repeat from the turn before is neither an error nor this turn's count: %+v %v", got, err)
 	}
 }
+
+func TestALookupIsRecognisedInAWindowsToolInput(t *testing.T) {
+	source := `C:\Users\dev\go\pkg\mod\github.com\spf13\cobra@v1.8.0`
+	for input, want := range map[string]bool{
+		`{"file_path":"C:\\Users\\dev\\go\\pkg\\mod\\github.com\\spf13\\cobra@v1.8.0\\command.go"}`:    true,
+		`{"file_path":"C:/Users/dev/go/pkg/mod/github.com/spf13/cobra@v1.8.0/command.go"}`:             true,
+		`{"paths":["src/a.go",{"p":"C:\\Users\\dev\\go\\pkg\\mod\\github.com\\spf13\\cobra@v1.8.0"}]}`: true,
+		`{"file_path":"C:\\Users\\dev\\project\\src\\a.go"}`:                                           false,
+		`rg NewCommand C:\Users\dev\go\pkg\mod\github.com\spf13\cobra@v1.8.0`:                          true,
+	} {
+		if got := inputNamesPath(input, source); got != want {
+			t.Errorf("inputNamesPath(%s) = %v, want %v", input, got, want)
+		}
+	}
+	if !inputNamesPath(`{"file_path":"/home/dev/go/pkg/mod/github.com/spf13/cobra@v1.8.0/command.go"}`, "/home/dev/go/pkg/mod/github.com/spf13/cobra@v1.8.0") {
+		t.Error("a POSIX path is not recognised")
+	}
+}

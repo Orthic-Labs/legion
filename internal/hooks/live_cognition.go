@@ -460,7 +460,40 @@ func callLooksUp(c liveLoopCall, dep cognition.Dep) bool {
 			return true
 		}
 	}
-	return dep.Source != "" && strings.Contains(filepath.ToSlash(c.input), filepath.ToSlash(dep.Source))
+	return dep.Source != "" && inputNamesPath(c.input, dep.Source)
+}
+
+// inputNamesPath reports whether a tool input names a path under root. The
+// input is JSON, where a Windows path has its backslashes doubled, so the
+// strings are decoded before they are compared.
+func inputNamesPath(input, root string) bool {
+	slash := func(s string) string { return strings.ReplaceAll(s, `\`, "/") }
+	root = slash(root)
+	var walk func(v any) bool
+	walk = func(v any) bool {
+		switch x := v.(type) {
+		case string:
+			return strings.Contains(slash(x), root)
+		case []any:
+			for _, item := range x {
+				if walk(item) {
+					return true
+				}
+			}
+		case map[string]any:
+			for _, item := range x {
+				if walk(item) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	var decoded any
+	if json.Unmarshal([]byte(input), &decoded) != nil {
+		return strings.Contains(slash(input), root)
+	}
+	return walk(decoded)
 }
 
 func callEditsWith(c liveLoopCall, dep cognition.Dep) bool {

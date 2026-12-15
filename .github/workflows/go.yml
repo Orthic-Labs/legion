@@ -148,6 +148,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the archive install has no working hook program" }
           powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1
           if ($LASTEXITCODE -ne 2) { throw "install.ps1 with no source should exit 2, got $LASTEXITCODE" }
+          exit 0
       - name: install.sh from source
         if: runner.os == 'macOS'
         run: |

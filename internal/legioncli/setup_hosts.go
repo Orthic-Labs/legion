@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/host"
@@ -102,6 +103,16 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 			return 2
 		}
 		return 1
+	}
+	for _, st := range result.Hosts {
+		if st.ID != skillListingHost || !st.Detected || result.Status == "failed" {
+			continue
+		}
+		configDir := filepath.Join(home, ".claude")
+		if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" && *homeFlag == "" {
+			configDir = dir
+		}
+		result.Steps = append(result.Steps, skillListingStep(home, configDir, hostOp, result.Confirmed))
 	}
 	effects := "read-only"
 	if result.Confirmed {
