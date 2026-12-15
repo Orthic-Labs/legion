@@ -269,10 +269,11 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 	discard := fl.Bool("discard", false, "with --rollback: delete the release that is rolled back from")
 	release := fl.String("release", "", "the published release to download (default: the newest)")
 	waitPid := fl.Int("wait-pid", 0, "with --from: wait for this process to end before the swap")
+	checkOnly := fl.Bool("check", false, "read the published release, record it and install nothing")
 	parseErr := fl.Parse(args)
 	download := *from == "" && !*rollback
-	if parseErr != nil || fl.NArg() != 0 || (*from != "" && *rollback) || (*discard && !*rollback) || (*release != "" && !download) || (*waitPid != 0 && *from == "") {
-		fmt.Fprintln(errOut, "Usage: legion update [--release TAG] [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts] [--confirm]")
+	if parseErr != nil || fl.NArg() != 0 || (*from != "" && *rollback) || (*discard && !*rollback) || (*release != "" && !download) || (*waitPid != 0 && *from == "") || (*checkOnly && (!download || *confirm)) {
+		fmt.Fprintln(errOut, "Usage: legion update [--release TAG] [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --check [--release TAG] [--root DIR]\n       legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts] [--confirm]")
 		return 2
 	}
 	root, err := updateInstallRoot(*rootFlag)
@@ -350,6 +351,20 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		}
 		result["source"] = base
 		result["target"] = updateIdentity{Version: record.Version, Revision: record.Revision}
+		if *checkOnly {
+			check, err := updateWriteCheck(root, base, record, time.Now())
+			if err != nil {
+				fmt.Fprintf(errOut, "legion update --check: %v\n", err)
+				return 1
+			}
+			result["effects"] = "check-recorded"
+			result["checkedAt"] = check.CheckedAt
+			result["status"] = "update-available"
+			if installedErr == nil && updateSameRelease(installed, record) {
+				result["status"] = "current"
+			}
+			return finish(0)
+		}
 		if installedErr == nil && updateSameRelease(installed, record) {
 			u.step("check", "ok", fmt.Sprintf("the installed release %s is the published one", installed.Version))
 			result["status"] = "current"

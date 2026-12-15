@@ -27,6 +27,6 @@
   "updates": {
     "command": "legion update",
     "rollback": "legion update --rollback --confirm",
-    "check": "none yet: no release is published to compare with"
+    "check": "legion update --check, run by a person; legion setup status shows the recorded result; nothing checks by itself"
   }
 }

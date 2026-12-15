@@ -104,6 +104,7 @@ builds what is in the checkout.
 
 ## Update, roll back, repair
 
+    legion update --check
     legion update --confirm
     legion update --release <tag> --confirm
     legion update --from <tree> --confirm
@@ -118,6 +119,9 @@ system, checks its SHA-256, installs it and keeps the release you had as `previo
 release is already the published one it changes nothing. On Windows the installed program hands over to
 the downloaded one, which prints its own report a moment later. Running the install command again does
 the same.
+
+`legion update --check` only reads the published release and records it; `legion setup status` then
+shows it as `availableRelease`. Nothing checks by itself, and no hook reads the network.
 
 In a cloud environment's setup script, once a release is published, the install needs no Go and no
 clone, and never stops a session from starting:

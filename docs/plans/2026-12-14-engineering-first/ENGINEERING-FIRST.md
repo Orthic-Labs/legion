@@ -1167,3 +1167,14 @@ Once a release exists the install is:
 - So the order (sign, then assemble), the packaging and the install are proved with signed programs on both systems. Not proved: the Developer ID, notarization, the Azure sign-in and the signing profile. Those run only in the `release` environment (E14-103).
 
 **E14-108. `910d978` on GitHub.** Run 49463780608: `go`, `archives`, `windows-2025` and `macos-15` all passed, every step. This is the first Windows result for E14-106: the installed `legion.exe` said an update to its own release changes nothing, then, made to look older, downloaded the release from a local server, handed over to the downloaded program, and ended; the downloaded release became `current`, the one that was installed is `previous`, and `lg-doctor qualify` passed from the result. The download journey test also passed on macOS.
+
+**E14-109. The available release in `legion setup status` (E14-54 in part; C10 item 15P-21).** `legion update --check` records the published release beside the install; `legion setup status` shows it as `availableRelease`, with `updateAvailable`, from that record alone. Checked: the journey test (not checked, a check, the status before and after an update, `--check` with `--confirm` or `--rollback` refused), and a real run under a scratch home against a local server.
+
+What is left of the packaging scope, and why:
+
+| Item | State |
+|---|---|
+| The real signatures and the first published release (E14-52) | Written and rehearsed; waits for the `release` environment to allow the ref, and for the owner's word to push the tag |
+| The check once in 24 hours, its line at session start, automatic apply, channels (E14-54) | Not built: each changes what a hook does or starts, so each needs an amendment of C04 with fixtures |
+| The plugin branch and its marketplace door (E14-55) | Not built: the owner's ruling on a generated branch and on the 45 library skills is pending |
+| Homebrew tap, Scoop bucket, winget | Not built: each needs a published signed release to point at, and a repository or submission of the owner's |

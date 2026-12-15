@@ -296,3 +296,62 @@ func updateRename(from, to string, patient bool) error {
 	}
 	return err
 }
+
+type updateCheck struct {
+	SchemaVersion int            `json:"schemaVersion"`
+	Kind          string         `json:"kind"`
+	CheckedAt     string         `json:"checkedAt"`
+	Source        string         `json:"source"`
+	Available     updateIdentity `json:"available"`
+}
+
+func updateCheckPath(root string) string { return filepath.Join(root, "update-check.json") }
+
+func updateWriteCheck(root, source string, record updateRecord, now time.Time) (updateCheck, error) {
+	check := updateCheck{SchemaVersion: 1, Kind: "legion-update-check", CheckedAt: now.UTC().Format(time.RFC3339), Source: source, Available: updateIdentity{Version: record.Version, Revision: record.Revision}}
+	raw, err := json.MarshalIndent(check, "", "  ")
+	if err != nil {
+		return check, err
+	}
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return check, err
+	}
+	temp := updateCheckPath(root) + ".tmp"
+	if err := os.WriteFile(temp, append(raw, '\n'), 0o644); err != nil {
+		return check, err
+	}
+	return check, os.Rename(temp, updateCheckPath(root))
+}
+
+func updateReadCheck(root string) (updateCheck, bool) {
+	var check updateCheck
+	raw, err := os.ReadFile(updateCheckPath(root))
+	if err != nil || json.Unmarshal(raw, &check) != nil || check.Kind != "legion-update-check" || check.Available.Version == "" {
+		return check, false
+	}
+	return check, true
+}
+
+func updateRootOfProgram(exe string) string {
+	release := filepath.Dir(filepath.Dir(exe))
+	if filepath.Base(release) == "current" {
+		return filepath.Dir(release)
+	}
+	root, err := updateInstallRoot("")
+	if err != nil {
+		return ""
+	}
+	return root
+}
+
+func updateAvailableRelease(root string) map[string]any {
+	check, ok := updateReadCheck(root)
+	if !ok {
+		return map[string]any{"status": "not-checked", "check": "legion update --check"}
+	}
+	out := map[string]any{"status": "checked", "releaseVersion": check.Available.Version, "sourceRevision": check.Available.Revision, "checkedAt": check.CheckedAt, "source": check.Source}
+	if installed, err := updateReadIdentity(filepath.Join(root, "current")); err == nil {
+		out["updateAvailable"] = !updateSameRelease(installed, updateRecord{Version: check.Available.Version, Revision: check.Available.Revision})
+	}
+	return out
+}

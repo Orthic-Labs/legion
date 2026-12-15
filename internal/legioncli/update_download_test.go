@@ -90,9 +90,32 @@ func TestUpdateDownloadsThePublishedRelease(t *testing.T) {
 		t.Fatal("a plan downloaded or changed something")
 	}
 
+	if got := updateAvailableRelease(root); got["status"] != "not-checked" {
+		t.Fatalf("before a check: %v", got)
+	}
+	code, got, errText = run("--check")
+	if code != 0 || got["status"] != "update-available" || got["effects"] != "check-recorded" || version("current") != "1.0.0" {
+		t.Fatalf("the check: exit %d, %v, %s", code, got, errText)
+	}
+	if got := updateAvailableRelease(root); got["releaseVersion"] != "2.0.0" || got["updateAvailable"] != true || got["checkedAt"] == "" {
+		t.Fatalf("after a check: %v", got)
+	}
+	if code, _, _ := run("--check", "--confirm"); code != 2 {
+		t.Fatalf("--check with --confirm: exit %d, want 2", code)
+	}
+	if code, _, _ := run("--check", "--rollback"); code != 2 {
+		t.Fatalf("--check with --rollback: exit %d, want 2", code)
+	}
+
 	code, got, errText = run("--confirm")
 	if code != 0 || got["status"] != "applied" {
 		t.Fatalf("the update: exit %d, %v, %s", code, got, errText)
+	}
+	if got := updateAvailableRelease(root); got["updateAvailable"] != false {
+		t.Fatalf("after the update the recorded release is the installed one: %v", got)
+	}
+	if got := updateRootOfProgram(filepath.Join(root, "current", "bin", "legion")); got != root {
+		t.Fatalf("the install root of an installed program: %q", got)
 	}
 	if version("current") != "2.0.0" || version("previous") != "1.0.0" {
 		t.Fatalf("after the update: current %q, previous %q", version("current"), version("previous"))
