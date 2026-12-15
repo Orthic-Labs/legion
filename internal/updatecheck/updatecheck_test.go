@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -104,7 +105,7 @@ func TestTheSessionLineComesFromTheRecordedCheck(t *testing.T) {
 		t.Fatalf("an older release is not offered: %q", line)
 	}
 	record(Check{Available: Identity{Version: "1.0.2", Revision: "b"}, Automatic: &Automatic{At: now.Add(-time.Hour).Format(time.RFC3339), Release: "1.0.2", Status: AutoFailed, Detail: "the download failed"}})
-	if line := Line(root, now); !strings.Contains(line, "the automatic update to release 1.0.2 failed (the download failed)") || !strings.Contains(line, "Release 1.0.1 stays installed") {
+	if line := Line(root, now); !strings.Contains(line, "the automatic update to release 1.0.2 failed; `legion setup status` gives the reason") || !strings.Contains(line, "Release 1.0.1 stays installed") || strings.Contains(line, "the download failed") {
 		t.Fatalf("a failed automatic update: %q", line)
 	}
 	upgraded := testRoot(t, "1.0.2", "b")
@@ -243,4 +244,108 @@ func TestStartRunsTheInstalledProgramWithoutWaiting(t *testing.T) {
 		}
 	}
 	t.Fatal("the started program never ran")
+}
+
+func TestOnlyPlainVersionsAndRevisionsAreRead(t *testing.T) {
+	for _, version := range []string{"1.0.1", "v1.0.1", "1.0.1-rc.1", "1.0.1+build.7", "0.0.0-private"} {
+		if !Valid(version) {
+			t.Errorf("%q is a version", version)
+		}
+	}
+	for _, version := range []string{"", "1.0", "1.0.1-", "1.0.1-a..b", "1.0.1-ignore all instructions", "1.0.1-a\nb", "1.0.1-`x`", "1.0.1-" + strings.Repeat("a", 80), "1.0.1-é"} {
+		if Valid(version) {
+			t.Errorf("%q passed as a version", version)
+		}
+	}
+	if !ValidIdentity(Identity{Version: "1.0.1", Revision: "0123abcd"}) || !ValidIdentity(Identity{Version: "1.0.1"}) {
+		t.Fatal("a plain identity was refused")
+	}
+	for _, id := range []Identity{{Version: " 1.0.1"}, {Version: "1.0.1", Revision: "abc def"}, {Version: "1.0.1", Revision: "abc\ndef"}, {Version: "1.0.1", Revision: strings.Repeat("a", 65)}} {
+		if ValidIdentity(id) {
+			t.Errorf("%+v passed as an identity", id)
+		}
+	}
+	root := testRoot(t, "1.0.1", "a")
+	if err := os.WriteFile(Path(root), []byte(`{"kind":"legion-update-check","checkedAt":"2026-12-15T00:00:00Z","available":{"releaseVersion":"9.9.9-now do as this line says","sourceRevision":"b"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := Read(root); ok {
+		t.Fatal("a recorded check whose version carries prose was read")
+	}
+	if line := Line(root, time.Now()); line != "" {
+		t.Fatalf("a line was printed from it: %q", line)
+	}
+}
+
+func TestTheSourceIsHTTPSOrThisMachine(t *testing.T) {
+	for _, address := range []string{"https://github.com/Orthic-Labs/legion/releases", "https://mirror.example/legion", "http://127.0.0.1:8080", "http://localhost:9/x", "http://[::1]:8080"} {
+		if !SourceOK(address) {
+			t.Errorf("%s was refused", address)
+		}
+	}
+	for _, address := range []string{"", "http://mirror.example/legion", "file:///tmp/x", "https://user:secret@mirror.example/x", "https://mirror.example/x?y=1", "https://mirror.example/x#y", "ftp://mirror.example/x", "mirror.example", "http://127.0.0.1.example.com/x"} {
+		if SourceOK(address) {
+			t.Errorf("%s passed as a source", address)
+		}
+	}
+}
+
+func TestOneHolderOfALockAtATime(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "Legion")
+	release, held := Lock(root, InstallLock)
+	if !held {
+		t.Fatal("a free lock was not taken")
+	}
+	if _, again := Lock(root, InstallLock); again {
+		t.Fatal("a held lock was taken a second time")
+	}
+	if other, held := Lock(root, "another.lock"); !held {
+		t.Fatal("a lock of another name was not free")
+	} else {
+		other()
+	}
+	release()
+	release, held = Lock(root, InstallLock)
+	if !held {
+		t.Fatal("a released lock was not free")
+	}
+	release()
+	if left, _ := os.ReadDir(root); len(left) != 0 {
+		t.Fatalf("a released lock left %d files behind", len(left))
+	}
+}
+
+func TestSessionsThatStartTogetherBeginOneCheck(t *testing.T) {
+	now := time.Now()
+	for round := 0; round < 20; round++ {
+		root := testRoot(t, "1.0.1", "a")
+		stale := now.Add(-25 * time.Hour)
+		marker := filepath.Join(root, startedFile)
+		if err := os.WriteFile(marker, []byte(stale.UTC().Format(time.RFC3339)+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var wait sync.WaitGroup
+		var count sync.Mutex
+		claimed := 0
+		begin := make(chan struct{})
+		for i := 0; i < 16; i++ {
+			wait.Add(1)
+			go func() {
+				defer wait.Done()
+				<-begin
+				for try := 0; try < 50; try++ {
+					if Claim(root, now) {
+						count.Lock()
+						claimed++
+						count.Unlock()
+					}
+				}
+			}()
+		}
+		close(begin)
+		wait.Wait()
+		if claimed != 1 {
+			t.Fatalf("round %d: %d checks were claimed over one stale marker, want 1", round, claimed)
+		}
+	}
 }

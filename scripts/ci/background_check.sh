@@ -49,10 +49,12 @@ listening() {
 	[ -n "$port" ]
 }
 await listening || fail "the stand-in release site did not start"
+printf '{"update": {"source": "http://127.0.0.1:%s"}}\n' "$port" >"$work/home/.legion/config.json"
 
 session() {
 	"$python" -I -c 'import json, sys; print(json.dumps({"session_id": sys.argv[1], "cwd": sys.argv[2], "hook_event_name": "SessionStart", "source": "startup"}))' "$1" "$work/repo" >"$work/payload.json"
-	(cd "$work/repo" && env HOME="$work/home" USERPROFILE="$work/home" LEGION_RELEASE_BASE="http://127.0.0.1:$port" LEGION_UPDATE_CHECK="${2:-}" \
+	(cd "$work/repo" && env HOME="$work/home" USERPROFILE="$work/home" LEGION_UPDATE_CHECK="${2:-}" \
+		LEGION_RELEASE_BASE="http://127.0.0.1:1/not-the-source" LEGION_RELEASE_API="http://127.0.0.1:1/not-the-source" LEGION_VERSION=9.9.9 GITHUB_TOKEN=not-a-token \
 		"$root/current/bin/lg-hook$exe" claude session_start <"$work/payload.json" >"$work/hook.out" 2>"$work/hook.err") || fail "the session start exited $?"
 }
 recorded() { [ -s "$check" ]; }
@@ -79,16 +81,25 @@ sleep 3
 grep -q "0000older" "$root/current/share/legion/release.json" || fail "a release was installed with update.auto_apply off"
 [ ! -e "$root/previous" ] || fail "a release was installed with update.auto_apply off"
 
-printf '{"update": {"auto_apply": true}}\n' >"$work/home/.legion/config.json"
+printf '{"update": {"auto_apply": true, "source": "http://127.0.0.1:%s"}}\n' "$port" >"$work/home/.legion/config.json"
 rm -f "$check" "$marker"
 session ci-update-3
+await recorded || fail "the check with update.auto_apply on recorded nothing"
+sleep 3
+if [ -e "$root/previous" ] || grep -q '"automatic"' "$check"; then
+	fail "the installed version, published again, was installed without being asked"
+fi
+
+"$python" -I "$here/scripts/ci/background_site.py" "$tree" "$root" "$work/site/latest/download" 0.0.1
+rm -f "$check" "$marker"
+session ci-update-4
 installed() { [ -d "$root/previous" ] && grep -q "$revision" "$root/current/share/legion/release.json" 2>/dev/null; }
 await installed || fail "the automatic update did not install the published release"
 noted() { grep -Eq '"status": "(applied|handed-off)"' "$check" 2>/dev/null; }
 await noted || fail "the automatic update was not recorded"
-grep -q "0000older" "$root/previous/share/legion/release.json" || fail "the release that was installed is not kept as previous"
+grep -q '"0.0.1"' "$root/previous/share/legion/release.json" || fail "the release that was installed is not kept as previous"
 sleep 3
 "$root/current/bin/lg-doctor$exe" qualify >/dev/null || fail "the release installed automatically did not qualify"
-session ci-update-4
+session ci-update-5
 said "legion update: release $version was installed automatically" || fail "the session after an automatic update did not say so"
-printf 'background_check.sh: pass (release %s, a check begun by the hook, one line, at most one check a day, automatic apply only when asked)\n' "$version"
+printf 'background_check.sh: pass (release %s, a check begun by the hook, one line, at most one check a day, the source from the user file and never the environment, automatic apply only when asked and only for another version)\n' "$version"

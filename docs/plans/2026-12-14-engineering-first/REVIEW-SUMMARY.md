@@ -30,7 +30,7 @@ Two boundaries, kept apart:
 What the repair recheck covers, and what it does not:
 
 - The recheck (E14-121) and the green runs on `f9f2cc94` (49492928946 push, 49492939491 pull request) cover the repair pass.
-- Six commits came after it, all in the packaging lane (plan section 26). No independent review has read them.
+- The commits after it are all in the packaging lane (plan section 26). They were read once more against P6, P9, P11 and P12; the defects that reading found are repaired (plan section 27, second table below). The owner has ruled that no further independent review is run: the lead checks its own work.
 
 | After the recheck | Commit | State | Record |
 |---|---|---|---|
@@ -40,6 +40,17 @@ What the repair recheck covers, and what it does not:
 | P11: the daily check, its session line, opt-in automatic apply, channels, pins | `48c69971` | Built; passed on Linux, macOS and Windows with the built programs; not run against a published release | E14-127; C04 15R-4, C08 15R-1, C10 15R-12 |
 | P12: the public plugin door | `45944b86` | Built on this machine and tried with Claude Code; no branch exists and nothing is published | E14-128; C04 15R-5, C10 15R-13 |
 | P9: the Rust release scripts and the `rust-hybrid` profile | `a7cc20e0` | Removed; `right-git` on the owner's machines not run without the profile | E14-129; C10 15R-14 |
+
+| Defect found in the work after the recheck | State | Record |
+|---|---|---|
+| The unattended daily check read its release address, version and token from the environment, which a repository's harness settings can fill | Repaired: it reads the user's file only (`update.source`) | E14-136; C10 15R-15, C04 15R-6, C08 15R-2 |
+| Automatic apply reinstalled the installed version when it was published again | Repaired: another version only | E14-137; C10 15R-15 |
+| Two updates could change one installation at once; two sessions could begin two checks | Repaired: operating-system locks | E14-137; C10 15R-15, C04 15R-6 |
+| A Windows program read as signed whenever its certificate table had a size, the rehearsal's throwaway certificate included | Repaired: an issued certificate only | E14-138; C10 15R-16 |
+| The publication gate accepted any non-empty file as the manifest's signature | Repaired: a signed catalog, by an issued certificate, that lists the manifest's SHA-256 | E14-138; C10 15R-16 |
+| `plugin-branch --force` removed any folder holding a file of the record's name | Repaired | E14-139; C10 15R-17 |
+| Two `package.json` scripts still ran the Rust-era release tool | Removed. `right-release.config.mjs` and `release/obligations.json` remain and are stale: owner's question (E14-132) | E14-140; C10 15R-18 |
+| Antigravity refresh is still uninstall then install | Not changed: its documentation has no upgrade command, and none is guessed | E14-140; C10 15R-18 |
 
 ## 1. Where the work is
 

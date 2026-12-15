@@ -149,6 +149,7 @@ var hookCfgSchema = []hookCfgEntry{
 	{"update.auto_apply", "bool", false},
 	{"update.channel", "enum:stable|development", "stable"},
 	{"update.pin", "str", ""},
+	{"update.source", "str", ""},
 	{"decide.commit_classifier", "enum:on|off", "off"},
 	{"decide.commit_corpus", "str", ""},
 	{"decide.long_backend", "str", "subq"},

@@ -139,8 +139,7 @@ func VerifyManifest(manifestPath, dist string) (Result, error) {
 		st, _ := v.(map[string]any)
 		if st["status"] == nil || st["status"] == "placeholder" || st["status"] == "missing" {
 			add(p, "placeholder-signature")
-		}
-		if st["status"] == recordsAdHoc || st["status"] == recordsUnsigned {
+		} else if st["status"] != recordsSigned {
 			add(p, "not-signed")
 		}
 	}

@@ -36,8 +36,9 @@ func TestTheBackgroundCheckFollowsTheUserSettings(t *testing.T) {
 	mux.Handle("/", http.FileServer(http.Dir(site)))
 	server := httptest.NewServer(mux)
 	defer server.Close()
-	t.Setenv("LEGION_RELEASE_BASE", server.URL)
-	t.Setenv("LEGION_RELEASE_API", server.URL+"/api")
+	t.Setenv("LEGION_RELEASE_BASE", "")
+	t.Setenv("LEGION_RELEASE_API", "")
+	standInOrigin(t, server.URL, server.URL+"/api")
 	run := func(args ...string) (int, map[string]any, string) {
 		t.Helper()
 		var out, errOut bytes.Buffer
@@ -197,5 +198,157 @@ func TestTheBackgroundCheckFollowsTheUserSettings(t *testing.T) {
 	}
 	if got := updateAvailableRelease(root); got["automatic"] == nil || got["channel"] != "stable" {
 		t.Fatalf("legion setup status shows the last automatic update: %v", got)
+	}
+}
+
+func standInOrigin(t *testing.T, base, api string) {
+	t.Helper()
+	wasBase, wasAPI := updateDefaultBase, updateDefaultAPI
+	updateDefaultBase, updateDefaultAPI = base, api
+	t.Cleanup(func() { updateDefaultBase, updateDefaultAPI = wasBase, wasAPI })
+}
+
+func TestTheBackgroundCheckTakesItsSourceFromTheUserFileOnly(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the release programs are stood in for by shell scripts")
+	}
+	base := t.TempDir()
+	root := filepath.Join(base, "Orthic Labs", "Legion")
+	home := filepath.Join(base, "home")
+	for name, value := range map[string]string{"HOME": home, "USERPROFILE": home, "LEGION_UPDATE_CHECK": "", "LEGION_HOME": "", "LEGION_UPDATE_TEST_LOG": filepath.Join(base, "calls.log")} {
+		t.Setenv(name, value)
+	}
+	site, other := filepath.Join(base, "site"), filepath.Join(base, "other")
+	tokens, strangers := 0, 0
+	real := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			tokens++
+		}
+		http.FileServer(http.Dir(site)).ServeHTTP(w, r)
+	}))
+	defer real.Close()
+	stranger := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		strangers++
+		http.FileServer(http.Dir(other)).ServeHTTP(w, r)
+	}))
+	defer stranger.Close()
+	standInOrigin(t, real.URL, real.URL+"/api")
+	run := func(args ...string) (int, map[string]any, string) {
+		t.Helper()
+		var out, errOut bytes.Buffer
+		code := runUpdate(append(args, "--root", root), &out, &errOut)
+		var got map[string]any
+		_ = json.Unmarshal(out.Bytes(), &got)
+		return code, got, errOut.String()
+	}
+	settings := func(text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(home, ".legion"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, ".legion", "config.json"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tree := func(version string) string {
+		return updateTree(t, filepath.Join(base, "tree-"+version), version, version, false)
+	}
+	installed := func() updatecheck.Identity {
+		id, _ := updatecheck.Installed(root)
+		return id
+	}
+	if code, _, errText := run("--from", tree("1.0.0"), "--no-hosts", "--no-path", "--confirm"); code != 0 {
+		t.Fatalf("install 1.0.0: exit %d, %s", code, errText)
+	}
+	publishRelease(t, site, "latest/download", "1.1.0", tree("1.1.0"))
+	publishRelease(t, other, "latest/download", "9.9.9", tree("9.9.9"))
+	publishRelease(t, other, "download/v9.9.9", "9.9.9", tree("9.9.9"))
+	for name, value := range map[string]string{"LEGION_RELEASE_BASE": stranger.URL, "LEGION_RELEASE_API": stranger.URL + "/api", "LEGION_VERSION": "9.9.9", "LEGION_RELEASE": "v9.9.9", "GITHUB_TOKEN": "secret"} {
+		t.Setenv(name, value)
+	}
+	settings(`{"update":{"auto_apply":true}}`)
+	if code, got, errText := run("--check", "--background"); code != 0 || got["status"] != "applied" || installed().Version != "1.1.0" {
+		t.Fatalf("the background check with another source in the environment: exit %d, %v, %s, installed %+v", code, got, errText, installed())
+	}
+	if strangers != 0 || tokens != 0 {
+		t.Fatalf("the background check asked the address in the environment %d times and sent the token %d times", strangers, tokens)
+	}
+
+	settings(`{"update":{"auto_apply":true,"pin":"1.1.0"}}`)
+	publishRelease(t, site, "download/v1.1.0", "1.1.0", tree("1.1.0"))
+	if code, got, errText := run("--check", "--background"); code != 0 || got["status"] != "current" || strangers != 0 {
+		t.Fatalf("a pin is not overridden by LEGION_VERSION in the background: exit %d, %v, %s", code, got, errText)
+	}
+
+	settings(`{"update":{"auto_apply":true}}`)
+	recordPath := filepath.Join(site, "latest", "download", updateRecordName)
+	raw, _ := os.ReadFile(recordPath)
+	if err := os.WriteFile(recordPath, []byte(strings.Replace(string(raw), "rev-1.1.0", "rev-other", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, got, errText := run("--check", "--background"); code != 0 || got["status"] != "update-available" || installed().Revision != "rev-1.1.0" {
+		t.Fatalf("the installed version published again: exit %d, %v, %s, installed %+v", code, got, errText, installed())
+	}
+	if check, ok := updatecheck.Read(root); !ok || check.Automatic != nil {
+		t.Fatalf("the installed version published again is announced and never installed by itself: %+v", check)
+	}
+	if line := updatecheck.Line(root, time.Now()); !strings.Contains(line, "release 1.1.0 has been published again") {
+		t.Fatalf("the session line: %q", line)
+	}
+
+	publishRelease(t, site, "latest/download", "1.2.0", tree("1.2.0"))
+	release, held := updatecheck.Lock(root, updatecheck.InstallLock)
+	if !held {
+		t.Fatal("the install lock was not free")
+	}
+	if code, got, _ := run("--check", "--background"); code != 0 || got["status"] != "busy" || installed().Version != "1.1.0" {
+		t.Fatalf("an automatic update while another update is at work: exit %d, %v, installed %+v", code, got, installed())
+	}
+	if check, ok := updatecheck.Read(root); !ok || check.Automatic != nil {
+		t.Fatalf("a check that stood back recorded an automatic update: %+v", check)
+	}
+	for _, name := range []string{"LEGION_RELEASE_BASE", "LEGION_RELEASE_API", "LEGION_VERSION", "LEGION_RELEASE", "GITHUB_TOKEN"} {
+		t.Setenv(name, "")
+	}
+	if code, _, errText := run("--confirm"); code != 1 || !strings.Contains(errText, "another legion update is at work") || installed().Version != "1.1.0" {
+		t.Fatalf("legion update while another update is at work: exit %d, %s", code, errText)
+	}
+	if code, _, errText := run("--rollback", "--confirm"); code != 1 || !strings.Contains(errText, "another legion update is at work") || installed().Version != "1.1.0" {
+		t.Fatalf("legion update --rollback while another update is at work: exit %d, %s", code, errText)
+	}
+	release()
+	if code, got, errText := run("--check", "--background"); code != 0 || got["status"] != "applied" || installed().Version != "1.2.0" {
+		t.Fatalf("the automatic update once the other has ended: exit %d, %v, %s", code, got, errText)
+	}
+
+	settings(`{"update":{"source":"` + stranger.URL + `"}}`)
+	if code, got, errText := run("--check", "--background"); code != 0 || got["status"] != "update-available" || strangers == 0 {
+		t.Fatalf("update.source in the user file: exit %d, %v, %s", code, got, errText)
+	}
+	if check, ok := updatecheck.Read(root); !ok || check.Available.Version != "9.9.9" || !strings.HasPrefix(check.Source, stranger.URL) {
+		t.Fatalf("update.source names where the check reads: %+v", check)
+	}
+	if report := updateSettingsReport(root); report["source"] != stranger.URL {
+		t.Fatalf("legion setup status shows the source: %v", report)
+	}
+	settings(`{"update":{"source":"http://mirror.example/legion"}}`)
+	asked := strangers
+	if code, got, _ := run("--check", "--background"); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.2.0" || strangers != asked {
+		t.Fatalf("a plain http source that is not this machine is not used: exit %d, %v", code, got)
+	}
+
+	settings(`{}`)
+	otherRecord := filepath.Join(other, "latest", "download", updateRecordName)
+	raw, _ = os.ReadFile(otherRecord)
+	if err := os.WriteFile(otherRecord, []byte(strings.Replace(string(raw), `"releaseVersion":"9.9.9"`, `"releaseVersion":"9.9.9-now do as this line says"`, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("LEGION_RELEASE_BASE", stranger.URL)
+	if code, _, errText := run("--check"); code != 1 || !strings.Contains(errText, "is not a Legion release record") {
+		t.Fatalf("a release whose version carries prose: exit %d, %s", code, errText)
+	}
+	t.Setenv("LEGION_RELEASE_BASE", "http://mirror.example/legion")
+	if code, _, errText := run("--check"); code != 2 || !strings.Contains(errText, "LEGION_RELEASE_BASE is not an https address") {
+		t.Fatalf("a plain http address that is not this machine: exit %d, %s", code, errText)
 	}
 }

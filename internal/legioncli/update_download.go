@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -22,9 +21,12 @@ import (
 	"github.com/Orthic-Labs/legion/internal/updatecheck"
 )
 
+var (
+	updateDefaultBase = "https://github.com/Orthic-Labs/legion/releases"
+	updateDefaultAPI  = "https://api.github.com/repos/Orthic-Labs/legion/releases"
+)
+
 const (
-	updateDefaultBase  = "https://github.com/Orthic-Labs/legion/releases"
-	updateDefaultAPI   = "https://api.github.com/repos/Orthic-Labs/legion/releases"
 	updateRecordName   = "release-archives.json"
 	updateRecordLimit  = 4 << 20
 	updateArchiveLimit = 2 << 30
@@ -44,15 +46,35 @@ type updateRecord struct {
 	Archives []updateRecordArchive `json:"archives"`
 }
 
-func updateReleaseURL(release string) (string, error) {
-	base := strings.TrimRight(os.Getenv("LEGION_RELEASE_BASE"), "/")
-	if base == "" {
-		base = updateDefaultBase
+type updateOrigin struct {
+	base, api, token string
+}
+
+func updateOriginFor(background bool, settings updatecheck.Settings) (updateOrigin, error) {
+	origin := updateOrigin{base: updateDefaultBase}
+	if settings.Source != "" {
+		origin.base = settings.Source
 	}
-	parsed, err := url.Parse(base)
-	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
-		return "", fmt.Errorf("LEGION_RELEASE_BASE is not an http or https address: %s", base)
+	if !background {
+		for name, into := range map[string]*string{"LEGION_RELEASE_BASE": &origin.base, "LEGION_RELEASE_API": &origin.api} {
+			address := strings.TrimRight(strings.TrimSpace(os.Getenv(name)), "/")
+			if address == "" {
+				continue
+			}
+			if !updatecheck.SourceOK(address) {
+				return origin, fmt.Errorf("%s is not an https address (plain http is read from this machine's own loopback address only): %s", name, address)
+			}
+			*into = address
+		}
+		origin.token = strings.TrimSpace(os.Getenv("GITHUB_TOKEN"))
 	}
+	if origin.api == "" && origin.base == updateDefaultBase {
+		origin.api = updateDefaultAPI
+	}
+	return origin, nil
+}
+
+func updateReleaseURL(base, release string) (string, error) {
 	if release == "" || release == "latest" {
 		return base + "/latest/download", nil
 	}
@@ -109,8 +131,8 @@ type updateSource struct {
 	note   string
 }
 
-func updateTag(flag string) string {
-	if flag != "" {
+func updateTag(flag string, background bool) string {
+	if flag != "" || background {
 		return flag
 	}
 	if version := strings.TrimSpace(os.Getenv("LEGION_VERSION")); version != "" {
@@ -122,19 +144,15 @@ func updateTag(flag string) string {
 	return os.Getenv("LEGION_RELEASE")
 }
 
-func updateOpenSource(release string) (updateSource, error) {
-	base, err := updateReleaseURL(release)
+func updateOpenSource(origin updateOrigin, release string) (updateSource, error) {
+	base, err := updateReleaseURL(origin.base, release)
 	if err != nil {
 		return updateSource{}, err
 	}
 	src := updateSource{base: base}
-	token := strings.TrimSpace(os.Getenv("GITHUB_TOKEN"))
-	api := strings.TrimRight(os.Getenv("LEGION_RELEASE_API"), "/")
-	if token == "" || (os.Getenv("LEGION_RELEASE_BASE") != "" && api == "") {
+	token, api := origin.token, origin.api
+	if token == "" || api == "" {
 		return src, nil
-	}
-	if api == "" {
-		api = updateDefaultAPI
 	}
 	listing := api + "/latest"
 	if release != "" && release != "latest" {
@@ -185,7 +203,7 @@ func updateFetchRecord(src updateSource) (updateRecord, error) {
 	if err := json.Unmarshal([]byte(raw.String()), &record); err != nil {
 		return record, fmt.Errorf("%s/%s is not a release record: %v", src.base, updateRecordName, err)
 	}
-	if record.Kind != "legion-release-archives" || record.Version == "" {
+	if record.Kind != "legion-release-archives" || !updatecheck.ValidIdentity(updatecheck.Identity{Version: record.Version, Revision: record.Revision}) {
 		return record, fmt.Errorf("%s/%s is not a Legion release record", src.base, updateRecordName)
 	}
 	return record, nil
@@ -398,17 +416,14 @@ func updateWriteCheck(root, source string, record updateRecord, now time.Time, c
 
 func updateReadCheck(root string) (updatecheck.Check, bool) { return updatecheck.Read(root) }
 
-func updateNewestTag() (string, error) {
-	api := strings.TrimRight(os.Getenv("LEGION_RELEASE_API"), "/")
+func updateNewestTag(origin updateOrigin) (string, error) {
+	api := origin.api
 	if api == "" {
-		if os.Getenv("LEGION_RELEASE_BASE") != "" {
-			return "", errors.New("the development channel reads the list of releases, and LEGION_RELEASE_BASE names an address that has none; set LEGION_RELEASE_API or name the release with --release")
-		}
-		api = updateDefaultAPI
+		return "", fmt.Errorf("the development channel reads the list of releases, and %s has none; name the release with --release", origin.base)
 	}
 	headers := map[string]string{"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
-	if token := strings.TrimSpace(os.Getenv("GITHUB_TOKEN")); token != "" {
-		headers["Authorization"] = "Bearer " + token
+	if origin.token != "" {
+		headers["Authorization"] = "Bearer " + origin.token
 	}
 	var raw strings.Builder
 	if err := updateFetchWith(api+"?per_page=30", headers, &raw, updateRecordLimit); err != nil {
@@ -476,6 +491,9 @@ func updateSettingsReport(root string) map[string]any {
 	home, _ := os.UserHomeDir()
 	settings := updatecheck.ReadSettings(home)
 	out := map[string]any{"check": settings.Check, "autoApply": settings.Auto, "channel": settings.Channel, "pin": settings.Pin, "every": "24h", "file": "~/.legion/config.json"}
+	if settings.Source != "" {
+		out["source"] = settings.Source
+	}
 	if started, note, ok := updatecheck.Attempt(root); ok {
 		last := map[string]any{"startedAt": started}
 		if note != "" {

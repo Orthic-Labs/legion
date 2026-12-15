@@ -176,19 +176,26 @@ release is recorded:
 Nothing is installed unless you ask. The settings are yours alone, in `~/.legion/config.json`; a
 repository's configuration cannot set them:
 
-    {"update": {"check": true, "auto_apply": false, "channel": "stable", "pin": ""}}
+    {"update": {"check": true, "auto_apply": false, "channel": "stable", "pin": "", "source": ""}}
 
 | Key | Default | What it does |
 |---|---|---|
 | `update.check` | `true` | `false` starts no check. `LEGION_UPDATE_CHECK=0` does the same for one process |
-| `update.auto_apply` | `false` | `true` lets the daily check install a newer release, exactly as `legion update --confirm` would. The next session says so. A session that was open keeps the release it started with |
+| `update.auto_apply` | `false` | `true` lets the daily check install a newer version, exactly as `legion update --confirm` would. The next session says so. The version you have, published again, is announced and never installed by itself. A session that was open keeps the release it started with |
 | `update.channel` | `stable` | `stable` follows the newest full release. `development` follows the newest release, pre-releases included |
 | `update.pin` | none | A version such as `1.0.1`. Legion then stays on exactly that release |
+| `update.source` | none | Another address to read releases from, such as a mirror: `https`, or `http` on this machine's own loopback address |
 
 `legion update --channel development --confirm` installs from a channel once without changing the
 setting, and `LEGION_VERSION=1.0.1` or `--release v1.0.1` names one release. Without a pin, the daily
 check never installs an older release than the one you have. `legion setup status` shows the settings
 as `updateSettings`.
+
+The daily check reads these settings and nothing else. It ignores `LEGION_RELEASE_BASE`,
+`LEGION_RELEASE_API`, `LEGION_VERSION`, `LEGION_RELEASE` and `GITHUB_TOKEN`, so a session's
+environment cannot choose what it reads or have a token sent. Those variables apply only to
+`legion update` and the installers run by hand. One update changes an installation at a time: a second
+`legion update --confirm` says another is at work and changes nothing.
 
 In a cloud environment's setup script, once a release is published, the install needs no Go and no
 clone, and never stops a session from starting:

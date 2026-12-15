@@ -138,6 +138,7 @@ Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify`
 | `update.auto_apply` | boolean | `false` | `true` lets that background check install a newer release. Off unless the user turns it on. Read from the user file only |
 | `update.channel` | string | `"stable"` | `stable`: the newest full release. `development`: the newest release, pre-releases included. Read from the user file only |
 | `update.pin` | string | `""` | A version such as `1.0.1`. When set, `legion update` and the background check use exactly that release and no other. Read from the user file only |
+| `update.source` | string | `""` | The address releases are read from in place of this repository's GitHub releases: `https`, or `http` on this machine's loopback address. Read from the user file only |
 | `decide.long_backend`, `decide.long_context_chars`, `decide.model`, `decide.timeout_s`, `decide.hook_timeout_s`, `decide.cache_ttl_s`, `decide.breaker_failures`, `decide.breaker_cooldown_s`, `decide.max_items_per_call`, `decide.max_chars_per_item` | as tightloop | `"subq"`, `90000`, `null`, `6.0`, `1.5`, `604800`, `3`, `600`, `48`, `3500` | Ported unchanged |
 | `land.health_cmd` | string | `""` | Ported unchanged |
 
@@ -339,6 +340,11 @@ Adrian reviewed head `b24b0073` (pull request 182) on 15 December 2026 and found
   - A value of the wrong type, a channel that is neither `stable` nor `development`, and a pin that is not a version are ignored, and the default applies.
   - `update.pin` is the version without a leading `v`; a leading `v` is accepted and dropped. With a pin set, `legion update` and the background check read release `v<pin>` and no other, and they install it even when it is older than the installed release. `--release`, `LEGION_VERSION`, `LEGION_RELEASE` and `--channel` on the command line come before the pin.
   - Proven by `internal/updatecheck/updatecheck_test.go` (the settings and their defaults) and `internal/legioncli/update_background_test.go` (the channel, the pin, automatic apply on and off).
+- 15R-2 (E14-54; C04 15R-6; C10 15R-15). One key is added under `update`: `update.source`.
+  - It is read from the user file `~/.legion/config.json` only, as the four keys of 15R-1 are, and is the only way to point the background check at another address: the background check reads no release address from the environment.
+  - A value that is not an `https` address, or `http` on `localhost`, `127.0.0.0/8` or `::1`, or that carries a user name, a query or a fragment, is ignored and the default applies.
+  - `legion setup status` shows it as `updateSettings.source` when it is set.
+  - Proven by `internal/updatecheck/updatecheck_test.go` (`TestTheSourceIsHTTPSOrThisMachine`) and `internal/legioncli/update_background_test.go`.
 
 ## Not verified
 

@@ -29,22 +29,8 @@ func recordsTestProgram(t *testing.T, goos, goarch string) string {
 
 func recordsTestSignPE(t *testing.T, path string) {
 	t.Helper()
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	header := int(binary.LittleEndian.Uint32(raw[0x3c:]))
-	optional := header + 24
-	directories := optional + 96
-	if binary.LittleEndian.Uint16(raw[optional:]) == 0x20b {
-		directories = optional + 112
-	}
-	certificate := []byte{16, 0, 0, 0, 0, 2, 2, 0, 1, 2, 3, 4, 5, 6, 7, 8}
-	binary.LittleEndian.PutUint32(raw[directories+32:], uint32(len(raw)))
-	binary.LittleEndian.PutUint32(raw[directories+36:], uint32(len(certificate)))
-	if err := os.WriteFile(path, append(raw, certificate...), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	table := recordsTestWinCertificate(recordsTestSignedData(t, []byte("x"), recordsSigned))
+	recordsTestSignPEWith(t, path, table, len(table))
 }
 
 func recordsTestBlob(flags uint32, cms int) []byte {

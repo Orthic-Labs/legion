@@ -3,6 +3,8 @@ package updatecheck
 import (
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,6 +24,8 @@ const (
 	AutoFailed      = "failed"
 	checkFile       = "update-check.json"
 	startedFile     = "update-check.started"
+	claimLock       = "update-check.lock"
+	InstallLock     = "update.lock"
 	releaseIdentity = "share/legion/release.json"
 )
 
@@ -53,6 +57,7 @@ type Settings struct {
 	Auto    bool
 	Channel string
 	Pin     string
+	Source  string
 }
 
 func Path(root string) string { return filepath.Join(root, checkFile) }
@@ -80,10 +85,60 @@ func Write(root string, check Check) error {
 func Read(root string) (Check, bool) {
 	var check Check
 	raw, err := os.ReadFile(Path(root))
-	if err != nil || json.Unmarshal(raw, &check) != nil || check.Kind != Kind || check.Available.Version == "" {
+	if err != nil || json.Unmarshal(raw, &check) != nil || check.Kind != Kind || !ValidIdentity(check.Available) {
 		return Check{}, false
 	}
 	return check, true
+}
+
+func plain(text, marks string, limit int) bool {
+	if text == "" || len(text) > limit {
+		return false
+	}
+	for _, r := range text {
+		switch {
+		case r >= '0' && r <= '9', r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
+		case strings.ContainsRune(marks, r):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func ValidIdentity(id Identity) bool {
+	if !plain(id.Version, ".+-", 64) || !Valid(id.Version) {
+		return false
+	}
+	return id.Revision == "" || plain(id.Revision, "._-", 64)
+}
+
+func SourceOK(address string) bool {
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return false
+	}
+	switch parsed.Scheme {
+	case "https":
+		return true
+	case "http":
+		host := parsed.Hostname()
+		ip := net.ParseIP(host)
+		return host == "localhost" || (ip != nil && ip.IsLoopback())
+	}
+	return false
+}
+
+func Lock(root, name string) (func(), bool) {
+	if os.MkdirAll(root, 0o755) != nil {
+		return nil, false
+	}
+	path := filepath.Join(root, name)
+	file, err := lockOpen(path)
+	if err != nil {
+		return nil, false
+	}
+	return func() { lockClose(file, path) }, true
 }
 
 func Installed(root string) (Identity, bool) {
@@ -115,6 +170,9 @@ func RootOf(exe string) (string, bool) {
 func versionParts(version string) ([3]int, []string, bool) {
 	var core [3]int
 	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
+	if !plain(version, ".+-", 64) {
+		return core, nil, false
+	}
 	if at := strings.IndexByte(version, '+'); at >= 0 {
 		version = version[:at]
 	}
@@ -133,10 +191,13 @@ func versionParts(version string) ([3]int, []string, bool) {
 	if !hasPre {
 		return core, nil, true
 	}
-	if pre == "" {
-		return core, nil, false
+	parts := strings.Split(pre, ".")
+	for _, part := range parts {
+		if part == "" {
+			return core, nil, false
+		}
 	}
-	return core, strings.Split(pre, "."), true
+	return core, parts, true
 }
 
 func Compare(a, b string) (int, bool) {
@@ -235,7 +296,7 @@ func Line(root string, now time.Time) string {
 		case !worth && recent && (auto.Status == AutoApplied || auto.Status == AutoHandedOff) && auto.Release == installed.Version:
 			return fmt.Sprintf("legion update: release %s was installed automatically on %s (update.auto_apply is on). A session that was already open keeps the release it started with.", installed.Version, at.UTC().Format("2 January 2006"))
 		case worth && auto.Status == AutoFailed:
-			return fmt.Sprintf("legion update: the automatic update to release %s failed (%s). Release %s stays installed; the user runs `legion update --confirm`.", check.Available.Version, auto.Detail, installed.Version)
+			return fmt.Sprintf("legion update: the automatic update to release %s failed; `legion setup status` gives the reason. Release %s stays installed; the user runs `legion update --confirm`.", check.Available.Version, installed.Version)
 		}
 	}
 	if !worth {
@@ -248,6 +309,11 @@ func Line(root string, now time.Time) string {
 }
 
 func Claim(root string, now time.Time) bool {
+	release, held := Lock(root, claimLock)
+	if !held {
+		return false
+	}
+	defer release()
 	if check, ok := Read(root); ok {
 		if at, dated := stamp(check.CheckedAt); dated && now.Sub(at) < Every && !at.After(now.Add(time.Hour)) {
 			return false
@@ -293,6 +359,14 @@ func Start(root string) error {
 	cmd := exec.Command(program, "update", "--check", "--background", "--root", root)
 	cmd.Dir = root
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
+	for _, pair := range os.Environ() {
+		name, _, _ := strings.Cut(pair, "=")
+		switch strings.ToUpper(name) {
+		case "GITHUB_TOKEN", "LEGION_RELEASE_BASE", "LEGION_RELEASE_API", "LEGION_RELEASE", "LEGION_VERSION":
+		default:
+			cmd.Env = append(cmd.Env, pair)
+		}
+	}
 	detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
@@ -322,6 +396,11 @@ func ReadSettings(home string) Settings {
 				text = strings.TrimPrefix(strings.TrimSpace(text), "v")
 				if _, _, ok := versionParts(text); ok {
 					settings.Pin = text
+				}
+			}
+			if json.Unmarshal(file.Update["source"], &text) == nil {
+				if text = strings.TrimRight(strings.TrimSpace(text), "/"); SourceOK(text) {
+					settings.Source = text
 				}
 			}
 		}

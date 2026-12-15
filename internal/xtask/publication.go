@@ -114,7 +114,7 @@ func CheckPublication(repo, dir string, channels []string) (PublicationGate, err
 		}
 		return true
 	}
-	manifest := ""
+	manifest, catalog := "", ""
 	for _, item := range required {
 		file := strings.ReplaceAll(item.artifact.File, "<version>", version)
 		signature := strings.ReplaceAll(item.artifact.Signature, "<version>", version)
@@ -137,6 +137,18 @@ func CheckPublication(repo, dir string, channels []string) (PublicationGate, err
 		}
 		if item.key == "signedManifest" && present("signature of the release manifest", signature) {
 			gate.Files = append(gate.Files, signature)
+			catalog = signature
+		}
+	}
+	if dir != "" && manifest != "" && catalog != "" {
+		status, lists, err := recordsCatalog(filepath.Join(dir, catalog), filepath.Join(dir, manifest))
+		switch {
+		case err != nil:
+			gate.Problems = append(gate.Problems, fmt.Sprintf("the signature of the release manifest is not a signed catalog: %s: %v", catalog, err))
+		case status != recordsSigned:
+			gate.Problems = append(gate.Problems, fmt.Sprintf("the signature of the release manifest is not a release signature: %s is %s", catalog, status))
+		case !lists:
+			gate.Problems = append(gate.Problems, fmt.Sprintf("the signature of the release manifest is the catalog of another file: %s does not list the SHA-256 of %s", catalog, manifest))
 		}
 	}
 	if dir != "" && manifest != "" {

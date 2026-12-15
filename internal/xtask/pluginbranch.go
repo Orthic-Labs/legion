@@ -47,7 +47,7 @@ type PluginBranchResult struct {
 var (
 	pluginBranchRefPattern  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$`)
 	pluginBranchRepoPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$`)
-	pluginBranchPrograms    = [][]byte{{0x7f, 'E', 'L', 'F'}, {'M', 'Z'}, {0xfe, 0xed, 0xfa, 0xce}, {0xfe, 0xed, 0xfa, 0xcf}, {0xce, 0xfa, 0xed, 0xfe}, {0xcf, 0xfa, 0xed, 0xfe}, {0xca, 0xfe, 0xba, 0xbe}}
+	pluginBranchPrograms    = [][]byte{{0x7f, 'E', 'L', 'F'}, {'M', 'Z'}, {0xfe, 0xed, 0xfa, 0xce}, {0xfe, 0xed, 0xfa, 0xcf}, {0xce, 0xfa, 0xed, 0xfe}, {0xcf, 0xfa, 0xed, 0xfe}, {0xca, 0xfe, 0xba, 0xbe}, {0xca, 0xfe, 0xba, 0xbf}, {0xbe, 0xba, 0xfe, 0xca}, {0xbf, 0xba, 0xfe, 0xca}, {0x00, 'a', 's', 'm'}}
 )
 
 func pluginBranchIsProgram(path string) (bool, error) {
@@ -112,6 +112,18 @@ func pluginBranchDigest(dir string) (string, int, error) {
 	return hex.EncodeToString(whole.Sum(nil)), len(names), nil
 }
 
+func pluginBranchReadRecord(out string) (PluginBranchResult, error) {
+	var result PluginBranchResult
+	raw, err := os.ReadFile(filepath.Join(out, pluginBranchRecord))
+	if err != nil {
+		return result, fmt.Errorf("plugin-branch: %w", err)
+	}
+	if err := json.Unmarshal(raw, &result); err != nil || result.Kind != PluginBranchKind || result.Branch != "branch" || result.Marketplace != "marketplace.json" {
+		return result, fmt.Errorf("plugin-branch: %s is not a plugin branch record", filepath.Join(out, pluginBranchRecord))
+	}
+	return result, nil
+}
+
 func pluginBranchWindowsTree(plugin string) (bool, error) {
 	raw, err := os.ReadFile(filepath.Join(plugin, filepath.FromSlash(assembleClaudeHooksRel)))
 	if os.IsNotExist(err) {
@@ -167,7 +179,7 @@ func PluginBranch(opts PluginBranchOptions) (PluginBranchResult, error) {
 		if !opts.Force {
 			return result, fmt.Errorf("plugin-branch: %s exists; pass --force to replace it", opts.Out)
 		}
-		if _, err := os.Stat(filepath.Join(opts.Out, pluginBranchRecord)); err != nil {
+		if _, err := pluginBranchReadRecord(opts.Out); err != nil {
 			return result, fmt.Errorf("plugin-branch: %s was not made by this command and is not replaced", opts.Out)
 		}
 		if err := os.RemoveAll(opts.Out); err != nil {
@@ -207,13 +219,9 @@ func PluginBranch(opts PluginBranchOptions) (PluginBranchResult, error) {
 }
 
 func VerifyPluginBranch(out string) (PluginBranchResult, error) {
-	var result PluginBranchResult
-	raw, err := os.ReadFile(filepath.Join(out, pluginBranchRecord))
+	result, err := pluginBranchReadRecord(out)
 	if err != nil {
-		return result, fmt.Errorf("plugin-branch: %w", err)
-	}
-	if err := json.Unmarshal(raw, &result); err != nil || result.Kind != PluginBranchKind {
-		return result, fmt.Errorf("plugin-branch: %s is not a plugin branch record", filepath.Join(out, pluginBranchRecord))
+		return result, err
 	}
 	digest, files, err := pluginBranchDigest(filepath.Join(out, result.Branch))
 	if err != nil {

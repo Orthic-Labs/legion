@@ -23,10 +23,23 @@ fail() {
 	exit 1
 }
 
+mkdir -p "$work/keys"
+(
+	cd "$work/keys"
+	openssl req -x509 -newkey rsa:2048 -nodes -keyout root.key -out root.pem -subj "/CN=stand-in root" -days 1
+	openssl req -newkey rsa:2048 -nodes -keyout signer.key -out signer.csr -subj "/CN=stand-in signer"
+	openssl x509 -req -in signer.csr -CA root.pem -CAkey root.key -CAcreateserial -out signer.pem -days 1
+) >"$work/keys.log" 2>&1 || fail "openssl did not make the stand-in certificates: $(cat "$work/keys.log")"
+
+sign_manifest() {
+	"$python" -I -c 'import hashlib, sys; sys.stdout.buffer.write(hashlib.sha256(open(sys.argv[1], "rb").read()).digest())' "$work/release/legion-$version.manifest.json" >"$work/keys/digest.bin" || fail "the manifest could not be read for its stand-in catalog"
+	openssl smime -sign -binary -nodetach -outform DER -in "$work/keys/digest.bin" -signer "$work/keys/$1.pem" -inkey "$work/keys/$1.key" -out "$work/release/legion-$version.manifest.cat" 2>>"$work/keys.log" || fail "openssl did not sign the stand-in catalog"
+}
+
 arrange() {
 	rm -rf "$work/release" "$work/gh.log"
 	cp -R "$release_dir" "$work/release"
-	"$python" -I - "$work/copy/release" "$work/release" "$version" "$1" "$2" "$3" "$4" <<'STATE'
+	"$python" -I - "$work/copy/release" "$work/release" "$version" "$1" "$2" "$3" <<'STATE'
 import hashlib
 import json
 import os
@@ -35,7 +48,6 @@ import sys
 folder, release, version = sys.argv[1], sys.argv[2], sys.argv[3]
 channel, signed = sys.argv[4] == "open", sys.argv[5] == "true"
 blockers = [item for item in sys.argv[6].split(",") if item]
-drop = sys.argv[7]
 
 
 def digest(name):
@@ -76,10 +88,9 @@ if signed:
     manifest["notarization"] = [answer]
 manifest["qualificationArtifacts"] = [write("legion-" + version + ".qualification-stand-in.md", "stand-in\n")]
 write(name, json.dumps(manifest, indent=2) + "\n")
-write("legion-" + version + ".manifest.cat", "stand-in for the signed catalog\n")
-if drop:
-    os.remove(os.path.join(release, drop))
 STATE
+	sign_manifest signer
+	[ -z "$4" ] || rm "$work/release/$4"
 }
 
 publish() {
@@ -111,6 +122,15 @@ printf 'changed after the manifest was written\n' >>"$work/release/legion-$versi
 refused "a release changed after its manifest was written" "the release manifest does not verify: legion-$version.cdx.json: digest-mismatch"
 arrange open false "" ""
 refused "a release whose programs are not signed" "not-signed"
+arrange open true "" ""
+sign_manifest root
+refused "a release whose manifest is signed with a certificate that signed itself" "is not a release signature: legion-$version.manifest.cat is self-signed"
+arrange open true "" ""
+printf 'stand-in for the signed catalog\n' >"$work/release/legion-$version.manifest.cat"
+refused "a release with text in place of the signed catalog" "the signature of the release manifest is not a signed catalog"
+arrange open true "" ""
+printf '\n' >>"$work/release/legion-$version.manifest.json"
+refused "a release whose manifest changed after it was signed" "is the catalog of another file"
 
 arrange open true "" ""
 publish || fail "a release that meets every requirement was refused"
@@ -127,4 +147,4 @@ else
 	printf 'publish_gate.sh: this repository does not allow publication now:\n'
 	cat "$work/now.log"
 fi
-printf 'publish_gate.sh: publication is refused for a closed channel, a listed blocker, a missing manifest, manifest signature, SBOM or provenance, a manifest that does not verify and unsigned programs, and goes ahead only when all are met\n'
+printf 'publish_gate.sh: publication is refused for a closed channel, a listed blocker, a missing manifest, manifest signature, SBOM or provenance, a manifest that does not verify, a catalog that is not signed by an issued certificate or does not list the manifest, and unsigned programs, and goes ahead only when all are met\n'

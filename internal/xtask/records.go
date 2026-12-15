@@ -151,19 +151,40 @@ func recordsPESignature(path string) (string, error) {
 		return "", err
 	}
 	defer file.Close()
-	var size uint32
+	var at, size uint32
 	switch header := file.OptionalHeader.(type) {
 	case *pe.OptionalHeader64:
-		size = header.DataDirectory[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].Size
+		at, size = header.DataDirectory[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].VirtualAddress, header.DataDirectory[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].Size
 	case *pe.OptionalHeader32:
-		size = header.DataDirectory[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].Size
+		at, size = header.DataDirectory[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].VirtualAddress, header.DataDirectory[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].Size
 	default:
 		return "", fmt.Errorf("%s: no optional header", path)
 	}
-	if size > 0 {
-		return recordsSigned, nil
+	if at == 0 && size == 0 {
+		return "none", nil
 	}
-	return "none", nil
+	handle, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer handle.Close()
+	info, err := handle.Stat()
+	if err != nil || at == 0 || size < 8 || int64(at)+int64(size) > info.Size() {
+		return "", fmt.Errorf("%s: the certificate table lies outside the file", path)
+	}
+	table := make([]byte, size)
+	if _, err := handle.ReadAt(table, int64(at)); err != nil {
+		return "", err
+	}
+	length := binary.LittleEndian.Uint32(table[0:4])
+	if length < 8 || length > size || binary.LittleEndian.Uint16(table[4:6]) != 0x0200 || binary.LittleEndian.Uint16(table[6:8]) != 0x0002 {
+		return "", fmt.Errorf("%s: the certificate table does not hold an Authenticode signature", path)
+	}
+	signed, err := recordsSignedData(table[8:length])
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", path, err)
+	}
+	return signed.Status, nil
 }
 
 func recordsSignature(path, goos string) string {

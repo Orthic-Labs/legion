@@ -124,6 +124,23 @@ type updateRun struct {
 	steps                   []updateStep
 	noHosts, noPath         bool
 	touched                 []string
+	unlock                  func()
+}
+
+func (u *updateRun) lock(patient bool) bool {
+	if u.unlock != nil {
+		return true
+	}
+	for attempt := 0; ; attempt++ {
+		if release, held := updatecheck.Lock(u.root, updatecheck.InstallLock); held {
+			u.unlock = release
+			return true
+		}
+		if !patient || attempt >= 280 {
+			return false
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 }
 
 func (u *updateRun) step(name, status, detail string) {
@@ -517,7 +534,16 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 		return 2
 	}
 	u := &updateRun{root: root, current: filepath.Join(root, "current"), previous: filepath.Join(root, "previous"), noHosts: *noHosts, noPath: *noPath}
+	defer func() {
+		if u.unlock != nil {
+			u.unlock()
+		}
+	}()
 	if *confirm {
+		if !u.lock(*waitPid != 0) {
+			fmt.Fprintln(errOut, "legion update: another legion update is at work on this installation; nothing was changed")
+			return 1
+		}
 		updateCleanHelpers(root)
 	}
 	result := map[string]any{"schemaVersion": 1, "kind": "legion-update", "root": filepath.ToSlash(root), "effects": "read-only", "status": "planned"}
@@ -642,7 +668,12 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 				}
 			}()
 		}
-		tag, pin := updateTag(*release), ""
+		origin, err := updateOriginFor(*background, settings)
+		if err != nil {
+			fmt.Fprintf(errOut, "legion update: %v\n", err)
+			return 2
+		}
+		tag, pin := updateTag(*release, *background), ""
 		channel := *channelFlag
 		if channel == "" {
 			channel = settings.Channel
@@ -653,14 +684,14 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 		case *channelFlag == "" && settings.Pin != "":
 			tag, pin, channel = "v"+settings.Pin, settings.Pin, ""
 		case channel == updatecheck.ChannelDevelop:
-			newest, err := updateNewestTag()
+			newest, err := updateNewestTag(origin)
 			if err != nil {
 				fmt.Fprintf(errOut, "legion update: %v\n", err)
 				return 1
 			}
 			tag = newest
 		}
-		src, err := updateOpenSource(tag)
+		src, err := updateOpenSource(origin, tag)
 		if err != nil {
 			fmt.Fprintf(errOut, "legion update: %v\n", err)
 			return 2
@@ -691,7 +722,11 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 				result["status"] = "current"
 			}
 			worth := installedErr == nil && updatecheck.Worth(updatecheck.Identity{Version: installed.Version, Revision: installed.Revision}, check.Available, pin != "")
-			if !*background || !settings.Auto || !worth {
+			if !*background || !settings.Auto || !worth || installed.Version == record.Version {
+				return finish(0)
+			}
+			if !u.lock(false) {
+				result["status"] = "busy"
 				return finish(0)
 			}
 			automatic = &updatecheck.Automatic{At: time.Now().UTC().Format(time.RFC3339), Release: record.Version}

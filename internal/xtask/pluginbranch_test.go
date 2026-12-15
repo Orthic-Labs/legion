@@ -95,6 +95,39 @@ func TestThePluginBranchHoldsThePluginFolderAloneAndTheMarketplacePointsAtItByRe
 	if _, err := VerifyPluginBranch(out); err == nil || !strings.Contains(err.Error(), "does not match its record") {
 		t.Fatalf("a changed branch folder: %v", err)
 	}
+	if _, err := PluginBranch(opts); err != nil {
+		t.Fatal(err)
+	}
+	record := filepath.Join(out, "plugin-branch.json")
+	written, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(record, []byte(strings.Replace(string(written), `"branch": "branch"`, `"branch": "../elsewhere"`, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := VerifyPluginBranch(out); err == nil || !strings.Contains(err.Error(), "is not a plugin branch record") {
+		t.Fatalf("a record that points outside the output: %v", err)
+	}
+	if _, err := PluginBranch(opts); err == nil || !strings.Contains(err.Error(), "was not made by this command") {
+		t.Fatalf("--force over a record this command did not write: %v", err)
+	}
+	other := filepath.Join(t.TempDir(), "kept")
+	if err := os.MkdirAll(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"plugin-branch.json": "notes\n", "kept.txt": "work\n"} {
+		if err := os.WriteFile(filepath.Join(other, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	opts.Out = other
+	if _, err := PluginBranch(opts); err == nil || !strings.Contains(err.Error(), "was not made by this command") {
+		t.Fatalf("--force over a folder that only holds a file of the record's name: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(other, "kept.txt")); err != nil {
+		t.Fatal("--force removed a folder this command did not make")
+	}
 }
 
 func TestThePluginBranchRefusesWhatItMustNotCarry(t *testing.T) {
@@ -128,6 +161,14 @@ func TestThePluginBranchRefusesWhatItMustNotCarry(t *testing.T) {
 	}
 	if err := run(func(o *PluginBranchOptions) {}); err == nil || !strings.Contains(err.Error(), "compiled program") {
 		t.Fatalf("a compiled program in the plugin: %v", err)
+	}
+	for _, magic := range []string{"\xca\xfe\xba\xbf", "\xbf\xba\xfe\xca", "\x00asm", "\x7fELF", "\xcf\xfa\xed\xfe"} {
+		if err := os.WriteFile(program, []byte(magic+" a program"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := run(func(o *PluginBranchOptions) {}); err == nil || !strings.Contains(err.Error(), "compiled program") {
+			t.Fatalf("a compiled program that begins %q: %v", magic, err)
+		}
 	}
 	if err := os.Remove(program); err != nil {
 		t.Fatal(err)

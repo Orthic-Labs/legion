@@ -466,7 +466,14 @@ jobs:
           $bin = Join-Path $work "bin"
           go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out $bin
           if ($LASTEXITCODE -ne 0) { throw "the build failed" }
+          $programs = @(Get-ChildItem -LiteralPath $bin -Filter *.exe | ForEach-Object { $_.FullName })
+          foreach ($one in (go run ./cmd/xtask signature-status --goos windows @programs | ConvertFrom-Json).files) {
+            if ($one.signature -ne "none") { throw "$($one.path) as the linker left it reads as $($one.signature), want none" }
+          }
           ./scripts/ci/sign_windows.ps1 -Bin $bin -SelfSigned
+          foreach ($one in (go run ./cmd/xtask signature-status --goos windows @programs | ConvertFrom-Json).files) {
+            if ($one.signature -ne "self-signed") { throw "$($one.path) signed with the throwaway certificate reads as $($one.signature), want self-signed: it must never count as a release signature" }
+          }
           $tree = Join-Path $work "tree"
           go run ./cmd/xtask assemble-native-release --bin-dir $bin --out $tree | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "the signed programs did not assemble" }
@@ -486,8 +493,12 @@ jobs:
           $catalog = Join-Path $work "legion-rehearsal.manifest.cat"
           if (-not (Get-AuthenticodeSignature -LiteralPath $catalog).SignerCertificate) { throw "the catalog of the manifest is not signed" }
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog does not match the manifest" }
+          $read = (go run ./cmd/xtask signature-status --catalog $catalog --manifest $manifest | ConvertFrom-Json).files[0]
+          if ($read.signature -ne "self-signed" -or -not $read.listsManifest) { throw "the publication gate reads the catalog Windows made as $($read.signature), listing the manifest: $($read.listsManifest); want self-signed and true" }
           Add-Content -LiteralPath $manifest -Value "changed after signing"
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -eq "Valid") { throw "a manifest changed after signing still matches its catalog" }
+          $read = (go run ./cmd/xtask signature-status --catalog $catalog --manifest $manifest | ConvertFrom-Json).files[0]
+          if ($read.listsManifest) { throw "the publication gate still reads a manifest changed after signing as listed by its catalog" }
       - name: Claude Code, pinned, for the machine qualification
         run: npm install --global @anthropic-ai/claude-code@2.1.347
       - name: The one-command machine qualification, under a scratch home

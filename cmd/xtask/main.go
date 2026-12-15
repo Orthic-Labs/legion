@@ -65,6 +65,8 @@ func main() {
 		os.Exit(runPublicationGate(os.Args[2:]))
 	case "plugin-branch":
 		os.Exit(runPluginBranch(os.Args[2:]))
+	case "signature-status":
+		os.Exit(runSignatureStatus(os.Args[2:]))
 	default:
 		fmt.Fprintln(os.Stderr, "unknown xtask command")
 		os.Exit(2)

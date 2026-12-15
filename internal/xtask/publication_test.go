@@ -1,6 +1,7 @@
 package xtask
 
 import (
+	"crypto/sha256"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -41,10 +42,20 @@ func publicationRelease(t *testing.T) string {
 	if _, err := build(out, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(out, "legion-1.0.1.manifest.cat"), []byte("stand-in for the signed catalog\n"), 0o644); err != nil {
+	publicationSignManifest(t, out, recordsSigned)
+	return out
+}
+
+func publicationSignManifest(t *testing.T, dir, kind string) {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join(dir, "legion-1.0.1.manifest.json"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	return out
+	sum := sha256.Sum256(body)
+	if err := os.WriteFile(filepath.Join(dir, "legion-1.0.1.manifest.cat"), recordsTestSignedData(t, sum[:], kind), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func publicationCopy(t *testing.T, from string, change func(dir string)) string {
@@ -143,6 +154,29 @@ func TestPublicationIsAllowedOnlyWhenEveryRequirementIsMet(t *testing.T) {
 	if got := publicationProblems(t, repo, unsigned, "github-release"); !strings.Contains(got, "the signature of the release manifest is not in the release: legion-1.0.1.manifest.cat") {
 		t.Errorf("a release whose manifest is not signed is not refused: %q", got)
 	}
+	for _, c := range []struct{ name, kind, want string }{
+		{"a manifest signed with a certificate that signed itself", recordsSelfSigned, "is not a release signature: legion-1.0.1.manifest.cat is self-signed"},
+		{"a catalog nobody signed", "none", "is not a release signature: legion-1.0.1.manifest.cat is none"},
+	} {
+		copied := publicationCopy(t, whole, func(dir string) { publicationSignManifest(t, dir, c.kind) })
+		if got := publicationProblems(t, repo, copied, "github-release"); !strings.Contains(got, "the signature of the release manifest "+c.want) {
+			t.Errorf("%s is not refused: %q", c.name, got)
+		}
+	}
+	text := publicationCopy(t, whole, func(dir string) {
+		os.WriteFile(filepath.Join(dir, "legion-1.0.1.manifest.cat"), []byte("stand-in for the signed catalog\n"), 0o644)
+	})
+	if got := publicationProblems(t, repo, text, "github-release"); !strings.Contains(got, "the signature of the release manifest is not a signed catalog") {
+		t.Errorf("text in place of the catalog is not refused: %q", got)
+	}
+	resigned := publicationCopy(t, whole, func(dir string) {
+		path := filepath.Join(dir, "legion-1.0.1.manifest.json")
+		raw, _ := os.ReadFile(path)
+		os.WriteFile(path, append(raw, '\n'), 0o644)
+	})
+	if got := publicationProblems(t, repo, resigned, "github-release"); !strings.Contains(got, "is the catalog of another file: legion-1.0.1.manifest.cat does not list the SHA-256 of legion-1.0.1.manifest.json") {
+		t.Errorf("a manifest changed after it was signed is not refused: %q", got)
+	}
 	changed := publicationCopy(t, whole, func(dir string) {
 		os.WriteFile(filepath.Join(dir, "legion-1.0.1.NOTICES.txt"), []byte("changed after the manifest was written\n"), 0o644)
 	})
@@ -155,7 +189,7 @@ func TestPublicationIsAllowedOnlyWhenEveryRequirementIsMet(t *testing.T) {
 		t.Fatal(err)
 	}
 	rehearsal := publicationCopy(t, plain, func(dir string) {
-		os.WriteFile(filepath.Join(dir, "legion-1.0.1.manifest.cat"), []byte("stand-in\n"), 0o644)
+		publicationSignManifest(t, dir, recordsSigned)
 	})
 	got := publicationProblems(t, repo, rehearsal, "github-release")
 	for _, want := range []string{"legion-1.0.1-windows-x86_64.zip: not-signed", "legion-1.0.1-macos-aarch64.tar.gz: notarization-status-unresolved", "qualificationArtifacts: missing"} {

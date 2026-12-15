@@ -7,6 +7,17 @@ import tarfile
 import zipfile
 
 TREE, ROOT, SITE = sys.argv[1], sys.argv[2], sys.argv[3]
+INSTALLED = (("current", "share", "legion", "release.json"), ("current", "plugin", "legion-release.json"))
+
+if len(sys.argv) > 4:
+    for relative in INSTALLED:
+        path = os.path.join(ROOT, *relative)
+        with open(path, encoding="utf-8") as handle:
+            found = json.load(handle)
+        found["releaseVersion"] = sys.argv[4]
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(found, handle, indent=2)
+    sys.exit(0)
 
 with open(os.path.join(TREE, "share", "legion", "release.json"), encoding="utf-8") as handle:
     identity = json.load(handle)
@@ -44,7 +55,7 @@ record = {
 with open(os.path.join(SITE, "release-archives.json"), "w", encoding="ascii", newline="\n") as handle:
     json.dump(record, handle, indent=2)
 
-for relative in (("current", "share", "legion", "release.json"), ("current", "plugin", "legion-release.json")):
+for relative in INSTALLED:
     path = os.path.join(ROOT, *relative)
     with open(path, encoding="utf-8") as handle:
         text = handle.read()

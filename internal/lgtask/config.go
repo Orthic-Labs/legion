@@ -139,6 +139,7 @@ var schema = []schemaKey{
 	{"update.auto_apply", "bool", false, false},
 	{"update.channel", "enum:stable|development", "stable", false},
 	{"update.pin", "str", "", false},
+	{"update.source", "str", "", false},
 	{"decide.commit_classifier", "enum:on|off", "off", false},
 	{"decide.commit_corpus", "str", "", false},
 	{"decide.long_backend", "str", "subq", false},

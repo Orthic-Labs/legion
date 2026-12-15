@@ -1374,3 +1374,39 @@ What a release still needs, all of it the owner's: the three publication rulings
 
 - What these runs show for the work of this section: the release records and the refusal of an unsigned build (Linux), the signature reading on real macOS and Windows programs and the manifest catalog rehearsal (macOS, Windows), the daily-check journey with the built programs (Linux, macOS, Windows), the public plugin door with Claude Code and the marketplace files against their published schema (Linux, macOS), the no-runtime line of `lg-hook.cmd` (Windows), and the installed qualification on all three.
 - What they do not show is unchanged: E14-126 to E14-129 each list it, and E14-132 is the owner's.
+
+## 27. Defects in the work of section 26, found by reading it again (15 December)
+
+After `a6d09b44` was green, the eight commits of section 26 were read once more against P6, P9, P11 and P12. Eight findings came back; each was checked against the source before anything changed. Six were defects and are repaired here, one part of one finding was wrong, and one cannot be met as the specification words it. The owner then ruled that no time goes to independent reviews: the lead does the work and checks it. That is how this section was done, and no further review was asked for.
+
+**E14-136. The daily check took its source from the environment (P11).** C10 15R-15, C04 15R-6, C08 15R-2.
+
+- Defect: `legion update --check --background`, which a session start begins unattended, read `LEGION_RELEASE_BASE`, `LEGION_RELEASE_API`, `LEGION_VERSION`, `LEGION_RELEASE` and `GITHUB_TOKEN`. A harness's project settings can fill a session's environment. With `update.auto_apply` on, a repository could have pointed the check at its own address and had its archive installed, because the SHA-256 comes from the same address as the archive. With the default settings, a token in the environment was sent to an API address named in the environment. A version string from the site went into the session-start context unchecked, and so did the last line of a failed run.
+- Repair: in the background the program ignores those five variables, and the hook does not pass them to the program it starts. Another address is the user's own setting, the new key `update.source` in `~/.legion/config.json`. An address is `https`, or `http` on this machine's loopback address only. A version or revision that is not plain is not read, recorded or printed. The failed-update line names `legion setup status` and carries no failure text.
+- Proof: `TestTheBackgroundCheckTakesItsSourceFromTheUserFileOnly` puts another site, a version and a token in the environment and counts the requests that site receives (none) and the requests that carried a token (none). `scripts/ci/background_check.sh` now runs every session with a dead address, a version that does not exist and a token in the environment, and reads its stand-in site from `update.source`.
+
+**E14-137. Automatic apply reinstalled the same version, two updates could run at once, and two sessions could begin two checks (P11).** C10 15R-15, C04 15R-6.
+
+- Defect 1: the same version under another source revision counted as worth installing, with no order between revisions, so a source that listed an earlier build of the installed version had it installed by the daily check. Repair: the automatic run installs another version only; the same version published again is announced and waits for `legion update --confirm`.
+- Defect 2: nothing stopped an automatic apply and a `legion update --confirm` by hand from sharing `download/` and `staged/`. Repair: one lock, `update.lock`, held under an operating-system lock for the whole of a run that changes the installation; a second run changes nothing and says so; the handed-over program waits for the first to end.
+- Defect 3: two session starts that both found a stale marker could each remove it and each begin a check. Repair: the claim is made under `update-check.lock`. `TestSessionsThatStartTogetherBeginOneCheck` fails without the lock (2 checks claimed in round 4 of 20) and passes with it.
+
+**E14-138. "Signed" was read too generously, and the manifest's catalog was not read at all (P9).** C10 15R-16.
+
+- Defect 1: a Windows program was `signed` whenever its certificate table had a size. A truncated table, bytes that are no signature, and the throwaway certificate of the rehearsal all read as `signed`. Repair: the table must lie in the file and hold an Authenticode PKCS #7 message with a signer whose certificate was issued by another; a certificate that signed itself reads `self-signed`, and both that and `unreadable` count as unsigned.
+- Defect 2: the publication gate asked only that `legion-<version>.manifest.cat` exist. The journey's own stand-in was a line of text, and the gate passed it. Repair: the gate reads the catalog as PKCS #7 signed data, requires an issued certificate, and requires the manifest's SHA-256 in it. `verify-release` accepts a signature status only when it is exactly `signed`.
+- The gate still does not verify the signature's mathematics or the chain to a root; job `sign-manifest` does that on Windows before hand-over. This is written in the contract.
+- New command `xtask signature-status`, used by job `systems` on Windows to read real linker output, real throwaway-signed programs and a catalog Windows itself made.
+- Not proven: that programs and a catalog signed by Microsoft Artifact Signing read as `signed`. First seen in the tag's run. If the reading is stricter than the service's output, the run stops before publication; it cannot publish by mistake.
+
+**E14-139. `plugin-branch` guards (P12).** C10 15R-17. `--force` removed any folder that held a file named `plugin-branch.json`; it now requires this command's record. `--check` followed paths taken from the record; they are fixed. 64-bit universal Mach-O and WebAssembly are refused as programs. One part of the finding was wrong: file modes are not in the digest, and the launcher's executable bit does not matter, because every hook manifest starts it as `sh <path>`. A check for the bit was written, found to be wrong against the test fixture and the assembled tree, and removed.
+
+**E14-140. What was left of the Rust chain, and Antigravity (P9, P6).** C10 15R-18.
+
+- `dev:build:mac` and `release:doctor` are removed from `package.json`: both ran `right-release` with a configuration that builds with `cargo` from a manifest that no longer exists.
+- `right-release.config.mjs` and `release/obligations.json` stay, and are stale. Nothing here runs them. They are RightKit Release inputs; RightKit could not be read from this session, and whether Legion still releases through it is the third question of E14-132.
+- Antigravity's refresh is still "uninstall, then install". Its documentation lists no upgrade command, so P6's wording cannot be met for it without guessing one. No `agy` program was available to try.
+
+**E14-141. Checks before the push.** `gofmt`, `go build ./...`, `go vet` on Linux and for Windows and macOS on the changed packages, `go test -count=1 ./cmd/... ./internal/...` (all packages pass), contract tests (482 pass), budgets, generated files (35), Python lint, retirements; `scripts/ci/background_check.sh` and `scripts/ci/publish_gate.sh` with the built programs on Linux. The runs on GitHub are recorded in the next item once they finish.
+
+- Read and left as they are, each named in a contract's "Not proven": a running session's hooks start the new program after a swap (the skill text and agents a session loaded stay; the hook program does not), the detached check under a harness that ends its hook's process tree, the Windows launcher under a real Claude Code start, and `lg-task config set update.*` in a repository, which writes a value the update check never reads (C08 15R-1 says so).

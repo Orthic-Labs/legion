@@ -155,7 +155,7 @@ func DefaultHosts() []HostSpec {
 			{Argv: []string{"agy", "plugin", "install", "{plugin}"}, Note: "agy copies the plugin directory"},
 		},
 		Refresh: []HostCommand{
-			{Argv: []string{"agy", "plugin", "uninstall", "legion"}, Tolerate: true, Note: "agy keeps a copy that goes stale"},
+			{Argv: []string{"agy", "plugin", "uninstall", "legion"}, Tolerate: true, Note: "agy documents install, uninstall, enable, disable and list, and no upgrade; its copy is removed and made again"},
 			{Argv: []string{"agy", "plugin", "install", "{plugin}"}, Note: "copy the current plugin again"},
 		},
 		Uninstall: []HostCommand{
