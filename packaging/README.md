@@ -1,8 +1,8 @@
 # Distribution
 
 No release is published yet and there is no plugin branch. The release run is in place: a version tag
-makes CI sign the macOS and Windows programs, package the four archives and create the GitHub release
-with the two installers. The owner pushes that tag; nothing else publishes (engineering-first plan,
+makes CI sign the macOS and Windows programs, package the four archives with their manifest, SBOM and
+provenance, sign the manifest and create the GitHub release with the two installers. The owner pushes that tag; nothing else publishes (engineering-first plan,
 sections 14 and 24). The machine-readable state is `release/distribution-contract.json`,
 `release/publication-policy.json` and `packaging/channels.json`.
 
@@ -28,8 +28,44 @@ assembles each tree and writes one archive per platform (`.tar.gz`, `.zip` for W
 `<archive>.sha256` beside each, `SHA256SUMS` and `release-archives.json`. It runs on Linux or macOS.
 The same source and Go toolchain give the same archive bytes. A local build is not signed.
 `--signed os/arch=DIR,...` packages already built and signed programs in place of a build, and
-`release-archives.json` records which archives are signed. The signed manifest, the SBOM and provenance
-come from RightKit Release, which is not part of this repository.
+`release-archives.json` records which archives are signed. An archive counts as signed only when every
+program in it carries a certificate signature, read from the program itself; a macOS program signed
+with no identity is recorded as `ad-hoc`.
+
+### The release build
+
+Every build also writes the release's records beside the archives:
+
+| File | Holds |
+|---|---|
+| `legion-<version>.manifest.json` | Every archive, `SHA256SUMS`, the SBOM, the provenance and the notices with their SHA-256; the signature read from each macOS and Windows program; Apple's notarization answer (`--notarization os/arch=FILE`); the qualification reports (`--qualification FILE,...`) |
+| `legion-<version>.cdx.json` | The SBOM, CycloneDX 1.6: the four archives, the Go standard library and every Go module compiled into the programs, read from the programs |
+| `legion-<version>.intoto.jsonl` | The provenance, an in-toto statement with a SLSA v1 predicate on one line: the archives and their SHA-256, the source commit, the Go toolchain, the targets and who built it |
+| `legion-<version>.NOTICES.txt` | The licence text of the Go standard library and of each of those modules |
+
+The parameters of the build are the version in `release/version.json`, the targets, `SOURCE_DATE_EPOCH`
+(the time written into the archives; 1980-01-01 when unset) and the targets whose programs were signed
+before packaging. The build is `CGO_ENABLED=0` for every target. The same inputs give the same bytes
+in all four records.
+
+`package-release --check` also checks every file the manifest lists against its SHA-256.
+
+    go run ./cmd/xtask verify-release --manifest <folder>/legion-<version>.manifest.json
+
+says whether the folder is a release: it exits 1 for a build whose programs are not signed, whose macOS
+programs Apple has not accepted, or that carries no qualification report.
+
+The manifest's signature, `legion-<version>.manifest.cat`, is a Windows catalog of the manifest signed
+with Microsoft Artifact Signing. It is made in the release run only. On Windows,
+`Test-FileCatalog -Path <manifest> -CatalogFilePath <catalog>` says whether the manifest is the one
+that was signed, and `Get-AuthenticodeSignature <catalog>` shows who signed it. The SBOM and the
+provenance are not signed by themselves: the signed manifest holds their SHA-256.
+
+### A build outside CI
+
+A build on a person's machine names this section as its builder in the provenance and carries no run
+address. A build in the `legion-go` workflow names the workflow file and ref, and the address of the
+run.
 
 CI builds the four archives on every push and uploads none of them (`.github/workflows/go.yml`, job
 `archives`). It then installs the Linux archive in a container with no toolchains, upgrades it, runs an
@@ -43,9 +79,13 @@ files without publishing them.
 The tag must be `v<version>` or `v<version>-<suffix>` for the version in `release/version.json`; a tag
 with a suffix becomes a pre-release. The `legion-go` workflow then runs its checks on Linux, macOS and
 Windows, signs the macOS programs with the Developer ID and has Apple notarize them, signs the Windows
-programs with Microsoft Artifact Signing, packages the four archives from the signed programs and
-creates the GitHub release with the archives, `SHA256SUMS`, `release-archives.json`, `install.sh` and
-`install.ps1`. It publishes nothing when a check or a signature fails. The signing credentials are the
+programs with Microsoft Artifact Signing, packages the four archives from the signed programs with the
+release's records, checks that the manifest verifies, signs the manifest's catalog and creates the
+GitHub release with the archives, `SHA256SUMS`, `release-archives.json`, the manifest and its
+signature, the SBOM, the provenance, the notices, Apple's answer, the qualification reports,
+`install.sh` and `install.ps1`. It publishes nothing when a check or a signature fails, and nothing
+unless `release/publication-policy.json` and `release/distribution-contract.json` allow it
+(`go run ./cmd/xtask publication-gate`). The signing credentials are the
 secrets and variables of the repository's `release` environment; none is in the repository. A manual
 run of the workflow with `sign_rehearsal` signs and verifies and publishes nothing.
 

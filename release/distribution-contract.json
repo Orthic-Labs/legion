@@ -54,16 +54,28 @@
       "signed": "the macOS and Windows programs, in the release run only; a local build is not signed"
     },
     "signedManifest": {
-      "status": "not-produced",
-      "owner": "RightKit Release"
+      "status": "produced",
+      "file": "legion-<version>.manifest.json",
+      "signature": "legion-<version>.manifest.cat",
+      "producedBy": "go run ./cmd/xtask package-release; the signature is a Windows catalog of the manifest, signed with Microsoft Artifact Signing in the release run only",
+      "lists": "every archive, SHA256SUMS, the SBOM, the provenance, the notices, the signature read from each macOS and Windows program, Apple's notarization answer and the qualification reports, each with its SHA-256",
+      "check": "go run ./cmd/xtask verify-release --manifest <folder>/legion-<version>.manifest.json"
     },
     "sbom": {
-      "status": "not-produced",
-      "owner": "RightKit Release"
+      "status": "produced",
+      "file": "legion-<version>.cdx.json",
+      "format": "CycloneDX 1.6 JSON: the four archives, the Go standard library and every Go module compiled into the programs, read from the programs themselves",
+      "producedBy": "go run ./cmd/xtask package-release"
     },
     "provenance": {
-      "status": "not-produced",
-      "owner": "RightKit Release"
+      "status": "produced",
+      "file": "legion-<version>.intoto.jsonl",
+      "format": "in-toto Statement v1 with SLSA provenance v1, one JSON line; not signed by itself, its SHA-256 is in the signed manifest",
+      "producedBy": "go run ./cmd/xtask package-release"
+    },
+    "notices": {
+      "file": "legion-<version>.NOTICES.txt",
+      "holds": "the licence text of the Go standard library and of every Go module compiled into the programs"
     }
   },
   "install": {
@@ -134,10 +146,7 @@
     "blockedOn": [
       "owner-ruling:unblock-the-public-release-channel",
       "owner-ruling:ship-the-45-library-skills-in-the-public-plugin",
-      "owner-ruling:host-the-public-plugin-as-a-generated-branch",
-      "rightkit-release:signed-manifest",
-      "rightkit-release:sbom",
-      "rightkit-release:provenance"
+      "owner-ruling:host-the-public-plugin-as-a-generated-branch"
     ]
   },
   "pipeline": {
@@ -148,17 +157,23 @@
       "jobs": {
         "go": "format, build, vet, tests, contract and budget checks, Python core tests, lint, frozen paths, retirements",
         "systems": "build, tests, assemble, install, upgrade, rollback and installed qualification on windows-2025 and macos-15",
-        "archives": "the four archives with checksums, then install, upgrade and a failed upgrade in a container with no toolchains"
+        "archives": "the four archives with checksums, manifest, SBOM, provenance and notices, then install, upgrade and a failed upgrade in a container with no toolchains"
       },
-      "uploads": "none",
-      "signingCredentials": "forbidden"
+      "uploads": "none on a push or a pull request",
+      "signingCredentials": "forbidden outside the release environment"
     },
     "signingAndPublication": {
-      "owner": "RightKit Release",
-      "execution": "protected-local-host",
-      "input": "the exact archives CI built, by checksum",
-      "rebuild": false,
-      "status": "not-built"
+      "owner": "workflow legion-go on a version tag, in the repository's release environment",
+      "jobs": {
+        "sign-macos": "the macOS programs: Developer ID signature and Apple notarization",
+        "sign-windows": "the Windows programs: Microsoft Artifact Signing",
+        "package": "the four archives from the signed programs, with the manifest, SBOM, provenance, notices, notarization answer and qualification reports; the manifest must verify",
+        "sign-manifest": "a Windows catalog of the manifest, signed with Microsoft Artifact Signing",
+        "release": "the publication gate, then the GitHub release"
+      },
+      "rehearsed": "on every push and pull request with throwaway identities: programs signed and installed on macOS and Windows, a manifest catalog signed and checked on Windows, and the publish step with a stand-in for gh",
+      "notRehearsed": "the real identities, Apple's notarization, and the hand-over of files between the jobs of a tag's run",
+      "status": "built; never run for a release"
     },
     "generatedWorkflows": {
       "owner": "right-git",

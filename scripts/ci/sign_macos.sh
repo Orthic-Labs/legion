@@ -50,4 +50,5 @@ grep -q '"status" *: *"Accepted"' "$work/result.json" || {
 	printf 'sign_macos.sh: Apple did not accept the programs\n' >&2
 	exit 1
 }
-printf 'sign_macos.sh: signed and notarized %s programs\n' "$count"
+cp "$work/result.json" "$(dirname "$bin")/notarization.json"
+printf 'sign_macos.sh: signed and notarized %s programs; the answer is kept beside %s as notarization.json\n' "$count" "$bin"

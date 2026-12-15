@@ -23,6 +23,9 @@ func archiveTestTargets() []ReleaseTarget {
 func archiveTestRunner(t *testing.T, seen *[][]string) CommandRunner {
 	t.Helper()
 	return func(dir string, env []string, argv ...string) (string, error) {
+		if len(argv) > 1 && argv[1] == "env" {
+			return RunCommand(dir, env, argv...)
+		}
 		*seen = append(*seen, env)
 		suffix := ""
 		for _, item := range env {
@@ -217,10 +220,7 @@ func TestPackageReleaseTakesSignedProgramsInPlaceOfABuild(t *testing.T) {
 		t.Skip("package-release refuses a Windows host")
 	}
 	repo := newAssembleRepo(t)
-	signed := t.TempDir()
-	for _, name := range []string{"legion", "lg-hook", "xtask"} {
-		writeAssembleFile(t, signed, name+".exe", "signed "+name)
-	}
+	signed := recordsTestSignedBin(t, "windows", "arm64")
 	var seen [][]string
 	run := archiveTestRunner(t, &seen)
 	targets := archiveTestTargets()

@@ -17,8 +17,10 @@ func runPackageRelease(args []string) int {
 	force := fs.Bool("force", false, "replace a previous release in the output directory")
 	check := fs.Bool("check", false, "verify the archives already in the output directory against their record")
 	signed := fs.String("signed", "", "comma-separated os/arch=DIR list of already built and signed programs to package in place of a build")
+	notarized := fs.String("notarization", "", "comma-separated os/arch=FILE list of Apple's notarization answers for the signed macOS programs")
+	qualified := fs.String("qualification", "", "comma-separated list of qualification reports to carry in the release")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: xtask package-release [--repo DIR] [--out DIR] [--targets os/arch,...] [--signed os/arch=DIR,...] [--force] | package-release --check [--repo DIR] [--out DIR]")
+		fmt.Fprintln(os.Stderr, "usage: xtask package-release [--repo DIR] [--out DIR] [--targets os/arch,...] [--signed os/arch=DIR,...] [--notarization os/arch=FILE,...] [--qualification FILE,...] [--force] | package-release --check [--repo DIR] [--out DIR]")
 		return 2
 	}
 	if *check {
@@ -52,19 +54,42 @@ func runPackageRelease(args []string) int {
 			return 2
 		}
 	}
-	prebuilt := map[string]string{}
-	for _, item := range strings.Split(*signed, ",") {
-		if item = strings.TrimSpace(item); item == "" {
-			continue
+	pairs := func(flag, value string) (map[string]string, bool) {
+		found := map[string]string{}
+		for _, item := range strings.Split(value, ",") {
+			if item = strings.TrimSpace(item); item == "" {
+				continue
+			}
+			key, path, ok := strings.Cut(item, "=")
+			if !ok || key == "" || path == "" {
+				fmt.Fprintf(os.Stderr, "package-release: --%s takes os/arch=PATH\n", flag)
+				return nil, false
+			}
+			found[key] = path
 		}
-		key, dir, ok := strings.Cut(item, "=")
-		if !ok || key == "" || dir == "" {
-			fmt.Fprintln(os.Stderr, "package-release: --signed takes os/arch=DIR")
-			return 2
-		}
-		prebuilt[key] = dir
+		return found, true
 	}
-	result, err := xtask.PackageReleaseArchives(xtask.ArchiveOptions{RepoRoot: *repo, Out: *out, Targets: list, Force: *force, Epoch: epoch, Signed: prebuilt}, xtask.RunCommand)
+	prebuilt, ok := pairs("signed", *signed)
+	if !ok {
+		return 2
+	}
+	answers, ok := pairs("notarization", *notarized)
+	if !ok {
+		return 2
+	}
+	var reports []string
+	for _, item := range strings.Split(*qualified, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			reports = append(reports, item)
+		}
+	}
+	builder, invocation := "", ""
+	if os.Getenv("GITHUB_ACTIONS") == "true" && os.Getenv("GITHUB_WORKFLOW_REF") != "" {
+		builder = "https://github.com/" + os.Getenv("GITHUB_WORKFLOW_REF")
+		invocation = os.Getenv("GITHUB_SERVER_URL") + "/" + os.Getenv("GITHUB_REPOSITORY") + "/actions/runs/" + os.Getenv("GITHUB_RUN_ID") + "/attempts/" + os.Getenv("GITHUB_RUN_ATTEMPT")
+	}
+	result, err := xtask.PackageReleaseArchives(xtask.ArchiveOptions{RepoRoot: *repo, Out: *out, Targets: list, Force: *force, Epoch: epoch, Signed: prebuilt,
+		Notarization: answers, Qualification: reports, Builder: builder, Invocation: invocation}, xtask.RunCommand)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

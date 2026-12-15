@@ -77,10 +77,19 @@ jobs:
       - name: Claude Code, pinned, for the machine qualification
         run: npm install --global @anthropic-ai/claude-code@2.1.347
       - name: The one-command machine qualification, under a scratch home
-        run: go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qm-report.md" --wait 3m
+        run: |
+          mkdir -p "$RUNNER_TEMP/qualification"
+          go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qualification/ubuntu-24.04.md" --wait 3m
       - name: The qualification report
         if: always()
-        run: cat "$RUNNER_TEMP/qm-report.md"
+        run: cat "$RUNNER_TEMP/qualification/ubuntu-24.04.md"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: qualification-ubuntu-24.04
+          path: ${{ runner.temp }}/qualification/ubuntu-24.04.md
+          retention-days: 1
+          if-no-files-found: error
   archives:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -97,6 +106,33 @@ jobs:
         run: |
           cat "$RUNNER_TEMP/legion-release/release/SHA256SUMS"
           cat "$RUNNER_TEMP/legion-release/release/release-archives.json"
+      - name: The manifest, SBOM, provenance and notices are written and checked, and an unsigned build is not a release
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
+          release="$RUNNER_TEMP/legion-release/release"
+          for name in manifest.json cdx.json intoto.jsonl NOTICES.txt; do
+            test -s "$release/legion-$version.$name"
+          done
+          go run ./cmd/xtask package-release --check --out "$release" >/dev/null
+          grep -q '"id":"https://github.com/Orthic-Labs/legion/.github/workflows/go.yml@' "$release/legion-$version.intoto.jsonl"
+          grep -q '"purl": "pkg:golang/modernc.org/sqlite@' "$release/legion-$version.cdx.json"
+          grep -q '^modernc.org/sqlite ' "$release/legion-$version.NOTICES.txt"
+          if go run ./cmd/xtask verify-release --manifest "$release/legion-$version.manifest.json" >"$RUNNER_TEMP/verify.json"; then
+            printf 'an unsigned build verified as a release\n' >&2
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/verify.json"
+          grep -q '"not-signed"' "$RUNNER_TEMP/verify.json"
+          cp "$release/legion-$version.cdx.json" "$RUNNER_TEMP/sbom.keep"
+          printf 'changed\n' >>"$release/legion-$version.cdx.json"
+          if go run ./cmd/xtask package-release --check --out "$release" >/dev/null 2>"$RUNNER_TEMP/check.log"; then
+            printf 'a changed SBOM passed the check\n' >&2
+            exit 1
+          fi
+          grep -q 'does not match the manifest' "$RUNNER_TEMP/check.log"
+          cp "$RUNNER_TEMP/sbom.keep" "$release/legion-$version.cdx.json"
+          go run ./cmd/xtask package-release --check --out "$release" >/dev/null
       - name: Stage the release files without publishing
         run: |
           set -euo pipefail
@@ -365,7 +401,13 @@ jobs:
           xcrun notarytool --version
           go run ./cmd/xtask package-release --targets darwin/arm64 --out "$work/release" --signed "darwin/arm64=$work/bin" >/dev/null
           go run ./cmd/xtask package-release --check --out "$work/release" >/dev/null
-          grep -q '^  "signed": true' "$work/release/release-archives.json"
+          grep -q '^  "signed": false' "$work/release/release-archives.json"
+          grep -q '"status": "ad-hoc"' "$work/release/legion-$version.manifest.json"
+          if go run ./cmd/xtask verify-release --manifest "$work/release/legion-$version.manifest.json" >"$work/verify.json"; then
+            printf 'a build signed with no identity verified as a release\n' >&2
+            exit 1
+          fi
+          grep -q '"not-signed"' "$work/verify.json"
           root="$work/root/Legion"
           sh packaging/install.sh --archive "$work/release/legion-$version-macos-aarch64.tar.gz" --root "$root" --no-hosts --non-interactive
           for file in "$root/current/bin/"*; do
@@ -404,13 +446,30 @@ jobs:
           }
           & (Join-Path $root "current\bin\lg-doctor.exe") qualify
           if ($LASTEXITCODE -ne 0) { throw "the signed install did not qualify" }
+          $manifest = Join-Path $work "legion-rehearsal.manifest.json"
+          Copy-Item -LiteralPath "release/version.json" -Destination $manifest
+          ./scripts/ci/sign_windows.ps1 -Manifest $manifest -SelfSigned
+          $catalog = Join-Path $work "legion-rehearsal.manifest.cat"
+          if (-not (Get-AuthenticodeSignature -LiteralPath $catalog).SignerCertificate) { throw "the catalog of the manifest is not signed" }
+          if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog does not match the manifest" }
+          Add-Content -LiteralPath $manifest -Value "changed after signing"
+          if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -eq "Valid") { throw "a manifest changed after signing still matches its catalog" }
       - name: Claude Code, pinned, for the machine qualification
         run: npm install --global @anthropic-ai/claude-code@2.1.347
       - name: The one-command machine qualification, under a scratch home
-        run: go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qm-report.md" --wait 3m
+        run: |
+          mkdir -p "$RUNNER_TEMP/qualification"
+          go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qualification/${{ matrix.os }}.md" --wait 3m
       - name: The qualification report
         if: always()
-        run: cat "$RUNNER_TEMP/qm-report.md"
+        run: cat "$RUNNER_TEMP/qualification/${{ matrix.os }}.md"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: qualification-${{ matrix.os }}
+          path: ${{ runner.temp }}/qualification/${{ matrix.os }}.md
+          retention-days: 1
+          if-no-files-found: error
       - name: go test
         if: always()
         run: go test -count=1 ./cmd/... ./internal/...
@@ -473,7 +532,7 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: sh scripts/ci/sign_macos.sh "$RUNNER_TEMP/signed/bin"
       - name: Pack the signed programs
-        run: tar -C "$RUNNER_TEMP/signed" -cf "$RUNNER_TEMP/signed-darwin-arm64.tar" bin
+        run: tar -C "$RUNNER_TEMP/signed" -cf "$RUNNER_TEMP/signed-darwin-arm64.tar" bin notarization.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: startsWith(github.ref, 'refs/tags/v')
         with:
@@ -541,9 +600,98 @@ jobs:
           path: ${{ runner.temp }}/signed-windows-amd64.tar
           retention-days: 1
           if-no-files-found: error
-  release:
+  package:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [go, archives, systems, sign-macos, sign-windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: signed-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/signed-in
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: qualification-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/qualification
+      - name: Package the signed release with its manifest, SBOM, provenance and notices
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/darwin" "$RUNNER_TEMP/windows" "$RUNNER_TEMP/manifest"
+          tar -C "$RUNNER_TEMP/darwin" -xf "$RUNNER_TEMP/signed-in/signed-darwin-arm64.tar"
+          tar -C "$RUNNER_TEMP/windows" -xf "$RUNNER_TEMP/signed-in/signed-windows-amd64.tar"
+          version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
+          reports=$(ls "$RUNNER_TEMP"/qualification/*.md | paste -sd, -)
+          go run ./cmd/xtask package-release --out "$RUNNER_TEMP/release" --signed "darwin/arm64=$RUNNER_TEMP/darwin/bin,windows/amd64=$RUNNER_TEMP/windows/bin" --notarization "darwin/arm64=$RUNNER_TEMP/darwin/notarization.json" --qualification "$reports"
+          go run ./cmd/xtask package-release --check --out "$RUNNER_TEMP/release"
+          grep -q '^  "signed": true' "$RUNNER_TEMP/release/release-archives.json"
+          go run ./cmd/xtask verify-release --manifest "$RUNNER_TEMP/release/legion-$version.manifest.json"
+          cp "$RUNNER_TEMP/release/legion-$version.manifest.json" "$RUNNER_TEMP/manifest/"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-manifest
+          path: ${{ runner.temp }}/manifest
+          retention-days: 1
+          if-no-files-found: error
+  sign-manifest:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package]
+    runs-on: windows-2025
+    environment: release
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-manifest
+          path: ${{ runner.temp }}/manifest
+      - name: Authenticate to Azure with GitHub OIDC
+        uses: azure/login@7ddb5af1ef8758cf1353cf3b42f940aee27ba21c
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the catalog of the release manifest
+        shell: pwsh
+        env:
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $found = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP "manifest") -Filter "legion-*.manifest.json")
+          if ($found.Count -ne 1) { throw "expected one release manifest, found $($found.Count)" }
+          ./scripts/ci/sign_windows.ps1 -Manifest $found[0].FullName
+          New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP "signature") | Out-Null
+          Copy-Item -LiteralPath ($found[0].FullName -replace '\.json$', '.cat') -Destination (Join-Path $env:RUNNER_TEMP "signature")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-manifest-signature
+          path: ${{ runner.temp }}/signature
+          retention-days: 1
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package, sign-manifest]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -558,16 +706,15 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: signed-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/signed-in
-      - name: Package the signed release and publish it
+          name: release-files
+          path: ${{ runner.temp }}/release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-manifest-signature
+          path: ${{ runner.temp }}/release
+      - name: Check the packaged release again and publish it
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/darwin" "$RUNNER_TEMP/windows"
-          tar -C "$RUNNER_TEMP/darwin" -xf "$RUNNER_TEMP/signed-in/signed-darwin-arm64.tar"
-          tar -C "$RUNNER_TEMP/windows" -xf "$RUNNER_TEMP/signed-in/signed-windows-amd64.tar"
-          go run ./cmd/xtask package-release --out "$RUNNER_TEMP/release" --signed "darwin/arm64=$RUNNER_TEMP/darwin/bin,windows/amd64=$RUNNER_TEMP/windows/bin"
           go run ./cmd/xtask package-release --check --out "$RUNNER_TEMP/release"
           grep -q '^  "signed": true' "$RUNNER_TEMP/release/release-archives.json"
           sh scripts/ci/publish_release.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/release" "$RUNNER_TEMP/stage" --publish

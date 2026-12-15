@@ -1,11 +1,13 @@
 param(
-    [Parameter(Mandatory = $true)][string]$Bin,
+    [string]$Bin,
+    [string]$Manifest,
     [switch]$SelfSigned
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
+if ([bool]$Bin -eq [bool]$Manifest) { throw 'usage: sign_windows.ps1 -Bin DIR [-SelfSigned] | sign_windows.ps1 -Manifest FILE [-SelfSigned]' }
 $temp = $env:RUNNER_TEMP
 if (-not $temp) { $temp = [System.IO.Path]::GetTempPath() }
 $tools = Join-Path $temp 'artifact-signing-tools'
@@ -29,8 +31,21 @@ foreach ($path in $dlib, $signtool) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "$path is not in the pinned package" }
 }
 
-$files = @(Get-ChildItem -LiteralPath $Bin -Filter *.exe | ForEach-Object { $_.FullName })
-if ($files.Count -eq 0) { throw "no programs to sign in $Bin" }
+$what = 'programs'
+if ($Manifest) {
+    $what = 'catalog of the release manifest'
+    $Manifest = (Resolve-Path -LiteralPath $Manifest).Path
+    if ($Manifest -notmatch '\.json$') { throw "$Manifest is not a release manifest (.json)" }
+    $catalog = $Manifest -replace '\.json$', '.cat'
+    if (Test-Path -LiteralPath $catalog) { Remove-Item -Force -LiteralPath $catalog }
+    New-FileCatalog -Path $Manifest -CatalogFilePath $catalog -CatalogVersion 2.0 | Out-Null
+    if ((Test-FileCatalog -Path $Manifest -CatalogFilePath $catalog) -ne 'Valid') { throw "$catalog does not hold the hash of $Manifest" }
+    $files = @($catalog)
+}
+else {
+    $files = @(Get-ChildItem -LiteralPath $Bin -Filter *.exe | ForEach-Object { $_.FullName })
+    if ($files.Count -eq 0) { throw "no programs to sign in $Bin" }
+}
 
 if ($SelfSigned) {
     $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Legion signing rehearsal' -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddDays(1)
@@ -50,7 +65,8 @@ if ($SelfSigned) {
     finally {
         Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
     }
-    Write-Output "sign_windows.ps1: rehearsal: signed $($files.Count) programs with a throwaway certificate; this is not a release signature"
+    if ($Manifest -and (Test-FileCatalog -Path $Manifest -CatalogFilePath $catalog) -ne 'Valid') { throw "the signed catalog no longer holds the hash of $Manifest" }
+    Write-Output "sign_windows.ps1: rehearsal: signed $($files.Count) $what with a throwaway certificate; this is not a release signature"
     return
 }
 
@@ -63,4 +79,5 @@ $metadata = Join-Path $tools 'signing-metadata.json'
 if ($LASTEXITCODE -ne 0) { throw 'signing failed' }
 & $signtool verify /pa @files
 if ($LASTEXITCODE -ne 0) { throw 'a signature did not verify' }
-Write-Output "sign_windows.ps1: signed $($files.Count) programs"
+if ($Manifest -and (Test-FileCatalog -Path $Manifest -CatalogFilePath $catalog) -ne 'Valid') { throw "the signed catalog no longer holds the hash of $Manifest" }
+Write-Output "sign_windows.ps1: signed $($files.Count) $what"

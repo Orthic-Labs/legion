@@ -31,6 +31,11 @@ type ArchiveOptions struct {
 	Force    bool
 	Epoch    int64
 	Signed   map[string]string
+
+	Notarization  map[string]string
+	Qualification []string
+	Builder       string
+	Invocation    string
 }
 
 type ReleaseArchive struct {
@@ -45,6 +50,8 @@ type ReleaseArchive struct {
 	AssetsSHA256  string `json:"assetsSha256"`
 	Entries       int    `json:"entries"`
 	Signed        bool   `json:"signed"`
+
+	inspected releasePrograms
 }
 
 type ReleaseArchives struct {
@@ -146,6 +153,11 @@ func PackageReleaseArchives(opts ArchiveOptions, run CommandRunner) (ReleaseArch
 			return result, fmt.Errorf("package-release: signed programs were given for %s, which is not a target of this release", key)
 		}
 	}
+	for key := range opts.Notarization {
+		if opts.Signed[key] == "" || !strings.HasPrefix(key, "darwin/") {
+			return result, fmt.Errorf("package-release: a notarization answer was given for %s, which is not a macOS target with signed programs", key)
+		}
+	}
 	signable, signed := 0, 0
 	for _, target := range targets {
 		from := opts.Signed[target.GOOS+"/"+target.GOARCH]
@@ -153,7 +165,11 @@ func PackageReleaseArchives(opts ArchiveOptions, run CommandRunner) (ReleaseArch
 		if err != nil {
 			return result, err
 		}
-		archive.Signed = from != ""
+		status := recordsSignatureStatus(archive.inspected.Programs)
+		if from != "" && status == recordsUnsigned {
+			return result, fmt.Errorf("package-release: the programs given as signed for %s/%s in %s carry no signature", target.GOOS, target.GOARCH, from)
+		}
+		archive.Signed = from != "" && status == recordsSigned
 		if target.GOOS == "darwin" || target.GOOS == "windows" {
 			signable++
 			if archive.Signed {
@@ -164,6 +180,9 @@ func PackageReleaseArchives(opts ArchiveOptions, run CommandRunner) (ReleaseArch
 	}
 	result.Signed = signable > 0 && signed == signable
 	if err := archiveWriteRecords(out, result); err != nil {
+		return result, err
+	}
+	if err := recordsWrite(out, repo, result, opts, epoch, run); err != nil {
 		return result, err
 	}
 	result.Status = "complete"
@@ -234,6 +253,10 @@ func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epo
 	if err != nil {
 		return ReleaseArchive{}, err
 	}
+	inspected, err := recordsInspectPrograms(filepath.Join(tree, "bin"), target.GOOS)
+	if err != nil {
+		return ReleaseArchive{}, err
+	}
 	dest := filepath.Join(out, name)
 	stamp := time.Unix(epoch, 0).UTC()
 	if target.GOOS == "windows" {
@@ -252,7 +275,7 @@ func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epo
 		return ReleaseArchive{}, err
 	}
 	return ReleaseArchive{File: name, Platform: assembled.Platform, Architecture: assembled.Architecture, GOOS: target.GOOS, GOARCH: target.GOARCH,
-		Bytes: size, SHA256: sum, RuntimeSHA256: assembled.RuntimeSHA256, AssetsSHA256: assembled.AssetsSHA256, Entries: len(files)}, nil
+		Bytes: size, SHA256: sum, RuntimeSHA256: assembled.RuntimeSHA256, AssetsSHA256: assembled.AssetsSHA256, Entries: len(files), inspected: inspected}, nil
 }
 
 type archiveEntry struct {
@@ -450,6 +473,9 @@ func VerifyReleaseArchives(out string) (ReleaseArchives, error) {
 		if fields := strings.Fields(string(side)); len(fields) == 0 || fields[0] != sum {
 			return record, fmt.Errorf("package-release: %s.sha256 does not match the archive", archive.File)
 		}
+	}
+	if err := recordsVerify(out, record.ReleaseVersion); err != nil {
+		return record, err
 	}
 	record.Status = "verified"
 	record.Output = out
