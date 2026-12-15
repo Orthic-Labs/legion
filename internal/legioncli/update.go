@@ -11,7 +11,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"time"
 )
 
 type updateIdentity struct {
@@ -24,6 +26,8 @@ type updateStep struct {
 	Status string `json:"status"`
 	Detail string `json:"detail,omitempty"`
 }
+
+var updateHandsOff = runtime.GOOS == "windows"
 
 type updateRun struct {
 	root, current, previous string
@@ -263,8 +267,12 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 	noHosts := fl.Bool("no-hosts", false, "do not register any harness")
 	noPath := fl.Bool("no-path", false, "do not write the command launchers")
 	discard := fl.Bool("discard", false, "with --rollback: delete the release that is rolled back from")
-	if err := fl.Parse(args); err != nil || fl.NArg() != 0 || (*from == "") == !*rollback || (*discard && !*rollback) {
-		fmt.Fprintln(errOut, "Usage: legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts] [--confirm]")
+	release := fl.String("release", "", "the published release to download (default: the newest)")
+	waitPid := fl.Int("wait-pid", 0, "with --from: wait for this process to end before the swap")
+	parseErr := fl.Parse(args)
+	download := *from == "" && !*rollback
+	if parseErr != nil || fl.NArg() != 0 || (*from != "" && *rollback) || (*discard && !*rollback) || (*release != "" && !download) || (*waitPid != 0 && *from == "") {
+		fmt.Fprintln(errOut, "Usage: legion update [--release TAG] [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts] [--confirm]")
 		return 2
 	}
 	root, err := updateInstallRoot(*rootFlag)
@@ -325,6 +333,87 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		result["status"] = "applied"
 		return finish(0)
 	}
+	if download {
+		tag := *release
+		if tag == "" {
+			tag = os.Getenv("LEGION_RELEASE")
+		}
+		base, err := updateReleaseURL(tag)
+		if err != nil {
+			fmt.Fprintf(errOut, "legion update: %v\n", err)
+			return 2
+		}
+		record, err := updateFetchRecord(base)
+		if err != nil {
+			fmt.Fprintf(errOut, "legion update: no Legion release could be read at %s: %v\n", base, err)
+			return 1
+		}
+		result["source"] = base
+		result["target"] = updateIdentity{Version: record.Version, Revision: record.Revision}
+		if installedErr == nil && updateSameRelease(installed, record) {
+			u.step("check", "ok", fmt.Sprintf("the installed release %s is the published one", installed.Version))
+			result["status"] = "current"
+			return finish(0)
+		}
+		archive, err := updateRecordPick(record)
+		if err != nil {
+			fmt.Fprintf(errOut, "legion update: %v\n", err)
+			return 1
+		}
+		u.step("check", "ok", fmt.Sprintf("release %s is published as %s", record.Version, archive.File))
+		if !*confirm {
+			return finish(0)
+		}
+		work := filepath.Join(root, "download")
+		_ = os.RemoveAll(work)
+		if err := os.MkdirAll(work, 0o755); err != nil {
+			fmt.Fprintf(errOut, "legion update: %v\n", err)
+			return 1
+		}
+		if !updateHandsOff {
+			defer os.RemoveAll(work)
+		}
+		file, err := updateDownload(base, archive, work)
+		if err != nil {
+			_ = os.RemoveAll(work)
+			fmt.Fprintf(errOut, "legion update: the download failed, nothing was changed: %v\n", err)
+			return 1
+		}
+		u.step("download", "ok", archive.File+": the SHA-256 is the one the release records")
+		tree, err := updateUnpack(file, filepath.Join(work, "tree"))
+		if err != nil {
+			_ = os.RemoveAll(work)
+			fmt.Fprintf(errOut, "legion update: the archive was not unpacked, nothing was changed: %v\n", err)
+			return 1
+		}
+		_ = os.Remove(file)
+		if got, err := updateReadIdentity(tree); err != nil || !updateSameRelease(got, record) {
+			_ = os.RemoveAll(work)
+			fmt.Fprintf(errOut, "legion update: the archive does not hold release %s (%s), nothing was changed\n", record.Version, record.Revision)
+			return 1
+		}
+		if updateHandsOff {
+			handoff := []string{"update", "--from", tree, "--root", root, "--wait-pid", strconv.Itoa(os.Getpid()), "--confirm"}
+			if *noHosts {
+				handoff = append(handoff, "--no-hosts")
+			}
+			if *noPath {
+				handoff = append(handoff, "--no-path")
+			}
+			cmd := exec.Command(updateExe(tree, "legion"), handoff...)
+			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+			if err := cmd.Start(); err != nil {
+				_ = os.RemoveAll(work)
+				fmt.Fprintf(errOut, "legion update: the downloaded release did not start, nothing was changed: %v\n", err)
+				return 1
+			}
+			u.step("handoff", "ok", "the downloaded release installs itself once this program has ended; its report follows")
+			result["effects"] = "applied"
+			result["status"] = "handed-off"
+			return finish(0)
+		}
+		*from = tree
+	}
 	source, err := filepath.Abs(*from)
 	if err != nil {
 		fmt.Fprintf(errOut, "legion update: %v\n", err)
@@ -353,11 +442,14 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		return 1
 	}
 	u.step("stage", "ok", filepath.ToSlash(staged))
+	if *waitPid != 0 {
+		updateWaitFor(*waitPid, time.Minute)
+	}
 	hadPrevious := false
 	if _, err := os.Stat(u.current); err == nil {
 		_ = os.RemoveAll(u.older())
 		_ = os.Rename(u.previous, u.older())
-		if err := os.Rename(u.current, u.previous); err != nil {
+		if err := updateRename(u.current, u.previous, *waitPid != 0); err != nil {
 			_ = os.Rename(u.older(), u.previous)
 			_ = os.RemoveAll(staged)
 			fmt.Fprintf(errOut, "legion update: the installed release could not be moved aside, nothing was changed: %v\n", err)

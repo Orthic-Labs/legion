@@ -104,15 +104,20 @@ builds what is in the checkout.
 
 ## Update, roll back, repair
 
+    legion update --confirm
+    legion update --release <tag> --confirm
     legion update --from <tree> --confirm
     legion update --rollback --confirm
     legion update --rollback --discard --confirm
     legion setup status
     legion setup repair --confirm
 
-To move to a newer published release, run the install command again: the installer downloads it and
-runs its `legion update`, which keeps the release you had as `previous`. `legion update` itself takes a
-tree (`--from`) and does not download yet.
+`legion update` with no source reads the newest published release, and `--release <tag>` an exact one.
+Without `--confirm` it only says what it would install. With it, it downloads the archive for this
+system, checks its SHA-256, installs it and keeps the release you had as `previous`; when the installed
+release is already the published one it changes nothing. On Windows the installed program hands over to
+the downloaded one, which prints its own report a moment later. Running the install command again does
+the same.
 
 In a cloud environment's setup script, once a release is published, the install needs no Go and no
 clone, and never stops a session from starting:

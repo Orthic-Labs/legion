@@ -1146,3 +1146,22 @@ Once a release exists the install is:
 **E14-104. `022fc99` on GitHub.** Run 49460117795: `go`, `archives`, `windows-2025` and `macos-15` all passed, every step, with the listing repair of E14-103. The signing and release jobs were skipped, as they are on every push that is not a tag. The signing jobs have still not run: the `release` environment's allowed refs are the owner's to change (E14-103).
 
 **E14-105. The signing path rehearsed without the credentials (C10 item 15P-19).** The release environment's rule is the owner's protection and is left alone. Everything on the signing path that needs no credential now runs on every push, on GitHub's macOS and Windows machines: sign with a throwaway identity, package or assemble, install, verify the installed programs' signatures, `lg-doctor qualify`. The Windows signing moved from workflow text into `scripts/ci/sign_windows.ps1`, so the rehearsal and the release job run one script. Results are in the next item that records a run.
+
+**E14-106. `legion update` downloads a published release (E14-54 in part; C10 item 15P-20).** `legion update --confirm` with no source reads the newest release, downloads the archive for the system, checks it and installs it as `--from` does.
+
+| Check | Result |
+|---|---|
+| `TestUpdateDownloadsThePublishedRelease`, against a local web server: no release, a plan, an update, a second update that changes nothing, an exact `--release`, a wrong checksum, an entry outside the folder, an archive of another release, no archive for the system | pass, Linux |
+| A real installed build updating itself from the real Linux archive on a local server, under a scratch home, then `lg-doctor qualify` from the result | pass: `current` is the downloaded release, `previous` the one that was installed, 0 cases failed |
+| Windows, where the installed program hands over to the downloaded one | CI step added; first result in the next item that records a run |
+
+- Not built: the available version in `legion setup status`, the 24-hour check, automatic apply and channels (E14-54). They need a published release to be worth testing against.
+
+**E14-107. `7bae353` on GitHub: the signing rehearsal.** Run 49461877693: `go`, `archives`, `windows-2025` and `macos-15` all passed, every step.
+
+| Step (E14-105) | Result |
+|---|---|
+| macOS: ad hoc signature with the hardened runtime, packaged with `--signed`, installed from the archive, each installed program's signature verified, `lg-doctor qualify` | pass |
+| Windows: the two pinned packages downloaded with the pinned SHA-256, the signing library and `signtool` found where the release job expects them, programs signed with a throwaway certificate, assembled, installed, signatures still present, `lg-doctor qualify` | pass |
+
+- So the order (sign, then assemble), the packaging and the install are proved with signed programs on both systems. Not proved: the Developer ID, notarization, the Azure sign-in and the signing profile. Those run only in the `release` environment (E14-103).

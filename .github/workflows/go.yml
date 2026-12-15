@@ -191,7 +191,7 @@ jobs:
           if ($code -ne 0) { throw "the hook exited $code" }
           & (Join-Path $env:LEGION_ROOT "current\bin\lg-doctor.exe") qualify --read $repo
           if ($LASTEXITCODE -ne 0) { throw "the Go hook recorded no session start" }
-      - name: install.ps1 from source, from an archive, from a download and with a wrong checksum
+      - name: install.ps1 from source, from an archive, from a download and with a wrong checksum; legion update from a download
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -235,6 +235,34 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Release exited $LASTEXITCODE" }
             & (Join-Path $third "current\bin\lg-hook.exe") identity
             if ($LASTEXITCODE -ne 0) { throw "the downloaded install has no working hook program" }
+            $identity = Get-Content -Raw -LiteralPath (Join-Path $env:LEGION_TREE "share\legion\release.json") | ConvertFrom-Json
+            if (-not $identity.sourceRevision) { throw "the build carries no source revision" }
+            $record = @{ schemaVersion = 1; kind = "legion-release-archives"; releaseVersion = $identity.releaseVersion; sourceRevision = $identity.sourceRevision; archives = @(@{ file = "legion-0.0.0-windows-x86_64.zip"; goos = "windows"; goarch = "amd64"; sha256 = $sum.ToLower() }) }
+            Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "release-archives.json") -Value ($record | ConvertTo-Json -Depth 4)
+            $installed = Join-Path $third "current\bin\legion.exe"
+            $answer = & $installed update --release v0.0.0-ci --root $third --no-hosts --no-path --confirm | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $answer.status -ne "current") { throw "an update to the installed release should change nothing, got $($answer.status)" }
+            foreach ($name in "share\legion\release.json", "plugin\legion-release.json") {
+              $file = Join-Path $third "current\$name"
+              Set-Content -NoNewline -LiteralPath $file -Value (Get-Content -Raw -LiteralPath $file).Replace($identity.sourceRevision, "0000older")
+            }
+            $start = [System.Diagnostics.ProcessStartInfo]::new($installed)
+            $start.Arguments = "update --release v0.0.0-ci --root `"$third`" --no-hosts --no-path --confirm"
+            $start.UseShellExecute = $false
+            $started = [System.Diagnostics.Process]::Start($start)
+            $started.WaitForExit()
+            if ($started.ExitCode -ne 0) { throw "legion update from a download exited $($started.ExitCode)" }
+            $moved = $false
+            foreach ($try in 1..120) {
+              $now = Get-Content -Raw -LiteralPath (Join-Path $third "current\share\legion\release.json") -ErrorAction SilentlyContinue
+              if ((Test-Path -LiteralPath (Join-Path $third "previous")) -and $now -and $now.Contains($identity.sourceRevision)) { $moved = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $moved) { throw "the downloaded release did not become current" }
+            if (-not (Get-Content -Raw -LiteralPath (Join-Path $third "previous\share\legion\release.json")).Contains("0000older")) { throw "the release that was installed is not kept as previous" }
+            Start-Sleep -Seconds 3
+            & (Join-Path $third "current\bin\lg-doctor.exe") qualify
+            if ($LASTEXITCODE -ne 0) { throw "the release installed by legion update did not qualify" }
             Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$("0" * 64)  legion-0.0.0-windows-x86_64.zip"
             $fourth = Join-Path $env:RUNNER_TEMP "ps tampered\Legion"
             powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Root $fourth -NoHosts -NonInteractive
