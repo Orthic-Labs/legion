@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -80,13 +81,14 @@ func ReleaseSBOMName(version string) string       { return "legion-" + version +
 func ReleaseProvenanceName(version string) string { return "legion-" + version + ".intoto.jsonl" }
 func ReleaseNoticesName(version string) string    { return "legion-" + version + ".NOTICES.txt" }
 
-func recordsMachoBlob(blob []byte) string {
+func recordsMachoBlob(blob []byte) (string, error) {
 	order := binary.BigEndian
 	if len(blob) < 12 || order.Uint32(blob[0:4]) != 0xfade0cc0 {
-		return "none"
+		return "none", nil
 	}
 	count := int(order.Uint32(blob[8:12]))
-	directory, adHoc, cms := false, false, false
+	directory, adHoc := false, false
+	var message []byte
 	for i := 0; i < count; i++ {
 		entry := 12 + 8*i
 		if entry+8 > len(blob) {
@@ -103,16 +105,26 @@ func recordsMachoBlob(blob []byte) string {
 				adHoc = true
 			}
 		case 0xfade0b01:
-			cms = cms || order.Uint32(blob[at+4:at+8]) > 8
+			length := int(order.Uint32(blob[at+4 : at+8]))
+			if length < 8 || at+length > len(blob) {
+				return "", errors.New("the signature's certificate part lies outside it")
+			}
+			if length > 8 {
+				message = blob[at+8 : at+length]
+			}
 		}
 	}
 	switch {
 	case !directory:
-		return "none"
-	case adHoc || !cms:
-		return recordsAdHoc
+		return "none", nil
+	case adHoc || message == nil:
+		return recordsAdHoc, nil
 	}
-	return recordsSigned
+	signed, err := recordsSignedData(message)
+	if err != nil {
+		return "", err
+	}
+	return signed.Status, nil
 }
 
 func recordsMachoSignature(path string) (string, error) {
@@ -140,7 +152,11 @@ func recordsMachoSignature(path string) (string, error) {
 		if _, err := handle.ReadAt(blob, offset); err != nil {
 			return "", err
 		}
-		return recordsMachoBlob(blob), nil
+		found, err := recordsMachoBlob(blob)
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", path, err)
+		}
+		return found, nil
 	}
 	return "none", nil
 }

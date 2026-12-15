@@ -33,17 +33,17 @@ func recordsTestSignPE(t *testing.T, path string) {
 	recordsTestSignPEWith(t, path, table, len(table))
 }
 
-func recordsTestBlob(flags uint32, cms int) []byte {
+func recordsTestBlob(flags uint32, cms []byte) []byte {
 	directory := make([]byte, 16)
 	binary.BigEndian.PutUint32(directory[0:], 0xfade0c02)
 	binary.BigEndian.PutUint32(directory[4:], 16)
 	binary.BigEndian.PutUint32(directory[12:], flags)
 	blobs := [][]byte{directory}
-	if cms >= 0 {
-		wrapper := make([]byte, 8+cms)
+	if cms != nil {
+		wrapper := make([]byte, 8, 8+len(cms))
 		binary.BigEndian.PutUint32(wrapper[0:], 0xfade0b01)
-		binary.BigEndian.PutUint32(wrapper[4:], uint32(8+cms))
-		blobs = append(blobs, wrapper)
+		binary.BigEndian.PutUint32(wrapper[4:], uint32(8+len(cms)))
+		blobs = append(blobs, append(wrapper, cms...))
 	}
 	super := make([]byte, 12+8*len(blobs))
 	binary.BigEndian.PutUint32(super[0:], 0xfade0cc0)
@@ -71,7 +71,7 @@ func recordsTestSignMacho(t *testing.T, path string) {
 		}
 	}
 	file.Close()
-	blob := recordsTestBlob(0x10000, 32)
+	blob := recordsTestBlob(0x10000, recordsTestSignedData(t, []byte("x"), recordsSigned))
 	if size < int64(len(blob)) {
 		t.Fatalf("the linker's signature is %d bytes, too small for the stand-in", size)
 	}
@@ -166,20 +166,33 @@ func TestSignatureReadFromTheProgramItself(t *testing.T) {
 }
 
 func TestMachoSignatureKinds(t *testing.T) {
+	issued := recordsTestSignedData(t, []byte("x"), recordsSigned)
+	own := recordsTestSignedData(t, []byte("x"), recordsSelfSigned)
 	for _, c := range []struct {
 		name string
 		blob []byte
 		want string
 	}{
-		{"the linker's own", recordsTestBlob(0x20002, -1), recordsAdHoc},
-		{"codesign with no identity", recordsTestBlob(0x10002, 0), recordsAdHoc},
-		{"a certificate", recordsTestBlob(0x10000, 4096), recordsSigned},
-		{"no certificate and no ad hoc flag", recordsTestBlob(0x10000, 0), recordsAdHoc},
+		{"the linker's own", recordsTestBlob(0x20002, nil), recordsAdHoc},
+		{"codesign with no identity", recordsTestBlob(0x10002, []byte{}), recordsAdHoc},
+		{"an issued certificate", recordsTestBlob(0x10000, issued), recordsSigned},
+		{"a certificate that signed itself", recordsTestBlob(0x10000, own), recordsSelfSigned},
+		{"an issued certificate under the ad hoc flag", recordsTestBlob(0x10002, issued), recordsAdHoc},
+		{"no certificate and no ad hoc flag", recordsTestBlob(0x10000, []byte{}), recordsAdHoc},
 		{"not a signature", []byte("0123456789abcdef"), "none"},
-		{"cut short", recordsTestBlob(0x10000, 4096)[:20], "none"},
+		{"cut short", recordsTestBlob(0x10000, issued)[:20], "none"},
 	} {
-		if got := recordsMachoBlob(c.blob); got != c.want {
-			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		got, err := recordsMachoBlob(c.blob)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %q %v, want %q", c.name, got, err, c.want)
+		}
+	}
+	for name, blob := range map[string][]byte{
+		"bytes that are no certificate data": recordsTestBlob(0x10000, make([]byte, 4096)),
+		"certificate data cut off":           recordsTestBlob(0x10000, issued)[:len(recordsTestBlob(0x10000, issued))-40],
+	} {
+		if got, err := recordsMachoBlob(blob); err == nil {
+			t.Errorf("%s read as %q", name, got)
 		}
 	}
 	status := func(kinds ...string) string {

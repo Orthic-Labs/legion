@@ -51,10 +51,11 @@ What the repair recheck covers, and what it does not:
 | `plugin-branch --force` removed any folder holding a file of the record's name | Repaired | E14-139; C10 15R-17 |
 | Two `package.json` scripts still ran the Rust-era release tool | Removed. `right-release.config.mjs` and `release/obligations.json` remain and are stale: owner's question (E14-132) | E14-140; C10 15R-18 |
 | Antigravity refresh is still uninstall then install | Not changed: its documentation has no upgrade command, and none is guessed | E14-140; C10 15R-18 |
+| A macOS program read as signed whenever its signature carried a certificate part, a self-signed certificate included | Repaired: an issued certificate only, as on Windows. The reader was tried on a real Developer ID signature, which showed that it must follow Apple's encoding, and now does | E14-146; C10 15R-20 |
 
 ## 1. Where the work is
 
-- All of it is on branch `claude/lucid-ritchie-0o8nnt`. None of it is on `main`. Draft pull request `Orthic-Labs/legion#182` is open for review and is not ready to merge.
+- All of it is on branch `claude/lucid-ritchie-0o8nnt`. None of it is on `main`. Pull request `Orthic-Labs/legion#182` carries it. The owner's review, step 4, set the condition for marking it ready for review: green checks on the repaired commit. It is marked ready only when both runs on its head are green. Merging it is the owner's decision.
 - The repair pass is on top of the reviewed head: `2ac963ff` (findings 1, 2, 6, 7), `57b03565` (findings 3, 4, 5), `f3809514` (P10, the publication gate, pull requests), `e2bee433` (the gaps the repair recheck named), `dbb1df91` and `9cac9239` (two defects the first runs on GitHub showed). To see it: `git diff b24b0073..9cac9239`.
 - The one repair recheck is done (E14-121): an independent read of the source found no defect that fails a scenario the owner named, and named four gaps, each fixed or put on record.
 - After it: `f9f2cc94` (the record of the runs), then the six packaging commits of plan section 26 and two repairs their runs on GitHub showed (`e63411c9`, `7621f67c`). To see them: `git diff f9f2cc94..HEAD`.
@@ -103,6 +104,11 @@ GitHub Actions, repository `Orthic-Labs/legion`, workflow `legion-go`. Each run 
 
 | Run | Commit | What it shows | Result |
 |---|---|---|---|
+| 49544862008, 49544877755 | `0e45fbdc`, push and pull request | Every step on Linux, macOS arm64 and Windows x64, first attempt | pass |
+| 49537852396, 49537862617 | `9d5add5f`, push and pull request | Every step on all three systems. In the pull-request run GitHub gave the macOS job no machine on the first attempt; that job passed on its second | pass (E14-144) |
+| 49534400058 | `5f3f3090`, pull request | Every step, with the reader tried on Microsoft-signed files and system catalogs on Windows | pass (E14-144) |
+| 49534386787 | `5f3f3090`, push event | One Windows test in `internal/audit` exceeded its one-second limit. The limit was raised in `9d5add5f`; nothing under test changed | fail, then repaired (E14-144) |
+| 49530517541, 49530530621 | `7165db0d`, push and pull request | Every step on all three systems | pass |
 | 49527128578 | `9a769cd1`, the repairs of plan section 27, pull request | Every step on Linux, macOS arm64 and Windows x64, the new ones among them: the gate's reader on real Windows signatures and a real catalog, the daily check with a hostile environment, the publish gate with real signed catalogs | pass (E14-142) |
 | 49527115161 | `9a769cd1`, push event | Linux, archives and Windows passed. The macOS job never started: GitHub assigned it no machine | incomplete, not a pass (E14-142) |
 | 49514380458, 49514389501 | `7621f67c`, the head with all the work after the recheck, push and pull request | Every step on Linux, macOS arm64 and Windows x64, the new ones among them: release records, signature reading, the daily-check journey, the public plugin door, the no-runtime line | pass (E14-135) |
@@ -126,7 +132,7 @@ What each push and pull request runs (job and step names are in `.github/workflo
 
 - Linux: `gofmt`, `go build`, `go vet`, `go test` (48 packages), contract tests (482 checks) and budgets, Python core tests, Python lint, frozen paths, retirements, the cloud install script, the daily-check journey, the plugin manifest against its published schema, the machine qualification, the public plugin door with Claude Code and the marketplace files against their published schema.
 - Archives: four release archives, then in a container with no toolchains: a wrong checksum refused, a fresh install, an upgrade, a failed upgrade that rolls back; the manifest, SBOM, provenance and notices written and checked, and an unsigned build refused as a release; the release files staged without publishing; the publication gate; a private-release install with a token.
-- macOS and Windows: build, vet, install, upgrade, rollback, the installed qualification (on Windows also with no Unix tools on `PATH`), the Windows hook started without `sh`, `install.ps1` from source, archive and download, `legion update` from a download, `--from` and `--rollback` through the installed program (Windows), a private-release install with a token, the signing rehearsal (with a manifest catalog on Windows), the daily-check journey, the no-runtime install line (Windows) and the public plugin door (macOS), the machine qualification, `go test`.
+- macOS and Windows: build, vet, install, upgrade, rollback, the installed qualification (on Windows also with no Unix tools on `PATH`), the Windows hook started without `sh`, `install.ps1` from source, archive and download, `legion update` from a download, `--from` and `--rollback` through the installed program (Windows), a private-release install with a token, the signing rehearsal (with a manifest catalog on Windows), a real Developer ID signature read by the build (macOS), the daily-check journey, the no-runtime install line (Windows) and the public plugin door (macOS), the machine qualification, `go test`.
 
 Runs outside CI:
 
@@ -141,10 +147,11 @@ A reviewer should not take these as passed.
 |---|---|
 | A published release | Not done. The signing ran with the real credentials in a rehearsal, but the `package`, `sign-manifest` and `release` jobs have never run, and the publication gate refuses today: both channels are closed in the policy and three owner rulings are open (E14-131) |
 | Three differences from the SSOT: CI publishing, the manifest's file names, the RightKit build route | Open, for the owner (E14-132) |
-| The six commits after the repair recheck | Not independently reviewed |
+| The commits after the repair recheck | Not independently reviewed, by the owner's ruling; checked by the lead |
+| Legion's own programs signed with the Developer ID or Artifact Signing, read by the build | Not run since the reader changed (E14-138, E14-146). Real signatures of both kinds by other signers read `signed` on every run |
 | `LEGION_VERSION` and `GITHUB_TOKEN` against GitHub itself | Not run: it needs a published private release and the owner's token. Proved against a stand-in with separate API and storage hosts |
 | The harness readback for Antigravity | Not verified: no `agy` program was available. Codex is measured (E14-125), outside CI |
-| `right-release.config.mjs`, `release/obligations.json`, `packaging/windows/sign.md` | Left: RightKit Release's inputs; they still describe the Rust release (E14-129) |
+| `right-release.config.mjs`, `release/obligations.json`, `packaging/windows/sign.md` | Left: RightKit Release's inputs; they still describe the Rust release (E14-129). An update in place was examined and is not possible without RightKit Release (E14-145) |
 | `right-git` and the host gate on the owner's machines with no `.rightgit.json` | Not run: RightKit could not be read from this session |
 | The skill listing budget and a session across an upgrade, on GitHub's machines | Not run there: they need a Claude Code sign-in. Proved on Linux with a sign-in (E14-94, E14-96); the budget also on the Dell (E14-98) |
 | The same two checks on the Mac | Not run: the sign-in had expired (E14-98) |

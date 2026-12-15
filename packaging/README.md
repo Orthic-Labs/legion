@@ -29,8 +29,9 @@ assembles each tree and writes one archive per platform (`.tar.gz`, `.zip` for W
 The same source and Go toolchain give the same archive bytes. A local build is not signed.
 `--signed os/arch=DIR,...` packages already built and signed programs in place of a build, and
 `release-archives.json` records which archives are signed. An archive counts as signed only when every
-program in it carries a certificate signature, read from the program itself; a macOS program signed
-with no identity is recorded as `ad-hoc`.
+program in it carries a signature made with an issued certificate, read from the program itself. A
+macOS program signed with no identity is recorded as `ad-hoc`, and a macOS or Windows program whose
+certificate signed itself as `self-signed`; neither counts.
 
 ### The release build
 

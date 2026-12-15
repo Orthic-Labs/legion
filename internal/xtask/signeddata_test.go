@@ -1,6 +1,7 @@
 package xtask
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -138,6 +139,60 @@ func TestSignedDataIsReadForWhoSignedIt(t *testing.T) {
 	for _, broken := range [][]byte{nil, []byte("stand-in for the signed catalog\n"), whole[:len(whole)/2], {0x30, 0x03, 0x02, 0x01, 0x01}} {
 		if got, err := recordsSignedData(broken); err == nil {
 			t.Errorf("%d bytes that are not signed data were read as %q", len(broken), got.Status)
+		}
+	}
+}
+
+func recordsTestLoose(t *testing.T, message []byte) []byte {
+	t.Helper()
+	var outer struct {
+		Type asn1.ObjectIdentifier
+		Body asn1.RawValue `asn1:"explicit,tag:0"`
+	}
+	if rest, err := asn1.Unmarshal(message, &outer); err != nil || len(rest) != 0 {
+		t.Fatalf("the stand-in message does not read back: %v", err)
+	}
+	kind, err := asn1.Marshal(outer.Type)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inner asn1.RawValue
+	if rest, err := asn1.Unmarshal(outer.Body.Bytes, &inner); err != nil || len(rest) != 0 || inner.Tag != asn1.TagSequence {
+		t.Fatalf("the stand-in message holds no signed data: %v", err)
+	}
+	loose := append([]byte{0x30, 0x80}, kind...)
+	loose = append(loose, 0xa0, 0x80, 0x30, 0x80)
+	loose = append(loose, inner.Bytes...)
+	return append(loose, 0, 0, 0, 0, 0, 0)
+}
+
+func TestSignedDataOfNoStatedLengthIsRead(t *testing.T) {
+	for kind, want := range map[string]string{recordsSigned: recordsSigned, recordsSelfSigned: recordsSelfSigned} {
+		loose := recordsTestLoose(t, recordsTestSignedData(t, []byte("content"), kind))
+		got, err := recordsSignedData(loose)
+		if err != nil || got.Status != want {
+			t.Errorf("%s: %q %v, want %q", kind, got.Status, err, want)
+		}
+		blob := recordsTestBlob(0x10000, loose)
+		if got, err := recordsMachoBlob(blob); err != nil || got != want {
+			t.Errorf("%s in a macOS signature: %q %v, want %q", kind, got, err, want)
+		}
+	}
+	loose := recordsTestLoose(t, recordsTestSignedData(t, []byte("content"), recordsSigned))
+	deep := bytes.Repeat([]byte{0x30, 0x80}, 64)
+	for name, broken := range map[string][]byte{
+		"a container that is never closed":  loose[:len(loose)-2],
+		"a plain value of no stated length": {0x04, 0x80, 0x01, 0x00, 0x00},
+		"containers nested without end":     append(deep, bytes.Repeat([]byte{0, 0}, 64)...),
+		"a length wider than four bytes":    {0x30, 0x85, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00},
+		"a length past the end":             {0x30, 0x82, 0xff, 0xff, 0x00},
+		"a tag in the long form":            {0x3f, 0x81, 0x00, 0x00},
+	} {
+		if got, err := recordsSignedData(broken); err == nil {
+			t.Errorf("%s was read as %q", name, got.Status)
+		}
+		if _, err := recordsChildren(broken); err == nil && name != "a container that is never closed" {
+			t.Errorf("%s was read as an element", name)
 		}
 	}
 }

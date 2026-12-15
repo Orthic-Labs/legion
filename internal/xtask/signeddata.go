@@ -28,16 +28,66 @@ type SignatureStatus struct {
 	ListsManifest *bool  `json:"listsManifest,omitempty"`
 }
 
+func recordsElement(raw []byte, depth int) (asn1.RawValue, []byte, error) {
+	var found asn1.RawValue
+	if depth > 32 || len(raw) < 2 || raw[0]&0x1f == 0x1f {
+		return found, nil, errors.New("not an ASN.1 element this reader follows")
+	}
+	found.Class, found.Tag, found.IsCompound = int(raw[0]>>6), int(raw[0]&0x1f), raw[0]&0x20 != 0
+	switch first := raw[1]; {
+	case first < 0x80:
+		if 2+int(first) > len(raw) {
+			return found, nil, errors.New("an ASN.1 element is cut short")
+		}
+		found.Bytes, found.FullBytes = raw[2:2+int(first)], raw[:2+int(first)]
+	case first == 0x80:
+		if !found.IsCompound {
+			return found, nil, errors.New("an ASN.1 element of no stated length is not a container")
+		}
+		at := 2
+		for {
+			if at+2 > len(raw) {
+				return found, nil, errors.New("an ASN.1 element is not closed")
+			}
+			if raw[at] == 0 && raw[at+1] == 0 {
+				break
+			}
+			inner, _, err := recordsElement(raw[at:], depth+1)
+			if err != nil {
+				return found, nil, err
+			}
+			at += len(inner.FullBytes)
+		}
+		found.Bytes, found.FullBytes = raw[2:at], raw[:at+2]
+	default:
+		width := int(first & 0x7f)
+		if width > 4 || 2+width > len(raw) {
+			return found, nil, errors.New("an ASN.1 length is not one this reader follows")
+		}
+		length := 0
+		for _, digit := range raw[2 : 2+width] {
+			length = length<<8 | int(digit)
+		}
+		if length > len(raw)-2-width {
+			return found, nil, errors.New("an ASN.1 element is cut short")
+		}
+		found.Bytes, found.FullBytes = raw[2+width:2+width+length], raw[:2+width+length]
+	}
+	return found, raw[len(found.FullBytes):], nil
+}
+
 func recordsChildren(raw []byte) ([]asn1.RawValue, error) {
-	var outer asn1.RawValue
-	if _, err := asn1.Unmarshal(raw, &outer); err != nil {
+	outer, _, err := recordsElement(raw, 0)
+	if err != nil {
 		return nil, err
+	}
+	if !outer.IsCompound {
+		return nil, errors.New("an ASN.1 element holds no parts")
 	}
 	var parts []asn1.RawValue
 	for rest := outer.Bytes; len(rest) > 0; {
 		var part asn1.RawValue
-		var err error
-		if rest, err = asn1.Unmarshal(rest, &part); err != nil {
+		if part, rest, err = recordsElement(rest, 1); err != nil {
 			return nil, err
 		}
 		parts = append(parts, part)
@@ -97,16 +147,14 @@ func recordsSignedData(raw []byte) (recordsSigned7, error) {
 		if err != nil || len(parts) < 2 {
 			return found, errors.New("a signer is cut short")
 		}
-		var named struct {
-			Issuer asn1.RawValue
-			Serial *big.Int
-		}
-		if _, err := asn1.Unmarshal(parts[1].FullBytes, &named); err != nil || named.Serial == nil {
+		named, err := recordsChildren(parts[1].FullBytes)
+		if err != nil || len(named) != 2 || named[1].Class != asn1.ClassUniversal || named[1].Tag != asn1.TagInteger || len(named[1].Bytes) == 0 {
 			return found, errors.New("a signer names no certificate")
 		}
+		serial := new(big.Int).SetBytes(named[1].Bytes)
 		var by *x509.Certificate
 		for _, certificate := range certificates {
-			if bytes.Equal(certificate.RawIssuer, named.Issuer.FullBytes) && certificate.SerialNumber.Cmp(named.Serial) == 0 {
+			if bytes.Equal(certificate.RawIssuer, named[0].FullBytes) && certificate.SerialNumber.Cmp(serial) == 0 {
 				by = certificate
 			}
 		}

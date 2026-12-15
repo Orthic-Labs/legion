@@ -450,6 +450,17 @@ jobs:
             case "$shown" in *runtime*) ;; *) printf '%s has no hardened runtime\n' "$file" >&2; exit 1 ;; esac
           done
           "$root/current/bin/lg-doctor" qualify
+      - name: The build reads a real Developer ID signature as signed
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          real="$(go env GOROOT)/bin/gofmt"
+          codesign --verify --strict "$real"
+          codesign --display --verbose=2 "$real" 2>&1 | grep -q '^Authority=Developer ID Application'
+          go run ./cmd/xtask signature-status --goos darwin "$real" "$RUNNER_TEMP/sign-rehearsal/bin/legion" > "$RUNNER_TEMP/real-signature.json"
+          cat "$RUNNER_TEMP/real-signature.json"
+          grep -q '/bin/gofmt","signature":"signed"' "$RUNNER_TEMP/real-signature.json"
+          grep -q '/bin/legion","signature":"ad-hoc"' "$RUNNER_TEMP/real-signature.json"
       - name: A private release installs with GITHUB_TOKEN and a pinned LEGION_VERSION
         if: runner.os == 'macOS'
         run: sh scripts/ci/private_install.sh "$RUNNER_TEMP/sign-rehearsal/release" "$RUNNER_TEMP/private-install"
