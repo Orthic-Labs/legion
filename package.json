@@ -61,36 +61,23 @@
     "package.json"
   ],
   "scripts": {
-    "ci:regenerate": "bash scripts/ci/regenerate.sh",
-    "ci:unsigned-candidate": "bash scripts/cargo.sh run -q --locked --release --manifest-path engine/Cargo.toml -p xtask -- prepare-unsigned-candidate",
-    "ci:unsigned-candidate-check": "bash scripts/cargo.sh run -q --locked --release --manifest-path engine/Cargo.toml -p xtask -- prepare-unsigned-candidate --check",
     "closure:check": "go run ./cmd/legion-dev check-dependency-closure",
     "deps:pnpm:outdated": "pnpm outdated",
     "deps:pnpm:upgrade": "pnpm update --latest",
     "dev:build:mac": "pnpm exec right-release dev --platform mac",
     "dev:build:win": "go run ./cmd/xtask local-windows-development",
-    "legion:check": "bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-canonical-names && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-portability && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-version-parity && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- generate-schemas --check && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-dependency-closure && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-publication-surface && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-skill-references && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-skill-evals && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-retirements && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-packed-import-closure && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-distribution-contract && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-release-obligations && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- generate-manifest --check && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- generate-catalogs --check && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- verify-plugin-parity --check --structural-only && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-native-cli-surface && bash scripts/cargo.sh run -q --locked --manifest-path engine/Cargo.toml -p legion-dev -- check-waivers && rightkit-lint comments check",
     "naming:check": "go run ./cmd/legion-dev check-canonical-names",
     "native:assemble": "go run ./cmd/xtask assemble-native-release --force",
     "native:build": "go run ./cmd/xtask build-binaries",
     "native:installer": "go run ./cmd/xtask package-windows-installer --input-root dist/local-windows/payload --output dist/local-windows/installer --development",
-    "release:admission": "bash scripts/cargo.sh run -q --locked --release --manifest-path engine/Cargo.toml -p xtask -- release-admission",
     "release:archives": "go run ./cmd/xtask package-release --force",
     "release:archives:check": "go run ./cmd/xtask package-release --check",
     "release:build:win:unsigned": "go run ./cmd/xtask local-windows-development --build-only",
     "release:doctor": "right-release doctor --platform win",
-    "release:finalize-macos": "bash scripts/cargo.sh run -q --locked --release --manifest-path engine/Cargo.toml -p xtask -- release-finalize-macos",
-    "release:finalize-windows": "bash scripts/cargo.sh run -q --locked --release --manifest-path engine/Cargo.toml -p xtask -- release-finalize-windows",
     "release:local:win:unsigned": "go run ./cmd/xtask local-windows-development",
-    "release:publish-qualified": "bash scripts/cargo.sh run -q --locked --release --manifest-path engine/Cargo.toml -p xtask -- release-publish-qualified",
-    "release:qualify-installed": "bash scripts/cargo.sh run -q --locked --release --manifest-path engine/Cargo.toml -p xtask -- release-qualify-installed",
     "release:stage-summary": "go run ./cmd/xtask release-stage-summary",
     "release:verify-evidence": "go run ./cmd/xtask release-evidence-verification",
-    "test": "node scripts/ci/python-checks.mjs",
-    "windows:finalize": "bash scripts/cargo.sh run -q --locked --release --manifest-path engine/Cargo.toml -p xtask -- package-windows-release --finalize",
-    "windows:package": "bash scripts/cargo.sh run -q --locked --release --manifest-path engine/Cargo.toml -p xtask -- package-windows-release",
-    "windows:publish": "bash scripts/cargo.sh run -q --locked --release --manifest-path engine/Cargo.toml -p xtask -- package-windows-release --finalize --publish-github",
-    "windows:qualify": "bash scripts/cargo.sh run -q --locked --release --manifest-path engine/Cargo.toml -p xtask -- qualify-windows-release"
+    "test": "node scripts/ci/python-checks.mjs"
   },
   "dependencies": {
     "@rightkit/hooks": "0.1.2"

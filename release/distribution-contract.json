@@ -176,9 +176,8 @@
       "status": "built; never run for a release"
     },
     "generatedWorkflows": {
-      "owner": "right-git",
-      "profile": "rust-hybrid",
-      "status": "stale: they build a Rust engine this repository no longer has, and are disabled; a Go profile in RightKit replaces them"
+      "status": "removed on 15 December 2026: the right-git profile rust-hybrid (.rightgit.json), its five generated workflows and the Rust build scripts they ran (docs/provenance/retirements.d/E14.md); .github/workflows/go.yml is the only workflow and is written by hand",
+      "left": "right-release.config.mjs and release/obligations.json, the inputs of RightKit Release on a protected release host; they still describe the Rust release, and their Go form is RightKit's to define"
     }
   },
   "nodePackage": {
