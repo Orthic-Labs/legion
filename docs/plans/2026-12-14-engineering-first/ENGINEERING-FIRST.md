@@ -1019,3 +1019,5 @@ Defects these runs found, all fixed on the branch:
 - Not done: saving a setup script on the owner's cloud environment. That is his approval.
 
 - Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass for Linux and Windows; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 482 passed, 0 failed; budgets ok; generated files ok; frozen paths ok; retirements ok; `shellcheck -s sh packaging/cloud-install.sh` clean.
+
+**E14-91. `d412f5e` on GitHub.** Run 49443637066: `go` (with the cloud-container install step), `archives`, `windows-2025` and `macos-15` all passed, every step. The commit that records this line changes no code.
