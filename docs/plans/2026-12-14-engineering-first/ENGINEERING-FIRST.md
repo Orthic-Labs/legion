@@ -1292,3 +1292,67 @@ The owner reviewed head `b24b0073`. His verdicts: build and test, yes; a draft p
 | Publication refused for a closed channel, a listed blocker, a missing manifest, SBOM or provenance and unsigned programs (E14-119) | pass |
 
 - Not shown by any run: a completed model interaction (the "live session" check proves the hook starts and the identities match), a token install against GitHub itself, and the Codex and Antigravity readback.
+
+## 26. The packaging lane after the repair recheck (15 December)
+
+The repair recheck (E14-121) and the green runs of E14-122 cover the branch up to `f9f2cc94`. The six commits below are packaging-lane work done after it. No independent review has read them. They change nothing in the engineering foundation or Cognition V1 except one line a session start may print (E14-127).
+
+**E14-123. Standing.** Runs 49492928946 (push) and 49492939491 (pull request) on `f9f2cc94` passed: `go`, `archives`, `windows-2025` and `macos-15`, every step. That is the head the owner's "green checks on the repaired commit" refers to. Pull request 182 stays a draft; no tag is pushed; nothing is published.
+
+**E14-124. The two library references (closes the open line of E14-118).** Commit `ecee24e3`; C10 item 15R-9. The blogs skill named two files the library never had; it now names the files that hold that content, and the assembler checks that class of reference.
+
+**E14-125. Codex is measured (closes the Codex half of the open line of E14-117).** Commit `4fd3b7df`; C10 item 15R-10. With the Codex CLI 0.177.4 under a scratch home: install, update, rollback, repair and uninstall each read back the state the update reported. The Codex refresh no longer removes anything. Antigravity stays unverified: no `agy` program was available.
+
+**E14-126. The release build writes its own records (E14-52, P9).** Commit `92531405`; C10 item 15R-11. `package-release` writes the manifest, a CycloneDX SBOM, in-toto provenance and the licence notices; the manifest records the signature read from every macOS and Windows program; `verify-release` refuses a build that is unsigned, ad hoc, not notarized or not qualified; the tag's run signs a Windows catalog of the manifest; the publication gate reads all of it.
+
+- The specification says these come "through RightKit Release". They are produced by this repository's build instead. RightKit is another repository and access to it was refused in this session.
+- Not run: the tag's run. Real signing, Apple's answer file, the hand-over between the jobs and the catalog signed by Microsoft Artifact Signing have never run.
+
+**E14-127. The daily check, its line, automatic apply, channels and pins (E14-54, P11).** Commit `48c69971`; C04 item 15R-4, C08 item 15R-1, C10 item 15R-12.
+
+- A session start claims the check at most once in 24 hours, starts `legion update --check --background` as a separate program and does not wait. The hook reads no network. The next session start prints one line from the recorded check.
+- `update.auto_apply` is off by default and is read from the user's file only; a repository cannot set it. With it on, the background check installs a release that is worth installing and records what it did; without a pin it never installs an older release. `--channel stable|development` and `update.pin` choose the release.
+- Run with the built programs on Linux here and, in run 49504352672, on macOS and Windows (`scripts/ci/background_check.sh`): the hook returns, the check it began records the release, one line is printed, no second check starts inside 24 hours, nothing is installed with automatic apply off, and with it on the release is installed, the earlier one kept, and the next session says so.
+- Not proven: a check against the real published address (there is no release), and whether the separate program outlives a harness that ends its hook's whole process tree.
+
+**E14-128. The public plugin door, built and not published (E14-55, P12).** Commit `45944b86`; C04 item 15R-5, C10 item 15R-13.
+
+- `xtask plugin-branch` writes the plugin folder alone, a marketplace file that points at a branch by ref, and a record. It creates no branch and pushes nothing.
+- A plugin with no Legion installed prints one line at session start with the install command and does nothing else: no standard error, no log file, no program started, nothing downloaded.
+- Run on Linux with Claude Code 2.1.347 under a scratch home (`scripts/ci/plugin_door.sh`): Claude Code installed the generated folder from a branch of a local repository by ref; its registered session start printed the one line; another event printed nothing; with Legion then installed, the same copy's hooks ran the installed program.
+- The marketplace file named a schema address that does not exist; it now names the published one.
+- Not proven: the same through GitHub (publishing is the owner's ruling), Codex and Antigravity from a branch, and the Windows launcher's line, which first runs in CI on the head that carries this item. Known limit: on Windows the branch's hooks start through `sh`.
+
+**E14-129. The Rust release scripts and the `rust-hybrid` profile are removed (E14-52, P9; replaces E14-83).** Commit `a7cc20e0`; C10 item 15R-14; retirement rows in `docs/provenance/retirements.d/E14.md`.
+
+- Deleted: `.rightgit.json`, the five workflows generated from it, four CI scripts, the native check script, and thirteen package scripts that ran cargo. All of it needed files that no longer exist.
+- Left on purpose: `right-release.config.mjs`, `release/obligations.json` and `packaging/windows/sign.md`, the inputs of RightKit Release on a protected release host. They still describe the Rust release.
+- Not verified: `right-git` and the host gate on the owner's machines with no `.rightgit.json` here. One revert restores it.
+
+**E14-130. Runs on GitHub for these commits.** Workflow `legion-go`.
+
+| Run | Commit | Event | Result |
+|---|---|---|---|
+| 49500424928, 49500433403 | `92531405` | push, pull request | `go`, `archives` and `windows-2025` passed, the new records steps and the Windows catalog rehearsal among them. The `macos-15` job never started on either: GitHub assigned it no machine and cancelled it after 15 minutes |
+| 49504352672 | `48c69971` | push | `archives`, `macos-15` and `windows-2025` passed, every step: the first macOS result for the signature reading of E14-126 and the first macOS and Windows results for the journey of E14-127. `go` failed at the Python core tests: `scripts/ci/background_site.py` was not in the lint manifest. The local lint had passed because it ran before the file was tracked. Repaired in `45944b86` |
+| 49504364204 | `48c69971` | pull request | fail: the same step, the same cause |
+
+**E14-131. Where the packaging specification stands.** This replaces the rows for E14-52, E14-54 and E14-55 in the tables of E14-86 and E14-110, and the list of E14-120.
+
+| Item | State |
+|---|---|
+| P1 to P5, P7, P8, P10 | As recorded before: built, repaired in section 25, green on `f9f2cc94` |
+| P6 harness refresh | Codex measured (E14-125). Antigravity not verified |
+| P9 build and release | Archives, checksums, manifest, SBOM, provenance and notices are produced by this repository's build, not through RightKit Release (E14-126). The Rust scripts and the profile are removed (E14-129). The tag's run has never run |
+| P11 update | Built (E14-127). Not run against a published release |
+| P12 public door | Built on this machine (E14-128). No branch exists; nothing is published |
+
+What a release still needs, all of it the owner's: the three publication rulings; the policy opened in the tagged commit; a version tag; and a decision on the three points below.
+
+**E14-132. Three differences from the SSOT, for the owner.** Found on 15 December while reporting, and not acted on.
+
+1. SSOT section 13.2 says CI cannot publish release payloads, and that a protected local release host signs the manifest catalog and uploads. The workflow has tag-only jobs `sign-manifest` and `release` that do both from CI, behind the publication gate. They were built after the owner's message of 15 December that signing is wired in now (E14-99).
+2. Section 13.2 names the files `release-manifest.json` and `release-manifest.cat`. The build writes `legion-<version>.manifest.json` and `legion-<version>.manifest.cat`.
+3. Section 13.3 says Legion builds, signs and releases through the RightKit gate and the RustRight broker. The Go build does not, and the packaging specification's P9 says CI builds Go.
+
+`AGENTS.md` puts the SSOT first in precedence, and says the 1.0.1 architecture governs where the two differ. The packaging specification is neither. Until the owner rules, nothing is published by either route, so no behaviour depends on the answer today.

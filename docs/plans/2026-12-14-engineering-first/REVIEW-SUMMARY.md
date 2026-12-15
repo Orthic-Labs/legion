@@ -1,6 +1,6 @@
 # Review summary: branch `claude/lucid-ritchie-0o8nnt`
 
-Written 15 December 2026 for a reviewer, and rewritten the same day after the owner's review of `b24b0073`. Every claim names where its proof is. The full record is `ENGINEERING-FIRST.md` in this folder; item numbers (E14-n) and contract items (15P-n, 15D-n, 15R-n) below point into it and into `contracts/`.
+Written 15 December 2026 for a reviewer, rewritten the same day after the owner's review of `b24b0073`, and brought up to date after the packaging work that followed the repair recheck (plan section 26). Every claim names where its proof is. The full record is `ENGINEERING-FIRST.md` in this folder; item numbers (E14-n) and contract items (15P-n, 15D-n, 15R-n) below point into it and into `contracts/`.
 
 ## 0. Standing after the owner's review
 
@@ -13,24 +13,40 @@ One repair pass followed (plan section 25). This table is the state after it. "R
 | 1. A task completed with its acceptance criterion not run | Repaired | E14-112; C05 15R-1, C04 15R-1 |
 | 2. Slice proof certified content that changed during the run | Repaired | E14-113; C05 15R-2 |
 | 3. An installed Windows rollback missed the hand-over | Repaired; passed on Windows through the installed program (run 49489543564) | E14-116, E14-122; C10 15R-1 |
-| 4. Update success and recovery reporting could disagree with the result | Repaired; Codex and Antigravity readback not verified | E14-117; C10 15R-2, 15R-3 |
-| 5. Broken skill references in the assembled plugin | Repaired; two references to files missing from the library source stay open | E14-118; C10 15R-4 |
+| 4. Update success and recovery reporting could disagree with the result | Repaired; Codex readback measured with a real Codex CLI after the recheck; Antigravity not verified | E14-117, E14-125; C10 15R-2, 15R-3, 15R-10 |
+| 5. Broken skill references in the assembled plugin | Repaired; the two references that stayed open were repaired after the recheck | E14-118, E14-124; C10 15R-4, 15R-9 |
 | 6. Grounding missed a first manifest edit | Repaired | E14-115; C04 15R-3 |
 | 7. A follow-up record called a ready slice proven | Repaired | E14-114; C04 15R-2 |
 | P10: `LEGION_VERSION` and `GITHUB_TOKEN` | Built; not run against GitHub with a real private release | E14-119; C10 15R-5 |
 | Pull-request validation | Added: `legion-go` runs on `pull_request` to `main` | E14-119; C10 15R-7 |
-| Publication without the policy's manifest, SBOM and provenance | The programs now refuse; the three files are still not produced | E14-119, E14-120; C10 15R-6 |
+| Publication without the policy's manifest, SBOM and provenance | The programs refuse; after the recheck the build produces the three files and the gate reads them | E14-119, E14-126; C10 15R-6, 15R-11 |
+| The old Rust release machinery and the `rust-hybrid` profile | Removed after the recheck | E14-129; C10 15R-14 |
 
 Two boundaries, kept apart:
 
 - **Engineering foundation and Cognition V1** (plan sections 12, 13 and 15; packaging items P1 to P3 only). The owner's findings 1, 2, 6 and 7 were in this boundary and are repaired. Closing it is the owner's decision after the repair recheck and green checks.
-- **Packaging and release lane** (plan section 14, P4 to P12). Open. Findings 3, 4 and 5 and P10 are repaired or built. A release still needs everything in E14-120: the signed manifest, SBOM and provenance, the owner's three publication rulings, and the policy opened in the tagged commit. A tag pushed today signs nothing and publishes nothing.
+- **Packaging and release lane** (plan section 14, P4 to P12). Open. Findings 3, 4 and 5 and P10 are repaired or built. A release still needs the owner's three publication rulings, the policy opened in the tagged commit, a version tag, and a ruling on three differences from the SSOT (E14-132). A tag pushed today signs nothing and publishes nothing.
+
+What the repair recheck covers, and what it does not:
+
+- The recheck (E14-121) and the green runs on `f9f2cc94` (49492928946 push, 49492939491 pull request) cover the repair pass.
+- Six commits came after it, all in the packaging lane (plan section 26). No independent review has read them.
+
+| After the recheck | Commit | State | Record |
+|---|---|---|---|
+| The two open library references | `ecee24e3` | Repaired | E14-124; C10 15R-9 |
+| Codex refresh and readback | `4fd3b7df` | Measured with Codex CLI 0.177.4; Antigravity not verified | E14-125; C10 15R-10 |
+| Release manifest, SBOM, provenance, notices; signed manifest catalog on a tag | `92531405` | Built by this repository's build, not through RightKit Release; the tag's run has never run | E14-126; C10 15R-11 |
+| P11: the daily check, its session line, opt-in automatic apply, channels, pins | `48c69971` | Built; passed on Linux, macOS and Windows with the built programs; not run against a published release | E14-127; C04 15R-4, C08 15R-1, C10 15R-12 |
+| P12: the public plugin door | `45944b86` | Built on this machine and tried with Claude Code; no branch exists and nothing is published | E14-128; C04 15R-5, C10 15R-13 |
+| P9: the Rust release scripts and the `rust-hybrid` profile | `a7cc20e0` | Removed; `right-git` on the owner's machines not run without the profile | E14-129; C10 15R-14 |
 
 ## 1. Where the work is
 
 - All of it is on branch `claude/lucid-ritchie-0o8nnt`. None of it is on `main`. Draft pull request `Orthic-Labs/legion#182` is open for review and is not ready to merge.
 - The repair pass is on top of the reviewed head: `2ac963ff` (findings 1, 2, 6, 7), `57b03565` (findings 3, 4, 5), `f3809514` (P10, the publication gate, pull requests), `e2bee433` (the gaps the repair recheck named), `dbb1df91` and `9cac9239` (two defects the first runs on GitHub showed). To see it: `git diff b24b0073..9cac9239`.
 - The one repair recheck is done (E14-121): an independent read of the source found no defect that fails a scenario the owner named, and named four gaps, each fixed or put on record.
+- After it: `f9f2cc94` (the record of the runs), then the six packaging commits of plan section 26. To see them: `git diff f9f2cc94..HEAD`.
 - Nothing is published: no tag, no GitHub release, no plugin branch.
 
 ## 2. The specifications
@@ -64,6 +80,10 @@ Two boundaries, kept apart:
 | CI workflow `legion-go` on Linux, macOS and Windows, on pushes and pull requests | `.github/workflows/go.yml` | below |
 | Repair pass: criterion proof as a completion invariant; slice proof bound to the inputs checked before the run; truthful follow-up records; grounding's first manifest edit | `internal/lgtask`, `internal/evidence/criteria.go`, `internal/hooks` | E14-112 to E14-115; commit `2ac963ff` |
 | Repair pass: Windows hand-over for every move, harness readback decides, recovery reporting, plugin references | `internal/legioncli/update.go`, `internal/host/hostreg_run.go`, `internal/xtask/assemble_refs.go` | E14-116 to E14-118; commit `57b03565` |
+| After the recheck: release manifest, SBOM, provenance, notices, signature reading, the manifest catalog | `internal/xtask/records.go`, `internal/xtask/archive.go`, `internal/xtask/publication.go`, `scripts/ci/sign_windows.ps1` | E14-126; commit `92531405` |
+| After the recheck: the daily update check, its session line, automatic apply, channels, pins | `internal/updatecheck`, `internal/hooks/live_update.go`, `internal/legioncli/update.go`, `scripts/ci/background_check.sh` | E14-127; commit `48c69971` |
+| After the recheck: the public plugin door and the no-runtime line | `internal/xtask/pluginbranch.go`, `core/hooks/lg-hook`, `core/hooks/lg-hook.cmd`, `scripts/ci/plugin_door.sh` | E14-128; commit `45944b86` |
+| After the recheck: Codex refresh; the Rust release chain removed | `internal/host/hostreg_spec.go`; `docs/provenance/retirements.d/E14.md` | E14-125, E14-129; commits `4fd3b7df`, `a7cc20e0` |
 | Repair pass: `LEGION_VERSION`, `GITHUB_TOKEN`, the publication gate | `internal/legioncli/update_download.go`, `packaging/install.*`, `internal/xtask/publication.go`, `scripts/ci/publish_release.sh` | E14-119; commit `f3809514` |
 
 ## 4. Proof
@@ -72,6 +92,9 @@ GitHub Actions, repository `Orthic-Labs/legion`, workflow `legion-go`. Each run 
 
 | Run | Commit | What it shows | Result |
 |---|---|---|---|
+| 49504352672 | `48c69971`, after the recheck, push event | `archives`, macOS and Windows passed every step, with the release records, the signature reading and the daily-check journey. `go` failed at the Python core tests: a new script was missing from the lint manifest. Repaired in `45944b86` | fail, then repaired (E14-130) |
+| 49500424928 | `92531405`, after the recheck, push event | Linux, archives and Windows passed, with the records steps and the manifest catalog rehearsal. The macOS job never started: GitHub assigned it no machine | incomplete, not a pass (E14-130) |
+| 49492928946, 49492939491 | `f9f2cc94`, the repair pass as recorded, push and pull request | Every step on Linux, macOS arm64 and Windows x64 | pass (E14-123) |
 | 49489543564 | `9cac9239`, the repair pass, pull request event (the merge with `main`) | Every step on Linux, macOS arm64 and Windows x64, with the new ones: the installed Windows hand-over, the private-release installs on all three systems, the publication gate | pass (E14-122) |
 | 49489533414 | `9cac9239`, push event | Linux, archives and Windows passed. The macOS job never started: GitHub assigned it no machine | incomplete, not a pass |
 | 49485185299 | `e2bee433` | `go test` failed on macOS and Windows in one test of the hand-over decision. Repaired in `dbb1df91` | fail, then repaired (E14-122) |
@@ -85,9 +108,9 @@ GitHub Actions, repository `Orthic-Labs/legion`, workflow `legion-go`. Each run 
 
 What each push and pull request runs (job and step names are in `.github/workflows/go.yml`):
 
-- Linux: `gofmt`, `go build`, `go vet`, `go test` (47 packages), contract tests (482 checks) and budgets, Python core tests (751 tests), Python lint, frozen paths, retirements, the cloud install script, the plugin manifest against its published schema, the machine qualification.
-- Archives: four release archives, then in a container with no toolchains: a wrong checksum refused, a fresh install, an upgrade, a failed upgrade that rolls back; the release files staged without publishing; the publication gate; a private-release install with a token.
-- macOS and Windows: build, vet, install, upgrade, rollback, the installed qualification (on Windows also with no Unix tools on `PATH`), the Windows hook started without `sh`, `install.ps1` from source, archive and download, `legion update` from a download, `--from` and `--rollback` through the installed program (Windows), a private-release install with a token, the signing rehearsal, the machine qualification, `go test`.
+- Linux: `gofmt`, `go build`, `go vet`, `go test` (48 packages), contract tests (482 checks) and budgets, Python core tests, Python lint, frozen paths, retirements, the cloud install script, the daily-check journey, the plugin manifest against its published schema, the machine qualification, the public plugin door with Claude Code and the marketplace files against their published schema.
+- Archives: four release archives, then in a container with no toolchains: a wrong checksum refused, a fresh install, an upgrade, a failed upgrade that rolls back; the manifest, SBOM, provenance and notices written and checked, and an unsigned build refused as a release; the release files staged without publishing; the publication gate; a private-release install with a token.
+- macOS and Windows: build, vet, install, upgrade, rollback, the installed qualification (on Windows also with no Unix tools on `PATH`), the Windows hook started without `sh`, `install.ps1` from source, archive and download, `legion update` from a download, `--from` and `--rollback` through the installed program (Windows), a private-release install with a token, the signing rehearsal (with a manifest catalog on Windows), the daily-check journey, the no-runtime install line (Windows) and the public plugin door (macOS), the machine qualification, `go test`.
 
 Runs outside CI:
 
@@ -100,18 +123,20 @@ A reviewer should not take these as passed.
 
 | Item | State |
 |---|---|
-| A published release | Not done, and not ready. The signing ran with the real credentials in a rehearsal, but the `release` job has never run, and the publication gate refuses today: both channels are closed in the policy, three owner rulings are open, and no signed manifest, SBOM or provenance is produced (E14-120) |
+| A published release | Not done. The signing ran with the real credentials in a rehearsal, but the `package`, `sign-manifest` and `release` jobs have never run, and the publication gate refuses today: both channels are closed in the policy and three owner rulings are open (E14-131) |
+| Three differences from the SSOT: CI publishing, the manifest's file names, the RightKit build route | Open, for the owner (E14-132) |
+| The six commits after the repair recheck | Not independently reviewed |
 | `LEGION_VERSION` and `GITHUB_TOKEN` against GitHub itself | Not run: it needs a published private release and the owner's token. Proved against a stand-in with separate API and storage hosts |
-| The harness readback for Codex and Antigravity | Not verified: neither is installed on a build machine |
-| Two library references to files that do not exist (`skills/seo/references/blog-post-contract.md`, `google.md`) | Open: a defect of the library source |
-| The old Rust release workflows and the `rust-hybrid` profile | Still in the repository, disabled; right-git manages them |
+| The harness readback for Antigravity | Not verified: no `agy` program was available. Codex is measured (E14-125), outside CI |
+| `right-release.config.mjs`, `release/obligations.json`, `packaging/windows/sign.md` | Left: RightKit Release's inputs; they still describe the Rust release (E14-129) |
+| `right-git` and the host gate on the owner's machines with no `.rightgit.json` | Not run: RightKit could not be read from this session |
 | The skill listing budget and a session across an upgrade, on GitHub's machines | Not run there: they need a Claude Code sign-in. Proved on Linux with a sign-in (E14-94, E14-96); the budget also on the Dell (E14-98) |
 | The same two checks on the Mac | Not run: the sign-in had expired (E14-98) |
-| Codex's and Antigravity's own upgrade commands | Not verified: neither is installed on a build machine (C10 item 15P-8) |
-| The 24-hour update check, its line at session start, automatic apply, channels (E14-54) | Not built: each changes what a hook does and needs an amendment of C04 |
-| The plugin branch and marketplace door (E14-55) | Not built: owner's ruling pending |
+| Antigravity's own upgrade command | Not verified (C10 items 15P-8, 15R-10) |
+| The 24-hour update check, automatic apply, channels (E14-54) | Built (E14-127). Not run against a published release; not shown to outlive a harness that ends its hook's process tree |
+| The plugin branch and marketplace door (E14-55) | Built on this machine (E14-128). No branch exists; publishing is the owner's ruling. Not tried through GitHub, nor with Codex or Antigravity |
 | Homebrew, Scoop, winget | Not built |
-| Signed release manifest, SBOM, provenance | Not produced: they are RightKit Release's, which is not built. Publication is refused without them |
+| Signed release manifest, SBOM, provenance | Produced by this repository's build, not through RightKit Release (E14-126). The real signing of the manifest catalog has never run |
 | `legion-dev check-canonical-names` and `check-portability` | Fail on this branch and failed before it; not in CI |
 | The comment check tool (`rightkit-lint`) | Not installed in the build container, so the comment rule (C12-R02) was kept by hand |
 | Model-graded contract cases | Report `requires-model`; they are not proof |
