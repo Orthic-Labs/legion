@@ -397,6 +397,8 @@ def _render_claude(event, d):
         return (ctx + "\n") if ctx else ""
     if event == "pre_compact":
         return (ctx + "\n") if ctx else ""
+    if event == "post_compact":
+        return _dump({"systemMessage": msg}) if msg else ""
     if event == "pre_tool":
         out = {}
         if d["decision"] in ("deny", "ask"):

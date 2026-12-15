@@ -711,7 +711,11 @@ func (t *taskCmd) block(a *parsedArgs) taskResult {
 		t.err("name the blocker")
 		return done(2)
 	}
-	if _, err := t.st.Transition(task.ID, "blocked", "blocked", lifecycle.TransitionOpts{Blocker: blocker}); err != nil {
+	reason := "blocked"
+	if tree := t.env.ladderEnv().WorktreeTree(t.proj, ladder.IgnoreList(t.cfg)); tree != "" {
+		reason = lifecycle.BlockedAtTree + tree
+	}
+	if _, err := t.st.Transition(task.ID, "blocked", reason, lifecycle.TransitionOpts{Blocker: blocker}); err != nil {
 		t.err("%s", err)
 		return done(1)
 	}

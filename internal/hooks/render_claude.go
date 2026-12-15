@@ -35,6 +35,15 @@ func renderClaude(event string, d HookResult) (string, error) {
 		}
 		return "", nil
 	}
+	if event == "post_compact" {
+		// Claude Code rejects hookSpecificOutput on PostCompact (measured on
+		// 2.1.346), so nothing reaches the model from here. The state is
+		// carried by session_start with source compact.
+		if msg != "" {
+			return dumpHook(map[string]any{"systemMessage": msg})
+		}
+		return "", nil
+	}
 	if event == "pre_tool" {
 		out := map[string]any{}
 		if d.Decision == "deny" || d.Decision == "ask" {

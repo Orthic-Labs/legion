@@ -137,6 +137,7 @@ func liveSessionRepoLines(ctx context.Context, stores liveSessionStores, lenv la
 	lines = append(lines, liveLatestFiles(proj)...)
 	if env.Source == "compact" {
 		lines = append(lines, "context was just compacted: re-read the plan and the latest handoff before continuing.")
+		lines = append(lines, cognitionCarry(ctx, stores.DB, env, cfg)...)
 	}
 	return lines
 }

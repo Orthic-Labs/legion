@@ -337,6 +337,10 @@ func stopStateCurrent(lst *lifecycle.Store, lenv ladder.Env, cfg map[string]any,
 			}
 		}
 	}
+	if life == "blocked" {
+		row, err := lst.Row("SELECT to_state, reason FROM lifecycle WHERE task_id = ? ORDER BY id DESC LIMIT 1", taskID)
+		return err == nil && row != nil && row.Str("to_state") == "blocked" && row.Str("reason") == lifecycle.BlockedAtTree+tree
+	}
 	if life != "awaiting-run" {
 		return false
 	}

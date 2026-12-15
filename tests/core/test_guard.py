@@ -1594,10 +1594,12 @@ class Misc(Base):
         self.start_turn("claude")
         self.touch_m()
         self.stop("claude")
-        out = self.hook("claude", "post_compact", self.payload("claude", trigger="auto"))
+        self.assertEqual(self.hook("claude", "post_compact", self.payload("claude", trigger="auto")), {})
+        out = self.hook("claude", "session_start", self.payload("claude", source="compact"))
         text = self.context("claude", out) or json.dumps(out)
         self.assertIn("lifecycle", text.lower())
         self.assertIn("plans/p.md", text)
+        self.assertIn("context was just compacted", text)
 
     def test_decision_model_off_even_with_keys(self):
         code = ("import sys; sys.path.insert(0, %r); import lg; print(lg._resolve_backend(lg.load_config(%r)))"

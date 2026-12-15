@@ -239,7 +239,10 @@ func TestCognitionV1Journey(t *testing.T) {
 			has(t, "the snapshot carries what is open", string(snapshot), "## Open at compaction", "unproven criteria: ac1 \"it holds\"",
 				"plan `plan.md` slices: ready: S1; waiting: S2", "no lookup followed: legion ground: golang.org/x/sync v0.7.0")
 			if host == "claude" {
-				has(t, "the session after compaction is told what is open", j.hook("post_compact", map[string]any{}), "unproven criteria: ac1", "plan `plan.md` slices: ready: S1; waiting: S2")
+				if out := j.hook("post_compact", map[string]any{"trigger": "auto"}); out != "" {
+					t.Fatalf("Claude Code rejects output on PostCompact, so none is written: %s", out)
+				}
+				has(t, "the session after compaction is told what is open", j.hook("session_start", map[string]any{"source": "compact"}), "context was just compacted", "unproven criteria: ac1", "plan `plan.md` slices: ready: S1; waiting: S2")
 				lacks(t, "a grounding line a lookup followed is not carried", string(snapshot), "no lookup followed: legion ground: github.com/spf13/cobra")
 			}
 

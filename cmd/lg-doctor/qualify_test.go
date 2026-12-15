@@ -71,7 +71,7 @@ func TestQualifyDrivesTheInstalledLauncherAndTools(t *testing.T) {
 	if runErr != nil || report.Failed != 0 {
 		t.Fatalf("qualification failed: %v, %d failed", runErr, report.Failed)
 	}
-	if results["claude pass"] != 22 || results["codex pass"] != 21 || results["codex not-run"] != 1 {
+	if results["claude pass"] != 26 || results["codex pass"] != 24 || results["codex not-run"] != 1 {
 		t.Fatalf("case counts: %v", results)
 	}
 	if len(report.Identities) != 2 || report.Identities[0]["match"] != "match" || report.Identities[0]["runtime_version"] != "9.9.9" {

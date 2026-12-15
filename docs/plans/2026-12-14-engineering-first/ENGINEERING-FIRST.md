@@ -821,3 +821,32 @@ For a cloud container whose image has Go and whose session has this repository c
 - `adapters/generate.py --check` fails and names each manifest that disagrees: the four harness plugin manifests, `.claude-plugin/marketplace.json` and `adapters/catalog/manifest.json`. The `legion-go` workflow and `gate.json` run that check.
 - `xtask assemble-native-release` refuses: "plugin manifest .claude-plugin/plugin.json declares legion 1.0.1, the release is legion 1.0.2; regenerate the adapters first".
 - So nothing is left to build for "one source" and "CI fails if any manifest disagrees". What remains of E14-47 is a release rule, not code: every release changes the string. It belongs to the release pipeline (E14-52).
+
+## 18. The cloud container qualified by its own run (15 December)
+
+E14-42 item 3 qualifies each machine by its own run. The cloud Linux container is a machine the owner's sessions work on, so it is run here in full instead of waiting for the Mac and the Dell. They still qualify by their own runs (E14-67).
+
+**E14-72. Installed checks on the cloud container.** Legion was installed with `packaging/install.sh --from-source` under an empty home directory and registered with Claude Code 2.1.346. Codex is not installed on this machine.
+
+| Check | How | Result |
+|---|---|---|
+| `lg-doctor qualify` from the installed commands | The installed launcher and tools, as Claude | pass, 26 of 26 |
+| The same, as Codex | The launcher's Codex path; Codex itself is not installed | 24 pass, 1 not-run (failure events) |
+| A real session runs the installed hook | `claude -p`, then `lg-doctor qualify --read` | pass: `current/bin/lg-hook`, `match` |
+| A real compaction, then a turn | `/compact` in a real session, then a question | pass after a fix: the turn quoted the unproven criterion and named `SessionStart:compact` |
+| An ordinary commit and push | Legion's git hooks installed; `go`, `cargo`, `make`, `npm`, `pnpm` and `rustc` replaced by recorders | pass: commit 0.06 s, push 0.07 s, no recorder ran |
+| A named outside blocker | In `lg-doctor qualify` | pass after a fix |
+| The decision backend off | `lg-doctor qualify` sets it off | pass: every case above is decided with it off |
+| A turn is interrupted | `SIGINT` to a running `claude -p` | pass: exits in 3.1 s, no reopen recorded. The Escape key in the interactive screen was not tested |
+| A broker job is queued | No broker on this machine | not-run |
+| Codex: three identical failures | Codex is not installed | not-run |
+
+Two defects were found by these runs and fixed:
+
+1. After a real compaction Claude Code rejected the hook's output, so the open criteria never reached the next turn (C04 item 15P-8).
+2. A named blocker was not honoured at stop when the edits came before it (C05 item 15D-10).
+
+Both were invisible to the fixtures: the first needs a real harness, the second needs the installed tools run in the order an agent uses them.
+
+- Result: the cloud container passes E14-42 items 1 and 2 for Claude Code. By item 3 the audit and the gate may start on it. The two not-run rows do not apply to it: it has no broker and no Codex.
+- The Mac and the Dell are not qualified by this.

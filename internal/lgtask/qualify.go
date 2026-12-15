@@ -114,7 +114,7 @@ func (q *qualifyRun) fixture() error {
 		"src/a.go":            "package src\n",
 		"src/b.go":            "package src\n",
 		".gitignore":          ".legion/\n",
-		".legion/config.json": "{\"ladder\": {\"mode\": \"local\"}}\n",
+		".legion/config.json": "{\"ladder\": {\"mode\": \"local\"}, \"decide\": {\"backend\": \"off\"}}\n",
 		"src/calc_test.go":    "assert.Equal(t, 1, 1)\nassert.Equal(t, 2, 2)\n",
 		"go.mod":              "module example.test/qualify\n\ngo 1.24\n\nrequire github.com/spf13/cobra v1.8.0\n",
 		"plan.md": "# Plan\n\n## Slices\n\n| id | goal | files | needs | depends | parallel | verify | criteria | final |\n|---|---|---|---|---|---|---|---|---|\n" +
@@ -269,9 +269,29 @@ func (q *qualifyRun) run() {
 	}
 	q.check("compaction carries what is open (E14-40)", strings.Contains(snapshot, "## Open at compaction") && strings.Contains(snapshot, "unproven criteria: ac1"), "snapshot: "+snapshot)
 
+	if q.host == "claude" {
+		out = q.hook("post_compact", map[string]any{"trigger": "auto"})
+		q.check("nothing is written on the event Claude Code takes no context from", !strings.Contains(out, "hookSpecificOutput"), "post_compact -> "+out)
+	}
+	out = q.hook("session_start", map[string]any{"source": "compact"})
+	q.check("the session after compaction is told what is open (E14-14, E14-40)", strings.Contains(out, "context was just compacted") && strings.Contains(out, "unproven criteria: ac1"), out)
+
 	types := strings.Join(q.events("cognition"), "\n")
 	q.check("every intervention wrote its row, under this harness (E14-41)", strings.Contains(types, `"type":"retrieve"`) && strings.Contains(types, `"trigger":"waiting_slice"`) && strings.Contains(types, `"trigger":"unproven_criteria"`) && q.unlabelled() == 0,
 		fmt.Sprintf("%d cognition rows, %d not recorded under %s", len(q.events("cognition")), q.unlabelled(), q.host))
+
+	q.hook("prompt", map[string]any{"prompt": "carry on as far as you can"})
+	_ = q.write("src/a.go", "package src\n\nvar blocked = 1\n")
+	if text, code := q.tool("lg-task", "block", "the owner's signing key is not on this machine"); code != 0 {
+		q.add("a named outside blocker is allowed to stop (E14-14)", "fail", text)
+	} else {
+		out = q.hook("stop", map[string]any{"last_assistant_message": "Blocked: the owner's signing key is not on this machine."})
+		shown, _ := q.tool("lg-task", "show")
+		q.check("a named outside blocker is allowed to stop (E14-14)", !strings.Contains(out, "\"block\"") && strings.Contains(shown, "state: blocked"), "stop -> "+out+" | "+shown)
+		_ = q.write("src/a.go", "package src\n\nvar blocked = 2\n")
+		out = q.hook("stop", map[string]any{"last_assistant_message": "Done."})
+		q.check("a change made after the blocker was named is not covered by it", strings.Contains(out, "\"block\""), "stop -> "+out)
+	}
 
 	empty, err := os.MkdirTemp("", "legion-qualify-empty-")
 	if err == nil {
