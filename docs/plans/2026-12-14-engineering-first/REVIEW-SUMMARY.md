@@ -46,7 +46,7 @@ What the repair recheck covers, and what it does not:
 - All of it is on branch `claude/lucid-ritchie-0o8nnt`. None of it is on `main`. Draft pull request `Orthic-Labs/legion#182` is open for review and is not ready to merge.
 - The repair pass is on top of the reviewed head: `2ac963ff` (findings 1, 2, 6, 7), `57b03565` (findings 3, 4, 5), `f3809514` (P10, the publication gate, pull requests), `e2bee433` (the gaps the repair recheck named), `dbb1df91` and `9cac9239` (two defects the first runs on GitHub showed). To see it: `git diff b24b0073..9cac9239`.
 - The one repair recheck is done (E14-121): an independent read of the source found no defect that fails a scenario the owner named, and named four gaps, each fixed or put on record.
-- After it: `f9f2cc94` (the record of the runs), then the six packaging commits of plan section 26. To see them: `git diff f9f2cc94..HEAD`.
+- After it: `f9f2cc94` (the record of the runs), then the six packaging commits of plan section 26 and two repairs their runs on GitHub showed (`e63411c9`, `7621f67c`). To see them: `git diff f9f2cc94..HEAD`.
 - Nothing is published: no tag, no GitHub release, no plugin branch.
 
 ## 2. The specifications
@@ -92,6 +92,9 @@ GitHub Actions, repository `Orthic-Labs/legion`, workflow `legion-go`. Each run 
 
 | Run | Commit | What it shows | Result |
 |---|---|---|---|
+| 49514380458, 49514389501 | `7621f67c`, the head with all the work after the recheck, push and pull request | Every step on Linux, macOS arm64 and Windows x64, the new ones among them: release records, signature reading, the daily-check journey, the public plugin door, the no-runtime line | pass (E14-135) |
+| 49511361054 | `e63411c9`, push event | One Windows step failed: its own file reader raced the swap it was watching. The pull-request run on the same commit (49511370920) passed in full. Repaired in the workflow | fail, then repaired (E14-134) |
+| 49508725091 | `a168d155`, push event | Windows failed `lg-doctor qualify`: an edit had saved `lg-hook.cmd` with bare line feeds. Repaired in `e63411c9`, with a test that runs on every system | fail, then repaired (E14-133) |
 | 49504352672 | `48c69971`, after the recheck, push event | `archives`, macOS and Windows passed every step, with the release records, the signature reading and the daily-check journey. `go` failed at the Python core tests: a new script was missing from the lint manifest. Repaired in `45944b86` | fail, then repaired (E14-130) |
 | 49500424928 | `92531405`, after the recheck, push event | Linux, archives and Windows passed, with the records steps and the manifest catalog rehearsal. The macOS job never started: GitHub assigned it no machine | incomplete, not a pass (E14-130) |
 | 49492928946, 49492939491 | `f9f2cc94`, the repair pass as recorded, push and pull request | Every step on Linux, macOS arm64 and Windows x64 | pass (E14-123) |
