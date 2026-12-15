@@ -110,6 +110,15 @@ builds what is in the checkout.
     legion setup status
     legion setup repair --confirm
 
+To move to a newer published release, run the install command again: the installer downloads it and
+runs its `legion update`, which keeps the release you had as `previous`. `legion update` itself takes a
+tree (`--from`) and does not download yet.
+
+In a cloud environment's setup script, once a release is published, the install needs no Go and no
+clone, and never stops a session from starting:
+
+    curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh -s -- --non-interactive || true
+
 Claude Code reads the plugin in place from `current/plugin`, so a new release reaches the next session;
 `legion update` also runs Claude Code's own `plugin update` so its record shows the version. Only
 `legion setup repair` removes and reinstalls a registration. Legion never writes into a harness's
