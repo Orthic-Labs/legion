@@ -18,6 +18,8 @@ type HookIdentity struct {
 	Exe             string `json:"exe"`
 	RuntimeVersion  string `json:"runtime_version"`
 	RuntimeRevision string `json:"runtime_revision"`
+	RuntimeSHA256   string `json:"runtime_sha256,omitempty"`
+	AssetsSHA256    string `json:"assets_sha256,omitempty"`
 	PluginRoot      string `json:"plugin_root"`
 	PluginVersion   string `json:"plugin_version"`
 	PluginRevision  string `json:"plugin_revision"`
@@ -27,6 +29,10 @@ type HookIdentity struct {
 type releaseIdentity struct {
 	ReleaseVersion string `json:"releaseVersion"`
 	SourceRevision string `json:"sourceRevision"`
+	Runtime        struct {
+		SHA256 string `json:"sha256"`
+	} `json:"runtime"`
+	AssetsSHA256 string `json:"declarativeAssetsSha256"`
 }
 
 func readReleaseIdentity(path string) releaseIdentity {
@@ -42,7 +48,7 @@ func ResolveHookIdentity(exe, pluginRoot string) HookIdentity {
 	id := HookIdentity{Exe: filepath.ToSlash(exe), PluginRoot: filepath.ToSlash(pluginRoot), Match: "unknown"}
 	if exe != "" {
 		rt := readReleaseIdentity(filepath.Join(filepath.Dir(filepath.Dir(exe)), "share", "legion", "release.json"))
-		id.RuntimeVersion, id.RuntimeRevision = rt.ReleaseVersion, rt.SourceRevision
+		id.RuntimeVersion, id.RuntimeRevision, id.RuntimeSHA256, id.AssetsSHA256 = rt.ReleaseVersion, rt.SourceRevision, rt.Runtime.SHA256, rt.AssetsSHA256
 	}
 	if pluginRoot != "" {
 		pl := readReleaseIdentity(filepath.Join(pluginRoot, PluginIdentityFile))

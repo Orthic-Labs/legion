@@ -39,6 +39,7 @@ type DispatchDependencies struct {
 	Stop        StopHandler
 	Arbiter     StopArbiter
 	Generic     GenericHandler
+	SessionPin  SessionPinner
 }
 
 // DispatchResponse retains normalized input, merged decision, and host output.
@@ -47,6 +48,7 @@ type DispatchResponse struct {
 	Envelope Envelope
 	Result   HookResult
 	Output   string
+	Pin      *SessionPin
 }
 
 // Dispatch composes decode, one planned runner, ask conversion, and render.

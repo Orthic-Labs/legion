@@ -311,7 +311,7 @@ func (e *Env) readQualify(proj string) int {
 		return 1
 	}
 	defer st.Close()
-	rows, err := st.DB.QueryContext(e.ctx(), "SELECT ts, kind, COALESCE(session, ''), COALESCE(harness, ''), data_json FROM events WHERE kind IN ('hook_identity', 'cognition') ORDER BY id")
+	rows, err := st.DB.QueryContext(e.ctx(), "SELECT ts, kind, COALESCE(session, ''), COALESCE(harness, ''), data_json FROM events WHERE kind IN ('hook_identity', 'hook_pinned', 'cognition') ORDER BY id")
 	if err != nil {
 		e.errf("lg-doctor", "%s", err)
 		return 1
@@ -332,6 +332,11 @@ func (e *Env) readQualify(proj string) int {
 			seen++
 			e.out("%s %s session %s: program %v, runtime %v (%v), plugin %v at %v (%v), %v\n", time.Unix(ts, 0).UTC().Format(time.RFC3339), harness, session,
 				data["exe"], data["runtime_version"], data["runtime_revision"], data["plugin_version"], data["plugin_root"], data["plugin_revision"], data["match"])
+			continue
+		}
+		if kind == "hook_pinned" {
+			e.out("%s %s session %s: kept on release %v (%v) after the upgrade to %v\n", time.Unix(ts, 0).UTC().Format(time.RFC3339), harness, session,
+				data["version"], data["slot"], data["current_version"])
 			continue
 		}
 		key := fmt.Sprintf("%s %v %v %v", harness, data["handler"], data["type"], data["trigger"])

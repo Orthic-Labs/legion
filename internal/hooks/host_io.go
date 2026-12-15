@@ -48,6 +48,13 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		return 1
 	}
 	response, err := DispatchWithRuntime(ctx, DispatchRequest{Host: host, Hook: hook, Input: raw}, deps, sqlite, home, project, commonDir)
+	if response.Pin != nil && err == nil {
+		if code, ok := runPinnedProgram(ctx, *response.Pin, host, hook, raw, stdout, stderr, home, project, commonDir); ok {
+			return code
+		}
+		deps.SessionPin = nil
+		response, err = DispatchWithRuntime(ctx, DispatchRequest{Host: host, Hook: hook, Input: raw}, deps, sqlite, home, project, commonDir)
+	}
 	// A cancellation can happen before stores open (or while they close), so
 	// there may be no rendered result to deliver. Hosts still need an explicit
 	// refusal; never let an interrupted hook look like an allow.

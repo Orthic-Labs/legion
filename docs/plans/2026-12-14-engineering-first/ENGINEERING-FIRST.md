@@ -949,3 +949,34 @@ Defects these runs found, all fixed on the branch:
 - Found, not fixed here: `legion-dev check-canonical-names` reports 64 lines and `check-portability` 8, on this branch and before it. They are old names in documents and audit records, part of job 5 (section 7), and no CI job runs them yet.
 
 - Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass for Linux and Windows; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 482 passed, 0 failed; budgets ok; generated files ok (35); frozen paths ok (90); Python core tests 751 pass; Python lint pass; retirements ok; `shellcheck` clean on the two new scripts. Not run: the comment check (`rightkit-lint` is not installed here).
+
+## 21. A running session keeps its release (15 December)
+
+**E14-84. The archives job passes on GitHub.** On `e613f40` the new job `archives` built the four archives and ran the clean-container journey (E14-81, first row) on GitHub's own machine: pass. The `go` job and `windows-2025` passed every step; `macos-15` is recorded with the next item's commit.
+
+**E14-85. E14-54: a running session keeps the release it started with.** Applied in the Go hook program (contract C04 item 15P-12).
+
+- Why it matters here: the owner runs many long sessions at once. An upgrade swaps `current`, and every open session would otherwise carry the old rules in its context while the new program decided on them.
+- How: at session start the hook records which release answered. On a later event the program in `current` reads that record; when the session belongs to an older release that is still on disk (`previous` or `older`) with the same state schema, it hands the request to that release's program and passes the answer through. A new session, and a session after `/clear`, run the current release.
+- Measured with Claude Code 2.1.347 under an empty home: a session answered on 1.0.1; `legion update` to 1.0.2; the same session resumed, with the same session id, and ran a failing command. `lg-doctor qualify --read` shows its hooks answered by `previous/bin/lg-hook`, runtime and plugin 1.0.1, `match`, with the line "kept on release 1.0.1 (previous) after the upgrade to 1.0.2". A new session started afterwards ran `current/bin/lg-hook`, 1.0.2.
+- Tests: `cmd/lg-hook/session_pin_journey_test.go` builds the real program and runs the journey above with no harness, plus the cases where the older release is gone or has another state schema; `internal/hooks/session_pin_test.go` covers the decision. The journey fails with the hand-on switched off.
+- Limits: the harness reads a skill's text from `current/plugin` when the skill is invoked, so a skill opened after the upgrade is the new text. Antigravity and Muse run the Python dispatcher, which has no hand-on. A session two upgrades behind is kept only while its release is still in `older`.
+
+**E14-86. What is left of the packaging section.**
+
+| Item | State |
+|---|---|
+| E14-44 to E14-46 (P1 to P3) | Done; qualified on Linux, and on GitHub's Windows and macOS machines |
+| E14-47 one version source | Done (E14-71) |
+| E14-48 the plugin folder with 55 skills | Done (E14-75). Not verified: the root manifest against its schema |
+| E14-49 native host updates | Done for Claude Code (E14-76). Not verified: Codex, Antigravity |
+| E14-50 bare `lg-*` commands | Done: the install's path step |
+| E14-51 Windows registration without `sh` | Done; proven on `windows-2025`. The Dell is its own run |
+| E14-52 build and release pipeline | Archives, checksums, CI job and documents done (E14-80 to E14-82). Waits on RightKit: the signed manifest, SBOM, provenance, and a Go profile for the generated workflows (E14-83) |
+| E14-53 one-command install | Done from a local archive or a checkout, on all three systems. The download waits for a public release |
+| E14-54 update, status, rollback | Update, rollback, read-back and the running-session rule done. The available version, the 24-hour check with its session-start line, automatic apply, channels and pins wait for a public release channel: there is nothing to compare with or download (contract C10 item 15P-10) |
+| E14-55 public marketplace door | Not started: it is publication, which waits for the owner's three rulings |
+
+**E14-87. Added to each machine's run (E14-67).** With a session open in a scratch repository, install a build with a different version over it (`legion update --from <tree> --confirm`), send that session one more prompt, then run `lg-doctor qualify --read <that repository>`. It must print "kept on release <old> (previous) after the upgrade to <new>" and a session start from `previous/bin`. Record the lines.
+
+- Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass for Linux and Windows; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 482 passed, 0 failed; budgets ok; generated files ok (35); frozen paths ok (90); retirements ok.
