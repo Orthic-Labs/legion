@@ -22,14 +22,19 @@ usage: install.ps1 [-Release TAG] [options]
 With no source it downloads the Windows release archive from GitHub and
 checks it against the release's SHA256SUMS.
 
-  -Release TAG       the release to download (default: the one this script
-                     came with, or the latest).
+  -Release TAG       the release to download (default: LEGION_VERSION, else the
+                     one this script came with, or the latest).
   -Archive FILE      a Legion release archive (.zip) for Windows.
                      Its SHA-256 is read from FILE.sha256 unless -Sha256 gives it.
   -FromSource DIR    build the release from a checkout of the repository (needs go).
   -Root DIR          install root (default: %LOCALAPPDATA%\Orthic Labs\Legion).
   -NoHosts           install the files and register no harness.
   -NonInteractive    do not ask before installing.
+
+Environment:
+  LEGION_VERSION     pin the release: 1.0.1 or v1.0.1.
+  GITHUB_TOKEN       read a release that is not public. It is sent to
+                     api.github.com only, never to the host that stores the files.
 
 Installs under your user profile, without administrator rights. The previous
 release is kept and is restored if the new one cannot be activated. A harness
@@ -58,16 +63,70 @@ New-Item -ItemType Directory -Path $work | Out-Null
 $code = 0
 try {
     if (-not $Archive -and -not $FromSource) {
+        if (-not $Release -and $env:LEGION_VERSION) {
+            $Release = $env:LEGION_VERSION.Trim()
+            if ($Release -ne "latest" -and -not $Release.StartsWith("v")) { $Release = "v$Release" }
+        }
         if (-not $Release) { $Release = $env:LEGION_RELEASE }
         if (-not $Release) { $Release = $DefaultRelease }
+        if ($Release -match "[\\/?#%\s]") {
+            Fail "$Release is not a release tag" 2
+        }
         $base = $env:LEGION_RELEASE_BASE
         if (-not $base) { $base = "https://github.com/Orthic-Labs/legion/releases" }
         if ($Release -eq "latest") { $url = "$base/latest/download" } else { $url = "$base/download/$Release" }
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $ProgressPreference = "SilentlyContinue"
+        $assets = $null
+        $api = $env:LEGION_RELEASE_API
+        if ($env:GITHUB_TOKEN -and (-not $env:LEGION_RELEASE_BASE -or $api)) {
+            if (-not $api) { $api = "https://api.github.com/repos/Orthic-Labs/legion/releases" }
+            $api = $api.TrimEnd("/")
+            if ($Release -eq "latest") { $listing = "$api/latest" } else { $listing = "$api/tags/$Release" }
+            try {
+                $found = Invoke-RestMethod -UseBasicParsing -Uri $listing -Headers @{ Authorization = "Bearer $($env:GITHUB_TOKEN)"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+                $assets = @{}
+                foreach ($asset in $found.assets) {
+                    if ("$($asset.url)".StartsWith("$api/assets/")) { $assets[$asset.name] = $asset.url }
+                }
+            }
+            catch {
+                [Console]::Error.WriteLine("install.ps1: GITHUB_TOKEN did not read the release at $listing; the public address is used.")
+                $assets = $null
+            }
+        }
+        function Get-ReleaseFile([string]$Name, [string]$OutFile) {
+            if ($null -eq $assets) {
+                Invoke-WebRequest -UseBasicParsing -Uri "$url/$Name" -OutFile $OutFile
+                return
+            }
+            if (-not $assets.ContainsKey($Name)) { throw "the release has no file named $Name" }
+            $request = [System.Net.HttpWebRequest]::Create($assets[$Name])
+            $request.AllowAutoRedirect = $false
+            $request.UserAgent = "legion-install"
+            $request.Accept = "application/octet-stream"
+            $request.Headers.Add("Authorization", "Bearer $($env:GITHUB_TOKEN)")
+            $request.Headers.Add("X-GitHub-Api-Version", "2022-11-28")
+            $response = $request.GetResponse()
+            try {
+                $status = [int]$response.StatusCode
+                if ($status -ge 300 -and $status -lt 400) {
+                    $next = $response.Headers["Location"]
+                    $response.Close()
+                    Invoke-WebRequest -UseBasicParsing -Uri $next -OutFile $OutFile
+                    return
+                }
+                $stream = $response.GetResponseStream()
+                $file = [System.IO.File]::Create($OutFile)
+                try { $stream.CopyTo($file) } finally { $file.Dispose() }
+            }
+            finally {
+                $response.Close()
+            }
+        }
         $sums = Join-Path $work "SHA256SUMS"
         try {
-            Invoke-WebRequest -UseBasicParsing -Uri "$url/SHA256SUMS" -OutFile $sums
+            Get-ReleaseFile "SHA256SUMS" $sums
         }
         catch {
             Fail "no Legion release could be read at $url. Pass -Release, -Archive or -FromSource."
@@ -85,7 +144,7 @@ try {
         Write-Output "install.ps1: downloading $url/$name"
         $Archive = Join-Path $work $name
         try {
-            Invoke-WebRequest -UseBasicParsing -Uri "$url/$name" -OutFile $Archive
+            Get-ReleaseFile $name $Archive
         }
         catch {
             Fail "$url/$name could not be downloaded"

@@ -61,10 +61,12 @@ release is published, the install is one command and needs no checkout and no Go
     iwr -useb https://github.com/Orthic-Labs/legion/releases/latest/download/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"
     powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"
 
-The installer a release carries installs that release; `--release TAG` (`-Release TAG`) or
-`LEGION_RELEASE` picks another. A pre-release is not `latest`: use
-`…/releases/download/<tag>/install.sh`. They also install from a local archive (the SHA-256 is
-required) or from a checkout (needs Go):
+The installer a release carries installs that release; `--release TAG` (`-Release TAG`),
+`LEGION_VERSION` (`1.0.1` or `v1.0.1`) or `LEGION_RELEASE` picks another, in that order. A pre-release
+is not `latest`: use `…/releases/download/<tag>/install.sh`. With `GITHUB_TOKEN` set, the installers and
+`legion update` read a release that is not public through the GitHub API; the token is sent to
+`api.github.com` only, never to the host that stores the files. They also install from a local archive
+(the SHA-256 is required) or from a checkout (needs Go):
 
     sh packaging/install.sh --archive legion-<version>-linux-x86_64.tar.gz --non-interactive
     sh packaging/install.sh --from-source . --non-interactive

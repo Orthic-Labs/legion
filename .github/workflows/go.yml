@@ -3,6 +3,8 @@ on:
   push:
     branches: [main, "claude/**"]
     tags: ["v*"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       sign_rehearsal:
@@ -100,6 +102,10 @@ jobs:
           set -euo pipefail
           version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
           sh scripts/ci/publish_release.sh "v$version" "$RUNNER_TEMP/legion-release/release" "$RUNNER_TEMP/legion-stage"
+      - name: Publishing is refused unless the policy allows it and the signed manifest, SBOM and provenance exist
+        run: sh scripts/ci/publish_gate.sh "$RUNNER_TEMP/legion-release/release" "$RUNNER_TEMP/legion-publish-gate"
+      - name: A private release installs with GITHUB_TOKEN and a pinned LEGION_VERSION
+        run: sh scripts/ci/private_install.sh "$RUNNER_TEMP/legion-release/release" "$RUNNER_TEMP/legion-private"
   systems:
     strategy:
       fail-fast: false
@@ -368,6 +374,13 @@ jobs:
             case "$shown" in *runtime*) ;; *) printf '%s has no hardened runtime\n' "$file" >&2; exit 1 ;; esac
           done
           "$root/current/bin/lg-doctor" qualify
+      - name: A private release installs with GITHUB_TOKEN and a pinned LEGION_VERSION
+        if: runner.os == 'macOS'
+        run: sh scripts/ci/private_install.sh "$RUNNER_TEMP/sign-rehearsal/release" "$RUNNER_TEMP/private-install"
+      - name: install.ps1 and legion update read a private release with GITHUB_TOKEN and a pinned LEGION_VERSION
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/ci/private_install.ps1 -Tree $env:LEGION_TREE -Work (Join-Path $env:RUNNER_TEMP "private install")
       - name: The signed release path, rehearsed with a throwaway certificate
         if: runner.os == 'Windows'
         shell: pwsh
@@ -428,6 +441,9 @@ jobs:
             fi
           fi
           go version
+      - name: Publication must be allowed before anything is signed for a release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: go run ./cmd/xtask publication-gate --channels github-release,installer-url
       - name: Build the macOS programs
         run: go run ./cmd/xtask build-binaries --static --goos darwin --goarch arm64 --out "$RUNNER_TEMP/signed/bin"
       - name: Install the Apple signing identity in a temporary keychain
@@ -496,6 +512,9 @@ jobs:
             fi
           fi
           go version
+      - name: Publication must be allowed before anything is signed for a release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: go run ./cmd/xtask publication-gate --channels github-release,installer-url
       - name: Build the Windows programs
         run: go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out "$RUNNER_TEMP/signed/bin"
       - name: Authenticate to Azure with GitHub OIDC

@@ -519,16 +519,18 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		return finish(0)
 	}
 	if download {
-		tag := *release
-		if tag == "" {
-			tag = os.Getenv("LEGION_RELEASE")
-		}
-		base, err := updateReleaseURL(tag)
+		src, err := updateOpenSource(updateTag(*release))
 		if err != nil {
 			fmt.Fprintf(errOut, "legion update: %v\n", err)
 			return 2
 		}
-		record, err := updateFetchRecord(base)
+		base := src.base
+		if src.note != "" {
+			u.step("sign-in", "skipped", src.note)
+		} else if src.assets != nil {
+			u.step("sign-in", "ok", "the release was read with GITHUB_TOKEN")
+		}
+		record, err := updateFetchRecord(src)
 		if err != nil {
 			fmt.Fprintf(errOut, "legion update: no Legion release could be read at %s: %v\n", base, err)
 			return 1
@@ -572,7 +574,7 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		if !updateHandsOff {
 			defer os.RemoveAll(work)
 		}
-		file, err := updateDownload(base, archive, work)
+		file, err := updateDownload(src, archive, work)
 		if err != nil {
 			_ = os.RemoveAll(work)
 			fmt.Fprintf(errOut, "legion update: the download failed, nothing was changed: %v\n", err)

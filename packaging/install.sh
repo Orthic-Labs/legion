@@ -10,14 +10,19 @@ usage: install.sh [--release TAG] [options]
 With no source it downloads the release archive for this system from GitHub
 and checks it against the release's SHA256SUMS.
 
-  --release TAG       the release to download (default: the one this script
-                      came with, or the latest).
+  --release TAG       the release to download (default: LEGION_VERSION, else
+                      the one this script came with, or the latest).
   --archive FILE      a Legion release archive (.tar.gz) for this system.
                       Its SHA-256 is read from FILE.sha256 unless --sha256 gives it.
   --from-source DIR   build the release from a checkout of the repository (needs go).
   --root DIR          install root (default: the per-user root for this system).
   --no-hosts          install the files and register no harness.
   --non-interactive   do not ask before installing.
+
+Environment:
+  LEGION_VERSION      pin the release: 1.0.1 or v1.0.1.
+  GITHUB_TOKEN        read a release that is not public. It is sent to
+                      api.github.com only, never to the host that stores the files.
 
 Installs under your home directory, without sudo. The previous release is
 kept and is restored if the new one cannot be activated. A harness asks you
@@ -72,20 +77,72 @@ fetch() {
 	fi
 }
 
+asset_address() {
+	awk -v want="$2" '{
+		count = split($0, parts, /[,{}]/)
+		for (i = 1; i <= count; i++) {
+			part = parts[i]
+			if (part ~ /"url"[ ]*:[ ]*"[^"]*\/assets\/[0-9]+"/) { u = part; sub(/^.*"url"[ ]*:[ ]*"/, "", u); sub(/".*$/, "", u) }
+			if (part ~ /"name"[ ]*:/) { n = part; sub(/^.*"name"[ ]*:[ ]*"/, "", n); sub(/".*$/, "", n); if (n == want && u != "") { print u; exit } }
+		}
+	}' "$1"
+}
+
+fetch_signed_in() {
+	address=$(asset_address "$work/listing.json" "$1")
+	case "$address" in
+	"$api"/assets/*) ;;
+	*) return 1 ;;
+	esac
+	next=$(curl -fsS --retry 3 -o "$2" -w '%{redirect_url}' -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/octet-stream" -H "X-GitHub-Api-Version: 2022-11-28" "$address") || return 1
+	[ -z "$next" ] || curl -fsSL --retry 3 -o "$2" "$next"
+}
+
+fetch_release() {
+	if [ "$signed_in" -eq 1 ]; then
+		fetch_signed_in "$1" "$2"
+	else
+		fetch "$url/$1" "$2"
+	fi
+}
+
 if [ -z "$archive" ] && [ -z "$source_dir" ]; then
-	release=${release:-${LEGION_RELEASE:-$default_release}}
+	pinned=${LEGION_VERSION:-}
+	case "$pinned" in
+	"" | v* | latest) ;;
+	*) pinned="v$pinned" ;;
+	esac
+	release=${release:-${pinned:-${LEGION_RELEASE:-$default_release}}}
 	base=${LEGION_RELEASE_BASE:-https://github.com/Orthic-Labs/legion/releases}
 	case "$release" in
 	latest) url="$base/latest/download" ;;
+	*/* | *\\* | *\?* | *\#* | *%* | *" "*) die "$release is not a release tag" 2 ;;
 	*) url="$base/download/$release" ;;
 	esac
+	signed_in=0
+	api=${LEGION_RELEASE_API:-}
+	if [ -n "${GITHUB_TOKEN:-}" ] && { [ -z "${LEGION_RELEASE_BASE:-}" ] || [ -n "$api" ]; }; then
+		api=${api:-https://api.github.com/repos/Orthic-Labs/legion/releases}
+		api=${api%/}
+		case "$release" in
+		latest) listing="$api/latest" ;;
+		*) listing="$api/tags/$release" ;;
+		esac
+		if ! command -v curl >/dev/null 2>&1; then
+			printf 'install.sh: GITHUB_TOKEN needs curl, which is not installed; the public address is used.\n' >&2
+		elif curl -fsS --retry 3 -o "$work/listing.json" -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$listing" 2>/dev/null; then
+			signed_in=1
+		else
+			printf 'install.sh: GITHUB_TOKEN did not read the release at %s; the public address is used.\n' "$listing" >&2
+		fi
+	fi
 	case "$(uname -s)-$(uname -m)" in
 	Darwin-arm64) label=macos-aarch64 ;;
 	Linux-x86_64 | Linux-amd64) label=linux-x86_64 ;;
 	Linux-aarch64 | Linux-arm64) label=linux-aarch64 ;;
 	*) die "no Legion release is built for $(uname -s) $(uname -m). Use --from-source." ;;
 	esac
-	fetch "$url/SHA256SUMS" "$work/SHA256SUMS" || die "no Legion release could be read at $url. Pass --release, --archive or --from-source."
+	fetch_release SHA256SUMS "$work/SHA256SUMS" || die "no Legion release could be read at $url. Pass --release, --archive or --from-source."
 	line=$(grep -- "-$label\.tar\.gz\$" "$work/SHA256SUMS" | head -n 1)
 	[ -n "$line" ] || die "the release at $url has no archive for $label"
 	sum=${line%% *}
@@ -95,7 +152,7 @@ if [ -z "$archive" ] && [ -z "$source_dir" ]; then
 	*/* | "") die "the release at $url lists an archive name this script will not use: $name" ;;
 	esac
 	printf 'install.sh: downloading %s\n' "$url/$name"
-	fetch "$url/$name" "$work/$name" || die "$url/$name could not be downloaded"
+	fetch_release "$name" "$work/$name" || die "$url/$name could not be downloaded"
 	archive="$work/$name"
 fi
 

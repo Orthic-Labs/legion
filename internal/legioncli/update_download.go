@@ -22,6 +22,7 @@ import (
 
 const (
 	updateDefaultBase  = "https://github.com/Orthic-Labs/legion/releases"
+	updateDefaultAPI   = "https://api.github.com/repos/Orthic-Labs/legion/releases"
 	updateRecordName   = "release-archives.json"
 	updateRecordLimit  = 4 << 20
 	updateArchiveLimit = 2 << 30
@@ -60,12 +61,27 @@ func updateReleaseURL(release string) (string, error) {
 }
 
 func updateFetch(address string, into io.Writer, limit int64) error {
-	client := &http.Client{Timeout: 30 * time.Minute}
+	return updateFetchWith(address, nil, into, limit)
+}
+
+func updateFetchWith(address string, headers map[string]string, into io.Writer, limit int64) error {
+	client := &http.Client{Timeout: 30 * time.Minute, CheckRedirect: func(next *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		if next.URL.Host != via[0].URL.Host {
+			next.Header.Del("Authorization")
+		}
+		return nil
+	}}
 	request, err := http.NewRequest(http.MethodGet, address, nil)
 	if err != nil {
 		return err
 	}
 	request.Header.Set("User-Agent", "legion-update")
+	for name, value := range headers {
+		request.Header.Set(name, value)
+	}
 	response, err := client.Do(request)
 	if err != nil {
 		return err
@@ -84,17 +100,91 @@ func updateFetch(address string, into io.Writer, limit int64) error {
 	return nil
 }
 
-func updateFetchRecord(base string) (updateRecord, error) {
+type updateSource struct {
+	base   string
+	token  string
+	assets map[string]string
+	note   string
+}
+
+func updateTag(flag string) string {
+	if flag != "" {
+		return flag
+	}
+	if version := strings.TrimSpace(os.Getenv("LEGION_VERSION")); version != "" {
+		if strings.HasPrefix(version, "v") || version == "latest" {
+			return version
+		}
+		return "v" + version
+	}
+	return os.Getenv("LEGION_RELEASE")
+}
+
+func updateOpenSource(release string) (updateSource, error) {
+	base, err := updateReleaseURL(release)
+	if err != nil {
+		return updateSource{}, err
+	}
+	src := updateSource{base: base}
+	token := strings.TrimSpace(os.Getenv("GITHUB_TOKEN"))
+	api := strings.TrimRight(os.Getenv("LEGION_RELEASE_API"), "/")
+	if token == "" || (os.Getenv("LEGION_RELEASE_BASE") != "" && api == "") {
+		return src, nil
+	}
+	if api == "" {
+		api = updateDefaultAPI
+	}
+	listing := api + "/latest"
+	if release != "" && release != "latest" {
+		listing = api + "/tags/" + release
+	}
+	var raw strings.Builder
+	headers := map[string]string{"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+	if err := updateFetchWith(listing, headers, &raw, updateRecordLimit); err != nil {
+		src.note = fmt.Sprintf("GITHUB_TOKEN did not read the release (%v); the public address was used", err)
+		return src, nil
+	}
+	var got struct {
+		Assets []struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		} `json:"assets"`
+	}
+	if err := json.Unmarshal([]byte(raw.String()), &got); err != nil {
+		src.note = fmt.Sprintf("GITHUB_TOKEN read no release listing (%v); the public address was used", err)
+		return src, nil
+	}
+	src.token, src.assets = token, map[string]string{}
+	for _, asset := range got.Assets {
+		if strings.HasPrefix(asset.URL, api+"/assets/") {
+			src.assets[asset.Name] = asset.URL
+		}
+	}
+	return src, nil
+}
+
+func (s updateSource) fetch(name string, into io.Writer, limit int64) error {
+	if s.assets == nil {
+		return updateFetch(s.base+"/"+name, into, limit)
+	}
+	address, ok := s.assets[name]
+	if !ok {
+		return fmt.Errorf("the release has no file named %s", name)
+	}
+	return updateFetchWith(address, map[string]string{"Authorization": "Bearer " + s.token, "Accept": "application/octet-stream", "X-GitHub-Api-Version": "2022-11-28"}, into, limit)
+}
+
+func updateFetchRecord(src updateSource) (updateRecord, error) {
 	var record updateRecord
 	var raw strings.Builder
-	if err := updateFetch(base+"/"+updateRecordName, &raw, updateRecordLimit); err != nil {
+	if err := src.fetch(updateRecordName, &raw, updateRecordLimit); err != nil {
 		return record, err
 	}
 	if err := json.Unmarshal([]byte(raw.String()), &record); err != nil {
-		return record, fmt.Errorf("%s/%s is not a release record: %v", base, updateRecordName, err)
+		return record, fmt.Errorf("%s/%s is not a release record: %v", src.base, updateRecordName, err)
 	}
 	if record.Kind != "legion-release-archives" || record.Version == "" {
-		return record, fmt.Errorf("%s/%s is not a Legion release record", base, updateRecordName)
+		return record, fmt.Errorf("%s/%s is not a Legion release record", src.base, updateRecordName)
 	}
 	return record, nil
 }
@@ -115,14 +205,14 @@ func updateRecordPick(record updateRecord) (updateRecordArchive, error) {
 	return updateRecordArchive{}, fmt.Errorf("release %s has no archive for %s/%s", record.Version, runtime.GOOS, runtime.GOARCH)
 }
 
-func updateDownload(base string, archive updateRecordArchive, dir string) (string, error) {
+func updateDownload(src updateSource, archive updateRecordArchive, dir string) (string, error) {
 	target := filepath.Join(dir, archive.File)
 	file, err := os.Create(target)
 	if err != nil {
 		return "", err
 	}
 	sum := sha256.New()
-	err = updateFetch(base+"/"+archive.File, io.MultiWriter(file, sum), updateArchiveLimit)
+	err = src.fetch(archive.File, io.MultiWriter(file, sum), updateArchiveLimit)
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
 	}

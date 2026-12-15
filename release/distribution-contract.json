@@ -135,8 +135,6 @@
       "owner-ruling:unblock-the-public-release-channel",
       "owner-ruling:ship-the-45-library-skills-in-the-public-plugin",
       "owner-ruling:host-the-public-plugin-as-a-generated-branch",
-      "installed-qualification:mac",
-      "installed-qualification:dell",
       "rightkit-release:signed-manifest",
       "rightkit-release:sbom",
       "rightkit-release:provenance"

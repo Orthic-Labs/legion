@@ -43,11 +43,24 @@ grep -q "^default_release=$tag\$" "$stage/install.sh"
 grep -q "^\\\$DefaultRelease = \"$tag\"\$" "$stage/install.ps1"
 
 ls -l "$stage"
+archives=$(cd "$archives" && pwd)
 if [ "$publish" != "--publish" ]; then
+	(cd "$repo" && go run ./cmd/xtask publication-gate --channels github-release,installer-url --dir "$archives" --list) || true
 	printf 'publish_release.sh: staged %s for %s; nothing was published\n' "$stage" "$tag"
 	exit 0
 fi
 
+required=$(cd "$repo" && go run ./cmd/xtask publication-gate --channels github-release,installer-url --dir "$archives" --list) || {
+	printf 'publish_release.sh: release/publication-policy.json and release/distribution-contract.json do not allow this publication; nothing was published\n' >&2
+	exit 1
+}
+[ -n "$required" ] || {
+	printf 'publish_release.sh: the publication gate named no signed manifest, SBOM or provenance; nothing was published\n' >&2
+	exit 1
+}
+for name in $required; do
+	cp "$archives/$name" "$stage/"
+done
 grep -q '^  "signed": true' "$stage/release-archives.json" || {
 	printf 'publish_release.sh: the macOS and Windows programs in %s are not signed; nothing was published\n' "$archives" >&2
 	exit 1
