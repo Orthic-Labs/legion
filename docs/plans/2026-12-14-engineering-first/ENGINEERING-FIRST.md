@@ -1165,3 +1165,5 @@ Once a release exists the install is:
 | Windows: the two pinned packages downloaded with the pinned SHA-256, the signing library and `signtool` found where the release job expects them, programs signed with a throwaway certificate, assembled, installed, signatures still present, `lg-doctor qualify` | pass |
 
 - So the order (sign, then assemble), the packaging and the install are proved with signed programs on both systems. Not proved: the Developer ID, notarization, the Azure sign-in and the signing profile. Those run only in the `release` environment (E14-103).
+
+**E14-108. `910d978` on GitHub.** Run 49463780608: `go`, `archives`, `windows-2025` and `macos-15` all passed, every step. This is the first Windows result for E14-106: the installed `legion.exe` said an update to its own release changes nothing, then, made to look older, downloaded the release from a local server, handed over to the downloaded program, and ended; the downloaded release became `current`, the one that was installed is `previous`, and `lg-doctor qualify` passed from the result. The download journey test also passed on macOS.
