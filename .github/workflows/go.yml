@@ -253,6 +253,49 @@ jobs:
           root="$RUNNER_TEMP/sh install/Legion"
           sh packaging/install.sh --from-source . --root "$root" --no-hosts --non-interactive
           "$root/current/bin/lg-doctor" qualify
+      - name: The signed release path, rehearsed with a throwaway identity
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/sign-rehearsal"
+          version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
+          go run ./cmd/xtask build-binaries --static --goos darwin --goarch arm64 --out "$work/bin"
+          sh scripts/ci/sign_macos.sh "$work/bin" --ad-hoc
+          xcrun notarytool --version
+          go run ./cmd/xtask package-release --targets darwin/arm64 --out "$work/release" --signed "darwin/arm64=$work/bin" >/dev/null
+          go run ./cmd/xtask package-release --check --out "$work/release" >/dev/null
+          grep -q '^  "signed": true' "$work/release/release-archives.json"
+          root="$work/root/Legion"
+          sh packaging/install.sh --archive "$work/release/legion-$version-macos-aarch64.tar.gz" --root "$root" --no-hosts --non-interactive
+          for file in "$root/current/bin/"*; do
+            codesign --verify --strict "$file"
+            shown=$(codesign --display --verbose=2 "$file" 2>&1)
+            case "$shown" in *runtime*) ;; *) printf '%s has no hardened runtime\n' "$file" >&2; exit 1 ;; esac
+          done
+          "$root/current/bin/lg-doctor" qualify
+      - name: The signed release path, rehearsed with a throwaway certificate
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $work = Join-Path $env:RUNNER_TEMP "sign-rehearsal"
+          $bin = Join-Path $work "bin"
+          go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out $bin
+          if ($LASTEXITCODE -ne 0) { throw "the build failed" }
+          ./scripts/ci/sign_windows.ps1 -Bin $bin -SelfSigned
+          $tree = Join-Path $work "tree"
+          go run ./cmd/xtask assemble-native-release --bin-dir $bin --out $tree | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "the signed programs did not assemble" }
+          $root = Join-Path $work "root\Legion"
+          & (Join-Path $tree "bin\legion.exe") update --from $tree --root $root --no-hosts --no-path --confirm | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "the signed release did not install" }
+          foreach ($file in Get-ChildItem -LiteralPath (Join-Path $root "current\bin") -Filter *.exe) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName
+            if (-not $signature.SignerCertificate) { throw "$($file.Name) lost its signature on the way to the install" }
+            if ($signature.Status -eq "HashMismatch") { throw "$($file.Name) no longer matches its signature" }
+          }
+          & (Join-Path $root "current\bin\lg-doctor.exe") qualify
+          if ($LASTEXITCODE -ne 0) { throw "the signed install did not qualify" }
       - name: Claude Code, pinned, for the machine qualification
         run: npm install --global @anthropic-ai/claude-code@2.1.347
       - name: The one-command machine qualification, under a scratch home
@@ -366,43 +409,13 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Install the pinned Artifact Signing client
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $tools = Join-Path $env:RUNNER_TEMP 'artifact-signing-tools'
-          New-Item -ItemType Directory -Force -Path $tools | Out-Null
-          $client = Join-Path $tools 'client.zip'
-          $sdk = Join-Path $tools 'sdk.zip'
-          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/1.0.128/microsoft.artifactsigning.client.1.0.128.nupkg' -OutFile $client
-          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.26100.4188/microsoft.windows.sdk.buildtools.10.0.26100.4188.nupkg' -OutFile $sdk
-          if ((Get-FileHash $client -Algorithm SHA256).Hash -ne '74BD7D27E6CE1051409C38D9B46BC8DF0400ECD643D51FFBF2AC00869061E40B') { throw 'Artifact Signing client hash mismatch' }
-          if ((Get-FileHash $sdk -Algorithm SHA256).Hash -ne '180DEB372659029864C10A0C04787833234D64AACD1D2C0661D2C00295D8E022') { throw 'Windows SDK Build Tools hash mismatch' }
-          Expand-Archive $client (Join-Path $tools 'client')
-          Expand-Archive $sdk (Join-Path $tools 'sdk')
-          "AZURE_ARTIFACT_SIGNING_DLIB_PATH=$tools\client\bin\x64\Azure.CodeSigning.Dlib.dll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "AZURE_SIGNTOOL_PATH=$tools\sdk\bin\10.0.26100.0\x64\signtool.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Sign the programs
         shell: pwsh
         env:
           AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
           AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
           AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          foreach ($name in 'AZURE_ARTIFACT_SIGNING_ENDPOINT', 'AZURE_ARTIFACT_SIGNING_ACCOUNT', 'AZURE_ARTIFACT_SIGNING_PROFILE') {
-            if (-not (Get-Item "Env:$name" -ErrorAction SilentlyContinue).Value) { throw "$name is not set in the release environment" }
-          }
-          $bin = Join-Path $env:RUNNER_TEMP 'signed\bin'
-          $metadata = Join-Path $env:RUNNER_TEMP 'signing-metadata.json'
-          @{ Endpoint = $env:AZURE_ARTIFACT_SIGNING_ENDPOINT; CodeSigningAccountName = $env:AZURE_ARTIFACT_SIGNING_ACCOUNT; CertificateProfileName = $env:AZURE_ARTIFACT_SIGNING_PROFILE } | ConvertTo-Json | Set-Content -Path $metadata -Encoding ascii
-          $files = @(Get-ChildItem -LiteralPath $bin -Filter *.exe | ForEach-Object { $_.FullName })
-          if ($files.Count -eq 0) { throw 'no programs to sign' }
-          & $env:AZURE_SIGNTOOL_PATH sign /v /fd SHA256 /tr 'http://timestamp.acs.microsoft.com' /td SHA256 /dlib $env:AZURE_ARTIFACT_SIGNING_DLIB_PATH /dmdf $metadata @files
-          if ($LASTEXITCODE -ne 0) { throw 'signing failed' }
-          & $env:AZURE_SIGNTOOL_PATH verify /pa @files
-          if ($LASTEXITCODE -ne 0) { throw 'a signature did not verify' }
-          Write-Output "signed $($files.Count) programs"
+        run: ./scripts/ci/sign_windows.ps1 -Bin (Join-Path $env:RUNNER_TEMP 'signed\bin')
       - name: Pack the signed programs
         run: |
           cd "$RUNNER_TEMP/signed"
