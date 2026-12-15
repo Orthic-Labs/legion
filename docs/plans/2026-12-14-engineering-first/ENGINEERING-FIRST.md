@@ -1256,3 +1256,17 @@ The owner reviewed head `b24b0073`. His verdicts: build and test, yes; a draft p
 | Homebrew, Scoop, winget | Out of scope by the owner's review |
 
 - The engineering foundation and Cognition V1 depend on P1 to P3 only. The rest of the packaging and release lane stays open and is not closed by this section.
+
+**E14-121. The one repair recheck.** An independent read-only recheck of `b24b0073..f3809514` against the owner's review, from the source and not from this record. It ran no builds and no tests.
+
+- Verdict: no concrete defect found that fails a scenario the owner named. Findings 1 to 7, P10, pull-request validation and the publication gate are repaired in the source. It did not verify any CI result.
+- It named four residual gaps. Each is fixed or put on record; the scope is not reopened.
+
+| Gap | Disposition |
+|---|---|
+| A detected harness that is skipped with no command run stays stale while the update reports `applied` | Fixed: the update names it in a step of its own (C10 item 15R-8). Test `TestUpdateNamesADetectedHarnessItCouldNotRegister` |
+| A first install that fails could leave a harness registration naming a deleted tree (the recheck marked this unproved) | Fixed: the registration the install began is removed before the tree is, and a failed removal is `recovery-failed` (C10 item 15R-8). Test `TestAFailedFirstInstallRemovesTheRegistrationItBegan` |
+| No test for a criterion follow-up that is proven, or whose task is gone | Added: `TestFollowUpOfACriterionIsProvenOnlyByItsOwnPass`, `TestFollowUpOfACriterionWhoseTaskIsDeletedIsGone` |
+| The gate checks that the manifest, SBOM and provenance exist, not what they hold; the old `release-candidate` workflow does not pass through the gate | On record in C10 item 15R-8. The six older workflows are disabled in the repository's settings (read from GitHub on 15 December) and cannot be started |
+
+- Still open from the recheck, as before: the two library references to files that do not exist (E14-118), a run against GitHub with a real private release (E14-119), and the Codex and Antigravity readback (E14-117).

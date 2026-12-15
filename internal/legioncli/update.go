@@ -111,6 +111,7 @@ type updateRun struct {
 	root, current, previous string
 	steps                   []updateStep
 	noHosts, noPath         bool
+	touched                 []string
 }
 
 func (u *updateRun) step(name, status, detail string) {
@@ -268,6 +269,7 @@ func (u *updateRun) activate(hostOp string) error {
 
 func (u *updateRun) registerHosts(hostOp, name string) error {
 	out, err := u.run(u.current, "legion", "--json", "setup", hostOp, "--confirm")
+	u.touched = updateHostsTouched(out)
 	if err != nil {
 		u.step(name, "failed", out)
 		return fmt.Errorf("legion setup %s: %v", hostOp, err)
@@ -283,7 +285,64 @@ func (u *updateRun) registerHosts(hostOp, name string) error {
 		return fmt.Errorf("legion setup %s exited 0 but %s", hostOp, strings.Join(problems, "; "))
 	}
 	u.step(name, "ok", updateHostSummary(out))
+	for _, left := range updateHostsLeft(out) {
+		u.step("harness not registered", "skipped", left)
+	}
 	return nil
+}
+
+type updateHostReport struct {
+	Hosts []struct {
+		ID, State string
+		Detected  bool
+	} `json:"hosts"`
+	Steps []struct {
+		Host, Kind, Status, Detail string
+	} `json:"steps"`
+}
+
+func updateHostsTouched(raw string) []string {
+	var got updateHostReport
+	if json.Unmarshal([]byte(raw), &got) != nil {
+		return nil
+	}
+	var hosts []string
+	seen := map[string]bool{}
+	for _, st := range got.Steps {
+		if st.Kind == "command" && st.Status != "planned" && st.Status != "skipped" && st.Host != "" && !seen[st.Host] {
+			seen[st.Host] = true
+			hosts = append(hosts, st.Host)
+		}
+	}
+	return hosts
+}
+
+func updateHostsLeft(raw string) []string {
+	var got updateHostReport
+	if json.Unmarshal([]byte(raw), &got) != nil {
+		return nil
+	}
+	why, ran := map[string]string{}, map[string]bool{}
+	for _, st := range got.Steps {
+		switch st.Kind {
+		case "skip":
+			why[st.Host] = st.Detail
+		case "command":
+			ran[st.Host] = true
+		}
+	}
+	var left []string
+	for _, h := range got.Hosts {
+		reason, skipped := why[h.ID]
+		if !h.Detected || h.State == "current" || h.State == "unmanaged" || h.State == "not-detected" || !skipped || ran[h.ID] {
+			continue
+		}
+		if reason == "" {
+			reason = "no reason was given"
+		}
+		left = append(left, fmt.Sprintf("the detected harness %s reads back %s and no command was run for it: %s", h.ID, h.State, reason))
+	}
+	return left
 }
 
 func updateHostProblems(raw, release string) []string {
@@ -370,6 +429,16 @@ func (u *updateRun) older() string { return filepath.Join(u.root, "older") }
 func (u *updateRun) restore(hadPrevious bool) error {
 	failed := filepath.Join(u.root, "failed")
 	_ = os.RemoveAll(failed)
+	var unregistered error
+	removed := ""
+	if !hadPrevious && !u.noHosts && len(u.touched) > 0 {
+		names := strings.Join(u.touched, ",")
+		if out, err := u.run(u.current, "legion", "--json", "setup", "uninstall", "--client", names, "--confirm"); err != nil {
+			unregistered = fmt.Errorf("legion setup uninstall --client %s: %v: %s", names, err, lastLine(out))
+		} else {
+			removed = "; the registration this install began in " + names + " is removed"
+		}
+	}
 	if err := os.Rename(u.current, failed); err != nil {
 		u.step("rollback", "failed", err.Error())
 		next := "run legion update --rollback --confirm to return to the release that was installed before"
@@ -380,7 +449,11 @@ func (u *updateRun) restore(hadPrevious bool) error {
 	}
 	if !hadPrevious {
 		_ = os.RemoveAll(failed)
-		u.step("rollback", "ok", "nothing was installed before; the failed tree is removed")
+		if unregistered != nil {
+			u.step("rollback", "failed", "nothing was installed before and the failed tree is removed, but a harness may still name it: "+unregistered.Error())
+			return fmt.Errorf("the failed tree is removed, but the registration this install began in %s could not be removed (%v); remove Legion in that harness, or install again", strings.Join(u.touched, ","), unregistered)
+		}
+		u.step("rollback", "ok", "nothing was installed before; the failed tree is removed"+removed)
 		return nil
 	}
 	if err := os.Rename(u.previous, u.current); err != nil {
