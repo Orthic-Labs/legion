@@ -266,13 +266,22 @@ func TestUpdateHandOffDecision(t *testing.T) {
 		}
 	}
 	link := filepath.Join(t.TempDir(), "Legion")
+	if err := os.Symlink(root, link); err == nil {
+		if !updateInsideInstall(filepath.Join(link, "current", "bin", "legion"), root) {
+			t.Error("a program that is gone, reached through a link, is inside current")
+		}
+		if !updateInsideInstall(filepath.Join(root, "current", "bin", "legion"), link) {
+			t.Error("a root given through a link still holds its current")
+		}
+		if updateInsideInstall(filepath.Join(link, "helper", "legion-1"), root) {
+			t.Error("a helper reached through a link is outside the slots")
+		}
+	}
 	if err := os.WriteFile(filepath.Join(root, "current", "bin", "legion"), []byte("x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(root, link); err == nil {
-		if !updateInsideInstall(filepath.Join(link, "current", "bin", "legion"), root) {
-			t.Error("a path that reaches current through a link is inside it")
-		}
+	if !updateInsideInstall(filepath.Join(root, "current", "bin", "legion"), root) {
+		t.Error("a program that exists in current is inside it")
 	}
 
 	oldHands, oldExe := updateHandsOff, updateExecutable

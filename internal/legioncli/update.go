@@ -48,12 +48,7 @@ func updateInsideInstall(exe, root string) bool {
 	if exe == "" || root == "" {
 		return false
 	}
-	if real, err := filepath.EvalSymlinks(root); err == nil {
-		root = real
-	}
-	if real, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = real
-	}
+	root, exe = updateResolved(root), updateResolved(exe)
 	for _, slot := range []string{"current", "previous", "older"} {
 		rel, err := filepath.Rel(filepath.Join(root, slot), exe)
 		if err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
@@ -61,6 +56,21 @@ func updateInsideInstall(exe, root string) bool {
 		}
 	}
 	return false
+}
+
+func updateResolved(path string) string {
+	rest := ""
+	for at := filepath.Clean(path); ; {
+		if real, err := filepath.EvalSymlinks(at); err == nil {
+			return filepath.Join(real, rest)
+		}
+		parent := filepath.Dir(at)
+		if parent == at {
+			return filepath.Clean(path)
+		}
+		rest = filepath.Join(filepath.Base(at), rest)
+		at = parent
+	}
 }
 
 func updateHelperDir(root string) string { return filepath.Join(root, "helper") }
