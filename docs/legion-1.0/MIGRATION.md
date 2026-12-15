@@ -82,7 +82,8 @@ Named roles keep their identities and invocations: `legion:alchemist`, `legion:o
 
 ## Install and check
 
-- Nothing is published. Install from a checkout or from an archive built from one: `sh packaging/install.sh
+- A version tag's run publishes each release with its installers (`packaging/README.md`). An install can also come
+  from a checkout or from an archive built from one: `sh packaging/install.sh
   --from-source .` on macOS and Linux, `packaging\install.ps1 -FromSource .` on Windows. `packaging/README.md` has the
   rest.
 - The install is one release tree under your home (`bin/`, `share/legion/`, `plugin/`) with the commands on `PATH`. It

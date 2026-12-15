@@ -140,14 +140,11 @@
     }
   },
   "publication": {
-    "public": false,
+    "public": true,
     "policy": "release/publication-policy.json",
     "channels": "packaging/channels.json",
-    "blockedOn": [
-      "owner-ruling:unblock-the-public-release-channel",
-      "owner-ruling:ship-the-45-library-skills-in-the-public-plugin",
-      "owner-ruling:host-the-public-plugin-as-a-generated-branch"
-    ]
+    "blockedOn": [],
+    "ruled": "the owner, 15 December 2026: the public release channel is open, the public plugin ships the 45 library skills, and the public plugin is hosted as a generated branch"
   },
   "pipeline": {
     "ci": {

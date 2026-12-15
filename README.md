@@ -16,10 +16,11 @@ is in [docs/legion-1.0/ARCHITECTURE.md](docs/legion-1.0/ARCHITECTURE.md). Parts 
 
 ## Install
 
-No release is published yet. Once one is, the install is one command with no checkout and no Go
+The install is one command with no checkout and no Go
 (`curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh`, or `install.ps1` on
-Windows); the release run that signs and publishes it is in place and waits for the owner's tag. Until then an install
-comes from a checkout or from an archive built from one. The details are in [packaging/README.md](packaging/README.md).
+Windows). A version tag's run signs and publishes each release; for a pre-release, put its tag in place of `latest`
+(`…/releases/download/<tag>/install.sh`). An install can also come from a checkout or from an archive built from one.
+The details are in [packaging/README.md](packaging/README.md).
 
 ```sh
 sh packaging/install.sh --from-source . --non-interactive

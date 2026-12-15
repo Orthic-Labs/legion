@@ -2,11 +2,11 @@
   "schemaVersion": 3,
   "kind": "legion-publication-policy",
   "contract": "release/distribution-contract.json",
-  "note": "Nothing is published. On a version tag the release run in .github/workflows/go.yml signs and publishes only when this file allows the channel, release/distribution-contract.json lists no blocker, and the release holds a manifest that verifies, the manifest's signature, the SBOM and the provenance (xtask publication-gate; contract C10 items 15R-6 and 15R-11). No plugin branch exists.",
+  "note": "The owner ruled on 15 December 2026 that the three publication rulings of the engineering-first plan, section 14, are given. On a version tag the release run in .github/workflows/go.yml signs and publishes only when this file allows the channel, release/distribution-contract.json lists no blocker, and the release holds a manifest that verifies, the manifest's signature, the SBOM and the provenance (xtask publication-gate; contract C10 items 15R-6, 15R-11 and 15R-23). No plugin branch has been generated yet.",
   "publisher": "the release job of .github/workflows/go.yml, on a version tag",
   "channels": {
     "github-release": {
-      "allowed": false,
+      "allowed": true,
       "carries": [
         "the four platform archives",
         "SHA256SUMS",
@@ -18,22 +18,22 @@
         "Apple's notarization answer",
         "the qualification reports"
       ],
-      "reason": "no tag is pushed: the owner's word to publish is pending"
+      "reason": "the owner's ruling of 15 December 2026; a version tag's release run publishes"
     },
     "installer-url": {
-      "allowed": false,
+      "allowed": true,
       "carries": [
         "install.sh",
         "install.ps1"
       ],
-      "reason": "the scripts download a release, and none is published yet; a release carries them"
+      "reason": "the owner's ruling of 15 December 2026; each release carries the two scripts, pinned to its tag"
     },
     "plugin-branch": {
-      "allowed": false,
+      "allowed": true,
       "carries": [
         "the generated plugin folder only"
       ],
-      "reason": "owner ruling pending on a generated branch and on shipping the 45 library skills"
+      "reason": "the owner's ruling of 15 December 2026 on a generated branch and on shipping the 45 library skills; no branch has been generated yet"
     },
     "workflow-artifacts": {
       "allowed": false,

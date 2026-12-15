@@ -14,14 +14,16 @@
       "how": "sh packaging/install.sh --from-source DIR, or packaging\\install.ps1 -FromSource DIR; needs Go"
     },
     "github-release": {
-      "status": "blocked",
+      "status": "open",
+      "how": "a version tag's release run of .github/workflows/go.yml signs and publishes; a tag with a suffix is a pre-release",
       "default": "stable"
     },
     "installer-url": {
-      "status": "blocked"
+      "status": "open",
+      "how": "https://github.com/Orthic-Labs/legion/releases/download/<tag>/install.sh and install.ps1; releases/latest/download/ for the newest full release"
     },
     "plugin-branch": {
-      "status": "blocked",
+      "status": "open, not generated",
       "built": "go run ./cmd/xtask plugin-branch writes the branch folder and the marketplace file that points at it by ref, on this machine only; no branch exists and nothing is pushed"
     }
   },

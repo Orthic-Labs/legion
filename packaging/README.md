@@ -1,9 +1,10 @@
 # Distribution
 
-No release is published yet and there is no plugin branch. The release run is in place: a version tag
-makes CI sign the macOS and Windows programs, package the four archives with their manifest, SBOM and
-provenance, sign the manifest and create the GitHub release with the two installers. The owner pushes that tag; nothing else publishes (engineering-first plan,
-sections 14 and 24). The machine-readable state is `release/distribution-contract.json`,
+The owner opened the public release channel on 15 December 2026. A version tag makes CI sign the macOS
+and Windows programs, package the four archives with their manifest, SBOM and provenance, sign the
+manifest and create the GitHub release with the two installers; nothing else publishes (engineering-first
+plan, sections 14 and 24). A tag with a suffix, such as `v1.0.1-rc.1`, is a pre-release. There is no
+plugin branch yet. The machine-readable state is `release/distribution-contract.json`,
 `release/publication-policy.json` and `packaging/channels.json`.
 
 ## What a release is
