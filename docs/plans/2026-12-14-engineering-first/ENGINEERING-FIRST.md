@@ -1178,3 +1178,15 @@ What is left of the packaging scope, and why:
 | The check once in 24 hours, its line at session start, automatic apply, channels (E14-54) | Not built: each changes what a hook does or starts, so each needs an amendment of C04 with fixtures |
 | The plugin branch and its marketplace door (E14-55) | Not built: the owner's ruling on a generated branch and on the 45 library skills is pending |
 | Homebrew tap, Scoop bucket, winget | Not built: each needs a published signed release to point at, and a repository or submission of the owner's |
+
+**E14-110. `e17d878` on GitHub, and the real signatures.** Run 49465141094 (push): `go`, `archives`, `windows-2025` and `macos-15` all passed, every step.
+
+The owner added this branch to the `release` environment's allowed refs (the `v*` tag rule was already there) and confirmed its six secrets and seven variables. Run 49465392951 (manual, `sign_rehearsal`) then ran the two signing jobs with the real credentials:
+
+| Job | Result |
+|---|---|
+| `sign-macos` | pass: 39 programs signed with the Developer ID, each verified, and notarized by Apple |
+| `sign-windows` | pass: Azure sign-in through GitHub's identity, 39 programs signed with Microsoft Artifact Signing, each verified by `signtool verify /pa` |
+
+- Nothing was uploaded or published: the artifact upload and the `release` job run only on a tag. This replaces "not run" in the last row of E14-102's table and closes the last line of E14-103.
+- What is left for a release is the tag, which is the owner's word.
