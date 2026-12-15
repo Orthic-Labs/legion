@@ -1471,3 +1471,15 @@ Still the owner's to rule, unchanged: Legion releases through the CI run and bot
 - Changed: `release/publication-policy.json` (three channels allowed), `release/distribution-contract.json` (no blocker; the ruling recorded), `packaging/channels.json`, `README.md`, `packaging/README.md`, `docs/legion-1.0/MIGRATION.md`.
 - Check: `go run ./cmd/xtask publication-gate --channels github-release,installer-url` now answers allowed, with no problem listed. Before this it listed the three blockers and two closed channels.
 - Next: the tag `v1.0.1-rc.1` on this commit. Its run signs with the owner's Developer ID and Artifact Signing account and publishes the pre-release. That run has never run end to end.
+
+**E14-150. The first tag's run; GitHub gave the macOS signing job no machine; the job moves to the Intel Mac machines.** C10 15R-24.
+
+- Runs 49568567451 (pull request) and 49568554338 (push) on `cba24989` passed `go`, `archives`, `windows-2025` and `macos-15`. In the push run GitHub gave the macOS job no machine on two attempts; it passed on the third.
+- This session cannot create a tag: `git push` of the tag was refused with HTTP 403, and the proxy refuses writes to `git/refs`. The owner created `v1.0.1-rc.1` on `cba24989` from their own machine.
+- The tag's run, 49610404107:
+  - Passed: `go`, `archives`, `systems` on `windows-2025` and on `macos-15`, and `sign-windows`. In `sign-windows` the publication gate allowed the release, the owner's Artifact Signing account signed Legion's Windows programs, and the changed reader read every one as `signed`. That is the first run of the Windows half of the open line of E14-146.
+  - `sign-macos` never started. Five attempts, fifteen minutes each, all ended "The job was not acquired by Runner of type hosted even after multiple attempts", with GitHub's notice of capacity constraints on macOS arm64 machines. GitHub's status page showed no incident.
+  - Skipped each time: `package`, `sign-manifest`, `release`. Nothing was published. Those three jobs have still never run.
+- Changed: `sign-macos` runs on `macos-15-intel`. It signs and notarizes and never runs the programs, so it does not need an arm64 Mac. The programs are still built for `darwin/arm64`. `systems` stays on `macos-15`.
+- Not proven: the job on `macos-15-intel`. A tag's run or a signing rehearsal shows it.
+- Next: the workflow of a tag is fixed at the tag's commit, so this change needs a new tag, `v1.0.1-rc.2`, on the commit that carries it. A sixth attempt of the first tag's run was also started; if it gets a machine, `v1.0.1-rc.1` is published as it stands.
