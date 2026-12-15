@@ -262,8 +262,9 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 	rollback := fl.Bool("rollback", false, "make the previous release current again")
 	noHosts := fl.Bool("no-hosts", false, "do not register any harness")
 	noPath := fl.Bool("no-path", false, "do not write the command launchers")
-	if err := fl.Parse(args); err != nil || fl.NArg() != 0 || (*from == "") == !*rollback {
-		fmt.Fprintln(errOut, "Usage: legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--root DIR] [--no-hosts] [--confirm]")
+	discard := fl.Bool("discard", false, "with --rollback: delete the release that is rolled back from")
+	if err := fl.Parse(args); err != nil || fl.NArg() != 0 || (*from == "") == !*rollback || (*discard && !*rollback) {
+		fmt.Fprintln(errOut, "Usage: legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts] [--confirm]")
 		return 2
 	}
 	root, err := updateInstallRoot(*rootFlag)
@@ -306,10 +307,16 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 			fmt.Fprintf(errOut, "legion update --rollback: %v\n", err)
 			return 1
 		}
-		if _, err := os.Stat(aside); err == nil {
-			_ = os.Rename(aside, u.previous)
+		if *discard {
+			_ = os.RemoveAll(aside)
+			_ = os.Rename(u.older(), u.previous)
+			u.step("swap", "ok", "the previous release is current; the one it replaced is deleted")
+		} else {
+			if _, err := os.Stat(aside); err == nil {
+				_ = os.Rename(aside, u.previous)
+			}
+			u.step("swap", "ok", "the previous release is current; the one it replaced is kept as previous")
 		}
-		u.step("swap", "ok", "the previous release is current; the one it replaced is kept as previous")
 		u.noPath = true
 		if err := u.activate("refresh"); err != nil {
 			result["status"] = "failed"
@@ -378,7 +385,6 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		fmt.Fprintf(errOut, "legion update: %v; the change was rolled back\n", err)
 		return finish(1)
 	}
-	_ = os.RemoveAll(u.older())
 	result["status"] = "applied"
 	return finish(0)
 }

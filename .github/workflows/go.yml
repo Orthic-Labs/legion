@@ -60,6 +60,13 @@ jobs:
           env -u XDG_DATA_HOME HOME="$home" sh packaging/cloud-install.sh --no-hosts --strict
           env -u XDG_DATA_HOME HOME="$home" "$home/.local/bin/lg-doctor" qualify
           env -u XDG_DATA_HOME HOME="$home" PATH="/usr/bin:/bin" sh packaging/cloud-install.sh --no-hosts
+      - name: Claude Code, pinned, for the machine qualification
+        run: npm install --global @anthropic-ai/claude-code@2.1.347
+      - name: The one-command machine qualification, under a scratch home
+        run: go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qm-report.md" --wait 3m
+      - name: The qualification report
+        if: always()
+        run: cat "$RUNNER_TEMP/qm-report.md"
   archives:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -190,6 +197,13 @@ jobs:
           root="$RUNNER_TEMP/sh install/Legion"
           sh packaging/install.sh --from-source . --root "$root" --no-hosts --non-interactive
           "$root/current/bin/lg-doctor" qualify
+      - name: Claude Code, pinned, for the machine qualification
+        run: npm install --global @anthropic-ai/claude-code@2.1.347
+      - name: The one-command machine qualification, under a scratch home
+        run: go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qm-report.md" --wait 3m
+      - name: The qualification report
+        if: always()
+        run: cat "$RUNNER_TEMP/qm-report.md"
       - name: go test
         if: always()
         run: go test -count=1 ./cmd/... ./internal/...

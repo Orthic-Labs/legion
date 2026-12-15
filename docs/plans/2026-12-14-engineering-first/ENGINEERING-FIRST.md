@@ -1021,3 +1021,28 @@ Defects these runs found, all fixed on the branch:
 - Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass for Linux and Windows; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 482 passed, 0 failed; budgets ok; generated files ok; frozen paths ok; retirements ok; `shellcheck -s sh packaging/cloud-install.sh` clean.
 
 **E14-91. `d412f5e` on GitHub.** Run 49443637066: `go` (with the cloud-container install step), `archives`, `windows-2025` and `macos-15` all passed, every step. The commit that records this line changes no code.
+
+## 23. One command qualifies a machine (15 December)
+
+**E14-92. `aa29033` on GitHub.** Run 49444468472: `go`, `archives`, `windows-2025` and `macos-15` all passed.
+
+**E14-93. The machine run of E14-67 is one command.** The Mac and the Dell cannot be reached from this lane: the account has no computer access for cloud sessions, the Mac's sessions are archived (the Legion one holds two unpushed commits and is near its context limit), and there is no Dell session. So the run no longer needs a session to read a brief. On each machine, in a checkout of this branch:
+
+    go run ./cmd/xtask qualify-machine --install --report legion-qualification.md
+
+| Check it runs | E14-67 |
+|---|---|
+| The programs build and assemble; the build passes `lg-doctor qualify` | Step 1 |
+| The build installs as the machine's release, the earlier release kept as `previous`; the install passes `lg-doctor qualify`; Claude Code reads the plugin in place | Step 2 |
+| A live Claude Code session runs a failing command; the read-back shows the installed program and `match` | Step 3 |
+| No "Skill listing over budget" line in that session's debug log | E14-78 |
+| A second build is installed over the open session; the resumed session stays on its release; the second build is rolled back and deleted | E14-87 |
+| The cases of step 4 | Listed in the report for a person to run and record |
+
+- Measured in this cloud container with Claude Code 2.1.347, under a scratch home: 9 checks, 9 pass, with a live session and a resumed session. Run again over that install with a marker file in it: the marked release is `previous` afterwards. With no `claude` on `PATH`: 4 pass, 4 not-run, exit 0.
+- CI runs it under a scratch home on Linux, macOS and Windows with Claude Code 2.1.347 installed and no sign-in. That proves on each system what does not need a model turn; the result is in the next item's commit.
+- What it does not replace: the run on the owner's two machines. Nothing here has run on the Mac or the Dell.
+
+**E14-94. Two earlier releases are kept, and a rollback can discard** (contract C10 item 15P-12). A successful update deleted `older`, so the machine's earlier release would have been lost by the second build in E14-93, and the `older` slot the running-session rule reads never existed. Now `previous` and `older` are kept, and `legion update --rollback --discard --confirm` removes the release it rolls back from. Test: `TestUpdateInstallsUpgradesAndRollsBack` gains both cases.
+
+- Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass for Linux and Windows; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 482 passed, 0 failed; budgets ok; generated files ok; frozen paths ok; retirements ok.

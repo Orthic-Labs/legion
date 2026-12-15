@@ -109,6 +109,16 @@ func TestUpdateInstallsUpgradesAndRollsBack(t *testing.T) {
 	if code, got, errOut := run("--rollback", "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.1" || version("previous") != "1.0.2" {
 		t.Fatalf("rollback on request: %d %v %s", code, got, errOut)
 	}
+	v5 := updateTree(t, filepath.Join(base, "v5"), "1.0.5", "1.0.5", false)
+	if code, got, errOut := run("--from", v5, "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.5" || version("previous") != "1.0.1" || version("older") != "1.0.2" {
+		t.Fatalf("two earlier releases are kept: %d %v %q %s", code, got, slots(), errOut)
+	}
+	if code, _, _ := run("--from", v5, "--discard", "--confirm"); code != 2 {
+		t.Fatalf("--discard without --rollback: %d", code)
+	}
+	if code, got, errOut := run("--rollback", "--discard", "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.1" || version("previous") != "1.0.2" || slots() != "current,previous" {
+		t.Fatalf("rollback that discards: %d %v %q %s", code, got, slots(), errOut)
+	}
 }
 
 func updateArchive(t *testing.T, tree, archive string) string {

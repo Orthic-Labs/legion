@@ -78,6 +78,7 @@ builds what is in the checkout.
 
     legion update --from <tree> --confirm
     legion update --rollback --confirm
+    legion update --rollback --discard --confirm
     legion setup status
     legion setup repair --confirm
 
@@ -85,3 +86,26 @@ Claude Code reads the plugin in place from `current/plugin`, so a new release re
 `legion update` also runs Claude Code's own `plugin update` so its record shows the version. Only
 `legion setup repair` removes and reinstalls a registration. Legion never writes into a harness's
 plugin cache (contract C10, amendment of 15 December 2026).
+
+Two earlier releases are kept beside `current`: `previous` and `older`. `--rollback` exchanges `current`
+and `previous`. With `--discard` it deletes the release it rolls back from instead, and `older` becomes
+`previous` again.
+
+## Qualify a machine
+
+One command runs a machine's installed qualification and writes the report:
+
+    go run ./cmd/xtask qualify-machine --install --report legion-qualification.md
+
+It builds the checkout, runs `lg-doctor qualify` on the build, installs it as the machine's release
+(the release that was installed stays as `previous`), runs `lg-doctor qualify` again from the install,
+starts one live Claude Code session that runs a failing command and reads back which hook program
+answered, checks that Claude Code did not cut the skill listing, installs a second build with the next
+version number over the open session and checks that the session stays on its release, then rolls back
+and deletes the second build. Every check is reported as pass, fail or not-run; it exits 1 when one
+fails. The report ends with the cases only a person in a live session can run.
+
+Without `--install` it does all of that under a scratch home in `--work` and leaves the machine's
+install and its Claude Code configuration alone. CI runs it that way on Linux, macOS and Windows. It
+needs Go and git; the live checks need `claude` on `PATH` and a sign-in, and the second build needs
+Python.

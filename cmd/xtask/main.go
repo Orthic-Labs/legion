@@ -13,7 +13,7 @@ func main() {
 	manifest := fs.String("manifest", "", "")
 	dist := fs.String("dist-dir", "", "")
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: xtask verify-release --manifest FILE [--dist-dir DIR] | build-binaries | assemble-native-release | package-windows-installer | package-release | local-windows-development | release-stage-summary | release-evidence-verification")
+		fmt.Fprintln(os.Stderr, "usage: xtask verify-release --manifest FILE [--dist-dir DIR] | build-binaries | assemble-native-release | package-windows-installer | package-release | qualify-machine | local-windows-development | release-stage-summary | release-evidence-verification")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -57,6 +57,8 @@ func main() {
 		os.Exit(runLocalWindowsDevelopment(os.Args[2:]))
 	case "package-windows-installer":
 		os.Exit(runPackageWindowsInstaller(os.Args[2:]))
+	case "qualify-machine":
+		os.Exit(runQualifyMachine(os.Args[2:]))
 	case "package-release":
 		os.Exit(runPackageRelease(os.Args[2:]))
 	default:
