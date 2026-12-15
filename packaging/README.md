@@ -204,6 +204,34 @@ Two earlier releases are kept beside `current`: `previous` and `older`. `--rollb
 and `previous`. With `--discard` it deletes the release it rolls back from instead, and `older` becomes
 `previous` again.
 
+## The public plugin door (built, not published)
+
+The second way in is for someone who starts from a harness: a branch that holds the `plugin/` folder
+alone, and a marketplace file on `main` that points at it by ref. Neither exists. Publishing them waits
+for the owner's rulings, and the publication policy refuses the `plugin-branch` channel.
+
+What is built is the generator and the plugin's behaviour:
+
+    go run ./cmd/xtask plugin-branch --tree <release tree> --out <dir>
+    go run ./cmd/xtask plugin-branch --check --out <dir>
+
+It writes three things into `<dir>` and nothing anywhere else: `branch/` (the plugin folder, with no
+`bin`, no `share` and no compiled program), `marketplace.json` (the repository's marketplace file with
+the plugin's source set to `{"source": "github", "repo": "Orthic-Labs/legion", "ref": "plugin"}`) and
+`plugin-branch.json` (the release, the ref and a digest of the folder). It creates no branch and pushes
+nothing. It takes a macOS or Linux tree: a Windows tree registers its hooks through `cmd`, and one
+branch serves every system.
+
+A plugin installed this way on a machine with no Legion prints one line at session start and does
+nothing else on any event. It never downloads a program:
+
+    [legion] The Legion plugin is loaded, but Legion itself is not installed on this machine, so no Legion hook checks anything in this session. To install it, the user runs: curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh
+
+On Windows the line names `install.ps1`. Once Legion is installed, the same plugin's hooks run the
+installed programs. Known limit: on Windows the branch's hooks start through `sh`, which is on PATH
+only where Git for Windows put it there; the native installer registers the Windows form and has no
+such need.
+
 ## Qualify a machine
 
 One command runs a machine's installed qualification and writes the report:

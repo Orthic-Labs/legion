@@ -18,8 +18,9 @@ if defined LG_CUR goto run_native
 if exist "%~dp0..\..\release\install.json" if exist "%~dp0..\..\release\go-binaries.json" set "LG_CUR=%~dp0..\.."
 if defined LG_CUR goto run_native
 if not exist "%~dp0..\..\legion-release.json" goto python_hook
-set "LG_WHY=no-runtime"
-goto missing
+if /i not "%~2"=="session_start" exit /b 0
+echo [legion] The Legion plugin is loaded, but Legion itself is not installed on this machine, so no Legion hook checks anything in this session. To install it, the user runs in PowerShell: iwr -useb https://github.com/Orthic-Labs/legion/releases/latest/download/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"
+exit /b 0
 :run_native
 set "LG_WHY=no-native-hook"
 if not exist "%LG_CUR%\bin\lg-hook.exe" goto missing

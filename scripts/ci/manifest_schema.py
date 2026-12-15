@@ -5,7 +5,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-HOST = "https://agent-plugins.org/"
+HOSTS = ("https://agent-plugins.org/", "https://json.schemastore.org/")
 
 
 def fetch(url):
@@ -35,8 +35,8 @@ def main(argv):
         schema = json.loads(Path(args.schema).read_text(encoding="utf-8"))
         source = args.schema
     else:
-        if not declared.startswith(HOST):
-            raise SystemExit(f"manifest-schema: {args.manifest} declares {declared!r}, not a schema on {HOST}")
+        if not declared.startswith(HOSTS):
+            raise SystemExit(f"manifest-schema: {args.manifest} declares {declared!r}, not a schema on {' or '.join(HOSTS)}")
         schema = fetch(declared)
         source = declared
     validator = jsonschema.validators.validator_for(schema)

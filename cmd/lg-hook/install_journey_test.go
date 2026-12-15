@@ -202,9 +202,23 @@ func TestAnInstallNeverFallsBackToPython(t *testing.T) {
 	fixedRoot := filepath.Join(xdg, "Orthic Labs", "Legion")
 	cached := in.plugin(filepath.Join(in.home, ".codex", "plugins", "legion"), "1.0.1", rev)
 
-	out, _ := in.start(cached, "XDG_DATA_HOME="+xdg)
-	if !strings.Contains(out, "(no-runtime)") || in.pythonRan() {
-		t.Fatalf("an assembled plugin with no runtime: python=%v out=%s", in.pythonRan(), out)
+	out, diag := in.start(cached, "XDG_DATA_HOME="+xdg)
+	if strings.Count(out, "\n") != 1 || !strings.Contains(out, "Legion itself is not installed on this machine") || !strings.Contains(out, "curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh") || diag != "" || in.pythonRan() {
+		t.Fatalf("an assembled plugin with no runtime prints the one install line: python=%v out=%q diag=%q", in.pythonRan(), out, diag)
+	}
+	out, _ = in.start(cached, "XDG_DATA_HOME="+xdg, "OS=Windows_NT")
+	if strings.Count(out, "\n") != 1 || !strings.Contains(out, "install.ps1") || strings.Contains(out, "install.sh") {
+		t.Fatalf("on Windows the line names the PowerShell installer: %q", out)
+	}
+	other := exec.Command("sh", cached, "claude", "pre_tool")
+	other.Dir = in.project
+	other.Stdin = strings.NewReader(`{"session_id":"install","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"true"}}`)
+	other.Env = []string{"HOME=" + in.home, "PATH=" + os.Getenv("PATH"), "XDG_DATA_HOME=" + xdg}
+	if said, err := other.CombinedOutput(); err != nil || len(said) != 0 {
+		t.Fatalf("with no runtime every other event does nothing: %v %q", err, said)
+	}
+	if _, err := os.Stat(filepath.Join(in.home, ".legion")); err == nil {
+		t.Fatal("with no runtime the launcher wrote into the home directory")
 	}
 
 	current := in.install(fixedRoot, "1.0.1", rev, false)
@@ -219,7 +233,7 @@ func TestAnInstallNeverFallsBackToPython(t *testing.T) {
 		t.Fatalf("a hook program that will not start: python=%v out=%s", in.pythonRan(), out)
 	}
 	log, err := os.ReadFile(filepath.Join(in.home, ".legion", "hook-errors.log"))
-	if err != nil || !strings.Contains(string(log), "no-runtime claude session_start") || !strings.Contains(string(log), "native-hook-will-not-start claude session_start") {
+	if err != nil || strings.Contains(string(log), "no-runtime") || !strings.Contains(string(log), "no-native-hook claude session_start") || !strings.Contains(string(log), "native-hook-will-not-start claude session_start") {
 		t.Fatalf("hook-errors.log = %q (%v)", log, err)
 	}
 

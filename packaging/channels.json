@@ -21,7 +21,8 @@
       "status": "blocked"
     },
     "plugin-branch": {
-      "status": "blocked"
+      "status": "blocked",
+      "built": "go run ./cmd/xtask plugin-branch writes the branch folder and the marketplace file that points at it by ref, on this machine only; no branch exists and nothing is pushed"
     }
   },
   "updates": {

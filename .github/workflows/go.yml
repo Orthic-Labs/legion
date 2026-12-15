@@ -82,6 +82,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/qualification"
           go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qualification/ubuntu-24.04.md" --wait 3m
+      - name: The public plugin door, built locally and tried with Claude Code; nothing is published
+        run: |
+          set -euo pipefail
+          sh scripts/ci/plugin_door.sh "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current" "$RUNNER_TEMP/plugin-door"
+          "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py .claude-plugin/marketplace.json
+          "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py "$RUNNER_TEMP/plugin-door/out/marketplace.json"
       - name: The qualification report
         if: always()
         run: cat "$RUNNER_TEMP/qualification/ubuntu-24.04.md"
@@ -240,6 +246,28 @@ jobs:
           if ($code -ne 0) { throw "the hook exited $code" }
           & (Join-Path $env:LEGION_ROOT "current\bin\lg-doctor.exe") qualify --read $repo
           if ($LASTEXITCODE -ne 0) { throw "the Go hook recorded no session start" }
+      - name: A plugin with no Legion installed prints the one install line and does nothing else
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $door = Join-Path $env:RUNNER_TEMP "door"
+          New-Item -ItemType Directory -Force -Path (Join-Path $door "empty-local"), (Join-Path $door "home") | Out-Null
+          Copy-Item -Recurse -LiteralPath (Join-Path $env:LEGION_TREE "plugin") -Destination (Join-Path $door "legion")
+          $env:LOCALAPPDATA = Join-Path $door "empty-local"
+          $env:USERPROFILE = Join-Path $door "home"
+          Remove-Item Env:LEGION_HOME -ErrorAction SilentlyContinue
+          $launcher = Join-Path $door "legion\core\hooks\lg-hook.cmd"
+          $said = Join-Path $door "stderr.txt"
+          $out = @("{}" | & cmd /d /c $launcher claude session_start 2>$said)
+          if ($LASTEXITCODE -ne 0) { throw "the launcher exited $LASTEXITCODE" }
+          Write-Output $out
+          if ($out.Count -ne 1 -or $out[0] -notmatch "Legion itself is not installed on this machine" -or $out[0] -notmatch "install\.ps1") { throw "the session start did not print the one install line" }
+          if ((Get-Item -LiteralPath $said).Length -ne 0) { throw "the session start wrote to standard error: $(Get-Content -Raw -LiteralPath $said)" }
+          $out = @("{}" | & cmd /d /c $launcher claude pre_tool 2>$said)
+          if ($LASTEXITCODE -ne 0 -or $out.Count -ne 0 -or (Get-Item -LiteralPath $said).Length -ne 0) { throw "another event printed something" }
+          if (Test-Path -LiteralPath (Join-Path $door "home\.legion")) { throw "the launcher wrote into the home directory" }
+          if (Get-ChildItem -LiteralPath (Join-Path $door "empty-local")) { throw "the launcher installed something" }
       - name: install.ps1 from source, from an archive, from a download and with a wrong checksum; legion update from a download
         if: runner.os == 'Windows'
         shell: pwsh
@@ -467,6 +495,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/qualification"
           go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qualification/${{ matrix.os }}.md" --wait 3m
+      - name: The public plugin door, built locally and tried with Claude Code; nothing is published
+        if: runner.os == 'macOS'
+        run: sh scripts/ci/plugin_door.sh "$LEGION_TREE" "$RUNNER_TEMP/plugin door"
       - name: The qualification report
         if: always()
         run: cat "$RUNNER_TEMP/qualification/${{ matrix.os }}.md"

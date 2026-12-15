@@ -82,8 +82,10 @@ exclude bench/corpora/javascript/negative/service.py -- a negative-control corpu
 scripts/board/lg_evidence.py
 scripts/ci/audit-capsule-preflight.py
 scripts/ci/audit-ember-bounded.py
+scripts/ci/background_site.py
 scripts/ci/core_tests.py
 scripts/ci/manifest_schema.py
+scripts/ci/plugin_door_hook.py
 scripts/ci/private_release_server.py
 scripts/ci/fixtures/audit-security-controls/projects/absence/literal.py
 scripts/ci/fixtures/audit-security-controls/projects/absence/seed.py

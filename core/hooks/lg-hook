@@ -9,6 +9,16 @@ lg_missing() {
   fi
   exit 0
 }
+lg_install() {
+  if [ "$1" = "session_start" ]; then
+    if [ "$OS" = "Windows_NT" ]; then
+      printf '%s\n' '[legion] The Legion plugin is loaded, but Legion itself is not installed on this machine, so no Legion hook checks anything in this session. To install it, the user runs in PowerShell: iwr -useb https://github.com/Orthic-Labs/legion/releases/latest/download/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"'
+    else
+      printf '%s\n' '[legion] The Legion plugin is loaded, but Legion itself is not installed on this machine, so no Legion hook checks anything in this session. To install it, the user runs: curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh'
+    fi
+  fi
+  exit 0
+}
 lg_record() { [ -f "$1/share/legion/release.json" ]; }
 case "$1" in
   claude|codex)
@@ -33,7 +43,7 @@ case "$1" in
       if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then lg_missing native-hook-will-not-start "$*" "$2"; fi
       exit "$rc"
     fi
-    if [ -f "$plugin/legion-release.json" ]; then lg_missing no-runtime "$*" "$2"; fi ;;
+    if [ -f "$plugin/legion-release.json" ]; then lg_install "$2"; fi ;;
 esac
 for c in "py -3" python python3; do
   if $c -c "" >/dev/null 2>&1; then exec $c "$here/run.py" "$@"; fi
