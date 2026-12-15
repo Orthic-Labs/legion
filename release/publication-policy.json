@@ -54,8 +54,8 @@
     "a release manifest that verifies, its signature, the SBOM and the provenance (go run ./cmd/xtask package-release; the signature in the release run)"
   ],
   "hooks": {
-    "network": "a hook never waits on the network",
-    "downloads": "a hook never downloads an executable",
+    "network": "a hook never reads or waits on the network; at most once in 24 hours a session start begins legion update --check --background as a separate program and does not wait for it",
+    "downloads": "a hook never downloads an executable; only the separate daily check may install a release, and only when the user has set update.auto_apply in ~/.legion/config.json",
     "trustPrompts": "a harness's trust prompt for hooks is shown, never bypassed"
   }
 }

@@ -27,6 +27,8 @@
   "updates": {
     "command": "legion update",
     "rollback": "legion update --rollback --confirm",
-    "check": "legion update --check, run by a person; legion setup status shows the recorded result; nothing checks by itself"
+    "check": "legion update --check; at most once in 24 hours the first session start begins it as a separate program and does not wait (update.check in ~/.legion/config.json, LEGION_UPDATE_CHECK=0 turns it off); the next session start prints one line from the recorded result, and legion setup status shows it",
+    "automaticApply": "off by default; update.auto_apply in ~/.legion/config.json lets the daily check install a newer release, and a repository cannot set it",
+    "channels": "update.channel stable (default: the newest full release) or development (the newest release, pre-releases included); update.pin, LEGION_VERSION or --release names one exact release"
   }
 }

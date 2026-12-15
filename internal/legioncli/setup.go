@@ -148,6 +148,7 @@ func runSetup(args []string, out, errOut io.Writer, jsonOut bool) int {
 		if exeErr == nil {
 			if root := updateRootOfProgram(exe); root != "" {
 				result["availableRelease"] = updateAvailableRelease(root)
+				result["updateSettings"] = updateSettingsReport(root)
 			}
 		}
 		result["projectionStatus"] = "unavailable"

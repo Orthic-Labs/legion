@@ -163,7 +163,32 @@ the downloaded one, which prints its own report a moment later. Running the inst
 the same.
 
 `legion update --check` only reads the published release and records it; `legion setup status` then
-shows it as `availableRelease`. Nothing checks by itself, and no hook reads the network.
+shows it as `availableRelease`.
+
+### The daily check
+
+Once in 24 hours, the first session you start begins that same check as a separate program and goes on
+without waiting for it. No hook reads the network. The session after that prints one line when a newer
+release is recorded:
+
+    legion update: release 1.0.2 is available (installed: 1.0.1). The user runs `legion update --confirm`; nothing is installed by itself.
+
+Nothing is installed unless you ask. The settings are yours alone, in `~/.legion/config.json`; a
+repository's configuration cannot set them:
+
+    {"update": {"check": true, "auto_apply": false, "channel": "stable", "pin": ""}}
+
+| Key | Default | What it does |
+|---|---|---|
+| `update.check` | `true` | `false` starts no check. `LEGION_UPDATE_CHECK=0` does the same for one process |
+| `update.auto_apply` | `false` | `true` lets the daily check install a newer release, exactly as `legion update --confirm` would. The next session says so. A session that was open keeps the release it started with |
+| `update.channel` | `stable` | `stable` follows the newest full release. `development` follows the newest release, pre-releases included |
+| `update.pin` | none | A version such as `1.0.1`. Legion then stays on exactly that release |
+
+`legion update --channel development --confirm` installs from a channel once without changing the
+setting, and `LEGION_VERSION=1.0.1` or `--release v1.0.1` names one release. Without a pin, the daily
+check never installs an older release than the one you have. `legion setup status` shows the settings
+as `updateSettings`.
 
 In a cloud environment's setup script, once a release is published, the install needs no Go and no
 clone, and never stops a session from starting:

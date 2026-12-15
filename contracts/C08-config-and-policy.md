@@ -134,6 +134,10 @@ Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify`
 | `decide.shadow` | boolean | `true` | Calls the model and logs, acts on rules only. Replaces tightloop's `mode` `shadow` or `active` (defined here) |
 | `decide.local_only` | boolean | `false` | `true` keeps every decision request on this machine: only `systemone` at a loopback address is used, the long-context move is off, an oversized request is refused, and no proxy or redirect to another host is followed. `LEGION_DECIDE_LOCAL_ONLY=1` turns it on and cannot turn it off (added 14 Dec 2026, 14D-2 below) |
 | `cognition.enabled` | boolean | `true` | `false` turns off what Cognition V1 adds in the hooks: the grounding line, the plan-order refusal and stop finding, the unproven-criteria list at the stop, and the carry-over at compaction (C04, amendment of 15 December). The loop guard, the evidence table and `lg-verify` are not affected. |
+| `update.check` | boolean | `true` | At a session start, when the last check of the published release is more than 24 hours old, the hook starts `legion update --check --background` as a separate program and does not wait for it. `false`, or `LEGION_UPDATE_CHECK=0`, starts nothing. Read from the user file only (15R-1 below) |
+| `update.auto_apply` | boolean | `false` | `true` lets that background check install a newer release. Off unless the user turns it on. Read from the user file only |
+| `update.channel` | string | `"stable"` | `stable`: the newest full release. `development`: the newest release, pre-releases included. Read from the user file only |
+| `update.pin` | string | `""` | A version such as `1.0.1`. When set, `legion update` and the background check use exactly that release and no other. Read from the user file only |
 | `decide.long_backend`, `decide.long_context_chars`, `decide.model`, `decide.timeout_s`, `decide.hook_timeout_s`, `decide.cache_ttl_s`, `decide.breaker_failures`, `decide.breaker_cooldown_s`, `decide.max_items_per_call`, `decide.max_chars_per_item` | as tightloop | `"subq"`, `90000`, `null`, `6.0`, `1.5`, `604800`, `3`, `600`, `48`, `3500` | Ported unchanged |
 | `land.health_cmd` | string | `""` | Ported unchanged |
 
@@ -324,6 +328,17 @@ Adrian approved the frozen scope of Cognition V1 (`docs/plans/2026-12-14-enginee
 
 - 15D-1. `cognition.enabled` is added, default `true` (the row in the keys table). `false` switches off C04 items 15D-8 to 15D-14: the grounding line, the `plan_order` refusal and the plan-order stop finding, the list of unproven criteria in the verification reason, the carry-over at compaction, the subagent line and the `cognition` event rows. It does not switch off the failure event, the loop guard, the evidence entries or `lg-verify`. It is an ordinary key: a repository or a user may set it, and no environment variable overrides it.
 - 15D-2. Whether a slice's verify command is compile-dependent is read from `budget.expensive`, the same list the gate boundary uses (C05 15D-6). No new key.
+
+## Amendment of 15 December 2026: repairs after the owner's review
+
+Adrian reviewed head `b24b0073` (pull request 182) on 15 December 2026 and found the update part of the packaging specification (P11, E14-54) unfinished. The item below adds the settings it needs.
+
+- 15R-1 (E14-54; C04 15R-4; C10 15R-12). Four keys are added under `update` (the rows in the keys table): `update.check`, `update.auto_apply`, `update.channel` and `update.pin`.
+  - They are read from the user file `~/.legion/config.json` and from nowhere else. A repository's `.legion/config.json` may carry them, and they are ignored there: a repository must not be able to make a machine install software or change the release it follows. C08-R02 still lists them, because the five key tables carry every key.
+  - `LEGION_UPDATE_CHECK` set to `0`, `off`, `false` or `no` turns the check off for that process. It cannot turn the check on, and there is no environment variable for `update.auto_apply`.
+  - A value of the wrong type, a channel that is neither `stable` nor `development`, and a pin that is not a version are ignored, and the default applies.
+  - `update.pin` is the version without a leading `v`; a leading `v` is accepted and dropped. With a pin set, `legion update` and the background check read release `v<pin>` and no other, and they install it even when it is older than the installed release. `--release`, `LEGION_VERSION`, `LEGION_RELEASE` and `--channel` on the command line come before the pin.
+  - Proven by `internal/updatecheck/updatecheck_test.go` (the settings and their defaults) and `internal/legioncli/update_background_test.go` (the channel, the pin, automatic apply on and off).
 
 ## Not verified
 

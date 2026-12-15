@@ -18,6 +18,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/updatecheck"
 )
 
 const (
@@ -387,39 +389,54 @@ func updateRename(from, to string, patient bool) error {
 	return err
 }
 
-type updateCheck struct {
-	SchemaVersion int            `json:"schemaVersion"`
-	Kind          string         `json:"kind"`
-	CheckedAt     string         `json:"checkedAt"`
-	Source        string         `json:"source"`
-	Available     updateIdentity `json:"available"`
+func updateCheckPath(root string) string { return updatecheck.Path(root) }
+
+func updateWriteCheck(root, source string, record updateRecord, now time.Time, channel, pin string) (updatecheck.Check, error) {
+	check := updatecheck.Check{CheckedAt: now.UTC().Format(time.RFC3339), Source: source, Channel: channel, Pin: pin, Available: updatecheck.Identity{Version: record.Version, Revision: record.Revision}}
+	return check, updatecheck.Write(root, check)
 }
 
-func updateCheckPath(root string) string { return filepath.Join(root, "update-check.json") }
+func updateReadCheck(root string) (updatecheck.Check, bool) { return updatecheck.Read(root) }
 
-func updateWriteCheck(root, source string, record updateRecord, now time.Time) (updateCheck, error) {
-	check := updateCheck{SchemaVersion: 1, Kind: "legion-update-check", CheckedAt: now.UTC().Format(time.RFC3339), Source: source, Available: updateIdentity{Version: record.Version, Revision: record.Revision}}
-	raw, err := json.MarshalIndent(check, "", "  ")
-	if err != nil {
-		return check, err
+func updateNewestTag() (string, error) {
+	api := strings.TrimRight(os.Getenv("LEGION_RELEASE_API"), "/")
+	if api == "" {
+		if os.Getenv("LEGION_RELEASE_BASE") != "" {
+			return "", errors.New("the development channel reads the list of releases, and LEGION_RELEASE_BASE names an address that has none; set LEGION_RELEASE_API or name the release with --release")
+		}
+		api = updateDefaultAPI
 	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		return check, err
+	headers := map[string]string{"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+	if token := strings.TrimSpace(os.Getenv("GITHUB_TOKEN")); token != "" {
+		headers["Authorization"] = "Bearer " + token
 	}
-	temp := updateCheckPath(root) + ".tmp"
-	if err := os.WriteFile(temp, append(raw, '\n'), 0o644); err != nil {
-		return check, err
+	var raw strings.Builder
+	if err := updateFetchWith(api+"?per_page=30", headers, &raw, updateRecordLimit); err != nil {
+		return "", fmt.Errorf("the list of releases could not be read at %s: %v", api, err)
 	}
-	return check, os.Rename(temp, updateCheckPath(root))
-}
-
-func updateReadCheck(root string) (updateCheck, bool) {
-	var check updateCheck
-	raw, err := os.ReadFile(updateCheckPath(root))
-	if err != nil || json.Unmarshal(raw, &check) != nil || check.Kind != "legion-update-check" || check.Available.Version == "" {
-		return check, false
+	var listed []struct {
+		Tag   string `json:"tag_name"`
+		Draft bool   `json:"draft"`
 	}
-	return check, true
+	if err := json.Unmarshal([]byte(raw.String()), &listed); err != nil {
+		return "", fmt.Errorf("%s did not answer with a list of releases: %v", api, err)
+	}
+	newest := ""
+	for _, release := range listed {
+		if release.Draft || strings.ContainsAny(release.Tag, "/\\?#% ") {
+			continue
+		}
+		if !updatecheck.Valid(release.Tag) {
+			continue
+		}
+		if order, _ := updatecheck.Compare(release.Tag, newest); newest == "" || order > 0 {
+			newest = release.Tag
+		}
+	}
+	if newest == "" {
+		return "", fmt.Errorf("%s lists no release", api)
+	}
+	return newest, nil
 }
 
 func updateRootOfProgram(exe string) string {
@@ -440,8 +457,31 @@ func updateAvailableRelease(root string) map[string]any {
 		return map[string]any{"status": "not-checked", "check": "legion update --check"}
 	}
 	out := map[string]any{"status": "checked", "releaseVersion": check.Available.Version, "sourceRevision": check.Available.Revision, "checkedAt": check.CheckedAt, "source": check.Source}
+	if check.Channel != "" {
+		out["channel"] = check.Channel
+	}
+	if check.Pin != "" {
+		out["pin"] = check.Pin
+	}
+	if check.Automatic != nil {
+		out["automatic"] = check.Automatic
+	}
 	if installed, err := updateReadIdentity(filepath.Join(root, "current")); err == nil {
 		out["updateAvailable"] = !updateSameRelease(installed, updateRecord{Version: check.Available.Version, Revision: check.Available.Revision})
+	}
+	return out
+}
+
+func updateSettingsReport(root string) map[string]any {
+	home, _ := os.UserHomeDir()
+	settings := updatecheck.ReadSettings(home)
+	out := map[string]any{"check": settings.Check, "autoApply": settings.Auto, "channel": settings.Channel, "pin": settings.Pin, "every": "24h", "file": "~/.legion/config.json"}
+	if started, note, ok := updatecheck.Attempt(root); ok {
+		last := map[string]any{"startedAt": started}
+		if note != "" {
+			last["error"] = note
+		}
+		out["lastBackgroundCheck"] = last
 	}
 	return out
 }

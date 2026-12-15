@@ -82,6 +82,9 @@ func liveSessionStartCfg(ctx context.Context, stores liveSessionStores, env Enve
 	if line := liveHookIdentity(ctx, stores.DB, env); line != "" {
 		lines = append(lines, line)
 	}
+	if line := liveUpdateLine(); line != "" {
+		lines = append(lines, line)
+	}
 	lines = append(lines, "decision model: "+liveDecisionModel(cfg))
 	if env.Host == HostCodex || env.Host == HostAgy {
 		lines = append(lines, "approvals: commands that need the user's OK are blocked; the user runs `lg-guard approve <key>` in their own terminal, then you retry.")

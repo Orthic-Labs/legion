@@ -68,6 +68,8 @@ jobs:
           env -u XDG_DATA_HOME HOME="$home" sh packaging/cloud-install.sh --no-hosts --strict
           env -u XDG_DATA_HOME HOME="$home" "$home/.local/bin/lg-doctor" qualify
           env -u XDG_DATA_HOME HOME="$home" PATH="/usr/bin:/bin" sh packaging/cloud-install.sh --no-hosts
+      - name: A session start begins the daily check, the next one prints its line, and automatic apply is opt-in
+        run: sh scripts/ci/background_check.sh "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current" "$RUNNER_TEMP/background-check"
       - name: The plugin manifest against its published schema
         run: |
           set -euo pipefail
@@ -197,6 +199,11 @@ jobs:
       - name: Installed qualification
         run: |
           "$LEGION_ROOT/current/bin/lg-doctor" qualify
+      - name: A session start begins the daily check, the next one prints its line, and automatic apply is opt-in
+        run: |
+          set -euo pipefail
+          temp="$(cygpath -m "$RUNNER_TEMP" 2>/dev/null || printf '%s' "$RUNNER_TEMP")"
+          sh scripts/ci/background_check.sh "$LEGION_TREE" "$temp/background check"
       - name: Installed qualification with no Unix tools on PATH
         if: runner.os == 'Windows'
         shell: pwsh

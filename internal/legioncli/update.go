@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/updatecheck"
 )
 
 type updateIdentity struct {
@@ -487,7 +489,7 @@ func (u *updateRun) restore(hadPrevious bool) error {
 	return nil
 }
 
-func runUpdate(args []string, out, errOut io.Writer) int {
+func runUpdate(args []string, out, errOut io.Writer) (code int) {
 	fl := flag.NewFlagSet("legion update", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
 	from := fl.String("from", "", "an unpacked release tree (bin, share, plugin)")
@@ -500,10 +502,13 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 	release := fl.String("release", "", "the published release to download (default: the newest)")
 	waitPid := fl.Int("wait-pid", 0, "with --from or --rollback: wait for this process to end before the swap")
 	checkOnly := fl.Bool("check", false, "read the published release, record it and install nothing")
+	channelFlag := fl.String("channel", "", "stable (the newest full release) or development (the newest release, pre-releases included)")
+	background := fl.Bool("background", false, "with --check: the daily check a session start begins; it follows the update settings of ~/.legion/config.json")
 	parseErr := fl.Parse(args)
 	download := *from == "" && !*rollback
-	if parseErr != nil || fl.NArg() != 0 || (*from != "" && *rollback) || (*discard && !*rollback) || (*release != "" && !download) || (*waitPid != 0 && *from == "" && !*rollback) || (*checkOnly && (!download || *confirm)) {
-		fmt.Fprintln(errOut, "Usage: legion update [--release TAG] [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --check [--release TAG] [--root DIR]\n       legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts] [--confirm]")
+	channelOK := *channelFlag == "" || (download && (*channelFlag == updatecheck.ChannelStable || *channelFlag == updatecheck.ChannelDevelop))
+	if parseErr != nil || fl.NArg() != 0 || (*from != "" && *rollback) || (*discard && !*rollback) || (*release != "" && !download) || (*waitPid != 0 && *from == "" && !*rollback) || (*checkOnly && (!download || *confirm)) || !channelOK || (*background && !*checkOnly) {
+		fmt.Fprintln(errOut, "Usage: legion update [--release TAG | --channel stable|development] [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --check [--release TAG | --channel stable|development] [--root DIR]\n       legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts] [--confirm]")
 		return 2
 	}
 	root, err := updateInstallRoot(*rootFlag)
@@ -601,8 +606,61 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		result["status"] = "applied"
 		return finish(0)
 	}
+	var automatic *updatecheck.Automatic
 	if download {
-		src, err := updateOpenSource(updateTag(*release))
+		home, _ := os.UserHomeDir()
+		settings := updatecheck.ReadSettings(home)
+		if *background {
+			if !settings.Check {
+				result["status"] = "off"
+				return finish(0)
+			}
+			var said strings.Builder
+			errOut = io.MultiWriter(errOut, &said)
+			defer func() {
+				if automatic == nil {
+					if code != 0 {
+						updatecheck.NoteFailure(root, said.String())
+					}
+					return
+				}
+				automatic.Status = updatecheck.AutoFailed
+				switch status, _ := result["status"].(string); {
+				case code == 0 && status == "applied":
+					automatic.Status = updatecheck.AutoApplied
+				case code == 0 && status == "handed-off":
+					automatic.Status = updatecheck.AutoHandedOff
+				default:
+					automatic.Detail = strings.Join(strings.Fields(lastLine(said.String())), " ")
+					if len(automatic.Detail) > 300 {
+						automatic.Detail = automatic.Detail[:300]
+					}
+				}
+				if check, ok := updatecheck.Read(root); ok {
+					check.Automatic = automatic
+					_ = updatecheck.Write(root, check)
+				}
+			}()
+		}
+		tag, pin := updateTag(*release), ""
+		channel := *channelFlag
+		if channel == "" {
+			channel = settings.Channel
+		}
+		switch {
+		case tag != "":
+			channel = ""
+		case *channelFlag == "" && settings.Pin != "":
+			tag, pin, channel = "v"+settings.Pin, settings.Pin, ""
+		case channel == updatecheck.ChannelDevelop:
+			newest, err := updateNewestTag()
+			if err != nil {
+				fmt.Fprintf(errOut, "legion update: %v\n", err)
+				return 1
+			}
+			tag = newest
+		}
+		src, err := updateOpenSource(tag)
 		if err != nil {
 			fmt.Fprintf(errOut, "legion update: %v\n", err)
 			return 2
@@ -621,7 +679,7 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		result["source"] = base
 		result["target"] = updateIdentity{Version: record.Version, Revision: record.Revision}
 		if *checkOnly {
-			check, err := updateWriteCheck(root, base, record, time.Now())
+			check, err := updateWriteCheck(root, base, record, time.Now(), channel, pin)
 			if err != nil {
 				fmt.Fprintf(errOut, "legion update --check: %v\n", err)
 				return 1
@@ -632,7 +690,12 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 			if installedErr == nil && updateSameRelease(installed, record) {
 				result["status"] = "current"
 			}
-			return finish(0)
+			worth := installedErr == nil && updatecheck.Worth(updatecheck.Identity{Version: installed.Version, Revision: installed.Revision}, check.Available, pin != "")
+			if !*background || !settings.Auto || !worth {
+				return finish(0)
+			}
+			automatic = &updatecheck.Automatic{At: time.Now().UTC().Format(time.RFC3339), Release: record.Version}
+			*confirm = true
 		}
 		if installedErr == nil && updateSameRelease(installed, record) {
 			u.step("check", "ok", fmt.Sprintf("the installed release %s is the published one", installed.Version))
