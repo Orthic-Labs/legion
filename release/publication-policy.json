@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "kind": "legion-publication-policy",
   "contract": "release/distribution-contract.json",
-  "note": "Nothing is published. The release run in .github/workflows/go.yml signs, packages and publishes on a version tag; the owner pushes that tag. No plugin branch exists.",
+  "note": "Nothing is published. On a version tag the release run in .github/workflows/go.yml signs and publishes only when this file allows the channel and release/distribution-contract.json lists no blocker and names a produced signed manifest, SBOM and provenance (xtask publication-gate; contract C10 item 15R-6). No plugin branch exists.",
   "publisher": "rightkit-release",
   "channels": {
     "github-release": {

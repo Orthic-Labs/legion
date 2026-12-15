@@ -1,11 +1,35 @@
 # Review summary: branch `claude/lucid-ritchie-0o8nnt`
 
-Written 15 December 2026 for a reviewer. Every claim names where its proof is. The full record is `ENGINEERING-FIRST.md` in this folder; item numbers (E14-n) and contract items (15P-n, 15D-n) below point into it and into `contracts/`.
+Written 15 December 2026 for a reviewer, and rewritten the same day after the owner's review of `b24b0073`. Every claim names where its proof is. The full record is `ENGINEERING-FIRST.md` in this folder; item numbers (E14-n) and contract items (15P-n, 15D-n, 15R-n) below point into it and into `contracts/`.
+
+## 0. Standing after the owner's review
+
+The owner's verdicts on `b24b0073`: build and test, yes; a draft pull request, yes; merge, no; closing Cognition V1 or the engineering foundation, no; closing the packaging plan, no; pushing a release tag, no. The earlier statement in this file and in E14-110 that only the tag remained was wrong and is withdrawn (E14-111).
+
+One repair pass followed (plan section 25). This table is the state after it. "Repaired" means the code changed and a regression test for the owner's own scenario fails before the change and passes after it. It does not mean approved: approval is the owner's.
+
+| Review item | State | Record |
+|---|---|---|
+| 1. A task completed with its acceptance criterion not run | Repaired | E14-112; C05 15R-1, C04 15R-1 |
+| 2. Slice proof certified content that changed during the run | Repaired | E14-113; C05 15R-2 |
+| 3. An installed Windows rollback missed the hand-over | Repaired; the Windows proof is the CI step in section 4 | E14-116; C10 15R-1 |
+| 4. Update success and recovery reporting could disagree with the result | Repaired; Codex and Antigravity readback not verified | E14-117; C10 15R-2, 15R-3 |
+| 5. Broken skill references in the assembled plugin | Repaired; two references to files missing from the library source stay open | E14-118; C10 15R-4 |
+| 6. Grounding missed a first manifest edit | Repaired | E14-115; C04 15R-3 |
+| 7. A follow-up record called a ready slice proven | Repaired | E14-114; C04 15R-2 |
+| P10: `LEGION_VERSION` and `GITHUB_TOKEN` | Built; not run against GitHub with a real private release | E14-119; C10 15R-5 |
+| Pull-request validation | Added: `legion-go` runs on `pull_request` to `main` | E14-119; C10 15R-7 |
+| Publication without the policy's manifest, SBOM and provenance | The programs now refuse; the three files are still not produced | E14-119, E14-120; C10 15R-6 |
+
+Two boundaries, kept apart:
+
+- **Engineering foundation and Cognition V1** (plan sections 12, 13 and 15; packaging items P1 to P3 only). The owner's findings 1, 2, 6 and 7 were in this boundary and are repaired. Closing it is the owner's decision after the repair recheck and green checks.
+- **Packaging and release lane** (plan section 14, P4 to P12). Open. Findings 3, 4 and 5 and P10 are repaired or built. A release still needs everything in E14-120: the signed manifest, SBOM and provenance, the owner's three publication rulings, and the policy opened in the tagged commit. A tag pushed today signs nothing and publishes nothing.
 
 ## 1. Where the work is
 
-- All of it is on branch `claude/lucid-ritchie-0o8nnt`. None of it is on `main`. No pull request is open for it.
-- The branch is 41 commits ahead of `main` and 0 behind: 252 files, 17,998 lines added, 1,502 removed. To see it: `git log origin/main..origin/claude/lucid-ritchie-0o8nnt` and `git diff origin/main...origin/claude/lucid-ritchie-0o8nnt`.
+- All of it is on branch `claude/lucid-ritchie-0o8nnt`. None of it is on `main`. Draft pull request `Orthic-Labs/legion#182` is open for review and is not ready to merge.
+- The repair pass is three commits on top of the reviewed head: `2ac963ff` (findings 1, 2, 6, 7), `57b03565` (findings 3, 4, 5) and `f3809514` (P10, the publication gate, pull requests). To see it: `git diff b24b0073..f3809514`.
 - Nothing is published: no tag, no GitHub release, no plugin branch.
 
 ## 2. The specifications
@@ -36,7 +60,10 @@ Written 15 December 2026 for a reviewer. Every claim names where its proof is. T
 | One command qualifies a machine | `internal/xtask/machine.go` | plan section 23; C10 item 15P-13 |
 | Installers download a release; `legion update` downloads; `--check` and the available release in `legion setup status` | `packaging/install.*`, `internal/legioncli/update_download.go` | E14-101, E14-106, E14-109; C10 items 15P-14, 15P-20, 15P-21 |
 | Signed release run on a version tag | `.github/workflows/go.yml` (jobs `sign-macos`, `sign-windows`, `release`), `scripts/ci/sign_macos.sh`, `scripts/ci/sign_windows.ps1`, `scripts/ci/publish_release.sh` | E14-102, E14-105, E14-110; C10 items 15P-15, 15P-16, 15P-19 |
-| CI workflow `legion-go` on Linux, macOS and Windows | `.github/workflows/go.yml` | below |
+| CI workflow `legion-go` on Linux, macOS and Windows, on pushes and pull requests | `.github/workflows/go.yml` | below |
+| Repair pass: criterion proof as a completion invariant; slice proof bound to the inputs checked before the run; truthful follow-up records; grounding's first manifest edit | `internal/lgtask`, `internal/evidence/criteria.go`, `internal/hooks` | E14-112 to E14-115; commit `2ac963ff` |
+| Repair pass: Windows hand-over for every move, harness readback decides, recovery reporting, plugin references | `internal/legioncli/update.go`, `internal/host/hostreg_run.go`, `internal/xtask/assemble_refs.go` | E14-116 to E14-118; commit `57b03565` |
+| Repair pass: `LEGION_VERSION`, `GITHUB_TOKEN`, the publication gate | `internal/legioncli/update_download.go`, `packaging/install.*`, `internal/xtask/publication.go`, `scripts/ci/publish_release.sh` | E14-119; commit `f3809514` |
 
 ## 4. Proof
 
@@ -69,14 +96,18 @@ A reviewer should not take these as passed.
 
 | Item | State |
 |---|---|
-| A published release | Not done. The release run is written and its signing ran with the real credentials, but the `release` job has never run: it runs only on a tag, and pushing the tag is the owner's decision |
+| A published release | Not done, and not ready. The signing ran with the real credentials in a rehearsal, but the `release` job has never run, and the publication gate refuses today: both channels are closed in the policy, three owner rulings are open, and no signed manifest, SBOM or provenance is produced (E14-120) |
+| `LEGION_VERSION` and `GITHUB_TOKEN` against GitHub itself | Not run: it needs a published private release and the owner's token. Proved against a stand-in with separate API and storage hosts |
+| The harness readback for Codex and Antigravity | Not verified: neither is installed on a build machine |
+| Two library references to files that do not exist (`skills/seo/references/blog-post-contract.md`, `google.md`) | Open: a defect of the library source |
+| The old Rust release workflows and the `rust-hybrid` profile | Still in the repository, disabled; right-git manages them |
 | The skill listing budget and a session across an upgrade, on GitHub's machines | Not run there: they need a Claude Code sign-in. Proved on Linux with a sign-in (E14-94, E14-96); the budget also on the Dell (E14-98) |
 | The same two checks on the Mac | Not run: the sign-in had expired (E14-98) |
 | Codex's and Antigravity's own upgrade commands | Not verified: neither is installed on a build machine (C10 item 15P-8) |
 | The 24-hour update check, its line at session start, automatic apply, channels (E14-54) | Not built: each changes what a hook does and needs an amendment of C04 |
 | The plugin branch and marketplace door (E14-55) | Not built: owner's ruling pending |
 | Homebrew, Scoop, winget | Not built |
-| Signed release manifest, SBOM, provenance | Not produced: they are RightKit Release's |
+| Signed release manifest, SBOM, provenance | Not produced: they are RightKit Release's, which is not built. Publication is refused without them |
 | `legion-dev check-canonical-names` and `check-portability` | Fail on this branch and failed before it; not in CI |
 | The comment check tool (`rightkit-lint`) | Not installed in the build container, so the comment rule (C12-R02) was kept by hand |
 | Model-graded contract cases | Report `requires-model`; they are not proof |

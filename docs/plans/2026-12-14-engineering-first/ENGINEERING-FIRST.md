@@ -1190,3 +1190,69 @@ The owner added this branch to the `release` environment's allowed refs (the `v*
 
 - Nothing was uploaded or published: the artifact upload and the `release` job run only on a tag. This replaces "not run" in the last row of E14-102's table and closes the last line of E14-103.
 - What is left for a release is the tag, which is the owner's word.
+
+## 25. The owner's review of `b24b0073` and the repair pass (15 December)
+
+The owner reviewed head `b24b0073`. His verdicts: build and test, yes; a draft pull request for review, yes; merge, no; closing Cognition V1 or the engineering foundation, no; closing the packaging plan, no; pushing `v1.0.1-rc.1`, no. He found seven defects, one unmet line of P10, no pull-request validation, and a publication path that did not enforce its own policy. He also ruled the statement at the end of E14-110, "What is left for a release is the tag", too strong. This section records one repair pass. It reopens no scope and adds no plan.
+
+**E14-111. Standing of the earlier record.** The last line of E14-110 and the table above it are withdrawn. A release also needs what E14-119 lists. Draft pull request `Orthic-Labs/legion#182` carries the findings; it stays a draft until the checks on the repaired commit are green and the one repair recheck is done.
+
+**E14-112. Finding 1, critical: a task became complete while its acceptance criterion was not run (E14-38, E14-39 item 7, E14-40).** Commit `2ac963ff`; C05 item 15R-1, C04 item 15R-1.
+
+- Cause: completion was decided by the rung result alone. A task whose depth needed only R0 was verified with its acceptance command never run, and `lg-task close` and the stop handler accepted it.
+- Repair: proof of every command criterion on the tree that completes the task is now a condition of completion, checked apart from the rungs. `lg-verify` runs a criterion's command when no rung ran it. A failed criterion makes the task `failed`; one that could not be run or proved leaves it `active` with the reason. `lg-task close` refuses a task that is complete on record without that proof. The stop handler checks the criteria whether or not Cognition is enabled.
+- The honest stop is kept: a stop with an unverified report is still allowed once, as before, and `lg-task close --force` closes without completion. Nothing reopens in a loop: an unproven criterion is reported, not retried.
+- Proof: `internal/lgtask/verify_invariant_test.go` (`TestAFalseAcceptanceCommandNeverCompletesAnR0OnlyTask` is the owner's case: a documentation task, a passing R0 command, an acceptance command of `false`; the criterion stays unproven and the task does not complete), `TestACriterionThatCannotStartHereLeavesTheTaskOpen`, `TestCloseNeedsEachCriterionProvenOnTheCompletingTree`; `cmd/lg-hook/completion_invariant_test.go` for the stop handler. Each fails on the code before the repair.
+- Consequence, on record: where a command cannot start (a managed machine with no compile, or local runs not enabled) the criterion is `blocked` and the task does not reach `verified`. The ways on are in C05 item 15R-1.
+
+**E14-113. Finding 2, critical: slice verification certified content that changed during verification.** Commit `2ac963ff`; C05 item 15R-2.
+
+- Cause: the slice path dropped the runner's `changed-during-run` verdict and recorded the digest of the inputs as they were after the run.
+- Repair: the runner's verdict is kept. The digests of the slice's inputs, and of every slice that shares the command, are taken before the run and compared after it. A pass whose inputs moved is recorded `not-run`, and the proof names the inputs checked before the run.
+- Proof: `TestASliceCommandThatChangesWhatItCheckedIsNotProof`, `TestASliceInputOutsideTheTreeIsComparedToo`, `TestASharedCommandThatChangesAMemberProvesNeither`. Not covered, on record: a change to a file the tree ignores by design (`*.md`, `docs/**`) that no slice names as an input.
+
+**E14-114. Finding 7: a follow-up record called a merely ready slice proven (E14-41).** Commit `2ac963ff`; C04 item 15R-2.
+
+- Repair: a follow-up is `proven` only when the slice is in state `Proven` in the plan the check was made against (the record carries the task and a mark of the plan), or when the task's criteria are proven. Otherwise it is `unproven`, or `gone` when the plan or task is no longer the one checked.
+- Proof: `cmd/lg-hook/followup_journey_test.go`.
+
+**E14-115. Finding 6: grounding missed the first manifest edit when its cache was empty (E14-37).** Commit `2ac963ff`; C04 item 15R-3.
+
+- Repair: the dependency index is built before the edit when an edit names a manifest, and where no earlier index exists the change is read from the edit itself. The installed version of an npm package is read again when the grounding line is written.
+- Proof: `cmd/lg-hook/grounding_first_edit_test.go`, whose first dependency event is the manifest edit.
+
+**E14-116. Finding 3, critical: an installed Windows rollback missed the hand-over.** Commit `57b03565`; C10 item 15R-1.
+
+- Repair: on Windows every operation that moves the active installation (`legion update`, `--from`, `--rollback`) started from inside it hands over to a copy of the program under `<root>\helper`, outside `current`, `previous` and `older`.
+- Proof: the workflow step "legion update --from and --rollback through the installed program" runs the installed `current\bin\legion.exe` with two releases that differ in source revision and reads the runtime and plugin identity in `current` and `previous` after each move. Checked on Linux through the installed program by hand. The Windows result is E14-121.
+
+**E14-117. Finding 4: update success and recovery reporting could disagree with the result.** Commit `57b03565`; C10 items 15R-2 and 15R-3.
+
+- Repair: after a harness command exits 0 the harness is read back, and a harness that is not `current` at the release's version fails the step. `legion setup install` reports the same. A restore that fails is `recovery-failed`, apart from `rolled-back`.
+- Proof: `internal/legioncli/update_hosts_test.go` (a harness command that exits 0 and stays stale; a recovery step that fails), `internal/host/hostreg_readback_test.go`, `TestSetupInstallFailsWhenTheHarnessReadsBackWrong`; a real install against a stand-in `claude` that exits 0 and registers nothing ends `rolled-back`, exit 1.
+- Not verified: the readback for Codex and Antigravity after a real refresh; neither is installed on a build machine.
+
+**E14-118. Finding 5: the assembled plugin had broken skill references.** Commit `57b03565`; C10 item 15R-4.
+
+- Repair: the assembler rewrites relative references for the delivered layout, delivers each role's `DOCTRINE.md`, and fails when a reference in the assembled tree does not resolve or leaves the plugin.
+- Proof: `internal/xtask/assemble_refs_test.go`; a real assembly; `lg-doctor qualify` from the installed tree.
+- Open, on record: two references in the library name files that do not exist in the source (`skills/seo/references/blog-post-contract.md`, `google.md`). That is a defect of the library source and is not repaired here.
+
+**E14-119. P10, publication and pull requests.** Commit `f3809514`; C10 items 15R-5, 15R-6 and 15R-7.
+
+1. P10. `install.sh`, `install.ps1` and `legion update` honour a pinned `LEGION_VERSION` and read a release that is not public with `GITHUB_TOKEN`. The token goes to the API host only. Proof: `scripts/ci/private_install.sh`, `scripts/ci/private_install.ps1` and `internal/legioncli/update_private_test.go` against a stand-in whose storage host records any request that carries the token. The Go test caught a real leak while it was written: Go's client kept the header across a redirect to the same host name on another port; the header is now removed on any change of host or port. Not proven: a run against GitHub with a real private release.
+2. Publication. `xtask publication-gate` reads the policy and the contract. `publish_release.sh --publish` and the signing jobs on a tag refuse unless the channel is allowed, no blocker is listed and the signed manifest, SBOM and provenance are produced and present. Proof: `internal/xtask/publication_test.go` and `scripts/ci/publish_gate.sh`. Today the gate refuses, so a tag pushed now signs nothing and publishes nothing.
+3. Pull requests. `legion-go` runs on `pull_request` to `main`.
+
+**E14-120. What a release still needs.** This replaces "the tag" in E14-110.
+
+| Item | State |
+|---|---|
+| Signed release manifest, SBOM and provenance | Not produced. The policy names RightKit Release as their owner, and it is not built. The gate of E14-119 refuses publication without them |
+| The owner's three publication rulings (the public channel, the 45 library skills in the public plugin, a generated plugin branch) | Open |
+| The policy and the contract opened in the commit that is tagged | Not done; it is the owner's word |
+| The old Rust release workflows and the `rust-hybrid` profile | Still in the repository, disabled, managed by right-git. A Go profile in RightKit replaces them; not done |
+| Update checks from a hook, automatic apply, channels (E14-54) | Not built; each needs an amendment of C04 with fixtures |
+| Homebrew, Scoop, winget | Out of scope by the owner's review |
+
+- The engineering foundation and Cognition V1 depend on P1 to P3 only. The rest of the packaging and release lane stays open and is not closed by this section.
