@@ -103,6 +103,8 @@ GitHub Actions, repository `Orthic-Labs/legion`, workflow `legion-go`. Each run 
 
 | Run | Commit | What it shows | Result |
 |---|---|---|---|
+| 49527128578 | `9a769cd1`, the repairs of plan section 27, pull request | Every step on Linux, macOS arm64 and Windows x64, the new ones among them: the gate's reader on real Windows signatures and a real catalog, the daily check with a hostile environment, the publish gate with real signed catalogs | pass (E14-142) |
+| 49527115161 | `9a769cd1`, push event | Linux, archives and Windows passed. The macOS job never started: GitHub assigned it no machine | incomplete, not a pass (E14-142) |
 | 49514380458, 49514389501 | `7621f67c`, the head with all the work after the recheck, push and pull request | Every step on Linux, macOS arm64 and Windows x64, the new ones among them: release records, signature reading, the daily-check journey, the public plugin door, the no-runtime line | pass (E14-135) |
 | 49511361054 | `e63411c9`, push event | One Windows step failed: its own file reader raced the swap it was watching. The pull-request run on the same commit (49511370920) passed in full. Repaired in the workflow | fail, then repaired (E14-134) |
 | 49508725091 | `a168d155`, push event | Windows failed `lg-doctor qualify`: an edit had saved `lg-hook.cmd` with bare line feeds. Repaired in `e63411c9`, with a test that runs on every system | fail, then repaired (E14-133) |
