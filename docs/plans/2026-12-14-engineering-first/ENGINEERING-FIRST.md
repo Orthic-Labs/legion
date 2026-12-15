@@ -1356,3 +1356,10 @@ What a release still needs, all of it the owner's: the three publication rulings
 3. Section 13.3 says Legion builds, signs and releases through the RightKit gate and the RustRight broker. The Go build does not, and the packaging specification's P9 says CI builds Go.
 
 `AGENTS.md` puts the SSOT first in precedence, and says the 1.0.1 architecture governs where the two differ. The packaging specification is neither. Until the owner rules, nothing is published by either route, so no behaviour depends on the answer today.
+
+**E14-133. `a168d155` on GitHub: a defect of E14-128 on Windows, repaired.** Runs 49508725091 (push) and 49508739676 (pull request).
+
+- `go`, `archives` and `macos-15` passed, every step: on Linux the daily-check journey, the public plugin door with Claude Code and both marketplace files against the published schema; on macOS the door again.
+- `windows-2025` failed in `lg-doctor qualify` and in its test, one case on each harness: "a missing hook program is said at session start". The edit of E14-128 had saved `core/hooks/lg-hook.cmd` with bare line feeds in place of CRLF. `cmd.exe` then loses labels, and `goto missing` ended the launcher with no output. No Linux or macOS check reads that file's line endings, so it passed there.
+- Repaired: the file has CRLF again and differs from the reviewed one by the three lines of E14-128 only. `TestTheWindowsLauncherKeepsCRLFLineEndings` now fails on any system when a line of it ends in a bare line feed or a label is missing.
+- Because the qualification step failed first, the Windows steps after it did not run on this head: the daily-check journey (it passed on Windows in run 49504352672) and the new no-runtime line of `lg-hook.cmd`.

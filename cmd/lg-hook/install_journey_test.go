@@ -243,3 +243,22 @@ func TestAnInstallNeverFallsBackToPython(t *testing.T) {
 		t.Fatal("a development checkout with no install record must still run the Python reference")
 	}
 }
+
+func TestTheWindowsLauncherKeepsCRLFLineEndings(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "core", "hooks", "lg-hook.cmd"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	if lines := strings.Count(text, "\n"); lines == 0 || lines != strings.Count(text, "\r\n") {
+		t.Fatalf("core/hooks/lg-hook.cmd has %d line ends and %d of them are CRLF; cmd.exe loses its labels in a file with bare line feeds", lines, strings.Count(text, "\r\n"))
+	}
+	for _, label := range []string{":native", ":in_place", ":run_native", ":python_hook", ":missing"} {
+		if !strings.Contains(text, "\r\n"+label+"\r\n") {
+			t.Fatalf("core/hooks/lg-hook.cmd has no label %s on a line of its own", label)
+		}
+	}
+	if strings.Count(text, "releases/latest/download/install.ps1") != 1 || strings.Contains(text, "LG_WHY=no-runtime") {
+		t.Fatal("core/hooks/lg-hook.cmd does not carry the one install line for a plugin with no Legion installed")
+	}
+}
