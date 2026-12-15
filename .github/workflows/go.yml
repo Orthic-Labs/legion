@@ -500,11 +500,18 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $opened = [System.IO.Compression.ZipFile]::OpenRead($package)
           try {
-            foreach ($name in @("python.exe", "python3.dll")) {
-              [System.IO.Compression.ZipFileExtensions]::ExtractToFile($opened.GetEntry("tools/$name"), (Join-Path $service $name), $true)
+            foreach ($name in @("python.exe", "python3.dll", "DLLs/python.cat")) {
+              [System.IO.Compression.ZipFileExtensions]::ExtractToFile($opened.GetEntry("tools/$name"), (Join-Path $service (Split-Path -Leaf $name)), $true)
             }
           } finally { $opened.Dispose() }
           $served = @((Join-Path $service "python.exe"), (Join-Path $service "python3.dll"))
+          $servedCatalog = Join-Path $service "python.cat"
+          $seen = Get-AuthenticodeSignature -LiteralPath $servedCatalog
+          if ($seen.Status -ne "Valid") { throw "Windows does not find $servedCatalog validly signed: $($seen.Status)" }
+          if ($seen.SignerCertificate.Issuer -notmatch "Microsoft ID Verified CS") { throw "$servedCatalog was not signed through Microsoft's signing service: $($seen.SignerCertificate.Issuer)" }
+          $read = (go run ./cmd/xtask signature-status --catalog $servedCatalog --manifest (Join-Path $service "python.exe") | ConvertFrom-Json).files[0]
+          if ($read.signature -ne "signed") { throw "a catalog signed through Microsoft's signing service reads as $($read.signature), want signed" }
+          if ($read.listsManifest) { throw "a catalog of another product reads as listing a file it does not list" }
           foreach ($file in $served) {
             $seen = Get-AuthenticodeSignature -LiteralPath $file
             if ($seen.Status -ne "Valid") { throw "Windows does not find $file validly signed: $($seen.Status)" }

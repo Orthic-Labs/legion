@@ -104,6 +104,7 @@ GitHub Actions, repository `Orthic-Labs/legion`, workflow `legion-go`. Each run 
 
 | Run | Commit | What it shows | Result |
 |---|---|---|---|
+| 49554860730, 49554846223 | `5a906853`, pull request and push | Every step on all three systems, with the new Windows step: a program signed through Microsoft Artifact Signing read as `signed`. In the push run GitHub gave the macOS job no machine on the first attempt; that job passed on its second | pass (E14-148) |
 | 49550241954, 49550253802 | `69317238`, the macOS signature repair, push and pull request | Every step on all three systems, first attempt, with the new macOS step: a real Developer ID signature read as `signed` | pass (E14-147) |
 | 49544862008, 49544877755 | `0e45fbdc`, push and pull request | Every step on Linux, macOS arm64 and Windows x64, first attempt | pass |
 | 49537852396, 49537862617 | `9d5add5f`, push and pull request | Every step on all three systems. In the pull-request run GitHub gave the macOS job no machine on the first attempt; that job passed on its second | pass (E14-144) |
