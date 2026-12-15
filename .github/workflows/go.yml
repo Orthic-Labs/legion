@@ -274,6 +274,73 @@ jobs:
             Remove-Item Env:LEGION_RELEASE_BASE -ErrorAction SilentlyContinue
           }
           exit 0
+      - name: legion update --from and --rollback through the installed program
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = Join-Path $env:RUNNER_TEMP "through installed\Legion"
+          $installed = Join-Path $root "current\bin\legion.exe"
+          $identity = Get-Content -Raw -LiteralPath (Join-Path $env:LEGION_TREE "share\legion\release.json") | ConvertFrom-Json
+          $real = $identity.sourceRevision
+          if (-not $real) { throw "the build carries no source revision" }
+          $older = Join-Path $env:RUNNER_TEMP "older release tree"
+          Copy-Item -Recurse -LiteralPath $env:LEGION_TREE -Destination $older
+          foreach ($name in "share\legion\release.json", "plugin\legion-release.json") {
+            $file = Join-Path $older $name
+            Set-Content -NoNewline -LiteralPath $file -Value (Get-Content -Raw -LiteralPath $file).Replace($real, "0000older")
+          }
+          function Invoke-Installed([string]$arguments) {
+            $start = [System.Diagnostics.ProcessStartInfo]::new($installed)
+            $start.Arguments = $arguments
+            $start.UseShellExecute = $false
+            $started = [System.Diagnostics.Process]::Start($start)
+            $started.WaitForExit()
+            if ($started.ExitCode -ne 0) { throw "legion $arguments exited $($started.ExitCode)" }
+          }
+          function Read-Slot([string]$slot, [string]$name) {
+            $file = Join-Path $root "$slot\$name"
+            if (Test-Path -LiteralPath $file) { return (Get-Content -Raw -LiteralPath $file) }
+            return ""
+          }
+          function Wait-Releases([string]$label, [string]$current, [string]$previous) {
+            $reached = $false
+            foreach ($try in 1..120) {
+              $runtime = Read-Slot "current" "share\legion\release.json"
+              $plugin = Read-Slot "current" "plugin\legion-release.json"
+              $before = Read-Slot "previous" "share\legion\release.json"
+              $beforePlugin = Read-Slot "previous" "plugin\legion-release.json"
+              if ($runtime.Contains($current) -and $plugin.Contains($current) -and $before.Contains($previous) -and $beforePlugin.Contains($previous) -and $before -and $beforePlugin) { $reached = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $reached) { throw "$label did not leave current at $current and previous at $previous" }
+            Start-Sleep -Seconds 4
+          }
+          & (Join-Path $env:LEGION_TREE "bin\legion.exe") update --from $env:LEGION_TREE --root $root --no-hosts --no-path --confirm | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "the first install exited $LASTEXITCODE" }
+          Invoke-Installed "update --from `"$older`" --root `"$root`" --no-hosts --no-path --confirm"
+          Wait-Releases "--from through the installed program" "0000older" $real
+          Invoke-Installed "update --rollback --root `"$root`" --no-hosts --confirm"
+          Wait-Releases "--rollback through the installed program" $real "0000older"
+          Invoke-Installed "update --rollback --root `"$root`" --no-hosts --confirm"
+          Wait-Releases "a second --rollback through the installed program" "0000older" $real
+          Invoke-Installed "update --from `"$env:LEGION_TREE`" --root `"$root`" --no-hosts --no-path --confirm"
+          Wait-Releases "--from through the installed program, back to the build" $real "0000older"
+          Invoke-Installed "update --rollback --discard --root `"$root`" --no-hosts --confirm"
+          $reached = $false
+          foreach ($try in 1..120) {
+            if ((Read-Slot "current" "share\legion\release.json").Contains("0000older") -and (Read-Slot "current" "plugin\legion-release.json").Contains("0000older") -and -not (Test-Path -LiteralPath (Join-Path $root "rolled-back"))) { $reached = $true; break }
+            Start-Sleep -Seconds 1
+          }
+          if (-not $reached) { throw "--rollback --discard through the installed program did not make the older release current" }
+          Start-Sleep -Seconds 4
+          if (Test-Path -LiteralPath (Join-Path $root "older")) { throw "the older slot was not moved to previous by --discard" }
+          Invoke-Installed "update --from `"$env:LEGION_TREE`" --root `"$root`" --no-hosts --no-path --confirm"
+          Wait-Releases "the last --from through the installed program" $real "0000older"
+          $helpers = @(Get-ChildItem -LiteralPath (Join-Path $root "helper") -ErrorAction SilentlyContinue)
+          if ($helpers.Count -gt 2) { throw "helper copies are not cleaned: $($helpers.Count) left" }
+          & (Join-Path $root "current\bin\lg-doctor.exe") qualify
+          if ($LASTEXITCODE -ne 0) { throw "the release left current by the hand-offs did not qualify" }
       - name: install.sh from source
         if: runner.os == 'macOS'
         run: |

@@ -678,7 +678,24 @@ func assembleFlatValue(value string) string {
 // directory, beside the agent commands, then checks and projects every skill.
 func assemblePluginSkills(repo, plugin string) error {
 	skills := filepath.Join(plugin, "skills")
-	if err := assembleFlattenLibrary(filepath.Join(repo, "skill-library", "library"), skills); err != nil {
+	library := filepath.Join(repo, "skill-library", "library")
+	commands := map[string]bool{}
+	if existing, err := os.ReadDir(skills); err == nil {
+		for _, e := range existing {
+			commands[e.Name()] = true
+		}
+	}
+	sources, err := assembleLibrarySources(library)
+	if err != nil {
+		return fmt.Errorf("assemble: %w", err)
+	}
+	if err := assembleFlattenLibrary(library, skills); err != nil {
+		return err
+	}
+	if err := assembleRewriteFlattenedReferences(library, skills, sources, commands); err != nil {
+		return err
+	}
+	if err := assemblePluginRoster(repo, plugin); err != nil {
 		return err
 	}
 	entries, err := os.ReadDir(skills)
@@ -693,7 +710,7 @@ func assemblePluginSkills(repo, plugin string) error {
 			return err
 		}
 	}
-	return nil
+	return assembleCheckPluginReferences(plugin)
 }
 
 // assembleRootManifest writes the vendor-neutral plugin manifest. The Codex

@@ -11,11 +11,61 @@ import (
 	"github.com/Orthic-Labs/legion/internal/host"
 )
 
-type hostCallRecorder struct{ calls []string }
+type hostCallRecorder struct {
+	calls  []string
+	effect func(line string)
+}
 
 func (r *hostCallRecorder) Run(argv []string) host.HostRunResult {
-	r.calls = append(r.calls, filepath.Base(argv[0])+" "+strings.Join(argv[1:], " "))
+	line := filepath.Base(argv[0]) + " " + strings.Join(argv[1:], " ")
+	r.calls = append(r.calls, line)
+	if r.effect != nil {
+		r.effect(line)
+	}
 	return host.HostRunResult{Output: "ok"}
+}
+
+func writeHostFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func piRegisters(t *testing.T, home, current string) func(string) {
+	return func(line string) {
+		if !strings.HasPrefix(line, "pi install ") {
+			return
+		}
+		settings := filepath.Join(home, ".pi", "agent", "settings.json")
+		rel, _ := filepath.Rel(filepath.Dir(settings), filepath.Join(current, "plugin"))
+		raw, _ := json.Marshal(map[string]any{"packages": []string{rel}})
+		writeHostFile(t, settings, string(raw))
+	}
+}
+
+func claudeRegisters(t *testing.T, home, current string) func(string) {
+	return func(line string) {
+		if !strings.Contains(line, "plugin install ") && !strings.Contains(line, "plugin update ") {
+			return
+		}
+		store := filepath.Join(home, ".claude", "plugins")
+		cache := filepath.Join(store, "cache", "orthic-labs", "legion", "1.0.1")
+		cachePath, _ := json.Marshal(cache)
+		marketplace, _ := json.Marshal(current)
+		writeHostFile(t, filepath.Join(store, "installed_plugins.json"), `{"version":2,"plugins":{"legion@orthic-labs":[{"scope":"user","installPath":`+string(cachePath)+`,"version":"1.0.1"}]}}`)
+		writeHostFile(t, filepath.Join(store, "known_marketplaces.json"), `{"orthic-labs":{"source":{"source":"directory","path":`+string(marketplace)+`},"installLocation":`+string(marketplace)+`}}`)
+		for _, rel := range []string{".claude-plugin/plugin.json", "hooks.json"} {
+			raw, err := os.ReadFile(filepath.Join(current, "plugin", filepath.FromSlash(rel)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeHostFile(t, filepath.Join(cache, filepath.FromSlash(rel)), string(raw))
+		}
+	}
 }
 
 // useFakeHostEnv swaps the environment factory so no host CLI runs and the
@@ -96,6 +146,7 @@ func TestSetupInstallPreviewThenConfirm(t *testing.T) {
 	if code != 0 || got.Kind != "legion-setup-hosts" || got.Status != "planned" || got.Effects != "read-only" || len(rec.calls) != 0 {
 		t.Fatalf("preview: code=%d got=%+v calls=%v diag=%s", code, got, rec.calls, diag)
 	}
+	rec.effect = piRegisters(t, home, current)
 	got, code, diag = runSetupJSON(t, "install", "--client", "pi", "--home", home, "--current", current, "--confirm")
 	if code != 0 || got.Status != "complete" || got.Effects != "applied" {
 		t.Fatalf("confirm: code=%d got=%+v diag=%s", code, got, diag)
@@ -113,6 +164,7 @@ func TestSetupRepairAndRemoveRouteToHosts(t *testing.T) {
 	}
 	// activate.ps1 calls `setup repair --confirm` and `setup remove --confirm`
 	// and requires status=complete in the JSON.
+	rec.effect = claudeRegisters(t, home, current)
 	got, code, diag := runSetupJSON(t, "repair", "--confirm", "--home", home, "--current", current)
 	if code != 0 || got.Status != "complete" || got.Operation != "repair" {
 		t.Fatalf("repair: code=%d got=%+v diag=%s", code, got, diag)
@@ -196,5 +248,16 @@ func TestSetupStillRefusesUnknownEffects(t *testing.T) {
 	var out, diag bytes.Buffer
 	if code := runSetup([]string{"apply"}, &out, &diag, true); code != 2 || !strings.Contains(diag.String(), "unsupported effect") {
 		t.Fatalf("code=%d diag=%q", code, diag.String())
+	}
+}
+
+func TestSetupInstallFailsWhenTheHarnessReadsBackWrong(t *testing.T) {
+	home, current, _ := useFakeHostEnv(t, "pi")
+	if err := os.MkdirAll(filepath.Join(home, ".pi"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, code, diag := runSetupJSON(t, "install", "--client", "pi", "--home", home, "--current", current, "--confirm")
+	if code != 1 || got.Status != "failed" || !strings.Contains(diag, "pi: its command exited 0 and it reads back absent, not current") {
+		t.Fatalf("a zero exit was taken for a registration: code=%d got=%+v diag=%s", code, got, diag)
 	}
 }

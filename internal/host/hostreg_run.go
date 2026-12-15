@@ -27,6 +27,7 @@ type HostOperation struct {
 	Status    string       `json:"status"` // planned | complete | failed
 	Steps     []HostStep   `json:"steps"`
 	Hosts     []HostStatus `json:"hosts"`
+	Problems  []string     `json:"problems,omitempty"`
 }
 
 // HostOperationOptions selects hosts and whether to apply.
@@ -85,7 +86,28 @@ func RunHostOperation(specs []HostSpec, env HostEnv, op string, opts HostOperati
 		}
 	}
 	result.Hosts = HostStatuses(selected, env)
+	if opts.Confirm && op != OpUninstall {
+		if result.Problems = unconfirmedHosts(result.Steps, result.Hosts); len(result.Problems) > 0 {
+			result.Status = "failed"
+		}
+	}
 	return result, nil
+}
+
+func unconfirmedHosts(steps []HostStep, after []HostStatus) []string {
+	ran := map[string]bool{}
+	for _, s := range steps {
+		if s.Kind == "command" && s.Status == "ok" {
+			ran[s.Host] = true
+		}
+	}
+	var out []string
+	for _, h := range after {
+		if ran[h.ID] && h.State != StateCurrent {
+			out = append(out, fmt.Sprintf("%s: its command exited 0 and it reads back %s, not current", h.ID, h.State))
+		}
+	}
+	return out
 }
 
 // hostCovered reports whether the host's store holds the wanted state once

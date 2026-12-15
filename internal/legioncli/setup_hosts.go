@@ -134,6 +134,10 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 	if result.Status == "failed" {
 		code = 1
 	}
+	if len(result.Problems) > 0 {
+		payload["problems"] = result.Problems
+		fmt.Fprintf(errOut, "legion setup %s: %s\n", op, strings.Join(result.Problems, "; "))
+	}
 	if jsonOut {
 		if w := writeJSON(out, payload); w != 0 {
 			return w

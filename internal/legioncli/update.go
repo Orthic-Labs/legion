@@ -29,6 +29,84 @@ type updateStep struct {
 
 var updateHandsOff = runtime.GOOS == "windows"
 
+var updateExecutable = func() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = real
+	}
+	return exe
+}
+
+var updateMustHandOff = func(root string) bool {
+	return updateHandsOff && updateInsideInstall(updateExecutable(), root)
+}
+
+func updateInsideInstall(exe, root string) bool {
+	if exe == "" || root == "" {
+		return false
+	}
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real
+	}
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = real
+	}
+	for _, slot := range []string{"current", "previous", "older"} {
+		rel, err := filepath.Rel(filepath.Join(root, slot), exe)
+		if err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
+			return true
+		}
+	}
+	return false
+}
+
+func updateHelperDir(root string) string { return filepath.Join(root, "helper") }
+
+func updateCleanHelpers(root string) {
+	own := updateExecutable()
+	entries, err := os.ReadDir(updateHelperDir(root))
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		path := filepath.Join(updateHelperDir(root), e.Name())
+		if own != "" && strings.EqualFold(path, own) {
+			continue
+		}
+		_ = os.RemoveAll(path)
+	}
+	_ = os.Remove(updateHelperDir(root))
+}
+
+func updateStageHelper(root string) (string, error) {
+	src := updateExecutable()
+	if src == "" {
+		return "", errors.New("the running program cannot be found")
+	}
+	info, err := os.Stat(src)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(updateHelperDir(root), 0o755); err != nil {
+		return "", err
+	}
+	dst := filepath.Join(updateHelperDir(root), "legion-"+strconv.Itoa(os.Getpid())+filepath.Ext(src))
+	if err := updateCopyFile(src, dst, info.Mode().Perm()|0o100); err != nil {
+		_ = os.Remove(dst)
+		return "", err
+	}
+	return dst, nil
+}
+
+func updateStartHandOff(program string, args []string) error {
+	cmd := exec.Command(program, args...)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	return cmd.Start()
+}
+
 type updateRun struct {
 	root, current, previous string
 	steps                   []updateStep
@@ -140,21 +218,25 @@ func updateCopyTree(src, dst string) error {
 		case !info.Mode().IsRegular():
 			return fmt.Errorf("the release tree holds %s, which is not a regular file", rel)
 		}
-		in, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer in.Close()
-		out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode().Perm())
-		if err != nil {
-			return err
-		}
-		if _, err := io.Copy(out, in); err != nil {
-			out.Close()
-			return err
-		}
-		return out.Close()
+		return updateCopyFile(path, target, info.Mode().Perm())
 	})
+}
+
+func updateCopyFile(src, dst string, mode os.FileMode) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 func (u *updateRun) run(tree, name string, args ...string) (string, error) {
@@ -181,13 +263,71 @@ func (u *updateRun) activate(hostOp string) error {
 		u.step("harness registration", "skipped", "--no-hosts")
 		return nil
 	}
+	return u.registerHosts(hostOp, "harness registration")
+}
+
+func (u *updateRun) registerHosts(hostOp, name string) error {
 	out, err := u.run(u.current, "legion", "--json", "setup", hostOp, "--confirm")
 	if err != nil {
-		u.step("harness registration", "failed", out)
+		u.step(name, "failed", out)
 		return fmt.Errorf("legion setup %s: %v", hostOp, err)
 	}
-	u.step("harness registration", "ok", updateHostSummary(out))
+	release, err := updateReadIdentity(u.current)
+	if err != nil {
+		u.step(name, "failed", err.Error())
+		return err
+	}
+	problems := updateHostProblems(out, release.Version)
+	if len(problems) > 0 {
+		u.step(name, "failed", strings.Join(problems, "; "))
+		return fmt.Errorf("legion setup %s exited 0 but %s", hostOp, strings.Join(problems, "; "))
+	}
+	u.step(name, "ok", updateHostSummary(out))
 	return nil
+}
+
+func updateHostProblems(raw, release string) []string {
+	var got struct {
+		Status string `json:"status"`
+		Hosts  []struct {
+			ID, State, InstalledVersion string
+			Detected                    bool
+		} `json:"hosts"`
+		Steps []struct {
+			Host, Kind string
+		} `json:"steps"`
+	}
+	if json.Unmarshal([]byte(raw), &got) != nil {
+		return []string{"it printed no readable host list: " + lastLine(raw)}
+	}
+	var problems []string
+	if got.Status == "failed" {
+		problems = append(problems, "the host operation reports status failed")
+	}
+	skipped, ran := map[string]bool{}, map[string]bool{}
+	for _, st := range got.Steps {
+		switch st.Kind {
+		case "skip":
+			skipped[st.Host] = true
+		case "command":
+			ran[st.Host] = true
+		}
+	}
+	for _, h := range got.Hosts {
+		if !h.Detected || h.State == "unmanaged" || h.State == "not-detected" {
+			continue
+		}
+		switch {
+		case h.State != "current":
+			if skipped[h.ID] && !ran[h.ID] {
+				continue
+			}
+			problems = append(problems, fmt.Sprintf("the detected harness %s is %s after registration", h.ID, h.State))
+		case h.InstalledVersion != "" && release != "" && h.InstalledVersion != release:
+			problems = append(problems, fmt.Sprintf("the detected harness %s is registered at %s, not at release %s", h.ID, h.InstalledVersion, release))
+		}
+	}
+	return problems
 }
 
 func lastLine(text string) string {
@@ -227,34 +367,41 @@ func updateHostSummary(raw string) string {
 
 func (u *updateRun) older() string { return filepath.Join(u.root, "older") }
 
-func (u *updateRun) restore(hadPrevious bool) {
+func (u *updateRun) restore(hadPrevious bool) error {
 	failed := filepath.Join(u.root, "failed")
 	_ = os.RemoveAll(failed)
 	if err := os.Rename(u.current, failed); err != nil {
 		u.step("rollback", "failed", err.Error())
-		return
+		next := "run legion update --rollback --confirm to return to the release that was installed before"
+		if !hadPrevious {
+			next = "nothing was installed before; remove " + filepath.ToSlash(u.root) + " to start again"
+		}
+		return fmt.Errorf("the failed release could not be moved aside (%v), so it is still current; %s", err, next)
 	}
 	if !hadPrevious {
 		_ = os.RemoveAll(failed)
 		u.step("rollback", "ok", "nothing was installed before; the failed tree is removed")
-		return
+		return nil
 	}
 	if err := os.Rename(u.previous, u.current); err != nil {
 		u.step("rollback", "failed", err.Error())
-		return
+		if back := os.Rename(failed, u.current); back == nil {
+			return fmt.Errorf("the previous release could not be made current again (%v), so the failed release is still current and the earlier one is in %s; run legion update --rollback --confirm", err, filepath.ToSlash(u.previous))
+		}
+		return fmt.Errorf("the previous release could not be made current again (%v) and there is no current release: the earlier release is in %s and the failed one in %s; rename %s to %s", err, filepath.ToSlash(u.previous), filepath.ToSlash(failed), filepath.ToSlash(u.previous), filepath.ToSlash(u.current))
 	}
 	_ = os.RemoveAll(failed)
 	_ = os.Rename(u.older(), u.previous)
 	detail := "the previous release is current again"
 	if !u.noHosts {
-		out, err := u.run(u.current, "legion", "--json", "setup", "refresh", "--confirm")
-		if err != nil {
-			u.step("rollback", "failed", "the previous tree is restored, and its harness registration failed: "+out)
-			return
+		if err := u.registerHosts("refresh", "rollback registration"); err != nil {
+			u.step("rollback", "failed", "the previous tree is restored, and its harness registration failed: "+err.Error())
+			return fmt.Errorf("the previous release is current again, but its harness registration failed (%v); run legion setup refresh --confirm", err)
 		}
-		detail += "; " + updateHostSummary(out)
+		detail += "; harnesses registered again"
 	}
 	u.step("rollback", "ok", detail)
+	return nil
 }
 
 func runUpdate(args []string, out, errOut io.Writer) int {
@@ -268,11 +415,11 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 	noPath := fl.Bool("no-path", false, "do not write the command launchers")
 	discard := fl.Bool("discard", false, "with --rollback: delete the release that is rolled back from")
 	release := fl.String("release", "", "the published release to download (default: the newest)")
-	waitPid := fl.Int("wait-pid", 0, "with --from: wait for this process to end before the swap")
+	waitPid := fl.Int("wait-pid", 0, "with --from or --rollback: wait for this process to end before the swap")
 	checkOnly := fl.Bool("check", false, "read the published release, record it and install nothing")
 	parseErr := fl.Parse(args)
 	download := *from == "" && !*rollback
-	if parseErr != nil || fl.NArg() != 0 || (*from != "" && *rollback) || (*discard && !*rollback) || (*release != "" && !download) || (*waitPid != 0 && *from == "") || (*checkOnly && (!download || *confirm)) {
+	if parseErr != nil || fl.NArg() != 0 || (*from != "" && *rollback) || (*discard && !*rollback) || (*release != "" && !download) || (*waitPid != 0 && *from == "" && !*rollback) || (*checkOnly && (!download || *confirm)) {
 		fmt.Fprintln(errOut, "Usage: legion update [--release TAG] [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --check [--release TAG] [--root DIR]\n       legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts] [--confirm]")
 		return 2
 	}
@@ -282,6 +429,9 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	u := &updateRun{root: root, current: filepath.Join(root, "current"), previous: filepath.Join(root, "previous"), noHosts: *noHosts, noPath: *noPath}
+	if *confirm {
+		updateCleanHelpers(root)
+	}
 	result := map[string]any{"schemaVersion": 1, "kind": "legion-update", "root": filepath.ToSlash(root), "effects": "read-only", "status": "planned"}
 	finish := func(code int) int {
 		result["steps"] = u.steps
@@ -305,13 +455,38 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 			return finish(0)
 		}
 		result["effects"] = "applied"
+		if *waitPid == 0 && updateMustHandOff(root) {
+			helper, err := updateStageHelper(root)
+			if err != nil {
+				fmt.Fprintf(errOut, "legion update --rollback: no program outside the installation could be prepared, nothing was changed: %v\n", err)
+				return 1
+			}
+			handoff := []string{"update", "--rollback", "--root", root, "--wait-pid", strconv.Itoa(os.Getpid()), "--confirm"}
+			if *discard {
+				handoff = append(handoff, "--discard")
+			}
+			if *noHosts {
+				handoff = append(handoff, "--no-hosts")
+			}
+			if err := updateStartHandOff(helper, handoff); err != nil {
+				_ = os.Remove(helper)
+				fmt.Fprintf(errOut, "legion update --rollback: the helper did not start, nothing was changed: %v\n", err)
+				return 1
+			}
+			u.step("handoff", "ok", "a copy of this program outside the installation rolls back once this program has ended; its report follows")
+			result["status"] = "handed-off"
+			return finish(0)
+		}
+		if *waitPid != 0 {
+			updateWaitFor(*waitPid, time.Minute)
+		}
 		aside := filepath.Join(root, "rolled-back")
 		_ = os.RemoveAll(aside)
-		if err := os.Rename(u.current, aside); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := updateRename(u.current, aside, *waitPid != 0); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			fmt.Fprintf(errOut, "legion update --rollback: %v\n", err)
 			return 1
 		}
-		if err := os.Rename(u.previous, u.current); err != nil {
+		if err := updateRename(u.previous, u.current, *waitPid != 0); err != nil {
 			_ = os.Rename(aside, u.current)
 			fmt.Fprintf(errOut, "legion update --rollback: %v\n", err)
 			return 1
@@ -329,6 +504,15 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		u.noPath = true
 		if err := u.activate("refresh"); err != nil {
 			result["status"] = "failed"
+			now := "unreadable"
+			if id, idErr := updateReadIdentity(u.current); idErr == nil {
+				now = id.Version
+			}
+			kept := "the release rolled back from is kept as previous"
+			if *discard {
+				kept = "the release rolled back from was deleted"
+			}
+			fmt.Fprintf(errOut, "legion update --rollback: %v; the swap was done and is not undone: release %s is current, %s; fix the cause and run legion setup refresh --confirm, or run legion update --rollback --confirm again to swap back\n", err, now, kept)
 			return finish(1)
 		}
 		result["status"] = "applied"
@@ -415,9 +599,7 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 			if *noPath {
 				handoff = append(handoff, "--no-path")
 			}
-			cmd := exec.Command(updateExe(tree, "legion"), handoff...)
-			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-			if err := cmd.Start(); err != nil {
+			if err := updateStartHandOff(updateExe(tree, "legion"), handoff); err != nil {
 				_ = os.RemoveAll(work)
 				fmt.Fprintf(errOut, "legion update: the downloaded release did not start, nothing was changed: %v\n", err)
 				return 1
@@ -449,6 +631,22 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		return finish(0)
 	}
 	result["effects"] = "applied"
+	if *waitPid == 0 && updateMustHandOff(root) {
+		handoff := []string{"update", "--from", source, "--root", root, "--wait-pid", strconv.Itoa(os.Getpid()), "--confirm"}
+		if *noHosts {
+			handoff = append(handoff, "--no-hosts")
+		}
+		if *noPath {
+			handoff = append(handoff, "--no-path")
+		}
+		if err := updateStartHandOff(updateExe(source, "legion"), handoff); err != nil {
+			fmt.Fprintf(errOut, "legion update: the program of the new release did not start, nothing was changed: %v\n", err)
+			return 1
+		}
+		u.step("handoff", "ok", "the program of the new release installs it once this program has ended; its report follows")
+		result["status"] = "handed-off"
+		return finish(0)
+	}
 	staged := filepath.Join(root, "staged")
 	_ = os.RemoveAll(staged)
 	if err := updateCopyTree(source, staged); err != nil {
@@ -487,7 +685,11 @@ func runUpdate(args []string, out, errOut io.Writer) int {
 		hostOp = "refresh"
 	}
 	if err := u.activate(hostOp); err != nil {
-		u.restore(hadPrevious)
+		if restoreErr := u.restore(hadPrevious); restoreErr != nil {
+			result["status"] = "recovery-failed"
+			fmt.Fprintf(errOut, "legion update: %v; the recovery failed as well: %v\n", err, restoreErr)
+			return finish(1)
+		}
 		result["status"] = "rolled-back"
 		fmt.Fprintf(errOut, "legion update: %v; the change was rolled back\n", err)
 		return finish(1)

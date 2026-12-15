@@ -13,6 +13,7 @@ import (
 type recordRunner struct {
 	calls   [][]string
 	results map[string]HostRunResult // keyed by argv[1:] joined with spaces
+	effect  func(argv []string)
 }
 
 func (r *recordRunner) Run(argv []string) HostRunResult {
@@ -20,7 +21,45 @@ func (r *recordRunner) Run(argv []string) HostRunResult {
 	if res, ok := r.results[strings.Join(argv[1:], " ")]; ok {
 		return res
 	}
+	if r.effect != nil {
+		r.effect(argv)
+	}
 	return HostRunResult{Output: "ok"}
+}
+
+func (f *hostFixture) registered(argv []string) {
+	if len(argv) < 2 {
+		return
+	}
+	line := strings.Join(argv[1:], " ")
+	switch filepath.Base(argv[0]) {
+	case "claude", "muse":
+		if strings.HasPrefix(line, "plugin install ") || strings.HasPrefix(line, "plugin update ") {
+			f.claudeStore(f.userEntry("1.0.1"), f.current, true)
+		}
+	case "codex":
+		if strings.HasPrefix(line, "plugin add ") {
+			f.codexConfig(f.current, "true")
+			f.copyPlugin(filepath.Join(f.home, ".codex", "plugins", "cache", "legion", "legion", "1.0.1"), ".codex-plugin/plugin.json", "hooks.json")
+		}
+	case "agy":
+		if strings.HasPrefix(line, "plugin install ") {
+			f.copyPlugin(filepath.Join(f.home, ".gemini", "config", "plugins", "legion"), ".antigravity-plugin/plugin.json", "hooks.json", "rules/AGENTS.md")
+		}
+	case "pi":
+		if strings.HasPrefix(line, "install ") {
+			settings := filepath.Join(f.home, ".pi", "agent", "settings.json")
+			doc := map[string]any{}
+			if raw, err := os.ReadFile(settings); err == nil {
+				_ = json.Unmarshal(raw, &doc)
+			}
+			rel, _ := filepath.Rel(filepath.Dir(settings), f.plugin)
+			list, _ := doc["packages"].([]any)
+			doc["packages"] = append(list, rel)
+			raw, _ := json.Marshal(doc)
+			writeFixtureFile(f.t, settings, string(raw))
+		}
+	}
 }
 
 func (r *recordRunner) joined() []string {
@@ -56,6 +95,7 @@ func newHostFixture(t *testing.T, bins ...string) *hostFixture {
 	t.Helper()
 	f := &hostFixture{t: t, home: t.TempDir(), current: t.TempDir(), runner: &recordRunner{results: map[string]HostRunResult{}}}
 	f.plugin = filepath.Join(f.current, "plugin")
+	f.runner.effect = f.registered
 	for rel, content := range map[string]string{
 		".claude-plugin/plugin.json":      `{"name":"legion","version":"1.0.1"}`,
 		".codex-plugin/plugin.json":       `{"name":"legion","version":"1.0.1","skills":"./skills/"}`,
@@ -701,7 +741,8 @@ func TestRunHostOperationRemovesPiLegacyPayloadRootEntry(t *testing.T) {
 	if err := json.Unmarshal(after, &doc); err != nil {
 		t.Fatalf("settings no longer parse: %v\n%s", err, after)
 	}
-	if doc.Theme != "dark" || len(doc.Packages) != 1 || doc.Packages[0] != "npm:pi-intercom" {
+	pluginRel, _ := filepath.Rel(filepath.Dir(settings), f.plugin)
+	if doc.Theme != "dark" || len(doc.Packages) != 2 || doc.Packages[0] != "npm:pi-intercom" || doc.Packages[1] != pluginRel {
 		t.Fatalf("settings = %s", after)
 	}
 	if backups, _ := filepath.Glob(settings + ".legion-backup-*"); len(backups) != 1 {
