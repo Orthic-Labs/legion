@@ -124,7 +124,7 @@ func (in *installed) pythonRan() bool {
 
 func (in *installed) lastIdentity() hooks.HookIdentity {
 	in.t.Helper()
-	db, err := sql.Open("sqlite", filepath.Join(in.project, ".git", "legion", "state.db"))
+	db, err := sql.Open("sqlite", filepath.Join(in.project, ".git", "legion", "state.db")+stateWaits)
 	if err != nil {
 		in.t.Fatal(err)
 	}

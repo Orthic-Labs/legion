@@ -101,7 +101,7 @@ func (j *journey) hook(event string, payload map[string]any) string {
 
 func (j *journey) guard(key, value string) {
 	j.t.Helper()
-	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db"))
+	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db")+stateWaits)
 	if err != nil {
 		j.t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func (j *journey) edited(rel, text string) string {
 
 func (j *journey) notes() []string {
 	j.t.Helper()
-	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db"))
+	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db")+stateWaits)
 	if err != nil {
 		j.t.Fatal(err)
 	}
@@ -358,7 +358,7 @@ func TestFailingSubmissionIsRecordedAsFailed(t *testing.T) {
 		t.Fatal(err)
 	}
 	j.hook("prompt", map[string]any{"prompt": "run the probe"})
-	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db"))
+	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db")+stateWaits)
 	if err != nil {
 		t.Fatal(err)
 	}

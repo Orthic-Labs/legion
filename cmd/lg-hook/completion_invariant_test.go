@@ -65,7 +65,7 @@ func TestStopIsQuietWhenEachCriterionHasItsOwnPass(t *testing.T) {
 func TestStopDoesNotTrustACompleteStateWithoutCriterionProof(t *testing.T) {
 	j := docsJourney(t, `{"ladder": {"mode": "local"}, `+journeyLightGate+`}`, "the page is right :: git hash-object README.md")
 	j.must(lgtask.RunVerify)
-	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db"))
+	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db")+stateWaits)
 	if err != nil {
 		t.Fatal(err)
 	}

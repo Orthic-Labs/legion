@@ -9,6 +9,8 @@ import (
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
+const stateWaits = "?_pragma=busy_timeout(5000)"
+
 func TestRunReopensSQLiteForClaudeAndCodex(t *testing.T) {
 	t.Setenv("LEGION_HOOK_OFF", "")
 	home, project := t.TempDir(), t.TempDir()
@@ -42,7 +44,7 @@ func TestRunReopensSQLiteForClaudeAndCodex(t *testing.T) {
 	if decision := invoke("claude", "pwd"); decision != "" {
 		t.Fatalf("read refused: %q", decision)
 	}
-	db, err := sql.Open("sqlite", path)
+	db, err := sql.Open("sqlite", path+stateWaits)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +65,7 @@ func TestRunReopensSQLiteForClaudeAndCodex(t *testing.T) {
 		if decision := invoke(host, "pwd"); decision != "" {
 			t.Fatalf("%s read decision %q", host, decision)
 		}
-		db, err := sql.Open("sqlite", path)
+		db, err := sql.Open("sqlite", path+stateWaits)
 		if err != nil {
 			t.Fatal(err)
 		}

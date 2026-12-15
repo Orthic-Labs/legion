@@ -11,7 +11,7 @@ import (
 
 func (j *journey) sql(query string, args ...any) {
 	j.t.Helper()
-	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db"))
+	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db")+stateWaits)
 	if err != nil {
 		j.t.Fatal(err)
 	}

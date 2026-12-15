@@ -103,7 +103,7 @@ func (j *pinJourney) fire(session, event, source string) {
 
 func (j *pinJourney) rows(kind, session string) []string {
 	j.t.Helper()
-	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db"))
+	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db")+stateWaits)
 	if err != nil {
 		j.t.Fatal(err)
 	}
