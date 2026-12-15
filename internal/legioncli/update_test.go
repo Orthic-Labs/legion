@@ -193,8 +193,8 @@ func TestInstallScriptVerifiesUnpacksAndInstalls(t *testing.T) {
 		_, err := os.Stat(filepath.Join(root, "current"))
 		return err == nil
 	}
-	if code, out := run(); code != 2 || !strings.Contains(out, "no public Legion release is published yet") {
-		t.Fatalf("with nothing to install: %d %s", code, out)
+	if code, out := run("--release", "v1", "--archive", archive); code != 2 || !strings.Contains(out, "does not go with") {
+		t.Fatalf("--release with --archive: %d %s", code, out)
 	}
 	if code, out := run("--archive", archive, "--root", root, "--no-hosts", "--non-interactive"); code != 1 || !strings.Contains(out, "no checksum") || installed() {
 		t.Fatalf("an archive with no checksum: %d %s", code, out)
@@ -213,5 +213,60 @@ func TestInstallScriptVerifiesUnpacksAndInstalls(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(base, "legion-install.*")); len(left) != 0 {
 		t.Fatalf("the script leaves no work directory: %v", left)
+	}
+
+	label := map[string]string{"darwin/arm64": "macos-aarch64", "linux/amd64": "linux-x86_64", "linux/arm64": "linux-aarch64"}[runtime.GOOS+"/"+runtime.GOARCH]
+	if _, err := exec.LookPath("curl"); err != nil || label == "" {
+		t.Logf("the download journey is not run here: curl %v, platform label %q", err, label)
+		return
+	}
+	releases := filepath.Join(base, "releases")
+	publish := func(tag, version, digest string) {
+		t.Helper()
+		dir := filepath.Join(releases, "download", tag)
+		if tag == "latest" {
+			dir = filepath.Join(releases, "latest", "download")
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		name := "legion-" + version + "-" + label + ".tar.gz"
+		raw, err := os.ReadFile(archive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), raw, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sums := strings.Repeat("1", 64) + "  legion-" + version + "-windows-x86_64.zip\n" + digest + "  " + name + "\n"
+		if err := os.WriteFile(filepath.Join(dir, "SHA256SUMS"), []byte(sums), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	download := func(root string, args ...string) (int, string) {
+		t.Helper()
+		t.Setenv("LEGION_RELEASE_BASE", "file://"+releases)
+		return run(append(args, "--root", root, "--no-hosts", "--non-interactive")...)
+	}
+	fresh := filepath.Join(base, "downloaded", "Legion")
+	if code, out := download(fresh); code != 1 || !strings.Contains(out, "no Legion release could be read") {
+		t.Fatalf("with no release published: %d %s", code, out)
+	}
+	publish("latest", "1.0.1", sum)
+	publish("v0.9.0", "0.9.0", strings.Repeat("0", 64))
+	if code, out := download(fresh, "--release", "v0.9.0"); code != 1 || !strings.Contains(out, "checksum mismatch") {
+		t.Fatalf("a downloaded archive that does not match SHA256SUMS: %d %s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(fresh, "current")); err == nil {
+		t.Fatal("a release that failed its checksum was installed")
+	}
+	if code, out := download(fresh); code != 0 || !strings.Contains(out, `"status": "applied"`) || !strings.Contains(out, "downloading file://") {
+		t.Fatalf("download and install: %d %s", code, out)
+	}
+	if id, err := updateReadIdentity(filepath.Join(fresh, "current")); err != nil || id.Version != "1.0.1" {
+		t.Fatalf("downloaded identity: %+v %v", id, err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(base, "legion-install.*")); len(left) != 0 {
+		t.Fatalf("the download leaves no work directory: %v", left)
 	}
 }

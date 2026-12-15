@@ -39,7 +39,7 @@ func newJourney(t *testing.T, host string) *journey {
 	j.write("src/a.go", "package src\n")
 	j.write("src/b.go", "package src\n")
 	j.write("plan.md", "# Plan\n\n## Slices\n\n| id | goal | files | needs | depends | parallel | verify | criteria | final |\n|---|---|---|---|---|---|---|---|---|\n"+
-		"| S1 | first | `src/a.go` | - | START | no | `true` | ac1 | no |\n| S2 | second | `src/b.go` | `src/a.go` | S1 | no | `test -f src/b.go` | - | yes |\n")
+		"| S1 | first | `src/a.go` | - | START | no | `git --version` | ac1 | no |\n| S2 | second | `src/b.go` | `src/a.go` | S1 | no | `git hash-object src/b.go` | - | yes |\n")
 	j.write("go.mod", "module example.test/app\n\ngo 1.24\n\nrequire (\n\tgithub.com/spf13/cobra v1.8.0\n\tgolang.org/x/sync v0.7.0\n)\n")
 	j.write(".gitignore", ".legion/\n")
 	j.git("add", "-A")
@@ -201,7 +201,7 @@ func TestCognitionV1Journey(t *testing.T) {
 			j.must(lgtask.RunTask, "new", "work", "--accept", "it holds :: true")
 			j.must(lgtask.RunGuard, "plan", "plan.md")
 
-			has(t, "a waiting slice's file is refused", j.edit("src/b.go"), "belongs to slice S2", "S1 (ready; lg-verify --slice S1, which runs `true`)", "Ready now: S1")
+			has(t, "a waiting slice's file is refused", j.edit("src/b.go"), "belongs to slice S2", "S1 (ready; lg-verify --slice S1, which runs `git --version`)", "Ready now: S1")
 			lacks(t, "a ready slice's file is editable", j.edit("src/a.go"), "belongs to slice")
 			lacks(t, "a path no slice covers behaves as before", j.edit("README.md"), "belongs to slice")
 			if code, out := j.cli(lgtask.RunVerify, "--slice", "S2"); code == 0 || !strings.Contains(out, "S1 has no current pass") {

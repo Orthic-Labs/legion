@@ -1,8 +1,9 @@
 # Distribution
 
-Nothing is published. There is no public release, no installer URL and no plugin branch, and the
-install scripts download nothing. The owner rules before any of them exists (engineering-first plan,
-section 14). The machine-readable state is `release/distribution-contract.json`,
+No release is published yet and there is no plugin branch. The release run is in place: a version tag
+makes CI sign the macOS and Windows programs, package the four archives and create the GitHub release
+with the two installers. The owner pushes that tag; nothing else publishes (engineering-first plan,
+sections 14 and 24). The machine-readable state is `release/distribution-contract.json`,
 `release/publication-policy.json` and `packaging/channels.json`.
 
 ## What a release is
@@ -25,18 +26,45 @@ One tree per platform, the same one a harness loads and the commands run from:
 This cross-builds with `CGO_ENABLED=0` for macOS arm64, Windows x64, Linux x64 and Linux arm64,
 assembles each tree and writes one archive per platform (`.tar.gz`, `.zip` for Windows), a
 `<archive>.sha256` beside each, `SHA256SUMS` and `release-archives.json`. It runs on Linux or macOS.
-The same source and Go toolchain give the same archive bytes. The archives are not signed: the signed
-manifest, the SBOM and provenance come from RightKit Release, which is not part of this repository.
+The same source and Go toolchain give the same archive bytes. A local build is not signed.
+`--signed os/arch=DIR,...` packages already built and signed programs in place of a build, and
+`release-archives.json` records which archives are signed. The signed manifest, the SBOM and provenance
+come from RightKit Release, which is not part of this repository.
 
 CI builds the four archives on every push and uploads none of them (`.github/workflows/go.yml`, job
 `archives`). It then installs the Linux archive in a container with no toolchains, upgrades it, runs an
-upgrade that fails and checks the rollback (`scripts/ci/release_archives.sh`).
+upgrade that fails and checks the rollback (`scripts/ci/release_archives.sh`), and stages the release
+files without publishing them.
+
+## Publish a release
+
+    git tag v<version> && git push origin v<version>
+
+The tag must be `v<version>` or `v<version>-<suffix>` for the version in `release/version.json`; a tag
+with a suffix becomes a pre-release. The `legion-go` workflow then runs its checks on Linux, macOS and
+Windows, signs the macOS programs with the Developer ID and has Apple notarize them, signs the Windows
+programs with Microsoft Artifact Signing, packages the four archives from the signed programs and
+creates the GitHub release with the archives, `SHA256SUMS`, `release-archives.json`, `install.sh` and
+`install.ps1`. It publishes nothing when a check or a signature fails. The signing credentials are the
+secrets and variables of the repository's `release` environment; none is in the repository. A manual
+run of the workflow with `sign_rehearsal` signs and verifies and publishes nothing.
 
 ## Install
 
 `packaging/install.sh` (macOS and Linux) and `packaging/install.ps1` (Windows, PowerShell 7 or Windows
-PowerShell 5.1) install a release under the user's home with no `sudo` and no administrator rights,
-from a local archive (the SHA-256 is required) or from a checkout (needs Go):
+PowerShell 5.1) install a release under the user's home with no `sudo` and no administrator rights.
+With no source they download the release for this system from GitHub and check its SHA-256. Once a
+release is published, the install is one command and needs no checkout and no Go:
+
+    curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh
+
+    iwr -useb https://github.com/Orthic-Labs/legion/releases/latest/download/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"
+    powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"
+
+The installer a release carries installs that release; `--release TAG` (`-Release TAG`) or
+`LEGION_RELEASE` picks another. A pre-release is not `latest`: use
+`…/releases/download/<tag>/install.sh`. They also install from a local archive (the SHA-256 is
+required) or from a checkout (needs Go):
 
     sh packaging/install.sh --archive legion-<version>-linux-x86_64.tar.gz --non-interactive
     sh packaging/install.sh --from-source . --non-interactive

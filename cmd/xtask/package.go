@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/xtask"
 )
@@ -15,8 +16,9 @@ func runPackageRelease(args []string) int {
 	targets := fs.String("targets", "", "comma-separated os/arch list (default: darwin/arm64,windows/amd64,linux/amd64,linux/arm64)")
 	force := fs.Bool("force", false, "replace a previous release in the output directory")
 	check := fs.Bool("check", false, "verify the archives already in the output directory against their record")
+	signed := fs.String("signed", "", "comma-separated os/arch=DIR list of already built and signed programs to package in place of a build")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: xtask package-release [--repo DIR] [--out DIR] [--targets os/arch,...] [--force] | package-release --check [--repo DIR] [--out DIR]")
+		fmt.Fprintln(os.Stderr, "usage: xtask package-release [--repo DIR] [--out DIR] [--targets os/arch,...] [--signed os/arch=DIR,...] [--force] | package-release --check [--repo DIR] [--out DIR]")
 		return 2
 	}
 	if *check {
@@ -50,7 +52,19 @@ func runPackageRelease(args []string) int {
 			return 2
 		}
 	}
-	result, err := xtask.PackageReleaseArchives(xtask.ArchiveOptions{RepoRoot: *repo, Out: *out, Targets: list, Force: *force, Epoch: epoch}, xtask.RunCommand)
+	prebuilt := map[string]string{}
+	for _, item := range strings.Split(*signed, ",") {
+		if item = strings.TrimSpace(item); item == "" {
+			continue
+		}
+		key, dir, ok := strings.Cut(item, "=")
+		if !ok || key == "" || dir == "" {
+			fmt.Fprintln(os.Stderr, "package-release: --signed takes os/arch=DIR")
+			return 2
+		}
+		prebuilt[key] = dir
+	}
+	result, err := xtask.PackageReleaseArchives(xtask.ArchiveOptions{RepoRoot: *repo, Out: *out, Targets: list, Force: *force, Epoch: epoch, Signed: prebuilt}, xtask.RunCommand)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

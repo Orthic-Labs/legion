@@ -36,11 +36,12 @@ func runBuildBinaries(args []string) int {
 	out := fs.String("out", "", "output directory (default <repo>/dist/bin)")
 	goos := fs.String("goos", "", "cross-build target operating system")
 	goarch := fs.String("goarch", "", "cross-build target architecture")
+	static := fs.Bool("static", false, "build without cgo, as the release archives are")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: xtask build-binaries [--repo DIR] [--out DIR] [--goos OS] [--goarch ARCH]")
+		fmt.Fprintln(os.Stderr, "usage: xtask build-binaries [--repo DIR] [--out DIR] [--goos OS] [--goarch ARCH] [--static]")
 		return 2
 	}
-	built, err := xtask.BuildBinaries(xtask.BuildOptions{RepoRoot: *repo, OutDir: *out, GOOS: *goos, GOARCH: *goarch}, xtask.RunCommand)
+	built, err := xtask.BuildBinaries(xtask.BuildOptions{RepoRoot: *repo, OutDir: *out, GOOS: *goos, GOARCH: *goarch, Static: *static}, xtask.RunCommand)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

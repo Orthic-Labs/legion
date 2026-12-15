@@ -3,9 +3,15 @@ set -eu
 
 usage() {
 	cat <<'TEXT'
-usage: install.sh --archive FILE [--sha256 HEX] [options]
+usage: install.sh [--release TAG] [options]
+       install.sh --archive FILE [--sha256 HEX] [options]
        install.sh --from-source DIR [options]
 
+With no source it downloads the release archive for this system from GitHub
+and checks it against the release's SHA256SUMS.
+
+  --release TAG       the release to download (default: the one this script
+                      came with, or the latest).
   --archive FILE      a Legion release archive (.tar.gz) for this system.
                       Its SHA-256 is read from FILE.sha256 unless --sha256 gives it.
   --from-source DIR   build the release from a checkout of the repository (needs go).
@@ -24,6 +30,8 @@ die() {
 	exit "${2:-1}"
 }
 
+default_release=latest
+release=""
 archive=""
 sum=""
 source_dir=""
@@ -32,6 +40,7 @@ hosts=1
 ask=1
 while [ $# -gt 0 ]; do
 	case "$1" in
+	--release) [ $# -ge 2 ] || die "--release needs a tag" 2; release=$2; shift 2 ;;
 	--archive) [ $# -ge 2 ] || die "--archive needs a file" 2; archive=$2; shift 2 ;;
 	--sha256) [ $# -ge 2 ] || die "--sha256 needs a value" 2; sum=$2; shift 2 ;;
 	--from-source) [ $# -ge 2 ] || die "--from-source needs a directory" 2; source_dir=$2; shift 2 ;;
@@ -46,13 +55,49 @@ done
 if [ -n "$archive" ] && [ -n "$source_dir" ]; then
 	die "pass --archive or --from-source, not both" 2
 fi
-if [ -z "$archive" ] && [ -z "$source_dir" ]; then
-	usage >&2
-	die "no public Legion release is published yet, so there is nothing to download. Pass --archive or --from-source." 2
+if [ -n "$release" ] && { [ -n "$archive" ] || [ -n "$source_dir" ]; }; then
+	die "--release downloads a release; it does not go with --archive or --from-source" 2
 fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/legion-install.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
+
+fetch() {
+	if command -v curl >/dev/null 2>&1; then
+		curl -fsSL --retry 3 -o "$2" "$1"
+	elif command -v wget >/dev/null 2>&1; then
+		wget -q -O "$2" "$1"
+	else
+		die "neither curl nor wget is installed, so the release cannot be downloaded"
+	fi
+}
+
+if [ -z "$archive" ] && [ -z "$source_dir" ]; then
+	release=${release:-${LEGION_RELEASE:-$default_release}}
+	base=${LEGION_RELEASE_BASE:-https://github.com/Orthic-Labs/legion/releases}
+	case "$release" in
+	latest) url="$base/latest/download" ;;
+	*) url="$base/download/$release" ;;
+	esac
+	case "$(uname -s)-$(uname -m)" in
+	Darwin-arm64) label=macos-aarch64 ;;
+	Linux-x86_64 | Linux-amd64) label=linux-x86_64 ;;
+	Linux-aarch64 | Linux-arm64) label=linux-aarch64 ;;
+	*) die "no Legion release is built for $(uname -s) $(uname -m). Use --from-source." ;;
+	esac
+	fetch "$url/SHA256SUMS" "$work/SHA256SUMS" || die "no Legion release could be read at $url. Pass --release, --archive or --from-source."
+	line=$(grep -- "-$label\.tar\.gz\$" "$work/SHA256SUMS" | head -n 1)
+	[ -n "$line" ] || die "the release at $url has no archive for $label"
+	sum=${line%% *}
+	name=${line##* }
+	name=${name#\*}
+	case "$name" in
+	*/* | "") die "the release at $url lists an archive name this script will not use: $name" ;;
+	esac
+	printf 'install.sh: downloading %s\n' "$url/$name"
+	fetch "$url/$name" "$work/$name" || die "$url/$name could not be downloaded"
+	archive="$work/$name"
+fi
 
 if [ -n "$archive" ]; then
 	[ -f "$archive" ] || die "$archive is not a file"

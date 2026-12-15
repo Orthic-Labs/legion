@@ -27,6 +27,6 @@
   "updates": {
     "command": "legion update",
     "rollback": "legion update --rollback --confirm",
-    "check": "none yet: there is no public release to compare with"
+    "check": "none yet: no release is published to compare with"
   }
 }

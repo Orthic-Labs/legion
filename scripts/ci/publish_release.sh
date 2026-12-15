@@ -1,0 +1,60 @@
+set -eu
+
+usage() {
+	printf 'usage: publish_release.sh TAG ARCHIVES STAGE [--publish]\n' >&2
+	exit 2
+}
+
+[ "$#" -ge 3 ] || usage
+tag=$1
+archives=$2
+stage=$3
+publish=${4:-}
+[ -z "$publish" ] || [ "$publish" = "--publish" ] || usage
+
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$repo/release/version.json" | head -n 1)
+case "$tag" in
+"v$version" | "v$version"-*) ;;
+*)
+	printf 'publish_release.sh: tag %s is not v%s or v%s-<suffix>, the version in release/version.json\n' "$tag" "$version" "$version" >&2
+	exit 1
+	;;
+esac
+
+rm -rf "${stage:?}"
+mkdir -p "$stage"
+(cd "$archives" && sha256sum -c SHA256SUMS >/dev/null)
+count=0
+while read -r _ name; do
+	name=${name#\*}
+	cp "$archives/$name" "$archives/$name.sha256" "$stage/"
+	count=$((count + 1))
+done <"$archives/SHA256SUMS"
+[ "$count" -eq 4 ] || {
+	printf 'publish_release.sh: %s lists %s archives, not 4\n' "$archives/SHA256SUMS" "$count" >&2
+	exit 1
+}
+cp "$archives/SHA256SUMS" "$archives/release-archives.json" "$stage/"
+
+sed "s/^default_release=latest\$/default_release=$tag/" "$repo/packaging/install.sh" >"$stage/install.sh"
+sed "s/^\\\$DefaultRelease = \"latest\"\$/\$DefaultRelease = \"$tag\"/" "$repo/packaging/install.ps1" >"$stage/install.ps1"
+grep -q "^default_release=$tag\$" "$stage/install.sh"
+grep -q "^\\\$DefaultRelease = \"$tag\"\$" "$stage/install.ps1"
+
+ls -l "$stage"
+if [ "$publish" != "--publish" ]; then
+	printf 'publish_release.sh: staged %s for %s; nothing was published\n' "$stage" "$tag"
+	exit 0
+fi
+
+grep -q '^  "signed": true' "$stage/release-archives.json" || {
+	printf 'publish_release.sh: the macOS and Windows programs in %s are not signed; nothing was published\n' "$archives" >&2
+	exit 1
+}
+set -- "$tag" --verify-tag --title "Legion $version" --notes "Legion $version for macOS arm64, Windows x64, Linux x64 and Linux arm64. The macOS programs are signed with an Apple Developer ID and notarized; the Windows programs are signed with Microsoft Artifact Signing. Each archive has a SHA-256 in SHA256SUMS. Install with install.sh or install.ps1 from this release."
+case "$tag" in
+*-*) set -- "$@" --prerelease ;;
+esac
+gh release create "$@" "$stage"/*
+printf 'publish_release.sh: published %s\n' "$tag"

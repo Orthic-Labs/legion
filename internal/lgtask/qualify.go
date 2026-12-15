@@ -118,8 +118,8 @@ func (q *qualifyRun) fixture() error {
 		"src/calc_test.go":    "assert.Equal(t, 1, 1)\nassert.Equal(t, 2, 2)\n",
 		"go.mod":              "module example.test/qualify\n\ngo 1.24\n\nrequire github.com/spf13/cobra v1.8.0\n",
 		"plan.md": "# Plan\n\n## Slices\n\n| id | goal | files | needs | depends | parallel | verify | criteria | final |\n|---|---|---|---|---|---|---|---|---|\n" +
-			"| S1 | first | `src/a.go`, `src/c.go` | - | START | no | `test -f src/c.go` | ac1 | no |\n" +
-			"| S2 | second | `src/b.go` | `src/a.go` | S1 | no | `test -f src/b.go` | - | yes |\n",
+			"| S1 | first | `src/a.go`, `src/c.go` | - | START | no | `git hash-object src/c.go` | ac1 | no |\n" +
+			"| S2 | second | `src/b.go` | `src/a.go` | S1 | no | `git hash-object src/b.go` | - | yes |\n",
 	}
 	for rel, body := range files {
 		if err := q.write(rel, body); err != nil {
@@ -209,7 +209,7 @@ func (q *qualifyRun) run() {
 	_ = q.write("src/calc_test.go", "assert.Equal(t, 1, 1)\nassert.Equal(t, 2, 2)\n")
 	q.hook("prompt", map[string]any{"prompt": "restore the assertion"})
 
-	if text, code := q.tool("lg-task", "new", "qualify", "--accept", "c exists :: test -f src/c.go"); code != 0 {
+	if text, code := q.tool("lg-task", "new", "qualify", "--accept", "c exists :: git hash-object src/c.go"); code != 0 {
 		q.add("task with a criterion", "fail", text)
 		return
 	}

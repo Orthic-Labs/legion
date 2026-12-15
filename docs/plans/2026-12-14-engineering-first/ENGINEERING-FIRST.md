@@ -1080,3 +1080,51 @@ Defects these runs found, all fixed on the branch:
 - The Mac: the only sessions with access are archived. Waking the Mac's Legion session from here was refused by this session's permission rules, and was not done another way. There is no Dell session on the account, and cloud sessions on this account cannot attach a computer.
 - The schema: the specification's repository holds `plugin.schema.json`, but adding that repository to this session was refused by the same rules, and the file was not fetched another way. The root manifest stays unvalidated against its schema.
 - What remains for each machine is E14-93's one command, run there.
+
+## 24. The owner's two machines, his rulings, the download installers and the signed release run (15 December)
+
+**E14-98. The owner ran E14-93's command on both machines.** Each run used `--install`.
+
+| Check | Mac, Claude Code 2.1.318 | Dell, Claude Code 2.1.346 |
+|---|---|---|
+| Build, `lg-doctor qualify` on the build, install | pass | pass |
+| `lg-doctor qualify` from the install | pass | fail: 4 of 53 cases, "'test' is not recognized as an internal or external command" |
+| A live session calls the installed hook, `match` | pass | pass: `current\bin\lg-hook.exe` |
+| Claude Code reads the plugin in place | fail, wrongly | fail, wrongly |
+| The skill listing budget (E14-78) | not-run: the sign-in had expired | pass |
+| A session across an upgrade (E14-87) | not-run: the sign-in had expired | not-run: `python3` on the Dell is broken |
+
+Three defects, all in this branch's tools and none in the installed hook:
+
+1. The qualification fixtures ran `test -f`, a Unix program. GitHub's Windows machine has Git's Unix tools on `PATH` and hid it. The fixtures now run `git hash-object`, and CI runs the installed qualification on Windows with those tools taken off `PATH`.
+2. `qualify-machine` read the `Read from:` line of whichever plugin came first in `claude plugin list`, here another plugin's. It now reads Legion's own entry (`TestMachinePluginSourceReadsLegionsOwnEntry`).
+3. The upgrade check gave up when the first Python it found did not start. It now tries `py -3`, `python` and `python3` on Windows, and `python3` then `python` elsewhere.
+
+**E14-99. Owner's rulings, 15 December.**
+
+1. Qualification on GitHub's macOS and Windows machines stands for those systems. His own machines need no separate run. This amends E14-42 item 3 and E14-67 (contract C10 item 15P-17), and replaces the last line of E14-95 and of E14-97.
+2. An install is one command from a published release, with no clone. E14-93's clone-and-run is a diagnostic, not the install route.
+3. Signing is wired in now, with the credentials already held on GitHub.
+
+**E14-100. `9a49408` failed on GitHub.** Run 49449977642, job `go`, step "Python core tests": `scripts/ci/manifest_schema.py` was not listed in `scripts/lint/python-files.txt`. The local lint run had not seen the file because it was not yet tracked. The line is added. The schema step after it did not run, so its first result is the run of the commit that adds this section.
+
+**E14-101. The installers download a release (C10 item 15P-14).** `install.sh` and `install.ps1` with no source download `SHA256SUMS` and the archive for the system from the GitHub release, check the SHA-256 and install. Checked: the Go journey `TestInstallScriptVerifiesUnpacksAndInstalls` serves a release from a local folder (no release: exit 1; a wrong checksum: refused, nothing installed; `latest`: installs); CI serves one to `install.ps1` on Windows from a local server (a missing release, an install, a wrong checksum).
+
+Once a release exists the install is:
+
+    curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh
+
+    iwr -useb https://github.com/Orthic-Labs/legion/releases/latest/download/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"
+
+**E14-102. Signed programs and the release run (C10 items 15P-15 and 15P-16).** A tag `v1.0.1` or `v1.0.1-<suffix>` runs: the three existing jobs; `sign-macos` (Developer ID, notarized) and `sign-windows` (Microsoft Artifact Signing) in the `release` environment; then `release`, which packages the signed programs and creates the GitHub release with the four archives, the checksums and the two installers. The signing steps follow the disabled `release-candidate.yml` of this repository: the same environment, secret and variable names, the same pinned client.
+
+| Check | Result |
+|---|---|
+| `package-release --signed` with pre-built macOS and Windows programs, then `--check` | pass, locally: both archives and the release marked signed |
+| `publish_release.sh` with `--publish` and a stand-in for `gh`, signed archives | pass: one `gh release create` with 12 files, `--prerelease` for a suffixed tag |
+| The same with unsigned archives | pass: refused, nothing published |
+| A tag that is not the version in `release/version.json` | pass: refused |
+| The signing jobs themselves | not run: they run only on a tag or a manual rehearsal, and need the `release` environment's credentials, which this lane cannot read |
+
+- Not done: no tag is pushed, so nothing is published. `release/publication-policy.json` still closes every channel; it changes in the commit that follows the owner's word to publish.
+- Not built yet: `legion update` with no source (download the newest release), the 24-hour check of E14-54, a Homebrew tap, a Scoop bucket and winget. The first is next; the package managers follow the first signed release.

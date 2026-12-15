@@ -211,3 +211,38 @@ func TestParseReleaseTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestPackageReleaseTakesSignedProgramsInPlaceOfABuild(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("package-release refuses a Windows host")
+	}
+	repo := newAssembleRepo(t)
+	signed := t.TempDir()
+	for _, name := range []string{"legion", "lg-hook", "xtask"} {
+		writeAssembleFile(t, signed, name+".exe", "signed "+name)
+	}
+	var seen [][]string
+	run := archiveTestRunner(t, &seen)
+	targets := archiveTestTargets()
+	out := filepath.Join(t.TempDir(), "out")
+	result, err := PackageReleaseArchives(ArchiveOptions{RepoRoot: repo, Out: out, Targets: targets, Signed: map[string]string{"windows/arm64": signed}}, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 1 {
+		t.Fatalf("only the unsigned target is built: %d builds", len(seen))
+	}
+	if result.Archives[0].Signed || !result.Archives[1].Signed || !result.Signed {
+		t.Fatalf("signed flags = %v %v, release %v", result.Archives[0].Signed, result.Archives[1].Signed, result.Signed)
+	}
+	verified, err := VerifyReleaseArchives(out)
+	if err != nil || !verified.Signed {
+		t.Fatalf("verify: %+v %v", verified, err)
+	}
+	if _, err := PackageReleaseArchives(ArchiveOptions{RepoRoot: repo, Out: filepath.Join(t.TempDir(), "o2"), Targets: targets, Signed: map[string]string{"darwin/arm64": signed}}, run); err == nil || !strings.Contains(err.Error(), "not a target") {
+		t.Fatalf("signed programs for a target that is not built: %v", err)
+	}
+	if _, err := PackageReleaseArchives(ArchiveOptions{RepoRoot: repo, Out: filepath.Join(t.TempDir(), "o3"), Targets: targets, Signed: map[string]string{"windows/arm64": t.TempDir()}}, run); err == nil || !strings.Contains(err.Error(), "no signed programs") {
+		t.Fatalf("an empty folder of signed programs: %v", err)
+	}
+}

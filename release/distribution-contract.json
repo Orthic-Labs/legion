@@ -51,7 +51,7 @@
       "file": "SHA256SUMS",
       "perArchive": "<archive>.sha256",
       "record": "release-archives.json",
-      "signed": false
+      "signed": "the macOS and Windows programs, in the release run only; a local build is not signed"
     },
     "signedManifest": {
       "status": "not-produced",
@@ -73,10 +73,11 @@
       "windows": "packaging/install.ps1"
     },
     "sources": [
+      "a published release, downloaded with its SHA-256 (none is published yet)",
       "a local archive with its SHA-256",
       "a source checkout (needs Go)"
     ],
-    "download": "none until a public release exists",
+    "download": "SHA256SUMS and the archive for the system, from the GitHub release; only when a person runs an installer",
     "elevation": "none",
     "roots": {
       "macos": "~/Library/Application Support/Orthic Labs/Legion",

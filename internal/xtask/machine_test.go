@@ -91,3 +91,13 @@ func TestMachineReportMarkdownListsEveryCheckAndTheCasesByHand(t *testing.T) {
 		}
 	}
 }
+
+func TestMachinePluginSourceReadsLegionsOwnEntry(t *testing.T) {
+	listed := "Installed plugins:\n\n  > legion@orthic-labs\n    Version: 1.0.1\n    Read from: /root/Legion/current/plugin\n    Scope: user\n\n  > pulse@right-plugins\n    Version: 2.0.0\n    Read from: /Volumes/D/claude/right-plugins/plugins/claude/pulse\n"
+	if got := machinePluginSource(listed, "legion@"); got != "Read from: /root/Legion/current/plugin" {
+		t.Fatalf("got %q", got)
+	}
+	if got := machinePluginSource("  > pulse@right-plugins\n    Read from: /elsewhere\n  > legion@orthic-labs\n    Version: 1.0.1\n", "legion@"); got != "" {
+		t.Fatalf("another plugin's folder was taken for Legion's: %q", got)
+	}
+}

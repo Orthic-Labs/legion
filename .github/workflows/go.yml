@@ -2,11 +2,17 @@ name: legion-go
 on:
   push:
     branches: [main, "claude/**"]
+    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      sign_rehearsal:
+        description: Sign and verify the macOS and Windows programs, and publish nothing
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: legion-go-${{ github.ref }}
+  group: legion-go-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 jobs:
   go:
@@ -89,6 +95,11 @@ jobs:
         run: |
           cat "$RUNNER_TEMP/legion-release/release/SHA256SUMS"
           cat "$RUNNER_TEMP/legion-release/release/release-archives.json"
+      - name: Stage the release files without publishing
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
+          sh scripts/ci/publish_release.sh "v$version" "$RUNNER_TEMP/legion-release/release" "$RUNNER_TEMP/legion-stage"
   systems:
     strategy:
       fail-fast: false
@@ -144,6 +155,14 @@ jobs:
       - name: Installed qualification
         run: |
           "$LEGION_ROOT/current/bin/lg-doctor" qualify
+      - name: Installed qualification with no Unix tools on PATH
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch '\\usr\\bin|\\mingw64\\bin|\\Git\\bin' }) -join ';'
+          if (Get-Command test -ErrorAction SilentlyContinue) { throw "a Unix test command is still on PATH" }
+          & "$env:LEGION_ROOT\current\bin\lg-doctor.exe" qualify
+          if ($LASTEXITCODE -ne 0) { throw "lg-doctor qualify failed with no Unix tools on PATH" }
       - name: The Windows registration starts the hook without sh
         if: runner.os == 'Windows'
         shell: pwsh
@@ -172,7 +191,7 @@ jobs:
           if ($code -ne 0) { throw "the hook exited $code" }
           & (Join-Path $env:LEGION_ROOT "current\bin\lg-doctor.exe") qualify --read $repo
           if ($LASTEXITCODE -ne 0) { throw "the Go hook recorded no session start" }
-      - name: install.ps1 from source, from an archive and with a wrong checksum
+      - name: install.ps1 from source, from an archive, from a download and with a wrong checksum
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -193,8 +212,39 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Archive exited $LASTEXITCODE under Windows PowerShell" }
           & (Join-Path $second "current\bin\lg-hook.exe") identity
           if ($LASTEXITCODE -ne 0) { throw "the archive install has no working hook program" }
-          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1
-          if ($LASTEXITCODE -ne 2) { throw "install.ps1 with no source should exit 2, got $LASTEXITCODE" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Archive $archive
+          if ($LASTEXITCODE -ne 2) { throw "install.ps1 with -Release and -Archive should exit 2, got $LASTEXITCODE" }
+          $site = Join-Path $env:RUNNER_TEMP "release-site"
+          $folder = Join-Path $site "download\v0.0.0-ci"
+          New-Item -ItemType Directory -Force -Path $folder | Out-Null
+          Copy-Item -LiteralPath $archive -Destination (Join-Path $folder "legion-0.0.0-windows-x86_64.zip")
+          Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$($sum.ToLower())  legion-0.0.0-windows-x86_64.zip"
+          $server = Start-Process -FilePath python -ArgumentList "-m", "http.server", "8719", "--bind", "127.0.0.1", "--directory", $site -PassThru -WindowStyle Hidden
+          try {
+            $up = $false
+            foreach ($try in 1..30) {
+              try { Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8719/download/v0.0.0-ci/SHA256SUMS" | Out-Null; $up = $true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $up) { throw "the local release server did not start" }
+            $env:LEGION_RELEASE_BASE = "http://127.0.0.1:8719"
+            $third = Join-Path $env:RUNNER_TEMP "ps download\Legion"
+            powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v9.9.9-none -Root $third -NoHosts -NonInteractive
+            if ($LASTEXITCODE -eq 0) { throw "a release that does not exist was installed" }
+            if (Test-Path -LiteralPath $third) { throw "a missing release left an install behind" }
+            powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Root $third -NoHosts -NonInteractive
+            if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Release exited $LASTEXITCODE" }
+            & (Join-Path $third "current\bin\lg-hook.exe") identity
+            if ($LASTEXITCODE -ne 0) { throw "the downloaded install has no working hook program" }
+            Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$("0" * 64)  legion-0.0.0-windows-x86_64.zip"
+            $fourth = Join-Path $env:RUNNER_TEMP "ps tampered\Legion"
+            powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Root $fourth -NoHosts -NonInteractive
+            if ($LASTEXITCODE -eq 0) { throw "a download with a wrong checksum was accepted" }
+            if (Test-Path -LiteralPath $fourth) { throw "a refused download left an install behind" }
+          }
+          finally {
+            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:LEGION_RELEASE_BASE -ErrorAction SilentlyContinue
+          }
           exit 0
       - name: install.sh from source
         if: runner.os == 'macOS'
@@ -213,3 +263,184 @@ jobs:
       - name: go test
         if: always()
         run: go test -count=1 ./cmd/... ./internal/...
+  sign-macos:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
+    runs-on: macos-15
+    environment: release
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Find Go
+        run: |
+          set -euo pipefail
+          if ! command -v go >/dev/null 2>&1; then
+            root="$(ls -d "$RUNNER_TOOL_CACHE"/go/*/* 2>/dev/null | sort -V | tail -n 1 || true)"
+            if [ -n "$root" ] && [ -x "$root/bin/go" ]; then
+              printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
+              PATH="$root/bin:$PATH"
+            else
+              brew install go
+            fi
+          fi
+          go version
+      - name: Build the macOS programs
+        run: go run ./cmd/xtask build-binaries --static --goos darwin --goarch arm64 --out "$RUNNER_TEMP/signed/bin"
+      - name: Install the Apple signing identity in a temporary keychain
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_KEYCHAIN_PASSWORD: ${{ secrets.APPLE_KEYCHAIN_PASSWORD }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          certificate_path="$RUNNER_TEMP/apple-signing.p12"
+          key_path="$RUNNER_TEMP/AuthKey.p8"
+          keychain_path="$RUNNER_TEMP/apple-signing.keychain-db"
+          printf '%s' "$APPLE_CERTIFICATE_BASE64" | base64 --decode > "$certificate_path"
+          printf '%s' "$APPLE_API_KEY_BASE64" | base64 --decode > "$key_path"
+          security create-keychain -p "$APPLE_KEYCHAIN_PASSWORD" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$APPLE_KEYCHAIN_PASSWORD" "$keychain_path"
+          security import "$certificate_path" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain_path"
+          security set-key-partition-list -S apple-tool:,apple: -k "$APPLE_KEYCHAIN_PASSWORD" "$keychain_path"
+          security list-keychain -d user -s "$keychain_path"
+          printf 'APPLE_API_KEY_PATH=%s\n' "$key_path" >> "$GITHUB_ENV"
+      - name: Sign and notarize the programs
+        env:
+          APPLE_DEVELOPER_ID: ${{ vars.APPLE_DEVELOPER_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: sh scripts/ci/sign_macos.sh "$RUNNER_TEMP/signed/bin"
+      - name: Pack the signed programs
+        run: tar -C "$RUNNER_TEMP/signed" -cf "$RUNNER_TEMP/signed-darwin-arm64.tar" bin
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: signed-darwin-arm64
+          path: ${{ runner.temp }}/signed-darwin-arm64.tar
+          retention-days: 1
+          if-no-files-found: error
+  sign-windows:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
+    runs-on: windows-2025
+    environment: release
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Find Go
+        run: |
+          set -euo pipefail
+          if ! command -v go >/dev/null 2>&1; then
+            root="$(ls -d "$RUNNER_TOOL_CACHE"/go/*/* 2>/dev/null | sort -V | tail -n 1 || true)"
+            if [ -n "$root" ] && [ -x "$root/bin/go" ]; then
+              printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
+              PATH="$root/bin:$PATH"
+            else
+              brew install go
+            fi
+          fi
+          go version
+      - name: Build the Windows programs
+        run: go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out "$RUNNER_TEMP/signed/bin"
+      - name: Authenticate to Azure with GitHub OIDC
+        uses: azure/login@7ddb5af1ef8758cf1353cf3b42f940aee27ba21c
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Install the pinned Artifact Signing client
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tools = Join-Path $env:RUNNER_TEMP 'artifact-signing-tools'
+          New-Item -ItemType Directory -Force -Path $tools | Out-Null
+          $client = Join-Path $tools 'client.zip'
+          $sdk = Join-Path $tools 'sdk.zip'
+          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/1.0.128/microsoft.artifactsigning.client.1.0.128.nupkg' -OutFile $client
+          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.26100.4188/microsoft.windows.sdk.buildtools.10.0.26100.4188.nupkg' -OutFile $sdk
+          if ((Get-FileHash $client -Algorithm SHA256).Hash -ne '74BD7D27E6CE1051409C38D9B46BC8DF0400ECD643D51FFBF2AC00869061E40B') { throw 'Artifact Signing client hash mismatch' }
+          if ((Get-FileHash $sdk -Algorithm SHA256).Hash -ne '180DEB372659029864C10A0C04787833234D64AACD1D2C0661D2C00295D8E022') { throw 'Windows SDK Build Tools hash mismatch' }
+          Expand-Archive $client (Join-Path $tools 'client')
+          Expand-Archive $sdk (Join-Path $tools 'sdk')
+          "AZURE_ARTIFACT_SIGNING_DLIB_PATH=$tools\client\bin\x64\Azure.CodeSigning.Dlib.dll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "AZURE_SIGNTOOL_PATH=$tools\sdk\bin\10.0.26100.0\x64\signtool.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Sign the programs
+        shell: pwsh
+        env:
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($name in 'AZURE_ARTIFACT_SIGNING_ENDPOINT', 'AZURE_ARTIFACT_SIGNING_ACCOUNT', 'AZURE_ARTIFACT_SIGNING_PROFILE') {
+            if (-not (Get-Item "Env:$name" -ErrorAction SilentlyContinue).Value) { throw "$name is not set in the release environment" }
+          }
+          $bin = Join-Path $env:RUNNER_TEMP 'signed\bin'
+          $metadata = Join-Path $env:RUNNER_TEMP 'signing-metadata.json'
+          @{ Endpoint = $env:AZURE_ARTIFACT_SIGNING_ENDPOINT; CodeSigningAccountName = $env:AZURE_ARTIFACT_SIGNING_ACCOUNT; CertificateProfileName = $env:AZURE_ARTIFACT_SIGNING_PROFILE } | ConvertTo-Json | Set-Content -Path $metadata -Encoding ascii
+          $files = @(Get-ChildItem -LiteralPath $bin -Filter *.exe | ForEach-Object { $_.FullName })
+          if ($files.Count -eq 0) { throw 'no programs to sign' }
+          & $env:AZURE_SIGNTOOL_PATH sign /v /fd SHA256 /tr 'http://timestamp.acs.microsoft.com' /td SHA256 /dlib $env:AZURE_ARTIFACT_SIGNING_DLIB_PATH /dmdf $metadata @files
+          if ($LASTEXITCODE -ne 0) { throw 'signing failed' }
+          & $env:AZURE_SIGNTOOL_PATH verify /pa @files
+          if ($LASTEXITCODE -ne 0) { throw 'a signature did not verify' }
+          Write-Output "signed $($files.Count) programs"
+      - name: Pack the signed programs
+        run: |
+          cd "$RUNNER_TEMP/signed"
+          tar -cf ../signed-windows-amd64.tar bin
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: signed-windows-amd64
+          path: ${{ runner.temp }}/signed-windows-amd64.tar
+          retention-days: 1
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [go, archives, systems, sign-macos, sign-windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: signed-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/signed-in
+      - name: Package the signed release and publish it
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/darwin" "$RUNNER_TEMP/windows"
+          tar -C "$RUNNER_TEMP/darwin" -xf "$RUNNER_TEMP/signed-in/signed-darwin-arm64.tar"
+          tar -C "$RUNNER_TEMP/windows" -xf "$RUNNER_TEMP/signed-in/signed-windows-amd64.tar"
+          go run ./cmd/xtask package-release --out "$RUNNER_TEMP/release" --signed "darwin/arm64=$RUNNER_TEMP/darwin/bin,windows/amd64=$RUNNER_TEMP/windows/bin"
+          go run ./cmd/xtask package-release --check --out "$RUNNER_TEMP/release"
+          grep -q '^  "signed": true' "$RUNNER_TEMP/release/release-archives.json"
+          sh scripts/ci/publish_release.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/release" "$RUNNER_TEMP/stage" --publish

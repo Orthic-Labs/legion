@@ -252,6 +252,22 @@ func (m *machineRun) read(repo string) []string {
 	return lines
 }
 
+func machinePluginSource(listed, prefix string) string {
+	var from string
+	inside := false
+	for _, line := range strings.Split(listed, "\n") {
+		text := strings.TrimSpace(line)
+		if name, ok := strings.CutPrefix(text, "> "); ok {
+			inside = strings.HasPrefix(name, prefix)
+			continue
+		}
+		if inside && strings.HasPrefix(text, "Read from:") {
+			from = text
+		}
+	}
+	return from
+}
+
 func machineNextVersion(version string) string {
 	parts := strings.Split(version, ".")
 	last, err := strconv.Atoi(parts[len(parts)-1])
@@ -298,17 +314,22 @@ func machineVariantSource(repo, dest, from, to string, run CommandRunner) error 
 }
 
 func machineRegenerate(source string, run CommandRunner) error {
-	for _, python := range [][]string{{"python3"}, {"py", "-3"}, {"python"}} {
+	candidates := [][]string{{"python3"}, {"python"}}
+	if runtime.GOOS == "windows" {
+		candidates = [][]string{{"py", "-3"}, {"python"}, {"python3"}}
+	}
+	failed := errors.New("no Python was found to regenerate the manifests for the second version")
+	for _, python := range candidates {
 		if _, err := exec.LookPath(python[0]); err != nil {
 			continue
 		}
 		out, err := run(source, nil, append(python, "-I", "adapters/generate.py")...)
-		if err != nil {
-			return fmt.Errorf("adapters/generate.py: %v: %s", err, out)
+		if err == nil {
+			return nil
 		}
-		return nil
+		failed = fmt.Errorf("adapters/generate.py with %s: %v: %s", strings.Join(python, " "), err, out)
 	}
-	return errors.New("no Python was found to regenerate the manifests for the second version")
+	return failed
 }
 
 func machineTree(repo, bin, out string, run CommandRunner) (AssembleResult, error) {
@@ -383,12 +404,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 	version, _, _ := m.exec(time.Minute, opts.Work, "", claude, "--version")
 	m.report.Harness = strings.TrimSpace(version)
 	listed, listErr, _ := m.exec(2*time.Minute, opts.Work, "", claude, "plugin", "list")
-	var from string
-	for _, line := range strings.Split(listed, "\n") {
-		if strings.Contains(line, "Read from:") {
-			from = strings.TrimSpace(line)
-		}
-	}
+	from := machinePluginSource(listed, "legion@")
 	plugin := filepath.Join(m.current, "plugin")
 	switch {
 	case !strings.Contains(listed, "legion@"):

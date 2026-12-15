@@ -30,6 +30,7 @@ type ArchiveOptions struct {
 	Targets  []ReleaseTarget
 	Force    bool
 	Epoch    int64
+	Signed   map[string]string
 }
 
 type ReleaseArchive struct {
@@ -43,6 +44,7 @@ type ReleaseArchive struct {
 	RuntimeSHA256 string `json:"runtimeSha256"`
 	AssetsSHA256  string `json:"assetsSha256"`
 	Entries       int    `json:"entries"`
+	Signed        bool   `json:"signed"`
 }
 
 type ReleaseArchives struct {
@@ -135,13 +137,32 @@ func PackageReleaseArchives(opts ArchiveOptions, run CommandRunner) (ReleaseArch
 	result.ReleaseVersion = version
 	result.SourceRevision = assembleGitHead(repo)
 	result.Output = out
+	for key := range opts.Signed {
+		known := false
+		for _, target := range targets {
+			known = known || key == target.GOOS+"/"+target.GOARCH
+		}
+		if !known {
+			return result, fmt.Errorf("package-release: signed programs were given for %s, which is not a target of this release", key)
+		}
+	}
+	signable, signed := 0, 0
 	for _, target := range targets {
-		archive, err := archiveOneTarget(repo, work, out, version, target, epoch, run)
+		from := opts.Signed[target.GOOS+"/"+target.GOARCH]
+		archive, err := archiveOneTarget(repo, work, out, version, target, epoch, from, run)
 		if err != nil {
 			return result, err
 		}
+		archive.Signed = from != ""
+		if target.GOOS == "darwin" || target.GOOS == "windows" {
+			signable++
+			if archive.Signed {
+				signed++
+			}
+		}
 		result.Archives = append(result.Archives, archive)
 	}
+	result.Signed = signable > 0 && signed == signable
 	if err := archiveWriteRecords(out, result); err != nil {
 		return result, err
 	}
@@ -187,10 +208,16 @@ func archivePrepareOutput(repo, out string, force bool) error {
 	return os.MkdirAll(out, 0o755)
 }
 
-func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epoch int64, run CommandRunner) (ReleaseArchive, error) {
+func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epoch int64, signed string, run CommandRunner) (ReleaseArchive, error) {
 	label := target.GOOS + "-" + target.GOARCH
 	bin := filepath.Join(work, label, "bin")
-	if _, err := BuildBinaries(BuildOptions{RepoRoot: repo, OutDir: bin, GOOS: target.GOOS, GOARCH: target.GOARCH, Static: true}, run); err != nil {
+	if signed != "" {
+		entries, err := os.ReadDir(signed)
+		if err != nil || len(entries) == 0 {
+			return ReleaseArchive{}, fmt.Errorf("package-release: no signed programs for %s/%s in %s", target.GOOS, target.GOARCH, signed)
+		}
+		bin = signed
+	} else if _, err := BuildBinaries(BuildOptions{RepoRoot: repo, OutDir: bin, GOOS: target.GOOS, GOARCH: target.GOARCH, Static: true}, run); err != nil {
 		return ReleaseArchive{}, err
 	}
 	tree := filepath.Join(work, label, "tree")
