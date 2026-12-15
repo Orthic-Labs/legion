@@ -41,6 +41,10 @@ const fixturePolicy = `{"effectRules":[
  {"effectClass":"FILE_WRITE","rule":"allow","approvalRequired":false,"trustMinimum":"capability-signature","requiredEnforcement":"strong","note":"scoped & checked at the gate"},
  {"effectClass":"FILE_DELETE","rule":"allow","approvalRequired":true,"trustMinimum":"capability-signature","requiredEnforcement":"strong"}]}`
 
+const fixtureCommandSkill = "---\nname: alchemist\ndescription: Builds the change.\ndisable-model-invocation: true\nargument-hint: \"[task]\"\n---\n\n# Alchemist\n\ncommand skill\n"
+
+const fixtureLibrarySkill = "---\nname: plan\ndescription: \"Use when a change needs a plan: slices, order and proof.\"\nmetadata:\n  legion:\n    domain: engineering\n    tier: core\n    version: \"1.2.0\"\n    host_requirements: [shell, git]\n    phone_capable: false\n    triggers: [\"plan this\", \"break it down\"]\nallowed-tools: Read, Grep\n---\n\n# Plan\n\nlibrary skill\n"
+
 func newAssembleRepo(t *testing.T) string {
 	t.Helper()
 	repo := t.TempDir()
@@ -48,35 +52,34 @@ func newAssembleRepo(t *testing.T) string {
 		copyRealRepoFile(t, repo, rel)
 	}
 	files := map[string]string{
-		"release/version.json":                                 `{"schemaVersion":1,"kind":"legion-release-version","version":"1.0.1"}`,
-		".claude-plugin/plugin.json":                           `{"name":"legion","version":"1.0.1","description":"a & b"}`,
-		".codex-plugin/plugin.json":                            `{"name":"legion","version":"1.0.1"}`,
-		".antigravity-plugin/plugin.json":                      `{"name":"legion","version":"1.0.1"}`,
-		".muse-plugin/plugin.json":                             `{"name":"legion","version":"1.0.1"}`,
-		".claude-plugin/marketplace.json":                      `{"name":"orthic-labs","owner":{"name":"Orthic Labs"},"plugins":[{"name":"legion","source":"./","version":"1.0.1"}]}`,
-		".agents/plugins/marketplace.json":                     `{"name":"legion","plugins":[{"name":"legion","source":{"source":"local","path":"./"},"category":"Coding"}]}`,
-		"hooks.json":                                           `{"legion":{}}`,
-		"hooks/hooks.json":                                     `{"hooks":{}}`,
-		"skills/alchemist/SKILL.md":                            "command skill\n",
-		"skills/alchemist/__pycache__/x.pyc":                   "junk",
-		"adapters/claude/agents/alchemist.md":                  "agent\n",
-		"adapters/codex/agents/alchemist.toml":                 "agent\n",
-		"core/hooks/run.py":                                    "print(1)\n",
-		"core/hooks/__pycache__/run.cpython.pyc":               "junk",
-		"src/registry/skills/index.json":                       `{"schemaVersion":2,"bundles":[{"id":"alchemist","source":"skills/alchemist/SKILL.md","manifest":null},{"id":"plan","source":"skills/plan/SKILL.md","manifest":null}]}`,
-		"src/config/capability-aliases.json":                   `{}`,
-		"src/registry/providers.json":                          `{}`,
-		"src/lib/minimize/POLICY.md":                           "policy\n",
-		"packs/native/manifest.v1.json":                        `{}`,
-		"src/registry/mcp-tools.json":                          fixtureMCPSchema,
-		"src/lib/guard/compat/policy/arcane-policy-v1.json":    fixturePolicy,
-		"cmd/legion/main.go":                                   "package main\n",
-		"cmd/lg-hook/main.go":                                  "package main\n",
-		"cmd/xtask/main.go":                                    "package main\n",
-		"skill-library/library/engineering/plan/SKILL.md":      "library skill\n",
-		"skill-library/library/engineering/alchemist/SKILL.md": "library skill must lose\n",
-		"skill-library/library/_shared/shared.md":              "shared\n",
-		"skill-library/library/manifest.json":                  "{}",
+		"release/version.json":                              `{"schemaVersion":1,"kind":"legion-release-version","version":"1.0.1"}`,
+		".claude-plugin/plugin.json":                        `{"name":"legion","version":"1.0.1","description":"a & b"}`,
+		".codex-plugin/plugin.json":                         `{"name":"legion","version":"1.0.1"}`,
+		".antigravity-plugin/plugin.json":                   `{"name":"legion","version":"1.0.1"}`,
+		".muse-plugin/plugin.json":                          `{"name":"legion","version":"1.0.1"}`,
+		".claude-plugin/marketplace.json":                   `{"name":"orthic-labs","owner":{"name":"Orthic Labs"},"plugins":[{"name":"legion","source":"./","version":"1.0.1"}]}`,
+		".agents/plugins/marketplace.json":                  `{"name":"legion","plugins":[{"name":"legion","source":{"source":"local","path":"./"},"category":"Coding"}]}`,
+		"hooks.json":                                        `{"legion":{}}`,
+		"hooks/hooks.json":                                  `{"hooks":{}}`,
+		"skills/alchemist/SKILL.md":                         fixtureCommandSkill,
+		"skills/alchemist/__pycache__/x.pyc":                "junk",
+		"adapters/claude/agents/alchemist.md":               "agent\n",
+		"adapters/codex/agents/alchemist.toml":              "agent\n",
+		"core/hooks/run.py":                                 "print(1)\n",
+		"core/hooks/__pycache__/run.cpython.pyc":            "junk",
+		"src/registry/skills/index.json":                    `{"schemaVersion":2,"bundles":[{"id":"alchemist","source":"skills/alchemist/SKILL.md","manifest":null},{"id":"plan","source":"skills/plan/SKILL.md","manifest":null}]}`,
+		"src/config/capability-aliases.json":                `{}`,
+		"src/registry/providers.json":                       `{}`,
+		"src/lib/minimize/POLICY.md":                        "policy\n",
+		"packs/native/manifest.v1.json":                     `{}`,
+		"src/registry/mcp-tools.json":                       fixtureMCPSchema,
+		"src/lib/guard/compat/policy/arcane-policy-v1.json": fixturePolicy,
+		"cmd/legion/main.go":                                "package main\n",
+		"cmd/lg-hook/main.go":                               "package main\n",
+		"cmd/xtask/main.go":                                 "package main\n",
+		"skill-library/library/engineering/plan/SKILL.md":   fixtureLibrarySkill,
+		"skill-library/library/_shared/shared.md":           "shared\n",
+		"skill-library/library/manifest.json":               "{}",
 	}
 	for rel, content := range files {
 		writeAssembleFile(t, repo, rel, content)
@@ -148,8 +151,74 @@ func TestAssembleNativeReleaseWritesAVerifiedPayload(t *testing.T) {
 			t.Errorf("payload must not contain %s", rel)
 		}
 	}
-	if got := readFile(t, out, "share/legion/assets/skills/alchemist/SKILL.md"); got != "command skill\n" {
-		t.Errorf("a library skill replaced an agent command skill: %q", got)
+	if !exists(out, "plugin/plugin.json") {
+		t.Error("payload lacks the root plugin manifest")
+	}
+	if exists(out, "plugin/skills/plan") || exists(out, "plugin/skills/_shared") {
+		t.Error("the library skills entered the plugin without being asked for")
+	}
+	if got := readFile(t, out, "share/legion/assets/skills/plan/SKILL.md"); got != fixtureLibrarySkill {
+		t.Errorf("the runtime copy of a library skill must keep the structured metadata: %q", got)
+	}
+}
+
+func TestThePluginCarriesEverySkillInTheStandardShape(t *testing.T) {
+	repo := newAssembleRepo(t)
+	out := filepath.Join(t.TempDir(), "payload")
+	if _, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, hostSuffix()), Out: out, LibrarySkills: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(out, "plugin/skills/_shared/shared.md") {
+		t.Error("the plugin lacks the files the library skills share")
+	}
+	want := "---\nname: plan\ndescription: \"Use when a change needs a plan: slices, order and proof.\"\nmetadata:\n" +
+		"  legion-domain: \"engineering\"\n  legion-tier: \"core\"\n  legion-version: \"1.2.0\"\n  legion-host-requirements: \"shell, git\"\n" +
+		"  legion-phone-capable: \"false\"\n  legion-triggers: \"plan this, break it down\"\nallowed-tools: Read, Grep\n---\n\n# Plan\n\nlibrary skill\n"
+	if got := readFile(t, out, "plugin/skills/plan/SKILL.md"); got != want {
+		t.Errorf("projected library skill:\n got %q\nwant %q", got, want)
+	}
+	if got := readFile(t, out, "plugin/skills/alchemist/SKILL.md"); got != fixtureCommandSkill {
+		t.Errorf("a command skill with no Legion metadata must be unchanged: %q", got)
+	}
+	var root struct {
+		Schema     string `json:"$schema"`
+		Name       string `json:"name"`
+		Version    string `json:"version"`
+		Extensions map[string]map[string]any
+	}
+	if err := json.Unmarshal([]byte(readFile(t, out, "plugin/plugin.json")), &root); err != nil {
+		t.Fatal(err)
+	}
+	if root.Schema != "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json" || root.Name != "legion" || root.Version != "1.0.1" || root.Extensions["com.openai"] == nil {
+		t.Errorf("root manifest = %+v", root)
+	}
+	if exists(out, "plugin/bin") || exists(out, "plugin/.mcp.json") {
+		t.Error("the plugin must carry no top-level bin and no MCP server")
+	}
+}
+
+func TestAPluginSkillThatBreaksTheStandardStopsTheBuild(t *testing.T) {
+	for _, c := range []struct {
+		name, rel, body, want string
+	}{
+		{"a library skill with a command's name", "skill-library/library/engineering/alchemist/SKILL.md", strings.Replace(fixtureLibrarySkill, "name: plan", "name: alchemist", 1), "skill name collision"},
+		{"two library skills with one name", "skill-library/library/design/plan/SKILL.md", fixtureLibrarySkill, "skill name collision"},
+		{"a name that is not the directory", "skill-library/library/engineering/review/SKILL.md", fixtureLibrarySkill, `declares the name "plan"`},
+		{"a name outside the allowed characters", "skill-library/library/engineering/Plan_B/SKILL.md", strings.Replace(fixtureLibrarySkill, "name: plan", "name: Plan_B", 1), "lowercase letters, digits and single hyphens"},
+		{"a description that is too long", "skill-library/library/engineering/review/SKILL.md", "---\nname: review\ndescription: " + strings.Repeat("x", 1025) + "\n---\nbody\n", "1 to 1024 characters"},
+		{"no frontmatter", "skill-library/library/engineering/review/SKILL.md", "# Review\n", "no frontmatter"},
+		{"metadata Legion cannot project", "skill-library/library/engineering/review/SKILL.md", "---\nname: review\ndescription: Reviews.\nmetadata:\n  legion:\n    triggers:\n      - one\n---\nbody\n", "is not `key: value` under legion"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			repo := newAssembleRepo(t)
+			writeAssembleFile(t, repo, c.rel, c.body)
+			for _, library := range []bool{true, false} {
+				_, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, hostSuffix()), Out: filepath.Join(t.TempDir(), "payload"), LibrarySkills: library})
+				if err == nil || !strings.Contains(err.Error(), c.want) {
+					t.Fatalf("library skills in the plugin %v: err = %v, want %q", library, err, c.want)
+				}
+			}
+		})
 	}
 }
 
@@ -474,5 +543,47 @@ func TestAssembleGitHead(t *testing.T) {
 				t.Fatalf("head = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestAWindowsTreeStartsClaudeHooksThroughCmd(t *testing.T) {
+	plugin := t.TempDir()
+	path := filepath.Join(plugin, "hooks", "claude-hooks.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	source := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh","args":["${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook","claude","stop"],"timeout":12},{"type":"command","command":"node","args":["x.js"]}]}]}}`
+	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := assembleWindowsClaudeHooks(plugin); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Hooks map[string][]struct {
+			Hooks []struct {
+				Command string
+				Args    []string
+				Timeout int
+			}
+		}
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	got := doc.Hooks["Stop"][0].Hooks
+	want := []string{"/d", "/c", `${CLAUDE_PLUGIN_ROOT}\core\hooks\lg-hook.cmd`, "claude", "stop"}
+	if got[0].Command != "cmd" || strings.Join(got[0].Args, "|") != strings.Join(want, "|") || got[0].Timeout != 12 {
+		t.Fatalf("the Legion hook: %+v", got[0])
+	}
+	if got[1].Command != "node" || len(got[1].Args) != 1 {
+		t.Fatalf("a hook that is not Legion's is left alone: %+v", got[1])
+	}
+	if strings.Contains(string(raw), `"sh"`) {
+		t.Fatalf("no hook of a Windows tree needs sh: %s", raw)
 	}
 }

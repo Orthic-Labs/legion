@@ -462,3 +462,24 @@ func TestTimeoutRunsAreBounded(t *testing.T) {
 		t.Fatalf("invalid timeout = %v", got)
 	}
 }
+
+func TestAMissingCommandOnWindowsIsNotTheCommandsOwnFailure(t *testing.T) {
+	notFound := "'no-such-command-here' is not recognized as an internal or external command,\r\noperable program or batch file.\r\n"
+	for _, c := range []struct {
+		goos   string
+		code   int
+		stderr string
+		want   bool
+	}{
+		{"windows", 1, notFound, true},
+		{"windows", 9009, "", true},
+		{"windows", 1, "assertion failed", false},
+		{"windows", 2, notFound, false},
+		{"linux", 1, notFound, false},
+		{"darwin", 9009, "", false},
+	} {
+		if got := missingCommand(c.goos, c.code, c.stderr); got != c.want {
+			t.Errorf("missingCommand(%s, %d, %q) = %v, want %v", c.goos, c.code, c.stderr, got, c.want)
+		}
+	}
+}

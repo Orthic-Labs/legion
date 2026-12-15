@@ -10,7 +10,7 @@ No package-manager or vendor distribution lane is supported.
 `docs/LEGION-DISTRIBUTION-AND-CLIENT-INTEGRATION.md`. RightKit Release owns shared bootstrap,
 signed-manifest, immutable GitHub publication, & transaction primitives. Legion owns activation.
 
-## Local install on macOS and Linux (not published)
+## Local install (not published)
 
 `packaging/install.sh` installs a release tree under the user's home with no `sudo`, from a local
 archive (`--archive FILE`, SHA-256 required) or from a checkout (`--from-source DIR`, needs Go). It
@@ -21,3 +21,8 @@ script downloads nothing.
 
     sh packaging/install.sh --from-source . --non-interactive
     legion update --rollback --confirm
+
+`packaging/install.ps1` is the same on Windows (`-Archive FILE` as a `.zip`, or `-FromSource DIR`),
+under PowerShell 7 or Windows PowerShell 5.1, with no administrator rights:
+
+    powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -FromSource . -NonInteractive

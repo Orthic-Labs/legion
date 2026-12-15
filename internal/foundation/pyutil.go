@@ -73,7 +73,7 @@ func ioMessage(err error) string {
 	case errors.Is(err, syscall.ENOTDIR):
 		return osError("Not a directory", 20)
 	case errors.Is(err, syscall.EISDIR):
-		return osError("Is a directory", 21)
+		return directoryMessage()
 	case errors.As(err, &errno):
 		return osError(capitalize(errno.Error()), int(errno))
 	}

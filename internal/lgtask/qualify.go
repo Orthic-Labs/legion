@@ -59,7 +59,7 @@ func (q *qualifyRun) hook(event string, payload map[string]any, extra ...string)
 	raw, _ := json.Marshal(payload)
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.Command("cmd", "/c", q.launcher, q.host, event)
+		cmd = exec.Command("cmd", "/d", "/c", q.launcher, q.host, event)
 	} else {
 		cmd = exec.Command("sh", q.launcher, q.host, event)
 	}

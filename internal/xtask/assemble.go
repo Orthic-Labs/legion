@@ -20,7 +20,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/productstatus"
@@ -38,6 +40,10 @@ type AssembleOptions struct {
 	Architecture string
 	// Provenance defaults to local-build://<platform>-<arch>/<runtime sha256>.
 	Provenance string
+	// LibrarySkills also puts the library skills in the plugin's skills
+	// directory. It is off by default: the harness lists every plugin skill in
+	// every session, and 55 skills exceed the always-on budget of contract C12.
+	LibrarySkills bool
 }
 
 // AssembleResult is what the command prints.
@@ -174,7 +180,7 @@ func AssembleNativeRelease(opts AssembleOptions) (AssembleResult, error) {
 		return AssembleResult{}, err
 	}
 
-	if err := assemblePlugin(repo, out, version); err != nil {
+	if err := assemblePlugin(repo, out, version, platform, opts.LibrarySkills); err != nil {
 		return AssembleResult{}, err
 	}
 
@@ -416,7 +422,7 @@ func assembleFlattenLibrary(library, skills string) error {
 			}
 			target := filepath.Join(skills, m.Name())
 			if _, err := os.Lstat(target); err == nil {
-				continue // an agent command of the same name wins
+				return fmt.Errorf("assemble: skill name collision: library skill %s/%s has the name of a skill already in the release; rename one", d.Name(), m.Name())
 			}
 			if err := assembleCopyTree(filepath.Join(domainDir, m.Name()), target, assembleDefaultFilter()); err != nil {
 				return err
@@ -571,7 +577,230 @@ var assemblePluginManifests = []string{
 
 const assemblePluginIdentity = "legion-release.json"
 
-func assemblePlugin(repo, out, version string) error {
+const assembleClaudeHooksRel = "hooks/claude-hooks.json"
+
+var assembleSkillName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// assembleProjectSkill checks one plugin skill against the Agent Skills
+// frontmatter rules and rewrites Legion's nested metadata as the flat
+// string-to-string map the specification allows. The structured form stays in
+// the source and in share/legion/assets/skills, which is what Legion reads.
+func assembleProjectSkill(dir, name string) error {
+	projected, err := assembleProjectedSkill(dir, name)
+	if err != nil {
+		return err
+	}
+	return assembleWriteBytes(filepath.Join(dir, "SKILL.md"), projected, 0o644)
+}
+
+func assembleProjectedSkill(dir, name string) ([]byte, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, "SKILL.md"))
+	if err != nil {
+		return nil, fmt.Errorf("assemble: plugin skill %s has no SKILL.md: %w", name, err)
+	}
+	text := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	end := strings.Index(text, "\n---\n")
+	if !strings.HasPrefix(text, "---\n") || end < 0 {
+		return nil, fmt.Errorf("assemble: plugin skill %s has no frontmatter", name)
+	}
+	var out []string
+	declared, description, inMetadata := "", "", false
+	for _, line := range strings.Split(text[4:end], "\n") {
+		switch {
+		case strings.HasPrefix(line, "name:"):
+			declared = strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "name:")), `"'`)
+		case strings.HasPrefix(line, "description:"):
+			description = strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "description:")), `"'`)
+		}
+		if line == "metadata:" {
+			inMetadata = true
+			out = append(out, line)
+			continue
+		}
+		if inMetadata && strings.HasPrefix(line, " ") {
+			if strings.TrimSpace(line) == "legion:" {
+				continue
+			}
+			key, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+			if !ok || !strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "     ") {
+				return nil, fmt.Errorf("assemble: plugin skill %s: metadata line %q is not `key: value` under legion", name, line)
+			}
+			out = append(out, fmt.Sprintf("  legion-%s: %s", strings.ReplaceAll(key, "_", "-"), strconv.Quote(assembleFlatValue(strings.TrimSpace(value)))))
+			continue
+		}
+		inMetadata = false
+		out = append(out, line)
+	}
+	switch {
+	case declared != name:
+		return nil, fmt.Errorf("assemble: plugin skill %s declares the name %q; the name must be the directory name", name, declared)
+	case !assembleSkillName.MatchString(name) || len(name) > 64:
+		return nil, fmt.Errorf("assemble: plugin skill name %q must be lowercase letters, digits and single hyphens, at most 64 characters", name)
+	case description == "" || len([]rune(description)) > 1024:
+		return nil, fmt.Errorf("assemble: plugin skill %s needs a description of 1 to 1024 characters (it has %d)", name, len([]rune(description)))
+	}
+	return []byte("---\n" + strings.Join(out, "\n") + text[end:]), nil
+}
+
+// assembleFlatValue turns one YAML scalar or flow list into plain text: a list
+// becomes its items joined by ", ", and the quotes around a scalar are dropped.
+func assembleFlatValue(value string) string {
+	unquote := func(s string) string {
+		s = strings.TrimSpace(s)
+		if len(s) >= 2 && (s[0] == '"' || s[0] == '\'') && s[len(s)-1] == s[0] {
+			return s[1 : len(s)-1]
+		}
+		return s
+	}
+	if !strings.HasPrefix(value, "[") || !strings.HasSuffix(value, "]") {
+		return unquote(value)
+	}
+	var items []string
+	var quote rune
+	start := 0
+	inner := value[1 : len(value)-1]
+	for i, r := range inner {
+		switch {
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			}
+		case r == '"' || r == '\'':
+			quote = r
+		case r == ',':
+			items = append(items, unquote(inner[start:i]))
+			start = i + 1
+		}
+	}
+	if last := unquote(inner[start:]); last != "" || len(items) > 0 {
+		items = append(items, last)
+	}
+	return strings.Join(items, ", ")
+}
+
+// assemblePluginSkills checks and projects every skill in the plugin's skills
+// directory. With librarySkills it first adds the library skills beside the
+// agent commands.
+func assemblePluginSkills(repo, plugin string, librarySkills bool) error {
+	skills := filepath.Join(plugin, "skills")
+	library := filepath.Join(repo, "skill-library", "library")
+	if librarySkills {
+		if err := assembleFlattenLibrary(library, skills); err != nil {
+			return err
+		}
+	} else if err := assembleCheckLibrarySkills(library); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(skills)
+	if err != nil {
+		return fmt.Errorf("assemble: %w", err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() || e.Name() == "_shared" {
+			continue
+		}
+		if err := assembleProjectSkill(filepath.Join(skills, e.Name()), e.Name()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// assembleCheckLibrarySkills holds the library to the same rules while its
+// skills stay out of the plugin, so the option can be switched on at any time.
+func assembleCheckLibrarySkills(library string) error {
+	domains, err := os.ReadDir(library)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("assemble: %w", err)
+	}
+	for _, d := range domains {
+		if !d.IsDir() || d.Name() == "_shared" {
+			continue
+		}
+		members, err := os.ReadDir(filepath.Join(library, d.Name()))
+		if err != nil {
+			return fmt.Errorf("assemble: %w", err)
+		}
+		for _, m := range members {
+			if !m.IsDir() {
+				continue
+			}
+			if _, err := assembleProjectedSkill(filepath.Join(library, d.Name(), m.Name()), m.Name()); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// assembleRootManifest writes the vendor-neutral plugin manifest. The Codex
+// settings sit under extensions.com.openai, taken from the generated Codex
+// manifest so there is one source for them.
+func assembleRootManifest(plugin, version string) error {
+	codex, err := assembleReadObject(filepath.Join(plugin, ".codex-plugin", "plugin.json"))
+	if err != nil {
+		return err
+	}
+	openai := map[string]any{}
+	for _, key := range []string{"skills", "hooks", "interface"} {
+		if value, ok := codex[key]; ok {
+			openai[key] = value
+		}
+	}
+	return assembleWriteJSON(filepath.Join(plugin, "plugin.json"), map[string]any{
+		"$schema":     "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+		"name":        "legion",
+		"version":     version,
+		"description": "Legion routes work to the right role, keeps agents inside their scope and checks completion against evidence.",
+		"extensions":  map[string]any{"com.openai": openai},
+	})
+}
+
+// assembleWindowsClaudeHooks rewrites Claude Code's hook registration for a
+// Windows tree. The source registers `sh <launcher> <host> <event>`, and
+// Claude Code starts a hook command without a shell, so on Windows that needs
+// sh.exe on PATH. cmd.exe always is, and lg-hook.cmd is the same launcher.
+func assembleWindowsClaudeHooks(plugin string) error {
+	path := filepath.Join(plugin, filepath.FromSlash(assembleClaudeHooksRel))
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("assemble: %w", err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return fmt.Errorf("assemble: %s is not JSON: %w", assembleClaudeHooksRel, err)
+	}
+	events, _ := doc["hooks"].(map[string]any)
+	for _, groups := range events {
+		list, _ := groups.([]any)
+		for _, group := range list {
+			entry, _ := group.(map[string]any)
+			hooks, _ := entry["hooks"].([]any)
+			for _, h := range hooks {
+				hook, _ := h.(map[string]any)
+				args, _ := hook["args"].([]any)
+				if hook["command"] != "sh" || len(args) == 0 {
+					continue
+				}
+				launcher, _ := args[0].(string)
+				if !strings.HasSuffix(launcher, "/core/hooks/lg-hook") {
+					continue
+				}
+				hook["command"] = "cmd"
+				hook["args"] = append([]any{"/d", "/c", strings.ReplaceAll(launcher, "/", `\`) + ".cmd"}, args[1:]...)
+			}
+		}
+	}
+	return assembleWriteJSON(path, doc)
+}
+
+func assemblePlugin(repo, out, version, platform string, librarySkills bool) error {
 	specRaw, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(assemblePayloadSpecRel)))
 	if err != nil {
 		return fmt.Errorf("assemble: %w", err)
@@ -645,6 +874,17 @@ func assemblePlugin(repo, out, version string) error {
 	identity := map[string]any{"schemaVersion": 1, "kind": "legion-plugin-release", "releaseVersion": version}
 	if revision := assembleGitHead(repo); revision != "" {
 		identity["sourceRevision"] = revision
+	}
+	if platform == "windows" {
+		if err := assembleWindowsClaudeHooks(plugin); err != nil {
+			return err
+		}
+	}
+	if err := assemblePluginSkills(repo, plugin, librarySkills); err != nil {
+		return err
+	}
+	if err := assembleRootManifest(plugin, version); err != nil {
+		return err
 	}
 	if err := assembleWriteJSON(filepath.Join(plugin, assemblePluginIdentity), identity); err != nil {
 		return err

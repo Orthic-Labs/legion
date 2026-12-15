@@ -59,6 +59,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Find Go and install the test dependencies
+        run: |
+          set -euo pipefail
+          if ! command -v go >/dev/null 2>&1; then
+            root="$(ls -d "$RUNNER_TOOL_CACHE"/go/*/* 2>/dev/null | sort -V | tail -n 1 || true)"
+            if [ -n "$root" ] && [ -x "$root/bin/go" ]; then
+              printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
+              PATH="$root/bin:$PATH"
+            else
+              brew install go
+            fi
+          fi
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            if [ "$RUNNER_OS" = "Windows" ]; then choco install shellcheck -y --no-progress; else brew install shellcheck; fi
+          fi
+          go version
       - name: go build
         run: go build ./...
       - name: go vet
@@ -81,6 +97,64 @@ jobs:
       - name: Installed qualification
         run: |
           "$LEGION_ROOT/current/bin/lg-doctor" qualify
+      - name: The Windows registration starts the hook without sh
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $plugin = Join-Path $env:LEGION_ROOT "current\plugin"
+          $text = Get-Content -Raw -LiteralPath (Join-Path $plugin "hooks\claude-hooks.json")
+          if ($text -match '"command":\s*"sh"') { throw "the Windows registration still starts sh" }
+          $hook = ($text | ConvertFrom-Json).hooks.SessionStart[0].hooks[0]
+          $arguments = @($hook.args | ForEach-Object { $_.Replace('${CLAUDE_PLUGIN_ROOT}', $plugin) })
+          $repo = Join-Path $env:RUNNER_TEMP "no-sh-repo"
+          git init -q $repo
+          $gitDir = Join-Path $env:ProgramFiles "Git\cmd"
+          if (-not (Test-Path -LiteralPath (Join-Path $gitDir "git.exe"))) { throw "Git for Windows is not at $gitDir" }
+          $env:PATH = "$env:SystemRoot\System32;$gitDir"
+          if (Get-Command sh -ErrorAction SilentlyContinue) { throw "sh is still on the path, so this proves nothing" }
+          $env:USERPROFILE = Join-Path $env:RUNNER_TEMP "no-sh-home"
+          New-Item -ItemType Directory -Force -Path $env:USERPROFILE | Out-Null
+          $payload = @{ session_id = "ci-no-sh"; cwd = $repo; hook_event_name = "SessionStart"; source = "startup" } | ConvertTo-Json -Compress
+          Push-Location -LiteralPath $repo
+          $out = $payload | & $hook.command @arguments
+          $code = $LASTEXITCODE
+          Pop-Location
+          Write-Output "exit $code"
+          Write-Output $out
+          if ($code -ne 0) { throw "the hook exited $code" }
+          & (Join-Path $env:LEGION_ROOT "current\bin\lg-doctor.exe") qualify --read $repo
+          if ($LASTEXITCODE -ne 0) { throw "the Go hook recorded no session start" }
+      - name: install.ps1 from source, from an archive and with a wrong checksum
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = Join-Path $env:RUNNER_TEMP "ps install\Legion"
+          ./packaging/install.ps1 -FromSource . -Root $root -NoHosts -NonInteractive
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 -FromSource exited $LASTEXITCODE" }
+          & (Join-Path $root "current\bin\lg-doctor.exe") qualify
+          if ($LASTEXITCODE -ne 0) { throw "the release installed by install.ps1 did not qualify" }
+          $archive = Join-Path $env:RUNNER_TEMP "legion-windows.zip"
+          Compress-Archive -Path (Join-Path $env:LEGION_TREE "*") -DestinationPath $archive
+          $sum = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+          $second = Join-Path $env:RUNNER_TEMP "ps archive\Legion"
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Archive $archive -Sha256 ("0" * 64) -Root $second -NoHosts -NonInteractive
+          if ($LASTEXITCODE -eq 0) { throw "a wrong checksum was accepted" }
+          if (Test-Path -LiteralPath $second) { throw "a refused archive left an install behind" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Archive $archive -Sha256 $sum -Root $second -NoHosts -NonInteractive
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Archive exited $LASTEXITCODE under Windows PowerShell" }
+          & (Join-Path $second "current\bin\lg-hook.exe") identity
+          if ($LASTEXITCODE -ne 0) { throw "the archive install has no working hook program" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1
+          if ($LASTEXITCODE -ne 2) { throw "install.ps1 with no source should exit 2, got $LASTEXITCODE" }
+      - name: install.sh from source
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/sh install/Legion"
+          sh packaging/install.sh --from-source . --root "$root" --no-hosts --non-interactive
+          "$root/current/bin/lg-doctor" qualify
       - name: go test
         if: always()
         run: go test -count=1 ./cmd/... ./internal/...

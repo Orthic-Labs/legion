@@ -28,7 +28,7 @@ func newJourney(t *testing.T, host string) *journey {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skipf("git is not installed: %v", err)
 	}
-	j := &journey{t: t, host: host, home: t.TempDir(), project: t.TempDir()}
+	j := &journey{t: t, host: host, home: realDir(t), project: realDir(t)}
 	t.Setenv("LEGION_HOOK_OFF", "")
 	t.Setenv("HOME", j.home)
 	t.Setenv("USERPROFILE", j.home)
@@ -45,6 +45,24 @@ func newJourney(t *testing.T, host string) *journey {
 	j.git("add", "-A")
 	j.git("commit", "-q", "-m", "start")
 	return j
+}
+
+func realDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func jsonText(t *testing.T, s string) string {
+	t.Helper()
+	raw, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Trim(string(raw), `"`)
 }
 
 func (j *journey) git(args ...string) {
@@ -177,7 +195,7 @@ func TestCognitionV1Journey(t *testing.T) {
 			lacks(t, "a routine prompt is left alone", j.hook("prompt", map[string]any{"prompt": "list the files in src"}), "legion ground:")
 			lacks(t, "a dependency without a version cue is left alone", j.hook("prompt", map[string]any{"prompt": "explain how cobra parses a flag"}), "legion ground:")
 			out := j.hook("prompt", map[string]any{"prompt": "Upgrade cobra to the latest release and fix the handlers"})
-			has(t, "a named dependency with a version cue is grounded", out, "legion ground: github.com/spf13/cobra v1.8.0 (go.mod); installed source "+filepath.ToSlash(source))
+			has(t, "a named dependency with a version cue is grounded", out, "legion ground: github.com/spf13/cobra v1.8.0 (go.mod); installed source "+jsonText(t, source))
 			lacks(t, "once per package per session", j.hook("prompt", map[string]any{"prompt": "Upgrade cobra to the latest release"}), "legion ground:")
 
 			j.must(lgtask.RunTask, "new", "work", "--accept", "it holds :: true")

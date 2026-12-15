@@ -70,3 +70,28 @@ func TestVisualRuntimeBindsCapturedScreenshotToReceipt(t *testing.T) {
 	receipt["planId"] = inventory
 	check(0)
 }
+
+func TestConfinedPathAcceptsARootReachedThroughALink(t *testing.T) {
+	real, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(real, "inside.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("this system does not allow a link here: %v", err)
+	}
+	got, err := confinedPath(link, "inside.txt")
+	if err != nil || got != filepath.Join(real, "inside.txt") {
+		t.Fatalf("a file inside a linked root was refused: %q %v", got, err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outside, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := confinedPath(link, outside); err == nil {
+		t.Fatal("a file outside the root was accepted")
+	}
+}
