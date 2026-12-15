@@ -850,3 +850,64 @@ Both were invisible to the fixtures: the first needs a real harness, the second 
 
 - Result: the cloud container passes E14-42 items 1 and 2 for Claude Code. By item 3 the audit and the gate may start on it. The two not-run rows do not apply to it: it has no broker and no Codex.
 - The Mac and the Dell are not qualified by this.
+
+## 19. Windows, macOS, the plugin's skills and native host updates (15 December)
+
+The Mac and the Dell cannot be reached from this lane, so the same programs were run on GitHub's own Windows and macOS machines by the `legion-go` workflow (job `systems`, `windows-2025` and `macos-15`). This proves the build, the launcher, the tools and the installers on those systems. It does not qualify the owner's two machines: they have their own harness versions, settings and installs, and E14-67 stays as written.
+
+**E14-73. What the Windows and macOS runs found.** Three runs, on `e487267`, `4e0e47c` and `512b56b`.
+
+| Step | Windows (`windows-2025`) | macOS (`macos-15`) |
+|---|---|---|
+| `go build`, `go vet` | pass | pass on `4e0e47c` |
+| Assemble the release tree | pass | pass on `4e0e47c` |
+| Install, upgrade and roll back (`lg-install`) | pass | pass on `4e0e47c` |
+| `lg-doctor qualify` from the installed commands | pass | pass on `4e0e47c` |
+| The registered hook starts with no `sh` on the path | pass | does not apply |
+| `install.ps1`: from source, from an archive, wrong checksum refused; PowerShell 7 and Windows PowerShell 5.1 | pass | does not apply |
+| `install.sh` from source | does not apply | pass on `4e0e47c` |
+| `go test -count=1 ./cmd/... ./internal/...` | pass on `512b56b` | failed on `4e0e47c` (five tests, below); not run on `512b56b` |
+
+The macOS job on `512b56b` never started: GitHub answered "The job was not acquired by Runner of type hosted even after multiple attempts" and cancelled it after 15 minutes. The next push runs it again.
+
+Defects these runs found, all fixed on the branch:
+
+1. Windows: a command that is not installed was recorded as a failed check instead of a blocked one, because `cmd.exe` answers 9009 or 1 where a POSIX shell answers 127 (C05 item 15D-11).
+2. Windows: the loop guard did not see a lookup whose path was written with backslashes inside the tool input, so three identical failures followed by a lookup still counted as a loop (C04 item 15P-11).
+3. Windows: the Claude Code registration started the hook through `sh`, which a Windows machine without Git Bash on its path does not have (C04 item 15P-10).
+4. macOS: two changes of the same size made inside one second gave the same tree identity, so evidence recorded before the second change still counted as fresh. The copied git index lost its time stamp; the Python original kept it (C05 item 15D-12).
+5. macOS and Windows: the audit's confined-path check refused a root reached through a link (`/var` on macOS, a short name on Windows).
+6. Tests that compared paths without resolving the temporary directory; the missing `shellcheck` on the runners, now installed by the workflow instead of skipped.
+
+- Result: Windows passes every step. macOS passes every step but the Go tests, whose five failures are fixed and wait for a runner.
+
+**E14-74. E14-51 and E14-53 on Windows.** A Windows tree registers `cmd /d /c <plugin>\core\hooks\lg-hook.cmd` for Claude Code, and `packaging/install.ps1` installs from a source checkout or from a local archive with its checksum, by running the tree's own `legion update`. With neither it prints that no public release is published and exits 2. Both are proven on `windows-2025` (E14-73). Nothing is downloaded and nothing is published.
+
+**E14-75. E14-48: the plugin carries all 55 skills.** The owner's word of 15 December: tokens are not the constraint, set it properly, no decision needed from him.
+
+- The assembler writes the ten agent commands, the 45 library skills and `_shared` into `plugin/skills`, checks each against the Agent Skills frontmatter rules, stops the build on a name collision, and writes a root `plugin/plugin.json` (C10 item 15P-6).
+- Measured with Claude Code 2.1.347: the plugin's always-on cost is about 3,031 tokens with 55 skills (about 632 with ten). 46 of the 55 are listed to the model; their names and descriptions come to 6,916 characters.
+- Measured: Claude Code gives the list of every skill on the machine 1% of the context window, 30,000 characters on a 1,000,000-token window. Past that it cuts every description to a word or two and writes "Skill listing over budget" in its debug log. A machine with 133 skills (80,952 characters) was over it; Legion's own 46 are not, but they share the list with everything else installed.
+- So the budget in C12 is now set from the harness: at most 9,000 characters for the plugin's listing and 250 for one description, checked by `check_budgets.py`; and `legion setup` raises `skillListingBudgetFraction` to 0.05 in Claude Code's user settings, shown in the plan before `--confirm` and undone by `legion setup uninstall` (C12 items 15B-1 to 15B-7, C10 item 15P-7). After it, the same 133-skill machine gave no warning and the descriptions arrived whole.
+- Not verified: the root manifest against its schema, whose host this machine cannot reach.
+
+**E14-76. E14-49: host registration uses native updates.** Applied and measured on Linux with Claude Code 2.1.347 (C10 item 15P-8).
+
+| Journey, each under an empty home directory | Result |
+|---|---|
+| Fresh install of 1.0.1 | applied; status `current`, read in place from `current/plugin` |
+| Upgrade to 1.0.2 | applied; Claude Code records "updated from 1.0.1 to 1.0.2"; status `current` |
+| `legion update --rollback` | `current` is 1.0.1 again and Claude Code records it |
+| Same version, changed content | applied; Claude Code answers "already at the latest version"; the next session reads the new content |
+| `legion setup repair --confirm` | uninstall then install; status `current` |
+
+- Refresh no longer removes the plugin. Only `legion setup repair` does.
+- The Python `bin/lg-install` no longer has `refresh-hosts` and no longer deletes a copy from Claude Code's cache. Nothing writes into a harness's plugin cache.
+- Not verified: Codex and Antigravity (not installed here; their refresh is unchanged), and in-place loading on the Mac and the Dell.
+
+**E14-77. The Python core tests run in CI and in the gate.** Neither the workflow nor `gate.json` ran `tests/core`, and one test there had been failing since the plugin templates gained two files. The workflow's `go` job and `gate.json` (check `core-tests`) now run `scripts/ci/core_tests.py`; the stale test is corrected. `gate.json`'s `budgets` check now reads `skill-library`, which the budget check reads since E14-75. The `go` job also runs the Python lint, the frozen-path check and `legion-dev check-retirements` on a full-history checkout; the last is new in `gate.json` as `retirements`, the other two were there already.
+
+**E14-78. Added to each machine's run (E14-67).** After step 3, start one session with `claude --debug` and search its debug log for "Skill listing over budget". Record the line if it is there, with the number of skills and characters it names. With `legion setup` applied it must not be there; if it is, the machine has more skills than 5% of its context window holds and the line's numbers say by how much.
+
+- Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass for Linux and Windows; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 482 passed, 0 failed; budgets ok; generated files ok (35); frozen paths ok (90); Python core tests pass (`scripts/ci/core_tests.py`, exit 0); Python lint pass (116 files, the pinned ruff 0.17.6); `check-retirements` pass on the full history (1,754 deleted paths accounted for). Not run: the comment check (`rightkit-lint` is not installed here).
+- Not done: E14-52, the rest of E14-54, and E14-55, which waits for the owner's rulings on publication. The Mac and the Dell are not qualified by anything in this section.

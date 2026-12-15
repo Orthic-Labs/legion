@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Install the test dependencies
         run: |
           set -euo pipefail
@@ -42,6 +43,15 @@ jobs:
           python3 -I contracts/tools/contract_tests.py
           python3 -I contracts/tools/check_budgets.py
           python3 -I adapters/generate.py --check
+      - name: Python core tests
+        run: python3 -I scripts/ci/core_tests.py
+      - name: Python lint, frozen paths and retirements
+        run: |
+          set -euo pipefail
+          python3 -I scripts/lint/python_lint.py install
+          python3 -I scripts/lint/python_lint.py check
+          python3 -I scripts/frozen/frozen_paths.py check
+          go run ./cmd/legion-dev check-retirements
   systems:
     strategy:
       fail-fast: false

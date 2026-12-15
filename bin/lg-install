@@ -583,117 +583,6 @@ def verify_native(root, commit):
             raise SystemExit("lg-install: invalid Go release file " + name)
 
 
-def host_projection(txn, base, rel, data, mode=None):
-    path = os.path.abspath(os.path.join(base, rel))
-    if os.path.normcase(os.path.realpath(path)) != os.path.normcase(path) or os.path.commonpath([path, base]) != base:
-        raise SystemExit("lg-install: refusing redirected plugin path " + slash(path))
-    if os.path.isfile(path):
-        with open(path, "rb") as f:
-            if f.read() == data:
-                return
-    restore = stat.S_IMODE(os.stat(path).st_mode) if os.path.isfile(path) else None
-    locked = restore is not None and not restore & stat.S_IWUSR
-    if locked:
-        os.chmod(path, restore | stat.S_IWUSR)
-    try:
-        txn.write_file(path, data, mode)
-    finally:
-        if locked:
-            os.chmod(path, restore)
-    txn.actions[-1]["prior_mode"] = restore
-
-
-def project_files(txn, source, dest, name=None):
-    for parent, dirs, files in os.walk(source):
-        dirs[:] = [d for d in dirs if d != "__pycache__"]
-        for file in files:
-            src = os.path.join(parent, file)
-            rel = os.path.relpath(src, source)
-            with open(src, "rb") as f:
-                data = f.read()
-            if name and rel == "SKILL.md":
-                data = skill_text(data, name)
-            host_projection(txn, dest, rel, data, stat.S_IMODE(os.stat(src).st_mode) | stat.S_IWUSR)
-
-
-def codex_plugin_hooks(home):
-    standalone = load_json(os.path.join(home, "hooks.json"), {}).get("hooks", {})
-    source = load_json(os.path.join(ROOT, "core", "hooks", "codex.json"))
-    for event, groups in list(source["hooks"].items()):
-        def duplicate(group):
-            if len(group["hooks"]) != 1:
-                return False
-            command = group["hooks"][0]["command"]
-            variants = {convert_command(command, sh) for sh in (True, False)}
-            return any(g.get("enabled", True) and g.get("matcher") == group.get("matcher") and
-                       h.get("enabled", True) and h.get("type") == "command" and h.get("command") in variants
-                       for g in standalone.get(event, []) for h in g.get("hooks", []))
-        kept = [g for g in groups if not duplicate(g)]
-        if kept:
-            source["hooks"][event] = kept
-        else:
-            del source["hooks"][event]
-    return json_bytes(source)
-
-
-def cmd_refresh_hosts(a):
-    refuse_checkout()
-    current = os.path.join(default_app_root(), "current")
-    if not os.path.samefile(ROOT, current) or os.path.realpath(current) != current:
-        raise SystemExit("lg-install: refresh requires installed current")
-    receipt = load_json(os.path.join(ROOT, "release", "install.json"))
-    verify_native(ROOT, receipt["commit"])
-    txn = Txn("refresh-hosts", receipt["commit"])
-    codex = os.environ.get("CODEX_HOME") or os.path.join(user_home(), ".codex")
-    claude = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(user_home(), ".claude")
-    launcher = ("#!/bin/sh\nexec sh " + sh_quote(slash(os.path.join(ROOT, "core", "hooks", "lg-hook"))) + ' "$@"\n').encode()
-    hosts = []
-    try:
-        for host, home, market in [("codex", codex, "legion"), ("claude", claude, "orthic-labs")]:
-            if not os.path.isabs(home):
-                raise SystemExit("lg-install: host home must be absolute")
-            manifest = "." + host + "-plugin"
-            version = load_json(os.path.join(ROOT, manifest, "plugin.json"))["version"]
-            if not re.fullmatch(r"\d+\.\d+\.\d+[-+a-zA-Z0-9.]*", version):
-                raise SystemExit("lg-install: invalid plugin version")
-            cache = os.path.join(home, "plugins", "cache", market, "legion", version)
-            plugin = load_json(os.path.join(cache, manifest, "plugin.json"), {})
-            if plugin.get("name") != "legion" or plugin.get("version") != version:
-                continue
-            host_projection(txn, cache, "core/hooks/lg-hook", launcher, 0o755)
-            if host == "codex":
-                host_projection(txn, cache, "core/hooks/codex.json", codex_plugin_hooks(home))
-            else:
-                project_files(txn, os.path.join(ROOT, "hooks"), os.path.join(cache, "hooks"))
-            for folder in ("skills", "agents"):
-                project_files(txn, os.path.join(ROOT, folder), os.path.join(cache, folder))
-            hosts.append(host)
-        sources = {}
-        library = os.path.join(ROOT, "skill-library", "library")
-        if os.path.isdir(library):
-            for domain in sorted(os.listdir(library)):
-                base = os.path.join(library, domain)
-                if os.path.isdir(base) and not domain.startswith("_"):
-                    sources.update((n, os.path.join(base, n)) for n in os.listdir(base))
-        cmds = os.path.join(ROOT, "skills")
-        sources.update((n, os.path.join(cmds, n)) for n in os.listdir(cmds))
-        for name, src in sources.items():
-            dest = os.path.join(codex_skills_root(None), "legion-" + name)
-            target = os.path.join(dest, "SKILL.md")
-            if os.path.isfile(target) and os.path.isfile(os.path.join(src, "SKILL.md")):
-                with open(target, encoding="utf-8") as f:
-                    if not re.search(r"(?m)^name: legion-" + re.escape(name) + r"[ \t]*$", f.read()):
-                        continue
-                project_files(txn, src, dest, name)
-        if txn.actions:
-            txn.commit()
-    except BaseException:
-        undo_actions({"id": txn.id, "actions": txn.actions})
-        raise
-    print("refreshed %s (%d changes) %s" % (",".join(hosts), len(txn.actions), receipt["commit"]))
-    return 0
-
-
 def cmd_app(a):
     root = os.path.abspath(os.path.expanduser(a.root or default_app_root()))
     versions = os.path.join(root, "versions")
@@ -739,14 +628,6 @@ def cmd_app(a):
         set_tree_mode(previous, False)
     os.rename(nxt, current)
     set_tree_mode(current, False)
-    if native_release and os.path.normcase(root) == os.path.normcase(default_app_root()):
-        try:
-            subprocess.run([sys.executable, "-I", os.path.join(current, "bin", "lg-install"), "refresh-hosts"], check=True)
-        except BaseException:
-            os.rename(current, nxt)
-            if os.path.isdir(previous):
-                os.rename(previous, current)
-            raise
     state = load_state()
     state["history"].append({"id": str(time.time_ns()), "at": int(time.time()), "kind": "app", "label": slash(current),
                              "version": version, "root": slash(current), "commit": sha, "actions": []})
@@ -1277,13 +1158,6 @@ def write_library_marketplace(suite):
     write_atomic(os.path.join(tools, ".claude-plugin", "marketplace.json"), json_bytes(doc))
 
 
-def drop_claude_cache_copy():
-    """Claude Code 2.1.340 copies a local-marketplace plugin into its cache at install and then reads the
-    marketplace path, not the copy (its debug log); the copy is the second one P2 forbids, so it goes."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(real_home(), ".claude")
-    remove_tree(os.path.join(config, "plugins", "cache", LIBRARY_MARKETPLACE))
-
-
 def library_state(suite, lock):
     current = library_current(suite)
     if not os.path.isfile(os.path.join(current, "library", "manifest.json")):
@@ -1304,7 +1178,6 @@ def ensure_library(suite=None, quiet=False):
             sys.stdout.write(library_missing_text(suite, lock, state, problems))
         return False
     write_library_marketplace(suite)
-    drop_claude_cache_copy()
     project_library(suite, lock)
     return True
 
@@ -1501,7 +1374,6 @@ def build_parser():
     ap = argparse.ArgumentParser(prog="lg-install", description="Wire Legion into an agent harness, with rollback.")
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("doctor")
-    sub.add_parser("refresh-hosts")
     p = sub.add_parser("app")
     p.add_argument("--commit")
     p.add_argument("--repo", default=RELEASE_REPO)
@@ -1552,7 +1424,6 @@ def main(argv=None):
         ap.print_help()
         return 0
     handlers = {
-        "refresh-hosts": cmd_refresh_hosts,
         "doctor": cmd_doctor, "app": cmd_app, "path": cmd_path, "git": cmd_git, "git-hooks": cmd_git, "codex": cmd_codex,
         "agy": cmd_agy, "muse": cmd_muse, "library": cmd_library, "claude": cmd_claude, "uninstall": cmd_uninstall, "rollback": cmd_rollback,
     }

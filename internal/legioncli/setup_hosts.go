@@ -80,8 +80,10 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 	}
 	var hostOp string
 	switch op {
-	case "install", "repair":
+	case "install":
 		hostOp = host.OpInstall
+	case "repair":
+		hostOp = host.OpRepair
 	case "refresh":
 		hostOp = host.OpRefresh
 	default:

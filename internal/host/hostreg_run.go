@@ -43,7 +43,7 @@ type HostOperationOptions struct {
 // counted as a failure. Hosts are visited in list order, so a host that
 // shares another's store sees the earlier result.
 func RunHostOperation(specs []HostSpec, env HostEnv, op string, opts HostOperationOptions) (HostOperation, error) {
-	if op != OpInstall && op != OpRefresh && op != OpUninstall {
+	if op != OpInstall && op != OpRefresh && op != OpUninstall && op != OpRepair {
 		return HostOperation{}, fmt.Errorf("unsupported host operation %q", op)
 	}
 	if env.Home == "" || env.Run == nil || env.LookPath == nil {
@@ -152,6 +152,15 @@ func planHost(spec HostSpec, env HostEnv, op string, before HostStatus, covered 
 		if before.State == StateAbsent || before.State == StateUnreadable {
 			wanted = spec.Install
 		} else {
+			wanted = spec.Refresh
+		}
+	case OpRepair:
+		switch {
+		case before.State == StateAbsent || before.State == StateUnreadable:
+			wanted = spec.Install
+		case len(spec.Repair) > 0:
+			wanted = spec.Repair
+		default:
 			wanted = spec.Refresh
 		}
 	case OpUninstall:

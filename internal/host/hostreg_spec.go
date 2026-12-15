@@ -12,6 +12,10 @@ const (
 	OpInstall   = "install"
 	OpRefresh   = "refresh"
 	OpUninstall = "uninstall"
+	// OpRepair removes a registration and makes it again. Refresh uses the
+	// harness's own update where one is known; repair is for a registration
+	// that update cannot mend.
+	OpRepair = "repair"
 )
 
 // Host states reported by ProbeHost.
@@ -56,6 +60,11 @@ type HostProbe struct {
 	Directory   string   `json:"directory,omitempty"`
 	VersionFile string   `json:"versionFile,omitempty"`
 	Fingerprint []string `json:"fingerprint,omitempty"`
+	// InPlace marks a harness measured to read the plugin from the registered
+	// marketplace directory, not from the copy it keeps in its own store. While
+	// the marketplace points at the installed release, that copy says nothing
+	// about what the harness loads, so it is not compared.
+	InPlace bool `json:"inPlace,omitempty"`
 }
 
 // HostStray names one kind of leftover registration to detect and remove.
@@ -86,9 +95,11 @@ type HostSpec struct {
 	ManualReason string
 	Install      []HostCommand
 	Refresh      []HostCommand
-	Uninstall    []HostCommand
-	Probe        HostProbe
-	Stray        []HostStray
+	// Repair replaces Refresh for OpRepair. Empty means Refresh.
+	Repair    []HostCommand
+	Uninstall []HostCommand
+	Probe     HostProbe
+	Stray     []HostStray
 }
 
 const (
@@ -102,6 +113,12 @@ const (
 func DefaultHosts() []HostSpec {
 	claude := claudeStoreHost("claude-code", "Claude Code", "claude-native-plugin", "claude", []string{"claude"}, ".claude")
 	claude.SessionEnv = [][]string{{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID"}}
+	claude.Repair = claude.Refresh
+	claude.Refresh = []HostCommand{
+		{Argv: []string{"claude", "plugin", "marketplace", "update", claudeMarketplaceName}, Tolerate: true},
+		{Argv: []string{"claude", "plugin", "update", claudePluginKey, "--scope", "user"}, Note: "Claude Code's own update records the new version; it reads the plugin from current"},
+	}
+	claude.Probe.InPlace = true
 	claude.Stray = []HostStray{{Kind: StrayClaudeNonUserScope, File: ".claude/plugins/installed_plugins.json", Key: claudePluginKey}}
 
 	codex := HostSpec{

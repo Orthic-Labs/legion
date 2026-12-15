@@ -137,12 +137,15 @@ func TestProbeClaudeStates(t *testing.T) {
 		{"absent without store", func(f *hostFixture) {}, StateAbsent, ""},
 		{"current", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) }, StateCurrent, ""},
 		{"stale version", func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), f.current, true) }, StateStale, "differs from payload"},
-		{"stale cache bytes", func(f *hostFixture) {
+		{"the copy in Claude Code's store is not what it reads", func(f *hostFixture) {
 			f.claudeStore(f.userEntry("1.0.1"), f.current, true)
 			writeFixtureFile(f.t, filepath.Join(f.home, ".claude", "plugins", "cache", "orthic-labs", "legion", "1.0.1", "rules", "AGENTS.md"), "old\n")
-		}, StateStale, "rules/AGENTS.md"},
-		{"stale missing cache", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, false) }, StateStale, "installed copy is missing"},
+		}, StateCurrent, "read in place from"},
+		{"a missing copy in the store changes nothing", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, false) }, StateCurrent, "read in place from"},
 		{"stale marketplace elsewhere", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), filepath.Join(f.home, "elsewhere"), true) }, StateStale, "points at"},
+		{"the copy counts again when the marketplace is elsewhere", func(f *hostFixture) {
+			f.claudeStore(f.userEntry("1.0.1"), filepath.Join(f.home, "elsewhere"), false)
+		}, StateStale, "installed copy is missing"},
 		{"stale marketplace missing", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), "", true) }, StateStale, "not registered"},
 		{"project scope only is absent", func(f *hostFixture) {
 			f.claudeStore(`[{"scope":"project","projectPath":"D:\\proj","version":"1.0.1"}]`, f.current, false)
@@ -328,10 +331,16 @@ func TestRunHostOperationInstallAndRefreshSequences(t *testing.T) {
 		{"claude install when absent", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755) },
 			[]string{"claude plugin marketplace add {current}", "claude plugin install legion@orthic-labs --scope user"}},
 		{"claude install is a no-op when current", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) }, nil},
-		{"claude install refreshes when stale", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), f.current, true) },
+		{"claude install updates when stale", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), f.current, true) },
+			[]string{"claude plugin marketplace update orthic-labs", "claude plugin update legion@orthic-labs --scope user"}},
+		{"claude refresh uses Claude Code's own update", OpRefresh, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) },
+			[]string{"claude plugin marketplace update orthic-labs", "claude plugin update legion@orthic-labs --scope user"}},
+		{"claude repair removes and reinstalls", OpRepair, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) },
 			[]string{"claude plugin marketplace update orthic-labs", "claude plugin uninstall legion@orthic-labs --scope user", "claude plugin install legion@orthic-labs --scope user"}},
-		{"claude refresh always reinstalls", OpRefresh, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) },
-			[]string{"claude plugin marketplace update orthic-labs", "claude plugin uninstall legion@orthic-labs --scope user", "claude plugin install legion@orthic-labs --scope user"}},
+		{"claude repair installs when absent", OpRepair, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755) },
+			[]string{"claude plugin marketplace add {current}", "claude plugin install legion@orthic-labs --scope user"}},
+		{"codex repair is its refresh", OpRepair, []string{"codex"}, []string{"codex"}, func(f *hostFixture) { f.codexConfig(f.current, "true") },
+			[]string{"codex plugin marketplace add {current}", "codex plugin remove legion@legion", "codex plugin add legion@legion"}},
 		{"claude uninstall", OpUninstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) },
 			[]string{"claude plugin uninstall legion@orthic-labs --scope user", "claude plugin marketplace remove orthic-labs"}},
 		{"claude uninstall when absent does nothing", OpUninstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755) }, nil},
@@ -425,7 +434,7 @@ func TestRunHostOperationFailuresAndTolerance(t *testing.T) {
 		f := newHostFixture(t, "claude")
 		f.claudeStore(f.userEntry("1.0.1"), f.current, true)
 		f.runner.results["plugin uninstall legion@orthic-labs --scope user"] = HostRunResult{ExitCode: 1, Output: "not installed"}
-		res, err := RunHostOperation(DefaultHosts(), f.env, OpRefresh, HostOperationOptions{Only: []string{"claude"}, Confirm: true})
+		res, err := RunHostOperation(DefaultHosts(), f.env, OpRepair, HostOperationOptions{Only: []string{"claude"}, Confirm: true})
 		if err != nil || res.Status != "complete" {
 			t.Fatalf("err=%v status=%s steps=%+v", err, res.Status, res.Steps)
 		}
