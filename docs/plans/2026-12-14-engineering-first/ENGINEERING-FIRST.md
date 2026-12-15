@@ -980,3 +980,42 @@ Defects these runs found, all fixed on the branch:
 **E14-87. Added to each machine's run (E14-67).** With a session open in a scratch repository, install a build with a different version over it (`legion update --from <tree> --confirm`), send that session one more prompt, then run `lg-doctor qualify --read <that repository>`. It must print "kept on release <old> (previous) after the upgrade to <new>" and a session start from `previous/bin`. Record the lines.
 
 - Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass for Linux and Windows; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 482 passed, 0 failed; budgets ok; generated files ok (35); frozen paths ok (90); retirements ok.
+
+## 22. The review repair and the cloud-container install (15 December)
+
+**E14-88. `e613f40` on GitHub, complete.** Run 49441438404: `go`, `archives`, `windows-2025` and `macos-15` all passed, every step. This closes the open result in E14-84.
+
+**E14-89. The one integration review of the running-session rule, and its repair.** One independent read-only review of `fbaa9e6` (contract C04 item 15P-13).
+
+| Finding | Result |
+|---|---|
+| A failure while the stores closed left the event unanswered, exit 0 | Fixed. The test `TestRunHostHandsAPinnedSessionOn` fails with the old line restored |
+| A program killed by a signal was passed on as exit -1 | Fixed: the current release answers |
+| The handed-on program did not get the caller's deadline | Fixed: it gets the time left, less 250 ms |
+| A wait on inherited pipes after a deadline kill | Fixed: the wait is bounded |
+| Flags an older release may not accept | No change needed: only a release that writes `runtime_sha256` is handed to, and each of those accepts the flags |
+| A session whose release is gone moves to the current one for good | By design; now stated in the contract |
+
+- New tests, in `internal/hooks/session_pin_child_test.go`: the handed-on program's output, error text and exit code are passed through unchanged with the right flags and environment; no answer is trusted from a program that cannot start, has no time left, is stopped at the deadline or is killed; `RunHost` hands on, hands on when the stores close badly, and falls back when the program cannot start.
+- The repair recheck is the mutation above plus the existing journey in `cmd/lg-hook`. The review is closed; a new concrete failure is fixed as its own item.
+
+**E14-90. One script installs Legion in a cloud container.** `packaging/cloud-install.sh` (contract C10 item 15P-11, `packaging/README.md`).
+
+- In a session with this repository: `sh legion/packaging/cloud-install.sh`. On its own it clones the repository at `--ref` and builds that. It needs Go and nothing else.
+- Measured in this cloud container, each under an empty home:
+
+| Run | Result |
+|---|---|
+| From the checkout, harness registration on | Pass in 41 s: Legion 1.0.1 installed; Claude Code 2.1.347 lists the plugin "read in place" |
+| A real Claude Code session on that install | Pass: session start ran `current/bin/lg-hook`, runtime and plugin 1.0.1, `match` |
+| On its own, cloning `claude/lucid-ritchie-0o8nnt` | Pass: installed; `lg-doctor qualify` 0 cases failed |
+| No Go on `PATH` | Says so; exit 0. With `--strict`: exit 1 |
+| A branch that does not exist | Says so; exit 0. With `--strict`: exit 1 |
+| A mistyped option | Says so; exit 0. With `--strict`: exit 1 |
+
+- CI: the `go` job runs it with `--strict`, then `lg-doctor qualify` on what it installed, then once more with no Go on `PATH`.
+- Until this branch is on `main`, a clone needs `--ref claude/lucid-ritchie-0o8nnt` or `LEGION_REF`.
+- Not verified: that a cloud session loads a plugin a setup script registered under the container's home. The script was run only under empty homes, never against this container's own Claude Code configuration. The first cloud session started with the setup script shows it: `lg-doctor qualify --read <repository>` must print that session's start.
+- Not done: saving a setup script on the owner's cloud environment. That is his approval.
+
+- Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass for Linux and Windows; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 482 passed, 0 failed; budgets ok; generated files ok; frozen paths ok; retirements ok; `shellcheck -s sh packaging/cloud-install.sh` clean.

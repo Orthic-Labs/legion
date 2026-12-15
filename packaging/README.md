@@ -47,6 +47,27 @@ Each runs the tree's own `legion update`, which verifies the tree, stages it, sw
 commands on `PATH`, registers each detected harness and reads back what it loaded. When any step fails
 it restores the previous release. A harness's trust prompt for hooks is shown, never bypassed.
 
+### In a cloud container
+
+`packaging/cloud-install.sh` is the one command for a cloud session's container. It builds Legion from
+a checkout with Go, installs it under the home directory and registers each harness it finds:
+
+    sh legion/packaging/cloud-install.sh
+
+In an environment's setup script, which starts in the folder that holds the checkouts:
+
+    if [ -d legion ]; then
+      sh legion/packaging/cloud-install.sh
+    else
+      git clone --quiet --depth 1 https://github.com/Orthic-Labs/legion.git /tmp/legion-source && sh /tmp/legion-source/packaging/cloud-install.sh
+    fi
+
+It exits 0 when Legion cannot be installed (no Go, no clone, a failed build, a mistyped option) and
+says why, so a session still starts; `--strict` exits 1 instead. `--ref REF` or `LEGION_REF` picks the
+branch or tag it clones when it is run on its own; `--no-hosts` registers no harness. The full output
+of a failed install is in `${TMPDIR:-/tmp}/legion-cloud-install.log`. It downloads no release: it
+builds what is in the checkout.
+
 | System | Install root |
 |---|---|
 | macOS | `~/Library/Application Support/Orthic Labs/Legion` |

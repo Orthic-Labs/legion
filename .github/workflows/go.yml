@@ -52,6 +52,14 @@ jobs:
           python3 -I scripts/lint/python_lint.py check
           python3 -I scripts/frozen/frozen_paths.py check
           go run ./cmd/legion-dev check-retirements
+      - name: The cloud-container install script
+        run: |
+          set -euo pipefail
+          home="$RUNNER_TEMP/cloud-home"
+          mkdir -p "$home"
+          env -u XDG_DATA_HOME HOME="$home" sh packaging/cloud-install.sh --no-hosts --strict
+          env -u XDG_DATA_HOME HOME="$home" "$home/.local/bin/lg-doctor" qualify
+          env -u XDG_DATA_HOME HOME="$home" PATH="/usr/bin:/bin" sh packaging/cloud-install.sh --no-hosts
   archives:
     runs-on: ubuntu-24.04
     timeout-minutes: 40

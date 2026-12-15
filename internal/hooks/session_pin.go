@@ -11,9 +11,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const PinnedEnv = "LEGION_HOOK_PINNED"
+
+const pinnedMargin = 250 * time.Millisecond
 
 type SessionPin struct {
 	Program    string `json:"program"`
@@ -127,6 +130,16 @@ func LiveSessionPin(ctx context.Context, db *sql.DB, env Envelope) (SessionPin, 
 
 func runPinnedProgram(ctx context.Context, pin SessionPin, host, hook string, raw []byte, stdout, stderr io.Writer, home, project, commonDir string) (int, bool) {
 	args := []string{"--home", home, "--project", project}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		left := time.Until(deadline) - pinnedMargin
+		if left <= 0 {
+			return 0, false
+		}
+		args = append([]string{"--timeout", left.String()}, args...)
+	}
 	if commonDir != "" {
 		args = append(args, "--common-dir", commonDir)
 	}
@@ -144,12 +157,13 @@ func runPinnedProgram(ctx context.Context, pin SessionPin, host, hook string, ra
 	var out, errs bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errs
+	cmd.WaitDelay = pinnedMargin
 	err := cmd.Run()
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {
 		return 0, false
 	}
-	if ctx != nil && ctx.Err() != nil {
+	if ctx.Err() != nil || (exit != nil && exit.ExitCode() < 0) {
 		return 0, false
 	}
 	_, _ = stdout.Write(out.Bytes())
