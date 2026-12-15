@@ -15,6 +15,7 @@ var (
 	assembleRefLink    = regexp.MustCompile(`\]\(\s*<?([^)\s<>]+)`)
 	assembleRefDef     = regexp.MustCompile(`(?m)^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*<?([^\s<>]+)`)
 	assembleRefToken   = regexp.MustCompile("(?m)(?:^|[\\s(\\[\"'`=])((?:\\.{1,2}/|library/)[^\\s)\\]\"'`<>,;|]*)")
+	assembleRefRooted  = regexp.MustCompile("(?m)(?:^|[\\s(\\[\"'`=])(skills/[A-Za-z0-9_-]+/[^\\s)\\]\"'`<>,;|]*)")
 	assembleRefScheme  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 	assembleRefLineNum = regexp.MustCompile(`:[0-9]+(-[0-9]+)?$`)
 )
@@ -113,6 +114,31 @@ func assembleExtractRefs(text string) []assembleRef {
 	return refs
 }
 
+func assembleExtractRooted(text string) []string {
+	masked := assembleMaskFences(text)
+	seen := map[string]bool{}
+	var out []string
+	for _, m := range assembleRefRooted.FindAllStringSubmatch(masked, -1) {
+		raw := m[1]
+		if i := strings.IndexByte(raw, '#'); i >= 0 {
+			raw = raw[:i]
+		}
+		for {
+			trimmed := assembleRefLineNum.ReplaceAllString(strings.TrimRight(raw, ".,:;!"), "")
+			if trimmed == raw {
+				break
+			}
+			raw = trimmed
+		}
+		if path.Ext(raw) == "" || seen[raw] || strings.ContainsAny(raw, "*{}$<>%\\") || strings.Contains(raw, "...") || strings.Contains(raw, "…") || strings.Contains(raw, "/../") {
+			continue
+		}
+		seen[raw] = true
+		out = append(out, raw)
+	}
+	return out
+}
+
 func assembleRefResolve(root, file, target string) (string, bool) {
 	resolved := filepath.Join(filepath.Dir(file), filepath.FromSlash(target))
 	rel, err := filepath.Rel(root, resolved)
@@ -180,6 +206,13 @@ func assembleCheckPluginReferences(plugin string) error {
 					problems = append(problems, fmt.Sprintf("plugin %s %q: %s references %q, which resolves to %s, outside the plugin folder", top, assembleRefOwner(plugin, file), filepath.ToSlash(rel), ref.target, resolved))
 				case !assembleRefExists(plugin, file, ref.target):
 					problems = append(problems, fmt.Sprintf("plugin %s %q: %s references %q, which resolves to %s, and the plugin does not contain it", top, assembleRefOwner(plugin, file), filepath.ToSlash(rel), ref.target, resolved))
+				}
+			}
+			for _, target := range assembleExtractRooted(string(raw)) {
+				_, atRoot := os.Lstat(filepath.Join(plugin, filepath.FromSlash(target)))
+				_, beside := os.Lstat(filepath.Join(filepath.Dir(file), filepath.FromSlash(target)))
+				if atRoot != nil && beside != nil {
+					problems = append(problems, fmt.Sprintf("plugin %s %q: %s references %q, and the plugin does not contain it", top, assembleRefOwner(plugin, file), filepath.ToSlash(rel), target))
 				}
 			}
 		}

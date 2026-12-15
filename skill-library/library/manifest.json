@@ -5999,7 +5999,7 @@
       "id": "writing",
       "version": "1.0.1",
       "path": "library/writing/writing",
-      "digest": "6af5dbe6ded43ce5009bc4108d1f76ed3612f15e54eee0b7c9072614ec7ec312",
+      "digest": "5510fffad2d01551b230acd26cbd0f157b8d83ae535a191122a625fdcb3a2d04",
       "domain": "writing",
       "tier": "domain",
       "description": "Use to draft, rewrite or edit prose a reader will receive: emails, posts, docs, proposals, copy, changelogs. Load before drafting.",
@@ -6073,8 +6073,8 @@
         },
         {
           "path": "specialists/blogs/GUIDE.md",
-          "sha256": "dfe61017ed9475a70f4b39cc2e9f6001d6d82ed1afd682d67fbfbb1c114de56f",
-          "size": 15215
+          "sha256": "cc96d79a4bb9d808ea524eaabf32e230d592c36c2a10dae96be84e2020d0d9a7",
+          "size": 15259
         },
         {
           "path": "specialists/blogs/evals/evals.json",
@@ -6098,8 +6098,8 @@
         },
         {
           "path": "specialists/blogs/references/writing-research.md",
-          "sha256": "d4b6c168c7d4d8b8660c217a0c143eb20644a00cb27ca8b3480869cac8510748",
-          "size": 5776
+          "sha256": "0b4f20caa9e7448fd902919214473067462a51e46d1c9af4c123dab8a7da670b",
+          "size": 5752
         },
         {
           "path": "specialists/changelog/GUIDE.md",

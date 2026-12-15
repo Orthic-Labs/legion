@@ -205,3 +205,38 @@ func TestTheCheckWalksTheAssembledTreeNotTheSources(t *testing.T) {
 		t.Errorf("a missing doctrine file went unnoticed: %v", err)
 	}
 }
+
+func TestAPathFromThePluginRootMustBeInThePlugin(t *testing.T) {
+	got := assembleExtractRooted("Use `skills/seo/SKILL.md`, see skills/writing/references/a.md. and `skills/<name>/SKILL.md`,\n" +
+		"`skills/seo/references/` and skills/seo/scripts/*.py and `skills/seo/SKILL.md` again.\n```\nskills/in/a-fence.md\n```\n")
+	if strings.Join(got, ",") != "skills/seo/SKILL.md,skills/writing/references/a.md" {
+		t.Fatalf("extracted %v", got)
+	}
+	plugin := t.TempDir()
+	for name, text := range map[string]string{
+		"skills/writing/SKILL.md":               "Read `skills/seo/SKILL.md` and `skills/seo/references/gone.md`.\n",
+		"skills/writing/skills/local/NOTE.md":   "kept beside the file\n",
+		"skills/writing/specialists/a/GUIDE.md": "See `skills/local/NOTE.md`? No: that is beside SKILL.md, not here.\n",
+		"skills/seo/SKILL.md":                   "x\n",
+	} {
+		path := filepath.Join(plugin, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := assembleCheckPluginReferences(plugin)
+	if err == nil {
+		t.Fatal("a path from the plugin root that is not in the plugin went unnoticed")
+	}
+	for _, want := range []string{"2 broken required reference(s)", `skills/writing/SKILL.md references "skills/seo/references/gone.md"`, `skills/writing/specialists/a/GUIDE.md references "skills/local/NOTE.md"`} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error lacks %q:\n%v", want, err)
+		}
+	}
+	if strings.Contains(err.Error(), `"skills/seo/SKILL.md"`) {
+		t.Errorf("a path that is in the plugin is reported:\n%v", err)
+	}
+}
