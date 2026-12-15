@@ -132,6 +132,10 @@ func DefaultHosts() []HostSpec {
 		},
 		Refresh: []HostCommand{
 			{Argv: []string{"codex", "plugin", "marketplace", "add", "{current}"}, Tolerate: true, Note: "keep the marketplace pointed at the stable current"},
+			{Argv: []string{"codex", "plugin", "add", codexPluginKey}, Note: "codex replaces its copy with the version at current"},
+		},
+		Repair: []HostCommand{
+			{Argv: []string{"codex", "plugin", "marketplace", "add", "{current}"}, Tolerate: true, Note: "keep the marketplace pointed at the stable current"},
 			{Argv: []string{"codex", "plugin", "remove", codexPluginKey}, Tolerate: true, Note: "drop the cached plugin copy"},
 			{Argv: []string{"codex", "plugin", "add", codexPluginKey}, Note: "reinstall from current"},
 		},
