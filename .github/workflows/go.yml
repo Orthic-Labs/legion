@@ -492,6 +492,29 @@ jobs:
           foreach ($one in $read) {
             if ($one.signature -ne "signed") { throw "$($one.path), which Microsoft signed with an issued certificate, reads as $($one.signature), want signed" }
           }
+          $package = Join-Path $env:RUNNER_TEMP "python.3.15.3.nupkg"
+          Invoke-WebRequest -UseBasicParsing -Uri "https://api.nuget.org/v3-flatcontainer/python/3.15.3/python.3.15.3.nupkg" -OutFile $package
+          if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne "EAB0DF8436D8EDEF599D8FABDC24364698441C26E066AA8428D29DBA0C6DE7B4") { throw "the pinned Python package is not the one expected" }
+          $service = Join-Path $env:RUNNER_TEMP "artifact-signed"
+          New-Item -ItemType Directory -Force -Path $service | Out-Null
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $opened = [System.IO.Compression.ZipFile]::OpenRead($package)
+          try {
+            foreach ($name in @("python.exe", "python3.dll")) {
+              [System.IO.Compression.ZipFileExtensions]::ExtractToFile($opened.GetEntry("tools/$name"), (Join-Path $service $name), $true)
+            }
+          } finally { $opened.Dispose() }
+          $served = @((Join-Path $service "python.exe"), (Join-Path $service "python3.dll"))
+          foreach ($file in $served) {
+            $seen = Get-AuthenticodeSignature -LiteralPath $file
+            if ($seen.Status -ne "Valid") { throw "Windows does not find $file validly signed: $($seen.Status)" }
+            if ($seen.SignerCertificate.Issuer -notmatch "Microsoft ID Verified CS") { throw "$file was not signed through Microsoft's signing service: $($seen.SignerCertificate.Issuer)" }
+          }
+          $read = @((go run ./cmd/xtask signature-status --goos windows @served | ConvertFrom-Json).files)
+          if ($read.Count -ne 2) { throw "the signatures of the two files signed through Microsoft's signing service could not be read" }
+          foreach ($one in $read) {
+            if ($one.signature -ne "signed") { throw "$($one.path), signed through Microsoft's signing service, reads as $($one.signature), want signed" }
+          }
           $tree = Join-Path $work "tree"
           go run ./cmd/xtask assemble-native-release --bin-dir $bin --out $tree | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "the signed programs did not assemble" }

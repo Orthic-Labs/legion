@@ -104,6 +104,7 @@ GitHub Actions, repository `Orthic-Labs/legion`, workflow `legion-go`. Each run 
 
 | Run | Commit | What it shows | Result |
 |---|---|---|---|
+| 49550241954, 49550253802 | `69317238`, the macOS signature repair, push and pull request | Every step on all three systems, first attempt, with the new macOS step: a real Developer ID signature read as `signed` | pass (E14-147) |
 | 49544862008, 49544877755 | `0e45fbdc`, push and pull request | Every step on Linux, macOS arm64 and Windows x64, first attempt | pass |
 | 49537852396, 49537862617 | `9d5add5f`, push and pull request | Every step on all three systems. In the pull-request run GitHub gave the macOS job no machine on the first attempt; that job passed on its second | pass (E14-144) |
 | 49534400058 | `5f3f3090`, pull request | Every step, with the reader tried on Microsoft-signed files and system catalogs on Windows | pass (E14-144) |
@@ -155,7 +156,7 @@ A reviewer should not take these as passed.
 | `right-git` and the host gate on the owner's machines with no `.rightgit.json` | Not run: RightKit could not be read from this session |
 | The skill listing budget and a session across an upgrade, on GitHub's machines | Not run there: they need a Claude Code sign-in. Proved on Linux with a sign-in (E14-94, E14-96); the budget also on the Dell (E14-98) |
 | The same two checks on the Mac | Not run: the sign-in had expired (E14-98) |
-| Antigravity's own upgrade command | Not verified (C10 items 15P-8, 15R-10) |
+| Antigravity's own upgrade command | Not verified (C10 items 15P-8, 15R-10). No source names one; the program could not be obtained from here (E14-147) |
 | The 24-hour update check, automatic apply, channels (E14-54) | Built (E14-127). Not run against a published release; not shown to outlive a harness that ends its hook's process tree |
 | The plugin branch and marketplace door (E14-55) | Built on this machine (E14-128). No branch exists; publishing is the owner's ruling. Not tried through GitHub, nor with Codex or Antigravity |
 | Homebrew, Scoop, winget | Not built |
