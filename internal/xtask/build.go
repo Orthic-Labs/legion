@@ -37,6 +37,7 @@ type BuildOptions struct {
 	// GOOS and GOARCH select a cross build; empty builds for the host.
 	GOOS   string
 	GOARCH string
+	Static bool
 }
 
 // BuildBinaries compiles every program under cmd/ into OutDir with one `go
@@ -72,6 +73,9 @@ func BuildBinaries(opts BuildOptions, run CommandRunner) ([]string, error) {
 	}
 	if opts.GOARCH != "" {
 		env = append(env, "GOARCH="+opts.GOARCH)
+	}
+	if opts.Static {
+		env = append(env, "CGO_ENABLED=0")
 	}
 	// A trailing separator makes `go build -o` write one file per main package.
 	output, err := run(repo, env, "go", "build", "-trimpath", "-o", out+string(os.PathSeparator), "./cmd/...")

@@ -1,6 +1,172 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "kind": "legion-distribution-contract",
+  "status": "not-published",
+  "versionSource": "release/version.json",
+  "release": {
+    "contents": "one tree per platform; the same tree is what a harness loads and what the commands run from",
+    "tree": {
+      "bin": "the Go commands (legion and the lg-* tools), one program each",
+      "share/legion": "runtime identity (release.json) and the assets the commands read",
+      "plugin": "the generated plugin folder: every harness manifest, the hooks, the ten agent commands and the 45 library skills; no MCP server and no top-level bin"
+    },
+    "platforms": [
+      {
+        "platform": "macos",
+        "architecture": "aarch64",
+        "goos": "darwin",
+        "goarch": "arm64",
+        "archive": "legion-<version>-macos-aarch64.tar.gz"
+      },
+      {
+        "platform": "windows",
+        "architecture": "x86_64",
+        "goos": "windows",
+        "goarch": "amd64",
+        "archive": "legion-<version>-windows-x86_64.zip"
+      },
+      {
+        "platform": "linux",
+        "architecture": "x86_64",
+        "goos": "linux",
+        "goarch": "amd64",
+        "archive": "legion-<version>-linux-x86_64.tar.gz"
+      },
+      {
+        "platform": "linux",
+        "architecture": "aarch64",
+        "goos": "linux",
+        "goarch": "arm64",
+        "archive": "legion-<version>-linux-aarch64.tar.gz"
+      }
+    ],
+    "build": {
+      "command": "go run ./cmd/xtask package-release",
+      "check": "go run ./cmd/xtask package-release --check --out <folder>",
+      "cgo": "CGO_ENABLED=0",
+      "host": "linux or macos",
+      "reproducible": "the same source and Go toolchain give the same archive bytes"
+    },
+    "checksums": {
+      "file": "SHA256SUMS",
+      "perArchive": "<archive>.sha256",
+      "record": "release-archives.json",
+      "signed": false
+    },
+    "signedManifest": {
+      "status": "not-produced",
+      "owner": "RightKit Release"
+    },
+    "sbom": {
+      "status": "not-produced",
+      "owner": "RightKit Release"
+    },
+    "provenance": {
+      "status": "not-produced",
+      "owner": "RightKit Release"
+    }
+  },
+  "install": {
+    "installers": {
+      "macos": "packaging/install.sh",
+      "linux": "packaging/install.sh",
+      "windows": "packaging/install.ps1"
+    },
+    "sources": [
+      "a local archive with its SHA-256",
+      "a source checkout (needs Go)"
+    ],
+    "download": "none until a public release exists",
+    "elevation": "none",
+    "roots": {
+      "macos": "~/Library/Application Support/Orthic Labs/Legion",
+      "windows": "%LOCALAPPDATA%\\Orthic Labs\\Legion",
+      "linux": "${XDG_DATA_HOME:-~/.local/share}/Orthic Labs/Legion",
+      "override": "LEGION_HOME"
+    },
+    "slots": [
+      "staged",
+      "current",
+      "previous",
+      "older",
+      "failed"
+    ],
+    "commandsOnPath": "launchers for current/bin, written by the install's path step (~/.local/bin on macOS and Linux)",
+    "transaction": "legion update: verify the tree, stage it, swap current, put the commands on PATH, register each detected harness, read back what it loaded; on a failure restore the previous release",
+    "rollback": "legion update --rollback --confirm",
+    "forbiddenProductionBindings": [
+      "repo",
+      "dist",
+      "node_modules"
+    ]
+  },
+  "harnesses": {
+    "claude-code": {
+      "registration": "local marketplace orthic-labs at current/plugin; Claude Code reads the plugin in place",
+      "refresh": [
+        "claude plugin marketplace update orthic-labs",
+        "claude plugin update legion@orthic-labs --scope user"
+      ],
+      "repair": "legion setup repair --confirm (uninstall, then install)",
+      "settings": "skillListingBudgetFraction raised to 0.05 in user settings, undone by legion setup uninstall",
+      "pluginCache": "never written"
+    },
+    "codex": {
+      "registration": "codex plugin marketplace and plugin add; Codex copies the plugin",
+      "refresh": "remove, then add",
+      "verified": false
+    },
+    "antigravity": {
+      "registration": "agy plugin install; agy copies the plugin",
+      "refresh": "uninstall, then install",
+      "verified": false
+    },
+    "muse": {
+      "registration": "Muse uses the Claude Code plugin store; the specification is internal/host/hostreg_spec.go",
+      "verified": false
+    }
+  },
+  "publication": {
+    "public": false,
+    "policy": "release/publication-policy.json",
+    "channels": "packaging/channels.json",
+    "blockedOn": [
+      "owner-ruling:unblock-the-public-release-channel",
+      "owner-ruling:ship-the-45-library-skills-in-the-public-plugin",
+      "owner-ruling:host-the-public-plugin-as-a-generated-branch",
+      "installed-qualification:mac",
+      "installed-qualification:dell",
+      "rightkit-release:signed-manifest",
+      "rightkit-release:sbom",
+      "rightkit-release:provenance"
+    ]
+  },
+  "pipeline": {
+    "ci": {
+      "provider": "github-actions",
+      "repository": "Orthic-Labs/legion",
+      "workflow": ".github/workflows/go.yml",
+      "jobs": {
+        "go": "format, build, vet, tests, contract and budget checks, Python core tests, lint, frozen paths, retirements",
+        "systems": "build, tests, assemble, install, upgrade, rollback and installed qualification on windows-2025 and macos-15",
+        "archives": "the four archives with checksums, then install, upgrade and a failed upgrade in a container with no toolchains"
+      },
+      "uploads": "none",
+      "signingCredentials": "forbidden"
+    },
+    "signingAndPublication": {
+      "owner": "RightKit Release",
+      "execution": "protected-local-host",
+      "input": "the exact archives CI built, by checksum",
+      "rebuild": false,
+      "status": "not-built"
+    },
+    "generatedWorkflows": {
+      "owner": "right-git",
+      "profile": "rust-hybrid",
+      "status": "stale: they build a Rust engine this repository no longer has, and are disabled; a Go profile in RightKit replaces them"
+    }
+  },
   "nodePackage": {
     "name": "@orthic-labs/legion",
     "access": "private-development-tooling",
@@ -10,108 +176,5 @@
       "local-test",
       "ci-test"
     ]
-  },
-  "nativeRelease": {
-    "channel": "direct-bootstrap",
-    "public": true,
-    "status": "blocked",
-    "scope": {
-      "binary": "legion",
-      "contents": "audit and apple commands only",
-      "excludes": [
-        "plugin",
-        "hooks",
-        "skills",
-        "agents",
-        "library",
-        "roster"
-      ],
-      "pluginRelease": "separate: the Legion plugin carries Python hooks, tools, roster and the pinned library (adapters/generate.py), never the native binary"
-    },
-    "payloadAuthority": "immutable-github-release",
-    "bootstrapAuthority": "https://legion.orthiclabs.com/install.ps1",
-    "origin": "installed",
-    "executable": "%LOCALAPPDATA%\\Orthic Labs\\Legion\\current\\bin\\legion.exe",
-    "bootstrap": {
-      "provider": "rightkit-worker-r2",
-      "mode": "worker-r2-stable-object",
-      "stableKey": "legion/install.ps1",
-      "payloadAuthority": "immutable-github-release",
-      "bucket": "rightapps-downloads",
-      "versionedKeyPrefix": "legion/versions"
-    },
-    "manifestAuthority": "release-manifest.json+release-manifest.cat",
-    "installRoot": "%LOCALAPPDATA%\\Orthic Labs\\Legion",
-    "generation": "release-version:declarative-assets-sha256",
-    "activation": [
-      "legion setup repair --confirm",
-      "legion setup status",
-      "legion doctor"
-    ],
-    "activationTimeoutSeconds": 60,
-    "activationPath": "%LOCALAPPDATA%\\Orthic Labs\\Legion\\current\\bin\\legion.exe",
-    "macOSStablePaths": {
-      "origin": "installed",
-      "root": "~/Library/Application Support/Orthic Labs/Legion",
-      "current": "~/Library/Application Support/Orthic Labs/Legion/current",
-      "executable": "~/Library/Application Support/Orthic Labs/Legion/current/bin/legion",
-      "versions": "~/Library/Application Support/Orthic Labs/Legion/versions"
-    },
-    "stablePaths": {
-      "origin": "installed",
-      "root": "%LOCALAPPDATA%\\Orthic Labs\\Legion",
-      "current": "%LOCALAPPDATA%\\Orthic Labs\\Legion\\current",
-      "executable": "%LOCALAPPDATA%\\Orthic Labs\\Legion\\current\\bin\\legion.exe",
-      "versions": "%LOCALAPPDATA%\\Orthic Labs\\Legion\\versions",
-      "previous": "%LOCALAPPDATA%\\Orthic Labs\\Legion\\.current-previous",
-      "next": "%LOCALAPPDATA%\\Orthic Labs\\Legion\\.current-next",
-      "integrationJournal": "%LOCALAPPDATA%\\Orthic Labs\\Legion\\integration-journal.json",
-      "generation": "release-version:declarative-assets-sha256"
-    },
-    "forbiddenProductionBindings": [
-      "repo",
-      "dist",
-      "target",
-      "node_modules"
-    ],
-    "requiredEvidence": [
-      "platform-artifacts",
-      "platform-signatures",
-      "provenance-attestations",
-      "signed-release-manifest",
-      "bootstrap-transaction",
-      "rollback-transaction",
-      "client-integration-health",
-      "channel-authorization"
-    ]
-  },
-  "releasePipeline": {
-    "publicCi": {
-      "provider": "github-actions",
-      "repository": "Orthic-Labs/legion",
-      "steps": [
-        "compile",
-        "test",
-        "unsigned-qualification",
-        "package-smoke",
-        "sbom",
-        "provenance",
-        "unsigned-candidate"
-      ],
-      "signingCredentials": "forbidden",
-      "output": "unsigned-candidate-only"
-    },
-    "protectedLocalHosts": {
-      "execution": "protected-local-host",
-      "steps": [
-        "sign",
-        "finalize",
-        "upload"
-      ],
-      "signingCredentials": "local-only",
-      "ciAccess": "forbidden",
-      "rebuild": false,
-      "input": "exact-unsigned-candidate"
-    }
   }
 }

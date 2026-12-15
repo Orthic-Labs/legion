@@ -52,6 +52,22 @@ jobs:
           python3 -I scripts/lint/python_lint.py check
           python3 -I scripts/frozen/frozen_paths.py check
           go run ./cmd/legion-dev check-retirements
+  archives:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Four release archives, then install, upgrade and a failed upgrade in a container with no toolchains
+        run: sh scripts/ci/release_archives.sh "$RUNNER_TEMP/legion-release"
+      - name: What was built
+        run: |
+          cat "$RUNNER_TEMP/legion-release/release/SHA256SUMS"
+          cat "$RUNNER_TEMP/legion-release/release/release-archives.json"
   systems:
     strategy:
       fail-fast: false

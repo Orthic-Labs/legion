@@ -1,51 +1,32 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "kind": "legion-distribution-channels",
   "contract": "release/distribution-contract.json",
+  "policy": "release/publication-policy.json",
   "versionSource": "release/version.json",
-  "artifactSource": "immutable-github-release",
-  "publicationOwner": "RightKit Release",
-  "bootstrap": {
-    "provider": "rightkit-worker-r2",
-    "mode": "worker-r2-stable-object",
-    "stableUrl": "https://legion.orthiclabs.com/install.ps1",
-    "objectKey": "legion/install.ps1",
-    "bucket": "rightapps-downloads"
-  },
-  "manifest": {
-    "authority": "release-manifest.json+release-manifest.cat",
-    "file": "release-manifest.json",
-    "signature": "release-manifest.cat",
-    "signatureAlgorithm": "authenticode-catalog-sha256",
-    "signatureProvider": "windows-authenticode-catalog",
-    "signatureProviderVersion": 1
-  },
-  "checksums": {
-    "file": "checksums.json",
-    "role": "manifest-bound-convenience"
-  },
   "channels": {
-    "direct-bootstrap": {
+    "local-archive": {
+      "status": "available",
+      "how": "sh packaging/install.sh --archive FILE, or packaging\\install.ps1 -Archive FILE; the SHA-256 is required"
+    },
+    "source-checkout": {
+      "status": "available",
+      "how": "sh packaging/install.sh --from-source DIR, or packaging\\install.ps1 -FromSource DIR; needs Go"
+    },
+    "github-release": {
       "status": "blocked",
-      "stableUrl": "https://legion.orthiclabs.com/install.ps1",
-      "bootstrapProvider": "rightkit-worker-r2",
-      "bootstrapMode": "worker-r2-stable-object",
-      "payloadAuthority": "immutable-github-release",
-      "manifestAuthority": "release-manifest.json+release-manifest.cat",
-      "manifest": {
-        "file": "release-manifest.json",
-        "signature": "release-manifest.cat",
-        "signatureAlgorithm": "authenticode-catalog-sha256",
-        "signatureProvider": "windows-authenticode-catalog",
-        "signatureProviderVersion": 1
-      },
-      "checksums": {
-        "file": "checksums.json",
-        "role": "manifest-bound-convenience"
-      },
-      "publicationOwner": "RightKit Release",
-      "objectKey": "legion/install.ps1",
-      "bucket": "rightapps-downloads"
+      "default": "stable"
+    },
+    "installer-url": {
+      "status": "blocked"
+    },
+    "plugin-branch": {
+      "status": "blocked"
     }
+  },
+  "updates": {
+    "command": "legion update",
+    "rollback": "legion update --rollback --confirm",
+    "check": "none yet: there is no public release to compare with"
   }
 }

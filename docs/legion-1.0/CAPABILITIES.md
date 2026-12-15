@@ -37,7 +37,7 @@ stated reason and needs no test.
 | 28 | ScaleDown stop review | `legion-hook` review.rs | **retired**: sent your request and Claude's reply to a third party whenever a key existed; the opt-in decision model in shadow mode replaces it | — |
 | 29 | Oracle-receipt stop gate | `legion-hook` main.rs | **retired**: its trigger field never arrives in real sessions; replaced by lifecycle + evidence issuer | — |
 | 30 | MCP server (`legion serve`) | `legion-mcp` | **retired**: nothing stays running | — |
-| 31 | Portable Agent Plugin projection | `engine/assets/legion-plugin` | **retired**: the repo root is the plugin for every harness | — |
+| 31 | Portable Agent Plugin projection | `engine/assets/legion-plugin` | **replaced**: the assembler generates `plugin/` in each release tree (every harness manifest, the hooks, the ten commands and the 45 library skills). The repository root is not the plugin | `internal/xtask/assemble.go` |
 | 32 | `legion sweep` | Rust command | **retired**: no caller in any kept skill; reintroduce on demand | — |
 | 33 | Designer reminder after UI edits; the stop asks for a rendered capture | `legion-hook` designer.rs | `core/hooks/designer.py` (reports to the stop arbiter) | translated Rust cases in `tests/core/test_ports.py` |
 | 34 | Skill-start records; failed-build and commit nudges | `legion-hook` routing.rs | `core/hooks/skill_records.py` | translated Rust cases in `tests/core/test_ports.py` |

@@ -1,75 +1,57 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "kind": "legion-publication-policy",
   "contract": "release/distribution-contract.json",
-  "note": "Node package stays private development tooling. GitHub Releases host immutable payloads and bootstrap; GitHub Pages serves the custom-domain stable wrapper. Legion 1.0.1: the native release is the legion audit and apple binary only.",
-  "nativeScope": {
-    "binary": "legion",
-    "contents": "audit and apple commands only",
-    "excludes": [
-      "plugin",
-      "hooks",
-      "skills",
-      "agents",
-      "library",
-      "roster"
-    ],
-    "pluginRelease": "separate: the Legion plugin carries Python hooks, tools, roster and the pinned library (adapters/generate.py), never the native binary"
-  },
+  "note": "Nothing is published. A release is built and qualified locally and privately first; the owner rules before a public release, an installer URL or a plugin branch exists.",
   "publisher": "rightkit-release",
-  "authority": {
-    "payload": "immutable-github-release",
-    "bootstrap": "rightkit-worker-r2-stable-object",
-    "manifestAuthority": "release-manifest.json+release-manifest.cat",
-    "manifest": {
-      "file": "release-manifest.json",
-      "signature": "release-manifest.cat",
-      "signatureAlgorithm": "authenticode-catalog-sha256",
-      "signatureProvider": "windows-authenticode-catalog",
-      "signatureProviderVersion": 1
-    },
-    "checksums": {
-      "file": "checksums.json",
-      "role": "manifest-bound-convenience"
-    }
-  },
   "channels": {
+    "github-release": {
+      "allowed": false,
+      "carries": [
+        "the four platform archives",
+        "SHA256SUMS",
+        "the signed release manifest",
+        "the SBOM",
+        "provenance"
+      ],
+      "reason": "owner ruling pending; signed manifest, SBOM and provenance not produced; the Mac and the Dell not qualified"
+    },
+    "installer-url": {
+      "allowed": false,
+      "carries": [
+        "install.sh",
+        "install.ps1"
+      ],
+      "reason": "there is no public release to download; the scripts install only from a local archive or a checkout"
+    },
+    "plugin-branch": {
+      "allowed": false,
+      "carries": [
+        "the generated plugin folder only"
+      ],
+      "reason": "owner ruling pending on a generated branch and on shipping the 45 library skills"
+    },
+    "workflow-artifacts": {
+      "allowed": false,
+      "reason": "the repository is public, so an uploaded artifact is a public download"
+    },
     "npm": {
       "allowed": false,
       "reason": "private-development-tooling"
     },
-    "direct-bootstrap": {
+    "package-managers-and-vendor-directories": {
       "allowed": false,
-      "reason": "release-readiness-evidence-incomplete",
-      "payloadAuthority": "immutable-github-release",
-      "bootstrapProvider": "rightkit-worker-r2",
-      "bootstrapMode": "worker-r2-stable-object",
-      "stableUrl": "https://legion.orthiclabs.com/install.ps1",
-      "manifestAuthority": "release-manifest.json+release-manifest.cat",
-      "manifest": {
-        "file": "release-manifest.json",
-        "signature": "release-manifest.cat",
-        "signatureAlgorithm": "authenticode-catalog-sha256",
-        "signatureProvider": "windows-authenticode-catalog",
-        "signatureProviderVersion": 1
-      },
-      "checksums": {
-        "file": "checksums.json",
-        "role": "manifest-bound-convenience"
-      },
-      "publisher": "rightkit-release",
-      "requiredEvidence": [
-        "platform-artifacts",
-        "platform-signatures",
-        "provenance-attestations",
-        "signed-release-manifest",
-        "bootstrap-transaction",
-        "rollback-transaction",
-        "client-integration-health",
-        "channel-authorization"
-      ],
-      "objectKey": "legion/install.ps1",
-      "bucket": "rightapps-downloads"
+      "reason": "not in scope before the first public release"
     }
+  },
+  "requiredBeforeAnyChannelOpens": [
+    "the three journeys (fresh install, upgrade, failed upgrade that rolls back) pass on the Mac, the Dell and a clean Linux container",
+    "the owner's rulings in the engineering-first plan, section 14",
+    "signed release manifest, SBOM and provenance from RightKit Release"
+  ],
+  "hooks": {
+    "network": "a hook never waits on the network",
+    "downloads": "a hook never downloads an executable",
+    "trustPrompts": "a harness's trust prompt for hooks is shown, never bypassed"
   }
 }

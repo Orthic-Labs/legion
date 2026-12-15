@@ -11,8 +11,8 @@ pending)" and a `[ruling N]` tag in the architecture files.
 
 | Area | 0.3.23 | 1.0.1 |
 | --- | --- | --- |
-| Engine | Rust binary `legion` with the `legion-hook` binary | Python 3.9+ standard library core in `core/`. The Rust engine stays for audit, comments and Apple extras. `legion-hook` is deleted last, after hook latency is measured on the Mac and the Dell |
-| Tools | `legion <command>` | Bare `lg-*` tools in the top-level `bin/` (`lg-verify`, `lg-task`, `lg-install`, `lg-guard`, `lg-orders`, `lg-route`, `lg-doctor`). Claude Code puts `bin/` on `PATH`; other harnesses use `lg-install path` |
+| Engine | Rust binary `legion` with the `legion-hook` binary | Go commands in the installed `bin/`: `legion`, the hook program `lg-hook` and the `lg-*` tools. The Rust engine is removed. The Python core in `core/` is the reference the Go port was checked against and still serves Antigravity and Muse |
+| Tools | `legion <command>` | Bare `lg-*` tools (`lg-verify`, `lg-task`, `lg-install`, `lg-guard`, `lg-orders`, `lg-route`, `lg-doctor`) in the installed release's `bin/`. The install puts them on `PATH`; the plugin has no `bin/` of its own |
 | Roles | `src/roster/*.md`, `agents/*.md`, `doctrine/*.md` | `roster/<role>/` with `agent.yaml`, `SOUL.md` and `DOCTRINE.md`. Ten roles: `legion`, `scout`, `alchemist`, `alchemist-specialist`, `oracle`, `sage`, `council`, `sentry`, `arcane`, `guard`. Generated cards are in `adapters/cards/` |
 | Skills | `skills/<name>/` with a flat catalog | Domain and method skills are in the library, `library/<domain>/<name>/`, with `library/manifest.json`. The role-entry skills (`alchemist`, `oracle`, `council`, `watchdog`, `wake`) and the alias stubs stay in `skills/<name>/` |
 | Helper scripts | `skills/<name>/scripts/` and `legion script` | `tools/<name>/`, called through a `bin/lg-*` launcher. The library holds no executable file except under `assets/` |
@@ -32,7 +32,7 @@ Apply these to scripts, notes and muscle memory. C10 is the contract.
 | `.tl/` (state path) | `.legion/` |
 | `tightloop:` (invocation) | `legion:` |
 | `TL_` (environment) | `LEGION_` |
-| `legion-hook` (Rust hook binary) | `core/hooks/run.py <harness> <event>` |
+| `legion-hook` (Rust hook binary) | `lg-hook <harness> <event>`, started by the plugin's launcher |
 
 Example: `tl-verify --status` becomes `lg-verify --status`. `TL_DECIDE_BACKEND` becomes `LEGION_DECIDE_BACKEND`.
 
@@ -77,23 +77,27 @@ Named roles keep their identities and invocations: `legion:alchemist`, `legion:o
 | ScaleDown stop review | It sent your request and Claude's reply to a third party whenever a key existed. The opt-in decision model in shadow mode replaces it |
 | Oracle-receipt stop gate | Its trigger field never arrives in real sessions. Replaced by the lifecycle and the evidence issuer |
 | MCP server (`legion serve`) | Nothing stays running |
-| Portable Agent Plugin projection | The repository root is the plugin for every harness |
+| Portable Agent Plugin projection | The plugin is generated: the assembler writes `plugin/` into each release tree. The repository root is not the plugin |
 | `legion sweep` | No caller in any kept skill. Reintroduce on demand |
 
 ## Install and check
 
-- Claude Code loads the repository root as the Legion plugin. The marketplace entry is generated at integration. The exact
-  install command is not verified in this document.
-- Check the plugin with `claude plugin validate --strict` and `claude plugin details`. The always-on cost must be at most
-  1,000 tokens.
-- Other harnesses: run `lg-install path` for the `bin/` tools, then `lg-install git` for the repository's git hooks.
-  `lg-install git --rollback` restores the previous `core.hooksPath`. `lg-install` never creates a symlink.
-- Run `lg-doctor` after any install. It reports rule changes as unsigned until a signer is enrolled.
-- `pre-1.0` is the rollback point: `lg-install rollback` is the way back.
+- Nothing is published. Install from a checkout or from an archive built from one: `sh packaging/install.sh
+  --from-source .` on macOS and Linux, `packaging\install.ps1 -FromSource .` on Windows. `packaging/README.md` has the
+  rest.
+- The install is one release tree under your home (`bin/`, `share/legion/`, `plugin/`) with the commands on `PATH`. It
+  registers each harness it finds: Claude Code through a local marketplace at `current/plugin`, read in place.
+- `legion update --rollback --confirm` returns to the previous release. `lg-install git --rollback` restores a
+  repository's previous `core.hooksPath`. Nothing creates a symlink.
+- Check the plugin with `claude plugin validate` and `claude plugin details legion@orthic-labs`. With all 55 skills the
+  always-on cost measures about 3,000 tokens; the budget is in contract C12.
+- Run `lg-doctor` after any install. `lg-doctor qualify` runs the installed hook program and tools through the cases
+  the contracts require.
+- `pre-1.0` is the rollback point for a 0.3.23 machine.
 
 ## Not verified
 
-- The Claude Code install command and marketplace flow for 1.0.1.
-- Whether `claude plugin validate --strict` accepts `./library/<domain>/` skill roots.
-- Whether `claude plugin details` counts library skills the same as `skills/` skills.
-- Whether `py -3` runs on the Dell.
+- The installed build on the Mac and the Dell. The cloud Linux container and GitHub's Windows and macOS machines are
+  the systems it has run on.
+- Codex, Antigravity and Muse registration with this build.
+- The public install: there is no release, installer URL or plugin branch.

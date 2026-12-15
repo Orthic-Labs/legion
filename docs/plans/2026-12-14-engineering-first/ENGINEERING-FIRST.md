@@ -911,3 +911,41 @@ Defects these runs found, all fixed on the branch:
 
 - Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass for Linux and Windows; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 482 passed, 0 failed; budgets ok; generated files ok (35); frozen paths ok (90); Python core tests pass (`scripts/ci/core_tests.py`, exit 0); Python lint pass (116 files, the pinned ruff 0.17.6); `check-retirements` pass on the full history (1,754 deleted paths accounted for). Not run: the comment check (`rightkit-lint` is not installed here).
 - Not done: E14-52, the rest of E14-54, and E14-55, which waits for the owner's rulings on publication. The Mac and the Dell are not qualified by anything in this section.
+
+## 20. Release archives and the clean-container journeys (15 December)
+
+**E14-79. All three systems pass.** The `legion-go` run on `44162d3` passed every step on Linux, `windows-2025` and `macos-15`, the macOS Go tests included; they had not passed before (E14-73). The run also carried the Python core tests, the Python lint, the frozen-path check and the retirement check for the first time (E14-77).
+
+**E14-80. E14-52: one archive per platform, with checksums.** `go run ./cmd/xtask package-release` (contract C10 item 15P-9).
+
+| Archive | Size | Built by |
+|---|---|---|
+| `legion-1.0.1-macos-aarch64.tar.gz` | 148 MB | cross build, `CGO_ENABLED=0` |
+| `legion-1.0.1-windows-x86_64.zip` | 162 MB | the same |
+| `legion-1.0.1-linux-x86_64.tar.gz` | 154 MB | the same |
+| `legion-1.0.1-linux-aarch64.tar.gz` | 142 MB | the same |
+
+- Beside them: one `.sha256` per archive, `SHA256SUMS` and `release-archives.json`. `package-release --check` and `sha256sum -c` both pass on the output.
+- Reproducible: a second build of the Linux x64 archive from the same source gave the same SHA-256.
+- The four builds take under three minutes on this machine. The size is 37 separate programs per tree; one combined program is a later job (E14-50 ships the `bin/` folder as it is).
+- Not signed. The signed manifest, the SBOM and provenance belong to RightKit Release, which is not in this repository.
+
+**E14-81. The three journeys from archives.**
+
+| Where | What ran | Result |
+|---|---|---|
+| A real `ubuntu:24.04` container with no toolchain (no Go, Rust, C compiler, make, Node or Python), as a user without root | `scripts/ci/archive_journey.sh`: wrong checksum; fresh install; `lg-doctor qualify`; upgrade; an upgrade whose installer fails; rollback on request | pass: the wrong checksum is refused with nothing written; qualify reports 0 failed; the failed upgrade is rolled back to the upgraded release; rollback returns to the first |
+| The same container with Claude Code 2.1.347 (its own program, no Node) | Fresh install, upgrade, failed upgrade; a Claude Code session started after each | pass for the hook: each session start ran the installed `current/bin/lg-hook` and recorded the release it belongs to with `match` (1.0.1, then the upgrade, then the upgrade again after the rollback); Claude Code listed the plugin as read in place. The model turn did not run there: the container has no sign-in |
+| This machine, under an empty home, with recorders in place of `go`, `cargo`, `rustc`, `make`, `gcc`, `cc`, `g++`, `npm` and `pnpm` | The same three journeys from the archives, each with a full Claude Code session that ran a failing command | pass: sessions recorded 1.0.1, 1.0.2 and 1.0.2 with `match`; no recorder ran |
+
+- CI runs the first row on every push (job `archives`). It uploads nothing: the repository is public, so a workflow artifact would be a public download.
+- This closes the Linux part of the qualification in section 14. The Mac and the Dell remain (E14-67).
+
+**E14-82. The documents now describe this design.** Rewritten: `release/distribution-contract.json`, `release/publication-policy.json` and `packaging/channels.json` (schema 3, every public channel blocked), `packaging/README.md`, the install section of `README.md`, `docs/legion-1.0/MIGRATION.md` and row 31 of `docs/legion-1.0/CAPABILITIES.md`. "The repository root is the plugin" is gone from them; a checkout is tried by assembling it and loading the output.
+
+**E14-83. What E14-52 leaves, and why.** The generated workflows and the release chain they call are not changed: `.rightgit.json` (profile `rust-hybrid`), the five workflows it generates, `right-release.config.mjs`, `release/obligations.json` and the package scripts they name (`legion:check`, `ci:unsigned-candidate`, `release:admission`, `release:finalize-*`, `release:qualify-installed`, `release:publish-qualified`, `windows:*`). They build and sign a Rust engine this repository no longer has, they are disabled, and they are produced by RightKit's tools from a profile. Their replacement is a Go profile in RightKit, which is outside this repository; editing the generated files by hand would be undone by the next sync.
+
+- Done here instead: nine dead package scripts that nothing names are removed (`schemas:check`, `plugin:dev`, `plugin:surface`, `plugin:verify`, the four `native-cli:*` and `native:smoke`); `naming:check` and `closure:check` now run the Go `legion-dev`; `release:archives` and `release:archives:check` are new.
+- Found, not fixed here: `legion-dev check-canonical-names` reports 64 lines and `check-portability` 8, on this branch and before it. They are old names in documents and audit records, part of job 5 (section 7), and no CI job runs them yet.
+
+- Checks for this section, cloud Linux, go1.27.5: `gofmt -l cmd internal` clean; `go build ./...` pass; `go vet ./cmd/... ./internal/...` pass for Linux and Windows; `go test -count=1 ./cmd/... ./internal/...` 47 packages ok; contract tests 482 passed, 0 failed; budgets ok; generated files ok (35); frozen paths ok (90); Python core tests 751 pass; Python lint pass; retirements ok; `shellcheck` clean on the two new scripts. Not run: the comment check (`rightkit-lint` is not installed here).

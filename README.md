@@ -16,17 +16,43 @@ is in [docs/legion-1.0/ARCHITECTURE.md](docs/legion-1.0/ARCHITECTURE.md). Parts 
 
 ## Install
 
-The repository root is the plugin. Tools are top-level `bin/lg-*` commands called by bare name.
+Nothing is published yet, so an install comes from a checkout or from an archive built from one. The details are in
+[packaging/README.md](packaging/README.md).
 
-| Harness | How |
+```sh
+sh packaging/install.sh --from-source . --non-interactive
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -FromSource . -NonInteractive
+```
+
+The installer builds the Go commands and assembles one release tree: `bin/` (the `legion` command and the `lg-*`
+tools), `share/legion/` and `plugin/` (the generated plugin with all 55 skills). It installs that tree under your home
+with no `sudo`, puts the commands on `PATH`, registers every harness it finds and reads back what each loaded. When a
+step fails it restores the previous release.
+
+| Harness | What the install does |
 |---|---|
-| Claude Code | Load the repository root as the plugin. The always-on cost is reported by `claude plugin details` |
-| Codex | Harness-native install, then `lg-install path` and `lg-install git` |
-| Antigravity, Muse | Harness-native install; roles inline, router line through the prompt hook |
+| Claude Code | Registers a local marketplace at the installed `current/plugin`. Claude Code reads the plugin in place, so a new release reaches the next session. `claude plugin details legion@orthic-labs` reports the always-on cost |
+| Codex | Adds the marketplace and the plugin with Codex's own commands. Not verified on this branch |
+| Antigravity, Muse | Their own plugin install. Not verified on this branch |
 | CodeRight | Native, speaks the hook protocol directly when its entry point lands |
 
-Windows is a first-class target. `lg-install` writes `.cmd` shims and copies, never symlinks. `lg-install git` chains
-Legion's git hooks into the repository's existing hooks. `lg-doctor` reports health.
+`legion update --rollback --confirm` returns to the previous release. `legion setup status` shows each harness's
+registration, `legion setup repair --confirm` removes and reinstalls one, and `lg-doctor` reports health.
+`lg-install git` chains Legion's git hooks into the repository's existing hooks.
+
+Windows is a first-class target. The launchers are `.cmd` files and copies, never symlinks, and the hook registration
+does not need `sh` on `PATH`.
+
+The repository root is not the plugin. To try a checkout without installing it, assemble it and load the output:
+
+```sh
+go run ./cmd/xtask build-binaries
+go run ./cmd/xtask assemble-native-release --out /tmp/legion-tree
+claude --plugin-dir /tmp/legion-tree/plugin
+```
 
 Upgrading from 0.3.23 is covered in [docs/legion-1.0/MIGRATION.md](docs/legion-1.0/MIGRATION.md), including the alias
 commands that keep your old names working.
@@ -56,10 +82,10 @@ During the [Go port](docs/architecture/GO-MIGRATION.md), edit the 45 shared skil
 
 Keep development separate from the installed release. `adapters/plugin/library.lock.json` pins the released version & manifest digest. Never use the plugin's generated `library/` projection as source.
 
-The library is installed once per machine, shared by every app, at `<suite>/tools/skill-library/current`.
-`lg-install library` detects it, verifies every file against the pinned manifest, and writes the harness projection
-into the plugin's `library/` folder. `lg-install library --from <package folder or archive>` installs it from a
-package built from the source. Whether the packaged skills are public is not yet ruled; nothing is published.
+An installed release carries the library inside it: the assembler writes the 45 library skills beside the ten commands
+into `plugin/skills`, checks each against the Agent Skills frontmatter rules and stops on a name collision. There is
+nothing to install separately. Whether the public plugin ships the 45 library skills is the owner's ruling; nothing is
+published.
 
 ## How work flows
 
