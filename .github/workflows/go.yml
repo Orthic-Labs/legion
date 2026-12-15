@@ -474,6 +474,13 @@ jobs:
           foreach ($one in (go run ./cmd/xtask signature-status --goos windows @programs | ConvertFrom-Json).files) {
             if ($one.signature -ne "self-signed") { throw "$($one.path) signed with the throwaway certificate reads as $($one.signature), want self-signed: it must never count as a release signature" }
           }
+          $tools = Join-Path $env:RUNNER_TEMP "artifact-signing-tools\client\bin\x64"
+          $issued = @((Join-Path $tools "Azure.CodeSigning.Dlib.dll"), (Join-Path $tools "Azure.Core.dll"))
+          $read = @((go run ./cmd/xtask signature-status --goos windows @issued | ConvertFrom-Json).files)
+          if ($read.Count -ne 2) { throw "the signatures of the two Microsoft files could not be read" }
+          foreach ($one in $read) {
+            if ($one.signature -ne "signed") { throw "$($one.path), which Microsoft signed with an issued certificate, reads as $($one.signature), want signed" }
+          }
           $tree = Join-Path $work "tree"
           go run ./cmd/xtask assemble-native-release --bin-dir $bin --out $tree | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "the signed programs did not assemble" }
@@ -495,6 +502,12 @@ jobs:
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog does not match the manifest" }
           $read = (go run ./cmd/xtask signature-status --catalog $catalog --manifest $manifest | ConvertFrom-Json).files[0]
           if ($read.signature -ne "self-signed" -or -not $read.listsManifest) { throw "the publication gate reads the catalog Windows made as $($read.signature), listing the manifest: $($read.listsManifest); want self-signed and true" }
+          $system = @(Get-ChildItem -LiteralPath (Join-Path $env:windir "System32\CatRoot\{F750E6C3-38EE-11D1-85E5-00C04FC295EE}") -Filter *.cat | Sort-Object Name | Select-Object -First 3)
+          if ($system.Count -eq 0) { throw "this machine has no system catalog to read" }
+          foreach ($one in $system) {
+            $read = (go run ./cmd/xtask signature-status --catalog $one.FullName --manifest $manifest | ConvertFrom-Json).files[0]
+            if ($read.signature -ne "signed" -or $read.listsManifest) { throw "$($one.Name), a catalog Microsoft signed for other files, reads as $($read.signature), listing the manifest: $($read.listsManifest); want signed and false" }
+          }
           Add-Content -LiteralPath $manifest -Value "changed after signing"
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -eq "Valid") { throw "a manifest changed after signing still matches its catalog" }
           $read = (go run ./cmd/xtask signature-status --catalog $catalog --manifest $manifest | ConvertFrom-Json).files[0]
@@ -579,6 +592,15 @@ jobs:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: sh scripts/ci/sign_macos.sh "$RUNNER_TEMP/signed/bin"
+      - name: The build reads every program signed with the Developer ID as signed
+        run: |
+          set -euo pipefail
+          go run ./cmd/xtask signature-status --goos darwin "$RUNNER_TEMP"/signed/bin/* > "$RUNNER_TEMP/signature-status.json"
+          grep -q '"signature":"signed"' "$RUNNER_TEMP/signature-status.json"
+          if grep -Eo '"signature":"[^"]*"' "$RUNNER_TEMP/signature-status.json" | grep -v '"signature":"signed"'; then
+            echo "a program signed with the Developer ID is not read as signed by the release build" >&2
+            exit 1
+          fi
       - name: Pack the signed programs
         run: tar -C "$RUNNER_TEMP/signed" -cf "$RUNNER_TEMP/signed-darwin-arm64.tar" bin notarization.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -637,6 +659,16 @@ jobs:
           AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
           AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
         run: ./scripts/ci/sign_windows.ps1 -Bin (Join-Path $env:RUNNER_TEMP 'signed\bin')
+      - name: The build reads every program Artifact Signing signed as signed
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $programs = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'signed\bin') -Filter *.exe | ForEach-Object { $_.FullName })
+          $read = @((go run ./cmd/xtask signature-status --goos windows @programs | ConvertFrom-Json).files)
+          if ($read.Count -ne $programs.Count -or $programs.Count -eq 0) { throw "the signatures of $($programs.Count) programs could not be read" }
+          foreach ($one in $read) {
+            if ($one.signature -ne "signed") { throw "$($one.path), signed by Artifact Signing, reads as $($one.signature); the release build would call it unsigned" }
+          }
       - name: Pack the signed programs
         run: |
           cd "$RUNNER_TEMP/signed"
@@ -704,10 +736,24 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Find Go
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v go >/dev/null 2>&1; then
+            root="$(ls -d "$RUNNER_TOOL_CACHE"/go/*/* 2>/dev/null | sort -V | tail -n 1 || true)"
+            [ -n "$root" ] && [ -x "$root/bin/go" ] || { echo "no Go on this machine" >&2; exit 1; }
+            printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
+            PATH="$root/bin:$PATH"
+          fi
+          go version
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: release-manifest
@@ -729,6 +775,9 @@ jobs:
           $found = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP "manifest") -Filter "legion-*.manifest.json")
           if ($found.Count -ne 1) { throw "expected one release manifest, found $($found.Count)" }
           ./scripts/ci/sign_windows.ps1 -Manifest $found[0].FullName
+          $signed = $found[0].FullName -replace '\.json$', '.cat'
+          $read = (go run ./cmd/xtask signature-status --catalog $signed --manifest $found[0].FullName | ConvertFrom-Json).files[0]
+          if ($read.signature -ne "signed" -or -not $read.listsManifest) { throw "the publication gate reads the signed catalog as $($read.signature), listing the manifest: $($read.listsManifest); want signed and true" }
           New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP "signature") | Out-Null
           Copy-Item -LiteralPath ($found[0].FullName -replace '\.json$', '.cat') -Destination (Join-Path $env:RUNNER_TEMP "signature")
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
