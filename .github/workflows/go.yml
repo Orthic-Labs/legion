@@ -42,3 +42,45 @@ jobs:
           python3 -I contracts/tools/contract_tests.py
           python3 -I contracts/tools/check_budgets.py
           python3 -I adapters/generate.py --check
+  systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: go build
+        run: go build ./...
+      - name: go vet
+        run: go vet ./cmd/... ./internal/...
+      - name: Assemble the release tree
+        run: |
+          set -euo pipefail
+          temp="$(cygpath -m "$RUNNER_TEMP" 2>/dev/null || printf '%s' "$RUNNER_TEMP")"
+          CGO_ENABLED=0 go run ./cmd/xtask build-binaries >/dev/null
+          go run ./cmd/xtask assemble-native-release --out "$temp/tree" >/dev/null
+          printf 'LEGION_TREE=%s\n' "$temp/tree" >> "$GITHUB_ENV"
+          printf 'LEGION_ROOT=%s\n' "$temp/Orthic Labs/Legion" >> "$GITHUB_ENV"
+      - name: Install, upgrade and roll back
+        run: |
+          set -euo pipefail
+          "$LEGION_TREE/bin/legion" update --from "$LEGION_TREE" --root "$LEGION_ROOT" --no-hosts --no-path --confirm
+          "$LEGION_TREE/bin/legion" update --from "$LEGION_TREE" --root "$LEGION_ROOT" --no-hosts --no-path --confirm
+          "$LEGION_TREE/bin/legion" update --rollback --root "$LEGION_ROOT" --no-hosts --confirm
+          test -d "$LEGION_ROOT/current" && test -d "$LEGION_ROOT/previous"
+      - name: Installed qualification
+        run: |
+          "$LEGION_ROOT/current/bin/lg-doctor" qualify
+      - name: go test
+        if: always()
+        run: go test -count=1 ./cmd/... ./internal/...
