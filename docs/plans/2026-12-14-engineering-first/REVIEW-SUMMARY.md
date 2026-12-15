@@ -12,7 +12,7 @@ One repair pass followed (plan section 25). This table is the state after it. "R
 |---|---|---|
 | 1. A task completed with its acceptance criterion not run | Repaired | E14-112; C05 15R-1, C04 15R-1 |
 | 2. Slice proof certified content that changed during the run | Repaired | E14-113; C05 15R-2 |
-| 3. An installed Windows rollback missed the hand-over | Repaired; the Windows proof is the CI step in section 4 | E14-116; C10 15R-1 |
+| 3. An installed Windows rollback missed the hand-over | Repaired; passed on Windows through the installed program (run 49489543564) | E14-116, E14-122; C10 15R-1 |
 | 4. Update success and recovery reporting could disagree with the result | Repaired; Codex and Antigravity readback not verified | E14-117; C10 15R-2, 15R-3 |
 | 5. Broken skill references in the assembled plugin | Repaired; two references to files missing from the library source stay open | E14-118; C10 15R-4 |
 | 6. Grounding missed a first manifest edit | Repaired | E14-115; C04 15R-3 |
@@ -29,7 +29,8 @@ Two boundaries, kept apart:
 ## 1. Where the work is
 
 - All of it is on branch `claude/lucid-ritchie-0o8nnt`. None of it is on `main`. Draft pull request `Orthic-Labs/legion#182` is open for review and is not ready to merge.
-- The repair pass is three commits on top of the reviewed head: `2ac963ff` (findings 1, 2, 6, 7), `57b03565` (findings 3, 4, 5) and `f3809514` (P10, the publication gate, pull requests). To see it: `git diff b24b0073..f3809514`.
+- The repair pass is on top of the reviewed head: `2ac963ff` (findings 1, 2, 6, 7), `57b03565` (findings 3, 4, 5), `f3809514` (P10, the publication gate, pull requests), `e2bee433` (the gaps the repair recheck named), `dbb1df91` and `9cac9239` (two defects the first runs on GitHub showed). To see it: `git diff b24b0073..9cac9239`.
+- The one repair recheck is done (E14-121): an independent read of the source found no defect that fails a scenario the owner named, and named four gaps, each fixed or put on record.
 - Nothing is published: no tag, no GitHub release, no plugin branch.
 
 ## 2. The specifications
@@ -71,7 +72,10 @@ GitHub Actions, repository `Orthic-Labs/legion`, workflow `legion-go`. Each run 
 
 | Run | Commit | What it shows | Result |
 |---|---|---|---|
-| 49467293438 | `bf3b5e71`, the branch head before this file | Every step on Linux, macOS arm64 and Windows x64 | pass |
+| 49489543564 | `9cac9239`, the repair pass, pull request event (the merge with `main`) | Every step on Linux, macOS arm64 and Windows x64, with the new ones: the installed Windows hand-over, the private-release installs on all three systems, the publication gate | pass (E14-122) |
+| 49489533414 | `9cac9239`, push event | Linux, archives and Windows passed. The macOS job never started: GitHub assigned it no machine | incomplete, not a pass |
+| 49485185299 | `e2bee433` | `go test` failed on macOS and Windows in one test of the hand-over decision. Repaired in `dbb1df91` | fail, then repaired (E14-122) |
+| 49467293438 | `bf3b5e71`, before the owner's review | Every step on Linux, macOS arm64 and Windows x64, as the steps then were | pass |
 | 49465392951 | `e17d8785`, manual, signing rehearsal | 39 macOS programs signed with the Developer ID and notarized by Apple; 39 Windows programs signed with Microsoft Artifact Signing and verified. Nothing uploaded or published | pass |
 | 49463780608 | `910d9784` | Windows: `legion update` from a download hands over to the downloaded release, which installs and qualifies | pass |
 | 49461877693 | `7bae3538` | Signing path with throwaway identities: sign, package or assemble, install, signatures verified, `lg-doctor qualify`, on macOS and Windows | pass |
@@ -79,11 +83,11 @@ GitHub Actions, repository `Orthic-Labs/legion`, workflow `legion-go`. Each run 
 | 49454296782 | `358f25cb` | One check failed on all three systems: this branch's plugin-listing reader. Repaired in `6f7fbb98` | fail, then repaired (E14-103) |
 | 49449977642 | `9a494086` | Python core tests failed: a new script was missing from the lint manifest. Repaired in `358f25cb` | fail, then repaired (E14-100) |
 
-What each push runs (job and step names are in `.github/workflows/go.yml`):
+What each push and pull request runs (job and step names are in `.github/workflows/go.yml`):
 
 - Linux: `gofmt`, `go build`, `go vet`, `go test` (47 packages), contract tests (482 checks) and budgets, Python core tests (751 tests), Python lint, frozen paths, retirements, the cloud install script, the plugin manifest against its published schema, the machine qualification.
-- Archives: four release archives, then in a container with no toolchains: a wrong checksum refused, a fresh install, an upgrade, a failed upgrade that rolls back; the release files staged without publishing.
-- macOS and Windows: build, vet, install, upgrade, rollback, the installed qualification (on Windows also with no Unix tools on `PATH`), the Windows hook started without `sh`, `install.ps1` from source, archive and download, `legion update` from a download, the signing rehearsal, the machine qualification, `go test`.
+- Archives: four release archives, then in a container with no toolchains: a wrong checksum refused, a fresh install, an upgrade, a failed upgrade that rolls back; the release files staged without publishing; the publication gate; a private-release install with a token.
+- macOS and Windows: build, vet, install, upgrade, rollback, the installed qualification (on Windows also with no Unix tools on `PATH`), the Windows hook started without `sh`, `install.ps1` from source, archive and download, `legion update` from a download, `--from` and `--rollback` through the installed program (Windows), a private-release install with a token, the signing rehearsal, the machine qualification, `go test`.
 
 Runs outside CI:
 

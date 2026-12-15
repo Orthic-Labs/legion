@@ -1270,3 +1270,25 @@ The owner reviewed head `b24b0073`. His verdicts: build and test, yes; a draft p
 | The gate checks that the manifest, SBOM and provenance exist, not what they hold; the old `release-candidate` workflow does not pass through the gate | On record in C10 item 15R-8. The six older workflows are disabled in the repository's settings (read from GitHub on 15 December) and cannot be started |
 
 - Still open from the recheck, as before: the two library references to files that do not exist (E14-118), a run against GitHub with a real private release (E14-119), and the Codex and Antigravity readback (E14-117).
+
+**E14-122. The repair pass on GitHub.** Workflow `legion-go`, repository `Orthic-Labs/legion`.
+
+| Run | Commit | Event | Result |
+|---|---|---|---|
+| 49485185299, 49485193156 | `e2bee433` | push, pull request | fail: `go test` on macOS and Windows, one test, `TestUpdateHandOffDecision`. Every other step passed, the new ones among them |
+| 49489543564 | `9cac9239` | pull request (the merge with `main`) | pass: `go`, `archives`, `windows-2025` and `macos-15`, every step |
+| 49489533414 | `9cac9239` | push | `go`, `archives` and `windows-2025` passed. The `macos-15` job never started: GitHub assigned it no machine ("not acquired by Runner of type hosted"), and cancelled it after 15 minutes. No step of it ran |
+
+- The failure on `e2bee433` was real and is repaired in `dbb1df91`. On macOS and Windows the temporary directory is reached through a link or a short name; the install root resolved to its real path and a program path that did not exist did not, so the decision whether to hand over compared two spellings of one place. A path is now resolved through its nearest existing parent. Reproduced on Linux with a linked temporary directory: fails before, passes after.
+- A second defect showed while that was checked: a journey test failed once with "database is locked". The journey tests read the state database through a connection of their own with no busy timeout; every program opens it with five seconds. The test connections now carry the same (`9cac9239`). Eight parallel runs of twelve rounds: four failed before, none after. No program changed.
+- `dbb1df91` was pushed while that one local test run was red: the commands were chained so that the failure did not stop the push. The repair is the next commit. No run on GitHub is claimed for `dbb1df91`.
+- First results on Windows for this pass, all in run 49489543564:
+
+| Step | Result |
+|---|---|
+| `legion update --from` and `--rollback` through the installed `current\bin\legion.exe`, two releases that differ in source revision, runtime and plugin identity read in `current` and `previous` after each move (E14-116) | pass |
+| `install.ps1` and `legion update` with `GITHUB_TOKEN` and a pinned `LEGION_VERSION`, under Windows PowerShell 5.1 and PowerShell 7; the storage host never saw the token (E14-119) | pass |
+| The same for `install.sh` on macOS and on Linux | pass |
+| Publication refused for a closed channel, a listed blocker, a missing manifest, SBOM or provenance and unsigned programs (E14-119) | pass |
+
+- Not shown by any run: a completed model interaction (the "live session" check proves the hook starts and the identities match), a token install against GitHub itself, and the Codex and Antigravity readback.
