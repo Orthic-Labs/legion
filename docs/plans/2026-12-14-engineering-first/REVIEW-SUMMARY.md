@@ -25,7 +25,7 @@ One repair pass followed (plan section 25). This table is the state after it. "R
 Two boundaries, kept apart:
 
 - **Engineering foundation and Cognition V1** (plan sections 12, 13 and 15; packaging items P1 to P3 only). The owner's findings 1, 2, 6 and 7 were in this boundary and are repaired. Closing it is the owner's decision after the repair recheck and green checks.
-- **Packaging and release lane** (plan section 14, P4 to P12). Open. Findings 3, 4 and 5 and P10 are repaired or built. The owner gave the three publication rulings on 15 December 2026 and the channels are open (E14-149). The owner created two tags and neither run published anything. `v1.0.1-rc.1`: GitHub gave the macOS signing job no machine in six attempts, so the job moved to `macos-15-intel` (E14-150). `v1.0.1-rc.2`: every job up to and including both signing jobs passed, and `package` failed on a missing licence text, since repaired (E14-151). The repair needs the tag `v1.0.1-rc.3`. A ruling on three differences from the SSOT is still open (E14-132).
+- **Packaging and release lane** (plan section 14, P4 to P12). Open. Findings 3, 4 and 5 and P10 are repaired or built. The owner gave the three publication rulings on 15 December 2026 and the channels are open (E14-149). `v1.0.1-rc.1`: GitHub gave the macOS signing job no machine in six attempts, so the job moved to `macos-15-intel` (E14-150). `v1.0.1-rc.2`: every job up to and including both signing jobs passed, and `package` failed on a missing licence text, since repaired (E14-151). A manual run now publishes and makes its tag, as releases were made before the Go port (E14-152). `v1.0.1-rc.3` is published: run 49730605298 passed every job on the first attempt, and the published `install.sh` installs it. A ruling on three differences from the SSOT is still open (E14-132).
 
 What the repair recheck covers, and what it does not:
 
@@ -153,7 +153,7 @@ A reviewer should not take these as passed.
 
 | Item | State |
 |---|---|
-| A published release | Not done. The channels are open and the gate allows publication (E14-149). The run of `v1.0.1-rc.2`, 49698992824, signed everything and failed in `package` on a missing licence text; that is repaired (E14-151). `sign-manifest` and `release` have still never run |
+| A published release | Done as a pre-release: `v1.0.1-rc.3` on `9deba51f`, run 49730605298, every job passed on the first attempt (E14-152). The published `install.sh` installed it under a fresh home; `legion --version` reads 1.0.1 and `legion update --check --channel development` reads the release. `releases/latest` waits for the full `v1.0.1` |
 | Three differences from the SSOT: CI publishing, the manifest's file names, the RightKit build route | Open, for the owner (E14-132) |
 | The commits after the repair recheck | Not independently reviewed, by the owner's ruling; checked by the lead |
 | Legion's own programs signed with the Developer ID and Artifact Signing, read by the build | Done: both read `signed` in the run of `v1.0.1-rc.2` (E14-151) |
