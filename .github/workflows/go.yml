@@ -154,6 +154,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/schema-venv"
           "$RUNNER_TEMP/schema-venv/bin/pip" install --quiet jsonschema==4.26.0
           "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current/plugin/plugin.json"
+      - name: Claude Code, pinned, for the plugin door
+        run: npm install --global @anthropic-ai/claude-code@2.1.347
       - name: The public plugin door, built locally and tried with Claude Code; nothing is published
         run: |
           set -euo pipefail
