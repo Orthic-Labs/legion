@@ -34,6 +34,9 @@ message naming what to install when the machine's `tar` cannot read xz; on Windo
 `.tar.gz` and `.zip`, so they update to 1.0.4 first (`legion update --release v1.0.4 --confirm`).
 `legion update --confirm` shows the same one-line download progress as the installers when its error
 stream is a terminal.
+`legion update` registers every Claude Code profile Legion was registered into, each with its own
+`CLAUDE_CONFIG_DIR`; the list is `claude-profiles.json` in the install root. A profile registered by
+hand before 1.0.5 is added by running `legion setup refresh --confirm` in it once.
 The same source and Go toolchain give the same archive bytes. A local build is not signed.
 `--signed os/arch=DIR,...` packages already built and signed programs in place of a build, and
 `release-archives.json` records which archives are signed. An archive counts as signed only when every

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/host"
@@ -120,6 +121,9 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 		}
 		result.Steps = append(result.Steps, skillListingStep(home, env.ConfigPath(".claude"), hostOp, result.Confirmed))
 	}
+	if result.Confirmed && result.Status != "failed" && *homeFlag == "" && *currentFlag == "" {
+		setupRememberProfile(hostOp, result)
+	}
 	effects := "read-only"
 	if result.Confirmed {
 		effects = "applied"
@@ -186,4 +190,42 @@ func setupHostReport(clientID, homeFlag, currentFlag string) map[string]any {
 		overall = "incomplete"
 	}
 	return map[string]any{"hosts": statuses, "registrationStatus": overall}
+}
+
+func setupRememberProfile(hostOp string, result host.HostOperation) {
+	root, err := updateInstallRoot("")
+	if err != nil {
+		return
+	}
+	if !setupRunsFromInstall(root) {
+		return
+	}
+	for _, st := range result.Hosts {
+		if st.ID != skillListingHost || !st.Detected {
+			continue
+		}
+		dir := updateProfileKey(os.Getenv("CLAUDE_CONFIG_DIR"))
+		if hostOp == host.OpUninstall {
+			_ = updateProfileForget(root, dir)
+		} else {
+			_ = updateProfileRemember(root, dir)
+		}
+	}
+}
+
+func setupRunsFromInstall(root string) bool {
+	exe, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	exe, err = filepath.EvalSymlinks(exe)
+	if err != nil {
+		return false
+	}
+	resolved, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(resolved, exe)
+	return err == nil && rel != "." && !strings.HasPrefix(rel, "..")
 }

@@ -1568,3 +1568,10 @@ Still the owner's to rule, unchanged: Legion releases through the CI run and bot
 - From a local site that sends 4 MB/s, on a terminal: `install.sh` installed 1.0.5 showing `Downloading Legion 1.0.5: 3.8 of 18.0 MB, 3.8 MB/s, about 4 s left` once a second and `Downloaded Legion 1.0.5: 18.0 MB in 5 s`. The published 1.0.4, installed from GitHub, updated to it with `legion update --confirm` (no progress: that is 1.0.4's program). The 1.0.5 `legion update --release v1.0.5 --confirm` then showed the same line and `Downloaded Legion 1.0.5: 18.0 MB in 4 s`, and ended current. Interrupted after 2 seconds, it cleared its line, showed the cursor and left the install as it was.
 - With no `xz` on `PATH` and GNU tar, `install.sh` stopped with the xz message and installed nothing; `install.ps1` under pwsh with no `tar.exe` stopped with its message.
 - Not shown here: a real macOS or Windows terminal, and whether the `tar.exe` on the owner's Windows machine reads xz. The `full` CI run's Windows test prints the version of the CI machine's `tar.exe`.
+
+**E14-161. One update registers every Claude Code profile.** C10 15R-35.
+
+- The owner's Windows machine has a second Claude Code profile, `claude-b`; it stayed on 1.0.1 after `legion update` moved the default one to 1.0.4.
+- Changed: the install root remembers each Claude Code profile Legion was registered into, and `legion update` registers all of them, each read back.
+- Shown here with the real Claude Code 2.1.347 and a Linux 1.0.5 archive of this tree: installed (the default profile remembered), `CLAUDE_CONFIG_DIR=<claude-b> legion setup install --confirm` (remembered), `claude plugin uninstall legion@orthic-labs` in `claude-b`, then `legion update --release v1.0.5 --confirm` from the default profile: both registration steps `ok`, `claude-code current 1.0.5`, and `claude plugin list` in `claude-b` showed `legion@orthic-labs` 1.0.5 again.
+- Tests: the record is kept sorted and once per folder; an update registers the other remembered profiles, a failing one is reported without undoing the update, a vanished one is forgotten, and an update run in the second profile registers the default one.

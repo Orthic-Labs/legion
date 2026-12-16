@@ -71,7 +71,9 @@ func TestUpdateInstallsUpgradesAndRollsBack(t *testing.T) {
 		entries, _ := os.ReadDir(root)
 		var names []string
 		for _, e := range entries {
-			names = append(names, e.Name())
+			if e.Name() != updateProfilesName {
+				names = append(names, e.Name())
+			}
 		}
 		return strings.Join(names, ",")
 	}

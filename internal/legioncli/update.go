@@ -329,6 +329,10 @@ func (u *updateRun) registerHosts(hostOp, name string) error {
 	for _, left := range updateHostsLeft(out) {
 		u.step("harness not registered", "skipped", left)
 	}
+	if updateClaudeDetected(out) {
+		_ = updateProfileRemember(u.root, updateProfileKey(os.Getenv("CLAUDE_CONFIG_DIR")))
+	}
+	u.registerProfiles(hostOp, name, release.Version)
 	return nil
 }
 
