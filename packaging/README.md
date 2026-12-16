@@ -72,17 +72,19 @@ A build on a person's machine names this section as its builder in the provenanc
 address. A build in the `legion-go` workflow names the workflow file and ref, and the address of the
 run.
 
-CI builds the four archives on every push and uploads none of them (`.github/workflows/go.yml`, job
-`archives`). It then installs the Linux archive in a container with no toolchains, upgrades it, runs an
-upgrade that fails and checks the rollback (`scripts/ci/release_archives.sh`), and stages the release
-files without publishing them.
+CI starts only by hand: no push, pull request, merge or tag starts the `legion-go` workflow
+(`.github/workflows/go.yml`). A run with no inputs runs the Linux checks. A run with `full` also builds
+the four archives, uploads none of them, installs the Linux archive in a container with no toolchains,
+upgrades it, runs an upgrade that fails and checks the rollback (`scripts/ci/release_archives.sh`), and
+runs the macOS and Windows tests.
 
 ## Publish a release
 
-    git tag v<version> && git push origin v<version>
+    gh workflow run go.yml --ref <branch> -f release_tag=v<version>
 
 The tag must be `v<version>` or `v<version>-<suffix>` for the version in `release/version.json`; a tag
-with a suffix becomes a pre-release. The `legion-go` workflow then runs its checks on Linux, macOS and
+with a suffix becomes a pre-release. The run makes the tag at the commit it built, and refuses a tag
+that exists. Push nothing to the branch while it runs. The `legion-go` workflow runs its checks on Linux, macOS and
 Windows, signs the macOS programs with the Developer ID and has Apple notarize them, signs the Windows
 programs with Microsoft Artifact Signing, packages the four archives from the signed programs with the
 release's records, checks that the manifest verifies, signs the manifest's catalog and creates the

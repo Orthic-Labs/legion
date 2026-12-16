@@ -56,6 +56,7 @@ type ReleaseArchive struct {
 
 	inspected releasePrograms
 	compact   *ReleaseArchive
+	pending   *archiveCompactJob
 }
 
 type ReleaseArchives struct {
@@ -146,6 +147,8 @@ func PackageReleaseArchives(opts ArchiveOptions, run CommandRunner) (ReleaseArch
 		return result, err
 	}
 	defer os.RemoveAll(work)
+	var jobs []*archiveCompactJob
+	defer func() { archiveWaitCompact(jobs) }()
 	result.ReleaseVersion = version
 	result.SourceRevision = assembleGitHead(repo)
 	result.Output = out
@@ -181,12 +184,23 @@ func PackageReleaseArchives(opts ArchiveOptions, run CommandRunner) (ReleaseArch
 				signed++
 			}
 		}
-		if archive.compact != nil {
-			compact := *archive.compact
-			compact.Signed = archive.Signed
-			result.Compact = append(result.Compact, compact)
+		if archive.pending != nil {
+			jobs = append(jobs, archive.pending)
 		}
 		result.Archives = append(result.Archives, archive)
+	}
+	archiveWaitCompact(jobs)
+	for _, archive := range result.Archives {
+		if archive.compact == nil {
+			continue
+		}
+		job := archive.pending
+		if job.err != nil {
+			return result, fmt.Errorf("package-release: %s: %w", archive.compact.File, job.err)
+		}
+		compact := *archive.compact
+		compact.SHA256, compact.Bytes, compact.Signed = job.sum, job.size, archive.Signed
+		result.Compact = append(result.Compact, compact)
 	}
 	result.Signed = signable > 0 && signed == signable
 	if err := archiveWriteRecords(out, result); err != nil {
@@ -290,12 +304,28 @@ func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epo
 		small := archive
 		small.File = base + ".tar.xz"
 		small.inspected = releasePrograms{}
-		if small.SHA256, small.Bytes, err = archiveWriteCompact(filepath.Join(out, small.File), tree, base, files, stamp); err != nil {
-			return ReleaseArchive{}, fmt.Errorf("package-release: %s: %w", small.File, err)
-		}
+		job := &archiveCompactJob{done: make(chan struct{})}
+		go func() {
+			defer close(job.done)
+			job.sum, job.size, job.err = archiveWriteCompact(filepath.Join(out, small.File), tree, base, files, stamp)
+		}()
 		archive.compact = &small
+		archive.pending = job
 	}
 	return archive, nil
+}
+
+type archiveCompactJob struct {
+	done chan struct{}
+	sum  string
+	size int64
+	err  error
+}
+
+func archiveWaitCompact(jobs []*archiveCompactJob) {
+	for _, job := range jobs {
+		<-job.done
+	}
 }
 
 func archiveWriteCompact(dest, tree, base string, files []archiveEntry, stamp time.Time) (string, int64, error) {

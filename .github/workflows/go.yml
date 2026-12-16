@@ -1,12 +1,11 @@
 name: legion-go
 on:
-  push:
-    branches: [main, "claude/**"]
-    tags: ["v*"]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
     inputs:
+      full:
+        description: Also run the archive, macOS and Windows tests, and publish nothing
+        type: boolean
+        default: false
       sign_rehearsal:
         description: Sign and verify the macOS and Windows programs, and publish nothing
         type: boolean
@@ -18,7 +17,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: legion-go-${{ github.ref }}-${{ github.event_name }}
+  group: legion-go-${{ github.ref }}-${{ inputs.release_tag || 'checks' }}
   cancel-in-progress: true
 jobs:
   go:
@@ -31,7 +30,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - name: Install the test dependencies
         run: |
           set -euo pipefail
@@ -49,6 +47,23 @@ jobs:
         run: go vet ./cmd/... ./internal/...
       - name: go test
         run: go test -count=1 ./cmd/... ./internal/...
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install the test dependencies
+        run: |
+          set -euo pipefail
+          command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
+          shellcheck --version
+          go version
       - name: Contract and budget checks
         run: |
           set -euo pipefail
@@ -64,6 +79,23 @@ jobs:
           python3 -I scripts/lint/python_lint.py check
           python3 -I scripts/frozen/frozen_paths.py check
           go run ./cmd/legion-dev check-retirements
+  journeys:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install the test dependencies
+        run: |
+          set -euo pipefail
+          command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
+          shellcheck --version
+          go version
       - name: The cloud-container install script
         run: |
           set -euo pipefail
@@ -80,29 +112,47 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/schema-venv"
           "$RUNNER_TEMP/schema-venv/bin/pip" install --quiet jsonschema==4.26.0
           "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current/plugin/plugin.json"
-      - name: Claude Code, pinned, for the machine qualification
-        run: npm install --global @anthropic-ai/claude-code@2.1.347
-      - name: The one-command machine qualification, under a scratch home
-        run: |
-          mkdir -p "$RUNNER_TEMP/qualification"
-          go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qualification/ubuntu-24.04.md" --wait 3m
       - name: The public plugin door, built locally and tried with Claude Code; nothing is published
         run: |
           set -euo pipefail
           sh scripts/ci/plugin_door.sh "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current" "$RUNNER_TEMP/plugin-door"
           "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py .claude-plugin/marketplace.json
           "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py "$RUNNER_TEMP/plugin-door/out/marketplace.json"
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install the test dependencies
+        run: |
+          set -euo pipefail
+          command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
+          shellcheck --version
+          go version
+      - name: Claude Code, pinned, for the machine qualification
+        run: npm install --global @anthropic-ai/claude-code@2.1.347
+      - name: The one-command machine qualification, under a scratch home
+        run: |
+          mkdir -p "$RUNNER_TEMP/qualification"
+          go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qualification/ubuntu-24.04.md" --wait 3m
       - name: The qualification report
         if: always()
         run: cat "$RUNNER_TEMP/qualification/ubuntu-24.04.md"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
+        if: (inputs.release_tag != '')
         with:
           name: qualification-ubuntu-24.04
           path: ${{ runner.temp }}/qualification/ubuntu-24.04.md
           retention-days: 1
           if-no-files-found: error
   archives:
+    if: (inputs.release_tag != '') || inputs.full
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -155,10 +205,19 @@ jobs:
       - name: A private release installs with GITHUB_TOKEN and a pinned LEGION_VERSION
         run: sh scripts/ci/private_install.sh "$RUNNER_TEMP/legion-release/release" "$RUNNER_TEMP/legion-private"
   systems:
+    if: (inputs.release_tag != '') || inputs.full
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2025]
+        include:
+          - os: macos-15
+            part: all
+          - os: windows-2025
+            part: installed
+          - os: windows-2025
+            part: installers
+          - os: windows-2025
+            part: signing
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -190,10 +249,13 @@ jobs:
           fi
           go version
       - name: go build
+        if: (matrix.part == 'all' || matrix.part == 'signing')
         run: go build ./...
       - name: go vet
+        if: (matrix.part == 'all' || matrix.part == 'signing')
         run: go vet ./cmd/... ./internal/...
       - name: Assemble the release tree
+        if: (matrix.part == 'all' || matrix.part == 'installed' || matrix.part == 'installers')
         run: |
           set -euo pipefail
           temp="$(cygpath -m "$RUNNER_TEMP" 2>/dev/null || printf '%s' "$RUNNER_TEMP")"
@@ -202,6 +264,7 @@ jobs:
           printf 'LEGION_TREE=%s\n' "$temp/tree" >> "$GITHUB_ENV"
           printf 'LEGION_ROOT=%s\n' "$temp/Orthic Labs/Legion" >> "$GITHUB_ENV"
       - name: Install, upgrade and roll back
+        if: (matrix.part == 'all' || matrix.part == 'installed')
         run: |
           set -euo pipefail
           "$LEGION_TREE/bin/legion" update --from "$LEGION_TREE" --root "$LEGION_ROOT" --no-hosts --no-path --confirm
@@ -209,15 +272,17 @@ jobs:
           "$LEGION_TREE/bin/legion" update --rollback --root "$LEGION_ROOT" --no-hosts --confirm
           test -d "$LEGION_ROOT/current" && test -d "$LEGION_ROOT/previous"
       - name: Installed qualification
+        if: (matrix.part == 'all' || matrix.part == 'installed')
         run: |
           "$LEGION_ROOT/current/bin/lg-doctor" qualify
       - name: A session start begins the daily check, the next one prints its line, and automatic apply is opt-in
+        if: (matrix.part == 'all' || matrix.part == 'installed')
         run: |
           set -euo pipefail
           temp="$(cygpath -m "$RUNNER_TEMP" 2>/dev/null || printf '%s' "$RUNNER_TEMP")"
           sh scripts/ci/background_check.sh "$LEGION_TREE" "$temp/background check"
       - name: Installed qualification with no Unix tools on PATH
-        if: runner.os == 'Windows'
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installed')
         shell: pwsh
         run: |
           $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch '\\usr\\bin|\\mingw64\\bin|\\Git\\bin' }) -join ';'
@@ -225,7 +290,7 @@ jobs:
           & "$env:LEGION_ROOT\current\bin\lg-doctor.exe" qualify
           if ($LASTEXITCODE -ne 0) { throw "lg-doctor qualify failed with no Unix tools on PATH" }
       - name: The Windows registration starts the hook without sh
-        if: runner.os == 'Windows'
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installed')
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -253,7 +318,7 @@ jobs:
           & (Join-Path $env:LEGION_ROOT "current\bin\lg-doctor.exe") qualify --read $repo
           if ($LASTEXITCODE -ne 0) { throw "the Go hook recorded no session start" }
       - name: A plugin with no Legion installed prints the one install line and does nothing else
-        if: runner.os == 'Windows'
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installed')
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -275,7 +340,7 @@ jobs:
           if (Test-Path -LiteralPath (Join-Path $door "home\.legion")) { throw "the launcher wrote into the home directory" }
           if (Get-ChildItem -LiteralPath (Join-Path $door "empty-local")) { throw "the launcher installed something" }
       - name: install.ps1 from source, from an archive, from a download and with a wrong checksum; legion update from a download
-        if: runner.os == 'Windows'
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installers')
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -358,7 +423,7 @@ jobs:
           }
           exit 0
       - name: legion update --from and --rollback through the installed program
-        if: runner.os == 'Windows'
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installers')
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -471,11 +536,11 @@ jobs:
         if: runner.os == 'macOS'
         run: sh scripts/ci/private_install.sh "$RUNNER_TEMP/sign-rehearsal/release" "$RUNNER_TEMP/private-install"
       - name: install.ps1 and legion update read a private release with GITHUB_TOKEN and a pinned LEGION_VERSION
-        if: runner.os == 'Windows'
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installers')
         shell: pwsh
         run: ./scripts/ci/private_install.ps1 -Tree $env:LEGION_TREE -Work (Join-Path $env:RUNNER_TEMP "private install")
       - name: The signed release path, rehearsed with a throwaway certificate
-        if: runner.os == 'Windows'
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'signing')
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -560,8 +625,10 @@ jobs:
           $read = (go run ./cmd/xtask signature-status --catalog $catalog --manifest $manifest | ConvertFrom-Json).files[0]
           if ($read.listsManifest) { throw "the publication gate still reads a manifest changed after signing as listed by its catalog" }
       - name: Claude Code, pinned, for the machine qualification
+        if: (matrix.part == 'all' || matrix.part == 'signing')
         run: npm install --global @anthropic-ai/claude-code@2.1.347
       - name: The one-command machine qualification, under a scratch home
+        if: (matrix.part == 'all' || matrix.part == 'signing')
         run: |
           mkdir -p "$RUNNER_TEMP/qualification"
           go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qualification/${{ matrix.os }}.md" --wait 3m
@@ -569,20 +636,20 @@ jobs:
         if: runner.os == 'macOS'
         run: sh scripts/ci/plugin_door.sh "$LEGION_TREE" "$RUNNER_TEMP/plugin door"
       - name: The qualification report
-        if: always()
+        if: (always()) && (matrix.part == 'all' || matrix.part == 'signing')
         run: cat "$RUNNER_TEMP/qualification/${{ matrix.os }}.md"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
+        if: ((inputs.release_tag != '')) && (matrix.part == 'all' || matrix.part == 'signing')
         with:
           name: qualification-${{ matrix.os }}
           path: ${{ runner.temp }}/qualification/${{ matrix.os }}.md
           retention-days: 1
           if-no-files-found: error
       - name: go test
-        if: always()
+        if: (always()) && (matrix.part == 'all' || matrix.part == 'signing')
         run: go test -count=1 ./cmd/... ./internal/...
   unsigned:
-    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
+    if: (inputs.release_tag != '') || inputs.sign_rehearsal
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -593,7 +660,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Publication must be allowed before anything is signed for a release
-        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
+        if: (inputs.release_tag != '')
         run: go run ./cmd/xtask publication-gate --channels github-release,installer-url
       - name: Build the macOS and Windows programs once, here, for the signing machines
         run: |
@@ -615,7 +682,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   sign-macos:
-    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
+    if: (inputs.release_tag != '') || inputs.sign_rehearsal
     needs: [unsigned]
     runs-on: macos-15-intel
     environment: release
@@ -667,7 +734,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   sign-windows:
-    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
+    if: (inputs.release_tag != '') || inputs.sign_rehearsal
     needs: [unsigned]
     runs-on: windows-2025
     environment: release
@@ -734,7 +801,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   signatures:
-    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
+    if: (inputs.release_tag != '') || inputs.sign_rehearsal
     needs: [sign-macos, sign-windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -778,8 +845,8 @@ jobs:
             exit 1
           fi
   package:
-    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
-    needs: [go, archives, systems, sign-macos, sign-windows, signatures]
+    if: (inputs.release_tag != '')
+    needs: [go, checks, journeys, qualify, archives, systems, sign-macos, sign-windows, signatures]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -827,7 +894,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   sign-manifest:
-    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
+    if: (inputs.release_tag != '')
     needs: [package]
     runs-on: windows-2025
     environment: release
@@ -886,7 +953,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   release:
-    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
+    if: (inputs.release_tag != '')
     needs: [package, sign-manifest]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -896,8 +963,8 @@ jobs:
       GOTOOLCHAIN: go1.27.5
       GOFLAGS: -mod=readonly
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
-      LEGION_RELEASE_TARGET: ${{ !startsWith(github.ref, 'refs/tags/v') && github.sha || '' }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      LEGION_RELEASE_TARGET: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
