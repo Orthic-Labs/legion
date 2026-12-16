@@ -10,7 +10,7 @@ import (
 func TestRunHostOperationFailsWhenAHostReadsBackWrongAfterAZeroExit(t *testing.T) {
 	for name, setup := range map[string]func(f *hostFixture){
 		"absent before and after": func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755) },
-		"stale before and after":  func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), f.current, true) },
+		"stale before and after":  func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), filepath.Join(f.home, "elsewhere"), true) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newHostFixture(t, "claude")

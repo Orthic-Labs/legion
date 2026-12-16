@@ -176,7 +176,8 @@ func TestProbeClaudeStates(t *testing.T) {
 	}{
 		{"absent without store", func(f *hostFixture) {}, StateAbsent, ""},
 		{"current", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) }, StateCurrent, ""},
-		{"stale version", func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), f.current, true) }, StateStale, "differs from payload"},
+		{"an old version in its record is current when it reads current in place", func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), f.current, true) }, StateCurrent, "its own record names 0.9.0; it loads 1.0.1 from current"},
+		{"stale version when the marketplace is elsewhere", func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), filepath.Join(f.home, "elsewhere"), true) }, StateStale, "differs from payload"},
 		{"the copy in Claude Code's store is not what it reads", func(f *hostFixture) {
 			f.claudeStore(f.userEntry("1.0.1"), f.current, true)
 			writeFixtureFile(f.t, filepath.Join(f.home, ".claude", "plugins", "cache", "orthic-labs", "legion", "1.0.1", "rules", "AGENTS.md"), "old\n")
@@ -371,7 +372,7 @@ func TestRunHostOperationInstallAndRefreshSequences(t *testing.T) {
 		{"claude install when absent", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755) },
 			[]string{"claude plugin marketplace add {current}", "claude plugin install legion@orthic-labs --scope user"}},
 		{"claude install is a no-op when current", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) }, nil},
-		{"claude install updates when stale", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), f.current, true) },
+		{"claude install updates when stale", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), filepath.Join(f.home, "elsewhere"), true) },
 			[]string{"claude plugin marketplace update orthic-labs", "claude plugin update legion@orthic-labs --scope user"}},
 		{"claude refresh uses Claude Code's own update", OpRefresh, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) },
 			[]string{"claude plugin marketplace update orthic-labs", "claude plugin update legion@orthic-labs --scope user"}},
@@ -397,8 +398,8 @@ func TestRunHostOperationInstallAndRefreshSequences(t *testing.T) {
 			[]string{"agy plugin install {plugin}"}},
 		{"pi install", OpInstall, []string{"pi"}, []string{"pi"}, func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".pi"), 0o755) },
 			[]string{"pi install {plugin}"}},
-		{"muse alone runs its own binary", OpInstall, []string{"muse"}, []string{"muse"}, func(f *hostFixture) {},
-			[]string{"muse plugin marketplace add {current}", "muse plugin install legion@orthic-labs --scope user"}},
+		{"muse alone runs no Claude Code command", OpInstall, []string{"muse"}, []string{"muse"}, func(f *hostFixture) {},
+			nil},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

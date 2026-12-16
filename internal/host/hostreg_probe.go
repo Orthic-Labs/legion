@@ -136,15 +136,19 @@ func probeClaudePlugins(spec HostSpec, env HostEnv) hostProbeResult {
 		return r
 	}
 	source := env.SourceVersion()
-	if source != "" && r.Version != source {
-		r.Stale = true
-		r.Evidence = append(r.Evidence, fmt.Sprintf("installed version %s differs from payload %s", r.Version, source))
-	}
 	marketplaceProblem := ""
 	if spec.Probe.Marketplace != "" {
 		marketplaceProblem = claudeMarketplaceProblem(filepath.Join(filepath.Dir(path), "known_marketplaces.json"), spec.Probe.Marketplace, env.Current)
 	}
-	if spec.Probe.InPlace && spec.Probe.Marketplace != "" && marketplaceProblem == "" {
+	inPlace := spec.Probe.InPlace && spec.Probe.Marketplace != "" && marketplaceProblem == ""
+	if inPlace && source != "" && r.Version != source {
+		r.Evidence = append(r.Evidence, fmt.Sprintf("its own record names %s; it loads %s from current", r.Version, source))
+		r.Version = source
+	} else if source != "" && r.Version != source {
+		r.Stale = true
+		r.Evidence = append(r.Evidence, fmt.Sprintf("installed version %s differs from payload %s", r.Version, source))
+	}
+	if inPlace {
 		r.Evidence = append(r.Evidence, "read in place from "+filepath.ToSlash(env.pluginDir()))
 	} else if ok, why := fingerprintMatches(env.pluginDir(), installPath, spec.Probe.Fingerprint); !ok {
 		r.Stale = true

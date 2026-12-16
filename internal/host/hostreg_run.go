@@ -158,8 +158,11 @@ func planHost(spec HostSpec, env HostEnv, op string, before HostStatus, covered 
 	if before.State == StateNotDetected {
 		return skip(before.Reason)
 	}
-	if spec.SharesStoreWith != "" && covered[spec.SharesStoreWith] {
-		return skip("registration is shared with " + spec.SharesStoreWith + ", which this run already handled")
+	if spec.SharesStoreWith != "" {
+		if covered[spec.SharesStoreWith] {
+			return skip("registration is shared with " + spec.SharesStoreWith + ", which this run already handled")
+		}
+		return skip("reads the plugin store of " + spec.SharesStoreWith + " and has no registration command of its own; register " + spec.SharesStoreWith)
 	}
 	var wanted []HostCommand
 	switch op {
