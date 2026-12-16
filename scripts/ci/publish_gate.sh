@@ -13,6 +13,10 @@ work=$(cd "$work" && pwd)
 version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$work/copy/release/version.json" | head -n 1)
 
 cat >"$work/bin/gh" <<'STANDIN'
+if [ "$1" = api ]; then
+	[ -n "${TAG_EXISTS:-}" ]
+	exit
+fi
 printf '%s\n' "$@" >>"$GH_LOG"
 STANDIN
 chmod +x "$work/bin/gh"
@@ -140,6 +144,20 @@ for want in release create "v$version" --verify-tag "$work/stage/legion-$version
 done
 [ "$(grep -c -e '\.tar\.gz$' -e '\.zip$' "$work/gh.log")" -eq 4 ] || fail "gh was not given the four archives"
 
+commit=0123456789abcdef0123456789abcdef01234567
+arrange open true "" ""
+LEGION_RELEASE_TARGET=$commit publish || fail "a release run that makes its tag was refused"
+grep -qxF -- --target "$work/gh.log" || fail "a release run that makes its tag did not ask gh to make it"
+grep -qxF -- "$commit" "$work/gh.log" || fail "a release run that makes its tag did not give gh the commit"
+if grep -qxF -- --verify-tag "$work/gh.log"; then fail "a release run that makes its tag asked gh for a tag that does not exist yet"; fi
+arrange open true "" ""
+if TAG_EXISTS=1 LEGION_RELEASE_TARGET=$commit publish; then fail "a release run over a tag that exists was published"; fi
+[ ! -e "$work/gh.log" ] || fail "a release run over a tag that exists reached gh release"
+grep -q "already exists" "$work/out.log" || fail "a release run over a tag that exists was refused without saying so"
+arrange open true "" ""
+if LEGION_RELEASE_TARGET=main publish; then fail "a release run with a branch name in place of a commit was published"; fi
+[ ! -e "$work/gh.log" ] || fail "a release run with a branch name in place of a commit reached gh"
+
 cd "$here"
 if (go run ./cmd/xtask publication-gate --channels github-release,installer-url >"$work/now.json" 2>"$work/now.log"); then
 	printf 'publish_gate.sh: this repository allows publication now\n'
@@ -147,4 +165,4 @@ else
 	printf 'publish_gate.sh: this repository does not allow publication now:\n'
 	cat "$work/now.log"
 fi
-printf 'publish_gate.sh: publication is refused for a closed channel, a listed blocker, a missing manifest, manifest signature, SBOM or provenance, a manifest that does not verify, a catalog that is not signed by an issued certificate or does not list the manifest, and unsigned programs, and goes ahead only when all are met\n'
+printf 'publish_gate.sh: publication is refused for a closed channel, a listed blocker, a missing manifest, manifest signature, SBOM or provenance, a manifest that does not verify, a catalog that is not signed by an issued certificate or does not list the manifest, and unsigned programs, and goes ahead only when all are met; a release run that makes its tag gives gh the commit and refuses a tag that exists\n'

@@ -11,6 +11,10 @@ on:
         description: Sign and verify the macOS and Windows programs, and publish nothing
         type: boolean
         default: false
+      release_tag:
+        description: Publish the commit this run builds as this new version tag, v<version> or v<version>-<suffix>; empty publishes nothing
+        type: string
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -92,7 +96,7 @@ jobs:
         if: always()
         run: cat "$RUNNER_TEMP/qualification/ubuntu-24.04.md"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
         with:
           name: qualification-ubuntu-24.04
           path: ${{ runner.temp }}/qualification/ubuntu-24.04.md
@@ -566,7 +570,7 @@ jobs:
         if: always()
         run: cat "$RUNNER_TEMP/qualification/${{ matrix.os }}.md"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
         with:
           name: qualification-${{ matrix.os }}
           path: ${{ runner.temp }}/qualification/${{ matrix.os }}.md
@@ -576,7 +580,7 @@ jobs:
         if: always()
         run: go test -count=1 ./cmd/... ./internal/...
   sign-macos:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
+    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
     runs-on: macos-15-intel
     environment: release
     timeout-minutes: 60
@@ -603,7 +607,7 @@ jobs:
           fi
           go version
       - name: Publication must be allowed before anything is signed for a release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
         run: go run ./cmd/xtask publication-gate --channels github-release,installer-url
       - name: Build the macOS programs
         run: go run ./cmd/xtask build-binaries --static --goos darwin --goarch arm64 --out "$RUNNER_TEMP/signed/bin"
@@ -645,14 +649,14 @@ jobs:
       - name: Pack the signed programs
         run: tar -C "$RUNNER_TEMP/signed" -cf "$RUNNER_TEMP/signed-darwin-arm64.tar" bin notarization.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
         with:
           name: signed-darwin-arm64
           path: ${{ runner.temp }}/signed-darwin-arm64.tar
           retention-days: 1
           if-no-files-found: error
   sign-windows:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
+    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
     runs-on: windows-2025
     environment: release
     timeout-minutes: 60
@@ -683,7 +687,7 @@ jobs:
           fi
           go version
       - name: Publication must be allowed before anything is signed for a release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
         run: go run ./cmd/xtask publication-gate --channels github-release,installer-url
       - name: Build the Windows programs
         run: go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out "$RUNNER_TEMP/signed/bin"
@@ -731,14 +735,14 @@ jobs:
           cd "$RUNNER_TEMP/signed"
           tar -cf ../signed-windows-amd64.tar bin
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
         with:
           name: signed-windows-amd64
           path: ${{ runner.temp }}/signed-windows-amd64.tar
           retention-days: 1
           if-no-files-found: error
   package:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
     needs: [go, archives, systems, sign-macos, sign-windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -785,7 +789,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   sign-manifest:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
     needs: [package]
     runs-on: windows-2025
     environment: release
@@ -844,7 +848,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
     needs: [package, sign-manifest]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -854,6 +858,8 @@ jobs:
       GOTOOLCHAIN: go1.27.5
       GOFLAGS: -mod=readonly
       GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+      LEGION_RELEASE_TARGET: ${{ !startsWith(github.ref, 'refs/tags/v') && github.sha || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -871,4 +877,4 @@ jobs:
           set -euo pipefail
           go run ./cmd/xtask package-release --check --out "$RUNNER_TEMP/release"
           grep -q '^  "signed": true' "$RUNNER_TEMP/release/release-archives.json"
-          sh scripts/ci/publish_release.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/release" "$RUNNER_TEMP/stage" --publish
+          sh scripts/ci/publish_release.sh "$RELEASE_TAG" "$RUNNER_TEMP/release" "$RUNNER_TEMP/stage" --publish

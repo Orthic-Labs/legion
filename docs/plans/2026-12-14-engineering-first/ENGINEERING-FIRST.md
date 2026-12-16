@@ -1498,3 +1498,10 @@ Still the owner's to rule, unchanged: Legion releases through the CI run and bot
 - New test: `TestNoticesFetchAModuleTheMachineDoesNotHold`.
 - Not proven: `sign-manifest`, `release`, and the hand-over of files from `package` to them. A tag's run shows them.
 - Next: a signing rehearsal on this commit, then the tag `v1.0.1-rc.3` on it.
+
+**E14-152. A manual run publishes and makes its tag.** C10 15R-26.
+
+- On `2222a3c7` the signing rehearsal 49702911190 passed, the catalog step included; the pull-request run 49702909100 and the push run 49702901208 passed.
+- Legion's releases up to `v0.3.22` were published by a manual run of the old release workflow, which made the tag itself. The Go release run of E14-146 started only on a pushed tag, which this session cannot push. The owner ruled that a release must not wait on a tag the owner creates by hand.
+- Changed: `legion-go` takes `release_tag` on a manual run; job `release` creates the tag at the run's commit with the release, and refuses a tag that exists. `publish_gate.sh` tests both, and a branch name in place of a commit.
+- Not proven: a manual run with `release_tag` to the end. That run is `v1.0.1-rc.3`.

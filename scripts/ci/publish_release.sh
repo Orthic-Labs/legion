@@ -15,6 +15,10 @@ publish=${4:-}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$repo/release/version.json" | head -n 1)
 case "$tag" in
+*[!0-9A-Za-z.+-]*)
+	printf 'publish_release.sh: tag %s holds a character other than a letter, a digit, ".", "+" or "-"\n' "$tag" >&2
+	exit 1
+	;;
 "v$version" | "v$version"-*) ;;
 *)
 	printf 'publish_release.sh: tag %s is not v%s or v%s-<suffix>, the version in release/version.json\n' "$tag" "$version" "$version" >&2
@@ -65,7 +69,27 @@ grep -q '^  "signed": true' "$stage/release-archives.json" || {
 	printf 'publish_release.sh: the macOS and Windows programs in %s are not signed; nothing was published\n' "$archives" >&2
 	exit 1
 }
-set -- "$tag" --verify-tag --title "Legion $version" --notes "Legion $version for macOS arm64, Windows x64, Linux x64 and Linux arm64. The macOS programs are signed with an Apple Developer ID and notarized; the Windows programs are signed with Microsoft Artifact Signing. Each archive has a SHA-256 in SHA256SUMS. Install with install.sh or install.ps1 from this release."
+target=${LEGION_RELEASE_TARGET:-}
+if [ -n "$target" ]; then
+	case "$target" in
+	*[!0-9a-f]*)
+		printf 'publish_release.sh: LEGION_RELEASE_TARGET %s is not a full commit id\n' "$target" >&2
+		exit 1
+		;;
+	esac
+	[ "${#target}" -eq 40 ] || {
+		printf 'publish_release.sh: LEGION_RELEASE_TARGET %s is not a full commit id\n' "$target" >&2
+		exit 1
+	}
+	if gh api "repos/${GITHUB_REPOSITORY:-Orthic-Labs/legion}/git/ref/tags/$tag" >/dev/null 2>&1; then
+		printf 'publish_release.sh: tag %s already exists; a release run makes a new tag and never moves one; nothing was published\n' "$tag" >&2
+		exit 1
+	fi
+	set -- "$tag" --target "$target"
+else
+	set -- "$tag" --verify-tag
+fi
+set -- "$@" --title "Legion $version" --notes "Legion $version for macOS arm64, Windows x64, Linux x64 and Linux arm64. The macOS programs are signed with an Apple Developer ID and notarized; the Windows programs are signed with Microsoft Artifact Signing. Each archive has a SHA-256 in SHA256SUMS. Install with install.sh or install.ps1 from this release."
 case "$tag" in
 *-*) set -- "$@" --prerelease ;;
 esac
