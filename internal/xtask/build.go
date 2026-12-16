@@ -78,7 +78,7 @@ func BuildBinaries(opts BuildOptions, run CommandRunner) ([]string, error) {
 		env = append(env, "CGO_ENABLED=0")
 	}
 	// A trailing separator makes `go build -o` write one file per main package.
-	output, err := run(repo, env, "go", "build", "-trimpath", "-o", out+string(os.PathSeparator), "./cmd/...")
+	output, err := run(repo, env, "go", "build", "-trimpath", "-ldflags=-s -w", "-o", out+string(os.PathSeparator), "./cmd/...")
 	if err != nil {
 		return nil, fmt.Errorf("build-binaries: go build failed: %w\n%s", err, strings.TrimSpace(output))
 	}

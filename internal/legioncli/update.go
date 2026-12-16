@@ -1,6 +1,7 @@
 package legioncli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -296,11 +297,21 @@ func (u *updateRun) activate(hostOp string) error {
 	return u.registerHosts(hostOp, "harness registration")
 }
 
+func (u *updateRun) runShown(tree, name string, args ...string) (string, string, error) {
+	cmd := exec.Command(updateExe(tree, name), args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = io.MultiWriter(&stderr, os.Stderr)
+	err := cmd.Run()
+	return stdout.String(), stderr.String(), err
+}
+
 func (u *updateRun) registerHosts(hostOp, name string) error {
-	out, err := u.run(u.current, "legion", "--json", "setup", hostOp, "--confirm")
+	fmt.Fprintln(os.Stderr, "legion update: registering this release with each harness; a harness command can take up to 3 minutes")
+	out, shown, err := u.runShown(u.current, "legion", "--json", "setup", hostOp, "--confirm")
 	u.touched = updateHostsTouched(out)
 	if err != nil {
-		u.step(name, "failed", out)
+		u.step(name, "failed", strings.TrimSpace(out+"\n"+shown))
 		return fmt.Errorf("legion setup %s: %v", hostOp, err)
 	}
 	release, err := updateReadIdentity(u.current)

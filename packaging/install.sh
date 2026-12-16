@@ -67,11 +67,38 @@ fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/legion-install.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 
+show=0
+
+curl_get() {
+	address=$1
+	into=$2
+	shift 2
+	if [ "$show" -eq 1 ] && [ -t 2 ]; then
+		curl -fL --retry 3 "$@" --progress-bar -o "$into" "$address"
+	else
+		curl -fsSL --retry 3 "$@" -o "$into" "$address"
+	fi
+}
+
 fetch() {
 	if command -v curl >/dev/null 2>&1; then
-		curl -fsSL --retry 3 -o "$2" "$1"
+		attempt=1
+		while :; do
+			if [ "$attempt" -eq 1 ]; then
+				curl_get "$1" "$2" && return 0
+			else
+				curl_get "$1" "$2" --http1.1 && return 0
+			fi
+			[ "$attempt" -lt 3 ] || return 1
+			attempt=$((attempt + 1))
+			printf 'install.sh: the download of %s was interrupted; trying again over HTTP/1.1 (attempt %s of 3)\n' "$1" "$attempt" >&2
+		done
 	elif command -v wget >/dev/null 2>&1; then
-		wget -q -O "$2" "$1"
+		if [ "$show" -eq 1 ] && [ -t 2 ]; then
+			wget -O "$2" "$1"
+		else
+			wget -q -O "$2" "$1"
+		fi
 	else
 		die "neither curl nor wget is installed, so the release cannot be downloaded"
 	fi
@@ -95,7 +122,7 @@ fetch_signed_in() {
 	*) return 1 ;;
 	esac
 	next=$(curl -fsS --retry 3 -o "$2" -w '%{redirect_url}' -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/octet-stream" -H "X-GitHub-Api-Version: 2022-11-28" "$address") || return 1
-	[ -z "$next" ] || curl -fsSL --retry 3 -o "$2" "$next"
+	[ -z "$next" ] || fetch "$next" "$2"
 }
 
 fetch_release() {
@@ -151,8 +178,10 @@ if [ -z "$archive" ] && [ -z "$source_dir" ]; then
 	case "$name" in
 	*/* | "") die "the release at $url lists an archive name this script will not use: $name" ;;
 	esac
-	printf 'install.sh: downloading %s\n' "$url/$name"
+	printf 'install.sh: downloading %s; the archive is 70 to 85 MB, so this can take a few minutes\n' "$url/$name"
+	show=1
 	fetch_release "$name" "$work/$name" || die "$url/$name could not be downloaded"
+	show=0
 	archive="$work/$name"
 fi
 
@@ -211,6 +240,7 @@ if [ "$ask" -eq 1 ]; then
 	esac
 fi
 
+printf 'install.sh: installing; each harness is then registered, which can take a few minutes\n'
 "$tree/bin/legion" "$@" --confirm || die "the install failed; the output above says what was restored"
 
 case ":$PATH:" in

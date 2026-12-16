@@ -33,7 +33,12 @@ func archiveTestRunner(t *testing.T, seen *[][]string) CommandRunner {
 				suffix = ".exe"
 			}
 		}
-		out := strings.TrimRight(argv[4], `/\`)
+		out := ""
+		for i := range argv[:len(argv)-1] {
+			if argv[i] == "-o" {
+				out = strings.TrimRight(argv[i+1], `/\`)
+			}
+		}
 		for _, name := range []string{"legion", "lg-hook", "xtask"} {
 			writeAssembleFile(t, out, name+suffix, "binary "+name)
 		}

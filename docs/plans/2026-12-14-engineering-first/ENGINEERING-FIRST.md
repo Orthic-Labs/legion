@@ -1514,3 +1514,11 @@ Still the owner's to rule, unchanged: Legion releases through the CI run and bot
 - Changed: `HostEnv.ConfigRoots` maps `.claude` and `.codex` to the folders those variables name; every probe and stray check reads host files through `HostEnv.ConfigPath`. `--home` clears the map. The skill-listing step uses the same rule, so one place owns it.
 - Tests: `TestProbeClaudeReadsTheConfigRootTheProfileNames`, `TestProbeCodexReadsTheConfigRootTheProfileNames`, `TestStrayChecksReadTheConfigRoot`, `TestConfigRootsFromEnvironment`, `TestSetupInstallReadsBackUnderClaudeConfigDir`, `TestSetupHomeFlagIgnoresClaudeConfigDir`. Without the change the setup test fails with the owner's message: "its command exited 0 and it reads back absent, not current".
 - Not proven: a real Windows profile, and the cause for Codex, Antigravity and Muse in that profile. It ships in the next release.
+
+**E14-154. Release 1.0.2: the fix of E14-153, smaller programs, a download that survives an interruption, progress on screen.** C10 15R-28.
+
+- Found by the owner installing `v1.0.1`: on the Mac the download of the 143 MB archive broke after about twenty minutes with curl error 92 (an HTTP/2 stream reset), which `--retry` does not cover; on both machines nothing was shown while the archive downloaded and while the harnesses were registered.
+- The archives were large because each of the 39 programs carried its symbol table and DWARF. Built with `-ldflags=-s -w`, `legion` alone goes from 8.8 MB to 4.6 MB compressed.
+- Changed: `build-binaries` strips; `install.sh` retries over HTTP/1.1 and shows a progress bar on a terminal; `install.ps1` shows `curl.exe`'s progress bar on a console; both say what they are doing before the long steps; `legion setup` names each harness command before it runs and `legion update` shows those lines.
+- Version 1.0.2: `release/version.json`, `productstatus.Version`, `package.json`, `src/registry/plugin-surface.json`, and the generated plugin manifests and agent catalog. `adapters/generate.py` now takes the plugin version from `release/version.json`, so the skill library and its lock stay at 1.0.1: re-pinning them would have shipped skill changes made since, unreleased.
+- Tests: `TestEveryHarnessCommandIsAnnouncedBeforeItRuns`, `TestNothingIsAnnouncedWithoutConfirm`; the build test expects the stripped build.

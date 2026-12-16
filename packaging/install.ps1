@@ -95,8 +95,14 @@ try {
                 $assets = $null
             }
         }
-        function Get-ReleaseFile([string]$Name, [string]$OutFile) {
+        function Get-ReleaseFile([string]$Name, [string]$OutFile, [bool]$Show = $false) {
             if ($null -eq $assets) {
+                $curl = Get-Command curl.exe -CommandType Application -ErrorAction SilentlyContinue
+                if ($Show -and $curl -and -not [Console]::IsErrorRedirected) {
+                    & $curl.Source -fL --retry 3 --progress-bar -o $OutFile "$url/$Name"
+                    if ($LASTEXITCODE -ne 0) { throw "curl.exe could not download $url/$Name" }
+                    return
+                }
                 Invoke-WebRequest -UseBasicParsing -Uri "$url/$Name" -OutFile $OutFile
                 return
             }
@@ -141,10 +147,10 @@ try {
         if (-not $name -or $name -match "[\\/]") {
             Fail "the release at $url lists an archive name this script will not use: $name"
         }
-        Write-Output "install.ps1: downloading $url/$name"
+        Write-Output "install.ps1: downloading $url/$name; the archive is 70 to 85 MB, so this can take a few minutes"
         $Archive = Join-Path $work $name
         try {
-            Get-ReleaseFile $name $Archive
+            Get-ReleaseFile $name $Archive $true
         }
         catch {
             Fail "$url/$name could not be downloaded"
@@ -224,6 +230,7 @@ try {
             Fail "not installed"
         }
     }
+    Write-Output "install.ps1: installing; each harness is then registered, which can take a few minutes"
     & $legion @arguments --confirm
     if ($LASTEXITCODE -ne 0) {
         Fail "the install failed; the output above says what was restored"

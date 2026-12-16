@@ -238,6 +238,9 @@ func applyHostSteps(spec HostSpec, env HostEnv, steps []HostStep) ([]HostStep, b
 			case failed:
 				s.Status, s.Detail = "skipped", "an earlier step failed"
 			default:
+				if env.Progress != nil {
+					fmt.Fprintf(env.Progress, "legion: %s: running %s\n", spec.DisplayName, strings.Join(s.Argv, " "))
+				}
 				res := env.Run.Run(s.Argv)
 				s.Output = truncateOutput(res.Output)
 				s.ExitCode = res.ExitCode

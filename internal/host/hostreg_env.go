@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,6 +36,7 @@ type HostEnv struct {
 	Current     string // stable installed payload root (marketplaces live here)
 	PluginDir   string // defaults to Current/plugin
 	ConfigRoots map[string]string
+	Progress    io.Writer
 	LookPath    func(string) (string, error)
 	Run         HostRunner
 	Now         func() time.Time
@@ -42,7 +44,7 @@ type HostEnv struct {
 
 // NewOSHostEnv builds the production environment.
 func NewOSHostEnv(home, current string) HostEnv {
-	return HostEnv{Home: home, Current: current, ConfigRoots: ConfigRootsFromEnvironment(), LookPath: exec.LookPath, Run: osHostRunner{timeout: 3 * time.Minute}, Now: time.Now}
+	return HostEnv{Home: home, Current: current, ConfigRoots: ConfigRootsFromEnvironment(), Progress: os.Stderr, LookPath: exec.LookPath, Run: osHostRunner{timeout: 3 * time.Minute}, Now: time.Now}
 }
 
 func ConfigRootsFromEnvironment() map[string]string {

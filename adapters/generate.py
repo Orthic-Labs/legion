@@ -439,6 +439,17 @@ def library_lock(library, library_bytes):
     }
 
 
+def product_version(root, fallback):
+    path = os.path.join(root, "release", "version.json")
+    if not os.path.isfile(path):
+        return fallback
+    with open(path, encoding="utf-8") as handle:
+        version = json.load(handle).get("version")
+    if not (isinstance(version, str) and VERSION_RE.match(version)):
+        raise GenerateError(["release/version.json carries no version"])
+    return version
+
+
 def library_view(root, library_root=None):
     """The skill library as Legion sees it: (entries, version, lock bytes or None, manifest bytes or None, warnings).
 
@@ -537,6 +548,7 @@ def generate(root, previous_catalog=None, library_root=None):
     if errors:
         raise GenerateError(sorted(set(errors)))
     entries, version, lock_bytes, library_bytes, warnings = library_view(root, library_root)
+    version = product_version(root, version)
     outputs = {}
     for r in roles:
         card = render_card(r)
