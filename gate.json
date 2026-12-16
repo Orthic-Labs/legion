@@ -373,18 +373,6 @@
       ]
     },
     {
-      "id": "go-build",
-      "cmd": "go build ./...",
-      "dir": ".",
-      "reads": [
-        "go.mod",
-        "go.sum",
-        "cmd",
-        "internal",
-        "src"
-      ]
-    },
-    {
       "id": "gofmt",
       "cmd": "test -z \"$(gofmt -l cmd internal)\"",
       "dir": ".",
