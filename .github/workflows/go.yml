@@ -180,7 +180,9 @@ jobs:
               printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
               PATH="$root/bin:$PATH"
             else
-              brew install go
+              root="$(sh scripts/ci/install_go.sh)"
+              printf '%s\n' "$root" >> "$GITHUB_PATH"
+              PATH="$root:$PATH"
             fi
           fi
           if ! command -v shellcheck >/dev/null 2>&1; then
@@ -602,7 +604,9 @@ jobs:
               printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
               PATH="$root/bin:$PATH"
             else
-              brew install go
+              root="$(sh scripts/ci/install_go.sh)"
+              printf '%s\n' "$root" >> "$GITHUB_PATH"
+              PATH="$root:$PATH"
             fi
           fi
           go version
@@ -682,7 +686,9 @@ jobs:
               printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
               PATH="$root/bin:$PATH"
             else
-              brew install go
+              root="$(sh scripts/ci/install_go.sh)"
+              printf '%s\n' "$root" >> "$GITHUB_PATH"
+              PATH="$root:$PATH"
             fi
           fi
           go version
