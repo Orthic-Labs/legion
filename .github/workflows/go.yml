@@ -581,13 +581,10 @@ jobs:
       - name: go test
         if: always()
         run: go test -count=1 ./cmd/... ./internal/...
-  sign-macos:
+  unsigned:
     if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
-    runs-on: macos-15-intel
-    environment: release
-    timeout-minutes: 60
-    permissions:
-      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     env:
       GOTOOLCHAIN: go1.27.5
       GOFLAGS: -mod=readonly
@@ -595,26 +592,46 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Find Go
-        run: |
-          set -euo pipefail
-          if ! command -v go >/dev/null 2>&1; then
-            root="$(ls -d "$RUNNER_TOOL_CACHE"/go/*/* 2>/dev/null | sort -V | tail -n 1 || true)"
-            if [ -n "$root" ] && [ -x "$root/bin/go" ]; then
-              printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
-              PATH="$root/bin:$PATH"
-            else
-              root="$(sh scripts/ci/install_go.sh)"
-              printf '%s\n' "$root" >> "$GITHUB_PATH"
-              PATH="$root:$PATH"
-            fi
-          fi
-          go version
       - name: Publication must be allowed before anything is signed for a release
         if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
         run: go run ./cmd/xtask publication-gate --channels github-release,installer-url
-      - name: Build the macOS programs
-        run: go run ./cmd/xtask build-binaries --static --goos darwin --goarch arm64 --out "$RUNNER_TEMP/signed/bin"
+      - name: Build the macOS and Windows programs once, here, for the signing machines
+        run: |
+          set -euo pipefail
+          go run ./cmd/xtask build-binaries --static --goos darwin --goarch arm64 --out "$RUNNER_TEMP/darwin/bin"
+          go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out "$RUNNER_TEMP/windows/bin"
+          tar -C "$RUNNER_TEMP/darwin" -cf "$RUNNER_TEMP/unsigned-darwin-arm64.tar" bin
+          tar -C "$RUNNER_TEMP/windows" -cf "$RUNNER_TEMP/unsigned-windows-amd64.tar" bin
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-darwin-arm64
+          path: ${{ runner.temp }}/unsigned-darwin-arm64.tar
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-windows-amd64
+          path: ${{ runner.temp }}/unsigned-windows-amd64.tar
+          retention-days: 1
+          if-no-files-found: error
+  sign-macos:
+    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
+    needs: [unsigned]
+    runs-on: macos-15-intel
+    environment: release
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unsigned-darwin-arm64
+          path: ${{ runner.temp }}
+      - name: Unpack the programs the Linux job built
+        run: mkdir -p "$RUNNER_TEMP/signed" && tar -C "$RUNNER_TEMP/signed" -xf "$RUNNER_TEMP/unsigned-darwin-arm64.tar"
       - name: Install the Apple signing identity in a temporary keychain
         env:
           APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
@@ -641,19 +658,9 @@ jobs:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: sh scripts/ci/sign_macos.sh "$RUNNER_TEMP/signed/bin"
-      - name: The build reads every program signed with the Developer ID as signed
-        run: |
-          set -euo pipefail
-          go run ./cmd/xtask signature-status --goos darwin "$RUNNER_TEMP"/signed/bin/* > "$RUNNER_TEMP/signature-status.json"
-          grep -q '"signature":"signed"' "$RUNNER_TEMP/signature-status.json"
-          if grep -Eo '"signature":"[^"]*"' "$RUNNER_TEMP/signature-status.json" | grep -v '"signature":"signed"'; then
-            echo "a program signed with the Developer ID is not read as signed by the release build" >&2
-            exit 1
-          fi
       - name: Pack the signed programs
         run: tar -C "$RUNNER_TEMP/signed" -cf "$RUNNER_TEMP/signed-darwin-arm64.tar" bin notarization.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
         with:
           name: signed-darwin-arm64
           path: ${{ runner.temp }}/signed-darwin-arm64.tar
@@ -661,15 +668,13 @@ jobs:
           if-no-files-found: error
   sign-windows:
     if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
+    needs: [unsigned]
     runs-on: windows-2025
     environment: release
     timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
-    env:
-      GOTOOLCHAIN: go1.27.5
-      GOFLAGS: -mod=readonly
     defaults:
       run:
         shell: bash
@@ -677,26 +682,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Find Go
-        run: |
-          set -euo pipefail
-          if ! command -v go >/dev/null 2>&1; then
-            root="$(ls -d "$RUNNER_TOOL_CACHE"/go/*/* 2>/dev/null | sort -V | tail -n 1 || true)"
-            if [ -n "$root" ] && [ -x "$root/bin/go" ]; then
-              printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
-              PATH="$root/bin:$PATH"
-            else
-              root="$(sh scripts/ci/install_go.sh)"
-              printf '%s\n' "$root" >> "$GITHUB_PATH"
-              PATH="$root:$PATH"
-            fi
-          fi
-          go version
-      - name: Publication must be allowed before anything is signed for a release
-        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
-        run: go run ./cmd/xtask publication-gate --channels github-release,installer-url
-      - name: Build the Windows programs
-        run: go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out "$RUNNER_TEMP/signed/bin"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unsigned-windows-amd64
+          path: ${{ runner.temp }}
+      - name: Unpack the programs the Linux job built
+        run: cd "$RUNNER_TEMP" && mkdir -p signed && tar -C signed -xf unsigned-windows-amd64.tar
       - name: Authenticate to Azure with GitHub OIDC
         uses: azure/login@7ddb5af1ef8758cf1353cf3b42f940aee27ba21c
         with:
@@ -710,17 +701,7 @@ jobs:
           AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
           AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
         run: ./scripts/ci/sign_windows.ps1 -Bin (Join-Path $env:RUNNER_TEMP 'signed\bin')
-      - name: The build reads every program Artifact Signing signed as signed
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $programs = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'signed\bin') -Filter *.exe | ForEach-Object { $_.FullName })
-          $read = @((go run ./cmd/xtask signature-status --goos windows @programs | ConvertFrom-Json).files)
-          if ($read.Count -ne $programs.Count -or $programs.Count -eq 0) { throw "the signatures of $($programs.Count) programs could not be read" }
-          foreach ($one in $read) {
-            if ($one.signature -ne "signed") { throw "$($one.path), signed by Artifact Signing, reads as $($one.signature); the release build would call it unsigned" }
-          }
-      - name: A catalog signed by Artifact Signing reads as signed and lists its manifest
+      - name: Sign the catalog of a stand-in manifest
         shell: pwsh
         env:
           AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
@@ -733,23 +714,72 @@ jobs:
           $manifest = Join-Path $folder "legion-rehearsal.manifest.json"
           Copy-Item -LiteralPath (Join-Path "release" "version.json") -Destination $manifest
           ./scripts/ci/sign_windows.ps1 -Manifest $manifest
-          $catalog = $manifest -replace '\.json$', '.cat'
-          $read = (go run ./cmd/xtask signature-status --catalog $catalog --manifest $manifest | ConvertFrom-Json).files[0]
-          if ($read.signature -ne "signed" -or -not $read.listsManifest) { throw "the publication gate reads a catalog signed by Artifact Signing as $($read.signature), listing its manifest: $($read.listsManifest); want signed and true" }
+          if (-not (Test-Path -LiteralPath ($manifest -replace '\.json$', '.cat') -PathType Leaf)) { throw "Artifact Signing wrote no catalog for the stand-in manifest" }
       - name: Pack the signed programs
         run: |
           cd "$RUNNER_TEMP/signed"
           tar -cf ../signed-windows-amd64.tar bin
+          cd "$RUNNER_TEMP"
+          tar -cf catalog-rehearsal.tar catalog-rehearsal
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
         with:
           name: signed-windows-amd64
           path: ${{ runner.temp }}/signed-windows-amd64.tar
           retention-days: 1
           if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: catalog-rehearsal
+          path: ${{ runner.temp }}/catalog-rehearsal.tar
+          retention-days: 1
+          if-no-files-found: error
+  signatures:
+    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) || (github.event_name == 'workflow_dispatch' && inputs.sign_rehearsal)
+    needs: [sign-macos, sign-windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: signed-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/signed-in
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: catalog-rehearsal
+          path: ${{ runner.temp }}
+      - name: The build reads every program and the stand-in catalog the signing machines signed as signed
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/darwin" "$RUNNER_TEMP/windows"
+          tar -C "$RUNNER_TEMP/darwin" -xf "$RUNNER_TEMP/signed-in/signed-darwin-arm64.tar"
+          tar -C "$RUNNER_TEMP/windows" -xf "$RUNNER_TEMP/signed-in/signed-windows-amd64.tar"
+          tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/catalog-rehearsal.tar"
+          for system in darwin windows; do
+            count=$(find "$RUNNER_TEMP/$system/bin" -type f | wc -l)
+            go run ./cmd/xtask signature-status --goos "$system" "$RUNNER_TEMP/$system"/bin/* > "$RUNNER_TEMP/$system-status.json"
+            read=$({ grep -o '"signature":"signed"' "$RUNNER_TEMP/$system-status.json" || true; } | wc -l)
+            if [ "$count" -eq 0 ] || [ "$read" -ne "$count" ]; then
+              echo "the release build reads $read of the $count $system programs the signing machine signed as signed" >&2
+              cat "$RUNNER_TEMP/$system-status.json" >&2
+              exit 1
+            fi
+          done
+          go run ./cmd/xtask signature-status --catalog "$RUNNER_TEMP/catalog-rehearsal/legion-rehearsal.manifest.cat" --manifest "$RUNNER_TEMP/catalog-rehearsal/legion-rehearsal.manifest.json" > "$RUNNER_TEMP/catalog-status.json"
+          if ! grep -q '"signature":"signed"' "$RUNNER_TEMP/catalog-status.json" || ! grep -q '"listsManifest":true' "$RUNNER_TEMP/catalog-status.json"; then
+            echo "the publication gate does not read the catalog Artifact Signing signed as signed and listing its manifest" >&2
+            cat "$RUNNER_TEMP/catalog-status.json" >&2
+            exit 1
+          fi
   package:
     if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
-    needs: [go, archives, systems, sign-macos, sign-windows]
+    needs: [go, archives, systems, sign-macos, sign-windows, signatures]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:

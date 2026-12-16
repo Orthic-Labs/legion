@@ -37,7 +37,7 @@
     },
     "workflow-artifacts": {
       "allowed": false,
-      "reason": "the repository is public, so an uploaded artifact is a public download; the one exception is a tag's release run, where the signed programs, the qualification reports, the packaged release and the manifest's signature pass between jobs for one day"
+      "reason": "the repository is public, so an uploaded artifact is a public download; the one exception is a release run (a version tag, or a dispatch with release_tag) and a signing rehearsal, where the programs built for signing, the signed programs, the signed stand-in catalog, the qualification reports, the packaged release and the manifest's signature pass between jobs for one day"
     },
     "npm": {
       "allowed": false,

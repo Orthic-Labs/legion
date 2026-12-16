@@ -1542,4 +1542,9 @@ Still the owner's to rule, unchanged: Legion releases through the CI run and bot
 **E14-157. A macOS job gets the pinned Go from go.dev, not Homebrew.** C10 15R-31.
 
 - In the `v1.0.4` run the Mac signing job spent 6.5 minutes installing Go with Homebrew, and its first machine was lost by GitHub after 47 minutes in that step. `scripts/ci/install_go.sh` takes 4 seconds here and checks go.dev's SHA-256; with a changed checksum it stops.
-- Still open, not changed here: the signing jobs build their own programs again although `archives` already cross-builds them on Linux. Building once and handing the programs to the signing machines needs the publication policy to let unsigned programs pass between jobs on a release run.
+
+**E14-158. The macOS and Windows programs are built once, on Linux; the signing machines only sign.** C10 15R-32.
+
+- The signing jobs each installed Go and built their programs again, although Go cross-builds them on Linux; the Mac job's Go install is where GitHub lost its machine in the `v1.0.4` run (E14-157). The owner ruled on 16 December 2026 to build once and pass the programs to the signing machines.
+- Changed: job `unsigned` runs the publication gate and builds both systems' programs; `sign-macos` and `sign-windows` sign what it built, with no Go; job `signatures` reads the signed programs and the stand-in catalog on Linux, as the signing jobs did; `package` needs it. `release/publication-policy.json` names the new artifacts in its one exception.
+- Not shown yet: the signing jobs only run in a release run or a signing rehearsal, so the next of those is the first run of this layout.
