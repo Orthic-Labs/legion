@@ -153,7 +153,7 @@ A reviewer should not take these as passed.
 
 | Item | State |
 |---|---|
-| A published release | Done as a pre-release: `v1.0.1-rc.3` on `9deba51f`, run 49730605298, every job passed on the first attempt (E14-152). The published `install.sh` installed it under a fresh home; `legion --version` reads 1.0.1 and `legion update --check --channel development` reads the release. `releases/latest` waits for the full `v1.0.1` |
+| A published release | Done as a pre-release: `v1.0.1-rc.3` on `9deba51f`, run 49730605298, every job passed on the first attempt (E14-152). The published `install.sh` installed it under a fresh home; `legion --version` reads 1.0.1 and `legion update --check --channel development` reads the release. The full `v1.0.1` on `f7d4ab70`, run 49745294344, every job passed on the first attempt; `releases/latest` points at it and its `install.sh` installs it |
 | Three differences from the SSOT: CI publishing, the manifest's file names, the RightKit build route | Open, for the owner (E14-132) |
 | The commits after the repair recheck | Not independently reviewed, by the owner's ruling; checked by the lead |
 | Legion's own programs signed with the Developer ID and Artifact Signing, read by the build | Done: both read `signed` in the run of `v1.0.1-rc.2` (E14-151) |
