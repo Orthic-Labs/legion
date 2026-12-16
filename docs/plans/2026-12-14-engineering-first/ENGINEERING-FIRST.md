@@ -1556,4 +1556,5 @@ Still the owner's to rule, unchanged: Legion releases through the CI run and bot
 - The owner asked why every small change re-ran every test, and ruled: "ci should never start on push or pr or merge. only manyal".
 - Measured before, on run 49813144752 (one record file changed): Windows `systems` 18.8 minutes, `go` 6.8, `archives` 5.7, macOS `systems` 5.7, all of it twice (push and pull request); `package` in a release run 8; the Python core tests 102 seconds of `go`, 85 of them in `test_guard.py`.
 - Changed: `workflow_dispatch` is the only trigger; the Linux checks are four parallel jobs; `full` or `release_tag` add the archive, macOS and Windows tests; Windows `systems` is three parallel machines; the Python core tests run one process per processor; the four `xz` compressions run at once.
+- The check jobs and the macOS and Windows test jobs keep Go's build and module caches between runs (`actions/cache` v5.1.0 at `caa29612`); the jobs that build what is published do not.
 - Not run on GitHub yet: no run has been started since, by the owner's instruction.

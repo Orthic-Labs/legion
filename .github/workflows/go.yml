@@ -30,6 +30,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Keep Go's build and module caches in the runner's temporary folder
+        shell: bash
+        run: |
+          printf 'GOCACHE=%s\n' "$RUNNER_TEMP/go-build" >> "$GITHUB_ENV"
+          printf 'GOMODCACHE=%s\n' "$RUNNER_TEMP/go-mod" >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/go-build
+            ${{ runner.temp }}/go-mod
+          key: go-${{ runner.os }}-go-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-go-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-go-
       - name: Install the test dependencies
         run: |
           set -euo pipefail
@@ -58,6 +72,20 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Keep Go's build and module caches in the runner's temporary folder
+        shell: bash
+        run: |
+          printf 'GOCACHE=%s\n' "$RUNNER_TEMP/go-build" >> "$GITHUB_ENV"
+          printf 'GOMODCACHE=%s\n' "$RUNNER_TEMP/go-mod" >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/go-build
+            ${{ runner.temp }}/go-mod
+          key: go-${{ runner.os }}-checks-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-checks-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-checks-
       - name: Install the test dependencies
         run: |
           set -euo pipefail
@@ -90,6 +118,20 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Keep Go's build and module caches in the runner's temporary folder
+        shell: bash
+        run: |
+          printf 'GOCACHE=%s\n' "$RUNNER_TEMP/go-build" >> "$GITHUB_ENV"
+          printf 'GOMODCACHE=%s\n' "$RUNNER_TEMP/go-mod" >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/go-build
+            ${{ runner.temp }}/go-mod
+          key: go-${{ runner.os }}-journeys-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-journeys-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-journeys-
       - name: Install the test dependencies
         run: |
           set -euo pipefail
@@ -129,6 +171,20 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Keep Go's build and module caches in the runner's temporary folder
+        shell: bash
+        run: |
+          printf 'GOCACHE=%s\n' "$RUNNER_TEMP/go-build" >> "$GITHUB_ENV"
+          printf 'GOMODCACHE=%s\n' "$RUNNER_TEMP/go-mod" >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/go-build
+            ${{ runner.temp }}/go-mod
+          key: go-${{ runner.os }}-qualify-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-qualify-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-qualify-
       - name: Install the test dependencies
         run: |
           set -euo pipefail
@@ -230,6 +286,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Keep Go's build and module caches in the runner's temporary folder
+        shell: bash
+        run: |
+          printf 'GOCACHE=%s\n' "$RUNNER_TEMP/go-build" >> "$GITHUB_ENV"
+          printf 'GOMODCACHE=%s\n' "$RUNNER_TEMP/go-mod" >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/go-build
+            ${{ runner.temp }}/go-mod
+          key: go-${{ runner.os }}-systems-${{ matrix.part }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-systems-${{ matrix.part }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-systems-${{ matrix.part }}-
       - name: Find Go and install the test dependencies
         run: |
           set -euo pipefail
