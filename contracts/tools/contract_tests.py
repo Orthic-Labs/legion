@@ -132,7 +132,6 @@ EXPENSIVE = [
     r"\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b",
     r"\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b",
     r"(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b",
-    r"\bgo\s+(?:build\b|test\b.*\s--?(?:c|o)(?:[=\s]|$))",
     r"\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b",
     r"\bswift\s+(build|test)\b",
     r"\bdocker\s+(build|compose\s+build)\b",
@@ -251,6 +250,13 @@ SCHEMA = [
     ("model_switch.warn_over_usd", "num", 0.50),
     ("decide.backend", "enum:" + DECIDE_BACKENDS, "off"),
     ("decide.shadow", "bool", True),
+    ("decide.local_only", "bool", False),
+    ("cognition.enabled", "bool", True),
+    ("update.check", "bool", True),
+    ("update.auto_apply", "bool", False),
+    ("update.channel", "enum:stable|development", "stable"),
+    ("update.pin", "str", ""),
+    ("update.source", "str", ""),
     ("decide.commit_classifier", "enum:on|off", "off"),
     ("decide.commit_corpus", "str", ""),
     ("decide.long_backend", "str", "subq"),
@@ -1262,7 +1268,8 @@ def check_event(ev):
             if key not in tool:
                 add_to(v, "C04-R01", "tool.%s missing" % key)
         for key in tool:
-            if key not in ("name", "kind", "input", "command", "output", "output_obj", "exit_code"):
+            if key not in ("name", "kind", "input", "command", "output", "output_obj", "exit_code",
+                           "tool_use_id", "failure", "is_error", "interrupted"):
                 add_to(v, "C04-R01", "tool.%s unknown" % key)
         if not isinstance(tool.get("name"), str):
             add_to(v, "C04-R01", "tool.name")
@@ -2067,8 +2074,8 @@ def part_a_skills():
         with_key = stubs[0].replace("    alias_of: debug\n", "    alias_of: debug\n    version: 1.0.1\n", 1)
         R.check("C02-R13", "an alias stub that carries a library key is refused", "C02-R13" in check_skill(with_key, "debugger", "command"))
     R.check(
-        "C02-R06", "skill body limit is 3072 bytes in check_budgets",
-        BUDGETS.LIMITS["skill_body"] == 3072,
+        "C02-R06", "skill body limit is 6144 bytes in check_budgets",
+        BUDGETS.LIMITS["skill_body"] == 6144,
     )
 
 
@@ -2739,7 +2746,7 @@ def part_a_config():
             R.check(rule, "config mutation %s is refused" % label, rule in check_config(c))
     d = default_cfg()
     R.check("C08-R02", "the defaults table yields a valid config", check_config(d) == {}, str(check_config(d)))
-    R.check("C08-R06", "budget.expensive default has the nine built-in patterns", len(d["budget"]["expensive"]) == 9 and all(re.compile(p) for p in d["budget"]["expensive"]))
+    R.check("C08-R06", "budget.expensive default has the eight built-in patterns", len(d["budget"]["expensive"]) == 8 and all(re.compile(p) for p in d["budget"]["expensive"]))
     R.check("C08-R17", "blueprint is off by default with a 2000 ms deadline", d["blueprint"]["enabled"] is False and d["blueprint"]["timeout_ms"] == 2000)
 
 
@@ -3415,6 +3422,8 @@ def part_a_budgets():
     BUDGETS.check_new_file_comments(errors, [SELF_REL])
     R.check("C12-R02", "this runner has no comment lines", not errors, "; ".join(errors))
     R.check("C12-R01", "the check_budgets limits are the C12 numbers", BUDGETS.LIMITS["orders"] == 4096 and BUDGETS.LIMITS["router_line"] == 300 and BUDGETS.LIMITS["blueprint_line"] == 400 and BUDGETS.LIMITS["generated_agent"] == 2048 and BUDGETS.LIMITS["session_rules"] == 1200)
+    listing_total, listing_entries = BUDGETS.skill_listing(BUDGETS.plugin_skill_files())
+    R.check("C12-R01", "the skill listing limits are the C12 numbers and the plugin's skills are inside them", BUDGETS.LIMITS["skill_listing"] == 9000 and BUDGETS.LIMITS["skill_description"] == 250 and 0 < listing_total <= 9000 and len(listing_entries) >= 40 and max(n for _, n in listing_entries) <= 250)
 
 
 def make_git(repo, *args):

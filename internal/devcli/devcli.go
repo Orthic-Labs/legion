@@ -301,14 +301,14 @@ func runEvals(root string, args []string, out, errOut io.Writer) int {
 		if result := writeJSON(out, summary); result != 0 {
 			return result
 		}
-		if len(summary.Bundles) == 0 {
-			fmt.Fprintln(errOut, "run-skill-evals: no matching skills/**/evals/*.json bundles found")
-			return 1
-		}
-		if !summary.OK {
+		if len(summary.Bundles) == 0 || !summary.OK {
 			return 1
 		}
 		return 0
+	}
+	if len(summary.Bundles) == 0 {
+		fmt.Fprintln(errOut, "run-skill-evals: no matching skills/**/evals/*.json bundles found")
+		return 1
 	}
 	fmt.Fprintln(out, "bundle                        obs-pass obs-cases alias-pass   fail requires-model skipped")
 	var total evalRunBundle

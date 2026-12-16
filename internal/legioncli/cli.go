@@ -93,6 +93,8 @@ func Run(args []string, out, errOut io.Writer) int {
 		return runQuality(rest[1:], out, errOut, jsonOut)
 	case "setup":
 		return runSetup(rest[1:], out, errOut, jsonOut)
+	case "update":
+		return runUpdate(rest[1:], out, errOut)
 	case "keys":
 		return runKeys(rest[1:], out, errOut)
 	default:
@@ -206,7 +208,7 @@ func writeNewReport(path string, data []byte) error {
 	return closeErr
 }
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: legion [--json] <status|inspect|targets|components|stacks|controls|languages|providers|rules|audit|verify|report|explain|apple|research|fix|quality|setup|keys> [ROOT]")
+	fmt.Fprintln(w, "Usage: legion [--json] <status|inspect|targets|components|stacks|controls|languages|providers|rules|audit|verify|report|explain|apple|research|fix|quality|setup|update|keys> [ROOT]")
 	fmt.Fprintln(w, "       legion controls --registry [--json]")
 }
 func writeJSON(w io.Writer, v any) int {

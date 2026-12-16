@@ -17,7 +17,6 @@ var Expensive = []string{
 	`\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b`,
 	`\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b`,
 	`(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b`,
-	`\bgo\s+(?:build\b|test\b.*\s--?(?:c|o)(?:[=\s]|$))`,
 	`\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b`,
 	`\bswift\s+(build|test)\b`,
 	`\bdocker\s+(build|compose\s+build)\b`,

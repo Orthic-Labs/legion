@@ -76,7 +76,7 @@ Every key, its type, its default and its meaning. A dotted name is a path into t
 | `stop_verify.require_full` | boolean | `true` | Only a full evaluation counts. Protected |
 | `stop_verify.require_commands` | boolean | `true` | A changed tree with nothing configured to verify it is reported. Protected |
 
-Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify` renamed: `\bcargo\s+(build|test|check|clippy|run|nextest)\b`, `\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b`, `\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b`, `(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b`, `\bgo\s+(?:build\b|test\b.*\s--?(?:c|o)(?:[=\s]|$))`, `\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b`, `\bswift\s+(build|test)\b`, `\bdocker\s+(build|compose\s+build)\b`, `\bmake\b`. `lg-verify` is not in the list.
+Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify` renamed: `\bcargo\s+(build|test|check|clippy|run|nextest)\b`, `\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b`, `\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b`, `(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b`, `\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b`, `\bswift\s+(build|test)\b`, `\bdocker\s+(build|compose\s+build)\b`, `\bmake\b`. `lg-verify` is not in the list. No Go command is in the list (amended 14 Dec 2026, 14D-1 below).
 
 ### gate, edits, approvals
 
@@ -132,6 +132,13 @@ Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify`
 | `decide.commit_classifier` | string | `"off"` | `on` runs the commit classifier after every commit, which sends the diff and corpus rows to ScaleDown; it also needs `decide.commit_corpus` and a ScaleDown key. `off` makes no external call (C07-R14) |
 | `decide.commit_corpus` | string | `""` | Path to the approved corpus file the commit classifier compares a commit with. Empty means none, and the classifier refuses to run (C07-R14) |
 | `decide.shadow` | boolean | `true` | Calls the model and logs, acts on rules only. Replaces tightloop's `mode` `shadow` or `active` (defined here) |
+| `decide.local_only` | boolean | `false` | `true` keeps every decision request on this machine: only `systemone` at a loopback address is used, the long-context move is off, an oversized request is refused, and no proxy or redirect to another host is followed. `LEGION_DECIDE_LOCAL_ONLY=1` turns it on and cannot turn it off (added 14 Dec 2026, 14D-2 below) |
+| `cognition.enabled` | boolean | `true` | `false` turns off what Cognition V1 adds in the hooks: the grounding line, the plan-order refusal and stop finding, the unproven-criteria list at the stop, and the carry-over at compaction (C04, amendment of 15 December). The loop guard, the evidence table and `lg-verify` are not affected. |
+| `update.check` | boolean | `true` | At a session start, when the last check of the published release is more than 24 hours old, the hook starts `legion update --check --background` as a separate program and does not wait for it. `false`, or `LEGION_UPDATE_CHECK=0`, starts nothing. Read from the user file only (15R-1 below) |
+| `update.auto_apply` | boolean | `false` | `true` lets that background check install a newer release. Off unless the user turns it on. Read from the user file only |
+| `update.channel` | string | `"stable"` | `stable`: the newest full release. `development`: the newest release, pre-releases included. Read from the user file only |
+| `update.pin` | string | `""` | A version such as `1.0.1`. When set, `legion update` and the background check use exactly that release and no other. Read from the user file only |
+| `update.source` | string | `""` | The address releases are read from in place of this repository's GitHub releases: `https`, or `http` on this machine's loopback address. Read from the user file only |
 | `decide.long_backend`, `decide.long_context_chars`, `decide.model`, `decide.timeout_s`, `decide.hook_timeout_s`, `decide.cache_ttl_s`, `decide.breaker_failures`, `decide.breaker_cooldown_s`, `decide.max_items_per_call`, `decide.max_chars_per_item` | as tightloop | `"subq"`, `90000`, `null`, `6.0`, `1.5`, `604800`, `3`, `600`, `48`, `3500` | Ported unchanged |
 | `land.health_cmd` | string | `""` | Ported unchanged |
 
@@ -308,6 +315,36 @@ Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`
 - 6D-1. Managed example for the Go gate, used at cutover: `"R0": {"source": "verdict", "cmd": "gate run --to check", "verdict_file": "<output of gate verdict-path>"}` and `"R3": {"source": "receipt", "cmd": "gate run --to build"}`; `receipt.verify_cmd` is unchanged until the gate's item 2. The example above stays on `rightkit-host-gate` until cutover, because the hosts run that gate today.
 - 6D-2. `push.qualification` `ci` is confirmed for public repositories qualified by hosted CI (G8): `ladder.R3.ci_cmd` reports the `gate ci` workflow run for the pushed tree. `local` stays the default for private repositories.
 - 6D-3. `run_halt.submit` additions sit beside the built-in `gate run` pattern of C04 6D-1.
+
+## Amendment of 14 December 2026: the engineering foundation
+
+Adrian approved decisions D1, D2 and D3 of `docs/plans/2026-12-14-engineering-first/ENGINEERING-FIRST.md` in chat on 14 December 2026. Items are added here, dated and numbered.
+
+- 14D-1. The built-in `budget.expensive` has eight patterns. The Go pattern (`go build`, `go test -c`, `go test -o`) is removed: Go commands run directly (C04 14D-1). C08-R21 follows the list, so `lg-verify` starts a Go command in a managed repository as it starts any other command that compiles nothing under Rust.
+- 14D-2. `decide.local_only` is added (E14-19). With it on, the decision client refuses, before any connection, every backend but `systemone` at a loopback address (`127.0.0.0/8`, `::1`, `localhost`), refuses a request longer than `decide.long_context_chars` instead of moving it to `decide.long_backend`, ignores proxy settings and refuses a redirect or a dial to another host. In hook mode the refusal is a skip. The Go client implements it (`internal/decide/localonly.go`); the Python reference `lg.decide` sends nothing at all while the setting is on.
+
+## Amendment of 15 December 2026: Cognition V1
+
+Adrian approved the frozen scope of Cognition V1 (`docs/plans/2026-12-14-engineering-first/ENGINEERING-FIRST.md`, section 13) on 15 December 2026.
+
+- 15D-1. `cognition.enabled` is added, default `true` (the row in the keys table). `false` switches off C04 items 15D-8 to 15D-14: the grounding line, the `plan_order` refusal and the plan-order stop finding, the list of unproven criteria in the verification reason, the carry-over at compaction, the subagent line and the `cognition` event rows. It does not switch off the failure event, the loop guard, the evidence entries or `lg-verify`. It is an ordinary key: a repository or a user may set it, and no environment variable overrides it.
+- 15D-2. Whether a slice's verify command is compile-dependent is read from `budget.expensive`, the same list the gate boundary uses (C05 15D-6). No new key.
+
+## Amendment of 15 December 2026: repairs after the owner's review
+
+Adrian reviewed head `b24b0073` (pull request 182) on 15 December 2026 and found the update part of the packaging specification (P11, E14-54) unfinished. The item below adds the settings it needs.
+
+- 15R-1 (E14-54; C04 15R-4; C10 15R-12). Four keys are added under `update` (the rows in the keys table): `update.check`, `update.auto_apply`, `update.channel` and `update.pin`.
+  - They are read from the user file `~/.legion/config.json` and from nowhere else. A repository's `.legion/config.json` may carry them, and they are ignored there: a repository must not be able to make a machine install software or change the release it follows. C08-R02 still lists them, because the five key tables carry every key.
+  - `LEGION_UPDATE_CHECK` set to `0`, `off`, `false` or `no` turns the check off for that process. It cannot turn the check on, and there is no environment variable for `update.auto_apply`.
+  - A value of the wrong type, a channel that is neither `stable` nor `development`, and a pin that is not a version are ignored, and the default applies.
+  - `update.pin` is the version without a leading `v`; a leading `v` is accepted and dropped. With a pin set, `legion update` and the background check read release `v<pin>` and no other, and they install it even when it is older than the installed release. `--release`, `LEGION_VERSION`, `LEGION_RELEASE` and `--channel` on the command line come before the pin.
+  - Proven by `internal/updatecheck/updatecheck_test.go` (the settings and their defaults) and `internal/legioncli/update_background_test.go` (the channel, the pin, automatic apply on and off).
+- 15R-2 (E14-54; C04 15R-6; C10 15R-15). One key is added under `update`: `update.source`.
+  - It is read from the user file `~/.legion/config.json` only, as the four keys of 15R-1 are, and is the only way to point the background check at another address: the background check reads no release address from the environment.
+  - A value that is not an `https` address, or `http` on `localhost`, `127.0.0.0/8` or `::1`, or that carries a user name, a query or a fragment, is ignored and the default applies.
+  - `legion setup status` shows it as `updateSettings.source` when it is set.
+  - Proven by `internal/updatecheck/updatecheck_test.go` (`TestTheSourceIsHTTPSOrThisMachine`) and `internal/legioncli/update_background_test.go`.
 
 ## Not verified
 

@@ -1,0 +1,5 @@
+error[E0425]: cannot find function `spawn_blocking_x` in crate `tokio`
+ --> src/main.rs:4:12
+  |
+4 |     tokio::spawn_blocking_x(|| {});
+  |            ^^^^^^^^^^^^^^^^ not found in `tokio`

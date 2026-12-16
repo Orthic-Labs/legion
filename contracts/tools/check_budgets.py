@@ -14,9 +14,13 @@ LIMITS = {
     "blueprint_line": 400,
     "role_card_body": 1536,
     "generated_agent": 2048,
-    "skill_body": 3072,
+    "skill_body": 6144,
     "soul": 1024,
+    "skill_listing": 9000,
+    "skill_description": 250,
 }
+
+PLUGIN_NAME = "legion"
 
 COMMANDS = ("alchemist", "oracle", "council", "watchdog", "wake", "debugger", "dispatch", "tasklist", "delivery", "gotchas")
 LIBRARY_DOMAINS = ("core", "engineering", "design", "writing", "research", "marketing", "operations")
@@ -53,6 +57,58 @@ def check_skills(errors):
             n = len(body.encode("utf-8"))
             if n > LIMITS["skill_body"]:
                 errors.append(f"{rel}: body {n} bytes, limit {LIMITS['skill_body']}")
+
+
+def frontmatter_value(front, key):
+    m = re.search(r"^" + re.escape(key) + r":[ \t]*(.*)$", front, re.M)
+    if not m:
+        return ""
+    value = m.group(1).strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1]
+    return value
+
+
+def plugin_skill_files():
+    root = os.path.join(REPO, "skills")
+    if os.path.isdir(root):
+        for name in sorted(os.listdir(root)):
+            p = os.path.join(root, name, "SKILL.md")
+            if os.path.isfile(p):
+                yield p
+    library = os.path.join(REPO, "skill-library", "library")
+    if os.path.isdir(library):
+        for domain in sorted(os.listdir(library)):
+            if domain.startswith("_") or not os.path.isdir(os.path.join(library, domain)):
+                continue
+            for name in sorted(os.listdir(os.path.join(library, domain))):
+                p = os.path.join(library, domain, name, "SKILL.md")
+                if os.path.isfile(p):
+                    yield p
+
+
+def skill_listing(paths):
+    total = 0
+    entries = []
+    for p in paths:
+        with open(p, encoding="utf-8") as f:
+            front, _ = split_frontmatter(f.read())
+        if frontmatter_value(front, "disable-model-invocation").lower() == "true":
+            continue
+        name = frontmatter_value(front, "name")
+        text = len(frontmatter_value(front, "description")) + len(frontmatter_value(front, "when_to_use"))
+        total += len(PLUGIN_NAME + ":" + name) + text
+        entries.append((os.path.relpath(p, REPO).replace(os.sep, "/"), text))
+    return total, entries
+
+
+def check_skill_listing(errors):
+    total, entries = skill_listing(plugin_skill_files())
+    for rel, text in entries:
+        if text > LIMITS["skill_description"]:
+            errors.append(f"{rel}: description {text} characters, limit {LIMITS['skill_description']}")
+    if total > LIMITS["skill_listing"]:
+        errors.append(f"skill listing: {total} characters for {len(entries)} skills the model may load, limit {LIMITS['skill_listing']}")
 
 
 def check_roster(errors):
@@ -131,6 +187,7 @@ def main():
     errors = []
     if not a.skip_skills:
         check_skills(errors)
+        check_skill_listing(errors)
     check_roster(errors)
     check_generated_agents(errors)
     if a.session_rules:

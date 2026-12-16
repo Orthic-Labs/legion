@@ -1,0 +1,7 @@
+./main.go:5:2: undefined: helper.Do
+./main.go:6:2: undefined: localFunc
+error[E0599]: no method named `run` found for struct `MyType` in the current scope
+error[E0432]: unresolved import `crate::missing`
+src/app.ts(1,10): error TS2305: Module '"./local"' has no exported member 'Foo'.
+src/app.ts(2,10): error TS2339: Property 'x' does not exist on type 'Request'.
+src/app.ts(5,1): error TS2554: Expected 1 arguments, but got 0.

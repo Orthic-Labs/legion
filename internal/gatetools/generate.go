@@ -45,7 +45,7 @@ var (
 
 const (
 	genHostRulesWrite = "Edit only the files the task names. Run no builds, tests, installs, generators or re-pins; " +
-		"the integration owner checks after all edits. A failing test is reported, never changed. " +
+		"the integration owner checks after each group. A failing test is reported, never changed. " +
 		"Make no commits, pushes or merges. Do not coordinate with other workers. " +
 		"Report changed paths and blockers."
 	genHostRulesRead  = "Read only. Run no builds, tests, installs or generators. Make no commits, pushes or merges."

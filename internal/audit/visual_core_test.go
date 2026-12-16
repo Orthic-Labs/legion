@@ -17,7 +17,7 @@ func TestVisualCoreRequiresBoundPlan(t *testing.T) {
 }
 
 func TestVisualCoreBindsListingAndReportsMatrix(t *testing.T) {
-	root := t.TempDir()
+	root := realTempDir(t)
 	input := visualPNG(t, color.RGBA{R: 1, A: 255})
 	write := func(name string, data []byte) {
 		if err := os.WriteFile(filepath.Join(root, name), data, 0600); err != nil {
@@ -124,7 +124,7 @@ func TestVisualRuntimeUsesFrozenCasesBeforeReceipt(t *testing.T) {
 	runtimeConfig := map[string]any{"runner": map[string]any{"runtime": runtimeInputs}}
 	planDigest := bytesDigest([]byte("plan"))
 	plan := marshalRuntimeJSON(map[string]any{"nativePlan": map[string]any{"digest": planDigest, "plan": map[string]any{"inventoryDigest": doc.Digest, "providers": []any{map[string]any{"id": visualProviderID, "required": true, "configuration": config}, map[string]any{"id": runtimeVisualProviderID, "configuration": runtimeConfig}}}}})
-	root := t.TempDir()
+	root := realTempDir(t)
 	result, err := RunArtifactProvider(root, visualProviderID, plan, inventory, doc.Digest)
 	wire, wireErr := DecodeProviderResultWire(marshalRuntimeJSON(result["result"]))
 	if wireErr != nil || wire.Complete || !wire.Required || wire.Status != "partial" {
@@ -147,4 +147,13 @@ func TestVisualRuntimeUsesFrozenCasesBeforeReceipt(t *testing.T) {
 	if _, err := RunVisualCoreWithRuntime(root, plan, inventory, doc.Digest, prior); err == nil {
 		t.Fatal("accepted unbound artifact root")
 	}
+}
+
+func realTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

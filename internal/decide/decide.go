@@ -118,8 +118,10 @@ type Deps struct {
 
 // Client makes decisions with a fixed set of dependencies.
 type Client struct {
-	deps Deps
-	env  envReader
+	deps       Deps
+	env        envReader
+	customHTTP bool
+	onDial     func(addr string)
 }
 
 // New returns a Client. Missing dependencies take their defaults.
@@ -127,6 +129,7 @@ func New(deps Deps) *Client {
 	if deps.Lookup == nil {
 		deps.Lookup = os.LookupEnv
 	}
+	custom := deps.HTTP != nil
 	if deps.HTTP == nil {
 		deps.HTTP = &http.Client{}
 	}
@@ -139,7 +142,7 @@ func New(deps Deps) *Client {
 	if deps.Events == nil {
 		deps.Events = noEvents{}
 	}
-	return &Client{deps: deps, env: envReader{lookup: deps.Lookup}}
+	return &Client{deps: deps, env: envReader{lookup: deps.Lookup}, customHTTP: custom}
 }
 
 var defaultClient = New(Deps{})
@@ -237,7 +240,8 @@ func (c *Client) decide(ctx context.Context, req Request) (Result, error) {
 	// enabled. With the model off (backend == "") it must never choose one:
 	// "off" means no state leaves the machine. (Python's lg.decide switched
 	// even when off; that is a data-egress defect, not behavior to keep.)
-	if long, known := backendTable[s.LongBackend]; known && backend != "" && int64(size) > s.LongContextChars &&
+	localOnly := c.localOnly(s)
+	if long, known := backendTable[s.LongBackend]; known && !localOnly && backend != "" && int64(size) > s.LongContextChars &&
 		backend != s.LongBackend && c.env.key(long.keys) != "" {
 		backend, model = s.LongBackend, long.model(c.env)
 	}
@@ -245,6 +249,12 @@ func (c *Client) decide(ctx context.Context, req Request) (Result, error) {
 		return Result{}, decideErrorf("decision model is off; set decide.backend in .legion/config.json or LEGION_DECIDE_BACKEND")
 	}
 	res := Result{Backend: backend, Model: model}
+	if err := c.checkEndpoint(localOnly, backend, backendTable[backend].url(c.env)); err != nil {
+		return res, err
+	}
+	if localOnly && int64(size) > s.LongContextChars {
+		return res, decideErrorf("decision model is in local-only mode: request of %d characters exceeds the local-only limit of %d", size, s.LongContextChars)
+	}
 	cache, err := c.cacheDir()
 	if err != nil {
 		return res, err
@@ -310,7 +320,7 @@ func (c *Client) decide(ctx context.Context, req Request) (Result, error) {
 		t = time.Duration(seconds * float64(time.Second))
 	}
 	started := c.deps.Now()
-	data, rerr := c.post(ctx, spec, url, payload, t)
+	data, rerr := c.post(ctx, spec, url, payload, t, localOnly)
 	elapsed := func() int64 { return c.deps.Now().Sub(started).Milliseconds() }
 	if rerr != nil {
 		c.breakerRecord(cache, false, s)
@@ -405,7 +415,7 @@ func runePrefix(s string, n int) string {
 }
 
 // post sends the payload and decodes the JSON reply.
-func (c *Client) post(ctx context.Context, spec backendSpec, url string, payload *pyjson.Object, timeout time.Duration) (any, error) {
+func (c *Client) post(ctx context.Context, spec backendSpec, url string, payload *pyjson.Object, timeout time.Duration, localOnly bool) (any, error) {
 	body := pyjson.Dumps(payload, pyjson.Default)
 	if timeout > 0 {
 		var cancel context.CancelFunc
@@ -416,6 +426,15 @@ func (c *Client) post(ctx context.Context, spec backendSpec, url string, payload
 	if err != nil {
 		return nil, err
 	}
+	doer := c.deps.HTTP
+	if localOnly {
+		if !isLocalURL(hreq.URL.String()) {
+			return nil, fmt.Errorf("local-only mode refuses to send to %s", hreq.URL.Host)
+		}
+		if !c.customHTTP {
+			doer = c.localOnlyHTTP()
+		}
+	}
 	hreq.Header.Set("Content-Type", "application/json")
 	hreq.Header.Set("User-Agent", userAgent)
 	if k := c.env.key(spec.keys); k != "" {
@@ -425,7 +444,7 @@ func (c *Client) post(ctx context.Context, spec backendSpec, url string, payload
 			hreq.Header.Set("Authorization", "Bearer "+k)
 		}
 	}
-	resp, err := c.deps.HTTP.Do(hreq)
+	resp, err := doer.Do(hreq)
 	if err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return nil, errors.New("timed out")

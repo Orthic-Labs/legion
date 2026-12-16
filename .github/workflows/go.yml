@@ -1,0 +1,1063 @@
+name: legion-go
+on:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Also run the archive, macOS and Windows tests, and publish nothing
+        type: boolean
+        default: false
+      sign_rehearsal:
+        description: Sign and verify the macOS and Windows programs, and publish nothing
+        type: boolean
+        default: false
+      release_tag:
+        description: Publish the commit this run builds as this new version tag, v<version> or v<version>-<suffix>; empty publishes nothing
+        type: string
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: legion-go-${{ github.ref }}-${{ inputs.release_tag || 'checks' }}
+  cancel-in-progress: true
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Keep Go's build and module caches in the runner's temporary folder
+        shell: bash
+        run: |
+          printf 'GOCACHE=%s\n' "$RUNNER_TEMP/go-build" >> "$GITHUB_ENV"
+          printf 'GOMODCACHE=%s\n' "$RUNNER_TEMP/go-mod" >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/go-build
+            ${{ runner.temp }}/go-mod
+          key: go-${{ runner.os }}-go-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-go-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-go-
+      - name: Install the test dependencies
+        run: |
+          set -euo pipefail
+          command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
+          shellcheck --version
+          go version
+      - name: gofmt
+        run: |
+          set -euo pipefail
+          files="$(gofmt -l cmd internal)"
+          if [ -n "$files" ]; then printf 'gofmt needed:\n%s\n' "$files"; exit 1; fi
+      - name: go build
+        run: go build ./...
+      - name: go vet
+        run: go vet ./cmd/... ./internal/...
+      - name: go test
+        run: go test -count=1 ./cmd/... ./internal/...
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Keep Go's build and module caches in the runner's temporary folder
+        shell: bash
+        run: |
+          printf 'GOCACHE=%s\n' "$RUNNER_TEMP/go-build" >> "$GITHUB_ENV"
+          printf 'GOMODCACHE=%s\n' "$RUNNER_TEMP/go-mod" >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/go-build
+            ${{ runner.temp }}/go-mod
+          key: go-${{ runner.os }}-checks-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-checks-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-checks-
+      - name: Install the test dependencies
+        run: |
+          set -euo pipefail
+          command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
+          shellcheck --version
+          go version
+      - name: Contract and budget checks
+        run: |
+          set -euo pipefail
+          python3 -I contracts/tools/contract_tests.py
+          python3 -I contracts/tools/check_budgets.py
+          python3 -I adapters/generate.py --check
+      - name: Python core tests
+        run: python3 -I scripts/ci/core_tests.py
+      - name: Python lint, frozen paths and retirements
+        run: |
+          set -euo pipefail
+          python3 -I scripts/lint/python_lint.py install
+          python3 -I scripts/lint/python_lint.py check
+          python3 -I scripts/frozen/frozen_paths.py check
+          go run ./cmd/legion-dev check-retirements
+  journeys:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Keep Go's build and module caches in the runner's temporary folder
+        shell: bash
+        run: |
+          printf 'GOCACHE=%s\n' "$RUNNER_TEMP/go-build" >> "$GITHUB_ENV"
+          printf 'GOMODCACHE=%s\n' "$RUNNER_TEMP/go-mod" >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/go-build
+            ${{ runner.temp }}/go-mod
+          key: go-${{ runner.os }}-journeys-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-journeys-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-journeys-
+      - name: Install the test dependencies
+        run: |
+          set -euo pipefail
+          command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
+          shellcheck --version
+          go version
+      - name: The cloud-container install script
+        run: |
+          set -euo pipefail
+          home="$RUNNER_TEMP/cloud-home"
+          mkdir -p "$home"
+          env -u XDG_DATA_HOME HOME="$home" sh packaging/cloud-install.sh --no-hosts --strict
+          env -u XDG_DATA_HOME HOME="$home" "$home/.local/bin/lg-doctor" qualify
+          env -u XDG_DATA_HOME HOME="$home" PATH="/usr/bin:/bin" sh packaging/cloud-install.sh --no-hosts
+      - name: A session start begins the daily check, the next one prints its line, and automatic apply is opt-in
+        run: sh scripts/ci/background_check.sh "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current" "$RUNNER_TEMP/background-check"
+      - name: The plugin manifest against its published schema
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/schema-venv"
+          "$RUNNER_TEMP/schema-venv/bin/pip" install --quiet jsonschema==4.26.0
+          "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current/plugin/plugin.json"
+      - name: Claude Code, pinned, for the plugin door
+        run: npm install --global @anthropic-ai/claude-code@2.1.347
+      - name: The public plugin door, built locally and tried with Claude Code; nothing is published
+        run: |
+          set -euo pipefail
+          sh scripts/ci/plugin_door.sh "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current" "$RUNNER_TEMP/plugin-door"
+          "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py .claude-plugin/marketplace.json
+          "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py "$RUNNER_TEMP/plugin-door/out/marketplace.json"
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Keep Go's build and module caches in the runner's temporary folder
+        shell: bash
+        run: |
+          printf 'GOCACHE=%s\n' "$RUNNER_TEMP/go-build" >> "$GITHUB_ENV"
+          printf 'GOMODCACHE=%s\n' "$RUNNER_TEMP/go-mod" >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/go-build
+            ${{ runner.temp }}/go-mod
+          key: go-${{ runner.os }}-qualify-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-qualify-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-qualify-
+      - name: Install the test dependencies
+        run: |
+          set -euo pipefail
+          command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
+          shellcheck --version
+          go version
+      - name: Claude Code, pinned, for the machine qualification
+        run: npm install --global @anthropic-ai/claude-code@2.1.347
+      - name: The one-command machine qualification, under a scratch home
+        run: |
+          mkdir -p "$RUNNER_TEMP/qualification"
+          go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qualification/ubuntu-24.04.md" --wait 3m
+      - name: The qualification report
+        if: always()
+        run: cat "$RUNNER_TEMP/qualification/ubuntu-24.04.md"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: (inputs.release_tag != '')
+        with:
+          name: qualification-ubuntu-24.04
+          path: ${{ runner.temp }}/qualification/ubuntu-24.04.md
+          retention-days: 1
+          if-no-files-found: error
+  archives:
+    if: (inputs.release_tag != '') || inputs.full
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Four release archives, then install, upgrade and a failed upgrade in a container with no toolchains
+        run: sh scripts/ci/release_archives.sh "$RUNNER_TEMP/legion-release"
+      - name: What was built
+        run: |
+          cat "$RUNNER_TEMP/legion-release/release/SHA256SUMS"
+          cat "$RUNNER_TEMP/legion-release/release/release-archives.json"
+      - name: The manifest, SBOM, provenance and notices are written and checked, and an unsigned build is not a release
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
+          release="$RUNNER_TEMP/legion-release/release"
+          for name in manifest.json cdx.json intoto.jsonl NOTICES.txt; do
+            test -s "$release/legion-$version.$name"
+          done
+          go run ./cmd/xtask package-release --check --out "$release" >/dev/null
+          grep -q '"id":"https://github.com/Orthic-Labs/legion/.github/workflows/go.yml@' "$release/legion-$version.intoto.jsonl"
+          grep -q '"purl": "pkg:golang/modernc.org/sqlite@' "$release/legion-$version.cdx.json"
+          grep -q '^modernc.org/sqlite ' "$release/legion-$version.NOTICES.txt"
+          if go run ./cmd/xtask verify-release --manifest "$release/legion-$version.manifest.json" >"$RUNNER_TEMP/verify.json"; then
+            printf 'an unsigned build verified as a release\n' >&2
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/verify.json"
+          grep -q '"not-signed"' "$RUNNER_TEMP/verify.json"
+          cp "$release/legion-$version.cdx.json" "$RUNNER_TEMP/sbom.keep"
+          printf 'changed\n' >>"$release/legion-$version.cdx.json"
+          if go run ./cmd/xtask package-release --check --out "$release" >/dev/null 2>"$RUNNER_TEMP/check.log"; then
+            printf 'a changed SBOM passed the check\n' >&2
+            exit 1
+          fi
+          grep -q 'does not match the manifest' "$RUNNER_TEMP/check.log"
+          cp "$RUNNER_TEMP/sbom.keep" "$release/legion-$version.cdx.json"
+          go run ./cmd/xtask package-release --check --out "$release" >/dev/null
+      - name: Stage the release files without publishing
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
+          sh scripts/ci/publish_release.sh "v$version" "$RUNNER_TEMP/legion-release/release" "$RUNNER_TEMP/legion-stage"
+      - name: Publishing is refused unless the policy allows it and the signed manifest, SBOM and provenance exist
+        run: sh scripts/ci/publish_gate.sh "$RUNNER_TEMP/legion-release/release" "$RUNNER_TEMP/legion-publish-gate"
+      - name: A private release installs with GITHUB_TOKEN and a pinned LEGION_VERSION
+        run: sh scripts/ci/private_install.sh "$RUNNER_TEMP/legion-release/release" "$RUNNER_TEMP/legion-private"
+  systems:
+    if: (inputs.release_tag != '') || inputs.full
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            part: all
+          - os: windows-2025
+            part: installed
+          - os: windows-2025
+            part: installers
+          - os: windows-2025
+            part: signing
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Keep Go's build and module caches in the runner's temporary folder
+        shell: bash
+        run: |
+          printf 'GOCACHE=%s\n' "$RUNNER_TEMP/go-build" >> "$GITHUB_ENV"
+          printf 'GOMODCACHE=%s\n' "$RUNNER_TEMP/go-mod" >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/go-build
+            ${{ runner.temp }}/go-mod
+          key: go-${{ runner.os }}-systems-${{ matrix.part }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-systems-${{ matrix.part }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-systems-${{ matrix.part }}-
+      - name: Find Go and install the test dependencies
+        run: |
+          set -euo pipefail
+          if ! command -v go >/dev/null 2>&1; then
+            root="$(ls -d "$RUNNER_TOOL_CACHE"/go/*/* 2>/dev/null | sort -V | tail -n 1 || true)"
+            if [ -n "$root" ] && [ -x "$root/bin/go" ]; then
+              printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
+              PATH="$root/bin:$PATH"
+            else
+              root="$(sh scripts/ci/install_go.sh)"
+              printf '%s\n' "$root" >> "$GITHUB_PATH"
+              PATH="$root:$PATH"
+            fi
+          fi
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            if [ "$RUNNER_OS" = "Windows" ]; then choco install shellcheck -y --no-progress; else brew install shellcheck; fi
+          fi
+          go version
+      - name: go build
+        if: (matrix.part == 'all' || matrix.part == 'signing')
+        run: go build ./...
+      - name: go vet
+        if: (matrix.part == 'all' || matrix.part == 'signing')
+        run: go vet ./cmd/... ./internal/...
+      - name: Assemble the release tree
+        if: (matrix.part == 'all' || matrix.part == 'installed' || matrix.part == 'installers')
+        run: |
+          set -euo pipefail
+          temp="$(cygpath -m "$RUNNER_TEMP" 2>/dev/null || printf '%s' "$RUNNER_TEMP")"
+          CGO_ENABLED=0 go run ./cmd/xtask build-binaries >/dev/null
+          go run ./cmd/xtask assemble-native-release --out "$temp/tree" >/dev/null
+          printf 'LEGION_TREE=%s\n' "$temp/tree" >> "$GITHUB_ENV"
+          printf 'LEGION_ROOT=%s\n' "$temp/Orthic Labs/Legion" >> "$GITHUB_ENV"
+      - name: Install, upgrade and roll back
+        if: (matrix.part == 'all' || matrix.part == 'installed')
+        run: |
+          set -euo pipefail
+          "$LEGION_TREE/bin/legion" update --from "$LEGION_TREE" --root "$LEGION_ROOT" --no-hosts --no-path --confirm
+          "$LEGION_TREE/bin/legion" update --from "$LEGION_TREE" --root "$LEGION_ROOT" --no-hosts --no-path --confirm
+          "$LEGION_TREE/bin/legion" update --rollback --root "$LEGION_ROOT" --no-hosts --confirm
+          test -d "$LEGION_ROOT/current" && test -d "$LEGION_ROOT/previous"
+      - name: Installed qualification
+        if: (matrix.part == 'all' || matrix.part == 'installed')
+        run: |
+          "$LEGION_ROOT/current/bin/lg-doctor" qualify
+      - name: A session start begins the daily check, the next one prints its line, and automatic apply is opt-in
+        if: (matrix.part == 'all' || matrix.part == 'installed')
+        run: |
+          set -euo pipefail
+          temp="$(cygpath -m "$RUNNER_TEMP" 2>/dev/null || printf '%s' "$RUNNER_TEMP")"
+          sh scripts/ci/background_check.sh "$LEGION_TREE" "$temp/background check"
+      - name: Installed qualification with no Unix tools on PATH
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installed')
+        shell: pwsh
+        run: |
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch '\\usr\\bin|\\mingw64\\bin|\\Git\\bin' }) -join ';'
+          if (Get-Command test -ErrorAction SilentlyContinue) { throw "a Unix test command is still on PATH" }
+          & "$env:LEGION_ROOT\current\bin\lg-doctor.exe" qualify
+          if ($LASTEXITCODE -ne 0) { throw "lg-doctor qualify failed with no Unix tools on PATH" }
+      - name: The Windows registration starts the hook without sh
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installed')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $plugin = Join-Path $env:LEGION_ROOT "current\plugin"
+          $text = Get-Content -Raw -LiteralPath (Join-Path $plugin "hooks\claude-hooks.json")
+          if ($text -match '"command":\s*"sh"') { throw "the Windows registration still starts sh" }
+          $hook = ($text | ConvertFrom-Json).hooks.SessionStart[0].hooks[0]
+          $arguments = @($hook.args | ForEach-Object { $_.Replace('${CLAUDE_PLUGIN_ROOT}', $plugin) })
+          $repo = Join-Path $env:RUNNER_TEMP "no-sh-repo"
+          git init -q $repo
+          $gitDir = Join-Path $env:ProgramFiles "Git\cmd"
+          if (-not (Test-Path -LiteralPath (Join-Path $gitDir "git.exe"))) { throw "Git for Windows is not at $gitDir" }
+          $env:PATH = "$env:SystemRoot\System32;$gitDir"
+          if (Get-Command sh -ErrorAction SilentlyContinue) { throw "sh is still on the path, so this proves nothing" }
+          $env:USERPROFILE = Join-Path $env:RUNNER_TEMP "no-sh-home"
+          New-Item -ItemType Directory -Force -Path $env:USERPROFILE | Out-Null
+          $payload = @{ session_id = "ci-no-sh"; cwd = $repo; hook_event_name = "SessionStart"; source = "startup" } | ConvertTo-Json -Compress
+          Push-Location -LiteralPath $repo
+          $out = $payload | & $hook.command @arguments
+          $code = $LASTEXITCODE
+          Pop-Location
+          Write-Output "exit $code"
+          Write-Output $out
+          if ($code -ne 0) { throw "the hook exited $code" }
+          & (Join-Path $env:LEGION_ROOT "current\bin\lg-doctor.exe") qualify --read $repo
+          if ($LASTEXITCODE -ne 0) { throw "the Go hook recorded no session start" }
+      - name: A plugin with no Legion installed prints the one install line and does nothing else
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installed')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $door = Join-Path $env:RUNNER_TEMP "door"
+          New-Item -ItemType Directory -Force -Path (Join-Path $door "empty-local"), (Join-Path $door "home") | Out-Null
+          Copy-Item -Recurse -LiteralPath (Join-Path $env:LEGION_TREE "plugin") -Destination (Join-Path $door "legion")
+          $env:LOCALAPPDATA = Join-Path $door "empty-local"
+          $env:USERPROFILE = Join-Path $door "home"
+          Remove-Item Env:LEGION_HOME -ErrorAction SilentlyContinue
+          $launcher = Join-Path $door "legion\core\hooks\lg-hook.cmd"
+          $said = Join-Path $door "stderr.txt"
+          $out = @("{}" | & cmd /d /c $launcher claude session_start 2>$said)
+          if ($LASTEXITCODE -ne 0) { throw "the launcher exited $LASTEXITCODE" }
+          Write-Output $out
+          if ($out.Count -ne 1 -or $out[0] -notmatch "Legion itself is not installed on this machine" -or $out[0] -notmatch "install\.ps1") { throw "the session start did not print the one install line" }
+          if ((Get-Item -LiteralPath $said).Length -ne 0) { throw "the session start wrote to standard error: $(Get-Content -Raw -LiteralPath $said)" }
+          $out = @("{}" | & cmd /d /c $launcher claude pre_tool 2>$said)
+          if ($LASTEXITCODE -ne 0 -or $out.Count -ne 0 -or (Get-Item -LiteralPath $said).Length -ne 0) { throw "another event printed something" }
+          if (Test-Path -LiteralPath (Join-Path $door "home\.legion")) { throw "the launcher wrote into the home directory" }
+          if (Get-ChildItem -LiteralPath (Join-Path $door "empty-local")) { throw "the launcher installed something" }
+      - name: install.ps1 from source, from an archive, from a download and with a wrong checksum; legion update from a download
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installers')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = Join-Path $env:RUNNER_TEMP "ps install\Legion"
+          ./packaging/install.ps1 -FromSource . -Root $root -NoHosts -NonInteractive
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 -FromSource exited $LASTEXITCODE" }
+          & (Join-Path $root "current\bin\lg-doctor.exe") qualify
+          if ($LASTEXITCODE -ne 0) { throw "the release installed by install.ps1 did not qualify" }
+          $archive = Join-Path $env:RUNNER_TEMP "legion-windows.zip"
+          Compress-Archive -Path (Join-Path $env:LEGION_TREE "*") -DestinationPath $archive
+          $sum = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+          $second = Join-Path $env:RUNNER_TEMP "ps archive\Legion"
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Archive $archive -Sha256 ("0" * 64) -Root $second -NoHosts -NonInteractive
+          if ($LASTEXITCODE -eq 0) { throw "a wrong checksum was accepted" }
+          if (Test-Path -LiteralPath $second) { throw "a refused archive left an install behind" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Archive $archive -Sha256 $sum -Root $second -NoHosts -NonInteractive
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Archive exited $LASTEXITCODE under Windows PowerShell" }
+          & (Join-Path $second "current\bin\lg-hook.exe") identity
+          if ($LASTEXITCODE -ne 0) { throw "the archive install has no working hook program" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Archive $archive
+          if ($LASTEXITCODE -ne 2) { throw "install.ps1 with -Release and -Archive should exit 2, got $LASTEXITCODE" }
+          $site = Join-Path $env:RUNNER_TEMP "release-site"
+          $folder = Join-Path $site "download\v0.0.0-ci"
+          New-Item -ItemType Directory -Force -Path $folder | Out-Null
+          $tarExe = Join-Path $env:SystemRoot "System32\tar.exe"
+          & $tarExe --version
+          $xz = Join-Path $folder "legion-0.0.0-windows-x86_64.tar.xz"
+          $names = @(Get-ChildItem -LiteralPath $env:LEGION_TREE | ForEach-Object { $_.Name })
+          & $tarExe -cJf $xz -C $env:LEGION_TREE @names
+          if ($LASTEXITCODE -ne 0) { throw "tar.exe could not write a .tar.xz" }
+          $sum = (Get-FileHash -LiteralPath $xz -Algorithm SHA256).Hash
+          Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$($sum.ToLower())  legion-0.0.0-windows-x86_64.tar.xz"
+          $server = Start-Process -FilePath python -ArgumentList "-m", "http.server", "8719", "--bind", "127.0.0.1", "--directory", $site -PassThru -WindowStyle Hidden
+          try {
+            $up = $false
+            foreach ($try in 1..30) {
+              try { Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8719/download/v0.0.0-ci/SHA256SUMS" | Out-Null; $up = $true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $up) { throw "the local release server did not start" }
+            $env:LEGION_RELEASE_BASE = "http://127.0.0.1:8719"
+            $third = Join-Path $env:RUNNER_TEMP "ps download\Legion"
+            powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v9.9.9-none -Root $third -NoHosts -NonInteractive
+            if ($LASTEXITCODE -eq 0) { throw "a release that does not exist was installed" }
+            if (Test-Path -LiteralPath $third) { throw "a missing release left an install behind" }
+            powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Root $third -NoHosts -NonInteractive
+            if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Release exited $LASTEXITCODE" }
+            & (Join-Path $third "current\bin\lg-hook.exe") identity
+            if ($LASTEXITCODE -ne 0) { throw "the downloaded install has no working hook program" }
+            $identity = Get-Content -Raw -LiteralPath (Join-Path $env:LEGION_TREE "share\legion\release.json") | ConvertFrom-Json
+            if (-not $identity.sourceRevision) { throw "the build carries no source revision" }
+            $record = @{ schemaVersion = 1; kind = "legion-release-archives"; releaseVersion = $identity.releaseVersion; sourceRevision = $identity.sourceRevision; archives = @(@{ file = "legion-0.0.0-windows-x86_64.tar.xz"; goos = "windows"; goarch = "amd64"; sha256 = $sum.ToLower(); bytes = (Get-Item -LiteralPath $xz).Length }) }
+            Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "release-archives.json") -Value ($record | ConvertTo-Json -Depth 4)
+            $installed = Join-Path $third "current\bin\legion.exe"
+            $answer = & $installed update --release v0.0.0-ci --root $third --no-hosts --no-path --confirm | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $answer.status -ne "current") { throw "an update to the installed release should change nothing, got $($answer.status)" }
+            foreach ($name in "share\legion\release.json", "plugin\legion-release.json") {
+              $file = Join-Path $third "current\$name"
+              Set-Content -NoNewline -LiteralPath $file -Value (Get-Content -Raw -LiteralPath $file).Replace($identity.sourceRevision, "0000older")
+            }
+            $start = [System.Diagnostics.ProcessStartInfo]::new($installed)
+            $start.Arguments = "update --release v0.0.0-ci --root `"$third`" --no-hosts --no-path --confirm"
+            $start.UseShellExecute = $false
+            $started = [System.Diagnostics.Process]::Start($start)
+            $started.WaitForExit()
+            if ($started.ExitCode -ne 0) { throw "legion update from a download exited $($started.ExitCode)" }
+            $moved = $false
+            foreach ($try in 1..120) {
+              $now = Get-Content -Raw -LiteralPath (Join-Path $third "current\share\legion\release.json") -ErrorAction SilentlyContinue
+              if ((Test-Path -LiteralPath (Join-Path $third "previous")) -and $now -and $now.Contains($identity.sourceRevision)) { $moved = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $moved) { throw "the downloaded release did not become current" }
+            if (-not (Get-Content -Raw -LiteralPath (Join-Path $third "previous\share\legion\release.json")).Contains("0000older")) { throw "the release that was installed is not kept as previous" }
+            Start-Sleep -Seconds 3
+            & (Join-Path $third "current\bin\lg-doctor.exe") qualify
+            if ($LASTEXITCODE -ne 0) { throw "the release installed by legion update did not qualify" }
+            Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$("0" * 64)  legion-0.0.0-windows-x86_64.tar.xz"
+            $fourth = Join-Path $env:RUNNER_TEMP "ps tampered\Legion"
+            powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Root $fourth -NoHosts -NonInteractive
+            if ($LASTEXITCODE -eq 0) { throw "a download with a wrong checksum was accepted" }
+            if (Test-Path -LiteralPath $fourth) { throw "a refused download left an install behind" }
+          }
+          finally {
+            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:LEGION_RELEASE_BASE -ErrorAction SilentlyContinue
+          }
+          exit 0
+      - name: legion update --from and --rollback through the installed program
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installers')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = Join-Path $env:RUNNER_TEMP "through installed\Legion"
+          $installed = Join-Path $root "current\bin\legion.exe"
+          $identity = Get-Content -Raw -LiteralPath (Join-Path $env:LEGION_TREE "share\legion\release.json") | ConvertFrom-Json
+          $real = $identity.sourceRevision
+          if (-not $real) { throw "the build carries no source revision" }
+          $older = Join-Path $env:RUNNER_TEMP "older release tree"
+          Copy-Item -Recurse -LiteralPath $env:LEGION_TREE -Destination $older
+          foreach ($name in "share\legion\release.json", "plugin\legion-release.json") {
+            $file = Join-Path $older $name
+            Set-Content -NoNewline -LiteralPath $file -Value (Get-Content -Raw -LiteralPath $file).Replace($real, "0000older")
+          }
+          function Invoke-Installed([string]$arguments) {
+            $start = [System.Diagnostics.ProcessStartInfo]::new($installed)
+            $start.Arguments = $arguments
+            $start.UseShellExecute = $false
+            $started = [System.Diagnostics.Process]::Start($start)
+            $started.WaitForExit()
+            if ($started.ExitCode -ne 0) { throw "legion $arguments exited $($started.ExitCode)" }
+          }
+          function Read-Slot([string]$slot, [string]$name) {
+            $file = Join-Path $root "$slot\$name"
+            try { return [string](Get-Content -Raw -LiteralPath $file -ErrorAction Stop) } catch { return "" }
+          }
+          function Wait-Releases([string]$label, [string]$current, [string]$previous) {
+            $reached = $false
+            foreach ($try in 1..120) {
+              $runtime = Read-Slot "current" "share\legion\release.json"
+              $plugin = Read-Slot "current" "plugin\legion-release.json"
+              $before = Read-Slot "previous" "share\legion\release.json"
+              $beforePlugin = Read-Slot "previous" "plugin\legion-release.json"
+              if ($runtime.Contains($current) -and $plugin.Contains($current) -and $before.Contains($previous) -and $beforePlugin.Contains($previous) -and $before -and $beforePlugin) { $reached = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $reached) { throw "$label did not leave current at $current and previous at $previous" }
+            Start-Sleep -Seconds 4
+          }
+          & (Join-Path $env:LEGION_TREE "bin\legion.exe") update --from $env:LEGION_TREE --root $root --no-hosts --no-path --confirm | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "the first install exited $LASTEXITCODE" }
+          Invoke-Installed "update --from `"$older`" --root `"$root`" --no-hosts --no-path --confirm"
+          Wait-Releases "--from through the installed program" "0000older" $real
+          Invoke-Installed "update --rollback --root `"$root`" --no-hosts --confirm"
+          Wait-Releases "--rollback through the installed program" $real "0000older"
+          Invoke-Installed "update --rollback --root `"$root`" --no-hosts --confirm"
+          Wait-Releases "a second --rollback through the installed program" "0000older" $real
+          Invoke-Installed "update --from `"$env:LEGION_TREE`" --root `"$root`" --no-hosts --no-path --confirm"
+          Wait-Releases "--from through the installed program, back to the build" $real "0000older"
+          Invoke-Installed "update --rollback --discard --root `"$root`" --no-hosts --confirm"
+          $reached = $false
+          foreach ($try in 1..120) {
+            if ((Read-Slot "current" "share\legion\release.json").Contains("0000older") -and (Read-Slot "current" "plugin\legion-release.json").Contains("0000older") -and -not (Test-Path -LiteralPath (Join-Path $root "rolled-back"))) { $reached = $true; break }
+            Start-Sleep -Seconds 1
+          }
+          if (-not $reached) { throw "--rollback --discard through the installed program did not make the older release current" }
+          Start-Sleep -Seconds 4
+          if (Test-Path -LiteralPath (Join-Path $root "older")) { throw "the older slot was not moved to previous by --discard" }
+          Invoke-Installed "update --from `"$env:LEGION_TREE`" --root `"$root`" --no-hosts --no-path --confirm"
+          Wait-Releases "the last --from through the installed program" $real "0000older"
+          $helpers = @(Get-ChildItem -LiteralPath (Join-Path $root "helper") -ErrorAction SilentlyContinue)
+          if ($helpers.Count -gt 2) { throw "helper copies are not cleaned: $($helpers.Count) left" }
+          & (Join-Path $root "current\bin\lg-doctor.exe") qualify
+          if ($LASTEXITCODE -ne 0) { throw "the release left current by the hand-offs did not qualify" }
+      - name: install.sh from source
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/sh install/Legion"
+          sh packaging/install.sh --from-source . --root "$root" --no-hosts --non-interactive
+          "$root/current/bin/lg-doctor" qualify
+      - name: The signed release path, rehearsed with a throwaway identity
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/sign-rehearsal"
+          version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
+          go run ./cmd/xtask build-binaries --static --goos darwin --goarch arm64 --out "$work/bin"
+          sh scripts/ci/sign_macos.sh "$work/bin" --ad-hoc
+          xcrun notarytool --version
+          go run ./cmd/xtask package-release --targets darwin/arm64 --out "$work/release" --signed "darwin/arm64=$work/bin" --compact >/dev/null
+          go run ./cmd/xtask package-release --check --out "$work/release" >/dev/null
+          grep -q '^  "signed": false' "$work/release/release-archives.json"
+          grep -q '"status": "ad-hoc"' "$work/release/legion-$version.manifest.json"
+          if go run ./cmd/xtask verify-release --manifest "$work/release/legion-$version.manifest.json" >"$work/verify.json"; then
+            printf 'a build signed with no identity verified as a release\n' >&2
+            exit 1
+          fi
+          grep -q '"not-signed"' "$work/verify.json"
+          root="$work/root/Legion"
+          sh packaging/install.sh --archive "$work/release/legion-$version-macos-aarch64.tar.xz" --root "$root" --no-hosts --non-interactive
+          for file in "$root/current/bin/"*; do
+            codesign --verify --strict "$file"
+            shown=$(codesign --display --verbose=2 "$file" 2>&1)
+            case "$shown" in *runtime*) ;; *) printf '%s has no hardened runtime\n' "$file" >&2; exit 1 ;; esac
+          done
+          "$root/current/bin/lg-doctor" qualify
+      - name: The build reads a real Developer ID signature as signed
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          real="$(go env GOROOT)/bin/gofmt"
+          codesign --verify --strict "$real"
+          codesign --display --verbose=2 "$real" 2>&1 | grep -q '^Authority=Developer ID Application'
+          go run ./cmd/xtask signature-status --goos darwin "$real" "$RUNNER_TEMP/sign-rehearsal/bin/legion" > "$RUNNER_TEMP/real-signature.json"
+          cat "$RUNNER_TEMP/real-signature.json"
+          grep -q '/bin/gofmt","signature":"signed"' "$RUNNER_TEMP/real-signature.json"
+          grep -q '/bin/legion","signature":"ad-hoc"' "$RUNNER_TEMP/real-signature.json"
+      - name: A private release installs with GITHUB_TOKEN and a pinned LEGION_VERSION
+        if: runner.os == 'macOS'
+        run: sh scripts/ci/private_install.sh "$RUNNER_TEMP/sign-rehearsal/release" "$RUNNER_TEMP/private-install"
+      - name: install.ps1 and legion update read a private release with GITHUB_TOKEN and a pinned LEGION_VERSION
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installers')
+        shell: pwsh
+        run: ./scripts/ci/private_install.ps1 -Tree $env:LEGION_TREE -Work (Join-Path $env:RUNNER_TEMP "private install")
+      - name: The signed release path, rehearsed with a throwaway certificate
+        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'signing')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $work = Join-Path $env:RUNNER_TEMP "sign-rehearsal"
+          $bin = Join-Path $work "bin"
+          go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out $bin
+          if ($LASTEXITCODE -ne 0) { throw "the build failed" }
+          $programs = @(Get-ChildItem -LiteralPath $bin -Filter *.exe | ForEach-Object { $_.FullName })
+          foreach ($one in (go run ./cmd/xtask signature-status --goos windows @programs | ConvertFrom-Json).files) {
+            if ($one.signature -ne "none") { throw "$($one.path) as the linker left it reads as $($one.signature), want none" }
+          }
+          ./scripts/ci/sign_windows.ps1 -Bin $bin -SelfSigned
+          foreach ($one in (go run ./cmd/xtask signature-status --goos windows @programs | ConvertFrom-Json).files) {
+            if ($one.signature -ne "self-signed") { throw "$($one.path) signed with the throwaway certificate reads as $($one.signature), want self-signed: it must never count as a release signature" }
+          }
+          $tools = Join-Path $env:RUNNER_TEMP "artifact-signing-tools\client\bin\x64"
+          $issued = @((Join-Path $tools "Azure.CodeSigning.Dlib.dll"), (Join-Path $tools "Azure.Core.dll"))
+          $read = @((go run ./cmd/xtask signature-status --goos windows @issued | ConvertFrom-Json).files)
+          if ($read.Count -ne 2) { throw "the signatures of the two Microsoft files could not be read" }
+          foreach ($one in $read) {
+            if ($one.signature -ne "signed") { throw "$($one.path), which Microsoft signed with an issued certificate, reads as $($one.signature), want signed" }
+          }
+          $package = Join-Path $env:RUNNER_TEMP "python.3.15.3.nupkg"
+          Invoke-WebRequest -UseBasicParsing -Uri "https://api.nuget.org/v3-flatcontainer/python/3.15.3/python.3.15.3.nupkg" -OutFile $package
+          if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne "EAB0DF8436D8EDEF599D8FABDC24364698441C26E066AA8428D29DBA0C6DE7B4") { throw "the pinned Python package is not the one expected" }
+          $service = Join-Path $env:RUNNER_TEMP "artifact-signed"
+          New-Item -ItemType Directory -Force -Path $service | Out-Null
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $opened = [System.IO.Compression.ZipFile]::OpenRead($package)
+          try {
+            foreach ($name in @("python.exe", "python3.dll", "DLLs/python.cat")) {
+              [System.IO.Compression.ZipFileExtensions]::ExtractToFile($opened.GetEntry("tools/$name"), (Join-Path $service (Split-Path -Leaf $name)), $true)
+            }
+          } finally { $opened.Dispose() }
+          $served = @((Join-Path $service "python.exe"), (Join-Path $service "python3.dll"))
+          $servedCatalog = Join-Path $service "python.cat"
+          $seen = Get-AuthenticodeSignature -LiteralPath $servedCatalog
+          if ($seen.Status -ne "Valid") { throw "Windows does not find $servedCatalog validly signed: $($seen.Status)" }
+          if ($seen.SignerCertificate.Issuer -notmatch "Microsoft ID Verified CS") { throw "$servedCatalog was not signed through Microsoft's signing service: $($seen.SignerCertificate.Issuer)" }
+          $read = (go run ./cmd/xtask signature-status --catalog $servedCatalog --manifest (Join-Path $service "python.exe") | ConvertFrom-Json).files[0]
+          if ($read.signature -ne "signed") { throw "a catalog signed through Microsoft's signing service reads as $($read.signature), want signed" }
+          if ($read.listsManifest) { throw "a catalog of another product reads as listing a file it does not list" }
+          foreach ($file in $served) {
+            $seen = Get-AuthenticodeSignature -LiteralPath $file
+            if ($seen.Status -ne "Valid") { throw "Windows does not find $file validly signed: $($seen.Status)" }
+            if ($seen.SignerCertificate.Issuer -notmatch "Microsoft ID Verified CS") { throw "$file was not signed through Microsoft's signing service: $($seen.SignerCertificate.Issuer)" }
+          }
+          $read = @((go run ./cmd/xtask signature-status --goos windows @served | ConvertFrom-Json).files)
+          if ($read.Count -ne 2) { throw "the signatures of the two files signed through Microsoft's signing service could not be read" }
+          foreach ($one in $read) {
+            if ($one.signature -ne "signed") { throw "$($one.path), signed through Microsoft's signing service, reads as $($one.signature), want signed" }
+          }
+          $tree = Join-Path $work "tree"
+          go run ./cmd/xtask assemble-native-release --bin-dir $bin --out $tree | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "the signed programs did not assemble" }
+          $root = Join-Path $work "root\Legion"
+          & (Join-Path $tree "bin\legion.exe") update --from $tree --root $root --no-hosts --no-path --confirm | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "the signed release did not install" }
+          foreach ($file in Get-ChildItem -LiteralPath (Join-Path $root "current\bin") -Filter *.exe) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName
+            if (-not $signature.SignerCertificate) { throw "$($file.Name) lost its signature on the way to the install" }
+            if ($signature.Status -eq "HashMismatch") { throw "$($file.Name) no longer matches its signature" }
+          }
+          & (Join-Path $root "current\bin\lg-doctor.exe") qualify
+          if ($LASTEXITCODE -ne 0) { throw "the signed install did not qualify" }
+          $manifest = Join-Path $work "legion-rehearsal.manifest.json"
+          Copy-Item -LiteralPath "release/version.json" -Destination $manifest
+          ./scripts/ci/sign_windows.ps1 -Manifest $manifest -SelfSigned
+          $catalog = Join-Path $work "legion-rehearsal.manifest.cat"
+          if (-not (Get-AuthenticodeSignature -LiteralPath $catalog).SignerCertificate) { throw "the catalog of the manifest is not signed" }
+          if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog does not match the manifest" }
+          $read = (go run ./cmd/xtask signature-status --catalog $catalog --manifest $manifest | ConvertFrom-Json).files[0]
+          if ($read.signature -ne "self-signed" -or -not $read.listsManifest) { throw "the publication gate reads the catalog Windows made as $($read.signature), listing the manifest: $($read.listsManifest); want self-signed and true" }
+          $system = @(Get-ChildItem -LiteralPath (Join-Path $env:windir "System32\CatRoot\{F750E6C3-38EE-11D1-85E5-00C04FC295EE}") -Filter *.cat | Sort-Object Name | Select-Object -First 3)
+          if ($system.Count -eq 0) { throw "this machine has no system catalog to read" }
+          foreach ($one in $system) {
+            $read = (go run ./cmd/xtask signature-status --catalog $one.FullName --manifest $manifest | ConvertFrom-Json).files[0]
+            if ($read.signature -ne "signed" -or $read.listsManifest) { throw "$($one.Name), a catalog Microsoft signed for other files, reads as $($read.signature), listing the manifest: $($read.listsManifest); want signed and false" }
+          }
+          Add-Content -LiteralPath $manifest -Value "changed after signing"
+          if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -eq "Valid") { throw "a manifest changed after signing still matches its catalog" }
+          $read = (go run ./cmd/xtask signature-status --catalog $catalog --manifest $manifest | ConvertFrom-Json).files[0]
+          if ($read.listsManifest) { throw "the publication gate still reads a manifest changed after signing as listed by its catalog" }
+      - name: Claude Code, pinned, for the machine qualification
+        if: (matrix.part == 'all' || matrix.part == 'signing')
+        run: npm install --global @anthropic-ai/claude-code@2.1.347
+      - name: The one-command machine qualification, under a scratch home
+        if: (matrix.part == 'all' || matrix.part == 'signing')
+        run: |
+          mkdir -p "$RUNNER_TEMP/qualification"
+          go run ./cmd/xtask qualify-machine --work "$RUNNER_TEMP/qm" --report "$RUNNER_TEMP/qualification/${{ matrix.os }}.md" --wait 3m
+      - name: The public plugin door, built locally and tried with Claude Code; nothing is published
+        if: runner.os == 'macOS'
+        run: sh scripts/ci/plugin_door.sh "$LEGION_TREE" "$RUNNER_TEMP/plugin door"
+      - name: The qualification report
+        if: (always()) && (matrix.part == 'all' || matrix.part == 'signing')
+        run: cat "$RUNNER_TEMP/qualification/${{ matrix.os }}.md"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ((inputs.release_tag != '')) && (matrix.part == 'all' || matrix.part == 'signing')
+        with:
+          name: qualification-${{ matrix.os }}
+          path: ${{ runner.temp }}/qualification/${{ matrix.os }}.md
+          retention-days: 1
+          if-no-files-found: error
+      - name: go test
+        if: (always()) && (matrix.part == 'all' || matrix.part == 'signing')
+        run: go test -count=1 ./cmd/... ./internal/...
+  unsigned:
+    if: (inputs.release_tag != '') || inputs.sign_rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Publication must be allowed before anything is signed for a release
+        if: (inputs.release_tag != '')
+        run: go run ./cmd/xtask publication-gate --channels github-release,installer-url
+      - name: Build the macOS and Windows programs once, here, for the signing machines
+        run: |
+          set -euo pipefail
+          go run ./cmd/xtask build-binaries --static --goos darwin --goarch arm64 --out "$RUNNER_TEMP/darwin/bin"
+          go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out "$RUNNER_TEMP/windows/bin"
+          tar -C "$RUNNER_TEMP/darwin" -cf "$RUNNER_TEMP/unsigned-darwin-arm64.tar" bin
+          tar -C "$RUNNER_TEMP/windows" -cf "$RUNNER_TEMP/unsigned-windows-amd64.tar" bin
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-darwin-arm64
+          path: ${{ runner.temp }}/unsigned-darwin-arm64.tar
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-windows-amd64
+          path: ${{ runner.temp }}/unsigned-windows-amd64.tar
+          retention-days: 1
+          if-no-files-found: error
+  sign-macos:
+    if: (inputs.release_tag != '') || inputs.sign_rehearsal
+    needs: [unsigned]
+    runs-on: macos-15-intel
+    environment: release
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unsigned-darwin-arm64
+          path: ${{ runner.temp }}
+      - name: Unpack the programs the Linux job built
+        run: mkdir -p "$RUNNER_TEMP/signed" && tar -C "$RUNNER_TEMP/signed" -xf "$RUNNER_TEMP/unsigned-darwin-arm64.tar"
+      - name: Install the Apple signing identity in a temporary keychain
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_KEYCHAIN_PASSWORD: ${{ secrets.APPLE_KEYCHAIN_PASSWORD }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          certificate_path="$RUNNER_TEMP/apple-signing.p12"
+          key_path="$RUNNER_TEMP/AuthKey.p8"
+          keychain_path="$RUNNER_TEMP/apple-signing.keychain-db"
+          printf '%s' "$APPLE_CERTIFICATE_BASE64" | base64 --decode > "$certificate_path"
+          printf '%s' "$APPLE_API_KEY_BASE64" | base64 --decode > "$key_path"
+          security create-keychain -p "$APPLE_KEYCHAIN_PASSWORD" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$APPLE_KEYCHAIN_PASSWORD" "$keychain_path"
+          security import "$certificate_path" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain_path"
+          security set-key-partition-list -S apple-tool:,apple: -k "$APPLE_KEYCHAIN_PASSWORD" "$keychain_path"
+          security list-keychain -d user -s "$keychain_path"
+          printf 'APPLE_API_KEY_PATH=%s\n' "$key_path" >> "$GITHUB_ENV"
+      - name: Sign and notarize the programs
+        env:
+          APPLE_DEVELOPER_ID: ${{ vars.APPLE_DEVELOPER_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: sh scripts/ci/sign_macos.sh "$RUNNER_TEMP/signed/bin"
+      - name: Pack the signed programs
+        run: tar -C "$RUNNER_TEMP/signed" -cf "$RUNNER_TEMP/signed-darwin-arm64.tar" bin notarization.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-darwin-arm64
+          path: ${{ runner.temp }}/signed-darwin-arm64.tar
+          retention-days: 1
+          if-no-files-found: error
+  sign-windows:
+    if: (inputs.release_tag != '') || inputs.sign_rehearsal
+    needs: [unsigned]
+    runs-on: windows-2025
+    environment: release
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unsigned-windows-amd64
+          path: ${{ runner.temp }}
+      - name: Unpack the programs the Linux job built
+        run: cd "$RUNNER_TEMP" && mkdir -p signed && tar -C signed -xf unsigned-windows-amd64.tar
+      - name: Authenticate to Azure with GitHub OIDC
+        uses: azure/login@7ddb5af1ef8758cf1353cf3b42f940aee27ba21c
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the programs
+        shell: pwsh
+        env:
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+        run: ./scripts/ci/sign_windows.ps1 -Bin (Join-Path $env:RUNNER_TEMP 'signed\bin')
+      - name: Sign the catalog of a stand-in manifest
+        shell: pwsh
+        env:
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $folder = Join-Path $env:RUNNER_TEMP "catalog-rehearsal"
+          New-Item -ItemType Directory -Force -Path $folder | Out-Null
+          $manifest = Join-Path $folder "legion-rehearsal.manifest.json"
+          Copy-Item -LiteralPath (Join-Path "release" "version.json") -Destination $manifest
+          ./scripts/ci/sign_windows.ps1 -Manifest $manifest
+          if (-not (Test-Path -LiteralPath ($manifest -replace '\.json$', '.cat') -PathType Leaf)) { throw "Artifact Signing wrote no catalog for the stand-in manifest" }
+      - name: Pack the signed programs
+        run: |
+          cd "$RUNNER_TEMP/signed"
+          tar -cf ../signed-windows-amd64.tar bin
+          cd "$RUNNER_TEMP"
+          tar -cf catalog-rehearsal.tar catalog-rehearsal
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-windows-amd64
+          path: ${{ runner.temp }}/signed-windows-amd64.tar
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: catalog-rehearsal
+          path: ${{ runner.temp }}/catalog-rehearsal.tar
+          retention-days: 1
+          if-no-files-found: error
+  signatures:
+    if: (inputs.release_tag != '') || inputs.sign_rehearsal
+    needs: [sign-macos, sign-windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: signed-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/signed-in
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: catalog-rehearsal
+          path: ${{ runner.temp }}
+      - name: The build reads every program and the stand-in catalog the signing machines signed as signed
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/darwin" "$RUNNER_TEMP/windows"
+          tar -C "$RUNNER_TEMP/darwin" -xf "$RUNNER_TEMP/signed-in/signed-darwin-arm64.tar"
+          tar -C "$RUNNER_TEMP/windows" -xf "$RUNNER_TEMP/signed-in/signed-windows-amd64.tar"
+          tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/catalog-rehearsal.tar"
+          for system in darwin windows; do
+            count=$(find "$RUNNER_TEMP/$system/bin" -type f | wc -l)
+            go run ./cmd/xtask signature-status --goos "$system" "$RUNNER_TEMP/$system"/bin/* > "$RUNNER_TEMP/$system-status.json"
+            read=$({ grep -o '"signature":"signed"' "$RUNNER_TEMP/$system-status.json" || true; } | wc -l)
+            if [ "$count" -eq 0 ] || [ "$read" -ne "$count" ]; then
+              echo "the release build reads $read of the $count $system programs the signing machine signed as signed" >&2
+              cat "$RUNNER_TEMP/$system-status.json" >&2
+              exit 1
+            fi
+          done
+          go run ./cmd/xtask signature-status --catalog "$RUNNER_TEMP/catalog-rehearsal/legion-rehearsal.manifest.cat" --manifest "$RUNNER_TEMP/catalog-rehearsal/legion-rehearsal.manifest.json" > "$RUNNER_TEMP/catalog-status.json"
+          if ! grep -q '"signature":"signed"' "$RUNNER_TEMP/catalog-status.json" || ! grep -q '"listsManifest":true' "$RUNNER_TEMP/catalog-status.json"; then
+            echo "the publication gate does not read the catalog Artifact Signing signed as signed and listing its manifest" >&2
+            cat "$RUNNER_TEMP/catalog-status.json" >&2
+            exit 1
+          fi
+  package:
+    if: (inputs.release_tag != '')
+    needs: [go, checks, journeys, qualify, archives, systems, sign-macos, sign-windows, signatures]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: signed-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/signed-in
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: qualification-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/qualification
+      - name: Package the signed release with its manifest, SBOM, provenance and notices
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/darwin" "$RUNNER_TEMP/windows" "$RUNNER_TEMP/manifest"
+          tar -C "$RUNNER_TEMP/darwin" -xf "$RUNNER_TEMP/signed-in/signed-darwin-arm64.tar"
+          tar -C "$RUNNER_TEMP/windows" -xf "$RUNNER_TEMP/signed-in/signed-windows-amd64.tar"
+          version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
+          reports=$(ls "$RUNNER_TEMP"/qualification/*.md | paste -sd, -)
+          go run ./cmd/xtask package-release --out "$RUNNER_TEMP/release" --signed "darwin/arm64=$RUNNER_TEMP/darwin/bin,windows/amd64=$RUNNER_TEMP/windows/bin" --notarization "darwin/arm64=$RUNNER_TEMP/darwin/notarization.json" --qualification "$reports" --compact
+          go run ./cmd/xtask package-release --check --out "$RUNNER_TEMP/release"
+          grep -q '^  "signed": true' "$RUNNER_TEMP/release/release-archives.json"
+          test "$(ls "$RUNNER_TEMP"/release/*.tar.xz | wc -l)" -eq 4
+          ls -l "$RUNNER_TEMP"/release/*.tar.xz
+          go run ./cmd/xtask verify-release --manifest "$RUNNER_TEMP/release/legion-$version.manifest.json"
+          cp "$RUNNER_TEMP/release/legion-$version.manifest.json" "$RUNNER_TEMP/manifest/"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-manifest
+          path: ${{ runner.temp }}/manifest
+          retention-days: 1
+          if-no-files-found: error
+  sign-manifest:
+    if: (inputs.release_tag != '')
+    needs: [package]
+    runs-on: windows-2025
+    environment: release
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Find Go
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v go >/dev/null 2>&1; then
+            root="$(ls -d "$RUNNER_TOOL_CACHE"/go/*/* 2>/dev/null | sort -V | tail -n 1 || true)"
+            [ -n "$root" ] && [ -x "$root/bin/go" ] || { echo "no Go on this machine" >&2; exit 1; }
+            printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
+            PATH="$root/bin:$PATH"
+          fi
+          go version
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-manifest
+          path: ${{ runner.temp }}/manifest
+      - name: Authenticate to Azure with GitHub OIDC
+        uses: azure/login@7ddb5af1ef8758cf1353cf3b42f940aee27ba21c
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the catalog of the release manifest
+        shell: pwsh
+        env:
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $found = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP "manifest") -Filter "legion-*.manifest.json")
+          if ($found.Count -ne 1) { throw "expected one release manifest, found $($found.Count)" }
+          ./scripts/ci/sign_windows.ps1 -Manifest $found[0].FullName
+          $signed = $found[0].FullName -replace '\.json$', '.cat'
+          $read = (go run ./cmd/xtask signature-status --catalog $signed --manifest $found[0].FullName | ConvertFrom-Json).files[0]
+          if ($read.signature -ne "signed" -or -not $read.listsManifest) { throw "the publication gate reads the signed catalog as $($read.signature), listing the manifest: $($read.listsManifest); want signed and true" }
+          New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP "signature") | Out-Null
+          Copy-Item -LiteralPath ($found[0].FullName -replace '\.json$', '.cat') -Destination (Join-Path $env:RUNNER_TEMP "signature")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-manifest-signature
+          path: ${{ runner.temp }}/signature
+          retention-days: 1
+          if-no-files-found: error
+  release:
+    if: (inputs.release_tag != '')
+    needs: [package, sign-manifest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOFLAGS: -mod=readonly
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      LEGION_RELEASE_TARGET: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-manifest-signature
+          path: ${{ runner.temp }}/release
+      - name: Check the packaged release again and publish it
+        run: |
+          set -euo pipefail
+          go run ./cmd/xtask package-release --check --out "$RUNNER_TEMP/release"
+          grep -q '^  "signed": true' "$RUNNER_TEMP/release/release-archives.json"
+          sh scripts/ci/publish_release.sh "$RELEASE_TAG" "$RUNNER_TEMP/release" "$RUNNER_TEMP/stage" --publish

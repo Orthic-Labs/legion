@@ -1,0 +1,49 @@
+{
+  "host": "claude",
+  "version": "2.1.346",
+  "failure": {
+    "session_id": "redacted",
+    "cwd": "/redacted/project",
+    "prompt_id": "redacted",
+    "permission_mode": "default",
+    "hook_event_name": "PostToolUseFailure",
+    "tool_name": "Bash",
+    "tool_input": {"command": "sh -c \"echo probe-out; echo probe-err 1>&2; exit 3\"", "description": "redacted"},
+    "tool_use_id": "toolu_01ProYjSTz3pr5TiCMxNvjZX",
+    "error": "Exit code 3\nprobe-out\nprobe-err",
+    "is_interrupt": false,
+    "duration_ms": 39
+  },
+  "success": {
+    "session_id": "redacted",
+    "cwd": "/redacted/project",
+    "prompt_id": "redacted",
+    "permission_mode": "default",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {"command": "echo ok-probe", "description": "redacted"},
+    "tool_response": {"stdout": "ok-probe", "stderr": "", "interrupted": false, "isImage": false, "noOutputExpected": false},
+    "tool_use_id": "toolu_01USxJTYxUXPMfavirxmu9my"
+  },
+  "batch": {
+    "session_id": "redacted",
+    "cwd": "/redacted/project",
+    "prompt_id": "redacted",
+    "permission_mode": "default",
+    "hook_event_name": "PostToolBatch",
+    "tool_calls": [
+      {
+        "tool_name": "Bash",
+        "tool_input": {"command": "sh -c \"echo probe-out; echo probe-err 1>&2; exit 3\"", "description": "redacted"},
+        "tool_use_id": "toolu_01ProYjSTz3pr5TiCMxNvjZX",
+        "tool_response": "Exit code 3\nprobe-out\nprobe-err"
+      },
+      {
+        "tool_name": "Bash",
+        "tool_input": {"command": "echo ok-probe", "description": "redacted"},
+        "tool_use_id": "toolu_01USxJTYxUXPMfavirxmu9my",
+        "tool_response": "ok-probe"
+      }
+    ]
+  }
+}

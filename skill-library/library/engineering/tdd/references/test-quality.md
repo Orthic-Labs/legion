@@ -10,12 +10,21 @@ from a missing import, a syntax error, an unbuilt fixture or a wrong path is a b
 the harness and run again before writing any production code. A test that passes on first run
 tests something that already holds, or nothing. Find out which before going on.
 
-## What one test covers
+## Which test proves a criterion
 
-For each behaviour in the slice write the case that should work, the boundary (empty, one, maximum,
-just past maximum), and the invalid input with the error the contract names. Where the code has an
-effect, add the failure case: the effect fails, times out or is repeated, and the state afterwards
-is the one the contract promises.
+Prove a criterion with the first of these that can. An existing journey or public-interface test
+that already drives the path, extended. A new journey. An integration test at the boundary, when a
+journey cannot reach the case reliably: a failure path, a timeout, a race. A unit test, only where
+the repository's rules allow one or the owner approved it for a named invariant. The repository's
+own test rule comes before this list.
+
+One journey may prove several criteria, and one negative case may guard several past failures. The
+plan maps criteria to tests, many to many. Add a test only for a criterion or a credible failure
+that no existing test would catch. Boundary and invalid-input cases belong where the contract names
+them, not by default.
+
+A mock never stands in for the behaviour being claimed. A test for a critical criterion is shown
+failing on the defect it guards. A change that removes tests names what still covers their criteria.
 
 ## Tests that prove nothing
 
@@ -55,5 +64,5 @@ one.
 ## Reporting
 
 Name each test with the behaviour it encodes and its state: `pass`, `fail`, `blocked` or `not-run`.
-A test that needs a compile in a managed repository is `not-run` until the integrated batch. Never
+A test that needs a Rust build in a managed repository is `not-run` until the integrated batch. Never
 report a red that was not observed.

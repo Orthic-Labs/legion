@@ -1,51 +1,37 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "kind": "legion-distribution-channels",
   "contract": "release/distribution-contract.json",
+  "policy": "release/publication-policy.json",
   "versionSource": "release/version.json",
-  "artifactSource": "immutable-github-release",
-  "publicationOwner": "RightKit Release",
-  "bootstrap": {
-    "provider": "rightkit-worker-r2",
-    "mode": "worker-r2-stable-object",
-    "stableUrl": "https://legion.orthiclabs.com/install.ps1",
-    "objectKey": "legion/install.ps1",
-    "bucket": "rightapps-downloads"
-  },
-  "manifest": {
-    "authority": "release-manifest.json+release-manifest.cat",
-    "file": "release-manifest.json",
-    "signature": "release-manifest.cat",
-    "signatureAlgorithm": "authenticode-catalog-sha256",
-    "signatureProvider": "windows-authenticode-catalog",
-    "signatureProviderVersion": 1
-  },
-  "checksums": {
-    "file": "checksums.json",
-    "role": "manifest-bound-convenience"
-  },
   "channels": {
-    "direct-bootstrap": {
-      "status": "blocked",
-      "stableUrl": "https://legion.orthiclabs.com/install.ps1",
-      "bootstrapProvider": "rightkit-worker-r2",
-      "bootstrapMode": "worker-r2-stable-object",
-      "payloadAuthority": "immutable-github-release",
-      "manifestAuthority": "release-manifest.json+release-manifest.cat",
-      "manifest": {
-        "file": "release-manifest.json",
-        "signature": "release-manifest.cat",
-        "signatureAlgorithm": "authenticode-catalog-sha256",
-        "signatureProvider": "windows-authenticode-catalog",
-        "signatureProviderVersion": 1
-      },
-      "checksums": {
-        "file": "checksums.json",
-        "role": "manifest-bound-convenience"
-      },
-      "publicationOwner": "RightKit Release",
-      "objectKey": "legion/install.ps1",
-      "bucket": "rightapps-downloads"
+    "local-archive": {
+      "status": "available",
+      "how": "sh packaging/install.sh --archive FILE, or packaging\\install.ps1 -Archive FILE; the SHA-256 is required"
+    },
+    "source-checkout": {
+      "status": "available",
+      "how": "sh packaging/install.sh --from-source DIR, or packaging\\install.ps1 -FromSource DIR; needs Go"
+    },
+    "github-release": {
+      "status": "open",
+      "how": "a version tag's release run of .github/workflows/go.yml signs and publishes; a tag with a suffix is a pre-release",
+      "default": "stable"
+    },
+    "installer-url": {
+      "status": "open",
+      "how": "https://github.com/Orthic-Labs/legion/releases/download/<tag>/install.sh and install.ps1; releases/latest/download/ for the newest full release"
+    },
+    "plugin-branch": {
+      "status": "open, not generated",
+      "built": "go run ./cmd/xtask plugin-branch writes the branch folder and the marketplace file that points at it by ref, on this machine only; no branch exists and nothing is pushed"
     }
+  },
+  "updates": {
+    "command": "legion update",
+    "rollback": "legion update --rollback --confirm",
+    "check": "legion update --check; at most once in 24 hours the first session start begins it as a separate program and does not wait (update.check in ~/.legion/config.json, LEGION_UPDATE_CHECK=0 turns it off); the next session start prints one line from the recorded result, and legion setup status shows it",
+    "automaticApply": "off by default; update.auto_apply in ~/.legion/config.json lets the daily check install a newer version, read from update.source or this repository and never from an address in the environment, and a repository cannot set it",
+    "channels": "update.channel stable (default: the newest full release) or development (the newest release, pre-releases included); update.pin, LEGION_VERSION or --release names one exact release"
   }
 }

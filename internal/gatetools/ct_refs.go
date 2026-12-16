@@ -31,7 +31,6 @@ var (
 		`\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b`,
 		`\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b`,
 		`(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b`,
-		`\bgo\s+(?:build\b|test\b.*\s--?(?:c|o)(?:[=\s]|$))`,
 		`\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b`,
 		`\bswift\s+(build|test)\b`,
 		`\bdocker\s+(build|compose\s+build)\b`,
@@ -145,6 +144,13 @@ var ctSchema = []ctSchemaEntry{
 	{"model_switch.warn_over_usd", "num", 0.50},
 	{"decide.backend", "enum:" + ctDecideBackends, "off"},
 	{"decide.shadow", "bool", true},
+	{"decide.local_only", "bool", false},
+	{"cognition.enabled", "bool", true},
+	{"update.check", "bool", true},
+	{"update.auto_apply", "bool", false},
+	{"update.channel", "enum:stable|development", "stable"},
+	{"update.pin", "str", ""},
+	{"update.source", "str", ""},
 	{"decide.commit_classifier", "enum:on|off", "off"},
 	{"decide.commit_corpus", "str", ""},
 	{"decide.long_backend", "str", "subq"},
@@ -429,8 +435,9 @@ func ctCheckEvent(evv any) ctViol {
 				v.add("C04-R01", "tool."+key+" missing")
 			}
 		}
+		optional := []string{"tool_use_id", "failure", "is_error", "interrupted"}
 		for _, key := range sortedKeys(tool) {
-			if !libContains(toolKeys, key) {
+			if !libContains(toolKeys, key) && !libContains(optional, key) {
 				v.add("C04-R01", "tool."+key+" unknown")
 			}
 		}

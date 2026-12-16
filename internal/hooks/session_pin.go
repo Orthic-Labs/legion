@@ -1,0 +1,175 @@
+package hooks
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+const PinnedEnv = "LEGION_HOOK_PINNED"
+
+const pinnedMargin = 250 * time.Millisecond
+
+type SessionPin struct {
+	Program    string `json:"program"`
+	PluginRoot string `json:"plugin_root"`
+	Slot       string `json:"slot"`
+	Version    string `json:"version"`
+	SHA256     string `json:"runtime_sha256"`
+	Assets     string `json:"assets_sha256"`
+	Current    string `json:"current_version"`
+}
+
+type SessionPinner func(ctx context.Context, db *sql.DB, env Envelope) (SessionPin, bool)
+
+type slotRelease struct {
+	ReleaseVersion     string `json:"releaseVersion"`
+	StateSchemaVersion int64  `json:"stateSchemaVersion"`
+	Runtime            struct {
+		SHA256 string `json:"sha256"`
+	} `json:"runtime"`
+	Assets string `json:"declarativeAssetsSha256"`
+}
+
+func (r slotRelease) same(digest, assets string) bool {
+	return r.Runtime.SHA256 == digest && r.Assets == assets
+}
+
+func readSlotRelease(slot string) slotRelease {
+	var release slotRelease
+	raw, err := os.ReadFile(filepath.Join(slot, "share", "legion", "release.json"))
+	if err != nil || len(raw) > 1<<20 || json.Unmarshal(raw, &release) != nil {
+		return slotRelease{}
+	}
+	return release
+}
+
+func sessionPinCandidates(exe string) (slotRelease, []SessionPin) {
+	if exe == "" {
+		return slotRelease{}, nil
+	}
+	bin := filepath.Dir(exe)
+	current := filepath.Dir(bin)
+	if filepath.Base(bin) != "bin" || filepath.Base(current) != "current" {
+		return slotRelease{}, nil
+	}
+	self := readSlotRelease(current)
+	if self.ReleaseVersion == "" || self.Runtime.SHA256 == "" {
+		return slotRelease{}, nil
+	}
+	var pins []SessionPin
+	for _, slot := range []string{"previous", "older"} {
+		dir := filepath.Join(filepath.Dir(current), slot)
+		release := readSlotRelease(dir)
+		if release.ReleaseVersion == "" || release.Runtime.SHA256 == "" || release.same(self.Runtime.SHA256, self.Assets) || release.StateSchemaVersion != self.StateSchemaVersion {
+			continue
+		}
+		program := filepath.Join(dir, "bin", filepath.Base(exe))
+		if info, err := os.Stat(program); err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		pins = append(pins, SessionPin{Program: program, PluginRoot: filepath.Join(dir, "plugin"), Slot: slot, Version: release.ReleaseVersion, SHA256: release.Runtime.SHA256, Assets: release.Assets, Current: self.ReleaseVersion})
+	}
+	return self, pins
+}
+
+func ResolveSessionPin(ctx context.Context, db *sql.DB, env Envelope, exe string) (SessionPin, bool) {
+	if db == nil || env.Session == "" || env.Session == "default" {
+		return SessionPin{}, false
+	}
+	if env.Event == "session_start" && env.Source != "resume" && env.Source != "compact" {
+		return SessionPin{}, false
+	}
+	self, pins := sessionPinCandidates(exe)
+	if len(pins) == 0 {
+		return SessionPin{}, false
+	}
+	var raw string
+	err := db.QueryRowContext(ctx, "SELECT data_json FROM events WHERE kind='hook_identity' AND session=? ORDER BY ts DESC, id DESC LIMIT 1", env.Session).Scan(&raw)
+	if err != nil {
+		return SessionPin{}, false
+	}
+	var started HookIdentity
+	if json.Unmarshal([]byte(raw), &started) != nil || started.RuntimeSHA256 == "" || self.same(started.RuntimeSHA256, started.AssetsSHA256) {
+		return SessionPin{}, false
+	}
+	for _, pin := range pins {
+		if pin.SHA256 != started.RuntimeSHA256 || pin.Assets != started.AssetsSHA256 {
+			continue
+		}
+		var seen int
+		if db.QueryRowContext(ctx, "SELECT 1 FROM events WHERE kind='hook_pinned' AND session=? LIMIT 1", env.Session).Scan(&seen) != nil {
+			_ = liveEmit(ctx, db, env, "hook_pinned", pin)
+		}
+		return pin, true
+	}
+	return SessionPin{}, false
+}
+
+func LiveSessionPin(ctx context.Context, db *sql.DB, env Envelope) (SessionPin, bool) {
+	if os.Getenv(PinnedEnv) != "" {
+		return SessionPin{}, false
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return SessionPin{}, false
+	}
+	if real, rerr := filepath.EvalSymlinks(exe); rerr == nil {
+		exe = real
+	}
+	return ResolveSessionPin(ctx, db, env, exe)
+}
+
+func runPinnedProgram(ctx context.Context, pin SessionPin, host, hook string, raw []byte, stdout, stderr io.Writer, home, project, commonDir string) (int, bool) {
+	args := []string{"--home", home, "--project", project}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		left := time.Until(deadline) - pinnedMargin
+		if left <= 0 {
+			return 0, false
+		}
+		args = append([]string{"--timeout", left.String()}, args...)
+	}
+	if commonDir != "" {
+		args = append(args, "--common-dir", commonDir)
+	}
+	args = append(args, host, hook)
+	cmd := exec.CommandContext(ctx, pin.Program, args...)
+	cmd.Dir = project
+	for _, item := range os.Environ() {
+		if strings.HasPrefix(item, PluginRootEnv+"=") || strings.HasPrefix(item, PinnedEnv+"=") {
+			continue
+		}
+		cmd.Env = append(cmd.Env, item)
+	}
+	cmd.Env = append(cmd.Env, PluginRootEnv+"="+pin.PluginRoot, PinnedEnv+"="+pin.Current)
+	cmd.Stdin = bytes.NewReader(raw)
+	var out, errs bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errs
+	cmd.WaitDelay = pinnedMargin
+	err := cmd.Run()
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		return 0, false
+	}
+	if ctx.Err() != nil || (exit != nil && exit.ExitCode() < 0) {
+		return 0, false
+	}
+	_, _ = stdout.Write(out.Bytes())
+	_, _ = stderr.Write(errs.Bytes())
+	if exit != nil {
+		return exit.ExitCode(), true
+	}
+	return 0, true
+}

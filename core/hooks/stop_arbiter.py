@@ -75,9 +75,10 @@ def handle(event, cfg):
                 store.append_event(proj, "stop_unverified", {"state": state, "reasons": [r["reason"][:120] for r in results if r.get("reopen")]},
                                    session=session, harness=event.get("harness"))
             return allow
-        if not reason and isinstance(final, str) and HONEST.search(final):
-            return allow
+        honest = not reason and isinstance(final, str) and bool(HONEST.search(final))
         items = [r for r in results if r.get("reopen")]
+        if honest:
+            items = [r for r in items if r.get("kind") != "verification"]
         items = [r for r in items if not (r.get("bp_condition") is not None and r["bp_condition"] in blocked)]
         if managed:
             items = [r for r in items if r.get("kind") != "verification"]

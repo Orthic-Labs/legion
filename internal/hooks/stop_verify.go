@@ -337,6 +337,10 @@ func stopStateCurrent(lst *lifecycle.Store, lenv ladder.Env, cfg map[string]any,
 			}
 		}
 	}
+	if life == "blocked" {
+		row, err := lst.Row("SELECT to_state, reason FROM lifecycle WHERE task_id = ? ORDER BY id DESC LIMIT 1", taskID)
+		return err == nil && row != nil && row.Str("to_state") == "blocked" && row.Str("reason") == lifecycle.BlockedAtTree+tree
+	}
 	if life != "awaiting-run" {
 		return false
 	}
@@ -478,6 +482,7 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 		f = hgAnalyze(ctx, db, proj, turn.head, touched, cfg, before, task)
 	}
 	items := stopIntegrityItems(f, cfg, task)
+	items = append(items, planOrderItems(ctx, db, env, proj, cfg, touched)...)
 	if cfgBool(cfg, "stop_verify.require_full", true) || cfgBool(cfg, "stop_verify.require_commands", true) {
 		view := hgEvidenceView(ctx, db, lenv, proj, cfg)
 		life := view.State
@@ -495,10 +500,19 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 				}
 			}
 		}
+		tree := ""
+		var open []openCriterion
+		if view.Task != nil && len(view.Task.Criteria) > 0 {
+			tree = lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))
+			open = unprovenCriteria(ctx, db, view.Task, tree)
+		}
+		proven := unprovenCommandCount(open) == 0
 		heldByState := view.Task != nil && hgContains([]string{"verified", "complete", "pending-acceptance"}, life) && view.Valid
-		if !verified && !heldByState {
+		if !(verified && proven) && !(heldByState && proven) {
 			text := view.statusText(required)
-			tree := lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))
+			if tree == "" {
+				tree = lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))
+			}
 			short := tree
 			if len(short) > 7 {
 				short = short[:7]
@@ -512,7 +526,17 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 				highest = view.Rec.HighestRung
 			}
 			var item StopResult
+			if !cognitionEnabled(cfg) && (proven || !verified) {
+				open = nil
+			}
+			if len(open) > 0 && cognitionEnabled(cfg) {
+				cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "unproven_criteria", Criterion: criteriaIDs(open), Task: view.Task.ID})
+			}
 			switch {
+			case len(open) > 0 && (ladder.IsManaged(cfg) || hgContains(stopNoReopenStates, life) || turn.reopened >= 1):
+				item = stopItem(fmt.Sprintf("Lifecycle: %s; unproven criteria: %s.", shown, criteriaText(open)), "verification", false)
+			case len(open) > 0:
+				item = stopItem(fmt.Sprintf("Verification: tree %s is not verified (lifecycle: %s). Unproven criteria: %s. Prove each with lg-verify, or report each as pass, fail, blocked or not-run.", short, shown, criteriaText(open)), "verification", true)
 			case ladder.IsManaged(cfg) || hgContains(stopNoReopenStates, life) || turn.reopened >= 1:
 				item = stopItem(fmt.Sprintf("Lifecycle: %s; %s.", shown, text), "verification", false)
 			case highest < 0:

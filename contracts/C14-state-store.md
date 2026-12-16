@@ -449,6 +449,37 @@ Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`
 - 6D-1. `runs` gains `outcome` (`pass`, `code-failure`, `infrastructure`, `refused`, `cancelled`, or null for old rows) and `reason`. An existing store gains them when it is opened, without a new schema version, so an older installed copy of Legion that shares the store keeps reading and writing it; a new store has them from the DDL above.
 - 6D-2. The Go gate's infrastructure failure is `status` `failed` with `outcome` `infrastructure`, not a new status, so the status check of version 1 holds. A row read from the gate's result file has `source` `broker-store`: the result file is the gate's store.
 
+## Amendment of 15 December 2026: Cognition V1
+
+Adrian approved the frozen scope of Cognition V1 (`docs/plans/2026-12-14-engineering-first/ENGINEERING-FIRST.md`, section 13) on 15 December 2026. Items are added here, dated and numbered; nothing above is rewritten.
+
+- 15D-1 (E14-38). The repository store gains one table, a child of `evidence`:
+
+  ```sql
+  CREATE TABLE IF NOT EXISTS evidence_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    evidence_id INTEGER REFERENCES evidence(id) ON DELETE CASCADE,
+    owner TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('criterion','slice')),
+    entry TEXT NOT NULL,
+    phase TEXT NOT NULL CHECK (phase IN ('baseline','verify')),
+    command_sha TEXT NOT NULL,
+    result TEXT NOT NULL CHECK (result IN ('pass','fail','blocked','not-run')),
+    exit_code INTEGER,
+    reason TEXT,
+    inputs_sha TEXT NOT NULL,
+    issuer TEXT NOT NULL CHECK (issuer IN ('legion','gate','broker','ci','self')),
+    expected_fail INTEGER NOT NULL DEFAULT 0 CHECK (expected_fail IN (0,1)),
+    stale_at INTEGER,
+    ts INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS evidence_entries_entry ON evidence_entries(kind, owner, entry, id);
+  ```
+
+  `evidence_id` is null for a baseline row and for a slice row, which belong to no evidence record. Like `runs.outcome` (6D-1) the table is created when a store is opened, without a new schema version, so an older installed copy that shares the store keeps working. Both the Go store (`internal/state/repo_schema.go`) and the Python store (`core/lib/store.py`) create it.
+- 15D-2. Writers of `evidence_entries`: `lg-verify` (inserts), `post_tool` and `lg-guard` (set `stale_at` only). The allow-lists in `internal/state/writers.go` and `core/lib/store.py` carry the same three names.
+- 15D-3 (E14-41). A Cognition intervention is an `events` row of kind `cognition` (C04 15D-8). No table and no column is added for it.
+
 ## Not verified
 
 - The SQLite version on either host. The DDL uses partial indexes (3.8), triggers and views, and avoids `STRICT` (3.37) and upsert (3.24). Python 3.9's bundled SQLite was not checked.

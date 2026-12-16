@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/host"
@@ -48,6 +49,14 @@ func canonicalHostID(id string) string {
 	return id
 }
 
+func setupHostEnv(home, current, homeFlag string) host.HostEnv {
+	env := setupHostEnvFactory(home, current)
+	if homeFlag != "" {
+		env.ConfigRoots = nil
+	}
+	return env
+}
+
 // resolveHostRoots returns the user home and installed payload root. Either
 // flag overrides detection; ok is false when neither is known, so a dry
 // development run never reads the real home by accident.
@@ -79,8 +88,10 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 	}
 	var hostOp string
 	switch op {
-	case "install", "repair":
+	case "install":
 		hostOp = host.OpInstall
+	case "repair":
+		hostOp = host.OpRepair
 	case "refresh":
 		hostOp = host.OpRefresh
 	default:
@@ -95,13 +106,23 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 	if *clients != "" {
 		opts.Only = strings.Split(*clients, ",")
 	}
-	result, err := host.RunHostOperation(setupHostSpecs(), setupHostEnvFactory(home, current), hostOp, opts)
+	env := setupHostEnv(home, current, *homeFlag)
+	result, err := host.RunHostOperation(setupHostSpecs(), env, hostOp, opts)
 	if err != nil {
 		fmt.Fprintf(errOut, "legion setup %s: %v\n", op, err)
 		if strings.Contains(err.Error(), "unsupported client") {
 			return 2
 		}
 		return 1
+	}
+	for _, st := range result.Hosts {
+		if st.ID != skillListingHost || !st.Detected || result.Status == "failed" {
+			continue
+		}
+		result.Steps = append(result.Steps, skillListingStep(home, env.ConfigPath(".claude"), hostOp, result.Confirmed))
+	}
+	if result.Confirmed && result.Status != "failed" && *homeFlag == "" && *currentFlag == "" {
+		setupRememberProfile(hostOp, result)
 	}
 	effects := "read-only"
 	if result.Confirmed {
@@ -120,6 +141,10 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 	code := 0
 	if result.Status == "failed" {
 		code = 1
+	}
+	if len(result.Problems) > 0 {
+		payload["problems"] = result.Problems
+		fmt.Fprintf(errOut, "legion setup %s: %s\n", op, strings.Join(result.Problems, "; "))
 	}
 	if jsonOut {
 		if w := writeJSON(out, payload); w != 0 {
@@ -150,7 +175,7 @@ func setupHostReport(clientID, homeFlag, currentFlag string) map[string]any {
 		}
 		specs = []host.HostSpec{spec}
 	}
-	statuses := host.HostStatuses(specs, setupHostEnvFactory(home, current))
+	statuses := host.HostStatuses(specs, setupHostEnv(home, current, homeFlag))
 	overall := "none-detected"
 	for _, st := range statuses {
 		if st.State == host.StateUnmanaged || st.State == host.StateNotDetected {
@@ -165,4 +190,42 @@ func setupHostReport(clientID, homeFlag, currentFlag string) map[string]any {
 		overall = "incomplete"
 	}
 	return map[string]any{"hosts": statuses, "registrationStatus": overall}
+}
+
+func setupRememberProfile(hostOp string, result host.HostOperation) {
+	root, err := updateInstallRoot("")
+	if err != nil {
+		return
+	}
+	if !setupRunsFromInstall(root) {
+		return
+	}
+	for _, st := range result.Hosts {
+		if st.ID != skillListingHost || !st.Detected {
+			continue
+		}
+		dir := updateProfileKey(os.Getenv("CLAUDE_CONFIG_DIR"))
+		if hostOp == host.OpUninstall {
+			_ = updateProfileForget(root, dir)
+		} else {
+			_ = updateProfileRemember(root, dir)
+		}
+	}
+}
+
+func setupRunsFromInstall(root string) bool {
+	exe, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	exe, err = filepath.EvalSymlinks(exe)
+	if err != nil {
+		return false
+	}
+	resolved, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(resolved, exe)
+	return err == nil && rel != "." && !strings.HasPrefix(rel, "..")
 }

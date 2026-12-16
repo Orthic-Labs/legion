@@ -91,7 +91,7 @@ func TestCheckBudgetsPassAndFail(t *testing.T) {
 	}
 	msg := errOut.String()
 	for _, want := range []string{
-		"skills/alchemist/SKILL.md: body 3073 bytes, limit 3072",
+		"skills/alchemist/SKILL.md: body 6145 bytes, limit 6144",
 		"roster/legion/SOUL.md: 1025 bytes, limit 1024",
 		"adapters/claude/agents/a.md: 2049 bytes, limit 2048",
 		"adapters/cards/c.md: body 1537 bytes, limit 1536",

@@ -19,7 +19,7 @@ func TestAuditRuntimeVisualAlwaysNeedsReview(t *testing.T) {
 }
 
 func TestAuditRuntimeVisualRejectsUnboundAndUnsafeCapture(t *testing.T) {
-	root := t.TempDir()
+	root := realTempDir(t)
 	result := auditRuntimeVisual(&RuntimeVisualCapture{PlanDigest: "sha256:plan", InventoryDigest: "sha256:inventory", SourceProviderID: runtimeVisualProviderID, ArtifactDir: root, RuntimeInputs: map[string]any{"surfaces": []any{map[string]any{"label": "home", "url": "/"}}}, PriorExecution: map[string]any{"provider": runtimeVisualProviderID, "result": map[string]any{"provider": runtimeVisualProviderID, "complete": false, "details": map[string]any{"runtime": map[string]any{"surfaces": []any{map[string]any{"index": 1, "label": "home", "url": "/", "status": "captured", "viewport": map[string]any{"width": 1280, "height": 800}, "receiptId": "r"}}}, "executionReceipts": []any{map[string]any{"receiptId": "r", "providerId": runtimeVisualProviderID, "planId": "sha256:plan", "requestId": "audit:legacy.runtime.app:sha256:plan:sha256:inventory:surface-1", "processTree": map[string]any{"started": true, "reaped": true}}}}}}})
 	row := anySlice(result["captures"])[1].(map[string]any)
 	if row["reason"] != "runtime-capture-unproven" {
@@ -28,7 +28,7 @@ func TestAuditRuntimeVisualRejectsUnboundAndUnsafeCapture(t *testing.T) {
 }
 
 func TestVisualRuntimeBindsCapturedScreenshotToReceipt(t *testing.T) {
-	dir := t.TempDir()
+	dir := realTempDir(t)
 	data := visualPNG(t, color.RGBA{R: 10, A: 255})
 	path := filepath.Join(dir, "runtime-shot-0.png")
 	if err := os.WriteFile(path, data, 0600); err != nil {
@@ -69,4 +69,29 @@ func TestVisualRuntimeBindsCapturedScreenshotToReceipt(t *testing.T) {
 	check(1)
 	receipt["planId"] = inventory
 	check(0)
+}
+
+func TestConfinedPathAcceptsARootReachedThroughALink(t *testing.T) {
+	real, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(real, "inside.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("this system does not allow a link here: %v", err)
+	}
+	got, err := confinedPath(link, "inside.txt")
+	if err != nil || got != filepath.Join(real, "inside.txt") {
+		t.Fatalf("a file inside a linked root was refused: %q %v", got, err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outside, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := confinedPath(link, outside); err == nil {
+		t.Fatal("a file outside the root was accepted")
+	}
 }

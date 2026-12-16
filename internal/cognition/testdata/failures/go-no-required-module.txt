@@ -1,0 +1,2 @@
+main.go:4:2: no required module provides package github.com/go-chi/chi/v5/middleware; to add it:
+	go get github.com/go-chi/chi/v5/middleware

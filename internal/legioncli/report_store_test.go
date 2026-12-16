@@ -27,7 +27,7 @@ func writeStoredReport(t *testing.T, root, body string) {
 func reportTarget(root string) string { return filepath.ToSlash(root) }
 
 func TestTrendProjectionUsesGapsForCompleteness(t *testing.T) {
-	root := t.TempDir()
+	root := realTempDir(t)
 	writeStoredReport(t, root, `{"schema_version":1,"report_id":"r1","status":"clean","findings":[],"gaps":["provider missing"],"claims":{},"targets":["`+reportTarget(root)+`"]}`)
 	out, err := trendProjection(root, "json")
 	if err != nil {
@@ -39,7 +39,7 @@ func TestTrendProjectionUsesGapsForCompleteness(t *testing.T) {
 }
 
 func TestAssuranceProjectionReadsAuditAssuranceExtension(t *testing.T) {
-	root := t.TempDir()
+	root := realTempDir(t)
 	body := `{"schema_version":1,"report_id":"r1","status":"findings","findings":[],"gaps":[],"claims":{},"targets":["` + reportTarget(root) + `"],"auditAssuranceV1":{"schemaVersion":1,"profile":{"profile":"repository","revision":"legion-audit-profile/1","runtimeConstraint":"no-node-python","mandatoryEvidenceKinds":["provider-execution","test","build"]},"runtimeConstraint":"no-node-python","productTarget":{"product":"demo","target":"repository","snapshots":[{"repositoryId":"repo","snapshotDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]},"obligations":[],"summary":{"completion":"not-examined","findingOutcome":"unproven","releaseEligibility":"not-assessed","total":0,"satisfied":0,"findings":0,"unmet":0,"deferred":0,"waived":0,"inapplicable":0}}}`
 	var report map[string]any
 	dec := json.NewDecoder(strings.NewReader(body))
@@ -98,4 +98,13 @@ func TestExaminedObligationRequiresFullCoverage(t *testing.T) {
 			}
 		}
 	}
+}
+
+func realTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

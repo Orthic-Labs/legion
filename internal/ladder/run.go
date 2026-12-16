@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -137,6 +138,17 @@ func EvalR0Verdict(env Env, proj string, cfg map[string]any) (Rung, Detail) {
 	return r, Detail{FailedScans: failed}
 }
 
+// missingCommand reports whether the Windows command interpreter could not find
+// the command. A POSIX shell says so with exit 127; cmd.exe exits 1 or 9009 and
+// says so only in its message, and the ladder must not record that as the
+// command's own failure.
+func missingCommand(goos string, code int, stderr string) bool {
+	if goos != "windows" {
+		return false
+	}
+	return code == 9009 || (code == 1 && strings.Contains(stderr, "is not recognized as an internal or external command"))
+}
+
 func runShell(cmdline, proj string, timeout time.Duration, extraEnv []string) (code int, output string, stdout string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -158,6 +170,9 @@ func runShell(cmdline, proj string, timeout time.Duration, extraEnv []string) (c
 	if runErr != nil {
 		type exitCoder interface{ ExitCode() int }
 		if ee, ok := runErr.(exitCoder); ok {
+			if missingCommand(runtime.GOOS, ee.ExitCode(), stderrText) {
+				return 127, combined, stdoutText, nil
+			}
 			return ee.ExitCode(), combined, stdoutText, nil
 		}
 		return -1, combined, stdoutText, runErr

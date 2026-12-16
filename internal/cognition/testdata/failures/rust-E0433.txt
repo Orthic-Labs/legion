@@ -1,0 +1,5 @@
+error[E0433]: failed to resolve: could not find `Server` in `axum`
+ --> src/main.rs:6:12
+  |
+6 |     axum::Server::bind(&addr);
+  |            ^^^^^^ could not find `Server` in `axum`

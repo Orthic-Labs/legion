@@ -720,7 +720,7 @@ func (c *ct) partAConfig() {
 			compiles = false
 		}
 	}
-	R.check("C08-R06", "budget.expensive default has the nine built-in patterns", len(expensive) == 9 && compiles)
+	R.check("C08-R06", "budget.expensive default has the eight built-in patterns", len(expensive) == 8 && compiles)
 	bp := ctMap(d["blueprint"])
 	R.check("C08-R17", "blueprint is off by default with a 2000 ms deadline", bp["enabled"] == any(false) && DeepEqual(bp["timeout_ms"], int64(2000)))
 }

@@ -1,0 +1,4 @@
+# example.com/app
+./main.go:9:15: not enough arguments in call to chi.Walk
+	have (chi.Routes)
+	want (chi.Routes, chi.WalkFunc)

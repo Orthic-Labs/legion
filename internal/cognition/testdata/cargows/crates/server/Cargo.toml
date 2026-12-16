@@ -1,0 +1,24 @@
+[package]
+name = "server"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum = "0.7"
+tokio = { workspace = true }
+rand = { workspace = true }
+core-lib = { path = "../core" }
+web-sys-x = { package = "hyper", version = "1" }
+
+[dev-dependencies]
+tower = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.28" }
+
+[dependencies.reqwest]
+version = "0.12"
+features = [
+    "json",
+    "rustls-tls",
+]

@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha1"
 	"database/sql"
@@ -27,6 +28,8 @@ type liveLoopCall struct {
 	name, kind, input, output string
 	exitCode                  *int
 	isError                   *bool
+	id                        string
+	interrupted               bool
 }
 
 // liveLoopGuard records post-tool calls and returns a nudge or halt when the
@@ -58,17 +61,54 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 		return HookResult{}, err
 	}
 	seenBatch := map[string]bool{}
+	seenID := map[string]bool{}
+	recorded := 0
+	var latest *liveLoopCall
 	for _, call := range calls {
+		if call.interrupted {
+			continue
+		}
+		if call.id != "" {
+			if seenID[call.id] {
+				continue
+			}
+			seenID[call.id] = true
+			dup, dupErr := liveLoopSeen(ctx, tx, session, call.id)
+			if dupErr != nil {
+				return HookResult{}, dupErr
+			}
+			if dup {
+				continue
+			}
+		}
+		base, passed, family := liveLoopSignature(call, fingerprint)
+		if base != "" && !strings.HasPrefix(base, "refusal-") {
+			class := classifyLoopFailure(ctx, tx, session, env.ProjectRoot, call)
+			if class == loopFailureExpected || class == loopFailurePending {
+				continue
+			}
+			if class == loopFailureInfrastructure {
+				base = loopInfraPrefix + base
+			}
+		}
 		seq++
+		recorded++
+		if base != "" {
+			failed := call
+			latest = &failed
+		}
 		inputHash := liveLoopHash(call.input)
 		resultHash := liveLoopHash(call.output + "|" + fingerprint)
-		base, passed, family := liveLoopSignature(call, fingerprint)
 		errSig := ""
 		if base != "" {
 			errSig = TagErrSig(base, family, seenBatch[base])
 			seenBatch[base] = true
 		}
-		if _, err = tx.ExecContext(ctx, "INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,err_sig,descr,ts) VALUES(?,?,?,?,?,?,?,?)", session, seq, call.name, inputHash, resultHash, nullString(errSig), liveLoopDescription(call), now); err != nil {
+		descr := liveLoopDescription(call, env.ProjectRoot)
+		if passed && base == "" {
+			descr += liveLoopPassMark
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,err_sig,descr,ts) VALUES(?,?,?,?,?,?,?,?)", session, seq, call.name, inputHash, resultHash, nullString(errSig), descr, now); err != nil {
 			return HookResult{}, err
 		}
 		if passed && family != "" {
@@ -77,23 +117,29 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 			}
 		}
 	}
+	if recorded == 0 {
+		return HookResult{}, tx.Commit()
+	}
 	if _, err = tx.ExecContext(ctx, "DELETE FROM loop_calls WHERE session = ? AND seq <= ?", session, seq-liveLoopKeep); err != nil {
 		return HookResult{}, err
 	}
-	rows, err := tx.QueryContext(ctx, "SELECT tool,input_hash,result_hash,err_sig,descr FROM loop_calls WHERE session = ? ORDER BY seq DESC LIMIT ?", session, liveLoopWindow)
+	rows, err := tx.QueryContext(ctx, "SELECT seq,tool,input_hash,result_hash,err_sig,descr FROM loop_calls WHERE session = ? ORDER BY seq DESC LIMIT ?", session, liveLoopWindow)
 	if err != nil {
 		return HookResult{}, err
 	}
 	defer rows.Close()
 	type key struct{ tool, input, result string }
-	var recent []struct{ tool, input, result, sig, descr string }
+	var recent []liveLoopRow
 	counts := map[key]int{}
+	scanned := 0
 	for rows.Next() {
 		var r struct{ tool, input, result, sig, descr sql.NullString }
-		if err = rows.Scan(&r.tool, &r.input, &r.result, &r.sig, &r.descr); err != nil {
+		var rowSeq int64
+		if err = rows.Scan(&rowSeq, &r.tool, &r.input, &r.result, &r.sig, &r.descr); err != nil {
 			return HookResult{}, err
 		}
-		item := struct{ tool, input, result, sig, descr string }{r.tool.String, r.input.String, r.result.String, r.sig.String, r.descr.String}
+		scanned++
+		item := liveLoopRow{seq: rowSeq, tool: r.tool.String, input: r.input.String, result: r.result.String, sig: r.sig.String, descr: r.descr.String}
 		if strings.HasSuffix(item.sig, "~same-batch") || strings.HasSuffix(item.sig, "~resolved") {
 			continue
 		}
@@ -103,13 +149,15 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 	if err = rows.Err(); err != nil {
 		return HookResult{}, err
 	}
-	if _, err := tx.ExecContext(ctx, "UPDATE turns SET turn_calls=turn_calls+? WHERE session=? AND turn=(SELECT MAX(turn) FROM turns WHERE session=?)", len(calls), session, session); err != nil {
+	if _, err := tx.ExecContext(ctx, "UPDATE turns SET turn_calls=turn_calls+? WHERE session=? AND turn=(SELECT MAX(turn) FROM turns WHERE session=?)", recorded, session, session); err != nil {
 		return HookResult{}, err
 	}
-	for k, n := range counts {
-		if n >= liveLoopRepeatN {
-			return liveLoopRecord(ctx, tx, session, now, fmt.Sprintf("%s called %d times with the same input and the same result", k.tool, n), false)
-		}
+	turnFloor := int64(-1)
+	var turnCalls int64
+	if err := tx.QueryRowContext(ctx, "SELECT turn_calls FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1", session).Scan(&turnCalls); err == nil {
+		turnFloor = seq - turnCalls
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return HookResult{}, err
 	}
 	bySig := map[string]int{}
 	var signatures []string
@@ -130,16 +178,28 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 	}
 	for sig, n := range bySig {
 		if n >= liveLoopRepeatN {
-			return liveLoopRecord(ctx, tx, session, now, fmt.Sprintf("%d attempts hit the same failure (error signature %s)", n, sig), false)
+			note, noteErr := liveLoopFailureNote(ctx, tx, session, sig, n, recent, scanned, turnFloor, latest)
+			if noteErr != nil {
+				return HookResult{}, noteErr
+			}
+			if note.reason == "" {
+				continue
+			}
+			return liveLoopRecord(ctx, tx, session, env.Host, now, note, false)
+		}
+	}
+	for k, n := range counts {
+		if n >= liveLoopRepeatN {
+			return liveLoopRecord(ctx, tx, session, env.Host, now, liveLoopNote{reason: fmt.Sprintf("%s called %d times with the same input and the same result", k.tool, n), trigger: "repeat_call"}, false)
 		}
 	}
 	if len(signatures) >= 4 && signatures[0] == signatures[2] && signatures[1] == signatures[3] && signatures[0] != signatures[1] {
-		return liveLoopRecord(ctx, tx, session, now, "oscillating between two failures", false)
+		return liveLoopRecord(ctx, tx, session, env.Host, now, liveLoopNote{reason: "oscillating between two failures: " + signatures[0] + " and " + signatures[1], trigger: "oscillation"}, false)
 	}
 	if len(recent) >= 6 {
 		k := func(i int) key { r := recent[i]; return key{r.tool, r.input, r.result} }
 		if k(0) == k(2) && k(2) == k(4) && k(1) == k(3) && k(3) == k(5) && k(0) != k(1) {
-			return liveLoopRecord(ctx, tx, session, now, "ping-pong between two tool calls", false)
+			return liveLoopRecord(ctx, tx, session, env.Host, now, liveLoopNote{reason: fmt.Sprintf("alternating between %s and %s with the same inputs and results", recent[0].tool, recent[1].tool), trigger: "ping_pong"}, false)
 		}
 	}
 	if err = tx.Commit(); err != nil {
@@ -152,7 +212,7 @@ func liveLoopCalls(env Envelope) []liveLoopCall {
 	if len(env.Calls) > 0 {
 		out := make([]liveLoopCall, 0, len(env.Calls))
 		for _, c := range env.Calls {
-			out = append(out, liveLoopCall{name: c.Name, kind: c.Kind, input: string(c.Input), output: c.Output, exitCode: c.ExitCode, isError: c.IsError})
+			out = append(out, liveLoopCall{name: c.Name, kind: c.Kind, input: string(c.Input), output: c.Output, exitCode: c.ExitCode, isError: c.IsError, id: c.ToolUseID, interrupted: c.Interrupted})
 		}
 		return out
 	}
@@ -161,7 +221,11 @@ func liveLoopCalls(env Envelope) []liveLoopCall {
 			return nil
 		}
 		input, _ := json.Marshal(env.Tool.Input)
-		return []liveLoopCall{{name: env.Tool.Name, kind: env.Tool.Kind, input: string(input), output: stringValue(env.Tool.Output), exitCode: env.Tool.ExitCode}}
+		interrupted := env.Tool.Interrupted
+		if obj, ok := asObject(env.Tool.OutputObj); ok && string(bytes.TrimSpace(obj["interrupted"])) == "true" {
+			interrupted = true
+		}
+		return []liveLoopCall{{name: env.Tool.Name, kind: env.Tool.Kind, input: string(input), output: stringValue(env.Tool.Output), exitCode: env.Tool.ExitCode, isError: env.Tool.IsError, id: env.Tool.ToolUseID, interrupted: interrupted}}
 	}
 	return nil
 }
@@ -187,7 +251,16 @@ func liveLoopSignature(c liveLoopCall, scope string) (base string, passed bool, 
 	return liveLoopHash(strings.ToLower(strings.TrimSpace(c.output))), false, ""
 }
 
-func liveLoopRecord(ctx context.Context, tx *sql.Tx, session string, now int64, reason string, halted bool) (HookResult, error) {
+type liveLoopRow struct {
+	seq                             int64
+	tool, input, result, sig, descr string
+}
+
+type liveLoopNote struct {
+	reason, facts, trigger, signature string
+}
+
+func liveLoopRecord(ctx context.Context, tx *sql.Tx, session, harness string, now int64, note liveLoopNote, halted bool) (HookResult, error) {
 	var turn, nudges, last, seq, priorHalt int
 	err := tx.QueryRowContext(ctx, "SELECT turn,nudges,last_nudge_seq,halted,(SELECT COALESCE(MAX(seq),0) FROM loop_calls WHERE session=?) FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1", session, session).Scan(&turn, &nudges, &last, &priorHalt, &seq)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -203,14 +276,22 @@ func liveLoopRecord(ctx context.Context, tx *sql.Tx, session string, now int64, 
 			return HookResult{}, err
 		}
 	}
-	payload, _ := json.Marshal(map[string]any{"reason": reason, "nudge": nudges, "halt": halted})
-	if _, err := tx.ExecContext(ctx, "INSERT INTO events(ts,kind,session,data_json) VALUES(?,'loop',?,?)", now, session, string(payload)); err != nil {
+	payload, _ := json.Marshal(map[string]any{"reason": note.reason, "nudge": nudges, "halt": halted})
+	if _, err := tx.ExecContext(ctx, "INSERT INTO events(ts,kind,session,harness,data_json) VALUES(?,'loop',?,?,?)", now, session, harness, string(payload)); err != nil {
+		return HookResult{}, err
+	}
+	cognition := map[string]any{"handler": "loop_guard", "type": "correct", "trigger": note.trigger}
+	if note.signature != "" {
+		cognition["signature"] = note.signature
+	}
+	cognitionPayload, _ := json.Marshal(cognition)
+	if _, err := tx.ExecContext(ctx, "INSERT INTO events(ts,kind,session,harness,data_json) VALUES(?,'cognition',?,?,?)", now, session, harness, string(cognitionPayload)); err != nil {
 		return HookResult{}, err
 	}
 	if halted {
-		return HookResult{Decision: "halt", Reason: reason}, tx.Commit()
+		return HookResult{Decision: "halt", Reason: note.reason}, tx.Commit()
 	}
-	return HookResult{Context: "legion loop-guard: " + reason + ". Stop repeating and test one shared assumption."}, tx.Commit()
+	return HookResult{Context: "legion loop-guard: " + note.reason + "." + note.facts}, tx.Commit()
 }
 
 func liveLoopHash(s string) string {
@@ -223,7 +304,23 @@ func liveLoopSample(s string) string {
 	}
 	return s
 }
-func liveLoopDescription(c liveLoopCall) string { return c.name + " #" + liveLoopHash(c.input) }
+func liveLoopDescription(c liveLoopCall, root string) string {
+	body := c.name + " #" + liveLoopHash(c.input)
+	switch c.kind {
+	case "shell":
+		if command := liveLoopCommand(c.input); command != "" {
+			body = "$ " + command
+		}
+	case "edit", "write", "patch":
+		if paths := liveLoopEditPaths(c, root); len(paths) > 0 {
+			body = "edit " + strings.Join(paths, "\t")
+		}
+	}
+	if c.id != "" {
+		body += liveLoopIDMark + c.id
+	}
+	return body
+}
 func nullString(s string) any {
 	if s == "" {
 		return nil

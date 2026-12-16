@@ -32,7 +32,7 @@ func TestBuildBinariesRunsOneGoBuildForEveryCommand(t *testing.T) {
 	if len(got) != 1 || got[0].dir != repo || len(got[0].env) != 0 {
 		t.Fatalf("commands = %+v", got)
 	}
-	want := []string{"go", "build", "-trimpath", "-o", out + string(os.PathSeparator), "./cmd/..."}
+	want := []string{"go", "build", "-trimpath", "-ldflags=-s -w", "-o", out + string(os.PathSeparator), "./cmd/..."}
 	if strings.Join(got[0].argv, "|") != strings.Join(want, "|") {
 		t.Fatalf("argv = %q, want %q", got[0].argv, want)
 	}

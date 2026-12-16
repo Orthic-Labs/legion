@@ -15,6 +15,29 @@ var repoV1DDL string
 
 const repoSchemaVersion int64 = 1
 
+// evidenceEntriesDDL is the per-entry child of evidence (C05, amendment of
+// 15 December 2026). It is created on every prepare, as runs.outcome is.
+const evidenceEntriesDDL = `
+CREATE TABLE IF NOT EXISTS evidence_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  evidence_id INTEGER REFERENCES evidence(id) ON DELETE CASCADE,
+  owner TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('criterion','slice')),
+  entry TEXT NOT NULL,
+  phase TEXT NOT NULL CHECK (phase IN ('baseline','verify')),
+  command_sha TEXT NOT NULL,
+  result TEXT NOT NULL CHECK (result IN ('pass','fail','blocked','not-run')),
+  exit_code INTEGER,
+  reason TEXT,
+  inputs_sha TEXT NOT NULL,
+  issuer TEXT NOT NULL CHECK (issuer IN ('legion','gate','broker','ci','self')),
+  expected_fail INTEGER NOT NULL DEFAULT 0 CHECK (expected_fail IN (0,1)),
+  stale_at INTEGER,
+  ts INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS evidence_entries_entry ON evidence_entries(kind, owner, entry, id);
+`
+
 // PrepareRepoSchema upgrades a repository store without changing a newer schema.
 func PrepareRepoSchema(ctx context.Context, db *sql.DB) (bool, error) {
 	return prepareSchema(ctx, db, repoV1DDL, true)
@@ -83,6 +106,11 @@ func prepareSchema(ctx context.Context, db *sql.DB, ddl string, repo bool) (bool
 	if repo {
 		if err = ensureRunsOutcome(ctx, conn); err != nil {
 			return false, err
+		}
+		for _, stmt := range repoSQLStatements(evidenceEntriesDDL) {
+			if _, err = conn.ExecContext(ctx, stmt); err != nil {
+				return false, err
+			}
 		}
 	}
 	if _, err = conn.ExecContext(ctx, "COMMIT"); err != nil {

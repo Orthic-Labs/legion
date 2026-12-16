@@ -31,7 +31,7 @@ func TestDefaultHookConfigMatchesSchemaDefaults(t *testing.T) {
 	if got := cfgNumber(cfg, "model_switch.warn_over_usd", 0); got != 0.5 {
 		t.Fatalf("warn_over_usd = %v", got)
 	}
-	if len(cfgStrings(cfg, "budget.expensive")) != 9 {
+	if len(cfgStrings(cfg, "budget.expensive")) != 8 {
 		t.Fatalf("budget.expensive has %d patterns", len(cfgStrings(cfg, "budget.expensive")))
 	}
 	// A second tree must not share lists with the first.

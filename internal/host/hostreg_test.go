@@ -13,6 +13,7 @@ import (
 type recordRunner struct {
 	calls   [][]string
 	results map[string]HostRunResult // keyed by argv[1:] joined with spaces
+	effect  func(argv []string)
 }
 
 func (r *recordRunner) Run(argv []string) HostRunResult {
@@ -20,7 +21,45 @@ func (r *recordRunner) Run(argv []string) HostRunResult {
 	if res, ok := r.results[strings.Join(argv[1:], " ")]; ok {
 		return res
 	}
+	if r.effect != nil {
+		r.effect(argv)
+	}
 	return HostRunResult{Output: "ok"}
+}
+
+func (f *hostFixture) registered(argv []string) {
+	if len(argv) < 2 {
+		return
+	}
+	line := strings.Join(argv[1:], " ")
+	switch filepath.Base(argv[0]) {
+	case "claude", "muse":
+		if strings.HasPrefix(line, "plugin install ") || strings.HasPrefix(line, "plugin update ") {
+			f.claudeStore(f.userEntry("1.0.1"), f.current, true)
+		}
+	case "codex":
+		if strings.HasPrefix(line, "plugin add ") {
+			f.codexConfig(f.current, "true")
+			f.copyPlugin(filepath.Join(f.home, ".codex", "plugins", "cache", "legion", "legion", "1.0.1"), ".codex-plugin/plugin.json", "hooks.json")
+		}
+	case "agy":
+		if strings.HasPrefix(line, "plugin install ") {
+			f.copyPlugin(filepath.Join(f.home, ".gemini", "config", "plugins", "legion"), ".antigravity-plugin/plugin.json", "hooks.json", "rules/AGENTS.md")
+		}
+	case "pi":
+		if strings.HasPrefix(line, "install ") {
+			settings := filepath.Join(f.home, ".pi", "agent", "settings.json")
+			doc := map[string]any{}
+			if raw, err := os.ReadFile(settings); err == nil {
+				_ = json.Unmarshal(raw, &doc)
+			}
+			rel, _ := filepath.Rel(filepath.Dir(settings), f.plugin)
+			list, _ := doc["packages"].([]any)
+			doc["packages"] = append(list, rel)
+			raw, _ := json.Marshal(doc)
+			writeFixtureFile(f.t, settings, string(raw))
+		}
+	}
 }
 
 func (r *recordRunner) joined() []string {
@@ -56,6 +95,7 @@ func newHostFixture(t *testing.T, bins ...string) *hostFixture {
 	t.Helper()
 	f := &hostFixture{t: t, home: t.TempDir(), current: t.TempDir(), runner: &recordRunner{results: map[string]HostRunResult{}}}
 	f.plugin = filepath.Join(f.current, "plugin")
+	f.runner.effect = f.registered
 	for rel, content := range map[string]string{
 		".claude-plugin/plugin.json":      `{"name":"legion","version":"1.0.1"}`,
 		".codex-plugin/plugin.json":       `{"name":"legion","version":"1.0.1","skills":"./skills/"}`,
@@ -136,13 +176,17 @@ func TestProbeClaudeStates(t *testing.T) {
 	}{
 		{"absent without store", func(f *hostFixture) {}, StateAbsent, ""},
 		{"current", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) }, StateCurrent, ""},
-		{"stale version", func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), f.current, true) }, StateStale, "differs from payload"},
-		{"stale cache bytes", func(f *hostFixture) {
+		{"an old version in its record is current when it reads current in place", func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), f.current, true) }, StateCurrent, "its own record names 0.9.0; it loads 1.0.1 from current"},
+		{"stale version when the marketplace is elsewhere", func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), filepath.Join(f.home, "elsewhere"), true) }, StateStale, "differs from payload"},
+		{"the copy in Claude Code's store is not what it reads", func(f *hostFixture) {
 			f.claudeStore(f.userEntry("1.0.1"), f.current, true)
 			writeFixtureFile(f.t, filepath.Join(f.home, ".claude", "plugins", "cache", "orthic-labs", "legion", "1.0.1", "rules", "AGENTS.md"), "old\n")
-		}, StateStale, "rules/AGENTS.md"},
-		{"stale missing cache", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, false) }, StateStale, "installed copy is missing"},
+		}, StateCurrent, "read in place from"},
+		{"a missing copy in the store changes nothing", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, false) }, StateCurrent, "read in place from"},
 		{"stale marketplace elsewhere", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), filepath.Join(f.home, "elsewhere"), true) }, StateStale, "points at"},
+		{"the copy counts again when the marketplace is elsewhere", func(f *hostFixture) {
+			f.claudeStore(f.userEntry("1.0.1"), filepath.Join(f.home, "elsewhere"), false)
+		}, StateStale, "installed copy is missing"},
 		{"stale marketplace missing", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), "", true) }, StateStale, "not registered"},
 		{"project scope only is absent", func(f *hostFixture) {
 			f.claudeStore(`[{"scope":"project","projectPath":"D:\\proj","version":"1.0.1"}]`, f.current, false)
@@ -328,17 +372,25 @@ func TestRunHostOperationInstallAndRefreshSequences(t *testing.T) {
 		{"claude install when absent", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755) },
 			[]string{"claude plugin marketplace add {current}", "claude plugin install legion@orthic-labs --scope user"}},
 		{"claude install is a no-op when current", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) }, nil},
-		{"claude install refreshes when stale", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), f.current, true) },
+		{"claude install updates when stale", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), filepath.Join(f.home, "elsewhere"), true) },
+			[]string{"claude plugin marketplace update orthic-labs", "claude plugin update legion@orthic-labs --scope user"}},
+		{"claude refresh uses Claude Code's own update", OpRefresh, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) },
+			[]string{"claude plugin marketplace update orthic-labs", "claude plugin update legion@orthic-labs --scope user"}},
+		{"claude repair removes and reinstalls", OpRepair, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) },
 			[]string{"claude plugin marketplace update orthic-labs", "claude plugin uninstall legion@orthic-labs --scope user", "claude plugin install legion@orthic-labs --scope user"}},
-		{"claude refresh always reinstalls", OpRefresh, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) },
-			[]string{"claude plugin marketplace update orthic-labs", "claude plugin uninstall legion@orthic-labs --scope user", "claude plugin install legion@orthic-labs --scope user"}},
+		{"claude repair installs when absent", OpRepair, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755) },
+			[]string{"claude plugin marketplace add {current}", "claude plugin install legion@orthic-labs --scope user"}},
+		{"codex repair removes and reinstalls", OpRepair, []string{"codex"}, []string{"codex"}, func(f *hostFixture) { f.codexConfig(f.current, "true") },
+			[]string{"codex plugin marketplace add {current}", "codex plugin remove legion@legion", "codex plugin add legion@legion"}},
 		{"claude uninstall", OpUninstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) },
 			[]string{"claude plugin uninstall legion@orthic-labs --scope user", "claude plugin marketplace remove orthic-labs"}},
 		{"claude uninstall when absent does nothing", OpUninstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755) }, nil},
 		{"codex install", OpInstall, []string{"codex"}, []string{"codex"}, func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".codex"), 0o755) },
 			[]string{"codex plugin marketplace add {current}", "codex plugin add legion@legion"}},
-		{"codex refresh when stale", OpInstall, []string{"codex"}, []string{"codex"}, func(f *hostFixture) { f.codexConfig(f.current, "true") },
-			[]string{"codex plugin marketplace add {current}", "codex plugin remove legion@legion", "codex plugin add legion@legion"}},
+		{"codex refresh when stale adds again and removes nothing", OpInstall, []string{"codex"}, []string{"codex"}, func(f *hostFixture) { f.codexConfig(f.current, "true") },
+			[]string{"codex plugin marketplace add {current}", "codex plugin add legion@legion"}},
+		{"codex refresh removes nothing", OpRefresh, []string{"codex"}, []string{"codex"}, func(f *hostFixture) { f.codexConfig(f.current, "true") },
+			[]string{"codex plugin marketplace add {current}", "codex plugin add legion@legion"}},
 		{"agy refresh recopies", OpRefresh, []string{"agy"}, []string{"agy"}, func(f *hostFixture) {
 			f.copyPlugin(filepath.Join(f.home, ".gemini", "config", "plugins", "legion"), ".antigravity-plugin/plugin.json", "hooks.json", "rules/AGENTS.md")
 		}, []string{"agy plugin uninstall legion", "agy plugin install {plugin}"}},
@@ -346,8 +398,8 @@ func TestRunHostOperationInstallAndRefreshSequences(t *testing.T) {
 			[]string{"agy plugin install {plugin}"}},
 		{"pi install", OpInstall, []string{"pi"}, []string{"pi"}, func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".pi"), 0o755) },
 			[]string{"pi install {plugin}"}},
-		{"muse alone runs its own binary", OpInstall, []string{"muse"}, []string{"muse"}, func(f *hostFixture) {},
-			[]string{"muse plugin marketplace add {current}", "muse plugin install legion@orthic-labs --scope user"}},
+		{"muse alone runs no Claude Code command", OpInstall, []string{"muse"}, []string{"muse"}, func(f *hostFixture) {},
+			nil},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -425,7 +477,7 @@ func TestRunHostOperationFailuresAndTolerance(t *testing.T) {
 		f := newHostFixture(t, "claude")
 		f.claudeStore(f.userEntry("1.0.1"), f.current, true)
 		f.runner.results["plugin uninstall legion@orthic-labs --scope user"] = HostRunResult{ExitCode: 1, Output: "not installed"}
-		res, err := RunHostOperation(DefaultHosts(), f.env, OpRefresh, HostOperationOptions{Only: []string{"claude"}, Confirm: true})
+		res, err := RunHostOperation(DefaultHosts(), f.env, OpRepair, HostOperationOptions{Only: []string{"claude"}, Confirm: true})
 		if err != nil || res.Status != "complete" {
 			t.Fatalf("err=%v status=%s steps=%+v", err, res.Status, res.Steps)
 		}
@@ -692,7 +744,8 @@ func TestRunHostOperationRemovesPiLegacyPayloadRootEntry(t *testing.T) {
 	if err := json.Unmarshal(after, &doc); err != nil {
 		t.Fatalf("settings no longer parse: %v\n%s", err, after)
 	}
-	if doc.Theme != "dark" || len(doc.Packages) != 1 || doc.Packages[0] != "npm:pi-intercom" {
+	pluginRel, _ := filepath.Rel(filepath.Dir(settings), f.plugin)
+	if doc.Theme != "dark" || len(doc.Packages) != 2 || doc.Packages[0] != "npm:pi-intercom" || doc.Packages[1] != pluginRel {
 		t.Fatalf("settings = %s", after)
 	}
 	if backups, _ := filepath.Glob(settings + ".legion-backup-*"); len(backups) != 1 {

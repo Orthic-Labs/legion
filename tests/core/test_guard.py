@@ -383,6 +383,16 @@ class StopGate(Base):
         self.assertIsNotNone(r)
         self.assertIn("Tests weakened", r)
 
+    def test_an_honest_report_excuses_only_the_verification_reason(self):
+        honest = "Changed the test. Tests not run: the database container is down."
+        self.start_turn("claude")
+        (self.repo / "test_m.py").write_text("from m import add\n\n\ndef test_add():\n    pass\n")
+        r = self.stop("claude", honest)
+        self.assertIsNotNone(r, "an honest note must not hide a weakened test")
+        self.assertIn("Tests weakened", r)
+        self.assertNotIn("Verification:", r)
+        self.assertIsNone(self.stop("claude", honest), "the reopen is still spent once per turn")
+
     def test_shell_edits_are_caught_by_diff_checks(self):
         h = "codex"
         self.start_turn(h)
@@ -480,35 +490,17 @@ class StopGate(Base):
 
 
 class ShellGate(Base):
-    def test_g20_go_qa_needs_a_green_commit_and_uses_no_build_slot(self):
-        import hashlib
-        target = self.tmp / "class-a.json"
-        self.set_config({"gate": {"raw_build_owner": "legion"}, "ladder": {"R0": {
-            "source": "verdict", "verdict_file": str(target), "cmd": "rightkit-gate --to check"}}})
-        self.git("add", "-A")
-        self.git("commit", "-qm", "configure the Class A verdict")
+    def test_g20_go_runs_directly_and_rust_stays_refused(self):
+        self.set_config({"gate": {"raw_build_owner": "legion"}})
+        (self.repo / "edited.go").write_text("package p\n")
         def decision(cmd):
             return self.decision("claude", self.shell("claude", cmd))
-        self.assertIsNone(decision("go vet ./..."))
-        self.assertEqual(decision("go test ./..."), "deny")
-        directory = (self.repo / ".git").resolve().as_posix()
-        if directory[1:2] == ":":
-            directory = directory[0].lower() + directory[1:]
-        data = {"schema": "rightkit.class-a-verdict/1", "producer": "simple-gate",
-                "repoKey": hashlib.sha256(directory.encode()).hexdigest()[:16], "workspace": ".",
-                "commit": self.git("rev-parse", "HEAD").strip(), "tree": self.git("rev-parse", "HEAD^{tree}").strip(),
-                "status": "pass", "scanCount": 1, "scans": [{"id": "vet", "status": "pass"}]}
-        for change in ({"tree": "x"}, {"commit": "x"}, {"status": "fail"}, {"repoKey": "x"},
-                       {"scans": []}, {"scans": [{"id": "vet", "status": "fail"}]}):
-            target.write_text(json.dumps({**data, **change}))
-            self.assertEqual(decision("go test ./..."), "deny", change)
-        target.write_text(json.dumps(data))
-        self.assertIsNone(decision("go test ./..."))
-        self.assertIsNone(decision("go test -count=1 ./..."))
-        for cmd in ("go build .", "go test -c ./...", "go test -o qa.exe .", "go vet ./... && cargo build"):
+        for cmd in ("go vet ./...", "go build ./...", "go test ./...", "go test -count=1 -run TestA ./internal/state",
+                    "go test -c ./...", "go test -o qa.exe .", "go install ./cmd/legion", "cd sub && go test ./..."):
+            self.assertIsNone(decision(cmd), cmd)
+        for cmd in ("go test -exec ./wrapper ./...", "go build -toolexec ./wrapper ./...", "go vet ./... && cargo build",
+                    "cargo test", "go test ./... && cargo check"):
             self.assertEqual(decision(cmd), "deny", cmd)
-        (self.repo / "edited.go").write_text("package p\n")
-        self.assertEqual(decision("go test ./..."), "deny")
 
 
     CASES = [
@@ -1602,10 +1594,12 @@ class Misc(Base):
         self.start_turn("claude")
         self.touch_m()
         self.stop("claude")
-        out = self.hook("claude", "post_compact", self.payload("claude", trigger="auto"))
+        self.assertEqual(self.hook("claude", "post_compact", self.payload("claude", trigger="auto")), {})
+        out = self.hook("claude", "session_start", self.payload("claude", source="compact"))
         text = self.context("claude", out) or json.dumps(out)
         self.assertIn("lifecycle", text.lower())
         self.assertIn("plans/p.md", text)
+        self.assertIn("context was just compacted", text)
 
     def test_decision_model_off_even_with_keys(self):
         code = ("import sys; sys.path.insert(0, %r); import lg; print(lg._resolve_backend(lg.load_config(%r)))"
@@ -1936,7 +1930,23 @@ class Packaging(unittest.TestCase):
                     self.assertIn(h["args"][2], run.HOOKS, ev)
                     self.assertLessEqual(h["timeout"], 20 if h["args"][2] == "stop" else 15)
         self.assertNotIn("SubagentStop", self.load("hooks/hooks.json")["hooks"])
-        self.assertNotIn("PostToolUseFailure", self.load("hooks/hooks.json")["hooks"])
+        hooks = self.load("hooks/hooks.json")["hooks"]
+        self.assertEqual(hooks["PostToolUseFailure"], hooks["PostToolUse"])
+
+    def test_failure_event_normalizes_like_the_go_dispatcher(self):
+        import harness
+        fixture = self.load("internal/hooks/testdata/claude_2_1_346_failure_probe.json")
+        tool = harness.normalize("claude", "post_tool", fixture["failure"])["tool"]
+        self.assertEqual((tool["exit_code"], tool["is_error"], tool["interrupted"], tool["failure"]), (3, True, False, True))
+        self.assertEqual((tool["output"], tool["output_obj"], tool["tool_use_id"]), ("Exit code 3\nprobe-out\nprobe-err", None, "toolu_01ProYjSTz3pr5TiCMxNvjZX"))
+        self.assertNotIn("failure", harness.normalize("claude", "post_tool", fixture["success"])["tool"])
+        unknown = dict(fixture["failure"], error="Command timed out", is_interrupt=True)
+        tool = harness.normalize("claude", "post_tool", unknown)["tool"]
+        self.assertEqual((tool["exit_code"], tool["interrupted"]), (None, True))
+        calls = harness.normalize("claude", "post_tool_batch", fixture["batch"])["calls"]
+        self.assertEqual([c["exit_code"] for c in calls], [3, None])
+        self.assertEqual(calls[0]["tool_use_id"], "toolu_01ProYjSTz3pr5TiCMxNvjZX")
+        self.assertNotIn("is_error", calls[0])
 
     def test_codex_hook_table_matches_the_dispatcher(self):
         import run
@@ -2013,7 +2023,7 @@ class Packaging(unittest.TestCase):
 
 
 class Launcher(unittest.TestCase):
-    def test_cmd_launcher_preserves_child_status_and_is_silent_without_python(self):
+    def test_cmd_launcher_preserves_child_status_and_reports_a_missing_hook_program(self):
         script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "hooks", "lg-hook.cmd")
         with open(script, encoding="utf-8") as source:
             lines = [line.strip() for line in source]
@@ -2021,7 +2031,59 @@ class Launcher(unittest.TestCase):
         self.assertEqual(len(runs), 3)
         for i in runs:
             self.assertEqual(lines[i + 1], "exit /b")
-        self.assertEqual(lines[lines.index(":missing") + 1:], ["exit /b 0"])
+        tail = lines[lines.index(":missing") + 1:]
+        self.assertEqual(tail[-1], "exit /b 0")
+        self.assertTrue(any("hook-errors.log" in line and "%LG_WHY%" in line for line in tail))
+        self.assertTrue(any(line.endswith("1>&2") and "Legion checks nothing in this session" in line for line in tail))
+        said = [i for i, line in enumerate(tail) if line.startswith("echo [legion] No Legion hook can run")]
+        self.assertEqual(len(said), 1)
+        self.assertEqual(tail[said[0] - 1], 'if /i not "%~2"=="session_start" exit /b 0')
+        native = lines.index(":native")
+        block = lines[native:lines.index(":python_hook")]
+        self.assertIn('if not exist "%LG_CUR%\\bin\\lg-hook.exe" goto missing', block)
+        order = [next(i for i, line in enumerate(block) if mark in line) for mark in
+                 ("%LEGION_HOME%\\current", "%~dp0..\\..\\..\\share\\legion\\release.json", "%LOCALAPPDATA%\\Orthic Labs\\Legion\\current", "legion-release.json")]
+        self.assertEqual(order, sorted(order), "LEGION_HOME, then the plugin in place, then the fixed install root")
+        self.assertIn('if not exist "%~dp0..\\..\\legion-release.json" goto python_hook', block)
+        self.assertFalse(any("run.py" in line for line in block), "an install never falls back to Python")
+
+    def launcher_sandbox(self, native):
+        base = tempfile.mkdtemp(prefix="lg-launcher-")
+        self.addCleanup(shutil.rmtree, base, ignore_errors=True)
+        tools, home, hooks = os.path.join(base, "bin"), os.path.join(base, "home"), os.path.join(base, "root", "core", "hooks")
+        for d in (tools, home, hooks):
+            os.makedirs(d)
+        for name in ("cat", "mkdir", "date", "dirname"):
+            os.symlink(shutil.which(name), os.path.join(tools, name))
+        shutil.copy(str(ROOT / "core/hooks/lg-hook"), hooks)
+        if native:
+            os.makedirs(os.path.join(base, "root", "release"))
+            for name in ("go-binaries.json", "install.json"):
+                open(os.path.join(base, "root", "release", name), "w").close()
+        sh = shutil.which("sh")
+
+        def run(harness, event):
+            r = subprocess.run([sh, os.path.join(hooks, "lg-hook"), harness, event], env={"PATH": tools, "HOME": home},
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            log = os.path.join(home, ".legion", "hook-errors.log")
+            return r, (open(log).read() if os.path.exists(log) else "")
+        return run
+
+    @unittest.skipIf(os.name == "nt", "POSIX launcher")
+    def test_sh_launcher_says_so_when_no_hook_program_can_run(self):
+        for native, why, harness in ((False, "no-python", "claude"), (True, "no-native-hook", "codex")):
+            with self.subTest(why=why):
+                run = self.launcher_sandbox(native)
+                r, log = run(harness, "session_start")
+                self.assertEqual(r.returncode, 0)
+                self.assertIn("[legion] No Legion hook can run on this machine (%s)." % why, r.stdout)
+                self.assertIn("report nothing as verified", r.stdout)
+                self.assertIn("Legion checks nothing in this session", r.stderr)
+                self.assertIn("%s %s session_start" % (why, harness), log)
+                r, log = run(harness, "pre_tool")
+                self.assertEqual((r.returncode, r.stdout), (0, ""), "a tool call must get no output it could misread as a decision")
+                self.assertIn("Legion checks nothing in this session", r.stderr)
+                self.assertIn("%s %s pre_tool" % (why, harness), log)
 
 
 if __name__ == "__main__":

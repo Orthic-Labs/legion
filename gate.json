@@ -110,6 +110,7 @@
       "reads": [
         "contracts/tools/check_budgets.py",
         "skills",
+        "skill-library",
         "roster",
         "adapters/cards",
         "adapters/claude/agents",
@@ -127,6 +128,7 @@
       "reads": [
         "contracts/tools/check_budgets.py",
         "skills",
+        "skill-library",
         "roster",
         "adapters/cards",
         "adapters/claude/agents",
@@ -266,6 +268,76 @@
       ]
     },
     {
+      "id": "core-tests",
+      "cmd": "python3 -I scripts/ci/core_tests.py",
+      "dir": ".",
+      "reads": [
+        "tests/core",
+        "scripts/ci/core_tests.py",
+        "ci/expected-failures",
+        "bin",
+        "core",
+        "adapters",
+        "contracts",
+        "roster",
+        "skills",
+        "skill-library",
+        "src",
+        "scripts",
+        "tools",
+        "hooks"
+      ],
+      "systems": [
+        "macos",
+        "linux"
+      ]
+    },
+    {
+      "id": "core-tests",
+      "cmd": "py -3 -I scripts/ci/core_tests.py || python -I scripts/ci/core_tests.py",
+      "dir": ".",
+      "reads": [
+        "tests/core",
+        "scripts/ci/core_tests.py",
+        "ci/expected-failures",
+        "bin",
+        "core",
+        "adapters",
+        "contracts",
+        "roster",
+        "skills",
+        "skill-library",
+        "src",
+        "scripts",
+        "tools",
+        "hooks"
+      ],
+      "systems": [
+        "windows"
+      ]
+    },
+    {
+      "id": "retirements",
+      "cmd": "go run ./cmd/legion-dev check-retirements",
+      "dir": ".",
+      "reads": [
+        "docs/provenance/retirements.md",
+        "docs/provenance/retirements.d",
+        "cmd/legion-dev",
+        "internal/devcli",
+        "skills",
+        "skill-library",
+        "core",
+        "hooks",
+        "roster",
+        "bin",
+        "cmd",
+        "internal",
+        "docs/agent-rules.md",
+        "AGENTS.md"
+      ]
+    },
+    {
       "id": "comments",
       "cmd": "pnpm exec rightkit-lint comments check",
       "dir": ".",
@@ -298,6 +370,31 @@
         "go.sum",
         "cmd",
         "internal"
+      ]
+    },
+    {
+      "id": "go-build",
+      "cmd": "go build ./...",
+      "dir": ".",
+      "reads": [
+        "go.mod",
+        "go.sum",
+        "cmd",
+        "internal",
+        "src"
+      ]
+    },
+    {
+      "id": "gofmt",
+      "cmd": "test -z \"$(gofmt -l cmd internal)\"",
+      "dir": ".",
+      "reads": [
+        "cmd",
+        "internal"
+      ],
+      "systems": [
+        "macos",
+        "linux"
       ]
     }
   ],

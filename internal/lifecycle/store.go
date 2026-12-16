@@ -44,6 +44,9 @@ type Store struct {
 
 	depth int
 	tx    *state.Tx
+	// WaitingJob, when set, names why a supervised job must not start: its
+	// criterion is covered only by plan slices that wait for a prerequisite.
+	WaitingJob func(jobID string) string
 }
 
 // Open opens (creating when absent) the repository store of proj for writer.
@@ -291,6 +294,11 @@ func (s *Store) RequireSupervision(tid string) error {
 }
 
 // TransitionOpts carries the optional columns of a lifecycle row.
+// BlockedAtTree prefixes the reason of a block that names the tree it was
+// declared on, so a stop can tell an edit made before the block from one made
+// after it.
+const BlockedAtTree = "blocked at tree "
+
 type TransitionOpts struct {
 	Blocker    string
 	EvidenceID *int64

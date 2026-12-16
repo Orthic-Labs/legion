@@ -20,7 +20,6 @@ _EXPENSIVE = [
     r"\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b",
     r"\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b",
     r"(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b",
-    r"\bgo\s+(?:build\b|test\b.*\s--?(?:c|o)(?:[=\s]|$))",
     r"\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b",
     r"\bswift\s+(build|test)\b",
     r"\bdocker\s+(build|compose\s+build)\b",
@@ -139,6 +138,13 @@ _SCHEMA = [
     ("model_switch.warn_over_usd", "num", 0.50),
     ("decide.backend", "enum:" + _DECIDE_BACKENDS, "off"),
     ("decide.shadow", "bool", True),
+    ("decide.local_only", "bool", False),
+    ("cognition.enabled", "bool", True),
+    ("update.check", "bool", True),
+    ("update.auto_apply", "bool", False),
+    ("update.channel", "enum:stable|development", "stable"),
+    ("update.pin", "str", ""),
+    ("update.source", "str", ""),
     ("decide.commit_classifier", "enum:on|off", "off"),
     ("decide.commit_corpus", "str", ""),
     ("decide.long_backend", "str", "subq"),
@@ -1273,6 +1279,10 @@ decide.DecideError = _DecideError
 
 def _decide(state, questions, timeout, hook, cfg, label):
     cfg = cfg or load_config()
+    if cfg["decide"].get("local_only") or os.environ.get("LEGION_DECIDE_LOCAL_ONLY", "").strip().lower() in ("1", "true", "yes", "on"):
+        if hook:
+            return None
+        raise _DecideError("decision model is in local-only mode, which the Go client implements; this reference client sent nothing")
     backend, model = _resolve_backend(cfg)
     size = len(json.dumps(state, ensure_ascii=False)) if not isinstance(state, str) else len(state)
     lb = cfg["decide"].get("long_backend")

@@ -245,6 +245,11 @@ func TestOrdersDropVerbs(t *testing.T) {
 	st.Close()
 
 	te.reset()
+	if code := RunOrders(te.Env, []string{"drop", itoa(id)}); code != 2 || !strings.Contains(te.errOut.String(), "runs from your own terminal") {
+		t.Fatalf("drop away from a terminal must be refused: exit %d, stderr %q", code, te.errOut.String())
+	}
+	te.Env.Terminal = func() bool { return true }
+	te.reset()
 	if code := RunOrders(te.Env, []string{"drop", "999"}); code != 3 || !strings.Contains(te.errOut.String(), "not live: #999") {
 		t.Fatalf("dropping an absent order: exit %d, stderr %q", code, te.errOut.String())
 	}

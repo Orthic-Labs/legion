@@ -18,6 +18,8 @@ func TestRunTakesTheProjectFromTheAgyPayload(t *testing.T) {
 	t.Setenv("CLAUDE_PROJECT_DIR", "")
 	t.Setenv("LEGION_PROJECT_DIR", "")
 	home, project := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	dbPath, err := state.RepoDBPath(state.HostPlatform(), home, project, "")
 	if err != nil {
 		t.Fatal(err)
@@ -25,7 +27,7 @@ func TestRunTakesTheProjectFromTheAgyPayload(t *testing.T) {
 	raw, err := json.Marshal(map[string]any{
 		"conversationId": "c1",
 		"workspacePaths": []string{project},
-		"toolCall":       map[string]any{"name": "run_command", "args": map[string]any{"CommandLine": "go build ./..."}},
+		"toolCall":       map[string]any{"name": "run_command", "args": map[string]any{"CommandLine": "cargo build"}},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -12,6 +12,10 @@ const (
 	OpInstall   = "install"
 	OpRefresh   = "refresh"
 	OpUninstall = "uninstall"
+	// OpRepair removes a registration and makes it again. Refresh uses the
+	// harness's own update where one is known; repair is for a registration
+	// that update cannot mend.
+	OpRepair = "repair"
 )
 
 // Host states reported by ProbeHost.
@@ -56,6 +60,11 @@ type HostProbe struct {
 	Directory   string   `json:"directory,omitempty"`
 	VersionFile string   `json:"versionFile,omitempty"`
 	Fingerprint []string `json:"fingerprint,omitempty"`
+	// InPlace marks a harness measured to read the plugin from the registered
+	// marketplace directory, not from the copy it keeps in its own store. While
+	// the marketplace points at the installed release, that copy says nothing
+	// about what the harness loads, so it is not compared.
+	InPlace bool `json:"inPlace,omitempty"`
 }
 
 // HostStray names one kind of leftover registration to detect and remove.
@@ -86,9 +95,11 @@ type HostSpec struct {
 	ManualReason string
 	Install      []HostCommand
 	Refresh      []HostCommand
-	Uninstall    []HostCommand
-	Probe        HostProbe
-	Stray        []HostStray
+	// Repair replaces Refresh for OpRepair. Empty means Refresh.
+	Repair    []HostCommand
+	Uninstall []HostCommand
+	Probe     HostProbe
+	Stray     []HostStray
 }
 
 const (
@@ -102,6 +113,12 @@ const (
 func DefaultHosts() []HostSpec {
 	claude := claudeStoreHost("claude-code", "Claude Code", "claude-native-plugin", "claude", []string{"claude"}, ".claude")
 	claude.SessionEnv = [][]string{{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID"}}
+	claude.Repair = claude.Refresh
+	claude.Refresh = []HostCommand{
+		{Argv: []string{"claude", "plugin", "marketplace", "update", claudeMarketplaceName}, Tolerate: true},
+		{Argv: []string{"claude", "plugin", "update", claudePluginKey, "--scope", "user"}, Note: "Claude Code's own update records the new version; it reads the plugin from current"},
+	}
+	claude.Probe.InPlace = true
 	claude.Stray = []HostStray{{Kind: StrayClaudeNonUserScope, File: ".claude/plugins/installed_plugins.json", Key: claudePluginKey}}
 
 	codex := HostSpec{
@@ -114,6 +131,10 @@ func DefaultHosts() []HostSpec {
 			{Argv: []string{"codex", "plugin", "add", codexPluginKey}, Note: "install the plugin"},
 		},
 		Refresh: []HostCommand{
+			{Argv: []string{"codex", "plugin", "marketplace", "add", "{current}"}, Tolerate: true, Note: "keep the marketplace pointed at the stable current"},
+			{Argv: []string{"codex", "plugin", "add", codexPluginKey}, Note: "codex replaces its copy with the version at current"},
+		},
+		Repair: []HostCommand{
 			{Argv: []string{"codex", "plugin", "marketplace", "add", "{current}"}, Tolerate: true, Note: "keep the marketplace pointed at the stable current"},
 			{Argv: []string{"codex", "plugin", "remove", codexPluginKey}, Tolerate: true, Note: "drop the cached plugin copy"},
 			{Argv: []string{"codex", "plugin", "add", codexPluginKey}, Note: "reinstall from current"},
@@ -134,7 +155,7 @@ func DefaultHosts() []HostSpec {
 			{Argv: []string{"agy", "plugin", "install", "{plugin}"}, Note: "agy copies the plugin directory"},
 		},
 		Refresh: []HostCommand{
-			{Argv: []string{"agy", "plugin", "uninstall", "legion"}, Tolerate: true, Note: "agy keeps a copy that goes stale"},
+			{Argv: []string{"agy", "plugin", "uninstall", "legion"}, Tolerate: true, Note: "agy documents install, uninstall, enable, disable and list, and no upgrade; its copy is removed and made again"},
 			{Argv: []string{"agy", "plugin", "install", "{plugin}"}, Note: "copy the current plugin again"},
 		},
 		Uninstall: []HostCommand{

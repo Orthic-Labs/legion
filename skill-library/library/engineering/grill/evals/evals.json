@@ -33,11 +33,11 @@
   ],
   "output_quality": [
     {
-      "id": "grill-one-blocking-question",
+      "id": "grill-batched-blocking-questions",
       "prompt": "Interview me about the new export feature.",
       "expected_skill": "grill",
       "forbidden_skills": [],
-      "expected_behavior": "Asks one blocking question per message, each with a recommended answer and a one-line reason, and decides reversible points itself as assumptions.",
+      "expected_behavior": "Asks independent blocking questions together, at most four per message and a dependent one alone, each with a recommended answer and a one-line reason, and decides reversible points itself as assumptions.",
       "severity": "error",
       "mode": "static"
     },

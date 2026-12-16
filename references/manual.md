@@ -97,7 +97,7 @@ The library domains are `core`, `engineering`, `design`, `writing`, `research`, 
 skills (`ios-development`, `macos-development`, `android-development`) are engineering skills loaded on `paths:` globs.
 
 The skill library is public (assumed, pack recommendation; ruling pending) `[ruling 1]`. The library holds no
-executable file outside `assets/` (C02-R15). A skill's SKILL.md body is at most 3 KB; depth lives in `references/`.
+executable file outside `assets/` (C02-R15). A skill's SKILL.md body is at most 6 KB; it is the index, and depth lives in `references/`.
 
 **Aliases.** Old commands keep working through stubs that route to the new skill: `debugger` to `debug`, `dispatch` to
 `build`, `tasklist` to `plan`, `delivery` to `commit`, `gotchas` to `learn`. The stubs are user-invoked only.
@@ -202,7 +202,7 @@ evidence for the task's depth, or the turn reopens once. Status is `unverified` 
 | Role card body (generated) | at most 1.5 KB |
 | `SOUL.md` | at most 1,024 bytes |
 | Generated agent, with host rules | at most 2 KB |
-| SKILL.md body (library and `skills/`) | at most 3 KB |
+| SKILL.md body (library and `skills/`) | at most 6 KB |
 | Hook latency, per host (Mac and Dell) | p95 at most 150 ms; a single stop at most 2 s |
 | Aggregate hook overhead | at most 3% of task wall time, on the qualification task set |
 | Background processes, MCP servers, monitors, pip dependencies | 0 |

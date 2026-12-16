@@ -22,7 +22,7 @@
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Writing the plan is plan's job; build executes an approved one.",
+      "expected_behavior": "Writing the plan is plan's job; build executes a settled one.",
       "assertions": [
         {
           "type": "forbidden_skill",
@@ -48,16 +48,16 @@
       "prompt": "Build this plan with four parallel slices.",
       "expected_skill": "build",
       "forbidden_skills": [],
-      "expected_behavior": "Launches at most four workers in one message, each with its slice text, allowlist and base commit; workers run no builds or tests and make no commits; the integration owner verifies once after all coding.",
+      "expected_behavior": "Launches at most four workers in one message, each with its slice text, allowlist and base commit; workers run no builds or tests and make no commits; the integration owner alone verifies each group of slices as it lands.",
       "severity": "error",
       "mode": "static"
     },
     {
       "id": "build-no-per-slice-compile-managed",
-      "prompt": "Build this plan in a managed repository.",
+      "prompt": "Build this Rust plan in a managed repository.",
       "expected_skill": "build",
       "forbidden_skills": [],
-      "expected_behavior": "Compiles nothing per slice: cheap checks per slice, then one integrated gate batch; a queued or running job is pending, never passed.",
+      "expected_behavior": "Runs no Rust build per slice: static checks and a local commit per slice, then one gate job per group of slices; a queued or running job is pending, never passed. Go, Python and TypeScript still build and test at every slice.",
       "severity": "error",
       "mode": "static"
     },

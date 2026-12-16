@@ -98,6 +98,38 @@
         ]
       }
     ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell|Skill|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "post_tool"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "WebFetch|WebSearch|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "claude",
+              "post_tool"
+            ],
+            "timeout": 6
+          }
+        ]
+      }
+    ],
     "PostToolBatch": [
       {
         "hooks": [

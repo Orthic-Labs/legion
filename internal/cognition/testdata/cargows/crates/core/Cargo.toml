@@ -1,0 +1,13 @@
+[package]
+name = "core-lib"
+version = "0.1.0"
+edition = "2021"
+description = """
+shared core
+[dependencies]
+fake = "9"
+"""
+
+[dependencies]
+itoa = "*"
+serde_json.workspace = true

@@ -23,7 +23,7 @@ func TestCompareEntryMetadataRealSources(t *testing.T) {
 		phone                    bool
 	}{
 		{"engineering", "audit", "always", "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.", false},
-		{"engineering", "build", "always", "Execute an approved plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.", false},
+		{"engineering", "build", "always", "Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.", false},
 	}
 	for _, c := range cases {
 		src := entrySource(t, c.domain, c.name)
@@ -44,7 +44,7 @@ func TestCompareEntryMetadataMismatchAndTypes(t *testing.T) {
 		want  string
 	}{
 		"tier":         {`{"description":"x","tier":"paths","phone_capable":false}`, "tier"},
-		"phone":        {`{"tier":"always","phone_capable":true,"description":"Execute an approved plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices."}`, "phone_capable true differs"},
+		"phone":        {`{"tier":"always","phone_capable":true,"description":"Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices."}`, "phone_capable true differs"},
 		"phone string": {`{"description":"x","tier":"always","phone_capable":"false"}`, "phone_capable is not a boolean"},
 		"tier number":  {`{"description":"x","tier":1,"phone_capable":false}`, "tier is not a string"},
 		"desc null":    {`{"description":null,"tier":"always","phone_capable":false}`, "description is not a string"},

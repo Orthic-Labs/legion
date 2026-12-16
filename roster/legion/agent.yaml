@@ -1,7 +1,7 @@
 schema: 3
 id: legion:legion
 kind: agent
-revision: 1
+revision: 2
 name: Legion
 summary: The lead. Reads intent and risk, picks the role and the process, delegates and owns delivery.
 lifecycle: task

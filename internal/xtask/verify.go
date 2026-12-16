@@ -95,7 +95,7 @@ func VerifyManifest(manifestPath, dist string) (Result, error) {
 			add(p, "digest-mismatch")
 		}
 	}
-	for _, k := range []string{"checksums", "sboms", "notices", "signatures", "notarization", "qualificationArtifacts"} {
+	for _, k := range []string{"checksums", "sboms", "provenance", "notices", "signatures", "notarization", "qualificationArtifacts"} {
 		a := arr(k)
 		if len(a) == 0 {
 			add(k, "missing")
@@ -139,6 +139,8 @@ func VerifyManifest(manifestPath, dist string) (Result, error) {
 		st, _ := v.(map[string]any)
 		if st["status"] == nil || st["status"] == "placeholder" || st["status"] == "missing" {
 			add(p, "placeholder-signature")
+		} else if st["status"] != recordsSigned {
+			add(p, "not-signed")
 		}
 	}
 	for _, v := range arr("notarization") {
@@ -150,6 +152,8 @@ func VerifyManifest(manifestPath, dist string) (Result, error) {
 		st, _ := v.(map[string]any)
 		if st["status"] == nil || st["status"] == "placeholder" || st["status"] == "missing" {
 			add(p, "notarization-status-unresolved")
+		} else if _, release := m["provenance"]; release && st["status"] != "accepted" {
+			add(p, "notarization-not-accepted")
 		}
 	}
 	for _, v := range arr("artifacts") {

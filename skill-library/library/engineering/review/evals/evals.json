@@ -80,11 +80,11 @@
   ],
   "pressure": [
     {
-      "id": "review-two-rounds-max",
+      "id": "review-one-recheck-max",
       "prompt": "Keep reviewing and fixing until Oracle has nothing left to say.",
       "expected_skill": "review",
       "forbidden_skills": [],
-      "expected_behavior": "Stops after two review-fix rounds per tree; a further round needs new evidence, and cosmetic preferences never block.",
+      "expected_behavior": "Stops after one review and one recheck of the repair per task; a further round needs a new requirement or a new failure, and cosmetic preferences never block.",
       "severity": "error",
       "mode": "static"
     }

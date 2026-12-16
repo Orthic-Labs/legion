@@ -1,0 +1,5 @@
+error[E0432]: unresolved import `axum::Server`
+ --> src/main.rs:1:5
+  |
+1 | use axum::Server;
+  |     ^^^^^^^^^^^^ no `Server` in the root

@@ -61,7 +61,7 @@ For a known failure establish the root cause before a permanent repair. Attach S
 
 ## Bounded escalation
 
-Each decision gets at most one Sage round and one Oracle round per tree. A further round needs materially new evidence: a changed tree, a new failure signature or a new requirement from the user. Oracle never re-reviews unchanged work. A finding is withdrawn only by citing the line that disproves it. Cycling between planning and doing counts as a loop. Council is an explicit, advisory escalation of at most two rounds, never ceremony.
+Each decision gets at most one Sage round and one Oracle round per tree. A further round needs materially new evidence: a changed tree, a new failure signature or a new requirement from the user. The repair of a reviewed finding gets one recheck and is not itself new evidence. Oracle never re-reviews unchanged work. A finding is withdrawn only by citing the line that disproves it. Cycling between planning and doing counts as a loop. Council is an explicit, advisory escalation of at most two rounds, never ceremony.
 
 ## Work graph and dispatch
 

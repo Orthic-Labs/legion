@@ -22,7 +22,7 @@ type StrayFinding struct {
 func FindStray(spec HostSpec, env HostEnv) []StrayFinding {
 	var out []StrayFinding
 	for _, s := range spec.Stray {
-		path := hostPath(env.Home, s.File)
+		path := env.ConfigPath(s.File)
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			continue
@@ -131,7 +131,7 @@ func dropPiLegacyEntries(raw []byte, settingsPath, current string) ([]byte, erro
 func RemoveStray(spec HostSpec, env HostEnv) ([]string, error) {
 	var changed []string
 	for _, s := range spec.Stray {
-		path := hostPath(env.Home, s.File)
+		path := env.ConfigPath(s.File)
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			continue

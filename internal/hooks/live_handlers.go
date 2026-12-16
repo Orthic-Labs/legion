@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -16,19 +17,20 @@ func LiveDependencies() DispatchDependencies {
 func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 	db := deps.DB
 	cfg := deps.Config
-	deps.Policy.Build = bashGateBuilds.MatchString
+	deps.Policy.Build = func(candidate string) bool { return hgExpensiveText(cfg, candidate) }
 	deps.Policy.ProtectedPath = func(rel string) bool {
 		return liveProtectedPath(rel) || hgProtectedPolicy(rel) || hgProtectedGlobs(rel, cfg)
 	}
 	deps.PreTool = func(ctx context.Context, name string, env Envelope) (HookResult, error) {
 		switch name {
 		case "run_halt":
-			return liveRunHalt(ctx, db, env)
+			return liveRunHaltCfg(ctx, db, env, cfg)
 		case "bash_gate":
 			return liveShellGateCfg(ctx, db, env, cfg)
 		case "skill_records":
 			return liveSkillRecords(ctx, db, env)
 		case "edit_guard":
+			groundWarm(env, cfg)
 			return liveEditGuardCfg(ctx, db, env, cfg)
 		default:
 			return HookResult{}, fmt.Errorf("pre-tool handler %s unavailable", name)
@@ -45,6 +47,7 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 			result, err := liveDesignerStop(ctx, db, env)
 			return []StopResult{result}, err
 		case "stop_verify":
+			followAtStop(ctx, db, env, cfg)
 			return liveStopChecksCfg(ctx, db, deps.Repo, env, cfg)
 		}
 		return nil, fmt.Errorf("stop handler %s unavailable", name)
@@ -60,7 +63,12 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		case "session_start":
 			return genericResult(liveSessionStartCfg(ctx, liveSessionStores{DB: db, Repo: deps.Repo, User: deps.User}, env, cfg))
 		case "subagent_start":
-			return genericResult(liveSubagentStart(ctx, db, env))
+			result, err := liveSubagentStart(ctx, db, env)
+			if line := subagentPlanLine(ctx, db, env, cfg); line != "" {
+				cognitionLog(ctx, db, env, cognitionNote{Handler: "subagent_start", Type: "check", Trigger: "plan_state"})
+				result.Context = strings.TrimSpace(result.Context + "\n" + line)
+			}
+			return result, false, err
 		case "model_switch":
 			return genericResult(liveModelSwitchCfg(env, cfg))
 		case "blueprint_status":
@@ -79,13 +87,26 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		case "designer":
 			return genericResult(liveDesignerPost(ctx, db, env))
 		case "squeeze":
-			reopenErr := liveReopenOnEdit(ctx, db, env, cfg)
+			failed := env.Tool != nil && env.Tool.Failure
+			var reopenErr error
+			if !failed {
+				reopenErr = liveReopenOnEdit(ctx, db, env, cfg)
+			}
 			result, handled, err := genericResult(liveSqueezePost(ctx, db, env))
+			if !failed {
+				if line := groundEdit(ctx, db, env, cfg); line != "" {
+					result.Context = strings.TrimSpace(result.Context + "\n" + line)
+				}
+			}
 			return result, handled, errors.Join(err, reopenErr)
 		case "injection_screen":
 			return genericResult(liveInjectionScreenCfg(ctx, db, env, cfg))
 		case "router":
-			return genericResult(livePromptRouterCfg(ctx, db, env, cfg))
+			result, err := livePromptRouterCfg(ctx, db, env, cfg)
+			if line := groundPrompt(ctx, db, env, cfg); line != "" {
+				result.Context = strings.TrimSpace(result.Context + "\n" + line)
+			}
+			return result, false, err
 		case "orders":
 			if deps.User == nil || deps.User.Newer {
 				return HookResult{}, false, nil
@@ -104,6 +125,12 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 			return HookResult{}, false, nil
 		case "loop_guard":
 			result, err := liveLoopGuard(ctx, db, env)
+			followRetrieve(ctx, db, env, cfg)
+			if result.Decision == "" {
+				if line := groundFailure(ctx, db, env, cfg); line != "" {
+					result.Context = strings.TrimSpace(result.Context + " " + line)
+				}
+			}
 			return result, false, err
 		default:
 			return HookResult{}, false, fmt.Errorf("hook handler %s unavailable", name)

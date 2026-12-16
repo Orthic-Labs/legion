@@ -26,6 +26,7 @@ type DispatchRequest struct {
 type DispatchDependencies struct {
 	live        bool
 	DB          *sql.DB
+	Repo        *state.Store     // Repository store; nil when unavailable.
 	User        *state.Store     // User store (orders, failures); caller-owned.
 	Failures    *FailureRecorder // Separate user database, never the repository store.
 	ProjectRoot string
@@ -38,6 +39,7 @@ type DispatchDependencies struct {
 	Stop        StopHandler
 	Arbiter     StopArbiter
 	Generic     GenericHandler
+	SessionPin  SessionPinner
 }
 
 // DispatchResponse retains normalized input, merged decision, and host output.
@@ -46,6 +48,7 @@ type DispatchResponse struct {
 	Envelope Envelope
 	Result   HookResult
 	Output   string
+	Pin      *SessionPin
 }
 
 // Dispatch composes decode, one planned runner, ask conversion, and render.
@@ -134,7 +137,12 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 	}
 
 	// Rendering is pure and must still run after a handler deadline.
-	output, renderErr := Render(env.Host, env.Event, result)
+	renderEvent := env.Event
+	if env.Tool != nil && env.Tool.Failure {
+		// C04 15D-1: the host names its failure event in the reply.
+		renderEvent = "post_tool_failure"
+	}
+	output, renderErr := Render(env.Host, renderEvent, result)
 	response := DispatchResponse{Envelope: env, Result: result, Output: output}
 	diagnostic := errors.Join(runErr, renderErr)
 	if diagnostic != nil && deps.Failures != nil {

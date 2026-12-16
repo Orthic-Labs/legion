@@ -1,0 +1,12 @@
+{
+  "name": "web",
+  "version": "1.0.0",
+  "dependencies": {
+    "express": "^4.18.2",
+    "lodash": "^4.17.21",
+    "@scope/pkg": "^1.0.0"
+  },
+  "devDependencies": {
+    "zod": "^3.22.0"
+  }
+}

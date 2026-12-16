@@ -145,6 +145,12 @@ func runSetup(args []string, out, errOut io.Writer, jsonOut bool) int {
 	if op == "status" {
 		exe, exeErr := os.Executable()
 		home, homeErr := os.UserHomeDir()
+		if exeErr == nil {
+			if root := updateRootOfProgram(exe); root != "" {
+				result["availableRelease"] = updateAvailableRelease(root)
+				result["updateSettings"] = updateSettingsReport(root)
+			}
+		}
 		result["projectionStatus"] = "unavailable"
 		if exeErr == nil && homeErr == nil {
 			if inputs, err := host.InstalledProjectionInputs(exe, home, *clientID); err == nil {

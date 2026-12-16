@@ -2,6 +2,8 @@
 
 > 1.0.1 note: this record is kept as written. Its paths and names (`legion-hook`, `skills/<name>/`, `doctrine/`, `src/roster/`) are the 0.3.23 layout at `ee742afb` as of 2026-08-31. Retired and moved paths are mapped in `docs/legion-1.0/MIGRATION.md` and `docs/provenance/retirements.md`.
 
+> 15 December 2026: `.github/workflows/ci.yml`, `.rightgit.json` and `scripts/release/native-check-local.ps1` named below were removed with the Rust release chain (`docs/provenance/retirements.d/E14.md`). CI is `.github/workflows/go.yml`; the Go commands are in `AGENTS.md`, and the unsigned Windows build is still `pnpm release:build:win:unsigned`.
+
 Compile is always local, through the gate and the RustRight broker (Adrian; Orthic-Labs/legion#107;
 `docs/rules/rightkit.md`, public-repository execution policy). A busy host queues in the broker,
 which lends and reclaims units; it never hands the compile to CI. The former 30-minute

@@ -201,7 +201,7 @@ func TestAffectedFromUnowned(t *testing.T) {
 	files := writeFiles(t, root, cargoWorkspace)
 	pkgs := discover(root, files)
 	deadline := time.Now().Add(time.Minute)
-	res := affectedFrom([]string{"docs/a.txt", "b.txt", "c.txt", "d.txt"}, files, pkgs, nil, deadline)
+	res := affectedFrom(relevantPaths([]string{"docs/a.txt", "b.txt", "c.txt", "d.txt"}, nil), files, pkgs, nil, deadline)
 	if res.Status != "unavailable" || res.Provider != "manifest" {
 		t.Fatalf("result = %+v", res)
 	}

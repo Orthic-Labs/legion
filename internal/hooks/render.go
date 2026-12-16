@@ -35,7 +35,8 @@ func dumpHook(value any) (string, error) {
 
 var hostEventNames = map[string]string{
 	"session_start": "SessionStart", "prompt": "UserPromptSubmit", "pre_tool": "PreToolUse", "post_tool": "PostToolUse",
-	"post_tool_batch": "PostToolBatch", "stop": "Stop", "pre_compact": "PreCompact", "post_compact": "PostCompact",
+	"post_tool_failure": "PostToolUseFailure",
+	"post_tool_batch":   "PostToolBatch", "stop": "Stop", "pre_compact": "PreCompact", "post_compact": "PostCompact",
 	"subagent_start": "SubagentStart", "model_switch": "PreModelSwitch",
 }
 

@@ -53,7 +53,7 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 	}
 	configPresent := false
 	for _, d := range spec.ConfigDirs {
-		if info, err := os.Stat(hostPath(env.Home, d)); err == nil && info.IsDir() {
+		if info, err := os.Stat(env.ConfigPath(d)); err == nil && info.IsDir() {
 			configPresent = true
 			st.Evidence = append(st.Evidence, "config directory "+d)
 		}
@@ -102,7 +102,7 @@ func HostStatuses(specs []HostSpec, env HostEnv) []HostStatus {
 
 func probeClaudePlugins(spec HostSpec, env HostEnv) hostProbeResult {
 	var r hostProbeResult
-	path := hostPath(env.Home, spec.Probe.File)
+	path := env.ConfigPath(spec.Probe.File)
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -136,19 +136,27 @@ func probeClaudePlugins(spec HostSpec, env HostEnv) hostProbeResult {
 		return r
 	}
 	source := env.SourceVersion()
-	if source != "" && r.Version != source {
+	marketplaceProblem := ""
+	if spec.Probe.Marketplace != "" {
+		marketplaceProblem = claudeMarketplaceProblem(filepath.Join(filepath.Dir(path), "known_marketplaces.json"), spec.Probe.Marketplace, env.Current)
+	}
+	inPlace := spec.Probe.InPlace && spec.Probe.Marketplace != "" && marketplaceProblem == ""
+	if inPlace && source != "" && r.Version != source {
+		r.Evidence = append(r.Evidence, fmt.Sprintf("its own record names %s; it loads %s from current", r.Version, source))
+		r.Version = source
+	} else if source != "" && r.Version != source {
 		r.Stale = true
 		r.Evidence = append(r.Evidence, fmt.Sprintf("installed version %s differs from payload %s", r.Version, source))
 	}
-	if ok, why := fingerprintMatches(env.pluginDir(), installPath, spec.Probe.Fingerprint); !ok {
+	if inPlace {
+		r.Evidence = append(r.Evidence, "read in place from "+filepath.ToSlash(env.pluginDir()))
+	} else if ok, why := fingerprintMatches(env.pluginDir(), installPath, spec.Probe.Fingerprint); !ok {
 		r.Stale = true
 		r.Evidence = append(r.Evidence, why)
 	}
-	if spec.Probe.Marketplace != "" {
-		if why := claudeMarketplaceProblem(filepath.Join(filepath.Dir(path), "known_marketplaces.json"), spec.Probe.Marketplace, env.Current); why != "" {
-			r.Stale = true
-			r.Evidence = append(r.Evidence, why)
-		}
+	if marketplaceProblem != "" {
+		r.Stale = true
+		r.Evidence = append(r.Evidence, marketplaceProblem)
 	}
 	return r
 }
@@ -179,7 +187,7 @@ func claudeMarketplaceProblem(path, name, current string) string {
 
 func probeCodexConfig(spec HostSpec, env HostEnv) hostProbeResult {
 	var r hostProbeResult
-	path := hostPath(env.Home, spec.Probe.File)
+	path := env.ConfigPath(spec.Probe.File)
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -205,7 +213,7 @@ func probeCodexConfig(spec HostSpec, env HostEnv) hostProbeResult {
 		r.Stale = true
 		r.Evidence = append(r.Evidence, fmt.Sprintf("marketplace %s points at %s, not %s", spec.Probe.Marketplace, mp["source"], env.Current))
 	}
-	cache := hostPath(env.Home, spec.Probe.Directory)
+	cache := env.ConfigPath(spec.Probe.Directory)
 	source := env.SourceVersion()
 	versions := subdirectoryNames(cache)
 	if len(versions) == 0 {
@@ -233,7 +241,7 @@ func probeCodexConfig(spec HostSpec, env HostEnv) hostProbeResult {
 
 func probePluginCopy(spec HostSpec, env HostEnv) hostProbeResult {
 	var r hostProbeResult
-	dir := hostPath(env.Home, spec.Probe.Directory)
+	dir := env.ConfigPath(spec.Probe.Directory)
 	info, err := os.Stat(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -263,7 +271,7 @@ func probePluginCopy(spec HostSpec, env HostEnv) hostProbeResult {
 
 func probePiPackages(spec HostSpec, env HostEnv) hostProbeResult {
 	var r hostProbeResult
-	path := hostPath(env.Home, spec.Probe.File)
+	path := env.ConfigPath(spec.Probe.File)
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {

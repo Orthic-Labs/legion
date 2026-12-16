@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -25,6 +26,15 @@ const defaultTimeout = 20 * time.Second
 func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) == 1 && args[0] == "identity" {
+		raw, err := json.MarshalIndent(hooks.CurrentHookIdentity(), "", "  ")
+		if err != nil {
+			fmt.Fprintln(stderr, "lg-hook: "+err.Error())
+			return 1
+		}
+		fmt.Fprintln(stdout, string(raw))
+		return 0
+	}
 	fs := flag.NewFlagSet("lg-hook", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	timeout := fs.Duration("timeout", defaultTimeout, "maximum hook duration")
@@ -32,7 +42,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	project := fs.String("project", "", "project root (defaults to current directory)")
 	common := fs.String("common-dir", "", "optional shared repository state directory")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 2 {
-		fmt.Fprintln(stderr, "usage: lg-hook [--timeout duration] [--home path] [--project path] [--common-dir path] <claude|codex|agy|muse|coderight> <event>")
+		fmt.Fprintln(stderr, "usage: lg-hook [--timeout duration] [--home path] [--project path] [--common-dir path] <claude|codex|agy|muse|coderight> <event>\n       lg-hook identity")
 		return 2
 	}
 	if *timeout <= 0 {
@@ -97,6 +107,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	deps := hooks.LiveDependencies()
 	deps.Disabled = os.Getenv("LEGION_HOOK_OFF")
+	deps.SessionPin = hooks.LiveSessionPin
 	return hooks.RunHost(ctx, fs.Args(), stdin, stdout, stderr, deps, &sqlite.Driver{}, *home, *project, *common)
 }
 

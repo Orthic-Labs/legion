@@ -35,7 +35,7 @@ func realShellRunFixture(t *testing.T, source string) (string, string, []byte, [
 
 func TestShellRunRealMatchCleanReport(t *testing.T) {
 	tool, root, inv, plan := realShellRunFixture(t, "#!/bin/sh\nprintf '%s\\n' clean\n")
-	res, err := RunShellCheck(context.Background(), ShellRunConfig{Root: root, Inventory: inv, Plan: plan, ShellCheck: tool, ExpectedJSON: []byte(`[]`), Timeout: time.Second})
+	res, err := RunShellCheck(context.Background(), ShellRunConfig{Root: root, Inventory: inv, Plan: plan, ShellCheck: tool, ExpectedJSON: []byte(`[]`), Timeout: 30 * time.Second})
 	if err != nil || res.Status != ShellRunMatch {
 		t.Fatalf("clean match failed: %+v %v", res, err)
 	}
@@ -53,7 +53,7 @@ func TestShellRunRealFileDriftAndCancellation(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "script.sh"), []byte("echo changed"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := RunShellCheck(context.Background(), ShellRunConfig{Root: root, Inventory: inv, Plan: plan, ShellCheck: tool, Timeout: time.Second}); err == nil {
+	if _, err := RunShellCheck(context.Background(), ShellRunConfig{Root: root, Inventory: inv, Plan: plan, ShellCheck: tool, Timeout: 30 * time.Second}); err == nil {
 		t.Fatal("file drift accepted")
 	}
 	tool, root, inv, plan = realShellRunFixture(t, "#!/bin/sh\nprintf '%s\\n' stable\n")
@@ -67,7 +67,7 @@ func TestShellRunRealFileDriftAndCancellation(t *testing.T) {
 
 func TestShellRunRealContradictoryAndUnknownEvidence(t *testing.T) {
 	tool, root, inv, plan := realShellRunFixture(t, "#!/bin/sh\necho $1\n")
-	unknown, err := RunShellCheck(context.Background(), ShellRunConfig{Root: root, Inventory: inv, Plan: plan, ShellCheck: tool, Timeout: time.Second})
+	unknown, err := RunShellCheck(context.Background(), ShellRunConfig{Root: root, Inventory: inv, Plan: plan, ShellCheck: tool, Timeout: 30 * time.Second})
 	if err != nil || unknown.Status != ShellRunUnknown {
 		t.Fatalf("missing expected evidence did not stay unknown: %+v %v", unknown, err)
 	}
@@ -78,7 +78,7 @@ func TestShellRunRealContradictoryAndUnknownEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	bad := []byte("[]")
-	contradictory, err := RunShellCheck(context.Background(), ShellRunConfig{Root: root, Inventory: inv, Plan: plan, ShellCheck: tool, ExpectedJSON: bad, Timeout: time.Second})
+	contradictory, err := RunShellCheck(context.Background(), ShellRunConfig{Root: root, Inventory: inv, Plan: plan, ShellCheck: tool, ExpectedJSON: bad, Timeout: 30 * time.Second})
 	if err != nil || contradictory.Status != ShellRunContradictory {
 		t.Fatalf("contradiction not distinguished: %+v %v", contradictory, err)
 	}

@@ -591,9 +591,11 @@ class GeneratorTest(unittest.TestCase):
         names = sorted(os.listdir(base))
         self.assertEqual(names, [
             "agents-marketplace.json", "antigravity-plugin.json", "claude-marketplace.json", "claude-plugin.json",
-            "codex-plugin.json", "muse-plugin.json", "package-manifest.json",
+            "codex-plugin.json", "muse-plugin.json", "package-manifest.json", "plugin-payload.json", "plugin-rules.md",
         ])
         for name in names:
+            if not name.endswith(".json"):
+                continue
             with open(os.path.join(base, name), encoding="utf-8") as f:
                 json.load(f)
 
@@ -1453,7 +1455,7 @@ class SharedLibraryTest(unittest.TestCase):
         plugin = market["plugins"][0]
         self.assertEqual((plugin["name"], plugin["source"], plugin["strict"]), ("legion-library", "./current", False))
         self.assertEqual(plugin["skills"], ["./library/engineering/"])
-        self.assertFalse(os.path.exists(os.path.join(self.sb.home, ".claude", "plugins", "cache", "orthic-shared")))
+        self.assertTrue(os.path.isfile(os.path.join(cached, "manifest.json")))
         self.assertEqual(sorted(os.listdir(tools)), [".claude-plugin", "current"])
 
     def test_install_from_an_archive(self):

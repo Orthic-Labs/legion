@@ -27,6 +27,7 @@ type HostOperation struct {
 	Status    string       `json:"status"` // planned | complete | failed
 	Steps     []HostStep   `json:"steps"`
 	Hosts     []HostStatus `json:"hosts"`
+	Problems  []string     `json:"problems,omitempty"`
 }
 
 // HostOperationOptions selects hosts and whether to apply.
@@ -43,7 +44,7 @@ type HostOperationOptions struct {
 // counted as a failure. Hosts are visited in list order, so a host that
 // shares another's store sees the earlier result.
 func RunHostOperation(specs []HostSpec, env HostEnv, op string, opts HostOperationOptions) (HostOperation, error) {
-	if op != OpInstall && op != OpRefresh && op != OpUninstall {
+	if op != OpInstall && op != OpRefresh && op != OpUninstall && op != OpRepair {
 		return HostOperation{}, fmt.Errorf("unsupported host operation %q", op)
 	}
 	if env.Home == "" || env.Run == nil || env.LookPath == nil {
@@ -85,7 +86,28 @@ func RunHostOperation(specs []HostSpec, env HostEnv, op string, opts HostOperati
 		}
 	}
 	result.Hosts = HostStatuses(selected, env)
+	if opts.Confirm && op != OpUninstall {
+		if result.Problems = unconfirmedHosts(result.Steps, result.Hosts); len(result.Problems) > 0 {
+			result.Status = "failed"
+		}
+	}
 	return result, nil
+}
+
+func unconfirmedHosts(steps []HostStep, after []HostStatus) []string {
+	ran := map[string]bool{}
+	for _, s := range steps {
+		if s.Kind == "command" && s.Status == "ok" {
+			ran[s.Host] = true
+		}
+	}
+	var out []string
+	for _, h := range after {
+		if ran[h.ID] && h.State != StateCurrent {
+			out = append(out, fmt.Sprintf("%s: its command exited 0 and it reads back %s, not current", h.ID, h.State))
+		}
+	}
+	return out
 }
 
 // hostCovered reports whether the host's store holds the wanted state once
@@ -136,8 +158,11 @@ func planHost(spec HostSpec, env HostEnv, op string, before HostStatus, covered 
 	if before.State == StateNotDetected {
 		return skip(before.Reason)
 	}
-	if spec.SharesStoreWith != "" && covered[spec.SharesStoreWith] {
-		return skip("registration is shared with " + spec.SharesStoreWith + ", which this run already handled")
+	if spec.SharesStoreWith != "" {
+		if covered[spec.SharesStoreWith] {
+			return skip("registration is shared with " + spec.SharesStoreWith + ", which this run already handled")
+		}
+		return skip("reads the plugin store of " + spec.SharesStoreWith + " and has no registration command of its own; register " + spec.SharesStoreWith)
 	}
 	var wanted []HostCommand
 	switch op {
@@ -152,6 +177,15 @@ func planHost(spec HostSpec, env HostEnv, op string, before HostStatus, covered 
 		if before.State == StateAbsent || before.State == StateUnreadable {
 			wanted = spec.Install
 		} else {
+			wanted = spec.Refresh
+		}
+	case OpRepair:
+		switch {
+		case before.State == StateAbsent || before.State == StateUnreadable:
+			wanted = spec.Install
+		case len(spec.Repair) > 0:
+			wanted = spec.Repair
+		default:
 			wanted = spec.Refresh
 		}
 	case OpUninstall:
@@ -207,6 +241,9 @@ func applyHostSteps(spec HostSpec, env HostEnv, steps []HostStep) ([]HostStep, b
 			case failed:
 				s.Status, s.Detail = "skipped", "an earlier step failed"
 			default:
+				if env.Progress != nil {
+					fmt.Fprintf(env.Progress, "legion: %s: running %s\n", spec.DisplayName, strings.Join(s.Argv, " "))
+				}
 				res := env.Run.Run(s.Argv)
 				s.Output = truncateOutput(res.Output)
 				s.ExitCode = res.ExitCode

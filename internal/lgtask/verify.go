@@ -2,6 +2,7 @@ package lgtask
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,7 +16,14 @@ import (
 const verifyProg = "lg-verify"
 
 const verifyUsage = "usage: lg-verify [-h] [--rung {0,1,2,3}] [--status] [--list] [--affected]\n" +
-	"                 [--for {push,commit}] [--json]\n"
+	"                 [--for {push,commit}] [--json]\n" +
+	"       lg-verify --slice ID [--confirm] [--json]\n" +
+	"       lg-verify --baseline [--expect-fail CRITERION]... [--json]\n" +
+	"\n" +
+	"  --slice ID       verify one slice of the active plan; refused until its prerequisites have a current pass\n" +
+	"  --confirm        with --slice: the owner passes a manual slice (terminal only)\n" +
+	"  --baseline       record each criterion's starting result once; recorded, never enforced\n" +
+	"  --expect-fail C  with --baseline: declare that criterion C is expected to fail (repeatable)\n"
 
 var verifySpec = cmdSpec{Opts: []optSpec{
 	{Dest: "rung", Flags: []string{"--rung"}, Kind: kindValue, Type: "int", Choices: []string{"0", "1", "2", "3"}},
@@ -24,7 +32,20 @@ var verifySpec = cmdSpec{Opts: []optSpec{
 	{Dest: "affected", Flags: []string{"--affected"}, Kind: kindFlag},
 	{Dest: "context", Flags: []string{"--for"}, Kind: kindValue, Choices: []string{"push", "commit"}},
 	{Dest: "json", Flags: []string{"--json"}, Kind: kindFlag},
+	{Dest: "slice", Flags: []string{"--slice"}, Kind: kindValue},
+	{Dest: "confirm", Flags: []string{"--confirm"}, Kind: kindFlag},
+	{Dest: "baseline", Flags: []string{"--baseline"}, Kind: kindFlag},
+	{Dest: "expect_fail", Flags: []string{"--expect-fail"}, Kind: kindAppend},
 }}
+
+func extraOptions(a *parsedArgs, allowed ...string) bool {
+	for _, o := range verifySpec.Opts {
+		if a.Has(o.Dest) && !slices.Contains(allowed, o.Dest) {
+			return true
+		}
+	}
+	return false
+}
 
 func fmtRung(name string, r ladder.Rung) string {
 	bits := []string{fmt.Sprintf("%s %-8s", name, r.Result)}
@@ -126,10 +147,17 @@ func (e *Env) verifyStatus(proj string, cfg map[string]any, st *lifecycle.Store,
 		e.errf(verifyProg, "%s", err)
 		return 1
 	}
+	var lines []critLine
+	if task, _ := st.ActiveTask(); task != nil {
+		lines = e.criterionLines(st, task, e.ladderEnv().WorktreeTree(proj, ladder.IgnoreList(cfg)))
+	}
 	if asJSON {
-		e.outln(sortedJSON(res.Map()))
+		m := res.Map()
+		m["criteria"] = critLinesJSON(lines)
+		e.outln(sortedJSON(m))
 		return res.Exit
 	}
+	defer e.printCriterionLines(lines)
 	suffix := ""
 	if !res.Satisfied && len(res.Required) > 0 {
 		suffix = fmt.Sprintf(" (%s requires %s)", ctx, strings.Join(res.Required, " "))
@@ -210,10 +238,16 @@ func (e *Env) verifyRun(proj string, cfg map[string]any, ctx string, only []stri
 	note := ""
 	fresh := task
 	idle := len(res.Required) == 0 && ctx == "" && len(only) == 0
+	var outcomes map[string]runOutcome
 	switch {
 	case res.Partial && !idle:
 		st.S.AppendEvent(e.ctx(), "verify_partial", map[string]any{"task": task.ID, "record": rec.Map()}, "", "", "")
 	case !idle:
+		outcomes = criteriaOutcomes(proj, task, res.Details, rec.Rungs)
+		if res.Target == "verified" {
+			e.proveCriteria(proj, cfg, task, rec.Tree, outcomes)
+		}
+		res.Target, res.Why = criteriaTarget(res.Target, res.Why, task, outcomes)
 		current, gerr := st.GetTask(task.ID)
 		if gerr != nil {
 			e.errf(verifyProg, "%s", gerr)
@@ -236,6 +270,7 @@ func (e *Env) verifyRun(proj string, cfg map[string]any, ctx string, only []stri
 		if again, aerr := st.GetTask(task.ID); aerr == nil && again != nil {
 			fresh = again
 		}
+		e.recordCriteria(st, fresh, rec, outcomes)
 	}
 	if idle {
 		msg := "nothing is configured to verify here; set verify.commands or a managed ladder in .legion/config.json"
@@ -260,6 +295,7 @@ func (e *Env) verifyRun(proj string, cfg map[string]any, ctx string, only []stri
 	default:
 		required = res.Required
 		satisfied = res.Target == "verified"
+		failed = res.Target == "failed"
 		for _, n := range required {
 			failed = failed || rec.Rungs[n].Result == "fail"
 		}
@@ -314,10 +350,14 @@ func (e *Env) verifyRun(proj string, cfg map[string]any, ctx string, only []stri
 	for _, c := range lifecycle.ManualOpen(fresh) {
 		e.out("  manual %s: %s (needs the owner's confirmation)\n", lifecycle.CritString(c, "id"), lifecycle.CritString(c, "text"))
 	}
+	e.printCriterionLines(e.criterionLines(st, fresh, rec.Tree))
+	if bad, open := unprovenCommands(fresh, outcomes); outcomes != nil && len(bad)+len(open) > 0 {
+		e.out("  not proven: %s\n", strings.Join(append(bad, open...), ", "))
+	}
 	switch {
 	case len(only) > 0 && rec.Rungs[only[0]].ReasonText() == "unavailable":
 		e.out("  %s has no command here; the owner sets verify.commands or ladder.%s in .legion/config.json\n", only[0], only[0])
-	case res.Why != "" && !satisfied:
+	case res.Why != "" && !satisfied && !strings.HasPrefix(res.Why, "criterion "):
 		e.outln("  " + res.Why)
 	}
 	return code
@@ -336,12 +376,30 @@ func RunVerify(env *Env, args []string) int {
 		env.errf(verifyProg, "%s", err)
 		return 2
 	}
-	if a.Flag("status") && (a.Has("rung") || a.Flag("list") || a.Flag("affected")) {
+	if a.Flag("status") && extraOptions(a, "status", "context", "json") {
 		fmt.Fprintln(env.Stderr, "lg-verify: --status takes only --for and --json")
+		return 2
+	}
+	if a.Has("slice") && extraOptions(a, "slice", "confirm", "json") {
+		fmt.Fprintln(env.Stderr, "lg-verify: --slice takes only --confirm and --json")
+		return 2
+	}
+	if a.Flag("baseline") && extraOptions(a, "baseline", "expect_fail", "json") {
+		fmt.Fprintln(env.Stderr, "lg-verify: --baseline takes only --expect-fail and --json")
+		return 2
+	}
+	if (a.Flag("confirm") && !a.Has("slice")) || (a.Has("expect_fail") && !a.Flag("baseline")) {
+		fmt.Fprintln(env.Stderr, "lg-verify: --confirm needs --slice, and --expect-fail needs --baseline")
 		return 2
 	}
 	proj := env.Project()
 	cfg, _ := env.LoadConfig(proj)
+	if a.Has("slice") {
+		return env.verifySlice(proj, cfg, a.Str("slice"), a.Flag("confirm"), a.Flag("json"))
+	}
+	if a.Flag("baseline") {
+		return env.verifyBaseline(proj, cfg, a.List("expect_fail"), a.Flag("json"))
+	}
 	lenv := env.ladderEnv()
 	if a.Flag("affected") {
 		tree := lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))

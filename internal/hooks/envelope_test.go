@@ -1,7 +1,9 @@
 package hooks
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"testing"
 )
 
@@ -438,5 +440,47 @@ func TestDecodeToolOutputText(t *testing.T) {
 	}
 	if env := mustDecode(t, "claude", "post_tool", `{"tool_name":"Skill"}`); env.Tool.Output != nil || env.Tool.OutputObj != nil {
 		t.Fatalf("absent response: %+v", env.Tool)
+	}
+}
+
+func TestClaudeFailureEventsNormalizeLikeTheProbe(t *testing.T) {
+	raw, err := os.ReadFile("testdata/claude_2_1_346_failure_probe.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	failure := mustDecode(t, "claude", "post_tool", string(fixture["failure"]))
+	tool := failure.Tool
+	if failure.Event != "post_tool" || tool == nil || !tool.Failure || tool.ToolUseID != "toolu_01ProYjSTz3pr5TiCMxNvjZX" || tool.Interrupted {
+		t.Fatalf("failure tool: %+v", tool)
+	}
+	if tool.IsError == nil || !*tool.IsError || tool.ExitCode == nil || *tool.ExitCode != 3 || tool.Output == nil || *tool.Output != "Exit code 3\nprobe-out\nprobe-err" || tool.OutputObj != nil {
+		t.Fatalf("failure fields: %+v", tool)
+	}
+	success := mustDecode(t, "claude", "post_tool", string(fixture["success"]))
+	if success.Tool.Failure || success.Tool.IsError != nil || success.Tool.ToolUseID != "toolu_01USxJTYxUXPMfavirxmu9my" {
+		t.Fatalf("a passing call is not a failure: %+v", success.Tool)
+	}
+	for name, body := range map[string]string{
+		"interrupted":  `{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_input":{"command":"sleep 9"},"error":"Exit code 130\n","is_interrupt":true}`,
+		"no exit line": `{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_input":{"command":"x"},"error":"Command timed out","is_interrupt":false}`,
+	} {
+		env := mustDecode(t, "claude", "post_tool", body)
+		if (name == "interrupted") != env.Tool.Interrupted {
+			t.Fatalf("%s: interrupted %v", name, env.Tool.Interrupted)
+		}
+		if (name == "interrupted") != (env.Tool.ExitCode != nil) {
+			t.Fatalf("%s: a missing exit code stays unknown, got %v", name, env.Tool.ExitCode)
+		}
+	}
+	batch := mustDecode(t, "claude", "post_tool_batch", string(fixture["batch"]))
+	if len(batch.Calls) != 2 || batch.Calls[0].ExitCode == nil || *batch.Calls[0].ExitCode != 3 || batch.Calls[0].ToolUseID != "toolu_01ProYjSTz3pr5TiCMxNvjZX" {
+		t.Fatalf("batch failure: %+v", batch.Calls)
+	}
+	if batch.Calls[1].ExitCode != nil || batch.Calls[1].ToolUseID != "toolu_01USxJTYxUXPMfavirxmu9my" || batch.Calls[1].Output != "ok-probe" {
+		t.Fatalf("a string response without an exit line has no exit code: %+v", batch.Calls[1])
 	}
 }

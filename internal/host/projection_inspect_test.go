@@ -8,7 +8,7 @@ import (
 )
 
 func TestInspectPiProjectionBindsOwnershipScopeAndGeneration(t *testing.T) {
-	dir := t.TempDir()
+	dir := realTempDir(t)
 	t.Setenv("LEGION_STATE_ROOT", filepath.Join(dir, "native"))
 	state := filepath.Join(dir, "isolated")
 	source := filepath.Join(dir, "source")
@@ -47,4 +47,13 @@ func TestInspectPiProjectionBindsOwnershipScopeAndGeneration(t *testing.T) {
 	if data, err := os.ReadFile(filepath.Join(target, "one", "SKILL.md")); err != nil || string(data) != "release" {
 		t.Fatal("inspection changed target")
 	}
+}
+
+func realTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

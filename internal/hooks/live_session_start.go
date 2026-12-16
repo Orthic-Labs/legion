@@ -26,6 +26,9 @@ var sessionRules = []string{
 	"A blocked or 'ask' command means: ask the user. Never route around it with a script, alias, encoding or another tool.",
 	"Bulk reading and searching goes to a cheap subagent where the tool has one; keep this thread for decisions.",
 	"Pre-digested tools beat raw output: lg-ctx, lg-hunks, lg-risk, lg-ci, lg-files. Big outputs are auto-squeezed.",
+	"Ground material claims in live source, records or version-pinned docs; fetch a missing fact, never guess.",
+	"Test a decisive assumption once; settle a contradiction before using either side.",
+	"Before replying, reread the request; finish what is in scope; name what is undone.",
 }
 
 // liveSessionStores are the stores session start reads. Any may be nil.
@@ -76,6 +79,12 @@ func liveSessionStartCfg(ctx context.Context, stores liveSessionStores, env Enve
 		}
 		lines = append(lines, fmt.Sprintf("legion tools: %s (if `lg-verify` is not found, call it by that path, or have the user run `lg-install path` once)", strings.ReplaceAll(bin, "\\", "/")))
 	}
+	if line := liveHookIdentity(ctx, stores.DB, env); line != "" {
+		lines = append(lines, line)
+	}
+	if line := liveUpdateLine(); line != "" {
+		lines = append(lines, line)
+	}
 	lines = append(lines, "decision model: "+liveDecisionModel(cfg))
 	if env.Host == HostCodex || env.Host == HostAgy {
 		lines = append(lines, "approvals: commands that need the user's OK are blocked; the user runs `lg-guard approve <key>` in their own terminal, then you retry.")
@@ -93,7 +102,7 @@ func liveSessionStartCfg(ctx context.Context, stores liveSessionStores, env Enve
 
 func liveSessionRepoLines(ctx context.Context, stores liveSessionStores, lenv ladder.Env, env Envelope, cfg map[string]any, proj string) []string {
 	branch := lenv.CurrentBranch(proj)
-	base := lenv.BaseBranch(proj)
+	base := hgBaseBranch(lenv, proj)
 	counts := append(strings.Fields(lenv.Git(proj, "rev-list", "--left-right", "--count", base+"...HEAD")), "?", "?")
 	dirty := len(hgSplitLines(lenv.Git(proj, "status", "--porcelain")))
 	view := hgEvidenceView(ctx, stores.DB, lenv, proj, cfg)
@@ -131,6 +140,7 @@ func liveSessionRepoLines(ctx context.Context, stores liveSessionStores, lenv la
 	lines = append(lines, liveLatestFiles(proj)...)
 	if env.Source == "compact" {
 		lines = append(lines, "context was just compacted: re-read the plan and the latest handoff before continuing.")
+		lines = append(lines, cognitionCarry(ctx, stores.DB, env, cfg)...)
 	}
 	return lines
 }

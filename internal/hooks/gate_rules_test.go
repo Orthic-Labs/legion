@@ -186,50 +186,18 @@ func TestGateNotesRiskWithoutDeciding(t *testing.T) {
 }
 
 func TestGoQAProblemFollowsG20(t *testing.T) {
-	proj := t.TempDir()
-	cfg := DefaultHookConfig()
 	problem := func(command string) string {
-		return hgGoQAProblem(context.Background(), proj, cfg, ParseShellEntries(command))
+		return hgGoQAProblem(ParseShellEntries(command))
 	}
-	if got := problem("go -C sub test ./..."); !strings.Contains(got, "module directory") {
-		t.Fatalf("-C before the subcommand: %q", got)
+	for _, command := range []string{"go vet ./...", "go build ./...", "go test ./...", "go test -c ./...", "go test -o out ./...", "go install ./...", "go -C sub test ./...", "cd sub && go test ./..."} {
+		if got := problem(command); got != "" {
+			t.Fatalf("%q runs directly: %q", command, got)
+		}
 	}
-	if got := problem("go test -c ./..."); got != "" {
-		t.Fatalf("go test -c is a build, decided elsewhere: %q", got)
-	}
-	if got := problem("go test -o out ./..."); got != "" {
-		t.Fatalf("go test -o is a build, decided elsewhere: %q", got)
-	}
-	if got := problem("go vet ./..."); got != "" {
-		t.Fatalf("go vet is not Go QA: %q", got)
-	}
-	if got := problem("go test ./..."); !strings.Contains(got, "needs Class A in the repository being tested") {
-		t.Fatalf("a directory that is not a repository: %q", got)
-	}
-	if got := problem("cd $HOME && go test ./..."); !strings.Contains(got, "needs Class A in the repository being tested") {
-		t.Fatalf("an unresolvable cd must refuse: %q", got)
-	}
-}
-
-func TestGoQAProblemInRepository(t *testing.T) {
-	repo := hgTestRepo(t)
-	t.Setenv("GATE_HOME", t.TempDir())
-	cfg := DefaultHookConfig()
-	problem := func(command string) string {
-		return hgGoQAProblem(context.Background(), repo, cfg, ParseShellEntries(command))
-	}
-	if got := problem("go test ./..."); !strings.Contains(got, "green Class A") {
-		t.Fatalf("no verdict: %q", got)
-	}
-	if got := problem("go test -overlay x.json ./..."); !strings.Contains(got, "code and tools checked by Class A") {
-		t.Fatalf("overlay: %q", got)
-	}
-	if got := problem("go test -toolexec wrapper ./..."); !strings.Contains(got, "code and tools checked by Class A") {
-		t.Fatalf("toolexec: %q", got)
-	}
-	other := t.TempDir()
-	if got := problem("cd " + filepath.ToSlash(other) + " && go test ./..."); !strings.Contains(got, "needs Class A in the repository being tested") {
-		t.Fatalf("another directory: %q", got)
+	for _, command := range []string{"go test -exec wrapper ./...", "go test --exec=wrapper ./...", "go build -toolexec wrapper ./...", "go vet ./... && go test -toolexec=wrapper ./..."} {
+		if got := problem(command); !strings.Contains(got, "runs through another program") {
+			t.Fatalf("%q must be refused: %q", command, got)
+		}
 	}
 }
 
@@ -237,18 +205,50 @@ func TestGateBuildAdmissionWithOwnerLegion(t *testing.T) {
 	proj := t.TempDir()
 	cfg := DefaultHookConfig()
 	hgSetPath(cfg, "gate.raw_build_owner", "legion")
-	got := hgGateRun(t, proj, "go test ./...", cfg)
-	if got.Decision != "deny" || got.Code != "build_admission" || !strings.Contains(got.Reason, "Go QA needs Class A") {
-		t.Fatalf("G20 refusal: %+v", got)
+	for _, command := range []string{"go vet ./...", "go build ./...", "go test ./...", "go test -count=1 ./cmd/... ./internal/...", "go test -c ./...", "go install ./...", "go.exe build ./...", "cd sub && go test ./...", "python3 -I -m unittest", "python3 -m unittest discover"} {
+		if got := hgGateRun(t, proj, command, cfg); got.Decision != "" {
+			t.Fatalf("%q runs directly on an uncommitted tree: %+v", command, got)
+		}
+	}
+	for _, command := range []string{"go test -exec wrapper ./...", "go build -toolexec wrapper ./..."} {
+		if got := hgGateRun(t, proj, command, cfg); got.Decision != "deny" || got.Code != "build_admission" || !strings.Contains(got.Reason, "runs through another program") {
+			t.Fatalf("%q: %+v", command, got)
+		}
+	}
+	for _, command := range []string{"cargo build", "cargo test --workspace", "cargo check", "cargo clippy", "cargo run", "cargo nextest run", "go vet ./... && cargo build", "go test ./... && cargo check", "cd crate && cargo build", "env RUSTFLAGS=-g cargo build", "bash -c 'cargo build'", "gate run --to check && cargo build", "make all"} {
+		if got := hgGateRun(t, proj, command, cfg); got.Decision != "deny" {
+			t.Fatalf("%q must stay refused: %+v", command, got)
+		}
 	}
 	hgSetPath(cfg, "budget.expensive", []string{`\bmytool\s+compile\b`})
-	got = hgGateRun(t, proj, "mytool compile all", cfg)
+	got := hgGateRun(t, proj, "mytool compile all", cfg)
 	if got.Decision != "deny" || got.Code != "build_admission" {
 		t.Fatalf("configured expensive command: %+v", got)
 	}
 	hgSetPath(cfg, "ladder.R0.cmd", "mytool compile all")
 	if got = hgGateRun(t, proj, "mytool compile all", cfg); got.Decision != "" {
 		t.Fatalf("the R0 command is Class A: %+v", got)
+	}
+}
+
+func TestGateBuildAdmissionFollowsTheOwner(t *testing.T) {
+	proj := t.TempDir()
+	cfg := DefaultHookConfig()
+	hgSetPath(cfg, "gate.raw_build_owner", "build-control-policy")
+	for _, command := range []string{"cargo build", "go test ./... && cargo check", "go test -exec wrapper ./..."} {
+		if got := hgGateRun(t, proj, command, cfg); got.Decision != "" {
+			t.Fatalf("%q belongs to the build-control policy (C04-R32): %+v", command, got)
+		}
+	}
+	db := hgGuardDB(t)
+	command := "cargo build"
+	got, err := liveShellGateCfg(context.Background(), db, Envelope{ProjectRoot: proj, Session: "s", Host: "claude", Tool: &Tool{Kind: "shell", Command: &command}}, cfg)
+	if err != nil || got.Decision != "" {
+		t.Fatalf("recorded, not refused: %+v, %v", got, err)
+	}
+	var seen int
+	if err := db.QueryRow("SELECT COUNT(*) FROM events WHERE kind = 'raw_build_seen' AND session = 's'").Scan(&seen); err != nil || seen != 1 {
+		t.Fatalf("raw_build_seen events = %d, %v", seen, err)
 	}
 }
 

@@ -1525,10 +1525,10 @@
       "id": "build",
       "version": "1.1.0",
       "path": "library/engineering/build",
-      "digest": "cc2241f96f938b2dc5b1b9b53a661f3c0b681a03d2b0292ca06174689b8feb3a",
+      "digest": "7e4e63233613fc611f17b7e4b731b2b96b7500f9e7f9797bf7c8c9a88f18e779",
       "domain": "engineering",
       "tier": "always",
-      "description": "Execute an approved plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.",
+      "description": "Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.",
       "paths": [],
       "triggers": [
         "build",
@@ -1557,18 +1557,23 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "89d3fde7416bfe075308f847f8ddb2fba6722ba954455795a45845a8b519c60b",
-          "size": 3463
+          "sha256": "a92752afeda368452600f596245e8ed271dce123a5d355164a347d8fcdadea74",
+          "size": 3960
         },
         {
           "path": "evals/evals.json",
-          "sha256": "8ed24eeef12adbcf770eff8e694a0e9000fe0f2ea7af085b2d98331109dff830",
-          "size": 7373
+          "sha256": "2bb9c89526948c3f8d065216620deb019bd91c745fa23c2ae9032e6e8a127c62",
+          "size": 7485
+        },
+        {
+          "path": "references/checks.md",
+          "sha256": "98332f8d52e4801d3b7a853882e151404544bbe6f71a314159e3b2b71f17fce1",
+          "size": 2973
         },
         {
           "path": "references/parallel.md",
-          "sha256": "fe299b3392fd48a59cbcc24cef600012399376d846abdb61ac573ead036969a9",
-          "size": 14400
+          "sha256": "deb1dbff7ef193e2c72501a18c0503330ac5e1a0c36dbf415117e22fb87dee93",
+          "size": 14482
         }
       ]
     },
@@ -1617,7 +1622,7 @@
       "id": "ci-fix",
       "version": "1.0.1",
       "path": "library/engineering/ci-fix",
-      "digest": "1f98e7da1551ec6960a626eb073da88dc0b9300554e1d4f16cc9490ebc684354",
+      "digest": "c40ec6b554837ed77624b35410eb872a9a1d72de4d465e806a3b36f4feeef9e3",
       "domain": "engineering",
       "tier": "always",
       "description": "A CI run failed: fix it from classified failures (real, flaky, infra, lint, dependency, config), not raw logs.",
@@ -1643,13 +1648,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "931de467f90a5fb52ec14dc124b0547670ca20e5648b766f6bb1b17b1deed9be",
-          "size": 1593
+          "sha256": "6b7e2f46f0651bfad5655c4a9fa9ddcb60f444a5028bb1934fcde9937e0ffdb0",
+          "size": 1931
         },
         {
           "path": "evals/evals.json",
-          "sha256": "af29ad67d6e7d46ec21c83a6f2c3c69d7abbefef407de6ca463707cea71ed9d7",
-          "size": 2373
+          "sha256": "9a1af000e9f58e16e29baf151d4f6eddbc3650562a008ebb4a1584d3fd2dbf80",
+          "size": 2566
         }
       ]
     },
@@ -2517,7 +2522,7 @@
       "id": "explore",
       "version": "1.0.1",
       "path": "library/engineering/explore",
-      "digest": "fa9c01c869b25e79152b65b337345fd9ad77d371464d89f7d46398f95a3dc7e2",
+      "digest": "003c4b60a7b54081f70df732e32c5edac4a8d4e93286aae8a0c1cd555065b109",
       "domain": "engineering",
       "tier": "always",
       "description": "Answer how, why or where questions about this codebase with a short cited answer, without pulling files into context.",
@@ -2543,8 +2548,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "908b8ed9b662a914f1586a79bc15518bc8d69b31ec639acb3c2d3d0b5239b1de",
-          "size": 1219
+          "sha256": "80dd49d2607b4a88e36b52d8792862512dd6591df7b8b0eb8ea9ee0c9f42a10c",
+          "size": 1721
         },
         {
           "path": "evals/evals.json",
@@ -2664,10 +2669,10 @@
       "id": "grill",
       "version": "1.0.1",
       "path": "library/engineering/grill",
-      "digest": "77014b73bbe9d158d7571d5fb304ce411ff1111af5d3b032b71a47c1deffa4a8",
+      "digest": "edd6eb8cbe82c5f814aa7b5d7e2db7c3fc64d32c6d7c680d7fb953a4c848ded7",
       "domain": "engineering",
       "tier": "always",
-      "description": "Interview one question at a time until a vague or high-stakes request is unambiguous, then write a one-page brief.",
+      "description": "Ask only blocking questions until a vague or high-stakes request is unambiguous, then write a one-page brief.",
       "paths": [],
       "triggers": [
         "vague request",
@@ -2688,13 +2693,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "7df6aae0806eb3a008b40ed8dc8fbf979be4b309a57b8a5f4b2b4dc461a4b263",
-          "size": 1860
+          "sha256": "5485765ee1e0c1999281669d6053e04566d2ecaa4bebfd001463b99ced892a3c",
+          "size": 2182
         },
         {
           "path": "evals/evals.json",
-          "sha256": "d535218cb1581b9c5c905289394ce57f4b4dd149cfae466af50cfdf3d5ac2f2a",
-          "size": 2799
+          "sha256": "d59624155ccc7542367444869cb57660226c17903005d2834a19fc7e0d7ceae8",
+          "size": 2862
         }
       ]
     },
@@ -3758,7 +3763,7 @@
       "id": "learn",
       "version": "1.0.1",
       "path": "library/core/learn",
-      "digest": "80c274dce9fa39e322ca1224e8e2e2b9ed9b4406b8768b86005e49ba939bc6bd",
+      "digest": "06ef3d064261114276fbd4bbb2f480949684efd544627e37ca18effca40acee4",
       "domain": "core",
       "tier": "always",
       "description": "Turn a lesson or recurring agent failure into structure (test, type, lint rule, config); a gotchas.md entry only last.",
@@ -3781,8 +3786,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "8202c0e70c4ad810b4d1bc6d8ce6d1cb52fe1174828c9b17648fa0b32f4c5246",
-          "size": 1983
+          "sha256": "8c4a9601e1a312b81d8cd9d28ab72a3227993007443739e8948e826ada78d7ce",
+          "size": 2127
         },
         {
           "path": "evals/evals.json",
@@ -5212,7 +5217,7 @@
       "id": "plan",
       "version": "1.0.1",
       "path": "library/engineering/plan",
-      "digest": "e80b7e87a05796d69b914d069ff2a546592114d0b7fb40913b171e88d2b396c3",
+      "digest": "09eeab96fbe4cc80d331c9318c22f972c9efa279e3fe3f2461f853551429d504",
       "domain": "engineering",
       "tier": "always",
       "description": "Turn a spec or goal into a phased plan of small vertical slices, each with a test-first step; also task lists and run preflights.",
@@ -5243,18 +5248,18 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "0d6551ce6646f317b626d5d1839265f126736566fc39e98aff13cd5f27cdb9e4",
-          "size": 3577
+          "sha256": "20b932853c2b3ffb116a9f2d62a94569de5be82f4708323fde81f08324f69ea9",
+          "size": 4362
         },
         {
           "path": "evals/evals.json",
-          "sha256": "131663f10cef38c880437c7be1fddc73fd830c2bd8a7461ed21eb3ed8e4fb452",
-          "size": 2755
+          "sha256": "3b13bc0fd6e0f56542b2d672d259bb8ddc6d736e0a0f16442f4890719b830b88",
+          "size": 2775
         },
         {
           "path": "references/modes.md",
-          "sha256": "b8edcc1347135e6916c3cffd242e032983720ed6a66ee66cccd7549ecb14e256",
-          "size": 7153
+          "sha256": "543b1716131b2e9c46245fcda1169c9831b00389607344d626af1ec5d13c11df",
+          "size": 8604
         }
       ]
     },
@@ -5634,10 +5639,10 @@
       "id": "review",
       "version": "1.0.1",
       "path": "library/engineering/review",
-      "digest": "24aa0880993a98ef33e0031899c704daee0a688ef87dd58a03d7af73e40d1c1a",
+      "digest": "df1b874befed9cb13780a5e7627f5c757d1a38088d91e644e1a8fa728d197b74",
       "domain": "engineering",
       "tier": "always",
-      "description": "Risk-tiered review of a branch, staged changes or a PR: strong reviewers only on risky hunks; two rounds at most.",
+      "description": "Risk-tiered review of a branch, staged changes or a PR: strong reviewers only on risky hunks; one review, one recheck.",
       "paths": [],
       "triggers": [
         "review",
@@ -5664,13 +5669,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "42ce9a1fafe6a2a5007940fe3d7536919fe8d5152e6ac86743561b04e33f9c18",
-          "size": 3575
+          "sha256": "65ce4a2473f6bc05f0dcfb54ab35901e1e45229596af855d14352a3d75294f93",
+          "size": 3842
         },
         {
           "path": "evals/evals.json",
-          "sha256": "7b96607b8263f1e418957b1494f3143794a374326b9bcb8268531fba0b4a2ec0",
-          "size": 3083
+          "sha256": "84646d18d55bcf265d6fccdda50342ab9627cc275df1b17323b5e4adffeb1e25",
+          "size": 3125
         }
       ]
     },
@@ -5840,7 +5845,7 @@
       "id": "spec",
       "version": "1.0.1",
       "path": "library/engineering/spec",
-      "digest": "8c8372d60bc59c2b50a8d3dcffe3ec14c58b67207184d5ed723528918949cbac",
+      "digest": "68a6c9b7c00f552316ecce08001edae0699ef9d529328ac1a17e1e839577a0b6",
       "domain": "engineering",
       "tier": "always",
       "description": "Turn a conversation or brief into a spec with testable acceptance criteria and a task contract; no interview.",
@@ -5866,8 +5871,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "262bcacff3e87755f19d0b4f062291bf17cd4341ba62e525460a482ad605556c",
-          "size": 1935
+          "sha256": "a400b7676e91aa5be2582ba76b7bfef27e0761c8edead4e1ee9b5bc51c6f9a57",
+          "size": 2043
         },
         {
           "path": "evals/evals.json",
@@ -5880,7 +5885,7 @@
       "id": "tdd",
       "version": "1.0.1",
       "path": "library/engineering/tdd",
-      "digest": "86477c7273d79b50cb388faa84c77d27a51f02323edaa7cce79418666aca639e",
+      "digest": "10bebd5684285819f4062cdc83a414153e4a1ad12028f9381443e99e2731b00c",
       "domain": "engineering",
       "tier": "always",
       "description": "Red-green-refactor one behavior at a time when a fast local test path exists.",
@@ -5904,8 +5909,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "25c6ae6681ed533c1ec4acaa52d234634168aaea3736620862c18da79ba21b9a",
-          "size": 1670
+          "sha256": "2d4535194cfbe2f6be4be021f954da34bf0d68607b0e11dac1bf7d6c471dbe1b",
+          "size": 1955
         },
         {
           "path": "evals/evals.json",
@@ -5914,8 +5919,8 @@
         },
         {
           "path": "references/test-quality.md",
-          "sha256": "ba84bc0e66be3e316eba5b83813ddda14fb491a97d5fdbdd15918dfb81f4bc63",
-          "size": 3003
+          "sha256": "48842bc2dc4840da908fb73c25890d7572eb0ffb72d1b8207ce969057c2a91b5",
+          "size": 3632
         }
       ]
     },
@@ -5954,7 +5959,7 @@
       "id": "verify",
       "version": "1.0.1",
       "path": "library/engineering/verify",
-      "digest": "b5bf3313ca794836d9ebac99a5721bef43977926846c853a75e8ca6375df07df",
+      "digest": "e5cc611d745a4e1a7751afb1143913370890579481f4aad7aba4fbcd7cd13cae",
       "domain": "engineering",
       "tier": "always",
       "description": "Before saying done, fixed or passing: run every gate with lg-verify and exercise the real behavior.",
@@ -5980,8 +5985,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "208dde8af0504439da6e2fae359d4cb67ed2b07111fd4a6454eacc924f967996",
-          "size": 3153
+          "sha256": "bee9b58ef0837b040ac8519f343b4ea4b814c748000f61d7bf935a41c97c8681",
+          "size": 3623
         },
         {
           "path": "evals/evals.json",
@@ -5994,7 +5999,7 @@
       "id": "writing",
       "version": "1.0.1",
       "path": "library/writing/writing",
-      "digest": "6af5dbe6ded43ce5009bc4108d1f76ed3612f15e54eee0b7c9072614ec7ec312",
+      "digest": "5510fffad2d01551b230acd26cbd0f157b8d83ae535a191122a625fdcb3a2d04",
       "domain": "writing",
       "tier": "domain",
       "description": "Use to draft, rewrite or edit prose a reader will receive: emails, posts, docs, proposals, copy, changelogs. Load before drafting.",
@@ -6068,8 +6073,8 @@
         },
         {
           "path": "specialists/blogs/GUIDE.md",
-          "sha256": "dfe61017ed9475a70f4b39cc2e9f6001d6d82ed1afd682d67fbfbb1c114de56f",
-          "size": 15215
+          "sha256": "cc96d79a4bb9d808ea524eaabf32e230d592c36c2a10dae96be84e2020d0d9a7",
+          "size": 15259
         },
         {
           "path": "specialists/blogs/evals/evals.json",
@@ -6093,8 +6098,8 @@
         },
         {
           "path": "specialists/blogs/references/writing-research.md",
-          "sha256": "d4b6c168c7d4d8b8660c217a0c143eb20644a00cb27ca8b3480869cac8510748",
-          "size": 5776
+          "sha256": "0b4f20caa9e7448fd902919214473067462a51e46d1c9af4c123dab8a7da670b",
+          "size": 5752
         },
         {
           "path": "specialists/changelog/GUIDE.md",

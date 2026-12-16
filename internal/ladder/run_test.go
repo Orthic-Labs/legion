@@ -3,6 +3,7 @@ package ladder
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -461,4 +462,75 @@ func TestTimeoutRunsAreBounded(t *testing.T) {
 	if got := timeoutOf(localCfg(map[string]any{"verify": map[string]any{"timeout_s": -5}})); got != 900*time.Second {
 		t.Fatalf("invalid timeout = %v", got)
 	}
+}
+
+func TestAMissingCommandOnWindowsIsNotTheCommandsOwnFailure(t *testing.T) {
+	notFound := "'no-such-command-here' is not recognized as an internal or external command,\r\noperable program or batch file.\r\n"
+	for _, c := range []struct {
+		goos   string
+		code   int
+		stderr string
+		want   bool
+	}{
+		{"windows", 1, notFound, true},
+		{"windows", 9009, "", true},
+		{"windows", 1, "assertion failed", false},
+		{"windows", 2, notFound, false},
+		{"linux", 1, notFound, false},
+		{"darwin", 9009, "", false},
+	} {
+		if got := missingCommand(c.goos, c.code, c.stderr); got != c.want {
+			t.Errorf("missingCommand(%s, %d, %q) = %v, want %v", c.goos, c.code, c.stderr, got, c.want)
+		}
+	}
+}
+
+func TestWorktreeTreeSeesASameSizeChangeMadeInTheSameSecond(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skipf("git is not installed: %v", err)
+	}
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	git := func(args ...string) {
+		t.Helper()
+		full := append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)
+		if out, err := exec.Command("git", full...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	write := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nextSecond := func() {
+		time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second + 30*time.Millisecond)))
+	}
+	git("init", "-q")
+	write("zero\n")
+	git("add", "-A")
+	git("commit", "-q", "-m", "start")
+	env := GitEnv{HomeDir: t.TempDir()}
+	for attempt := 0; attempt < 6; attempt++ {
+		nextSecond()
+		second := time.Now().Unix()
+		write("one1\n")
+		first := env.WorktreeTree(dir, nil)
+		if again := env.WorktreeTree(dir, nil); again != first || first == "" {
+			t.Fatalf("an unchanged tree changed its identity: %q then %q", first, again)
+		}
+		write("two2\n")
+		if time.Now().Unix() != second {
+			continue
+		}
+		nextSecond()
+		if after := env.WorktreeTree(dir, nil); after == first {
+			t.Fatalf("a same-size change made in the second of the last check was missed: tree %s both times", first)
+		}
+		return
+	}
+	t.Skip("this machine could not fit two writes and two checks inside one second")
 }

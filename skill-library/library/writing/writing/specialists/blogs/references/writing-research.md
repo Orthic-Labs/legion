@@ -6,7 +6,7 @@ Local sources:
 
 - `skills/writing/specialists/copywriting/references/craft-research.md`
 - `skills/writing/specialists/copywriting/references/hook.md`
-- `skills/seo/references/blog-post-contract.md`
+- `skills/seo/SKILL.md`
 
 The craft methods used here (three-question gate, zoom-in, hook failure modes, But/Therefore sweep) are defined in full in the files above and in this guide. No external video or transcript is required.
 

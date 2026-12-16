@@ -648,3 +648,21 @@ func TestOracleValidated(t *testing.T) {
 		t.Fatal("a passing validation was not seen")
 	}
 }
+
+func TestNoTestsRanReadsTheRunnersOwnWords(t *testing.T) {
+	for text, want := range map[string]bool{
+		"ok  \texample/pkg\t0.01s [no tests to run]\n":               true,
+		"?   \texample/pkg\t[no test files]\n":                       true,
+		"running 0 tests\n\ntest result: ok. 0 passed; 0 failed\n":   true,
+		"collected 0 items\n\n==== no tests ran in 0.01s ====\n":     true,
+		"ok  \texample/a\t0.01s\n?   \texample/b\t[no test files]\n": false,
+		"running 3 tests\ntest result: ok. 3 passed\n":               false,
+		"collected 4 items\n\n4 passed in 0.1s\n":                    false,
+		"built fine\n": false,
+		"ok  \texample/a\t(cached)\nok  \texample/b\t0.1s [no tests to run]\n": false,
+	} {
+		if got := NoTestsRan(text); got != want {
+			t.Errorf("NoTestsRan(%q) = %v, want %v", text, got, want)
+		}
+	}
+}

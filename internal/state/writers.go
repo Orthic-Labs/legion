@@ -38,6 +38,7 @@ var tableWriters = map[string][]string{
 	"lifecycle_allowed": {"store"},
 	"evidence":          {"lg-verify"},
 	"rungs":             {"lg-verify"},
+	"evidence_entries":  {"lg-verify", "post_tool", "lg-guard"},
 	"failures":          {"loop_guard", "lg-guard"},
 	"approvals":         {"pre_tool", "lg-guard", "lg-verify"},
 	"findings":          {"lg-task"},

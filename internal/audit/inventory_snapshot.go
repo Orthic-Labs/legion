@@ -327,6 +327,9 @@ func confinedPath(root, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if real, rootErr := filepath.EvalSymlinks(root); rootErr == nil {
+		root = real
+	}
 	rel, err := filepath.Rel(root, p)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || !filepath.IsLocal(rel) {
 		return "", fmt.Errorf("path escapes authorized root")

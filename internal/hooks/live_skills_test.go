@@ -20,10 +20,10 @@ func TestLiveSkillCommandClassification(t *testing.T) {
 
 func TestLiveNamedSkillUsesCatalogAndNegation(t *testing.T) {
 	root := t.TempDir()
-	if err := os.Mkdir(filepath.Join(root, "audit"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "skills", "audit"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "audit", "SKILL.md"), []byte("---\n---\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "skills", "audit", "SKILL.md"), []byte("---\n---\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("LEGION_PLUGIN_ROOT", root)

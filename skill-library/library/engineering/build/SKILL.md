@@ -1,6 +1,6 @@
 ---
 name: build
-description: Execute an approved plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.
+description: Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.
 argument-hint: "[plan path]"
 metadata:
   legion:
@@ -33,10 +33,10 @@ Start with `lg-ctx`.
 
 3. Inline by default for ≤2 ready slices, dependencies or shared files. For ≥3 disjoint ready slices marked `parallel: yes` or user-directed specialist/external handoffs, integrate here. Send full handoffs together to ≤4 `legion:alchemist` workers or user's cap. `dispatch guide` writes handoffs only, without activation, workers or edits.
    For dispatch, required parallel work or supervision follow `references/parallel.md`. Require `lg-task new --supervised` & `lg-task supervise` before execution. On revoke or pause use `lg-task supervision --pause`.
-4. One writer per file. Workers read bounded excerpts, edit allowlisted files only. No builds, tests, installs, generators, re-pins, commits, pushes, branches or worktrees. After coding, only integration owner runs one `lg-verify` batch on primary checkout, then integrates in dependency order. Until then edits remain unverified.
-5. **Inline loop per slice** (`legion:tdd`): failing test, minimal code, refactor, `lg-verify --rung 1` then `--rung 2` while iterating, full `lg-verify`, then commit (`legion:commit`). Tick the slice in the plan file. In a managed repository nothing compiles per slice. Class A is static only; a queued, running or testing job is pending.
+4. One writer per file. Workers read bounded excerpts, edit allowlisted files only. No builds, tests, installs, generators, re-pins, commits, pushes, branches or worktrees. The integration owner alone runs `lg-verify` on primary checkout after each group of slices, then integrates in dependency order. Until then edits remain unverified.
+5. **Inline loop per slice** (`legion:tdd`): failing test, minimal code, refactor, `lg-verify --rung 1` then `--rung 2` while iterating, full `lg-verify`, then commit (`legion:commit`). Tick the slice in the plan file. `lg-verify --slice <id>` records a slice's proof and `lg-guard plan status` lists which are proven, ready or waiting: an edit to a file of a waiting slice is refused until its prerequisite passes. Slices that share one compile command are proven by one run at the end of the group. Checks by language and moment: `references/checks.md`. In a managed repository no Rust build runs per slice: Class A is static only, and a queued, running or testing job is pending, never a pass.
 6. **Thrash guard.** A slice that fails twice on the same approach stops: apply `legion:debug` and attack the shared assumption; never widen the slice. The loop guard halts a third repeat of the same failure.
-7. **Scope.** New work found becomes a new plan item.
+7. **Scope.** New work found becomes a new plan item. Debt that blocks the result is fixed in scope; other debt is recorded.
 8. **Contract.** With a task active (`lg-task show`), every slice serves its acceptance criteria. A wrong or impossible criterion: stop and ask the user; never weaken a check to get green.
-9. **Ask or assume.** Ask only before an irreversible choice (data, public API, money, deletes) or a self-contradicting plan; otherwise take the simpler option, recorded under `## Assumptions`.
+9. **Ask or assume.** Ask only before an irreversible choice (data, public API, money, deletes) or a self-contradicting plan; otherwise take the simpler option, recorded under `## Assumptions`. Check a fact the slice rests on at its source (`legion:plan`).
 10. Require committed slices, full green `lg-verify` including acceptance & for supervised tasks zero exit from `lg-task supervision`. Report each slice & gate as pass, fail, blocked or not-run. Run `lg-guard plan off`, then `legion:review` & `legion:commit`.

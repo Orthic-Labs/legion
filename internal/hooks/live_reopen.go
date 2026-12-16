@@ -3,6 +3,7 @@ package hooks
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/evidence"
@@ -42,5 +43,5 @@ func liveReopenOnEdit(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 	lst := lifecycle.Wrap(ctx, &state.Store{DB: db, Kind: "repo"}, "post_tool")
 	lst.Proj = env.ProjectRoot
 	_, err = evidence.InvalidateOnEdit(hgLadderEnvFor(cfg), lst, env.ProjectRoot, cfg, kept)
-	return err
+	return errors.Join(err, planUnprove(ctx, db, kept))
 }

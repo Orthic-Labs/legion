@@ -17,7 +17,7 @@ metadata:
 1. Source: the `$ARGUMENTS` path, else the latest `.legion/briefs/*.md`, else this conversation. Do not re-interview; mark unknowns as Open questions.
 2. Write `.legion/specs/<slug>.md`, at most 1.5 pages:
    - **Problem** (2 to 3 lines) and **Users**.
-   - **Behavior**: numbered acceptance criteria, each observable and testable (Given/When/Then, or input to output).
+   - **Behavior**: numbered acceptance criteria, each observable and testable (Given/When/Then, or input to output) and citing the user's words it comes from. The first is the command a real user would run on the real thing.
    - **Interfaces touched**: public APIs, CLI flags, schemas, events, with the caller's view (a 3 to 5 line usage example).
    - **Non-goals**, **Constraints**, **Open questions**.
    - **Verification**: which tests or commands prove each criterion.

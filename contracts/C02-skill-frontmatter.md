@@ -64,7 +64,7 @@ Top-level keys are only these nine (`name`, `description`, `disable-model-invoca
 | `effects` | List of lowercase hyphenated strings. The effects the skill declares (for example `source-read`, `artifact-write`, `network-request`, `repository-write`, `process-exec`). Carried from the base file's top-level `effects` unchanged |
 | `host_requirements` | List of lowercase hyphenated strings. The host capabilities and tools the skill needs (for example `legion`, `web-search`, `lg-verify`). Carried from the base file's top-level `hostRequirements` unchanged, plus every bare `lg-*` tool the skill calls |
 | `phone_capable` | Boolean. `true` only when the skill can run on a phone, which runs no commands: `effects` has no `process-exec` and `host_requirements` is empty (C02-R14). Set from the base rule that CodeRight's iPhone bundle applies (drops a skill that declares `process-exec` or any host requirement) |
-| Body | At most 3 KB (3,072 bytes). |
+| Body | At most 6 KB (6,144 bytes). It is the index: the steps and the rules that always apply, with pointers into `references/` (amended 14 Dec 2026, below). |
 
 Tier to skill (from `ARCHITECTURE.md` §6):
 
@@ -196,7 +196,7 @@ Sidecar files stay beside their `SKILL.md`. They move or are deleted with it, as
 - C02-R03. A top-level key outside the nine listed is an error (`tools/library/manifest.py` fails).
 - C02-R04. `metadata.legion` holds only `domain`, `tier`, `triggers`, `roles`, `alias_of`, `version`, `effects`, `host_requirements` and `phone_capable`.
 - C02-R05. `always` descriptions are at most 200 characters. Every other tier is at most 140.
-- C02-R06. Body at most 3 KB. Depth goes to `references/`.
+- C02-R06. Body at most 6 KB. The body is the index; depth goes to `references/`.
 - C02-R07. A `tier: alias` skill has `disable-model-invocation: true` and `alias_of`, and its body is the one line above. The alias set is `debugger` to `debug`, `dispatch` to `build`, `tasklist` to `plan`, `delivery` to `commit`, `gotchas` to `learn`.
 - C02-R08. A `tier: paths` skill has a non-empty `paths` list.
 - C02-R09. A `tier: user-only` skill has `disable-model-invocation: true`.
@@ -219,5 +219,5 @@ Sidecar files stay beside their `SKILL.md`. They move or are deleted with it, as
 - The eval validator for `evals/*.json` in 1.0.1. `legion-dev check-skill-evals` exists today; the base plan does not say it is kept.
 - Membrane's library format. The manifest above is a stand-in named after the pack's wording; Membrane (UA-2) owns the real one, and the move to a package is then a change of this manifest's writer, not of any skill.
 - The set of `effects` and `host_requirements` values. They are carried from the base files unchanged and are not a closed vocabulary here.
-- The 3 KB body limit was set for the Claude Code listing. Whether Membrane's library keeps it is its choice.
+- The body limit was 3 KB, set for the Claude Code listing. Amended 14 Dec 2026 (owner, in chat): the listing carries only descriptions, a body loads only when its skill runs, and 17 of 55 bodies sat within 100 bytes of the limit with wording cut to fit. The limit is now 6 KB, a ceiling and not a target. Skills move to Membrane (Pulse) after Z1; whether its library keeps any limit is its choice.
 - Which skills have rights that allow public release. No rights review has run.

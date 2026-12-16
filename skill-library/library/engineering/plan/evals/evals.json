@@ -75,7 +75,7 @@
       "prompt": "Have each worker run the tests for its own slice.",
       "expected_skill": "plan",
       "forbidden_skills": [],
-      "expected_behavior": "Keeps workers edit-only; the integration owner is the sole checker, in one batch after all coding.",
+      "expected_behavior": "Keeps workers edit-only; the integration owner alone verifies each group of slices as it lands, never once at the end.",
       "severity": "error",
       "mode": "static"
     }
