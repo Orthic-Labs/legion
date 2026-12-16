@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -27,8 +26,7 @@ func TestReasoningProviderContractsMatchFrozenRegistry(t *testing.T) {
 			t.Fatalf("registry lookup mismatch for %q", c.ProviderID)
 		}
 	}
-	_, file, _, _ := runtime.Caller(0)
-	registryRaw, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", "src", "registry", "providers.json"))
+	registryRaw, err := os.ReadFile(filepath.Join("..", "..", "src", "registry", "providers.json"))
 	if err != nil {
 		t.Fatalf("read real provider registry: %v", err)
 	}
