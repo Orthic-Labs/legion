@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/updatecheck"
+	"github.com/ulikunitz/xz"
 )
 
 var (
@@ -44,6 +45,7 @@ type updateRecord struct {
 	Version  string                `json:"releaseVersion"`
 	Revision string                `json:"sourceRevision"`
 	Archives []updateRecordArchive `json:"archives"`
+	Compact  []updateRecordArchive `json:"compact"`
 }
 
 type updateOrigin struct {
@@ -210,19 +212,27 @@ func updateFetchRecord(src updateSource) (updateRecord, error) {
 }
 
 func updateRecordPick(record updateRecord) (updateRecordArchive, error) {
+	for _, archive := range record.Compact {
+		if archive.GOOS == runtime.GOOS && archive.GOARCH == runtime.GOARCH && strings.HasSuffix(archive.File, ".tar.xz") {
+			return updateRecordCheck(archive)
+		}
+	}
 	for _, archive := range record.Archives {
-		if archive.GOOS != runtime.GOOS || archive.GOARCH != runtime.GOARCH {
-			continue
+		if archive.GOOS == runtime.GOOS && archive.GOARCH == runtime.GOARCH {
+			return updateRecordCheck(archive)
 		}
-		if archive.File == "" || archive.File != path.Base(archive.File) || strings.ContainsAny(archive.File, "/\\") || strings.HasPrefix(archive.File, ".") {
-			return archive, fmt.Errorf("the release lists an archive name this program will not use: %q", archive.File)
-		}
-		if len(archive.SHA256) != 64 {
-			return archive, fmt.Errorf("the release gives no SHA-256 for %s", archive.File)
-		}
-		return archive, nil
 	}
 	return updateRecordArchive{}, fmt.Errorf("release %s has no archive for %s/%s", record.Version, runtime.GOOS, runtime.GOARCH)
+}
+
+func updateRecordCheck(archive updateRecordArchive) (updateRecordArchive, error) {
+	if archive.File == "" || archive.File != path.Base(archive.File) || strings.ContainsAny(archive.File, "/\\") || strings.HasPrefix(archive.File, ".") {
+		return archive, fmt.Errorf("the release lists an archive name this program will not use: %q", archive.File)
+	}
+	if len(archive.SHA256) != 64 {
+		return archive, fmt.Errorf("the release gives no SHA-256 for %s", archive.File)
+	}
+	return archive, nil
 }
 
 func updateDownload(src updateSource, archive updateRecordArchive, dir string) (string, error) {
@@ -283,11 +293,16 @@ func updateUnpackTar(archive, dest string, left *int64) error {
 		return err
 	}
 	defer file.Close()
-	zipped, err := gzip.NewReader(file)
+	var stream io.Reader
+	if strings.HasSuffix(archive, ".tar.xz") {
+		stream, err = xz.NewReader(file)
+	} else {
+		stream, err = gzip.NewReader(file)
+	}
 	if err != nil {
 		return err
 	}
-	reader := tar.NewReader(zipped)
+	reader := tar.NewReader(stream)
 	for {
 		header, err := reader.Next()
 		if errors.Is(err, io.EOF) {

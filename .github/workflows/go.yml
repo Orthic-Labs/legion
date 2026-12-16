@@ -771,9 +771,11 @@ jobs:
           tar -C "$RUNNER_TEMP/windows" -xf "$RUNNER_TEMP/signed-in/signed-windows-amd64.tar"
           version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
           reports=$(ls "$RUNNER_TEMP"/qualification/*.md | paste -sd, -)
-          go run ./cmd/xtask package-release --out "$RUNNER_TEMP/release" --signed "darwin/arm64=$RUNNER_TEMP/darwin/bin,windows/amd64=$RUNNER_TEMP/windows/bin" --notarization "darwin/arm64=$RUNNER_TEMP/darwin/notarization.json" --qualification "$reports"
+          go run ./cmd/xtask package-release --out "$RUNNER_TEMP/release" --signed "darwin/arm64=$RUNNER_TEMP/darwin/bin,windows/amd64=$RUNNER_TEMP/windows/bin" --notarization "darwin/arm64=$RUNNER_TEMP/darwin/notarization.json" --qualification "$reports" --compact
           go run ./cmd/xtask package-release --check --out "$RUNNER_TEMP/release"
           grep -q '^  "signed": true' "$RUNNER_TEMP/release/release-archives.json"
+          test "$(ls "$RUNNER_TEMP"/release/*.tar.xz | wc -l)" -eq 4
+          ls -l "$RUNNER_TEMP"/release/*.tar.gz "$RUNNER_TEMP"/release/*.zip "$RUNNER_TEMP"/release/*.tar.xz
           go run ./cmd/xtask verify-release --manifest "$RUNNER_TEMP/release/legion-$version.manifest.json"
           cp "$RUNNER_TEMP/release/legion-$version.manifest.json" "$RUNNER_TEMP/manifest/"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

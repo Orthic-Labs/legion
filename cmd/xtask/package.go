@@ -19,8 +19,9 @@ func runPackageRelease(args []string) int {
 	signed := fs.String("signed", "", "comma-separated os/arch=DIR list of already built and signed programs to package in place of a build")
 	notarized := fs.String("notarization", "", "comma-separated os/arch=FILE list of Apple's notarization answers for the signed macOS programs")
 	qualified := fs.String("qualification", "", "comma-separated list of qualification reports to carry in the release")
+	compact := fs.Bool("compact", false, "also write a .tar.xz of each archive with the xz program")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: xtask package-release [--repo DIR] [--out DIR] [--targets os/arch,...] [--signed os/arch=DIR,...] [--notarization os/arch=FILE,...] [--qualification FILE,...] [--force] | package-release --check [--repo DIR] [--out DIR]")
+		fmt.Fprintln(os.Stderr, "usage: xtask package-release [--repo DIR] [--out DIR] [--targets os/arch,...] [--signed os/arch=DIR,...] [--notarization os/arch=FILE,...] [--qualification FILE,...] [--compact] [--force] | package-release --check [--repo DIR] [--out DIR]")
 		return 2
 	}
 	if *check {
@@ -89,7 +90,7 @@ func runPackageRelease(args []string) int {
 		invocation = os.Getenv("GITHUB_SERVER_URL") + "/" + os.Getenv("GITHUB_REPOSITORY") + "/actions/runs/" + os.Getenv("GITHUB_RUN_ID") + "/attempts/" + os.Getenv("GITHUB_RUN_ATTEMPT")
 	}
 	result, err := xtask.PackageReleaseArchives(xtask.ArchiveOptions{RepoRoot: *repo, Out: *out, Targets: list, Force: *force, Epoch: epoch, Signed: prebuilt,
-		Notarization: answers, Qualification: reports, Builder: builder, Invocation: invocation}, xtask.RunCommand)
+		Notarization: answers, Qualification: reports, Builder: builder, Invocation: invocation, Compact: *compact}, xtask.RunCommand)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

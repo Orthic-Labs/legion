@@ -7,10 +7,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"runtime"
@@ -36,6 +38,7 @@ type ArchiveOptions struct {
 	Qualification []string
 	Builder       string
 	Invocation    string
+	Compact       bool
 }
 
 type ReleaseArchive struct {
@@ -52,6 +55,7 @@ type ReleaseArchive struct {
 	Signed        bool   `json:"signed"`
 
 	inspected releasePrograms
+	compact   *ReleaseArchive
 }
 
 type ReleaseArchives struct {
@@ -63,6 +67,7 @@ type ReleaseArchives struct {
 	Signed         bool             `json:"signed"`
 	Output         string           `json:"output,omitempty"`
 	Archives       []ReleaseArchive `json:"archives"`
+	Compact        []ReleaseArchive `json:"compact,omitempty"`
 }
 
 const (
@@ -161,7 +166,7 @@ func PackageReleaseArchives(opts ArchiveOptions, run CommandRunner) (ReleaseArch
 	signable, signed := 0, 0
 	for _, target := range targets {
 		from := opts.Signed[target.GOOS+"/"+target.GOARCH]
-		archive, err := archiveOneTarget(repo, work, out, version, target, epoch, from, run)
+		archive, err := archiveOneTarget(repo, work, out, version, target, epoch, from, opts.Compact, run)
 		if err != nil {
 			return result, err
 		}
@@ -175,6 +180,11 @@ func PackageReleaseArchives(opts ArchiveOptions, run CommandRunner) (ReleaseArch
 			if archive.Signed {
 				signed++
 			}
+		}
+		if archive.compact != nil {
+			compact := *archive.compact
+			compact.Signed = archive.Signed
+			result.Compact = append(result.Compact, compact)
 		}
 		result.Archives = append(result.Archives, archive)
 	}
@@ -227,7 +237,7 @@ func archivePrepareOutput(repo, out string, force bool) error {
 	return os.MkdirAll(out, 0o755)
 }
 
-func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epoch int64, signed string, run CommandRunner) (ReleaseArchive, error) {
+func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epoch int64, signed string, compact bool, run CommandRunner) (ReleaseArchive, error) {
 	label := target.GOOS + "-" + target.GOARCH
 	bin := filepath.Join(work, label, "bin")
 	if signed != "" {
@@ -262,7 +272,7 @@ func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epo
 	if target.GOOS == "windows" {
 		err = archiveWriteZip(dest, tree, base, files, stamp)
 	} else {
-		err = archiveWriteTar(dest, tree, base, files, stamp)
+		err = archiveWriteTar(dest, tree, base, files, stamp, true)
 	}
 	if err != nil {
 		return ReleaseArchive{}, fmt.Errorf("package-release: %s: %w", name, err)
@@ -274,8 +284,52 @@ func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epo
 	if err := os.WriteFile(dest+".sha256", []byte(sum+"  "+name+"\n"), 0o644); err != nil {
 		return ReleaseArchive{}, err
 	}
-	return ReleaseArchive{File: name, Platform: assembled.Platform, Architecture: assembled.Architecture, GOOS: target.GOOS, GOARCH: target.GOARCH,
-		Bytes: size, SHA256: sum, RuntimeSHA256: assembled.RuntimeSHA256, AssetsSHA256: assembled.AssetsSHA256, Entries: len(files), inspected: inspected}, nil
+	archive := ReleaseArchive{File: name, Platform: assembled.Platform, Architecture: assembled.Architecture, GOOS: target.GOOS, GOARCH: target.GOARCH,
+		Bytes: size, SHA256: sum, RuntimeSHA256: assembled.RuntimeSHA256, AssetsSHA256: assembled.AssetsSHA256, Entries: len(files), inspected: inspected}
+	if compact {
+		small := archive
+		small.File = base + ".tar.xz"
+		small.inspected = releasePrograms{}
+		if small.SHA256, small.Bytes, err = archiveWriteCompact(filepath.Join(out, small.File), tree, base, files, stamp); err != nil {
+			return ReleaseArchive{}, fmt.Errorf("package-release: %s: %w", small.File, err)
+		}
+		archive.compact = &small
+	}
+	return archive, nil
+}
+
+func archiveWriteCompact(dest, tree, base string, files []archiveEntry, stamp time.Time) (string, int64, error) {
+	xz, err := exec.LookPath("xz")
+	if err != nil {
+		return "", 0, errors.New("the xz program is not installed; the compact archive needs it")
+	}
+	plain := dest + ".tar"
+	defer os.Remove(plain)
+	if err := archiveWriteTar(plain, tree, base, files, stamp, false); err != nil {
+		return "", 0, err
+	}
+	output, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return "", 0, err
+	}
+	var problem strings.Builder
+	cmd := exec.Command(xz, "-9e", "-T1", "--check=crc64", "-c", plain)
+	cmd.Stdout, cmd.Stderr = output, &problem
+	err = cmd.Run()
+	if closeErr := output.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return "", 0, fmt.Errorf("xz: %v %s", err, strings.TrimSpace(problem.String()))
+	}
+	sum, size, err := archiveDigest(dest)
+	if err != nil {
+		return "", 0, err
+	}
+	if err := os.WriteFile(dest+".sha256", []byte(sum+"  "+filepath.Base(dest)+"\n"), 0o644); err != nil {
+		return "", 0, err
+	}
+	return sum, size, nil
 }
 
 type archiveEntry struct {
@@ -324,7 +378,7 @@ func archiveMode(entry archiveEntry) int64 {
 	return 0o644
 }
 
-func archiveWriteTar(dest, tree, base string, files []archiveEntry, stamp time.Time) (err error) {
+func archiveWriteTar(dest, tree, base string, files []archiveEntry, stamp time.Time, gzipped bool) (err error) {
 	file, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err
@@ -334,12 +388,16 @@ func archiveWriteTar(dest, tree, base string, files []archiveEntry, stamp time.T
 			err = closeErr
 		}
 	}()
-	zipped, err := gzip.NewWriterLevel(file, gzip.BestCompression)
-	if err != nil {
-		return err
+	var sink io.Writer = file
+	var zipped *gzip.Writer
+	if gzipped {
+		if zipped, err = gzip.NewWriterLevel(file, gzip.BestCompression); err != nil {
+			return err
+		}
+		zipped.ModTime = stamp
+		sink = zipped
 	}
-	zipped.ModTime = stamp
-	writer := tar.NewWriter(zipped)
+	writer := tar.NewWriter(sink)
 	for _, entry := range files {
 		header := &tar.Header{Typeflag: tar.TypeReg, Name: path.Join(base, entry.rel), Mode: archiveMode(entry), Size: entry.size, ModTime: stamp, Format: tar.FormatPAX}
 		if err := writer.WriteHeader(header); err != nil {
@@ -351,6 +409,9 @@ func archiveWriteTar(dest, tree, base string, files []archiveEntry, stamp time.T
 	}
 	if err := writer.Close(); err != nil {
 		return err
+	}
+	if zipped == nil {
+		return nil
 	}
 	return zipped.Close()
 }
@@ -412,7 +473,7 @@ func archiveDigest(file string) (string, int64, error) {
 
 func archiveWriteRecords(out string, result ReleaseArchives) error {
 	var sums strings.Builder
-	for _, archive := range result.Archives {
+	for _, archive := range append(append([]ReleaseArchive{}, result.Archives...), result.Compact...) {
 		sums.WriteString(archive.SHA256 + "  " + archive.File + "\n")
 	}
 	if err := os.WriteFile(filepath.Join(out, archiveSumsName), []byte(sums.String()), 0o644); err != nil {
@@ -449,10 +510,11 @@ func VerifyReleaseArchives(out string) (ReleaseArchives, error) {
 		}
 		listed[fields[1]] = fields[0]
 	}
-	if len(listed) != len(record.Archives) {
-		return record, fmt.Errorf("package-release: %s lists %d archives and the record lists %d", archiveSumsName, len(listed), len(record.Archives))
+	all := append(append([]ReleaseArchive{}, record.Archives...), record.Compact...)
+	if len(listed) != len(all) {
+		return record, fmt.Errorf("package-release: %s lists %d archives and the record lists %d", archiveSumsName, len(listed), len(all))
 	}
-	for _, archive := range record.Archives {
+	for _, archive := range all {
 		if archive.File != filepath.Base(archive.File) || !assembleToken(archive.File) {
 			return record, fmt.Errorf("package-release: the record names an archive outside the folder: %q", archive.File)
 		}

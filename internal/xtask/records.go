@@ -356,7 +356,7 @@ func recordsWriteSBOM(out string, result ReleaseArchives, modules []releaseModul
 	}
 	components := []component{}
 	uses := []string{}
-	for _, archive := range result.Archives {
+	for _, archive := range append(append([]ReleaseArchive{}, result.Archives...), result.Compact...) {
 		components = append(components, component{Type: "file", BomRef: "archive:" + archive.File, Name: archive.File, Version: result.ReleaseVersion,
 			Hashes:     []hash{{Alg: "SHA-256", Content: archive.SHA256}},
 			Properties: []property{{Name: "legion:platform", Value: archive.Platform}, {Name: "legion:architecture", Value: archive.Architecture}}})
@@ -409,6 +409,9 @@ func recordsWriteProvenance(out string, result ReleaseArchives, opts ArchiveOpti
 		if opts.Signed[archive.GOOS+"/"+archive.GOARCH] != "" {
 			signed = append(signed, archive.GOOS+"/"+archive.GOARCH)
 		}
+	}
+	for _, archive := range result.Compact {
+		subjects = append(subjects, subject{Name: archive.File, Digest: map[string]string{"sha256": archive.SHA256}})
 	}
 	source := map[string]any{"uri": "git+" + recordsSourceRepository}
 	if result.SourceRevision != "" {
@@ -582,6 +585,10 @@ func recordsWrite(out, repo string, result ReleaseArchives, opts ArchiveOptions,
 			}
 			manifest.Notarization = append(manifest.Notarization, entry)
 		}
+	}
+	for _, archive := range result.Compact {
+		manifest.Artifacts = append(manifest.Artifacts, ManifestEntry{Path: archive.File, Digest: archive.SHA256, Bytes: archive.Bytes, Type: "native",
+			Platform: archive.Platform, Architecture: archive.Architecture, RuntimeSHA256: archive.RuntimeSHA256, AssetsSHA256: archive.AssetsSHA256})
 	}
 	for _, name := range []string{archiveSumsName, archiveManifestName} {
 		sum, size, err := archiveDigest(filepath.Join(out, name))

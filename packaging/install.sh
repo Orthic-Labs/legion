@@ -12,7 +12,7 @@ and checks it against the release's SHA256SUMS.
 
   --release TAG       the release to download (default: LEGION_VERSION, else
                       the one this script came with, or the latest).
-  --archive FILE      a Legion release archive (.tar.gz) for this system.
+  --archive FILE      a Legion release archive (.tar.xz or .tar.gz) for this system.
                       Its SHA-256 is read from FILE.sha256 unless --sha256 gives it.
   --from-source DIR   build the release from a checkout of the repository (needs go).
   --root DIR          install root (default: the per-user root for this system).
@@ -65,16 +65,75 @@ if [ -n "$release" ] && { [ -n "$archive" ] || [ -n "$source_dir" ]; }; then
 fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/legion-install.XXXXXX")
-trap 'rm -rf "$work"' EXIT INT TERM
+getter=""
+hidden=0
+finish() {
+	[ -z "$getter" ] || kill "$getter" 2>/dev/null || :
+	[ "$hidden" -eq 0 ] || printf '\033[?25h' >&2
+	rm -rf "$work"
+}
+trap finish EXIT
+trap 'exit 130' INT TERM
 
 show=0
+title=Legion
+
+megabytes() {
+	awk -v n="$1" 'BEGIN { printf "%.1f", n / 1048576 }'
+}
+
+curl_shown() {
+	address=$1
+	into=$2
+	shift 2
+	: >"$work/headers"
+	curl -fsSL --retry 3 "$@" -D "$work/headers" -o "$into" "$address" &
+	getter=$!
+	started=$(date +%s)
+	hidden=1
+	printf '\033[?25l' >&2
+	while kill -0 "$getter" 2>/dev/null; do
+		got=0
+		[ ! -f "$into" ] || got=$(wc -c <"$into" | tr -d ' ')
+		total=$(tr -d '\r' <"$work/headers" | awk 'tolower($1) == "content-length:" { n = $2 } END { print n + 0 }')
+		spent=$(($(date +%s) - started))
+		awk -v title="$title" -v got="$got" -v total="$total" -v spent="$spent" 'BEGIN {
+			line = sprintf("Downloading %s: %.1f", title, got / 1048576)
+			if (total > 0) line = line sprintf(" of %.1f", total / 1048576)
+			line = line " MB"
+			if (spent > 0 && got > 0) {
+				rate = got / spent
+				line = line sprintf(", %.1f MB/s", rate / 1048576)
+				if (total > got) {
+					left = int((total - got) / rate + 0.5)
+					if (left >= 60) line = line sprintf(", about %d min %d s left", left / 60, left % 60)
+					else line = line sprintf(", about %d s left", left)
+				}
+			}
+			printf "\r\033[K%s", line > "/dev/stderr"
+		}'
+		sleep 1
+	done
+	status=0
+	wait "$getter" || status=$?
+	getter=""
+	if [ "$status" -eq 0 ]; then
+		got=$(wc -c <"$into" | tr -d ' ')
+		printf '\r\033[KDownloaded %s: %s MB in %s s\n' "$title" "$(megabytes "$got")" "$(($(date +%s) - started))" >&2
+	else
+		printf '\r\033[K' >&2
+	fi
+	printf '\033[?25h' >&2
+	hidden=0
+	return "$status"
+}
 
 curl_get() {
 	address=$1
 	into=$2
 	shift 2
 	if [ "$show" -eq 1 ] && [ -t 2 ]; then
-		curl -fL --retry 3 "$@" --progress-bar -o "$into" "$address"
+		curl_shown "$address" "$into" "$@"
 	else
 		curl -fsSL --retry 3 "$@" -o "$into" "$address"
 	fi
@@ -170,7 +229,11 @@ if [ -z "$archive" ] && [ -z "$source_dir" ]; then
 	*) die "no Legion release is built for $(uname -s) $(uname -m). Use --from-source." ;;
 	esac
 	fetch_release SHA256SUMS "$work/SHA256SUMS" || die "no Legion release could be read at $url. Pass --release, --archive or --from-source."
-	line=$(grep -- "-$label\.tar\.gz\$" "$work/SHA256SUMS" | head -n 1)
+	line=""
+	if tar --version 2>/dev/null | grep -qi liblzma || command -v xz >/dev/null 2>&1; then
+		line=$(grep -- "-$label\.tar\.xz\$" "$work/SHA256SUMS" | head -n 1 || :)
+	fi
+	[ -n "$line" ] || line=$(grep -- "-$label\.tar\.gz\$" "$work/SHA256SUMS" | head -n 1 || :)
 	[ -n "$line" ] || die "the release at $url has no archive for $label"
 	sum=${line%% *}
 	name=${line##* }
@@ -178,7 +241,9 @@ if [ -z "$archive" ] && [ -z "$source_dir" ]; then
 	case "$name" in
 	*/* | "") die "the release at $url lists an archive name this script will not use: $name" ;;
 	esac
-	printf 'install.sh: downloading %s; the archive is 70 to 85 MB, so this can take a few minutes\n' "$url/$name"
+	title=${name#legion-}
+	title="Legion ${title%-"$label".tar.*}"
+	printf 'install.sh: downloading %s\n' "$url/$name"
 	show=1
 	fetch_release "$name" "$work/$name" || die "$url/$name could not be downloaded"
 	show=0
@@ -200,7 +265,10 @@ if [ -n "$archive" ]; then
 	fi
 	[ "$got" = "$sum" ] || die "checksum mismatch for $archive: expected $sum, got $got. Nothing was installed."
 	mkdir "$work/unpacked"
-	tar -xzf "$archive" -C "$work/unpacked" || die "$archive could not be unpacked"
+	case "$archive" in
+	*.tar.xz) tar -xJf "$archive" -C "$work/unpacked" || die "$archive could not be unpacked; it needs xz support in tar" ;;
+	*) tar -xzf "$archive" -C "$work/unpacked" || die "$archive could not be unpacked" ;;
+	esac
 	tree=""
 	for candidate in "$work/unpacked" "$work/unpacked"/*; do
 		if [ -x "$candidate/bin/legion" ]; then

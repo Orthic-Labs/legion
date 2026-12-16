@@ -7,8 +7,12 @@ python=$(command -v python3 || command -v python)
 
 rm -rf "$work"
 mkdir -p "$work/site/files/latest" "$work/site/files/v0.0.0-private"
-cp "$release_dir"/SHA256SUMS "$release_dir"/*.tar.gz "$work/site/files/latest/"
-cp "$release_dir"/SHA256SUMS "$release_dir"/*.tar.gz "$work/site/files/v0.0.0-private/"
+for folder in latest v0.0.0-private; do
+	cp "$release_dir"/SHA256SUMS "$release_dir"/*.tar.gz "$work/site/files/$folder/"
+	for small in "$release_dir"/*.tar.xz; do
+		[ ! -f "$small" ] || cp "$small" "$work/site/files/$folder/"
+	done
+done
 
 fail() {
 	printf 'private_install.sh: %s\n' "$1" >&2

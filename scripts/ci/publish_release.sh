@@ -30,13 +30,21 @@ rm -rf "${stage:?}"
 mkdir -p "$stage"
 (cd "$archives" && sha256sum -c SHA256SUMS >/dev/null)
 count=0
+compact=0
 while read -r _ name; do
 	name=${name#\*}
 	cp "$archives/$name" "$archives/$name.sha256" "$stage/"
-	count=$((count + 1))
+	case "$name" in
+	*.tar.xz) compact=$((compact + 1)) ;;
+	*) count=$((count + 1)) ;;
+	esac
 done <"$archives/SHA256SUMS"
 [ "$count" -eq 4 ] || {
 	printf 'publish_release.sh: %s lists %s archives, not 4\n' "$archives/SHA256SUMS" "$count" >&2
+	exit 1
+}
+[ "$compact" -eq 0 ] || [ "$compact" -eq 4 ] || {
+	printf 'publish_release.sh: %s lists %s compact archives, not 4\n' "$archives/SHA256SUMS" "$compact" >&2
 	exit 1
 }
 cp "$archives/SHA256SUMS" "$archives/release-archives.json" "$stage/"

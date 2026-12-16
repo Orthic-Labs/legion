@@ -24,7 +24,7 @@ checks it against the release's SHA256SUMS.
 
   -Release TAG       the release to download (default: LEGION_VERSION, else the
                      one this script came with, or the latest).
-  -Archive FILE      a Legion release archive (.zip) for Windows.
+  -Archive FILE      a Legion release archive (.tar.xz or .zip) for Windows.
                      Its SHA-256 is read from FILE.sha256 unless -Sha256 gives it.
   -FromSource DIR    build the release from a checkout of the repository (needs go).
   -Root DIR          install root (default: %LOCALAPPDATA%\Orthic Labs\Legion).
@@ -95,12 +95,76 @@ try {
                 $assets = $null
             }
         }
+        $title = "Legion"
+        function Save-Shown([string]$Address, [string]$OutFile) {
+            $attempt = 1
+            while ($true) {
+                try {
+                    Save-ShownOnce $Address $OutFile
+                    return
+                }
+                catch {
+                    if ($attempt -ge 3) { throw }
+                    $attempt += 1
+                    [Console]::Error.WriteLine("install.ps1: the download of $Address was interrupted; trying again (attempt $attempt of 3)")
+                }
+            }
+        }
+        function Save-ShownOnce([string]$Address, [string]$OutFile) {
+            $request = [System.Net.HttpWebRequest]::Create($Address)
+            $request.UserAgent = "legion-install"
+            $response = $request.GetResponse()
+            $stream = $null
+            $file = $null
+            $visible = $true
+            $width = 0
+            try {
+                $total = $response.ContentLength
+                $stream = $response.GetResponseStream()
+                $file = [System.IO.File]::Create($OutFile)
+                $buffer = New-Object byte[] 1048576
+                $got = 0
+                $clock = [System.Diagnostics.Stopwatch]::StartNew()
+                $shown = -1000
+                try { $visible = [Console]::CursorVisible; [Console]::CursorVisible = $false } catch { }
+                while ($true) {
+                    $read = $stream.Read($buffer, 0, $buffer.Length)
+                    if ($read -le 0) { break }
+                    $file.Write($buffer, 0, $read)
+                    $got += $read
+                    $spent = $clock.Elapsed.TotalSeconds
+                    if ($clock.ElapsedMilliseconds - $shown -lt 1000) { continue }
+                    $shown = $clock.ElapsedMilliseconds
+                    $line = "Downloading {0}: {1:N1}" -f $title, ($got / 1MB)
+                    if ($total -gt 0) { $line += " of {0:N1}" -f ($total / 1MB) }
+                    $line += " MB"
+                    if ($spent -ge 1) {
+                        $rate = $got / $spent
+                        $line += ", {0:N1} MB/s" -f ($rate / 1MB)
+                        if ($total -gt $got) {
+                            $left = [int](($total - $got) / $rate)
+                            if ($left -ge 60) { $line += ", about {0} min {1} s left" -f [math]::Floor($left / 60), ($left % 60) } else { $line += ", about $left s left" }
+                        }
+                    }
+                    [Console]::Error.Write("`r" + $line.PadRight($width))
+                    $width = $line.Length
+                }
+                $done = "Downloaded {0}: {1:N1} MB in {2} s" -f $title, ($got / 1MB), [int]$clock.Elapsed.TotalSeconds
+                [Console]::Error.WriteLine("`r" + $done.PadRight($width))
+                $width = 0
+            }
+            finally {
+                if ($width -gt 0) { [Console]::Error.Write("`r" + "".PadRight($width) + "`r") }
+                try { [Console]::CursorVisible = $visible } catch { }
+                if ($file) { $file.Dispose() }
+                if ($stream) { $stream.Dispose() }
+                $response.Close()
+            }
+        }
         function Get-ReleaseFile([string]$Name, [string]$OutFile, [bool]$Show = $false) {
             if ($null -eq $assets) {
-                $curl = Get-Command curl.exe -CommandType Application -ErrorAction SilentlyContinue
-                if ($Show -and $curl -and -not [Console]::IsErrorRedirected) {
-                    & $curl.Source -fL --retry 3 --progress-bar -o $OutFile "$url/$Name"
-                    if ($LASTEXITCODE -ne 0) { throw "curl.exe could not download $url/$Name" }
+                if ($Show -and -not [Console]::IsErrorRedirected) {
+                    Save-Shown "$url/$Name" $OutFile
                     return
                 }
                 Invoke-WebRequest -UseBasicParsing -Uri "$url/$Name" -OutFile $OutFile
@@ -119,7 +183,7 @@ try {
                 if ($status -ge 300 -and $status -lt 400) {
                     $next = $response.Headers["Location"]
                     $response.Close()
-                    Invoke-WebRequest -UseBasicParsing -Uri $next -OutFile $OutFile
+                    if ($Show -and -not [Console]::IsErrorRedirected) { Save-Shown $next $OutFile } else { Invoke-WebRequest -UseBasicParsing -Uri $next -OutFile $OutFile }
                     return
                 }
                 $stream = $response.GetResponseStream()
@@ -137,7 +201,18 @@ try {
         catch {
             Fail "no Legion release could be read at $url. Pass -Release, -Archive or -FromSource."
         }
-        $line = Get-Content -LiteralPath $sums | Where-Object { $_ -match "-windows-x86_64\.zip$" } | Select-Object -First 1
+        $line = $null
+        $tarExe = ""
+        if ($env:SystemRoot) { $tarExe = Join-Path $env:SystemRoot "System32\tar.exe" }
+        if ($tarExe -and (Test-Path -LiteralPath $tarExe -PathType Leaf)) {
+            $tarVersion = (& $tarExe --version 2>$null) -join " "
+            if ($tarVersion -match "liblzma") {
+                $line = Get-Content -LiteralPath $sums | Where-Object { $_ -match "-windows-x86_64\.tar\.xz$" } | Select-Object -First 1
+            }
+        }
+        if (-not $line) {
+            $line = Get-Content -LiteralPath $sums | Where-Object { $_ -match "-windows-x86_64\.zip$" } | Select-Object -First 1
+        }
         if (-not $line) {
             Fail "the release at $url has no archive for windows-x86_64"
         }
@@ -147,7 +222,8 @@ try {
         if (-not $name -or $name -match "[\\/]") {
             Fail "the release at $url lists an archive name this script will not use: $name"
         }
-        Write-Output "install.ps1: downloading $url/$name; the archive is 70 to 85 MB, so this can take a few minutes"
+        $title = "Legion " + ($name -replace "^legion-", "" -replace "-windows-x86_64\.(tar\.xz|zip)$", "")
+        Write-Output "install.ps1: downloading $url/$name"
         $Archive = Join-Path $work $name
         try {
             Get-ReleaseFile $name $Archive $true
@@ -172,7 +248,18 @@ try {
             Fail "checksum mismatch for ${Archive}: expected $Sha256, got $got. Nothing was installed."
         }
         $unpacked = Join-Path $work "unpacked"
-        Expand-Archive -LiteralPath $Archive -DestinationPath $unpacked
+        if ($Archive.EndsWith(".tar.xz")) {
+            New-Item -ItemType Directory -Path $unpacked | Out-Null
+            $tarExe = "tar.exe"
+            if ($env:SystemRoot) { $tarExe = Join-Path $env:SystemRoot "System32\tar.exe" }
+            & $tarExe -xf $Archive -C $unpacked
+            if ($LASTEXITCODE -ne 0) {
+                Fail "$Archive could not be unpacked; this tar.exe cannot read .tar.xz, so use the .zip archive"
+            }
+        }
+        else {
+            Expand-Archive -LiteralPath $Archive -DestinationPath $unpacked
+        }
         $tree = ""
         $candidates = @($unpacked) + @(Get-ChildItem -LiteralPath $unpacked -Directory | ForEach-Object { $_.FullName })
         foreach ($candidate in $candidates) {

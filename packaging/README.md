@@ -27,6 +27,9 @@ One tree per platform, the same one a harness loads and the commands run from:
 This cross-builds with `CGO_ENABLED=0` for macOS arm64, Windows x64, Linux x64 and Linux arm64,
 assembles each tree and writes one archive per platform (`.tar.gz`, `.zip` for Windows), a
 `<archive>.sha256` beside each, `SHA256SUMS` and `release-archives.json`. It runs on Linux or macOS.
+`--compact` also writes a `.tar.xz` of each tree with the `xz` program, about a quarter of the size;
+the installers and `legion update` from 1.0.4 on take it when they can read it, and older updaters
+keep taking the full archive.
 The same source and Go toolchain give the same archive bytes. A local build is not signed.
 `--signed os/arch=DIR,...` packages already built and signed programs in place of a build, and
 `release-archives.json` records which archives are signed. An archive counts as signed only when every
