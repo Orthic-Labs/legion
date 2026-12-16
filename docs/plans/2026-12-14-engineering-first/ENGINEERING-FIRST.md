@@ -1522,3 +1522,10 @@ Still the owner's to rule, unchanged: Legion releases through the CI run and bot
 - Changed: `build-binaries` strips; `install.sh` retries over HTTP/1.1 and shows a progress bar on a terminal; `install.ps1` shows `curl.exe`'s progress bar on a console; both say what they are doing before the long steps; `legion setup` names each harness command before it runs and `legion update` shows those lines.
 - Version 1.0.2: `release/version.json`, `productstatus.Version`, `package.json`, `src/registry/plugin-surface.json`, and the generated plugin manifests and agent catalog. `adapters/generate.py` now takes the plugin version from `release/version.json`, so the skill library and its lock stay at 1.0.1: re-pinning them would have shipped skill changes made since, unreleased.
 - Tests: `TestEveryHarnessCommandIsAnnouncedBeforeItRuns`, `TestNothingIsAnnouncedWithoutConfirm`; the build test expects the stripped build.
+
+**E14-155. Release 1.0.3: an installed 1.0.1 or 1.0.2 updates.** C10 15R-29.
+
+- `v1.0.2` was published by run 49760337393 on `56e6a426` (macOS `systems` got no machine on the first attempt and passed on the second). Its archives are 70 to 83 MB. A fresh install from `releases/latest/download/install.sh` worked here, Claude Code registration included.
+- Found here before telling the owner it was ready: an installed 1.0.1 could not update to 1.0.2. Its updater reads the new `legion setup`'s standard output and standard error together as JSON, and the progress lines of E14-154 went to standard error. The update rolled back as designed.
+- Changed: `host.ProgressWriter` gives standard error only to a terminal or under `LEGION_PROGRESS=1`; `legion update` sets it for the `legion setup` it runs. Test `TestProgressIsWrittenOnlyToATerminalOrWhenAsked`.
+- Shown here: installed 1.0.1 and installed 1.0.2 each update to a local 1.0.3 and Claude Code reads 1.0.3 as current. Version 1.0.3; the skill library stays at its 1.0.1 pin.

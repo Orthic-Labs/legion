@@ -44,7 +44,17 @@ type HostEnv struct {
 
 // NewOSHostEnv builds the production environment.
 func NewOSHostEnv(home, current string) HostEnv {
-	return HostEnv{Home: home, Current: current, ConfigRoots: ConfigRootsFromEnvironment(), Progress: os.Stderr, LookPath: exec.LookPath, Run: osHostRunner{timeout: 3 * time.Minute}, Now: time.Now}
+	return HostEnv{Home: home, Current: current, ConfigRoots: ConfigRootsFromEnvironment(), Progress: ProgressWriter(os.Getenv, os.Stderr), LookPath: exec.LookPath, Run: osHostRunner{timeout: 3 * time.Minute}, Now: time.Now}
+}
+
+func ProgressWriter(getenv func(string) string, stderr *os.File) io.Writer {
+	if getenv("LEGION_PROGRESS") == "1" {
+		return stderr
+	}
+	if info, err := stderr.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
+		return stderr
+	}
+	return nil
 }
 
 func ConfigRootsFromEnvironment() map[string]string {

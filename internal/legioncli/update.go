@@ -299,6 +299,7 @@ func (u *updateRun) activate(hostOp string) error {
 
 func (u *updateRun) runShown(tree, name string, args ...string) (string, string, error) {
 	cmd := exec.Command(updateExe(tree, name), args...)
+	cmd.Env = append(os.Environ(), "LEGION_PROGRESS=1")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = io.MultiWriter(&stderr, os.Stderr)
