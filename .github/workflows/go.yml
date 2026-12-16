@@ -710,6 +710,22 @@ jobs:
           foreach ($one in $read) {
             if ($one.signature -ne "signed") { throw "$($one.path), signed by Artifact Signing, reads as $($one.signature); the release build would call it unsigned" }
           }
+      - name: A catalog signed by Artifact Signing reads as signed and lists its manifest
+        shell: pwsh
+        env:
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $folder = Join-Path $env:RUNNER_TEMP "catalog-rehearsal"
+          New-Item -ItemType Directory -Force -Path $folder | Out-Null
+          $manifest = Join-Path $folder "legion-rehearsal.manifest.json"
+          Copy-Item -LiteralPath (Join-Path "release" "version.json") -Destination $manifest
+          ./scripts/ci/sign_windows.ps1 -Manifest $manifest
+          $catalog = $manifest -replace '\.json$', '.cat'
+          $read = (go run ./cmd/xtask signature-status --catalog $catalog --manifest $manifest | ConvertFrom-Json).files[0]
+          if ($read.signature -ne "signed" -or -not $read.listsManifest) { throw "the publication gate reads a catalog signed by Artifact Signing as $($read.signature), listing its manifest: $($read.listsManifest); want signed and true" }
       - name: Pack the signed programs
         run: |
           cd "$RUNNER_TEMP/signed"

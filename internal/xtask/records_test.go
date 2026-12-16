@@ -4,6 +4,7 @@ import (
 	"debug/macho"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -423,5 +424,63 @@ func TestASignedNotarizedQualifiedReleaseVerifies(t *testing.T) {
 		o.Qualification = []string{filepath.Join(notes, "macos.md"), filepath.Join(notes, "macos.md")}
 	}); err == nil || !strings.Contains(err.Error(), "two qualification records") {
 		t.Fatalf("one qualification record twice: %v", err)
+	}
+}
+
+func TestNoticesFetchAModuleTheMachineDoesNotHold(t *testing.T) {
+	cache, goRoot, out := t.TempDir(), t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(goRoot, "LICENSE"), []byte("go licence\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	held := releaseModule{Path: "example.com/held", Version: "v1.0.0"}
+	absent := releaseModule{Path: "example.com/Absent", Version: "v0.1.9"}
+	if err := os.MkdirAll(recordsModuleFolder(cache, held), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(recordsModuleFolder(cache, held), "LICENSE"), []byte("held licence\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	asked := []string{}
+	fetch := true
+	run := func(dir string, env []string, argv ...string) (string, error) {
+		if len(argv) == 4 && argv[1] == "env" {
+			return cache + "\n" + goRoot + "\n", nil
+		}
+		if len(argv) == 4 && argv[1] == "mod" && argv[2] == "download" {
+			asked = append(asked, argv[3])
+			if !fetch {
+				return "no network", errors.New("exit status 1")
+			}
+			folder := recordsModuleFolder(cache, absent)
+			if err := os.MkdirAll(folder, 0o755); err != nil {
+				return "", err
+			}
+			return "", os.WriteFile(filepath.Join(folder, "LICENSE.md"), []byte("fetched licence\n"), 0o644)
+		}
+		return "", errors.New("unexpected command: " + strings.Join(argv, " "))
+	}
+	result := ReleaseArchives{ReleaseVersion: "1.0.1"}
+	if _, err := recordsWriteNotices(out, "", result, []releaseModule{held, absent}, "go1.27.5", run); err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 1 || asked[0] != "example.com/Absent@v0.1.9" {
+		t.Fatalf("fetched %v, want only the module the cache did not hold", asked)
+	}
+	raw, err := os.ReadFile(filepath.Join(out, ReleaseNoticesName("1.0.1")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"go licence", "held licence", "fetched licence", "example.com/Absent v0.1.9 (LICENSE.md)"} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("the notices lack %q:\n%s", want, raw)
+		}
+	}
+	if err := os.RemoveAll(recordsModuleFolder(cache, absent)); err != nil {
+		t.Fatal(err)
+	}
+	fetch = false
+	_, err = recordsWriteNotices(t.TempDir(), "", result, []releaseModule{held, absent}, "go1.27.5", run)
+	if err == nil || !strings.Contains(err.Error(), "example.com/Absent v0.1.9") || !strings.Contains(err.Error(), "no network") {
+		t.Fatalf("a module that cannot be fetched must stop the build by name, got %v", err)
 	}
 }

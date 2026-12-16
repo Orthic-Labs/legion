@@ -25,7 +25,7 @@ One repair pass followed (plan section 25). This table is the state after it. "R
 Two boundaries, kept apart:
 
 - **Engineering foundation and Cognition V1** (plan sections 12, 13 and 15; packaging items P1 to P3 only). The owner's findings 1, 2, 6 and 7 were in this boundary and are repaired. Closing it is the owner's decision after the repair recheck and green checks.
-- **Packaging and release lane** (plan section 14, P4 to P12). Open. Findings 3, 4 and 5 and P10 are repaired or built. The owner gave the three publication rulings on 15 December 2026 and the channels are open (E14-149). The owner created the tag `v1.0.1-rc.1`; its run published nothing, because GitHub gave the macOS signing job no machine in five attempts (E14-150). The signing job now runs on `macos-15-intel`, which needs a new tag. A ruling on three differences from the SSOT is still open (E14-132).
+- **Packaging and release lane** (plan section 14, P4 to P12). Open. Findings 3, 4 and 5 and P10 are repaired or built. The owner gave the three publication rulings on 15 December 2026 and the channels are open (E14-149). The owner created two tags and neither run published anything. `v1.0.1-rc.1`: GitHub gave the macOS signing job no machine in six attempts, so the job moved to `macos-15-intel` (E14-150). `v1.0.1-rc.2`: every job up to and including both signing jobs passed, and `package` failed on a missing licence text, since repaired (E14-151). The repair needs the tag `v1.0.1-rc.3`. A ruling on three differences from the SSOT is still open (E14-132).
 
 What the repair recheck covers, and what it does not:
 
@@ -104,7 +104,10 @@ GitHub Actions, repository `Orthic-Labs/legion`, workflow `legion-go`. Each run 
 
 | Run | Commit | What it shows | Result |
 |---|---|---|---|
-| 49610404107 | the tag `v1.0.1-rc.1` on `cba24989` | `go`, `archives`, both `systems` jobs and `sign-windows` passed: the publication gate allowed the release, and Legion's Windows programs signed through the owner's Artifact Signing account were read as `signed` by the changed reader. `sign-macos` got no machine from GitHub in five attempts; `package`, `sign-manifest` and `release` were skipped | not published (E14-150) |
+| 49698992824 | the tag `v1.0.1-rc.2` on `49c50646` | `go`, `archives`, both `systems` jobs, `sign-windows` and `sign-macos` passed on the first attempt: Legion's programs signed with the owner's Developer ID (notarized) and Artifact Signing account read as `signed`. `package` failed writing the notices; `sign-manifest` and `release` were skipped | not published; repaired (E14-151) |
+| 49627100848 | `49c50646`, signing rehearsal | Both signing jobs passed, `sign-macos` on `macos-15-intel`. GitHub gave the `systems` job on `macos-15` no machine, twice | signing: pass (E14-151) |
+| 49627100907, 49627084080 | `49c50646`, pull request and push | Every step on all three systems; in the push run the macOS job passed on its second attempt | pass (E14-151) |
+| 49610404107 | the tag `v1.0.1-rc.1` on `cba24989` | `go`, `archives`, both `systems` jobs and `sign-windows` passed: the publication gate allowed the release, and Legion's Windows programs signed through the owner's Artifact Signing account were read as `signed` by the changed reader. `sign-macos` got no machine from GitHub in six attempts; `package`, `sign-manifest` and `release` were skipped | not published (E14-150) |
 | 49568567451, 49568554338 | `cba24989`, the channels opened, pull request and push | Every step on all three systems. In the push run GitHub gave the macOS job no machine on two attempts; that job passed on its third | pass (E14-150) |
 | 49562559493, 49562575529 | `f7acdacb`, push and pull request | Every step on all three systems, first attempt, with the catalog signed through Microsoft Artifact Signing read as `signed` | pass (E14-149) |
 | 49554860730, 49554846223 | `5a906853`, pull request and push | Every step on all three systems, with the new Windows step: a program signed through Microsoft Artifact Signing read as `signed`. In the push run GitHub gave the macOS job no machine on the first attempt; that job passed on its second | pass (E14-148) |
@@ -150,10 +153,10 @@ A reviewer should not take these as passed.
 
 | Item | State |
 |---|---|
-| A published release | Not done. The channels are open and the gate allows publication (E14-149). The tag `v1.0.1-rc.1` exists on `cba24989`; its run 49610404107 passed everything up to macOS signing, which GitHub gave no machine in five attempts, so `package`, `sign-manifest` and `release` have still never run (E14-150) |
+| A published release | Not done. The channels are open and the gate allows publication (E14-149). The run of `v1.0.1-rc.2`, 49698992824, signed everything and failed in `package` on a missing licence text; that is repaired (E14-151). `sign-manifest` and `release` have still never run |
 | Three differences from the SSOT: CI publishing, the manifest's file names, the RightKit build route | Open, for the owner (E14-132) |
 | The commits after the repair recheck | Not independently reviewed, by the owner's ruling; checked by the lead |
-| Legion's own programs signed with the Developer ID, read by the build | Not run since the reader changed (E14-138, E14-146). The Windows half ran in the tag's run and read `signed` (E14-150). Real signatures of both kinds by other signers read `signed` on every run |
+| Legion's own programs signed with the Developer ID and Artifact Signing, read by the build | Done: both read `signed` in the run of `v1.0.1-rc.2` (E14-151) |
 | `LEGION_VERSION` and `GITHUB_TOKEN` against GitHub itself | Not run: it needs a published private release and the owner's token. Proved against a stand-in with separate API and storage hosts |
 | The harness readback for Antigravity | Not verified: no `agy` program was available. Codex is measured (E14-125), outside CI |
 | `right-release.config.mjs`, `release/obligations.json`, `packaging/windows/sign.md` | Left: RightKit Release's inputs; they still describe the Rust release (E14-129). An update in place was examined and is not possible without RightKit Release (E14-145) |
@@ -164,7 +167,7 @@ A reviewer should not take these as passed.
 | The 24-hour update check, automatic apply, channels (E14-54) | Built (E14-127). Not run against a published release; not shown to outlive a harness that ends its hook's process tree |
 | The plugin branch and marketplace door (E14-55) | Built on this machine (E14-128). No branch exists; publishing is the owner's ruling. Not tried through GitHub, nor with Codex or Antigravity |
 | Homebrew, Scoop, winget | Not built |
-| Signed release manifest, SBOM, provenance | Produced by this repository's build, not through RightKit Release (E14-126). The real signing of the manifest catalog has never run |
+| Signed release manifest, SBOM, provenance | Produced by this repository's build, not through RightKit Release (E14-126). The real signing of the manifest catalog has never run; a catalog of a stand-in manifest is now signed through Artifact Signing in `sign-windows` (E14-151) |
 | `legion-dev check-canonical-names` and `check-portability` | Fail on this branch and failed before it; not in CI |
 | The comment check tool (`rightkit-lint`) | Not installed in the build container, so the comment rule (C12-R02) was kept by hand |
 | Model-graded contract cases | Report `requires-model`; they are not proof |

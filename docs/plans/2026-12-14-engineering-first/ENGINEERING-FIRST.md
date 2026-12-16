@@ -1483,3 +1483,18 @@ Still the owner's to rule, unchanged: Legion releases through the CI run and bot
 - Changed: `sign-macos` runs on `macos-15-intel`. It signs and notarizes and never runs the programs, so it does not need an arm64 Mac. The programs are still built for `darwin/arm64`. `systems` stays on `macos-15`.
 - Not proven: the job on `macos-15-intel`. A tag's run or a signing rehearsal shows it.
 - Next: the workflow of a tag is fixed at the tag's commit, so this change needs a new tag, `v1.0.1-rc.2`, on the commit that carries it. A sixth attempt of the first tag's run was also started; if it gets a machine, `v1.0.1-rc.1` is published as it stands.
+
+**E14-151. The second tag's run reached packaging and failed on a licence text; repaired.** C10 15R-25.
+
+- On `49c50646`: the pull-request run 49627100907 passed every job. The push run 49627084080 passed, its macOS job on the second attempt. The signing rehearsal 49627100848 passed both signing jobs: on `macos-15-intel` the programs were signed with the Developer ID, notarized and read as `signed`. That run shows as failed only because GitHub gave its `systems` job on `macos-15` no machine, twice.
+- The first tag's run got no machine for `sign-macos` on a sixth attempt either.
+- The owner created `v1.0.1-rc.2` on `49c50646`. Its run, 49698992824:
+  - Passed on the first attempt: `go`, `archives`, `systems` on both machines, `sign-windows`, `sign-macos`. This closes E14-150's open line: the job on `macos-15-intel` works in a tag's run, and Legion's programs signed with the owner's Developer ID and Artifact Signing account are read as `signed`.
+  - `package` ran for the first time. It received the signed programs and the three qualification reports, built the archives, and failed writing the notices: "no licence text for github.com/ncruces/go-strftime v0.1.9". `sign-manifest` and `release` were skipped. Nothing was published.
+- Cause: the notices take each module's licence text from the machine's module cache. On the `package` machine only the Linux programs are built; the macOS and Windows programs arrive signed. A module that only those compile in was never fetched there. The `archives` job never showed this because it builds all four targets on one machine.
+- Reproduced here: with that module removed from the cache, the old code fails with the same message. With the repair it fetches the module and writes its licence into the notices; `go.mod` and `go.sum` are unchanged.
+- Tried further, with the 39 real Windows programs the first tag's run signed and the three real qualification reports, against an empty module cache: `package-release`, `package-release --check`, and the publish script without `--publish` all work. `verify-release` and the gate refuse only what should be refused here: the macOS stand-in programs are not Developer ID signed and there is no catalog.
+- Also added: `sign-windows` signs the catalog of a stand-in manifest through Artifact Signing and requires `signed` and `listsManifest`, on a tag and in a rehearsal (C10 15R-25).
+- New test: `TestNoticesFetchAModuleTheMachineDoesNotHold`.
+- Not proven: `sign-manifest`, `release`, and the hand-over of files from `package` to them. A tag's run shows them.
+- Next: a signing rehearsal on this commit, then the tag `v1.0.1-rc.3` on it.

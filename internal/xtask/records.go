@@ -513,7 +513,13 @@ func recordsWriteNotices(out, repo string, result ReleaseArchives, modules []rel
 		}
 	}
 	for _, module := range modules {
-		if err := section(module.Path+" "+module.Version, recordsModuleFolder(cache, module)); err != nil {
+		folder := recordsModuleFolder(cache, module)
+		if _, missing := os.Stat(folder); missing != nil {
+			if shown, err := run(repo, nil, "go", "mod", "download", module.Path+"@"+module.Version); err != nil {
+				return ManifestEntry{}, fmt.Errorf("package-release: %s %s is compiled into a program but is not in the module cache, and it could not be fetched: %s", module.Path, module.Version, strings.TrimSpace(shown))
+			}
+		}
+		if err := section(module.Path+" "+module.Version, folder); err != nil {
 			return ManifestEntry{}, err
 		}
 	}
