@@ -767,7 +767,11 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 		if !updateHandsOff {
 			defer os.RemoveAll(work)
 		}
-		file, err := updateDownload(src, archive, work)
+		var progress *updateProgress
+		if shown := updateProgressOut(errOut); shown != nil {
+			progress = newUpdateProgress(shown, "Legion "+record.Version, archive.Bytes, time.Now, updatePlainProgress())
+		}
+		file, err := updateDownload(src, archive, work, progress)
 		if err != nil {
 			_ = os.RemoveAll(work)
 			fmt.Fprintf(errOut, "legion update: the download failed, nothing was changed: %v\n", err)

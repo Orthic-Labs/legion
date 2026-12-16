@@ -53,6 +53,10 @@ func TestUpdateTakesTheCompactArchiveAndUnpacksIt(t *testing.T) {
 	if got, err := updateRecordPick(record); err != nil || got.File != "legion-2.0.0-test.tar.gz" {
 		t.Fatalf("with no compact archive for this system the updater takes %q, %v", got.File, err)
 	}
+	only := updateRecord{Version: "2.0.0", Archives: []updateRecordArchive{{File: "legion-2.0.0-test.tar.xz", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, SHA256: sum, Bytes: 9}}}
+	if got, err := updateRecordPick(only); err != nil || got.File != "legion-2.0.0-test.tar.xz" || got.Bytes != 9 {
+		t.Fatalf("with only .tar.xz archives the updater takes %+v, %v", got, err)
+	}
 	record.Compact[0] = updateRecordArchive{File: "../x.tar.xz", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, SHA256: sum}
 	if _, err := updateRecordPick(record); err == nil {
 		t.Fatal("a compact archive name with a path in it was taken")

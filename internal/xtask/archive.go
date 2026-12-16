@@ -55,7 +55,6 @@ type ReleaseArchive struct {
 	Signed        bool   `json:"signed"`
 
 	inspected releasePrograms
-	compact   *ReleaseArchive
 	pending   *archiveCompactJob
 }
 
@@ -68,7 +67,6 @@ type ReleaseArchives struct {
 	Signed         bool             `json:"signed"`
 	Output         string           `json:"output,omitempty"`
 	Archives       []ReleaseArchive `json:"archives"`
-	Compact        []ReleaseArchive `json:"compact,omitempty"`
 }
 
 const (
@@ -190,17 +188,15 @@ func PackageReleaseArchives(opts ArchiveOptions, run CommandRunner) (ReleaseArch
 		result.Archives = append(result.Archives, archive)
 	}
 	archiveWaitCompact(jobs)
-	for _, archive := range result.Archives {
-		if archive.compact == nil {
+	for i := range result.Archives {
+		job := result.Archives[i].pending
+		if job == nil {
 			continue
 		}
-		job := archive.pending
 		if job.err != nil {
-			return result, fmt.Errorf("package-release: %s: %w", archive.compact.File, job.err)
+			return result, fmt.Errorf("package-release: %s: %w", result.Archives[i].File, job.err)
 		}
-		compact := *archive.compact
-		compact.SHA256, compact.Bytes, compact.Signed = job.sum, job.size, archive.Signed
-		result.Compact = append(result.Compact, compact)
+		result.Archives[i].SHA256, result.Archives[i].Bytes = job.sum, job.size
 	}
 	result.Signed = signable > 0 && signed == signable
 	if err := archiveWriteRecords(out, result); err != nil {
@@ -270,7 +266,9 @@ func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epo
 	}
 	base := "legion-" + version + "-" + assembled.Platform + "-" + assembled.Architecture
 	name := base + ".tar.gz"
-	if target.GOOS == "windows" {
+	if compact {
+		name = base + ".tar.xz"
+	} else if target.GOOS == "windows" {
 		name = base + ".zip"
 	}
 	files, err := archiveListTree(tree)
@@ -283,6 +281,17 @@ func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epo
 	}
 	dest := filepath.Join(out, name)
 	stamp := time.Unix(epoch, 0).UTC()
+	archive := ReleaseArchive{File: name, Platform: assembled.Platform, Architecture: assembled.Architecture, GOOS: target.GOOS, GOARCH: target.GOARCH,
+		RuntimeSHA256: assembled.RuntimeSHA256, AssetsSHA256: assembled.AssetsSHA256, Entries: len(files), inspected: inspected}
+	if compact {
+		job := &archiveCompactJob{done: make(chan struct{})}
+		go func() {
+			defer close(job.done)
+			job.sum, job.size, job.err = archiveWriteCompact(dest, tree, base, files, stamp)
+		}()
+		archive.pending = job
+		return archive, nil
+	}
 	if target.GOOS == "windows" {
 		err = archiveWriteZip(dest, tree, base, files, stamp)
 	} else {
@@ -298,20 +307,7 @@ func archiveOneTarget(repo, work, out, version string, target ReleaseTarget, epo
 	if err := os.WriteFile(dest+".sha256", []byte(sum+"  "+name+"\n"), 0o644); err != nil {
 		return ReleaseArchive{}, err
 	}
-	archive := ReleaseArchive{File: name, Platform: assembled.Platform, Architecture: assembled.Architecture, GOOS: target.GOOS, GOARCH: target.GOARCH,
-		Bytes: size, SHA256: sum, RuntimeSHA256: assembled.RuntimeSHA256, AssetsSHA256: assembled.AssetsSHA256, Entries: len(files), inspected: inspected}
-	if compact {
-		small := archive
-		small.File = base + ".tar.xz"
-		small.inspected = releasePrograms{}
-		job := &archiveCompactJob{done: make(chan struct{})}
-		go func() {
-			defer close(job.done)
-			job.sum, job.size, job.err = archiveWriteCompact(filepath.Join(out, small.File), tree, base, files, stamp)
-		}()
-		archive.compact = &small
-		archive.pending = job
-	}
+	archive.SHA256, archive.Bytes = sum, size
 	return archive, nil
 }
 
@@ -503,7 +499,7 @@ func archiveDigest(file string) (string, int64, error) {
 
 func archiveWriteRecords(out string, result ReleaseArchives) error {
 	var sums strings.Builder
-	for _, archive := range append(append([]ReleaseArchive{}, result.Archives...), result.Compact...) {
+	for _, archive := range result.Archives {
 		sums.WriteString(archive.SHA256 + "  " + archive.File + "\n")
 	}
 	if err := os.WriteFile(filepath.Join(out, archiveSumsName), []byte(sums.String()), 0o644); err != nil {
@@ -540,7 +536,7 @@ func VerifyReleaseArchives(out string) (ReleaseArchives, error) {
 		}
 		listed[fields[1]] = fields[0]
 	}
-	all := append(append([]ReleaseArchive{}, record.Archives...), record.Compact...)
+	all := record.Archives
 	if len(listed) != len(all) {
 		return record, fmt.Errorf("package-release: %s lists %d archives and the record lists %d", archiveSumsName, len(listed), len(all))
 	}

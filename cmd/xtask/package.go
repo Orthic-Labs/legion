@@ -19,7 +19,7 @@ func runPackageRelease(args []string) int {
 	signed := fs.String("signed", "", "comma-separated os/arch=DIR list of already built and signed programs to package in place of a build")
 	notarized := fs.String("notarization", "", "comma-separated os/arch=FILE list of Apple's notarization answers for the signed macOS programs")
 	qualified := fs.String("qualification", "", "comma-separated list of qualification reports to carry in the release")
-	compact := fs.Bool("compact", false, "also write a .tar.xz of each archive with the xz program")
+	compact := fs.Bool("compact", false, "write each archive as a .tar.xz with the xz program, and no .tar.gz or .zip")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "usage: xtask package-release [--repo DIR] [--out DIR] [--targets os/arch,...] [--signed os/arch=DIR,...] [--notarization os/arch=FILE,...] [--qualification FILE,...] [--compact] [--force] | package-release --check [--repo DIR] [--out DIR]")
 		return 2

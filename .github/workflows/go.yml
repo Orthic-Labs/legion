@@ -437,8 +437,14 @@ jobs:
           $site = Join-Path $env:RUNNER_TEMP "release-site"
           $folder = Join-Path $site "download\v0.0.0-ci"
           New-Item -ItemType Directory -Force -Path $folder | Out-Null
-          Copy-Item -LiteralPath $archive -Destination (Join-Path $folder "legion-0.0.0-windows-x86_64.zip")
-          Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$($sum.ToLower())  legion-0.0.0-windows-x86_64.zip"
+          $tarExe = Join-Path $env:SystemRoot "System32\tar.exe"
+          & $tarExe --version
+          $xz = Join-Path $folder "legion-0.0.0-windows-x86_64.tar.xz"
+          $names = @(Get-ChildItem -LiteralPath $env:LEGION_TREE | ForEach-Object { $_.Name })
+          & $tarExe -cJf $xz -C $env:LEGION_TREE @names
+          if ($LASTEXITCODE -ne 0) { throw "tar.exe could not write a .tar.xz" }
+          $sum = (Get-FileHash -LiteralPath $xz -Algorithm SHA256).Hash
+          Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$($sum.ToLower())  legion-0.0.0-windows-x86_64.tar.xz"
           $server = Start-Process -FilePath python -ArgumentList "-m", "http.server", "8719", "--bind", "127.0.0.1", "--directory", $site -PassThru -WindowStyle Hidden
           try {
             $up = $false
@@ -457,7 +463,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "the downloaded install has no working hook program" }
             $identity = Get-Content -Raw -LiteralPath (Join-Path $env:LEGION_TREE "share\legion\release.json") | ConvertFrom-Json
             if (-not $identity.sourceRevision) { throw "the build carries no source revision" }
-            $record = @{ schemaVersion = 1; kind = "legion-release-archives"; releaseVersion = $identity.releaseVersion; sourceRevision = $identity.sourceRevision; archives = @(@{ file = "legion-0.0.0-windows-x86_64.zip"; goos = "windows"; goarch = "amd64"; sha256 = $sum.ToLower() }) }
+            $record = @{ schemaVersion = 1; kind = "legion-release-archives"; releaseVersion = $identity.releaseVersion; sourceRevision = $identity.sourceRevision; archives = @(@{ file = "legion-0.0.0-windows-x86_64.tar.xz"; goos = "windows"; goarch = "amd64"; sha256 = $sum.ToLower(); bytes = (Get-Item -LiteralPath $xz).Length }) }
             Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "release-archives.json") -Value ($record | ConvertTo-Json -Depth 4)
             $installed = Join-Path $third "current\bin\legion.exe"
             $answer = & $installed update --release v0.0.0-ci --root $third --no-hosts --no-path --confirm | ConvertFrom-Json
@@ -483,7 +489,7 @@ jobs:
             Start-Sleep -Seconds 3
             & (Join-Path $third "current\bin\lg-doctor.exe") qualify
             if ($LASTEXITCODE -ne 0) { throw "the release installed by legion update did not qualify" }
-            Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$("0" * 64)  legion-0.0.0-windows-x86_64.zip"
+            Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$("0" * 64)  legion-0.0.0-windows-x86_64.tar.xz"
             $fourth = Join-Path $env:RUNNER_TEMP "ps tampered\Legion"
             powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Root $fourth -NoHosts -NonInteractive
             if ($LASTEXITCODE -eq 0) { throw "a download with a wrong checksum was accepted" }
@@ -576,7 +582,7 @@ jobs:
           go run ./cmd/xtask build-binaries --static --goos darwin --goarch arm64 --out "$work/bin"
           sh scripts/ci/sign_macos.sh "$work/bin" --ad-hoc
           xcrun notarytool --version
-          go run ./cmd/xtask package-release --targets darwin/arm64 --out "$work/release" --signed "darwin/arm64=$work/bin" >/dev/null
+          go run ./cmd/xtask package-release --targets darwin/arm64 --out "$work/release" --signed "darwin/arm64=$work/bin" --compact >/dev/null
           go run ./cmd/xtask package-release --check --out "$work/release" >/dev/null
           grep -q '^  "signed": false' "$work/release/release-archives.json"
           grep -q '"status": "ad-hoc"' "$work/release/legion-$version.manifest.json"
@@ -586,7 +592,7 @@ jobs:
           fi
           grep -q '"not-signed"' "$work/verify.json"
           root="$work/root/Legion"
-          sh packaging/install.sh --archive "$work/release/legion-$version-macos-aarch64.tar.gz" --root "$root" --no-hosts --non-interactive
+          sh packaging/install.sh --archive "$work/release/legion-$version-macos-aarch64.tar.xz" --root "$root" --no-hosts --non-interactive
           for file in "$root/current/bin/"*; do
             codesign --verify --strict "$file"
             shown=$(codesign --display --verbose=2 "$file" 2>&1)
@@ -950,7 +956,7 @@ jobs:
           go run ./cmd/xtask package-release --check --out "$RUNNER_TEMP/release"
           grep -q '^  "signed": true' "$RUNNER_TEMP/release/release-archives.json"
           test "$(ls "$RUNNER_TEMP"/release/*.tar.xz | wc -l)" -eq 4
-          ls -l "$RUNNER_TEMP"/release/*.tar.gz "$RUNNER_TEMP"/release/*.zip "$RUNNER_TEMP"/release/*.tar.xz
+          ls -l "$RUNNER_TEMP"/release/*.tar.xz
           go run ./cmd/xtask verify-release --manifest "$RUNNER_TEMP/release/legion-$version.manifest.json"
           cp "$RUNNER_TEMP/release/legion-$version.manifest.json" "$RUNNER_TEMP/manifest/"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

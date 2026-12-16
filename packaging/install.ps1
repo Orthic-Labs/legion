@@ -213,6 +213,9 @@ try {
         if (-not $line) {
             $line = Get-Content -LiteralPath $sums | Where-Object { $_ -match "-windows-x86_64\.zip$" } | Select-Object -First 1
         }
+        if (-not $line -and (Get-Content -LiteralPath $sums | Where-Object { $_ -match "-windows-x86_64\.tar\.xz$" })) {
+            Fail "this release is published as .tar.xz, and the tar.exe on this machine cannot read xz. Install the latest Windows updates, which bring a tar.exe that can, and run this again."
+        }
         if (-not $line) {
             Fail "the release at $url has no archive for windows-x86_64"
         }
@@ -254,7 +257,7 @@ try {
             if ($env:SystemRoot) { $tarExe = Join-Path $env:SystemRoot "System32\tar.exe" }
             & $tarExe -xf $Archive -C $unpacked
             if ($LASTEXITCODE -ne 0) {
-                Fail "$Archive could not be unpacked; this tar.exe cannot read .tar.xz, so use the .zip archive"
+                Fail "$Archive could not be unpacked; the tar.exe on this machine cannot read .tar.xz. Install the latest Windows updates and run this again."
             }
         }
         else {

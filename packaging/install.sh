@@ -234,6 +234,9 @@ if [ -z "$archive" ] && [ -z "$source_dir" ]; then
 		line=$(grep -- "-$label\.tar\.xz\$" "$work/SHA256SUMS" | head -n 1 || :)
 	fi
 	[ -n "$line" ] || line=$(grep -- "-$label\.tar\.gz\$" "$work/SHA256SUMS" | head -n 1 || :)
+	if [ -z "$line" ] && grep -q -- "-$label\.tar\.xz\$" "$work/SHA256SUMS"; then
+		die "this release is published as .tar.xz, and the tar on this machine cannot read xz. Install xz (for example: sudo apt-get install xz-utils) and run this again."
+	fi
 	[ -n "$line" ] || die "the release at $url has no archive for $label"
 	sum=${line%% *}
 	name=${line##* }

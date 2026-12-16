@@ -8,9 +8,9 @@ python=$(command -v python3 || command -v python)
 rm -rf "$work"
 mkdir -p "$work/site/files/latest" "$work/site/files/v0.0.0-private"
 for folder in latest v0.0.0-private; do
-	cp "$release_dir"/SHA256SUMS "$release_dir"/*.tar.gz "$work/site/files/$folder/"
-	for small in "$release_dir"/*.tar.xz; do
-		[ ! -f "$small" ] || cp "$small" "$work/site/files/$folder/"
+	cp "$release_dir"/SHA256SUMS "$work/site/files/$folder/"
+	for archive in "$release_dir"/*.tar.gz "$release_dir"/*.tar.xz; do
+		[ ! -f "$archive" ] || cp "$archive" "$work/site/files/$folder/"
 	done
 done
 

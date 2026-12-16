@@ -142,14 +142,10 @@ publish || fail "a release that meets every requirement was refused"
 for want in release create "v$version" --verify-tag "$work/stage/legion-$version.manifest.json" "$work/stage/legion-$version.manifest.cat" "$work/stage/legion-$version.cdx.json" "$work/stage/legion-$version.intoto.jsonl" "$work/stage/legion-$version.NOTICES.txt" "$work/stage/legion-$version-macos-aarch64.notarization.json" "$work/stage/install.sh" "$work/stage/install.ps1" "$work/stage/SHA256SUMS"; do
 	grep -qxF -- "$want" "$work/gh.log" || fail "gh was not given $want"
 done
-[ "$(grep -c -e '\.tar\.gz$' -e '\.zip$' "$work/gh.log")" -eq 4 ] || fail "gh was not given the four archives"
-compact=$(grep -c '\.tar\.xz$' "$release_dir/SHA256SUMS" || :)
-[ "$(grep -c '\.tar\.xz$' "$work/gh.log" || :)" -eq "$compact" ] || fail "gh was not given the $compact compact archives"
-if [ "$compact" -gt 0 ]; then
-	arrange open true "" ""
-	grep -v -e '-linux-x86_64\.tar\.xz$' "$work/release/SHA256SUMS" >"$work/sums" && mv "$work/sums" "$work/release/SHA256SUMS"
-	refused "a release missing one compact archive" "compact archives, not 4"
-fi
+[ "$(grep -c -e '\.tar\.gz$' -e '\.zip$' -e '\.tar\.xz$' "$work/gh.log")" -eq 4 ] || fail "gh was not given the four archives"
+arrange open true "" ""
+grep -v -e '-linux-x86_64\.tar\.[gx]z$' "$work/release/SHA256SUMS" >"$work/sums" && mv "$work/sums" "$work/release/SHA256SUMS"
+refused "a release missing one archive" "lists 3 archives, not 4"
 
 commit=0123456789abcdef0123456789abcdef01234567
 arrange open true "" ""

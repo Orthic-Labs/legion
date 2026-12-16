@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "legion",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence. Skills and hooks for Muse.",
   "compat": {
     "source": "native",

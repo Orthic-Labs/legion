@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func TestPackageReleaseWritesACompactArchiveOfTheSameTree(t *testing.T) {
+func TestPackageReleaseWritesOnlyTarXzArchives(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("package-release refuses a Windows host")
 	}
@@ -24,41 +24,47 @@ func TestPackageReleaseWritesACompactArchiveOfTheSameTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Compact) != len(result.Archives) {
-		t.Fatalf("%d compact archives for %d archives", len(result.Compact), len(result.Archives))
+	if len(result.Archives) != len(archiveTestTargets()) {
+		t.Fatalf("%d archives for %d targets", len(result.Archives), len(archiveTestTargets()))
 	}
 	sums := readFile(t, out, "SHA256SUMS")
-	for i, small := range result.Compact {
-		full := result.Archives[i]
-		if !strings.HasSuffix(small.File, ".tar.xz") || small.GOOS != full.GOOS || small.GOARCH != full.GOARCH || small.RuntimeSHA256 != full.RuntimeSHA256 {
-			t.Fatalf("compact %+v does not match %+v", small, full)
+	manifest := readFile(t, out, ReleaseManifestName(result.ReleaseVersion))
+	for _, archive := range result.Archives {
+		if !strings.HasSuffix(archive.File, ".tar.xz") || archive.Bytes <= 0 || len(archive.SHA256) != 64 {
+			t.Fatalf("archive %+v is not a finished .tar.xz", archive)
 		}
-		if !strings.Contains(sums, small.SHA256+"  "+small.File+"\n") || readFile(t, out, small.File+".sha256") != small.SHA256+"  "+small.File+"\n" {
-			t.Fatalf("%s is not in SHA256SUMS or its sidecar", small.File)
+		if !strings.Contains(sums, archive.SHA256+"  "+archive.File+"\n") || readFile(t, out, archive.File+".sha256") != archive.SHA256+"  "+archive.File+"\n" {
+			t.Fatalf("%s is not in SHA256SUMS or its sidecar", archive.File)
 		}
-		listed, err := exec.Command("tar", "-tJf", filepath.Join(out, small.File)).Output()
+		if !strings.Contains(manifest, archive.File) {
+			t.Fatalf("the manifest does not list %s", archive.File)
+		}
+		listed, err := exec.Command("tar", "-tJf", filepath.Join(out, archive.File)).Output()
 		if err != nil {
 			t.Fatal(err)
 		}
 		names := strings.Fields(string(listed))
 		sort.Strings(names)
-		if len(names) != full.Entries {
-			t.Fatalf("%s holds %d entries, %s holds %d", small.File, len(names), full.File, full.Entries)
+		if len(names) != archive.Entries {
+			t.Fatalf("%s holds %d entries, the record says %d", archive.File, len(names), archive.Entries)
+		}
+	}
+	entries, err := os.ReadDir(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".tar.gz") || strings.HasSuffix(entry.Name(), ".zip") {
+			t.Fatalf("a compact release still wrote %s", entry.Name())
 		}
 	}
 	if _, err := VerifyReleaseArchives(out); err != nil {
 		t.Fatal(err)
 	}
-	manifest := readFile(t, out, ReleaseManifestName(result.ReleaseVersion))
-	for _, small := range result.Compact {
-		if !strings.Contains(manifest, small.File) {
-			t.Fatalf("the manifest does not list %s", small.File)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(out, result.Compact[0].File), []byte("changed"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(out, result.Archives[0].File), []byte("changed"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VerifyReleaseArchives(out); err == nil {
-		t.Fatal("a changed compact archive verified")
+		t.Fatal("a changed archive verified")
 	}
 }

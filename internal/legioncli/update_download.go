@@ -38,6 +38,7 @@ type updateRecordArchive struct {
 	GOOS   string `json:"goos"`
 	GOARCH string `json:"goarch"`
 	SHA256 string `json:"sha256"`
+	Bytes  int64  `json:"bytes"`
 }
 
 type updateRecord struct {
@@ -235,16 +236,24 @@ func updateRecordCheck(archive updateRecordArchive) (updateRecordArchive, error)
 	return archive, nil
 }
 
-func updateDownload(src updateSource, archive updateRecordArchive, dir string) (string, error) {
+func updateDownload(src updateSource, archive updateRecordArchive, dir string, progress *updateProgress) (string, error) {
 	target := filepath.Join(dir, archive.File)
 	file, err := os.Create(target)
 	if err != nil {
 		return "", err
 	}
 	sum := sha256.New()
-	err = src.fetch(archive.File, io.MultiWriter(file, sum), updateArchiveLimit)
+	into := io.MultiWriter(file, sum)
+	if progress != nil {
+		progress.watchInterrupt()
+		into = io.MultiWriter(file, sum, progress)
+	}
+	err = src.fetch(archive.File, into, updateArchiveLimit)
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
+	}
+	if progress != nil {
+		progress.finish(err == nil)
 	}
 	if err != nil {
 		return "", err

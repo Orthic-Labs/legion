@@ -27,9 +27,13 @@ One tree per platform, the same one a harness loads and the commands run from:
 This cross-builds with `CGO_ENABLED=0` for macOS arm64, Windows x64, Linux x64 and Linux arm64,
 assembles each tree and writes one archive per platform (`.tar.gz`, `.zip` for Windows), a
 `<archive>.sha256` beside each, `SHA256SUMS` and `release-archives.json`. It runs on Linux or macOS.
-`--compact` also writes a `.tar.xz` of each tree with the `xz` program, about a quarter of the size;
-the installers and `legion update` from 1.0.4 on take it when they can read it, and older updaters
-keep taking the full archive.
+`--compact` writes each archive as a `.tar.xz` made with the `xz` program instead, about a quarter of
+the size, and nothing else. Releases from 1.0.5 on are built this way. The installers stop with a
+message naming what to install when the machine's `tar` cannot read xz; on Windows that is the
+`tar.exe` in `System32`. `legion update` reads xz itself from 1.0.4 on; older updaters read only
+`.tar.gz` and `.zip`, so they update to 1.0.4 first (`legion update --release v1.0.4 --confirm`).
+`legion update --confirm` shows the same one-line download progress as the installers when its error
+stream is a terminal.
 The same source and Go toolchain give the same archive bytes. A local build is not signed.
 `--signed os/arch=DIR,...` packages already built and signed programs in place of a build, and
 `release-archives.json` records which archives are signed. An archive counts as signed only when every
@@ -115,9 +119,9 @@ is not `latest`: use `…/releases/download/<tag>/install.sh`. With `GITHUB_TOKE
 `api.github.com` only, never to the host that stores the files. They also install from a local archive
 (the SHA-256 is required) or from a checkout (needs Go):
 
-    sh packaging/install.sh --archive legion-<version>-linux-x86_64.tar.gz --non-interactive
+    sh packaging/install.sh --archive legion-<version>-linux-x86_64.tar.xz --non-interactive
     sh packaging/install.sh --from-source . --non-interactive
-    powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -Archive legion-<version>-windows-x86_64.zip -NonInteractive
+    powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -Archive legion-<version>-windows-x86_64.tar.xz -NonInteractive
     powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -FromSource . -NonInteractive
 
 Each runs the tree's own `legion update`, which verifies the tree, stages it, swaps `current`, puts the
