@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/host"
@@ -47,6 +46,14 @@ func canonicalHostID(id string) string {
 		return spec.ID
 	}
 	return id
+}
+
+func setupHostEnv(home, current, homeFlag string) host.HostEnv {
+	env := setupHostEnvFactory(home, current)
+	if homeFlag != "" {
+		env.ConfigRoots = nil
+	}
+	return env
 }
 
 // resolveHostRoots returns the user home and installed payload root. Either
@@ -98,7 +105,8 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 	if *clients != "" {
 		opts.Only = strings.Split(*clients, ",")
 	}
-	result, err := host.RunHostOperation(setupHostSpecs(), setupHostEnvFactory(home, current), hostOp, opts)
+	env := setupHostEnv(home, current, *homeFlag)
+	result, err := host.RunHostOperation(setupHostSpecs(), env, hostOp, opts)
 	if err != nil {
 		fmt.Fprintf(errOut, "legion setup %s: %v\n", op, err)
 		if strings.Contains(err.Error(), "unsupported client") {
@@ -110,11 +118,7 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 		if st.ID != skillListingHost || !st.Detected || result.Status == "failed" {
 			continue
 		}
-		configDir := filepath.Join(home, ".claude")
-		if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" && *homeFlag == "" {
-			configDir = dir
-		}
-		result.Steps = append(result.Steps, skillListingStep(home, configDir, hostOp, result.Confirmed))
+		result.Steps = append(result.Steps, skillListingStep(home, env.ConfigPath(".claude"), hostOp, result.Confirmed))
 	}
 	effects := "read-only"
 	if result.Confirmed {
@@ -167,7 +171,7 @@ func setupHostReport(clientID, homeFlag, currentFlag string) map[string]any {
 		}
 		specs = []host.HostSpec{spec}
 	}
-	statuses := host.HostStatuses(specs, setupHostEnvFactory(home, current))
+	statuses := host.HostStatuses(specs, setupHostEnv(home, current, homeFlag))
 	overall := "none-detected"
 	for _, st := range statuses {
 		if st.State == host.StateUnmanaged || st.State == host.StateNotDetected {

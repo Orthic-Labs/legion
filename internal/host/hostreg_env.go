@@ -28,20 +28,40 @@ type HostRunResult struct {
 }
 
 // HostEnv carries every external input of registration: paths, PATH lookup
-// and command execution. Home is the only root the code reads or writes
-// host configuration under.
+// and command execution. Host configuration is read and written under Home,
+// or under the folder ConfigRoots names for its top folder.
 type HostEnv struct {
-	Home      string
-	Current   string // stable installed payload root (marketplaces live here)
-	PluginDir string // defaults to Current/plugin
-	LookPath  func(string) (string, error)
-	Run       HostRunner
-	Now       func() time.Time
+	Home        string
+	Current     string // stable installed payload root (marketplaces live here)
+	PluginDir   string // defaults to Current/plugin
+	ConfigRoots map[string]string
+	LookPath    func(string) (string, error)
+	Run         HostRunner
+	Now         func() time.Time
 }
 
 // NewOSHostEnv builds the production environment.
 func NewOSHostEnv(home, current string) HostEnv {
-	return HostEnv{Home: home, Current: current, LookPath: exec.LookPath, Run: osHostRunner{timeout: 3 * time.Minute}, Now: time.Now}
+	return HostEnv{Home: home, Current: current, ConfigRoots: ConfigRootsFromEnvironment(), LookPath: exec.LookPath, Run: osHostRunner{timeout: 3 * time.Minute}, Now: time.Now}
+}
+
+func ConfigRootsFromEnvironment() map[string]string {
+	roots := map[string]string{}
+	for top, name := range map[string]string{".claude": "CLAUDE_CONFIG_DIR", ".codex": "CODEX_HOME"} {
+		if dir := strings.TrimSpace(os.Getenv(name)); dir != "" {
+			roots[top] = dir
+		}
+	}
+	return roots
+}
+
+func (env HostEnv) ConfigPath(rel string) string {
+	slashed := filepath.ToSlash(rel)
+	top, rest, _ := strings.Cut(slashed, "/")
+	if dir := env.ConfigRoots[top]; dir != "" {
+		return filepath.Join(dir, filepath.FromSlash(rest))
+	}
+	return hostPath(env.Home, rel)
 }
 
 type osHostRunner struct{ timeout time.Duration }
