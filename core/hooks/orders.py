@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = os.path.normpath(os.path.join(HERE, "..", "lib"))
 
 WRITER = "orders"
+OWNER_SESSION = "lg-orders"
 ORDER_MAX = 2000
 DEFAULT_BUDGET = 4096
 
@@ -98,7 +99,49 @@ def proj_of(event):
 
 
 def user_store():
-    return _store().open_user()
+    st = _store().open_user()
+    try:
+        ensure_scope(st)
+    except Exception:
+        st.close()
+        raise
+    return st
+
+
+def ensure_scope(st):
+    """Add the repo column to orders when it is missing (Go's EnsureOrderScope).
+
+    Idempotent: a second process that adds the column first is tolerated.
+    The DDL runs on the connection directly because the writer table only
+    admits the statements the hooks issue.
+    """
+    if st.newer:
+        return
+    if any(r["name"] == "repo" for r in st.rows("PRAGMA table_info(orders)")):
+        return
+    try:
+        st.con.execute("BEGIN IMMEDIATE")
+        try:
+            st.con.execute("ALTER TABLE orders ADD COLUMN repo TEXT NOT NULL DEFAULT ''")
+            st.con.execute("COMMIT")
+        except Exception:
+            st._rollback()
+            raise
+    except sqlite3.OperationalError as exc:
+        if "duplicate column" in str(exc).lower():
+            return
+        raise
+
+
+def repo_scope(event):
+    """The repository key an event's order belongs to (Go's RepoScopeKey).
+
+    The git common dir's key when the project is in a git repository, else the
+    key of the project path itself. Both come from core/lib/store.py.
+    """
+    store = _store()
+    proj = proj_of(event)
+    return store.repo_key(proj) or store.sha256(store.normalized_abs(proj))[:16]
 
 
 def repo_open(proj):
@@ -211,13 +254,47 @@ def _ids(raw):
     return [i for i in value if isinstance(i, int)] if isinstance(value, list) else []
 
 
+def _select_orders(st):
+    try:
+        return st.rows("SELECT id, session, text, drop_json, repo FROM orders ORDER BY id")
+    except sqlite3.Error:
+        return st.rows("SELECT id, session, text, drop_json, '' AS repo FROM orders ORDER BY id")
+
+
+def _drop_applies(d, o):
+    """Whether drop row d removes order row o (Go's dropApplies).
+
+    The owner's terminal drops any order, and a drop with no repository keeps
+    its user-wide effect. Any other drop removes only an order of its own
+    session and repository.
+    """
+    if d[1] == OWNER_SESSION or d[4] == "":
+        return True
+    return d[1] == o[1] and (o[4] == "" or o[4] == d[4])
+
+
+def _applying_drops(rows):
+    """Map each dropped order id to the id of the first drop row that applies."""
+    by_id = {r[0]: r for r in rows if not _ids(r[3])}
+    applied = {}
+    for d in rows:
+        for i in _ids(d[3]):
+            o = by_id.get(i)
+            if o is not None and i not in applied and _drop_applies(d, o):
+                applied[i] = d[0]
+    return applied
+
+
 def live_orders(st):
-    rows = [(r["id"], r["session"], r["text"], r["drop_json"]) for r in st.rows(
-        "SELECT id, session, text, drop_json FROM orders ORDER BY id")]
-    dropped = set()
-    for row in rows:
-        dropped.update(_ids(row[3]))
+    """Return (rows, live). Rows are (id, session, text, drop_json, repo)."""
+    rows = [(r["id"], r["session"], r["text"], r["drop_json"], r["repo"] or "") for r in _select_orders(st)]
+    dropped = _applying_drops(rows)
     return rows, [r for r in rows if not _ids(r[3]) and r[0] not in dropped]
+
+
+def in_scope(r, session, repo):
+    """Whether a live order row applies to session and repo (Go's InScope)."""
+    return r[1] == session and (r[4] == "" or r[4] == repo)
 
 
 def budget_of(cfg):
@@ -234,7 +311,7 @@ def render(header, shown, budget):
     return "\n".join(lines)
 
 
-def deliver(st, session, startup, budget):
+def deliver(st, session, repo, startup, budget):
     rows, live = live_orders(st)
     if not rows:
         return ""
@@ -243,7 +320,9 @@ def deliver(st, session, startup, budget):
     seen = seen_row["last_id"] if seen_row else 0
     if seen_row is None or seen != newest:
         st.execute(WRITER, "INSERT OR REPLACE INTO orders_seen (session, last_id, ts) VALUES (?, ?, ?)", (session, newest, now()))
-    shown = [r for r in live if startup or (r[0] > seen and r[1] != session)]
+    # At a prompt only orders newer than the last seen one from ANOTHER session
+    # in scope count; in scope means the asking session, so there are none.
+    shown = [r for r in live if in_scope(r, session, repo) and (startup or (r[0] > seen and r[1] != session))]
     if not shown:
         return ""
     return render(HEADER_START if startup else HEADER_PROMPT, shown, budget)
@@ -252,7 +331,9 @@ def deliver(st, session, startup, budget):
 def _start(event, cfg):
     st = user_store()
     try:
-        text = deliver(st, session_of(event), True, budget_of(cfg))
+        if st.newer:
+            return None
+        text = deliver(st, session_of(event), repo_scope(event), True, budget_of(cfg))
     finally:
         st.close()
     return {"context": text} if text else None
@@ -263,23 +344,37 @@ def _prompt(event, cfg):
     if not isinstance(prompt, str) or not typed(prompt):
         return None
     session = session_of(event)
+    repo = repo_scope(event)
     verdict = classify(prompt)
     st = user_store()
     try:
+        if st.newer:
+            return None
         stamp = now()
-        with st.transaction(WRITER) as tx:
-            tx.execute(
-                "INSERT INTO prompts (t, session, cwd, prompt) VALUES (?, ?, ?, ?)",
-                (stamp, session, event.get("cwd") or "", prompt))
-            if verdict["drop"]:
+        kept = prompt[:ORDER_MAX]
+        # The prompt is kept only when it became an order or a drop. A chat drops
+        # only its own live orders in scope; other ids are ignored silently.
+        if verdict["drop"]:
+            _rows, live = live_orders(st)
+            allowed = set(r[0] for r in live if in_scope(r, session, repo))
+            ids = [i for i in verdict["drop"] if i in allowed]
+            if ids:
+                with st.transaction(WRITER) as tx:
+                    tx.execute(
+                        "INSERT INTO prompts (t, session, cwd, prompt) VALUES (?, ?, ?, ?)",
+                        (stamp, session, event.get("cwd") or "", kept))
+                    tx.execute(
+                        "INSERT INTO orders (t, session, repo, text, drop_json) VALUES (?, ?, ?, ?, ?)",
+                        (stamp, session, repo, prompt.strip()[:ORDER_MAX], json.dumps(ids, separators=(",", ":"))))
+        elif verdict["order"]:
+            with st.transaction(WRITER) as tx:
                 tx.execute(
-                    "INSERT INTO orders (t, session, text, drop_json) VALUES (?, ?, ?, ?)",
-                    (stamp, session, prompt.strip()[:ORDER_MAX], json.dumps(verdict["drop"], separators=(",", ":"))))
-            elif verdict["order"]:
+                    "INSERT INTO prompts (t, session, cwd, prompt) VALUES (?, ?, ?, ?)",
+                    (stamp, session, event.get("cwd") or "", kept))
                 tx.execute(
-                    "INSERT INTO orders (t, session, text, drop_json) VALUES (?, ?, ?, '[]')",
-                    (stamp, session, verdict["order"]))
-        text = deliver(st, session, False, budget_of(cfg))
+                    "INSERT INTO orders (t, session, repo, text, drop_json) VALUES (?, ?, ?, ?, '[]')",
+                    (stamp, session, repo, verdict["order"]))
+        text = deliver(st, session, repo, False, budget_of(cfg))
     finally:
         st.close()
     return {"context": text} if text else None
@@ -486,18 +581,16 @@ def _cli_list(st, cfg, everything):
     if not shown:
         print("no standing orders")
         return 0
-    dropped = {}
-    for r in rows:
-        for i in _ids(r[3]):
-            dropped[i] = r[0]
+    dropped = _applying_drops(rows)
     out = []
     for r in sorted(shown, key=lambda x: x[0], reverse=True):
+        head = "#%d (session %s, repo %s)" % (r[0], r[1], r[4] or "any")
         if _ids(r[3]):
-            out.append("#%d: [drop of %s] %s" % (r[0], ", ".join("#%d" % i for i in _ids(r[3])), r[2]))
+            out.append("%s: [drop of %s] %s" % (head, ", ".join("#%d" % i for i in _ids(r[3])), r[2]))
         elif r[0] in dropped:
-            out.append("#%d: [dropped by #%d] %s" % (r[0], dropped[r[0]], r[2]))
+            out.append("%s: [dropped by #%d] %s" % (head, dropped[r[0]], r[2]))
         else:
-            out.append("#%d: %s" % (r[0], r[2]))
+            out.append("%s: %s" % (head, r[2]))
     print("\n".join(out))
     total = sum(len(r[2].encode("utf-8")) for r in live)
     budget = budget_of(cfg)
@@ -528,9 +621,10 @@ def drop_orders(st, ids, session="lg-orders"):
     if missing:
         return missing
     text = "drop order%s %s" % ("s" if len(ids) > 1 else "", " and ".join("#%d" % i for i in ids))
+    # The owner's drop carries no repository: it applies to every order.
     st.execute(
         "lg-orders",
-        "INSERT INTO orders (t, session, text, drop_json) VALUES (?, ?, ?, ?)",
+        "INSERT INTO orders (t, session, repo, text, drop_json) VALUES (?, ?, '', ?, ?)",
         (now(), session, text, json.dumps(ids, separators=(",", ":"))))
     return []
 

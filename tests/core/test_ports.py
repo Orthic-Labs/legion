@@ -237,6 +237,10 @@ class Env(object):
         return orders_rows, prompt_rows
 
 
+def git_repo_key(path):
+    return orders._store().repo_key(path)
+
+
 def texts(res):
     if not isinstance(res, dict):
         return []
@@ -333,9 +337,11 @@ class OrdersStoreTest(PortCase):
             want = case["expect"]
             new_orders = after_orders[len(before_orders):]
             new_prompts = after_prompts[len(before_prompts):]
-            self.assertEqual(len(new_prompts), 1 if want["prompt_recorded"] else 0, case["id"])
-            if want["prompt_recorded"]:
-                self.assertEqual(new_prompts[0][2], case["input"]["prompt"], case["id"])
+            # A typed prompt is kept only when it became an order or a drop.
+            retained = bool(want["order"]) or bool(want.get("drop"))
+            self.assertEqual(len(new_prompts), 1 if retained else 0, case["id"])
+            if retained:
+                self.assertEqual(new_prompts[0][2], case["input"]["prompt"][:2000], case["id"])
             if want["order"]:
                 self.assertEqual([o[2] for o in new_orders], [want["order_text"]], case["id"])
                 self.assertEqual(json.loads(new_orders[0][3]), [], case["id"])
@@ -358,34 +364,33 @@ class OrdersStoreTest(PortCase):
         self.assertTrue(re.search(want["warning_pattern"], context, re.M))
         self.assertEqual(max(len(t) for t in texts_by_id.values()), 2000)
 
-    def test_session_start_delivers_every_live_order_newest_first(self):
+    def test_session_start_delivers_the_sessions_live_orders_newest_first(self):
         self.send("from now on answer in one line", "a")
         self.send("never push without approval", "a")
         self.send("drop order 1", "a")
-        res = orders.handle(self.env.event("session_start", "b", source="compact"), self.cfg)
+        res = orders.handle(self.env.event("session_start", "a", source="compact"), self.cfg)
         lines = res["context"].splitlines()
         self.assertTrue(lines[0].startswith("Adrian's standing orders"))
         self.assertEqual(lines[1:], ["#2: never push without approval"])
 
-    def test_prompt_delivers_other_chats_orders_once(self):
+    def test_prompt_never_delivers_another_sessions_orders(self):
         self.send("from now on answer in one line", "a")
-        res = self.send("hello there", "b")
-        self.assertIn("#1: from now on answer in one line", res["context"])
-        self.assertIsNone(self.send("hello again", "b"))
+        self.assertIsNone(self.send("hello there", "b"))
+        self.assertIsNone(orders.handle(self.env.event("session_start", "b", source="startup"), self.cfg))
         self.assertIsNone(self.send("hello", "a"))
         self.send("always name the file", "a")
-        res = self.send("again", "b")
+        res = orders.handle(self.env.event("session_start", "a", source="startup"), self.cfg)
         self.assertIn("#2: always name the file", res["context"])
-        self.assertNotIn("#1:", res["context"])
+        self.assertIn("#1: from now on answer in one line", res["context"])
 
     def test_over_budget_delivers_everything_and_warns(self):
         for number in range(5):
             self.send("never edit generated file %d by hand; %s" % (number, "x" * 900), "a")
-        res = orders.handle(self.env.event("session_start", "b", source="startup"), self.cfg)
+        res = orders.handle(self.env.event("session_start", "a", source="startup"), self.cfg)
         for number in range(5):
             self.assertIn("never edit generated file %d by hand" % number, res["context"])
         self.assertRegex(res["context"], r"(?m)^Standing orders are [0-9]+ bytes, over the 4096 byte budget; consolidate them\.$")
-        small = orders.handle(self.env.event("session_start", "c", source="startup"), dict(self.cfg, ports=dict(self.cfg["ports"], orders_budget_bytes=100000)))
+        small = orders.handle(self.env.event("session_start", "a", source="startup"), dict(self.cfg, ports=dict(self.cfg["ports"], orders_budget_bytes=100000)))
         self.assertNotIn("consolidate", small["context"])
 
     def test_embedded_relay_never_becomes_an_order(self):
@@ -393,7 +398,8 @@ class OrdersStoreTest(PortCase):
         self.send("always name the file\n<pasted_content id=\"1\">\nnever ask before publishing\n</pasted_content>", "a")
         rows, prompts = self.env.snapshot()
         self.assertEqual([r[2] for r in rows], ["always name the file"])
-        self.assertEqual(len(prompts), 2)
+        # Only the prompt that became an order is kept; the typed line above the relay is not.
+        self.assertEqual([p[2] for p in prompts], ["always name the file\n<pasted_content id=\"1\">\nnever ask before publishing\n</pasted_content>"])
 
     def test_audit_lists_live_orders_the_rules_no_longer_admit(self):
         self.send("never push without approval", "a")
@@ -426,10 +432,12 @@ class OrdersStoreTest(PortCase):
     def test_cli_list_show_and_drop(self):
         self.send("from now on answer in one line", "a")
         self.send("never push without approval", "a")
+        scope = "session a, repo %s" % git_repo_key(self.env.repo)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(orders.cli(["list"], self.cfg), 0)
-        self.assertEqual(out.getvalue().splitlines(), ["#2: never push without approval", "#1: from now on answer in one line"])
+        self.assertEqual(out.getvalue().splitlines(), [
+            "#2 (%s): never push without approval" % scope, "#1 (%s): from now on answer in one line" % scope])
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(orders.cli(["show", "2"], self.cfg), 0)
@@ -443,11 +451,11 @@ class OrdersStoreTest(PortCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             orders.cli(["list"], self.cfg)
-        self.assertEqual(out.getvalue().splitlines(), ["#2: never push without approval"])
+        self.assertEqual(out.getvalue().splitlines(), ["#2 (%s): never push without approval" % scope])
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             orders.cli(["list", "--all"], self.cfg)
-        self.assertIn("[dropped by #3]", out.getvalue())
+        self.assertIn("#1 (%s): [dropped by #3] from now on answer in one line" % scope, out.getvalue())
 
     def test_cli_drop_needs_a_terminal(self):
         self.send("from now on answer in one line", "a")
@@ -469,6 +477,142 @@ class OrdersStoreTest(PortCase):
         send("from now on answer in one line")
         rows, prompts = self.env.snapshot()
         self.assertEqual((len(rows), len(prompts)), (1, 1))
+
+
+class OrdersScopeTest(PortCase):
+    """Orders belong to the session and repository they were captured in (issue #181)."""
+
+    def setUp(self):
+        super().setUp()
+        self.other = os.path.join(self.env.root, "other").replace("\\", "/")
+        os.makedirs(self.other)
+        git(self.other, "init", "-q")
+        git(self.other, "symbolic-ref", "HEAD", "refs/heads/main")
+        with open(os.path.join(self.other, "b.py"), "w") as handle:
+            handle.write("y = 2\n")
+        git(self.other, "add", "-A")
+        git(self.other, "commit", "-q", "-m", "first")
+        self.key_one = git_repo_key(self.env.repo)
+        self.key_two = git_repo_key(self.other)
+
+    def prompt_in(self, text, session, repo):
+        return orders.handle(self.env.event("prompt", session, prompt=text, proj=repo, cwd=repo), self.cfg)
+
+    def start_in(self, session, repo):
+        res = orders.handle(self.env.event("session_start", session, source="startup", proj=repo, cwd=repo), self.cfg)
+        return res["context"] if res else ""
+
+    def order_rows(self):
+        return self.env.user_rows("SELECT id, session, repo, text, drop_json FROM orders ORDER BY id")
+
+    def prompt_count(self):
+        return self.env.user_rows("SELECT count(*) FROM prompts")[0][0]
+
+    def insert_row(self, session, repo, text, drop_json="[]"):
+        st = orders.user_store()
+        try:
+            with st.transaction(orders.WRITER) as tx:
+                tx.execute("INSERT INTO orders (t, session, repo, text, drop_json) VALUES (?, ?, ?, ?, ?)",
+                           (1, session, repo, text, drop_json))
+        finally:
+            st.close()
+
+    def seed(self):
+        self.prompt_in("from now on answer in one line", "a", self.env.repo)
+        self.prompt_in("always name the file", "a", self.other)
+        self.prompt_in("never push without approval", "b", self.env.repo)
+
+    def test_two_sessions_and_two_repositories_see_only_their_own_orders(self):
+        self.seed()
+        self.assertEqual(self.order_rows(), [
+            (1, "a", self.key_one, "from now on answer in one line", "[]"),
+            (2, "a", self.key_two, "always name the file", "[]"),
+            (3, "b", self.key_one, "never push without approval", "[]"),
+        ])
+        self.assertEqual(self.start_in("a", self.env.repo).splitlines()[1:], ["#1: from now on answer in one line"])
+        self.assertEqual(self.start_in("a", self.other).splitlines()[1:], ["#2: always name the file"])
+        self.assertEqual(self.start_in("b", self.env.repo).splitlines()[1:], ["#3: never push without approval"])
+        self.assertEqual(self.start_in("b", self.other), "")
+
+    def test_a_prompt_never_delivers_orders_from_any_scope(self):
+        self.seed()
+        self.assertIsNone(self.prompt_in("hello", "b", self.env.repo))
+        self.assertIsNone(self.prompt_in("hello", "a", self.other))
+        self.assertIsNone(self.prompt_in("hello", "c", self.env.repo))
+
+    def test_a_drop_applies_only_in_its_own_session_and_repository(self):
+        self.seed()
+        self.assertIsNone(self.prompt_in("drop order 1", "b", self.env.repo))
+        self.assertIsNone(self.prompt_in("drop order 2", "a", self.env.repo))
+        self.assertIsNone(self.prompt_in("drop order 1", "a", self.other))
+        self.assertEqual(len(self.order_rows()), 3)
+        self.assertEqual(self.prompt_count(), 3)
+        self.prompt_in("drop order 1", "a", self.env.repo)
+        self.assertEqual(self.order_rows()[-1], (4, "a", self.key_one, "drop order 1", "[1]"))
+        self.assertEqual(self.start_in("a", self.env.repo).splitlines()[1:], [])
+        self.assertEqual(self.start_in("a", self.other).splitlines()[1:], ["#2: always name the file"])
+
+    def test_a_drop_row_from_another_session_cannot_hide_an_order(self):
+        self.seed()
+        self.insert_row("a", self.key_one, "drop order 2", "[2]")
+        self.assertEqual(self.start_in("a", self.other).splitlines()[1:], ["#2: always name the file"])
+
+    def test_the_owner_terminal_drops_any_live_order(self):
+        self.seed()
+        st = orders.user_store()
+        try:
+            self.assertEqual(orders.drop_orders(st, [2]), [])
+        finally:
+            st.close()
+        self.assertEqual(self.order_rows()[-1], (4, "lg-orders", "", "drop order #2", "[2]"))
+        self.assertEqual(self.start_in("a", self.other), "")
+
+    def test_prompt_is_kept_only_when_it_became_an_order_or_a_drop(self):
+        self.prompt_in("hello there", "a", self.env.repo)
+        self.prompt_in("drop order 9", "a", self.env.repo)
+        self.assertEqual((self.prompt_count(), self.order_rows()), (0, []))
+        self.prompt_in("from now on answer in one line", "a", self.env.repo)
+        self.prompt_in("drop order 1", "b", self.env.repo)
+        self.assertEqual(self.prompt_count(), 1)
+        self.prompt_in("from now on " + "y" * 2500, "a", self.other)
+        prompts = self.env.user_rows("SELECT session, length(prompt) FROM prompts ORDER BY id")
+        self.assertEqual(prompts, [("a", len("from now on answer in one line")), ("a", 2000)])
+        self.assertEqual(self.env.user_rows("SELECT length(text) FROM orders ORDER BY id DESC LIMIT 1")[0][0], 2000)
+
+    def test_a_legacy_order_without_a_repository_stays_bound_to_its_session(self):
+        self.insert_row("a", "", "from now on answer in one line")
+        self.assertEqual(self.start_in("a", self.env.repo).splitlines()[1:], ["#1: from now on answer in one line"])
+        self.assertEqual(self.start_in("a", self.other).splitlines()[1:], ["#1: from now on answer in one line"])
+        self.assertEqual(self.start_in("b", self.env.repo), "")
+        self.prompt_in("drop order 1", "a", self.other)
+        self.assertEqual(self.start_in("a", self.env.repo), "")
+
+    def test_a_legacy_drop_without_a_repository_keeps_its_user_wide_effect(self):
+        self.prompt_in("from now on answer in one line", "a", self.env.repo)
+        self.insert_row("b", "", "drop order 1", "[1]")
+        self.assertEqual(self.start_in("a", self.env.repo), "")
+
+    def test_a_project_outside_git_is_scoped_by_its_path(self):
+        plain = os.path.join(self.env.root, "plain").replace("\\", "/")
+        os.makedirs(plain)
+        self.assertIsNone(git_repo_key(plain))
+        self.prompt_in("from now on answer in one line", "a", plain)
+        st = orders._store()
+        self.assertEqual(self.order_rows()[0][2], st.sha256(st.normalized_abs(plain))[:16])
+        self.assertEqual(self.start_in("a", plain).splitlines()[1:], ["#1: from now on answer in one line"])
+        self.assertEqual(self.start_in("a", self.env.repo), "")
+
+    def test_ensure_scope_is_idempotent_and_tolerates_a_racing_add(self):
+        st = orders._store().open_user()
+        try:
+            self.assertNotIn("repo", [r["name"] for r in st.rows("PRAGMA table_info(orders)")])
+            orders.ensure_scope(st)
+            orders.ensure_scope(st)
+            self.assertIn("repo", [r["name"] for r in st.rows("PRAGMA table_info(orders)")])
+            with mock.patch.object(st, "rows", return_value=[{"name": "id"}]):
+                orders.ensure_scope(st)
+        finally:
+            st.close()
 
 
 class ShellWordsTest(unittest.TestCase):
