@@ -342,27 +342,6 @@ func hgEntryWrites(e ShellEntry) bool {
 	return len(e.Redirs) > 0 || hgArgsWrite(e)
 }
 
-// hgWriteCandidates are the arguments of a writing command that may name what
-// it writes. A copy-style command writes only its destination, so its sources
-// (a read) are left out, unless a flag names the destination directory.
-func hgWriteCandidates(e ShellEntry) []string {
-	if len(e.Words) < 2 {
-		return nil
-	}
-	if hgLastArg[e.Exe] {
-		for _, a := range e.Argv {
-			if a == "-t" || strings.HasPrefix(a, "--target-directory") {
-				return e.Words[1:]
-			}
-		}
-		if plain := hgPlainArgs(e.Argv); len(plain) > 0 {
-			return plain[len(plain)-1:]
-		}
-		return nil
-	}
-	return e.Words[1:]
-}
-
 func hgPolicyHit(token, proj string, cfg map[string]any) bool {
 	t := strings.ReplaceAll(token, "\\", "/")
 	if !strings.Contains(strings.ToLower(t), "legion") {
@@ -382,7 +361,9 @@ func hgProtectedWrite(entries []ShellEntry, proj string, cfg map[string]any) (hi
 		var tokens []string
 		argsWrite := hgArgsWrite(e)
 		if argsWrite {
-			tokens = append(tokens, hgWriteCandidates(e)...)
+			if len(e.Words) > 1 {
+				tokens = append(tokens, e.Words[1:]...)
+			}
 		}
 		tokens = append(tokens, e.Redirs...)
 		if argsWrite {

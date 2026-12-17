@@ -724,7 +724,7 @@ func compactSnapshot(ctx context.Context, db *sql.DB, env Envelope, cfg map[stri
 	if events := compactRecentEvents(ctx, db, 6, 15, env.Session); len(events) > 0 {
 		parts = append(parts, "## Recent legion events (dead ends and pushbacks: do not repeat them)\n- "+strings.Join(events, "\n- "))
 	}
-	parts = append(parts, "## Next action\nRe-read the plan and this file, check `lg-verify --status`, then continue with the first open item. Fill in Goal / Decisions / Dead ends with `lg-handoff <slug>` at the next boundary.")
+	parts = append(parts, "## Next action\nRe-read the plan and this file, check `lg-verify --status`, then continue with the first open item. Write Goal / Decisions / Dead ends with `lg-handoff <slug>` at the next boundary; that file carries no session tag, so resume does not offer it and the next session reads it by name (`lg-handoff --latest`).")
 	path, err := compactWriteHandoff(ctx, db, lenv, cfg, proj, "auto-compact", compactScopeTag(env.Session, taskID), strings.Join(parts, "\n"))
 	if err != nil {
 		return "", err

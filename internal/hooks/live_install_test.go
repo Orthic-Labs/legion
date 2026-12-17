@@ -211,6 +211,7 @@ func TestInstallTargets(t *testing.T) {
 		"rsync -a out/bin/tool ~/.local/bin/tool":   "tool",
 		"mv ./legion /usr/local/bin/":               "legion",
 		"sh -c 'cargo install --git https://x/y z'": "z",
+		"cargo +nightly install legion-tools":       "legion-tools",
 	} {
 		var tokens []string
 		for _, e := range ParseShellEntries(command) {
@@ -221,5 +222,36 @@ func TestInstallTargets(t *testing.T) {
 		if !strings.Contains(" "+strings.Join(tokens, " ")+" ", " "+want+" ") {
 			t.Errorf("%q: tokens %v, want %q", command, tokens, want)
 		}
+	}
+}
+
+func TestInstallDetectionEdgeCases(t *testing.T) {
+	root := t.TempDir()
+	for _, command := range []string{
+		"installer -pkginfo -pkg /tmp/Tool.pkg",
+		"installer -dominfo -pkg /tmp/Tool.pkg",
+	} {
+		for _, e := range ParseShellEntries(command) {
+			if got, ok := installAttempt(e, root); ok {
+				t.Errorf("%q made an attempt: %v", command, got)
+			}
+		}
+	}
+	for _, command := range []string{"curl -v https://x/y", "rm -v demo", "right-ctl status"} {
+		for _, e := range ParseShellEntries(command) {
+			if got, ok := installReadback(e); ok && !strings.HasPrefix(command, "right-ctl") {
+				t.Errorf("%q counted as a read-back: %q", command, got)
+			}
+		}
+	}
+	db := installDB(t)
+	installPost(t, db, root, "s1", "right-ctl install demo", 0)
+	installPost(t, db, root, "s1", "right-ctl status", 0)
+	if got := installStop(t, db, root, "s1", "The demo is installed."); got.Reason == "" {
+		t.Fatalf("a bare right-ctl status cleared an install of demo: %#v", got)
+	}
+	installPost(t, db, root, "s1", "demo --version", 0)
+	if got := installStop(t, db, root, "s1", "The demo is installed."); got.Reason != "" {
+		t.Fatalf("a read-back naming demo still reopened: %#v", got)
 	}
 }

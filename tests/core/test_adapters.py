@@ -1163,9 +1163,19 @@ class HarnessInstallTest(unittest.TestCase):
         self.sb.install("rollback")
         self.assertFalse(os.path.exists(os.path.join(self.sb.home, ".codex", "agents", "scout.toml")))
 
+    def test_codex_skills_flag_copies_aliases_when_no_plugin_is_installed(self):
+        self.sb.install("codex", "--shell", "sh", "--skills", "--agents")
+        skill = os.path.join(self.sb.home, ".agents", "skills", "legion-alpha", "SKILL.md")
+        with open(skill, encoding="utf-8") as f:
+            self.assertIn("name: legion-alpha\n", f.read())
+        self.assertTrue(os.path.exists(os.path.join(self.sb.home, ".agents", "skills", "legion-oracle", "SKILL.md")))
+        self.sb.install("rollback")
+        self.assertFalse(os.path.exists(os.path.join(self.sb.home, ".agents", "skills", "legion-alpha")))
+
     def test_codex_skills_flag_writes_no_shared_aliases(self):
         project = os.path.join(self.sb.base, "proj")
         os.makedirs(project)
+        os.makedirs(os.path.join(self.sb.home, ".codex", "plugins", "cache", "market", "legion"))
         for extra in ((), ("--project", project)):
             r = self.sb.install("codex", "--shell", "sh", "--skills", "--agents", *extra)
             self.assertIn("skipping --skills", r.stderr)

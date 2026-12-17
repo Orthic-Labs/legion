@@ -741,6 +741,13 @@ def codex_agent_files():
     return [n for n in sorted(os.listdir(base)) if n.endswith(".toml")]
 
 
+def codex_plugin_installed():
+    cache = os.path.join(os.environ.get("CODEX_HOME") or os.path.join(user_home(), ".codex"), "plugins", "cache")
+    if not os.path.isdir(cache):
+        return False
+    return any(os.path.isdir(os.path.join(cache, m, "legion")) for m in os.listdir(cache))
+
+
 def codex_skills_root(project):
     return os.path.join(project, ".agents", "skills") if project else os.path.join(user_home(), ".agents", "skills")
 
@@ -765,7 +772,14 @@ def cmd_codex(a):
             hooks.setdefault(ev, []).append(g)
     txn.write_file(path, json_bytes(data))
     if a.skills:
-        sys.stderr.write("skipping --skills: the Legion plugin already supplies the skills, and copies in the shared .agents/skills would duplicate them for every host that reads it\n")
+        if codex_plugin_installed():
+            sys.stderr.write("skipping --skills: the Legion plugin is installed for Codex and already supplies the skills; copies in the shared .agents/skills would duplicate them for every host that reads it\n")
+        else:
+            if not a.dry_run:
+                library_ready()
+            dest_root = codex_skills_root(project)
+            for name, src in skill_sources():
+                txn.install_dir(src, os.path.join(dest_root, "legion-" + name), rename_skill(name))
     if a.agents:
         agents_dir = os.path.join(codex_base(project), "agents")
         for fname in codex_agent_files():

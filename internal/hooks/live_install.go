@@ -208,6 +208,12 @@ func installAttempt(e ShellEntry, root string) ([]string, bool) {
 	args := e.Argv
 	switch e.Exe {
 	case "installer":
+		for _, a := range args {
+			switch strings.ToLower(a) {
+			case "-pkginfo", "-dominfo", "-volinfo", "-query", "-help":
+				return nil, false
+			}
+		}
 		if pkg := installFlagValue(args, "-pkg", "-package"); pkg != "" {
 			return []string{installBase(pkg)}, true
 		}
@@ -222,14 +228,20 @@ func installAttempt(e ShellEntry, root string) ([]string, bool) {
 		if len(nf) > 0 {
 			switch strings.ToLower(nf[0]) {
 			case "install", "update", "upgrade", "setup":
-				tokens := []string{"right-ctl"}
+				var tokens []string
 				for _, a := range nf[1:] {
 					tokens = append(tokens, installBase(a))
+				}
+				if len(tokens) == 0 {
+					tokens = []string{"right-ctl"}
 				}
 				return tokens, true
 			}
 		}
 	case "cargo":
+		for len(args) > 0 && strings.HasPrefix(args[0], "+") {
+			args = args[1:]
+		}
 		nf := installNonFlags(args)
 		if len(nf) > 0 && strings.ToLower(nf[0]) == "install" {
 			start := 0
@@ -290,7 +302,7 @@ func installReadback(e ShellEntry) (string, bool) {
 	if !ok {
 		for _, a := range e.Argv {
 			switch a {
-			case "--version", "-version", "-V", "-v", "version":
+			case "--version", "-version", "-V", "version":
 				ok = true
 			}
 		}

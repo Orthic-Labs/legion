@@ -121,8 +121,6 @@ func TestGateAllowsReadsOfLegionThatCarryARedirect(t *testing.T) {
 		"cat .legion/state/a.json 2>/dev/null",
 		"find .legion -name '*.log' 2>/dev/null",
 		"head -5 .legion/logs/a.log 2>/dev/null | sort",
-		"cp .legion/state/a.json /tmp/a.json",
-		"rsync -a .legion/logs/ /tmp/out/",
 	} {
 		hgExpectGate(t, proj, command, "", "")
 	}
@@ -138,6 +136,13 @@ func TestGateStillProtectsLegionWhenARedirectOrCompoundIsPresent(t *testing.T) {
 		"sed -i s/a/b/ .legion/config.json",
 		"rsync -a /tmp/x/ .legion/state/",
 		"cp --target-directory=.legion/state a.json",
+		"ln -s .legion/state/a /tmp/l",
+		"cp -l .legion/state/a /tmp/l",
+		"rsync --remove-source-files .legion/state/ /tmp/o/",
+		"install src .legion/state/x -m 644",
+		"cp -vt .legion/state a",
+		"install -d .legion/state/n /tmp/x",
+		"cp .legion/state/a.json /tmp/a.json 2>/dev/null",
 		"python3 .legion/tasks/x.py 2>/dev/null",
 		"find .legion -name x -delete 2>/dev/null",
 	} {
