@@ -368,8 +368,16 @@
         "src/registry",
         "src/config",
         "skills",
-        "skill-library/library",
-        "adapters/plugin/library.lock.json"
+        "skill-library",
+        "adapters/plugin/library.lock.json",
+        "docs/provenance/retirements.md",
+        "docs/provenance/retirements.d",
+        "docs/agent-rules.md",
+        "AGENTS.md",
+        "roster",
+        "core",
+        "hooks",
+        "bin"
       ],
       "tests": [
         "go vet ./cmd/... ./internal/...",
