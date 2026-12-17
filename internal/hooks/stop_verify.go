@@ -560,5 +560,8 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 			lst.Move(task.ID, "implemented", "a turn ended with a diff against its start")
 		}
 	}
+	// META_CHURN warns only (Reopen is false) and comes last, so the diff
+	// checks above never see it as a reason to reopen the task.
+	items = append(items, metaChurnItems(ctx, db, env, proj, cfg, lenv, task)...)
 	return items, nil
 }

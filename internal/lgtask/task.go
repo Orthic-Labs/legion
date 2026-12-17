@@ -233,6 +233,9 @@ func (t *taskCmd) showText(task *lifecycle.Task) string {
 	if len(task.Scope) > 0 {
 		out = append(out, "  scope: "+strings.Join(task.Scope, ", "))
 	}
+	for _, w := range taskWarnings(task) {
+		out = append(out, "  "+w)
+	}
 	return strings.Join(out, "\n")
 }
 
@@ -250,11 +253,19 @@ func (t *taskCmd) view(task *lifecycle.Task) map[string]any {
 	for i, s := range task.Scope {
 		scope[i] = s
 	}
-	return map[string]any{
+	v := map[string]any{
 		"id": task.ID, "title": task.Title, "state": life, "active": task.Active, "implicit": task.Implicit,
 		"status": task.Status, "depth": task.Depth, "criteria": criteria, "scope": scope,
 		"criteria_digest": task.CriteriaDigest,
 	}
+	if warnings := taskWarnings(task); len(warnings) > 0 {
+		list := make([]any, len(warnings))
+		for i, w := range warnings {
+			list[i] = w
+		}
+		v["warnings"] = list
+	}
+	return v
 }
 
 func (t *taskCmd) show(a *parsedArgs) int {
@@ -377,6 +388,7 @@ func (t *taskCmd) newTask(a *parsedArgs) taskResult {
 		return failWith(err)
 	}
 	t.writeProjection(task)
+	t.recordTaskBaseline(tid)
 	t.env.out("task %s created\n", tid)
 	for _, c := range criteria {
 		kind := "manual"
@@ -384,6 +396,9 @@ func (t *taskCmd) newTask(a *parsedArgs) taskResult {
 			kind = "check: " + cmd
 		}
 		t.env.out("  %s  %s  [%s]\n", lifecycle.CritString(c, "id"), lifecycle.CritString(c, "text"), kind)
+	}
+	for _, w := range taskKindWarnings(strings.TrimSpace(title), criteria) {
+		t.env.out("  %s\n", w)
 	}
 	return done(0)
 }

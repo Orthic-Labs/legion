@@ -127,7 +127,7 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 func stopVerificationWarning(results []StopResult) string {
 	var notes []string
 	for _, result := range results {
-		if result.Kind == "verification" && !result.Reopen && result.Reason != "" {
+		if (result.Kind == "verification" || result.Kind == metaChurnStopKind) && !result.Reopen && result.Reason != "" {
 			notes = append(notes, result.Reason)
 		}
 	}
