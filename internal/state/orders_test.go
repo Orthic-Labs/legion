@@ -81,6 +81,40 @@ func TestLiveOrdersAndDrops(t *testing.T) {
 	}
 }
 
+func TestDropRecordsApplyOnlyInTheirScope(t *testing.T) {
+	orders := []Order{
+		{ID: 1, Session: "a", Repo: "r1", Text: "one"},
+		{ID: 2, Session: "b", Repo: "r1", Text: "two"},
+		{ID: 3, Session: "a", Repo: "r2", Text: "three"},
+	}
+	ids := func(all []Order) []int64 {
+		var out []int64
+		for _, o := range LiveOrders(all) {
+			out = append(out, o.ID)
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name string
+		drop Order
+		want []int64
+	}{
+		{"another session's drop is ignored", Order{ID: 4, Session: "b", Repo: "r1", Drops: []int64{1}}, []int64{1, 2, 3}},
+		{"the same session in another repository is ignored", Order{ID: 4, Session: "a", Repo: "r1", Drops: []int64{3}}, []int64{1, 2, 3}},
+		{"the owning session and repository drops it", Order{ID: 4, Session: "a", Repo: "r1", Drops: []int64{1}}, []int64{2, 3}},
+		{"the owner's terminal drops any order", Order{ID: 4, Session: OwnerSession, Drops: []int64{2, 3}}, []int64{1}},
+		{"a record from before scoping keeps its effect", Order{ID: 4, Session: "b", Drops: []int64{1}}, []int64{2, 3}},
+		{"a drop naming an unknown id changes nothing", Order{ID: 4, Session: "a", Repo: "r1", Drops: []int64{99}}, []int64{1, 2, 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ids(append(append([]Order(nil), orders...), tc.drop))
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("live = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestOrdersAreScopedToTheirSession(t *testing.T) {
 	ctx := context.Background()
 	st := openTestUser(t)
