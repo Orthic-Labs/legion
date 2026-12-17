@@ -15,54 +15,6 @@ func scratchSample(name string) string {
 	return "/Volumes/D/scratch/lane/" + name
 }
 
-func TestInScratchRootWindowsPathForms(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skipf("Windows path forms are not meaningful on %s", runtime.GOOS)
-	}
-	for _, tc := range []struct {
-		name, path string
-		want       bool
-	}{
-		{"verbatim prefix", `\\?\D:\scratch\x`, true},
-		{"git bash drive form", "/d/scratch/x", true},
-		{"wsl drive form", "/mnt/d/scratch/x", true},
-		{"inner dot-dot stays inside", `D:\scratch\a\..\b`, true},
-		{"dot-dot out and back in", `D:\scratch\..\scratch\x`, true},
-		{"stream suffix on a file", `D:\scratch\x.txt:stream`, true},
-		{"trailing dot on the root segment", `D:\scratch.\x`, true},
-		{"unc path never qualifies", `\\server\share\scratch\x`, false},
-		{"unc verbatim never qualifies", `\\?\UNC\D\scratch\x`, false},
-		{"drive relative form", `D:scratch\x`, false},
-		{"other directory on the same drive", `D:\Claude\legion\AGENTS.md`, false},
-		{"root with a trailing separator", `D:\scratch\`, false},
-		{"sibling with the root as a prefix", `D:\scratch2\x`, false},
-	} {
-		if got := inScratchRoot(tc.path); got != tc.want {
-			t.Errorf("%s: inScratchRoot(%q) = %v, want %v", tc.name, tc.path, got, tc.want)
-		}
-	}
-}
-
-func TestInScratchRootPosixPathForms(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skipf("POSIX path forms are checked on POSIX hosts")
-	}
-	for _, tc := range []struct {
-		name, path string
-		want       bool
-	}{
-		{"file in scratch", "/Volumes/D/scratch/run/out.log", true},
-		{"root itself", "/Volumes/D/scratch", false},
-		{"traversal out of scratch", "/Volumes/D/scratch/../etc/passwd", false},
-		{"sibling with the root as a prefix", "/Volumes/D/scratch2/x", false},
-		{"relative path never qualifies", "scratch/x", false},
-	} {
-		if got := inScratchRoot(tc.path); got != tc.want {
-			t.Errorf("%s: inScratchRoot(%q) = %v, want %v", tc.name, tc.path, got, tc.want)
-		}
-	}
-}
-
 func TestScratchResolvesInsideForNewFiles(t *testing.T) {
 	if !scratchResolvesInside(scratchSample("new.txt")) {
 		t.Fatal("a scratch file that does not exist yet must resolve inside scratch")

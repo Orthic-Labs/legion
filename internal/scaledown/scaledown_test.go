@@ -195,6 +195,8 @@ func TestOff(t *testing.T) {
 }
 
 func TestClassifyRefusals(t *testing.T) {
+	keychainKey = func() string { return "" }
+	t.Cleanup(func() { keychainKey = readKeychainKey })
 	ok := []Label{{"a", "x"}}
 	cases := []struct {
 		name    string

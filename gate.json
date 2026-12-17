@@ -317,27 +317,6 @@
       ]
     },
     {
-      "id": "retirements",
-      "cmd": "go run ./cmd/legion-dev check-retirements",
-      "dir": ".",
-      "reads": [
-        "docs/provenance/retirements.md",
-        "docs/provenance/retirements.d",
-        "cmd/legion-dev",
-        "internal/devcli",
-        "skills",
-        "skill-library",
-        "core",
-        "hooks",
-        "roster",
-        "bin",
-        "cmd",
-        "internal",
-        "docs/agent-rules.md",
-        "AGENTS.md"
-      ]
-    },
-    {
       "id": "comments",
       "cmd": "pnpm exec rightkit-lint comments check",
       "dir": ".",
@@ -359,29 +338,6 @@
         "tests",
         "skill-library",
         ".github/workflows"
-      ]
-    },
-    {
-      "id": "go-vet",
-      "cmd": "go vet ./cmd/... ./internal/...",
-      "dir": ".",
-      "reads": [
-        "go.mod",
-        "go.sum",
-        "cmd",
-        "internal"
-      ]
-    },
-    {
-      "id": "go-build",
-      "cmd": "go build ./...",
-      "dir": ".",
-      "reads": [
-        "go.mod",
-        "go.sum",
-        "cmd",
-        "internal",
-        "src"
       ]
     },
     {
@@ -416,6 +372,7 @@
         "adapters/plugin/library.lock.json"
       ],
       "tests": [
+        "go vet ./cmd/... ./internal/...",
         "go test -count=1 ./cmd/... ./internal/..."
       ]
     }

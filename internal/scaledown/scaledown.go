@@ -323,7 +323,9 @@ func apiKey(env func(string) string, home string) string {
 
 // keychainKey reads the generic password "legion-scaledown" from the macOS
 // keychain. Other platforms have no keychain and return "".
-func keychainKey() string {
+var keychainKey = readKeychainKey
+
+func readKeychainKey() string {
 	if runtime.GOOS != "darwin" {
 		return ""
 	}
