@@ -23,8 +23,8 @@ import (
 // remaining arguments and returns a process exit code.
 type Tool func(repo string, args []string, out, errOut io.Writer) int
 
-// FindRepoRoot walks up from start until it finds a directory that holds both
-// gate.json and a contracts directory, and returns start when none does.
+// FindRepoRoot walks up from start until it finds a directory that holds
+// .gate.toml (or legacy gate.json) and a contracts directory, and returns start when none does.
 func FindRepoRoot(start string) string {
 	abs, err := filepath.Abs(start)
 	if err != nil {
@@ -32,7 +32,7 @@ func FindRepoRoot(start string) string {
 	}
 	dir := abs
 	for {
-		if isFile(filepath.Join(dir, "gate.json")) && isDir(filepath.Join(dir, "contracts")) {
+		if (isFile(filepath.Join(dir, ".gate.toml")) || isFile(filepath.Join(dir, "gate.json"))) && isDir(filepath.Join(dir, "contracts")) {
 			return dir
 		}
 		parent := filepath.Dir(dir)
