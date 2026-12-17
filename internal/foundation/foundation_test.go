@@ -45,10 +45,10 @@ func writeFixtures(t *testing.T, dir string) {
 
 func TestGoldenAgainstPythonReference(t *testing.T) {
 	for _, tc := range goldenCases {
+		if !goldenRunsOnThisOS(tc.name) {
+			continue
+		}
 		t.Run(tc.name, func(t *testing.T) {
-			if osSpecificGolden[tc.name] && runtime.GOOS != "windows" {
-				t.Skip("golden captured on Windows")
-			}
 			dir := t.TempDir()
 			writeFixtures(t, dir)
 			t.Chdir(dir)

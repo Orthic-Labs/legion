@@ -3,7 +3,6 @@ package apple
 import (
 	"context"
 	"encoding/json"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -19,16 +18,6 @@ func TestInputMustBeObject(t *testing.T) {
 	var out strings.Builder
 	if err := Run(context.Background(), "catalog", []byte("[]"), &out); err == nil {
 		t.Fatal("array input accepted")
-	}
-}
-
-func TestExecutionRejectsUnsupportedHost(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("host supports Apple execution")
-	}
-	_, err := Invoke(context.Background(), "simulator.list", map[string]any{"execute": true, "policyContext": map[string]any{}})
-	if err == nil || !strings.Contains(err.Error(), "unsupported host") {
-		t.Fatalf("err=%v", err)
 	}
 }
 

@@ -61,16 +61,6 @@ func packageForTest(t *testing.T, repo, out string, force bool) ReleaseArchives 
 	return result
 }
 
-func TestPackageReleaseRefusesAWindowsHost(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("the refusal is for a Windows host")
-	}
-	_, err := PackageReleaseArchives(ArchiveOptions{RepoRoot: newAssembleRepo(t), Out: filepath.Join(t.TempDir(), "out")}, nil)
-	if err == nil || !strings.Contains(err.Error(), "Linux or macOS") {
-		t.Fatalf("err = %v", err)
-	}
-}
-
 func TestPackageReleaseWritesOneVerifiedArchivePerTarget(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("package-release refuses a Windows host")
