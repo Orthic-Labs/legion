@@ -337,7 +337,6 @@ class OrdersStoreTest(PortCase):
             want = case["expect"]
             new_orders = after_orders[len(before_orders):]
             new_prompts = after_prompts[len(before_prompts):]
-            # A typed prompt is kept only when it became an order or a drop.
             retained = bool(want["order"]) or bool(want.get("drop"))
             self.assertEqual(len(new_prompts), 1 if retained else 0, case["id"])
             if retained:
@@ -398,7 +397,6 @@ class OrdersStoreTest(PortCase):
         self.send("always name the file\n<pasted_content id=\"1\">\nnever ask before publishing\n</pasted_content>", "a")
         rows, prompts = self.env.snapshot()
         self.assertEqual([r[2] for r in rows], ["always name the file"])
-        # Only the prompt that became an order is kept; the typed line above the relay is not.
         self.assertEqual([p[2] for p in prompts], ["always name the file\n<pasted_content id=\"1\">\nnever ask before publishing\n</pasted_content>"])
 
     def test_audit_lists_live_orders_the_rules_no_longer_admit(self):

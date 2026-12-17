@@ -320,8 +320,6 @@ def deliver(st, session, repo, startup, budget):
     seen = seen_row["last_id"] if seen_row else 0
     if seen_row is None or seen != newest:
         st.execute(WRITER, "INSERT OR REPLACE INTO orders_seen (session, last_id, ts) VALUES (?, ?, ?)", (session, newest, now()))
-    # At a prompt only orders newer than the last seen one from ANOTHER session
-    # in scope count; in scope means the asking session, so there are none.
     shown = [r for r in live if in_scope(r, session, repo) and (startup or (r[0] > seen and r[1] != session))]
     if not shown:
         return ""
@@ -352,8 +350,6 @@ def _prompt(event, cfg):
             return None
         stamp = now()
         kept = prompt[:ORDER_MAX]
-        # The prompt is kept only when it became an order or a drop. A chat drops
-        # only its own live orders in scope; other ids are ignored silently.
         if verdict["drop"]:
             _rows, live = live_orders(st)
             allowed = set(r[0] for r in live if in_scope(r, session, repo))
@@ -621,7 +617,6 @@ def drop_orders(st, ids, session="lg-orders"):
     if missing:
         return missing
     text = "drop order%s %s" % ("s" if len(ids) > 1 else "", " and ".join("#%d" % i for i in ids))
-    # The owner's drop carries no repository: it applies to every order.
     st.execute(
         "lg-orders",
         "INSERT INTO orders (t, session, repo, text, drop_json) VALUES (?, ?, '', ?, ?)",
