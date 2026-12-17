@@ -90,13 +90,15 @@ def _nonce(cmd):
     return m.group(1) if m else None
 
 
-def _record_submission(st, proj, event, cfg, kind, cmd, intent, root=None, code=None, work=None):
+def _record_submission(st, proj, event, cfg, kind, cmd, intent, root=None, code=None, work=None, target=None):
     root = root or proj
     head = lg._head_sha(root)
     tree = lg.worktree_tree(root)
     rk = store.repo_key(proj)
     now = int(time.time())
     key = checks.key_for(root, cfg, kind, place=None if root == proj else root, work=work)
+    if target:
+        rk, head, tree, key = target["repo_key"], target["sha"], None, target["dedupe_key"]
     digest = store.sha256(cmd + "\0" + head)
     status = "submitted" if code is None else ("succeeded" if code == 0 else "failed")
     with st.transaction("run_halt") as tx:
@@ -128,10 +130,13 @@ def _pre(event, cfg):
             return None
         rk = store.repo_key(proj)
         head = lg._head_sha(proj)
+        target = checks.ci_target(kind, entries)
+        if target:
+            rk, head = target["repo_key"], target["sha"]
         enforced = (cfg.get("run_halt") or {}).get("enforced_by") or "legion"
         if enforced == "check-app":
             store.append_event(proj, "run_halt_yield", {"kind": kind}, session=event.get("session"), harness=event.get("harness"))
-            _record_submission(st, proj, event, cfg, kind, cmd, None)
+            _record_submission(st, proj, event, cfg, kind, cmd, None, target=target)
             return None
         res = lg.broker_result(proj, kind)
         if res and res.get("result") == "fail" and res.get("outcome") == "infrastructure":
@@ -155,7 +160,7 @@ def _pre(event, cfg):
         intent = _intent(st, rk, kind, head)
         if intent is None:
             return _deny(event, proj, kind, ["intent"], "A %s request needs an intent record for this commit with a purpose (%s). Record it with lg-task intent; the request then consumes it." % (checks.kind_label(kind), ", ".join(PURPOSES)))
-        _record_submission(st, proj, event, cfg, kind, cmd, intent)
+        _record_submission(st, proj, event, cfg, kind, cmd, intent, target=target)
     except Exception as exc:
         store.hook_error(event.get("harness"), "pre_tool", "run_halt", proj, "build", "%s: %s" % (type(exc).__name__, exc), "denied")
         return {"decision": "deny", "reason": PREFIX + "The run record failed, so this submission cannot be recorded. Try again.", "context": "", "code": "run_halt"}
