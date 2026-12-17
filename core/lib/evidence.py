@@ -439,35 +439,6 @@ def check_after_failure_args(*, issue: str, cause: str, static: str | None, no_s
     return errs
 
 
-SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+){1,2}$")
-SHA_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
-
-
-def target_ok(repo: str, sha: str) -> bool:
-    return bool(SLUG_RE.match(repo or "") and SHA_RE.match(sha or ""))
-
-
-def check_cancel_args(*, issue: str, cause: str) -> list:
-    errs = []
-    if not ISSUE_RE.match(issue or ""):
-        errs.append("issue must look like #123 or owner/repo#123")
-    if not 1 <= len(cause or "") <= 2000:
-        errs.append("cause must be 1 to 2000 characters")
-    return errs
-
-
-def cancel_run(st, run: dict, issue: str, cause: str) -> str:
-    """Close a run that was submitted and then cancelled. Returns why it was not closed, or an empty string."""
-    status = run.get("status")
-    if status == "cancelled":
-        return ""
-    if status != "submitted":
-        return "run %s is %s, not a submitted run; a failed run needs --static or --no-static" % (run.get("id"), status)
-    st.update("runs", {"status": "cancelled", "outcome": "cancelled", "result_at": int(time.time()),
-                       "reason": ("%s: %s" % (issue, cause)).strip()}, "id = ? AND status = 'submitted'", (run["id"],))
-    return ""
-
-
 def new_after_failure(st, *, run: dict, issue: str, cause: str, static: str | None, no_static: str | None,
                       receipts: list, fix: str | None, task_id: str | None, session: str | None) -> int:
     return st.insert("run_records", {

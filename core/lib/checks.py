@@ -662,51 +662,6 @@ def matching(patterns, entries):
 
 CLASS_A = re.compile(r"^(rightkit-host-gate|gate\s+run)\b[^\n]*--to[ =]check\b")
 
-CI_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+){1,2}$")
-CI_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
-
-
-def slug_key(slug: str) -> str:
-    return sha256("github.com/" + slug.strip().lower())[:16]
-
-
-def ci_target(kind, entries):
-    """The repository and commit a hosted dispatch names: gh workflow run --repo <slug> -f expected_sha=<sha>.
-    Both must be given; the intent and the dedup key then belong to that repository and commit."""
-    if kind != "ci":
-        return None
-    for entry in entries:
-        args = entry.get("argv") or []
-        if entry.get("exe") != "gh" or args[:2] != ["workflow", "run"]:
-            continue
-        slug = sha = ""
-        rest = args[2:]
-        i = 0
-        while i < len(rest):
-            a = rest[i]
-            value = None
-            if a in ("--repo", "-R"):
-                if i + 1 < len(rest):
-                    slug = rest[i + 1]
-                    i += 1
-            elif a.startswith("--repo="):
-                slug = a[len("--repo="):]
-            elif a in ("-f", "-F", "--field", "--raw-field"):
-                if i + 1 < len(rest):
-                    value = rest[i + 1]
-                    i += 1
-            elif a.startswith(("--field=", "--raw-field=")):
-                value = a.split("=", 1)[1]
-            elif a.startswith(("-f", "-F")) and len(a) > 2:
-                value = a[2:]
-            if value is not None and value.startswith("expected_sha="):
-                sha = value[len("expected_sha="):]
-            i += 1
-        if CI_SLUG_RE.match(slug) and CI_SHA_RE.match(sha):
-            slug, sha = slug.lower(), sha.lower()
-            return {"slug": slug, "sha": sha, "repo_key": slug_key(slug), "dedupe_key": sha256("ci\0" + slug + "\0" + sha)}
-    return None
-
 
 def submission_patterns(cfg):
     out = [
