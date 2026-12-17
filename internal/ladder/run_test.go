@@ -99,6 +99,42 @@ func TestEvalR0Verdict(t *testing.T) {
 	}
 }
 
+func TestEvalR0Preflight(t *testing.T) {
+	commit := "abcdefabcdefabcdefabcdefabcdefabcdefabcd"
+	cfg := localCfg(map[string]any{"ladder": map[string]any{"R0": map[string]any{"source": "verdict", "verdict_file": "gh/verdicts/k/{commit}.json"}}})
+	pre := func(c, tree, status string) string {
+		return `{"schema":"rustright.preflight/1","commit":"` + c + `","tree":"` + tree + `","status":"` + status + `","checks":[{"id":"standard","status":"` + status + `"}]}`
+	}
+	tests := []struct {
+		name       string
+		body       string
+		legacy     string
+		wantResult string
+		wantReason string
+	}{
+		{"pass", pre(commit, "HT", "pass"), "", "pass", ""},
+		{"status fail", pre(commit, "HT", "fail"), "", "fail", "class-a-failed"},
+		{"commit mismatch", pre("other", "HT", "pass"), "", "not-run", "unbound"},
+		{"tree mismatch", pre(commit, "OTHER", "pass"), "", "not-run", "unbound"},
+		{"legacy fallback", "", `{"status":"pass","commit":"` + commit + `"}`, "pass", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			proj := t.TempDir()
+			if tc.body != "" {
+				writeFile(t, filepath.Join(proj, "gh", "results", "k", commit, "preflight.json"), tc.body)
+			}
+			if tc.legacy != "" {
+				writeFile(t, filepath.Join(proj, "gh", "verdicts", "k", commit+".json"), tc.legacy)
+			}
+			r, _ := EvalR0Verdict(&fakeEnv{head: commit, headTree: "HT"}, proj, cfg)
+			if r.Result != tc.wantResult || (tc.wantReason != "" && r.ReasonText() != tc.wantReason) {
+				t.Fatalf("rung = %#v", r)
+			}
+		})
+	}
+}
+
 func TestRunEntries(t *testing.T) {
 	cfg := localCfg(nil)
 	cheap := func(name, cmd string) Entry { return Entry{Name: name, Cmd: cmd, Rung: 0, Compiles: false} }

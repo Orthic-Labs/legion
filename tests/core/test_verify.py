@@ -518,6 +518,38 @@ class ManagedVerifyTests(ManagedBase):
         self.assertEqual((r0["result"], r0["reason"]), ("not-run", "no-verdict"))
         self.assertEqual(self.state(), "active")
 
+    def preflight(self, status="pass", commit=None, tree=None):
+        self.set_managed(**{"ladder.R0.verdict_file": ".gate/gh/verdicts/k/{commit}.json"})
+        head = self.git("rev-parse", "HEAD")
+        body = {"schema": "rustright.preflight/1", "commit": commit or head,
+                "tree": tree or self.git("rev-parse", head + "^{tree}"), "status": status,
+                "checks": [{"id": "standard", "status": status}]}
+        self.write(".gate/gh/results/k/%s/preflight.json" % head, json.dumps(body))
+
+    def r0(self):
+        return self.rung(self.verify("--json")[1], "R0")
+
+    def test_preflight_json_passes_r0(self):
+        self.preflight()
+        r0 = self.r0()
+        self.assertEqual((r0["result"], r0["reason"]), ("pass", None))
+
+    def test_preflight_json_refuses_failure_and_mismatch(self):
+        for kw, want in (({"status": "fail"}, ("fail", "class-a-failed")),
+                         ({"commit": "1" * 40}, ("not-run", "unbound")),
+                         ({"tree": "2" * 40}, ("not-run", "unbound"))):
+            self.preflight(**kw)
+            r0 = self.r0()
+            self.assertEqual((r0["result"], r0["reason"]), want, kw)
+
+    def test_legacy_verdict_used_when_preflight_absent(self):
+        self.set_managed(**{"ladder.R0.verdict_file": ".gate/gh/verdicts/k/{commit}.json"})
+        head = self.git("rev-parse", "HEAD")
+        self.write(".gate/gh/verdicts/k/%s.json" % head, json.dumps({"schema": "rightkit.class-a-verdict/1", "commit": head,
+                   "status": "pass", "scans": []}))
+        r0 = self.r0()
+        self.assertEqual((r0["result"], r0["reason"]), ("pass", None))
+
     def test_verdict_for_another_commit_is_unbound(self):
         self.verdict()
         path = os.path.join(self.proj, ".gate", "verdicts", self.git("rev-parse", "HEAD") + ".json")
