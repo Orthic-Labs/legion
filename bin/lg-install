@@ -765,11 +765,7 @@ def cmd_codex(a):
             hooks.setdefault(ev, []).append(g)
     txn.write_file(path, json_bytes(data))
     if a.skills:
-        if not a.dry_run:
-            library_ready()
-        dest_root = codex_skills_root(project)
-        for name, src in skill_sources():
-            txn.install_dir(src, os.path.join(dest_root, "legion-" + name), rename_skill(name))
+        sys.stderr.write("skipping --skills: the Legion plugin already supplies the skills, and copies in the shared .agents/skills would duplicate them for every host that reads it\n")
     if a.agents:
         agents_dir = os.path.join(codex_base(project), "agents")
         for fname in codex_agent_files():

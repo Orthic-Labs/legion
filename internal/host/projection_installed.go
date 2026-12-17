@@ -72,7 +72,10 @@ func InstalledProjectionInputs(executable, home, clientID string) ([]ClientProje
 		{"claude-code", "native-plugin", filepath.Join(home, ".claude", "skills", "legion"), true, false, plugin},
 		{"codex", "agent-plugins-with-explicit-sidecar", filepath.Join(home, ".codex", "plugins", "legion"), true, true, plugin},
 		{"cursor", "agent-plugins-with-thin-sidecar", filepath.Join(home, ".cursor", "plugins", "legion"), true, false, plugin},
-		{"pi", "skills-only", filepath.Join(home, ".agents", "skills"), false, true, filepath.Join(assets, "skills")},
+		// Pi alone has no plugin mechanism, so only Pi gets skill copies, and only in its own
+		// directory. The shared ~/.agents/skills is read by plugin hosts (Codex, Antigravity),
+		// which already receive these skills from the plugin, so aliases there are duplicates.
+		{"pi", "skills-only", filepath.Join(home, ".pi", "agent", "skills"), false, true, filepath.Join(assets, "skills")},
 		{"antigravity", "agent-plugins-portable-core", filepath.Join(home, ".antigravity", "plugins", "legion"), true, false, plugin},
 		{"devin", "devin-user", devinConfigRoot(home), true, false, plugin},
 	}

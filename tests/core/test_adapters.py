@@ -1157,31 +1157,30 @@ class HarnessInstallTest(unittest.TestCase):
         self.sb.install("rollback")
         self.assertEqual(len(self.hooks_of(self.codex)["hooks"]["Stop"]), 2)
 
-    def test_codex_skills_and_agents_are_copied_and_rolled_back(self):
-        self.sb.install("codex", "--shell", "sh", "--skills", "--agents")
-        skill = os.path.join(self.sb.home, ".agents", "skills", "legion-alpha", "SKILL.md")
-        with open(skill, encoding="utf-8") as f:
-            text = f.read()
-        self.assertIn("name: legion-alpha\n", text)
-        self.assertIn("run %s/x\n" % self.sb.root.replace("\\", "/"), text)
-        with open(os.path.join(os.path.dirname(skill), "references", "r.md"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), "ref ${CLAUDE_PLUGIN_ROOT}\n")
-        self.assertTrue(os.path.exists(os.path.join(self.sb.home, ".agents", "skills", "legion-oracle", "SKILL.md")))
+    def test_codex_agents_are_copied_and_rolled_back(self):
+        self.sb.install("codex", "--shell", "sh", "--agents")
         self.assertTrue(os.path.exists(os.path.join(self.sb.home, ".codex", "agents", "scout.toml")))
         self.sb.install("rollback")
-        self.assertFalse(os.path.exists(os.path.join(self.sb.home, ".agents", "skills", "legion-alpha")))
         self.assertFalse(os.path.exists(os.path.join(self.sb.home, ".codex", "agents", "scout.toml")))
 
-    def test_codex_skills_reinstall_restores_the_replaced_copy_on_rollback(self):
-        self.sb.install("codex", "--shell", "sh", "--skills")
-        skill_dir = os.path.join(self.sb.home, ".agents", "skills", "legion-alpha")
-        with open(os.path.join(skill_dir, "marker.txt"), "w") as f:
-            f.write("first\n")
-        self.sb.install("codex", "--shell", "sh", "--skills")
-        self.assertFalse(os.path.exists(os.path.join(skill_dir, "marker.txt")))
-        self.sb.install("rollback")
-        with open(os.path.join(skill_dir, "marker.txt")) as f:
-            self.assertEqual(f.read(), "first\n")
+    def test_codex_skills_flag_writes_no_shared_aliases(self):
+        project = os.path.join(self.sb.base, "proj")
+        os.makedirs(project)
+        for extra in ((), ("--project", project)):
+            r = self.sb.install("codex", "--shell", "sh", "--skills", "--agents", *extra)
+            self.assertIn("skipping --skills", r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.sb.home, ".agents")))
+        self.assertFalse(os.path.exists(os.path.join(project, ".agents")))
+        self.assertTrue(os.path.exists(os.path.join(self.sb.home, ".codex", "agents", "scout.toml")))
+
+    def test_codex_uninstall_still_removes_aliases_an_older_install_left(self):
+        old = os.path.join(self.sb.home, ".agents", "skills", "legion-alpha")
+        os.makedirs(old)
+        with open(os.path.join(old, "SKILL.md"), "w") as f:
+            f.write("---\nname: legion-alpha\n---\n")
+        self.sb.install("codex", "--shell", "sh")
+        self.sb.install("uninstall", "codex")
+        self.assertFalse(os.path.exists(old))
 
     def test_agy_install_uses_absolute_commands_and_keeps_other_keys(self):
         path = os.path.join(self.sb.home, ".gemini", "config", "hooks.json")
