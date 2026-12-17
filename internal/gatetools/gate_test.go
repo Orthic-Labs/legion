@@ -12,7 +12,7 @@ import (
 func repoRootForTest(t *testing.T) string {
 	t.Helper()
 	root := FindRepoRoot(".")
-	if !isFile(filepath.Join(root, "gate.json")) {
+	if !isFile(filepath.Join(root, ".gate.toml")) && !isFile(filepath.Join(root, "gate.json")) {
 		t.Fatalf("repository root not found from the test directory: %s", root)
 	}
 	return root

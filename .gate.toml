@@ -1,0 +1,85 @@
+setup = [
+  { cmd = "pnpm install --frozen-lockfile --ignore-scripts --offline", reads = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"] },
+]
+
+[[check]]
+id = "contracts"
+systems = ["macos", "linux"]
+cmd = "python3 -I contracts/tools/contract_tests.py"
+
+[[check]]
+id = "contracts"
+systems = ["windows"]
+cmd = "py -3 -I contracts/tools/contract_tests.py || python -I contracts/tools/contract_tests.py"
+
+[[check]]
+id = "budgets"
+systems = ["macos", "linux"]
+cmd = "python3 -I contracts/tools/check_budgets.py"
+
+[[check]]
+id = "budgets"
+systems = ["windows"]
+cmd = "py -3 -I contracts/tools/check_budgets.py || python -I contracts/tools/check_budgets.py"
+
+[[check]]
+id = "generated"
+systems = ["macos", "linux"]
+cmd = "python3 -I adapters/generate.py --check"
+
+[[check]]
+id = "generated"
+systems = ["windows"]
+cmd = "py -3 -I adapters/generate.py --check || python -I adapters/generate.py --check"
+
+[[check]]
+id = "python-lint"
+systems = ["macos", "linux"]
+cmd = "python3 -I scripts/lint/python_lint.py check"
+
+[[check]]
+id = "python-lint"
+systems = ["windows"]
+cmd = "py -3 -I scripts/lint/python_lint.py check || python -I scripts/lint/python_lint.py check"
+
+[[check]]
+id = "frozen-paths"
+systems = ["macos", "linux"]
+cmd = "python3 -I scripts/frozen/frozen_paths.py check"
+
+[[check]]
+id = "frozen-paths"
+systems = ["windows"]
+cmd = "py -3 -I scripts/frozen/frozen_paths.py check || python -I scripts/frozen/frozen_paths.py check"
+
+[[check]]
+id = "core-tests"
+systems = ["macos", "linux"]
+cmd = "python3 -I scripts/ci/core_tests.py"
+
+[[check]]
+id = "core-tests"
+systems = ["windows"]
+cmd = "py -3 -I scripts/ci/core_tests.py || python -I scripts/ci/core_tests.py"
+
+[[check]]
+id = "comments"
+cmd = "pnpm exec rightkit-lint comments check"
+
+[[check]]
+id = "gofmt"
+systems = ["macos", "linux"]
+cmd = "test -z \"$(gofmt -l cmd internal)\""
+
+[workspace.root]
+toolchain = "go1.27.5"
+extra_reads = [
+  "docs/provenance/retirements.md",
+  "docs/provenance/retirements.d",
+  "docs/agent-rules.md",
+  "AGENTS.md",
+]
+tests = [
+  "go vet ./cmd/... ./internal/...",
+  "go test -count=1 ./cmd/... ./internal/...",
+]
