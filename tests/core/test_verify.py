@@ -19,6 +19,7 @@ LIB = os.path.join(ROOT, "core", "lib")
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
 
+import checks
 import evidence
 import ladder
 import lg
@@ -1358,6 +1359,58 @@ class AfterFailureTests(ManagedBase):
     def test_missing_run_exits_one(self):
         self.assertEqual(call(TASK, "after-failure", "--run", "77", "--issue", "#1", "--cause", "c",
                               "--static", "AA18")[0], 1)
+
+    def submitted_run(self, status="submitted", **extra):
+        commit = self.git("rev-parse", "HEAD")
+        return self.run_row(status=status, commit_sha=commit, tree=self.git("rev-parse", commit + "^{tree}"),
+                            kind="ci", job_id="job-" + status, nonce="n-" + status, request_digest="d-" + status, **extra)
+
+    def run_status(self, run):
+        with self.store() as st:
+            return st.row("SELECT status, outcome, reason, result_at FROM runs WHERE id = ?", (run,))
+
+    def test_a_cancelled_submitted_run_is_closed_without_an_after_failure_record(self):
+        run = self.submitted_run()
+        code, out, err = call(TASK, "after-failure", "--run", str(run), "--cancelled", "--issue", "#12",
+                              "--cause", "the run was cancelled by hand")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("closed as cancelled", out)
+        row = self.run_status(run)
+        self.assertEqual((row["status"], row["outcome"]), ("cancelled", "cancelled"))
+        self.assertIn("#12", row["reason"])
+        self.assertIsNotNone(row["result_at"])
+        self.assertEqual(self.records(), [])
+        self.assertEqual(call(TASK, "after-failure", "--run", str(run), "--cancelled", "--issue", "#12",
+                              "--cause", "again")[0], 0)
+
+    def test_cancelling_a_run_that_has_a_result_is_refused(self):
+        failed = self.git("rev-parse", "HEAD")
+        for run in (self.failed_run(failed), self.submitted_run("succeeded", exit_code=0)):
+            code, _, err = call(TASK, "after-failure", "--run", str(run), "--cancelled", "--issue", "#12",
+                                "--cause", "x")
+            self.assertEqual(code, 7, err)
+            self.assertIn("not a submitted run", err)
+
+    def test_cancelled_takes_only_run_issue_and_cause(self):
+        run = self.submitted_run()
+        for extra in (["--static", "AA18"], ["--receipt", "r"], ["--fix", "abcdef1"]):
+            self.assertEqual(call(TASK, "after-failure", "--run", str(run), "--cancelled", "--issue", "#12",
+                                  "--cause", "x", *extra)[0], 2, extra)
+        self.assertEqual(call(TASK, "after-failure", "--run", str(run), "--cancelled", "--issue", "bad",
+                              "--cause", "x")[0], 2)
+        self.assertEqual(self.run_status(run)["status"], "submitted")
+
+    def test_intent_names_the_repo_and_sha_of_a_dispatch(self):
+        sha = "0123456789ABCDEF0123456789abcdef01234567"
+        code, out, err = call(TASK, "intent", "--for", "package", "--kind", "ci", "--repo", "Acme/Web", "--sha", sha)
+        self.assertEqual(code, 0, out + err)
+        row = self.records()[0]
+        self.assertEqual((row["repo_key"], row["commit_sha"]), (checks.slug_key("acme/web"), sha.lower()))
+        for extra in (["--repo", "acme/web"], ["--sha", sha], ["--repo", "nonsense", "--sha", sha],
+                      ["--repo", "acme/web", "--sha", "zz"]):
+            code, _, err = call(TASK, "intent", "--for", "package", "--kind", "ci", *extra)
+            self.assertEqual(code, 2, extra)
+            self.assertIn("--repo is owner/name", err)
 
     def test_bad_arguments_exit_two(self):
         failed = self.git("rev-parse", "HEAD")

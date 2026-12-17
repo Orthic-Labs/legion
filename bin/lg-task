@@ -24,6 +24,7 @@ def _setup():
 
 _setup()
 
+import checks
 import evidence
 import ladder
 import lifecycle
@@ -87,6 +88,8 @@ def _parser():
     p.add_argument("--for", dest="purpose", required=True, choices=PURPOSES)
     p.add_argument("--kind", required=True)
     p.add_argument("--predict", action="append", default=[])
+    p.add_argument("--repo")
+    p.add_argument("--sha")
     p = add("after-failure")
     p.add_argument("--run", required=True, type=int)
     p.add_argument("--issue", required=True)
@@ -95,6 +98,7 @@ def _parser():
     p.add_argument("--no-static", dest="no_static")
     p.add_argument("--receipt", action="append", default=[])
     p.add_argument("--fix")
+    p.add_argument("--cancelled", action="store_true")
     return ap
 
 
@@ -367,10 +371,16 @@ def _intent(st, proj: str, cfg: dict, a) -> int:
                 _err("%s is not a criterion of the active task" % cid)
                 return 1
     head = repo.head_sha(proj)
+    repo_key = lifecycle.repo_key(proj)
+    if a.repo or a.sha:
+        if not evidence.target_ok((a.repo or "").strip(), (a.sha or "").strip()):
+            _err("--repo is owner/name and --sha is the expected_sha of the dispatch; give both")
+            return 2
+        repo_key, head = checks.slug_key(a.repo), a.sha.strip().lower()
     if not head:
         _err("not a git repository with a commit")
         return 1
-    rid = evidence.new_intent(st, repo_key=lifecycle.repo_key(proj), kind=a.kind, commit=head, purpose=a.purpose,
+    rid = evidence.new_intent(st, repo_key=repo_key, kind=a.kind, commit=head, purpose=a.purpose,
                               predictions=predictions or None, task_id=task["id"] if task else None,
                               session=os.environ.get("CLAUDE_SESSION_ID") or None)
     print("intent %d recorded: %s %s at %s" % (rid, a.purpose, a.kind, head[:7]))
@@ -386,7 +396,32 @@ def _verifier():
     return fn if callable(fn) else None
 
 
+def _close_cancelled(st, proj: str, a) -> int:
+    if a.static or a.no_static or a.fix or a.receipt:
+        _err("--cancelled closes a cancelled run and takes only --run, --issue and --cause")
+        return 2
+    errs = evidence.check_cancel_args(issue=a.issue, cause=a.cause)
+    if errs:
+        for e in errs:
+            _err(e)
+        return 2
+    run = st.row("SELECT * FROM runs WHERE id = ?", (a.run,))
+    if run is None:
+        _err("run %d does not exist" % a.run)
+        return 1
+    st.close()
+    with lifecycle.open_store(proj, "run_halt") as rst:
+        why = evidence.cancel_run(rst, run, a.issue, a.cause)
+    if why:
+        _err("run %d was not closed: %s" % (a.run, why))
+        return 7
+    print("run %d closed as cancelled" % a.run)
+    return 0
+
+
 def _after_failure(st, proj: str, cfg: dict, a) -> int:
+    if a.cancelled:
+        return _close_cancelled(st, proj, a)
     errs = evidence.check_after_failure_args(issue=a.issue, cause=a.cause, static=a.static, no_static=a.no_static,
                                              receipts=a.receipt, fix=a.fix)
     if errs:

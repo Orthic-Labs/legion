@@ -58,6 +58,8 @@ func taskSpecs() map[string]cmdSpec {
 			{Dest: "purpose", Flags: []string{"--for"}, Kind: kindValue, Required: true, Choices: taskPurposes},
 			{Dest: "kind", Flags: []string{"--kind"}, Kind: kindValue, Required: true},
 			{Dest: "predict", Flags: []string{"--predict"}, Kind: kindAppend},
+			{Dest: "repo", Flags: []string{"--repo"}, Kind: kindValue},
+			{Dest: "sha", Flags: []string{"--sha"}, Kind: kindValue},
 		}},
 		"after-failure": {Opts: []optSpec{
 			{Dest: "run", Flags: []string{"--run"}, Kind: kindValue, Required: true, Type: "int"},
@@ -67,6 +69,7 @@ func taskSpecs() map[string]cmdSpec {
 			{Dest: "no_static", Flags: []string{"--no-static"}, Kind: kindValue},
 			{Dest: "receipt", Flags: []string{"--receipt"}, Kind: kindAppend},
 			{Dest: "fix", Flags: []string{"--fix"}, Kind: kindValue},
+			{Dest: "cancelled", Flags: []string{"--cancelled"}, Kind: kindFlag},
 		}},
 	}
 }
@@ -797,6 +800,14 @@ func (t *taskCmd) intent(a *parsedArgs) taskResult {
 		}
 	}
 	head := t.env.ladderEnv().HeadSHA(t.proj)
+	repoKey := lifecycle.RepoKey(t.proj)
+	if repo, sha := strings.TrimSpace(a.Str("repo")), strings.TrimSpace(a.Str("sha")); repo != "" || sha != "" {
+		if !evidence.TargetOK(repo, sha) {
+			t.err("--repo is owner/name and --sha is the expected_sha of the dispatch; give both")
+			return done(2)
+		}
+		repoKey, head = state.SlugKey(repo), strings.ToLower(sha)
+	}
 	if head == "" {
 		t.err("not a git repository with a commit")
 		return done(1)
@@ -805,7 +816,7 @@ func (t *taskCmd) intent(a *parsedArgs) taskResult {
 	if task != nil {
 		taskRef = task.ID
 	}
-	rid, err := evidence.NewIntent(t.st, lifecycle.RepoKey(t.proj), a.Str("kind"), head, a.Str("purpose"), predictions, taskRef, t.env.session())
+	rid, err := evidence.NewIntent(t.st, repoKey, a.Str("kind"), head, a.Str("purpose"), predictions, taskRef, t.env.session())
 	if err != nil {
 		return failWith(err)
 	}
@@ -821,6 +832,9 @@ func minInt(a, b int) int {
 }
 
 func (t *taskCmd) afterFailure(a *parsedArgs) taskResult {
+	if a.Flag("cancelled") {
+		return t.closeCancelled(a)
+	}
 	errs := evidence.CheckAfterFailureArgs(a.Str("issue"), a.Str("cause"), a.Str("static"), a.Str("no_static"), a.List("receipt"), a.Str("fix"))
 	if len(errs) > 0 {
 		for _, e := range errs {
@@ -878,4 +892,44 @@ func (t *taskCmd) afterFailure(a *parsedArgs) taskResult {
 	}
 	t.err("after-failure record %d was not accepted: %s", rid, why)
 	return done(7)
+}
+
+func (t *taskCmd) closeCancelled(a *parsedArgs) taskResult {
+	for _, name := range []string{"static", "no_static", "fix"} {
+		if a.Str(name) != "" {
+			t.err("--cancelled closes a cancelled run and takes only --run, --issue and --cause")
+			return done(2)
+		}
+	}
+	if len(a.List("receipt")) > 0 {
+		t.err("--cancelled closes a cancelled run and takes only --run, --issue and --cause")
+		return done(2)
+	}
+	if errs := evidence.CheckCancelArgs(a.Str("issue"), a.Str("cause")); len(errs) > 0 {
+		for _, e := range errs {
+			t.err("%s", e)
+		}
+		return done(2)
+	}
+	runID := a.Int("run")
+	run, err := t.st.Row("SELECT * FROM runs WHERE id = ?", runID)
+	if err != nil {
+		return failWith(err)
+	}
+	if run == nil {
+		t.err("run %d does not exist", runID)
+		return done(1)
+	}
+	t.st.Close()
+	rst, err := t.env.openRepo(t.proj, "run_halt")
+	if err != nil {
+		return failWith(err)
+	}
+	defer rst.Close()
+	if why := evidence.CancelRun(rst, run, a.Str("issue"), a.Str("cause")); why != "" {
+		t.err("run %d was not closed: %s", runID, why)
+		return done(7)
+	}
+	t.env.out("run %d closed as cancelled\n", runID)
+	return done(0)
 }

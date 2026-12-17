@@ -29,6 +29,8 @@ var (
 var (
 	issueRe  = regexp.MustCompile(`^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+$`)
 	fixRe    = regexp.MustCompile(`^(?:[^@\s]+@)?[0-9a-f]{7,40}$`)
+	slugRe   = regexp.MustCompile(`^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+){1,2}$`)
+	shaRe    = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)
 	statusRe = regexp.MustCompile(`^(verified@R[0-3]|unverified)(, (R[0-3] ?)+ not run)?$`)
 	pyReq    = regexp.MustCompile(`(?m)^\s*requires-python\s*=\s*(.+?)\s*$`)
 )

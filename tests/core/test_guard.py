@@ -1406,6 +1406,58 @@ class RunHalt(Base):
         self.accept_after_failure("cargo:build", run_id)
         self.assertIsNone(self.decision("claude", self.submit()), "an accepted record lifts the refusal")
 
+    CI_SHA = "0123456789abcdef0123456789abcdef01234567"
+    CI_DISPATCH = "gh workflow run ci.yml --repo Acme/Web -f expected_sha=" + CI_SHA
+
+    def test_ci_target_reads_the_repo_and_the_expected_sha(self):
+        import checks
+        sha = self.CI_SHA
+        cases = {
+            self.CI_DISPATCH: True,
+            "gh workflow run ci.yml -R acme/web --raw-field expected_sha=" + sha: True,
+            "gh workflow run ci.yml --repo=acme/web -fexpected_sha=" + sha: True,
+            "gh workflow run ci.yml -f ref=main --repo acme/web --field=expected_sha=" + sha: True,
+            "gh workflow run ci.yml --repo acme/web": False,
+            "gh workflow run ci.yml -f expected_sha=" + sha: False,
+            "gh workflow run ci.yml --repo acme/web -f expected_sha=zz": False,
+            "gh workflow run ci.yml --repo nonsense -f expected_sha=" + sha: False,
+            "gh run rerun 12 --repo acme/web": False,
+        }
+        for command, want in cases.items():
+            got = checks.ci_target("ci", checks.parse_shell(command))
+            self.assertEqual(got is not None, want, command)
+            if want:
+                self.assertEqual((got["slug"], got["sha"], got["repo_key"]), ("acme/web", sha, checks.slug_key("ACME/web")), command)
+        self.assertIsNone(checks.ci_target("gate:build", checks.parse_shell(self.CI_DISPATCH)))
+
+    def test_targeted_dispatch_is_keyed_to_the_repo_and_sha_not_the_checkout(self):
+        import checks
+        import store
+        self.add_intent("ci", "package")
+        out = self.shell("claude", self.CI_DISPATCH)
+        self.assertEqual(self.decision("claude", out), "deny", "an intent for the checkout's HEAD must not cover another repo and sha")
+        self.assertIn("intent", self.reason("claude", out))
+        st = self.db()
+        try:
+            with st.transaction("lg-task") as tx:
+                tx.execute("INSERT INTO run_records (type, repo_key, kind, commit_sha, purpose, status, created_at) VALUES ('intent', ?, 'ci', ?, 'package', 'open', ?)",
+                           (checks.slug_key("acme/web"), self.CI_SHA, int(time.time())))
+        finally:
+            st.close()
+        self.assertIsNone(self.decision("claude", self.shell("claude", self.CI_DISPATCH)))
+        st = self.db()
+        try:
+            row = st.one("SELECT repo_key, commit_sha, dedupe_key, tree FROM runs WHERE kind = 'ci'")
+            open_own = st.scalar("SELECT COUNT(*) FROM run_records WHERE type = 'intent' AND status = 'open' AND repo_key = ?", (store.repo_key(self.proj),), 0)
+        finally:
+            st.close()
+        self.assertEqual((row["repo_key"], row["commit_sha"], row["tree"]), (checks.slug_key("acme/web"), self.CI_SHA, None))
+        want = checks.ci_target("ci", checks.parse_shell(self.CI_DISPATCH))["dedupe_key"]
+        self.assertEqual(row["dedupe_key"], want)
+        self.assertEqual(open_own, 1, "the checkout's own intent was consumed")
+        again = self.shell("claude", self.CI_DISPATCH)
+        self.assertEqual(self.decision("claude", again), "deny")
+
     def test_class_a_is_never_a_submission(self):
         self.set_config({"ladder": {"R0": {"source": "verdict", "verdict_file": ".v-{commit}.json", "cmd": "rightkit-host-gate --to check"}}})
         out = self.shell("claude", "rightkit-host-gate --to check")
