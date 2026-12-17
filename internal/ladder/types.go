@@ -17,6 +17,9 @@ var Rungs = []string{"R0", "R1", "R2", "R3"}
 // VerdictSchema is the schema id of a Class A verdict file.
 const VerdictSchema = "rightkit.class-a-verdict/1"
 
+// PreflightSchema is the schema id of the gate preflight result file.
+const PreflightSchema = "rustright.preflight/1"
+
 // StateDir is the per-repository Legion directory.
 const StateDir = ".legion"
 

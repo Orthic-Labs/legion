@@ -19,6 +19,8 @@ import seam
 
 RUNGS = ("R0", "R1", "R2", "R3")
 VERDICT_SCHEMA = "rightkit.class-a-verdict/1"
+PREFLIGHT_SCHEMA = "rustright.preflight/1"
+_LEGACY_VERDICT = re.compile(r"^(.*)/verdicts/([^/]+)/([0-9a-f]{40})\.json$")
 EXPENSIVE = [
     r"\bcargo\s+(build|test|check|clippy|run|nextest)\b",
     r"\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b",
@@ -330,9 +332,15 @@ def read_verdict(proj: str, cfg: dict, commit: str, tree: str):
     if not pat:
         return None, "no-verdict", None
     full = None
+    candidates = []
     for ident in dict.fromkeys((commit, commit[:12], commit[:7])):
         path = pat.replace("{commit}", ident).replace("{tree}", tree)
         candidate = path if os.path.isabs(path) else os.path.join(proj, path)
+        m = _LEGACY_VERDICT.match(candidate.replace("\\", "/"))
+        if m and m.group(3) == commit:
+            candidates.append(os.path.normpath("%s/results/%s/%s/preflight.json" % (m.group(1), m.group(2), commit)))
+        candidates.append(candidate)
+    for candidate in candidates:
         if os.path.isfile(candidate):
             full = candidate
             break
@@ -343,8 +351,8 @@ def read_verdict(proj: str, cfg: dict, commit: str, tree: str):
             data = json.load(f)
     except (OSError, ValueError):
         return None, "bad-verdict", full
-    if not isinstance(data, dict) or data.get("schema") not in (VERDICT_SCHEMA, None) or \
-            not isinstance(data.get("scans", []), list) or "status" not in data or "commit" not in data:
+    if not isinstance(data, dict) or data.get("schema") not in (VERDICT_SCHEMA, PREFLIGHT_SCHEMA, None) or \
+            not isinstance(data.get("scans", []), list) or not isinstance(data.get("checks", []), list) or "status" not in data or "commit" not in data:
         return None, "bad-verdict", full
     return data, None, full
 
@@ -361,7 +369,9 @@ def eval_r0_verdict(proj: str, cfg: dict) -> tuple:
     stamp = int(os.path.getmtime(full)) if full and os.path.exists(full) else None
     if data.get("commit") != head:
         return rung_obj("not-run", "unbound", "verdict"), {"verdict_commit": data.get("commit")}
-    bad = [s.get("id") for s in data.get("scans", []) if s.get("status") != "pass"]
+    if data.get("schema") == PREFLIGHT_SCHEMA and data.get("tree") != repo.head_tree(proj):
+        return rung_obj("not-run", "unbound", "verdict"), {"verdict_commit": data.get("commit")}
+    bad = [s.get("id") for s in data.get("scans", []) + data.get("checks", []) if s.get("status") != "pass"]
     if data.get("status") == "pass" and not bad:
         return rung_obj("pass", None, "verdict", "gate", True, started=stamp, ended=stamp), {}
     return rung_obj("fail", "class-a-failed", "verdict", "gate", True, started=stamp, ended=stamp), \

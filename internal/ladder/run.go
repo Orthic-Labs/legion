@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -19,6 +20,8 @@ import (
 type RowReader interface {
 	Rows(query string, args ...any) ([]state.Row, error)
 }
+
+var legacyVerdictPath = regexp.MustCompile(`^(.*)/verdicts/([^/]+)/([0-9a-f]{40})\.json$`)
 
 func nowUnix() int64 { return time.Now().Unix() }
 
@@ -48,12 +51,19 @@ func ReadVerdict(proj string, cfg map[string]any, commit, tree string) (data map
 			idents = append(idents, short)
 		}
 	}
+	var candidates []string
 	for _, ident := range idents {
 		path := strings.ReplaceAll(strings.ReplaceAll(pat, "{commit}", ident), "{tree}", tree)
 		candidate := path
 		if !filepath.IsAbs(path) {
 			candidate = filepath.Join(proj, path)
 		}
+		if m := legacyVerdictPath.FindStringSubmatch(filepath.ToSlash(candidate)); m != nil && m[3] == commit {
+			candidates = append(candidates, filepath.FromSlash(m[1]+"/results/"+m[2]+"/"+commit+"/preflight.json"))
+		}
+		candidates = append(candidates, candidate)
+	}
+	for _, candidate := range candidates {
 		if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
 			full = candidate
 			break
@@ -71,11 +81,16 @@ func ReadVerdict(proj string, cfg map[string]any, commit, tree string) (data map
 	if err != nil || !ok {
 		return nil, "bad-verdict", full
 	}
-	if schema, has := obj["schema"]; has && schema != nil && schema != VerdictSchema {
+	if schema, has := obj["schema"]; has && schema != nil && schema != VerdictSchema && schema != PreflightSchema {
 		return nil, "bad-verdict", full
 	}
 	if scans, has := obj["scans"]; has {
 		if _, isList := scans.([]any); !isList {
+			return nil, "bad-verdict", full
+		}
+	}
+	if checks, has := obj["checks"]; has {
+		if _, isList := checks.([]any); !isList {
 			return nil, "bad-verdict", full
 		}
 	}
@@ -115,8 +130,13 @@ func EvalR0Verdict(env Env, proj string, cfg map[string]any) (Rung, Detail) {
 	if commit, _ := data["commit"].(string); commit != head {
 		return rungObj("not-run", "unbound", "verdict", "self", false), Detail{VerdictCommit: commit}
 	}
+	if mapString(data, "schema") == PreflightSchema && mapString(data, "tree") != env.HeadTree(proj) {
+		return rungObj("not-run", "unbound", "verdict", "self", false), Detail{VerdictCommit: head}
+	}
 	var bad []string
 	scans, _ := data["scans"].([]any)
+	checks, _ := data["checks"].([]any)
+	scans = append(scans[:len(scans):len(scans)], checks...)
 	for _, s := range scans {
 		scan, _ := s.(map[string]any)
 		if mapString(scan, "status") != "pass" {
