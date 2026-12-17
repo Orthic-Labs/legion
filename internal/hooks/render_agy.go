@@ -2,6 +2,8 @@ package hooks
 
 // renderAgy ports core/lib/harness.py:_render_agy. d is already canonical and
 // filled; shared helpers own JSON encoding and replacement normalization.
+// Steps follow https://antigravity.google/docs/hooks/: systemMessage and
+// errorMessage are objects, not strings.
 func renderAgy(event string, d HookResult) (string, error) {
 	ctx := d.Context
 	if event == "pre_tool" {
@@ -22,7 +24,7 @@ func renderAgy(event string, d HookResult) (string, error) {
 			}
 			return dumpHook(map[string]any{
 				"terminationBehavior": "terminate",
-				"injectSteps":         []map[string]any{{"errorMessage": reason}},
+				"injectSteps":         []map[string]any{{"errorMessage": map[string]any{"userMessage": reason}}},
 			})
 		}
 		text := ""
@@ -36,7 +38,7 @@ func renderAgy(event string, d HookResult) (string, error) {
 			text += d.UserMessage
 		}
 		if text != "" {
-			return dumpHook(map[string]any{"injectSteps": []map[string]any{{"systemMessage": text}}})
+			return dumpHook(map[string]any{"injectSteps": []map[string]any{{"systemMessage": map[string]any{"systemMessage": text}}}})
 		}
 		return dumpHook(map[string]any{})
 	}

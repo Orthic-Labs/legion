@@ -112,7 +112,7 @@ On Codex and on any harness that cannot ask (`harness.render`), an `ask` becomes
 | --- | --- | --- | --- | --- |
 | `claude` | `hookSpecificOutput {hookEventName, permissionDecision, permissionDecisionReason, additionalContext}` | `additionalContext`; `replace_output` as `updatedToolOutput`; `halt` as `{continue:false, stopReason}` | `deny`: `{decision:"block", reason}`; warning: `{systemMessage}` | plain stdout for `session_start`; `additionalContext` for the rest |
 | `codex` | as Claude; `ask` is never emitted | no output replacement: `replace_output` becomes `{decision:"block", reason:<text>}` | as Claude; JSON on every exit (`{}` is the no-op) | `additionalContext` JSON; `{}` when empty |
-| `agy` | `{decision, reason}` | always `{}`; loop nudges are stored in `events` and delivered at the next `prompt` | `deny`: `{decision:"continue", reason}`; no `final_message` | `injectSteps[{systemMessage}]`; `halt` as `terminationBehavior: "terminate"` |
+| `agy` | `{decision, reason}` | always `{}`; loop nudges are stored in `events` and delivered at the next `prompt` | `deny`: `{decision:"continue", reason}`; no `final_message` | `injectSteps[{systemMessage:{systemMessage}}]`; `halt` as `terminationBehavior: "terminate"` with `injectSteps[{errorMessage:{userMessage}}]` |
 | `muse` | as Codex, `ask` works | as Codex | as Codex | as Codex |
 | `coderight` | the decision object itself, as JSON | the decision object | the decision object | the decision object |
 

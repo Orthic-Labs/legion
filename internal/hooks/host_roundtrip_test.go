@@ -39,7 +39,7 @@ func TestHostRoundTripFixtures(t *testing.T) {
 		},
 		{
 			"agy prompt", HostAgy, "prompt", `{"prompt":"continue"}`,
-			"prompt", "prompt", `{"injectSteps":[{"systemMessage":"seen"}]}`,
+			"prompt", "prompt", `{"injectSteps":[{"systemMessage":{"systemMessage":"seen"}}]}`,
 		},
 	}
 

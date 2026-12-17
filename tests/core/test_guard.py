@@ -260,7 +260,7 @@ class Base(unittest.TestCase):
     @staticmethod
     def context(h, out):
         if h == "agy":
-            return "\n".join(s.get("systemMessage", "") for s in out.get("injectSteps") or [])
+            return "\n".join((s.get("systemMessage") or {}).get("systemMessage", "") for s in out.get("injectSteps") or [])
         return (out.get("hookSpecificOutput") or {}).get("additionalContext") or out.get("_text") or ""
 
     def start_turn(self, h, prompt="please change add to handle None inputs", sid="s1"):
@@ -1036,7 +1036,7 @@ class LoopGuard(Base):
                 self.assertTrue(any("loop-guard:" in c for c in ctxs), f"{h}: first nudge")
                 self.assertTrue(any("loop-guard (again)" in c for c in ctxs), f"{h}: second nudge")
                 self.assertTrue(halts, f"{h}: third trip must halt: {outs[-3:]}")
-                msg = halts[0].get("stopReason") or halts[0]["injectSteps"][0]["errorMessage"]
+                msg = halts[0].get("stopReason") or halts[0]["injectSteps"][0]["errorMessage"]["userMessage"]
                 self.assertIn("legion stopped this run", msg)
                 self.start_turn(h, prompt="try a different approach please", sid="s1")
                 o = self._call(h, "make build", "src/a.c:99:3: error: undefined reference to `foo'")

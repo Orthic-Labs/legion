@@ -463,9 +463,9 @@ def _render_agy(event, d):
         return "{}"
     if event in ("session_start", "prompt"):
         if d["decision"] == "halt":
-            return _dump({"terminationBehavior": "terminate", "injectSteps": [{"errorMessage": d["reason"] or "halted"}]})
+            return _dump({"terminationBehavior": "terminate", "injectSteps": [{"errorMessage": {"userMessage": d["reason"] or "halted"}}]})
         text = "\n".join(x for x in (ctx, d["user_message"]) if x)
-        return _dump({"injectSteps": [{"systemMessage": text}]} if text else {})
+        return _dump({"injectSteps": [{"systemMessage": {"systemMessage": text}}]} if text else {})
     if event == "stop":
         return _dump({"decision": "continue", "reason": d["reason"]} if d["decision"] == "deny" else {})
     return "{}"
