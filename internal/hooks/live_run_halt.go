@@ -82,6 +82,9 @@ func liveRunHalt(ctx context.Context, db *sql.DB, env Envelope) (HookResult, err
 // state, or absent intent is an explicit denial.
 func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (HookResult, error) {
 	if env.Event == "post_tool" {
+		if err := liveCIRecordFailures(ctx, db, env); err != nil {
+			return HookResult{}, err
+		}
 		return liveRunResult(ctx, db, env)
 	}
 	if env.Tool == nil || env.Tool.Kind != "shell" || env.Tool.Command == nil {
@@ -116,6 +119,22 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	identity, err := readLiveRunIdentity(ctx, env.ProjectRoot)
 	if err != nil {
 		return deny("The repository identity could not be read. Try again.")
+	}
+	if kind == "ci" {
+		// Two matching hosted failures stop further CI retries until evidence
+		// exists. This only adds a refusal: the intent record below is still
+		// required and is not consumed by it.
+		taskID, err := ciRepeatTaskID(ctx, db)
+		if err != nil {
+			return deny("The active task could not be read. Try again.")
+		}
+		stop, err := ciRepeatReason(ctx, db, taskID, identity.tree, command)
+		if err != nil {
+			return deny("The CI failure record could not be read. Try again.")
+		}
+		if stop != "" {
+			return deny(stop)
+		}
 	}
 	var failedID int64
 	var outcome sql.NullString

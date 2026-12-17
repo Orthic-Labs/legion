@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Orthic-Labs/legion/internal/frozentests"
 	"github.com/Orthic-Labs/legion/internal/gatetools"
 )
 
@@ -18,6 +19,7 @@ var gateToolCommands = map[string]gatetools.Tool{
 	"generate-adapters": gatetools.GenerateAdapters,
 	"python-lint":       gatetools.PythonLint,
 	"frozen-paths":      gatetools.FrozenPaths,
+	"frozen-tests":      frozentests.Run,
 	"skill-manifest":    gatetools.SkillManifest,
 	"skill-package":     gatetools.SkillPackage,
 	"skill-journey":     gatetools.SkillJourney,
