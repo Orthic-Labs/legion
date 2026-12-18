@@ -57,7 +57,7 @@ const (
 	genCodexReadme    = "# Codex plugin boundary\n\n" +
 		"The Legion plugin for Codex carries the ten agent commands in `skills/` and the hooks in `core/hooks/codex.json`.\n" +
 		"It starts no server and no background process.\n\n" +
-		"Install the library skills and the generated agents with `lg-install codex --skills --agents`. Codex skips plugin\n" +
+		"Install the plugin with `legion setup install --client codex`; `legion update` keeps it current. Codex skips plugin\n" +
 		"hooks until the user trusts the current hook definition in `/hooks`, and a changed definition needs trust again.\n\n" +
 		"Codex has no `ask` answer. A command that needs approval is denied, and the user grants it from their own terminal\n" +
 		"with `lg-guard approve`. The hook events and their matchers are in `contracts/C04-hook-protocol.md`.\n"

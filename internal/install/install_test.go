@@ -581,8 +581,8 @@ func TestHostCommandsGoThroughTheDescriptorList(t *testing.T) {
 }
 
 const codexHooksFixture = `{"hooks":{
- "SessionStart":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex session_start","commandWindows":"cmd /d /c %PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd codex session_start"}]}],
- "Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex stop","commandWindows":"cmd /d /c %PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd codex stop"}]}]}}`
+ "SessionStart":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex session_start","commandWindows":"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex session_start\""}]}],
+ "Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex stop","commandWindows":"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex stop\""}]}]}}`
 
 func TestDoctor(t *testing.T) {
 	build := func(t *testing.T) *installFixture {
@@ -666,6 +666,15 @@ func TestDoctor(t *testing.T) {
 		f.writeFile(t, filepath.Join(f.env.Root, "plugin", "core", "hooks", "codex.json"),
 			`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex stop"}]}]}}`)
 		if code := f.env.Doctor(); code != 1 || !strings.Contains(f.out.String(), "FAIL codex hooks: Stop starts") || !strings.Contains(f.out.String(), "no sh") {
+			t.Fatalf("code=%d out=%s", code, f.out.String())
+		}
+	})
+	t.Run("a Windows hook that leaves PLUGIN_ROOT unquoted fails", func(t *testing.T) {
+		f := build(t)
+		f.env.GOOS = "windows"
+		f.writeFile(t, filepath.Join(f.env.Root, "plugin", "core", "hooks", "codex.json"),
+			`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh x","commandWindows":"cmd /d /c %PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd codex stop"}]}]}}`)
+		if code := f.env.Doctor(); code != 1 || !strings.Contains(f.out.String(), "FAIL codex hooks: Stop runs") || !strings.Contains(f.out.String(), "does not quote PLUGIN_ROOT") {
 			t.Fatalf("code=%d out=%s", code, f.out.String())
 		}
 	})

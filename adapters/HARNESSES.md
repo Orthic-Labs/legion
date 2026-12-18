@@ -29,7 +29,7 @@ The host rules block is the only text in a generated agent that is not in the ro
 ## OpenAI Codex
 - Manifest `.codex-plugin/plugin.json`: `skills` is `./skills/`, `hooks` is `./core/hooks/codex.json`. Marketplace `.agents/plugins/marketplace.json`.
 - Install: `legion setup install --client codex` registers the Legion marketplace and the plugin with Codex's own commands, and `legion update` keeps the plugin current. `lg-install codex` is retired; it exits `2` and names that command. The assembler puts the library skills into the plugin's `skills/` and ships the generated agents under `adapters/codex/agents/`; nothing is copied into `~/.agents` or `~/.codex/agents` any more.
-- Windows: Codex runs `commandWindows` in place of `command`, so the hook file names `cmd /d /c %PLUGIN_ROOT%\core\hooks\lg-hook.cmd codex <event>` beside the `sh` form, and no hook needs `sh` (C04 19W-1). `lg-install doctor` prints the launcher the definition for this operating system starts, and fails when it is missing.
+- Windows: Codex runs `commandWindows` in place of `command`, so the hook file names `cmd /d /s /c ""%PLUGIN_ROOT%\core\hooks\lg-hook.cmd" codex <event>"` (quoted, because the user folder may hold a space) beside the `sh` form, and no hook needs `sh` (C04 19W-1). `lg-install doctor` prints the launcher the definition for this operating system starts, and fails when it is missing.
 - No `ask`: Codex treats it as a failed hook and runs the tool. An ask becomes a deny plus a pending approval the user grants with `lg-guard approve` from their own terminal.
 - Plugin hooks must be trusted in `/hooks`, and a changed hook definition needs trust again. Legion writes no `~/.codex/hooks.json`; the hooks come from the plugin.
 

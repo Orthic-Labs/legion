@@ -82,6 +82,10 @@ func checkCodexHooks(pluginDir, goos string) codexHookReport {
 					fail("%s starts %q on Windows, which has no sh; it needs a commandWindows that runs cmd", event, command)
 					continue
 				}
+				if goos == "windows" && !strings.HasPrefix(command, `cmd /d /s /c ""%PLUGIN_ROOT%\`) {
+					fail("%s runs %q, which does not quote PLUGIN_ROOT; a user folder with a space would split it", event, command)
+					continue
+				}
 				m := codexLauncherRef.FindStringSubmatch(command)
 				if m == nil {
 					fail("%s names no launcher under PLUGIN_ROOT: %q", event, command)
