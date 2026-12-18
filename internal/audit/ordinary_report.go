@@ -1,0 +1,473 @@
+package audit
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+const ordinaryVerdictKind = "legion-audit-verdict"
+
+// GroupStatus is a finding group and what the challenge made of it.
+type GroupStatus struct {
+	FindingGroup
+	Challenge string `json:"challenge"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+// OrdinaryRun is an ordinary run read back: the facts, the review and the verdict derived from them.
+type OrdinaryRun struct {
+	Facts     OrdinaryFacts
+	Files     FrozenFiles
+	Rows      []CheckRow
+	Plan      *ReviewPlan
+	Groups    []GroupStatus
+	Reviewed  int
+	Scope     int
+	Judged    int
+	Sampled   bool
+	Verdict   string
+	Whole     string
+	Blockers  []string
+	GapIDs    []string
+	Rejected  []RejectedFinding
+	FactsHash string
+}
+
+// ComputeOrdinaryRun reads a run folder and derives its verdict. Nothing here trusts a stored verdict.
+func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
+	facts, err := ReadOrdinaryFacts(run)
+	if err != nil {
+		return nil, err
+	}
+	files, err := ReadFrozenFiles(run)
+	if err != nil {
+		return nil, err
+	}
+	rawFacts, err := os.ReadFile(filepath.Join(run, "facts.json"))
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(rawFacts)
+	r := &OrdinaryRun{Facts: facts, Files: files, Judged: len(files.Judged()), FactsHash: "sha256:" + hex.EncodeToString(sum[:])}
+	scopes := LensScopes{Lenses: map[string]LensScope{}}
+	if _, err := os.Lstat(filepath.Join(run, "lenses.json")); err == nil {
+		if scopes, err = ReadLensScopes(run, files); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(run, "review.json")); err == nil {
+		plan, err := ReadReviewPlan(run)
+		if err != nil {
+			return nil, err
+		}
+		r.Plan = &plan
+		r.Sampled = plan.Sampled
+	}
+	records, err := ReadReviewRecords(run)
+	if err != nil {
+		return nil, err
+	}
+	covered := map[string]map[string]bool{}
+	reviewed := map[string]bool{}
+	for _, rec := range records {
+		if err := checkRecordAgainstPlan(rec, r.Plan); err != nil {
+			return nil, err
+		}
+		if covered[rec.Lens] == nil {
+			covered[rec.Lens] = map[string]bool{}
+		}
+		for _, p := range rec.Files {
+			covered[rec.Lens][p] = true
+			reviewed[p] = true
+		}
+		r.Rejected = append(r.Rejected, prefixRejected(rec.Lens+"/"+rec.Unit+"/", rec.Rejected)...)
+	}
+	r.Reviewed, r.Scope = len(reviewed), r.Judged
+	scopeSet := map[string]bool{}
+	for _, f := range files.Judged() {
+		scopeSet[f.Path] = true
+	}
+	if r.Sampled {
+		r.Scope = len(r.Plan.Sample)
+		scopeSet = map[string]bool{}
+		for _, p := range r.Plan.Sample {
+			scopeSet[p] = true
+		}
+	}
+	challenges, err := ReadChallengeRecords(run)
+	if err != nil {
+		return nil, err
+	}
+	lensFindings := map[string]int{}
+	for _, g := range GroupFindings(records) {
+		status := GroupStatus{FindingGroup: g, Challenge: "unchallenged"}
+		if rec, ok := challenges[g.ID]; ok && rec.Digest == g.Digest {
+			status.Challenge, status.Reason = rec.Verdict, rec.Reason
+		}
+		r.Groups = append(r.Groups, status)
+		if status.Challenge != ChallengeRefuted {
+			for _, m := range g.Members {
+				lensFindings[m.Lens]++
+			}
+		}
+	}
+	r.Rows = make([]CheckRow, len(facts.Checks))
+	for i, row := range facts.Checks {
+		if row.Kind == "reviewer" && row.Status == CheckGap {
+			row = settleLensRow(run, row, scopes, r.Plan, covered[row.ID], scopeSet, r.Sampled)
+			row.Findings = lensFindings[row.ID]
+		}
+		r.Rows[i] = row
+	}
+	r.Blockers, r.GapIDs = ordinaryBlockers(r)
+	r.Verdict, r.Whole = ordinaryVerdict(r)
+	return r, nil
+}
+
+func prefixRejected(prefix string, in []RejectedFinding) []RejectedFinding {
+	out := make([]RejectedFinding, 0, len(in))
+	for _, f := range in {
+		out = append(out, RejectedFinding{ID: prefix + f.ID, Reason: f.Reason})
+	}
+	return out
+}
+
+func checkRecordAgainstPlan(rec ReviewRecord, plan *ReviewPlan) error {
+	if plan == nil {
+		return fmt.Errorf("review record %s/%s exists but the run has no review plan", rec.Lens, rec.Unit)
+	}
+	for _, u := range plan.Units {
+		if u.ID != rec.Unit {
+			continue
+		}
+		if u.Digest != rec.PacketDigest || strings.Join(u.Files, "\n") != strings.Join(rec.Files, "\n") {
+			return fmt.Errorf("review record %s/%s does not match the review plan", rec.Lens, rec.Unit)
+		}
+		for _, l := range plan.Lenses {
+			if l.ID == rec.Lens && containsText(l.Units, rec.Unit) {
+				return nil
+			}
+		}
+	}
+	return fmt.Errorf("review record %s/%s is not part of the review plan", rec.Lens, rec.Unit)
+}
+
+func settleLensRow(run string, row CheckRow, scopes LensScopes, plan *ReviewPlan, covered, scope map[string]bool, sampled bool) CheckRow {
+	lens, ok := scopes.Lenses[row.ID]
+	if !ok || plan == nil {
+		return row
+	}
+	var planned *ReviewLens
+	for i := range plan.Lenses {
+		if plan.Lenses[i].ID == row.ID {
+			planned = &plan.Lenses[i]
+		}
+	}
+	if planned == nil {
+		return row
+	}
+	need := 0
+	missing := 0
+	for _, p := range lens.Paths {
+		if !scope[p] {
+			continue
+		}
+		need++
+		if !covered[p] {
+			missing++
+		}
+	}
+	row.Files = need
+	switch {
+	case need == 0 && sampled:
+		row.Status, row.Gaps, row.Rerun, row.Close = CheckNA, nil, "", ""
+		row.Reason = "the sample holds no file this lens reads"
+	case need > 0 && missing == 0:
+		row.Status, row.Gaps, row.Rerun, row.Close = CheckChecked, nil, "", ""
+		row.Evidence = "reviews/" + row.ID + "/"
+	default:
+		row.Status = CheckGap
+		row.Gaps = []string{fmt.Sprintf("lens-reviewed:%s:%d/%d", row.ID, need-missing, need)}
+		var todo []string
+		for _, u := range planned.Units {
+			if _, err := os.Lstat(filepath.Join(run, "reviews", row.ID, u+".json")); err != nil {
+				todo = append(todo, u)
+			}
+		}
+		row.Rerun = "legion audit units " + RunToken + " --lens " + row.ID
+		row.Close = "review units " + strings.Join(todo, ", ") + " for " + row.ID + " and ingest each result: legion audit ingest " + RunToken + " --provider " + row.ID + " --result <file>"
+	}
+	return row
+}
+
+func ordinaryBlockers(r *OrdinaryRun) (blockers, gaps []string) {
+	for _, row := range r.Rows {
+		if row.Failed {
+			blockers = append(blockers, row.ID+" failed in the gate's stored result")
+		}
+		if row.Status == CheckGap && row.Required {
+			gaps = append(gaps, row.ID)
+		}
+	}
+	for _, f := range r.Facts.Findings {
+		if severityRank(f.Severity) >= severityRank("medium") {
+			blockers = append(blockers, fmt.Sprintf("%s finding %s (%s) at %s", f.Check, f.ID, f.Severity, f.Location))
+		}
+	}
+	for _, g := range r.Groups {
+		if g.Challenge != ChallengeRefuted && severityRank(g.Severity) >= severityRank("medium") {
+			blockers = append(blockers, fmt.Sprintf("finding group %s (%s, %s) in %s, challenge: %s", g.ID, g.Severity, g.Cause, g.Path, g.Challenge))
+		}
+	}
+	sort.Strings(blockers)
+	sort.Strings(gaps)
+	return blockers, gaps
+}
+
+func ordinaryVerdict(r *OrdinaryRun) (verdict, whole string) {
+	switch {
+	case len(r.Blockers) > 0:
+		return VerdictBlock, VerdictBlock
+	case len(r.GapIDs) > 0, r.Scope == 0, r.Reviewed < r.Scope:
+		return VerdictUnknown, VerdictUnknown
+	case r.Sampled:
+		return VerdictPass, VerdictUnknown
+	}
+	return VerdictPass, VerdictPass
+}
+
+// OrdinaryVerdictRecord is verdict.json.
+type OrdinaryVerdictRecord struct {
+	SchemaVersion   int            `json:"schemaVersion"`
+	Kind            string         `json:"kind"`
+	Verdict         string         `json:"verdict"`
+	WholeRepository string         `json:"wholeRepository"`
+	Sampled         bool           `json:"sampled"`
+	Reviewed        int            `json:"reviewed"`
+	Of              int            `json:"of"`
+	Counts          map[string]int `json:"counts"`
+	Blockers        []string       `json:"blockers"`
+	RequiredGaps    []string       `json:"requiredGaps"`
+	FilesDigest     string         `json:"filesDigest"`
+	FactsDigest     string         `json:"factsDigest"`
+}
+
+// Record returns the verdict.json of the run.
+func (r *OrdinaryRun) Record() OrdinaryVerdictRecord {
+	return OrdinaryVerdictRecord{
+		SchemaVersion: 1, Kind: ordinaryVerdictKind, Verdict: r.Verdict, WholeRepository: r.Whole, Sampled: r.Sampled,
+		Reviewed: r.Reviewed, Of: r.Judged, Counts: CheckCounts(r.Rows), Blockers: nonNilStrings(r.Blockers), RequiredGaps: nonNilStrings(r.GapIDs),
+		FilesDigest: r.Files.Digest, FactsDigest: r.FactsHash,
+	}
+}
+
+// WriteOrdinaryReport derives the verdict and writes report.md and verdict.json. Running it again replaces both.
+func WriteOrdinaryReport(run string) (*OrdinaryRun, error) {
+	r, err := ComputeOrdinaryRun(run)
+	if err != nil {
+		return nil, err
+	}
+	folder, err := OrdinaryRoot(run)
+	if err != nil {
+		return nil, err
+	}
+	abs, err := filepath.Abs(run)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := json.MarshalIndent(r.Record(), "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(run, "verdict.json"), append(raw, '\n'), 0o644); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(run, "report.md"), []byte(RenderOrdinaryReport(r, folder, abs)), 0o644); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// VerdictLine is the line of report.md that carries the verdict.
+func VerdictLine(verdict string) string { return "**Verdict: " + verdict + "**" }
+
+// RenderOrdinaryReport renders the one report of a run.
+func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
+	var b strings.Builder
+	counts := CheckCounts(r.Rows)
+	b.WriteString("# Audit report\n\n")
+	b.WriteString(VerdictLine(r.Verdict) + "\n\n")
+	fmt.Fprintf(&b, "Whole repository: %s\n\n", r.Whole)
+	fmt.Fprintf(&b, "Reviewed %d of %d files.", r.Reviewed, r.Judged)
+	if r.Sampled {
+		fmt.Fprintf(&b, " SAMPLED: a sample of %d files was asked for. A PASS covers only the files read; the rest of the repository is UNKNOWN.", len(r.Plan.Sample))
+	} else if r.Reviewed < r.Judged {
+		b.WriteString(" Not every file was read, so the whole is UNKNOWN unless a finding blocks it.")
+	}
+	b.WriteString("\n\n")
+	if skipped := r.Files.SkipCounts(); len(skipped) > 0 {
+		var parts []string
+		for reason, n := range skipped {
+			parts = append(parts, fmt.Sprintf("%d %s", n, reason))
+		}
+		sort.Strings(parts)
+		fmt.Fprintf(&b, "Not judged (no reviewer can read them): %s.\n\n", strings.Join(parts, ", "))
+	}
+	if r.Facts.Commit != "" {
+		fmt.Fprintf(&b, "Commit %s, tree %s.", r.Facts.Commit, r.Facts.Tree)
+		if r.Facts.Dirty {
+			b.WriteString(" The working tree differs from that commit.")
+		}
+		b.WriteString("\n\n")
+	}
+	fmt.Fprintf(&b, "Checks: %d CHECKED, %d NA, %d GAP (%d GAP in required checks).\n\n", counts[CheckChecked], counts[CheckNA], counts[CheckGap], len(r.GapIDs))
+	b.WriteString("## Why\n\n")
+	switch r.Verdict {
+	case VerdictBlock:
+		for _, why := range r.Blockers {
+			b.WriteString("- " + why + "\n")
+		}
+	case VerdictUnknown:
+		if len(r.GapIDs) > 0 {
+			fmt.Fprintf(&b, "- %d required checks are a GAP: no verdict can be PASS while one is open.\n", len(r.GapIDs))
+		}
+		if r.Scope == 0 {
+			b.WriteString("- No file could be read by a reviewer.\n")
+		} else if r.Reviewed < r.Scope {
+			fmt.Fprintf(&b, "- %d of %d files were not read by any reviewer.\n", r.Scope-r.Reviewed, r.Scope)
+		}
+	default:
+		b.WriteString("- Every required check is CHECKED or NA, no finding stands and every file in scope was read.\n")
+	}
+	b.WriteString("\n## Findings\n\n")
+	standing, refuted := 0, 0
+	for _, g := range r.Groups {
+		if g.Challenge == ChallengeRefuted {
+			refuted++
+			continue
+		}
+		standing++
+		fmt.Fprintf(&b, "### %s %s in `%s`\n\nCause: %s. Challenge: %s.", g.ID, g.Severity, g.Path, g.Cause, g.Challenge)
+		if g.Reason != "" {
+			b.WriteString(" " + g.Reason)
+		}
+		b.WriteString("\n\n")
+		for _, m := range g.Members {
+			fmt.Fprintf(&b, "- %s, unit %s, line %d: %s. %s\n  Quote: `%s`\n", m.Lens, m.Unit, m.Line, m.Title, m.Claim, strings.ReplaceAll(strings.TrimSpace(m.Quote), "\n", " / "))
+		}
+		b.WriteString("\n")
+	}
+	for _, f := range r.Facts.Findings {
+		standing++
+		fmt.Fprintf(&b, "### %s %s at %s\n\n%s %s\n\n", f.Check, f.Severity, f.Location, f.Title, f.Message)
+	}
+	if standing == 0 {
+		b.WriteString("None.\n\n")
+	}
+	if refuted > 0 {
+		fmt.Fprintf(&b, "%d groups were refuted by the challenge, each with a quote that passed the quote check.\n\n", refuted)
+	}
+	if len(r.Rejected) > 0 {
+		fmt.Fprintf(&b, "## Rejected\n\n%d findings were rejected before the challenge:\n\n", len(r.Rejected))
+		for _, rej := range r.Rejected {
+			fmt.Fprintf(&b, "- %s: %s\n", rej.ID, rej.Reason)
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("## Gaps\n\n")
+	gaps := 0
+	for _, row := range r.Rows {
+		if row.Status != CheckGap {
+			continue
+		}
+		gaps++
+		cmd := row.Close
+		if cmd == "" {
+			cmd = row.Rerun
+		}
+		required := "required"
+		if !row.Required {
+			required = "not required"
+		}
+		fmt.Fprintf(&b, "- `%s` (%s): %s. To close or rerun: `%s`\n", row.ID, required, Fill(strings.Join(row.Gaps, ", "), folder, run), Fill(cmd, folder, run))
+	}
+	if gaps == 0 {
+		b.WriteString("None.\n")
+	}
+	b.WriteString("\nThe full status table is in status.md; how each tool ran is in facts.json.\n")
+	return b.String()
+}
+
+// OrdinaryVerifyReport is what legion verify says about an ordinary run.
+type OrdinaryVerifyReport struct {
+	Intact   bool     `json:"intact"`
+	Verdict  string   `json:"verdict"`
+	Problems []string `json:"problems"`
+	Drift    []string `json:"drift"`
+}
+
+// VerifyOrdinaryRun re-derives the verdict from the facts, files and reviews and compares it with verdict.json and report.md.
+// It also checks that the judged files still match the frozen list. Nothing here is signed, so a PASS is not release approval.
+func VerifyOrdinaryRun(run string) (OrdinaryVerifyReport, error) {
+	out := OrdinaryVerifyReport{Problems: []string{}, Drift: []string{}}
+	r, err := ComputeOrdinaryRun(run)
+	if err != nil {
+		return out, err
+	}
+	out.Verdict = r.Verdict
+	root, err := OrdinaryRoot(run)
+	if err != nil {
+		return out, err
+	}
+	for _, f := range r.Files.Judged() {
+		if _, err := ReadJudgedSources(root, []FrozenFile{f}); err != nil {
+			out.Drift = append(out.Drift, f.Path)
+		}
+	}
+	rawVerdict, err := os.ReadFile(filepath.Join(run, "verdict.json"))
+	switch {
+	case os.IsNotExist(err):
+		out.Problems = append(out.Problems, "verdict.json is missing: run legion audit report")
+	case err != nil:
+		return out, err
+	default:
+		var stored OrdinaryVerdictRecord
+		want, _ := json.Marshal(r.Record())
+		decodeErr := json.Unmarshal(rawVerdict, &stored)
+		got, _ := json.Marshal(stored)
+		if decodeErr != nil || string(got) != string(want) {
+			out.Problems = append(out.Problems, "verdict.json differs from the verdict derived from the run")
+		}
+	}
+	report, err := os.ReadFile(filepath.Join(run, "report.md"))
+	switch {
+	case os.IsNotExist(err):
+		out.Problems = append(out.Problems, "report.md is missing: run legion audit report")
+	case err != nil:
+		return out, err
+	case !strings.Contains(string(report), VerdictLine(r.Verdict)+"\n"):
+		out.Problems = append(out.Problems, "report.md does not carry the derived verdict "+r.Verdict)
+	}
+	for _, row := range r.Rows {
+		if row.Evidence != "" && strings.HasPrefix(row.Evidence, "tools/") {
+			if _, err := os.Lstat(filepath.Join(run, filepath.FromSlash(row.Evidence))); err != nil {
+				out.Problems = append(out.Problems, "the output of "+row.ID+" is missing: "+row.Evidence)
+			}
+		}
+	}
+	for _, t := range r.Facts.Tools {
+		if t.Output != "" {
+			if _, err := os.Lstat(filepath.Join(run, filepath.FromSlash(t.Output))); err != nil {
+				out.Problems = append(out.Problems, "the output of "+t.Name+" is missing: "+t.Output)
+			}
+		}
+	}
+	out.Intact = len(out.Problems) == 0
+	return out, nil
+}

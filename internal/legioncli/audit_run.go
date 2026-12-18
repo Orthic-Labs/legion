@@ -43,6 +43,14 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 			return runAuditIngest(args[1:], out, errOut, jsonOut)
 		case "findings":
 			return runAuditFindings(args[1:], out, errOut, jsonOut)
+		case "units":
+			return runAuditUnits(args[1:], out, errOut)
+		case "groups":
+			return runAuditGroups(args[1:], out, errOut)
+		case "challenge":
+			return runAuditChallenge(args[1:], out, errOut)
+		case "report":
+			return runAuditReport(args[1:], out, errOut, jsonOut)
 		}
 	}
 	native, args, code := extractNativeAuditOptions(args, errOut)
