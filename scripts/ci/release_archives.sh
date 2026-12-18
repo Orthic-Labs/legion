@@ -30,7 +30,7 @@ variant() {
 	mkdir -p "$work/$name/src"
 	git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -xf - -C "$work/$name/src"
 	sed -i "s/\"version\": *\"$version\"/\"version\": \"$number\"/" "$work/$name/src/release/version.json"
-	(cd "$work/$name/src" && python3 -I adapters/generate.py >/dev/null)
+	(cd "$work/$name/src" && go run ./cmd/legion-dev generate-adapters >/dev/null)
 	if [ "$name" = failing ]; then
 		printf 'package main\n\nimport (\n\t"fmt"\n\t"os"\n)\n\nfunc main() {\n\tfmt.Fprintln(os.Stderr, "lg-install: this build fails on purpose")\n\tos.Exit(7)\n}\n' >"$work/$name/src/cmd/lg-install/main.go"
 	fi

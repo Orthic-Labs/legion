@@ -65,7 +65,7 @@ func newAssembleRepo(t *testing.T) string {
 		"skills/alchemist/__pycache__/x.pyc":                "junk",
 		"adapters/claude/agents/alchemist.md":               "agent\n",
 		"adapters/codex/agents/alchemist.toml":              "agent\n",
-		"core/hooks/run.py":                                 "print(1)\n",
+		"core/hooks/lg-hook":                                "#!/bin/sh\n",
 		"core/hooks/__pycache__/run.cpython.pyc":            "junk",
 		"src/registry/skills/index.json":                    `{"schemaVersion":2,"bundles":[{"id":"alchemist","source":"skills/alchemist/SKILL.md","manifest":null},{"id":"plan","source":"skills/plan/SKILL.md","manifest":null}]}`,
 		"src/config/capability-aliases.json":                `{}`,
@@ -139,7 +139,7 @@ func TestAssembleNativeReleaseWritesAVerifiedPayload(t *testing.T) {
 		"share/legion/assets/skills/alchemist/SKILL.md", "share/legion/assets/skills/plan/SKILL.md", "share/legion/assets/skills/_shared/shared.md",
 		"plugin/.claude-plugin/plugin.json", "plugin/.codex-plugin/plugin.json", "plugin/.antigravity-plugin/plugin.json", "plugin/.muse-plugin/plugin.json",
 		"plugin/skills/alchemist/SKILL.md", "plugin/hooks.json", "plugin/hooks/claude-hooks.json",
-		"plugin/rules/AGENTS.md", "plugin/assets/logo.svg", "plugin/core/hooks/run.py",
+		"plugin/rules/AGENTS.md", "plugin/assets/logo.svg", "plugin/core/hooks/lg-hook",
 		".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json",
 	} {
 		if !exists(out, rel) {

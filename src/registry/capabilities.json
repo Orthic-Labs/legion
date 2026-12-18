@@ -408,7 +408,7 @@
     },
     "lg-brand-identity": {
       "kind": "command-line-tool",
-      "summary": "Legion's brand-identity helper: contrast, OKLCH conversion and palette audit (`tools/brand-identity`, launched by `bin/lg-brand-identity`).",
+      "summary": "Legion's brand-identity helper: contrast, OKLCH conversion and palette audit (the Go command `lg-brand-identity`, `cmd/lg-brand-identity`).",
       "degradation": "The step that calls `lg-brand-identity` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
@@ -506,7 +506,7 @@
     },
     "lg-foundation": {
       "kind": "command-line-tool",
-      "summary": "Legion's foundation helpers: atom-report validation and analytics export (`tools/foundation`, launched by `bin/lg-foundation`).",
+      "summary": "Legion's foundation helpers: atom-report validation and analytics export (the Go command `lg-foundation`, `cmd/lg-foundation`).",
       "degradation": "The step that calls `lg-foundation` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
