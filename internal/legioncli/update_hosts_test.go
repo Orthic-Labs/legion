@@ -348,7 +348,7 @@ func TestUpdateHandsOffFromTheInstalledProgram(t *testing.T) {
 	if _, err := os.Stat(helper); err != nil {
 		t.Fatalf("the helper is a copy of the running program outside current: %v", err)
 	}
-	text := updateWaitForLog(t, log, "update --rollback --root "+h.root+" --wait-pid "+strconv.Itoa(os.Getpid())+" --confirm --discard --no-hosts")
+	text := updateWaitForLog(t, log, "update --rollback --root "+updateResolved(h.root)+" --wait-pid "+strconv.Itoa(os.Getpid())+" --confirm --discard --no-hosts")
 	if !strings.Contains(text, "1.0.2 update --rollback") {
 		t.Fatalf("the helper is the running program:\n%s", text)
 	}
@@ -358,7 +358,7 @@ func TestUpdateHandsOffFromTheInstalledProgram(t *testing.T) {
 	if code != 0 || got["status"] != "handed-off" || h.version("current") != "1.0.2" {
 		t.Fatalf("--from by the installed program: %d %v %s", code, got, errOut)
 	}
-	updateWaitForLog(t, log, "1.0.3 update --from "+v3+" --root "+h.root+" --wait-pid "+strconv.Itoa(os.Getpid())+" --confirm --no-path")
+	updateWaitForLog(t, log, "1.0.3 update --from "+v3+" --root "+updateResolved(h.root)+" --wait-pid "+strconv.Itoa(os.Getpid())+" --confirm --no-path")
 
 	updateExecutable = func() string { return filepath.Join(h.base, "outside", "legion") }
 	if code, got, errOut := h.run("--from", v3, "--confirm"); code != 0 || got["status"] != "applied" || h.version("current") != "1.0.3" {
