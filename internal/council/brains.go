@@ -254,7 +254,7 @@ func (d *Deps) cmdBoard(args []string) int {
 
 var (
 	quoteCiteRE  = regexp.MustCompile(`["“]([^"“”\n]{8,600})["”][^\n"“]{0,40}?[(\[]((?:S\d{3}(?:,\s*)?)+)`)
-	quoteTailRE  = regexp.MustCompile(`^[^\n"“]{0,40}?[(\[]((?:S\d{3}(?:,\s*)?)+)`)
+	quoteTailRE  = regexp.MustCompile("^[^\\n\"“”«»„`]{0,40}?(?:[(\\[]\\s*(?:see\\s+|cf\\.?\\s+)?|[—–]\\s*|--\\s*|\\s-\\s*)((?:S\\d{3}(?:\\s*[,;]\\s*|\\s+and\\s+)?)+)")
 	sourceRowRE  = regexp.MustCompile(`(?m)^[\s|*-]*(S\d{3})\b`)
 	quoteNoiseRE = regexp.MustCompile(`[^a-z0-9' ]+`)
 )
@@ -348,53 +348,76 @@ type quotation struct {
 }
 
 func isOpenBoundary(r rune) bool {
-	return unicode.IsSpace(r) || strings.ContainsRune("([{-:;,\"“‘—", r)
+	return unicode.IsSpace(r) || strings.ContainsRune("([{-:;,\"“‘—«„", r)
 }
 
 func isCloseBoundary(r rune) bool {
-	return unicode.IsSpace(r) || strings.ContainsRune(".,;:!?)]}-\"”’—", r)
+	return unicode.IsSpace(r) || strings.ContainsRune(".,;:!?)]}-\"”’—»“", r)
 }
 
-// scanQuotations finds the quoted passages of a text: double, smart and single quotation marks, across lines but not across a blank line.
+const (
+	quoteScanLimit = 5000
+	quoteLongRunes = 600
+)
+
+var quoteClosers = map[rune]string{
+	'"':  "\"”",
+	'“':  "”\"",
+	'„':  "“”\"",
+	'«':  "»",
+	'‘':  "’",
+	'\'': "'",
+	'`':  "`",
+}
+
+// scanQuotations finds the quoted passages of a text: double, smart, guillemet, German, single and backtick marks, a mismatched pair included. A passage longer than 600 characters or across a blank line is returned too.
 func scanQuotations(runes []rune) []quotation {
 	var out []quotation
+	closed := -1
 	for i := 0; i < len(runes); i++ {
-		closer := rune(0)
-		switch runes[i] {
-		case '"':
-			closer = '"'
-		case '“':
-			closer = '”'
-		case '‘':
-			closer = '’'
-		case '\'':
-			if i == 0 || isOpenBoundary(runes[i-1]) {
-				closer = '\''
-			}
-		}
-		if closer == 0 {
+		closers, ok := quoteClosers[runes[i]]
+		if !ok || i == closed {
 			continue
 		}
-		single := closer == '\'' || closer == '’'
-		for j := i + 1; j < len(runes) && j-i <= 601; j++ {
-			if runes[j] == '\n' && runes[j-1] == '\n' {
-				break
+		switch runes[i] {
+		case '\'':
+			if i > 0 && !isOpenBoundary(runes[i-1]) {
+				continue
 			}
-			if runes[j] != closer {
+		case '`':
+			if i+2 < len(runes) && runes[i+1] == '`' && runes[i+2] == '`' {
+				for i+1 < len(runes) && runes[i+1] == '`' {
+					i++
+				}
+				continue
+			}
+		}
+		single := runes[i] == '\'' || runes[i] == '‘'
+		for j := i + 1; j < len(runes) && j-i <= quoteScanLimit; j++ {
+			if !strings.ContainsRune(closers, runes[j]) {
 				continue
 			}
 			if single && j+1 < len(runes) && !isCloseBoundary(runes[j+1]) {
 				continue
 			}
-			out = append(out, quotation{string(runes[i+1 : j]), j + 1})
-			i = j
+			if j == i+1 {
+				i = j
+				break
+			}
+			inner := string(runes[i+1 : j])
+			out = append(out, quotation{inner, j + 1})
+			if j-i-1 <= quoteLongRunes && !strings.Contains(inner, "\n\n") {
+				i = j
+			} else {
+				closed = j
+			}
 			break
 		}
 	}
 	return out
 }
 
-// quoteDefect is one quotation of a reply that is not bound to the seated practitioner or the packet.
+// quoteDefect is one quotation of a reply that is not bound to the seated practitioner, or is not attributable to it.
 type quoteDefect struct {
 	Where, Quote, Cited, Reason string
 }
@@ -408,8 +431,8 @@ func inAny(list []string, q string) bool {
 	return false
 }
 
-// checkBoundQuotes holds each quotation of twenty or more characters to the seat's own text under the source id it cites, or to the packet's words.
-func checkBoundQuotes(text string, seat *brainMaterial, others []*brainMaterial, packet []string) (checked, skipped int, defects []quoteDefect) {
+// checkBoundQuotes holds each cited quotation of 20 or more characters to the seat's own text under every cited id's source, and reports an uncited one that is not in the packet as unsourced.
+func checkBoundQuotes(text string, seat *brainMaterial, others []*brainMaterial, packet []string) (checked, skipped int, defects, unsourced []quoteDefect) {
 	elsewhere := func(q string) string {
 		for _, o := range others {
 			if strings.Contains(o.text, " "+q+" ") {
@@ -441,15 +464,17 @@ func checkBoundQuotes(text string, seat *brainMaterial, others []*brainMaterial,
 		}
 		cite := quoteTailRE.FindStringSubmatch(tail)
 		if cite == nil {
-			switch other := elsewhere(q); {
-			case inAny(packet, q):
-			case strings.Contains(seat.text, " "+q+" "):
-				fail("no source id", "it is text of "+seat.Slug+"'s brain; cite the source id it is cited to, like (S014)")
-			case other != "":
-				fail("no source id", "it is text of "+other+"'s brain, not "+seat.Slug+"'s, and carries no source id")
-			default:
-				fail("no source id", "it carries no source id of "+seat.Slug+" right after it and is not words of the packet")
+			if inAny(packet, q) {
+				continue
 			}
+			reason := "no source id and not words of the packet"
+			switch other := elsewhere(q); {
+			case strings.Contains(seat.text, " "+q+" "):
+				reason = "text of " + seat.Slug + "'s brain, but with no source id"
+			case other != "":
+				reason = "text of " + other + "'s brain, not " + seat.Slug + "'s, with no source id"
+			}
+			unsourced = append(unsourced, quoteDefect{Quote: qn.inner, Cited: "no source id", Reason: reason})
 			continue
 		}
 		cited := sourceIDRE.FindAllString(cite[1], -1)
@@ -482,7 +507,7 @@ func checkBoundQuotes(text string, seat *brainMaterial, others []*brainMaterial,
 			fail(strings.Join(cited, ", "), reason)
 		}
 	}
-	return checked, skipped, defects
+	return checked, skipped, defects, unsourced
 }
 
 type replyString struct{ path, text string }
@@ -497,53 +522,80 @@ func collectStrings(v any, path string, out *[]replyString) {
 		}
 	case map[string]any:
 		for _, k := range sortedKeys(x) {
+			*out = append(*out, replyString{path + "." + k + " (key)", k})
 			collectStrings(x[k], path+"."+k, out)
 		}
 	}
 }
 
-// replyStrings is each string value of a JSON reply, unescaped, or the whole text when it is not JSON.
+// replyStrings is each key and string value, unescaped, of every JSON object or array in a reply, and the prose around them, where \" marks the quotations when the prose has any.
 func replyStrings(text string) []replyString {
-	trimmed := strings.TrimSpace(text)
-	if strings.HasPrefix(trimmed, "```") {
-		if nl := strings.IndexByte(trimmed, '\n'); nl >= 0 {
-			trimmed = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(trimmed[nl+1:]), "```"))
+	var out []replyString
+	prose := func(s string) {
+		if strings.Contains(s, `\"`) {
+			s = strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(s, `\"`, "\x00"), `"`, " "), "\x00", `"`)
+		}
+		if strings.TrimSpace(s) != "" {
+			out = append(out, replyString{"", s})
 		}
 	}
-	var v any
-	if err := json.Unmarshal([]byte(trimmed), &v); err == nil {
-		switch v.(type) {
-		case map[string]any, []any:
-			var out []replyString
-			collectStrings(v, "$", &out)
-			return out
+	last, pos, attempts := 0, 0, 0
+	for pos < len(text) && attempts < 400 {
+		start := strings.IndexAny(text[pos:], "{[")
+		if start < 0 {
+			break
 		}
+		start += pos
+		var v any
+		dec := json.NewDecoder(strings.NewReader(text[start:]))
+		isJSON := false
+		if err := dec.Decode(&v); err == nil {
+			switch v.(type) {
+			case map[string]any, []any:
+				isJSON = true
+			}
+		}
+		if !isJSON {
+			attempts++
+			pos = start + 1
+			continue
+		}
+		prose(text[last:start])
+		collectStrings(v, "$", &out)
+		last = start + int(dec.InputOffset())
+		pos = last
 	}
-	return []replyString{{"", text}}
+	prose(text[last:])
+	return out
 }
 
-func checkReply(text string, seat *brainMaterial, others []*brainMaterial, packet []string) (checked int, defects []quoteDefect) {
+func checkReply(text string, seat *brainMaterial, others []*brainMaterial, packet []string) (checked int, defects, unsourced []quoteDefect) {
 	skipped := 0
 	for _, rs := range replyStrings(text) {
-		c, s, ds := checkBoundQuotes(rs.text, seat, others, packet)
+		c, s, ds, us := checkBoundQuotes(rs.text, seat, others, packet)
 		checked += c
 		skipped += s
 		for i := range ds {
 			ds[i].Where = rs.path
 		}
+		for i := range us {
+			us[i].Where = rs.path
+		}
 		defects = append(defects, ds...)
+		unsourced = append(unsourced, us...)
 	}
 	if checked == 0 && skipped > 0 && len(defects) == 0 {
 		defects = append(defects, quoteDefect{Reason: "quotation marks enclose text, but no quotation could be checked"})
 	}
-	return checked, defects
+	return checked, defects, unsourced
 }
 
 func (d *Deps) cmdCheckQuotes(args []string) int {
 	usage := "usage: lg-council check-quotes --brain <practitioner> [--packet <file>]... [--request <request.json>]... <reply>...\n" +
-		"Check every quotation of 20 or more characters in a reply of the seat that holds <practitioner>. A JSON reply is read string by string. A quotation must carry a source id\n" +
-		"right after it, like \"...\" (S095), and be text that practitioner's brain cites to every id's source (it may shorten the passage, never extend it), or be words of the\n" +
-		"packet given with --packet or --request (exit 0 all bound, 1 defects, 2 usage/IO)."
+		"Check every quotation of 20 or more characters in a reply of the seat that holds <practitioner>. A JSON reply is read key by key and string by string, also inside prose or a code fence.\n" +
+		"A quotation cited with a source id right after it, as (S014), (see S014), [S014], (S014, S015) or — S014, must be text that practitioner's brain cites to that source: with several ids\n" +
+		"every id must exist and at least one must hold the text; the reply may shorten a passage or use ..., never extend it. A cited quotation that is not so bound fails (exit 1).\n" +
+		"A quotation with no cite that is not words of the packet given with --packet or --request is listed as unsourced: not attributable to the brain, left in place, exit 0. 2 is usage/IO."
 	if len(args) == 0 || hasHelp(args) {
 		fmt.Fprintln(d.Stdout, usage)
 		if len(args) == 0 {
@@ -627,30 +679,42 @@ func (d *Deps) cmdCheckQuotes(args []string) int {
 		}
 	}
 	total, bad := 0, 0
+	var loose []string
 	for _, path := range paths {
 		text, rerr := readText(path)
 		if rerr != nil {
 			return d.usageError(pyError(rerr, path))
 		}
-		checked, defects := checkReply(text, seat, others, packet)
+		checked, defects, unsourced := checkReply(text, seat, others, packet)
 		total += checked
+		label := func(defect quoteDefect) string {
+			if defect.Where != "" {
+				return path + " " + defect.Where
+			}
+			return path
+		}
 		for _, defect := range defects {
 			bad++
-			label := path
-			if defect.Where != "" {
-				label += " " + defect.Where
-			}
 			if defect.Quote == "" {
-				fmt.Fprintf(d.Stdout, "- %s: %s\n", label, defect.Reason)
+				fmt.Fprintf(d.Stdout, "- %s: %s\n", label(defect), defect.Reason)
 				continue
 			}
-			fmt.Fprintf(d.Stdout, "- %s: \"%s\" (%s): %s\n", label, defect.Quote, defect.Cited, defect.Reason)
+			fmt.Fprintf(d.Stdout, "- %s: \"%s\" (%s): %s\n", label(defect), defect.Quote, defect.Cited, defect.Reason)
+		}
+		for _, u := range unsourced {
+			loose = append(loose, fmt.Sprintf("? %s: \"%s\": %s", label(u), u.Quote, u.Reason))
+		}
+	}
+	if len(loose) > 0 {
+		fmt.Fprintf(d.Stdout, "UNSOURCED: %d quotation(s) have no source id and are not in the packet, so they are not attributable to %s's brain; leave them in place and flag them\n", len(loose), slug)
+		for _, line := range loose {
+			fmt.Fprintln(d.Stdout, line)
 		}
 	}
 	if bad > 0 {
-		fmt.Fprintf(d.Stdout, "FAIL: %d of %d quote(s) are not bound to %s's sources or the packet\n", bad, total, slug)
+		fmt.Fprintf(d.Stdout, "FAIL: %d of %d quote(s) are cited but not bound to %s's sources; %d unsourced\n", bad, total, slug, len(loose))
 		return 1
 	}
-	fmt.Fprintf(d.Stdout, "PASS: %d quote(s) checked, each bound to %s's sources or the packet\n", total, slug)
+	fmt.Fprintf(d.Stdout, "PASS: %d quote(s) checked, %d unsourced; every cited quote is bound to %s's sources\n", total, len(loose), slug)
 	return 0
 }

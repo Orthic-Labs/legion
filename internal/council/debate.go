@@ -153,6 +153,7 @@ type debateDissent struct {
 }
 
 type debateResult struct {
+	SchemaVersion   string             `json:"schemaVersion,omitempty"`
 	Means           map[string]float64 `json:"means"`
 	Leader          string             `json:"leader"`
 	Spread          int                `json:"spread"`
@@ -467,6 +468,9 @@ func ComputeResult(db *debate, request *pyjson.Object) debateResult {
 	}
 	cards := db.carded()
 	legacy := db.SchemaVersion == debateSchemaV1
+	if !legacy {
+		res.SchemaVersion = debateSchemaVersion
+	}
 	final := map[string]map[string]int{}
 	for _, c := range cards {
 		final[c.Lens] = cardScores(c)
@@ -995,7 +999,9 @@ func (d *Deps) cmdDebateResult(args []string) int {
 	if request == nil {
 		return d.usageError("--request is required: a move counts only when it quotes the packet item or chair note it cites")
 	}
-	d.printJSON(ComputeResult(db, request))
+	typed := *db
+	typed.SchemaVersion = debateSchemaVersion
+	d.printJSON(ComputeResult(&typed, request))
 	return 0
 }
 
@@ -1031,6 +1037,9 @@ func (d *Deps) cmdValidateDebate(args []string) int {
 		errs = ValidateDebate(db, request)
 	}
 	if len(errs) == 0 {
+		if db.SchemaVersion == debateSchemaV1 {
+			fmt.Fprintln(d.Stdout, "legacy record: untyped moves counted under the v1 rule")
+		}
 		fmt.Fprintln(d.Stdout, "PASS: Council debate is valid")
 		return 0
 	}

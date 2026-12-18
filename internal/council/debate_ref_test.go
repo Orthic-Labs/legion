@@ -115,7 +115,7 @@ func TestVersionOneRecordsKeepTheOldCounting(t *testing.T) {
 	if len(db.Result.UnevidencedMove) != 0 || db.Result.Means["A"] != 6 {
 		t.Fatalf("a version 1 record counts a move that quotes the packet or a chair note with no reference: %+v", db.Result)
 	}
-	if got := runCLI(t, deps, "validate-debate", debatePath, "--request", requestPath); got.code != 0 || got.out != "PASS: Council debate is valid\n" {
+	if got := runCLI(t, deps, "validate-debate", debatePath, "--request", requestPath); got.code != 0 || got.out != "legacy record: untyped moves counted under the v1 rule\nPASS: Council debate is valid\n" {
 		t.Errorf("an old-shape record must still validate: %s", got.golden())
 	}
 	_, _, current := writeDebateRecord(t, debateSchemaVersion, chair, moves)

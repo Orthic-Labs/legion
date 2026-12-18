@@ -447,6 +447,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "schemaVersion",
         "means",
         "leader",
         "spread",
@@ -458,6 +459,9 @@
         "outcome"
       ],
       "properties": {
+        "schemaVersion": {
+          "const": "council-debate-v2"
+        },
         "means": {
           "type": "object"
         },

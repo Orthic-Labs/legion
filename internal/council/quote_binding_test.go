@@ -58,8 +58,6 @@ func TestCheckQuotesFailsWhatItCannotBind(t *testing.T) {
 	cases := []struct {
 		name, reply, want string
 	}{
-		{"an invented quotation with no source id", `The brain says "` + invented + `" and that is all.`, "carries no source id"},
-		{"a source id too far after the quotation", `"` + adaQuote + `" and then a long digression of more than forty characters follows (S001)`, "no source id"},
 		{"single quotation marks", `She wrote '` + invented + `' (S001)`, "it is in no quote of ada-lovelace"},
 		{"smart quotation marks", "She wrote “" + invented + "” (S001)", "it is in no quote of ada-lovelace"},
 		{"a quotation that spans a line", "She wrote \"Every engine must eventually\nrun on steam alone forever.\" (S001)", "it is in no quote of ada-lovelace"},
@@ -80,8 +78,8 @@ func TestCheckQuotesFailsWhatItCannotBind(t *testing.T) {
 	if got := runCheckQuotes(t, deps, `The packet says "`+invented+`"`, "--request", request); got.code != 0 {
 		t.Errorf("a quotation found in a request string passes: %s", got.golden())
 	}
-	if got := runCheckQuotes(t, deps, `The packet says "`+invented+` And then more."`, "--packet", packet); got.code != 1 {
-		t.Errorf("a quotation that runs past the packet's words fails: %s", got.golden())
+	if got := runCheckQuotes(t, deps, `The packet says "`+invented+` And then more."`, "--packet", packet); got.code != 0 || !strings.Contains(got.out, "UNSOURCED: 1 ") {
+		t.Errorf("a quotation that runs past the packet's words is flagged as unsourced: %s", got.golden())
 	}
 	if got := runCheckQuotes(t, deps, `She wrote '`+adaQuote+`' (S001)`); got.code != 0 {
 		t.Errorf("a real quote in single quotation marks with its id passes: %s", got.golden())

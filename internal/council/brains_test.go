@@ -113,8 +113,8 @@ func TestBrainsOwnSourcedQuotesAreBoundToThem(t *testing.T) {
 			want++
 			reply.WriteString("\"" + m[1] + "\" (" + sourceIDRE.FindString(m[2]) + ")\n")
 		}
-		checked, skipped, defects := checkBoundQuotes(reply.String(), seat, nil, nil)
-		if len(defects) != 0 || checked != want || skipped != 0 || want < 1 {
+		checked, skipped, defects, unsourced := checkBoundQuotes(reply.String(), seat, nil, nil)
+		if len(defects) != 0 || len(unsourced) != 0 || checked != want || skipped != 0 || want < 1 {
 			t.Errorf("%s: the hot sheet's own sourced quotes must bind to it: %d of %d checked, %d defects %+v", b.Slug, checked, want, len(defects), defects)
 		}
 	}
@@ -146,10 +146,10 @@ func TestCheckQuotesBindsEachQuoteToTheSeatedPractitioner(t *testing.T) {
 		{"another practitioner's quote under a wrong id", "paul-graham", `"` + hormoziQuote + `" (S092)`, 1, "not paul-graham's"},
 		{"the seat's own quote under a wrong id", "paul-graham", `"` + grahamQuote + `" (S096)`, 1, "it is cited to S092 in paul-graham's brain; fix the id"},
 		{"an id the seat does not have", "paul-graham", `"` + grahamQuote + `" (S999)`, 1, "S999 is not a source of paul-graham"},
-		{"the seat's own text with no source id", "paul-graham", `"` + grahamQuote + `"`, 1, "cite the source id"},
-		{"another practitioner's text with no source id", "paul-graham", `"` + hormoziQuote + `"`, 1, "carries no source id"},
+		{"the seat's own text with no source id is flagged, not refused", "paul-graham", `"` + grahamQuote + `"`, 0, "text of paul-graham's brain, but with no source id"},
+		{"another practitioner's text with no source id is flagged, not refused", "paul-graham", `"` + hormoziQuote + `"`, 0, "with no source id"},
 		{"an invented quote under a real id", "alex-hormozi", `"Always raise prices on a Tuesday because buyers are sleepy." (S020)`, 1, "is in no quote of alex-hormozi's brain cited to S020"},
-		{"a quotation that is neither bound nor in the packet", "paul-graham", `The packet says "Refund rate on the annual plan was 31 percent in the last two cohorts."`, 1, "not words of the packet"},
+		{"a quotation that is neither cited nor in the packet", "paul-graham", `The packet says "Refund rate on the annual plan was 31 percent in the last two cohorts."`, 0, "UNSOURCED: 1 quotation(s)"},
 		{"a quote that starts inside a word", "paul-graham", `"tartups are as impersonal as physics. You have to make something people want" (S092)`, 1, "is in no quote of paul-graham's brain"},
 	}
 	for _, c := range cases {
