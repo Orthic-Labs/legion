@@ -655,7 +655,7 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 			fmt.Fprintf(errOut, "legion update --rollback: %v; the swap was done and is not undone: release %s is current, %s; fix the cause and run legion setup refresh --confirm, or run legion update --rollback --confirm again to swap back\n", err, now, kept)
 			return finish(1)
 		}
-		result["status"] = "applied"
+		updateReportApplied(result, u.current)
 		return finish(0)
 	}
 	var automatic *updatecheck.Automatic
@@ -907,6 +907,18 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 		fmt.Fprintf(errOut, "legion update: %v; the change was rolled back\n", err)
 		return finish(1)
 	}
-	result["status"] = "applied"
+	updateReportApplied(result, u.current)
 	return finish(0)
+}
+
+// updateReportApplied marks the run applied and reports the release now in
+// current as installed, and the one it replaced as previous.
+func updateReportApplied(result map[string]any, current string) {
+	result["status"] = "applied"
+	if before, ok := result["installed"]; ok {
+		result["previous"] = before
+	}
+	if now, err := updateReadIdentity(current); err == nil {
+		result["installed"] = now
+	}
 }

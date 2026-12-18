@@ -111,6 +111,9 @@ func TestUpdateDownloadsThePublishedRelease(t *testing.T) {
 	if code != 0 || got["status"] != "applied" {
 		t.Fatalf("the update: exit %d, %v, %s", code, got, errText)
 	}
+	if inst, prev := got["installed"].(map[string]any), got["previous"].(map[string]any); inst["releaseVersion"] != "2.0.0" || prev["releaseVersion"] != "1.0.0" {
+		t.Fatalf("an applied report names the new release installed and the old one previous: installed %v, previous %v", got["installed"], got["previous"])
+	}
 	if got := updateAvailableRelease(root); got["updateAvailable"] != false {
 		t.Fatalf("after the update the recorded release is the installed one: %v", got)
 	}
