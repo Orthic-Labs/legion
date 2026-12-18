@@ -89,24 +89,76 @@ func TestPractitionerSeatPayload(t *testing.T) {
 	}
 }
 
-func TestCheckQuotes(t *testing.T) {
-	deps := Deps{PluginRoot: repoRoot(t)}
-	brains := filepath.Join(deps.PluginRoot, "skills", "council", "brains")
-	hots, _ := filepath.Glob(filepath.Join(brains, "*", "_hot.md"))
-	if len(hots) < 16 {
-		t.Fatalf("want a hot sheet per practitioner, found %d", len(hots))
+func TestBrainsOwnSourcedQuotesAreBoundToThem(t *testing.T) {
+	deps := Deps{PluginRoot: repoRoot(t), Home: t.TempDir()}
+	roster, err := deps.brainRoster()
+	if err != nil || len(roster) < 16 {
+		t.Fatalf("want a practitioner per hot sheet: %d %v", len(roster), err)
 	}
-	if got := runCLI(t, deps, append([]string{"check-quotes"}, hots...)...); got.code != 0 || !strings.HasPrefix(got.out, "PASS: ") || strings.HasPrefix(got.out, "PASS: 0 ") {
-		t.Errorf("the brains' own quotes must check: %s", got.golden())
+	for _, b := range roster {
+		seat, lerr := loadBrainMaterial(b)
+		if lerr != nil {
+			t.Fatal(lerr)
+		}
+		hot, rerr := readText(filepath.Join(b.Dir, "_hot.md"))
+		if rerr != nil {
+			t.Fatal(rerr)
+		}
+		checked, defects := checkBoundQuotes(hot, seat, nil)
+		for _, d := range defects {
+			if d.Cited != "no source id" {
+				t.Errorf("%s: a sourced quote of its own hot sheet is not bound: %+v", b.Slug, d)
+			}
+		}
+		if checked-len(defects) < 1 {
+			t.Errorf("%s: want sourced quotes checked in the hot sheet, got %d of %d", b.Slug, checked-len(defects), checked)
+		}
 	}
-	reply := filepath.Join(t.TempDir(), "reply.md")
-	text := `Real: "I never discount but I will change terms." (S046)` + "\n" + `Invented: "Always raise prices on a Tuesday because buyers are sleepy." (S046)` + "\n"
-	if err := os.WriteFile(reply, []byte(text), 0o600); err != nil {
-		t.Fatal(err)
+}
+
+const (
+	hormoziQuote = "You make more money getting a customer than it costs you to get them within the first 30 days. That's the cheat code."
+	grahamQuote  = "Startups are as impersonal as physics. You have to make something people want, and you prosper only to the extent you do."
+)
+
+func TestCheckQuotesBindsEachQuoteToTheSeatedPractitioner(t *testing.T) {
+	deps := Deps{PluginRoot: repoRoot(t), Home: t.TempDir()}
+	check := func(brain, reply string) run {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "reply.md")
+		if err := os.WriteFile(path, []byte(reply), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return runCLI(t, deps, "check-quotes", "--brain", brain, path)
 	}
-	got := runCLI(t, deps, "check-quotes", reply)
-	if got.code != 1 || !strings.Contains(got.out, "Always raise prices on a Tuesday") || strings.Contains(got.out, "I never discount") || !strings.Contains(got.out, "FAIL: 1 of 2") {
-		t.Errorf("an invented quote must fail and a real one pass: %s", got.golden())
+	cases := []struct {
+		name, brain, reply string
+		code               int
+		want               string
+	}{
+		{"the seat's own quote under its own source id", "paul-graham", `He says "` + grahamQuote + `" (S092)`, 0, "PASS: 1 "},
+		{"the same quote for the practitioner who holds it", "alex-hormozi", `"` + hormoziQuote + `" (S020)`, 0, "PASS: 1 "},
+		{"another practitioner's quote under an id the seat has", "paul-graham", `"` + hormoziQuote + `" (S020)`, 1, "not paul-graham's"},
+		{"another practitioner's quote under a wrong id", "paul-graham", `"` + hormoziQuote + `" (S092)`, 1, "not paul-graham's"},
+		{"the seat's own quote under a wrong id", "paul-graham", `"` + grahamQuote + `" (S096)`, 1, "it is cited to S092 in paul-graham's brain; fix the id"},
+		{"an id the seat does not have", "paul-graham", `"` + grahamQuote + `" (S999)`, 1, "S999 is not a source of paul-graham"},
+		{"the seat's own text with no source id", "paul-graham", `"` + grahamQuote + `"`, 1, "cite the source id"},
+		{"another practitioner's text with no source id", "paul-graham", `"` + hormoziQuote + `"`, 1, "carries no source id"},
+		{"an invented quote under a real id", "alex-hormozi", `"Always raise prices on a Tuesday because buyers are sleepy." (S020)`, 1, "is in no quote of alex-hormozi's brain cited to S020"},
+		{"a quote of the packet with no source id is not a brain quote", "paul-graham", `The packet says "Refund rate on the annual plan was 31 percent in the last two cohorts."`, 0, "PASS: 0 "},
+		{"a quote that starts inside a word", "paul-graham", `"tartups are as impersonal as physics. You have to make something people want" (S092)`, 1, "is in no quote of paul-graham's brain"},
+	}
+	for _, c := range cases {
+		got := check(c.brain, c.reply)
+		if got.code != c.code || !strings.Contains(got.out, c.want) {
+			t.Errorf("%s: want exit %d with %q: %s", c.name, c.code, c.want, got.golden())
+		}
+	}
+	if unknown := runCLI(t, deps, "check-quotes", "--brain", "nobody", filepath.Join(testdata(t), "packet.txt")); unknown.code != 2 || !strings.Contains(unknown.err, "no practitioner nobody") {
+		t.Errorf("an unknown practitioner must be refused: %s", unknown.golden())
+	}
+	if bare := runCLI(t, deps, "check-quotes", filepath.Join(testdata(t), "packet.txt")); bare.code != 2 {
+		t.Errorf("--brain is required: %s", bare.golden())
 	}
 }
 
@@ -155,11 +207,13 @@ func TestBrainBuildEndToEnd(t *testing.T) {
 		t.Errorf("brain-sources: %s", md.golden())
 	}
 
-	root := t.TempDir()
+	root, home := t.TempDir(), t.TempDir()
 	brains := filepath.Join(root, "skills", "council", "brains")
-	brain := filepath.Join(brains, "test-person")
-	if err := os.MkdirAll(brain, 0o755); err != nil {
-		t.Fatal(err)
+	brain := filepath.Join(home, ".legion", "council", "brains", "test-person")
+	for _, dir := range []string{brains, brain} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	write := func(path, text string) {
 		t.Helper()
@@ -173,7 +227,7 @@ func TestBrainBuildEndToEnd(t *testing.T) {
 	write(filepath.Join(brain, "_hot.md"), "# Hot\n1. \"Simple things should be simple and complex things should be possible.\" (S001)\n2. \"Types are a tool... thinking about programs.\" (S001)\n## Where this lens misfires\nSmall scripts.\n")
 	write(filepath.Join(brains, "roster.json"), `{"seats": []}`)
 	write(filepath.Join(brains, "boards.json"), `{}`)
-	deps.PluginRoot = root
+	deps.PluginRoot, deps.Home = root, home
 	if ok := runCLI(t, deps, "brain-check", build, brain); ok.code != 0 || !strings.HasPrefix(ok.out, "PASS: 2 quote(s)") {
 		t.Fatalf("brain-check on a true brain: %s", ok.golden())
 	}
