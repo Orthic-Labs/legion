@@ -86,6 +86,9 @@ func runAuditGate(args []string, out, errOut io.Writer, jsonOut bool) int {
 		fmt.Fprintln(errOut, "legion audit gate: run must be a directory")
 		return gateIntegrity
 	}
+	if audit.IsOrdinaryRun(run) {
+		return gateOrdinary(run, profile, out, errOut)
+	}
 	var buf bytes.Buffer
 	runVerify([]string{run}, &buf, io.Discard, true)
 	var verified map[string]any
