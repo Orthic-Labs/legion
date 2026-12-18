@@ -190,6 +190,14 @@ func Run(args []string, deps Deps) int {
 		return d.cmdSeatPayload(rest)
 	case "check-isolation":
 		return d.cmdCheckIsolation(rest)
+	case "brain-fetch":
+		return d.cmdBrainFetch(rest)
+	case "brain-check":
+		return d.cmdBrainCheck(rest)
+	case "brain-sources":
+		return d.cmdBrainSources(rest)
+	case "brain-add":
+		return d.cmdBrainAdd(rest)
 	case "board":
 		return d.cmdBoard(rest)
 	case "check-quotes":

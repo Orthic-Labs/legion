@@ -1,8 +1,8 @@
 # Practitioner brains
 
-Twelve practitioner brains a Council debate seat can hold in place of a role card. Each is built from one person's public work. A seat that holds one reasons from that person's published rules and frameworks; it is not the person and does not speak as them.
+Practitioner brains a Council debate seat can hold in place of a role card. Each is built from one person's public work. A seat that holds one reasons from that person's published rules and frameworks; it is not the person and does not speak as them.
 
-Source: `nateherkai/roast-room`, commit `e40f406`, MIT, copyright (c) 2026 AI Automation Society; the licence is `LICENSE` in this folder. The twelve folders and `roster.json` are copied unchanged. The portraits, the web viewer and the Node scripts were not taken.
+Source: `nateherkai/roast-room`, commit `e40f406`, MIT, copyright (c) 2026 AI Automation Society; the licence is `LICENSE` in this folder. Twelve brains are copied unchanged from it: Bezos, Graham, both Hormozis, Vaynerchuk, Martell, Wickman, Buffett, Ravikant, Sanchez, Blakely and Musk. `roster.json` started as its roster and gains an entry for each brain built here. The portraits, the web viewer and the Node scripts were not taken.
 
 | File in a brain | What it holds |
 | --- | --- |
@@ -10,4 +10,6 @@ Source: `nateherkai/roast-room`, commit `e40f406`, MIT, copyright (c) 2026 AI Au
 | `frameworks.md`, `principles.md`, `positions.md`, `stories.md`, `voice.md`, `books.md` | The longer reference |
 | `sources.md` | The public sources, by id. Every quote in a brain carries one, like (S014) |
 
-`lg-council board` seats six of them, one per stance. `lg-council check-quotes <file>...` fails on any sourced quote that is in no brain.
+Built here on 18 December 2026 with `references/brains/BUILD.md`, each from the person's own public pages: Andrej Karpathy, Matt Pocock, Lauren Tan and Garry Tan. Their source lists are thinner than the imported twelve; each `sources.md` shows what was read.
+
+`boards.json` names the boards. `lg-council board <board>` seats one practitioner per stance. `lg-council check-quotes <file>...` fails on any sourced quote that is in no brain.

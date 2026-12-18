@@ -18,15 +18,8 @@ import (
 // the brain.
 const brainDomain = "brain"
 
-// defaultBoard seats one practitioner per stance when no assignment is given.
-var defaultBoard = map[string]string{
-	"improvement-path":   "alex-hormozi",
-	"scope-alternatives": "jeff-bezos",
-	"user-outcome":       "paul-graham",
-	"red-team":           "warren-buffett",
-	"security-ops":       "gino-wickman",
-	"minimize":           "elon-musk",
-}
+// defaultBoardName is the board lg-council board prints when none is named.
+const defaultBoardName = "founders"
 
 // Brain is one practitioner of the roster.
 type Brain struct {
@@ -96,17 +89,37 @@ func (d *Deps) brainCard(slug string) (card, rubric string, err error) {
 }
 
 func (d *Deps) cmdBoard(args []string) int {
-	usage := "usage: lg-council board [--list] [--seat <stance>=<practitioner>]...\n" +
-		"Print the practitioner board of a debate: one practitioner brain per stance. --list prints every practitioner."
+	usage := "usage: lg-council board [<board>] [--list] [--boards] [--seat <stance>=<practitioner>]...\n" +
+		"Print a practitioner board for a debate: one practitioner brain per stance (default board: " + defaultBoardName + ").\n" +
+		"--boards names the boards, --list prints every practitioner, --seat reseats one stance."
 	roster, err := d.brainRoster()
 	if err != nil {
 		return d.usageError(err.Error())
 	}
+	boards, err := d.readBoards()
+	if err != nil {
+		return d.usageError(err.Error())
+	}
+	name, list := defaultBoardName, false
+	for _, a := range args {
+		if a == "--boards" {
+			fmt.Fprintln(d.Stdout, strings.Join(sortedKeys(boards), "\n"))
+			return 0
+		}
+	}
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		name, args = args[0], args[1:]
+	}
+	for _, a := range args {
+		list = list || a == "--list"
+	}
+	if boards[name] == nil && !list {
+		return d.usageError(fmt.Sprintf("no board %s; known: %s", name, strings.Join(sortedKeys(boards), ", ")))
+	}
 	board := map[string]string{}
-	for k, v := range defaultBoard {
+	for k, v := range boards[name] {
 		board[k] = v
 	}
-	list := false
 	for i := 0; i < len(args); {
 		switch {
 		case args[i] == "-h" || args[i] == "--help":
@@ -142,7 +155,10 @@ func (d *Deps) cmdBoard(args []string) int {
 	} else {
 		used := map[string]string{}
 		for _, stance := range seatOrder {
-			b, _ := findBrain(roster, board[stance])
+			b, seated := findBrain(roster, board[stance])
+			if !seated {
+				return d.usageError(fmt.Sprintf("board %s has no practitioner at %s; seat one with --seat %s=<practitioner>", name, stance, stance))
+			}
 			if other, dup := used[b.Slug]; dup {
 				return d.usageError(fmt.Sprintf("%s is seated twice, at %s and %s; a practitioner holds one seat", b.Slug, other, stance))
 			}
