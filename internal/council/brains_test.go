@@ -2,6 +2,8 @@ package council
 
 import (
 	"encoding/json"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,8 +28,8 @@ func TestBoardSeatsOnePractitionerPerStance(t *testing.T) {
 		t.Errorf("one practitioner, one seat: %s", twice.golden())
 	}
 	var all []struct{ Brain string }
-	if err := json.Unmarshal([]byte(runCLI(t, deps, "board", "--list").out), &all); err != nil || len(all) != 12 {
-		t.Fatalf("board --list must print the twelve practitioners: %v", err)
+	if err := json.Unmarshal([]byte(runCLI(t, deps, "board", "--list").out), &all); err != nil || len(all) < 16 {
+		t.Fatalf("board --list must print every practitioner, the imported twelve and those built here: %v", err)
 	}
 	for _, b := range all {
 		for _, file := range []string{"_hot.md", "frameworks.md", "principles.md", "positions.md", "voice.md", "stories.md", "books.md", "sources.md"} {
@@ -67,8 +69,8 @@ func TestCheckQuotes(t *testing.T) {
 	deps := Deps{PluginRoot: repoRoot(t)}
 	brains := filepath.Join(deps.PluginRoot, "skills", "council", "brains")
 	hots, _ := filepath.Glob(filepath.Join(brains, "*", "_hot.md"))
-	if len(hots) != 12 {
-		t.Fatalf("want 12 hot sheets, found %d", len(hots))
+	if len(hots) < 16 {
+		t.Fatalf("want a hot sheet per practitioner, found %d", len(hots))
 	}
 	if got := runCLI(t, deps, append([]string{"check-quotes"}, hots...)...); got.code != 0 || !strings.HasPrefix(got.out, "PASS: ") || strings.HasPrefix(got.out, "PASS: 0 ") {
 		t.Errorf("the brains' own quotes must check: %s", got.golden())
@@ -81,5 +83,77 @@ func TestCheckQuotes(t *testing.T) {
 	got := runCLI(t, deps, "check-quotes", reply)
 	if got.code != 1 || !strings.Contains(got.out, "Always raise prices on a Tuesday") || strings.Contains(got.out, "I never discount") || !strings.Contains(got.out, "FAIL: 1 of 2") {
 		t.Errorf("an invented quote must fail and a real one pass: %s", got.golden())
+	}
+}
+
+type fakePages map[string]string
+
+func (f fakePages) Do(req *http.Request) (*http.Response, error) {
+	body, ok := f[req.URL.String()]
+	status := http.StatusOK
+	if !ok {
+		status = http.StatusNotFound
+	}
+	return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
+}
+
+// TestBrainBuildEndToEnd fetches a page, checks a brain against it and seats it.
+func TestBrainBuildEndToEnd(t *testing.T) {
+	build := t.TempDir()
+	essay := "Simple things should be simple and complex things should be possible. " + strings.Repeat("Types are a tool for thinking about programs. ", 60)
+	page := "<html><head><title>On Types</title><meta property=\"article:published_time\" content=\"2025-03-04T10:00:00Z\"><script>var x = \"ignore me\";</script></head><body><nav>Home About</nav><article><h1>On Types</h1><p>" + essay + "</p></article></body></html>"
+	deps := Deps{HTTP: fakePages{"https://example.test/on-types": page}}
+	got := runCLI(t, deps, "brain-fetch", build, "https://example.test/on-types", "https://example.test/missing")
+	if got.code != 1 || !strings.Contains(got.out, "S001") || !strings.Contains(got.out, "On Types") || !strings.Contains(got.out, "FAIL  https://example.test/missing") {
+		t.Fatalf("brain-fetch: %s", got.golden())
+	}
+	corpus, _ := os.ReadFile(filepath.Join(build, "corpus", "001-on-types.md"))
+	if strings.Contains(string(corpus), "ignore me") || strings.Contains(string(corpus), "Home About") || !strings.Contains(string(corpus), "Simple things should be simple") {
+		t.Errorf("the corpus must hold the article text only:\n%.300s", corpus)
+	}
+	if again := runCLI(t, deps, "brain-fetch", build, "https://example.test/on-types"); !strings.Contains(again.out, "skip  already fetched") {
+		t.Errorf("a fetched URL is skipped: %s", again.golden())
+	}
+	if md := runCLI(t, deps, "brain-sources", build, "Test Person"); !strings.Contains(md.out, "| S001 | On Types | https://example.test/on-types | 2025-03-04 |") {
+		t.Errorf("brain-sources: %s", md.golden())
+	}
+
+	root := t.TempDir()
+	brains := filepath.Join(root, "skills", "council", "brains")
+	brain := filepath.Join(brains, "test-person")
+	if err := os.MkdirAll(brain, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(path, text string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range brainFiles {
+		write(filepath.Join(brain, name), "# "+name+"\n")
+	}
+	write(filepath.Join(brain, "_hot.md"), "# Hot\n1. \"Simple things should be simple and complex things should be possible.\" (S001)\n2. \"Types are a tool... thinking about programs.\" (S001)\n## Where this lens misfires\nSmall scripts.\n")
+	write(filepath.Join(brains, "roster.json"), `{"seats": []}`)
+	write(filepath.Join(brains, "boards.json"), `{}`)
+	deps.PluginRoot = root
+	if ok := runCLI(t, deps, "brain-check", build, brain); ok.code != 0 || !strings.HasPrefix(ok.out, "PASS: 2 quote(s)") {
+		t.Fatalf("brain-check on a true brain: %s", ok.golden())
+	}
+	write(filepath.Join(brain, "principles.md"), "# P\n- \"Complex things should always be made simple first.\" (S001)\n")
+	bad := runCLI(t, deps, "brain-check", build, brain)
+	if bad.code != 1 || !strings.Contains(bad.out, "found in no source") || !strings.Contains(bad.out, "Complex things should always") {
+		t.Errorf("an altered quote must fail: %s", bad.golden())
+	}
+	seat := []string{"brain-add", "--slug", "test-person", "--name", "Test Person", "--pillar", "Types", "--question", "Is it typed?", "--dimension", "Type safety", "--board", "engineering", "--stance", "red-team"}
+	if added := runCLI(t, deps, seat...); added.code != 0 {
+		t.Fatalf("brain-add: %s", added.golden())
+	}
+	if list := runCLI(t, deps, "board", "--list"); !strings.Contains(list.out, `"brain": "test-person"`) {
+		t.Errorf("the new practitioner must be on the roster: %s", list.golden())
+	}
+	partial := runCLI(t, deps, "board", "engineering")
+	if partial.code != 2 || !strings.Contains(partial.err, "board engineering has no practitioner at improvement-path") {
+		t.Errorf("a board with empty stances must say which: %s", partial.golden())
 	}
 }

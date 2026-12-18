@@ -96,14 +96,14 @@
     {
       "id": "legion:council",
       "kind": "workflow",
-      "revision": 5,
-      "digest": "63ab589c7c5ea67f30be0e05b044d822b74da318c9a7d48af5428a0cb65e66d3",
+      "revision": 7,
+      "digest": "b425beadb8cd86d72486ada279aebf2dd2ee3259e10dab7a0f965d3b65dbfdf9",
       "modes": [],
       "files": [
         {
           "role": "agent",
           "path": "roster/council/agent.yaml",
-          "sha256": "2d22465b308bfba4ecf8763951b2c9400b013500e5814ceb4fba4a24dde7b6c8",
+          "sha256": "bee4234a92631eda9dd7a00fb39f5238d8c484a91399424195c304de9b5eafeb",
           "size": 931
         },
         {

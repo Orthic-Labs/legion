@@ -609,6 +609,154 @@
     {
       "class": "PACKAGE_INTERNAL",
       "path": "brains/warren-buffett/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/boards.json"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/brains/BUILD.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/brains/brain-spec.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/brains/extract-prompt.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/brains/writer-prompt.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/andrej-karpathy/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/andrej-karpathy/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/andrej-karpathy/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/andrej-karpathy/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/andrej-karpathy/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/andrej-karpathy/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/andrej-karpathy/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/andrej-karpathy/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/garry-tan/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/garry-tan/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/garry-tan/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/garry-tan/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/garry-tan/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/garry-tan/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/garry-tan/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/garry-tan/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/lauren-tan/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/lauren-tan/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/lauren-tan/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/lauren-tan/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/lauren-tan/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/lauren-tan/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/lauren-tan/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/lauren-tan/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/matt-pocock/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/matt-pocock/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/matt-pocock/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/matt-pocock/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/matt-pocock/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/matt-pocock/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/matt-pocock/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/matt-pocock/voice.md"
     }
   ]
 }

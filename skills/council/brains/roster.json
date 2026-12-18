@@ -1,18 +1,174 @@
 {
   "board": "ask",
-  "default": ["bezos", "graham", "hormozi", "garyvee", "martell", "wickman", "buffett"],
+  "default": [
+    "bezos",
+    "graham",
+    "hormozi",
+    "garyvee",
+    "martell",
+    "wickman",
+    "buffett"
+  ],
   "seats": [
-    { "key": "bezos", "name": "Jeff Bezos", "short": "Bezos", "initials": "JB", "slug": "jeff-bezos", "pillar": "Strategy and decisions", "question": "Is this the right bet, and how reversible is it?", "dimension": "Strategic fit and reversibility", "color": "#e8a33d" },
-    { "key": "graham", "name": "Paul Graham", "short": "Graham", "initials": "PG", "slug": "paul-graham", "pillar": "Product and startups", "question": "Is this something people actually want, and is it growing?", "dimension": "Real demand and growth", "color": "#f06b3f" },
-    { "key": "hormozi", "name": "Alex Hormozi", "short": "Hormozi", "initials": "AH", "slug": "alex-hormozi", "pillar": "Offers, pricing, and sales", "question": "Will people pay, how much, and how do we close?", "dimension": "Offer strength and unit economics", "color": "#d94a6a" },
-    { "key": "garyvee", "name": "Gary Vaynerchuk", "short": "Gary V", "initials": "GV", "slug": "gary-vaynerchuk", "pillar": "Marketing and attention", "question": "Where does the attention come from, and is it underpriced?", "dimension": "Attention and distribution", "color": "#9b5de5" },
-    { "key": "martell", "name": "Dan Martell", "short": "Martell", "initials": "DM", "slug": "dan-martell", "pillar": "People, hiring, and founder time", "question": "Who does this, and what does it cost the founder's calendar?", "dimension": "Team capacity and founder time", "color": "#3d8bfd" },
-    { "key": "wickman", "name": "Gino Wickman", "short": "Wickman", "initials": "GW", "slug": "gino-wickman", "pillar": "Operations and scaling", "question": "Can the business run this without the founder holding it together?", "dimension": "Operational readiness", "color": "#1fa67a" },
-    { "key": "buffett", "name": "Warren Buffett", "short": "Buffett", "initials": "WB", "slug": "warren-buffett", "pillar": "Money and capital", "question": "What does it do to cash, risk, and long-term value?", "dimension": "Downside and capital efficiency", "color": "#4c6a92" },
-    { "key": "naval", "name": "Naval Ravikant", "short": "Naval", "initials": "NR", "slug": "naval-ravikant", "pillar": "Leverage and wealth", "question": "Does this build leverage and equity you own, or does it just rent out your time?", "dimension": "Leverage and ownership", "color": "#22b8a0" },
-    { "key": "sanchez", "name": "Codie Sanchez", "short": "Codie", "initials": "CS", "slug": "codie-sanchez", "pillar": "Buying and owning small businesses", "question": "Should you build this, or buy something that already works?", "dimension": "Buy versus build and deal terms", "color": "#e05d9b" },
-    { "key": "blakely", "name": "Sara Blakely", "short": "Sara", "initials": "SB", "slug": "sara-blakely", "pillar": "Consumer product and brand from zero", "question": "Will customers love it enough to sell it for you, without outside money?", "dimension": "Product love and self-funded growth", "color": "#c9a227" },
-    { "key": "leila", "name": "Leila Hormozi", "short": "Leila", "initials": "LH", "slug": "leila-hormozi", "pillar": "Leadership and scaling teams", "question": "Can your team and your leadership carry this, and who has to change?", "dimension": "Leadership and team capacity", "color": "#8fbf3a" },
-    { "key": "musk", "name": "Elon Musk", "short": "Elon", "initials": "EM", "slug": "elon-musk", "pillar": "First principles and execution speed", "question": "What is the real constraint here, and can we cut steps and build it faster?", "dimension": "Real constraints and execution speed", "color": "#c0392b" }
+    {
+      "color": "#e8a33d",
+      "dimension": "Strategic fit and reversibility",
+      "initials": "JB",
+      "key": "bezos",
+      "name": "Jeff Bezos",
+      "pillar": "Strategy and decisions",
+      "question": "Is this the right bet, and how reversible is it?",
+      "short": "Bezos",
+      "slug": "jeff-bezos"
+    },
+    {
+      "color": "#f06b3f",
+      "dimension": "Real demand and growth",
+      "initials": "PG",
+      "key": "graham",
+      "name": "Paul Graham",
+      "pillar": "Product and startups",
+      "question": "Is this something people actually want, and is it growing?",
+      "short": "Graham",
+      "slug": "paul-graham"
+    },
+    {
+      "color": "#d94a6a",
+      "dimension": "Offer strength and unit economics",
+      "initials": "AH",
+      "key": "hormozi",
+      "name": "Alex Hormozi",
+      "pillar": "Offers, pricing, and sales",
+      "question": "Will people pay, how much, and how do we close?",
+      "short": "Hormozi",
+      "slug": "alex-hormozi"
+    },
+    {
+      "color": "#9b5de5",
+      "dimension": "Attention and distribution",
+      "initials": "GV",
+      "key": "garyvee",
+      "name": "Gary Vaynerchuk",
+      "pillar": "Marketing and attention",
+      "question": "Where does the attention come from, and is it underpriced?",
+      "short": "Gary V",
+      "slug": "gary-vaynerchuk"
+    },
+    {
+      "color": "#3d8bfd",
+      "dimension": "Team capacity and founder time",
+      "initials": "DM",
+      "key": "martell",
+      "name": "Dan Martell",
+      "pillar": "People, hiring, and founder time",
+      "question": "Who does this, and what does it cost the founder's calendar?",
+      "short": "Martell",
+      "slug": "dan-martell"
+    },
+    {
+      "color": "#1fa67a",
+      "dimension": "Operational readiness",
+      "initials": "GW",
+      "key": "wickman",
+      "name": "Gino Wickman",
+      "pillar": "Operations and scaling",
+      "question": "Can the business run this without the founder holding it together?",
+      "short": "Wickman",
+      "slug": "gino-wickman"
+    },
+    {
+      "color": "#4c6a92",
+      "dimension": "Downside and capital efficiency",
+      "initials": "WB",
+      "key": "buffett",
+      "name": "Warren Buffett",
+      "pillar": "Money and capital",
+      "question": "What does it do to cash, risk, and long-term value?",
+      "short": "Buffett",
+      "slug": "warren-buffett"
+    },
+    {
+      "color": "#22b8a0",
+      "dimension": "Leverage and ownership",
+      "initials": "NR",
+      "key": "naval",
+      "name": "Naval Ravikant",
+      "pillar": "Leverage and wealth",
+      "question": "Does this build leverage and equity you own, or does it just rent out your time?",
+      "short": "Naval",
+      "slug": "naval-ravikant"
+    },
+    {
+      "color": "#e05d9b",
+      "dimension": "Buy versus build and deal terms",
+      "initials": "CS",
+      "key": "sanchez",
+      "name": "Codie Sanchez",
+      "pillar": "Buying and owning small businesses",
+      "question": "Should you build this, or buy something that already works?",
+      "short": "Codie",
+      "slug": "codie-sanchez"
+    },
+    {
+      "color": "#c9a227",
+      "dimension": "Product love and self-funded growth",
+      "initials": "SB",
+      "key": "blakely",
+      "name": "Sara Blakely",
+      "pillar": "Consumer product and brand from zero",
+      "question": "Will customers love it enough to sell it for you, without outside money?",
+      "short": "Sara",
+      "slug": "sara-blakely"
+    },
+    {
+      "color": "#8fbf3a",
+      "dimension": "Leadership and team capacity",
+      "initials": "LH",
+      "key": "leila",
+      "name": "Leila Hormozi",
+      "pillar": "Leadership and scaling teams",
+      "question": "Can your team and your leadership carry this, and who has to change?",
+      "short": "Leila",
+      "slug": "leila-hormozi"
+    },
+    {
+      "color": "#c0392b",
+      "dimension": "Real constraints and execution speed",
+      "initials": "EM",
+      "key": "musk",
+      "name": "Elon Musk",
+      "pillar": "First principles and execution speed",
+      "question": "What is the real constraint here, and can we cut steps and build it faster?",
+      "short": "Elon",
+      "slug": "elon-musk"
+    },
+    {
+      "dimension": "Understandability and verifiability",
+      "name": "Andrej Karpathy",
+      "pillar": "Engineering with AI agents in the loop",
+      "question": "Can we verify this, and is it simple enough that a person can still understand and own it?",
+      "slug": "andrej-karpathy"
+    },
+    {
+      "dimension": "Depth and testability",
+      "name": "Matt Pocock",
+      "pillar": "Module depth, types and feedback loops",
+      "question": "Is this design deep, testable and easy to navigate, for people and for agents?",
+      "slug": "matt-pocock"
+    },
+    {
+      "dimension": "Reversibility and migration cost",
+      "name": "Lauren Tan",
+      "pillar": "Change cost and migration",
+      "question": "Which design choice stays cheapest to change later, and who pays when it has to change?",
+      "slug": "lauren-tan"
+    },
+    {
+      "dimension": "Right product and verified build speed",
+      "name": "Garry Tan",
+      "pillar": "Product engineering and small-team speed",
+      "question": "Is this the right product to build, and can a small team build the complete version fast?",
+      "slug": "garry-tan"
+    }
   ]
 }

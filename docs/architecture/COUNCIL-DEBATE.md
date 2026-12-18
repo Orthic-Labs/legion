@@ -44,7 +44,6 @@ The doctrine change is an amendment to Council itself. A personal agent still ca
 
 ## Not built, on purpose
 
-- **The brain compiler.** Roast Room's `/newroaster` builds a new brain from a person's public work with Node scripts. Not ported; the twelve shipped brains are in.
 - **Relevance weights and verdict bands.** Roast Room weights seats per decision and bands the verdict by score. Ours leaves the verdict to the adjudicator under the caps.
 - **Boards per lane.** `lg-council mix <type>` already gives a six-seat mix for sixteen artifact types, fourteen of them other than code and plan.
 - **Retrieval, one-click handoff, starting a debate from the hub.** See part 2.
@@ -69,6 +68,30 @@ A debate seat can hold a practitioner brain in place of a role card. The twelve:
 - An exchange payload now carries the seat's own stance, role card and rubric, so a practitioner stays in character in round 2.
 
 Live run on the invented offer packet, six practitioner seats on the default Claude model: six cards, all backing one option within a point, so the false-unanimity rule sent Buffett to argue against it and Hormozi to answer; `validate-debate` exit 0, 16 events, and `check-quotes` found all 11 sourced quotes in the brains.
+
+## Adding practitioners and boards
+
+Adrian, 18 December 2026: "i want to add my own practitioners because i asked for other areas that are not covered in that, like i asked for a personal branding and story telling professionals, maybe even seo ... and for engineering ... instead of 1 model deciding architecture, i would like a few for example lauren tan, karpathy, matt pocock gary tan."
+
+Roast Room's `/newroaster` is ported to Go as four commands; the method is `skills/council/references/brains/BUILD.md`.
+
+- `lg-council brain-fetch <build> <url>...` saves public pages as text with a source id; `--add` takes a transcript file. Web pages only: no YouTube or PDF.
+- `lg-council brain-check <build> <brain>` passes only when the eight files exist, the hot sheet says where the lens misfires, and every quote is word for word in the source it cites.
+- `lg-council brain-sources` writes `sources.md`; `lg-council brain-add` adds the roster entry and a place on a named board.
+- `lg-council board <board>` prints a board from `brains/boards.json`. `founders` is the Roast Room set.
+
+Built with it, each checked by `brain-check`:
+
+| Practitioner | Seat on `engineering` | Sources | Quotes verified | Thin spots |
+| --- | --- | --- | --- | --- |
+| Andrej Karpathy | minimize | 16 | 129 | Software 2.0 essay not fetched |
+| Matt Pocock | improvement-path | 30 | 123 | Half the sources undated; no talk transcript |
+| Lauren Tan | scope-alternatives | 23 | 120 | Nothing from 2021 to 2023; no position on AI-written code |
+| Garry Tan | user-outcome | 14 | 124 | Three sources are secondhand copies |
+
+The `engineering` board has four of six seats; red-team and security-ops are empty until two more engineers are named. Live run on an invented sync-design packet, the four engineers plus two founders-board practitioners in the empty seats: six cards, a false-unanimity exchange, `validate-debate` exit 0, 15 events, `check-quotes` 12 of 12.
+
+Not built: boards for personal brand, storytelling and SEO. They need named practitioners.
 
 ## Seats and models
 
