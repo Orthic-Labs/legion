@@ -3,6 +3,7 @@ package legioncli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -59,6 +60,9 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 	}
 	if planPath == "" && reportPath != "" {
 		return runNativeAudit(root, reportPath, expectedPath, shellcheck, timeout, assets, native, out, errOut)
+	}
+	if planPath == "" && inventoryPath == "" && expectedPath == "" {
+		return runOrdinaryAudit(root, shellcheck, timeout, assets, out, errOut, jsonOut)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -295,7 +299,11 @@ func runPythonLint(ctx context.Context, root string, inventory []byte, digest st
 	}
 	evidence, err := audit.RunRuff(ctx, root, inventory, digest, "ruff")
 	if err != nil {
-		row["coverageGaps"] = append(gaps, "python-ruff-execution-unproven")
+		gaps = append(gaps, "python-ruff-execution-unproven")
+		if errors.Is(err, audit.ErrRuffTool) {
+			gaps = append(gaps, "ruff-tool-unavailable")
+		}
+		row["coverageGaps"] = gaps
 		row["note"] = err.Error()
 		return
 	}

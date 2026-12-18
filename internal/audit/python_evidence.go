@@ -24,6 +24,9 @@ type PythonEvidenceResult struct {
 	ManifestDigest    string
 	ExecutionProven   bool
 	CoverageProven    bool
+	Command           []string
+	ExitCode          *int
+	RawReport         []byte
 }
 
 // normalizePythonEvidencePath accepts report paths relative to StageRoot or

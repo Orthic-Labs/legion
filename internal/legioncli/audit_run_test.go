@@ -80,21 +80,27 @@ func TestInventoryReconstructionRequiresPlanAuthentication(t *testing.T) {
 	}
 }
 
-func TestAuditWithoutPlanReportsObservedInventoryOnly(t *testing.T) {
+func TestAuditWithoutFlagsWritesAnUnsignedRun(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	var out, diag bytes.Buffer
 	code := runAudit([]string{root}, &out, &diag, true)
-	var report map[string]any
-	if code != 1 || json.Unmarshal(out.Bytes(), &report) != nil {
-		t.Fatalf("code=%d report=%q errors=%q", code, out.String(), diag.String())
+	var doc map[string]any
+	if json.Unmarshal(out.Bytes(), &doc) != nil || code != 2 || doc["kind"] != "legion-audit-ordinary-run" || doc["verdict"] != "UNKNOWN" {
+		t.Fatalf("code=%d doc=%q diag=%q", code, out.String(), diag.String())
 	}
-	gen, _ := report["inventoryGeneration"].(string)
-	digest, _ := report["inventoryDigest"].(string)
-	if !strings.HasPrefix(gen, "filesystem:sha256:") || len(digest) != 71 || report["inventoryCount"] != float64(1) || report["planAuthenticated"] != false || report["status"] != "incomplete" || report["providerResults"] != nil {
-		t.Fatalf("unsigned input authorized work or lost inventory: %#v", report)
+	run, _ := doc["run"].(string)
+	for _, name := range []string{"facts.json", "files.json", "lenses.json", "status.md"} {
+		if _, err := os.Stat(filepath.Join(run, name)); err != nil {
+			t.Fatalf("run lacks %s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"plan.json", "events.jsonl", "journal-anchor.json", "provider-receipts", "report.json"} {
+		if _, err := os.Lstat(filepath.Join(run, name)); err == nil {
+			t.Fatalf("an ordinary run wrote %s", name)
+		}
 	}
 }
 
