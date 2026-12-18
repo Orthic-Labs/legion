@@ -56,6 +56,18 @@ The doctrine change is an amendment to Council itself. A personal agent still ca
   - With the shipped roster it ended DEGRADED, two cards of six, and wrote no record, as the doctrine requires. Four roster models no longer exist: `z-ai/glm-5.3`, `moonshotai/kimi-k2.6` and `deepseek-ai/deepseek-v4.1-flash` return HTTP 410 from NIM (end of life 28 October, 15 and 16 November 2026), and Muse reports `muse-wonder-full-1.0` does not exist.
   - As a pipeline smoke, with the four dead seats run on the two seat models that still answer (`claude-fable-5-1`, `z-ai/glm-5.3-flash`): six cards returned, one crux (option B, spread 3), both clashing seats replied and conceded a point, one seat moved a score by quoting the packet and the move counted. The adjudicator `gpt-6-astra` failed on a Codex usage limit; the roster's alternate adjudicator `claude-fable-5-1` gave GO_WITH_CONDITIONS. `validate-debate` exit 0, `debate-events` printed 16 events ending in `verdict.ready`. This proves the pipeline and the seat instructions. It does not prove seat independence: two models held six seats.
 
-## Blocker found
+## Seats and models
 
-The seat roster in `internal/council/data.go` names four models that no longer exist and an adjudicator on an account at its usage limit until 22 December 2026. Every Council run, blind or debate, is DEGRADED until Adrian names replacements. The doctrine forbids substituting a model for a seat, so this was not changed here.
+Adrian, 18 December 2026: "can you make it such that the coucil seats are filled by defauilt model, same as subagents with option to assign provider and model separately?"
+
+The fixed vendor roster is gone; four of its six models no longer existed. Every seat and the adjudicator now run as the host's own `council-seat` subagent on the host's default model, each in its own session. A provider, a model or both can be assigned per seat:
+
+```
+lg-council seats --seat red-team=codex:gpt-6-astra --seat all=:opus --seat adjudicator=claude
+```
+
+The target is a stance, `adjudicator` or `all`. Providers are `host`, `claude`, `codex`, `muse` and `nim`; `nim` needs a model named. Standing assignments go in a JSON file named by `LEGION_COUNCIL_SEATS`, for example `{"all": {"provider": "claude"}, "adjudicator": {"model": "opus"}}`, and apply before `--seat`.
+
+Cost of the default: six seats on one model are six sessions, not six vendors. The doctrine now requires the report to say so and forbids claiming vendor independence for them. The automatic author swap went with the fixed roster; assign vendors by hand when the author's vendor matters.
+
+Not proven: a debate run on host-default seats. The live smoke above ran before this change.
