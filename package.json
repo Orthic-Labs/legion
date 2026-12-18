@@ -71,7 +71,7 @@
     "release:archives:check": "go run ./cmd/xtask package-release --check",
     "release:stage-summary": "go run ./cmd/xtask release-stage-summary",
     "release:verify-evidence": "go run ./cmd/xtask release-evidence-verification",
-    "test": "gate build ."
+    "test": "gate build . --workspace root"
   },
   "dependencies": {
     "@rightkit/hooks": "0.1.2"

@@ -11,9 +11,9 @@ Legion provides shared routing, execution, and independent semantic validation a
 - `docs/provenance/**` (including `docs/provenance/canon/` & `docs/provenance/pending/`) is frozen history that cites deleted code. It is not authoritative and not a pending-work index.
 
 ## Commands
-- Run Go module fetch, preflight, `go vet`, and `go test` through the Go `gate` (`gate fetch .`, `gate run . --to preflight`, `gate run . --to compile`); never bypass the gate's `native/go` guard or run raw `go build/test` outside the gate. A documentation-only change needs no Go build. GitHub CI qualifies; it never discovers compile errors.
+- Run Go module fetch, preflight, `go vet`, and `go test` through the Go `gate` (`gate fetch .`, `gate preflight .`, `gate build . --workspace root`; the gate refuses a build that names no workspace); never bypass the gate's `native/go` guard or run raw `go build/test` outside the gate. A documentation-only change needs no Go build. GitHub CI qualifies; it never discovers compile errors.
 - Releases go through the Go archive path only (`packaging/README.md`, "Release"): build `legion`, sign that one file per platform, package, verify. The native Windows and macOS installers are retired.
-- The contract, budget, generated-file, frozen-path and Python-lint checks are Go tests of the root workspace, so `gate build .` runs them. Outside the gate the same checks are `legion-dev contract-tests`, `check-budgets`, `generate-adapters --check`, `frozen-paths check` and `python-lint check`.
+- The contract, budget, generated-file, frozen-path and Python-lint checks are Go tests of the root workspace, so `gate build . --workspace root` runs them. Outside the gate the same checks are `legion-dev contract-tests`, `check-budgets`, `generate-adapters --check`, `frozen-paths check` and `python-lint check`.
 - `.gate.toml` is the gate's step list for this repository: its Class A checks, the Go build and the tests of the Go workspace. A check added to CI or to this file is added to the other.
 
 ## Locked invariants

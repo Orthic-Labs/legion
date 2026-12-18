@@ -7,7 +7,7 @@ Lines marked "(defined here)" are not in the base plan.
 
 Amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (assumed, pack recommendation; ruling pending) [ruling 4]: the role card is a generated view in `adapters/cards/`, and `SOUL.md` is the always-loaded short file.
 
-Retired on 18 December 2026: the Python budget checker `check_budgets.py`. Its successor is `legion-dev check-budgets` (`internal/gatetools/budgets.go`), run as `TestRepositoryBudgetsHold` by `gate build .`.
+Retired on 18 December 2026: the Python budget checker `check_budgets.py`. Its successor is `legion-dev check-budgets` (`internal/gatetools/budgets.go`), run as `TestRepositoryBudgetsHold` by `gate build . --workspace root`.
 
 ## Shape: budgets
 
