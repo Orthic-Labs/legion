@@ -242,6 +242,8 @@ func Run(args []string, deps Deps) int {
 		return d.cmdIdeasEvents(rest)
 	case "validate-ideas":
 		return d.cmdValidateIdeas(rest)
+	case "record-dir":
+		return d.cmdRecordDir(rest)
 	case "cruxes":
 		return d.cmdCruxes(rest)
 	case "debate-payload":

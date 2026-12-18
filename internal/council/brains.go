@@ -11,7 +11,6 @@ import (
 	"unicode"
 
 	"github.com/Orthic-Labs/legion/internal/decide/pyjson"
-	"github.com/Orthic-Labs/legion/internal/state"
 )
 
 // A practitioner brain is a pack of files built from one person's public work
@@ -39,19 +38,14 @@ func (d *Deps) brainsDir() string {
 
 // userBrainsDir is <legion home>/council/brains, empty when no home directory is known.
 func (d *Deps) userBrainsDir() (string, error) {
-	home := d.Home
-	if home == "" {
-		h, err := os.UserHomeDir()
-		if err != nil || h == "" {
-			return "", nil
-		}
-		home = h
-	}
-	userDB, err := state.UserDBPath(state.HostPlatform(), home)
+	council, err := d.councilHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("user brains folder: %s", err)
 	}
-	return filepath.Join(filepath.Dir(userDB), "council", "brains"), nil
+	if council == "" {
+		return "", nil
+	}
+	return filepath.Join(council, "brains"), nil
 }
 
 func fileExists(path string) bool {

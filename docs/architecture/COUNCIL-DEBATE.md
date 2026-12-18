@@ -34,6 +34,7 @@ A model never decides the things below. `lg-council` does, from the record.
 | `lg-council debate-result <debate> --request <request>` | Means, leader, cap, preconditions, dissents, uncounted moves, outcome |
 | `lg-council validate-debate <debate> --request <request>` | Schema, digest, seats, and that the stored cruxes, result and outcome equal the computed ones |
 | `lg-council debate-events <debate> [--request <request>]` | The debate as ordered JSON lines for a viewer |
+| `lg-council record-dir --mode DEBATE --id <debateId>` | The debate's folder, created; see "Where records live" |
 | Record schema | `skills/council/lib/schemas/council-debate-v2.schema.json`; `council-debate-v1.schema.json` stays for stored records, which keep the old counting (a quote of the packet or a chair note, no reference) |
 | Request schema | `council-request-v2` gains mode `DEBATE` and `options` |
 | Seat instructions | `skills/council/references/debate/opening.md`, `exchange.md` |
@@ -107,6 +108,15 @@ Four more boards were built the same way on Adrian's "build them, can always swa
 Weakest, first to swap: Dan Kennedy (about 17,000 words of company-blog posts, nothing after 2022), Steve Schoger (seven sources, none after 2020), Caleb Ralston (interviews only, none written by him), Robert McKee (nothing in his words after 2018). Each brain's `sources.md` lists exactly what was read. Paid books, courses and newsletters were not used for anyone.
 
 To swap or add: build the brain per `BUILD.md`, then `lg-council brain-add --board <board> --stance <stance>`; one run can also reseat with `lg-council board <board> --seat <stance>=<practitioner>`. Live run on an invented sync-design packet, the four engineers plus two founders-board practitioners in the empty seats: six cards, a false-unanimity exchange, `validate-debate` exit 0, 15 events, `check-quotes` 12 of 12 (before quotes were bound to the seat's own practitioner).
+
+## Where records live
+
+`lg-council record-dir --mode DEBATE|IDEATE --id <id>` creates and prints the one folder a record lives in:
+
+- DEBATE: `<legion home>/council/debates/<debateId>/`, holding `request.json`, `debate.json` and the seat payloads.
+- IDEATE: `<legion home>/council/ideas/<id>/`, holding `request.json` and `ideas.json`.
+
+`<legion home>` is the folder of the user store, `~/.legion` (C14). The id is a safe slug: lowercase letters and digits in hyphen-separated runs, at most 64 characters. The file names are a convention that no command checks; the validators take the record path wherever it is. The Prana hub watches `<legion home>/council/debates/` and no other folder.
 
 ## Ideas mode
 

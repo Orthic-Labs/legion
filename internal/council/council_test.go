@@ -543,7 +543,7 @@ func TestUsageAndExitStatus(t *testing.T) {
 	if help.code != 0 || !strings.HasPrefix(help.out, "usage: lg-council nim-seat") {
 		t.Errorf("nim-seat -h: %#v", help)
 	}
-	if usage := runCLI(t, Deps{}); !strings.HasPrefix(usage.out, "usage: lg-council <digest|validate-record|validate-packet|nim-seat|lens|mix|seats|seat-payload|check-isolation|boundaries|board|check-quotes|brain-fetch|brain-check|brain-sources|brain-add|cruxes|debate-payload|debate-result|debate-events|validate-debate|ideas-payload|ideas-result|ideas-events|validate-ideas> [args]") {
+	if usage := runCLI(t, Deps{}); !strings.HasPrefix(usage.out, "usage: lg-council <digest|validate-record|validate-packet|nim-seat|lens|mix|seats|seat-payload|check-isolation|boundaries|board|check-quotes|brain-fetch|brain-check|brain-sources|brain-add|cruxes|debate-payload|debate-result|debate-events|validate-debate|ideas-payload|ideas-result|ideas-events|validate-ideas|record-dir> [args]") {
 		t.Errorf("usage line = %q", usage.out)
 	}
 }
