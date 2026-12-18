@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const shellBindingDigest = shellEmptyConfig
+const shellBindingDigest = "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 func shellBindingInventory(path, repository, generation, digest string) []byte {
 	return []byte(`{"schemaVersion":1,"repositoryId":"` + repository + `","generation":"` + generation + `","entries":[{"path":"` + path + `","digest":"` + shellBindingDigest + `"}],"digest":"` + digest + `"}`)
@@ -34,14 +34,6 @@ func shellBindingPlan(t *testing.T, sum string) []byte {
 	return mustJSON(t, doc)
 }
 
-func shellDeletedObservation() ShellObservation {
-	return ShellObservation{
-		RepositoryID: "repo", PlanDigest: "sha256:plan", InventoryDigest: "sha256:inv", InventoryGeneration: "gen",
-		Coverage:        ResultCoverage{DenominatorDigest: "sha256:den"},
-		SelectionLedger: []json.RawMessage{json.RawMessage(`{"path":"gone.sh","sourceSide":"base","sourceDigest":"` + shellBindingDigest + `","disposition":"not-applicable","reason":"deleted-source-has-no-selected-tool-input"}`)},
-	}
-}
-
 func TestShellBindingRejectsUntrustedSelectionInputs(t *testing.T) {
 	sum := digestOf(`[1,"repo","gen",[{"dependencies":[],"digest":"` + shellBindingDigest + `","packageScripts":[],"path":"gone.sh","sourceFile":false,"symbols":[]}]]`)
 	validInventory := shellBindingInventory("gone.sh", "repo", "gen", sum)
@@ -51,13 +43,6 @@ func TestShellBindingRejectsUntrustedSelectionInputs(t *testing.T) {
 	if err != nil || len(bound.Selected) != 1 || bound.Selected[0] != "gone.sh" {
 		t.Fatalf("valid binding: %+v %v", bound, err)
 	}
-	obs := shellDeletedObservation()
-	obs.Coverage.DenominatorDigest = bound.DenominatorDigest
-	obs.InventoryDigest = sum
-	if got, err := CompareShellSelection(bound, obs); err != nil || len(got) != 1 || got[0] != "gone.sh" {
-		t.Fatalf("valid deleted-source selection: %v %v", got, err)
-	}
-
 	cases := map[string]func() ([]byte, []byte){
 		"mismatched identity": func() ([]byte, []byte) {
 			var doc map[string]any
@@ -95,22 +80,4 @@ func TestShellBindingRejectsUntrustedSelectionInputs(t *testing.T) {
 			}
 		})
 	}
-
-	t.Run("duplicate selection", func(t *testing.T) {
-		duplicate := obs
-		duplicate.Coverage.DenominatorDigest = bound.DenominatorDigest
-		duplicate.SelectionLedger = append(duplicate.SelectionLedger, duplicate.SelectionLedger[0])
-		if _, err := CompareShellSelection(bound, duplicate); !errors.Is(err, ErrShellSelection) {
-			t.Fatalf("err=%v", err)
-		}
-	})
-
-	t.Run("missing selection record", func(t *testing.T) {
-		missing := obs
-		missing.Coverage.DenominatorDigest = bound.DenominatorDigest
-		missing.SelectionLedger = nil
-		if _, err := CompareShellSelection(bound, missing); !errors.Is(err, ErrShellSelection) {
-			t.Fatalf("err=%v", err)
-		}
-	})
 }

@@ -42,6 +42,9 @@ func Run(args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	cmd := rest[0]
+	if cmd == "providers" && len(rest) > 1 && rest[1] == "compare" {
+		return runProvidersCompare(rest[2:], out, errOut)
+	}
 	if (cmd == "providers" || cmd == "rules") && len(rest) > 1 {
 		fmt.Fprintf(errOut, "legion %s: unexpected argument %q\n", cmd, rest[1])
 		return 2

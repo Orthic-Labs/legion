@@ -10,7 +10,7 @@ This map assigns each of the 100 IDs in [providers.json](../../src/registry/prov
 
 ## Preserve each provider’s role
 
-An implementation destination never changes the evidence required from a registered role. Diff both catalogs with `lg-compare-providers BEFORE.json AFTER.json`. Its output reports metadata differences only. Compare execution results separately on matched inputs before replacing any provider.
+An implementation destination never changes the evidence required from a registered role. Diff both catalogs with `legion providers compare BEFORE.json AFTER.json`. Its output reports metadata differences only. Compare execution results separately on matched inputs before replacing any provider.
 
 | Registered role | Count | Evidence required before retirement |
 |---|---:|---|

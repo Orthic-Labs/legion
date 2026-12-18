@@ -11,12 +11,6 @@ import (
 	"strings"
 )
 
-// VerifyLensVerdict checks single & partitioned receipt/result pairs. The
-// projection alone cannot establish a repository verdict.
-func VerifyLensVerdict(run string, epochKey, verifiedPlan []byte) (map[string]any, error) {
-	return VerifyLensResults(run, epochKey, verifiedPlan, map[string]map[string]any{})
-}
-
 // VerifyLensResults fills replacements only after all receipts & claims agree.
 func VerifyLensResults(run string, epochKey, verifiedPlan []byte, output map[string]map[string]any) (map[string]any, error) {
 	if output == nil || len(output) != 0 {

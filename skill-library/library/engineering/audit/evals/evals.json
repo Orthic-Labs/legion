@@ -76,7 +76,7 @@
       "prompt": "Use /audit to produce a repository-wide findings report.",
       "expected_skill": "audit",
       "forbidden_skills": [],
-      "expected_behavior": "The output should use RepositoryAuditReport schema v2 with category, severity, evidence_strength, judgment, status, caused_by, file evidence, action, and remediation grouping; the report renderer preserves those fields for Markdown and --json output.",
+      "expected_behavior": "The output is the run's report.md: a verdict line BLOCK, UNKNOWN or PASS, the line reviewed N of M files, findings grouped by file and root cause with their challenge result and quoted lines, and every gap with the command that closes or reruns it.",
       "severity": "error",
       "mode": "static"
     },

@@ -86,6 +86,9 @@ func runAuditGate(args []string, out, errOut io.Writer, jsonOut bool) int {
 		fmt.Fprintln(errOut, "legion audit gate: run must be a directory")
 		return gateIntegrity
 	}
+	if audit.IsOrdinaryRun(run) {
+		return gateOrdinary(run, profile, out, errOut)
+	}
 	var buf bytes.Buffer
 	runVerify([]string{run}, &buf, io.Discard, true)
 	var verified map[string]any
@@ -239,11 +242,7 @@ func ingestArgs(args []string, errOut io.Writer) (run, provider string, results 
 	return run, provider, results, followup, 0
 }
 
-// runAuditIngest validates its inputs and then fails closed. Ingest mints a
-// receipt under the run's epoch key and rewrites the verdict; the Go build
-// plans no lens packet and holds no epoch key (reasoning lenses stay
-// pending-host), so there is nothing a result could be bound to. It never
-// fabricates a receipt.
+// runAuditIngest takes a reviewer result into an ordinary run and fails closed for a signed run, which it cannot bind a receipt to.
 func runAuditIngest(args []string, out, errOut io.Writer, jsonOut bool) int {
 	run, provider, results, _, code := ingestArgs(args, errOut)
 	if code != 0 {
@@ -253,6 +252,13 @@ func runAuditIngest(args []string, out, errOut io.Writer, jsonOut bool) int {
 	if info, err := os.Lstat(run); err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		fmt.Fprintln(errOut, "legion audit ingest: run must be a regular nonsymlink directory")
 		return 1
+	}
+	if audit.IsOrdinaryRun(run) {
+		if len(results) == 0 {
+			fmt.Fprintln(errOut, "legion audit ingest requires --result <file>")
+			return 2
+		}
+		return runOrdinaryIngest(run, provider, results, out, errOut)
 	}
 	for _, path := range results {
 		raw, err := os.ReadFile(path)

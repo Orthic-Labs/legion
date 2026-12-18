@@ -2,7 +2,6 @@ package audit
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"testing"
 )
 
@@ -21,21 +20,6 @@ func TestLensReceiptPartBounds(t *testing.T) {
 	}
 	if n, total, err := lensPartNumbers(nil); n != 0 || total != 0 || err != nil {
 		t.Fatal("whole-lens packet treated as partitioned")
-	}
-}
-
-func TestVerifyLensVerdictRequiresRunAndKey(t *testing.T) {
-	if _, err := VerifyLensVerdict(filepath.Join(t.TempDir(), "run"), nil, nil); err == nil {
-		t.Fatal("accepted missing epoch key")
-	}
-}
-
-func TestVerifyLensVerdictRequiresExecutionAndReport(t *testing.T) {
-	run := t.TempDir()
-	key := []byte("test-key")
-	plan := marshalRuntimeJSON(map[string]any{"epoch": map[string]any{"digest": domainDigest("legion-audit-epoch:v1", key)}})
-	if _, err := VerifyLensVerdict(run, key, plan); err == nil {
-		t.Fatal("accepted absent execution/report")
 	}
 }
 

@@ -52,6 +52,9 @@ const (
 )
 const maxShellReportBytes = 16 << 20
 
+// ShellReasonNoComparison is the reason of a ShellCheck run that was readable and in scope but had no second report to match.
+const ShellReasonNoComparison = "missing comparison evidence"
+
 // RunShellCheck executes the exact argv accepted by the native ShellCheck
 // provider. Missing, empty, malformed or incomplete evidence never passes.
 func RunShellCheck(ctx context.Context, cfg ShellRunConfig) (ShellRunResult, error) {
@@ -211,7 +214,7 @@ func compareShellReports(res *ShellRunResult) {
 	res.Examined = len(res.Selected)
 	expected := bytes.TrimSpace(res.ExpectedReport)
 	if len(expected) == 0 || expected[0] != '[' {
-		res.Reason = "missing comparison evidence"
+		res.Reason = ShellReasonNoComparison
 		return
 	}
 	want, err := TranslateShellCheckReport(expected, res.Selected)

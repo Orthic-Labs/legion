@@ -2,7 +2,6 @@ package audit
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -81,25 +80,5 @@ func TestDecodeReasoningInvocationRejectsUnknownOmittedAndContradictory(t *testi
 				t.Fatal("invalid invocation accepted")
 			}
 		})
-	}
-}
-
-func TestReasoningReceiptChallengeChecksResultState(t *testing.T) {
-	result := []byte(`{"schema_version":1,"provider":"reasoning.naming","applicable":true,"required":true,"status":"failed","complete":false,"findings":[],"coverage_gaps":[],"degradation":[],"details":{}}`)
-	wire, err := DecodeProviderResultWire(result)
-	if err != nil {
-		t.Fatalf("result fixture: %v", err)
-	}
-	digest, err := canonicalResultDigest(wire.StrippedRaw)
-	if err != nil {
-		t.Fatalf("result digest: %v", err)
-	}
-	receipt := fmt.Sprintf(`{"schemaVersion":1,"kind":"legion-reasoning-receipt","receiptId":"receipt-1","requestId":"request-1","providerId":"reasoning.naming","contract":"contract-1","planDigest":"plan-1","planSignature":"signature-1","repositoryId":"repo-1","inventoryGeneration":"generation-1","inventoryDigest":"inventory-1","denominatorDigest":"denominator-1","denominatorCount":0,"resultDigest":%q,"status":"failed","complete":false,"gaps":[],"authentication":null}`, digest)
-	expected := ReceiptExpectation{RequestID: "request-1", ProviderID: "reasoning.naming", RepositoryID: "repo-1", Contract: "contract-1", PlanDigest: "plan-1", PlanSignature: "signature-1", InventoryGeneration: "generation-1", InventoryDigest: "inventory-1", DenominatorDigest: "denominator-1"}
-	if err := ChallengeReasoningResult(result, []byte(receipt), expected); err != nil {
-		t.Fatalf("matching challenge rejected: %v", err)
-	}
-	if err := ChallengeReasoningResult(result, []byte(strings.Replace(receipt, `"status":"failed"`, `"status":"complete"`, 1)), expected); err == nil {
-		t.Fatal("contradictory receipt accepted")
 	}
 }

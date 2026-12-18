@@ -1046,9 +1046,9 @@
     },
     {
       "id": "audit",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "4d0a84b901bb75fdc06e0a12ad8d9c0a2c648091c18d8a28fe5af03e6ce39238",
+      "digest": "473740dbed70de22b74a132fd7eab2d79e0e732ac00817fadc0ccfa8737d1796",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
@@ -1073,8 +1073,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "2d5ccfce83c110a807b4680d510028c459f9c6166fefa4fbb3986ea4bbfb6032",
-          "size": 3455
+          "sha256": "bf8739564d634f9c9d15c9f07a53fed85270880b0c9df609b91ef0f5587dd52e",
+          "size": 4333
         },
         {
           "path": "agents/openai.yaml",
@@ -1088,8 +1088,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "bab797e8c79311d71c047461c7151fa554c38e007e7bf040215de8bfcedb0f5c",
-          "size": 19215
+          "sha256": "3f95b5f13e7dd7d365ce271bfd339785b34fb8813f04f43bedfffea7fe9835e4",
+          "size": 19213
         },
         {
           "path": "evals/patterns/cases.json",
@@ -1133,13 +1133,13 @@
         },
         {
           "path": "references/lens-routing.md",
-          "sha256": "72601627ba9160eae8afa1f0fbc5d0d932f327b82a456839d2cd8e3336eb1bf6",
-          "size": 7847
+          "sha256": "a1d50a9e8b2a03dfd974edea52fe7b6a542d16e455490b70076fef4abf6bc86e",
+          "size": 7923
         },
         {
           "path": "references/lens-subagents.md",
-          "sha256": "37e5bc32a83f823be051b69913bf4eb7e8cf9d0e48c1c891b35fcfc4f54197e2",
-          "size": 8992
+          "sha256": "689ac7ae89fd48a51fafc500c72754c344ac354f177e7a37a6395a87168cc437",
+          "size": 5726
         },
         {
           "path": "references/manual.md",
@@ -1245,9 +1245,9 @@
     },
     {
       "id": "audit-fix",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "path": "library/engineering/audit-fix",
-      "digest": "7c80bcbc08134ca5ef13b00411fb61b14052241e2071d28970978bd20b88d7fc",
+      "digest": "378a0cb8ffda9636cd58569f06bcdd293f96db91609fb283e1e550b7a52a3d5f",
       "domain": "engineering",
       "tier": "always",
       "description": "Apply bounded remediation from a frozen Legion Audit report, then rerun its same provider plan. Use only for /audit-fix after /audit evidence exists.",
@@ -1272,8 +1272,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "adee85347798dcb2bd9d2ef119cbbccff15cb3abef8c3a44f114adc616ce9490",
-          "size": 2698
+          "sha256": "cc7a3379226dc767d668c5436c025afc9e2f07f7734b15e1c286290751763339",
+          "size": 3345
         },
         {
           "path": "agents/openai.yaml",

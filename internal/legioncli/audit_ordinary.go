@@ -1,0 +1,190 @@
+package legioncli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Orthic-Labs/legion/internal/audit"
+	"github.com/Orthic-Labs/legion/internal/delivery"
+)
+
+// ordinaryGate reads the gate's stored result. Tests replace it.
+var ordinaryGate audit.GateRunner = delivery.DefaultRunner().Gate
+
+// Exit statuses of an ordinary audit: 0 PASS, 1 BLOCK, 2 UNKNOWN, 5 a run that does not hold together.
+const (
+	ordinaryPass      = 0
+	ordinaryBlock     = 1
+	ordinaryUnknown   = 2
+	ordinaryIntegrity = 5
+)
+
+func ordinaryExit(verdict string) int {
+	switch verdict {
+	case audit.VerdictPass:
+		return ordinaryPass
+	case audit.VerdictBlock:
+		return ordinaryBlock
+	}
+	return ordinaryUnknown
+}
+
+// runOrdinaryAudit freezes the folder's files, runs the checks Go can run and writes facts.json and the status table.
+func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map[audit.JSLinter]string, out, errOut io.Writer, jsonOut bool) int {
+	resolved, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	git := audit.ObserveGitFacts(ctx, resolved)
+	plan, err := audit.CompileNativePlan(ctx, audit.NativePlanRequest{Root: resolved})
+	if err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
+	defer clear(plan.Key)
+	files, err := audit.FreezeFiles(ctx, resolved, plan.Inventory)
+	if err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
+	tools := &toolLog{}
+	outcomes, extras := executeNativePlanDetailed(ctx, nativeExecEnv{root: resolved, plan: plan, shellcheck: shellcheck, timeout: timeout, assets: assets, tools: tools, ordinary: true})
+	gateFacts, gateRows := audit.ImportGate(ordinaryGate, resolved, git)
+	records, outputs := tools.records()
+	executed, err := audit.ExecutedOutputs(plan, outcomes)
+	if err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
+	if outputs == nil {
+		outputs = map[string][]byte{}
+	}
+	for name, raw := range executed {
+		outputs[name] = raw
+	}
+	evidence := map[string]string{}
+	for _, r := range records {
+		if r.Output != "" {
+			evidence[r.Check] = r.Output
+		}
+	}
+	gateByID := map[string]audit.CheckRow{}
+	for _, r := range gateRows {
+		gateByID[r.ID] = r
+	}
+	rows, findings, err := audit.BuildCheckRows(audit.OrdinaryCheckInput{Plan: plan, Outcomes: outcomes, Extras: extras, Evidence: evidence, Gate: gateByID, GateOn: gateFacts.Configured})
+	if err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
+	scopes := audit.BuildLensScopes(plan, files)
+	rows = markUnplannableLenses(append(gateRows, rows...), scopes)
+	facts := audit.NewOrdinaryFacts(git, files, gateFacts, records, rows, findings)
+	runDir, err := newOrdinaryRunDir(resolved, files.Digest)
+	if err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
+	if err := writeOrdinaryRun(runDir, files, scopes, facts, outputs, resolved); err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
+	verdict := audit.PreReviewVerdict(facts)
+	counts := audit.CheckCounts(rows)
+	if jsonOut {
+		return writeJSONExit(out, map[string]any{
+			"schemaVersion": 1, "kind": "legion-audit-ordinary-run", "run": runDir, "folder": resolved, "verdict": verdict,
+			"counts": counts, "checks": rows, "artifacts": map[string]string{"facts": filepath.Join(runDir, "facts.json"), "files": filepath.Join(runDir, "files.json"), "status": filepath.Join(runDir, "status.md")},
+		}, ordinaryExit(verdict))
+	}
+	fmt.Fprintf(out, "legion audit %s\nrun: %s\nchecks: %d CHECKED, %d NA, %d GAP\nfiles: %d frozen, %d judged\nverdict so far: %s (no reviewer has run)\n\n", resolved, runDir, counts[audit.CheckChecked], counts[audit.CheckNA], counts[audit.CheckGap], len(files.Files), len(files.Judged()), verdict)
+	fmt.Fprint(out, audit.RenderStatusTable(rows, resolved, runDir))
+	fmt.Fprintf(out, "\nnext: /audit reviews the code in units; or legion audit units %s, then legion audit report %s\n", runDir, runDir)
+	return ordinaryExit(verdict)
+}
+
+// markUnplannableLenses turns the pending-review gap of a lens that cannot be planned into the gap that says so.
+func markUnplannableLenses(rows []audit.CheckRow, scopes audit.LensScopes) []audit.CheckRow {
+	for i, row := range rows {
+		if row.Kind != "reviewer" || row.Status != audit.CheckGap {
+			continue
+		}
+		if _, ok := scopes.Lenses[row.ID]; ok {
+			continue
+		}
+		rows[i].Gaps = []string{"reasoning-lens-unplannable:" + row.ID}
+		rows[i].Reason = "the lens adjudicates scanner candidates or holds no readable file, so no unit can be planned for it from the frozen file list"
+		rows[i].Rerun = "legion audit " + audit.FolderToken
+		rows[i].Close = ""
+	}
+	return rows
+}
+
+func newOrdinaryRunDir(root, filesDigest string) (string, error) {
+	auditDir := filepath.Join(root, ".audit")
+	if err := os.MkdirAll(auditDir, 0o755); err != nil {
+		return "", err
+	}
+	if f, err := os.OpenFile(filepath.Join(auditDir, ".gitignore"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644); err == nil {
+		_, werr := f.WriteString("*\n")
+		if cerr := f.Close(); werr != nil || cerr != nil {
+			return "", errors.Join(werr, cerr)
+		}
+	}
+	id := time.Now().UTC().Format("20060102T150405Z") + "-" + strings.TrimPrefix(filesDigest, "sha256:")[:8]
+	for n := 1; n <= 100; n++ {
+		name := id
+		if n > 1 {
+			name = id + "-" + strconv.Itoa(n)
+		}
+		dir := filepath.Join(auditDir, name)
+		err := os.Mkdir(dir, 0o755)
+		if err == nil {
+			return dir, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", err
+		}
+	}
+	return "", errors.New("no free run folder name under .audit")
+}
+
+func writeOrdinaryRun(runDir string, files audit.FrozenFiles, scopes audit.LensScopes, facts audit.OrdinaryFacts, outputs map[string][]byte, folder string) error {
+	if err := audit.WriteFrozenFiles(runDir, files); err != nil {
+		return err
+	}
+	if err := audit.WriteLensScopes(runDir, scopes); err != nil {
+		return err
+	}
+	names := make([]string, 0, len(outputs))
+	for name := range outputs {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		path := filepath.Join(runDir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, outputs[name], 0o644); err != nil {
+			return err
+		}
+	}
+	if err := audit.WriteOrdinaryFacts(runDir, facts); err != nil {
+		return err
+	}
+	table := "# Status\n\n" + audit.RenderStatusTable(facts.Checks, folder, runDir)
+	return os.WriteFile(filepath.Join(runDir, "status.md"), []byte(table), 0o644)
+}

@@ -1,15 +1,9 @@
 # Frozen scope
 
-Run the qualified `lg-audit-scope` on the exact Git tree. In Git Bash or Bash, set `OUTPUT` to a new path outside the checkout. Preserve NUL separators & fail if either process fails.
+`legion audit <folder>` freezes the files it will judge before any check runs. The list is `files.json` in the run folder `<folder>/.audit/<id>/`: one row per file with its path, its SHA-256 and whether a reviewer can read it. Files that are binary, over 256 KiB, symlinks or unreadable are listed with the reason and are not judged. Git-tracked files and untracked files that git does not ignore are listed; `.git`, `.audit`, `node_modules` and `target` are not.
 
-```bash
-set -euo pipefail
-sha=$(git rev-parse --verify "HEAD^{commit}")
-git ls-tree -rz --full-tree "$sha" | lg-audit-scope "$sha" > "${OUTPUT:?set OUTPUT}"
-```
+`facts.json` records the commit, the tree and whether the working tree differs from that commit, and the digest of `files.json`. The same folder at the same commit gives the same `facts.json`.
 
-The caller supplies the revision. Bind `declaredRevision` to the command transcript & compare `treeDigest` against the SHA-256 of the same raw stream. The CLI cannot authenticate a revision based on stdin.
+A reviewer result is accepted only against this list: its `planDigest` must be the digest of `files.json`, every file of its unit must still match the frozen SHA-256, and every quote must equal whole lines of a file in the unit.
 
-Inspect totals, unclassified paths, nested Go modules, workspaces, other stacks, symlinks & submodules. Keep vendor, hidden, fixture & nonportable flags visible. JSX or TSX alone cannot confirm React. Classification reads paths only. It runs no scanner or model.
-
-Invalid arguments, an input over 64 MiB or malformed records return 2. Discard partial output on failure. Account for every path before selecting checks. An inventory alone never grants PASS.
+Classification reads paths only. It runs no scanner and no model. A frozen list alone never grants PASS.

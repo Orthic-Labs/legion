@@ -111,6 +111,9 @@ func RunRuff(ctx context.Context, root string, inventory []byte, digest, tool st
 		return PythonEvidenceResult{Status: string(parsed.Status), Gaps: parsed.Gaps, ReportDigest: parsed.ReportDigest}, ErrRuffExecution
 	}
 	out := PythonEvidenceResult{Status: string(parsed.Status), FindingsTruncated: parsed.FindingsTruncated, ReportDigest: parsed.ReportDigest, ExecutionProven: true, Gaps: []string{"lint-scope-unproven"}}
+	out.Command = []string{"ruff", "check", "--isolated", "--no-cache", "--output-format", "json", "--", fmt.Sprintf("<%d files>", len(selected))}
+	out.ExitCode = exit
+	out.RawReport = append([]byte(nil), stdout.buf.Bytes()...)
 	allowed := make(map[string]struct{}, len(selected))
 	for _, path := range selected {
 		allowed[path] = struct{}{}

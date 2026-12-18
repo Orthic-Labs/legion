@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strings"
 )
 
@@ -105,92 +104,6 @@ func rustOutdatedStatus(v string) bool {
 	return v == "---" || v == "Removed" || validRustOutdatedVersion(v)
 }
 func rustOutdatedMajor(v string) int { var n int; _, _ = fmt.Sscanf(v, "%d", &n); return n }
-func rustOutdatedDigest(v string) bool {
-	if len(v) != len("sha256:")+64 || v[:len("sha256:")] != "sha256:" {
-		return false
-	}
-	return canonicalDigest(v)
-}
-
-type RustOutdatedVerification struct {
-	Report          RustOutdatedReport
-	LockPath        string
-	Denominator     []string
-	Covered         bool
-	ExecutionProven bool
-	Gaps            []string
-}
-
-type RustOutdatedDenominatorEntry struct {
-	Path   string
-	Digest string
-}
-
-// RustOutdatedEvidence is the attested boundary around cargo-outdated output.
-// Equality checks are intentional: callers must obtain both sides from the
-// sealed source/copy/runtime receipts, rather than from report JSON.
-type RustOutdatedEvidence struct {
-	ExpectedCrate       string
-	ExecutedLock        string
-	ExecutedLockDigest  string
-	Denominator         []RustOutdatedDenominatorEntry
-	ExitCode            *int
-	Completed           bool
-	Cwd                 string
-	ExpectedCwd         string
-	SourceDigest        string
-	CopiedSourceDigest  string
-	RuntimeDigest       string
-	CopiedRuntimeDigest string
-}
-
-// VerifyRustOutdatedEvidence binds parsed output to one completed execution,
-// copied source/runtime identities, cwd, and one exact denominator lock.
-func VerifyRustOutdatedEvidence(raw []byte, evidence RustOutdatedEvidence) (RustOutdatedVerification, error) {
-	report, err := ParseRustOutdatedReport(raw)
-	if err != nil {
-		return RustOutdatedVerification{}, err
-	}
-	denominator := make([]string, 0, len(evidence.Denominator))
-	for _, entry := range evidence.Denominator {
-		denominator = append(denominator, entry.Path)
-	}
-	out := RustOutdatedVerification{Report: report, LockPath: evidence.ExecutedLock, Denominator: denominator}
-	if evidence.ExpectedCrate == "" || report.CrateName != evidence.ExpectedCrate {
-		out.Gaps = append(out.Gaps, "cargo-outdated-input-or-report-unproven")
-	}
-	if evidence.ExitCode == nil || *evidence.ExitCode != 0 || !evidence.Completed {
-		out.Gaps = append(out.Gaps, "cargo-outdated-execution-unproven")
-	} else {
-		out.ExecutionProven = true
-	}
-	if evidence.Cwd == "" || evidence.ExpectedCwd == "" || evidence.Cwd != evidence.ExpectedCwd {
-		out.Gaps = append(out.Gaps, "cargo-outdated-cwd-unproven")
-	}
-	if !rustOutdatedDigest(evidence.SourceDigest) || evidence.SourceDigest != evidence.CopiedSourceDigest ||
-		!rustOutdatedDigest(evidence.RuntimeDigest) || evidence.RuntimeDigest != evidence.CopiedRuntimeDigest {
-		out.Gaps = append(out.Gaps, "cargo-outdated-copy-or-runtime-unproven")
-	}
-	if evidence.ExecutedLock == "" || !rustOutdatedDigest(evidence.ExecutedLockDigest) {
-		out.Gaps = append(out.Gaps, "cargo-outdated-lock-uncovered")
-	} else {
-		matches := 0
-		for _, entry := range evidence.Denominator {
-			if entry.Path == evidence.ExecutedLock && entry.Digest == evidence.ExecutedLockDigest {
-				matches++
-			} else {
-				out.Gaps = append(out.Gaps, "cargo-outdated-lock-uncovered:"+entry.Path)
-			}
-		}
-		if matches != 1 {
-			out.Gaps = append(out.Gaps, "cargo-outdated-lock-uncovered:"+evidence.ExecutedLock)
-		} else {
-			out.Covered = len(evidence.Denominator) == 1
-		}
-	}
-	sort.Strings(out.Gaps)
-	return out, nil
-}
 
 // verifyRustOutdatedObservation binds the provider's affirmative result to its
 // authenticated execution receipt, copied-input evidence, & signed denominator.

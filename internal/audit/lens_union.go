@@ -374,14 +374,6 @@ func stringSliceAny(xs []string) []any {
 	}
 	return out
 }
-func sortedBoolKeys(m map[string]bool) []any {
-	keys := []string{}
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return stringSliceAny(keys)
-}
 func mapValues(m map[string]any) []any {
 	keys := []string{}
 	for k := range m {

@@ -8,6 +8,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // ReasoningAnchor is the immutable source assertion carried by a lens result.
@@ -173,40 +174,71 @@ func decodeReasoningAnchor(raw json.RawMessage) (ReasoningAnchor, error) {
 	return ReasoningAnchor{Path: p, Line: l, Text: t}, nil
 }
 
+// MinReasoningQuoteRunes is the shortest quote a finding may anchor on, counted after trimming each line.
+const MinReasoningQuoteRunes = 12
+
+// ValidateReasoningAnchors checks every quote of a result and stops at the first failure.
 func ValidateReasoningAnchors(result ReasoningLensResult, sources map[string][]byte) error {
 	for _, f := range result.Findings {
-		if err := validateReasoningAnchor(f.Anchor, sources); err != nil {
+		if err := ValidateReasoningFinding(f, sources); err != nil {
 			return fmt.Errorf("finding %s: %w", f.ID, err)
-		}
-		if !coversReasoningEvidence(f.Evidence, f.Anchor) {
-			return fmt.Errorf("finding %s: evidence does not cover anchor", f.ID)
 		}
 	}
 	for _, w := range result.Withdrawn {
-		if err := validateReasoningAnchor(w.Disproof, sources); err != nil {
+		if err := ValidateReasoningWithdrawal(w, sources); err != nil {
 			return fmt.Errorf("withdrawn %s: %w", w.ID, err)
 		}
 	}
 	return nil
 }
 
+// ValidateReasoningFinding checks one finding's quote and evidence against the frozen sources.
+func ValidateReasoningFinding(f ReasoningLensFinding, sources map[string][]byte) error {
+	if err := validateReasoningAnchor(f.Anchor, sources); err != nil {
+		return err
+	}
+	if !coversReasoningEvidence(f.Evidence, f.Anchor) {
+		return errors.New("evidence does not cover anchor")
+	}
+	return nil
+}
+
+// ValidateReasoningWithdrawal checks the disproof quote of one withdrawn finding.
+func ValidateReasoningWithdrawal(w ReasoningLensWithdrawal, sources map[string][]byte) error {
+	return validateReasoningAnchor(w.Disproof, sources)
+}
+
+// validateReasoningAnchor accepts a quote that equals whole source lines from the named line on, ignoring only leading and trailing space.
 func validateReasoningAnchor(a ReasoningAnchor, sources map[string][]byte) error {
 	b, ok := sources[a.Path]
 	if !ok {
 		return errors.New("anchor path is not in frozen sources")
 	}
-	text := strings.ReplaceAll(strings.ReplaceAll(string(b), "\r\n", "\n"), "\r", "\n")
-	needle := strings.ReplaceAll(strings.ReplaceAll(a.Text, "\r\n", "\n"), "\r", "\n")
-	line := uint64(1)
-	for i := 0; i < len(text); i++ {
-		if text[i] == '\n' {
-			line++
-		}
-		if line == a.Line && strings.HasPrefix(text[i:], needle) {
-			return nil
+	source := strings.Split(normalizeReasoningNewlines(string(b)), "\n")
+	quote := strings.Split(strings.TrimRight(normalizeReasoningNewlines(a.Text), "\n"), "\n")
+	trimmed := make([]string, len(quote))
+	for i, line := range quote {
+		trimmed[i] = strings.TrimSpace(line)
+	}
+	if trimmed[0] == "" {
+		return errors.New("quote starts with a blank line")
+	}
+	if utf8.RuneCountInString(strings.Join(trimmed, "\n")) < MinReasoningQuoteRunes {
+		return fmt.Errorf("quote is shorter than %d characters", MinReasoningQuoteRunes)
+	}
+	if a.Line == 0 || a.Line > uint64(len(source)) || uint64(len(source))-a.Line < uint64(len(quote)-1) {
+		return fmt.Errorf("anchor text does not appear at %s:%d", a.Path, a.Line)
+	}
+	for i, want := range trimmed {
+		if strings.TrimSpace(source[a.Line-1+uint64(i)]) != want {
+			return fmt.Errorf("anchor text does not equal whole lines at %s:%d", a.Path, a.Line)
 		}
 	}
-	return fmt.Errorf("anchor text does not appear at %s:%d", a.Path, a.Line)
+	return nil
+}
+
+func normalizeReasoningNewlines(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
 }
 
 func coversReasoningEvidence(evidence []string, a ReasoningAnchor) bool {

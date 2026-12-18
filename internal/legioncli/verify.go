@@ -77,6 +77,13 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 		factsPath = run
 		run = filepath.Dir(run)
 	}
+	if audit.IsOrdinaryRun(run) {
+		if replay != "" {
+			fmt.Fprintln(errOut, "legion verify: --replay compares signed runs; an ordinary run has no signed receipts to replay")
+			return 2
+		}
+		return verifyOrdinary(run, out, errOut)
+	}
 	factsRaw, factsErr := verifyRead(factsPath)
 	planRaw, planErr := verifyRead(filepath.Join(run, "plan.json"))
 	result := map[string]any{"schemaVersion": 1, "kind": "legion-verify", "run": abs(run), "status": "incomplete", "errors": []string{}}

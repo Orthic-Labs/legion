@@ -4,11 +4,12 @@ Read this file before Stage 2 of `/audit` or every iteration of `/audit-fix`.
 
 ## Execution boundary
 
-Lenses run as fresh subagents, one per packet part, launched by the orchestrating chat; results are
-accepted only through `legion audit ingest`. The steps, brief and result format live in
-[lens subagents](lens-subagents.md). Audit is the method; Alchemist owns execution. The optional
-strict path `legion audit run-reasoning` launches native Claude processes itself; its lifecycle lives
-in [reasoning runtime](reasoning-runtime.md).
+Lenses run as fresh subagents, one per unit of files, launched by the orchestrating chat; results are
+accepted only through `legion audit ingest`, which checks every quote against the frozen files. The
+steps, brief and result format live in [lens subagents](lens-subagents.md). Audit is the method;
+Alchemist owns execution. `legion audit run-reasoning` belongs to the signed route and stops with
+`reasoning-host-unavailable` in the Go build; its lifecycle lives in
+[reasoning runtime](reasoning-runtime.md).
 
 ## Staged execution and model routing
 

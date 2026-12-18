@@ -261,11 +261,23 @@ type nativeExecEnv struct {
 	expected   []byte
 	timeout    time.Duration
 	assets     map[audit.JSLinter]string
+	tools      *toolLog
+	ordinary   bool
 }
 
 // executeNativePlan settles every planned provider in frozen order. Providers
 // with a Go executor run concurrently; the rest are explicit gaps.
 func executeNativePlan(ctx context.Context, env nativeExecEnv) ([]audit.ProviderOutcome, []string) {
+	outcomes, extras := executeNativePlanDetailed(ctx, env)
+	var gaps []string
+	for _, list := range extras {
+		gaps = append(gaps, list...)
+	}
+	return outcomes, gaps
+}
+
+// executeNativePlanDetailed is executeNativePlan with the extra gaps kept per provider.
+func executeNativePlanDetailed(ctx context.Context, env nativeExecEnv) ([]audit.ProviderOutcome, [][]string) {
 	outcomes := make([]audit.ProviderOutcome, len(env.plan.Providers))
 	extras := make([][]string, len(env.plan.Providers))
 	var workers sync.WaitGroup
@@ -284,11 +296,7 @@ func executeNativePlan(ctx context.Context, env nativeExecEnv) ([]audit.Provider
 		}
 	}
 	workers.Wait()
-	var gaps []string
-	for _, list := range extras {
-		gaps = append(gaps, list...)
-	}
-	return outcomes, gaps
+	return outcomes, extras
 }
 
 func providerOutcome(p audit.PlannedProvider, outcome string, attempts int, status string, complete bool, gaps []string, cov, details map[string]any) audit.ProviderOutcome {
@@ -307,7 +315,11 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 	plan := env.plan
 	switch p.ID {
 	case "security.scanner-shellcheck":
+		probe := env.tools.probe(ctx, p.ID, "shellcheck", env.shellcheck, []string{"shellcheck", "--norc", "-f", "json", "--severity=style", "--", fmt.Sprintf("<%d files>", p.DenominatorCount)})
 		res, err := audit.RunShellCheck(ctx, audit.ShellRunConfig{Root: env.root, Plan: plan.Sealed.Raw, Inventory: plan.Inventory, ShellCheck: env.shellcheck, ExpectedJSON: env.expected, Timeout: env.timeout})
+		if err == nil {
+			probe.ran(&res.ExitCode, "tools/shellcheck.json", res.RawReport)
+		}
 		if err != nil {
 			if toolMissing(err) {
 				return providerOutcome(p, "finished", 0, "partial", false, []string{"shellcheck-tool-unavailable"}, nil, map[string]any{"note": err.Error()}), nil
@@ -316,8 +328,25 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		}
 		details := map[string]any{"candidateCount": res.Findings, "selected": len(res.Selected), "examined": res.Examined, "unresolved": res.Unresolved, "shellcheckStatus": res.Status, "reason": res.Reason, "evidenceDigest": res.EvidenceDigest}
 		denominator, derr := plan.DenominatorPaths(p.ID)
-		if derr == nil && res.Status == audit.ShellRunMatch && res.Unresolved == 0 && res.Examined == len(res.Selected) && sameStringSet(res.Selected, denominator) {
-			return providerOutcome(p, "finished", 1, "complete", true, nil, providerCoverage(p, res.Examined), details), candidateGap(p.ID, res.Findings)
+		scannerAlone := env.ordinary && len(env.expected) == 0 && res.Status == audit.ShellRunUnknown && res.Reason == audit.ShellReasonNoComparison
+		if derr == nil && (res.Status == audit.ShellRunMatch || scannerAlone) && res.Unresolved == 0 && res.Examined == len(res.Selected) && sameStringSet(res.Selected, denominator) {
+			outcome := providerOutcome(p, "finished", 1, "complete", true, nil, providerCoverage(p, res.Examined), details)
+			if !env.ordinary {
+				return outcome, candidateGap(p.ID, res.Findings)
+			}
+			if parity, perr := audit.TranslateShellCheckReport(res.RawReport, res.Selected); perr == nil && len(parity.Findings) == res.Findings {
+				records := make([]audit.ResultFinding, 0, len(parity.Findings))
+				for _, f := range parity.Findings {
+					records = append(records, toolFinding(p.ID, "shellcheck", f.Rule, f.Severity, f.Path, f.Message, int(f.Line)))
+				}
+				kept, dropped := frozenFindings(plan, p.ID, records)
+				if dropped == 0 {
+					if len(kept) > 0 {
+						audit.AttachFindings(outcome.Result, kept)
+					}
+					return outcome, nil
+				}
+			}
 		}
 		reason := res.Reason
 		if reason == "" {
@@ -344,6 +373,9 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 			runJavaScriptLint(ctx, env.root, plan.Inventory, plan.InventoryDigest, env.assets, row)
 		}
 		gaps := auditStrings(row["coverageGaps"])
+		if p.ID == "code.python" {
+			recordRuff(ctx, env, p.ID, row, gaps)
+		}
 		attempts, _ := row["attempts"].(int)
 		details := map[string]any{"selection": row["selection"], "attempts": attempts}
 		result := providerOutcome(p, "finished", attempts, "partial", false, gaps, nil, details)
@@ -488,4 +520,90 @@ func numberOf(v any) (int, bool) {
 		return 0, false
 	}
 	return n, true
+}
+
+// toolLog collects how each external tool ran, for facts.json. A nil log records nothing.
+type toolLog struct {
+	mu   sync.Mutex
+	runs []toolRun
+}
+
+type toolRun struct {
+	record audit.ToolRecord
+	output []byte
+}
+
+type toolHandle struct {
+	log   *toolLog
+	index int
+}
+
+// probe asks the tool for its version and records the command the audit is about to run.
+func (l *toolLog) probe(ctx context.Context, check, name, executable string, command []string) *toolHandle {
+	if l == nil {
+		return nil
+	}
+	qualified := audit.QualifyTool(ctx, name, executable, []string{"--version"}, 5*time.Second)
+	record := audit.ToolRecord{Check: check, Name: name, Status: string(qualified.Status), Command: command}
+	if qualified.Version != nil {
+		record.Version = *qualified.Version
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.runs = append(l.runs, toolRun{record: record})
+	return &toolHandle{log: l, index: len(l.runs) - 1}
+}
+
+// ran marks the tool as run and keeps its exit status and raw output.
+func (h *toolHandle) ran(exit *int, output string, raw []byte) {
+	if h == nil {
+		return
+	}
+	h.log.mu.Lock()
+	defer h.log.mu.Unlock()
+	run := &h.log.runs[h.index]
+	run.record.Status, run.record.Output, run.output = "ran", output, append([]byte(nil), raw...)
+	if exit != nil {
+		code := *exit
+		run.record.ExitCode = &code
+	}
+}
+
+// records returns the tool records and the output files to write, in a fixed order.
+func (l *toolLog) records() ([]audit.ToolRecord, map[string][]byte) {
+	if l == nil {
+		return nil, nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	records := make([]audit.ToolRecord, 0, len(l.runs))
+	outputs := map[string][]byte{}
+	for _, run := range l.runs {
+		records = append(records, run.record)
+		if run.record.Output != "" {
+			outputs[run.record.Output] = run.output
+		}
+	}
+	return records, outputs
+}
+
+func recordRuff(ctx context.Context, env nativeExecEnv, check string, row map[string]any, gaps []string) {
+	evidence, ran := row["execution"].(audit.PythonEvidenceResult)
+	attempted := ran
+	for _, g := range gaps {
+		if g == "ruff-tool-unavailable" || g == "python-ruff-execution-unproven" {
+			attempted = true
+		}
+	}
+	if !attempted {
+		return
+	}
+	command := []string{"ruff", "check", "--isolated", "--no-cache", "--output-format", "json", "--", "<files>"}
+	if ran && len(evidence.Command) > 0 {
+		command = evidence.Command
+	}
+	handle := env.tools.probe(ctx, check, "ruff", "ruff", command)
+	if ran {
+		handle.ran(evidence.ExitCode, "tools/ruff.json", evidence.RawReport)
+	}
 }

@@ -106,12 +106,9 @@ func TestCompareShellPairsDuplicateReportOrdinal(t *testing.T) {
 	}
 }
 
-func TestCompareShellPairsEmptyAndLimitations(t *testing.T) {
+func TestCompareShellPairsEmpty(t *testing.T) {
 	res := CompareShellPairs(ShellReport{}, nil)
 	if !res.Complete || len(res.Entries) != 0 {
 		t.Fatalf("%+v", res)
-	}
-	if len(ShellPairLimitations) == 0 {
-		t.Fatal("limitations empty")
 	}
 }
