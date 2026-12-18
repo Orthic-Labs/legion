@@ -20,17 +20,23 @@ func livePromptRouter(ctx context.Context, env Envelope) (HookResult, error) {
 	return livePromptRouterCfg(ctx, nil, env, DefaultHookConfig())
 }
 
-// livePromptRouterCfg ports prompt_router.handle: classify a typed prompt with
+// livePromptRouterCfg ports prompt_router.handle: classify a typed prompt, or
+// the body of a message another chat sent (C07-R18), with
 // the shipped rules (tier 0; the hook passes no model decider, as Python did),
 // record the route event and inject the route line unless the route is silent.
 func livePromptRouterCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (HookResult, error) {
 	if env.Prompt == nil || strings.TrimSpace(*env.Prompt) == "" || !cfgBool(cfg, "router.enabled", true) {
 		return HookResult{}, nil
 	}
-	if !route.IsTyped(*env.Prompt) {
-		return HookResult{}, nil
+	text, peer := *env.Prompt, false
+	if !route.IsTyped(text) {
+		body, ok := route.PeerBody(text)
+		if !ok {
+			return HookResult{}, nil
+		}
+		text, peer = body, true
 	}
-	got, tier1, err := routeForPrompt(ctx, db, "", env, cfg, *env.Prompt)
+	got, tier1, err := routeForPrompt(ctx, db, "", env, cfg, text)
 	if err != nil {
 		return HookResult{}, err
 	}
@@ -38,7 +44,7 @@ func livePromptRouterCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[
 		"role": routeRole(got.Role), "intent": got.Intent, "risk": got.Risk,
 		"conditions": map[string]any{"domain": got.Conditions.Domain, "critical_path": got.Conditions.CriticalPath, "failure": got.Conditions.Failure},
 		"why":        got.Why, "tier_used": got.TierUsed, "abstained": got.Abstained,
-		"session": env.Session, "harness": env.Host,
+		"session": env.Session, "harness": env.Host, "peer": peer,
 	})
 	if tier1 != nil && cfgBool(cfg, "router.shadow", true) {
 		_ = liveEmit(ctx, db, env, "route_shadow", map[string]any{

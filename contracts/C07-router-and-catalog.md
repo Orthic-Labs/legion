@@ -130,6 +130,7 @@ The thresholds are in `rules.json.depth`. `critical_paths` comes from the config
 - C07-R15. The router attaches a role and reports conditions; it starts no process. A `design` route never runs jurors by itself, and a `do` route never runs a jury or a planning ceremony. No second round runs without new evidence (LG-6).
 - C07-R16. "Just do it" skips planning ceremony and never a security or verification gate: a first edit to a critical path raises risk to `L3` whatever the intent.
 - C07-R17. The route is the only interface to skill resolution. A condition key outside the three above, or a route that names a skill, is an error.
+- C07-R18 (19 December 2026; #205). A prompt that is a message from another chat (a Pulse header line `[Pulse Chat …]` followed by the message, or a `<cross-session-message>` element) is routed by its body, and the route line is injected as for a typed prompt; its `route` event carries `peer` true. It stays untyped for everything else: it is never read as a standing order and it grants nothing. An envelope with no body, and every other untyped prompt, is still not routed. Not covered: a message a peer delivers as another hook's output (a wake line in the prompt with the body in hook context, or a stop reason); the router sees only its own event's prompt.
 
 ## Not verified
 
