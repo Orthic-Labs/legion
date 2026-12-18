@@ -67,7 +67,8 @@
         "DECISION_CHALLENGE",
         "BLOCKER_CONSULT",
         "PACKET_ONLY",
-        "DEBATE"
+        "DEBATE",
+        "IDEATE"
       ]
     },
     "options": {

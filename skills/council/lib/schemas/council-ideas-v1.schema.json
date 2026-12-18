@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "legion-council-ideas-v1",
+  "title": "CouncilIdeas",
+  "description": "Advisory record of a Council IDEATE session: one blind round in which every seat puts one idea on the table, one discussion round in which every seat builds on an idea, may challenge or merge ideas and picks two that are not its own, the chair's notes, an optional synthesis, and the result the council tool computes. result is written by lg-council, never by a model. The record grants no authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "sessionId",
+    "requestId",
+    "mode",
+    "packetDigest",
+    "sourceRevision",
+    "seats",
+    "ideas"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "council-ideas-v1"
+    },
+    "kind": {
+      "const": "CouncilIdeas"
+    },
+    "sessionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "const": "IDEATE"
+    },
+    "packetDigest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "sourceRevision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lens",
+          "stance",
+          "side",
+          "status"
+        ],
+        "properties": {
+          "lens": {
+            "type": "string",
+            "minLength": 3
+          },
+          "stance": {
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "HELPFUL",
+              "CHALLENGING"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RETURNED",
+              "FAILED"
+            ]
+          }
+        }
+      }
+    },
+    "ideas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lens",
+          "title",
+          "pitch",
+          "firstStep",
+          "risk"
+        ],
+        "properties": {
+          "lens": {
+            "type": "string",
+            "minLength": 3
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pitch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "firstStep": {
+            "type": "string"
+          },
+          "risk": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "discussion": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lens",
+          "buildsOn",
+          "picks"
+        ],
+        "properties": {
+          "lens": {
+            "type": "string",
+            "minLength": 3
+          },
+          "buildsOn": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lens",
+              "addition"
+            ],
+            "properties": {
+              "lens": {
+                "type": "string",
+                "minLength": 3
+              },
+              "addition": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "challenges": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lens",
+              "weakness"
+            ],
+            "properties": {
+              "lens": {
+                "type": "string",
+                "minLength": 3
+              },
+              "weakness": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "merges": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lenses",
+              "combined"
+            ],
+            "properties": {
+              "lenses": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 3
+                }
+              },
+              "combined": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "picks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3
+            }
+          }
+        }
+      }
+    },
+    "chair": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "afterRound",
+          "text"
+        ],
+        "properties": {
+          "afterRound": {
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "synthesis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposal",
+        "drawsOn"
+      ],
+      "properties": {
+        "proposal": {
+          "type": "string",
+          "minLength": 1
+        },
+        "drawsOn": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "standings",
+        "shortlist",
+        "untouched",
+        "rejectedPicks"
+      ],
+      "properties": {
+        "standings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lens",
+              "title",
+              "votes",
+              "backedBy",
+              "builds",
+              "challenges"
+            ],
+            "properties": {
+              "lens": {
+                "type": "string",
+                "minLength": 3
+              },
+              "title": {
+                "type": "string"
+              },
+              "votes": {
+                "type": "integer"
+              },
+              "backedBy": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 3
+                }
+              },
+              "builds": {
+                "type": "integer"
+              },
+              "challenges": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "shortlist": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        },
+        "untouched": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        },
+        "rejectedPicks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "digestVerified",
+        "mutationDetected"
+      ],
+      "properties": {
+        "digestVerified": {
+          "type": "boolean"
+        },
+        "mutationDetected": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

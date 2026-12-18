@@ -169,6 +169,20 @@
       "pillar": "Product engineering and small-team speed",
       "question": "Is this the right product to build, and can a small team build the complete version fast?",
       "slug": "garry-tan"
+    },
+    {
+      "dimension": "Trust that turns into revenue",
+      "name": "Caleb Ralston",
+      "pillar": "Personal brand strategy",
+      "question": "Does this brand build trust and a buyer, or only reach?",
+      "slug": "caleb-ralston"
+    },
+    {
+      "dimension": "Complexity: how many concerns the design interleaves",
+      "name": "Rich Hickey",
+      "pillar": "Simplicity and data design",
+      "question": "What are we braiding together that could stay separate, and can we remove a piece instead of adding one?",
+      "slug": "rich-hickey"
     }
   ]
 }

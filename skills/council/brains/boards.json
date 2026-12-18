@@ -2,6 +2,7 @@
   "engineering": {
     "improvement-path": "matt-pocock",
     "minimize": "andrej-karpathy",
+    "red-team": "rich-hickey",
     "scope-alternatives": "lauren-tan",
     "user-outcome": "garry-tan"
   },
@@ -12,5 +13,8 @@
     "scope-alternatives": "jeff-bezos",
     "security-ops": "gino-wickman",
     "user-outcome": "paul-graham"
+  },
+  "personal-brand": {
+    "improvement-path": "caleb-ralston"
   }
 }

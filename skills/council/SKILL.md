@@ -29,6 +29,7 @@ Only the Legion main thread convenes, on the user's `/council` (also `/covenant`
 | `/council again` | Round 2 on the revised artifact, only when the user asks |
 | `/council packet` | PACKET_ONLY: author an outside-reviewer brief, run nothing |
 | BLOCKER_CONSULT | Three seats and the adjudicator |
+| `/council ideas` | IDEATE: six blind ideas, one discussion where every seat builds on the others, then the shortlist |
 | `/council debate` | DEBATE: blind opening cards, an exchange between the seats that clash, then the adjudicator |
 
 At most two rounds per artifact state; a changed artifact makes an earlier verdict stale. Never re-run on unchanged material.
@@ -39,6 +40,8 @@ Capture the working-state baseline first. Then: request with the verbatim user i
 
 ## DEBATE
 Only when the user asks for a debate on two to five named options; the request has mode `DEBATE` and `options`. Round 1 is the blind round above with `references/debate/opening.md` as the instructions; put each returned card in the debate record (`lib/schemas/council-debate-v1.schema.json`). For practitioner seats use `lg-council board` in place of `mix` and `seat-payload --brain <practitioner>` in place of `--domain --role --rubric`; run `lg-council check-quotes` on every reply. `lg-council cruxes <debate>` names the continuing seats; store its output as `cruxes`. Ask the user, as chair, for any note before each exchange. For each continuing seat build `lg-council debate-payload --instructions references/debate/exchange.md --packet <packet> --seat-payload <that seat's round-1 payload> --debate <debate> --lens <lens> --round 2` and run it on that seat's model in a fresh session. Round 3 runs only when the user asks. Then the adjudicator; store `lg-council debate-result <debate> --request <request>` as `result` and its outcome as `outcome`; `lg-council validate-debate <debate> --request <request>`. `lg-council debate-events <debate> --request <request>` prints the debate as ordered JSON lines for a viewer and may be run after every step.
+## IDEATE
+When the user asks the seats for ideas; the request has mode `IDEATE`. Round 1 is the blind round with `references/ideate/idea.md` as the instructions; put each idea in the ideas record (`lib/schemas/council-ideas-v1.schema.json`). Ask the user, as chair, for any note. For every seat with an idea build `lg-council ideas-payload --instructions references/ideate/discuss.md --packet <packet> --seat-payload <that seat's round-1 payload> --ideas <ideas> --lens <lens>` and run it on that seat's model in a fresh session. Store `lg-council ideas-result <ideas>` as `result`; `lg-council validate-ideas <ideas> --request <request>`; `lg-council ideas-events <ideas>` prints the session as ordered JSON lines. Write a synthesis only when the user asks.
 ## PACKET_ONLY
 
 Fill `assets/external-review-packet-template.md` and validate it with `lg-council validate-packet`. No seats run and no record or outcome exists.
