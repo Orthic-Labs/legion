@@ -202,8 +202,8 @@ importers:
         specifier: 0.1.12
         version: 0.1.12
       '@rightkit/release':
-        specifier: 0.6.100
-        version: 0.6.100
+        specifier: 0.6.115
+        version: 0.6.115
 
 packages:
 
@@ -236,8 +236,8 @@ packages:
     resolution: {integrity: sha512-ZyjFSo3duHHLkshk40kvFYNJq6jwz5lcMEIL+TQsepHKh9Oz1mQ6uiybQTtJX64/bULtd7X4zA5kYYkWmaOI5w==}
     hasBin: true
 
-  '@rightkit/release@0.6.100':
-    resolution: {integrity: sha512-3A7YVIew0jiMTqhyQZBH4YKQBGnSRF+B5CcBdtS9kcwWoZ8KbAC2smVttawdqaDqZyaD70mgdiU1YVtVFlDtSw==}
+  '@rightkit/release@0.6.115':
+    resolution: {integrity: sha512-xHJICoxZTev9ROsqTuGDn6dhUyZAH2toWQjXHT8gqA77YdQ3EKHAIPi3s+OjoOMipNm40319OPfgzR8zEVBvAA==}
     hasBin: true
 
   smol-toml@1.9.1:
@@ -265,7 +265,7 @@ snapshots:
 
   '@rightkit/qa-chrome@0.1.12': {}
 
-  '@rightkit/release@0.6.100':
+  '@rightkit/release@0.6.115':
     dependencies:
       '@rightkit/outdated': 0.3.0
       smol-toml: 1.9.1
