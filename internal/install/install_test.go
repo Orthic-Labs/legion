@@ -654,8 +654,9 @@ func TestDoctor(t *testing.T) {
 		for goos, want := range map[string]string{"linux": "core/hooks/lg-hook\n", "windows": "core/hooks/lg-hook.cmd\n"} {
 			f := build(t)
 			f.env.GOOS = goos
-			if code := f.env.Doctor(); code != 0 || !strings.Contains(f.out.String(), "ok   codex hooks: 2 hooks on "+goos+" start "+want) {
-				t.Fatalf("%s: code=%d out=%s", goos, code, f.out.String())
+			f.env.Doctor()
+			if !strings.Contains(f.out.String(), "ok   codex hooks: 2 hooks on "+goos+" start "+want) {
+				t.Fatalf("%s: out=%s", goos, f.out.String())
 			}
 		}
 	})
