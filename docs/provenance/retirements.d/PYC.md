@@ -3,7 +3,7 @@
 Adrian, 18 December 2026: "route agy in core/hooks/lg-hook, .gate.toml checks, and git hooks to the existing Go binaries, prove output parity, and delete the ~40k lines of duplicate Python (Groups 1 & 2)".
 
 Before the deletion every host's hooks already ran the Go `lg-hook` (`core/hooks/lg-hook`, `lg-hook.cmd`, `hooks.json`, the per-event Muse shims), and the gate's checks were Go tests of the root workspace (`internal/gatetools/repo_checks_test.go` and the contract and generator tests). The Go installer writes the git hooks, and they call the installed `lg-verify` and `lg-decide`. Parity was compared on binaries built by the gate:
-- the five gate checks gave identical output;
+- on the final binaries and the pre-deletion tree, budgets, generated files, Python lint, frozen paths and the ledger check gave identical output and exits; the contract run differed only in the rules this change rewrote (C01-R03, C01-R06 absorbing C10-R08, C12-R02) and in the sqlite version text (482 checks became 481);
 - Antigravity hooks matched in 13 of 13 cases and Muse hooks in 10 of 10;
 - 23 CLI cases had equal exits;
 - `lg-ctx` and `lg-stats` matched byte for byte in 8 of 8 cases;
