@@ -367,24 +367,48 @@ func (d *Deps) cmdMix(args []string) int {
 }
 
 func (d *Deps) cmdSeats(args []string) int {
-	author := ""
+	usage := "usage: lg-council seats [--mode DECISION_CHALLENGE|BLOCKER_CONSULT|DEBATE] [--seat <seat>=<provider>:<model>]...\n" +
+		"Every seat and the adjudicator run on the host's default subagent model. --seat assigns a provider, a model or both\n" +
+		"to a stance, to adjudicator or to all; providers: " + strings.Join(seatProviders, ", ") + ". Standing assignments come from\n" +
+		"the JSON file named by " + seatsFileEnv + " and apply before --seat."
 	mode := "DECISION_CHALLENGE"
+	var assignments []SeatAssignment
+	if path, _ := d.lookup(seatsFileEnv); path != "" {
+		value, err := d.readJSON(path)
+		if err != nil {
+			return d.usageError(err.Error())
+		}
+		if assignments, err = seatFileAssignments(value); err != nil {
+			return d.usageError(err.Error())
+		}
+	}
 	for i := 0; i < len(args); {
 		switch {
-		case args[i] == "--author" && i+1 < len(args):
-			author = args[i+1]
-			i += 2
+		case args[i] == "-h" || args[i] == "--help":
+			fmt.Fprintln(d.Stdout, usage)
+			return 0
 		case args[i] == "--mode" && i+1 < len(args):
 			mode = args[i+1]
 			i += 2
+		case args[i] == "--seat" && i+1 < len(args):
+			a, err := ParseSeatAssignment(args[i+1])
+			if err != nil {
+				return d.usageError(err.Error())
+			}
+			assignments = append(assignments, a)
+			i += 2
 		default:
-			return d.usageError("usage: lg-council seats [--author <family>] [--mode DECISION_CHALLENGE|BLOCKER_CONSULT|DEBATE]")
+			return d.usageError(usage)
 		}
 	}
 	if _, ok := outcomes[mode]; !ok && mode != debateMode {
 		return d.usageError("mode must be DECISION_CHALLENGE, BLOCKER_CONSULT or DEBATE")
 	}
-	fmt.Fprintln(d.Stdout, pyjson.Dumps(SeatRoster(author, mode).object(), pyjson.Options{EnsureASCII: true, Indent: 2}))
+	roster, err := SeatRoster(mode, assignments)
+	if err != nil {
+		return d.usageError(err.Error())
+	}
+	fmt.Fprintln(d.Stdout, pyjson.Dumps(roster.object(), pyjson.Options{EnsureASCII: true, Indent: 2}))
 	return 0
 }
 
