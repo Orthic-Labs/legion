@@ -17,6 +17,7 @@ DEFAULT_DEPTH = {"l0_max_files": 1, "l0_max_changed_lines": 19, "l2_min_packages
 TIER1_ROLES = ("legion", "scout", "sage", "alchemist", "oracle")
 WHY_MAX = 200
 LINE_MAX = 300
+FAILURE_SKILL = "legion:debug"
 PROMPT_CAP = 4000
 
 DEFAULT_CRITICAL = [
@@ -874,6 +875,8 @@ def route_line(route):
         parts.append("critical_path")
     if cond.get("failure"):
         parts.append("failure")
+        if cond.get("domain") == "engineering":
+            parts.append("skill=" + FAILURE_SKILL)
     line = "legion route: " + "; ".join(parts)
     return line[:LINE_MAX]
 

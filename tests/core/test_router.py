@@ -443,7 +443,7 @@ class DepthTests(unittest.TestCase):
 class HookLineTests(unittest.TestCase):
     LINE = re.compile(
         r"^legion route: role=(none|legion|scout|sage|alchemist|alchemist-specialist|oracle|council|sentry); intent=(design|do); "
-        r"risk=L[0-3]; domain=(engineering|design|writing|research|marketing|operations|other)(; critical_path)?(; failure)?$"
+        r"risk=L[0-3]; domain=(engineering|design|writing|research|marketing|operations|other)(; critical_path)?(; failure(; skill=legion:debug)?)?$"
     )
 
     @classmethod
