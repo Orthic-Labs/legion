@@ -127,13 +127,14 @@ func (c *ct) partALedger(lane string) []LedgerRow {
 			l00 = append(l00, r)
 		}
 	}
+	retired, _ := RetirementRows(c.repo)
 	var missing []string
 	for _, r := range l00 {
-		if !exists(filepath.Join(c.repo, filepath.FromSlash(r.Path))) {
+		if !exists(filepath.Join(c.repo, filepath.FromSlash(r.Path))) && !RetirementCovered(r.Path, retired) {
 			missing = append(missing, r.Path)
 		}
 	}
-	R.check("C01-R03", "every L00 row exists in the tree", len(missing) == 0, strings.Join(first(missing, 3), ", "))
+	R.check("C01-R03", "every L00 row exists in the tree or has a retirement row", len(missing) == 0, strings.Join(first(missing, 3), ", "))
 	onDisk := map[string]bool{}
 	for _, p := range walkFiles(c.fix) {
 		onDisk[RelSlash(c.repo, p)] = true
@@ -176,10 +177,8 @@ func (c *ct) partALedger(lane string) []LedgerRow {
 		R.check("C01-R03", "a lane may not add another lane's path or delete a created one", len(refused) == 2, strings.Join(refused, "; "))
 	}
 	hook := LedgerHook
-	o0, o1 := strings.Index(hook, `"py -3"`), strings.Index(hook, "python python3")
-	R.check("C01-R06", "pre-commit hook requires LEGION_LANE and runs the lane check",
-		strings.Contains(hook, "LEGION_LANE") && strings.Contains(hook, `--staged --lane "$LEGION_LANE"`))
-	R.check("C10-R08", "pre-commit hook tries py -3, python, python3 in order", o0 >= 0 && o1 > o0)
+	R.check("C01-R06", "pre-commit hook requires LEGION_LANE and runs the Go lane check",
+		strings.Contains(hook, "LEGION_LANE") && strings.Contains(hook, `legion-dev check-ledger --staged --lane "$LEGION_LANE"`) && !strings.Contains(hook, "python"))
 	treePaths := map[string]bool{}
 	for _, r := range rows {
 		switch r.Action {
