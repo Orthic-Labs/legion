@@ -911,14 +911,62 @@ def secret_in_diff(diff: str):
     return None
 
 
+ADD_NONE, ADD_PATHS, ADD_TRACKED, ADD_TREE = range(4)
+
+
+def add_targets(proj: str, cmd: str):
+    """What the chained git add commands stage, as paths relative to proj. A
+    whole-tree token, a glob, a quoted path, or a directory the paths cannot be
+    resolved from widens the scan to the tree."""
+    found = list(re.finditer(r"\bgit\s+add\b([^;&|]*)", cmd))
+    if not found:
+        return [], ADD_NONE
+    base = proj
+    moves = list(re.finditer(r"(?:^|[;&|(])\s*(?:cd|pushd)\s+([^\s;&|]*)", cmd))
+    if moves:
+        d = moves[0].group(1)
+        if len(moves) > 1 or moves[0].start() > found[0].start() or not os.path.isabs(d) or any(c in d for c in "\"'\\$`*?[~"):
+            return [], ADD_TREE
+        base = os.path.normpath(d)
+    paths, mode = [], ADD_PATHS
+    for m in found:
+        rest = m.group(1)
+        if any(c in rest for c in "\"'\\$`"):
+            return [], ADD_TREE
+        named = 0
+        for tok in rest.split():
+            if tok in ("-A", "--all", ".", "*"):
+                return [], ADD_TREE
+            if tok in ("-u", "--update"):
+                mode = ADD_TRACKED
+                named += 1
+            elif tok.startswith("-"):
+                continue
+            elif any(c in tok for c in "*?[~"):
+                return [], ADD_TREE
+            else:
+                rel = os.path.relpath(tok if os.path.isabs(tok) else os.path.join(base, tok), proj)
+                if rel in (".", "..") or rel.startswith(".." + os.sep):
+                    return [], ADD_TREE
+                paths.append(rel)
+                named += 1
+        if named == 0:
+            mode = ADD_TRACKED
+    if mode == ADD_TRACKED:
+        return [], ADD_TREE if paths else ADD_TRACKED
+    return paths, ADD_PATHS
+
+
 def staged_secret(proj: str, cmd: str = ""):
     diff = lg._git("diff", "--cached", "-U0", "--no-color", cwd=proj, timeout=8)
-    commit_all = COMMIT_ALL.search(cmd)
-    chained_add = re.search(r"\bgit\s+add\b", cmd)
-    if commit_all or chained_add:
+    paths, mode = add_targets(proj, cmd)
+    if COMMIT_ALL.search(cmd) or mode in (ADD_TRACKED, ADD_TREE):
         diff += lg._git("diff", "-U0", "--no-color", cwd=proj, timeout=8)
-    if chained_add and re.search(r"\bgit\s+add\s+(-A|--all|\.|-u\b|\*)", cmd):
-        for f in lg._git("ls-files", "--others", "--exclude-standard", cwd=proj, timeout=8).splitlines()[:200]:
+    elif mode == ADD_PATHS:
+        diff += lg._git("diff", "-U0", "--no-color", "--", *paths, cwd=proj, timeout=8)
+    if mode in (ADD_TREE, ADD_PATHS):
+        others = ["ls-files", "--others", "--exclude-standard"] + (["--"] + paths if mode == ADD_PATHS else [])
+        for f in lg._git(*others, cwd=proj, timeout=8).splitlines()[:200]:
             try:
                 p = os.path.join(proj, f)
                 if os.path.getsize(p) < 200000:

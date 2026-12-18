@@ -640,6 +640,15 @@ class ShellGate(Base):
         self.assertEqual(self.decision("claude", self.shell("claude", "git add -A && git commit -m wip")), "deny")
         self.assertIsNone(self.decision("claude", self.shell("claude", "git commit -m wip")), "nothing staged yet")
 
+    def test_secret_scan_covers_only_what_the_commit_adds(self):
+        key = "KEY = '" + "AK" + "IAABCDEFGHIJKLMNOP" + "'\n"
+        (self.repo / ".gate.toml").write_text("setup = []\n")
+        (self.repo / "fixture_test.py").write_text(key)
+        for cmd in ("git add .gate.toml && git commit -m gate", "cd %s && git add .gate.toml && git commit -m gate" % self.repo):
+            self.assertIsNone(self.decision("claude", self.shell("claude", cmd)), "a dot-file path is not `git add .`: " + cmd)
+        for cmd in ("git add . && git commit -m all", "git add fixture_test.py && git commit -m fixture"):
+            self.assertEqual(self.decision("claude", self.shell("claude", cmd)), "deny", cmd)
+
     def test_custom_gate_rule_asks_and_codex_denies(self):
         self.set_config({"gate": {"rules": [{"match": r"\bdeploy-prod\b", "decision": "ask", "reason": "Production deploys go through the owner."}]}})
         self.assertEqual(self.decision("claude", self.shell("claude", "deploy-prod --now")), "ask")

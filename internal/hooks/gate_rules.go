@@ -113,8 +113,76 @@ var hgSecrets = []hgGateRule{
 }
 
 var hgCommitAll = hgRx(`\bgit\s+commit\b[^;&|]*(\s-[a-zA-Z]*a[a-zA-Z]*\b|\s--all\b|\s--include\b|\s-i\b|\s--\s)`)
-var hgChainedAdd = hgRx(`\bgit\s+add\b`)
-var hgChainedAddAll = hgRx(`\bgit\s+add\s+(-A|--all|\.|-u\b|\*)`)
+var hgChainedAdd = hgRx(`\bgit\s+add\b([^;&|]*)`)
+var hgMovesDir = hgRx(`(?:^|[;&|(])\s*(?:cd|pushd)\s+([^\s;&|]*)`)
+
+const (
+	hgAddNone = iota
+	hgAddPaths
+	hgAddTracked
+	hgAddTree
+)
+
+// hgAddTargets is checks.add_targets: what the chained git add commands stage,
+// as paths relative to proj. A whole-tree token, a glob, a quoted path, or a
+// directory the paths cannot be resolved from widens the scan to the tree.
+func hgAddTargets(proj, cmd string) ([]string, int) {
+	found := hgChainedAdd.FindAllStringSubmatchIndex(cmd, -1)
+	if len(found) == 0 {
+		return nil, hgAddNone
+	}
+	base := proj
+	if moves := hgMovesDir.FindAllStringSubmatchIndex(cmd, -1); len(moves) > 0 {
+		dir := cmd[moves[0][2]:moves[0][3]]
+		if len(moves) > 1 || moves[0][0] > found[0][0] || !filepath.IsAbs(dir) || strings.ContainsAny(dir, "\"'\\$`*?[~") {
+			return nil, hgAddTree
+		}
+		base = filepath.Clean(dir)
+	}
+	var paths []string
+	mode := hgAddPaths
+	for _, m := range found {
+		rest := cmd[m[2]:m[3]]
+		if strings.ContainsAny(rest, "\"'\\$`") {
+			return nil, hgAddTree
+		}
+		named := 0
+		for _, tok := range strings.Fields(rest) {
+			switch {
+			case tok == "-A" || tok == "--all" || tok == "." || tok == "*":
+				return nil, hgAddTree
+			case tok == "-u" || tok == "--update":
+				mode = hgAddTracked
+				named++
+			case strings.HasPrefix(tok, "-"):
+			case strings.ContainsAny(tok, "*?[~"):
+				return nil, hgAddTree
+			default:
+				full := tok
+				if !filepath.IsAbs(full) {
+					full = filepath.Join(base, tok)
+				}
+				rel, err := filepath.Rel(proj, full)
+				if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+					return nil, hgAddTree
+				}
+				paths = append(paths, rel)
+				named++
+			}
+		}
+		if named == 0 {
+			mode = hgAddTracked
+		}
+	}
+	if mode == hgAddTracked {
+		if len(paths) > 0 {
+			return nil, hgAddTree
+		}
+		return nil, hgAddTracked
+	}
+	return paths, hgAddPaths
+}
+
 var hgXargsRm = hgRx(`\bxargs\b[^|;&]*\brm\b`)
 var hgClassARx = hgRx(`^(rightkit-host-gate|gate\s+run)\b[^\n]*--to[ =]check\b`)
 
@@ -874,13 +942,18 @@ func hgSecretInDiff(diff string) (name, sample string, found bool) {
 // hgStagedSecret is checks.staged_secret.
 func hgStagedSecret(ctx context.Context, proj, cmd string) (string, string, bool) {
 	diff := hgGit(ctx, proj, 8*time.Second, "diff", "--cached", "-U0", "--no-color")
-	commitAll := hgCommitAll.MatchString(cmd)
-	chained := hgChainedAdd.MatchString(cmd)
-	if commitAll || chained {
+	paths, mode := hgAddTargets(proj, cmd)
+	if hgCommitAll.MatchString(cmd) || mode == hgAddTracked || mode == hgAddTree {
 		diff += hgGit(ctx, proj, 8*time.Second, "diff", "-U0", "--no-color")
+	} else if mode == hgAddPaths {
+		diff += hgGit(ctx, proj, 8*time.Second, append([]string{"diff", "-U0", "--no-color", "--"}, paths...)...)
 	}
-	if chained && hgChainedAddAll.MatchString(cmd) {
-		files := strings.Split(strings.TrimSpace(hgGit(ctx, proj, 8*time.Second, "ls-files", "--others", "--exclude-standard")), "\n")
+	if mode == hgAddTree || mode == hgAddPaths {
+		others := []string{"ls-files", "--others", "--exclude-standard"}
+		if mode == hgAddPaths {
+			others = append(append(others, "--"), paths...)
+		}
+		files := strings.Split(strings.TrimSpace(hgGit(ctx, proj, 8*time.Second, others...)), "\n")
 		if len(files) > 200 {
 			files = files[:200]
 		}
