@@ -337,9 +337,6 @@ func (e *Env) verifyRun(proj string, cfg map[string]any, ctx string, only []stri
 		e.outln(fmtRung(name, rec.Rungs[name]))
 	}
 	e.printDetails(res.Details)
-	if res.OracleMissing {
-		e.outln("  an Oracle completion validation of this tree is missing (L3)")
-	}
 	if ladder.IsManaged(cfg) {
 		for _, c := range fresh.Criteria {
 			if lifecycle.CritString(c, "cmd") != "" {

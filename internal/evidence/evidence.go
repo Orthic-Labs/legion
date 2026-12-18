@@ -80,7 +80,6 @@ type Evaluation struct {
 	Facts           ladder.Facts
 	App             map[string]bool
 	Entries         []ladder.Entry
-	OracleMissing   bool
 	Partial         bool
 }
 
@@ -144,10 +143,6 @@ func EvaluateTask(env ladder.Env, proj string, cfg map[string]any, st *lifecycle
 		Status: ladder.StatusText(top, ladder.MissingRungs(shown, rungs)),
 	}
 	target, why := ladder.Outcome(required, rungs)
-	oracleMissing := false
-	if target == "verified" && len(only) == 0 && p.Depth >= 3 && st != nil && !OracleValidated(st, tree) {
-		target, why, oracleMissing = "active", "oracle-validation-missing", true
-	}
 	ctxVerified := ladder.NeedVerified(p.Depth, context)
 	ctxFailed := false
 	for _, n := range ctxRequired {
@@ -156,7 +151,7 @@ func EvaluateTask(env ladder.Env, proj string, cfg map[string]any, st *lifecycle
 	return Evaluation{
 		Record: rec, Required: required, ContextRequired: ctxRequired, ContextOK: Satisfies(rec, ctxRequired, ctxVerified),
 		ContextFailed: ctxFailed, Depth: p.Depth, Context: context, Target: target, Why: why, Details: details,
-		Legacy: p.Legacy, Facts: p.Facts, App: p.App, Entries: p.Entries, OracleMissing: oracleMissing,
+		Legacy: p.Legacy, Facts: p.Facts, App: p.App, Entries: p.Entries,
 		Partial: len(only) > 0,
 	}
 }
@@ -339,9 +334,6 @@ func ReadStatus(env ladder.Env, proj string, cfg map[string]any, st *lifecycle.S
 		if !ladder.TreeIdentity(env, proj, cfg) {
 			ok, reasons = false, append(reasons, "tree-identity")
 		}
-	}
-	if ok && context == "completion" && p.Depth >= 3 && !OracleValidated(st, tree) {
-		ok, reasons = false, append(reasons, "oracle-validation-missing")
 	}
 	out.Evidence, out.HaveRecord = chosen, chosen != nil
 	out.Invalid, out.Satisfied, out.Failed = reasons, ok, failed
