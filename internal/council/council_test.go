@@ -455,7 +455,7 @@ func TestUsageAndExitStatus(t *testing.T) {
 		{"lens arity", []string{"lens", "a", "b"}, 2, "error: usage: lg-council lens <stance> <domain> <role>"},
 		{"mix arity", []string{"mix"}, 2, "error: usage: lg-council mix <artifact-type>"},
 		{"seats bad flag", []string{"seats", "--bogus"}, 2, "error: usage: lg-council seats"},
-		{"seats bad mode", []string{"seats", "--mode", "PACKET_ONLY"}, 2, "error: mode must be DECISION_CHALLENGE or BLOCKER_CONSULT"},
+		{"seats bad mode", []string{"seats", "--mode", "PACKET_ONLY"}, 2, "error: mode must be DECISION_CHALLENGE, BLOCKER_CONSULT or DEBATE"},
 		{"validate-record needs path", []string{"validate-record"}, 2, "error: record path is required"},
 		{"validate-record dangling flag", []string{"validate-record", "r.json", "--request"}, 2, "error: --request needs a path"},
 		{"validate-record extra", []string{"validate-record", "a.json", "b.json"}, 2, "error: unexpected argument b.json"},
@@ -480,7 +480,7 @@ func TestUsageAndExitStatus(t *testing.T) {
 	if help.code != 0 || !strings.HasPrefix(help.out, "usage: lg-council nim-seat") {
 		t.Errorf("nim-seat -h: %#v", help)
 	}
-	if usage := runCLI(t, Deps{}); !strings.HasPrefix(usage.out, "usage: lg-council <digest|validate-record|validate-packet|nim-seat|lens|mix|seats|seat-payload|check-isolation|boundaries> [args]") {
+	if usage := runCLI(t, Deps{}); !strings.HasPrefix(usage.out, "usage: lg-council <digest|validate-record|validate-packet|nim-seat|lens|mix|seats|seat-payload|check-isolation|boundaries|cruxes|debate-payload|debate-result|debate-events|validate-debate> [args]") {
 		t.Errorf("usage line = %q", usage.out)
 	}
 }

@@ -201,6 +201,18 @@
     {
       "class": "PACKAGE_INTERNAL",
       "path": "../../roster/council/DOCTRINE.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "lib/schemas/council-debate-v1.schema.json"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/debate/exchange.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/debate/opening.md"
     }
   ]
 }

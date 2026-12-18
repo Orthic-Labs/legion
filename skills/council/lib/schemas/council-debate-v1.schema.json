@@ -1,0 +1,540 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "legion-council-debate-v1",
+  "title": "CouncilDebate",
+  "description": "Advisory record of a Council DEBATE: one blind round of opening cards, the cruxes computed from them, at most two exchange rounds between the seats that clash, the chair's notes, the adjudicator's verdict and the result the council tool computes. cruxes and result are written by lg-council, never by a model. The record grants no authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "debateId",
+    "requestId",
+    "mode",
+    "packetDigest",
+    "sourceRevision",
+    "options",
+    "seats",
+    "cards"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "council-debate-v1"
+    },
+    "kind": {
+      "const": "CouncilDebate"
+    },
+    "debateId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "const": "DEBATE"
+    },
+    "packetDigest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "sourceRevision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Z]$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "seats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lens",
+          "stance",
+          "side",
+          "status"
+        ],
+        "properties": {
+          "lens": {
+            "type": "string",
+            "minLength": 3
+          },
+          "stance": {
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "HELPFUL",
+              "CHALLENGING"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RETURNED",
+              "FAILED"
+            ]
+          }
+        }
+      }
+    },
+    "cards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lens",
+          "thesis",
+          "cheapestTest",
+          "options"
+        ],
+        "properties": {
+          "lens": {
+            "type": "string",
+            "minLength": 3
+          },
+          "thesis": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cheapestTest": {
+            "type": "string"
+          },
+          "options": {
+            "type": "object",
+            "description": "One entry per option id.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "score",
+                "ruinRisk",
+                "door"
+              ],
+              "properties": {
+                "score": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                },
+                "ruinRisk": {
+                  "enum": [
+                    "NONE",
+                    "POSSIBLE",
+                    "LIKELY"
+                  ]
+                },
+                "door": {
+                  "enum": [
+                    "ONE_WAY",
+                    "TWO_WAY"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "cruxes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "falseUnanimity",
+        "cruxes",
+        "continuing"
+      ],
+      "properties": {
+        "falseUnanimity": {
+          "type": "boolean"
+        },
+        "cruxes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "option",
+              "spread",
+              "high",
+              "low",
+              "question"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "SPREAD",
+                  "FALSE_UNANIMITY"
+                ]
+              },
+              "option": {
+                "type": "string"
+              },
+              "spread": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "high": {
+                "type": "string",
+                "minLength": 3
+              },
+              "low": {
+                "type": "string",
+                "minLength": 3
+              },
+              "question": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "continuing": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        }
+      }
+    },
+    "exchanges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "round",
+          "replies"
+        ],
+        "properties": {
+          "round": {
+            "enum": [
+              2,
+              3
+            ]
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "lens",
+                "disagreesMostWith",
+                "rebuttal"
+              ],
+              "properties": {
+                "lens": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "disagreesMostWith": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "rebuttal": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "concedes": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "lens",
+                    "point"
+                  ],
+                  "properties": {
+                    "lens": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "point": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "option",
+                      "from",
+                      "to",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "option": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10
+                      },
+                      "to": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "description": "A verbatim quote of at least twelve characters from the packet or from a chair note the seat had seen. A move without one is recorded and not counted."
+                      }
+                    }
+                  }
+                },
+                "conditionsForYes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "chair": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "afterRound",
+          "text"
+        ],
+        "properties": {
+          "afterRound": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "adjudication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict",
+        "resolution"
+      ],
+      "properties": {
+        "verdict": {
+          "enum": [
+            "GO",
+            "GO_WITH_CONDITIONS",
+            "RESHAPE",
+            "UNRESOLVED"
+          ]
+        },
+        "resolution": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mitigations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "option",
+              "lens",
+              "mitigation"
+            ],
+            "properties": {
+              "option": {
+                "type": "string"
+              },
+              "lens": {
+                "type": "string",
+                "minLength": 3
+              },
+              "mitigation": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "means",
+        "leader",
+        "spread",
+        "cap",
+        "capReasons",
+        "preconditions",
+        "dissents",
+        "unevidencedMoves",
+        "outcome"
+      ],
+      "properties": {
+        "means": {
+          "type": "object"
+        },
+        "leader": {
+          "type": "string"
+        },
+        "spread": {
+          "type": "integer"
+        },
+        "cap": {
+          "enum": [
+            "GO",
+            "GO_WITH_CONDITIONS",
+            "RESHAPE",
+            "UNRESOLVED"
+          ]
+        },
+        "capReasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "preconditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dissents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lens",
+              "prefers",
+              "thesis"
+            ],
+            "properties": {
+              "lens": {
+                "type": "string",
+                "minLength": 3
+              },
+              "prefers": {
+                "type": "string"
+              },
+              "thesis": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "unevidencedMoves": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "round",
+              "lens",
+              "option",
+              "from",
+              "to",
+              "reason"
+            ],
+            "properties": {
+              "round": {
+                "type": "integer"
+              },
+              "lens": {
+                "type": "string",
+                "minLength": 3
+              },
+              "option": {
+                "type": "string"
+              },
+              "from": {
+                "type": "integer"
+              },
+              "to": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "outcome": {
+          "enum": [
+            "GO",
+            "GO_WITH_CONDITIONS",
+            "RESHAPE",
+            "UNRESOLVED"
+          ]
+        }
+      }
+    },
+    "outcome": {
+      "enum": [
+        "GO",
+        "GO_WITH_CONDITIONS",
+        "RESHAPE",
+        "UNRESOLVED"
+      ]
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "digestVerified",
+        "mutationDetected"
+      ],
+      "properties": {
+        "digestVerified": {
+          "type": "boolean"
+        },
+        "mutationDetected": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

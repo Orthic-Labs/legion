@@ -66,8 +66,22 @@
       "enum": [
         "DECISION_CHALLENGE",
         "BLOCKER_CONSULT",
-        "PACKET_ONLY"
+        "PACKET_ONLY",
+        "DEBATE"
       ]
+    },
+    "options": {
+      "type": "array",
+      "description": "DEBATE only: the two to five options the seats score. They are under the packet digest like the rest of the request.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Z]$"},
+          "label": {"type": "string", "minLength": 1}
+        }
+      }
     },
     "round": {
       "enum": [

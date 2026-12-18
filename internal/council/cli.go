@@ -190,6 +190,16 @@ func Run(args []string, deps Deps) int {
 		return d.cmdSeatPayload(rest)
 	case "check-isolation":
 		return d.cmdCheckIsolation(rest)
+	case "cruxes":
+		return d.cmdCruxes(rest)
+	case "debate-payload":
+		return d.cmdDebatePayload(rest)
+	case "debate-result":
+		return d.cmdDebateResult(rest)
+	case "debate-events":
+		return d.cmdDebateEvents(rest)
+	case "validate-debate":
+		return d.cmdValidateDebate(rest)
 	case "boundaries":
 		fmt.Fprintln(d.Stdout, strings.Join(contractBoundaries, "\n"))
 		return 0
@@ -368,11 +378,11 @@ func (d *Deps) cmdSeats(args []string) int {
 			mode = args[i+1]
 			i += 2
 		default:
-			return d.usageError("usage: lg-council seats [--author <family>] [--mode DECISION_CHALLENGE|BLOCKER_CONSULT]")
+			return d.usageError("usage: lg-council seats [--author <family>] [--mode DECISION_CHALLENGE|BLOCKER_CONSULT|DEBATE]")
 		}
 	}
-	if _, ok := outcomes[mode]; !ok {
-		return d.usageError("mode must be DECISION_CHALLENGE or BLOCKER_CONSULT")
+	if _, ok := outcomes[mode]; !ok && mode != debateMode {
+		return d.usageError("mode must be DECISION_CHALLENGE, BLOCKER_CONSULT or DEBATE")
 	}
 	fmt.Fprintln(d.Stdout, pyjson.Dumps(SeatRoster(author, mode).object(), pyjson.Options{EnsureASCII: true, Indent: 2}))
 	return 0
