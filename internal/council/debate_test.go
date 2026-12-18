@@ -211,11 +211,18 @@ func TestDebateEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	red := "red-team/offer:reviewer"
-	payload := runCLI(t, deps, "debate-payload", "--instructions", instructions, "--packet", packetPath, "--debate", debatePath, "--lens", red, "--round", "2")
+	seatPayload := func(lens string) string {
+		path := filepath.Join(dir, strings.ReplaceAll(lens, "/", "_")+".payload")
+		if err := os.WriteFile(path, []byte(BuildSeatPayload("i", lens, "p", "Attack the weakest assumption.", "ROLE CARD TEXT", "RUBRIC TEXT")), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	payload := runCLI(t, deps, "debate-payload", "--instructions", instructions, "--packet", packetPath, "--seat-payload", seatPayload(red), "--debate", debatePath, "--lens", red, "--round", "2")
 	if payload.code != 0 {
 		t.Fatalf("debate-payload: %s", payload.golden())
 	}
-	for _, want := range []string{"=== YOUR CARD ===", "=== CRUXES ===", "=== OTHER CARDS ===", "thesis of improvement-path"} {
+	for _, want := range []string{"Attack the weakest assumption.", "ROLE CARD TEXT", "RUBRIC TEXT", "=== YOUR CARD ===", "=== CRUXES ===", "=== OTHER CARDS ===", "thesis of improvement-path"} {
 		if !strings.Contains(payload.out, want) {
 			t.Errorf("exchange payload lacks %q", want)
 		}
@@ -223,7 +230,11 @@ func TestDebateEndToEnd(t *testing.T) {
 	if strings.Contains(payload.out, `"model"`) || strings.Contains(payload.out, `"transport"`) {
 		t.Error("exchange payload names a model or transport; seats are shown by lens only")
 	}
-	outsider := runCLI(t, deps, "debate-payload", "--instructions", instructions, "--packet", packetPath, "--debate", debatePath, "--lens", "security-ops/offer:reviewer", "--round", "2")
+	outsider := runCLI(t, deps, "debate-payload", "--instructions", instructions, "--packet", packetPath, "--seat-payload", seatPayload("security-ops/offer:reviewer"), "--debate", debatePath, "--lens", "security-ops/offer:reviewer", "--round", "2")
+	wrong := runCLI(t, deps, "debate-payload", "--instructions", instructions, "--packet", packetPath, "--seat-payload", seatPayload("minimize/offer:reviewer"), "--debate", debatePath, "--lens", red, "--round", "2")
+	if wrong.code != 2 || !strings.Contains(wrong.err, "is the round-1 payload of minimize/offer:reviewer") {
+		t.Errorf("another seat's payload must be refused: %s", wrong.golden())
+	}
 	if outsider.code != 2 || !strings.Contains(outsider.err, "not a continuing seat") {
 		t.Errorf("a seat outside the cruxes must be refused: %s", outsider.golden())
 	}

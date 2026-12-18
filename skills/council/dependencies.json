@@ -213,6 +213,402 @@
     {
       "class": "PACKAGE_INTERNAL",
       "path": "references/debate/opening.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/LICENSE"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/README.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/roster.json"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/alex-hormozi/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/alex-hormozi/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/alex-hormozi/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/alex-hormozi/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/alex-hormozi/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/alex-hormozi/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/alex-hormozi/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/alex-hormozi/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/codie-sanchez/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/codie-sanchez/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/codie-sanchez/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/codie-sanchez/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/codie-sanchez/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/codie-sanchez/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/codie-sanchez/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/codie-sanchez/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/dan-martell/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/dan-martell/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/dan-martell/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/dan-martell/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/dan-martell/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/dan-martell/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/dan-martell/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/dan-martell/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/elon-musk/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/elon-musk/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/elon-musk/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/elon-musk/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/elon-musk/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/elon-musk/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/elon-musk/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/elon-musk/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gary-vaynerchuk/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gary-vaynerchuk/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gary-vaynerchuk/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gary-vaynerchuk/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gary-vaynerchuk/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gary-vaynerchuk/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gary-vaynerchuk/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gary-vaynerchuk/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gino-wickman/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gino-wickman/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gino-wickman/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gino-wickman/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gino-wickman/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gino-wickman/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gino-wickman/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/gino-wickman/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/jeff-bezos/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/jeff-bezos/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/jeff-bezos/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/jeff-bezos/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/jeff-bezos/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/jeff-bezos/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/jeff-bezos/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/jeff-bezos/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/leila-hormozi/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/leila-hormozi/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/leila-hormozi/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/leila-hormozi/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/leila-hormozi/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/leila-hormozi/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/leila-hormozi/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/leila-hormozi/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/naval-ravikant/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/naval-ravikant/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/naval-ravikant/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/naval-ravikant/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/naval-ravikant/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/naval-ravikant/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/naval-ravikant/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/naval-ravikant/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/paul-graham/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/paul-graham/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/paul-graham/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/paul-graham/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/paul-graham/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/paul-graham/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/paul-graham/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/paul-graham/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/sara-blakely/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/sara-blakely/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/sara-blakely/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/sara-blakely/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/sara-blakely/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/sara-blakely/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/sara-blakely/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/sara-blakely/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/warren-buffett/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/warren-buffett/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/warren-buffett/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/warren-buffett/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/warren-buffett/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/warren-buffett/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/warren-buffett/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/warren-buffett/voice.md"
     }
   ]
 }

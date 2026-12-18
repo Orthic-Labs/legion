@@ -149,7 +149,7 @@ var secretPatterns = []struct{ name, pattern string }{
 // commandNames is COMMANDS in the order of the usage line.
 var commandNames = []string{
 	"digest", "validate-record", "validate-packet", "nim-seat", "lens", "mix", "seats",
-	"seat-payload", "check-isolation", "boundaries", "cruxes", "debate-payload", "debate-result",
+	"seat-payload", "check-isolation", "boundaries", "board", "check-quotes", "cruxes", "debate-payload", "debate-result",
 	"debate-events", "validate-debate",
 }
 

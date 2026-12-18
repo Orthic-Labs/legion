@@ -190,6 +190,10 @@ func Run(args []string, deps Deps) int {
 		return d.cmdSeatPayload(rest)
 	case "check-isolation":
 		return d.cmdCheckIsolation(rest)
+	case "board":
+		return d.cmdBoard(rest)
+	case "check-quotes":
+		return d.cmdCheckQuotes(rest)
 	case "cruxes":
 		return d.cmdCruxes(rest)
 	case "debate-payload":
@@ -438,15 +442,24 @@ func (d *Deps) cmdSeatPayload(args []string) int {
 		{name: "instructions", required: true},
 		{name: "packet", required: true},
 		{name: "stance", required: true},
-		{name: "domain", required: true},
-		{name: "role", required: true},
-		{name: "rubric", required: true},
+		{name: "domain"},
+		{name: "role"},
+		{name: "rubric"},
+		{name: "brain"},
 		{name: "out"},
 	}
-	usage := "usage: lg-council seat-payload [-h] --instructions INSTRUCTIONS --packet PACKET --stance STANCE --domain DOMAIN --role ROLE --rubric RUBRIC [--out OUT]"
+	usage := "usage: lg-council seat-payload [-h] --instructions INSTRUCTIONS --packet PACKET --stance STANCE (--domain DOMAIN --role ROLE --rubric RUBRIC | --brain PRACTITIONER) [--out OUT]"
 	values, code, done := d.parseFlags("lg-council seat-payload", usage, specs, args)
 	if done {
 		return code
+	}
+	_, hasBrain := values["brain"]
+	for _, name := range []string{"domain", "role", "rubric"} {
+		if _, has := values[name]; has == hasBrain {
+			fmt.Fprintln(d.Stderr, usage)
+			fmt.Fprintln(d.Stderr, "lg-council seat-payload: error: give --domain, --role and --rubric, or --brain alone")
+			return 2
+		}
 	}
 	refs := filepath.Join(d.pluginRoot(), "skills", "council", "references")
 	read := func(path string) (string, bool) {
@@ -469,19 +482,28 @@ func (d *Deps) cmdSeatPayload(args []string) int {
 	if !ok3 {
 		return 2
 	}
-	domainText, ok4 := read(filepath.Join(refs, "lenses", values["domain"]+".md"))
-	if !ok4 {
-		return 2
+	var card, rubric, lens string
+	if hasBrain {
+		var err error
+		if card, rubric, err = d.brainCard(values["brain"]); err != nil {
+			return d.usageError(err.Error())
+		}
+		lens = LensID(values["stance"], brainDomain, values["brain"])
+	} else {
+		domainText, ok4 := read(filepath.Join(refs, "lenses", values["domain"]+".md"))
+		if !ok4 {
+			return 2
+		}
+		var ok5, found bool
+		if rubric, ok5 = read(values["rubric"]); !ok5 {
+			return 2
+		}
+		if card, found = ExtractCard(domainText, values["role"]); !found {
+			return d.usageError(fmt.Sprintf("no role card %s in lenses/%s.md", values["role"], values["domain"]))
+		}
+		lens = LensID(values["stance"], values["domain"], values["role"])
 	}
-	rubric, ok5 := read(values["rubric"])
-	if !ok5 {
-		return 2
-	}
-	card, found := ExtractCard(domainText, values["role"])
-	if !found {
-		return d.usageError(fmt.Sprintf("no role card %s in lenses/%s.md", values["role"], values["domain"]))
-	}
-	payload := BuildSeatPayload(instructions, LensID(values["stance"], values["domain"], values["role"]), packet, stance, card, rubric)
+	payload := BuildSeatPayload(instructions, lens, packet, stance, card, rubric)
 	if out, has := values["out"]; has {
 		if err := writeText(out, payload); err != nil {
 			fmt.Fprintf(d.Stderr, "error: %s\n", pyError(err, out))

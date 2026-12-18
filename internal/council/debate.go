@@ -217,8 +217,8 @@ func (db *debate) topPick(scores map[string]int) string {
 
 // ComputeCruxes names where the blind cards clash. A crux is an option whose
 // scores are spread by three points or more; the two widest are kept, each
-// with its highest and its lowest scorer. Cards that agree on the pick and sit
-// within one point on every option are a false unanimity: the first challenging
+// with its highest and its lowest scorer. Cards that agree on the pick and score
+// it within one point of each other are a false unanimity: the first challenging
 // seat must then argue the case against the shared pick.
 func ComputeCruxes(db *debate) cruxSet {
 	out := cruxSet{Cruxes: []debateCrux{}, Continuing: []string{}}
@@ -248,18 +248,18 @@ func ComputeCruxes(db *debate) cruxSet {
 		spans = append(spans, s)
 	}
 	picks := map[string]bool{}
-	narrow := true
 	for _, c := range cards {
 		picks[db.topPick(cardScores(c))] = true
 	}
+	pick := db.topPick(cardScores(cards[0]))
+	narrow := false
 	for _, s := range spans {
-		if s.spread > 1 {
-			narrow = false
+		if s.option == pick {
+			narrow = s.spread <= 1
 		}
 	}
 	if len(picks) == 1 && narrow {
 		out.FalseUnanimity = true
-		pick := db.topPick(cardScores(cards[0]))
 		challenger := ""
 		for _, c := range cards {
 			if db.seat(c.Lens).Side == "CHALLENGING" {
@@ -726,9 +726,9 @@ func DebateEvents(db *debate, packet []string) []map[string]any {
 }
 
 // BuildDebatePayload is what a continuing seat reads in an exchange round: the
-// same packet, its own card, the cruxes, the other seats' cards by lens (never
+// same packet, the stance, role card and rubric of its round-1 payload, its own card, the cruxes, the other seats' cards by lens (never
 // by model), the earlier exchange and the chair's notes.
-func BuildDebatePayload(instructions, packetText string, db *debate, lens string, round int) string {
+func BuildDebatePayload(instructions, packetText, seatPayload string, db *debate, lens string, round int) string {
 	show := func(v any) string {
 		b, _ := json.MarshalIndent(v, "", "  ")
 		return string(b)
@@ -742,6 +742,9 @@ func BuildDebatePayload(instructions, packetText string, db *debate, lens string
 	blocks := []struct{ name, body string }{
 		{"SEAT INSTRUCTIONS", strings.TrimSpace(instructions)},
 		{"PACKET", strings.TrimSpace(packetText)},
+		{"STANCE", firstSection(payloadSections(seatPayload), "STANCE")},
+		{"ROLE CARD", firstSection(payloadSections(seatPayload), "ROLE CARD")},
+		{"RUBRIC", firstSection(payloadSections(seatPayload), "RUBRIC")},
 		{"YOUR CARD", "LENS: " + lens + "\nROUND: " + strconv.Itoa(round) + "\n\n" + show(db.card(lens))},
 		{"CRUXES", show(db.Cruxes)},
 		{"OTHER CARDS", show(others)},
@@ -896,12 +899,13 @@ func (d *Deps) cmdDebatePayload(args []string) int {
 	specs := []flagSpec{
 		{name: "instructions", required: true},
 		{name: "packet", required: true},
+		{name: "seat-payload", required: true},
 		{name: "debate", required: true},
 		{name: "lens", required: true},
 		{name: "round", required: true, choices: []string{"2", "3"}},
 		{name: "out"},
 	}
-	usage := "usage: lg-council debate-payload [-h] --instructions INSTRUCTIONS --packet PACKET --debate DEBATE --lens LENS --round {2,3} [--out OUT]"
+	usage := "usage: lg-council debate-payload [-h] --instructions INSTRUCTIONS --packet PACKET --seat-payload ROUND1_PAYLOAD --debate DEBATE --lens LENS --round {2,3} [--out OUT]"
 	values, code, done := d.parseFlags("lg-council debate-payload", usage, specs, args)
 	if done {
 		return code
@@ -914,6 +918,13 @@ func (d *Deps) cmdDebatePayload(args []string) int {
 	if err != nil {
 		return d.usageError(pyError(err, values["packet"]))
 	}
+	seatPayload, err := readText(values["seat-payload"])
+	if err != nil {
+		return d.usageError(pyError(err, values["seat-payload"]))
+	}
+	if own, _ := payloadLens(payloadSections(seatPayload)); own != values["lens"] {
+		return d.usageError(fmt.Sprintf("--seat-payload is the round-1 payload of %s, not of %s", own, values["lens"]))
+	}
 	db, _, err := d.readDebate(values["debate"])
 	if err != nil {
 		return d.usageError(err.Error())
@@ -925,7 +936,7 @@ func (d *Deps) cmdDebatePayload(args []string) int {
 		return d.usageError(fmt.Sprintf("%s is not a continuing seat; continuing: %s", values["lens"], strings.Join(db.Cruxes.Continuing, ", ")))
 	}
 	round, _ := strconv.Atoi(values["round"])
-	payload := BuildDebatePayload(instructions, packet, db, values["lens"], round)
+	payload := BuildDebatePayload(instructions, packet, seatPayload, db, values["lens"], round)
 	if out, has := values["out"]; has {
 		if err := writeText(out, payload); err != nil {
 			fmt.Fprintf(d.Stderr, "error: %s\n", pyError(err, out))

@@ -525,7 +525,7 @@ func TestUsageAndExitStatus(t *testing.T) {
 		{"validate-packet needs path", []string{"validate-packet", "--inline"}, 2, "error: packet path is required"},
 		{"validate-packet missing", []string{"validate-packet", "no-such.md"}, 2, "FAIL: packet file not found: no-such.md"},
 		{"isolation arity", []string{"check-isolation", "one"}, 2, "error: usage: lg-council check-isolation"},
-		{"seat-payload no args", []string{"seat-payload"}, 2, "lg-council seat-payload: error: the following arguments are required: --instructions, --packet, --stance, --domain, --role, --rubric"},
+		{"seat-payload no args", []string{"seat-payload"}, 2, "lg-council seat-payload: error: the following arguments are required: --instructions, --packet, --stance"},
 		{"nim-seat bad choice", []string{"nim-seat", "--model", "m", "--prompt-file", "p", "--out", "o", "--reasoning-effort", "huge"}, 2, "argument --reasoning-effort: invalid choice: 'huge' (choose from 'low', 'high', 'max')"},
 		{"nim-seat bad int", []string{"nim-seat", "--model", "m", "--prompt-file", "p", "--out", "o", "--max-tokens", "many"}, 2, "argument --max-tokens: invalid int value: 'many'"},
 		{"nim-seat zero", []string{"nim-seat", "--model", "m", "--prompt-file", "p", "--out", "o", "--timeout-secs", "0"}, 2, "error: --max-tokens and --timeout-secs must be positive integers"},
@@ -543,7 +543,7 @@ func TestUsageAndExitStatus(t *testing.T) {
 	if help.code != 0 || !strings.HasPrefix(help.out, "usage: lg-council nim-seat") {
 		t.Errorf("nim-seat -h: %#v", help)
 	}
-	if usage := runCLI(t, Deps{}); !strings.HasPrefix(usage.out, "usage: lg-council <digest|validate-record|validate-packet|nim-seat|lens|mix|seats|seat-payload|check-isolation|boundaries|cruxes|debate-payload|debate-result|debate-events|validate-debate> [args]") {
+	if usage := runCLI(t, Deps{}); !strings.HasPrefix(usage.out, "usage: lg-council <digest|validate-record|validate-packet|nim-seat|lens|mix|seats|seat-payload|check-isolation|boundaries|board|check-quotes|cruxes|debate-payload|debate-result|debate-events|validate-debate> [args]") {
 		t.Errorf("usage line = %q", usage.out)
 	}
 }
