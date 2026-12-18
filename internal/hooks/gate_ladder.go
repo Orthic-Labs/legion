@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -174,31 +173,10 @@ type hgPolicyProblem struct {
 	Depth  int
 }
 
-func hgSplitLines(text string) []string {
-	var out []string
-	for _, ln := range strings.Split(text, "\n") {
-		if ln = strings.TrimRight(ln, "\r"); ln != "" {
-			out = append(out, ln)
-		}
-	}
-	return out
-}
+func hgSplitLines(text string) []string { return ladder.SplitLines(text) }
 
 // hgNumstatLines is checks.numstat_lines.
-func hgNumstatLines(text string) int {
-	total := 0
-	for _, ln := range strings.Split(text, "\n") {
-		parts := strings.Split(ln, "\t")
-		if len(parts) >= 3 {
-			for _, p := range parts[:2] {
-				if n, err := strconv.Atoi(p); err == nil && n >= 0 && !strings.HasPrefix(p, "+") {
-					total += n
-				}
-			}
-		}
-	}
-	return total
-}
+func hgNumstatLines(text string) int { return ladder.NumstatLines(text) }
 
 // hgDepthValue is checks.depth_value.
 func hgDepthValue(lenv ladder.Env, cfg map[string]any, paths []string, changedLines int) int {
@@ -207,22 +185,12 @@ func hgDepthValue(lenv ladder.Env, cfg map[string]any, paths []string, changedLi
 
 // hgUnpushed is checks.unpushed_commits, newest first.
 func hgUnpushed(lenv ladder.Env, proj, commit string) []string {
-	return strings.Fields(lenv.Git(proj, "rev-list", commit, "--not", "--remotes"))
+	return ladder.Unpushed(lenv, proj, commit)
 }
 
 // hgRangeDepth is checks.range_depth.
 func hgRangeDepth(lenv ladder.Env, cfg map[string]any, proj string, commits []string) int {
-	if len(commits) == 0 {
-		return 0
-	}
-	oldest, newest := commits[len(commits)-1], commits[0]
-	base := oldest + "^"
-	if strings.TrimSpace(lenv.Git(proj, "rev-parse", "--verify", "--quiet", base)) == "" {
-		return hgDepthValue(lenv, cfg, hgSplitLines(lenv.Git(proj, "ls-tree", "-r", "--name-only", newest)), 0)
-	}
-	paths := hgSplitLines(lenv.Git(proj, "diff", "--name-only", base, newest))
-	lines := hgNumstatLines(lenv.Git(proj, "diff", "--numstat", base, newest))
-	return hgDepthValue(lenv, cfg, paths, lines)
+	return ladder.RangeDepth(lenv, cfg, proj, commits)
 }
 
 func hgContains(list []string, want string) bool {
