@@ -758,23 +758,27 @@ func TestRedactAndRound(t *testing.T) {
 }
 
 func TestPluginRootResolution(t *testing.T) {
-	d := &Deps{Lookup: func(k string) (string, bool) {
-		if k == "CLAUDE_PLUGIN_ROOT" {
-			return "/plugin/claude", true
-		}
-		return "", false
-	}}
-	if d.pluginRoot() != "/plugin/claude" {
+	claude, legion, other, repo := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
+	mkdirs(t, filepath.Join(claude, "skills", "council"), filepath.Join(legion, "skills", "council"), filepath.Join(repo, "skills", "council"), filepath.Join(repo, "bin"))
+	exe := func() (string, error) { return filepath.Join(repo, "bin", "lg-council"), nil }
+	env := func(values map[string]string) func(string) (string, bool) {
+		return func(k string) (string, bool) { v, ok := values[k]; return v, ok }
+	}
+	d := &Deps{Executable: exe, Lookup: env(map[string]string{"CLAUDE_PLUGIN_ROOT": claude})}
+	if d.pluginRoot() != claude {
 		t.Errorf("CLAUDE_PLUGIN_ROOT must be used, got %s", d.pluginRoot())
 	}
-	d.Lookup = func(k string) (string, bool) {
-		if k == "LEGION_PLUGIN_ROOT" {
-			return "/plugin/legion", true
-		}
-		return "/plugin/claude", true
-	}
-	if d.pluginRoot() != "/plugin/legion" {
+	d.Lookup = env(map[string]string{"LEGION_PLUGIN_ROOT": legion, "CLAUDE_PLUGIN_ROOT": claude})
+	if d.pluginRoot() != legion {
 		t.Errorf("LEGION_PLUGIN_ROOT must win, got %s", d.pluginRoot())
+	}
+	d.Lookup = env(map[string]string{"LEGION_PLUGIN_ROOT": other, "CLAUDE_PLUGIN_ROOT": claude})
+	if d.pluginRoot() != claude {
+		t.Errorf("a LEGION_PLUGIN_ROOT without council assets must fall through to CLAUDE_PLUGIN_ROOT, got %s", d.pluginRoot())
+	}
+	d.Lookup = env(map[string]string{"LEGION_PLUGIN_ROOT": other, "CLAUDE_PLUGIN_ROOT": other})
+	if d.pluginRoot() != repo {
+		t.Errorf("another plugin's root must not win over the executable's assets, got %s", d.pluginRoot())
 	}
 }
 

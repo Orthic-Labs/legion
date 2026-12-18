@@ -19,7 +19,8 @@ import (
 // outcome and the dissents. The seats and the adjudicator run in other tools.
 const (
 	debateMode          = "DEBATE"
-	debateSchemaVersion = "council-debate-v1"
+	debateSchemaV1      = "council-debate-v1"
+	debateSchemaVersion = "council-debate-v2"
 	cruxSpread          = 3
 	cruxMax             = 2
 	doorSpread          = 4
@@ -405,8 +406,11 @@ func (db *debate) evidenceTexts(ref *evidenceRef, request *pyjson.Object, round 
 		if !ok {
 			return nil, fmt.Sprintf("the packet reference %q is not an item of the request", ref.Pointer)
 		}
-		requestStrings(node, &texts)
-		return texts, ""
+		text, isString := node.(string)
+		if !isString {
+			return nil, fmt.Sprintf("the packet reference %q is not a single string of the request", ref.Pointer)
+		}
+		return []string{squash(text)}, ""
 	case refChair:
 		var found []chairNote
 		for _, note := range db.Chair {
@@ -425,6 +429,20 @@ func (db *debate) evidenceTexts(ref *evidenceRef, request *pyjson.Object, round 
 		return []string{squash(found[0].Text)}, ""
 	}
 	return nil, fmt.Sprintf("the reference kind %q is neither PACKET nor CHAIR", ref.Kind)
+}
+
+// legacyTexts are the texts a council-debate-v1 move may quote: the whole packet and the chair notes of earlier rounds.
+func (db *debate) legacyTexts(request *pyjson.Object, round int) []string {
+	var corpus []string
+	if request != nil {
+		requestStrings(request, &corpus)
+	}
+	for _, note := range db.Chair {
+		if note.AfterRound < round {
+			corpus = append(corpus, squash(note.Text))
+		}
+	}
+	return corpus
 }
 
 // evidenced reports whether a quote of twelve or more characters is in one of the texts.
@@ -448,6 +466,7 @@ func ComputeResult(db *debate, request *pyjson.Object) debateResult {
 		Dissents: []debateDissent{}, UnevidencedMove: []rejectedMove{},
 	}
 	cards := db.carded()
+	legacy := db.SchemaVersion == debateSchemaV1
 	final := map[string]map[string]int{}
 	for _, c := range cards {
 		final[c.Lens] = cardScores(c)
@@ -460,12 +479,20 @@ func ComputeResult(db *debate, request *pyjson.Object) debateResult {
 			}
 			for _, m := range reply.Moves {
 				reason := ""
-				texts, refReason := db.evidenceTexts(m.Ref, request, ex.Round)
+				var texts []string
+				var refReason string
+				if legacy {
+					texts = db.legacyTexts(request, ex.Round)
+				} else {
+					texts, refReason = db.evidenceTexts(m.Ref, request, ex.Round)
+				}
 				switch {
 				case scores[m.Option] != m.From:
 					reason = "from does not match the seat's current score"
 				case refReason != "":
 					reason = refReason
+				case !evidenced(m.Evidence, texts) && legacy:
+					reason = "the evidence quotes neither the packet nor a chair note"
 				case !evidenced(m.Evidence, texts):
 					reason = "the evidence is not a quote of the item the move cites"
 				}
@@ -989,7 +1016,10 @@ func (d *Deps) cmdValidateDebate(args []string) int {
 	if db == nil {
 		return code
 	}
-	schema, err := d.readJSON(filepath.Join(d.pluginRoot(), "skills", "council", "lib", "schemas", debateSchemaVersion+".schema.json"))
+	if db.SchemaVersion != debateSchemaV1 && db.SchemaVersion != debateSchemaVersion {
+		return d.usageError(fmt.Sprintf("$.schemaVersion %q is not %s or %s", db.SchemaVersion, debateSchemaV1, debateSchemaVersion))
+	}
+	schema, err := d.readJSON(filepath.Join(d.pluginRoot(), "skills", "council", "lib", "schemas", db.SchemaVersion+".schema.json"))
 	if err != nil {
 		return d.usageError(err.Error())
 	}

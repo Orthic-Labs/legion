@@ -443,8 +443,8 @@ func (d *Deps) cmdBrainAdd(args []string) int {
 		}
 		staged = append(staged, stagedBoards)
 	}
-	for _, s := range staged {
-		if err := os.Rename(s.tmp, s.path); err != nil {
+	for i := len(staged) - 1; i >= 0; i-- {
+		if err := os.Rename(staged[i].tmp, staged[i].path); err != nil {
 			discard()
 			return d.usageError(err.Error())
 		}

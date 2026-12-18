@@ -308,28 +308,9 @@
                         "minimum": 1,
                         "maximum": 10
                       },
-                      "ref": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "description": "The item the evidence quotes: kind PACKET with pointer, a JSON Pointer to an item of the request, or kind CHAIR with id, a chair note written before this round. A move with no reference, or one that names nothing in the request or the record, is recorded and not counted.",
-                        "properties": {
-                          "kind": {
-                            "enum": [
-                              "PACKET",
-                              "CHAIR"
-                            ]
-                          },
-                          "pointer": {
-                            "type": "string"
-                          },
-                          "id": {
-                            "type": "string"
-                          }
-                        }
-                      },
                       "evidence": {
                         "type": "string",
-                        "description": "A verbatim quote of at least twelve characters from the item that ref names. A move whose quote is not in that item is recorded and not counted."
+                        "description": "A verbatim quote of at least twelve characters from the packet or from a chair note the seat had seen. A move without one is recorded and not counted."
                       }
                     }
                   }
@@ -356,11 +337,6 @@
           "text"
         ],
         "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^C[0-9]+$",
-            "description": "The id a move cites this note by, C1, C2 and so on, unique in the record. A note without an id cannot be cited."
-          },
           "afterRound": {
             "enum": [
               1,

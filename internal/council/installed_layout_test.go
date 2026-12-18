@@ -48,8 +48,14 @@ func TestAssetRootFindsAnInstalledRelease(t *testing.T) {
 	if got := resolve(noEnv); got != plugin {
 		t.Errorf("the plugin tree comes first, got %s", got)
 	}
-	if got := resolve(func(k string) (string, bool) { return "/host/plugin", k == "CLAUDE_PLUGIN_ROOT" }); got != "/host/plugin" {
-		t.Errorf("a host environment variable still wins, got %s", got)
+	host := t.TempDir()
+	mkdirs(t, filepath.Join(host, "skills", "council"))
+	if got := resolve(func(k string) (string, bool) { return host, k == "CLAUDE_PLUGIN_ROOT" }); got != host {
+		t.Errorf("a host environment variable with council assets still wins, got %s", got)
+	}
+	foreign := t.TempDir()
+	if got := resolve(func(k string) (string, bool) { return foreign, k == "CLAUDE_PLUGIN_ROOT" }); got != plugin {
+		t.Errorf("another plugin's root must not win, got %s", got)
 	}
 }
 

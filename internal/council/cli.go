@@ -80,7 +80,7 @@ func (d *Deps) pluginRoot() string {
 		return d.PluginRoot
 	}
 	for _, name := range []string{"LEGION_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"} {
-		if v, _ := d.lookup(name); v != "" {
+		if v, _ := d.lookup(name); v != "" && hasCouncilAssets(v) {
 			return v
 		}
 	}
@@ -103,12 +103,17 @@ func (d *Deps) pluginRoot() string {
 	return wd
 }
 
+// hasCouncilAssets reports whether root holds skills/council.
+func hasCouncilAssets(root string) bool {
+	info, err := os.Stat(filepath.Join(root, "skills", "council"))
+	return err == nil && info.IsDir()
+}
+
 // assetRootAbove walks up from dir for a root that holds skills/council, also trying plugin/ and share/legion/assets/ at each level.
 func assetRootAbove(dir string) (string, bool) {
 	for i := 0; i < 4; i++ {
 		for _, rel := range []string{"", "plugin", filepath.Join("share", "legion", "assets")} {
-			root := filepath.Join(dir, rel)
-			if info, err := os.Stat(filepath.Join(root, "skills", "council")); err == nil && info.IsDir() {
+			if root := filepath.Join(dir, rel); hasCouncilAssets(root) {
 				return root, true
 			}
 		}

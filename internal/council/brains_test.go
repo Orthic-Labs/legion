@@ -104,14 +104,18 @@ func TestBrainsOwnSourcedQuotesAreBoundToThem(t *testing.T) {
 		if rerr != nil {
 			t.Fatal(rerr)
 		}
-		checked, defects := checkBoundQuotes(hot, seat, nil)
-		for _, d := range defects {
-			if d.Cited != "no source id" {
-				t.Errorf("%s: a sourced quote of its own hot sheet is not bound: %+v", b.Slug, d)
+		var reply strings.Builder
+		want := 0
+		for _, m := range quoteCiteRE.FindAllStringSubmatch(hot, -1) {
+			if strings.Contains(m[1], "...") || strings.Contains(m[1], "…") || len(normQuote(m[1])) < quoteMinChars {
+				continue
 			}
+			want++
+			reply.WriteString("\"" + m[1] + "\" (" + sourceIDRE.FindString(m[2]) + ")\n")
 		}
-		if checked-len(defects) < 1 {
-			t.Errorf("%s: want sourced quotes checked in the hot sheet, got %d of %d", b.Slug, checked-len(defects), checked)
+		checked, skipped, defects := checkBoundQuotes(reply.String(), seat, nil, nil)
+		if len(defects) != 0 || checked != want || skipped != 0 || want < 1 {
+			t.Errorf("%s: the hot sheet's own sourced quotes must bind to it: %d of %d checked, %d defects %+v", b.Slug, checked, want, len(defects), defects)
 		}
 	}
 }
@@ -145,7 +149,7 @@ func TestCheckQuotesBindsEachQuoteToTheSeatedPractitioner(t *testing.T) {
 		{"the seat's own text with no source id", "paul-graham", `"` + grahamQuote + `"`, 1, "cite the source id"},
 		{"another practitioner's text with no source id", "paul-graham", `"` + hormoziQuote + `"`, 1, "carries no source id"},
 		{"an invented quote under a real id", "alex-hormozi", `"Always raise prices on a Tuesday because buyers are sleepy." (S020)`, 1, "is in no quote of alex-hormozi's brain cited to S020"},
-		{"a quote of the packet with no source id is not a brain quote", "paul-graham", `The packet says "Refund rate on the annual plan was 31 percent in the last two cohorts."`, 0, "PASS: 0 "},
+		{"a quotation that is neither bound nor in the packet", "paul-graham", `The packet says "Refund rate on the annual plan was 31 percent in the last two cohorts."`, 1, "not words of the packet"},
 		{"a quote that starts inside a word", "paul-graham", `"tartups are as impersonal as physics. You have to make something people want" (S092)`, 1, "is in no quote of paul-graham's brain"},
 	}
 	for _, c := range cases {
