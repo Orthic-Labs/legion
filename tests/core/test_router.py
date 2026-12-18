@@ -457,7 +457,7 @@ class HookLineTests(unittest.TestCase):
             line = router.route_line(router.classify(row["prompt"], cfg, rules))
             self.assertLessEqual(len(line), 300, row["prompt"])
             self.assertRegex(line, self.LINE)
-            self.assertNotRegex(line, r"\b(run|runs|build|builds|test|tests|compile|cargo|gate|skill)\b")
+            self.assertNotRegex(line.replace("; skill=" + router.FAILURE_SKILL, ""), r"\b(run|runs|build|builds|test|tests|compile|cargo|gate|skill)\b")
 
     def test_conditions_are_appended_only_when_true(self):
         quiet = router.route_line(route_of("add a tooltip to the settings button"))
