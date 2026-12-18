@@ -144,7 +144,7 @@ func DefaultHosts() []HostSpec {
 			{Argv: []string{"codex", "plugin", "marketplace", "remove", codexMarketplaceName}, Tolerate: true},
 		},
 		Probe: HostProbe{Kind: ProbeCodexConfig, File: ".codex/config.toml", Key: codexPluginKey, Marketplace: codexMarketplaceName,
-			Directory: ".codex/plugins/cache/" + codexMarketplaceName + "/legion", Fingerprint: []string{".codex-plugin/plugin.json", "hooks.json"}},
+			Directory: ".codex/plugins/cache/" + codexMarketplaceName + "/legion", Fingerprint: []string{".codex-plugin/plugin.json", "core/hooks/codex.json", "hooks.json"}},
 	}
 
 	agy := HostSpec{

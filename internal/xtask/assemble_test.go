@@ -582,3 +582,206 @@ func TestAWindowsTreeStartsClaudeHooksThroughCmd(t *testing.T) {
 		t.Fatalf("no hook of a Windows tree needs sh: %s", raw)
 	}
 }
+
+func newCodexHooksRepo(t *testing.T) string {
+	t.Helper()
+	repo := newAssembleRepo(t)
+	writeAssembleFile(t, repo, ".codex-plugin/plugin.json", `{"name":"legion","version":"1.0.1","hooks":"./core/hooks/codex.json"}`)
+	copyRealRepoFile(t, repo, "core/hooks/codex.json")
+	copyRealRepoFile(t, repo, "core/hooks/lg-hook.cmd")
+	copyRealRepoFile(t, repo, "hooks.json")
+	return repo
+}
+
+type codexHookDoc struct {
+	Hooks map[string][]struct {
+		Hooks []struct {
+			Type           string
+			Command        string
+			CommandWindows string
+		}
+	}
+}
+
+func readCodexHooks(t *testing.T, root, rel string) codexHookDoc {
+	t.Helper()
+	var doc codexHookDoc
+	if err := json.Unmarshal([]byte(readFile(t, root, rel)), &doc); err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+func TestAWindowsTreeStartsCodexHooksThroughCmd(t *testing.T) {
+	repo := newCodexHooksRepo(t)
+	out := filepath.Join(t.TempDir(), "payload")
+	if _, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, ".exe"), Out: out, Platform: "windows", Architecture: "arm64"}); err != nil {
+		t.Fatal(err)
+	}
+	doc := readCodexHooks(t, out, "plugin/core/hooks/codex.json")
+	seen := 0
+	for event, groups := range doc.Hooks {
+		for _, group := range groups {
+			for _, hook := range group.Hooks {
+				seen++
+				if !strings.HasPrefix(hook.CommandWindows, `cmd /d /s /c ""%PLUGIN_ROOT%\core\hooks\lg-hook.cmd" codex `) {
+					t.Errorf("%s: commandWindows = %q", event, hook.CommandWindows)
+				}
+				if strings.Contains(hook.CommandWindows, "sh ") || strings.Contains(hook.CommandWindows, "$PLUGIN_ROOT") {
+					t.Errorf("%s: a Windows hook needs no sh and no Unix variable: %q", event, hook.CommandWindows)
+				}
+			}
+		}
+	}
+	if seen != 7 {
+		t.Fatalf("checked %d Codex hooks, want 7", seen)
+	}
+	if !exists(out, "plugin/core/hooks/lg-hook.cmd") {
+		t.Fatal("the Windows tree lacks the launcher its Codex hooks name")
+	}
+}
+
+func TestAUnixTreeKeepsItsCodexHooksAsWritten(t *testing.T) {
+	repo := newCodexHooksRepo(t)
+	out := filepath.Join(t.TempDir(), "payload")
+	if _, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, ""), Out: out, Platform: "linux", Architecture: "arm64"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readFile(t, out, "plugin/core/hooks/codex.json"), readFile(t, repo, "core/hooks/codex.json"); got != want {
+		t.Fatal("a Unix tree must carry the Codex hook file byte for byte")
+	}
+	for event, groups := range readCodexHooks(t, out, "plugin/core/hooks/codex.json").Hooks {
+		for _, group := range groups {
+			for _, hook := range group.Hooks {
+				if !strings.HasPrefix(hook.Command, `sh "$PLUGIN_ROOT/core/hooks/lg-hook" codex `) {
+					t.Errorf("%s: command = %q", event, hook.Command)
+				}
+			}
+		}
+	}
+}
+
+func windowsAssemble(t *testing.T, repo string) (string, error) {
+	t.Helper()
+	out := filepath.Join(t.TempDir(), "payload")
+	_, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, ".exe"), Out: out, Platform: "windows", Architecture: "arm64"})
+	return out, err
+}
+
+func TestAWindowsTreeAcceptsTheQuotedCodexLauncher(t *testing.T) {
+	repo := newCodexHooksRepo(t)
+	writeAssembleFile(t, repo, "core/hooks/codex.json", `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh x","commandWindows":"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex stop\""}]}]}}`)
+	if _, err := windowsAssemble(t, repo); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func agyHookCommands(t *testing.T, root, rel string) map[string][]string {
+	t.Helper()
+	var doc struct {
+		Legion map[string]json.RawMessage `json:"legion"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, root, rel)), &doc); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]string{}
+	for event, raw := range doc.Legion {
+		var list []struct {
+			Command string
+			Hooks   []struct{ Command string }
+		}
+		if json.Unmarshal(raw, &list) != nil {
+			continue
+		}
+		for _, entry := range list {
+			if entry.Command != "" {
+				out[event] = append(out[event], entry.Command)
+			}
+			for _, h := range entry.Hooks {
+				out[event] = append(out[event], h.Command)
+			}
+		}
+	}
+	return out
+}
+
+func TestAWindowsTreeStartsAntigravityHooksThroughCmd(t *testing.T) {
+	repo := newCodexHooksRepo(t)
+	out, err := windowsAssemble(t, repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commands := agyHookCommands(t, out, "plugin/hooks.json")
+	if len(commands) != 5 {
+		t.Fatalf("events = %v, want 5", commands)
+	}
+	want := map[string]string{"SessionStart": "session_start", "PreInvocation": "pre_invocation", "PreToolUse": "pre_tool", "PostToolUse": "post_tool", "Stop": "stop"}
+	for event, slug := range want {
+		if got := commands[event]; len(got) != 1 || got[0] != `cmd /d /c core\hooks\lg-hook.cmd agy `+slug {
+			t.Errorf("%s: %q", event, got)
+		}
+	}
+	raw := readFile(t, out, "plugin/hooks.json")
+	if strings.Contains(raw, "exec sh") || !strings.Contains(raw, `"run_command|write_file|edit_file"`) || !strings.Contains(raw, `"enabled": true`) {
+		t.Errorf("a Windows tree keeps the matchers and the switch and drops sh: %s", raw)
+	}
+}
+
+func TestAUnixTreeKeepsItsAntigravityHooksAsWritten(t *testing.T) {
+	repo := newCodexHooksRepo(t)
+	out := filepath.Join(t.TempDir(), "payload")
+	if _, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, ""), Out: out, Platform: "linux", Architecture: "arm64"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readFile(t, out, "plugin/hooks.json"), readFile(t, repo, "hooks.json"); got != want {
+		t.Fatal("a Unix tree must carry hooks.json byte for byte")
+	}
+}
+
+func TestAWindowsTreeRefusesAntigravityHooksThatCannotRun(t *testing.T) {
+	t.Run("a command that is not Legion's launcher", func(t *testing.T) {
+		repo := newCodexHooksRepo(t)
+		writeAssembleFile(t, repo, "hooks.json", `{"legion":{"Stop":[{"type":"command","command":"sh ./other.sh"}]}}`)
+		if _, err := windowsAssemble(t, repo); err == nil || !strings.Contains(err.Error(), "cannot run on Windows") {
+			t.Fatalf("err = %v", err)
+		}
+	})
+	t.Run("a launcher the tree lacks", func(t *testing.T) {
+		repo := newCodexHooksRepo(t)
+		writeAssembleFile(t, repo, ".codex-plugin/plugin.json", `{"name":"legion","version":"1.0.1"}`)
+		if err := os.Remove(filepath.Join(repo, "core", "hooks", "lg-hook.cmd")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := windowsAssemble(t, repo); err == nil || !strings.Contains(err.Error(), "which the plugin does not contain") {
+			t.Fatalf("err = %v", err)
+		}
+	})
+}
+
+func TestAWindowsTreeRefusesCodexHooksThatNeedAUnixShell(t *testing.T) {
+	hook := func(windows string) string {
+		return `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex stop","commandWindows":` + windows + `}]}]}}`
+	}
+	tests := []struct {
+		name, hooks, want string
+	}{
+		{"no commandWindows", `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh x"}]}]}}`, "needs a commandWindows"},
+		{"sh launcher", hook(`"sh \"%PLUGIN_ROOT%/core/hooks/lg-hook\" codex stop"`), "needs a commandWindows"},
+		{"PLUGIN_ROOT left unquoted", hook(`"cmd /d /c %PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd codex stop"`), "needs a commandWindows"},
+		{"the old unquoted launcher under /s", hook(`"cmd /d /s /c %PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd codex stop"`), "needs a commandWindows"},
+		{"a launcher outside the plugin root", hook(`"cmd /d /s /c \"\"C:\\tools\\lg-hook.cmd\" codex stop\""`), "must run a quoted .cmd launcher"},
+		{"a launcher that is not .cmd", hook(`"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook\" codex stop\""`), "must run a quoted .cmd launcher"},
+		{"a launcher the tree lacks", hook(`"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\missing.cmd\" codex stop\""`), "does not contain"},
+		{"no command hooks", `{"hooks":{}}`, "declares no command hooks"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := newCodexHooksRepo(t)
+			writeAssembleFile(t, repo, "core/hooks/codex.json", tc.hooks)
+			_, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, ".exe"), Out: filepath.Join(t.TempDir(), "payload"), Platform: "windows", Architecture: "arm64"})
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}

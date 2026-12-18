@@ -17,7 +17,7 @@
   "interface": {
     "displayName": "Legion",
     "shortDescription": "Role routing, evidence-based completion and scope guards",
-    "longDescription": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence. Install the library skills and the generated agents with lg-install codex.",
+    "longDescription": "Routes work to the right role, keeps agents inside their scope and checks completion against evidence. Install the plugin with legion setup install --client codex; legion update keeps it current.",
     "developerName": "Orthic Labs",
     "category": "Coding",
     "capabilities": [

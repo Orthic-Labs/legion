@@ -782,6 +782,122 @@ func assembleWindowsClaudeHooks(plugin string) error {
 	return assembleWriteJSON(path, doc)
 }
 
+// assembleCheckWindowsCodexHooks refuses a Windows tree whose Codex hooks would
+// still need a Unix shell. Codex runs `commandWindows` instead of `command` on
+// Windows, so every command hook must name lg-hook.cmd through cmd with the
+// path quoted (a user folder may hold a space), and the tree must contain that
+// launcher.
+func assembleCheckWindowsCodexHooks(plugin string) error {
+	manifest, err := assembleReadObject(filepath.Join(plugin, ".codex-plugin", "plugin.json"))
+	if err != nil {
+		return err
+	}
+	ref, _ := manifest["hooks"].(string)
+	if ref == "" {
+		return nil
+	}
+	rel := strings.TrimPrefix(ref, "./")
+	if !strings.HasPrefix(ref, "./") || !assembleSafeRel(rel) {
+		return fmt.Errorf("assemble: the Codex manifest hooks path %q is not a ./ path inside the plugin", ref)
+	}
+	doc, err := assembleReadObject(filepath.Join(plugin, filepath.FromSlash(rel)))
+	if err != nil {
+		return err
+	}
+	events, _ := doc["hooks"].(map[string]any)
+	checked := 0
+	for event, groups := range events {
+		list, _ := groups.([]any)
+		for _, group := range list {
+			entry, _ := group.(map[string]any)
+			hooks, _ := entry["hooks"].([]any)
+			for _, h := range hooks {
+				hook, _ := h.(map[string]any)
+				if hook["type"] != "command" {
+					continue
+				}
+				checked++
+				command, _ := hook["commandWindows"].(string)
+				inner, started := strings.CutPrefix(command, `cmd /d /s /c "`)
+				inner, closed := strings.CutSuffix(inner, `"`)
+				if !started || !closed {
+					return fmt.Errorf("assemble: %s %s hook needs a commandWindows that starts `cmd /d /s /c \"`, not %q", ref, event, command)
+				}
+				quoted, ok := strings.CutPrefix(inner, `"%PLUGIN_ROOT%\`)
+				launcher, args, found := strings.Cut(quoted, `" `)
+				target := strings.ReplaceAll(launcher, `\`, "/")
+				if !ok || !found || strings.Contains(args, `"`) || !strings.HasSuffix(target, ".cmd") || !assembleSafeRel(target) {
+					return fmt.Errorf("assemble: %s %s hook commandWindows must run a quoted .cmd launcher under %%PLUGIN_ROOT%%, not %q", ref, event, command)
+				}
+				if _, err := os.Stat(filepath.Join(plugin, filepath.FromSlash(target))); err != nil {
+					return fmt.Errorf("assemble: %s %s hook commandWindows runs %s, which the plugin does not contain", ref, event, target)
+				}
+			}
+		}
+	}
+	if checked == 0 {
+		return fmt.Errorf("assemble: %s declares no command hooks", ref)
+	}
+	return nil
+}
+
+var assembleAgyShellHook = regexp.MustCompile(`exec sh \./core/hooks/lg-hook agy (\w+);`)
+
+var assembleAgyCmdHook = regexp.MustCompile(`^cmd /d /c core\\hooks\\lg-hook\.cmd agy \w+$`)
+
+// assembleWindowsAgyHooks rewrites Antigravity's hook registration for a
+// Windows tree. The source runs `sh` through an `if [ -f ... ]` test, which
+// needs a Unix shell. Antigravity starts a hook with the plugin folder as the
+// working folder, so each command becomes `cmd /d /c core\hooks\lg-hook.cmd agy
+// <event>`; every command hook that is left must have that form, and the tree
+// must contain the launcher.
+func assembleWindowsAgyHooks(plugin string) error {
+	path := filepath.Join(plugin, "hooks.json")
+	doc, err := assembleReadObject(path)
+	if err != nil {
+		return err
+	}
+	legion, _ := doc["legion"].(map[string]any)
+	var hooks []map[string]any
+	for _, value := range legion {
+		list, _ := value.([]any)
+		for _, item := range list {
+			entry, _ := item.(map[string]any)
+			if _, ok := entry["command"].(string); ok {
+				hooks = append(hooks, entry)
+			}
+			nested, _ := entry["hooks"].([]any)
+			for _, h := range nested {
+				if hook, ok := h.(map[string]any); ok {
+					hooks = append(hooks, hook)
+				}
+			}
+		}
+	}
+	changed := false
+	for _, hook := range hooks {
+		command, _ := hook["command"].(string)
+		if m := assembleAgyShellHook.FindStringSubmatch(command); m != nil {
+			hook["command"] = `cmd /d /c core\hooks\lg-hook.cmd agy ` + m[1]
+			changed = true
+		}
+	}
+	for _, hook := range hooks {
+		if command, _ := hook["command"].(string); !assembleAgyCmdHook.MatchString(command) {
+			return fmt.Errorf("assemble: hooks.json hook %q cannot run on Windows; it must be `cmd /d /c core\\hooks\\lg-hook.cmd agy <event>`", command)
+		}
+	}
+	if len(hooks) > 0 {
+		if _, err := os.Stat(filepath.Join(plugin, "core", "hooks", "lg-hook.cmd")); err != nil {
+			return fmt.Errorf("assemble: hooks.json runs core\\hooks\\lg-hook.cmd, which the plugin does not contain")
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return assembleWriteJSON(path, doc)
+}
+
 func assemblePlugin(repo, out, version, platform string) error {
 	specRaw, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(assemblePayloadSpecRel)))
 	if err != nil {
@@ -859,6 +975,12 @@ func assemblePlugin(repo, out, version, platform string) error {
 	}
 	if platform == "windows" {
 		if err := assembleWindowsClaudeHooks(plugin); err != nil {
+			return err
+		}
+		if err := assembleCheckWindowsCodexHooks(plugin); err != nil {
+			return err
+		}
+		if err := assembleWindowsAgyHooks(plugin); err != nil {
 			return err
 		}
 	}

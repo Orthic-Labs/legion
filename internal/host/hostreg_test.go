@@ -273,6 +273,17 @@ func TestProbeCodexStates(t *testing.T) {
 			f.codexConfig(filepath.Join(f.home, "elsewhere"), "true")
 			cache(f, "1.0.1", ".codex-plugin/plugin.json", "hooks.json")
 		}, StateStale, "points at"},
+		{"current with the hook definition", func(f *hostFixture) {
+			writeFixtureFile(f.t, filepath.Join(f.plugin, "core", "hooks", "codex.json"), `{"hooks":{"Stop":[]}}`)
+			f.codexConfig(f.current, "true")
+			cache(f, "1.0.1", ".codex-plugin/plugin.json", "core/hooks/codex.json", "hooks.json")
+		}, StateCurrent, ""},
+		{"stale cache hook definition", func(f *hostFixture) {
+			writeFixtureFile(f.t, filepath.Join(f.plugin, "core", "hooks", "codex.json"), `{"hooks":{"Stop":[]}}`)
+			f.codexConfig(f.current, "true")
+			cache(f, "1.0.1", ".codex-plugin/plugin.json", "hooks.json")
+			writeFixtureFile(f.t, filepath.Join(f.home, ".codex", "plugins", "cache", "legion", "legion", "1.0.1", "core", "hooks", "codex.json"), `{"hooks":{"Stop":[{"hooks":[]}]}}`)
+		}, StateStale, "core/hooks/codex.json"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

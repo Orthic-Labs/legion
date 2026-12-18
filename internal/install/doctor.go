@@ -46,6 +46,13 @@ func (e *Env) Doctor() int {
 		info, err := os.Stat(filepath.Join(e.Root, filepath.FromSlash(rel)))
 		line(err == nil && info.Mode().IsRegular(), "%s exists", rel)
 	}
+	codex := checkCodexHooks(filepath.Join(e.Root, "plugin"), e.GOOS)
+	for _, problem := range codex.Problems {
+		line(false, "codex hooks: %s", problem)
+	}
+	if len(codex.Problems) == 0 {
+		line(true, "codex hooks: %d hooks on %s start %s", codex.Hooks, e.GOOS, strings.Join(codex.Launchers, ", "))
+	}
 	if tools, err := e.ToolNames(); err == nil {
 		line(len(tools) > 0, "%d lg-* tools in bin", len(tools))
 	} else {
