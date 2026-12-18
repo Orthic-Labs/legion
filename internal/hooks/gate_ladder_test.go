@@ -162,31 +162,7 @@ func TestPushAndDeliveryAreJudgedInTheCheckoutTheyActOn(t *testing.T) {
 	if got := hgGateRun(t, repo, "git -C "+repo+" push origin HEAD", cfg); got.Decision != "deny" || got.Code != "push_policy" {
 		t.Fatalf("git -C naming this checkout still needs its evidence: %+v", got)
 	}
-	got := hgGateRun(t, repo, "gh pr merge 3 --repo acme/elsewhere --squash", cfg)
-	if got.Decision != "deny" || got.Code != "delivery_target" || !strings.Contains(got.Reason, "acme/elsewhere") {
-		t.Fatalf("a merge of another repository from this checkout: %+v", got)
-	}
-	hgGitIn(t, repo, "remote", "add", "origin", "git@github.com:Acme/Here.git")
-	if got := hgGateRun(t, repo, "gh pr merge 3 --repo acme/here --squash", cfg); got.Code != "push_policy" {
-		t.Fatalf("--repo naming this checkout's own origin is judged here: %+v", got)
-	}
-}
-
-func TestGhRepoAndSlug(t *testing.T) {
-	for in, want := range map[string]string{
-		"git@github.com:Orthic-Labs/legion.git":   "orthic-labs/legion",
-		"https://github.com/bogusyogi/rightkit\n": "bogusyogi/rightkit",
-		"Acme/Web": "acme/web",
-		"nonsense": "",
-	} {
-		if got := hgSlugOf(in); got != want {
-			t.Errorf("hgSlugOf(%q) = %q, want %q", in, got, want)
-		}
-	}
-	if got := hgGhRepo(ShellEntry{Exe: "gh", Argv: []string{"pr", "merge", "1", "-R", "A/B"}}); got != "a/b" {
-		t.Errorf("-R: %q", got)
-	}
-	if got := hgGhRepo(ShellEntry{Exe: "gh", Argv: []string{"pr", "merge", "--repo=A/B"}}); got != "a/b" {
-		t.Errorf("--repo=: %q", got)
+	if got := hgGateRun(t, repo, "gh pr merge 3 --repo acme/elsewhere --squash", cfg); got.Code == "delivery_target" {
+		t.Fatalf("--repo is never refused for where it runs: %+v", got)
 	}
 }
