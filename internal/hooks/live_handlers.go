@@ -14,7 +14,7 @@ func LiveDependencies() DispatchDependencies {
 	return DispatchDependencies{live: true, Now: time.Now().Unix()}
 }
 
-func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
+func bindLiveHandlers(deps *DispatchDependencies) {
 	db := deps.DB
 	cfg := deps.Config
 	deps.Policy.Build = func(candidate string) bool { return hgExpensiveText(cfg, candidate) }
@@ -38,8 +38,6 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 	}
 	deps.Stop = func(ctx context.Context, name string, env Envelope) ([]StopResult, error) {
 		switch name {
-		case "named_skill":
-			return liveNamedSkill(ctx, db, env)
 		case "progress":
 			result, err := liveProgressStop(ctx, db, env)
 			return []StopResult{result}, err
@@ -56,7 +54,7 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 		if result, handled := supervisionStop(ctx, db, env); handled {
 			return result, nil
 		}
-		return arbitrateConfiguredStop(ctx, db, env, results, managed)
+		return arbitrateConfiguredStop(ctx, db, env, results)
 	}
 	deps.Generic = func(ctx context.Context, name string, env Envelope) (HookResult, bool, error) {
 		switch name {
@@ -79,9 +77,6 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 			return genericResult(livePostCompactCfg(ctx, db, env, cfg))
 		case "skill_records":
 			return genericResult(liveSkillRecords(ctx, db, env))
-		case "named_skill":
-			_, err := liveNamedSkill(ctx, db, env)
-			return HookResult{}, false, err
 		case "progress":
 			return genericResult(liveProgressPost(ctx, db, env))
 		case "designer":

@@ -330,7 +330,7 @@ func TestStopChecksCarryMetaChurnAsAWarningThatNeverBlocks(t *testing.T) {
 	}
 
 	// Alone, the warning is shown to the user and the stop is allowed.
-	res, err := arbitrateConfiguredStop(ctx, nil, env, []StopResult{*churn}, false)
+	res, err := arbitrateConfiguredStop(ctx, nil, env, []StopResult{*churn})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -243,7 +243,6 @@ Skill selection is not Legion's: Arcane reports the task's conditions and Membra
 | `gh pr merge`, `gh release create`, a publish command, an install | At L2 and L3, R3 verified for the pushed tree (section 9) | bash_gate |
 | Claim of done, fixed, green, installed | Required evidence for the task's depth, or the turn reopens once. A pending or unrun broker build never reopens it: the task is `awaiting-run` | stop arbiter |
 | An install command ran and no read-back of the installed artifact is recorded | The stop states that fact once. The words "installed" or "ready" never reopen the turn; with no read-back a warning is shown. No run is named | progress |
-| You name a skill and it isn't called | Reopen once | named_skill |
 | "From now on…" typed by you | Standing order, delivered to every chat | orders |
 | Loosening policy, unfreezing, amending or confirming acceptance criteria, force-closing a task | Denied from the agent; runs only through the owner signer, or unsigned from your terminal until a signer is enrolled (section 8) | bash_gate, edit_guard |
 | Compaction | Handoff file with scope, obligations and lifecycle state before; scope and lifecycle state re-injected after | precompact, postcompact |
@@ -318,7 +317,7 @@ These are the session-start rules (≤ 1.2 KB):
 
 One dispatcher, `lg-hook <harness> <event>` (`cmd/lg-hook`; the Python `core/hooks/run.py` was retired on 18 December 2026), normalizes payloads (C04), runs the modules registered for
 the event in a fixed order, and renders the harness's format. Modules are **mandatory** (bash_gate, edit_guard,
-stop_verify, stop_arbiter, loop_guard, run_halt) or **optional** (router, orders, named_skill, progress, designer,
+stop_verify, stop_arbiter, loop_guard, run_halt) or **optional** (router, orders, progress, designer,
 skill_records, squeeze, injection_screen, precompact, postcompact, blueprint_status).
 
 ### Failure behavior: by operation, not "fail open"
@@ -410,7 +409,7 @@ trips it.
 
 ### Stop arbiter (one decision per turn)
 
-All stop modules (stop_verify, named_skill, progress, designer) report to the stop arbiter (`stop_arbiter.py` in the Python hook, retired on 18 December 2026; `internal/hooks/stop.go`). It reads the task lifecycle
+All stop modules (stop_verify, progress, designer) report to the stop arbiter (`stop_arbiter.py` in the Python hook, retired on 18 December 2026; `internal/hooks/stop.go`). It reads the task lifecycle
 (section 9) and returns one decision with every reason combined:
 
 - **Allowed to stop:** the task is `verified`, `complete` or `pending-acceptance` (waiting for you), or it is `awaiting-run` (a broker build is queued or has not run), or it is `halted`, or it is `blocked` with a named blocker, or the message honestly reports failure or "not verified".

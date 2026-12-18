@@ -90,10 +90,6 @@ var hgAllArgs = hgSet("tee", "touch", "truncate", "rm", "rmdir", "unlink", "shre
 	"set-content", "sc", "add-content", "ac", "out-file", "tee-object", "new-item", "ni", "copy-item", "cpi", "move-item", "mi", "rename-item", "ren", "remove-item", "ri", "clear-content")
 var hgLastArg = hgSet("cp", "install", "ln", "rsync", "copy", "xcopy", "robocopy", "scp")
 var hgInterpreters = hgSet("python", "python3", "py", "node", "deno", "bun", "ruby", "perl", "php", "sh", "bash", "zsh")
-var hgSafeRm = hgSet("node_modules", "dist", "build", "out", ".cache", "cache", "target", "__pycache__", "coverage", ".next", ".nuxt", ".turbo",
-	".parcel-cache", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".venv", "venv", "tmp", ".tmp", ".gradle", ".dart_tool",
-	".svelte-kit", "storybook-static", ".expo", "logs")
-var hgRmExes = hgSet("rm", "rmdir", "rd", "del", "erase", "remove-item", "ri")
 
 var hgNotes = []hgGateRule{
 	{hgRx(`(?i)\b(npm|pnpm|yarn)\s+publish\b|\bcargo\s+publish\b|\btwine\s+upload\b|\bgem\s+push\b|\bgh\s+release\s+create\b`), "publishes a release or package, which cannot be undone"},
@@ -257,7 +253,6 @@ func hgCommitTakesTracked(entries []ShellEntry) bool {
 	return false
 }
 
-var hgXargsRm = hgRx(`\bxargs\b[^|;&]*\brm\b`)
 var hgClassARx = hgRx(`^(rightkit-host-gate|gate\s+run)\b[^\n]*--to[ =]check\b`)
 
 var hgPythonStyleSuffix = hgRx(`\.(py|cmd|exe)$`)
@@ -720,40 +715,6 @@ func hgGit(ctx context.Context, dir string, timeout time.Duration, args ...strin
 	return string(out)
 }
 
-// hgTreeStatus is checks.tree_status: tracked and untracked changes outside
-// .legion.
-func hgTreeStatus(ctx context.Context, proj string) (tracked, untracked []string) {
-	out := hgGit(ctx, proj, 8*time.Second, "status", "--porcelain", "--untracked-files=all")
-	for _, ln := range strings.Split(out, "\n") {
-		ln = strings.TrimRight(ln, "\r")
-		if len(ln) < 4 {
-			continue
-		}
-		code, p := ln[:2], ln[3:]
-		if i := strings.Index(p, " -> "); i >= 0 {
-			p = p[i+4:]
-		}
-		p = strings.Trim(strings.TrimSpace(p), `"`)
-		if strings.HasPrefix(p, ".legion/") || p == ".legion" {
-			continue
-		}
-		if code == "??" {
-			untracked = append(untracked, p)
-		} else {
-			tracked = append(tracked, p)
-		}
-	}
-	return tracked, untracked
-}
-
-// hgBranchUnpushed is checks.branch_unpushed.
-func hgBranchUnpushed(ctx context.Context, proj, branch string) bool {
-	if strings.TrimSpace(hgGit(ctx, proj, 5*time.Second, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)) == "" {
-		return false
-	}
-	return len(strings.Fields(hgGit(ctx, proj, 8*time.Second, "rev-list", "refs/heads/"+branch, "--not", "--remotes"))) > 0
-}
-
 func hgIsRecursive(e ShellEntry) bool {
 	argv := make([]string, len(e.Argv))
 	for i, a := range e.Argv {
@@ -774,24 +735,6 @@ func hgIsRecursive(e ShellEntry) bool {
 	}
 	return false
 }
-
-func hgSafeTarget(t string) bool {
-	t2 := strings.TrimRight(strings.ReplaceAll(t, "\\", "/"), "/")
-	base := t2
-	if i := strings.LastIndexByte(t2, '/'); i >= 0 {
-		base = t2[i+1:]
-	}
-	return hgSafeRm[base] || strings.HasPrefix(t2, "/tmp/") || strings.HasPrefix(t2, "$TMPDIR") || strings.HasPrefix(t2, "${TMPDIR") ||
-		strings.Contains(t2, "/tmp/") || strings.HasSuffix(base, ".log") || strings.HasSuffix(base, ".tmp") || strings.HasSuffix(base, ".pyc") ||
-		strings.HasPrefix(base, "tmp")
-}
-
-var (
-	hgForceFlag   = hgRx(`^-[a-zA-Z]*f`)
-	hgDryRunShort = hgRx(`^-[a-zA-Z]*n`)
-	hgDriveFlag   = hgRx(`^/[A-Za-z]$`)
-	hgDeleteForce = hgRx(`^-[a-zA-Z]*D`)
-)
 
 func hgNoteContext(text string) string {
 	var notes []string

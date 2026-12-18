@@ -158,16 +158,6 @@ func hgDepthValue(lenv ladder.Env, cfg map[string]any, paths []string, changedLi
 	return ladder.DepthOf(lenv, cfg, ladder.Facts{Paths: paths, ChangedLines: changedLines}, 0)
 }
 
-// hgUnpushed is checks.unpushed_commits, newest first.
-func hgUnpushed(lenv ladder.Env, proj, commit string) []string {
-	return ladder.Unpushed(lenv, proj, commit)
-}
-
-// hgRangeDepth is checks.range_depth.
-func hgRangeDepth(lenv ladder.Env, cfg map[string]any, proj string, commits []string) int {
-	return ladder.RangeDepth(lenv, cfg, proj, commits)
-}
-
 func hgContains(list []string, want string) bool {
 	for _, item := range list {
 		if item == want {

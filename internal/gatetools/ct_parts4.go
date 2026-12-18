@@ -1029,22 +1029,10 @@ func (c *ct) partAAPI() {
 
 var ctArbiterBlocked = []string{"verified", "complete", "pending-acceptance", "blocked", "halted", "awaiting-run"}
 
-func (c *ct) honestPattern() *regexp.Regexp {
-	text := must(c.contractText("C04"))
-	m := regexp.MustCompile("The test is this pattern, ported from `stop_verify.HONEST`: `([^`]+)`").FindStringSubmatch(text)
-	if m == nil {
-		return nil
-	}
-	return regexp.MustCompile("(?i)" + m[1])
-}
-
-func (c *ct) refArbiter(results jl, state string, reentry bool, reopened int, finalMessage any, managed bool, blocked []string) jm {
-	honest := c.honestPattern()
+// refArbiter models stop_arbiter: one reopen per turn, and no final message excuses a reopening reason.
+func (c *ct) refArbiter(results jl, state string, reentry bool, reopened int, blocked []string) jm {
 	allow := jm{"decision": "allow"}
 	if reentry || reopened >= 1 || libContains(ctArbiterBlocked, state) {
-		return allow
-	}
-	if msg, ok := finalMessage.(string); ok && honest != nil && honest.MatchString(msg) {
 		return allow
 	}
 	var items []jm
@@ -1054,9 +1042,6 @@ func (c *ct) refArbiter(results jl, state string, reentry bool, reopened int, fi
 			continue
 		}
 		if bp, has := r["bp_condition"]; has && bp != nil && libContains(blocked, PyStr(bp)) {
-			continue
-		}
-		if managed && r["kind"] == any("verification") {
 			continue
 		}
 		items = append(items, r)
@@ -1095,8 +1080,7 @@ func (c *ct) partAArbiter() {
 	a, cc := ctStr(ctMap(results[0])["reason"]), ctStr(ctMap(results[2])["reason"])
 	cond := ctStr(ctMap(results[2])["bp_condition"])
 	arb := func(res jl, state string, kv ...any) jm {
-		reentry, reopened, managed := false, 0, false
-		var final any
+		reentry, reopened := false, 0
 		var blocked []string
 		for i := 0; i+1 < len(kv); i += 2 {
 			switch kv[i].(string) {
@@ -1104,15 +1088,11 @@ func (c *ct) partAArbiter() {
 				reentry = kv[i+1].(bool)
 			case "reopened":
 				reopened = kv[i+1].(int)
-			case "final":
-				final = kv[i+1]
-			case "managed":
-				managed = kv[i+1].(bool)
 			case "blocked":
 				blocked = kv[i+1].([]string)
 			}
 		}
-		return c.refArbiter(res, state, reentry, reopened, final, managed, blocked)
+		return c.refArbiter(res, state, reentry, reopened, blocked)
 	}
 	R.check("C04-R48", "reasons of reopening items are joined with one space in module order and a non-reopening reason is left out",
 		DeepEqual(arb(results, "implemented"), jm{"decision": "deny", "reason": a + " " + cc}))
@@ -1132,9 +1112,6 @@ func (c *ct) partAArbiter() {
 	R.check("C04-R50", "a bp_condition that is not in blocked_conditions changes nothing, and an absent field changes nothing",
 		DeepEqual(arb(results, "implemented", "blocked", []string{"other"}), plain) && DeepEqual(plain, arb(stripped, "implemented")))
 	R.check("C04-R50", "when every reopening reason is dropped the stop is allowed", arb(jl{results[2]}, "implemented", "blocked", []string{cond})["decision"] == any("allow"))
-	R.check("C05-R18", "in a managed repository a verification reason never reopens and the other kinds still do",
-		DeepEqual(arb(results, "implemented", "managed", true), jm{"decision": "deny", "reason": cc}) &&
-			arb(results, "implemented", "managed", true, "blocked", []string{cond})["decision"] == any("allow"))
 	var wrong []string
 	for _, s := range []string{"implemented", "active", "verifying", "failed"} {
 		if arb(results, s)["decision"] != any("deny") {
@@ -1149,9 +1126,8 @@ func (c *ct) partAArbiter() {
 	R.check("C04-R17", "the lifecycle state decides: six states never reopen, four do", len(wrong) == 0, PyRepr(wrong))
 	R.check("C04-R17", "stop_reentry true and an already used reopen both allow",
 		arb(results, "implemented", "reentry", true)["decision"] == any("allow") && arb(results, "implemented", "reopened", 1)["decision"] == any("allow"))
-	R.check("C04-R18", "the honest-failure pattern is read from C04 and an honest final message never reopens",
-		c.honestPattern() != nil && arb(results, "implemented", "final", "The tests are still failing.")["decision"] == any("allow") &&
-			arb(results, "implemented", "final", ev["final_message"])["decision"] == any("deny"))
+	R.check("C04-R18", "no final message excuses a reopening reason: a message that reports failure still reopens",
+		arb(results, "implemented")["decision"] == any("deny"))
 }
 
 func (c *ct) partAStatusText() {

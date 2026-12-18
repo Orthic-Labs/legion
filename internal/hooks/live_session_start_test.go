@@ -37,8 +37,8 @@ func TestSessionStartOutsideAGitRepository(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "legion tools:") || strings.Contains(text, "approvals:") {
-		t.Errorf("claude gets neither the tools path nor the approvals note:\n%s", text)
+	if strings.Contains(text, "legion tools:") || strings.Contains(text, "gate.rules:") {
+		t.Errorf("claude gets neither the tools path nor the gate.rules note:\n%s", text)
 	}
 }
 
@@ -57,7 +57,7 @@ func TestSessionStartInARepository(t *testing.T) {
 		"latest handoff: .legion/handoff/next.md (read it first if continuing)",
 		"context was just compacted: re-read the plan and the latest handoff before continuing.",
 		"legion tools: ",
-		"approvals: commands that need the user's OK are blocked;",
+		"gate.rules: a command that matches this repository's gate.rules needs the user's OK;",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
