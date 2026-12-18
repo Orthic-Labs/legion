@@ -163,8 +163,12 @@ func TestRouteLine(t *testing.T) {
 		t.Errorf("RouteLine = %q, want %q", got, want)
 	}
 	r = Route{Role: "scout", Intent: "do", Risk: "L0", Conditions: Conditions{Domain: "engineering", CriticalPath: true, Failure: true}}
-	if got := RouteLine(r); !strings.HasSuffix(got, "; critical_path; failure") {
+	if got := RouteLine(r); !strings.HasSuffix(got, "; critical_path; failure; skill=legion:debug") {
 		t.Errorf("RouteLine flags missing: %q", got)
+	}
+	r.Conditions.Domain = "writing"
+	if got := RouteLine(r); !strings.HasSuffix(got, "; failure") {
+		t.Errorf("only an engineering failure names the debug skill: %q", got)
 	}
 }
 

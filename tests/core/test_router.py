@@ -443,7 +443,7 @@ class DepthTests(unittest.TestCase):
 class HookLineTests(unittest.TestCase):
     LINE = re.compile(
         r"^legion route: role=(none|legion|scout|sage|alchemist|alchemist-specialist|oracle|council|sentry); intent=(design|do); "
-        r"risk=L[0-3]; domain=(engineering|design|writing|research|marketing|operations|other)(; critical_path)?(; failure)?$"
+        r"risk=L[0-3]; domain=(engineering|design|writing|research|marketing|operations|other)(; critical_path)?(; failure(; skill=legion:debug)?)?$"
     )
 
     @classmethod
@@ -457,7 +457,7 @@ class HookLineTests(unittest.TestCase):
             line = router.route_line(router.classify(row["prompt"], cfg, rules))
             self.assertLessEqual(len(line), 300, row["prompt"])
             self.assertRegex(line, self.LINE)
-            self.assertNotRegex(line, r"\b(run|runs|build|builds|test|tests|compile|cargo|gate|skill)\b")
+            self.assertNotRegex(line.replace("; skill=" + router.FAILURE_SKILL, ""), r"\b(run|runs|build|builds|test|tests|compile|cargo|gate|skill)\b")
 
     def test_conditions_are_appended_only_when_true(self):
         quiet = router.route_line(route_of("add a tooltip to the settings button"))

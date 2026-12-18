@@ -11,10 +11,12 @@ import (
 )
 
 const (
-	whyMax      = 200
-	lineMax     = 300
-	promptCap   = 4000
-	descMaxPath = 60
+	whyMax  = 200
+	lineMax = 300
+	// failureSkill is the skill the route line names for an engineering failure (C07-R10).
+	failureSkill = "legion:debug"
+	promptCap    = 4000
+	descMaxPath  = 60
 )
 
 // Conditions are the three task conditions a route carries.
@@ -630,6 +632,9 @@ func RouteLine(r Route) string {
 	}
 	if r.Conditions.Failure {
 		parts = append(parts, "failure")
+		if r.Conditions.Domain == "engineering" {
+			parts = append(parts, "skill="+failureSkill)
+		}
 	}
 	return RunePrefixOf("legion route: "+strings.Join(parts, "; "), lineMax)
 }
