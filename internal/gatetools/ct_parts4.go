@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"sort"
@@ -1380,9 +1381,8 @@ func (c *ct) partABlueprint() {
 }
 
 func (c *ct) partABudgets() {
-	var errs []string
-	BudgetCheckNewFileComments(c.repo, &errs, []string{ctSelfRel})
-	c.R.check("C12-R02", "this runner has no comment lines", len(errs) == 0, strings.Join(errs, "; "))
+	gateToml, _ := ReadText(filepath.Join(c.repo, ".gate.toml"))
+	c.R.check("C12-R02", "the gate's preflight runs the comment check", strings.Contains(gateToml, `cmd = "pnpm exec rightkit-lint comments check"`))
 	c.R.check("C12-R01", "the check_budgets limits are the C12 numbers",
 		BudgetLimits["orders"] == 4096 && BudgetLimits["router_line"] == 300 && BudgetLimits["blueprint_line"] == 400 &&
 			BudgetLimits["generated_agent"] == 2048 && BudgetLimits["session_rules"] == 1200)

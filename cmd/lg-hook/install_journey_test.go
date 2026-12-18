@@ -251,6 +251,9 @@ func TestAnInstallNeverFallsBackToPython(t *testing.T) {
 		if said, err := cmd.CombinedOutput(); err != nil || in.pythonRan() || strings.Contains(string(said), "run.py") {
 			t.Fatalf("%s goes to the native hook like claude and codex, never to Python: %v %q", host, err, said)
 		}
+		if log, err := os.ReadFile(filepath.Join(in.home, ".legion", "hook-errors.log")); err != nil || !strings.Contains(string(log), "native-hook-will-not-start "+host+" pre_tool") {
+			t.Fatalf("%s did not reach the native hook program: hook-errors.log = %q (%v)", host, log, err)
+		}
 	}
 }
 

@@ -178,7 +178,7 @@ func (c *ct) partALedger(lane string) []LedgerRow {
 	}
 	hook := LedgerHook
 	R.check("C01-R06", "pre-commit hook requires LEGION_LANE and runs the Go lane check",
-		strings.Contains(hook, "LEGION_LANE") && strings.Contains(hook, `legion-dev check-ledger --staged --lane "$LEGION_LANE"`) && !strings.Contains(hook, "python"))
+		strings.Contains(hook, "LEGION_LANE") && strings.Contains(hook, `exec "$dev" check-ledger --staged --lane "$LEGION_LANE"`) && !strings.Contains(hook, "python"))
 	treePaths := map[string]bool{}
 	for _, r := range rows {
 		switch r.Action {

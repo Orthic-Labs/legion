@@ -23,11 +23,12 @@ if [ -z "$LEGION_LANE" ]; then
   echo "legion ledger: set LEGION_LANE to the lane this commit belongs to (L00-L14 or INT)" >&2
   exit 1
 fi
-command -v legion-dev >/dev/null 2>&1 || {
-  echo "legion ledger: legion-dev is not on PATH; it is a stored output of gate build" >&2
+dev="${LEGION_DEV:-legion-dev}"
+command -v "$dev" >/dev/null 2>&1 || {
+  echo "legion ledger: $dev not found. Put legion-dev on PATH or set LEGION_DEV to it; gate build stores it, and 'gate stored . --commit HEAD' names the folder" >&2
   exit 1
 }
-cd "$root" && exec legion-dev check-ledger --staged --lane "$LEGION_LANE"
+cd "$root" && exec "$dev" check-ledger --staged --lane "$LEGION_LANE"
 `
 
 // LedgerRow is one row of docs/legion-1.0/MIGRATION-LEDGER.csv.

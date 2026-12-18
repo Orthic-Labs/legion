@@ -239,9 +239,7 @@
         "event": "SessionStart",
         "command": [
           "sh",
-          "core/hooks/lg-hook",
-          "muse",
-          "session_start"
+          "core/hooks/muse/session_start.sh"
         ],
         "timeoutMs": 10000
       },
@@ -250,9 +248,7 @@
         "event": "UserPromptSubmit",
         "command": [
           "sh",
-          "core/hooks/lg-hook",
-          "muse",
-          "prompt"
+          "core/hooks/muse/prompt.sh"
         ],
         "timeoutMs": 8000
       },
@@ -261,9 +257,7 @@
         "event": "PreToolUse",
         "command": [
           "sh",
-          "core/hooks/lg-hook",
-          "muse",
-          "pre_tool"
+          "core/hooks/muse/pre_tool.sh"
         ],
         "timeoutMs": 8000
       },
@@ -272,9 +266,7 @@
         "event": "PostToolUse",
         "command": [
           "sh",
-          "core/hooks/lg-hook",
-          "muse",
-          "post_tool"
+          "core/hooks/muse/post_tool.sh"
         ],
         "timeoutMs": 10000
       },
@@ -283,9 +275,7 @@
         "event": "Stop",
         "command": [
           "sh",
-          "core/hooks/lg-hook",
-          "muse",
-          "stop"
+          "core/hooks/muse/stop.sh"
         ],
         "timeoutMs": 20000
       },
@@ -294,9 +284,7 @@
         "event": "PreCompact",
         "command": [
           "sh",
-          "core/hooks/lg-hook",
-          "muse",
-          "pre_compact"
+          "core/hooks/muse/pre_compact.sh"
         ],
         "timeoutMs": 15000
       },
@@ -305,9 +293,7 @@
         "event": "SubagentStart",
         "command": [
           "sh",
-          "core/hooks/lg-hook",
-          "muse",
-          "subagent_start"
+          "core/hooks/muse/subagent_start.sh"
         ],
         "timeoutMs": 3000
       }

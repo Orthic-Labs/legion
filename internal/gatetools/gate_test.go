@@ -216,7 +216,7 @@ func TestLoadLedgerAndHook(t *testing.T) {
 	if code := CheckLedger(dir, []string{"--print-hook"}, &out, &errOut); code != 0 || out.String() != LedgerHook {
 		t.Fatalf("print-hook: %d %q", code, out.String())
 	}
-	if !strings.Contains(LedgerHook, `exec legion-dev check-ledger --staged --lane "$LEGION_LANE"`) || strings.Contains(LedgerHook, "python") {
+	if !strings.Contains(LedgerHook, `exec "$dev" check-ledger --staged --lane "$LEGION_LANE"`) || strings.Contains(LedgerHook, "python") {
 		t.Fatal("the hook must run the Go lane check and no Python")
 	}
 	if code := CheckLedger(dir, []string{"--lane", "NOPE"}, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "unknown lane: NOPE") {

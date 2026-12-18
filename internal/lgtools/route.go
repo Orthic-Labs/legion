@@ -3,7 +3,6 @@ package lgtools
 import (
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/repoctx"
@@ -89,10 +88,12 @@ func RunRouteWith(args []string, stdin io.Reader, stdout, stderr io.Writer, deps
 		fmt.Fprintln(stderr, routeUsage)
 		return 2
 	}
+	var proj string
 	if cwd == "" {
-		cwd, _ = os.Getwd()
+		proj, _ = repoctx.ProjectRoot()
+	} else {
+		proj = repoctx.ProjectRootFor(cwd)
 	}
-	proj := repoctx.ProjectRootFor(cwd)
 	classify := deps.Classify
 	if classify == nil {
 		classify = func(_, prompt string) (route.Route, error) {

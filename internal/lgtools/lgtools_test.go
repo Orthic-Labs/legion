@@ -163,6 +163,17 @@ func TestRunRouteRecordsTheRouteUnlessToldNotTo(t *testing.T) {
 	}
 }
 
+func TestRunRouteHonoursTheProjectDirOverride(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("LEGION_PROJECT_DIR", dir)
+	var gotProj string
+	rec := RouteDeps{Record: func(proj string, _ map[string]any) bool { gotProj = proj; return true }}
+	var out, errOut bytes.Buffer
+	if code := RunRouteWith([]string{"fix", "the", "parser"}, strings.NewReader(""), &out, &errOut, rec); code != 0 || gotProj != repoctx.Slash(dir) {
+		t.Fatalf("without --cwd the route goes to LEGION_PROJECT_DIR: exit %d, recorded for %q, want %q", code, gotProj, repoctx.Slash(dir))
+	}
+}
+
 func TestRunRouteLine(t *testing.T) {
 	var out, errOut bytes.Buffer
 	code := RunRoute([]string{"--line", "--no-record", "fix", "the", "parser"}, strings.NewReader(""), &out, &errOut)

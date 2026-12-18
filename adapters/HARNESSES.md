@@ -40,7 +40,7 @@ The host rules block is the only text in a generated agent that is not in the ro
 - Only the `sh` form of the hook command exists; there is no `cmd` form.
 
 ## Meta Muse Code
-- Manifest `.muse-plugin/plugin.json`: `capabilities.skills` lists every skill by id and path, `capabilities.hooks` lists one entry per event, each `sh core/hooks/lg-hook muse <event>` (the per-event Python shims `core/hooks/muse/<event>.py` were retired on 18 December 2026). Muse forbids two hooks sharing a script and takes no matchers, so each shim filters by tool.
+- Manifest `.muse-plugin/plugin.json`: `capabilities.skills` lists every skill by id and path, `capabilities.hooks` lists one entry per event, each `sh core/hooks/muse/<event>.sh`, a two-line shim that runs `core/hooks/lg-hook muse <event>` (the per-event Python shims `core/hooks/muse/<event>.py` were retired on 18 December 2026). Muse forbids two hooks sharing a script (`duplicate-hook-source`), so each event keeps its own shim; it takes no matchers, so the Go hook filters by tool.
 - Hooks stay inert until `muse plugins approve legion`. Muse rejects plugin agents, so subagent steps run inline.
 - Install: `lg-install muse` prints the commands.
 
