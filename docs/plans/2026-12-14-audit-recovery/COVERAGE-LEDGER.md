@@ -15,26 +15,49 @@ Before any check is ported, its existing code is wired into `legion audit` or re
 
 **State values.** `open`: not yet shown working. `runs`: the check ran on a real repository and its result was read. `reviewed`: a reviewer lens covered it in a real report. `imported`: the result came from the gate or from QA and was shown. `gap by design`: the audit reports it as a gap on purpose, with the reason and the command. Each row in this state needs the owner's approval by name [added by the second session, 14 December; audit plan A14-3].
 
+## Inventory decisions, step 1 [plan A18-2]
+
+Made on the branch `feat/audit-recovery`. "Reached" means a symbol-level walk from the `audit.` calls in `internal/legioncli` (non-test files) found a path to it. Retirement rows are in `docs/provenance/retirements.d/AR1.md`.
+
+| Piece | Decision | Why |
+|---|---|---|
+| `lg-audit-run` | retired | `legion audit` calls the same `audit.RunShellCheck` on its own frozen list |
+| `lg-audit-shell` | retired | offline counts over a supplied digest; claims no coverage |
+| `lg-audit-compare` | retired | second-observation parity for ShellCheck; no caller |
+| `lg-audit-js-evidence` | retired | verified a recorded report; `legion audit` runs Biome and Oxlint itself when their assets are given |
+| `lg-audit-python-evidence` | retired | verified recorded Ruff, mypy and compile output; `legion audit` runs Ruff itself |
+| `lg-audit-kotlin` | retired | counted inventory entries; `kotlin_selector.go` stays for step 4 |
+| `lg-audit-scope` | retired | classified supplied `git ls-tree` output and declared Go variants; the frozen list is now made by `legion audit` |
+| `lg-receipt-check` | retired | checked one signed receipt; ordinary audits write none, `legion verify` reads old ones |
+| `lg-compare-providers` | folded into `legion providers compare` | catalog diff, unrelated to a verdict; same code and exit codes |
+| `AnalyzeArchitecture`, `AnalyzeCompatibility`, `AnalyzeDocs`, `AnalyzeTestQuality` | retired | reported `pass` for rows nothing produces |
+| `PlanRustObligations` and the Rust target matrix types | retired | needs a declared target matrix Legion never reads; Rust compile results come from the gate |
+| `QualifyTool` in `wf_tool_identity.go` | wired | records tool version, command and exit status in `facts.json` (A14-8) |
+| `ValidateReasoningAnchors` | wired (tightened, A18-4) | the quote check of every ingested finding |
+| `legacy_node_outdated.go`, `legacy_node_observed.go`, `legacy_python_requirements.go`, `legacy_python_observed.go`, `legacy_rust_outdated.go` | kept as readers of old signed runs | reached by `ReconstructVerdict` for `legion verify`; the checks themselves are step 2 rows of the tool table |
+| `dotnet_sdk.go`, `go_*.go`, `gomodules.go` (except `GoVariant`), `tree.go`, `workspace_inputs.go`, `js_package*.go`, `kotlin_scope.go`, `python_{compile,manifest,mypy,record,snapshot,tree,wheel}.go`, `shell_{evidence,gaps,ledger,observation,path_compare,paths,selection,candidates}.go`, `reasoning_challenge.go`, `review_{gather,host,stream}.go`, dead chunks of `lens_plan.go` | retired | only the retired programs or tests called them |
+| `GoVariant` (`gomodules.go`) | kept | `VerifyProviderSettlements` reads old signed Go settlements with it |
+
 ## The 100 checks in the registry
 
 | Check | Kind | Go code | Callable by | `legion audit` runs it (Legion, 14 Dec) | Proved on a real repository | Destination | In the August version | Step | State |
 |---|---|---|---|---|---|---|---|---|---|
-| `architecture.core` | script | unused: `AnalyzeArchitecture` in `architecture.go` | tests only | no | no | Keep | yes | 4 | open |
+| `architecture.core` | script | no: `AnalyzeArchitecture` retired (AR1) | nothing | no | no | Keep | yes | 4 | open |
 | `architecture.structure` | script | no | nothing | no | no | Keep | no | 4 | open |
-| `code.dotnet` | script | partial, unused: `dotnet_sdk.go` checks the SDK pin only | tests only | no | no | Import | yes | 4 | open |
+| `code.dotnet` | script | no: `dotnet_sdk.go` retired (AR1) | nothing | no | no | Import | yes | 4 | open |
 | `code.javascript` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `code.javascript.native` | script | yes | `legion audit`, `lg-audit-js-evidence` | yes: incomplete: biome-asset-unavailable | no | Split | no | 1 | open |
+| `code.javascript.native` | script | yes | `legion audit` | yes: incomplete: biome-asset-unavailable | no | Split | no | 1 | open |
 | `code.jvm` | script | no | nothing | no | no | Import | yes | 4 | open |
-| `code.kotlin.detekt-source` | script | partial: `kotlin_scope.go`, `kotlin_selector.go` choose targets; nothing runs detekt | `lg-audit-kotlin` | no | no | Import | no | 4 | open |
-| `code.kotlin.detekt-typed` | script | partial: `kotlin_scope.go`, `kotlin_selector.go` choose targets; nothing runs detekt | `lg-audit-kotlin` | no | no | Import | no | 4 | open |
+| `code.kotlin.detekt-source` | script | partial: `kotlin_selector.go` chooses targets; nothing runs detekt | nothing | no | no | Import | no | 4 | open |
+| `code.kotlin.detekt-typed` | script | partial: `kotlin_selector.go` chooses targets; nothing runs detekt | nothing | no | no | Import | no | 4 | open |
 | `code.android.lint` | script | no | nothing | no | no | Import | no | 4 | open |
 | `code.long-tail` | script | no | nothing | no | no | Split | yes | 4 | open |
 | `code.mobile` | script | no | nothing | no | no | Split | yes | 4 | open |
 | `code.apple.targets` | script | no | nothing | no | no | Split | no | 4 | open |
-| `code.python` | script | yes | `legion audit`, `lg-audit-python-evidence` | yes: incomplete: python-provider-coverage-unverified | no | Import | yes | 1 | open |
+| `code.python` | script | yes | `legion audit` | yes: incomplete: python-provider-coverage-unverified | no | Import | yes | 1 | open |
 | `code.rust` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `code.rust.targets` | script | unused: `PlanRustObligations` in `rust_targets.go` | tests only | no: not selected for Legion | no | Split | no | 4 | open |
-| `compatibility.core` | script | unused: `AnalyzeCompatibility` in `architecture.go` | tests only | no | no | Split | yes | 4 | open |
+| `code.rust.targets` | script | no: `PlanRustObligations` retired (AR1) | nothing | no: not selected for Legion | no | Split | no | 4 | open |
+| `compatibility.core` | script | no: `AnalyzeCompatibility` retired (AR1) | nothing | no | no | Split | yes | 4 | open |
 | `container.iac` | script | no | nothing | no | no | Split | yes | 4 | open |
 | `dependency.osv` | script | no | nothing | no | no | Split | yes | 4 | open |
 | `docs.contract` | script | yes | `legion audit` | yes: incomplete: docs-claim-authority-unverified | no | Split | yes | 1 | open |
@@ -87,7 +110,7 @@ Before any check is ported, its existing code is wired into `legion audit` or re
 | `legacy.security.github-actions-lint` | tool check | no | nothing | no | no | Import | yes | 2 | open |
 | `legacy.security.js-licenses` | tool check | no | nothing | no | no | Split | yes | 2 | open |
 | `legacy.security.node-dependencies` | tool check | no | nothing | no | no | Split | yes | 2 | open |
-| `legacy.security.python-dependencies` | tool check | unused: `legacy_python_requirements.go` | tests only | no: not selected for Legion | no | Split | yes | 2 | open |
+| `legacy.security.python-dependencies` | tool check | reader of old signed runs: `legacy_python_requirements.go` | `legion verify` (old runs) | no: not selected for Legion | no | Split | yes | 2 | open |
 | `legacy.security.rust-advisories` | tool check | no | nothing | no: not selected for Legion | no | Split | yes | 2 | open |
 | `legacy.security.rust-policy` | tool check | no | nothing | no: not selected for Legion | no | Split | yes | 2 | open |
 | `legacy.security.rust-unsafe` | tool check | no | nothing | no: not selected for Legion | no | Import | yes | 2 | open |
@@ -95,8 +118,8 @@ Before any check is ported, its existing code is wired into `legion audit` or re
 | `legacy.security.secrets` | tool check | no | nothing | no | no | Split | yes | 2 | open |
 | `legacy.security.variant-analysis` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: not selected for Legion | no | Review | yes | 1 | open |
 | `legacy.security.vendored-dependencies` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.stack.node-outdated` | tool check | unused: `legacy_node_outdated.go` reads `npm outdated` output; nothing runs npm | tests only | no | no | Optional | yes | 2 | open |
-| `legacy.stack.rust-outdated` | tool check | unused: `legacy_rust_outdated.go` reads a cargo-outdated record; nothing runs it | tests only | no: not selected for Legion | no | Optional | yes | 2 | open |
+| `legacy.stack.node-outdated` | tool check | reader of old signed runs: `legacy_node_outdated.go` reads `npm outdated` output; nothing runs npm | `legion verify` (old runs) | no | no | Optional | yes | 2 | open |
+| `legacy.stack.rust-outdated` | tool check | reader of old signed runs: `legacy_rust_outdated.go` reads a cargo-outdated record; nothing runs it | `legion verify` (old runs) | no: not selected for Legion | no | Optional | yes | 2 | open |
 | `legacy.tauri.capabilities` | tool check | no | nothing | no: not selected for Legion | no | Keep | yes | 2 | open |
 | `legacy.tauri.contract-mirror` | tool check | no | nothing | no: not selected for Legion | no | Keep | yes | 2 | open |
 | `legacy.visual.core` | script | yes | `legion audit` | yes: incomplete: unavailable | no | Delegate | yes | 3 | open |
@@ -110,10 +133,10 @@ Before any check is ported, its existing code is wired into `legion audit` or re
 | `security.agent-skill-mcp` | script | no | nothing | no | no | Split | no | 4 | open |
 | `structural.ast-grep` | script | no | nothing | no | no | Split | yes | 4 | open |
 | `supply-chain.license-sbom-provenance` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `test-quality.core` | script | unused: `AnalyzeTestQuality` in `architecture.go` | tests only | no | no | Split | yes | 4 | open |
+| `test-quality.core` | script | no: `AnalyzeTestQuality` retired (AR1) | nothing | no | no | Split | yes | 4 | open |
 | `security.scanner-squawk` | script | no | nothing | no | no | Import | no | 4 | open |
 | `security.scanner-sqlfluff` | script | no | nothing | no | no | Import | no | 4 | open |
-| `security.scanner-shellcheck` | script | yes | `legion audit`, `lg-audit-shell`, `lg-audit-run`, `lg-audit-compare` | yes: incomplete: shellcheck-input-rejected | no | Import | no | 1 | open |
+| `security.scanner-shellcheck` | script | yes | `legion audit` | yes: incomplete: shellcheck-input-rejected | no | Import | no | 1 | open |
 | `security.scanner-zizmor` | script | no | nothing | no | no | Import | no | 4 | open |
 | `security.suppression-changes` | script | no | nothing | no | no | Keep | no | 4 | open |
 | `security.surface-model` | script | no | nothing | no | no | Review | no | 4 | open |

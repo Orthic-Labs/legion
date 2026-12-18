@@ -1,4 +1,4 @@
-package main
+package legioncli
 
 import (
 	"bytes"
@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-const actualRegistry = "../../src/registry/providers.json"
+const providersActualRegistry = "../../src/registry/providers.json"
 
-type comparison struct {
+type providersComparison struct {
 	Before  int
 	After   int
 	Added   []string
@@ -19,13 +19,13 @@ type comparison struct {
 	Changed []string
 }
 
-func runCLI(args ...string) (int, string, string) {
+func providersCompareCLI(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	code := run(args, &stdout, &stderr)
+	code := runProvidersCompare(args, &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
 
-func writeTemp(t *testing.T, name string, data []byte) string {
+func providersWriteTemp(t *testing.T, name string, data []byte) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), name)
 	if err := os.WriteFile(path, data, 0o600); err != nil {
@@ -34,46 +34,46 @@ func writeTemp(t *testing.T, name string, data []byte) string {
 	return path
 }
 
-func decodeComparison(t *testing.T, stdout string) comparison {
+func providersDecode(t *testing.T, stdout string) providersComparison {
 	t.Helper()
-	var result comparison
+	var result providersComparison
 	if err := json.Unmarshal([]byte(stdout), &result); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	return result
 }
 
-func changeCount(c comparison) int {
+func providersChangeCount(c providersComparison) int {
 	return len(c.Added) + len(c.Removed) + len(c.Changed)
 }
 
-func TestIdenticalRegistryExitsZero(t *testing.T) {
-	code, stdout, stderr := runCLI(actualRegistry, actualRegistry)
+func TestProvidersCompareIdenticalRegistryExitsZero(t *testing.T) {
+	code, stdout, stderr := providersCompareCLI(providersActualRegistry, providersActualRegistry)
 	if code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
-	result := decodeComparison(t, stdout)
+	result := providersDecode(t, stdout)
 	if result.Before == 0 {
 		t.Fatal("Before is zero for the actual registry")
 	}
 	if result.Before != result.After {
 		t.Fatalf("Before %d != After %d for identical inputs", result.Before, result.After)
 	}
-	if changeCount(result) != 0 {
+	if providersChangeCount(result) != 0 {
 		t.Fatalf("identical inputs reported changes: %s", stdout)
 	}
 }
 
-func TestOutputIsStable(t *testing.T) {
-	_, first, _ := runCLI(actualRegistry, actualRegistry)
-	_, second, _ := runCLI(actualRegistry, actualRegistry)
+func TestProvidersCompareOutputIsStable(t *testing.T) {
+	_, first, _ := providersCompareCLI(providersActualRegistry, providersActualRegistry)
+	_, second, _ := providersCompareCLI(providersActualRegistry, providersActualRegistry)
 	if first != second {
 		t.Fatal("two runs over the same inputs produced different stdout")
 	}
 }
 
-func TestChangedRegistryExitsOne(t *testing.T) {
-	raw, err := os.ReadFile(actualRegistry)
+func TestProvidersCompareChangedRegistryExitsOne(t *testing.T) {
+	raw, err := os.ReadFile(providersActualRegistry)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,21 +96,21 @@ func TestChangedRegistryExitsOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	after := writeTemp(t, "trimmed.json", trimmed)
+	after := providersWriteTemp(t, "trimmed.json", trimmed)
 
-	code, stdout, stderr := runCLI(actualRegistry, after)
+	code, stdout, stderr := providersCompareCLI(providersActualRegistry, after)
 	if code != 1 {
 		t.Fatalf("exit %d, want 1; stderr %q", code, stderr)
 	}
-	result := decodeComparison(t, stdout)
-	if changeCount(result) == 0 {
+	result := providersDecode(t, stdout)
+	if providersChangeCount(result) == 0 {
 		t.Fatalf("changed inputs reported no changes: %s", stdout)
 	}
 }
 
-func TestMalformedInputExitsTwo(t *testing.T) {
-	bad := writeTemp(t, "bad.json", []byte("{not json"))
-	code, stdout, stderr := runCLI(actualRegistry, bad)
+func TestProvidersCompareMalformedInputExitsTwo(t *testing.T) {
+	bad := providersWriteTemp(t, "bad.json", []byte("{not json"))
+	code, stdout, stderr := providersCompareCLI(providersActualRegistry, bad)
 	if code != 2 {
 		t.Fatalf("exit %d, want 2", code)
 	}
@@ -122,47 +122,47 @@ func TestMalformedInputExitsTwo(t *testing.T) {
 	}
 }
 
-func TestMissingFileExitsTwo(t *testing.T) {
+func TestProvidersCompareMissingFileExitsTwo(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing.json")
-	if code, _, _ := runCLI(actualRegistry, missing); code != 2 {
+	if code, _, _ := providersCompareCLI(providersActualRegistry, missing); code != 2 {
 		t.Fatalf("exit %d, want 2", code)
 	}
 }
 
-func TestDirectoryInputExitsTwo(t *testing.T) {
-	if code, _, _ := runCLI(actualRegistry, t.TempDir()); code != 2 {
+func TestProvidersCompareDirectoryInputExitsTwo(t *testing.T) {
+	if code, _, _ := providersCompareCLI(providersActualRegistry, t.TempDir()); code != 2 {
 		t.Fatalf("exit %d, want 2", code)
 	}
 }
 
-func TestOversizedInputExitsTwo(t *testing.T) {
+func TestProvidersCompareOversizedInputExitsTwo(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "huge.json")
 	file, err := os.Create(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := file.Truncate(maxInputBytes + 1); err != nil {
+	if err := file.Truncate(providersCompareMaxBytes + 1); err != nil {
 		file.Close()
 		t.Fatal(err)
 	}
 	if err := file.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, _ := runCLI(actualRegistry, path); code != 2 {
+	if code, _, _ := providersCompareCLI(providersActualRegistry, path); code != 2 {
 		t.Fatalf("exit %d, want 2", code)
 	}
 }
 
-func TestUsageErrorsExitTwo(t *testing.T) {
+func TestProvidersCompareUsageErrorsExitTwo(t *testing.T) {
 	cases := map[string][]string{
 		"no arguments":   {},
-		"one file":       {actualRegistry},
-		"three files":    {actualRegistry, actualRegistry, actualRegistry},
-		"unknown option": {"--bogus", actualRegistry},
+		"one file":       {providersActualRegistry},
+		"three files":    {providersActualRegistry, providersActualRegistry, providersActualRegistry},
+		"unknown option": {"--bogus", providersActualRegistry},
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {
-			code, stdout, stderr := runCLI(args...)
+			code, stdout, stderr := providersCompareCLI(args...)
 			if code != 2 {
 				t.Fatalf("exit %d, want 2", code)
 			}
@@ -176,9 +176,9 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 	}
 }
 
-func TestHelpStatesScope(t *testing.T) {
+func TestProvidersCompareHelpStatesScope(t *testing.T) {
 	for _, flag := range []string{"-h", "--help"} {
-		code, stdout, _ := runCLI(flag)
+		code, stdout, _ := providersCompareCLI(flag)
 		if code != 0 {
 			t.Fatalf("%s: exit %d, want 0", flag, code)
 		}

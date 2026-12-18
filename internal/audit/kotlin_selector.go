@@ -12,15 +12,6 @@ import (
 // (select_kotlin_files, glob_match, validate_typed_evidence, validate_pin,
 // plan gap ordering). It reads no files, runs no process and builds no argv.
 
-// KotlinSelectorLimitations lists what this port does not prove.
-var KotlinSelectorLimitations = []string{
-	"selection and gaps are computed from the supplied inventory entries only: nothing here proves detekt, a JDK or any classpath exists or ran",
-	"typed evidence is checked for shape, seals, target, variant and provenance flags; the caller's importer must set Authenticated, this code never verifies provenance",
-	"a runnable plan is not coverage: findings, report parsing, exit classification and plugin qualification are not ported",
-	"scope digest, owned config digest, argv, SARIF parsing and plugin qualification gaps of the Rust source are not ported, so no byte parity with Rust scope_digest is claimed",
-	"the source selection result is never typed coverage: TypedPlanReady is true only for typed mode with zero gaps",
-}
-
 const (
 	KotlinSourceProviderID = "code.kotlin.detekt-source"
 	KotlinTypedProviderID  = "code.kotlin.detekt-typed"

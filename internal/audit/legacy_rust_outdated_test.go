@@ -41,37 +41,6 @@ func TestParseRustOutdatedReportRejectsClosedShapeViolations(t *testing.T) {
 	}
 }
 
-func TestVerifyRustOutdatedEvidenceBindsRootLockAndExit(t *testing.T) {
-	raw := []byte(`{"crate_name":"root","dependencies":[]}`)
-	code := 0
-	digest := "sha256:0000000000000000000000000000000000000000000000000000000000000000"
-	evidence := RustOutdatedEvidence{ExpectedCrate: "root", ExecutedLock: "Cargo.lock", ExecutedLockDigest: digest, Denominator: []RustOutdatedDenominatorEntry{{Path: "Cargo.lock", Digest: digest}}, ExitCode: &code, Completed: true, Cwd: "copy", ExpectedCwd: "copy", SourceDigest: digest, CopiedSourceDigest: digest, RuntimeDigest: digest, CopiedRuntimeDigest: digest}
-	verified, err := VerifyRustOutdatedEvidence(raw, evidence)
-	if err != nil || !verified.Covered || !verified.ExecutionProven || len(verified.Gaps) != 0 {
-		t.Fatalf("unexpected verification: %+v, %v", verified, err)
-	}
-	evidence.Denominator = append(evidence.Denominator, RustOutdatedDenominatorEntry{Path: "sub/Cargo.lock", Digest: digest})
-	incomplete, err := VerifyRustOutdatedEvidence(raw, evidence)
-	if err != nil || incomplete.Covered || !contains(incomplete.Gaps, "cargo-outdated-lock-uncovered:sub/Cargo.lock") {
-		t.Fatalf("extra lock ignored: %v %v", incomplete, err)
-	}
-	evidence.Denominator = evidence.Denominator[:1]
-	evidence.ExpectedCrate = "other"
-	verified, err = VerifyRustOutdatedEvidence(raw, evidence)
-	if err != nil || len(verified.Gaps) != 1 || verified.Gaps[0] != "cargo-outdated-input-or-report-unproven" {
-		t.Fatalf("unexpected mismatch: %+v, %v", verified, err)
-	}
-}
-
-func TestVerifyRustOutdatedEvidenceRejectsUnattestedSuccess(t *testing.T) {
-	raw := []byte(`{"crate_name":"root","dependencies":[]}`)
-	code := 0
-	verified, err := VerifyRustOutdatedEvidence(raw, RustOutdatedEvidence{ExpectedCrate: "root", ExecutedLock: "Cargo.lock", Denominator: []RustOutdatedDenominatorEntry{{Path: "Cargo.lock", Digest: "sha256:lock"}}, ExitCode: &code})
-	if err != nil || verified.Covered || verified.ExecutionProven || len(verified.Gaps) != 4 {
-		t.Fatalf("accepted unattested success: %+v, %v", verified, err)
-	}
-}
-
 func TestVerifyRustOutdatedObservationFailsClosedBeforeReportInterpretation(t *testing.T) {
 	if err := verifyRustOutdatedObservation(".", map[string]any{}, map[string]any{}, nil, ""); err == nil {
 		t.Fatal("accepted observation without signed provider configuration")

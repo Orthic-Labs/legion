@@ -220,15 +220,6 @@ func RunJSNative(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error)
 	return result, err
 }
 
-func RunBiome(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error) {
-	cfg.Linter = JSLinterBiome
-	return RunJSNative(ctx, cfg)
-}
-func RunOxlint(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error) {
-	cfg.Linter = JSLinterOxlint
-	return RunJSNative(ctx, cfg)
-}
-
 func readJSBounded(root, rel string) ([]byte, error) {
 	if !filepath.IsLocal(filepath.FromSlash(rel)) || strings.HasPrefix(rel, "-") {
 		return nil, ErrJSRunRoot

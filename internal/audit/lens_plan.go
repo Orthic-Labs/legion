@@ -1,11 +1,5 @@
 package audit
 
-import (
-	"encoding/json"
-	"errors"
-	"fmt"
-)
-
 // ExcerptMode is the source window shape required by a reasoning lens.
 type ExcerptMode string
 
@@ -43,24 +37,6 @@ type LensPlan struct {
 	Cues               []string      `json:"cues"`
 }
 
-type BundleInfo struct {
-	ID            string      `json:"id"`
-	Tier          ModelTier   `json:"tier"`
-	BudgetShareBP uint32      `json:"budgetShareBp"`
-	SampledMode   ExcerptMode `json:"-"`
-	RawMandatory  bool        `json:"-"`
-}
-
-var bundleTable = map[string]BundleInfo{
-	"J1":  {"J1", TierJudgment, 4000, ExcerptRegions, true},
-	"J2":  {"J2", TierJudgment, 1500, ExcerptRegions, true},
-	"S1":  {"S1", TierSpecialist, 700, ExcerptRegions, false},
-	"S2":  {"S2", TierSpecialist, 800, ExcerptRegions, false},
-	"S3":  {"S3", TierSpecialist, 500, ExcerptRaw, false},
-	"M1":  {"M1", TierMechanical, 1500, ExcerptSkeleton, false},
-	"ADJ": {"ADJ", TierJudgment, 1000, ExcerptRaw, false},
-}
-
 var lensPlans = map[string]LensPlan{
 	"doc-drift":         {"doc-drift", "Where has documentation drifted from the actual code, and does any shipped claim disprove the code?", Applicability{Kind: "always"}, ExcerptRaw, "audit.lens.doc-drift.v1", TierJudgment, false, nil, []string{"compare documented parameters against signatures", "check setup commands and environment variables still exist", "plan symbols with zero code hits", "business constants diverge across code, tests, docs, or config"}},
 	"architecture":      {"architecture", "Is the implementation's decomposition the right shape for its responsibilities, and does every runtime candidate resolve to not-needed/confirmed/undetermined with evidence?", Applicability{Kind: "always"}, ExcerptRaw, "audit.lens.architecture.v1", TierJudgment, false, nil, []string{"stack suitability", "negative-space missing tests, CI, lockfile, or license", "interface depth and deletion test", "contextual Fowler smells", "respect ADRs and documented repo standards"}},
@@ -96,131 +72,4 @@ func trimPrefix(value, prefix string) string {
 		return value[len(prefix):]
 	}
 	return ""
-}
-
-func IsConditionalLensProvider(providerID string) bool {
-	lens, ok := LensIDForProvider(providerID)
-	return ok && lensPlans[lens].Applicability.Kind == "conditional"
-}
-
-func LensPlanForProvider(providerID string) (LensPlan, bool) {
-	lens, ok := LensIDForProvider(providerID)
-	if !ok {
-		return LensPlan{}, false
-	}
-	return clonePlan(lensPlans[lens]), true
-}
-
-func clonePlan(plan LensPlan) LensPlan {
-	plan.PonytailTags = append([]string{}, plan.PonytailTags...)
-	plan.Cues = append([]string{}, plan.Cues...)
-	return plan
-}
-
-func LensPlanPacketValue(providerID string) (map[string]any, bool) {
-	plan, ok := LensPlanForProvider(providerID)
-	if !ok {
-		return nil, false
-	}
-	b, err := json.Marshal(plan)
-	if err != nil {
-		return nil, false
-	}
-	var packet map[string]any
-	if json.Unmarshal(b, &packet) != nil {
-		return nil, false
-	}
-	if bundle, ok := BundleForProvider(providerID); ok {
-		packet["bundle"] = bundlePacket(bundle)
-	}
-	if plan.Lens == "security" || plan.Lens == "architecture" || plan.Lens == "correctness" {
-		packet["minimumModelTier"] = "balanced-executor"
-	}
-	return packet, true
-}
-
-func bundlePacket(bundle BundleInfo) map[string]any {
-	return map[string]any{"id": bundle.ID, "tier": bundle.Tier, "budgetShareBp": bundle.BudgetShareBP}
-}
-
-func LensPlanExcerptMode(providerID string) (ExcerptMode, bool) {
-	plan, ok := LensPlanForProvider(providerID)
-	return plan.ExcerptMode, ok
-}
-
-func BundleForLens(lens string) (BundleInfo, bool) {
-	id := ""
-	switch lens {
-	case "security", "correctness", "schema", "variant-analysis":
-		id = "J1"
-	case "architecture", "doc-drift":
-		id = "J2"
-	case "performance", "resilience", "data-safety", "platform-parity", "release-readiness":
-		id = "S1"
-	case "minimize":
-		id = "S3"
-	case "ai-slop", "a11y", "naming":
-		id = "S2"
-	case "dead-file":
-		id = "M1"
-	default:
-		return BundleInfo{}, false
-	}
-	return bundleTable[id], true
-}
-
-func BundleForProvider(providerID string) (BundleInfo, bool) {
-	if providerID == "legacy.security.adjudication" {
-		return bundleTable["ADJ"], true
-	}
-	lens, ok := LensIDForProvider(providerID)
-	if !ok {
-		return BundleInfo{}, false
-	}
-	return BundleForLens(lens)
-}
-
-func IsCoveragePlannedProvider(providerID string) bool {
-	return len(providerID) > len("reasoning.") && providerID[:len("reasoning.")] == "reasoning." && func() bool {
-		lens, ok := LensIDForProvider(providerID)
-		return ok && func() bool { _, ok := BundleForLens(lens); return ok }()
-	}()
-}
-
-// ValidateLensPlanPacket rules out packets that look complete but omit the
-// fixed planning metadata required by the host contract.
-func ValidateLensPlanPacket(providerID string, packet map[string]any) error {
-	plan, ok := LensPlanForProvider(providerID)
-	if !ok {
-		return errors.New("provider has no lens plan")
-	}
-	for _, key := range []string{"lens", "question", "applicability", "excerptMode", "reportSchema", "modelTier", "requiresVerifyPass", "ponytailTags", "cues"} {
-		if _, exists := packet[key]; !exists {
-			return fmt.Errorf("lens plan packet missing %s", key)
-		}
-	}
-	if packet["lens"] != plan.Lens || packet["reportSchema"] != plan.ReportSchema {
-		return errors.New("lens plan packet identity mismatch")
-	}
-	return nil
-}
-
-func SemanticReviewContract(lens string) (map[string]any, bool) {
-	axis, instruction := "", ""
-	switch lens {
-	case "correctness":
-		axis, instruction = "spec", "Review public behavior against independent expected values; flag missing, partial, wrong, or unrequested behavior."
-	case "ai-slop":
-		axis, instruction = "standards", "Review contextual repo standards and design heuristics; logic findings require raw source excerpts."
-	default:
-		return nil, false
-	}
-	return map[string]any{"axis": axis, "resultField": "semanticReview", "required": true, "statuses": []string{"pass", "findings", "unproven", "not-applicable"}, "instruction": instruction}, true
-}
-
-func ChangeRiskContract(lens string) (map[string]any, bool) {
-	if lens != "architecture" {
-		return nil, false
-	}
-	return map[string]any{"fields": map[string]any{"reversibility": []string{"reversible", "one-way", "unknown"}, "blastRadius": "nonempty string", "reason": "nonempty string", "beforeEvidence": "string array", "afterEvidence": "string array", "evidenceItem": "file:line or file:start-end", "nonUnknownRequiresEvidence": true}, "instruction": "Assess change risk from supplied diff context; whole-repo runs without change context must use unknown."}, true
 }

@@ -2,7 +2,7 @@
 
 ## What the tool reads
 
-`cmd/lg-compare-providers/main.go` takes exactly two files and prints JSON from `registry.Compare` in `internal/registry/registry.go`.
+`legion providers compare` (`internal/legioncli/providers_compare.go`) takes exactly two files and prints JSON from `registry.Compare` in `internal/registry/registry.go`.
 
 Each input must be a regular file of at most 16 MiB, valid UTF-8, with no duplicate keys and no trailing data. It needs `schemaVersion` 2, `kind` `legion-provider-registry` and a non-empty `providers` array. Provider ids must be unique, non-blank, not `@registry`, and every `dependsOn` entry must name a known provider without repeats, self-dependency or cycles.
 
@@ -10,7 +10,7 @@ Each input must be a regular file of at most 16 MiB, valid UTF-8, with no duplic
 
 1. Save the earlier `src/registry/providers.json` to a file outside the repository, under `D:\scratch`.
 2. Save the later snapshot the same way.
-3. Run `lg-compare-providers BEFORE.json AFTER.json` with those two paths.
+3. Run `legion providers compare BEFORE.json AFTER.json` with those two paths.
 4. Read the exit code, then read the JSON on stdout.
 5. Treat every id in `removed` or `changed` as a review item before any retirement or replacement.
 
@@ -30,7 +30,7 @@ The [provider map](../audit-provider-map.md) records 100 IDs at `84225098`. Reco
 
 ## Alias and runtime registry exclusions
 
-`lg-compare-providers` reads only the two files passed to it. It does not read `src/registry/provider-aliases.json` or `src/registry/providers-runtime.json`. Changes in either file are invisible to this tool. Trace their consumers before retiring any alias or runtime entry, as the map requires.
+`legion providers compare` reads only the two files passed to it. It does not read `src/registry/provider-aliases.json` or `src/registry/providers-runtime.json`. Changes in either file are invisible to this tool. Trace their consumers before retiring any alias or runtime entry, as the map requires.
 
 ## Metadata comparison versus behavior
 

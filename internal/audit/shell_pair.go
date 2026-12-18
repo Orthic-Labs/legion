@@ -5,15 +5,6 @@ import (
 	"sort"
 )
 
-// ShellPairLimitations lists what a CompareShellPairs result does not prove.
-var ShellPairLimitations = []string{
-	"a clean pair proves only that persisted source.raw records agree with the supplied report records by digest, not that ShellCheck ran, covered the files or that the report is the run's real stdout",
-	"completeness is relative to the supplied persisted list: the caller must supply every candidate of the same run, a partial list reports the rest as missing",
-	"only raw digests are compared, path, line, rule and candidate ids are checked by CompareShellAnchor and VerifyShellDigests",
-	"digests inherit the ShellDigestLimitations: floats, exponents, -0 and out of range integers are non-digestible, not different",
-	"records that differ only by whitespace or escaping canonicalise equal and match; key order is part of the digest, so reordered keys are different",
-}
-
 const (
 	ShellPairMatch         = "match"
 	ShellPairDifferent     = "different"

@@ -18,14 +18,6 @@ import (
 //   engine/crates/legion-audit/src/native_providers/security/scanners.rs normalize 381, 412 and 417
 //   engine/Cargo.toml:32 serde_json with preserve_order
 
-// ShellDigestLimitations lists what the shell digest helpers do not prove.
-var ShellDigestLimitations = []string{
-	"a match proves only that the persisted digest agrees with the persisted raw record, not that ShellCheck ran",
-	"the evidence digest is the rawFindingDigest repeated in evidence[0], Rust has no separate evidence hash",
-	"floats, exponents, -0 and integers outside int64 and uint64 are refused because ryu formatting is not modelled",
-	"the 127 level nesting limit mirrors serde_json recursion_limit and is not cross-checked against Rust output",
-}
-
 const (
 	shellDigestMaxDepth = 127
 	shellToolName       = "shellcheck"

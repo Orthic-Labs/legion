@@ -5,15 +5,6 @@ import (
 	"sort"
 )
 
-// PythonScopeLimitations lists what a PythonScope result does not prove.
-var PythonScopeLimitations = []string{
-	"entries are copied from a frozen inventory whose bytes match both its envelope digest and an independently supplied digest; the caller must authenticate that supplied digest",
-	"entry digests are passed through unchanged: only a 'sha256:' plus 64 lowercase hex value counts as sealed, so sha1, oversize and missing digests surface as stage gaps and nothing is synthesized",
-	"ordinary inventory entries carry content SHA-256, oversize entries carry a Git blob identity; this adapter reads no files and does not verify file bytes",
-	"pytest-config mentions and pyproject facts are caller-supplied and unverified; a fact the caller did not supply is listed in MissingFacts and never guessed",
-	"selection, nested scopes and tool decisions are a plan only: nothing here proves python, ruff, mypy, pytest or build ran, and no coverage claim is made",
-}
-
 // PythonScope is the frozen Python input derived from a digest-bound inventory.
 // Entries holds every inventory entry in inventory order; PlanPythonSelection
 // itself selects .py files, so no selection decision is made here.
