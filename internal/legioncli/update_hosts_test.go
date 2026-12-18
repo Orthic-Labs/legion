@@ -72,13 +72,13 @@ func updateHostsJSON(id, state, installed string, detected bool) string {
 
 func TestUpdateIsNotAppliedWhileADetectedHarnessReadsBackWrong(t *testing.T) {
 	cases := map[string]string{
-		"stale":              updateHostsJSON("claude-code", "stale", "1.0.1", true),
-		"absent":             updateHostsJSON("claude-code", "absent", "", true),
-		"unreadable":         updateHostsJSON("claude-code", "unreadable", "", true),
-		"current but old":    updateHostsJSON("claude-code", "current", "1.0.1", true),
-		"status failed":      `{"status":"failed","hosts":[]}`,
-		"no host list":       `not json`,
-		"second host is old": `{"hosts":[{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.2"},{"id":"codex","detected":true,"state":"stale"}]}`,
+		"stale":             updateHostsJSON("claude-code", "stale", "1.0.1", true),
+		"absent":            updateHostsJSON("claude-code", "absent", "", true),
+		"unreadable":        updateHostsJSON("claude-code", "unreadable", "", true),
+		"current but old":   updateHostsJSON("claude-code", "current", "1.0.1", true),
+		"status failed":     `{"status":"failed","hosts":[]}`,
+		"no host list":      `not json`,
+		"every host is old": `{"hosts":[{"id":"claude-code","detected":true,"state":"stale"},{"id":"codex","detected":true,"state":"stale"}]}`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -156,7 +156,7 @@ func TestUpdateNamesADetectedHarnessItCouldNotRegister(t *testing.T) {
 }
 
 func TestAFailedFirstInstallRemovesTheRegistrationItBegan(t *testing.T) {
-	body := `{"hosts":[{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.1"},{"id":"codex","detected":true,"state":"absent"}],` +
+	body := `{"status":"failed","hosts":[{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.1"},{"id":"codex","detected":true,"state":"current","installedVersion":"1.0.1"}],` +
 		`"steps":[{"host":"claude-code","kind":"command","status":"ok"},{"host":"codex","kind":"command","status":"ok"},{"host":"pi","kind":"skip","status":"skipped"}]}`
 	t.Run("removed", func(t *testing.T) {
 		h := newUpdateHarness(t)
@@ -164,7 +164,7 @@ func TestAFailedFirstInstallRemovesTheRegistrationItBegan(t *testing.T) {
 		updateScripted(t, v1, "1.0.1", "", body)
 		code, got, errOut := h.run("--from", v1, "--confirm")
 		if code != 1 || got["status"] != "rolled-back" {
-			t.Fatalf("a first install whose harness reads back absent is rolled back: %d %v %s", code, got, errOut)
+			t.Fatalf("a first install whose host operation fails without naming a harness is rolled back: %d %v %s", code, got, errOut)
 		}
 		if _, err := os.Stat(filepath.Join(h.root, "current")); err == nil {
 			t.Fatal("the failed tree is still current")
@@ -202,6 +202,134 @@ func TestAFailedFirstInstallRemovesTheRegistrationItBegan(t *testing.T) {
 			t.Fatalf("no harness command ran, so nothing is uninstalled:\n%s", calls)
 		}
 	})
+}
+
+func updateScriptedReport(t *testing.T, tree, version string, exit int, report string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(tree, "bin", "legion.json"), []byte(report), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	updateScripted(t, tree, version, "cat \"$0.json\"\nexit "+strconv.Itoa(exit), "")
+}
+
+func updatePiBroken(version string) string {
+	return `{"status":"failed","hosts":[` +
+		`{"id":"claude-code","detected":true,"state":"current","installedVersion":"` + version + `"},` +
+		`{"id":"antigravity","detected":true,"state":"current","installedVersion":"` + version + `"},` +
+		`{"id":"pi","detected":true,"state":"absent"}],` +
+		`"steps":[{"host":"claude-code","kind":"command","status":"ok"},{"host":"antigravity","kind":"command","status":"ok"},` +
+		`{"host":"pi","kind":"command","argv":["/usr/bin/pi","install","legion"],"status":"failed","exitCode":1,"output":"warming up\nError: cannot find module pi-cli"}]}`
+}
+
+func updateUnregisteredOf(got map[string]any) []map[string]any {
+	var out []map[string]any
+	list, _ := got["unregistered"].([]any)
+	for _, raw := range list {
+		entry, _ := raw.(map[string]any)
+		out = append(out, entry)
+	}
+	return out
+}
+
+func TestOneHarnessThatWillNotRegisterDoesNotUndoTheInstall(t *testing.T) {
+	for _, op := range []string{"install", "refresh"} {
+		t.Run(op, func(t *testing.T) {
+			h := newUpdateHarness(t)
+			if op == "refresh" {
+				h.install("1.0.1")
+			}
+			v2 := h.tree("1.0.2")
+			updateScriptedReport(t, v2, "1.0.2", 1, updatePiBroken("1.0.2"))
+			code, got, errOut := h.run("--from", v2, "--confirm")
+			if code != 0 || got["status"] != "installed-with-unregistered-hosts" {
+				t.Fatalf("one broken harness leaves the install standing: %d %v %s", code, got, errOut)
+			}
+			if h.version("current") != "1.0.2" {
+				t.Fatalf("the new release is current, got %q", h.version("current"))
+			}
+			calls, _ := os.ReadFile(filepath.Join(h.base, "calls.log"))
+			if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.2 --json setup "+op+" --confirm") || strings.Contains(string(calls), "uninstall") {
+				t.Fatalf("nothing is restored and no registration is undone:\n%s", calls)
+			}
+			missing := updateUnregisteredOf(got)
+			if len(missing) != 1 || missing[0]["id"] != "pi" || missing[0]["state"] != "absent" || missing[0]["repair"] != "legion setup repair --client pi --confirm" {
+				t.Fatalf("the harness that failed is named with its repair command: %v", missing)
+			}
+			observed := fmt.Sprint(missing[0]["observed"])
+			if !strings.Contains(observed, "reads back absent") || !strings.Contains(observed, "`pi install legion` exited 1: Error: cannot find module pi-cli") || strings.Contains(observed, "warming up") {
+				t.Fatalf("what was observed is the state and the last line of the failing command: %s", observed)
+			}
+			left := updateStepsNamed(got, "harness not registered")
+			if len(left) != 1 || !strings.HasPrefix(left[0], "failed: pi: reads back absent") || !strings.Contains(left[0], "repair: legion setup repair --client pi --confirm") {
+				t.Fatalf("the step names the harness and the repair: %v", left)
+			}
+			if !strings.Contains(errOut, "pi: reads back absent") || !strings.Contains(errOut, "legion setup repair --client pi --confirm") || strings.Contains(errOut, "rolled back") {
+				t.Fatalf("the failure is printed on stderr: %s", errOut)
+			}
+			registration := updateStepsNamed(got, "harness registration")
+			if len(registration) != 1 || !strings.HasPrefix(registration[0], "ok: claude-code current 1.0.2; antigravity current 1.0.2") {
+				t.Fatalf("the harnesses that registered are still reported as registered: %v", registration)
+			}
+		})
+	}
+}
+
+func TestAHarnessLauncherThatCannotRunIsReportedWithItsReason(t *testing.T) {
+	h := newUpdateHarness(t)
+	h.install("1.0.1")
+	v2 := h.tree("1.0.2")
+	updateScriptedReport(t, v2, "1.0.2", 1, `{"status":"failed","hosts":[{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.2"},{"id":"pi","detected":true,"state":"absent"}],`+
+		`"steps":[{"host":"claude-code","kind":"command","status":"ok"},`+
+		`{"host":"pi","kind":"command","argv":["C:/Tools/pi.cmd","install","legion"],"status":"failed","exitCode":-1,"detail":"exec: pi.cmd: executable file not found in PATH"}]}`)
+	code, got, errOut := h.run("--from", v2, "--confirm")
+	missing := updateUnregisteredOf(got)
+	if code != 0 || len(missing) != 1 || !strings.Contains(fmt.Sprint(missing[0]["observed"]), "its launcher `pi.cmd install legion` could not run: exec: pi.cmd: executable file not found in PATH") {
+		t.Fatalf("a launcher that cannot run is reported with that reason, not as a bare absent: %d %v %s", code, missing, errOut)
+	}
+}
+
+func TestUpdateIsRolledBackWhenNoDetectedHarnessRegisters(t *testing.T) {
+	h := newUpdateHarness(t)
+	h.install("1.0.1")
+	v2 := h.tree("1.0.2")
+	updateScriptedReport(t, v2, "1.0.2", 1, `{"status":"failed","hosts":[{"id":"claude-code","detected":true,"state":"absent"},{"id":"pi","detected":true,"state":"absent"}],`+
+		`"steps":[{"host":"claude-code","kind":"command","argv":["claude","plugin","install"],"status":"failed","exitCode":1,"output":"claude: broken"},`+
+		`{"host":"pi","kind":"command","argv":["pi","install"],"status":"failed","exitCode":1,"output":"pi: broken"}]}`)
+	code, got, errOut := h.run("--from", v2, "--confirm")
+	if code != 1 || got["status"] != "rolled-back" || !strings.Contains(errOut, "no detected harness registered with this release (claude-code, pi)") || !strings.Contains(errOut, "rolled back") {
+		t.Fatalf("a release no harness accepts is rolled back: %d %v %s", code, got, errOut)
+	}
+	if h.version("current") != "1.0.1" {
+		t.Fatalf("the previous release is current again, got %q", h.version("current"))
+	}
+	if left := updateStepsNamed(got, "harness not registered"); len(left) != 2 || !strings.Contains(left[1], "pi: reads back absent; its command `pi install` exited 1: pi: broken") {
+		t.Fatalf("each failing harness is named even when the install is rolled back: %v", left)
+	}
+}
+
+func TestUpdateIsRolledBackWhenSetupCrashes(t *testing.T) {
+	h := newUpdateHarness(t)
+	h.install("1.0.1")
+	v2 := h.tree("1.0.2")
+	updateScripted(t, v2, "1.0.2", "echo 'panic: setup crashed' >&2\nexit 2", "")
+	code, got, errOut := h.run("--from", v2, "--confirm")
+	if code != 1 || got["status"] != "rolled-back" || !strings.Contains(errOut, "rolled back") || h.version("current") != "1.0.1" {
+		t.Fatalf("a setup that crashed is rolled back: %d %v %s", code, got, errOut)
+	}
+}
+
+func TestARollbackOnRequestStandsWhileOneHarnessWillNotRegister(t *testing.T) {
+	h := newUpdateHarness(t)
+	h.install("1.0.1")
+	h.install("1.0.2")
+	updateScriptedReport(t, filepath.Join(h.root, "previous"), "1.0.1", 1, updatePiBroken("1.0.1"))
+	code, got, errOut := h.run("--rollback", "--confirm")
+	if code != 0 || got["status"] != "installed-with-unregistered-hosts" || h.version("current") != "1.0.1" {
+		t.Fatalf("a rollback on request with one harness that will not register stands: %d %v %s", code, got, errOut)
+	}
+	if missing := updateUnregisteredOf(got); len(missing) != 1 || missing[0]["id"] != "pi" {
+		t.Fatalf("the rollback names the harness: %v", missing)
+	}
 }
 
 func TestUpdateSaysWhenTheRecoveryFailed(t *testing.T) {

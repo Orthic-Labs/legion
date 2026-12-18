@@ -125,6 +125,7 @@ type updateRun struct {
 	steps                   []updateStep
 	noHosts, noPath         bool
 	touched                 []string
+	unregistered            []updateUnregistered
 	unlock                  func()
 }
 
@@ -321,39 +322,192 @@ func (u *updateRun) registerHosts(hostOp, name string) error {
 	fmt.Fprintln(os.Stderr, "legion update: registering this release with each harness; a harness command can take up to 3 minutes")
 	out, shown, err := u.runShown(u.current, "legion", "--json", "setup", hostOp, "--confirm")
 	u.touched = updateHostsTouched(out)
-	if err != nil {
-		u.step(name, "failed", strings.TrimSpace(out+"\n"+shown))
-		return fmt.Errorf("legion setup %s: %v", hostOp, err)
+	u.unregistered = nil
+	var report updateHostReport
+	if json.Unmarshal([]byte(out), &report) != nil {
+		if err != nil {
+			u.step(name, "failed", strings.TrimSpace(out+"\n"+shown))
+			return fmt.Errorf("legion setup %s: %v", hostOp, err)
+		}
+		problem := "it printed no readable host list: " + lastLine(out)
+		u.step(name, "failed", problem)
+		return fmt.Errorf("legion setup %s exited 0 but %s", hostOp, problem)
 	}
-	release, err := updateReadIdentity(u.current)
-	if err != nil {
-		u.step(name, "failed", err.Error())
-		return err
+	release, idErr := updateReadIdentity(u.current)
+	if idErr != nil {
+		u.step(name, "failed", idErr.Error())
+		return idErr
 	}
-	problems := updateHostProblems(out, release.Version)
-	if len(problems) > 0 {
-		u.step(name, "failed", strings.Join(problems, "; "))
-		return fmt.Errorf("legion setup %s exited 0 but %s", hostOp, strings.Join(problems, "; "))
+	read := updateHostReadbackOf(report, release.Version)
+	if len(read.Failures) == 0 && (err != nil || read.StatusFailed) {
+		problem := "the host operation reports status failed"
+		if !read.StatusFailed {
+			problem = "it ended with an error and named no harness at fault"
+		}
+		u.step(name, "failed", problem)
+		if err != nil {
+			return fmt.Errorf("legion setup %s: %v: %s", hostOp, err, problem)
+		}
+		return fmt.Errorf("legion setup %s exited 0 but %s", hostOp, problem)
+	}
+	var ids []string
+	claudeFailed := false
+	for _, f := range read.Failures {
+		ids = append(ids, f.ID)
+		claudeFailed = claudeFailed || f.ID == skillListingHost
+		u.unregistered = append(u.unregistered, updateUnregistered{ID: f.ID, State: f.State, Observed: f.Observed, Repair: "legion setup repair --client " + f.ID + " --confirm"})
+	}
+	if len(ids) > 0 && hostOp == "refresh" && read.Registered == 0 {
+		for _, h := range u.unregistered {
+			u.step("harness not registered", "failed", h.line())
+		}
+		u.step(name, "failed", "no detected harness registered: "+strings.Join(ids, ", "))
+		return fmt.Errorf("legion setup %s: no detected harness registered with this release (%s)", hostOp, strings.Join(ids, ", "))
 	}
 	u.step(name, "ok", updateHostSummary(out))
 	for _, left := range updateHostsLeft(out) {
 		u.step("harness not registered", "skipped", left)
 	}
-	if updateClaudeDetected(out) {
+	for _, h := range u.unregistered {
+		u.step("harness not registered", "failed", h.line())
+	}
+	if updateClaudeDetected(out) && !claudeFailed {
 		_ = updateProfileRemember(u.root, updateProfileKey(os.Getenv("CLAUDE_CONFIG_DIR")))
 	}
 	u.registerProfiles(hostOp, name, release.Version)
 	return nil
 }
 
+const updateStatusUnregistered = "installed-with-unregistered-hosts"
+
+type updateUnregistered struct {
+	ID       string `json:"id"`
+	State    string `json:"state"`
+	Observed string `json:"observed"`
+	Repair   string `json:"repair"`
+}
+
+func (h updateUnregistered) line() string {
+	return h.ID + ": " + h.Observed + "; repair: " + h.Repair
+}
+
+func (u *updateRun) unregisteredIDs() string {
+	var ids []string
+	for _, h := range u.unregistered {
+		ids = append(ids, h.ID)
+	}
+	return strings.Join(ids, ", ")
+}
+
+// reportUnregistered marks an install that stands with harnesses left unregistered, and says so on errOut.
+func (u *updateRun) reportUnregistered(result map[string]any, errOut io.Writer) {
+	if len(u.unregistered) == 0 {
+		return
+	}
+	result["status"] = updateStatusUnregistered
+	result["unregistered"] = u.unregistered
+	fmt.Fprintf(errOut, "legion update: the release is installed and the harnesses that registered are current, but %d detected harness(es) are not registered with it:\n", len(u.unregistered))
+	for _, h := range u.unregistered {
+		fmt.Fprintf(errOut, "  %s\n", h.line())
+	}
+}
+
+type updateHostStep struct {
+	Host, Kind, Status, Detail string
+	Argv                       []string
+	ExitCode                   int
+	Output                     string
+}
+
 type updateHostReport struct {
-	Hosts []struct {
-		ID, State string
-		Detected  bool
+	Status string `json:"status"`
+	Hosts  []struct {
+		ID, State, InstalledVersion string
+		Detected                    bool
 	} `json:"hosts"`
-	Steps []struct {
-		Host, Kind, Status, Detail string
-	} `json:"steps"`
+	Steps []updateHostStep `json:"steps"`
+}
+
+type updateHostFailure struct{ ID, State, Problem, Observed string }
+
+type updateHostReadback struct {
+	Failures     []updateHostFailure
+	Registered   int
+	StatusFailed bool
+}
+
+func updateShortLine(text string) string {
+	line := []rune(strings.Join(strings.Fields(lastLine(text)), " "))
+	if len(line) > 160 {
+		return string(line[:160]) + "…"
+	}
+	return string(line)
+}
+
+func updateStepEvidence(st updateHostStep) string {
+	if st.Kind == "edit" {
+		return "its stray-state cleanup failed: " + updateShortLine(st.Detail)
+	}
+	argv := append([]string{}, st.Argv...)
+	if len(argv) > 0 {
+		argv[0] = filepath.Base(argv[0])
+	}
+	if len(argv) > 3 {
+		argv = argv[:3]
+	}
+	command := strings.Join(argv, " ")
+	switch {
+	case st.ExitCode == 0:
+		return "its command did not run: " + updateShortLine(st.Detail)
+	case st.ExitCode < 0:
+		return fmt.Sprintf("its launcher `%s` could not run: %s", command, updateShortLine(st.Detail+" "+st.Output))
+	}
+	return fmt.Sprintf("its command `%s` exited %d: %s", command, st.ExitCode, updateShortLine(st.Output))
+}
+
+func updateHostReadbackOf(got updateHostReport, release string) updateHostReadback {
+	read := updateHostReadback{StatusFailed: got.Status == "failed"}
+	skipped, ran, broke := map[string]bool{}, map[string]bool{}, map[string]string{}
+	for _, st := range got.Steps {
+		switch st.Kind {
+		case "skip":
+			skipped[st.Host] = true
+		case "command":
+			ran[st.Host] = true
+		}
+		if _, seen := broke[st.Host]; !seen && st.Status == "failed" && (st.Kind == "command" || st.Kind == "edit") {
+			broke[st.Host] = updateStepEvidence(st)
+		}
+	}
+	for _, h := range got.Hosts {
+		if !h.Detected || h.State == "unmanaged" || h.State == "not-detected" {
+			continue
+		}
+		evidence, failedStep := broke[h.ID]
+		fail := updateHostFailure{ID: h.ID, State: h.State}
+		switch {
+		case h.State != "current":
+			if skipped[h.ID] && !ran[h.ID] {
+				continue
+			}
+			if !failedStep {
+				evidence = "its command ran and exited 0"
+			}
+			fail.Problem = "is " + h.State + " after registration"
+			fail.Observed = "reads back " + h.State + "; " + evidence
+		case h.InstalledVersion != "" && release != "" && h.InstalledVersion != release:
+			fail.Problem = fmt.Sprintf("is registered at %s, not at release %s", h.InstalledVersion, release)
+			fail.Observed = fail.Problem
+		case failedStep:
+			fail.Problem = "reads back current, but a registration step failed"
+			fail.Observed = "reads back current, but " + evidence
+		default:
+			read.Registered++
+			continue
+		}
+		read.Failures = append(read.Failures, fail)
+	}
+	return read
 }
 
 func updateHostsTouched(raw string) []string {
@@ -401,45 +555,17 @@ func updateHostsLeft(raw string) []string {
 }
 
 func updateHostProblems(raw, release string) []string {
-	var got struct {
-		Status string `json:"status"`
-		Hosts  []struct {
-			ID, State, InstalledVersion string
-			Detected                    bool
-		} `json:"hosts"`
-		Steps []struct {
-			Host, Kind string
-		} `json:"steps"`
-	}
+	var got updateHostReport
 	if json.Unmarshal([]byte(raw), &got) != nil {
 		return []string{"it printed no readable host list: " + lastLine(raw)}
 	}
+	read := updateHostReadbackOf(got, release)
 	var problems []string
-	if got.Status == "failed" {
+	if read.StatusFailed {
 		problems = append(problems, "the host operation reports status failed")
 	}
-	skipped, ran := map[string]bool{}, map[string]bool{}
-	for _, st := range got.Steps {
-		switch st.Kind {
-		case "skip":
-			skipped[st.Host] = true
-		case "command":
-			ran[st.Host] = true
-		}
-	}
-	for _, h := range got.Hosts {
-		if !h.Detected || h.State == "unmanaged" || h.State == "not-detected" {
-			continue
-		}
-		switch {
-		case h.State != "current":
-			if skipped[h.ID] && !ran[h.ID] {
-				continue
-			}
-			problems = append(problems, fmt.Sprintf("the detected harness %s is %s after registration", h.ID, h.State))
-		case h.InstalledVersion != "" && release != "" && h.InstalledVersion != release:
-			problems = append(problems, fmt.Sprintf("the detected harness %s is registered at %s, not at release %s", h.ID, h.InstalledVersion, release))
-		}
+	for _, f := range read.Failures {
+		problems = append(problems, "the detected harness "+f.ID+" "+f.Problem)
 	}
 	return problems
 }
@@ -656,6 +782,7 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 			return finish(1)
 		}
 		updateReportApplied(result, u.current)
+		u.reportUnregistered(result, errOut)
 		return finish(0)
 	}
 	var automatic *updatecheck.Automatic
@@ -680,6 +807,9 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 				switch status, _ := result["status"].(string); {
 				case code == 0 && status == "applied":
 					automatic.Status = updatecheck.AutoApplied
+				case code == 0 && status == updateStatusUnregistered:
+					automatic.Status = updatecheck.AutoApplied
+					automatic.Detail = "not registered in: " + u.unregisteredIDs()
 				case code == 0 && status == "handed-off":
 					automatic.Status = updatecheck.AutoHandedOff
 				default:
@@ -908,6 +1038,7 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 		return finish(1)
 	}
 	updateReportApplied(result, u.current)
+	u.reportUnregistered(result, errOut)
 	return finish(0)
 }
 

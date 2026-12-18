@@ -180,9 +180,15 @@ func machineQualify(m *machineRun, name, tree string) bool {
 }
 
 type machineUpdate struct {
-	Status string `json:"status"`
-	Root   string `json:"root"`
-	Steps  []struct {
+	Status       string `json:"status"`
+	Root         string `json:"root"`
+	Unregistered []struct {
+		ID       string `json:"id"`
+		State    string `json:"state"`
+		Observed string `json:"observed"`
+		Repair   string `json:"repair"`
+	} `json:"unregistered"`
+	Steps []struct {
 		Name   string `json:"name"`
 		Status string `json:"status"`
 		Detail string `json:"detail"`
@@ -199,10 +205,27 @@ func (m *machineRun) update(tree string, args ...string) (machineUpdate, string)
 		lines = append(lines, step.Name+" "+step.Status+": "+step.Detail)
 	}
 	detail := strings.Join(lines, " | ")
-	if code != 0 || got.Status != "applied" {
+	if code != 0 || !got.stands() {
 		detail = fmt.Sprintf("exit %d, status %q. %s %s", code, got.Status, detail, errs)
 	}
+	for _, h := range got.Unregistered {
+		detail += fmt.Sprintf(" | NOT REGISTERED %s: %s; repair: %s", h.ID, h.Observed, h.Repair)
+	}
 	return got, detail
+}
+
+func (u machineUpdate) stands() bool {
+	return u.Status == "applied" || u.Status == "installed-with-unregistered-hosts"
+}
+
+// registered reports whether the install stands and Claude Code, which every later check needs, is not among the harnesses left unregistered.
+func (u machineUpdate) registered() bool {
+	for _, h := range u.Unregistered {
+		if h.ID == "claude-code" {
+			return false
+		}
+	}
+	return u.stands()
 }
 
 func machineRelease(slot string) (string, string) {
@@ -375,7 +398,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 	if opts.Install {
 		where = "the build installs as this machine's release"
 	}
-	if installed.Status != "applied" {
+	if !installed.registered() {
 		m.add(where, machineFail, detail)
 		return m.report, nil
 	}
@@ -469,7 +492,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 		return m.report, nil
 	}
 	upgraded, detail := m.update(variantTree, "--from", variantTree, "--confirm")
-	if upgraded.Status != "applied" {
+	if !upgraded.registered() {
 		m.add(pinned, machineFail, "the upgrade to "+next+": "+detail)
 	} else {
 		second, turnErr := m.turn(claude, live, "Reply with the single word again.", "--resume", first.Session)
@@ -495,7 +518,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 		nowVersion, _ := machineRelease(m.current)
 		_, afterID := machineRelease(filepath.Join(filepath.Dir(m.current), "previous"))
 		switch {
-		case restored.Status != "applied" || nowVersion != built.ReleaseVersion:
+		case !restored.registered() || nowVersion != built.ReleaseVersion:
 			m.add("the machine is back on the build under test", machineFail, fmt.Sprintf("current is %q. %s", nowVersion, detail))
 		case afterID != beforeID:
 			m.add("the machine is back on the build under test", machineFail, "current is "+nowVersion+", but the release kept before it is not the one that was there")
