@@ -183,6 +183,13 @@
       "pillar": "Simplicity and data design",
       "question": "What are we braiding together that could stay separate, and can we remove a piece instead of adding one?",
       "slug": "rich-hickey"
+    },
+    {
+      "dimension": "Reliability and performance under load",
+      "name": "John Carmack",
+      "pillar": "Reliability, performance and defensive engineering",
+      "question": "Will this hold up under real load and real bugs, and can we show that before it ships?",
+      "slug": "john-carmack"
     }
   ]
 }
