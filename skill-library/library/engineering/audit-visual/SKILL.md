@@ -5,9 +5,9 @@ metadata:
   legion:
     domain: engineering
     tier: always
-    version: 1.0.1
+    version: 1.0.2
     effects: [source-read, artifact-write, process-exec]
-    host_requirements: [legion, lg-qa]
+    host_requirements: [legion]
     phone_capable: false
 ---
 
@@ -27,11 +27,11 @@ REQUIRED_READS:
 TERMINAL: visual.core reconciles its frozen matrix or reports typed UNPROVEN coverage.
 ```
 
-`/audit-visual` uses client-native capture tools plus Legion's shared frozen Audit plan.
+`/audit-visual` uses Legion's own contained browser capture plus Legion's shared frozen Audit plan.
 
 1. Freeze repository, routes or screens, viewports, states, themes, locales, platforms (each shipped OS is its own dimension), interactions, references, and acceptance criteria. Bind a Blueprint generation only for graph grounding (`blueprint-grounding` in [route resources](references/route-resources.json)).
 2. Use an explicit visual specification when comparing against baselines or asserting richer matrix dimensions; never invent evidence.
-3. Capture web states through host browser tools, following `references/visual-qa-capture.md`: `lg-qa qa-shot` for screenshots, `lg-qa qa-functional` for flows. Every capture is a `kind = "visual"` scenario (rightkit-qa 0.5.0 or later). Desktop, Tauri, and native apps capture only through RightKit QA against the real installed build, never a dev server or browser mock.
+3. Capture web pages only with `legion audit visual capture --url <page> --viewport <WxH> --out <png>`, following `references/visual-qa-capture.md`. It runs Legion's own pinned Chrome for Testing, contained: started for the capture, killed with its throwaway profile when it ends, never an installed browser. Until a capture really ran, every visual row is `GAP`: the command prints `GAP`, the reason and the fetch command `legion audit visual fetch`; report that, never a pass. States that need a click, hover or typing are `GAP` until captured. Desktop, Tauri, and native apps capture only through RightKit QA against the real installed build, never a dev server or browser mock. This audit reports; it never edits the project.
 4. Read frozen `plan.json` before `visual.json`; `visual.core` must be selected first. Explicit specs stay authoritative, and runtime screenshots never merge into their matrix.
 5. Missing captures, baselines, matrix cases, readable PNGs, runtime states, or required evidence are `UNPROVEN`. Zero pixel findings is not a pass without complete coverage.
 6. Finalize through the shared pipeline: `legion audit --out <run-dir>` writes `report.json` and `report.sarif` together.

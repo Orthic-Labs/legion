@@ -178,8 +178,10 @@ TERMINAL: visual.core reconciles its frozen matrix or reports typed UNPROVEN cov
    optional `blueprint-grounding` method in [route resources](route-resources.json).
 2. Use an explicit visual specification when comparing against baselines or asserting richer matrix
    dimensions; never invent evidence.
-3. Capture specified web states through host browser tools, following `references/visual-qa-capture.md`.
-   Run every capture as a `kind = "visual"` scenario (rightkit-qa 0.5.0 or later); functional checks
+3. Capture specified web pages with `legion audit visual capture --url <page> --viewport <WxH> --out <png>`,
+   following `references/visual-qa-capture.md`: Legion's own pinned Chrome for Testing, started for the
+   capture and killed with its throwaway profile when it ends, never an installed browser. Until a capture
+   really ran, the visual rows are `GAP` with the fetch command `legion audit visual fetch`. Functional checks
    without screenshots belong to the `qa` skill. Desktop, Tauri, and other native apps capture only
    through RightKit QA against the real installed build, as `kind = "visual"` scenarios. Never start a
    dev server, open a `?qa=1` route, capture a browser mock, or pass `--url` to a dev server for them.

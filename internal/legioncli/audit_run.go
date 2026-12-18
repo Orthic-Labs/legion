@@ -28,6 +28,12 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 			return 0
 		}
 	}
+	if len(args) > 1 && args[0] == "visual" {
+		switch args[1] {
+		case "capture", "fetch", "--help", "-h", "help":
+			return runAuditVisual(args[1:], out, errOut, jsonOut)
+		}
+	}
 	if len(args) > 0 {
 		switch args[0] {
 		case "gate":
