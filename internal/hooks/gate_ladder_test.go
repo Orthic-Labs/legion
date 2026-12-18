@@ -150,16 +150,16 @@ func TestPushAndDeliveryAreJudgedInTheCheckoutTheyActOn(t *testing.T) {
 		return nil, LoadHookConfig(os.Getenv("HOME"), project), func() {}
 	}
 	t.Cleanup(func() { hgTargetOpener = nil })
-	if got := hgGateRun(t, repo, "git -C "+other+" push origin HEAD", cfg); got.Code == "push_policy" {
+	if got := hgGateRun(t, repo, "git -C "+filepath.ToSlash(other)+" push origin HEAD", cfg); got.Code == "push_policy" {
 		t.Fatalf("a push in another checkout was judged by this one: %+v", got)
 	}
 	if !hgSameDir(opened, other) {
 		t.Fatalf("the push opened %q, want the other checkout %q", opened, other)
 	}
-	if got := hgGateRun(t, repo, "cd "+other+" && gh pr merge 3 --squash", cfg); got.Code == "push_policy" {
+	if got := hgGateRun(t, repo, "cd "+filepath.ToSlash(other)+" && gh pr merge 3 --squash", cfg); got.Code == "push_policy" {
 		t.Fatalf("a merge after cd into another checkout was judged by this one: %+v", got)
 	}
-	if got := hgGateRun(t, repo, "git -C "+repo+" push origin HEAD", cfg); got.Decision != "deny" || got.Code != "push_policy" {
+	if got := hgGateRun(t, repo, "git -C "+filepath.ToSlash(repo)+" push origin HEAD", cfg); got.Decision != "deny" || got.Code != "push_policy" {
 		t.Fatalf("git -C naming this checkout still needs its evidence: %+v", got)
 	}
 	if got := hgGateRun(t, repo, "gh pr merge 3 --repo acme/elsewhere --squash", cfg); got.Code == "delivery_target" {
