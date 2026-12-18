@@ -3,7 +3,7 @@
   "package": {
     "kind": "agent-catalog",
     "name": "legion-agents",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "source_commit": null,
     "stand_in": "rightkit-schema-3"
   },
