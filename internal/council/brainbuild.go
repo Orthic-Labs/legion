@@ -347,8 +347,7 @@ func (d *Deps) cmdBrainSources(args []string) int {
 	return 0
 }
 
-// cmdBrainAdd seats a finished brain: it copies nothing and edits only
-// brains/roster.json and, when a board is named, brains/boards.json.
+// cmdBrainAdd seats a finished brain kept in the user's brains folder; built-in brains are never written.
 func (d *Deps) cmdBrainAdd(args []string) int {
 	specs := []flagSpec{
 		{name: "slug", required: true}, {name: "name", required: true}, {name: "pillar", required: true},
@@ -360,23 +359,42 @@ func (d *Deps) cmdBrainAdd(args []string) int {
 		return code
 	}
 	slug := values["slug"]
+	if !brainSlugRE.MatchString(slug) {
+		return d.usageError("--slug must be lowercase letters, digits and hyphens, like first-last")
+	}
+	builtin, err := d.builtinRoster()
+	if err != nil {
+		return d.usageError(err.Error())
+	}
+	if _, taken := findBrain(builtin, slug); taken {
+		return d.usageError(slug + " is a built-in practitioner and built-in brains are never changed; choose another --slug for your own brain")
+	}
+	userDir, err := d.userBrainsDir()
+	if err != nil {
+		return d.usageError(err.Error())
+	}
+	if userDir == "" {
+		return d.usageError("no home directory to keep your brains in")
+	}
 	for _, name := range brainFiles {
-		if _, err := os.Stat(filepath.Join(d.brainsDir(), slug, name)); err != nil {
-			return d.usageError(fmt.Sprintf("brains/%s/%s is missing; a brain ships with all eight files", slug, name))
+		if _, err := os.Stat(filepath.Join(userDir, slug, name)); err != nil {
+			return d.usageError(fmt.Sprintf("%s is missing; a brain has all eight files, kept in %s", filepath.Join(userDir, slug, name), filepath.Join(userDir, slug)))
 		}
 	}
 	_, hasBoard := values["board"]
 	if _, hasStance := values["stance"]; hasBoard != hasStance {
 		return d.usageError("--board and --stance go together")
 	}
-	rosterPath := filepath.Join(d.brainsDir(), "roster.json")
-	var roster map[string]any
-	data, err := os.ReadFile(rosterPath)
-	if err == nil {
-		err = json.Unmarshal(data, &roster)
-	}
-	if err != nil {
-		return d.usageError("brains/roster.json: " + err.Error())
+	rosterPath := filepath.Join(userDir, "roster.json")
+	roster := map[string]any{}
+	if fileExists(rosterPath) {
+		data, rerr := os.ReadFile(rosterPath)
+		if rerr == nil {
+			rerr = json.Unmarshal(data, &roster)
+		}
+		if rerr != nil || roster == nil {
+			return d.usageError(rosterPath + ": not a roster of seats")
+		}
 	}
 	seats, _ := roster["seats"].([]any)
 	entry := map[string]any{"slug": slug, "name": values["name"], "pillar": values["pillar"], "question": values["question"], "dimension": values["dimension"]}
@@ -393,19 +411,41 @@ func (d *Deps) cmdBrainAdd(args []string) int {
 		seats = append(seats, entry)
 	}
 	roster["seats"] = seats
-	if err := writeJSONFile(rosterPath, roster); err != nil {
+	staged := []stagedFile{}
+	discard := func() {
+		for _, s := range staged {
+			_ = os.Remove(s.tmp)
+		}
+	}
+	stagedRoster, err := stageJSON(rosterPath, roster)
+	if err != nil {
 		return d.usageError(err.Error())
 	}
+	staged = append(staged, stagedRoster)
 	if hasBoard {
-		boards, berr := d.readBoards()
-		if berr != nil {
-			return d.usageError(berr.Error())
+		boardsPath := filepath.Join(userDir, "boards.json")
+		mine := map[string]map[string]string{}
+		if fileExists(boardsPath) {
+			var berr error
+			if mine, berr = readBoardsFile(boardsPath, boardsPath); berr != nil {
+				discard()
+				return d.usageError(berr.Error())
+			}
 		}
-		if boards[values["board"]] == nil {
-			boards[values["board"]] = map[string]string{}
+		if mine[values["board"]] == nil {
+			mine[values["board"]] = map[string]string{}
 		}
-		boards[values["board"]][values["stance"]] = slug
-		if err := writeJSONFile(filepath.Join(d.brainsDir(), "boards.json"), boards); err != nil {
+		mine[values["board"]][values["stance"]] = slug
+		stagedBoards, serr := stageJSON(boardsPath, mine)
+		if serr != nil {
+			discard()
+			return d.usageError(serr.Error())
+		}
+		staged = append(staged, stagedBoards)
+	}
+	for i := len(staged) - 1; i >= 0; i-- {
+		if err := os.Rename(staged[i].tmp, staged[i].path); err != nil {
+			discard()
 			return d.usageError(err.Error())
 		}
 	}
@@ -413,23 +453,74 @@ func (d *Deps) cmdBrainAdd(args []string) int {
 	return 0
 }
 
-func writeJSONFile(path string, value any) error {
+// stagedFile is a JSON file written beside its path and not yet renamed onto it.
+type stagedFile struct{ tmp, path string }
+
+func stageJSON(path string, value any) (stagedFile, error) {
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
-		return err
+		return stagedFile{}, err
 	}
-	return os.WriteFile(path, append(data, '\n'), 0o644)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return stagedFile{}, err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), ".brain-*.tmp")
+	if err != nil {
+		return stagedFile{}, err
+	}
+	_, werr := f.Write(append(data, '\n'))
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr == nil {
+		werr = os.Chmod(f.Name(), 0o644)
+	}
+	if werr != nil {
+		_ = os.Remove(f.Name())
+		return stagedFile{}, werr
+	}
+	return stagedFile{f.Name(), path}, nil
 }
 
-// readBoards reads brains/boards.json: for each board, the practitioner at each stance.
-func (d *Deps) readBoards() (map[string]map[string]string, error) {
+func readBoardsFile(path, label string) (map[string]map[string]string, error) {
 	boards := map[string]map[string]string{}
-	data, err := os.ReadFile(filepath.Join(d.brainsDir(), "boards.json"))
+	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("brains/boards.json: %s", err)
+		return nil, fmt.Errorf("%s: %s", label, err)
 	}
 	if err := json.Unmarshal(data, &boards); err != nil {
-		return nil, fmt.Errorf("brains/boards.json: %s", err)
+		return nil, fmt.Errorf("%s: %s", label, err)
+	}
+	if boards == nil {
+		boards = map[string]map[string]string{}
+	}
+	return boards, nil
+}
+
+// readBoards is the built-in boards with the user's boards laid over them stance by stance.
+func (d *Deps) readBoards() (map[string]map[string]string, error) {
+	boards, err := readBoardsFile(filepath.Join(d.brainsDir(), "boards.json"), "brains/boards.json")
+	if err != nil {
+		return nil, err
+	}
+	dir, err := d.userBrainsDir()
+	if err != nil {
+		return nil, err
+	}
+	if dir == "" || !fileExists(filepath.Join(dir, "boards.json")) {
+		return boards, nil
+	}
+	mine, err := readBoardsFile(filepath.Join(dir, "boards.json"), filepath.Join(dir, "boards.json"))
+	if err != nil {
+		return nil, err
+	}
+	for name, seats := range mine {
+		if boards[name] == nil {
+			boards[name] = map[string]string{}
+		}
+		for stance, slug := range seats {
+			boards[name][stance] = slug
+		}
 	}
 	return boards, nil
 }

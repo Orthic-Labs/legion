@@ -89,6 +89,19 @@ func schemaWalk(value any, schema any, path string, errs *errList) {
 			}
 		}
 	}
+	if branches, isList := sch.Value("oneOf").([]any); isList {
+		matches := 0
+		for _, branch := range branches {
+			trial := &errList{}
+			schemaWalk(value, branch, path, trial)
+			if len(trial.items) == 0 {
+				matches++
+			}
+		}
+		if matches != 1 {
+			errs.add("%s must match exactly one of its allowed shapes", path)
+		}
+	}
 	if sch.Has("const") && !pyjson.Equal(sch.Value("const"), value) {
 		errs.add("%s must equal %s", path, pyjson.Dumps(sch.Value("const"), scalarOptions))
 	}

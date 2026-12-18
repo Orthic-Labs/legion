@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,13 +19,16 @@ import (
 // outcome and the dissents. The seats and the adjudicator run in other tools.
 const (
 	debateMode          = "DEBATE"
-	debateSchemaVersion = "council-debate-v1"
+	debateSchemaV1      = "council-debate-v1"
+	debateSchemaVersion = "council-debate-v2"
 	cruxSpread          = 3
 	cruxMax             = 2
 	doorSpread          = 4
 	evidenceMinRunes    = 12
 	debateMinCards      = 4
 )
+
+var chairIDRE = regexp.MustCompile(`^C[0-9]+$`)
 
 // debateOutcomes are ranked: a cap or a verdict can only lower the outcome.
 var debateOutcomes = []string{"UNRESOLVED", "RESHAPE", "GO_WITH_CONDITIONS", "GO"}
@@ -76,11 +80,24 @@ type debateConcession struct {
 	Point string `json:"point"`
 }
 
+const (
+	refPacket = "PACKET"
+	refChair  = "CHAIR"
+)
+
+// evidenceRef is the typed reference of a move: a packet pointer or a chair note id.
+type evidenceRef struct {
+	Kind    string `json:"kind"`
+	Pointer string `json:"pointer,omitempty"`
+	ID      string `json:"id,omitempty"`
+}
+
 type debateMove struct {
-	Option   string `json:"option"`
-	From     int    `json:"from"`
-	To       int    `json:"to"`
-	Evidence string `json:"evidence"`
+	Option   string       `json:"option"`
+	From     int          `json:"from"`
+	To       int          `json:"to"`
+	Ref      *evidenceRef `json:"ref,omitempty"`
+	Evidence string       `json:"evidence"`
 }
 
 type debateReply struct {
@@ -98,6 +115,7 @@ type debateExchange struct {
 }
 
 type chairNote struct {
+	ID         string `json:"id,omitempty"`
 	AfterRound int    `json:"afterRound"`
 	Text       string `json:"text"`
 }
@@ -135,6 +153,7 @@ type debateDissent struct {
 }
 
 type debateResult struct {
+	SchemaVersion   string             `json:"schemaVersion,omitempty"`
 	Means           map[string]float64 `json:"means"`
 	Leader          string             `json:"leader"`
 	Spread          int                `json:"spread"`
@@ -349,9 +368,85 @@ func requestStrings(v any, out *[]string) {
 	}
 }
 
-// evidenced reports whether a move quotes the packet or a chair note that the
-// seat had seen. A quote is at least twelve characters, compared with
-// whitespace collapsed.
+// packetItem resolves a JSON Pointer into the request. The root is not an item.
+func packetItem(request *pyjson.Object, pointer string) (any, bool) {
+	if request == nil || !strings.HasPrefix(pointer, "/") {
+		return nil, false
+	}
+	var node any = request
+	for _, token := range strings.Split(pointer[1:], "/") {
+		token = strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")
+		switch x := node.(type) {
+		case *pyjson.Object:
+			v, ok := x.Get(token)
+			if !ok {
+				return nil, false
+			}
+			node = v
+		case []any:
+			i, err := strconv.Atoi(token)
+			if err != nil || i < 0 || i >= len(x) || strconv.Itoa(i) != token {
+				return nil, false
+			}
+			node = x[i]
+		default:
+			return nil, false
+		}
+	}
+	return node, true
+}
+
+// evidenceTexts are the texts a move's reference names; reason is set when it is missing or dangling.
+func (db *debate) evidenceTexts(ref *evidenceRef, request *pyjson.Object, round int) (texts []string, reason string) {
+	if ref == nil || ref.Kind == "" {
+		return nil, "the move cites no typed reference, a packet pointer or a chair note id"
+	}
+	switch ref.Kind {
+	case refPacket:
+		node, ok := packetItem(request, ref.Pointer)
+		if !ok {
+			return nil, fmt.Sprintf("the packet reference %q is not an item of the request", ref.Pointer)
+		}
+		text, isString := node.(string)
+		if !isString {
+			return nil, fmt.Sprintf("the packet reference %q is not a single string of the request", ref.Pointer)
+		}
+		return []string{squash(text)}, ""
+	case refChair:
+		var found []chairNote
+		for _, note := range db.Chair {
+			if ref.ID != "" && note.ID == ref.ID {
+				found = append(found, note)
+			}
+		}
+		switch {
+		case len(found) == 0:
+			return nil, fmt.Sprintf("the chair note %q does not exist in the record", ref.ID)
+		case len(found) > 1:
+			return nil, fmt.Sprintf("the chair note id %q is not unique", ref.ID)
+		case found[0].AfterRound >= round:
+			return nil, fmt.Sprintf("the chair note %q was written after this round", ref.ID)
+		}
+		return []string{squash(found[0].Text)}, ""
+	}
+	return nil, fmt.Sprintf("the reference kind %q is neither PACKET nor CHAIR", ref.Kind)
+}
+
+// legacyTexts are the texts a council-debate-v1 move may quote: the whole packet and the chair notes of earlier rounds.
+func (db *debate) legacyTexts(request *pyjson.Object, round int) []string {
+	var corpus []string
+	if request != nil {
+		requestStrings(request, &corpus)
+	}
+	for _, note := range db.Chair {
+		if note.AfterRound < round {
+			corpus = append(corpus, squash(note.Text))
+		}
+	}
+	return corpus
+}
+
+// evidenced reports whether a quote of twelve or more characters is in one of the texts.
 func evidenced(quote string, corpus []string) bool {
 	q := squash(quote)
 	if len([]rune(q)) < evidenceMinRunes {
@@ -365,25 +460,22 @@ func evidenced(quote string, corpus []string) bool {
 	return false
 }
 
-// ComputeResult applies the moves that quote evidence, then the caps. packet
-// holds the request's strings; a nil packet leaves every move unevidenced.
-func ComputeResult(db *debate, packet []string) debateResult {
+// ComputeResult applies the moves that quote the item they cite, then the caps.
+func ComputeResult(db *debate, request *pyjson.Object) debateResult {
 	res := debateResult{
 		Means: map[string]float64{}, CapReasons: []string{}, Preconditions: []string{},
 		Dissents: []debateDissent{}, UnevidencedMove: []rejectedMove{},
 	}
 	cards := db.carded()
+	legacy := db.SchemaVersion == debateSchemaV1
+	if !legacy {
+		res.SchemaVersion = debateSchemaVersion
+	}
 	final := map[string]map[string]int{}
 	for _, c := range cards {
 		final[c.Lens] = cardScores(c)
 	}
 	for _, ex := range db.Exchanges {
-		corpus := append([]string(nil), packet...)
-		for _, note := range db.Chair {
-			if note.AfterRound < ex.Round {
-				corpus = append(corpus, squash(note.Text))
-			}
-		}
 		for _, reply := range ex.Replies {
 			scores, ok := final[reply.Lens]
 			if !ok {
@@ -391,11 +483,22 @@ func ComputeResult(db *debate, packet []string) debateResult {
 			}
 			for _, m := range reply.Moves {
 				reason := ""
+				var texts []string
+				var refReason string
+				if legacy {
+					texts = db.legacyTexts(request, ex.Round)
+				} else {
+					texts, refReason = db.evidenceTexts(m.Ref, request, ex.Round)
+				}
 				switch {
 				case scores[m.Option] != m.From:
 					reason = "from does not match the seat's current score"
-				case !evidenced(m.Evidence, corpus):
+				case refReason != "":
+					reason = refReason
+				case !evidenced(m.Evidence, texts) && legacy:
 					reason = "the evidence quotes neither the packet nor a chair note"
+				case !evidenced(m.Evidence, texts):
+					reason = "the evidence is not a quote of the item the move cites"
 				}
 				if reason != "" {
 					res.UnevidencedMove = append(res.UnevidencedMove, rejectedMove{ex.Round, reply.Lens, m.Option, m.From, m.To, reason})
@@ -506,7 +609,6 @@ func rank(outcome string) int {
 // is nil when none was given, which is itself a defect.
 func ValidateDebate(db *debate, request *pyjson.Object) []string {
 	errs := &errList{}
-	var packet []string
 	if request == nil {
 		errs.add("$.request is required to verify the packet digest")
 	} else {
@@ -528,7 +630,6 @@ func ValidateDebate(db *debate, request *pyjson.Object) []string {
 		if fmt.Sprint(asked) != fmt.Sprint(db.Options) {
 			errs.add("$.options does not match the options of the request")
 		}
-		requestStrings(request, &packet)
 	}
 	if db.Integrity == nil || !db.Integrity.DigestVerified {
 		errs.add("$.integrity.digestVerified must be true")
@@ -634,15 +735,26 @@ func ValidateDebate(db *debate, request *pyjson.Object) []string {
 			}
 		}
 	}
+	chairIDs := map[string]bool{}
 	for _, note := range db.Chair {
 		if note.AfterRound < 1 || note.AfterRound > len(db.Exchanges)+1 {
 			errs.add("$.chair afterRound %d is not a round of this debate", note.AfterRound)
 		}
+		if note.ID == "" {
+			continue
+		}
+		if !chairIDRE.MatchString(note.ID) {
+			errs.add("$.chair id %s must look like C1", note.ID)
+		}
+		if chairIDs[note.ID] {
+			errs.add("$.chair repeats id %s", note.ID)
+		}
+		chairIDs[note.ID] = true
 	}
 	if db.Adjudication == nil {
 		errs.add("$.adjudication is required")
 	}
-	result := ComputeResult(db, packet)
+	result := ComputeResult(db, request)
 	if db.Result == nil || !sameJSON(*db.Result, result) {
 		errs.add("$.result does not match the result computed from the cards, moves and caps")
 	}
@@ -661,7 +773,7 @@ func sameJSON(a, b any) bool {
 // DebateEvents is the debate as an ordered event list. A record that has only
 // grown since the last call yields the earlier events unchanged as a prefix,
 // so a viewer can follow a debate by re-reading it and keeping its position.
-func DebateEvents(db *debate, packet []string) []map[string]any {
+func DebateEvents(db *debate, request *pyjson.Object) []map[string]any {
 	var events []map[string]any
 	emit := func(kind string, body map[string]any) {
 		body["seq"] = len(events) + 1
@@ -687,13 +799,17 @@ func DebateEvents(db *debate, packet []string) []map[string]any {
 	notes := func(after int) {
 		for _, n := range db.Chair {
 			if n.AfterRound == after {
-				emit("chair.note", map[string]any{"afterRound": after, "text": n.Text})
+				body := map[string]any{"afterRound": after, "text": n.Text}
+				if n.ID != "" {
+					body["id"] = n.ID
+				}
+				emit("chair.note", body)
 			}
 		}
 	}
 	notes(1)
 	rejected := map[string]string{}
-	for _, r := range ComputeResult(db, packet).UnevidencedMove {
+	for _, r := range ComputeResult(db, request).UnevidencedMove {
 		rejected[fmt.Sprintf("%d|%s|%s|%d|%d", r.Round, r.Lens, r.Option, r.From, r.To)] = r.Reason
 	}
 	for _, ex := range db.Exchanges {
@@ -706,6 +822,9 @@ func DebateEvents(db *debate, packet []string) []map[string]any {
 			for _, m := range r.Moves {
 				reason, bad := rejected[fmt.Sprintf("%d|%s|%s|%d|%d", ex.Round, r.Lens, m.Option, m.From, m.To)]
 				body := map[string]any{"round": ex.Round, "lens": r.Lens, "option": m.Option, "from": m.From, "to": m.To, "evidence": m.Evidence, "counted": !bad}
+				if m.Ref != nil {
+					body["ref"] = m.Ref
+				}
 				if bad {
 					body["reason"] = reason
 				}
@@ -715,7 +834,7 @@ func DebateEvents(db *debate, packet []string) []map[string]any {
 		notes(ex.Round)
 	}
 	if db.Adjudication != nil {
-		res := ComputeResult(db, packet)
+		res := ComputeResult(db, request)
 		emit("verdict.ready", map[string]any{
 			"verdict": db.Adjudication.Verdict, "outcome": res.Outcome, "resolution": db.Adjudication.Resolution,
 			"leader": res.Leader, "means": res.Means, "spread": res.Spread, "cap": res.Cap, "capReasons": res.CapReasons,
@@ -725,10 +844,36 @@ func DebateEvents(db *debate, packet []string) []map[string]any {
 	return events
 }
 
+// packetReferences lists each string of the request with the pointer a move cites it by.
+func packetReferences(request *pyjson.Object) string {
+	var lines []string
+	var walk func(v any, pointer string)
+	walk = func(v any, pointer string) {
+		switch x := v.(type) {
+		case string:
+			text := []rune(squash(x))
+			if len(text) > 60 {
+				text = append(text[:60], '…')
+			}
+			lines = append(lines, fmt.Sprintf("%s  %q", pointer, string(text)))
+		case []any:
+			for i, item := range x {
+				walk(item, pointer+"/"+strconv.Itoa(i))
+			}
+		case *pyjson.Object:
+			for _, k := range x.Keys() {
+				walk(x.Value(k), pointer+"/"+strings.ReplaceAll(strings.ReplaceAll(k, "~", "~0"), "/", "~1"))
+			}
+		}
+	}
+	walk(request, "")
+	return strings.Join(lines, "\n")
+}
+
 // BuildDebatePayload is what a continuing seat reads in an exchange round: the
 // same packet, the stance, role card and rubric of its round-1 payload, its own card, the cruxes, the other seats' cards by lens (never
 // by model), the earlier exchange and the chair's notes.
-func BuildDebatePayload(instructions, packetText, seatPayload string, db *debate, lens string, round int) string {
+func BuildDebatePayload(instructions, packetText, seatPayload string, db *debate, lens string, round int, request *pyjson.Object) string {
 	show := func(v any) string {
 		b, _ := json.MarshalIndent(v, "", "  ")
 		return string(b)
@@ -742,13 +887,20 @@ func BuildDebatePayload(instructions, packetText, seatPayload string, db *debate
 	blocks := []struct{ name, body string }{
 		{"SEAT INSTRUCTIONS", strings.TrimSpace(instructions)},
 		{"PACKET", strings.TrimSpace(packetText)},
+	}
+	if request != nil {
+		if refs := packetReferences(request); refs != "" {
+			blocks = append(blocks, struct{ name, body string }{"PACKET REFERENCES", refs})
+		}
+	}
+	blocks = append(blocks, []struct{ name, body string }{
 		{"STANCE", firstSection(payloadSections(seatPayload), "STANCE")},
 		{"ROLE CARD", firstSection(payloadSections(seatPayload), "ROLE CARD")},
 		{"RUBRIC", firstSection(payloadSections(seatPayload), "RUBRIC")},
 		{"YOUR CARD", "LENS: " + lens + "\nROUND: " + strconv.Itoa(round) + "\n\n" + show(db.card(lens))},
 		{"CRUXES", show(db.Cruxes)},
 		{"OTHER CARDS", show(others)},
-	}
+	}...)
 	var earlier []debateExchange
 	for _, ex := range db.Exchanges {
 		if ex.Round < round {
@@ -825,14 +977,6 @@ func (d *Deps) debateArgs(usage string, args []string) (db *debate, obj, request
 	return db, obj, request, 0
 }
 
-func packetOf(request *pyjson.Object) []string {
-	var packet []string
-	if request != nil {
-		requestStrings(request, &packet)
-	}
-	return packet
-}
-
 func (d *Deps) printJSON(v any) {
 	b, _ := json.MarshalIndent(v, "", "  ")
 	fmt.Fprintln(d.Stdout, string(b))
@@ -853,9 +997,11 @@ func (d *Deps) cmdDebateResult(args []string) int {
 		return code
 	}
 	if request == nil {
-		return d.usageError("--request is required: a move counts only when it quotes the packet")
+		return d.usageError("--request is required: a move counts only when it quotes the packet item or chair note it cites")
 	}
-	d.printJSON(ComputeResult(db, packetOf(request)))
+	typed := *db
+	typed.SchemaVersion = debateSchemaVersion
+	d.printJSON(ComputeResult(&typed, request))
 	return 0
 }
 
@@ -864,7 +1010,7 @@ func (d *Deps) cmdDebateEvents(args []string) int {
 	if db == nil {
 		return code
 	}
-	for _, event := range DebateEvents(db, packetOf(request)) {
+	for _, event := range DebateEvents(db, request) {
 		line, _ := json.Marshal(event)
 		fmt.Fprintln(d.Stdout, string(line))
 	}
@@ -876,7 +1022,10 @@ func (d *Deps) cmdValidateDebate(args []string) int {
 	if db == nil {
 		return code
 	}
-	schema, err := d.readJSON(filepath.Join(d.pluginRoot(), "skills", "council", "lib", "schemas", debateSchemaVersion+".schema.json"))
+	if db.SchemaVersion != debateSchemaV1 && db.SchemaVersion != debateSchemaVersion {
+		return d.usageError(fmt.Sprintf("$.schemaVersion %q is not %s or %s", db.SchemaVersion, debateSchemaV1, debateSchemaVersion))
+	}
+	schema, err := d.readJSON(filepath.Join(d.pluginRoot(), "skills", "council", "lib", "schemas", db.SchemaVersion+".schema.json"))
 	if err != nil {
 		return d.usageError(err.Error())
 	}
@@ -888,6 +1037,9 @@ func (d *Deps) cmdValidateDebate(args []string) int {
 		errs = ValidateDebate(db, request)
 	}
 	if len(errs) == 0 {
+		if db.SchemaVersion == debateSchemaV1 {
+			fmt.Fprintln(d.Stdout, "legacy record: untyped moves counted under the v1 rule")
+		}
 		fmt.Fprintln(d.Stdout, "PASS: Council debate is valid")
 		return 0
 	}
@@ -903,9 +1055,10 @@ func (d *Deps) cmdDebatePayload(args []string) int {
 		{name: "debate", required: true},
 		{name: "lens", required: true},
 		{name: "round", required: true, choices: []string{"2", "3"}},
+		{name: "request"},
 		{name: "out"},
 	}
-	usage := "usage: lg-council debate-payload [-h] --instructions INSTRUCTIONS --packet PACKET --seat-payload ROUND1_PAYLOAD --debate DEBATE --lens LENS --round {2,3} [--out OUT]"
+	usage := "usage: lg-council debate-payload [-h] --instructions INSTRUCTIONS --packet PACKET --seat-payload ROUND1_PAYLOAD --debate DEBATE --lens LENS --round {2,3} [--request REQUEST] [--out OUT]"
 	values, code, done := d.parseFlags("lg-council debate-payload", usage, specs, args)
 	if done {
 		return code
@@ -935,8 +1088,18 @@ func (d *Deps) cmdDebatePayload(args []string) int {
 	if !contains(db.Cruxes.Continuing, values["lens"]) {
 		return d.usageError(fmt.Sprintf("%s is not a continuing seat; continuing: %s", values["lens"], strings.Join(db.Cruxes.Continuing, ", ")))
 	}
+	var request *pyjson.Object
+	if path, has := values["request"]; has {
+		value, rerr := d.readJSON(path)
+		if rerr != nil {
+			return d.usageError(rerr.Error())
+		}
+		if request, _ = value.(*pyjson.Object); request == nil {
+			return d.usageError("request is not a JSON object")
+		}
+	}
 	round, _ := strconv.Atoi(values["round"])
-	payload := BuildDebatePayload(instructions, packet, seatPayload, db, values["lens"], round)
+	payload := BuildDebatePayload(instructions, packet, seatPayload, db, values["lens"], round, request)
 	if out, has := values["out"]; has {
 		if err := writeText(out, payload); err != nil {
 			fmt.Fprintf(d.Stderr, "error: %s\n", pyError(err, out))

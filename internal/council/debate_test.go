@@ -85,20 +85,30 @@ func TestCruxesNoneWhenSeatsNearlyAgreeOnDifferentPicks(t *testing.T) {
 	}
 }
 
+func parseRequest(t *testing.T, text string) *pyjson.Object {
+	t.Helper()
+	value, err := pyjson.Parse([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return value.(*pyjson.Object)
+}
+
 func TestResultCountsOnlyEvidencedMoves(t *testing.T) {
 	db := debateFixture(spreadScores())
 	red := "red-team/offer:reviewer"
+	packetRef := &evidenceRef{Kind: refPacket, Pointer: "/embeddedEvidence/0"}
 	db.Exchanges = []debateExchange{{Round: 2, Replies: []debateReply{
 		{Lens: red, DisagreesMostWith: "improvement-path/offer:reviewer", Rebuttal: "r", Moves: []debateMove{
-			{Option: "A", From: 3, To: 5, Evidence: "the others are confident"},
+			{Option: "A", From: 3, To: 5, Ref: packetRef, Evidence: "the others are confident"},
 		}},
 		{Lens: "improvement-path/offer:reviewer", DisagreesMostWith: red, Rebuttal: "r", Moves: []debateMove{
-			{Option: "A", From: 8, To: 5, Evidence: "Refund rate on the annual plan   was 31 percent"},
-			{Option: "B", From: 9, To: 6, Evidence: debatePacketLine},
+			{Option: "A", From: 8, To: 5, Ref: packetRef, Evidence: "Refund rate on the annual plan   was 31 percent"},
+			{Option: "B", From: 9, To: 6, Ref: packetRef, Evidence: debatePacketLine},
 		}},
 	}}}
 	db.Adjudication = &debateAdjudication{Verdict: "GO", Resolution: "x"}
-	res := ComputeResult(db, []string{debatePacketLine})
+	res := ComputeResult(db, parseRequest(t, `{"embeddedEvidence": ["`+debatePacketLine+`"]}`))
 	if len(res.UnevidencedMove) != 2 {
 		t.Fatalf("want two rejected moves (no quote, wrong from), got %+v", res.UnevidencedMove)
 	}
@@ -230,6 +240,13 @@ func TestDebateEndToEnd(t *testing.T) {
 	if strings.Contains(payload.out, `"model"`) || strings.Contains(payload.out, `"transport"`) {
 		t.Error("exchange payload names a model or transport; seats are shown by lens only")
 	}
+	withRefs := runCLI(t, deps, "debate-payload", "--instructions", instructions, "--packet", packetPath, "--seat-payload", seatPayload(red), "--debate", debatePath, "--lens", red, "--round", "2", "--request", requestPath)
+	if withRefs.code != 0 || !strings.Contains(withRefs.out, "=== PACKET REFERENCES ===") || !strings.Contains(withRefs.out, `/embeddedEvidence/0  "Refund rate on the annual plan was 31 percent in the last tw…"`) {
+		t.Errorf("debate-payload --request must list the packet pointers: %s", withRefs.golden())
+	}
+	if strings.Contains(payload.out, "=== PACKET REFERENCES ===") {
+		t.Error("without --request there is no reference list")
+	}
 	outsider := runCLI(t, deps, "debate-payload", "--instructions", instructions, "--packet", packetPath, "--seat-payload", seatPayload("security-ops/offer:reviewer"), "--debate", debatePath, "--lens", "security-ops/offer:reviewer", "--round", "2")
 	wrong := runCLI(t, deps, "debate-payload", "--instructions", instructions, "--packet", packetPath, "--seat-payload", seatPayload("minimize/offer:reviewer"), "--debate", debatePath, "--lens", red, "--round", "2")
 	if wrong.code != 2 || !strings.Contains(wrong.err, "is the round-1 payload of minimize/offer:reviewer") {
@@ -239,14 +256,14 @@ func TestDebateEndToEnd(t *testing.T) {
 		t.Errorf("a seat outside the cruxes must be refused: %s", outsider.golden())
 	}
 
-	db.Chair = []chairNote{{AfterRound: 1, Text: "We cannot refund more than 20 percent of annual revenue."}}
+	db.Chair = []chairNote{{ID: "C1", AfterRound: 1, Text: "We cannot refund more than 20 percent of annual revenue."}}
 	db.Exchanges = []debateExchange{{Round: 2, Replies: []debateReply{
 		{Lens: red, DisagreesMostWith: "improvement-path/offer:reviewer", Rebuttal: "The refund rate sinks A.",
 			Concedes: &debateConcession{"minimize/offer:reviewer", "B adds a second checkout path"}},
 		{Lens: "improvement-path/offer:reviewer", DisagreesMostWith: red, Rebuttal: "Refunds are a pricing-page fix.",
 			Moves: []debateMove{
-				{Option: "A", From: 8, To: 6, Evidence: "cannot refund more than 20 percent"},
-				{Option: "B", From: 5, To: 7, Evidence: "everyone else likes it"},
+				{Option: "A", From: 8, To: 6, Ref: &evidenceRef{Kind: refChair, ID: "C1"}, Evidence: "cannot refund more than 20 percent"},
+				{Option: "B", From: 5, To: 7, Ref: &evidenceRef{Kind: refPacket, Pointer: "/embeddedEvidence/0"}, Evidence: "everyone else likes it"},
 			}},
 	}}}
 	db.Adjudication = &debateAdjudication{Verdict: "GO", Resolution: "Launch A with a refund guard."}

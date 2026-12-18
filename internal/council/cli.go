@@ -37,6 +37,10 @@ type Deps struct {
 	Credential func(name string) string
 	// PluginRoot is the plugin root. Empty resolves it as plugin_root() does.
 	PluginRoot string
+	// Executable is the path of the running program. Nil uses os.Executable.
+	Executable func() (string, error)
+	// Home is the user's home directory. Empty uses os.UserHomeDir.
+	Home string
 	// NIMURL replaces the NVIDIA endpoint, for tests.
 	NIMURL string
 }
@@ -76,22 +80,50 @@ func (d *Deps) pluginRoot() string {
 		return d.PluginRoot
 	}
 	for _, name := range []string{"LEGION_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"} {
-		if v, _ := d.lookup(name); v != "" {
+		if v, _ := d.lookup(name); v != "" && hasCouncilAssets(v) {
 			return v
 		}
 	}
-	if exe, err := os.Executable(); err == nil {
-		dir := filepath.Dir(exe)
-		for i := 0; i < 4; i++ {
-			if info, serr := os.Stat(filepath.Join(dir, "skills", "council")); serr == nil && info.IsDir() {
-				return dir
+	executable := d.Executable
+	if executable == nil {
+		executable = os.Executable
+	}
+	if exe, err := executable(); err == nil {
+		if root, ok := assetRootAbove(filepath.Dir(exe)); ok {
+			return root
+		}
+		if real, rerr := filepath.EvalSymlinks(exe); rerr == nil && real != exe {
+			if root, ok := assetRootAbove(filepath.Dir(real)); ok {
+				return root
 			}
-			dir = filepath.Dir(dir)
 		}
 		return filepath.Dir(filepath.Dir(exe))
 	}
 	wd, _ := os.Getwd()
 	return wd
+}
+
+// hasCouncilAssets reports whether root holds skills/council.
+func hasCouncilAssets(root string) bool {
+	info, err := os.Stat(filepath.Join(root, "skills", "council"))
+	return err == nil && info.IsDir()
+}
+
+// assetRootAbove walks up from dir for a root that holds skills/council, also trying plugin/ and share/legion/assets/ at each level.
+func assetRootAbove(dir string) (string, bool) {
+	for i := 0; i < 4; i++ {
+		for _, rel := range []string{"", "plugin", filepath.Join("share", "legion", "assets")} {
+			if root := filepath.Join(dir, rel); hasCouncilAssets(root) {
+				return root, true
+			}
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return "", false
 }
 
 // pyError renders an error the way Python prints an OSError for path.
