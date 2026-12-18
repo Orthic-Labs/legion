@@ -4,6 +4,8 @@ For Adrian, from the Legion cloud session, 14 December 2026. Status: **proposed*
 
 **Corrected the same day.** A second session repeated the run in section 3, checked this plan against the source and added section 11. A line that section 11 changes carries a mark such as "[corrected, A14-1]".
 
+**Revised 18 December.** Gemini and GPT reviewed this plan. The Legion session checked each of their claims against the source at `849a264e`, and the claims that held are in section 12. A line that section 12 changes carries a mark such as "[corrected, A18-1]". Section 12 also lists the claims that did not hold.
+
 ## 1. What this file is
 
 One plan for getting a working audit. Until today the audit was described in five places that disagree, and none of them was approved as the plan:
@@ -35,7 +37,7 @@ Measured in a cloud container on 14 December at commit `fbcf7fe`, by building `c
 | Fact | Value |
 |---|---|
 | Checks in the registry (`src/registry/providers.json`) | 100: 50 scripts, 33 tool checks, 17 reviewer contracts |
-| Checks the Go program has code for | 12 |
+| Checks the Go program has code for | 12 that `legion audit` runs. Code for 11 more, some of it partial, exists in `internal/audit/` but nothing in the ordinary audit calls it [corrected, A18-1] |
 | `legion audit .` with no flags | Lists 3,158 files and stops: "provider-plan-unavailable". It needs `--out <folder>` |
 | `legion audit . --out <folder>` | 5 seconds, exit 2 (incomplete). It signs a plan, then writes facts, execution, report, SARIF, inventory, receipts and a journal |
 | Result of that run | 88 checks selected. 3 complete, 9 ran but did not finish, 60 have no Go code, 16 wait for a reviewer. 0 findings |
@@ -63,13 +65,13 @@ Each step ends with something you can run, and with a proof on a real repository
 
 | Step | What is built | What you can do when it lands | Proof on a real repository | GO-MIGRATION rows |
 |---|---|---|---|---|
-| 0 | Nothing in the audit. `main` builds, its tests pass and a machine checks both (engineering file, jobs 1 and 2) | Trust that a commit compiles | `go build ./...` and `go test ./cmd/... ./internal/...` exit 0 in a fresh container | none |
-| 1 | `legion audit <folder>` with no flags: picks a run folder under `.audit/`, runs what Go can run, writes `facts.json` and a status table with the command to re-run each line. No signing, receipts or journal on this path. A short `/audit` skill drives the reviewers over units, checks every quote with `ValidateReasoningAnchors`, runs the challenge and writes `report.md` | Run `/audit` and get real findings from reviewers, with honest gaps for the rest | On Legion and on one app repository: every applicable check appears exactly once as CHECKED, NA or GAP; with ShellCheck absent the shell check is GAP; an altered quote is rejected; the planted defects in `bench/manifest.json` are found or listed as missed [corrected, A14-1] | K, Q, R |
-| 2 | One tool table in Go: check, tool, command, how to read the output, install hint. It holds July's 31 checks, whose successors are among the 32 `legacy.*` tool rows, and Go's own checks (`go vet`, staticcheck, govulncheck) | Scanner coverage at least equal to July | On the app repository each of July's 31 checks is CHECKED or GAP with a reason [corrected, A14-2]; removing a tool turns its row to GAP | L, M, N |
-| 3 | `/audit-visual` on a contained Chrome for Testing: Legion downloads one pinned build and checks its SHA-256, starts it as a child process with a throwaway profile and a pipe, and stops it and deletes the profile when the command ends, on error and on Ctrl-C as well. No installed browser, no environment variable that points at another one (legion#127). Capture moves from the Node runner behind `bin/lg-qa` into Go; `visual_core.go`, `visual_pixels.go` and `visual_runtime.go` stay. Desktop windows stay with RightKit QA on the installed build; their results are imported or shown as GAP | Screenshots, pixel comparison and accessibility checks in the same report | After exit no Chrome process and no profile folder remain [corrected, A14-7]; with a fake `chrome` first in PATH the fake is never started; with the download unavailable the result is GAP | P |
-| 4 | The 38 script checks with no Go code (19 existed in August, 17 are newer, 2 were extensions): each is ported, folded into a reviewer lens, or marked `gap by design` with a reason [corrected, A14-3], as the provider map says. The 29 earlier labels are settled: 19 security topics are already in `src/registry/security-lenses.json` and must be shown used, 5 follow existing rows, `code.go` becomes the Go checks of step 2, and 4 need a row or a retirement | No check is missing without a written reason | The coverage floor in audit-coverage.md holds on `bench/` and `evals/audit-bench/`; every ledger row has left `open` | M, O |
+| 0 | Nothing in the audit. `main` builds, its tests pass and a machine checks both (engineering file, jobs 1 and 2) | Trust that a commit compiles | `gate preflight .` and `gate build . --workspace root` pass on `main` [corrected, A18-8] | none |
+| 1 | First the inventory: each existing piece of audit code is wired into `legion audit` or retired, and the nine audit programs are folded in [A18-2]. Then `legion audit <folder>` with no flags: picks a run folder under `.audit/`, runs what Go can run, writes `facts.json` and a status table with the command to re-run each line. No signing, receipts or journal on this path. A short `/audit` skill drives the reviewers over units, checks every quote with `ValidateReasoningAnchors` once it is tightened [A18-4], runs the challenge and writes `report.md`. `audit-fix`, `legion verify` and `legion audit gate` move to this run in the same step [A18-3] | Run `/audit` and get real findings from reviewers, with honest gaps for the rest | On Legion and on one app repository: every applicable check appears exactly once as CHECKED, NA or GAP; with ShellCheck absent the shell check is GAP; a host reviewer's result is ingested; an altered or too-short quote is rejected; a sampled review gives no PASS for the whole repository. The `bench/manifest.json` detectors are proved in the step that wires them [corrected, A18-5] | K, Q, R |
+| 2 | One tool table in Go: check, tool, command, how to read the output, install hint. It holds July's 31 checks, whose successors are among the 32 `legacy.*` tool rows, and the Go checks the gate does not run (staticcheck, govulncheck). Results the gate owns, such as compile, test and `go vet`, are imported, not run [corrected, A18-6] | Scanner coverage at least equal to July | On the app repository each of July's 31 checks is CHECKED or GAP with a reason [corrected, A14-2]; removing a tool turns its row to GAP; each `bench/manifest.json` detector this step wires finds its planted entry and stays clean on its negative control [A18-5] | L, M, N |
+| 3 | `/audit-visual` on a contained Chrome for Testing: Legion uses the build RightKit installs and checks in the shared Orthic Labs folder [corrected, A18-7], starts it as a child process with a throwaway profile and a pipe, and stops it and deletes the profile when the command ends, on error and on Ctrl-C as well. No installed browser, no environment variable that points at another one (legion#127). Legion's Go program owns the browser's whole process tree (a Job Object on Windows, a process group elsewhere). Capture moves from the Node runner behind `bin/lg-qa` into Go; `visual_core.go`, `visual_pixels.go` and `visual_runtime.go` stay. Desktop windows stay with RightKit QA on the installed build; their results are imported or shown as GAP | Screenshots, pixel comparison and accessibility checks in the same report | After exit no Chrome process and no profile folder remain [corrected, A14-7]; with a fake `chrome` first in PATH the fake is never started; with the shared build absent the result is GAP | P |
+| 4 | The 38 script checks with no Go code (19 existed in August, 17 are newer, 2 were extensions; the ledger now shows which have unused code [A18-1]): each is ported, folded into a reviewer lens, or marked `gap by design` with a reason [corrected, A14-3], as the provider map says. The 29 earlier labels are settled: 19 security topics are already in `src/registry/security-lenses.json` and must be shown used, 5 follow existing rows, `code.go` becomes the Go checks of step 2, and 4 need a row or a retirement | No check is missing without a written reason | The coverage floor in audit-coverage.md holds on `bench/` and `evals/audit-bench/`; every ledger row has left `open` | M, O |
 | 5 | The additions in section 6 | Faster repeat audits and better findings | Each addition has its own real-repository check, written when it starts | none |
-| 6 | Retirement: the signed plan, receipts and journal leave the ordinary audit; branch `claude/gallant-darwin-09cjqd` is not merged; fixtures move from `engine/crates/legion-audit/` to Go `testdata` folders; README and manuals describe the command as it is; one retirement row per removed file | One audit path, described once | `legion audit <folder>` on both repositories gives the same report as before the removal | Y (audit part) |
+| 6 | Retirement: the signed plan, receipts and journal leave the ordinary audit, with a reader kept for old runs [A18-3]; branch `claude/gallant-darwin-09cjqd` is already gone from GitHub; the 282 fixture files left in `engine/crates/legion-audit/` move to Go `testdata` folders [corrected, A18-9]; README and manuals describe the command as it is; one retirement row per removed file | One audit path, described once | `legion audit <folder>` on both repositories gives the same report as before the removal | Y (audit part) |
 
 Steps 1 to 3 give you the working audit. Steps 4 to 6 widen it and clean up.
 
@@ -105,18 +107,12 @@ Plus the two journeys in step 1, kept as the acceptance for every later step.
 
 ## 8. Decisions for you
 
-**D1. What `/audit` may run from the project itself.**
-A. Everything, as in July, including build and tests.
-B. Nothing; results are imported only. This is what audit-design.md says: "No implicit execution."
-C. Everything except commands that compile Rust. Those results come from the gate, or the row is GAP with the command.
-I recommend C [corrected, A14-5: C is too wide]. It follows your ruling of today that the compile hold covers Rust builds only, and it keeps July's ease of use for Go, TypeScript and Python projects.
+**D1. What `/audit` may run from the project itself.** Ruled 18 December [A18-6].
+In a repository with a `.gate.toml`, compile, test, vet and the repository's own checks come from the gate's result for the same tree and scope. A missing or stale result is GAP, with the gate command that produces it. The audit never runs them itself. Audit-only scanners, which the gate does not run, run from Legion's own tool table: fixed arguments, read only, on the frozen files. In a repository without the gate, the table also runs the linters. The audit never runs `verify.commands`, a project script or a build. A reviewer never certifies a scanner row. This replaces C and A14-5.
 
-**D2. Where Chrome for Testing lives.**
-A. In Legion's own folder. One extra download per machine. Matches invariant 9 in the 1.0.1 architecture: "Self-contained."
-B. In the folder RightKit QA already keeps, shared.
-I recommend A.
+**D2. Where Chrome for Testing lives.** B, ruled 18 December [A18-7]: the build RightKit installs and checks in the shared Orthic Labs folder, with no fallback. Who starts it: I recommend 5B, Legion's Go program, which keeps Legion one binary without needing RightKit installed. The other option, 5A, is a released native RightKit QA command, which does not exist yet. You choose between 5B and 5A.
 
-**D3. The second real repository for the proofs.** Legion is the first. Name one app repository this session may read.
+**D3. The second real repository for the proofs.** RustRight and RightKit as discovery cases for nested Go modules and mixed-language workspaces, plus one shipped app audited end to end. Name the app: HeardRight or Prana.
 
 ## 9. Not verified
 
@@ -125,6 +121,8 @@ I recommend A.
 - Chrome for Testing was not downloaded or started.
 - This clone is shallow, so I did not confirm that the reference commit `f5fa8d9d` named in GO-MIGRATION.md is reachable.
 - The Blueprint graph was not queried; its tool is not installed in this container.
+- 18 December: every claim in section 12 was checked against source. No audit code was built or run, and no browser was started.
+- Open: `verify.commands` in `.legion/config.json` is a shell string that Legion's verify ladder runs. A18-6 keeps it out of the audit, but it conflicts with the workspace rule against shell commands in config. That belongs to the ladder, not to this plan.
 
 ## 10. Sources
 
@@ -147,3 +145,28 @@ Status: proposed, for when the audit work starts. They correct what counts as do
 | A14-9 | Opening line | "it starts after the engineering work" | It starts when engineering is accepted ([ENGINEERING-FIRST.md](../2026-12-14-engineering-first/ENGINEERING-FIRST.md), E14-16), independently of the gate (E14-9) |
 
 Not verified in this pass: the mapping of July's 31 checks, Chrome for Testing, the second repository, and every claim about another skill system in section 6.
+
+## 12. Corrections, 18 December (after the Gemini and GPT reviews)
+
+Status: proposed, as the rest of the plan. Each row was checked against the source at `849a264e`, or against this branch where it says so.
+
+| Id | Where | Was | Now |
+|---|---|---|---|
+| A18-1 | Section 3 and the ledger | "Checks the Go program has code for: 12". The ledger read "no Go code runs it" for 60 checks | 12 is what `legion audit` dispatches (`internal/legioncli/audit_native.go:309-369`). `internal/audit/` holds 139 code files and 132 test files. Code for 11 more checks, some of it partial, exists with no caller outside its tests or a separate `lg-audit-*` program, for example `AnalyzeArchitecture`, `PlanRustObligations` and the npm-outdated reader. The ledger now records four facts per check: Go code, callable by, run by `legion audit`, proved on a real repository |
+| A18-2 | Step 1, start | Build `legion audit <folder>` first | Inventory first. Each existing piece is wired, folded into a lens, or retired with a retirement row before new code is written. Every folder under `cmd/` ships and is signed in each release (`internal/xtask/assemble.go:302-319`). That includes seven `lg-audit-*` programs, `lg-compare-providers` and `lg-receipt-check`. Fold them into `legion` or into test-only packages, with retirement rows |
+| A18-3 | Steps 1 and 6 | The signed plan, receipts and journal stay until step 6 | `/audit` and `audit-fix` require `plan.json`, `audit-owner-policy.json` and `legion audit ingest` (`audit/SKILL.md:31-34`, `audit-fix/SKILL.md:28-32`). `legion audit gate` reads `plan.json` (`internal/legioncli/audit_gate.go`). They move to the new run in step 1, together. A reader keeps old signed runs readable. An unsigned ordinary report never counts as release approval |
+| A18-4 | Step 1, quote check | Every quote is checked with `ValidateReasoningAnchors` | The check accepts the quote anywhere on the named line (`internal/audit/reasoning_ingest.go:194-210`), so a short quote such as `if` passes on most lines. Before step 1 relies on it, a quote must equal whole lines, starting at the named line and ignoring only leading and trailing space, and must have a minimum length. Tests cover a short quote, a quote from another line, and a quote with its spaces changed |
+| A18-5 | Step 1, proof (replaces A14-1) | The planted defects in `bench/manifest.json` are found in step 1 | The manifest has 13 scanner cases: 6 planted defects and 7 negative controls, one of each per detector (secrets, deps_cve, dead_code, duplication, types, drift). Step 1 wires none of those detectors. Step 1 proves the frozen inventory, host ingestion, the quote check, the CHECKED, NA and GAP accounting, and that a sampled review gives no PASS for the whole repository. Each detector is proved in the step that wires it: its planted defect is found and its negative control stays clean. A reviewer lens never certifies a scanner case |
+| A18-6 | Decision D1 (replaces C and A14-5) | The audit runs its tool table and the project's `verify.commands` | See D1. "Legion runs no static scans of its own" (ARCHITECTURE.md, rungs section) is about the verification ladder. The gate runs no secrets, CVE, duplication or dead-code scanner. So the audit keeps a tool table for audit-only scanners. It imports everything the gate owns and runs no project command |
+| A18-7 | Decision D2 and step 3 | A Chrome for Testing in Legion's own folder | B: the shared build RightKit installs and checks. `@rightkit/qa-chrome` is not used, because its resolver falls back to `/Applications` and the Puppeteer and Playwright caches. `rightkit-browser` is a Rust library, and only `right-ctl` uses it, behind a feature flag. So no released RightKit interface exists for Legion to call yet. Until the step 3 proof passes, visual rows are GAP |
+| A18-8 | Step 0, proof | `go build ./...` and `go test ./cmd/... ./internal/...` | `gate preflight .` and `gate build . --workspace root`. Builds and tests run only through the gate. Gate 0.6.5 refuses a build that names no workspace |
+| A18-9 | Step 6 | Branch `claude/gallant-darwin-09cjqd` is not merged; fixtures move from `engine/crates/legion-audit/` | The branch no longer exists on GitHub. The folder still holds 282 fixture files and no Rust, so they move from the tree as written. PR 191 keeps `tests/qualification/audit_parity.py` |
+| A18-10 | Ledger, label table | 29 labels; 19 security topics "already listed"; `generic.source-accounting` and `native.family-suite` have "no row today" | `security.high-consequence` is not a lens in `src/registry/security-lenses.json` and was removed. `security.smart-contract`, `security.embedded-iot` and `security.ics-ot` were added. All 23 lenses now have a row. The two runtime extensions are registered in `src/registry/providers-runtime.json`; the ledger still needs their rows. The table now has 31 labels |
+
+**Review claims that did not hold**
+
+- **`ValidateReasoningAnchors` skips blank lines and checks a newline character.** True, but harmless: a non-empty quote cannot match there, and a blank line holds no quote. The real weakness is A18-4.
+- **`engine/crates/legion-audit/` was deleted, so the fixtures must come from git history.** The folder is still there (A18-9).
+- **88 rows of the ledger have no Go code.** The plan said one run selected 88 checks, 60 of which had no code that ran (A18-1).
+- **`run-reasoning` launches a model command.** It validates the signed plan and returns `incomplete:reasoning-host-unavailable` without starting anything (`internal/legioncli/audit_reasoning.go:72-118`).
+
