@@ -356,27 +356,3 @@ func RecordEvidence(st *lifecycle.Store, rec *Record) (int64, error) {
 	})
 	return eid, err
 }
-
-// OracleValidated reports whether a recent oracle_validation event passed this tree.
-func OracleValidated(st *lifecycle.Store, tree string) bool {
-	rows, err := st.Rows("SELECT data_json FROM events WHERE kind = 'oracle_validation' ORDER BY id DESC LIMIT 50")
-	if err != nil {
-		return false
-	}
-	for _, row := range rows {
-		v, err := state.DecodeJSON(row.Str("data_json"))
-		if err != nil {
-			continue
-		}
-		data, ok := v.(map[string]any)
-		if !ok {
-			continue
-		}
-		if t, _ := data["tree"].(string); t == tree {
-			if verdict, _ := data["verdict"].(string); verdict == "pass" {
-				return true
-			}
-		}
-	}
-	return false
-}

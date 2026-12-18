@@ -626,29 +626,6 @@ func TestExternalFixOK(t *testing.T) {
 	}
 }
 
-func TestOracleValidated(t *testing.T) {
-	s := openStores(t)
-	ctx := context.Background()
-	add := func(data string) {
-		if _, err := s.task.S.Exec(ctx, "anyone", "INSERT INTO events (ts, kind, data_json) VALUES (?, 'oracle_validation', ?)", 1, data); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if OracleValidated(s.verify, "T") {
-		t.Fatal("no events validate nothing")
-	}
-	add(`{"tree":"T","verdict":"fail"}`)
-	add(`not json`)
-	add(`{"tree":"OTHER","verdict":"pass"}`)
-	if OracleValidated(s.verify, "T") {
-		t.Fatal("a failing or foreign validation passed the tree")
-	}
-	add(`{"tree":"T","verdict":"pass"}`)
-	if !OracleValidated(s.verify, "T") {
-		t.Fatal("a passing validation was not seen")
-	}
-}
-
 func TestNoTestsRanReadsTheRunnersOwnWords(t *testing.T) {
 	for text, want := range map[string]bool{
 		"ok  \texample/pkg\t0.01s [no tests to run]\n":               true,
