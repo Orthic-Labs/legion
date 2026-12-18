@@ -11,7 +11,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/env"
 )
 
-const Version = "1.0.6"
+const Version = "1.0.7"
 const repair = "legion setup repair --confirm"
 
 type composition struct {

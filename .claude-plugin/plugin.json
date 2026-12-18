@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "legion",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "displayName": "Legion",
   "description": "Legion routes work to the right role (Sage plans, Alchemist builds, Oracle verifies, Arcane routes), keeps agents inside their scope and checks completion against evidence. Skills, hooks, tools and ten roles for Claude Code.",
   "author": {
