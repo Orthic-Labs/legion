@@ -613,19 +613,51 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
           $work = Join-Path $env:RUNNER_TEMP "sign-rehearsal"
           $bin = Join-Path $work "bin"
+          $signingTools = Join-Path $env:RUNNER_TEMP "artifact-signing-tools"
+          if (Test-Path -LiteralPath $signingTools) { Remove-Item -Recurse -Force -LiteralPath $signingTools }
+          New-Item -ItemType Directory -Force -Path $signingTools | Out-Null
+          $packages = @(
+            @{ Name = "client"; Url = "https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/1.0.128/microsoft.artifactsigning.client.1.0.128.nupkg"; Hash = "74BD7D27E6CE1051409C38D9B46BC8DF0400ECD643D51FFBF2AC00869061E40B" },
+            @{ Name = "sdk"; Url = "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.26100.4188/microsoft.windows.sdk.buildtools.10.0.26100.4188.nupkg"; Hash = "180DEB372659029864C10A0C04787833234D64AACD1D2C0661D2C00295D8E022" }
+          )
+          foreach ($package in $packages) {
+            $zip = Join-Path $signingTools "$($package.Name).zip"
+            Invoke-WebRequest -UseBasicParsing -Uri $package.Url -OutFile $zip
+            if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $package.Hash) { throw "$($package.Name): the download does not have the pinned SHA-256" }
+            Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $signingTools $package.Name)
+          }
+          $signtool = Join-Path $signingTools "sdk\bin\10.0.26100.0\x64\signtool.exe"
+          if (-not (Test-Path -LiteralPath $signtool -PathType Leaf)) { throw "$signtool is not in the pinned package" }
+          # Rehearsal fixture only: signs with a throwaway certificate that is deleted again; this is never a release signature.
+          function Sign-WithThrowawayCertificate([string[]]$Files) {
+            $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=Legion signing rehearsal" -CertStoreLocation "Cert:\CurrentUser\My" -NotAfter (Get-Date).AddDays(1)
+            try {
+              & $signtool sign /v /fd SHA256 /sha1 $certificate.Thumbprint @Files
+              if ($LASTEXITCODE -ne 0) { throw "the rehearsal signing failed" }
+              foreach ($file in $Files) {
+                $signature = Get-AuthenticodeSignature -LiteralPath $file
+                if (-not $signature.SignerCertificate -or $signature.SignerCertificate.Thumbprint -ne $certificate.Thumbprint) { throw "$file does not carry the rehearsal signature" }
+                if ($signature.Status -eq "HashMismatch" -or $signature.Status -eq "NotSigned") { throw "$file has signature status $($signature.Status)" }
+              }
+            }
+            finally {
+              Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
+            }
+          }
           go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out $bin
           if ($LASTEXITCODE -ne 0) { throw "the build failed" }
           $programs = @(Get-ChildItem -LiteralPath $bin -Filter *.exe | ForEach-Object { $_.FullName })
           foreach ($one in (go run ./cmd/xtask signature-status --goos windows @programs | ConvertFrom-Json).files) {
             if ($one.signature -ne "none") { throw "$($one.path) as the linker left it reads as $($one.signature), want none" }
           }
-          ./scripts/ci/sign_windows.ps1 -Bin $bin -SelfSigned
+          Sign-WithThrowawayCertificate $programs
           foreach ($one in (go run ./cmd/xtask signature-status --goos windows @programs | ConvertFrom-Json).files) {
             if ($one.signature -ne "self-signed") { throw "$($one.path) signed with the throwaway certificate reads as $($one.signature), want self-signed: it must never count as a release signature" }
           }
-          $tools = Join-Path $env:RUNNER_TEMP "artifact-signing-tools\client\bin\x64"
+          $tools = Join-Path $signingTools "client\bin\x64"
           $issued = @((Join-Path $tools "Azure.CodeSigning.Dlib.dll"), (Join-Path $tools "Azure.Core.dll"))
           $read = @((go run ./cmd/xtask signature-status --goos windows @issued | ConvertFrom-Json).files)
           if ($read.Count -ne 2) { throw "the signatures of the two Microsoft files could not be read" }
@@ -677,8 +709,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the signed install did not qualify" }
           $manifest = Join-Path $work "legion-rehearsal.manifest.json"
           Copy-Item -LiteralPath "release/version.json" -Destination $manifest
-          ./scripts/ci/sign_windows.ps1 -Manifest $manifest -SelfSigned
           $catalog = Join-Path $work "legion-rehearsal.manifest.cat"
+          New-FileCatalog -Path $manifest -CatalogFilePath $catalog -CatalogVersion 2.0 | Out-Null
+          if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "$catalog does not hold the hash of $manifest" }
+          Sign-WithThrowawayCertificate @($catalog)
           if (-not (Get-AuthenticodeSignature -LiteralPath $catalog).SignerCertificate) { throw "the catalog of the manifest is not signed" }
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog does not match the manifest" }
           $read = (go run ./cmd/xtask signature-status --catalog $catalog --manifest $manifest | ConvertFrom-Json).files[0]
@@ -827,6 +861,38 @@ jobs:
           path: ${{ runner.temp }}
       - name: Unpack the programs the Linux job built
         run: cd "$RUNNER_TEMP" && mkdir -p signed && tar -C signed -xf unsigned-windows-amd64.tar
+      - name: Install pnpm and the pinned RightKit Release
+        run: |
+          set -euo pipefail
+          node --version
+          npm install --global pnpm@12.29.0
+          pnpm --version
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: The pinned Artifact Signing tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          $tools = Join-Path $env:RUNNER_TEMP "artifact-signing-tools"
+          if (Test-Path -LiteralPath $tools) { Remove-Item -Recurse -Force -LiteralPath $tools }
+          New-Item -ItemType Directory -Force -Path $tools | Out-Null
+          $packages = @(
+            @{ Name = "client"; Url = "https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/1.0.128/microsoft.artifactsigning.client.1.0.128.nupkg"; Hash = "74BD7D27E6CE1051409C38D9B46BC8DF0400ECD643D51FFBF2AC00869061E40B" },
+            @{ Name = "sdk"; Url = "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.26100.4188/microsoft.windows.sdk.buildtools.10.0.26100.4188.nupkg"; Hash = "180DEB372659029864C10A0C04787833234D64AACD1D2C0661D2C00295D8E022" }
+          )
+          foreach ($package in $packages) {
+            $zip = Join-Path $tools "$($package.Name).zip"
+            Invoke-WebRequest -UseBasicParsing -Uri $package.Url -OutFile $zip
+            if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $package.Hash) { throw "$($package.Name): the download does not have the pinned SHA-256" }
+            Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $tools $package.Name)
+          }
+          $dlib = Join-Path $tools "client\bin\x64\Azure.CodeSigning.Dlib.dll"
+          $signtool = Join-Path $tools "sdk\bin\10.0.26100.0\x64\signtool.exe"
+          foreach ($path in $dlib, $signtool) {
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "$path is not in the pinned package" }
+          }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "AZURE_CODESIGN_DLIB_PATH=$dlib"
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "AZURE_SIGNTOOL_PATH=$signtool"
       - name: Authenticate to Azure with GitHub OIDC
         uses: azure/login@7ddb5af1ef8758cf1353cf3b42f940aee27ba21c
         with:
@@ -839,7 +905,12 @@ jobs:
           AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
           AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
           AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
-        run: ./scripts/ci/sign_windows.ps1 -Bin (Join-Path $env:RUNNER_TEMP 'signed\bin')
+        run: |
+          $ErrorActionPreference = "Stop"
+          $programs = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP "signed\bin") -Filter *.exe | ForEach-Object { $_.FullName })
+          if ($programs.Count -eq 0) { throw "no programs to sign" }
+          pnpm exec right-release sign-windows @programs
+          if ($LASTEXITCODE -ne 0) { throw "right-release sign-windows failed on the programs" }
       - name: Sign the catalog of a stand-in manifest
         shell: pwsh
         env:
@@ -852,8 +923,12 @@ jobs:
           New-Item -ItemType Directory -Force -Path $folder | Out-Null
           $manifest = Join-Path $folder "legion-rehearsal.manifest.json"
           Copy-Item -LiteralPath (Join-Path "release" "version.json") -Destination $manifest
-          ./scripts/ci/sign_windows.ps1 -Manifest $manifest
-          if (-not (Test-Path -LiteralPath ($manifest -replace '\.json$', '.cat') -PathType Leaf)) { throw "Artifact Signing wrote no catalog for the stand-in manifest" }
+          $catalog = $manifest -replace '\.json$', '.cat'
+          New-FileCatalog -Path $manifest -CatalogFilePath $catalog -CatalogVersion 2.0 | Out-Null
+          if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "$catalog does not hold the hash of $manifest" }
+          pnpm exec right-release sign-windows $catalog
+          if ($LASTEXITCODE -ne 0) { throw "right-release sign-windows failed on the catalog of the stand-in manifest" }
+          if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog no longer holds the hash of $manifest" }
       - name: Pack the signed programs
         run: |
           cd "$RUNNER_TEMP/signed"
@@ -996,6 +1071,39 @@ jobs:
         with:
           name: release-manifest
           path: ${{ runner.temp }}/manifest
+      - name: Install pnpm and the pinned RightKit Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          npm install --global pnpm@12.29.0
+          pnpm --version
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: The pinned Artifact Signing tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          $tools = Join-Path $env:RUNNER_TEMP "artifact-signing-tools"
+          if (Test-Path -LiteralPath $tools) { Remove-Item -Recurse -Force -LiteralPath $tools }
+          New-Item -ItemType Directory -Force -Path $tools | Out-Null
+          $packages = @(
+            @{ Name = "client"; Url = "https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/1.0.128/microsoft.artifactsigning.client.1.0.128.nupkg"; Hash = "74BD7D27E6CE1051409C38D9B46BC8DF0400ECD643D51FFBF2AC00869061E40B" },
+            @{ Name = "sdk"; Url = "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.26100.4188/microsoft.windows.sdk.buildtools.10.0.26100.4188.nupkg"; Hash = "180DEB372659029864C10A0C04787833234D64AACD1D2C0661D2C00295D8E022" }
+          )
+          foreach ($package in $packages) {
+            $zip = Join-Path $tools "$($package.Name).zip"
+            Invoke-WebRequest -UseBasicParsing -Uri $package.Url -OutFile $zip
+            if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $package.Hash) { throw "$($package.Name): the download does not have the pinned SHA-256" }
+            Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $tools $package.Name)
+          }
+          $dlib = Join-Path $tools "client\bin\x64\Azure.CodeSigning.Dlib.dll"
+          $signtool = Join-Path $tools "sdk\bin\10.0.26100.0\x64\signtool.exe"
+          foreach ($path in $dlib, $signtool) {
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "$path is not in the pinned package" }
+          }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "AZURE_CODESIGN_DLIB_PATH=$dlib"
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "AZURE_SIGNTOOL_PATH=$signtool"
       - name: Authenticate to Azure with GitHub OIDC
         uses: azure/login@7ddb5af1ef8758cf1353cf3b42f940aee27ba21c
         with:
@@ -1012,7 +1120,14 @@ jobs:
           $ErrorActionPreference = "Stop"
           $found = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP "manifest") -Filter "legion-*.manifest.json")
           if ($found.Count -ne 1) { throw "expected one release manifest, found $($found.Count)" }
-          ./scripts/ci/sign_windows.ps1 -Manifest $found[0].FullName
+          $manifest = $found[0].FullName
+          $catalog = $manifest -replace '\.json$', '.cat'
+          if (Test-Path -LiteralPath $catalog) { Remove-Item -Force -LiteralPath $catalog }
+          New-FileCatalog -Path $manifest -CatalogFilePath $catalog -CatalogVersion 2.0 | Out-Null
+          if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "$catalog does not hold the hash of $manifest" }
+          pnpm exec right-release sign-windows $catalog
+          if ($LASTEXITCODE -ne 0) { throw "right-release sign-windows failed on the catalog of the release manifest" }
+          if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog no longer holds the hash of $manifest" }
           $signed = $found[0].FullName -replace '\.json$', '.cat'
           $read = (go run ./cmd/xtask signature-status --catalog $signed --manifest $found[0].FullName | ConvertFrom-Json).files[0]
           if ($read.signature -ne "signed" -or -not $read.listsManifest) { throw "the publication gate reads the signed catalog as $($read.signature), listing the manifest: $($read.listsManifest); want signed and true" }

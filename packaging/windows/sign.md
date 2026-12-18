@@ -17,26 +17,31 @@ portable ZIP. A receipt is valid only when it records exactly three files with
 `Authenticode: Valid`, subject `CN=Damned Ventures LLC`, a trusted timestamp,
 and each final SHA-256.
 
+Windows signing lives in `@rightkit/release` only: this repository keeps no
+signing script and never calls `signtool` itself. The one command is
+`right-release sign-windows`; it signs each file with Microsoft Artifact
+Signing (`signtool` and the Azure.CodeSigning dlib, RFC 3161 timestamp), then
+verifies it with `signtool verify /pa /v`, and fails closed.
+
 Signing inputs use canonical `sign-windows.mjs` environment names:
-`AZURE_ARTIFACT_SIGNING_DLIB_PATH`, `AZURE_ARTIFACT_SIGNING_METADATA`,
-`AZURE_ARTIFACT_SIGNING_ENDPOINT`, `AZURE_ARTIFACT_SIGNING_ACCOUNT`, and
-`AZURE_ARTIFACT_SIGNING_PROFILE`.
+`AZURE_CODESIGN_DLIB_PATH` (or `AZURE_ARTIFACT_SIGNING_DLIB_PATH`),
+`AZURE_SIGNTOOL_PATH`, `AZURE_ARTIFACT_SIGNING_METADATA` (or the three of
+`AZURE_ARTIFACT_SIGNING_ENDPOINT`, `AZURE_ARTIFACT_SIGNING_ACCOUNT` and
+`AZURE_ARTIFACT_SIGNING_PROFILE`). Credentials come from the environment,
+workload identity or the Azure CLI.
+
+Over SSH there is no desktop logon session and the Azure CLI's token cache
+cannot be read, so `right-release sign-windows` runs `signtool` and `az` inside
+the signed-in desktop session through a scheduled task. Node must be on `PATH`
+of the SSH session. `packaging/README.md` has the commands.
 
 name: Legion Windows signing
 
 steps:
-  - name: Sign
-    run: |
-      signtool.exe sign `
-        /v /debug `
-        /fd SHA256 `
-        /tr "http://timestamp.acs.microsoft.com" `
-        /td SHA256 `
-        /dlib "$env:AZURE_ARTIFACT_SIGNING_DLIB_PATH" `
-        /dmdf "$env:AZURE_ARTIFACT_SIGNING_METADATA" `
-        "dist\native\windows-x86_64\legion-<version>\bin\legion.exe"
-  - name: Verify
-    run: signtool.exe verify /pa /all /v "dist\native\windows-x86_64\legion-<version>\bin\legion.exe"
+  - name: Sign and verify
+    run: pnpm exec right-release sign-windows --receipt ".right-release\receipts\windows-x86_64-raw-exe.json" "dist\native\windows-x86_64\legion-<version>\bin\legion.exe"
+  - name: Verify again
+    run: pnpm exec right-release sign-windows --verify-only "dist\native\windows-x86_64\legion-<version>\bin\legion.exe"
 
 For ARM64, run same two steps against
 `dist\native\windows-arm64\legion-<version>\bin\legion.exe` & select the

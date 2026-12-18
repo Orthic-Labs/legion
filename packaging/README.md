@@ -70,7 +70,7 @@ says whether the folder is a release: it exits 1 for a build whose programs are 
 programs Apple has not accepted, or that carries no qualification report.
 
 The manifest's signature, `legion-<version>.manifest.cat`, is a Windows catalog of the manifest signed
-with Microsoft Artifact Signing. It is made in the release run only. On Windows,
+with Microsoft Artifact Signing by `right-release sign-windows`. It is made in the release run only. On Windows,
 `Test-FileCatalog -Path <manifest> -CatalogFilePath <catalog>` says whether the manifest is the one
 that was signed, and `Get-AuthenticodeSignature <catalog>` shows who signed it. The SBOM and the
 provenance are not signed by themselves: the signed manifest holds their SHA-256.
@@ -86,6 +86,46 @@ CI starts only by hand: no push, pull request, merge or tag starts the `legion-g
 the four archives, uploads none of them, installs the Linux archive in a container with no toolchains,
 upgrades it, runs an upgrade that fails and checks the rollback (`scripts/ci/release_archives.sh`), and
 runs the macOS and Windows tests.
+
+### Sign a local build on Windows, over SSH
+
+Windows signing lives in `@rightkit/release` only (contract C10, 15R-37): the repository has no signing
+script. The command is `right-release sign-windows`, pinned in `package.json`. Over SSH a process has no
+desktop logon session and the Azure CLI's token cache cannot be read, so the command runs `signtool` and
+`az` inside the signed-in desktop session through a scheduled task. Each call to `signtool` or `az` is one
+task, so signing N files starts 2N + 1 tasks plus a few lookups of unset user environment variables, each
+started through `conhost.exe --headless` so that no console window opens on the desktop.
+
+Needs on the Windows machine:
+
+- The signing user is signed in at the Windows desktop, and has run an interactive `az login` there.
+- Node is on the `PATH` of the SSH session, because `right-release` and the desktop-session task both run
+  with it. Check with `node --version` in that session; `package.json` `engines` asks for Node 26.15 or newer.
+- pnpm 12.29.0 and Go (`go.mod`), to install the pinned `@rightkit/release` and to build.
+- `signtool.exe` and `Azure.CodeSigning.Dlib.dll`: under `%LOCALAPPDATA%\AzureArtifactSigningTools`, or
+  named by `AZURE_SIGNTOOL_PATH` and `AZURE_CODESIGN_DLIB_PATH`.
+- The signing account, set for the user: `AZURE_ARTIFACT_SIGNING_ENDPOINT`, `AZURE_ARTIFACT_SIGNING_ACCOUNT`
+  and `AZURE_ARTIFACT_SIGNING_PROFILE` (or `AZURE_ARTIFACT_SIGNING_METADATA`, a metadata file).
+
+The commands, in PowerShell over SSH, from a clean checkout of the commit being released:
+
+    node --version
+    pnpm install --frozen-lockfile --ignore-scripts
+    go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out dist\local-sign\bin
+    $programs = @(Get-ChildItem dist\local-sign\bin -Filter *.exe | ForEach-Object { $_.FullName })
+    pnpm exec right-release sign-windows --dry-run @programs
+    pnpm exec right-release sign-windows --receipt dist\local-sign\receipt.json @programs
+    pnpm exec right-release sign-windows --verify-only @programs
+    go run ./cmd/xtask signature-status --goos windows @programs
+
+`--dry-run` signs nothing and prints what it would sign. `sign-windows` signs each file, verifies it with
+`signtool verify /pa /v` and fails unless the signer is `Damned Ventures LLC` and a timestamp is present;
+`--receipt` writes the before and after SHA-256 of each file. Before it signs, `right-release` checks the
+repository (its execution policy and its app check); when it refuses it says why and signs nothing. `signature-status` must read each program as
+`signed`. If a call ends with `SIGN_WINDOWS_TOKEN_UNAVAILABLE`, nobody is signed in at the desktop or the
+`az` sign-in has expired: sign in there and run it again. `package-release` runs on Linux or macOS, so copy
+`dist\local-sign\bin` to that machine and package with `--signed windows/amd64=<folder>`, as the release run
+does.
 
 ## Publish a release
 
