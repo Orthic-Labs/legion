@@ -40,6 +40,30 @@ func TestBoardSeatsOnePractitionerPerStance(t *testing.T) {
 	}
 }
 
+// Every board seats six different practitioners, each with a complete brain, so
+// any board can run a debate or an ideas session as shipped.
+func TestEveryBoardIsComplete(t *testing.T) {
+	deps := Deps{PluginRoot: repoRoot(t)}
+	names := strings.Fields(runCLI(t, deps, "board", "--boards").out)
+	if len(names) < 6 {
+		t.Fatalf("want the founders, engineering, personal-brand, storytelling, copywriting and design boards, got %v", names)
+	}
+	for _, name := range names {
+		got := runCLI(t, deps, "board", name)
+		var seats []struct{ Brain, Lens string }
+		if err := json.Unmarshal([]byte(got.out), &seats); err != nil || len(seats) != 6 {
+			t.Errorf("board %s: %v %s", name, err, got.golden())
+			continue
+		}
+		for _, seat := range seats {
+			if payload := runCLI(t, deps, "seat-payload", "--instructions", testdata(t)+"instructions.txt", "--packet", testdata(t)+"packet.txt",
+				"--stance", strings.SplitN(seat.Lens, "/", 2)[0], "--brain", seat.Brain); payload.code != 0 || !strings.Contains(strings.ToLower(payload.out), "misfires") {
+				t.Errorf("board %s: %s has no usable hot sheet: %.200s", name, seat.Brain, payload.err)
+			}
+		}
+	}
+}
+
 func TestPractitionerSeatPayload(t *testing.T) {
 	deps := Deps{PluginRoot: repoRoot(t)}
 	td := testdata(t)
@@ -113,6 +137,19 @@ func TestBrainBuildEndToEnd(t *testing.T) {
 	}
 	if again := runCLI(t, deps, "brain-fetch", build, "https://example.test/on-types"); !strings.Contains(again.out, "skip  already fetched") {
 		t.Errorf("a fetched URL is skipped: %s", again.golden())
+	}
+	if err := os.WriteFile(filepath.Join(build, "sources.json"), []byte(`[{"id":"S007","title":"On Types","url":"https://example.test/on-types","date":"2025-03-04","words":500,"file":"corpus/001-on-types.md"}]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	notes := filepath.Join(build, "notes.txt")
+	if err := os.WriteFile(notes, []byte("my own notes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if added := runCLI(t, deps, "brain-fetch", build, "--add", notes, "--title", "Notes"); !strings.HasPrefix(added.out, "S008 ") {
+		t.Errorf("a new source takes the id after the highest in use, never a reused one: %s", added.golden())
+	}
+	if err := os.WriteFile(filepath.Join(build, "sources.json"), []byte(`[{"id":"S001","title":"On Types","url":"https://example.test/on-types","date":"2025-03-04","words":500,"file":"corpus/001-on-types.md"}]`), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	if md := runCLI(t, deps, "brain-sources", build, "Test Person"); !strings.Contains(md.out, "| S001 | On Types | https://example.test/on-types | 2025-03-04 |") {
 		t.Errorf("brain-sources: %s", md.golden())

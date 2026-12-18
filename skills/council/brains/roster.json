@@ -190,6 +190,111 @@
       "pillar": "Reliability, performance and defensive engineering",
       "question": "Will this hold up under real load and real bugs, and can we show that before it ships?",
       "slug": "john-carmack"
+    },
+    {
+      "dimension": "Owned-audience durability",
+      "name": "Nicolas Cole",
+      "pillar": "Personal brand through writing",
+      "question": "Can this become a niche you own and monetise, or is it only a personal brand that dies with the founder?",
+      "slug": "nicolas-cole"
+    },
+    {
+      "dimension": "Attention: does the reader stay past the first line and remember the point",
+      "name": "Shaan Puri",
+      "pillar": "Hooks, frames and story for business",
+      "question": "Where does this story start and end, and which change does it turn on?",
+      "slug": "shaan-puri"
+    },
+    {
+      "dimension": "Story structure and the moment of change",
+      "name": "Matthew Dicks",
+      "pillar": "Storytelling craft",
+      "question": "Where does this story start, where does it end, and what moment of change must the audience feel?",
+      "slug": "matthew-dicks"
+    },
+    {
+      "dimension": "Clarity and specificity of the claim",
+      "name": "Harry Dry",
+      "pillar": "Conversion copy",
+      "question": "Would a stranger know what this is, who it is for, and what to do next, in one read?",
+      "slug": "harry-dry"
+    },
+    {
+      "dimension": "Ownership of audience and income",
+      "name": "Justin Welsh",
+      "pillar": "Personal brand as a solo business",
+      "question": "Does this brand sit on channels the person controls, so the audience can be sold to without a team or a platform's permission?",
+      "slug": "justin-welsh"
+    },
+    {
+      "dimension": "Clarity of message",
+      "name": "Donald Miller",
+      "pillar": "Story in business messaging",
+      "question": "Is the customer the hero of this message, and can a stranger say the offer and next step after one read?",
+      "slug": "donald-miller"
+    },
+    {
+      "dimension": "Customer evidence behind the copy",
+      "name": "Joanna Wiebe",
+      "pillar": "Conversion copywriting and messaging",
+      "question": "Who exactly are we selling to, and what do they already say about their problem?",
+      "slug": "joanna-wiebe"
+    },
+    {
+      "dimension": "Story truth: are the change, the negative and the payoff real and earned",
+      "name": "Robert McKee",
+      "pillar": "Story structure: change, conflict and the earned ending",
+      "question": "Does this story start at a real change, carry a real negative, and earn its ending?",
+      "slug": "robert-mckee"
+    },
+    {
+      "dimension": "Measurable response",
+      "name": "Dan Kennedy",
+      "pillar": "Direct-response copy and offer design",
+      "question": "Will this copy and offer get a response from the right people that we can count, and how will we know?",
+      "slug": "dan-kennedy"
+    },
+    {
+      "dimension": "Audience-to-income durability",
+      "name": "Dan Koe",
+      "pillar": "Personal brand as a one-person business",
+      "question": "Can this brand turn the attention it earns into income it owns, without renting reach from a platform?",
+      "slug": "dan-koe"
+    },
+    {
+      "dimension": "Hierarchy and polish",
+      "name": "Steve Schoger",
+      "pillar": "Visual hierarchy and polish",
+      "question": "Does the eye know what to read first, and does the screen look finished before any decoration is added?",
+      "slug": "steve-schoger"
+    },
+    {
+      "dimension": "Response: would a cold, sceptical reader act",
+      "name": "Gary Halbert",
+      "pillar": "Direct-response copy and the customer list",
+      "question": "Who is hungry enough to buy this, and does the offer make them act?",
+      "slug": "gary-halbert"
+    },
+    {
+      "dimension": "Usability: task completion backed by testing or a known rule",
+      "name": "Jakob Nielsen",
+      "pillar": "Usability and evidence",
+      "question": "Have real people completed the task with this design, and what evidence shows it?",
+      "slug": "jakob-nielsen"
+    },
+    {
+      "dimension": "Discoverability and error recovery",
+      "name": "Don Norman",
+      "pillar": "Human-centred design: error and discoverability",
+      "question": "Is the problem in the person or in the design?",
+      "slug": "don-norman"
+    },
+    {
+      "dimension": "Problem fit and obviousness",
+      "name": "Julie Zhuo",
+      "pillar": "Design judgment and craft",
+      "question": "Does this design solve a real problem well enough that the people it is for see it as obvious?",
+      "slug": "julie-zhuo"
     }
   ]
 }

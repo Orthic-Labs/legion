@@ -10,6 +10,6 @@ Source: `nateherkai/roast-room`, commit `e40f406`, MIT, copyright (c) 2026 AI Au
 | `frameworks.md`, `principles.md`, `positions.md`, `stories.md`, `voice.md`, `books.md` | The longer reference |
 | `sources.md` | The public sources, by id. Every quote in a brain carries one, like (S014) |
 
-Built here on 18 December 2026 with `references/brains/BUILD.md`, each from the person's own public pages: Andrej Karpathy, Matt Pocock, Lauren Tan and Garry Tan. Their source lists are thinner than the imported twelve; each `sources.md` shows what was read.
+Built here on 18 December 2026 with `references/brains/BUILD.md`, each from the person's own free public pages, with every quote checked word for word against its source: Andrej Karpathy, Matt Pocock, Lauren Tan, Garry Tan, Rich Hickey, John Carmack (engineering); Caleb Ralston, Nicolas Cole, Justin Welsh, Dan Koe (personal brand); Matthew Dicks, Donald Miller, Shaan Puri, Robert McKee (storytelling); Joanna Wiebe, Dan Kennedy, Harry Dry, Gary Halbert (copywriting); Steve Schoger, Julie Zhuo, Don Norman, Jakob Nielsen (design). Their source lists are thinner than the imported twelve; each `sources.md` shows what was read.
 
 `boards.json` names the boards. `lg-council board <board>` seats one practitioner per stance. `lg-council check-quotes <file>...` fails on any sourced quote that is in no brain.

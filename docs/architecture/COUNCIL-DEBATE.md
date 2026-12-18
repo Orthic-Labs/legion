@@ -91,9 +91,20 @@ Built with it, each checked by `brain-check`:
 | Rich Hickey | red-team | 28 | 119 | Nothing newer than 2023 except one 2025 note |
 | John Carmack | security-ops | 15 | 92 | Most principles rest on one source; keynotes not found as transcripts |
 
-The `engineering` board is full. Caleb Ralston (8 sources, 80 quotes verified, thin) holds the first seat of a `personal-brand` board. Live run on an invented sync-design packet, the four engineers plus two founders-board practitioners in the empty seats: six cards, a false-unanimity exchange, `validate-debate` exit 0, 15 events, `check-quotes` 12 of 12.
+The `engineering` board is full.
 
-Not built: boards for personal brand, storytelling and SEO. They need named practitioners.
+Four more boards were built the same way on Adrian's "build them, can always swap and increase them later?" (18 December 2026). SEO was dropped at his word: "i'm not sure seo needs it". Each has four practitioners built here; the other two seats are held by practitioners from the imported twelve until more are named.
+
+| Board | Built here (quotes verified, sources) | Seats held by others |
+| --- | --- | --- |
+| `personal-brand` | Caleb Ralston (80, 8), Nicolas Cole (87, 24), Justin Welsh (131, 29), Dan Koe (116, 15) | Alex Hormozi, Gary Vaynerchuk |
+| `storytelling` | Matthew Dicks (110, 21), Donald Miller (106, 18), Shaan Puri (118, 20), Robert McKee (91, 13) | Sara Blakely, Gary Vaynerchuk |
+| `copywriting` | Joanna Wiebe (125, 18), Dan Kennedy (143, 13), Harry Dry (88, 19), Gary Halbert (95, 27) | Alex Hormozi, Paul Graham |
+| `design` | Steve Schoger (114, 7), Julie Zhuo (93, 16), Don Norman (103, 20), Jakob Nielsen (114, 16) | Sara Blakely, Elon Musk |
+
+Weakest, first to swap: Dan Kennedy (about 17,000 words of company-blog posts, nothing after 2022), Steve Schoger (seven sources, none after 2020), Caleb Ralston (interviews only, none written by him), Robert McKee (nothing in his words after 2018). Each brain's `sources.md` lists exactly what was read. Paid books, courses and newsletters were not used for anyone.
+
+To swap or add: build the brain per `BUILD.md`, then `lg-council brain-add --board <board> --stance <stance>`; one run can also reseat with `lg-council board <board> --seat <stance>=<practitioner>`. Live run on an invented sync-design packet, the four engineers plus two founders-board practitioners in the empty seats: six cards, a false-unanimity exchange, `validate-debate` exit 0, 15 events, `check-quotes` 12 of 12.
 
 ## Ideas mode
 

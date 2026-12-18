@@ -93,8 +93,18 @@ func slugify(text string) string {
 
 // addSource stores one source text in the build folder and returns its id.
 func addSource(build string, sources *[]brainSource, title, url, date, text string) (brainSource, error) {
-	id := fmt.Sprintf("S%03d", len(*sources)+1)
-	file := filepath.Join("corpus", fmt.Sprintf("%03d-%s.md", len(*sources)+1, slugify(title)))
+	// The next id follows the highest one in use, so removing a source never
+	// hands its id to another.
+	n := 0
+	for _, s := range *sources {
+		var used int
+		if _, err := fmt.Sscanf(s.ID, "S%d", &used); err == nil && used > n {
+			n = used
+		}
+	}
+	n++
+	id := fmt.Sprintf("S%03d", n)
+	file := filepath.Join("corpus", fmt.Sprintf("%03d-%s.md", n, slugify(title)))
 	if err := os.MkdirAll(filepath.Join(build, "corpus"), 0o755); err != nil {
 		return brainSource{}, err
 	}

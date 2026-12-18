@@ -1,0 +1,23 @@
+# Stories: Jakob Nielsen
+
+The stories and case studies he reuses, each with the lesson he draws and its source ids. Numbers are his, as given in the source.
+
+1. **MacPaint study, 1988.** Twenty teams each tested three users of an early drawing program and were scored against his ideal test. Study quality explained 58 percent of the variation in problems found; the rest was team talent and luck. Lesson: a weak test still finds problems, but a better method finds more (S004).
+2. **Bank account and IRA redesigns, 1989.** Eight versions of one design were tested in 90 hours, and eleven versions of another in 60 hours. Lesson: discount methods allow many iterations, and iteration is where the gains come from (S004).
+3. **Mall "You Are Here" map.** Used to explain status visibility: show people where they are so they know where to go next (S001). Lesson: feedback must say where the user is in the process.
+4. **Stove knobs and burners.** Don Norman's example of controls in a one-dimensional row mapping onto burners in two dimensions, retold for AI image tools. Lesson: put controls and targets in the same layout (S008).
+5. **Midjourney inconsistent ranges and U and V buttons.** Parameter ranges differ by feature, and the upscale and variation buttons do not map to the thumbnails. Lesson: consistency is a basic heuristic, and AI products break it (S008).
+6. **Ideogram labels.** A prompt asking for two labels on two robots worked for one label and failed for the second across 40 attempts. Lesson: AI tools can handle one label and fail on two, so test the combinations users need (S008).
+7. **238 illustrations for one idea.** He generated 238 images with three tools for one article, and compared the 2D thumbnail grid with a long scroll. Lesson: ideation is free, so managing abundance becomes the usability problem (S008).
+8. **Scrolljacking on a news article.** A mobile article froze its text while the callouts moved, so half a screen of scrolling moved nothing. Lesson: scrolling must move the page (S010).
+9. **Centered logos.** In one study centered logos caused a sixfold rise in users who failed to reach the homepage in one click, 24 percent against 4 percent. Lesson: where a convention exists, follow it (S010).
+10. **Nebraska attractions text.** Five versions of one page were tested: concise was 58 percent better, scannable 47 percent better, objective language 27 percent better, and all three together 124 percent better. Lesson: plain, scannable writing wins on speed and errors (S006).
+11. **Accordion itinerary.** A user asks for sightseeing, then restaurants, then the top five in one neighborhood, expanding and shrinking the answer. Lesson: chatbots need controls for length and for part-edits (S019).
+12. **"Shorten that, shorten that."** A user asked a chatbot for a 280-character post and repeated the request until the output fit. Lesson: chatbot output needs direct length control (S019).
+13. **Eight-person chatbot study.** Eight professionals and students, 90 minutes each, produced low, mid and high fidelity outputs with ChatGPT-3.5. Lesson: a small qualitative study exposed behaviors the vendors had not designed for (S019).
+14. **The Viking chief.** A chief orders "get me silver from an English monastery" and the crew works out the steps. Lesson: intent-based delegation, and why the user must state constraints and boundaries (S015).
+15. **UX staffing count.** From a LinkedIn check in August 2023 he counted six UX or design staff at OpenAI among 1,122 employees, none at Midjourney among 86. Lesson: AI firms lack UX staff, and that shows in the product (S008). This is his count, from a public profile search, and he says the search is imperfect.
+16. **Human UX expertise from 200 to 300 sessions.** He estimates that a skilled human researcher who has watched 200 to 300 usability sessions develops a "nose" for problems. Lesson: AI will need far more data than people to learn the same judgment (S018).
+17. **The 1989 talk.** He presented "Usability Engineering at a Discount" in Boston, and says the idea that testing five users was good enough went against the orthodoxy of the time. Lesson: cheap methods were once called heresy (S004).
+18. **Heuristic evaluation with four evaluators.** The benefit-cost ratio of a four-evaluator heuristic review was 53, larger than that of a user test with the same budget. Lesson: cheap expert review can pay for itself (S003).
+19. **Three studies of five.** A team with a budget for fifteen users should run three studies of five, fixing and retesting between them. Lesson: iteration finds more than one large study (S002).
