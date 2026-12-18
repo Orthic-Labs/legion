@@ -9,9 +9,6 @@ import (
 )
 
 var bashGateCatastrophic = regexp.MustCompile(`(?i)(?:\brm\s+(?:-[^\s]*r[^\s]*\s+)?/(?:\s|$)|\b(?:mkfs|fdisk)\b|\bdd\b.*\bof=/dev/|chmod\s+-R\s+777\s+/|Remove-Item\b.*-Recurse\b.*(?:[A-Za-z]:[\\/]*|[\\/]\s*$))`)
-var bashGateForcePush = regexp.MustCompile(`(?i)\bgit\s+push\b.*(?:--force(?:-with-lease)?|\s-f(?:\s|$))`)
-var bashGateBranchDelete = regexp.MustCompile(`(?i)\bgit\s+branch\s+-D\b`)
-var bashGateStateChange = regexp.MustCompile(`(?i)\b(?:git\s+(?:reset\s+--hard|clean\b|rebase\b)|rm\s+-[^\s]*r\b|Remove-Item\b.*-Recurse|\b(?:rd|rmdir|del)\s+/s)`)
 
 // liveShellGate ports bash_gate with the default configuration. The
 // dispatcher binds liveShellGateCfg with the layered configuration.
@@ -132,16 +129,4 @@ func hgConfiguredBuild(cfg map[string]any, entries []ShellEntry) bool {
 		}
 	}
 	return false
-}
-
-func bashGateApproval(command string) HookResult {
-	code := "gate_rule"
-	if bashGateForcePush.MatchString(command) {
-		code = "rewrites_pushed"
-	} else if bashGateBranchDelete.MatchString(command) {
-		code = "deletes_unpushed_branch"
-	} else if bashGateStateChange.MatchString(command) {
-		code = "destroys_uncommitted"
-	}
-	return HookResult{Decision: "ask", Reason: "[legion rule] this state-changing command needs approval.", Code: code}
 }

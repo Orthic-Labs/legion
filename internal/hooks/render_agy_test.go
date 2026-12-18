@@ -13,7 +13,7 @@ func TestRenderAgyFixtures(t *testing.T) {
 		want        any
 	}{
 		{"pre tool ask", "pre_tool", HookResult{Decision: "ask", Reason: "confirm"}, map[string]any{"decision": "deny", "reason": "confirm"}},
-		{"pre tool allow", "pre_tool", HookResult{Decision: "allow"}, map[string]any{}},
+		{"pre tool allow", "pre_tool", HookResult{Decision: "allow"}, map[string]any{"decision": "allow"}},
 		{"prompt halt default", "prompt", HookResult{Decision: "halt"}, map[string]any{"terminationBehavior": "terminate", "injectSteps": []any{map[string]any{"errorMessage": map[string]any{"userMessage": "halted"}}}}},
 		{"session message", "session_start", HookResult{Context: "ctx", UserMessage: "msg"}, map[string]any{"injectSteps": []any{map[string]any{"systemMessage": map[string]any{"systemMessage": "ctx\nmsg"}}}}},
 		{"stop deny", "stop", HookResult{Decision: "deny", Reason: "blocked"}, map[string]any{"decision": "continue", "reason": "blocked"}},

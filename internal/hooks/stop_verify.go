@@ -22,8 +22,7 @@ import (
 // (weakened tests, freeze, gates, suppressions, cleanup, drift, complexity).
 
 var (
-	stopResetStates    = []string{"verifying", "awaiting-run", "verified", "pending-acceptance", "failed", "blocked"}
-	stopNoReopenStates = []string{"verified", "complete", "pending-acceptance", "blocked", "halted", "awaiting-run"}
+	stopResetStates = []string{"verifying", "awaiting-run", "verified", "pending-acceptance", "failed", "blocked"}
 
 	hgSnapshotPath   = hgRx(`(?i)(^|/)__snapshots__/|\.snap$|(^|/)(golden|goldens|expected|testdata/.*expected)[/.]|\.approved\.\w+$|\.golden$`)
 	hgSharedConfig   = hgRx(`(^|/)(pyproject\.toml|package\.json|setup\.cfg|Cargo\.toml|Makefile|justfile)$`)

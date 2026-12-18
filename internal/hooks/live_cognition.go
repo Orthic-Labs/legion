@@ -198,16 +198,6 @@ func unprovenCriteria(ctx context.Context, db *sql.DB, task *lifecycle.Task, tre
 	return evidence.UnprovenCriteria(ctx, db, task, tree)
 }
 
-func unprovenCommandCount(open []openCriterion) int {
-	n := 0
-	for _, c := range open {
-		if !c.Manual {
-			n++
-		}
-	}
-	return n
-}
-
 func criteriaText(open []openCriterion) string {
 	parts := make([]string, len(open))
 	for i, c := range open {

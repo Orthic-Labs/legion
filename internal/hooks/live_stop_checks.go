@@ -16,10 +16,10 @@ var liveStopNoReopenStates = map[string]bool{
 // arbitrateLiveStop applies the stop re-entry and blocked-condition rules. A
 // turn is reopened at most once, and only for a recorded finding.
 func arbitrateLiveStop(ctx context.Context, db *sql.DB, env Envelope, results []StopResult) (HookResult, error) {
-	return arbitrateConfiguredStop(ctx, db, env, results, false)
+	return arbitrateConfiguredStop(ctx, db, env, results)
 }
 
-func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, results []StopResult, managed bool) (HookResult, error) {
+func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, results []StopResult) (HookResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
