@@ -365,6 +365,20 @@ func TestGateSecretScanCoversOnlyWhatTheCommitAdds(t *testing.T) {
 	if !secretScan(`git add qa/fixture_test.txt && git commit -m "fixture"`) {
 		t.Fatal("a named untracked file that holds the key is scanned")
 	}
+	write("list.txt", "qa/fixture_test.txt\n")
+	for _, command := range []string{
+		`git add -Av && git commit -m "all"`,
+		`git add --pathspec-from-file list.txt && git commit -m "list"`,
+		`git add "qa/fixture_test.txt" && git commit -m "quoted"`,
+		`git stage qa/fixture_test.txt && git commit -m "stage"`,
+		`git -C . add qa/fixture_test.txt && git commit -m "work tree"`,
+		`cd qa && git add fixture_test.txt && git commit -m "relative cd"`,
+		"cd " + filepath.Join(repo, "qa") + ` && git add fixture_test.txt && git commit -m "absolute cd"`,
+	} {
+		if !secretScan(command) {
+			t.Fatalf("%q stages the file that holds the key", command)
+		}
+	}
 	write("src/a.rs", "fn a() {}\n")
 	write("src/b.rs", "fn b() {}\n")
 	hgGitIn(t, repo, "add", "src")

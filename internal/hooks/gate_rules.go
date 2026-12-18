@@ -113,8 +113,7 @@ var hgSecrets = []hgGateRule{
 }
 
 var hgCommitAll = hgRx(`\bgit\s+commit\b[^;&|]*(\s-[a-zA-Z]*a[a-zA-Z]*\b|\s--all\b|\s--include\b|\s-i\b|\s--\s)`)
-var hgChainedAdd = hgRx(`\bgit\s+add\b([^;&|]*)`)
-var hgMovesDir = hgRx(`(?:^|[;&|(])\s*(?:cd|pushd)\s+([^\s;&|]*)`)
+var hgAddText = hgRx(`\bgit\s+(add|stage)\b`)
 
 const (
 	hgAddNone = iota
@@ -123,61 +122,84 @@ const (
 	hgAddTree
 )
 
-// hgAddTargets is checks.add_targets: what the chained git add commands stage,
-// as paths relative to proj. A whole-tree token, a glob, a quoted path, or a
-// directory the paths cannot be resolved from widens the scan to the tree.
-func hgAddTargets(proj, cmd string) ([]string, int) {
-	found := hgChainedAdd.FindAllStringSubmatchIndex(cmd, -1)
-	if len(found) == 0 {
-		return nil, hgAddNone
-	}
+var hgMoveExes = map[string]bool{"cd": true, "chdir": true, "pushd": true, "popd": true, "set-location": true, "sl": true, "push-location": true, "pop-location": true}
+
+// hgAddTargets is checks.add_targets: what the git add commands in a chain
+// stage, as paths relative to proj. It reads the parsed entries, so quoting is
+// already resolved. Anything it cannot resolve exactly (a whole-tree flag, a
+// glob, pathspec magic, a variable, a pathspec file, another work tree, a
+// directory change it cannot follow, or an add the parser did not surface)
+// widens the scan to the tree.
+func hgAddTargets(proj, cwd string, entries []ShellEntry, cmd string) ([]string, int) {
 	base := proj
-	if moves := hgMovesDir.FindAllStringSubmatchIndex(cmd, -1); len(moves) > 0 {
-		dir := cmd[moves[0][2]:moves[0][3]]
-		if len(moves) > 1 || moves[0][0] > found[0][0] || !filepath.IsAbs(dir) || strings.ContainsAny(dir, "\"'\\$`*?[~") {
-			return nil, hgAddTree
-		}
-		base = filepath.Clean(dir)
+	if cwd != "" {
+		base = cwd
 	}
 	var paths []string
-	mode := hgAddPaths
-	for _, m := range found {
-		rest := cmd[m[2]:m[3]]
-		if strings.ContainsAny(rest, "\"'\\$`") {
+	adds, tracked, moved := 0, false, false
+	for i, e := range entries {
+		if hgMoveExes[e.Exe] {
+			if i == 0 && e.Exe == "cd" && len(e.Argv) == 1 && filepath.IsAbs(e.Argv[0]) && !strings.ContainsAny(e.Argv[0], "$`*?[~") {
+				base = filepath.Clean(e.Argv[0])
+			} else {
+				moved = true
+			}
+			continue
+		}
+		parts := hgGitPartsOf(e)
+		if parts.sub != "add" && parts.sub != "stage" {
+			continue
+		}
+		adds++
+		if moved || len(e.Argv) == 0 || e.Argv[0] != parts.sub {
 			return nil, hgAddTree
 		}
-		named := 0
-		for _, tok := range strings.Fields(rest) {
-			switch {
-			case tok == "-A" || tok == "--all" || tok == "." || tok == "*":
-				return nil, hgAddTree
-			case tok == "-u" || tok == "--update":
-				mode = hgAddTracked
-				named++
-			case strings.HasPrefix(tok, "-"):
-			case strings.ContainsAny(tok, "*?[~"):
-				return nil, hgAddTree
-			default:
-				full := tok
-				if !filepath.IsAbs(full) {
-					full = filepath.Join(base, tok)
-				}
-				rel, err := filepath.Rel(proj, full)
-				if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		named, literal := 0, false
+		for _, a := range parts.args {
+			if !literal && strings.HasPrefix(a, "-") && a != "-" {
+				switch {
+				case a == "--":
+					literal = true
+				case a == "--all" || a == "--no-ignore-removal" || strings.HasPrefix(a, "--pathspec-from-file"):
 					return nil, hgAddTree
+				case a == "--update":
+					tracked = true
+					named++
+				case strings.HasPrefix(a, "--"):
+				case strings.Contains(a, "A"):
+					return nil, hgAddTree
+				case strings.Contains(a, "u"):
+					tracked = true
+					named++
 				}
-				paths = append(paths, rel)
-				named++
+				continue
 			}
+			if a == "." || strings.HasPrefix(a, ":") || strings.ContainsAny(a, "*?[$`~") {
+				return nil, hgAddTree
+			}
+			full := a
+			if !filepath.IsAbs(full) {
+				full = filepath.Join(base, a)
+			}
+			rel, err := filepath.Rel(proj, full)
+			if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				return nil, hgAddTree
+			}
+			paths = append(paths, rel)
+			named++
 		}
 		if named == 0 {
-			mode = hgAddTracked
+			tracked = true
 		}
 	}
-	if mode == hgAddTracked {
-		if len(paths) > 0 {
-			return nil, hgAddTree
-		}
+	switch {
+	case adds < len(hgAddText.FindAllString(cmd, -1)):
+		return nil, hgAddTree
+	case adds == 0:
+		return nil, hgAddNone
+	case tracked && len(paths) > 0:
+		return nil, hgAddTree
+	case tracked:
 		return nil, hgAddTracked
 	}
 	return paths, hgAddPaths
@@ -940,9 +962,9 @@ func hgSecretInDiff(diff string) (name, sample string, found bool) {
 }
 
 // hgStagedSecret is checks.staged_secret.
-func hgStagedSecret(ctx context.Context, proj, cmd string) (string, string, bool) {
+func hgStagedSecret(ctx context.Context, proj, cwd string, entries []ShellEntry, cmd string) (string, string, bool) {
 	diff := hgGit(ctx, proj, 8*time.Second, "diff", "--cached", "-U0", "--no-color")
-	paths, mode := hgAddTargets(proj, cmd)
+	paths, mode := hgAddTargets(proj, cwd, entries, cmd)
 	if hgCommitAll.MatchString(cmd) || mode == hgAddTracked || mode == hgAddTree {
 		diff += hgGit(ctx, proj, 8*time.Second, "diff", "-U0", "--no-color")
 	} else if mode == hgAddPaths {
@@ -1248,7 +1270,7 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 		}
 	}
 	if hasCommit && cfgBool(cfg, "gate.secret_scan_on_commit", true) {
-		if name, sample, found := hgStagedSecret(ctx, proj, text); found {
+		if name, sample, found := hgStagedSecret(ctx, proj, env.Cwd, entries, text); found {
 			return hgGateDeny(ctx, db, env, fmt.Sprintf("This commit would include a likely %s (%s). Remove it, move it to an environment variable or secret store, and ignore the file.", name, sample), "secret_scan", ""), true
 		}
 	}

@@ -914,52 +914,82 @@ def secret_in_diff(diff: str):
 ADD_NONE, ADD_PATHS, ADD_TRACKED, ADD_TREE = range(4)
 
 
-def add_targets(proj: str, cmd: str):
-    """What the chained git add commands stage, as paths relative to proj. A
-    whole-tree token, a glob, a quoted path, or a directory the paths cannot be
-    resolved from widens the scan to the tree."""
-    found = list(re.finditer(r"\bgit\s+add\b([^;&|]*)", cmd))
-    if not found:
-        return [], ADD_NONE
-    base = proj
-    moves = list(re.finditer(r"(?:^|[;&|(])\s*(?:cd|pushd)\s+([^\s;&|]*)", cmd))
-    if moves:
-        d = moves[0].group(1)
-        if len(moves) > 1 or moves[0].start() > found[0].start() or not os.path.isabs(d) or any(c in d for c in "\"'\\$`*?[~"):
-            return [], ADD_TREE
-        base = os.path.normpath(d)
-    paths, mode = [], ADD_PATHS
-    for m in found:
-        rest = m.group(1)
-        if any(c in rest for c in "\"'\\$`"):
-            return [], ADD_TREE
-        named = 0
-        for tok in rest.split():
-            if tok in ("-A", "--all", ".", "*"):
-                return [], ADD_TREE
-            if tok in ("-u", "--update"):
-                mode = ADD_TRACKED
-                named += 1
-            elif tok.startswith("-"):
-                continue
-            elif any(c in tok for c in "*?[~"):
-                return [], ADD_TREE
+MOVE_EXES = frozenset(("cd", "chdir", "pushd", "popd", "set-location", "sl", "push-location", "pop-location"))
+
+
+def _git_sub(argv):
+    i = 0
+    while i < len(argv) and argv[i].startswith("-"):
+        i += 2 if argv[i] in ("-C", "--git-dir", "--work-tree", "--namespace", "--exec-path", "-c") else 1
+    return (argv[i], argv[i + 1:], i) if i < len(argv) else ("", [], i)
+
+
+def add_targets(proj: str, cmd: str, entries=None, cwd: str = ""):
+    """What the git add commands in a chain stage, as paths relative to proj. It
+    reads the parsed entries, so quoting is already resolved. Anything it cannot
+    resolve exactly (a whole-tree flag, a glob, pathspec magic, a variable, a
+    pathspec file, another work tree, a directory change it cannot follow, or an
+    add the parser did not surface) widens the scan to the tree."""
+    base = cwd or proj
+    paths, adds, tracked, moved = [], 0, False, False
+    for i, e in enumerate(parse_shell(cmd) if entries is None else entries):
+        exe, argv = e["exe"], e["argv"]
+        if exe in MOVE_EXES:
+            if i == 0 and exe == "cd" and len(argv) == 1 and os.path.isabs(argv[0]) and not any(c in argv[0] for c in "$`*?[~"):
+                base = os.path.normpath(argv[0])
             else:
-                rel = os.path.relpath(tok if os.path.isabs(tok) else os.path.join(base, tok), proj)
-                if rel in (".", "..") or rel.startswith(".." + os.sep):
+                moved = True
+            continue
+        if exe != "git":
+            continue
+        sub, args, at = _git_sub(argv)
+        if sub not in ("add", "stage"):
+            continue
+        adds += 1
+        if moved or at != 0:
+            return [], ADD_TREE
+        named, literal = 0, False
+        for a in args:
+            if not literal and a.startswith("-") and a != "-":
+                if a == "--":
+                    literal = True
+                elif a in ("--all", "--no-ignore-removal") or a.startswith("--pathspec-from-file"):
                     return [], ADD_TREE
-                paths.append(rel)
-                named += 1
+                elif a == "--update":
+                    tracked = True
+                    named += 1
+                elif a.startswith("--"):
+                    pass
+                elif "A" in a:
+                    return [], ADD_TREE
+                elif "u" in a:
+                    tracked = True
+                    named += 1
+                continue
+            if a == "." or a.startswith(":") or any(c in a for c in "*?[$`~"):
+                return [], ADD_TREE
+            try:
+                rel = os.path.relpath(a if os.path.isabs(a) else os.path.join(base, a), proj)
+            except ValueError:
+                return [], ADD_TREE
+            if rel in (".", "..") or rel.startswith(".." + os.sep):
+                return [], ADD_TREE
+            paths.append(rel)
+            named += 1
         if named == 0:
-            mode = ADD_TRACKED
-    if mode == ADD_TRACKED:
+            tracked = True
+    if adds < len(re.findall(r"\bgit\s+(?:add|stage)\b", cmd)):
+        return [], ADD_TREE
+    if adds == 0:
+        return [], ADD_NONE
+    if tracked:
         return [], ADD_TREE if paths else ADD_TRACKED
     return paths, ADD_PATHS
 
 
-def staged_secret(proj: str, cmd: str = ""):
+def staged_secret(proj: str, cmd: str = "", entries=None, cwd: str = ""):
     diff = lg._git("diff", "--cached", "-U0", "--no-color", cwd=proj, timeout=8)
-    paths, mode = add_targets(proj, cmd)
+    paths, mode = add_targets(proj, cmd, entries, cwd)
     if COMMIT_ALL.search(cmd) or mode in (ADD_TRACKED, ADD_TREE):
         diff += lg._git("diff", "-U0", "--no-color", cwd=proj, timeout=8)
     elif mode == ADD_PATHS:
