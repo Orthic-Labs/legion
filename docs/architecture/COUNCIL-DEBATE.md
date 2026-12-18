@@ -1,0 +1,61 @@
+# Council debate
+
+Status: part 1 (Legion) is built on branch `feat/council-debate`. Part 2 (the room in Prana) is designed in `COUNCIL-DEBATE-PRANA.md` and not built.
+
+## Why
+
+Adrian, 18 December 2026: "I came across a repository and I wanted to design something similar for us … moving forward I would like to continue to call it council because that is what it is", and "having a section in prana where the agents can talk to each other is ideal since that's my number 1 used tool now and moving forward".
+
+Council had one shape: six blind seats and an adjudicator. That is right for checking a work artifact, where seats that see each other herd. It is thin for a choice between options, where the useful part is two practitioners arguing the point they disagree on. DEBATE adds that, as a third Council mode beside DECISION_CHALLENGE and BLOCKER_CONSULT. The two blind modes are unchanged.
+
+The repository Adrian saw was reported to us as `nateherkai/roast-room`. We did not read it; nothing here is copied from it, and nothing of its runtime is used. Earlier attempts (Agent Room, Roundtable, Citadel) ran as a separate daemon and were removed. This one adds no process: it is five commands in the existing `lg-council`.
+
+## The rules
+
+A model never decides the things below. `lg-council` does, from the record.
+
+1. **Round 1 is blind.** The same six seats as a challenge round, one identical packet, the isolation check. Each seat returns an opening card: a thesis, a score from 1 to 10 for every option, a ruin risk (NONE, POSSIBLE, LIKELY) and a door (ONE_WAY, TWO_WAY) per option, and the cheapest test that would change its scores.
+2. **Only seats that clash continue.** An option whose scores are spread by three points or more is a crux. The two widest are kept, each with its highest and lowest scorer, so at most four seats go on.
+3. **False unanimity is challenged.** If every card picks the same option within one point everywhere, the first challenging seat must argue the strongest case against the pick and its top scorer answers.
+4. **A score moves only on a quote.** In an exchange a seat names the seat it disagrees with most, rebuts it and concedes the strongest point against itself. A score change counts only if it quotes at least twelve characters of the packet or of a note from the chair. Other moves are recorded and not counted.
+5. **The user is the chair.** Between rounds the user may add a note. It is stored verbatim and later rounds may quote it. No agent writes a chair note.
+6. **One exchange; a second only when the user asks.** Never a third.
+7. **The outcome is capped.** The adjudicator gives GO, GO_WITH_CONDITIONS, RESHAPE or UNRESOLVED. On the option with the highest mean score: a LIKELY ruin risk with no mitigation caps it at RESHAPE; a mitigated one, or a one-way door whose scores are spread by four or more, caps it at GO_WITH_CONDITIONS and adds the mitigation or the lowest scorer's cheapest test as a precondition; a tie for the lead or a failed challenging seat is UNRESOLVED. A cap never raises a verdict.
+8. **Dissent is kept.** Every seat that still prefers another option is listed with its own thesis.
+9. **Advisory.** A debate grants no authority, like every Council run.
+
+## What was built
+
+| Piece | Where |
+| --- | --- |
+| The rules above, as code | `internal/council/debate.go` |
+| `lg-council cruxes <debate>` | The cruxes and the continuing seats |
+| `lg-council debate-payload --instructions … --packet … --debate … --lens … --round 2\|3` | What a continuing seat reads; other seats by lens, never by model |
+| `lg-council debate-result <debate> --request <request>` | Means, leader, cap, preconditions, dissents, uncounted moves, outcome |
+| `lg-council validate-debate <debate> --request <request>` | Schema, digest, seats, and that the stored cruxes, result and outcome equal the computed ones |
+| `lg-council debate-events <debate> [--request <request>]` | The debate as ordered JSON lines for a viewer |
+| Record schema | `skills/council/lib/schemas/council-debate-v1.schema.json` |
+| Request schema | `council-request-v2` gains mode `DEBATE` and `options` |
+| Seat instructions | `skills/council/references/debate/opening.md`, `exchange.md` |
+| Method | `roster/council/DOCTRINE.md`, section Debate; `skills/council/SKILL.md`, section DEBATE |
+| Role card | `roster/council/agent.yaml` revision 2: a seat may answer another seat inside a debate exchange only |
+
+The doctrine change is an amendment to Council itself. A personal agent still cannot add a mode by extension (C03-R12), and Council's agent modes stay `[]` (C03-R08): DEBATE is a request mode, like BLOCKER_CONSULT.
+
+## Not built, on purpose
+
+- **Practitioner brains.** Seats use the existing role cards in `skills/council/references/lenses/`. A compiler that distils a named person's public work into a seat is a separate decision; whether it improves a debate is unmeasured.
+- **Boards per lane.** `lg-council mix <type>` already gives a six-seat mix for sixteen artifact types, fourteen of them other than code and plan.
+- **Retrieval, one-click handoff, starting a debate from the hub.** See part 2.
+
+## Proof
+
+- `gate build . --workspace root` at the branch head: build pass, tests pass.
+- `internal/council/debate_test.go` covers the crux rule, false unanimity, the no-exchange case, counted and uncounted moves, each cap, a degraded debate, and one test that drives all five commands in the skill's order and checks a tampered record fails.
+- One live debate on an invented offer decision (three options), 18 December 2026, driven command by command in the skill's order:
+  - With the shipped roster it ended DEGRADED, two cards of six, and wrote no record, as the doctrine requires. Four roster models no longer exist: `z-ai/glm-5.3`, `moonshotai/kimi-k2.6` and `deepseek-ai/deepseek-v4.1-flash` return HTTP 410 from NIM (end of life 28 October, 15 and 16 November 2026), and Muse reports `muse-wonder-full-1.0` does not exist.
+  - As a pipeline smoke, with the four dead seats run on the two seat models that still answer (`claude-fable-5-1`, `z-ai/glm-5.3-flash`): six cards returned, one crux (option B, spread 3), both clashing seats replied and conceded a point, one seat moved a score by quoting the packet and the move counted. The adjudicator `gpt-6-astra` failed on a Codex usage limit; the roster's alternate adjudicator `claude-fable-5-1` gave GO_WITH_CONDITIONS. `validate-debate` exit 0, `debate-events` printed 16 events ending in `verdict.ready`. This proves the pipeline and the seat instructions. It does not prove seat independence: two models held six seats.
+
+## Blocker found
+
+The seat roster in `internal/council/data.go` names four models that no longer exist and an adjudicator on an account at its usage limit until 22 December 2026. Every Council run, blind or debate, is DEGRADED until Adrian names replacements. The doctrine forbids substituting a model for a seat, so this was not changed here.
