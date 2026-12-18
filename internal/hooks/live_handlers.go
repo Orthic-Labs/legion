@@ -14,7 +14,7 @@ func LiveDependencies() DispatchDependencies {
 	return DispatchDependencies{live: true, Now: time.Now().Unix()}
 }
 
-func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
+func bindLiveHandlers(deps *DispatchDependencies) {
 	db := deps.DB
 	cfg := deps.Config
 	deps.Policy.Build = func(candidate string) bool { return hgExpensiveText(cfg, candidate) }
@@ -77,8 +77,6 @@ func bindLiveHandlers(deps *DispatchDependencies, managed bool) {
 			return genericResult(livePostCompactCfg(ctx, db, env, cfg))
 		case "skill_records":
 			return genericResult(liveSkillRecords(ctx, db, env))
-		case "named_skill":
-			return HookResult{}, false, liveNamedSkill(ctx, db, env)
 		case "progress":
 			return genericResult(liveProgressPost(ctx, db, env))
 		case "designer":

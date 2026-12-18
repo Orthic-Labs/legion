@@ -22,7 +22,7 @@ Every harness payload becomes one event (`DecodeEnvelope` in `internal/hooks/env
 | `calls` | list | Optional. `post_tool_batch` only. Items `{name, kind, input, output, exit_code, is_error}` (`output` is text; `exit_code` is an integer or null; `is_error` is present only when the harness reports it). |
 | `edits` | list | Optional. Present for `kind` `edit`, `write`, `patch`. Items below. |
 | `final_message` | string or null | Optional. `stop` only. `null` means the harness gave none (agy); `""` means empty. |
-| `stop_results` | list | Optional (defined here). `stop` only, and only for `stop_arbiter`. Set by the dispatcher: after the stop modules ran, it appends one item per module in module order and then calls `stop_arbiter.handle(event, cfg)`. Item: `{"module": "stop_verify" \| "named_skill" \| "progress" \| "designer", "reopen": boolean, "reason": string, "kind": <kind>}`, plus the reserved `bp_condition` (below). A module that failed or timed out has no item and is counted in `hook_errors`. |
+| `stop_results` | list | Optional (defined here). `stop` only, and only for `stop_arbiter`. Set by the dispatcher: after the stop modules ran, it appends one item per module in module order and then calls `stop_arbiter.handle(event, cfg)`. Item: `{"module": "stop_verify" \| "progress" \| "designer", "reopen": boolean, "reason": string, "kind": <kind>}`, plus the reserved `bp_condition` (below). A module that failed or timed out has no item and is counted in `hook_errors`. |
 | `stop_reentry` | boolean | Required. `true` when the harness says this stop follows a block (`stop_hook_active`, agy `continuationActive`). `false` on every other event. |
 | `trigger` | `manual` or `auto` | Optional. `pre_compact`, `post_compact` (defined here). |
 | `source` | `startup`, `resume`, `clear` or `compact` | Optional. `session_start` (defined here). |
@@ -133,7 +133,7 @@ Retired on 18 December 2026: the Python signature `handle(event: dict, cfg: dict
 ### Modules
 
 Mandatory: `bash_gate`, `edit_guard`, `stop_verify`, `stop_arbiter`, `loop_guard`, `run_halt`.
-Optional: `router`, `orders`, `named_skill`, `progress`, `designer`, `skill_records`, `squeeze`, `injection_screen`, `precompact`, `postcompact`, `blueprint_status`.
+Optional: `router`, `orders`, `progress`, `designer`, `skill_records`, `squeeze`, `injection_screen`, `precompact`, `postcompact`, `blueprint_status`.
 Core handlers, not modules (never switched off, fail soft): `session_start` (orientation lines, notices, hook-error count), `record_turn` (turn snapshot at `prompt`), `subagent_start` (return-format contract), `model_switch`.
 
 `LEGION_HOOK_OFF=<comma list>` switches off optional modules by name. It never switches off a mandatory module (defined here; the Rust hook read the same variable).
@@ -143,12 +143,12 @@ Order per event (fixed):
 | Event | Order |
 | --- | --- |
 | `session_start` | `session_start`, `orders`, `blueprint_status` |
-| `prompt` | `record_turn`, `run_halt` (records; reads `event["prompt"]` only, for result lines), `orders`, `named_skill`, `skill_records`, `router` |
+| `prompt` | `record_turn`, `run_halt` (records; reads `event["prompt"]` only, for result lines), `orders`, `skill_records`, `router` |
 | `pre_tool`, shell | `bash_gate`, `run_halt` |
 | `pre_tool`, edit, write, patch | `edit_guard` |
 | `post_tool` | `run_halt` (records), `skill_records`, `progress`, `designer`, `loop_guard` (harnesses without `post_tool_batch`), `squeeze`, `injection_screen` |
 | `post_tool_batch` | `loop_guard` |
-| `stop` | `stop_verify`, `named_skill`, `progress`, `designer`, then `stop_arbiter` |
+| `stop` | `stop_verify`, `progress`, `designer`, then `stop_arbiter` |
 | `pre_compact` | `precompact` |
 | `post_compact` | `postcompact` |
 | `subagent_start` | `subagent_start`, `blueprint_status` |
@@ -425,7 +425,7 @@ Where RightKit's `build-control-policy` is installed, it keeps raw-build refusal
 
 ## Shape: standing orders
 
-Source: `words.rs` and `transcript.rs` at `ee742afb`. `orders` runs on `prompt` and `session_start`; `named_skill`, `skill_records` and the prompt record share the same filter.
+Source: `words.rs` and `transcript.rs` at `ee742afb`. `orders` runs on `prompt` and `session_start`; `skill_records` and the prompt record share the same filter.
 
 A prompt is Adrian's typed words only when, after `trim_start`, it is non-empty, does not start with any of these, and contains no marker below:
 
@@ -755,6 +755,7 @@ Evidence. Read-only counts over the repository stores of 15 repositories on the 
 - 19D-9 (secret scan before a commit command). The scan reads the checkout the commit acts on, after a leading `cd` or with `git -C`. It treats `commit -a`, `--include`, `--only` and named paths as taking working-tree content, whatever precedes the subcommand. It widens to the tree on any directory change it cannot follow, reads forced adds of ignored files, and lists untracked files by exact name.
 - 19D-10. Proven by `internal/delivery/delivery_test.go`, `internal/lgtask/delivery_test.go`, `internal/hooks/gate_ladder_test.go`, `internal/hooks/live_stop_checks_test.go`, `internal/hooks/gate_rules_test.go` (`TestGateNeverAsksForGitOperations`, `TestGateSecretScanCoversOnlyWhatTheCommitAdds`, `TestSecretScanReadsTheCheckoutTheCommitActsOn`), `internal/install/install_test.go` and the journeys in `cmd/lg-hook`.
 - 19D-11. Not covered, on record. Nothing here has run on Windows or from an installed release. A merge on the host is not checked by anything local. `lg-verify`, depth, rungs and the lifecycle remain as an optional tool; no code of theirs is deleted here. Antigravity shows none of the notes of 19D-6 to 19D-8: its renderer drops stop notes and pre-tool context (#183). A pre-push hook written by an earlier release keeps its marker, so the shell rule leaves the push to it, and it judges HEAD and not the pushed refs until `lg-install git --repair` rewrites it.- 19D-12. Superseded text, left in place above and no longer in force: in the git-hooks shape, item 2's `lg-verify --status` calls, the fail-closed paragraph (B02) and the closing paragraph on `--for commit` and `--for push`; C04-R18 and 14D-5 for the `verification` reason; 15D-10's refusal and 15D-11's reopen; 15D-12. In C05, the push column of the depth table, C05-R06 for `push.policy`, and the `--for push` row. In `ARCHITECTURE.md`, the push column of "Evidence required for completion and push" and the stop arbiter's reopen for an unverified tree. The settings `push.policy`, `stop_verify.require_full` and `stop_verify.require_commands` are still accepted and no longer read. A supervised stop no longer reopens when its state cannot be read.
+- 19D-13 (corrects lists in place; supersedes the passages named). `named_skill` is no longer a stop module, optional module or prompt handler: its stop check had no effect, and its prompt recording (`skill_named`) had no reader, so both went with the module. The `ports.named_skill` toggle (C08) now enables nothing. Corrected in place: the module enumeration at line 25, the optional and prompt lists at 136 and 146, the stop list at 151 and the filter note at 428. Superseded, left in place: the `named_skill` kind at line 131 (no module produces it); item 3a's managed excuse at line 237; item 4's honest-report pattern at line 238; and C04-R18 at line 520. The arbiter has neither excuse: each reason with `reopen` true counts, one reopen per turn (19D-6). C05-R18 is superseded by C05 19E-5.
 
 ## Amendment of 19 December 2026: Codex hooks on Windows
 

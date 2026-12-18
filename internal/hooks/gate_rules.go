@@ -90,9 +90,6 @@ var hgAllArgs = hgSet("tee", "touch", "truncate", "rm", "rmdir", "unlink", "shre
 	"set-content", "sc", "add-content", "ac", "out-file", "tee-object", "new-item", "ni", "copy-item", "cpi", "move-item", "mi", "rename-item", "ren", "remove-item", "ri", "clear-content")
 var hgLastArg = hgSet("cp", "install", "ln", "rsync", "copy", "xcopy", "robocopy", "scp")
 var hgInterpreters = hgSet("python", "python3", "py", "node", "deno", "bun", "ruby", "perl", "php", "sh", "bash", "zsh")
-var hgSafeRm = hgSet("node_modules", "dist", "build", "out", ".cache", "cache", "target", "__pycache__", "coverage", ".next", ".nuxt", ".turbo",
-	".parcel-cache", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".venv", "venv", "tmp", ".tmp", ".gradle", ".dart_tool",
-	".svelte-kit", "storybook-static", ".expo", "logs")
 
 var hgNotes = []hgGateRule{
 	{hgRx(`(?i)\b(npm|pnpm|yarn)\s+publish\b|\bcargo\s+publish\b|\btwine\s+upload\b|\bgem\s+push\b|\bgh\s+release\s+create\b`), "publishes a release or package, which cannot be undone"},
@@ -738,8 +735,6 @@ func hgIsRecursive(e ShellEntry) bool {
 	}
 	return false
 }
-
-var hgDriveFlag = hgRx(`^/[A-Za-z]$`)
 
 func hgNoteContext(text string) string {
 	var notes []string
