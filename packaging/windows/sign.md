@@ -18,10 +18,13 @@ portable ZIP. A receipt is valid only when it records exactly three files with
 and each final SHA-256.
 
 Windows signing lives in `@rightkit/release` only: this repository keeps no
-signing script and never calls `signtool` itself. The one command is
-`right-release sign-windows`; it signs each file with Microsoft Artifact
-Signing (`signtool` and the Azure.CodeSigning dlib, RFC 3161 timestamp), then
-verifies it with `signtool verify /pa /v`, and fails closed.
+signing script and never calls `signtool` itself. The one signer is the
+module `node_modules/@rightkit/release/sign-windows.mjs`, run with `node`; it
+signs each file with Microsoft Artifact Signing (`signtool` and the
+Azure.CodeSigning dlib, RFC 3161 timestamp), then verifies it with
+`signtool verify /pa /v`, and exits non-zero on any failure. It is not run
+through the `right-release` command, whose guards are for app repositories
+(contract C10, 15R-37).
 
 Signing inputs use canonical `sign-windows.mjs` environment names:
 `AZURE_CODESIGN_DLIB_PATH` (or `AZURE_ARTIFACT_SIGNING_DLIB_PATH`),
@@ -31,17 +34,18 @@ Signing inputs use canonical `sign-windows.mjs` environment names:
 workload identity or the Azure CLI.
 
 Over SSH there is no desktop logon session and the Azure CLI's token cache
-cannot be read, so `right-release sign-windows` runs `signtool` and `az` inside
-the signed-in desktop session through a scheduled task. Node must be on `PATH`
-of the SSH session. `packaging/README.md` has the commands.
+cannot be read, so `sign-windows.mjs` runs `signtool` and `az` inside the
+signed-in desktop session through a scheduled task: two tasks per file, headless
+since 0.6.115. Node must be on `PATH` of the SSH session. `packaging/README.md`
+has the commands.
 
 name: Legion Windows signing
 
 steps:
   - name: Sign and verify
-    run: pnpm exec right-release sign-windows --receipt ".right-release\receipts\windows-x86_64-raw-exe.json" "dist\native\windows-x86_64\legion-<version>\bin\legion.exe"
+    run: node node_modules/@rightkit/release/sign-windows.mjs --receipt ".right-release\receipts\windows-x86_64-raw-exe.json" "dist\native\windows-x86_64\legion-<version>\bin\legion.exe"
   - name: Verify again
-    run: pnpm exec right-release sign-windows --verify-only "dist\native\windows-x86_64\legion-<version>\bin\legion.exe"
+    run: node node_modules/@rightkit/release/sign-windows.mjs --verify-only "dist\native\windows-x86_64\legion-<version>\bin\legion.exe"
 
 For ARM64, run same two steps against
 `dist\native\windows-arm64\legion-<version>\bin\legion.exe` & select the

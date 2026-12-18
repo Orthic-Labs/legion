@@ -909,8 +909,8 @@ jobs:
           $ErrorActionPreference = "Stop"
           $programs = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP "signed\bin") -Filter *.exe | ForEach-Object { $_.FullName })
           if ($programs.Count -eq 0) { throw "no programs to sign" }
-          pnpm exec right-release sign-windows @programs
-          if ($LASTEXITCODE -ne 0) { throw "right-release sign-windows failed on the programs" }
+          node node_modules/@rightkit/release/sign-windows.mjs @programs
+          if ($LASTEXITCODE -ne 0) { throw "sign-windows.mjs failed on the programs" }
       - name: Sign the catalog of a stand-in manifest
         shell: pwsh
         env:
@@ -926,8 +926,8 @@ jobs:
           $catalog = $manifest -replace '\.json$', '.cat'
           New-FileCatalog -Path $manifest -CatalogFilePath $catalog -CatalogVersion 2.0 | Out-Null
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "$catalog does not hold the hash of $manifest" }
-          pnpm exec right-release sign-windows $catalog
-          if ($LASTEXITCODE -ne 0) { throw "right-release sign-windows failed on the catalog of the stand-in manifest" }
+          node node_modules/@rightkit/release/sign-windows.mjs $catalog
+          if ($LASTEXITCODE -ne 0) { throw "sign-windows.mjs failed on the catalog of the stand-in manifest" }
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog no longer holds the hash of $manifest" }
       - name: Pack the signed programs
         run: |
@@ -1125,8 +1125,8 @@ jobs:
           if (Test-Path -LiteralPath $catalog) { Remove-Item -Force -LiteralPath $catalog }
           New-FileCatalog -Path $manifest -CatalogFilePath $catalog -CatalogVersion 2.0 | Out-Null
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "$catalog does not hold the hash of $manifest" }
-          pnpm exec right-release sign-windows $catalog
-          if ($LASTEXITCODE -ne 0) { throw "right-release sign-windows failed on the catalog of the release manifest" }
+          node node_modules/@rightkit/release/sign-windows.mjs $catalog
+          if ($LASTEXITCODE -ne 0) { throw "sign-windows.mjs failed on the catalog of the release manifest" }
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog no longer holds the hash of $manifest" }
           $signed = $found[0].FullName -replace '\.json$', '.cat'
           $read = (go run ./cmd/xtask signature-status --catalog $signed --manifest $found[0].FullName | ConvertFrom-Json).files[0]

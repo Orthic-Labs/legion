@@ -70,7 +70,7 @@ says whether the folder is a release: it exits 1 for a build whose programs are 
 programs Apple has not accepted, or that carries no qualification report.
 
 The manifest's signature, `legion-<version>.manifest.cat`, is a Windows catalog of the manifest signed
-with Microsoft Artifact Signing by `right-release sign-windows`. It is made in the release run only. On Windows,
+with Microsoft Artifact Signing by `@rightkit/release`'s `sign-windows.mjs`. It is made in the release run only. On Windows,
 `Test-FileCatalog -Path <manifest> -CatalogFilePath <catalog>` says whether the manifest is the one
 that was signed, and `Get-AuthenticodeSignature <catalog>` shows who signed it. The SBOM and the
 provenance are not signed by themselves: the signed manifest holds their SHA-256.
@@ -90,16 +90,18 @@ runs the macOS and Windows tests.
 ### Sign a local build on Windows, over SSH
 
 Windows signing lives in `@rightkit/release` only (contract C10, 15R-37): the repository has no signing
-script. The command is `right-release sign-windows`, pinned in `package.json`. Over SSH a process has no
-desktop logon session and the Azure CLI's token cache cannot be read, so the command runs `signtool` and
-`az` inside the signed-in desktop session through a scheduled task. Each call to `signtool` or `az` is one
-task, so signing N files starts 2N + 1 tasks plus a few lookups of unset user environment variables, each
-started through `conhost.exe --headless` so that no console window opens on the desktop.
+script. The signer is the module `sign-windows.mjs` of the `@rightkit/release` pinned in `package.json`,
+run with `node`, not through the `right-release` command (C10, 15R-37). Over SSH a process has no
+desktop logon session and the Azure CLI's token cache cannot be read, so the module runs `signtool` and
+`az` inside the signed-in desktop session through a scheduled task. The cost is two desktop-session tasks
+per file (one to sign, one to verify), plus one token check and a few lookups of unset user environment
+variables. Since 0.6.115 each task starts through `conhost.exe --headless`, so no console window opens on
+the desktop.
 
 Needs on the Windows machine:
 
 - The signing user is signed in at the Windows desktop, and has run an interactive `az login` there.
-- Node is on the `PATH` of the SSH session, because `right-release` and the desktop-session task both run
+- Node is on the `PATH` of the SSH session, because the signer and the desktop-session task both run
   with it. Check with `node --version` in that session; `package.json` `engines` asks for Node 26.15 or newer.
 - pnpm 12.29.0 and Go (`go.mod`), to install the pinned `@rightkit/release` and to build.
 - `signtool.exe` and `Azure.CodeSigning.Dlib.dll`: under `%LOCALAPPDATA%\AzureArtifactSigningTools`, or
@@ -113,16 +115,15 @@ The commands, in PowerShell over SSH, from a clean checkout of the commit being 
     pnpm install --frozen-lockfile --ignore-scripts
     go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out dist\local-sign\bin
     $programs = @(Get-ChildItem dist\local-sign\bin -Filter *.exe | ForEach-Object { $_.FullName })
-    pnpm exec right-release sign-windows --dry-run @programs
-    pnpm exec right-release sign-windows --receipt dist\local-sign\receipt.json @programs
-    pnpm exec right-release sign-windows --verify-only @programs
+    node node_modules/@rightkit/release/sign-windows.mjs --dry-run @programs
+    node node_modules/@rightkit/release/sign-windows.mjs --receipt dist\local-sign\receipt.json @programs
+    node node_modules/@rightkit/release/sign-windows.mjs --verify-only @programs
     go run ./cmd/xtask signature-status --goos windows @programs
 
-`--dry-run` signs nothing and prints what it would sign. `sign-windows` signs each file, verifies it with
-`signtool verify /pa /v` and fails unless the signer is `Damned Ventures LLC` and a timestamp is present;
-`--receipt` writes the before and after SHA-256 of each file. Before it signs, `right-release` checks the
-repository (its execution policy and its app check); when it refuses it says why and signs nothing. `signature-status` must read each program as
-`signed`. If a call ends with `SIGN_WINDOWS_TOKEN_UNAVAILABLE`, nobody is signed in at the desktop or the
+`--dry-run` signs nothing and prints what it would sign. The signer signs each file, verifies it with
+`signtool verify /pa /v`, fails with a non-zero exit unless the signer is `Damned Ventures LLC` and a
+timestamp is present, and stops at the first failure. `--receipt` writes the before and after SHA-256 of
+each file. `signature-status` must read each program as `signed`. If a call ends with `SIGN_WINDOWS_TOKEN_UNAVAILABLE`, nobody is signed in at the desktop or the
 `az` sign-in has expired: sign in there and run it again. `package-release` runs on Linux or macOS, so copy
 `dist\local-sign\bin` to that machine and package with `--signed windows/amd64=<folder>`, as the release run
 does.
