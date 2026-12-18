@@ -580,6 +580,10 @@ func TestHostCommandsGoThroughTheDescriptorList(t *testing.T) {
 	}
 }
 
+const codexHooksFixture = `{"hooks":{
+ "SessionStart":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex session_start","commandWindows":"cmd /d /c %PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd codex session_start"}]}],
+ "Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex stop","commandWindows":"cmd /d /c %PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd codex stop"}]}]}}`
+
 func TestDoctor(t *testing.T) {
 	build := func(t *testing.T) *installFixture {
 		f := newInstallFixture(t, "linux")
@@ -591,9 +595,11 @@ func TestDoctor(t *testing.T) {
 		} {
 			f.writeFile(t, filepath.Join(f.env.Root, filepath.FromSlash(rel)), `{}`)
 		}
-		for _, rel := range []string{"bin/legion", "bin/lg-verify", "plugin/rules/AGENTS.md", "plugin/assets/logo.svg"} {
+		for _, rel := range []string{"bin/legion", "bin/lg-verify", "plugin/rules/AGENTS.md", "plugin/assets/logo.svg", "plugin/core/hooks/lg-hook", "plugin/core/hooks/lg-hook.cmd"} {
 			f.writeFile(t, filepath.Join(f.env.Root, filepath.FromSlash(rel)), "x")
 		}
+		f.writeFile(t, filepath.Join(f.env.Root, "plugin", ".codex-plugin", "plugin.json"), `{"version":"1.0.1","hooks":"./core/hooks/codex.json"}`)
+		f.writeFile(t, filepath.Join(f.env.Root, "plugin", "core", "hooks", "codex.json"), codexHooksFixture)
 		return f
 	}
 	t.Run("healthy", func(t *testing.T) {
@@ -642,6 +648,73 @@ func TestDoctor(t *testing.T) {
 		f.out.Reset()
 		if code := f.env.Doctor(); code != 1 || !strings.Contains(f.out.String(), "core.hooksPath is") {
 			t.Fatalf("code=%d out=%s", code, f.out.String())
+		}
+	})
+	t.Run("codex hooks name the launcher of this OS", func(t *testing.T) {
+		for goos, want := range map[string]string{"linux": "core/hooks/lg-hook\n", "windows": "core/hooks/lg-hook.cmd\n"} {
+			f := build(t)
+			f.env.GOOS = goos
+			if code := f.env.Doctor(); code != 0 || !strings.Contains(f.out.String(), "ok   codex hooks: 2 hooks on "+goos+" start "+want) {
+				t.Fatalf("%s: code=%d out=%s", goos, code, f.out.String())
+			}
+		}
+	})
+	t.Run("a Windows hook that needs sh fails", func(t *testing.T) {
+		f := build(t)
+		f.env.GOOS = "windows"
+		f.writeFile(t, filepath.Join(f.env.Root, "plugin", "core", "hooks", "codex.json"),
+			`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex stop"}]}]}}`)
+		if code := f.env.Doctor(); code != 1 || !strings.Contains(f.out.String(), "FAIL codex hooks: Stop starts") || !strings.Contains(f.out.String(), "no sh") {
+			t.Fatalf("code=%d out=%s", code, f.out.String())
+		}
+	})
+	t.Run("a missing launcher fails", func(t *testing.T) {
+		f := build(t)
+		f.env.GOOS = "windows"
+		os.Remove(filepath.Join(f.env.Root, "plugin", "core", "hooks", "lg-hook.cmd"))
+		if code := f.env.Doctor(); code != 1 || !strings.Contains(f.out.String(), "FAIL codex hooks: Stop launcher core/hooks/lg-hook.cmd is missing") {
+			t.Fatalf("code=%d out=%s", code, f.out.String())
+		}
+	})
+	t.Run("codex is reported by its plugin registration, not by a hooks file", func(t *testing.T) {
+		f := build(t)
+		home := t.TempDir()
+		root := f.env.Root
+		f.env.HostEnv = func() host.HostEnv {
+			return host.HostEnv{Home: home, Current: root, LookPath: func(string) (string, error) { return "", os.ErrNotExist }, Run: failingRunner{}}
+		}
+		state := func() string {
+			f.out.Reset()
+			f.env.Doctor()
+			for _, l := range strings.Split(f.out.String(), "\n") {
+				if fields := strings.Fields(l); len(fields) > 1 && fields[0] == "codex" {
+					return strings.Join(fields[1:], " ")
+				}
+			}
+			return ""
+		}
+		f.writeFile(t, filepath.Join(home, ".codex", "hooks.json"), `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh lg-hook codex stop"}]}]}}`)
+		if got := state(); strings.HasPrefix(got, "current") || strings.HasPrefix(got, "stale") {
+			t.Fatalf("a retired hooks file is not a registration: %q", got)
+		}
+		f.writeFile(t, filepath.Join(home, ".codex", "config.toml"), "[marketplaces.legion]\nsource_type = \"local\"\nsource = '"+root+"'\n\n[plugins.\"legion@legion\"]\nenabled = true\n")
+		if got := state(); !strings.HasPrefix(got, "stale") || !strings.Contains(got, "no cached plugin copy") {
+			t.Fatalf("registered without a cached copy: %q", got)
+		}
+		cache := filepath.Join(home, ".codex", "plugins", "cache", "legion", "legion", "1.0.1")
+		for _, rel := range []string{".codex-plugin/plugin.json", "core/hooks/codex.json", "hooks.json"} {
+			raw, err := os.ReadFile(filepath.Join(root, "plugin", filepath.FromSlash(rel)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.writeFile(t, filepath.Join(cache, filepath.FromSlash(rel)), string(raw))
+		}
+		if got := state(); got != "current" {
+			t.Fatalf("registered with the current hook definition: %q", got)
+		}
+		f.writeFile(t, filepath.Join(cache, "core", "hooks", "codex.json"), `{"hooks":{}}`)
+		if got := state(); !strings.HasPrefix(got, "stale") || !strings.Contains(got, "core/hooks/codex.json") {
+			t.Fatalf("a cached hook definition that differs from the payload: %q", got)
 		}
 	})
 }

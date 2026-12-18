@@ -38,7 +38,7 @@ step fails it restores the previous release.
 | Harness | What the install does |
 |---|---|
 | Claude Code | Registers a local marketplace at the installed `current/plugin`. Claude Code reads the plugin in place, so a new release reaches the next session. `claude plugin details legion@orthic-labs` reports the always-on cost |
-| Codex | Adds the marketplace and the plugin with Codex's own commands. Not verified on this branch |
+| Codex | Adds the marketplace and the plugin with Codex's own commands (`legion setup install --client codex`); `legion update` keeps it current. Trust the hooks once in `/hooks`. On Windows the hooks start `lg-hook.cmd`, not `sh`. Not verified on this branch |
 | Antigravity, Muse | Their own plugin install. Not verified on this branch |
 | CodeRight | Native, speaks the hook protocol directly when its entry point lands |
 

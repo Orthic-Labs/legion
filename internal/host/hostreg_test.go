@@ -183,6 +183,17 @@ func TestProbeClaudeStates(t *testing.T) {
 			writeFixtureFile(f.t, filepath.Join(f.home, ".claude", "plugins", "cache", "orthic-labs", "legion", "1.0.1", "rules", "AGENTS.md"), "old\n")
 		}, StateCurrent, "read in place from"},
 		{"a missing copy in the store changes nothing", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, false) }, StateCurrent, "read in place from"},
+		{"current with the hook definition", func(f *hostFixture) {
+			writeFixtureFile(f.t, filepath.Join(f.plugin, "core", "hooks", "codex.json"), `{"hooks":{"Stop":[]}}`)
+			f.codexConfig(f.current, "true")
+			cache(f, "1.0.1", ".codex-plugin/plugin.json", "core/hooks/codex.json", "hooks.json")
+		}, StateCurrent, ""},
+		{"stale cache hook definition", func(f *hostFixture) {
+			writeFixtureFile(f.t, filepath.Join(f.plugin, "core", "hooks", "codex.json"), `{"hooks":{"Stop":[]}}`)
+			f.codexConfig(f.current, "true")
+			cache(f, "1.0.1", ".codex-plugin/plugin.json", "hooks.json")
+			writeFixtureFile(f.t, filepath.Join(f.home, ".codex", "plugins", "cache", "legion", "legion", "1.0.1", "core", "hooks", "codex.json"), `{"hooks":{"Stop":[{"hooks":[]}]}}`)
+		}, StateStale, "core/hooks/codex.json"},
 		{"stale marketplace elsewhere", func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), filepath.Join(f.home, "elsewhere"), true) }, StateStale, "points at"},
 		{"the copy counts again when the marketplace is elsewhere", func(f *hostFixture) {
 			f.claudeStore(f.userEntry("1.0.1"), filepath.Join(f.home, "elsewhere"), false)

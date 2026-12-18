@@ -782,6 +782,62 @@ func assembleWindowsClaudeHooks(plugin string) error {
 	return assembleWriteJSON(path, doc)
 }
 
+// assembleCheckWindowsCodexHooks refuses a Windows tree whose Codex hooks would
+// still need a Unix shell. Codex runs `commandWindows` instead of `command` on
+// Windows, so every command hook must name lg-hook.cmd through cmd, and the
+// tree must contain that launcher.
+func assembleCheckWindowsCodexHooks(plugin string) error {
+	manifest, err := assembleReadObject(filepath.Join(plugin, ".codex-plugin", "plugin.json"))
+	if err != nil {
+		return err
+	}
+	ref, _ := manifest["hooks"].(string)
+	if ref == "" {
+		return nil
+	}
+	rel := strings.TrimPrefix(ref, "./")
+	if !strings.HasPrefix(ref, "./") || !assembleSafeRel(rel) {
+		return fmt.Errorf("assemble: the Codex manifest hooks path %q is not a ./ path inside the plugin", ref)
+	}
+	doc, err := assembleReadObject(filepath.Join(plugin, filepath.FromSlash(rel)))
+	if err != nil {
+		return err
+	}
+	events, _ := doc["hooks"].(map[string]any)
+	checked := 0
+	for event, groups := range events {
+		list, _ := groups.([]any)
+		for _, group := range list {
+			entry, _ := group.(map[string]any)
+			hooks, _ := entry["hooks"].([]any)
+			for _, h := range hooks {
+				hook, _ := h.(map[string]any)
+				if hook["type"] != "command" {
+					continue
+				}
+				checked++
+				command, _ := hook["commandWindows"].(string)
+				fields := strings.Fields(command)
+				if len(fields) < 4 || fields[0] != "cmd" || fields[1] != "/d" || fields[2] != "/c" {
+					return fmt.Errorf("assemble: %s %s hook needs a commandWindows that starts `cmd /d /c`, not %q", ref, event, command)
+				}
+				launcher, ok := strings.CutPrefix(fields[3], `%PLUGIN_ROOT%\`)
+				target := strings.ReplaceAll(launcher, `\`, "/")
+				if !ok || !strings.HasSuffix(target, ".cmd") || !assembleSafeRel(target) {
+					return fmt.Errorf("assemble: %s %s hook commandWindows must run a .cmd launcher under %%PLUGIN_ROOT%%, not %q", ref, event, fields[3])
+				}
+				if _, err := os.Stat(filepath.Join(plugin, filepath.FromSlash(target))); err != nil {
+					return fmt.Errorf("assemble: %s %s hook commandWindows runs %s, which the plugin does not contain", ref, event, target)
+				}
+			}
+		}
+	}
+	if checked == 0 {
+		return fmt.Errorf("assemble: %s declares no command hooks", ref)
+	}
+	return nil
+}
+
 func assemblePlugin(repo, out, version, platform string) error {
 	specRaw, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(assemblePayloadSpecRel)))
 	if err != nil {
@@ -859,6 +915,9 @@ func assemblePlugin(repo, out, version, platform string) error {
 	}
 	if platform == "windows" {
 		if err := assembleWindowsClaudeHooks(plugin); err != nil {
+			return err
+		}
+		if err := assembleCheckWindowsCodexHooks(plugin); err != nil {
 			return err
 		}
 	}

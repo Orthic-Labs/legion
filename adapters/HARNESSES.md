@@ -28,9 +28,10 @@ The host rules block is the only text in a generated agent that is not in the ro
 
 ## OpenAI Codex
 - Manifest `.codex-plugin/plugin.json`: `skills` is `./skills/`, `hooks` is `./core/hooks/codex.json`. Marketplace `.agents/plugins/marketplace.json`.
-- A manifest takes one skills directory, so the library skills are copied by `lg-install codex --skills` to `~/.agents/skills/legion-<name>/`. `--agents` copies the eight generated agents to `~/.codex/agents/`.
+- Install: `legion setup install --client codex` registers the Legion marketplace and the plugin with Codex's own commands, and `legion update` keeps the plugin current. `lg-install codex` is retired; it exits `2` and names that command. The assembler puts the library skills into the plugin's `skills/` and ships the generated agents under `adapters/codex/agents/`; nothing is copied into `~/.agents` or `~/.codex/agents` any more.
+- Windows: Codex runs `commandWindows` in place of `command`, so the hook file names `cmd /d /c %PLUGIN_ROOT%\core\hooks\lg-hook.cmd codex <event>` beside the `sh` form, and no hook needs `sh` (C04 19W-1). `lg-install doctor` prints the launcher the definition for this operating system starts, and fails when it is missing.
 - No `ask`: Codex treats it as a failed hook and runs the tool. An ask becomes a deny plus a pending approval the user grants with `lg-guard approve` from their own terminal.
-- Plugin hooks must be trusted in `/hooks`. `lg-install codex` writes `~/.codex/hooks.json` (or `<project>/.codex/hooks.json`) with absolute paths when the plugin route does not load them.
+- Plugin hooks must be trusted in `/hooks`, and a changed hook definition needs trust again. Legion writes no `~/.codex/hooks.json`; the hooks come from the plugin.
 
 ## Google Antigravity (agy)
 - Manifest `.antigravity-plugin/plugin.json`. Hooks are in the root `hooks.json` under the key `legion`. Subagents run inline.
@@ -58,7 +59,7 @@ Bot systems read the cards directly. See `adapters/bots/README.md`.
 | `lg-install doctor` | Checks git, manifests, hook files, the library lock and the git hook chain (its Python check was retired on 18 December 2026) |
 | `lg-install path [--dir D]` | Writes a launcher for each `lg-*` tool: a `.cmd` shim on Windows, an `sh` wrapper elsewhere. Never a symlink |
 | `lg-install git [--repo D] [--repair]` | Installs the pre-commit and pre-push policy and chains the repository's existing hooks (C04) |
-| `lg-install codex`, `agy`, `muse`, `claude` | Wires one harness |
+| `lg-install refresh-hosts` | Registers or refreshes every harness (`legion setup refresh --confirm`). `lg-install codex`, `agy`, `muse` and `claude` are retired for `legion setup install --client <id>` |
 | `lg-install uninstall codex\|agy\|path\|git` | Removes what Legion added |
 | `lg-install git --rollback` | Restores the previous `core.hooksPath` exactly and removes Legion's hook directory |
 | `lg-install rollback [--list] [--id ID]` | Undoes the most recent install: restores every file it replaced and removes every file it added. For Claude Code it prints the commands that reinstall the previous plugin version |
