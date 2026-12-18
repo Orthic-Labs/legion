@@ -2,9 +2,12 @@ package lgtools
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
+	"github.com/Orthic-Labs/legion/internal/decide"
 	"github.com/Orthic-Labs/legion/internal/repoctx"
 )
 
@@ -138,10 +141,70 @@ func TestRunRouteArgumentErrors(t *testing.T) {
 	}
 }
 
+func TestRunRouteRecordsTheRouteUnlessToldNotTo(t *testing.T) {
+	dir := t.TempDir()
+	var gotProj string
+	var got map[string]any
+	rec := RouteDeps{Record: func(proj string, data map[string]any) bool { gotProj, got = proj, data; return true }}
+	var out, errOut bytes.Buffer
+	if code := RunRouteWith([]string{"--cwd", dir, "fix", "the", "parser"}, strings.NewReader(""), &out, &errOut, rec); code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	if got == nil || got["intent"] == nil || got["risk"] == nil || gotProj != repoctx.ProjectRootFor(dir) || errOut.Len() != 0 {
+		t.Fatalf("recorded %v for %q, stderr %q", got, gotProj, errOut.String())
+	}
+	got = nil
+	if code := RunRouteWith([]string{"--no-record", "fix", "the", "parser"}, strings.NewReader(""), &out, &errOut, rec); code != 0 || got != nil {
+		t.Fatalf("--no-record still recorded %v (exit %d)", got, code)
+	}
+	errOut.Reset()
+	if code := RunRouteWith([]string{"fix", "the", "parser"}, strings.NewReader(""), &out, &errOut, RouteDeps{Record: func(string, map[string]any) bool { return false }}); code != 0 || !strings.Contains(errOut.String(), "route event not recorded") {
+		t.Fatalf("a failed write must be reported and not fail the route: exit %d, stderr %q", code, errOut.String())
+	}
+}
+
+func TestRunRouteHonoursTheProjectDirOverride(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("LEGION_PROJECT_DIR", dir)
+	var gotProj string
+	rec := RouteDeps{Record: func(proj string, _ map[string]any) bool { gotProj = proj; return true }}
+	var out, errOut bytes.Buffer
+	if code := RunRouteWith([]string{"fix", "the", "parser"}, strings.NewReader(""), &out, &errOut, rec); code != 0 || gotProj != repoctx.Slash(dir) {
+		t.Fatalf("without --cwd the route goes to LEGION_PROJECT_DIR: exit %d, recorded for %q, want %q", code, gotProj, repoctx.Slash(dir))
+	}
+}
+
 func TestRunRouteLine(t *testing.T) {
 	var out, errOut bytes.Buffer
 	code := RunRoute([]string{"--line", "--no-record", "fix", "the", "parser"}, strings.NewReader(""), &out, &errOut)
 	if code != 0 || !strings.HasPrefix(out.String(), "legion route: role=") {
 		t.Errorf("route line exit %d output %q", code, out.String())
+	}
+}
+
+func TestClassifyConflictsLabelsEachBlock(t *testing.T) {
+	saved := conflictsDecide
+	defer func() { conflictsDecide = saved }()
+	var asked decide.Request
+	conflictsDecide = func(_ context.Context, req decide.Request) (decide.Result, error) {
+		asked = req
+		return decide.Result{Answers: map[string]map[string]any{"c1": {"choice": "both", "p": 0.9}, "c2": {"p": 0.4}}}, nil
+	}
+	found := []conflictEntry{
+		{ID: "c1", File: "a.go", Block: repoctx.Conflict{Ours: "x", Theirs: "y"}},
+		{ID: "c2", File: "b.go", Block: repoctx.Conflict{Ours: "p", Theirs: "q"}},
+	}
+	labels, err := classifyConflicts(found)
+	if err != nil || len(labels) != 1 || labels["c1"] != (conflictLabel{"both", 0.9}) {
+		t.Fatalf("labels %v err %v", labels, err)
+	}
+	if asked.Label != "conflict" || len(asked.Questions) != 2 {
+		t.Fatalf("request %+v", asked)
+	}
+	conflictsDecide = func(context.Context, decide.Request) (decide.Result, error) {
+		return decide.Result{}, errors.New("the decision model is off")
+	}
+	if _, err := classifyConflicts(found); err == nil {
+		t.Fatal("a decision failure must be returned so the listing reports it")
 	}
 }

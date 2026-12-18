@@ -75,7 +75,7 @@
     "release:local:win:unsigned": "go run ./cmd/xtask local-windows-development",
     "release:stage-summary": "go run ./cmd/xtask release-stage-summary",
     "release:verify-evidence": "go run ./cmd/xtask release-evidence-verification",
-    "test": "node scripts/ci/python-checks.mjs"
+    "test": "gate build ."
   },
   "dependencies": {
     "@rightkit/hooks": "0.1.2"

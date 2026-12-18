@@ -22,6 +22,9 @@ const (
 	OrdersCLIWriter = "lg-orders"
 	// OrderMax is the longest stored order, in characters.
 	OrderMax = 2000
+	// OwnerSession is the session lg-orders writes drop records under: the
+	// owner's terminal, which may drop any live order.
+	OwnerSession = "lg-orders"
 	// DefaultOrderBudget is the default delivered-bytes budget.
 	DefaultOrderBudget = 4096
 
@@ -136,12 +139,33 @@ func ListOrders(ctx context.Context, st *Store) ([]Order, error) {
 	return out, nil
 }
 
-// LiveOrders drops the drop records and every order a drop record names.
+// dropApplies reports whether drop record d removes order o. The owner's
+// terminal drops any order, and a record written before scoping existed (no
+// repository) keeps its user-wide effect. Any other drop removes only an order
+// of its own session and repository, so a record another chat wrote, or one
+// that reached the store some other way, cannot hide this session's order.
+func dropApplies(d, o Order) bool {
+	if d.Session == OwnerSession || d.Repo == "" {
+		return true
+	}
+	return d.Session == o.Session && (o.Repo == "" || o.Repo == d.Repo)
+}
+
+// LiveOrders drops the drop records and every order a drop record that
+// applies to it names.
 func LiveOrders(all []Order) []Order {
-	dropped := map[int64]bool{}
+	byID := map[int64]Order{}
 	for _, o := range all {
-		for _, id := range o.Drops {
-			dropped[id] = true
+		if !o.IsDrop() {
+			byID[o.ID] = o
+		}
+	}
+	dropped := map[int64]bool{}
+	for _, d := range all {
+		for _, id := range d.Drops {
+			if o, ok := byID[id]; ok && dropApplies(d, o) {
+				dropped[id] = true
+			}
 		}
 	}
 	var live []Order

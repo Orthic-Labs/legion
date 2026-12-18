@@ -3,66 +3,6 @@ setup = [
 ]
 
 [[check]]
-id = "contracts"
-systems = ["macos", "linux"]
-cmd = "python3 -I contracts/tools/contract_tests.py"
-
-[[check]]
-id = "contracts"
-systems = ["windows"]
-cmd = "py -3 -I contracts/tools/contract_tests.py || python -I contracts/tools/contract_tests.py"
-
-[[check]]
-id = "budgets"
-systems = ["macos", "linux"]
-cmd = "python3 -I contracts/tools/check_budgets.py"
-
-[[check]]
-id = "budgets"
-systems = ["windows"]
-cmd = "py -3 -I contracts/tools/check_budgets.py || python -I contracts/tools/check_budgets.py"
-
-[[check]]
-id = "generated"
-systems = ["macos", "linux"]
-cmd = "python3 -I adapters/generate.py --check"
-
-[[check]]
-id = "generated"
-systems = ["windows"]
-cmd = "py -3 -I adapters/generate.py --check || python -I adapters/generate.py --check"
-
-[[check]]
-id = "python-lint"
-systems = ["macos", "linux"]
-cmd = "python3 -I scripts/lint/python_lint.py check"
-
-[[check]]
-id = "python-lint"
-systems = ["windows"]
-cmd = "py -3 -I scripts/lint/python_lint.py check || python -I scripts/lint/python_lint.py check"
-
-[[check]]
-id = "frozen-paths"
-systems = ["macos", "linux"]
-cmd = "python3 -I scripts/frozen/frozen_paths.py check"
-
-[[check]]
-id = "frozen-paths"
-systems = ["windows"]
-cmd = "py -3 -I scripts/frozen/frozen_paths.py check || python -I scripts/frozen/frozen_paths.py check"
-
-[[check]]
-id = "core-tests"
-systems = ["macos", "linux"]
-cmd = "python3 -I scripts/ci/core_tests.py"
-
-[[check]]
-id = "core-tests"
-systems = ["windows"]
-cmd = "py -3 -I scripts/ci/core_tests.py || python -I scripts/ci/core_tests.py"
-
-[[check]]
 id = "comments"
 cmd = "pnpm exec rightkit-lint comments check"
 
@@ -74,10 +14,21 @@ cmd = "test -z \"$(gofmt -l cmd internal)\""
 [workspace.root]
 toolchain = "go1.27.5"
 extra_reads = [
+  ".agents",
+  ".antigravity-plugin",
+  ".claude-plugin",
+  ".codex-plugin",
+  ".muse-plugin",
+  "README.md",
+  "docs/legion-1.0/MIGRATION-LEDGER.csv",
   "docs/provenance/retirements.md",
   "docs/provenance/retirements.d",
   "docs/agent-rules.md",
   "AGENTS.md",
+]
+build = [
+  { systems = ["macos", "linux"], cmd = "go build -trimpath -buildvcs=false -o \"$GATE_TARGET_DIR/bin/\" ./cmd/...", outputs = ["bin/legion{exe}", "bin/legion-dev{exe}", "bin/lg-apple{exe}", "bin/lg-audit-compare{exe}", "bin/lg-audit-js-evidence{exe}", "bin/lg-audit-kotlin{exe}", "bin/lg-audit-python-evidence{exe}", "bin/lg-audit-run{exe}", "bin/lg-audit-scope{exe}", "bin/lg-audit-shell{exe}", "bin/lg-brand-identity{exe}", "bin/lg-ci{exe}", "bin/lg-compare-providers{exe}", "bin/lg-conflicts{exe}", "bin/lg-council{exe}", "bin/lg-ctx{exe}", "bin/lg-decide{exe}", "bin/lg-doctor{exe}", "bin/lg-files{exe}", "bin/lg-foundation{exe}", "bin/lg-guard{exe}", "bin/lg-handoff{exe}", "bin/lg-hook{exe}", "bin/lg-host{exe}", "bin/lg-hotspots{exe}", "bin/lg-hunks{exe}", "bin/lg-install{exe}", "bin/lg-mobile-build{exe}", "bin/lg-orders{exe}", "bin/lg-receipt-check{exe}", "bin/lg-research{exe}", "bin/lg-risk{exe}", "bin/lg-route{exe}", "bin/lg-seo{exe}", "bin/lg-skill-evidence{exe}", "bin/lg-squeeze{exe}", "bin/lg-stats{exe}", "bin/lg-task{exe}", "bin/lg-verify{exe}", "bin/lg-verify-skills{exe}", "bin/xtask{exe}"] },
+  { systems = ["windows"], cmd = "go build -trimpath -buildvcs=false -o \"%GATE_TARGET_DIR%\\bin\\\\\" ./cmd/...", outputs = ["bin/legion{exe}", "bin/legion-dev{exe}", "bin/lg-apple{exe}", "bin/lg-audit-compare{exe}", "bin/lg-audit-js-evidence{exe}", "bin/lg-audit-kotlin{exe}", "bin/lg-audit-python-evidence{exe}", "bin/lg-audit-run{exe}", "bin/lg-audit-scope{exe}", "bin/lg-audit-shell{exe}", "bin/lg-brand-identity{exe}", "bin/lg-ci{exe}", "bin/lg-compare-providers{exe}", "bin/lg-conflicts{exe}", "bin/lg-council{exe}", "bin/lg-ctx{exe}", "bin/lg-decide{exe}", "bin/lg-doctor{exe}", "bin/lg-files{exe}", "bin/lg-foundation{exe}", "bin/lg-guard{exe}", "bin/lg-handoff{exe}", "bin/lg-hook{exe}", "bin/lg-host{exe}", "bin/lg-hotspots{exe}", "bin/lg-hunks{exe}", "bin/lg-install{exe}", "bin/lg-mobile-build{exe}", "bin/lg-orders{exe}", "bin/lg-receipt-check{exe}", "bin/lg-research{exe}", "bin/lg-risk{exe}", "bin/lg-route{exe}", "bin/lg-seo{exe}", "bin/lg-skill-evidence{exe}", "bin/lg-squeeze{exe}", "bin/lg-stats{exe}", "bin/lg-task{exe}", "bin/lg-verify{exe}", "bin/lg-verify-skills{exe}", "bin/xtask{exe}"] },
 ]
 tests = [
   "go vet ./cmd/... ./internal/...",

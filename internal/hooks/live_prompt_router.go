@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Orthic-Labs/legion/internal/decide"
 	"github.com/Orthic-Labs/legion/internal/route"
 )
 
@@ -29,12 +30,7 @@ func livePromptRouterCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[
 	if !route.IsTyped(*env.Prompt) {
 		return HookResult{}, nil
 	}
-	rules, err := route.DefaultRules()
-	if err != nil {
-		return HookResult{}, err
-	}
-	rcfg := route.Config{CriticalPaths: cfgStrings(cfg, "depth.critical_paths"), VerifyIgnore: cfgStrings(cfg, "verify.ignore")}
-	got, err := route.Classify(*env.Prompt, rcfg, rules, liveRouteFacts(ctx, db, env, cfg))
+	got, tier1, err := routeForPrompt(ctx, db, "", env, cfg, *env.Prompt)
 	if err != nil {
 		return HookResult{}, err
 	}
@@ -44,10 +40,45 @@ func livePromptRouterCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[
 		"why":        got.Why, "tier_used": got.TierUsed, "abstained": got.Abstained,
 		"session": env.Session, "harness": env.Host,
 	})
+	if tier1 != nil && cfgBool(cfg, "router.shadow", true) {
+		_ = liveEmit(ctx, db, env, "route_shadow", map[string]any{
+			"role": routeRole(tier1.Role), "p": tier1.P, "tier0_role": routeRole(got.Role), "session": env.Session,
+		})
+	}
 	if got.Role == "" && got.Risk == "L0" && !got.Conditions.CriticalPath && !got.Conditions.Failure {
 		return HookResult{}, nil
 	}
 	return HookResult{Context: route.RouteLine(got)}, nil
+}
+
+// RouteForProject is prompt_router.route_for: the route of a prompt under the
+// project's configuration, with the task and failure facts of db when db is the
+// project's repository store.
+func RouteForProject(ctx context.Context, db *sql.DB, home, proj, prompt string) (route.Route, error) {
+	got, _, err := routeForPrompt(ctx, db, home, Envelope{ProjectRoot: proj}, LoadHookConfig(home, proj), prompt)
+	return got, err
+}
+
+// routeForPrompt classifies a prompt with the router settings of cfg: tier 0,
+// then the model tier through the decision client when router.use_model is on.
+// It also returns the model's answer, which shadow mode records.
+func routeForPrompt(ctx context.Context, db *sql.DB, home string, env Envelope, cfg map[string]any, prompt string) (route.Route, *route.Tier1Answer, error) {
+	rules, err := route.DefaultRules()
+	if err != nil {
+		return route.Route{}, nil, err
+	}
+	rcfg := route.Config{CriticalPaths: cfgStrings(cfg, "depth.critical_paths"), VerifyIgnore: cfgStrings(cfg, "verify.ignore")}
+	rs := route.RouterSettings{
+		Enabled: cfgBool(cfg, "router.enabled", true), UseModel: cfgBool(cfg, "router.use_model", false),
+		Shadow: cfgBool(cfg, "router.shadow", true), MinP: cfgNumber(cfg, "router.min_p", 0.70),
+	}
+	var ask route.Decider
+	scaledown := false
+	if rs.Enabled && rs.UseModel {
+		client := decide.New(decide.Deps{Home: home, Config: decide.FileConfig{Home: home, Project: env.ProjectRoot}})
+		ask, scaledown = client.RouteDecider(ctx), client.ScaledownBackend()
+	}
+	return route.ClassifyModelTraced(prompt, rcfg, rules, liveRouteFacts(ctx, db, env, cfg), rs, ask, scaledown)
 }
 
 func routeRole(role string) any {

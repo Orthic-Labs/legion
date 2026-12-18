@@ -60,6 +60,8 @@ jobs:
         run: go build ./...
       - name: go vet
         run: go vet ./cmd/... ./internal/...
+      - name: The pinned ruff for the Python lint test
+        run: go run ./cmd/legion-dev python-lint install
       - name: go test
         run: go test -count=1 ./cmd/... ./internal/...
   checks:
@@ -93,21 +95,8 @@ jobs:
           command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
           shellcheck --version
           go version
-      - name: Contract and budget checks
-        run: |
-          set -euo pipefail
-          python3 -I contracts/tools/contract_tests.py
-          python3 -I contracts/tools/check_budgets.py
-          python3 -I adapters/generate.py --check
-      - name: Python core tests
-        run: python3 -I scripts/ci/core_tests.py
-      - name: Python lint, frozen paths and retirements
-        run: |
-          set -euo pipefail
-          python3 -I scripts/lint/python_lint.py install
-          python3 -I scripts/lint/python_lint.py check
-          python3 -I scripts/frozen/frozen_paths.py check
-          go run ./cmd/legion-dev check-retirements
+      - name: Retirements
+        run: go run ./cmd/legion-dev check-retirements
   journeys:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -725,6 +714,9 @@ jobs:
           path: ${{ runner.temp }}/qualification/${{ matrix.os }}.md
           retention-days: 1
           if-no-files-found: error
+      - name: The pinned ruff for the Python lint test
+        if: (always()) && (matrix.part == 'all' || matrix.part == 'signing')
+        run: go run ./cmd/legion-dev python-lint install
       - name: go test
         if: (always()) && (matrix.part == 'all' || matrix.part == 'signing')
         run: go test -count=1 ./cmd/... ./internal/...

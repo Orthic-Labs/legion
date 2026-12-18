@@ -13,8 +13,6 @@
     { "from": "hooks.json", "to": "hooks.json" },
     { "from": "hooks/hooks.json", "to": "hooks/claude-hooks.json" },
     { "from": "core/hooks", "to": "core/hooks", "optional": true },
-    { "from": "core/lib", "to": "core/lib", "optional": true },
-    { "from": "core/router", "to": "core/router", "optional": true },
     { "from": "LICENSE", "to": "LICENSE", "optional": true }
   ],
   "rules": { "from": "adapters/templates/plugin-rules.md", "to": "rules/AGENTS.md" },

@@ -13,13 +13,13 @@
     "mcpServers": [],
     "reminders": [],
     "hooks": [
-      {"id": "session-start", "event": "SessionStart", "command": ["python3", "core/hooks/muse/session_start.py"], "timeoutMs": 10000},
-      {"id": "prompt", "event": "UserPromptSubmit", "command": ["python3", "core/hooks/muse/prompt.py"], "timeoutMs": 8000},
-      {"id": "pre-tool", "event": "PreToolUse", "command": ["python3", "core/hooks/muse/pre_tool.py"], "timeoutMs": 8000},
-      {"id": "post-tool", "event": "PostToolUse", "command": ["python3", "core/hooks/muse/post_tool.py"], "timeoutMs": 10000},
-      {"id": "stop", "event": "Stop", "command": ["python3", "core/hooks/muse/stop.py"], "timeoutMs": 20000},
-      {"id": "pre-compact", "event": "PreCompact", "command": ["python3", "core/hooks/muse/pre_compact.py"], "timeoutMs": 15000},
-      {"id": "subagent-start", "event": "SubagentStart", "command": ["python3", "core/hooks/muse/subagent_start.py"], "timeoutMs": 3000}
+      {"id": "session-start", "event": "SessionStart", "command": ["sh", "core/hooks/muse/session_start.sh"], "timeoutMs": 10000},
+      {"id": "prompt", "event": "UserPromptSubmit", "command": ["sh", "core/hooks/muse/prompt.sh"], "timeoutMs": 8000},
+      {"id": "pre-tool", "event": "PreToolUse", "command": ["sh", "core/hooks/muse/pre_tool.sh"], "timeoutMs": 8000},
+      {"id": "post-tool", "event": "PostToolUse", "command": ["sh", "core/hooks/muse/post_tool.sh"], "timeoutMs": 10000},
+      {"id": "stop", "event": "Stop", "command": ["sh", "core/hooks/muse/stop.sh"], "timeoutMs": 20000},
+      {"id": "pre-compact", "event": "PreCompact", "command": ["sh", "core/hooks/muse/pre_compact.sh"], "timeoutMs": 15000},
+      {"id": "subagent-start", "event": "SubagentStart", "command": ["sh", "core/hooks/muse/subagent_start.sh"], "timeoutMs": 3000}
     ]
   }
 }

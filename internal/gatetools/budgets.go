@@ -5,22 +5,28 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // BudgetLimits are the C12 byte and character budgets.
 var BudgetLimits = map[string]int{
-	"session_rules":   1200,
-	"orders":          4096,
-	"router_line":     300,
-	"blueprint_line":  400,
-	"role_card_body":  1536,
-	"generated_agent": 2048,
-	"skill_body":      6144,
-	"soul":            1024,
+	"session_rules":     1200,
+	"orders":            4096,
+	"router_line":       300,
+	"blueprint_line":    400,
+	"role_card_body":    1536,
+	"generated_agent":   2048,
+	"skill_body":        6144,
+	"soul":              1024,
+	"skill_listing":     9000,
+	"skill_description": 250,
 }
+
+const budgetPluginName = "legion"
 
 var budgetCommands = map[string]bool{
 	"alchemist": true, "oracle": true, "council": true, "watchdog": true, "wake": true,
@@ -76,6 +82,83 @@ func BudgetCheckSkills(repo string, errs *[]string) {
 				*errs = append(*errs, fmt.Sprintf("%s: body %d bytes, limit %d", rel, n, BudgetLimits["skill_body"]))
 			}
 		}
+	}
+}
+
+// budgetFrontmatterValue is the value of a top-level `key:` line, without matching quotes.
+func budgetFrontmatterValue(front, key string) string {
+	m := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(key) + `:[ \t]*(.*)$`).FindStringSubmatch(front)
+	if m == nil {
+		return ""
+	}
+	v := strings.TrimSpace(m[1])
+	if len(v) >= 2 && v[0] == v[len(v)-1] && (v[0] == '"' || v[0] == '\'') {
+		v = v[1 : len(v)-1]
+	}
+	return v
+}
+
+// BudgetPluginSkillFiles lists the SKILL.md files the plugin ships: the commands, then the library.
+func BudgetPluginSkillFiles(repo string) []string {
+	var out []string
+	for _, e := range sortedDir(filepath.Join(repo, "skills")) {
+		p := filepath.Join(repo, "skills", e.Name(), "SKILL.md")
+		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
+			out = append(out, p)
+		}
+	}
+	library := filepath.Join(repo, "skill-library", "library")
+	for _, d := range sortedDir(library) {
+		if strings.HasPrefix(d.Name(), "_") || !isDir(filepath.Join(library, d.Name())) {
+			continue
+		}
+		for _, e := range sortedDir(filepath.Join(library, d.Name())) {
+			p := filepath.Join(library, d.Name(), e.Name(), "SKILL.md")
+			if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
+// BudgetListingEntry is one model-invocable skill and the characters of its description and when_to_use.
+type BudgetListingEntry struct {
+	Rel  string
+	Text int
+}
+
+// BudgetSkillListing totals the characters the host lists for the skills the model may load.
+func BudgetSkillListing(repo string, paths []string) (int, []BudgetListingEntry) {
+	total := 0
+	var entries []BudgetListingEntry
+	for _, p := range paths {
+		text, err := ReadText(p)
+		if err != nil {
+			continue
+		}
+		front, _ := SplitFrontmatter(text)
+		if strings.ToLower(budgetFrontmatterValue(front, "disable-model-invocation")) == "true" {
+			continue
+		}
+		name := budgetFrontmatterValue(front, "name")
+		n := utf8.RuneCountInString(budgetFrontmatterValue(front, "description")) + utf8.RuneCountInString(budgetFrontmatterValue(front, "when_to_use"))
+		total += utf8.RuneCountInString(budgetPluginName+":"+name) + n
+		entries = append(entries, BudgetListingEntry{RelSlash(repo, p), n})
+	}
+	return total, entries
+}
+
+// BudgetCheckSkillListing reports descriptions and a total listing over the C12 limits.
+func BudgetCheckSkillListing(repo string, errs *[]string) {
+	total, entries := BudgetSkillListing(repo, BudgetPluginSkillFiles(repo))
+	for _, e := range entries {
+		if e.Text > BudgetLimits["skill_description"] {
+			*errs = append(*errs, fmt.Sprintf("%s: description %d characters, limit %d", e.Rel, e.Text, BudgetLimits["skill_description"]))
+		}
+	}
+	if total > BudgetLimits["skill_listing"] {
+		*errs = append(*errs, fmt.Sprintf("skill listing: %d characters for %d skills the model may load, limit %d", total, len(entries), BudgetLimits["skill_listing"]))
 	}
 }
 
@@ -240,6 +323,7 @@ func CheckBudgets(repo string, args []string, out, errOut io.Writer) int {
 	var errs []string
 	if !skipSkills {
 		BudgetCheckSkills(repo, &errs)
+		BudgetCheckSkillListing(repo, &errs)
 	}
 	BudgetCheckRoster(repo, &errs)
 	BudgetCheckGeneratedAgents(repo, &errs)

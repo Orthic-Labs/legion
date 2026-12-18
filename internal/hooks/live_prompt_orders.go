@@ -55,9 +55,12 @@ func livePromptOrders(ctx context.Context, st *state.Store, env Envelope, budget
 		return HookResult{}, err
 	}
 	stamp := time.Now().Unix()
-	if _, err := st.Exec(ctx, state.OrdersWriter,
-		"INSERT INTO prompts (t, session, cwd, prompt) VALUES (?, ?, ?, ?)", stamp, session, env.Cwd, prompt); err != nil {
-		return HookResult{}, err
+	// A prompt is kept only when it became an order or a drop, and then only
+	// as far as an order is stored: the rest of what was typed is not retained.
+	retain := func() error {
+		_, err := st.Exec(ctx, state.OrdersWriter,
+			"INSERT INTO prompts (t, session, cwd, prompt) VALUES (?, ?, ?, ?)", stamp, session, env.Cwd, state.TruncateRunes(prompt, state.OrderMax))
+		return err
 	}
 	switch {
 	case len(verdict.Drop) > 0:
@@ -78,6 +81,9 @@ func livePromptOrders(ctx context.Context, st *state.Store, env Envelope, budget
 			}
 		}
 		if len(ids) > 0 {
+			if err := retain(); err != nil {
+				return HookResult{}, err
+			}
 			if _, err := state.InsertOrder(ctx, st, state.OrdersWriter, state.Order{
 				T: stamp, Session: session, Repo: repo, Text: strings.TrimSpace(prompt), Drops: ids,
 			}); err != nil {
@@ -85,6 +91,9 @@ func livePromptOrders(ctx context.Context, st *state.Store, env Envelope, budget
 			}
 		}
 	case verdict.Order != "":
+		if err := retain(); err != nil {
+			return HookResult{}, err
+		}
 		if _, err := state.InsertOrder(ctx, st, state.OrdersWriter, state.Order{
 			T: stamp, Session: session, Repo: repo, Text: verdict.Order,
 		}); err != nil {

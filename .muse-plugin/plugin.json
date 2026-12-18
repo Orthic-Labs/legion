@@ -238,8 +238,8 @@
         "id": "session-start",
         "event": "SessionStart",
         "command": [
-          "python3",
-          "core/hooks/muse/session_start.py"
+          "sh",
+          "core/hooks/muse/session_start.sh"
         ],
         "timeoutMs": 10000
       },
@@ -247,8 +247,8 @@
         "id": "prompt",
         "event": "UserPromptSubmit",
         "command": [
-          "python3",
-          "core/hooks/muse/prompt.py"
+          "sh",
+          "core/hooks/muse/prompt.sh"
         ],
         "timeoutMs": 8000
       },
@@ -256,8 +256,8 @@
         "id": "pre-tool",
         "event": "PreToolUse",
         "command": [
-          "python3",
-          "core/hooks/muse/pre_tool.py"
+          "sh",
+          "core/hooks/muse/pre_tool.sh"
         ],
         "timeoutMs": 8000
       },
@@ -265,8 +265,8 @@
         "id": "post-tool",
         "event": "PostToolUse",
         "command": [
-          "python3",
-          "core/hooks/muse/post_tool.py"
+          "sh",
+          "core/hooks/muse/post_tool.sh"
         ],
         "timeoutMs": 10000
       },
@@ -274,8 +274,8 @@
         "id": "stop",
         "event": "Stop",
         "command": [
-          "python3",
-          "core/hooks/muse/stop.py"
+          "sh",
+          "core/hooks/muse/stop.sh"
         ],
         "timeoutMs": 20000
       },
@@ -283,8 +283,8 @@
         "id": "pre-compact",
         "event": "PreCompact",
         "command": [
-          "python3",
-          "core/hooks/muse/pre_compact.py"
+          "sh",
+          "core/hooks/muse/pre_compact.sh"
         ],
         "timeoutMs": 15000
       },
@@ -292,8 +292,8 @@
         "id": "subagent-start",
         "event": "SubagentStart",
         "command": [
-          "python3",
-          "core/hooks/muse/subagent_start.py"
+          "sh",
+          "core/hooks/muse/subagent_start.sh"
         ],
         "timeoutMs": 3000
       }

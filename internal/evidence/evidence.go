@@ -475,6 +475,44 @@ func CheckAfterFailureArgs(issue, cause, static, noStatic string, receipts []str
 	return errs
 }
 
+// TargetOK reports whether repo and sha name a hosted dispatch target: an
+// owner/name slug and the expected_sha of the dispatch, both given.
+func TargetOK(repo, sha string) bool {
+	return slugRe.MatchString(repo) && shaRe.MatchString(sha)
+}
+
+// CheckCancelArgs validates the issue and cause of closing a cancelled run.
+func CheckCancelArgs(issue, cause string) []string {
+	var errs []string
+	if !issueRe.MatchString(issue) {
+		errs = append(errs, "issue must look like #123 or owner/repo#123")
+	}
+	if n := len([]rune(cause)); n < 1 || n > 2000 {
+		errs = append(errs, "cause must be 1 to 2000 characters")
+	}
+	return errs
+}
+
+// CancelRun closes a run that was submitted and then cancelled, so it stops
+// counting as pending and stops blocking an identical request. A run that
+// already has a result is not closed here: a failed run needs its after-failure
+// record. It returns why the run was not closed, or "".
+func CancelRun(st *lifecycle.Store, run state.Row, issue, cause string) string {
+	switch run.Str("status") {
+	case "cancelled":
+		return ""
+	case "submitted":
+	default:
+		return "run " + itoaAny(run["id"]) + " is " + run.Str("status") + ", not a submitted run; a failed run needs --static or --no-static"
+	}
+	reason := strings.TrimSpace(issue + ": " + cause)
+	if _, err := st.Update("runs", map[string]any{"status": "cancelled", "outcome": "cancelled", "result_at": time.Now().Unix(), "reason": reason},
+		"id = ? AND status = 'submitted'", run.Int("id")); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
 // NewAfterFailure records the root-cause record of a failed run.
 func NewAfterFailure(st *lifecycle.Store, run state.Row, issue, cause, static, noStatic string, receipts []string, fix, taskID, session string) (int64, error) {
 	class := "no-static-check"

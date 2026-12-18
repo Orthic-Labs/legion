@@ -33,50 +33,6 @@ func liveEmit(ctx context.Context, db *sql.DB, env Envelope, kind string, data a
 	return err
 }
 
-func liveProgressPost(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
-	if env.Tool == nil || env.Tool.Kind != "shell" || env.Tool.Command == nil || env.Tool.Output == nil {
-		return HookResult{}, nil
-	}
-	c := strings.ToLower(*env.Tool.Command)
-	out := strings.ToLower(*env.Tool.Output)
-	if strings.Contains(out, "error") || strings.Contains(out, "failed") {
-		return HookResult{}, nil
-	}
-	for _, w := range []string{"installer", "msiexec", "right-ctl", "cargo install", "adb install", "xcrun simctl install"} {
-		if strings.Contains(c, w) {
-			_ = liveEmit(ctx, db, env, "install_attempt", map[string]any{"session": env.Session})
-			break
-		}
-	}
-	for _, w := range []string{"--version", "version", "shasum", "sha256", "get-filehash", "codesign -dv", "installed"} {
-		if strings.Contains(c, w) {
-			_ = liveEmit(ctx, db, env, "install_readback", map[string]any{"session": env.Session})
-			break
-		}
-	}
-	return HookResult{}, nil
-}
-
-func liveProgressStop(ctx context.Context, db *sql.DB, env Envelope) (StopResult, error) {
-	if db == nil {
-		return StopResult{Kind: "progress"}, nil
-	}
-	s := env.Session
-	if s == "" {
-		s = "default"
-	}
-	var attempt, readback int64
-	_ = db.QueryRowContext(ctx, "SELECT COALESCE(MAX(id),0) FROM events WHERE kind='install_attempt' AND session=?", s).Scan(&attempt)
-	_ = db.QueryRowContext(ctx, "SELECT COALESCE(MAX(id),0) FROM events WHERE kind='install_readback' AND session=?", s).Scan(&readback)
-	if attempt > readback {
-		return StopResult{Reopen: true, Reason: "Recorded: an install command ran this turn; no read-back of the installed version is recorded.", Kind: "progress"}, nil
-	}
-	if env.FinalMessage != nil && strings.Contains(strings.ToLower(*env.FinalMessage), "installed") && readback == 0 {
-		return StopResult{Kind: "progress", Reason: "The message says installed; no read-back is recorded."}, nil
-	}
-	return StopResult{Kind: "progress"}, nil
-}
-
 func liveDesignerPost(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
 	if env.Tool == nil {
 		return HookResult{}, nil

@@ -400,11 +400,10 @@ func hgWriteTargets(e ShellEntry) []string {
 	return out
 }
 
-// hgEntryWrites is bash_gate._entry_writes.
-func hgEntryWrites(e ShellEntry) bool {
-	if len(e.Redirs) > 0 {
-		return true
-	}
+// hgArgsWrite reports whether the command can write through its own
+// arguments. A redirect does not change that: it makes the redirect target a
+// write destination, never the command's other arguments.
+func hgArgsWrite(e ShellEntry) bool {
 	if strings.HasPrefix(e.Exe, "lg-") {
 		return false
 	}
@@ -428,6 +427,11 @@ func hgEntryWrites(e ShellEntry) bool {
 	return !hgReadExes[e.Exe]
 }
 
+// hgEntryWrites is bash_gate._entry_writes: a redirect or a writing command.
+func hgEntryWrites(e ShellEntry) bool {
+	return len(e.Redirs) > 0 || hgArgsWrite(e)
+}
+
 func hgPolicyHit(token, proj string, cfg map[string]any) bool {
 	t := strings.ReplaceAll(token, "\\", "/")
 	if !strings.Contains(strings.ToLower(t), "legion") {
@@ -445,23 +449,23 @@ func hgPolicyHit(token, proj string, cfg map[string]any) bool {
 func hgProtectedWrite(entries []ShellEntry, proj string, cfg map[string]any) (hit bool, frozenRel string) {
 	for _, e := range entries {
 		var tokens []string
-		if len(e.Words) > 1 {
-			tokens = append(tokens, e.Words[1:]...)
+		argsWrite := hgArgsWrite(e)
+		if argsWrite {
+			if len(e.Words) > 1 {
+				tokens = append(tokens, e.Words[1:]...)
+			}
 		}
 		tokens = append(tokens, e.Redirs...)
-		writes := hgEntryWrites(e)
-		if writes {
+		if argsWrite {
 			for _, t := range hgTokenSplit.Split(e.Text, -1) {
 				if strings.Contains(t, "\\") {
 					tokens = append(tokens, t)
 				}
 			}
 		}
-		if writes {
-			for _, t := range tokens {
-				if hgPolicyHit(t, proj, cfg) {
-					return true, ""
-				}
+		for _, t := range tokens {
+			if hgPolicyHit(t, proj, cfg) {
+				return true, ""
 			}
 		}
 		for _, t := range hgWriteTargets(e) {

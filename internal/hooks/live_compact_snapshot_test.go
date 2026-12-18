@@ -28,7 +28,7 @@ func TestPreCompactWritesAResumableSnapshot(t *testing.T) {
 	if !strings.HasPrefix(got.Context, compactInstructions) || !strings.Contains(got.Context, "A resumable snapshot was saved to .legion/handoff/") {
 		t.Fatalf("context = %q", got.Context)
 	}
-	rel := latestHandoff(env.ProjectRoot)
+	rel, _ := latestHandoff(env.ProjectRoot, env.Session, "")
 	raw, err := os.ReadFile(filepath.Join(env.ProjectRoot, filepath.FromSlash(rel)))
 	if err != nil {
 		t.Fatal(err)
@@ -54,14 +54,14 @@ func TestPreCompactOtherHostsAndOptOut(t *testing.T) {
 	if err != nil || got.Context != "" {
 		t.Fatalf("only claude receives the instructions: %q, %v", got.Context, err)
 	}
-	if latestHandoff(env.ProjectRoot) == "" {
+	if rel, _ := latestHandoff(env.ProjectRoot, env.Session, ""); rel == "" {
 		t.Fatal("the snapshot is written for every host")
 	}
 	env = compactEnv(t, HostClaude)
 	off := DefaultHookConfig()
 	off["compact"] = map[string]any{"auto_handoff": false}
 	got, _ = livePreCompactCfg(context.Background(), nil, env, off)
-	if got.Context != compactInstructions || latestHandoff(env.ProjectRoot) != "" {
+	if rel, _ := latestHandoff(env.ProjectRoot, env.Session, ""); got.Context != compactInstructions || rel != "" {
 		t.Fatalf("compact.auto_handoff=false: %q", got.Context)
 	}
 	if res, _ := livePreCompactCfg(context.Background(), nil, Envelope{Host: HostClaude, ProjectRoot: t.TempDir()}, DefaultHookConfig()); res.Context != "" {
@@ -82,7 +82,9 @@ func TestPostCompactSummarisesState(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for name, age := range map[string]time.Duration{"old.md": time.Hour, "new.md": 0} {
+	tag := compactScopeTag(env.Session, "")
+	oldName, newName := "2026-01-01-0000-auto-compact-"+tag+".md", "2026-01-01-0001-auto-compact-"+tag+".md"
+	for name, age := range map[string]time.Duration{oldName: time.Hour, newName: 0} {
 		path := filepath.Join(dir, name)
 		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
@@ -93,7 +95,7 @@ func TestPostCompactSummarisesState(t *testing.T) {
 		}
 	}
 	got, _ = livePostCompactCfg(context.Background(), nil, env, DefaultHookConfig())
-	if !strings.Contains(got.Context, "latest handoff: .legion/handoff/new.md (read it first if the summary is thin)") {
+	if !strings.Contains(got.Context, "latest handoff: .legion/handoff/"+newName+" (read it first if the summary is thin)") {
 		t.Fatalf("newest handoff by mtime: %q", got.Context)
 	}
 }
@@ -102,7 +104,7 @@ func TestCompactRecentEventsKeepsDeadEndsAndPushbacks(t *testing.T) {
 	db := hgGuardDB(t)
 	add := func(kind string, data map[string]any) {
 		b, _ := json.Marshal(data)
-		if _, err := db.Exec("INSERT INTO events (ts, kind, data_json) VALUES (?, ?, ?)", time.Now().Unix(), kind, string(b)); err != nil {
+		if _, err := db.Exec("INSERT INTO events (ts, kind, session, data_json) VALUES (?, ?, 's1', ?)", time.Now().Unix(), kind, string(b)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -114,7 +116,7 @@ func TestCompactRecentEventsKeepsDeadEndsAndPushbacks(t *testing.T) {
 	add("edit", map[string]any{"decision": "deny", "paths": []string{"x.go", "y.go"}})
 	add("edit", map[string]any{"decision": "ok", "paths": []string{"z.go"}})
 	add("squeeze", map[string]any{"saved": 3})
-	got := compactRecentEvents(context.Background(), db, 6, 15)
+	got := compactRecentEvents(context.Background(), db, 6, 15, "s1")
 	want := []string{
 		"loop-guard trip #2: same call",
 		"command deny: rm -rf x",
@@ -125,10 +127,10 @@ func TestCompactRecentEventsKeepsDeadEndsAndPushbacks(t *testing.T) {
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("events = %q, want %q", got, want)
 	}
-	if limited := compactRecentEvents(context.Background(), db, 6, 2); len(limited) != 2 || limited[1] != want[4] {
+	if limited := compactRecentEvents(context.Background(), db, 6, 2, "s1"); len(limited) != 2 || limited[1] != want[4] {
 		t.Fatalf("limit keeps the newest: %q", limited)
 	}
-	if compactRecentEvents(context.Background(), nil, 6, 15) != nil {
+	if compactRecentEvents(context.Background(), nil, 6, 15, "s1") != nil {
 		t.Fatal("no store, no events")
 	}
 }

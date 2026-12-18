@@ -30,9 +30,9 @@ Read at: Legion `287a41f2`; the paths named below were confirmed again at `e5150
 
 | Piece | Where |
 |---|---|
-| `lg-decide`: yes or no, pick one, ordered score, over up to 48 items a call | `bin/lg-decide`; `library/core/decide/SKILL.md` |
-| Backends `off`, `auto`, `scaledown`, `subq`, `typesafe`, `openrouter`, `scaledown-or`, `cloudflare`, `systemone` | `core/lib/lg.py`; C08 |
-| `systemone` defaults to a loopback address | `core/lib/lg.py` |
+| `lg-decide`: yes or no, pick one, ordered score, over up to 48 items a call | `cmd/lg-decide` (the Python `bin/lg-decide` was retired on 18 December 2026); `library/core/decide/SKILL.md` |
+| Backends `off`, `auto`, `scaledown`, `subq`, `typesafe`, `openrouter`, `scaledown-or`, `cloudflare`, `systemone` | `internal/decide` (the Python `core/lib/lg.py` was retired on 18 December 2026); C08 |
+| `systemone` defaults to a loopback address | `internal/decide` (the Python `core/lib/lg.py` was retired on 18 December 2026) |
 | ScaleDown serves the commit classifier only, opt-in, shadow first | C07-R07, R13, R14 |
 | No model call on any hook event except three opt-in paths | C07-R06 |
 | The accuracy test has not run; the labelled commits are not Legion's | C07, open items |

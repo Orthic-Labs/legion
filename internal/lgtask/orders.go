@@ -224,7 +224,7 @@ func RunOrders(env *Env, args []string) int {
 			return 3
 		}
 		if _, err := state.InsertOrder(env.ctx(), st, state.OrdersCLIWriter, state.Order{
-			T: env.now().Unix(), Session: "lg-orders", Text: state.DropText(ids), Drops: ids,
+			T: env.now().Unix(), Session: state.OwnerSession, Text: state.DropText(ids), Drops: ids,
 		}); err != nil {
 			env.errf(ordersProg, "%s", err)
 			return 1

@@ -14,8 +14,8 @@ func TestRenderAgyFixtures(t *testing.T) {
 	}{
 		{"pre tool ask", "pre_tool", HookResult{Decision: "ask", Reason: "confirm"}, map[string]any{"decision": "deny", "reason": "confirm"}},
 		{"pre tool allow", "pre_tool", HookResult{Decision: "allow"}, map[string]any{}},
-		{"prompt halt default", "prompt", HookResult{Decision: "halt"}, map[string]any{"terminationBehavior": "terminate", "injectSteps": []any{map[string]any{"errorMessage": "halted"}}}},
-		{"session message", "session_start", HookResult{Context: "ctx", UserMessage: "msg"}, map[string]any{"injectSteps": []any{map[string]any{"systemMessage": "ctx\nmsg"}}}},
+		{"prompt halt default", "prompt", HookResult{Decision: "halt"}, map[string]any{"terminationBehavior": "terminate", "injectSteps": []any{map[string]any{"errorMessage": map[string]any{"userMessage": "halted"}}}}},
+		{"session message", "session_start", HookResult{Context: "ctx", UserMessage: "msg"}, map[string]any{"injectSteps": []any{map[string]any{"systemMessage": map[string]any{"systemMessage": "ctx\nmsg"}}}}},
 		{"stop deny", "stop", HookResult{Decision: "deny", Reason: "blocked"}, map[string]any{"decision": "continue", "reason": "blocked"}},
 		{"unknown", "post_tool", HookResult{Context: "ctx"}, map[string]any{}},
 	}

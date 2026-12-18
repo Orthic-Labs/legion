@@ -13,8 +13,8 @@ Legion provides shared routing, execution, and independent semantic validation a
 ## Commands
 - Run Go module fetch, preflight, `go vet`, and `go test` through the Go `gate` (`gate fetch .`, `gate run . --to preflight`, `gate run . --to compile`); never bypass the gate's `native/go` guard or run raw `go build/test` outside the gate. A documentation-only change needs no Go build. GitHub CI qualifies; it never discovers compile errors.
 - Windows installer commands (native check, unsigned development build, CI route) live in `docs/reference/release/local-windows-development.md`. Read it before any installer work.
-- Python checks run without the gate: `python3 -I -m unittest` and `python3 -I contracts/tools/contract_tests.py`.
-- `gate.json` is the gate's step list for this repository: its Class A checks and the tests of the Go workspace. A check added to CI or to this file is added to the other.
+- The contract, budget, generated-file, frozen-path and Python-lint checks are Go tests of the root workspace, so `gate build .` runs them. Outside the gate the same checks are `legion-dev contract-tests`, `check-budgets`, `generate-adapters --check`, `frozen-paths check` and `python-lint check`.
+- `.gate.toml` is the gate's step list for this repository: its Class A checks, the Go build and the tests of the Go workspace. A check added to CI or to this file is added to the other.
 
 ## Locked invariants
 - Use Oracle for any independent review or verification of work Legion did not produce itself; never for its own fix. Routine replies & read-only answers need no Oracle.
@@ -30,9 +30,9 @@ Legion provides shared routing, execution, and independent semantic validation a
 - Keep skill development in Legion until the full Go port passes Z1. Only then move all skills, executable implementations, tests, hooks & packaging together to Membrane under Z2. Keep Legion for role cards, authority, SOUL & doctrine. See `docs/architecture/GO-MIGRATION.md`.
 - The shared release stays pinned by `adapters/plugin/library.lock.json`. The root `library/` is a generated projection only. Keep it separate from `skill-library/library/`. No symlinks or junctions.
 - Every skill file, script, hook, doctrine file, agent-rule file, or native CLI command module deleted after `c1d80c9d` gets a row naming its path (or a parent or glob) and its successor or why it was dropped. The row goes in the owning lane's fragment `docs/provenance/retirements.d/<lane>.md`, and `docs/provenance/retirements.md` indexes the fragments; `legion-dev check-retirements` enforces it.
-- Generated files (`adapters/cards/`, `adapters/catalog/manifest.json`, the plugin manifests, the generated agents) are written only at integration, by `adapters/generate.py`. `adapters/plugin/library.lock.json` is re-pinned only by `adapters/generate.py --library <library source>`. Never edit them by hand.
+- Generated files (`adapters/cards/`, `adapters/catalog/manifest.json`, the plugin manifests, the generated agents) are written only at integration, by `legion-dev generate-adapters`. `adapters/plugin/library.lock.json` is re-pinned only by `legion-dev generate-adapters --library <library source>`. Never edit them by hand.
 
 ## Verification
-- `contracts/tools/contract_tests.py` and `contracts/tools/check_budgets.py` validate the 1.0.1 contracts and budgets. Model-graded cases report `requires-model` and are not proof.
+- `legion-dev contract-tests` and `legion-dev check-budgets` validate the 1.0.1 contracts and budgets. Model-graded cases report `requires-model` and are not proof.
 - Run the focused roster and routing tests after role changes.
-- Edit shared skills in `skill-library/library/`. Regenerate the development manifest with `skill-library/tools/manifest.py` & verify it with `--check`. Keep the release lock unchanged during source work.
+- Edit shared skills in `skill-library/library/`. Regenerate the development manifest with `legion-dev skill-manifest` & verify it with `--check`. Keep the release lock unchanged during source work.

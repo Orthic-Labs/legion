@@ -88,12 +88,7 @@ The word lists and the `events` values above are examples only; the tables are L
 
 ## Shape: functions
 
-```python
-classify(prompt: str, cfg: dict, rules: dict) -> dict
-depth_at_edit(path: str, cfg: dict) -> str
-depth_from_diff(paths: list[str], changed_lines: int, packages: list[str],
-                new_dependency: bool, public_api: bool, cfg: dict) -> str
-```
+Retired on 18 December 2026: the Python signatures `classify(prompt, cfg, rules) -> dict`, `depth_at_edit(path, cfg) -> str` and `depth_from_diff(paths, changed_lines, packages, new_dependency, public_api, cfg) -> str`. The Go successors in `internal/route` are `Classify(prompt, cfg, rules, facts) (Route, error)` (`classify.go`), `DepthAtEdit(path, cfg) string` and `DepthFromDiff(...) string` (`paths.go`); the names in the next paragraph refer to them.
 
 `classify` returns the route above. `depth_at_edit` and `depth_from_diff` return one risk level (`"L0"` to `"L3"`); their names and behavior are the 1.0.1 ones, so the Guard modules that call them need no change.
 
@@ -118,7 +113,7 @@ The thresholds are in `rules.json.depth`. `critical_paths` comes from the config
 
 ## Rules
 
-- C07-R01. (Retired by R5.2.) `catalog.json` and `catalog.py` no longer exist. The skill manifest is `library/manifest.json`, built by `tools/library/manifest.py` (C02-R10). The router never reads it.
+- C07-R01. (Retired by R5.2.) `catalog.json` and `catalog.py` no longer exist. The skill manifest is `library/manifest.json`, built by the library loader `tools/library/manifest.py` (C02-R10; retired on 18 December 2026, successor `LibFlavorTools` in `internal/gatetools/libmanifest.go`). The router never reads it.
 - C07-R02. `rules.json` has the keys above, `schema` is `2`, every `explicit` target is in `roles`, and no skill name or alias appears in it. A violation fails the build.
 - C07-R03. `classify` runs tier 0 first: explicit commands, event rules, path rules, domain keyword tables, intent keyword tables, task contract, cached decisions (`ARCHITECTURE.md` §7).
 - C07-R04. Risk comes from the diff and the paths: `depth_at_edit` and `depth_from_diff`. Words in the agent's message are never a risk signal, and a user's wording never lowers risk. The prompt sets only the provisional risk (defined here).
@@ -129,7 +124,7 @@ The thresholds are in `rules.json.depth`. `critical_paths` comes from the config
 - C07-R09. Tier 1 and the ScaleDown backend are separate settings. The ScaleDown backend is not a tier-1 router model (defined here).
 - C07-R10. The router output on a hook is one context line of at most 300 characters per turn (`ARCHITECTURE.md` §7), of the form `legion route: role=<role or none>; intent=<design|do>; risk=<L0..L3>; domain=<domain>`, with `critical_path` and `failure` appended only when true. A failure in the engineering domain also appends `skill=legion:debug`; the line names no other skill. CodeRight and `lg-route` get the structured route.
 - C07-R11. The routing test set has at least 200 labelled prompts, 30% of them needing no role (`role` null). Each row is `{"prompt", "role", "intent", "risk", "conditions"}`. Pass means at least 90% top-1 role, at least 90% intent, at least 90% correct abstention, at least 90% of risk within one level of the label, and no prompt that names a critical-path term labelled `L2` or higher is answered `L0` or `L1` (Q25, amended). The skill-choice labels of the 1.0.1 set are not Legion's and are not in the file; they go to Membrane (LG-5).
-- C07-R12. The router function is `classify.classify` in `core/router/classify.py`. The ScaleDown client is `scaledown.classify` in `core/lib/scaledown.py` (C13). The two are never imported under one name.
+- C07-R12. The router function is `classify.classify` in `core/router/classify.py`, retired on 18 December 2026; its successor is `Classify` in `internal/route`. The ScaleDown client is `scaledown.classify` in `core/lib/scaledown.py` (C13), retired on 18 December 2026; its successor is `Classify` in `internal/scaledown`. The two are never imported under one name.
 - C07-R13. The `decide` ScaleDown backend uses the Classify call (C13). The Decisions endpoint that tightloop's `scaledown` backend calls (`tl.py:669`) is not carried into the commit classifier (defined here).
 - C07-R14. The commit classifier is the tool `lg-decide`. Legion's `post-commit` git hook starts it detached after every commit, so it never delays or blocks the commit. It is off by default and then makes no external call. It runs only when turned on (`decide.commit_classifier` `on`, with an approved corpus file in `decide.commit_corpus` and a ScaleDown key) or when `decide.backend` is `scaledown`, and it stays in shadow mode until `commit-accuracy` passes. When it is on, it sends the commit's diff (cut at a stated size) and the matching corpus rows to ScaleDown (defined here; ARCH §15).
 - C07-R15. The router attaches a role and reports conditions; it starts no process. A `design` route never runs jurors by itself, and a `do` route never runs a jury or a planning ceremony. No second round runs without new evidence (LG-6).

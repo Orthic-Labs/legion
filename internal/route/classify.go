@@ -1,6 +1,6 @@
 // Package route ports core/router/classify.py: the tier-0 router that decides
-// the role, intent, risk and task conditions of a prompt. The tier-1 model
-// route is not ported; with the model off (the default) tier 0 is the answer.
+// the role, intent, risk and task conditions of a prompt, and the tier-1 model
+// route (tier1.go). With the model off (the default) tier 0 is the answer.
 package route
 
 import (
