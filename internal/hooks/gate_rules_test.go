@@ -109,6 +109,47 @@ func TestGateProtectsLegionStateFromWrites(t *testing.T) {
 	hgExpectGate(t, proj, "git status", "", "")
 }
 
+// The recorded denial: a redirect to /dev/null made every argument of a read
+// look like a write destination, and the bare .legion argument hit the policy.
+func TestGateAllowsReadsOfLegionThatCarryARedirect(t *testing.T) {
+	proj := t.TempDir()
+	for _, command := range []string{
+		`grep -rln '"tool_calls"' .legion tests/core/fixtures contracts/fixtures 2>/dev/null | head -5; grep -rn "PostToolBatch\|post_tool_batch" contracts/C04-hook-protocol.md | head -8`,
+		"grep -rn pattern .legion 2>/dev/null",
+		"ls -la .legion/ 2>/dev/null",
+		"ls .legion 2>&1",
+		"cat .legion/state/a.json 2>/dev/null",
+		"find .legion -name '*.log' 2>/dev/null",
+		"head -5 .legion/logs/a.log 2>/dev/null | sort",
+	} {
+		hgExpectGate(t, proj, command, "", "")
+	}
+}
+
+func TestGateStillProtectsLegionWhenARedirectOrCompoundIsPresent(t *testing.T) {
+	proj := t.TempDir()
+	for _, command := range []string{
+		"cp x .legion/config.json 2>/dev/null",
+		"echo x > .legion/state/a.json 2>/dev/null",
+		"grep x .legion/state/a 2>/dev/null > .legion/state/b",
+		"grep x .legion; rm .legion/state/a.json",
+		"sed -i s/a/b/ .legion/config.json",
+		"rsync -a /tmp/x/ .legion/state/",
+		"cp --target-directory=.legion/state a.json",
+		"ln -s .legion/state/a /tmp/l",
+		"cp -l .legion/state/a /tmp/l",
+		"rsync --remove-source-files .legion/state/ /tmp/o/",
+		"install src .legion/state/x -m 644",
+		"cp -vt .legion/state a",
+		"install -d .legion/state/n /tmp/x",
+		"cp .legion/state/a.json /tmp/a.json 2>/dev/null",
+		"python3 .legion/tasks/x.py 2>/dev/null",
+		"find .legion -name x -delete 2>/dev/null",
+	} {
+		hgExpectGate(t, proj, command, "deny", "")
+	}
+}
+
 func TestGateFrozenPathNamesTheOwnersRecord(t *testing.T) {
 	proj := t.TempDir()
 	if err := os.WriteFile(filepath.Join(proj, "frozen-paths.json"), []byte(`{"frozen":[{"path":"gen/*","why":"it is generated"}]}`), 0o644); err != nil {

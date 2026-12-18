@@ -20,32 +20,26 @@ lg_install() {
   exit 0
 }
 lg_record() { [ -f "$1/share/legion/release.json" ]; }
-case "$1" in
-  claude|codex)
-    cur=""
-    if [ -n "$LEGION_HOME" ]; then
-      lg_record "$LEGION_HOME/current" || lg_missing no-install-at-LEGION_HOME "$*" "$2"
-      cur="$LEGION_HOME/current"
-    elif [ "${plugin##*/}" = plugin ] && lg_record "$plugin/.."; then
-      cur=$(CDPATH= cd -- "$plugin/.." && pwd)
-    else
-      for root in "${LOCALAPPDATA:+$LOCALAPPDATA/Orthic Labs/Legion}" "$HOME/Library/Application Support/Orthic Labs/Legion" "${XDG_DATA_HOME:-$HOME/.local/share}/Orthic Labs/Legion"; do
-        if [ -n "$root" ] && lg_record "$root/current"; then cur="$root/current"; break; fi
-      done
-    fi
-    if [ -z "$cur" ] && [ -f "$plugin/release/go-binaries.json" ] && [ -f "$plugin/release/install.json" ]; then cur="$plugin"; fi
-    if [ -n "$cur" ]; then
-      exe="$cur/bin/lg-hook"
-      if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
-      if [ ! -f "$exe" ]; then lg_missing no-native-hook "$*" "$2"; fi
-      LEGION_PLUGIN_ROOT="$plugin" "$exe" "$@"
-      rc=$?
-      if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then lg_missing native-hook-will-not-start "$*" "$2"; fi
-      exit "$rc"
-    fi
-    if [ -f "$plugin/legion-release.json" ]; then lg_install "$2"; fi ;;
-esac
-for c in "py -3" python python3; do
-  if $c -c "" >/dev/null 2>&1; then exec $c "$here/run.py" "$@"; fi
-done
-lg_missing no-python "$*" "$2"
+cur=""
+if [ -n "$LEGION_HOME" ]; then
+  lg_record "$LEGION_HOME/current" || lg_missing no-install-at-LEGION_HOME "$*" "$2"
+  cur="$LEGION_HOME/current"
+elif [ "${plugin##*/}" = plugin ] && lg_record "$plugin/.."; then
+  cur=$(CDPATH= cd -- "$plugin/.." && pwd)
+else
+  for root in "${LOCALAPPDATA:+$LOCALAPPDATA/Orthic Labs/Legion}" "$HOME/Library/Application Support/Orthic Labs/Legion" "${XDG_DATA_HOME:-$HOME/.local/share}/Orthic Labs/Legion"; do
+    if [ -n "$root" ] && lg_record "$root/current"; then cur="$root/current"; break; fi
+  done
+fi
+if [ -z "$cur" ] && [ -f "$plugin/release/go-binaries.json" ] && [ -f "$plugin/release/install.json" ]; then cur="$plugin"; fi
+if [ -n "$cur" ]; then
+  exe="$cur/bin/lg-hook"
+  if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
+  if [ ! -f "$exe" ]; then lg_missing no-native-hook "$*" "$2"; fi
+  LEGION_PLUGIN_ROOT="$plugin" "$exe" "$@"
+  rc=$?
+  if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then lg_missing native-hook-will-not-start "$*" "$2"; fi
+  exit "$rc"
+fi
+if [ -f "$plugin/legion-release.json" ]; then lg_install "$2"; fi
+lg_missing no-install "$*" "$2"

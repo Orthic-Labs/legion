@@ -425,7 +425,7 @@ func hgFrozenReason(rel, proj string) string {
 		why = "it is on the frozen list"
 	}
 	if rule.Kind == "generated" {
-		return fmt.Sprintf("`%s` is frozen: %s. Change its source and run `python3 adapters/generate.py`; never edit it by hand.", rel, why)
+		return fmt.Sprintf("`%s` is frozen: %s. Change its source and run `legion-dev generate-adapters`; never edit it by hand.", rel, why)
 	}
 	return fmt.Sprintf("`%s` is frozen: %s. It changes, or is renamed or replaced, only under the owner's authorisation recorded in `%s` (the paths, his words, where he said them, the last day it holds); the guard checks that record itself.", rel, why, hgFrozenAuth)
 }

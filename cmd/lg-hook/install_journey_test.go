@@ -238,9 +238,22 @@ func TestAnInstallNeverFallsBackToPython(t *testing.T) {
 	}
 
 	checkout := in.plugin(filepath.Join(in.base, "checkout"), "", "")
-	in.start(checkout, "XDG_DATA_HOME="+filepath.Join(in.base, "empty"))
-	if !in.pythonRan() {
-		t.Fatal("a development checkout with no install record must still run the Python reference")
+	out, _ = in.start(checkout, "XDG_DATA_HOME="+filepath.Join(in.base, "empty"))
+	if in.pythonRan() || !strings.Contains(out, "(no-install)") {
+		t.Fatalf("a development checkout with no install record runs no Python and says no hook can run: python=%v out=%s", in.pythonRan(), out)
+	}
+	for _, host := range []string{"agy", "muse", "coderight"} {
+		cmd := exec.Command("sh", cached, host, "pre_tool")
+		cmd.Dir = in.project
+		cmd.Stdin = strings.NewReader(`{}`)
+		cmd.Env = []string{"HOME=" + in.home, "PATH=" + in.fakeBin + string(os.PathListSeparator) + os.Getenv("PATH"), "XDG_DATA_HOME=" + xdg}
+		_ = os.Remove(in.marker)
+		if said, err := cmd.CombinedOutput(); err != nil || in.pythonRan() || strings.Contains(string(said), "run.py") {
+			t.Fatalf("%s goes to the native hook like claude and codex, never to Python: %v %q", host, err, said)
+		}
+		if log, err := os.ReadFile(filepath.Join(in.home, ".legion", "hook-errors.log")); err != nil || !strings.Contains(string(log), "native-hook-will-not-start "+host+" pre_tool") {
+			t.Fatalf("%s did not reach the native hook program: hook-errors.log = %q (%v)", host, log, err)
+		}
 	}
 }
 
@@ -253,10 +266,13 @@ func TestTheWindowsLauncherKeepsCRLFLineEndings(t *testing.T) {
 	if lines := strings.Count(text, "\n"); lines == 0 || lines != strings.Count(text, "\r\n") {
 		t.Fatalf("core/hooks/lg-hook.cmd has %d line ends and %d of them are CRLF; cmd.exe loses its labels in a file with bare line feeds", lines, strings.Count(text, "\r\n"))
 	}
-	for _, label := range []string{":native", ":in_place", ":run_native", ":python_hook", ":missing"} {
+	for _, label := range []string{":in_place", ":run_native", ":missing"} {
 		if !strings.Contains(text, "\r\n"+label+"\r\n") {
 			t.Fatalf("core/hooks/lg-hook.cmd has no label %s on a line of its own", label)
 		}
+	}
+	if strings.Contains(text, "run.py") || strings.Contains(text, "python") {
+		t.Fatal("core/hooks/lg-hook.cmd still falls back to Python")
 	}
 	if strings.Count(text, "releases/latest/download/install.ps1") != 1 || strings.Contains(text, "LG_WHY=no-runtime") {
 		t.Fatal("core/hooks/lg-hook.cmd does not carry the one install line for a plugin with no Legion installed")

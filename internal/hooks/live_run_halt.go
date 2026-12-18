@@ -82,6 +82,9 @@ func liveRunHalt(ctx context.Context, db *sql.DB, env Envelope) (HookResult, err
 // state, or absent intent is an explicit denial.
 func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (HookResult, error) {
 	if env.Event == "post_tool" {
+		if err := liveCIRecordFailures(ctx, db, env); err != nil {
+			return HookResult{}, err
+		}
 		return liveRunResult(ctx, db, env)
 	}
 	if env.Tool == nil || env.Tool.Kind != "shell" || env.Tool.Command == nil {
@@ -94,7 +97,8 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	if command == "" {
 		return HookResult{}, nil
 	}
-	kind := hgSubmissionKind(command, cfg, ParseShellEntries(strings.ReplaceAll(command, "\r", "")))
+	entries := ParseShellEntries(strings.ReplaceAll(command, "\r", ""))
+	kind := hgSubmissionKind(command, cfg, entries)
 	if kind == "" {
 		return HookResult{}, nil
 	}
@@ -114,8 +118,32 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 		ctx = context.Background()
 	}
 	identity, err := readLiveRunIdentity(ctx, env.ProjectRoot)
+	target, targeted := liveCITarget(kind, entries)
+	if targeted {
+		err = nil
+	}
 	if err != nil {
 		return deny("The repository identity could not be read. Try again.")
+	}
+	projectTree := identity.tree
+	if targeted {
+		identity = liveRunIdentity{repoKey: target.repoKey, commit: target.sha}
+	}
+	if kind == "ci" {
+		// Two matching hosted failures stop further CI retries until evidence
+		// exists. This only adds a refusal: the intent record below is still
+		// required and is not consumed by it.
+		taskID, err := ciRepeatTaskID(ctx, db)
+		if err != nil {
+			return deny("The active task could not be read. Try again.")
+		}
+		stop, err := ciRepeatReason(ctx, db, taskID, projectTree, command)
+		if err != nil {
+			return deny("The CI failure record could not be read. Try again.")
+		}
+		if stop != "" {
+			return deny(stop)
+		}
 	}
 	var failedID int64
 	var outcome sql.NullString
@@ -148,7 +176,12 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	defer tx.Rollback()
 	commandDigest := sha256.Sum256([]byte(command + "\x00" + identity.commit))
 	requestDigest := hex.EncodeToString(commandDigest[:])
-	if _, err = tx.ExecContext(ctx, "INSERT INTO runs (repo_key, kind, dedupe_key, commit_sha, tree, status, request_digest, source, session, submitted_at) VALUES (?, ?, ?, ?, ?, 'submitted', ?, 'submission', ?, ?)", identity.repoKey, kind, requestDigest, identity.commit, identity.tree, requestDigest, env.Session, time.Now().Unix()); err != nil {
+	dedupeKey := requestDigest
+	var runTree any = identity.tree
+	if targeted {
+		dedupeKey, runTree = target.dedupeKey, nil
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO runs (repo_key, kind, dedupe_key, commit_sha, tree, status, request_digest, source, session, submitted_at) VALUES (?, ?, ?, ?, ?, 'submitted', ?, 'submission', ?, ?)", identity.repoKey, kind, dedupeKey, identity.commit, runTree, requestDigest, env.Session, time.Now().Unix()); err != nil {
 		_ = tx.Rollback()
 		return deny("The run record could not be written. Try again.")
 	}

@@ -7,19 +7,21 @@ Lines marked "(defined here)" are not in the base plan.
 
 Amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (assumed, pack recommendation; ruling pending) [ruling 4]: the role card is a generated view in `adapters/cards/`, and `SOUL.md` is the always-loaded short file.
 
+Retired on 18 December 2026: the Python budget checker `check_budgets.py`. Its successor is `legion-dev check-budgets` (`internal/gatetools/budgets.go`), run as `TestRepositoryBudgetsHold` by `gate build .`.
+
 ## Shape: budgets
 
 | Budget | Limit | Checked by |
 | --- | --- | --- |
 | Always-on plugin cost, as reported by `claude plugin details` | at most 1,000 tokens | CI (`claude plugin details` budget check) |
-| Session-start rules | at most 1.2 KB | `check_budgets.py` |
+| Session-start rules | at most 1.2 KB | `legion-dev check-budgets` |
 | Standing orders | at most 4 KB. Over it: a visible warning, never a silent cut | Q22 |
-| Router line | at most 300 characters per turn | `check_budgets.py` |
-| Blueprint status line (rendered) | at most 400 characters. A separate budget from the router line (final plan, change 12) | `check_budgets.py` (C06-R09) |
-| Role card body (generated, `adapters/cards/<name>.md`) | at most 1.5 KB | `check_budgets.py` (C03) |
-| `SOUL.md` | at most 1 KB (1,024 bytes) (defined here) | `check_budgets.py` (C03-R13) |
-| Generated agent, including the host rules block | at most 2 KB | `check_budgets.py` |
-| SKILL.md body, in `library/` and in `skills/` | at most 6 KB (amended 14 Dec 2026, C02) | `check_budgets.py` (C02-R06) |
+| Router line | at most 300 characters per turn | `legion-dev check-budgets` |
+| Blueprint status line (rendered) | at most 400 characters. A separate budget from the router line (final plan, change 12) | `legion-dev check-budgets` (C06-R09) |
+| Role card body (generated, `adapters/cards/<name>.md`) | at most 1.5 KB | `legion-dev check-budgets` (C03) |
+| `SOUL.md` | at most 1 KB (1,024 bytes) (defined here) | `legion-dev check-budgets` (C03-R13) |
+| Generated agent, including the host rules block | at most 2 KB | `legion-dev check-budgets` |
+| SKILL.md body, in `library/` and in `skills/` | at most 6 KB (amended 14 Dec 2026, C02) | `legion-dev check-budgets` (C02-R06) |
 | Hook latency, per host | p95 at most 150 ms; a single stop at most 2 s | Measurement, below |
 | Aggregate hook overhead | at most 3% of task wall time, on the qualification task set | Qualification |
 | Background processes | 0 | CI |
@@ -31,11 +33,11 @@ Amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (assumed, pack rec
 
 Defined here. The measurement is the precondition for deleting the Rust hook (C01-R09).
 
-- Measure on both hosts, the Mac and the Dell, with `tests/qualification/hook_latency.py` (L14).
+- Measure on both hosts, the Mac and the Dell, with `xtask hook-latency` (L14; the Python `tests/qualification/hook_latency.py` was retired on 18 December 2026, and `xtask hook-latency` is its Go port).
 - Run one qualification pass of the hook events in C04's wiring table on each host.
 - p95 is taken over the invocations of each event, per host, and the highest of the per-event p95 values is the reported figure.
 - A stop value is the wall time of one `Stop` invocation, and the highest on each host is reported.
-- The result for each host is written into the qualification report that `tests/qualification/report.py` produces, and quoted in the L09 retirement fragment (`docs/provenance/retirements.d/L09.md`) before the `legion-hook` delete rows are applied. No separate file.
+- The result for each host is written into the qualification report that `xtask qualify-report` produces (the Python `tests/qualification/report.py` was retired on 18 December 2026), and quoted in the L09 retirement fragment (`docs/provenance/retirements.d/L09.md`) before the `legion-hook` delete rows are applied. No separate file.
 
 The Rust hook's delete rows are applied only after both hosts meet the limits above.
 
@@ -52,9 +54,9 @@ The Rust hook's delete rows are applied only after both hosts meet the limits ab
 
 ## Not verified
 
-- Python hook latency on either host. `ARCHITECTURE.md` §1 states a Python start "measured about 25 ms and 13 MB". No measurement on the Mac or the Dell was made for this contract.
+- Retired on 18 December 2026: Python hook latency on either host (no Python hook runs now). `ARCHITECTURE.md` §1 states a Python start "measured about 25 ms and 13 MB". No measurement on the Mac or the Dell was made for this contract.
 - How `stop` latency is taken: one invocation, or the worst of several. The shape above picks the worst, and that choice is defined here.
-- Whether `check_budgets.py` already implements the router, orders and role-card checks. The file is named by the base plan; this repository has only `build_ledger.py` and `check_ledger.py` under `contracts/tools/`. (The file exists now; L00's R5.2 amendment extends it with the `soul` limit and the new roots `library/`, `skills/`, `roster/<name>/SOUL.md` and `adapters/cards/`.)
+- Whether `check_budgets.py` (retired on 18 December 2026) already implemented the router, orders and role-card checks. The file is named by the base plan; this repository has only `build_ledger.py` and `check_ledger.py` under `contracts/tools/` (`check_ledger.py` was retired on 18 December 2026). (The file exists now; L00's R5.2 amendment extends it with the `soul` limit and the new roots `library/`, `skills/`, `roster/<name>/SOUL.md` and `adapters/cards/`.)
 - Whether `claude plugin details` counts skills listed from `./library/<domain>/` the same as from `./skills/<domain>/`. Not tested.
 
 ## Amendment of 15 December 2026: the plugin's listing budget
@@ -70,7 +72,7 @@ Decided on the owner's word of 15 December 2026: tokens are not the constraint, 
 
   A session with the 55-skill plugin listed 46 Legion skills to the model, each with its whole description. The other nine set `disable-model-invocation` and cost almost nothing.
 - 15B-2. What limits quality is not the token count but the harness's skill listing budget. Claude Code gives the list of every skill on the machine 1% of the context window (`skillListingBudgetFraction`, default 0.01). Measured: 30,000 characters on a model with a 1,000,000-token window, which every current model here has; by the same ratio 6,000 on a 200,000-token window. When the list is over the budget Claude Code cuts descriptions: with the budget forced to 8,000 and to 12,000 characters, every Legion description reached the model as a word or two, and a skill cannot be chosen from that. The warning goes only to the debug log.
-- 15B-3. The plugin carries all 55 skills (C10 item 15P-6). Two budgets replace the old row, both checked by `check_budgets.py` on the source:
+- 15B-3. The plugin carries all 55 skills (C10 item 15P-6). Two budgets replace the old row, both checked by `legion-dev check-budgets` on the source:
 
   | Budget | Limit | Now |
   | --- | --- | --- |

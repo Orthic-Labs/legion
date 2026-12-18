@@ -1,10 +1,6 @@
 @echo off
-set "LG_WHY=no-python"
+set "LG_WHY=no-install"
 set "LG_CUR="
-if /i "%~1"=="codex" goto native
-if /i "%~1"=="claude" goto native
-goto python_hook
-:native
 if not defined LEGION_HOME goto in_place
 set "LG_WHY=no-install-at-LEGION_HOME"
 if not exist "%LEGION_HOME%\current\share\legion\release.json" goto missing
@@ -17,7 +13,7 @@ if defined LOCALAPPDATA if exist "%LOCALAPPDATA%\Orthic Labs\Legion\current\shar
 if defined LG_CUR goto run_native
 if exist "%~dp0..\..\release\install.json" if exist "%~dp0..\..\release\go-binaries.json" set "LG_CUR=%~dp0..\.."
 if defined LG_CUR goto run_native
-if not exist "%~dp0..\..\legion-release.json" goto python_hook
+if not exist "%~dp0..\..\legion-release.json" goto missing
 if /i not "%~2"=="session_start" exit /b 0
 echo [legion] The Legion plugin is loaded, but Legion itself is not installed on this machine, so no Legion hook checks anything in this session. To install it, the user runs in PowerShell: iwr -useb https://github.com/Orthic-Labs/legion/releases/latest/download/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"
 exit /b 0
@@ -29,21 +25,6 @@ set "LEGION_PLUGIN_ROOT=%~dp0..\.."
 if not errorlevel 9009 exit /b %errorlevel%
 set "LG_WHY=native-hook-will-not-start"
 goto missing
-:python_hook
-py -3 -c "" >nul 2>&1
-if errorlevel 1 goto try_python
-py -3 "%~dp0run.py" %*
-exit /b
-:try_python
-python -c "" >nul 2>&1
-if errorlevel 1 goto try_python3
-python "%~dp0run.py" %*
-exit /b
-:try_python3
-python3 -c "" >nul 2>&1
-if errorlevel 1 goto missing
-python3 "%~dp0run.py" %*
-exit /b
 :missing
 if not exist "%USERPROFILE%\.legion" mkdir "%USERPROFILE%\.legion" >nul 2>&1
 >>"%USERPROFILE%\.legion\hook-errors.log" echo %DATE% %TIME% %LG_WHY% %*

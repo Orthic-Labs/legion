@@ -10,6 +10,52 @@ import (
 
 func TestInstalledProjectionInputsMapsAllClients(t *testing.T) {
 	root := t.TempDir()
+	executable := writeInstalledReleaseFixture(t, root)
+	t.Setenv("LEGION_STATE_ROOT", filepath.Join(root, "state"))
+	got, err := InstalledProjectionInputs(executable, filepath.Join(root, "home"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 6 || got[0].ClientID != "claude-code" || got[5].ClientID != "devin" {
+		t.Fatalf("unexpected projections: %#v", got)
+	}
+	if got[0].Generation != "1.2.3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" || len(got[0].SkillIDs) != 2 {
+		t.Fatalf("release binding not derived: %#v", got[0])
+	}
+}
+
+// Pi has no plugin mechanism, so it alone receives skill copies, and only in its own
+// directory. Plugin hosts read the shared ~/.agents/skills, so nothing may target it.
+func TestInstalledProjectionInputsKeepSharedSkillAliasesOffPluginHosts(t *testing.T) {
+	root := t.TempDir()
+	executable := writeInstalledReleaseFixture(t, root)
+	t.Setenv("LEGION_STATE_ROOT", filepath.Join(root, "state"))
+	home := filepath.Join(root, "home")
+	got, err := InstalledProjectionInputs(executable, home, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared := filepath.Join(home, ".agents")
+	sawPi := false
+	for _, in := range got {
+		if pathWithin(in.TargetRoot, shared) {
+			t.Fatalf("%s projects into the shared skills directory %s", in.ClientID, in.TargetRoot)
+		}
+		if in.ClientID != "pi" {
+			continue
+		}
+		sawPi = true
+		if want := filepath.Join(home, ".pi", "agent", "skills"); in.TargetRoot != want || in.Projection != "skills-only" || len(in.SkillIDs) != 2 {
+			t.Fatalf("pi projection = %#v, want skills-only at %s", in, want)
+		}
+	}
+	if !sawPi {
+		t.Fatal("pi projection missing")
+	}
+}
+
+func writeInstalledReleaseFixture(t *testing.T, root string) string {
+	t.Helper()
 	current := filepath.Join(root, "current")
 	if err := os.MkdirAll(filepath.Join(current, "share", "legion", "assets", "registry"), 0o755); err != nil {
 		t.Fatal(err)
@@ -36,17 +82,7 @@ func TestInstalledProjectionInputsMapsAllClients(t *testing.T) {
 	if err := os.WriteFile(executable, []byte("fixture"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("LEGION_STATE_ROOT", filepath.Join(root, "state"))
-	got, err := InstalledProjectionInputs(executable, filepath.Join(root, "home"), "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 6 || got[0].ClientID != "claude-code" || got[5].ClientID != "devin" {
-		t.Fatalf("unexpected projections: %#v", got)
-	}
-	if got[0].Generation != "1.2.3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" || len(got[0].SkillIDs) != 2 {
-		t.Fatalf("release binding not derived: %#v", got[0])
-	}
+	return executable
 }
 
 func TestInstalledProjectionInputsRejectsDevelopmentExecutable(t *testing.T) {

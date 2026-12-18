@@ -220,6 +220,13 @@ func NormalizedAbs(p Platform, path string) (string, error) {
 	return text, nil
 }
 
+// SlugKey is the repo key of a hosted repository named by its slug
+// (owner/name), so a request aimed at a repository other than the checkout is
+// recorded against that repository.
+func SlugKey(slug string) string {
+	return digest16("github.com/" + strings.ToLower(strings.TrimSpace(slug)))
+}
+
 func digest16(text string) string {
 	sum := sha256.Sum256([]byte(text))
 	return hex.EncodeToString(sum[:])[:16]

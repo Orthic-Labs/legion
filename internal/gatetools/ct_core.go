@@ -79,7 +79,6 @@ var (
 
 const (
 	ctLedgerHeader = LedgerHeader
-	ctSelfRel      = "contracts/tools/contract_tests.py"
 )
 
 // ctReport mirrors the Python Report: it prints one line per check.

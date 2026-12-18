@@ -1,7 +1,6 @@
 package devcli
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"os"
@@ -10,6 +9,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/Orthic-Labs/legion/internal/gatetools"
 )
 
 const retirementBaseline = "c1d80c9d"
@@ -44,76 +45,11 @@ func retirementDeletedPaths(log string, exists func(string) bool) []string {
 	return out
 }
 
-func retirementEntries(text string) []string {
-	var out []string
-	scan := bufio.NewScanner(strings.NewReader(text))
-	for scan.Scan() {
-		line := strings.TrimSpace(scan.Text())
-		if !strings.HasPrefix(line, "|") {
-			continue
-		}
-		cell := strings.Split(line, "|")[1]
-		for {
-			start := strings.IndexByte(cell, '`')
-			if start < 0 {
-				break
-			}
-			cell = cell[start+1:]
-			end := strings.IndexByte(cell, '`')
-			if end < 0 {
-				break
-			}
-			entry := strings.TrimPrefix(strings.TrimSpace(cell[:end]), "./")
-			if entry != "" {
-				out = append(out, entry)
-			}
-			cell = cell[end+1:]
-		}
-	}
-	return out
-}
-
-func retirementGlob(pattern, path string) bool {
-	var b strings.Builder
-	b.WriteByte('^')
-	for i := 0; i < len(pattern); {
-		if pattern[i] == '*' {
-			if i+1 < len(pattern) && pattern[i+1] == '*' {
-				b.WriteString(".*")
-				i += 2
-			} else {
-				b.WriteString("[^/]*")
-				i++
-			}
-			continue
-		}
-		end := strings.IndexByte(pattern[i:], '*')
-		if end < 0 {
-			end = len(pattern) - i
-		}
-		b.WriteString(regexp.QuoteMeta(pattern[i : i+end]))
-		i += end
-	}
-	b.WriteString(`(?:/.*)?$`)
-	r, err := regexp.Compile(b.String())
-	return err == nil && r.MatchString(path)
-}
-
-func retirementCovered(path string, entries []string) bool {
-	for _, e := range entries {
-		if strings.Contains(e, "*") {
-			if retirementGlob(e, path) {
-				return true
-			}
-			continue
-		}
-		e = strings.TrimRight(e, "/")
-		if path == e || strings.HasPrefix(path, e+"/") {
-			return true
-		}
-	}
-	return false
-}
+var (
+	retirementEntries = gatetools.RetirementEntries
+	retirementGlob    = gatetools.RetirementGlob
+	retirementCovered = gatetools.RetirementCovered
+)
 
 func retirementGit(root string, args ...string) (string, bool) {
 	args = append([]string{"-c", "core.quotepath=off"}, args...)
@@ -148,18 +84,10 @@ func CheckRetirements(root string, out, errOut io.Writer) int {
 		return 1
 	}
 	deleted := retirementDeletedPaths(log, func(p string) bool { _, e := os.Stat(filepath.Join(root, filepath.FromSlash(p))); return e == nil })
-	entries, err := os.ReadFile(filepath.Join(root, "docs/provenance/retirements.md"))
+	all, err := gatetools.RetirementRows(root)
 	if err != nil {
 		fmt.Fprintln(errOut, "check-retirements: cannot read ledger:", err)
 		return 1
-	}
-	all := retirementEntries(string(entries))
-	frags, _ := filepath.Glob(filepath.Join(root, "docs/provenance/retirements.d", "*.md"))
-	sort.Strings(frags)
-	for _, f := range frags {
-		if b, e := os.ReadFile(f); e == nil {
-			all = append(all, retirementEntries(string(b))...)
-		}
 	}
 	var missing []string
 	for _, p := range deleted {

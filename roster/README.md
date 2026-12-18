@@ -29,7 +29,7 @@ Tiers are capability tiers, never vendor or model names. A host resolves a tier 
 
 ## What is generated and who writes it
 
-The card (`adapters/cards/<name>.md`), the harness agents and `adapters/catalog/manifest.json` are generated from these files at integration by `adapters/generate.py`. They are never edited by hand. The catalog digest of a role is the digest over its three files; the host rules block of an adapter template is not part of it.
+The card (`adapters/cards/<name>.md`), the harness agents and `adapters/catalog/manifest.json` are generated from these files at integration by `legion-dev generate-adapters`. They are never edited by hand. The catalog digest of a role is the digest over its three files; the host rules block of an adapter template is not part of it.
 
 ## Extending a role
 
@@ -58,7 +58,7 @@ Each row also has a `move` row in `docs/provenance/retirements.d/L05.md`.
 
 ## Council tool
 
-`bin/lg-council` runs `tools/council/seats.py`: request digest, record and packet validation, the seat mix by artifact type, the seat roster, the seat payload, the isolation check and the NIM seat stream. Seat models and the artifact-to-card mix are host configuration held in that tool, never in a role file.
+`lg-council` (`cmd/lg-council`, `internal/council`) holds the request digest, record and packet validation, the seat mix by artifact type, the seat roster, the seat payload, the isolation check and the NIM seat stream. Seat models and the artifact-to-card mix are host configuration held in that command, never in a role file.
 
 ## Tests
 

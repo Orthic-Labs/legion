@@ -11,8 +11,8 @@ recommendation; ruling pending)" and a `[ruling N]` tag. They are proposals unti
 ## 1. What Legion is
 
 Legion is one product, one repository and one plugin. It is the agent system: domain-neutral roles, the router, the
-review processes, Guard (the hook engine) and the tools. Its engineering core is tightloop's Python code, hardened and
-renamed. Skills are grouped by domain in a skill library. Skill selection is Membrane's, not Legion's `[ruling 4]`.
+review processes, Guard (the hook engine) and the tools. Its engineering core was tightloop's Python code, hardened and
+renamed; that Python was retired on 18 December 2026 and the core is Go. Skills are grouped by domain in a skill library. Skill selection is Membrane's, not Legion's `[ruling 4]`.
 
 Legion is self-contained. Anything optional (Blueprint, the decision model, the owner signer) reports `unavailable`
 instead of passing. Nothing stays running: no MCP server, no monitors, no background process.
@@ -28,10 +28,10 @@ The repository root is the plugin for every harness. Tools live in the top-level
 | Codex | Harness-native install. `lg-install path` for the tools and `lg-install git` for git hooks. Generated agents | Medium; payload-tested, live on first use |
 | Antigravity | Harness-native install; router line through PreInvocation | Medium; payload-tested, live on first use |
 | Muse | Harness-native install; roles inline | Medium; payload-tested, live on first use |
-| CodeRight | Native; speaks C04 directly (`core/hooks/run.py coderight <event>`) or imports `core` as a library | Exact, when its entry point lands |
+| CodeRight | Native; speaks C04 directly (`lg-hook coderight <event>`). The Python `core/hooks/run.py` and the import of `core` as a library were retired on 18 December 2026 | Exact, when its entry point lands |
 
 Windows is first class. `lg-install path` writes `.cmd` shims and copies. It never makes symlinks. The hook command
-resolves the interpreter as `py -3`, then `python`, then `python3`. State lives under `~/.legion/` on every platform.
+resolved the interpreter as `py -3`, then `python`, then `python3`; retired on 18 December 2026, it runs the installed Go `lg-hook` with no interpreter. State lives under `~/.legion/` on every platform.
 
 `lg-install git` chains Legion's `pre-commit` and `pre-push` hooks into the repository's existing git hooks. It does
 not replace `core.hooksPath`. `lg-install git --rollback` restores the previous value. `pre-1.0` plus `lg-install`
@@ -145,7 +145,7 @@ owner boundary exists outside the agent's reach. Receipts stop accidents, not a 
 
 ## 7. Lifecycle
 
-Task state lives in the state store (SQLite, Python standard library, WAL mode), at `<git-common-dir>/legion/state.db`.
+Task state lives in the state store (SQLite, WAL mode, opened by the Go store in `internal/state`; the Python store was retired on 18 December 2026), at `<git-common-dir>/legion/state.db`.
 The states are `active`, `implemented`, `verifying`, `awaiting-run`, `verified`, `pending-acceptance`, `complete`,
 `failed`, `blocked` and `halted`. C05's transition table is the source. Stopping is not completing: a session may stop
 in `blocked`, `halted`, `awaiting-run`, `pending-acceptance`, `verified` or `complete` and report that state honestly.
@@ -220,11 +220,11 @@ A budget that fails stops the build. No token in a command, variable or approval
 - No second verification system beside the ladder and the broker.
 - No ScaleDown stop review, no Oracle-receipt stop gate, no `legion serve`, no portable Agent Plugin projection,
   no `legion sweep`.
-- No compiled hook launcher until the Python hooks measure a need.
+- No compiled hook launcher until the Python hooks measure a need (retired on 18 December 2026: the hook is now the compiled Go `lg-hook`).
 
 ## Not verified
 
-- Hook latency on either host. No Python measurement on the Mac or the Dell was made for this manual.
+- Hook latency on either host. No Python measurement on the Mac or the Dell was made for this manual (the Python hooks were retired on 18 December 2026).
 - Whether `claude plugin validate --strict` accepts `./library/<domain>/` skill roots.
 - Whether `claude plugin details` counts library skills the same as `skills/` skills.
 - Whether text injected at SubagentStart reaches a subagent (spike in L01).

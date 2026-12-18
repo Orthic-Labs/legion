@@ -6,10 +6,9 @@ import (
 )
 
 // This file ports the model tier of core/router/classify.py: tier1_question,
-// _tier1 and classify with ask and use_model. The decision model itself is
-// lg.decide, which is not ported yet. The caller passes it in as a Decider, and
-// a nil Decider keeps the tier-0 route, exactly as Python does when decide is
-// unavailable.
+// _tier1 and classify with ask and use_model. The caller passes the decision
+// model (internal/decide's RouteDecider) in as a Decider, and a nil Decider
+// keeps the tier-0 route, exactly as Python does when decide is unavailable.
 
 const tier1PromptCap = 6000
 
@@ -102,28 +101,35 @@ func tier1(prompt string, scaledownBackend bool, ask Decider) *Tier1Answer {
 // probability reaches min_p. A pick of none keeps the tier-0 role and marks the
 // route as tier 1. Facts outside 0 to 3 for the task depth are reset to 0.
 func ClassifyModel(prompt string, cfg Config, rules Rules, facts Facts, rs RouterSettings, ask Decider, scaledownBackend bool) (Route, error) {
+	r, _, err := ClassifyModelTraced(prompt, cfg, rules, facts, rs, ask, scaledownBackend)
+	return r, err
+}
+
+// ClassifyModelTraced is ClassifyModel that also returns the model tier's
+// answer (classify's trace["tier1"]), nil when the model tier did not answer.
+func ClassifyModelTraced(prompt string, cfg Config, rules Rules, facts Facts, rs RouterSettings, ask Decider, scaledownBackend bool) (Route, *Tier1Answer, error) {
 	if facts.TaskDepth < 0 || facts.TaskDepth > 3 {
 		facts.TaskDepth = 0
 	}
 	base, ambiguous, err := tier0(prompt, cfg, rules, facts)
 	if err != nil {
-		return base, err
+		return base, nil, err
 	}
 	if !(ambiguous && rs.Enabled && rs.UseModel) {
-		return base, nil
+		return base, nil, nil
 	}
 	got := tier1(strings.TrimSpace(prompt), scaledownBackend, ask)
 	if got == nil {
-		return base, nil
+		return base, nil, nil
 	}
 	if rs.Shadow || got.P < rs.MinP {
-		return base, nil
+		return base, got, nil
 	}
 	if got.Role == "" {
 		out := base
 		out.TierUsed = 1
 		out.Why = trimWhy(fmt.Sprintf("tier 1 model chose no role; p=%.2f", got.P))
-		return out, nil
+		return out, got, nil
 	}
 	intent := base.Intent
 	floor := "L0"
@@ -137,5 +143,5 @@ func ClassifyModel(prompt string, cfg Config, rules Rules, facts Facts, rs Route
 	risk := liftRisk(base.Risk, floor)
 	c := base.Conditions
 	why := fmt.Sprintf("tier 1 model chose %s; p=%.2f", got.Role, got.P)
-	return makeRoute(got.Role, intent, risk, c.Domain, c.CriticalPath, c.Failure, why, 1), nil
+	return makeRoute(got.Role, intent, risk, c.Domain, c.CriticalPath, c.Failure, why, 1), got, nil
 }

@@ -76,3 +76,29 @@ func TestDefaultRouterSettings(t *testing.T) {
 		t.Errorf("defaults = %+v", got)
 	}
 }
+
+func TestClassifyModelTracedReturnsTheShadowAnswer(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := func(map[string]any, map[string]any, string) (map[string]any, error) {
+		return map[string]any{"role": map[string]any{"choice": "sage", "p": 0.9}}, nil
+	}
+	prompt := "should we use postgres or sqlite for this"
+	base, _ := Classify(prompt, Config{}, rules, Facts{})
+	shadow := RouterSettings{Enabled: true, UseModel: true, Shadow: true, MinP: 0.70}
+	got, answer, err := ClassifyModelTraced(prompt, Config{}, rules, Facts{}, shadow, ask, false)
+	if err != nil || answer == nil || answer.Role != "sage" || got.Role != base.Role || got.TierUsed != base.TierUsed {
+		t.Fatalf("shadow mode must keep the tier-0 route and return the answer: %+v %+v %v", got, answer, err)
+	}
+	live := shadow
+	live.Shadow = false
+	got, answer, err = ClassifyModelTraced(prompt, Config{}, rules, Facts{}, live, ask, false)
+	if err != nil || answer == nil || got.Role != "sage" || got.TierUsed != 1 {
+		t.Fatalf("live mode must take the model's pick: %+v %+v %v", got, answer, err)
+	}
+	if _, answer, _ = ClassifyModelTraced(prompt, Config{}, rules, Facts{}, DefaultRouterSettings(), ask, false); answer != nil {
+		t.Fatalf("the model tier must not run with use_model off: %+v", answer)
+	}
+}

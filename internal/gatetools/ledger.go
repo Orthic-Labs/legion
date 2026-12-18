@@ -23,13 +23,12 @@ if [ -z "$LEGION_LANE" ]; then
   echo "legion ledger: set LEGION_LANE to the lane this commit belongs to (L00-L14 or INT)" >&2
   exit 1
 fi
-for py in "py -3" python python3; do
-  if $py -c "" >/dev/null 2>&1; then
-    exec $py -I "$root/contracts/tools/check_ledger.py" --staged --lane "$LEGION_LANE"
-  fi
-done
-echo "legion ledger: no Python interpreter found" >&2
-exit 1
+dev="${LEGION_DEV:-legion-dev}"
+command -v "$dev" >/dev/null 2>&1 || {
+  echo "legion ledger: $dev not found. Put legion-dev on PATH or set LEGION_DEV to it; gate build stores it, and 'gate stored . --commit HEAD' names the folder" >&2
+  exit 1
+}
+cd "$root" && exec "$dev" check-ledger --staged --lane "$LEGION_LANE"
 `
 
 // LedgerRow is one row of docs/legion-1.0/MIGRATION-LEDGER.csv.

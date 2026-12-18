@@ -19,8 +19,7 @@ import (
 )
 
 // Port of core/hooks/stop_verify.py with the diff checks of checks.analyze
-// (weakened tests, freeze, gates, suppressions, drift). The cleanup and
-// complexity checks of checks.analyze are not ported yet.
+// (weakened tests, freeze, gates, suppressions, cleanup, drift, complexity).
 
 var (
 	stopResetStates    = []string{"verifying", "awaiting-run", "verified", "pending-acceptance", "failed", "blocked"}
@@ -44,6 +43,11 @@ type hgChange struct {
 	removed []string
 	deleted bool
 	isNew   bool
+
+	// wsOnly is set when the diff changes only whitespace and blank lines;
+	// beforeText is the file as it was before the turn ("" when new).
+	wsOnly     bool
+	beforeText string
 }
 
 // stopGit runs git and returns stdout when the exit code is one of ok.
@@ -104,6 +108,12 @@ func hgFileChange(ctx context.Context, proj, base, path, before string) hgChange
 		_, tracked = stopGit(ctx, proj, []int{0}, "cat-file", "-e", base+":"+path)
 	}
 	res.isNew = old == nil && !tracked
+	switch {
+	case old != nil:
+		res.beforeText = *old
+	case tracked:
+		res.beforeText, _ = stopGit(ctx, proj, []int{0}, "show", base+":"+path)
+	}
 	if old != nil {
 		if res.deleted {
 			res.removed = strings.Split(*old, "\n")
@@ -118,6 +128,9 @@ func hgFileChange(ctx context.Context, proj, base, path, before string) hgChange
 		_ = tmp.Close()
 		diff, _ := stopGit(ctx, proj, []int{0, 1}, "diff", "--no-index", "--no-color", "-U0", tmp.Name(), full)
 		stopParseUnified(diff, &res)
+		if strings.TrimSpace(diff) != "" {
+			_, res.wsOnly = stopGit(ctx, proj, []int{0}, "diff", "--no-index", "--quiet", "-w", "--ignore-blank-lines", tmp.Name(), full)
+		}
 		return res
 	}
 	if !tracked {
@@ -143,13 +156,16 @@ func hgFileChange(ctx context.Context, proj, base, path, before string) hgChange
 	}
 	diff, _ := stopGit(ctx, proj, []int{0}, "diff", "--no-color", "-U0", base, "--", path)
 	stopParseUnified(diff, &res)
+	if strings.TrimSpace(diff) != "" && !res.deleted {
+		_, res.wsOnly = stopGit(ctx, proj, []int{0}, "diff", "--quiet", "-w", "--ignore-blank-lines", base, "--", path)
+	}
 	return res
 }
 
 // hgFindings is the result of checks.analyze.
 type hgFindings struct {
-	weakening, freeze, gates, suppressions, drift []string
-	plan, freezeDir                               string
+	weakening, freeze, gates, suppressions, cleanup, drift, complexity []string
+	plan, freezeDir                                                    string
 }
 
 func stopCap(items []string, limit int) []string {
@@ -161,7 +177,7 @@ func stopCap(items []string, limit int) []string {
 
 func stopTrim(s string, n int) string { return compactCut(strings.TrimSpace(s), n) }
 
-// hgAnalyze is checks.analyze without the cleanup and complexity checks.
+// hgAnalyze is checks.analyze.
 func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []string, cfg map[string]any, before map[string]string, task *lifecycle.Task) hgFindings {
 	var f hgFindings
 	limit := int(ladder.GInt(cfg, "checks.max_items", 8))
@@ -181,6 +197,8 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 	if task != nil {
 		scope = task.Scope
 	}
+	justify := planText + "\n" + stopTaskJustify(task)
+	var changes []hgPathChange
 	for _, path := range touched {
 		if strings.HasPrefix(path, ".legion/logs/") || strings.HasPrefix(path, ".legion/handoff/") {
 			continue
@@ -190,6 +208,7 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 			f.freeze = append(f.freeze, path)
 		}
 		ch := hgFileChange(ctx, proj, base, path, before[path])
+		changes = append(changes, hgPathChange{path, ch})
 		var addedText []string
 		for _, l := range ch.added {
 			addedText = append(addedText, l.text)
@@ -248,6 +267,9 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 				f.suppressions = append(f.suppressions, fmt.Sprintf("%s:%d: %s", path, l.no, stopTrim(l.text, 70)))
 			}
 		}
+		if !isTest {
+			f.cleanup = append(f.cleanup, hgCleanup(path, ch.added, ch)...)
+		}
 		if !isTest && !hgLockfile.MatchString(path) {
 			if planPath != "" && planText != "" && !hgMentioned(path, planText) {
 				f.drift = append(f.drift, path)
@@ -256,8 +278,12 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 			}
 		}
 	}
+	if cfgBool(cfg, "checks.complexity", true) {
+		f.complexity = hgComplexity(changes, justify, int(ladder.GInt(cfg, "checks.max_new_files", 3)), proj)
+	}
 	f.weakening, f.freeze, f.gates = stopCap(f.weakening, limit), stopCap(f.freeze, limit), stopCap(f.gates, limit)
-	f.suppressions, f.drift = stopCap(f.suppressions, limit), stopCap(f.drift, limit)
+	f.suppressions, f.cleanup = stopCap(f.suppressions, limit), stopCap(f.cleanup, limit)
+	f.drift, f.complexity = stopCap(f.drift, limit), stopCap(f.complexity, limit)
 	f.plan = planPath
 	if f.plan == "" && task != nil && len(scope) > 0 {
 		f.plan = "task " + task.ID
@@ -318,8 +344,14 @@ func stopIntegrityItems(f hgFindings, cfg map[string]any, task *lifecycle.Task) 
 
 func stopOtherItems(f hgFindings, cfg map[string]any) []StopResult {
 	var items []StopResult
+	if cfgBool(cfg, "checks.cleanup", true) && len(f.cleanup) > 0 {
+		items = append(items, stopItem(stopSection("Cleanup", f.cleanup, "Remove these, or say why each must stay."), "cleanup", true))
+	}
 	if cfgBool(cfg, "checks.drift", true) && len(f.drift) > 0 {
 		items = append(items, stopItem(fmt.Sprintf("Outside the active plan or task (%s): %s. Justify each in your reply or revert it.", f.plan, strings.Join(f.drift, ", ")), "drift", true))
+	}
+	if cfgBool(cfg, "checks.complexity", true) && len(f.complexity) > 0 {
+		items = append(items, stopItem(stopSection("Complexity added", f.complexity, "Name the requirement each one serves, or remove it."), "complexity", true))
 	}
 	return items
 }
@@ -560,5 +592,8 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 			lst.Move(task.ID, "implemented", "a turn ended with a diff against its start")
 		}
 	}
+	// META_CHURN warns only (Reopen is false) and comes last, so the diff
+	// checks above never see it as a reason to reopen the task.
+	items = append(items, metaChurnItems(ctx, db, env, proj, cfg, lenv, task)...)
 	return items, nil
 }

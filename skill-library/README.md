@@ -7,9 +7,9 @@ Edit the shared skill library here during the [Go port](../docs/architecture/GO-
 - `library/<domain>/<skill>/`: 45 skills in seven domains. Each is a `SKILL.md` with optional `references/`, `evals/` and assets. `library/_shared/` holds references several skills use.
 - `library/manifest.json`: generated. One entry per skill with its id, version, digest, effects, host requirements, whether it can run on a phone, and every file with its SHA-256.
 - `package.json`: the package version and its visibility.
-- `tools/manifest.py`: checks every skill against the format rules and writes the manifest.
-- `tools/package.py`: builds the package, a directory tree and one archive. The archive is byte for byte the same on every run. It publishes nothing.
-- `tools/journey.py`: the end-to-end journey below.
+- `legion-dev skill-manifest`: checks every skill against the format rules and writes the manifest (the Python `tools/manifest.py` was retired on 18 December 2026).
+- `legion-dev skill-package`: builds the package (the Python `tools/package.py`, retired on 18 December 2026), a directory tree and one archive. The archive is byte for byte the same on every run. It publishes nothing.
+- `legion-dev skill-journey`: the end-to-end journey below (the Python `tools/journey.py`, retired on 18 December 2026).
 
 ## Visibility
 
@@ -28,15 +28,15 @@ One shared copy per machine (ruling P2): the package is installed at `<suite>/to
 ## Commands
 
 ```bash
-python3 -I skill-library/tools/manifest.py --check
+legion-dev skill-manifest --check
 ```
 
 ```bash
-python3 -I skill-library/tools/package.py --out /tmp/skill-library-package
+legion-dev skill-package --out /tmp/skill-library-package
 ```
 
 ```bash
-python3 -I skill-library/tools/journey.py --membrane <path to the built membrane binary>
+legion-dev skill-journey --membrane <path to the built membrane binary>
 ```
 
 The journey packages the library, installs it under a throwaway home the way the suite lays it out, and has the built `membrane` ingest it, serve a skill, refuse an edited skill, and serve from the engine store once the library is removed.

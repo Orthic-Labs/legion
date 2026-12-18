@@ -1,7 +1,7 @@
 # C10: Naming and invocation
 
 Status: frozen at tag `contracts-1.0.1`. Base: `ee742afb`.
-Sources: `IMPLEMENTATION-PLAN.md` §3 (C10), `ARCHITECTURE.md` §3, §10, §11, the final plan (change 8, change 10), and `contracts/tools/check_ledger.py` (the `LEGION_LANE` variable).
+Sources: `IMPLEMENTATION-PLAN.md` §3 (C10), `ARCHITECTURE.md` §3, §10, §11, the final plan (change 8, change 10), and `contracts/tools/check_ledger.py` (retired on 18 December 2026; successor `legion-dev check-ledger`; the `LEGION_LANE` variable).
 
 Lines marked "(defined here)" are not in the base plan.
 
@@ -33,13 +33,7 @@ Harness variables are not renamed (defined here): `CLAUDE_PLUGIN_ROOT`, and the 
 
 ## Shape: interpreter resolution
 
-`resolve_python()` (C13) tries, in this order, and returns the first that runs `-c ""`:
-
-1. `py -3`
-2. `python`
-3. `python3`
-
-This is the order in the pre-commit hook that `check_ledger.py --print-hook` writes, and it applies on every platform (defined here: the plan states it for Windows, and the hook uses it on all hosts).
+Retired on 18 December 2026: `resolve_python()` (C13) and its order `py -3`, `python`, `python3`, which the pre-commit hook written by `check_ledger.py --print-hook` used on every platform. The Go successor is `legion-dev check-ledger --print-hook` (C01-R06), and the Go git hooks of `internal/install/githooks.go` use no interpreter.
 
 ## Shape: Windows install
 
@@ -54,7 +48,7 @@ This is the order in the pre-commit hook that `check_ledger.py --print-hook` wri
 - C10-R05. Apply the rename map to every name in 1.0.1. No `tl-`, `.tl/`, `tightloop:` or `TL_` name remains outside `docs/provenance/` and the tightloop research doc.
 - C10-R06. Harness variables keep their names (defined here).
 - C10-R07. On Windows, every tool is reached through a `.cmd` shim or a copy written by `lg-install`. No symlink or junction is created.
-- C10-R08. Interpreter resolution is C13's `resolve_python`, in the order above.
+- C10-R08. Retired on 18 December 2026: interpreter resolution (C13's `resolve_python`, in the order above). No interpreter is resolved; the Go binaries are run directly.
 - C10-R09. User state lives under `~/.legion/` on every platform. Repository config lives under `.legion/`. Runtime state lives in the git common directory (C14), not in `.legion/`.
 - C10-R10. `LEGION_LANE` is the lane id the pre-commit hook reads (C01-R06). Other `LEGION_*` names are defined by the contract that uses them.
 - C10-R11. No `LEGION_RERUN` variable exists, and no `# rerun` token has any effect (final plan, change 8).
@@ -68,11 +62,11 @@ A hook command written for 1.0.1 (defined here):
 py -3 "${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py" claude PreToolUse
 ```
 
-Illustrative. The exact hook command is C04's.
+The `run.py` form was retired on 18 December 2026; the current command is `sh "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook" claude PreToolUse`. Illustrative. The exact hook command is C04's.
 
 ## Not verified
 
-- Whether `py -3` runs on the Dell. The base plan says the audits disagree on `python3`, and the Dell's interpreter was not checked.
+- Retired on 18 December 2026 with the interpreter: whether `py -3` runs on the Dell (the audits disagree on `python3`, and the Dell's interpreter was not checked).
 - Whether a `.cmd` shim in `PATH` reaches Codex, Antigravity or Muse on Windows. Not tested.
 - Whether `lg-install path` on Windows copies rather than links every tool. The rule is stated; the installer is not yet written.
 
@@ -94,7 +88,7 @@ Approved by the owner on 15 December 2026 with the packaging scope (plan items E
   - `legion setup refresh`, and an install that finds a stale registration, run `claude plugin marketplace update orthic-labs` and `claude plugin update legion@orthic-labs --scope user`. Nothing is removed. `legion setup repair` alone runs uninstall then install.
   - Measured on Claude Code 2.1.347, Linux: Claude Code reads the plugin in place (`Read from: …/current/plugin`), so a swap of `current` reaches the next session with no Claude Code command. Its own record (`installed_plugins.json`) keeps the old version until `claude plugin update` runs; that command records a move in either direction ("updated from 1.0.1 to 1.0.2", and back after a rollback) and answers "already at the latest version" with exit 0 when the version did not change.
   - The probe follows from that. While the marketplace points at `current`, the registration is `current` when the plugin there is enabled, whatever Claude Code's own stored copy holds; the copy is compared only when the marketplace is somewhere else.
-  - Legion writes nothing into a harness's plugin cache and removes nothing from it. The Python `bin/lg-install` loses `refresh-hosts` (it rewrote the launcher, hooks, skills and agents inside the Codex and Claude Code caches after an install) and the removal of the `orthic-shared` copy from Claude Code's cache. Claude Code keeps one directory per version there; that is its own business.
+  - Legion writes nothing into a harness's plugin cache and removes nothing from it. The Python `bin/lg-install` (retired on 18 December 2026; successor `cmd/lg-install`) loses `refresh-hosts` (it rewrote the launcher, hooks, skills and agents inside the Codex and Claude Code caches after an install) and the removal of the `orthic-shared` copy from Claude Code's cache. Claude Code keeps one directory per version there; that is its own business.
   - Not verified: Codex's and Antigravity's upgrade commands with a bumped version. Neither is installed on the build machine, so their refresh is unchanged (remove, then add). The Mac and the Dell confirm in-place loading in their own runs (plan item E14-67).
 - 15P-9 (E14-52). Release archives. `xtask package-release` builds one archive per platform from one source revision: `legion-<version>-macos-aarch64.tar.gz`, `legion-<version>-windows-x86_64.zip`, `legion-<version>-linux-x86_64.tar.gz` and `legion-<version>-linux-aarch64.tar.gz`. Each is a cross build with `CGO_ENABLED=0`, assembled by the same assembler an install from source uses, under one top folder named as the archive.
   - Beside the archives it writes `<archive>.sha256` (what `install.sh` and `install.ps1` read), `SHA256SUMS` and `release-archives.json` (version, source revision, and for each archive its platform, size, SHA-256 and the runtime and assets digests). `package-release --check` verifies a folder against all three.
@@ -117,7 +111,7 @@ Approved by the owner on 15 December 2026 with the packaging scope (plan items E
 - 15P-13 (one command qualifies a machine). `go run ./cmd/xtask qualify-machine` runs the installed qualification of E14-67 steps 1 to 3 with E14-78 and E14-87, and prints one report (`legion-machine-qualification`, schema 1) with each check as `pass`, `fail` or `not-run`. It exits 1 when a check fails.
   - With `--install` it installs the build as the machine's release through `legion update`; the release that was installed stays as `previous`. It installs a second build with the next version number to test a running session, then removes it with `--rollback --discard` and checks that `current` and `previous` are what they were.
   - Without `--install` every program it starts gets a scratch home (`HOME`, `USERPROFILE`, and on Windows `LOCALAPPDATA` and `APPDATA`), with `LEGION_HOME`, `CLAUDE_CONFIG_DIR` and the XDG folders unset, so the machine's install and harness configuration are not touched.
-  - It answers no harness prompt and sends nothing but the two Claude Code turns it starts. A check whose precondition is missing (no `claude`, no sign-in, no Python) is `not-run` with the reason, never `pass`.
+  - It answers no harness prompt and sends nothing but the two Claude Code turns it starts. A check whose precondition is missing (no `claude`, no sign-in; the Python precondition was retired on 18 December 2026) is `not-run` with the reason, never `pass`.
   - The cases a person runs in a live session are listed in the report and stay that person's to record.
 - 15P-14 (the installers download a release; amends 15P-3, 15P-5 and "no download" in 15P-4). With no `--archive` and no `--from-source`, `install.sh` and `install.ps1` download a release and install it.
   - The release is `--release TAG` (`-Release TAG`), else `LEGION_RELEASE`, else the default the script carries: `latest` in the repository, the release's own tag in the copy a release carries. The address is `https://github.com/Orthic-Labs/legion/releases/latest/download` or `…/releases/download/<tag>`; `LEGION_RELEASE_BASE` replaces the part before `/latest` or `/download` and exists for tests.
@@ -307,7 +301,7 @@ Adrian reviewed head `b24b0073` (pull request 182) on 15 December 2026. The item
   - `build-binaries` builds with `-ldflags=-s -w`: no symbol table and no DWARF. The build information `go version -m` reads, which the SBOM is made from, stays. The archives go from 138 to 158 MB to 70 to 83 MB (macOS arm64: 143 to 72 MB).
   - `install.sh` tries a download three times, the second and third over HTTP/1.1, and says so. With a terminal on standard error the archive's download shows curl's (or wget's) progress bar. `install.ps1` downloads the archive with `curl.exe` and its progress bar when Windows has it and standard error is a console, else with `Invoke-WebRequest` as before. Both say before the download how large the archive is, and before `--confirm` that registration can take a few minutes.
   - `legion setup` writes `legion: <harness>: running <command>` to standard error before each harness command it runs with `--confirm`. `legion update` passes that standard error through to the screen and reads only standard output as the host list.
-  - The plugin manifests and the agent catalog take their version from `release/version.json` (`adapters/generate.py`), so a release that does not change the skills keeps `adapters/plugin/library.lock.json` and the skill library at the version they were pinned at. The product version is 1.0.2; the library stays 1.0.1.
+  - The plugin manifests and the agent catalog take their version from `release/version.json` (`adapters/generate.py`, retired on 18 December 2026; successor `legion-dev generate-adapters`), so a release that does not change the skills keeps `adapters/plugin/library.lock.json` and the skill library at the version they were pinned at. The product version is 1.0.2; the library stays 1.0.1.
 - 15R-29 (amends 15R-28 on where `legion setup` writes its progress; E14-155). Release 1.0.3: an installed 1.0.1 or 1.0.2 updates.
   - `v1.0.2` was published by run 49760337393 on `56e6a426`. A fresh install from its `install.sh` worked here and Claude Code read 1.0.2 as current. An installed 1.0.1 could not update to it: "legion setup refresh exited 0 but it printed no readable host list"; the change was rolled back. The updater of 1.0.1 reads the standard output and standard error of the new release's `legion setup` together as one JSON document, and 1.0.2 wrote its progress lines to standard error.
   - `legion setup` writes those lines only when standard error is a terminal or `LEGION_PROGRESS` is `1`. `legion update` sets `LEGION_PROGRESS=1` for the `legion setup` it runs and shows its standard error. An updater of 1.0.1 or 1.0.2 sets neither, so it reads clean JSON.
@@ -329,11 +323,11 @@ Adrian reviewed head `b24b0073` (pull request 182) on 15 December 2026. The item
 - 15R-33 (amends 15P-9, 15P-16, 15P-19 and 15R-7 on what starts the workflow and what runs; E14-159). The `legion-go` workflow starts only by hand. A run with no inputs runs the Linux checks, in four jobs side by side; `full` adds the archive, macOS and Windows tests; `release_tag` runs everything and publishes.
   - The owner's ruling of 16 December 2026: "ci should never start on push or pr or merge. only manyal". The workflow has `workflow_dispatch` only: no push, pull request, merge or tag starts it. A release is a run with `release_tag`, which makes the tag (15R-26).
   - Measured before, on run 49813144752, started by a push that changed one record file: Windows `systems` 18.8 minutes, `go` 6.8, `archives` 5.7, macOS `systems` 5.7, and the same jobs again for pull request 182 on the same commit. Nothing was cached, so each machine compiled all 39 programs, and the Windows machine did so four times.
-  - The Linux checks are four jobs: `go` (gofmt, build, vet, test), `checks` (contracts, budgets, generated files, the Python core tests, lint, frozen paths, retirements), `journeys` (the cloud install, the daily check, the manifest schema, the plugin door) and `qualify` (the machine qualification and its report).
+  - The Linux checks are four jobs: `go` (gofmt, build, vet, test), `checks` (contracts, budgets, generated files, the Python core tests (retired on 18 December 2026; `go test` of the root workspace), lint, frozen paths, retirements), `journeys` (the cloud install, the daily check, the manifest schema, the plugin door) and `qualify` (the machine qualification and its report).
   - `archives` and `systems` run with `full` or `release_tag`. A release waits for all of them, so nothing is published that they did not pass. The signing rehearsal of 15P-19 runs with them.
   - Windows `systems` is three machines side by side: `installed` (install, upgrade, rollback and the installed checks), `installers` (`install.ps1` and `legion update`, private releases included) and `signing` (the signing rehearsal, the machine qualification and `go test`). macOS `systems` is one machine, `all`.
   - Runs are grouped by branch and `release_tag`: a second check run on a branch cancels the first; a release run is cancelled by nothing but a run for the same tag.
-  - `scripts/ci/core_tests.py` runs the Python core tests in one process per processor and joins the failures; the expected-failure lists are read as before. Here: 751 tests, 145 to 44 seconds.
+  - `scripts/ci/core_tests.py` (retired on 18 December 2026; successor `go test` of the root workspace) runs the Python core tests in one process per processor and joins the failures; the expected-failure lists are read as before. Here: 751 tests, 145 to 44 seconds.
   - `package-release --compact` runs the four `xz` compressions at the same time: a full local release build went from 614 to 259 seconds.
   - Jobs `go`, `checks`, `journeys`, `qualify` and `systems` keep Go's build and module caches between runs with `actions/cache` v5.1.0, pinned at `caa296126883cff596d87d8935842f9db880ef25` (the commit the owner read from `git ls-remote` on 16 December 2026). The key is the system, the job (and the `systems` part), `go.sum` and the commit. The jobs that build what is published (`unsigned`, `archives`, `package`) use no cache: a release's programs are always compiled from nothing. A cache is not a public download, so `release/publication-policy.json` is unchanged. `go test -count=1` still runs every test.
 - 15R-34 (amends 15R-30 on what a release publishes and what `legion update` shows; E14-160). Release 1.0.5: `.tar.xz` archives only, and `legion update` shows its download.
