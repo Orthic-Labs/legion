@@ -48,4 +48,10 @@ func TestRunHostOperationDoesNotFailForAHostItCouldNotRun(t *testing.T) {
 	if err != nil || res.Status != "complete" {
 		t.Fatalf("a harness with no program on PATH is skipped, not failed: err %v %+v", err, res)
 	}
+	for _, s := range res.Steps {
+		if s.Kind == "skip" && strings.Contains(s.Detail, "is not on PATH; its registration commands cannot run") {
+			return
+		}
+	}
+	t.Fatalf("the skip does not say why the harness was left alone: %+v", res.Steps)
 }

@@ -58,7 +58,7 @@ Starting a debate from the hub itself needs the resident engine to run the conve
 
 ## Open decisions for Adrian
 
-1. **Where debate records live.** Recommended: `<Legion state root>/council/debates/<debateId>/` holding `request.json`, `debate.json` and the seat payloads, so the hub has one folder to watch. Legion does not fix a location today.
+1. **Where debate records live.** Decided: `<legion home>/council/debates/<debateId>/`, holding `request.json`, `debate.json` and the seat payloads. `lg-council record-dir --mode DEBATE --id <debateId>` creates and prints it (COUNCIL-DEBATE.md, "Where records live"), and the hub watches this one folder.
 2. **How a chair note reaches a running session.** Recommended: the engine appends it to `debate.json` and sends the convening chat a Pulse chat message naming the debate; the session reads the record before building the next payload.
 3. **Mockup first.** The hub rule is that a changed screen is compared with an approved mockup. The room needs one before code.
 
