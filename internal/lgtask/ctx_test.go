@@ -31,7 +31,10 @@ func ctxFixture(t *testing.T, te *testEnv) {
 		cmd.Dir = te.proj
 		cmd.Env = append(os.Environ(),
 			"GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.com",
-			"GIT_AUTHOR_DATE="+date+" +0000", "GIT_COMMITTER_DATE="+date+" +0000", "GIT_CONFIG_GLOBAL="+os.DevNull)
+			"GIT_CONFIG_GLOBAL="+os.DevNull)
+		if date != "" {
+			cmd.Env = append(cmd.Env, "GIT_AUTHOR_DATE="+date+" +0000", "GIT_COMMITTER_DATE="+date+" +0000")
+		}
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v %s", args, err, out)
 		}
