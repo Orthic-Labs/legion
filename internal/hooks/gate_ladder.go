@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -306,21 +307,82 @@ func hgDeliveryAndPushRules(ctx context.Context, db *sql.DB, env Envelope, proj 
 	if !cfgBool(cfg, "gate.require_verified_delivery", true) || proj == "" {
 		return HookResult{}, false
 	}
-	lenv := hgLadderEnvFor(cfg)
+	type job struct {
+		e       ShellEntry
+		dir     string
+		deliver bool
+	}
+	var jobs []job
+	cwd := proj
 	for _, e := range entries {
+		if e.Exe == "cd" && len(e.Argv) == 1 {
+			cwd = hgJoinDir(cwd, e.Argv[0])
+			continue
+		}
 		if hgDelivery.MatchString(e.Text) {
-			if p, bad := hgDeliveryProblem(ctx, db, lenv, proj, cfg); bad {
-				return hgGateDeny(ctx, db, env, p.Reason, p.Code, ""), true
-			}
-			break
+			jobs = append(jobs, job{e, cwd, true})
+		} else if g := hgGitPartsOf(e); g.ok && g.sub == "push" {
+			jobs = append(jobs, job{e, hgEntryDir(cwd, e), false})
 		}
 	}
-	for _, e := range entries {
-		if g := hgGitPartsOf(e); g.ok && g.sub == "push" {
-			if p, bad := hgPushProblem(ctx, db, lenv, proj, cfg, e); bad {
-				return hgGateDeny(ctx, db, env, p.Reason, p.Code, ""), true
+	delivered := false
+	for _, pass := range []bool{true, false} {
+		for _, j := range jobs {
+			if j.deliver != pass || (pass && delivered) {
+				continue
+			}
+			if pass {
+				delivered = true
+			}
+			if result, denied := hgTargetRule(ctx, db, env, proj, cfg, j.e, j.dir, j.deliver); denied {
+				return result, true
 			}
 		}
 	}
 	return HookResult{}, false
+}
+
+// hgTargetRule runs the delivery or push rule in the checkout the command acts
+// on, which may not be the session's own.
+func hgTargetRule(ctx context.Context, db *sql.DB, env Envelope, proj string, cfg map[string]any, e ShellEntry, dir string, deliver bool) (HookResult, bool) {
+	tdb, tcfg, tproj := db, cfg, proj
+	if !hgSameDir(dir, proj) || hgGhRepo(e) != "" {
+		t := hgCheckoutOf(ctx, dir)
+		if want := hgGhRepo(e); want != "" && want != t.slug {
+			where := t.proj
+			if where == "" {
+				where = dir
+			}
+			return hgGateDeny(ctx, db, env, "`"+strings.TrimSpace(e.Text)+"` acts on "+want+", but it would run in "+filepath.ToSlash(where)+", which is not that repository's checkout, so its evidence cannot be read. Run it from "+want+"'s checkout: cd <that checkout> && "+strings.TrimSpace(e.Text)+".", "delivery_target", ""), true
+		}
+		if t.proj == "" {
+			return HookResult{}, false
+		}
+		if !hgSameDir(t.proj, proj) {
+			if hgTargetOpener == nil {
+				return hgGateDeny(ctx, db, env, "`"+strings.TrimSpace(e.Text)+"` acts on "+filepath.ToSlash(t.proj)+", whose Legion state this hook cannot open. Run it from that checkout.", "delivery_target", ""), true
+			}
+			odb, ocfg, closeFn := hgTargetOpener(ctx, t.proj)
+			defer closeFn()
+			tdb, tcfg, tproj = odb, ocfg, t.proj
+			if !cfgBool(tcfg, "gate.require_verified_delivery", true) {
+				return HookResult{}, false
+			}
+		}
+	}
+	lenv := hgLadderEnvFor(tcfg)
+	var p hgPolicyProblem
+	var bad bool
+	if deliver {
+		p, bad = hgDeliveryProblem(ctx, tdb, lenv, tproj, tcfg)
+	} else {
+		p, bad = hgPushProblem(ctx, tdb, lenv, tproj, tcfg, e)
+	}
+	if !bad {
+		return HookResult{}, false
+	}
+	if tproj != proj {
+		p.Reason = strings.TrimSuffix(p.Reason, ".") + " (in " + filepath.ToSlash(tproj) + ")."
+	}
+	return hgGateDeny(ctx, db, env, p.Reason, p.Code, ""), true
 }

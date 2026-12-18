@@ -1,6 +1,8 @@
 package hooks
 
 import (
+	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -136,5 +138,55 @@ func TestNumstatLinesAndPolicyPhrase(t *testing.T) {
 	}
 	if v.passes("R0", false) {
 		t.Fatal("an empty view passes nothing")
+	}
+}
+
+func TestPushAndDeliveryAreJudgedInTheCheckoutTheyActOn(t *testing.T) {
+	repo, cfg := hgLadderRepo(t)
+	other := hgTestRepo(t)
+	opened := ""
+	hgTargetOpener = func(_ context.Context, project string) (*sql.DB, map[string]any, func()) {
+		opened = project
+		return nil, LoadHookConfig(os.Getenv("HOME"), project), func() {}
+	}
+	t.Cleanup(func() { hgTargetOpener = nil })
+	if got := hgGateRun(t, repo, "git -C "+other+" push origin HEAD", cfg); got.Code == "push_policy" {
+		t.Fatalf("a push in another checkout was judged by this one: %+v", got)
+	}
+	if !hgSameDir(opened, other) {
+		t.Fatalf("the push opened %q, want the other checkout %q", opened, other)
+	}
+	if got := hgGateRun(t, repo, "cd "+other+" && gh pr merge 3 --squash", cfg); got.Code == "push_policy" {
+		t.Fatalf("a merge after cd into another checkout was judged by this one: %+v", got)
+	}
+	if got := hgGateRun(t, repo, "git -C "+repo+" push origin HEAD", cfg); got.Decision != "deny" || got.Code != "push_policy" {
+		t.Fatalf("git -C naming this checkout still needs its evidence: %+v", got)
+	}
+	got := hgGateRun(t, repo, "gh pr merge 3 --repo acme/elsewhere --squash", cfg)
+	if got.Decision != "deny" || got.Code != "delivery_target" || !strings.Contains(got.Reason, "acme/elsewhere") {
+		t.Fatalf("a merge of another repository from this checkout: %+v", got)
+	}
+	hgGitIn(t, repo, "remote", "add", "origin", "git@github.com:Acme/Here.git")
+	if got := hgGateRun(t, repo, "gh pr merge 3 --repo acme/here --squash", cfg); got.Code != "push_policy" {
+		t.Fatalf("--repo naming this checkout's own origin is judged here: %+v", got)
+	}
+}
+
+func TestGhRepoAndSlug(t *testing.T) {
+	for in, want := range map[string]string{
+		"git@github.com:Orthic-Labs/legion.git":   "orthic-labs/legion",
+		"https://github.com/bogusyogi/rightkit\n": "bogusyogi/rightkit",
+		"Acme/Web": "acme/web",
+		"nonsense": "",
+	} {
+		if got := hgSlugOf(in); got != want {
+			t.Errorf("hgSlugOf(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := hgGhRepo(ShellEntry{Exe: "gh", Argv: []string{"pr", "merge", "1", "-R", "A/B"}}); got != "a/b" {
+		t.Errorf("-R: %q", got)
+	}
+	if got := hgGhRepo(ShellEntry{Exe: "gh", Argv: []string{"pr", "merge", "--repo=A/B"}}); got != "a/b" {
+		t.Errorf("--repo=: %q", got)
 	}
 }
