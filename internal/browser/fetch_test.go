@@ -118,8 +118,11 @@ func TestPinRefusesAddressesOffTheOfficialStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, mutate := range map[string]func(Artifact) Artifact{
-		"another host":     func(a Artifact) Artifact { a.URL = "https://example.com/1.2.3.4/chrome.zip"; return a },
-		"plain http":       func(a Artifact) Artifact { a.URL = "http://storage.googleapis.com/chrome-for-testing-public/1.2.3.4/x.zip"; return a },
+		"another host": func(a Artifact) Artifact { a.URL = "https://example.com/1.2.3.4/chrome.zip"; return a },
+		"plain http": func(a Artifact) Artifact {
+			a.URL = "http://storage.googleapis.com/chrome-for-testing-public/1.2.3.4/x.zip"
+			return a
+		},
 		"another version":  func(a Artifact) Artifact { a.URL = officialStorage + "9.9.9.9/linux64/x.zip"; return a },
 		"a query string":   func(a Artifact) Artifact { a.URL += "?x=1"; return a },
 		"a short hash":     func(a Artifact) Artifact { a.SHA256 = "abc"; return a },
