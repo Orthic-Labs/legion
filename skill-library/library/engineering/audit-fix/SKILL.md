@@ -1,6 +1,6 @@
 ---
 name: audit-fix
-description: "Apply bounded remediation from a prior Legion Audit report, then rerun the audit and its review to confirm. Use only for /audit-fix after /audit evidence exists."
+description: "Apply bounded remediation from a frozen Legion Audit report, then rerun its same provider plan. Use only for /audit-fix after /audit evidence exists."
 metadata:
   legion:
     domain: engineering

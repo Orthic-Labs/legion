@@ -1,6 +1,6 @@
 ---
 name: audit
-description: "Audit a whole repository: freeze its files, run the checks Go can run, review the code in units with the host's own subagents, challenge each finding, report BLOCK, UNKNOWN or PASS. Use for /audit or repository-wide read-only review."
+description: "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review."
 metadata:
   legion:
     domain: engineering
