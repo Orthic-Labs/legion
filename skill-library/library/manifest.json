@@ -1525,7 +1525,7 @@
       "id": "build",
       "version": "1.1.0",
       "path": "library/engineering/build",
-      "digest": "7e4e63233613fc611f17b7e4b731b2b96b7500f9e7f9797bf7c8c9a88f18e779",
+      "digest": "a6a4d0286905c08e8b9d7dc047b5d990c9fe6cd760b7f8abc836a308d7f7a139",
       "domain": "engineering",
       "tier": "always",
       "description": "Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.",
@@ -1557,8 +1557,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "a92752afeda368452600f596245e8ed271dce123a5d355164a347d8fcdadea74",
-          "size": 3960
+          "sha256": "010944f74fc8cd93109d447bdcfb1c134ae57f073d95179c45d6e1bed1c3ea11",
+          "size": 4366
         },
         {
           "path": "evals/evals.json",
@@ -3763,7 +3763,7 @@
       "id": "learn",
       "version": "1.0.1",
       "path": "library/core/learn",
-      "digest": "06ef3d064261114276fbd4bbb2f480949684efd544627e37ca18effca40acee4",
+      "digest": "b0c6c67acfebbd541e88571e13517a218c4e806814c0bc9ebfd264c07ffea12d",
       "domain": "core",
       "tier": "always",
       "description": "Turn a lesson or recurring agent failure into structure (test, type, lint rule, config); a gotchas.md entry only last.",
@@ -3786,8 +3786,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "8c4a9601e1a312b81d8cd9d28ab72a3227993007443739e8948e826ada78d7ce",
-          "size": 2127
+          "sha256": "8b869997e8c2e9c82ec307c22760f79c8603b0b44b3784f68800f26aa3f7be49",
+          "size": 2938
         },
         {
           "path": "evals/evals.json",
@@ -5639,7 +5639,7 @@
       "id": "review",
       "version": "1.0.1",
       "path": "library/engineering/review",
-      "digest": "df1b874befed9cb13780a5e7627f5c757d1a38088d91e644e1a8fa728d197b74",
+      "digest": "8100c7ea24270a72c30f0a4497eaea380e1b9f625092c433e871205ae3db5596",
       "domain": "engineering",
       "tier": "always",
       "description": "Risk-tiered review of a branch, staged changes or a PR: strong reviewers only on risky hunks; one review, one recheck.",
@@ -5669,8 +5669,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "65ce4a2473f6bc05f0dcfb54ab35901e1e45229596af855d14352a3d75294f93",
-          "size": 3842
+          "sha256": "1676f499e0259eee83358c770daf276b022195c23938c05a8a0fd4c65a8b1851",
+          "size": 4208
         },
         {
           "path": "evals/evals.json",

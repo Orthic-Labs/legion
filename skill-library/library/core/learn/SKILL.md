@@ -24,4 +24,9 @@ metadata:
 3. Prove a check: it fails on the revision that had the failure and passes on the fix. Where that cannot be shown, say the lesson is unproven.
 4. Show the diff and commit as `chore(learn): <lesson>`.
 
+For a reviewer miss that keeps recurring, record it as an **invariant / flag / safe path** triple: the invariant the code must keep, the place a change can break it, and the safe path that keeps it. Encode it per step 2, preferably as a test or type. Examples:
+- Invariant: a cached value is dropped when its record changes. Flag: the delete handler, which skips the invalidation the write path does. Safe path: one invalidate call shared by write and delete.
+- Invariant: every write is permission-checked. Flag: the batch endpoint, which reuses the handler but not its check. Safe path: batch items go through the same authorize function.
+- Invariant: a retry never duplicates a write. Flag: a generic retry wrapper applied to writes. Safe path: retry reads only, or send an idempotency key with each write.
+
 Never invent a root cause, occurrence, user confirmation or evidence reference. Record no secret values. A lesson is not a license to widen the current task's scope.

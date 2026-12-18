@@ -19,6 +19,10 @@ metadata:
 2. **Triage**: run `lg-risk` (add `--staged` or `--base REF`). Read only its tier table. `skip` hunks get no review.
 3. **Assure in ONE message** (parallel, only for tiers that need it): `legion:oracle` deep on `deep` hunks ("Run `lg-risk --show deep` and review those hunks. Intent: <plan or spec path, or a 2-line summary>"; split by area when deep hunks exceed about 400 lines), and `legion:oracle` light on `light` hunks plus the spec axis ("Run `lg-risk --show light`. Does the diff do what <plan or spec> says, and nothing more?"). Without subagents, do this yourself with narrow reads. Say "independently reviewed" only when an Oracle actually ran, and never re-review unchanged code.
 4. **Verify findings yourself.** Each blocker or major is a hypothesis until you read the cited lines. Drop anything without a concrete failure scenario or without a verbatim `path:line` anchor. Store every kept finding anchored: `lg-task finding add --source oracle --path <file> --line <n> --severity blocker|major|minor|note "<text>"`.
+   On each `deep` hunk, name the invariant it must keep, the place this change could break it (the flag), and whether the safe path still holds. Examples of what to look for:
+   - a cache dropped on write but not on delete;
+   - a permission check on the single-item handler but not on the batch endpoint;
+   - a retry that is safe for reads but duplicates a write.
 5. **Simplify pass** (you, on the deep hunks and anything new). Look for:
    - dead code: unused imports or params, unreachable branches, commented-out blocks, debug output left in;
    - defensive bloat: try/catch that swallows errors, null checks the types already rule out, fallbacks nobody asked for, comments that restate the code;
