@@ -24,12 +24,13 @@ const (
 )
 
 var (
-	libraryDomains    = []string{"core", "engineering", "design", "writing", "research", "marketing", "operations"}
-	libraryIgnoreDirs = map[string]bool{"__pycache__": true}
-	libraryIgnoreFile = map[string]bool{".DS_Store": true, "Thumbs.db": true}
-	libraryVersionRE  = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
-	libraryIDRE       = regexp.MustCompile(`^[a-z0-9-]+$`)
-	libraryHexRE      = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	libraryDomains          = []string{"core", "engineering", "design", "writing", "research", "marketing", "operations"}
+	libraryIgnoreDirs       = map[string]bool{"__pycache__": true}
+	libraryIgnoreFile       = map[string]bool{".DS_Store": true, "Thumbs.db": true}
+	libraryVersionRE        = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+	libraryPackageVersionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-z-]+(\.[0-9a-z-]+)*)?$`)
+	libraryIDRE             = regexp.MustCompile(`^[a-z0-9-]+$`)
+	libraryHexRE            = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 type LibraryFile struct {

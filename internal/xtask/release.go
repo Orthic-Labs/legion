@@ -53,19 +53,47 @@ type AdmissionResult struct {
 	DryRun              bool   `json:"dryRun"`
 }
 
-func stableSemver(v string) bool {
-	p := strings.Split(v, ".")
+func releaseSemver(v string) bool {
+	core, pre, hasPre := strings.Cut(v, "-")
+	p := strings.Split(core, ".")
 	if len(p) != 3 {
 		return false
 	}
 	for _, part := range p {
-		if part == "" || (len(part) > 1 && part[0] == '0') {
+		if !semverNumber(part) {
 			return false
 		}
-		for _, c := range part {
-			if c < '0' || c > '9' {
+	}
+	if !hasPre {
+		return true
+	}
+	for _, id := range strings.Split(pre, ".") {
+		if id == "" {
+			return false
+		}
+		numeric := true
+		for _, c := range id {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
 				return false
 			}
+			if c < '0' || c > '9' {
+				numeric = false
+			}
+		}
+		if numeric && !semverNumber(id) {
+			return false
+		}
+	}
+	return true
+}
+
+func semverNumber(part string) bool {
+	if part == "" || (len(part) > 1 && part[0] == '0') {
+		return false
+	}
+	for _, c := range part {
+		if c < '0' || c > '9' {
+			return false
 		}
 	}
 	return true
@@ -89,7 +117,7 @@ func AdmitRelease(env map[string]string, checks AdmissionChecks) (AdmissionResul
 		return AdmissionResult{}, fmt.Errorf("release chain admission requires the first run attempt, got: %s", envValue(env, "RIGHT_GIT_RUN_ATTEMPT"))
 	}
 	version := envValue(env, "RIGHT_GIT_RELEASE_VERSION")
-	if !stableSemver(version) {
+	if !releaseSemver(version) {
 		return AdmissionResult{}, fmt.Errorf("release chain admission requires an exact semver release version, got: %s", version)
 	}
 	publish := envValue(env, "RIGHT_GIT_PUBLISH") == "true"

@@ -83,9 +83,8 @@ Named roles keep their identities and invocations: `legion:alchemist`, `legion:o
 ## Install and check
 
 - A version tag's run publishes each release with its installers (`packaging/README.md`). An install can also come
-  from a checkout or from an archive built from one: `sh packaging/install.sh
-  --from-source .` on macOS and Linux, `packaging\install.ps1 -FromSource .` on Windows. `packaging/README.md` has the
-  rest.
+  from a checkout: assemble a tree with `xtask assemble-native-release --out <tree>` and run
+  `<tree>/bin/legion update --from <tree> --confirm`. `packaging/README.md` has the rest.
 - The install is one release tree under your home (`bin/`, `share/legion/`, `plugin/`) with the commands on `PATH`. It
   registers each harness it finds: Claude Code through a local marketplace at `current/plugin`, read in place.
 - `legion update --rollback --confirm` returns to the previous release. `lg-install git --rollback` restores a

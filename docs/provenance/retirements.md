@@ -91,6 +91,7 @@ Each lane writes one fragment, `docs/provenance/retirements.d/<lane>.md` (C11). 
 | CI04 | `docs/provenance/retirements.d/CI04.md` | 1 | yes |
 | E14 | `docs/provenance/retirements.d/E14.md` | 11 | yes |
 | PYC | `docs/provenance/retirements.d/PYC.md` | 29 | yes |
+| REL | `docs/provenance/retirements.d/REL.md` | 8 | yes |
 
 
 ## Code and tooling (Rust port, 2026-09-25 and 2026-09-26)

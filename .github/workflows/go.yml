@@ -11,7 +11,7 @@ on:
         type: boolean
         default: false
       release_tag:
-        description: Publish the commit this run builds as this new version tag, v<version> or v<version>-<suffix>; empty publishes nothing
+        description: Publish the commit this run builds as this new version tag, exactly v<version> of release/version.json; empty publishes nothing
         type: string
         default: ""
 permissions:
@@ -209,7 +209,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Four release archives, then install, upgrade and a failed upgrade in a container with no toolchains
+      - name: Four release archives, then install, upgrade and a failed upgrade through legion update in a container with no toolchains
         run: sh scripts/ci/release_archives.sh "$RUNNER_TEMP/legion-release"
       - name: What was built
         run: |
@@ -242,15 +242,6 @@ jobs:
           grep -q 'does not match the manifest' "$RUNNER_TEMP/check.log"
           cp "$RUNNER_TEMP/sbom.keep" "$release/legion-$version.cdx.json"
           go run ./cmd/xtask package-release --check --out "$release" >/dev/null
-      - name: Stage the release files without publishing
-        run: |
-          set -euo pipefail
-          version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
-          sh scripts/ci/publish_release.sh "v$version" "$RUNNER_TEMP/legion-release/release" "$RUNNER_TEMP/legion-stage"
-      - name: Publishing is refused unless the policy allows it and the signed manifest, SBOM and provenance exist
-        run: sh scripts/ci/publish_gate.sh "$RUNNER_TEMP/legion-release/release" "$RUNNER_TEMP/legion-publish-gate"
-      - name: A private release installs with GITHUB_TOKEN and a pinned LEGION_VERSION
-        run: sh scripts/ci/private_install.sh "$RUNNER_TEMP/legion-release/release" "$RUNNER_TEMP/legion-private"
   systems:
     if: (inputs.release_tag != '') || inputs.full
     strategy:
@@ -400,29 +391,11 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $out.Count -ne 0 -or (Get-Item -LiteralPath $said).Length -ne 0) { throw "another event printed something" }
           if (Test-Path -LiteralPath (Join-Path $door "home\.legion")) { throw "the launcher wrote into the home directory" }
           if (Get-ChildItem -LiteralPath (Join-Path $door "empty-local")) { throw "the launcher installed something" }
-      - name: install.ps1 from source, from an archive, from a download and with a wrong checksum; legion update from a download
+      - name: legion update from a download, and a download with a wrong checksum
         if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installers')
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $root = Join-Path $env:RUNNER_TEMP "ps install\Legion"
-          ./packaging/install.ps1 -FromSource . -Root $root -NoHosts -NonInteractive
-          if ($LASTEXITCODE -ne 0) { throw "install.ps1 -FromSource exited $LASTEXITCODE" }
-          & (Join-Path $root "current\bin\lg-doctor.exe") qualify
-          if ($LASTEXITCODE -ne 0) { throw "the release installed by install.ps1 did not qualify" }
-          $archive = Join-Path $env:RUNNER_TEMP "legion-windows.zip"
-          Compress-Archive -Path (Join-Path $env:LEGION_TREE "*") -DestinationPath $archive
-          $sum = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
-          $second = Join-Path $env:RUNNER_TEMP "ps archive\Legion"
-          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Archive $archive -Sha256 ("0" * 64) -Root $second -NoHosts -NonInteractive
-          if ($LASTEXITCODE -eq 0) { throw "a wrong checksum was accepted" }
-          if (Test-Path -LiteralPath $second) { throw "a refused archive left an install behind" }
-          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Archive $archive -Sha256 $sum -Root $second -NoHosts -NonInteractive
-          if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Archive exited $LASTEXITCODE under Windows PowerShell" }
-          & (Join-Path $second "current\bin\lg-hook.exe") identity
-          if ($LASTEXITCODE -ne 0) { throw "the archive install has no working hook program" }
-          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Archive $archive
-          if ($LASTEXITCODE -ne 2) { throw "install.ps1 with -Release and -Archive should exit 2, got $LASTEXITCODE" }
           $site = Join-Path $env:RUNNER_TEMP "release-site"
           $folder = Join-Path $site "download\v0.0.0-ci"
           New-Item -ItemType Directory -Force -Path $folder | Out-Null
@@ -443,13 +416,10 @@ jobs:
             if (-not $up) { throw "the local release server did not start" }
             $env:LEGION_RELEASE_BASE = "http://127.0.0.1:8719"
             $third = Join-Path $env:RUNNER_TEMP "ps download\Legion"
-            powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v9.9.9-none -Root $third -NoHosts -NonInteractive
-            if ($LASTEXITCODE -eq 0) { throw "a release that does not exist was installed" }
-            if (Test-Path -LiteralPath $third) { throw "a missing release left an install behind" }
-            powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Root $third -NoHosts -NonInteractive
-            if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Release exited $LASTEXITCODE" }
+            & (Join-Path $env:LEGION_TREE "bin\legion.exe") update --from $env:LEGION_TREE --root $third --no-hosts --no-path --confirm | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "legion update --from exited $LASTEXITCODE" }
             & (Join-Path $third "current\bin\lg-hook.exe") identity
-            if ($LASTEXITCODE -ne 0) { throw "the downloaded install has no working hook program" }
+            if ($LASTEXITCODE -ne 0) { throw "the installed release has no working hook program" }
             $identity = Get-Content -Raw -LiteralPath (Join-Path $env:LEGION_TREE "share\legion\release.json") | ConvertFrom-Json
             if (-not $identity.sourceRevision) { throw "the build carries no source revision" }
             $record = @{ schemaVersion = 1; kind = "legion-release-archives"; releaseVersion = $identity.releaseVersion; sourceRevision = $identity.sourceRevision; archives = @(@{ file = "legion-0.0.0-windows-x86_64.tar.xz"; goos = "windows"; goarch = "amd64"; sha256 = $sum.ToLower(); bytes = (Get-Item -LiteralPath $xz).Length }) }
@@ -478,11 +448,14 @@ jobs:
             Start-Sleep -Seconds 3
             & (Join-Path $third "current\bin\lg-doctor.exe") qualify
             if ($LASTEXITCODE -ne 0) { throw "the release installed by legion update did not qualify" }
-            Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$("0" * 64)  legion-0.0.0-windows-x86_64.tar.xz"
-            $fourth = Join-Path $env:RUNNER_TEMP "ps tampered\Legion"
-            powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Root $fourth -NoHosts -NonInteractive
+            $tampered = [IO.File]::ReadAllText((Join-Path $folder "release-archives.json")).Replace($sum.ToLower(), ("0" * 64))
+            Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "release-archives.json") -Value $tampered
+            foreach ($name in "share\legion\release.json", "plugin\legion-release.json") {
+              $file = Join-Path $third "current\$name"
+              Set-Content -NoNewline -LiteralPath $file -Value (Get-Content -Raw -LiteralPath $file).Replace($identity.sourceRevision, "0000older")
+            }
+            $refused = & $installed update --release v0.0.0-ci --root $third --no-hosts --no-path --confirm 2>&1
             if ($LASTEXITCODE -eq 0) { throw "a download with a wrong checksum was accepted" }
-            if (Test-Path -LiteralPath $fourth) { throw "a refused download left an install behind" }
           }
           finally {
             Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
@@ -555,13 +528,6 @@ jobs:
           if ($helpers.Count -gt 2) { throw "helper copies are not cleaned: $($helpers.Count) left" }
           & (Join-Path $root "current\bin\lg-doctor.exe") qualify
           if ($LASTEXITCODE -ne 0) { throw "the release left current by the hand-offs did not qualify" }
-      - name: install.sh from source
-        if: runner.os == 'macOS'
-        run: |
-          set -euo pipefail
-          root="$RUNNER_TEMP/sh install/Legion"
-          sh packaging/install.sh --from-source . --root "$root" --no-hosts --non-interactive
-          "$root/current/bin/lg-doctor" qualify
       - name: The signed release path, rehearsed with a throwaway identity
         if: runner.os == 'macOS'
         run: |
@@ -581,7 +547,10 @@ jobs:
           fi
           grep -q '"not-signed"' "$work/verify.json"
           root="$work/root/Legion"
-          sh packaging/install.sh --archive "$work/release/legion-$version-macos-aarch64.tar.xz" --root "$root" --no-hosts --non-interactive
+          mkdir -p "$work/unpacked"
+          tar -xJf "$work/release/legion-$version-macos-aarch64.tar.xz" -C "$work/unpacked"
+          tree=$(find "$work/unpacked" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+          "$tree/bin/legion" update --from "$tree" --root "$root" --no-hosts --no-path --confirm
           for file in "$root/current/bin/"*; do
             codesign --verify --strict "$file"
             shown=$(codesign --display --verbose=2 "$file" 2>&1)
@@ -599,13 +568,6 @@ jobs:
           cat "$RUNNER_TEMP/real-signature.json"
           grep -q '/bin/gofmt","signature":"signed"' "$RUNNER_TEMP/real-signature.json"
           grep -q '/bin/legion","signature":"ad-hoc"' "$RUNNER_TEMP/real-signature.json"
-      - name: A private release installs with GITHUB_TOKEN and a pinned LEGION_VERSION
-        if: runner.os == 'macOS'
-        run: sh scripts/ci/private_install.sh "$RUNNER_TEMP/sign-rehearsal/release" "$RUNNER_TEMP/private-install"
-      - name: install.ps1 and legion update read a private release with GITHUB_TOKEN and a pinned LEGION_VERSION
-        if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installers')
-        shell: pwsh
-        run: ./scripts/ci/private_install.ps1 -Tree $env:LEGION_TREE -Work (Join-Path $env:RUNNER_TEMP "private install")
       - name: The signed release path, rehearsed with a throwaway certificate
         if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'signing')
         shell: pwsh
@@ -936,10 +898,10 @@ jobs:
           pattern: qualification-*
           merge-multiple: true
           path: ${{ runner.temp }}/qualification
-      - name: Package the signed release with its manifest, SBOM, provenance and notices
+      - name: Package the signed release with its SBOM, provenance and notices, and read each archive back into a release tree
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/darwin" "$RUNNER_TEMP/windows" "$RUNNER_TEMP/manifest"
+          mkdir -p "$RUNNER_TEMP/darwin" "$RUNNER_TEMP/windows" "$RUNNER_TEMP/native"
           tar -C "$RUNNER_TEMP/darwin" -xf "$RUNNER_TEMP/signed-in/signed-darwin-arm64.tar"
           tar -C "$RUNNER_TEMP/windows" -xf "$RUNNER_TEMP/signed-in/signed-windows-amd64.tar"
           version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
@@ -950,7 +912,18 @@ jobs:
           test "$(ls "$RUNNER_TEMP"/release/*.tar.xz | wc -l)" -eq 4
           ls -l "$RUNNER_TEMP"/release/*.tar.xz
           go run ./cmd/xtask verify-release --manifest "$RUNNER_TEMP/release/legion-$version.manifest.json"
-          cp "$RUNNER_TEMP/release/legion-$version.manifest.json" "$RUNNER_TEMP/manifest/"
+          for pair in macos-arm64:macos-aarch64:legion linux-x86_64:linux-x86_64:legion linux-arm64:linux-aarch64:legion windows-x86_64:windows-x86_64:legion.exe; do
+            target=${pair%%:*}
+            rest=${pair#*:}
+            label=${rest%%:*}
+            program=${rest#*:}
+            mkdir -p "$RUNNER_TEMP/native/$target"
+            tar -xJf "$RUNNER_TEMP/release/legion-$version-$label.tar.xz" -C "$RUNNER_TEMP/native/$target" --strip-components=1
+            test -f "$RUNNER_TEMP/native/$target/bin/$program"
+            (cd "$RUNNER_TEMP/native/$target" && find . -type f -perm -u+x | sed 's|^\./||' | LC_ALL=C sort) > "$RUNNER_TEMP/native/$target.executables"
+            test -s "$RUNNER_TEMP/native/$target.executables"
+          done
+          tar -C "$RUNNER_TEMP/native" -cf "$RUNNER_TEMP/native-trees.tar" .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-files
@@ -959,97 +932,107 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: release-manifest
-          path: ${{ runner.temp }}/manifest
+          name: release-trees
+          path: ${{ runner.temp }}/native-trees.tar
           retention-days: 1
           if-no-files-found: error
-  sign-manifest:
+  release:
     if: (inputs.release_tag != '')
     needs: [package]
     runs-on: windows-2025
     environment: release
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
-      contents: read
+      contents: write
       id-token: write
     env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
       GOTOOLCHAIN: go1.27.5
-      GOFLAGS: -mod=readonly
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Find Go
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! command -v go >/dev/null 2>&1; then
-            root="$(ls -d "$RUNNER_TOOL_CACHE"/go/*/* 2>/dev/null | sort -V | tail -n 1 || true)"
-            [ -n "$root" ] && [ -x "$root/bin/go" ] || { echo "no Go on this machine" >&2; exit 1; }
-            printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
-            PATH="$root/bin:$PATH"
-          fi
-          go version
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: release-manifest
-          path: ${{ runner.temp }}/manifest
+          name: release-files
+          path: dist/release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-trees
+          path: ${{ runner.temp }}
       - name: Authenticate to Azure with GitHub OIDC
         uses: azure/login@7ddb5af1ef8758cf1353cf3b42f940aee27ba21c
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Sign the catalog of the release manifest
+      - name: Finalize the direct release with @rightkit/release and publish it with the archives legion update reads
         shell: pwsh
         env:
           AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
           AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
           AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
         run: |
-          $ErrorActionPreference = "Stop"
-          $found = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP "manifest") -Filter "legion-*.manifest.json")
-          if ($found.Count -ne 1) { throw "expected one release manifest, found $($found.Count)" }
-          ./scripts/ci/sign_windows.ps1 -Manifest $found[0].FullName
-          $signed = $found[0].FullName -replace '\.json$', '.cat'
-          $read = (go run ./cmd/xtask signature-status --catalog $signed --manifest $found[0].FullName | ConvertFrom-Json).files[0]
-          if ($read.signature -ne "signed" -or -not $read.listsManifest) { throw "the publication gate reads the signed catalog as $($read.signature), listing the manifest: $($read.listsManifest); want signed and true" }
-          New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP "signature") | Out-Null
-          Copy-Item -LiteralPath ($found[0].FullName -replace '\.json$', '.cat') -Destination (Join-Path $env:RUNNER_TEMP "signature")
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: release-manifest-signature
-          path: ${{ runner.temp }}/signature
-          retention-days: 1
-          if-no-files-found: error
-  release:
-    if: (inputs.release_tag != '')
-    needs: [package, sign-manifest]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    permissions:
-      contents: write
-    env:
-      GOTOOLCHAIN: go1.27.5
-      GOFLAGS: -mod=readonly
-      GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ inputs.release_tag }}
-      LEGION_RELEASE_TARGET: ${{ github.sha }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: release-files
-          path: ${{ runner.temp }}/release
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: release-manifest-signature
-          path: ${{ runner.temp }}/release
-      - name: Check the packaged release again and publish it
-        run: |
-          set -euo pipefail
-          go run ./cmd/xtask package-release --check --out "$RUNNER_TEMP/release"
-          grep -q '^  "signed": true' "$RUNNER_TEMP/release/release-archives.json"
-          sh scripts/ci/publish_release.sh "$RELEASE_TAG" "$RUNNER_TEMP/release" "$RUNNER_TEMP/stage" --publish
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $version = (Get-Content -Raw -LiteralPath 'release/version.json' | ConvertFrom-Json).version
+          $tag = $env:RELEASE_TAG
+          if ($tag -ne "v$version") { throw "the tag $tag is not v$version, the version in release/version.json; a direct release is published at exactly that tag" }
+          gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/$tag" 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "tag $tag already exists; a release run makes a new tag and never moves one; nothing was published" }
+          $record = Get-Content -Raw -LiteralPath 'dist/release/release-archives.json'
+          if ($record -notmatch '"signed": true') { throw 'the macOS and Windows programs in the packaged release are not signed; nothing was published' }
+          $sums = @(Get-Content -LiteralPath 'dist/release/SHA256SUMS' | Where-Object { $_ })
+          if ($sums.Count -ne 4) { throw "SHA256SUMS lists $($sums.Count) archives, not 4" }
+          foreach ($line in $sums) {
+            $sum, $name = $line -split '\s+', 2
+            if ((Get-FileHash -LiteralPath (Join-Path 'dist/release' $name) -Algorithm SHA256).Hash.ToLower() -ne $sum) { throw "$name does not match SHA256SUMS" }
+          }
+          $toolsRoot = Join-Path $env:LOCALAPPDATA 'AzureArtifactSigningTools'
+          New-Item -ItemType Directory -Force -Path $toolsRoot | Out-Null
+          $pkgs = @(
+            @{ Dir = 'Microsoft.ArtifactSigning.Client'; Url = 'https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/1.0.128/microsoft.artifactsigning.client.1.0.128.nupkg'; Hash = '74BD7D27E6CE1051409C38D9B46BC8DF0400ECD643D51FFBF2AC00869061E40B' },
+            @{ Dir = 'Microsoft.Windows.SDK.BuildTools'; Url = 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.26100.4188/microsoft.windows.sdk.buildtools.10.0.26100.4188.nupkg'; Hash = '180DEB372659029864C10A0C04787833234D64AACD1D2C0661D2C00295D8E022' }
+          )
+          foreach ($p in $pkgs) {
+            $zip = Join-Path $env:RUNNER_TEMP "$($p.Dir).zip"
+            Invoke-WebRequest -UseBasicParsing -Uri $p.Url -OutFile $zip
+            if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $p.Hash) { throw "$($p.Dir): SHA-256 mismatch" }
+            $dest = Join-Path $toolsRoot $p.Dir
+            if (Test-Path -LiteralPath $dest) { Remove-Item -Recurse -Force -LiteralPath $dest }
+            Expand-Archive -LiteralPath $zip -DestinationPath $dest
+          }
+          $pinned = (Get-Content -Raw -LiteralPath 'package.json' | ConvertFrom-Json).devDependencies.'@rightkit/release'
+          if ($pinned -notmatch '^\d+\.\d+\.\d+$') { throw "@rightkit/release is not pinned to one version in package.json: $pinned" }
+          corepack enable
+          if ($LASTEXITCODE -ne 0) { throw 'corepack could not enable the pinned pnpm' }
+          pnpm install --frozen-lockfile --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { throw "pnpm could not install the locked @rightkit/release@$pinned" }
+          $rkRel = 'node_modules\@rightkit\release'
+          if ((Get-Content -Raw -LiteralPath (Join-Path $rkRel 'package.json') | ConvertFrom-Json).version -ne $pinned) { throw "the lockfile does not install @rightkit/release@$pinned" }
+          New-Item -ItemType Directory -Force -Path 'dist\native' | Out-Null
+          tar -C 'dist\native' -xf (Join-Path $env:RUNNER_TEMP 'native-trees.tar')
+          if ($LASTEXITCODE -ne 0) { throw 'the release trees could not be unpacked' }
+          node (Join-Path $rkRel 'direct-release-command.mjs') finalize --config right-release.config.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'right-release direct-release finalize failed; nothing was published' }
+          $gateDir = Join-Path $env:RUNNER_TEMP 'publication-gate'
+          New-Item -ItemType Directory -Force -Path $gateDir | Out-Null
+          Copy-Item -Path 'dist\direct-release\*' -Destination $gateDir
+          Get-ChildItem -LiteralPath 'dist\archives' -File | Where-Object { $_.Name -match '\.(tar\.gz|zip)$' } | Copy-Item -Destination $gateDir
+          go run ./cmd/xtask publication-gate --channels github-release,installer-url --dir $gateDir
+          if ($LASTEXITCODE -ne 0) { throw 'publication-gate refused the direct release; nothing was published' }
+          $assets = @()
+          $assets += Get-ChildItem -LiteralPath 'dist\release' -File | Where-Object { $_.Name -ne "legion-$version.manifest.json" } | ForEach-Object { $_.FullName }
+          $assets += Get-ChildItem -LiteralPath 'dist\archives' -File | ForEach-Object { $_.FullName }
+          $assets += Get-ChildItem -LiteralPath 'dist\direct-release' -File |
+            Where-Object { $_.Name -notin @('bootstrap-publication-plan.json', 'bootstrap-posix-publication-plan.json') } |
+            ForEach-Object { $_.FullName }
+          foreach ($need in 'release-archives.json', 'SHA256SUMS', 'release-manifest.json', 'release-manifest.cat', 'install.sh', 'install.ps1') {
+            if (-not ($assets | Where-Object { (Split-Path -Leaf $_) -eq $need })) { throw "the release has no $need; nothing was published" }
+          }
+          $notes = "Legion $version for macOS arm64, Windows x64, Linux x64 and Linux arm64. The macOS programs are signed with an Apple Developer ID and notarized; the Windows programs and the release manifest are signed with Microsoft Artifact Signing. Install with install.sh or install.ps1 from this release; installed releases update with legion update, which reads release-archives.json."
+          $create = @($tag) + $assets + @('--repo', $env:GITHUB_REPOSITORY, '--target', $env:GITHUB_SHA, '--title', "Legion $version", '--notes', $notes)
+          if ($version -match '-') { $create += '--prerelease' }
+          gh release create @create
+          if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }

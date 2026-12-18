@@ -36,8 +36,8 @@ func validateLibraryPackage(raw []byte) error {
 		if s, ok := identityString(pkg, "package", "name", add); ok && s != "legion-skills" {
 			add("package: name %q, want legion-skills", s)
 		}
-		if v, ok := identityString(pkg, "package", "version", add); ok && !libraryVersionRE.MatchString(v) {
-			add("package: version %q is not MAJOR.MINOR.PATCH", v)
+		if v, ok := identityString(pkg, "package", "version", add); ok && !libraryPackageVersionRE.MatchString(v) {
+			add("package: version %q is not MAJOR.MINOR.PATCH with an optional -pre-release", v)
 		}
 		if v, ok := identityString(pkg, "package", "visibility", add); ok && !slices.Contains(libraryVisibilities, v) {
 			add("package: visibility %q, want one of %s", v, strings.Join(libraryVisibilities, ", "))

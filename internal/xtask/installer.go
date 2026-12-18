@@ -53,7 +53,7 @@ func RenderInnoTemplate(template, activationScript, sourceRoot, outputRoot, vers
 			return "", fmt.Errorf("installer: %s path contains characters unsafe in an Inno directive", label)
 		}
 	}
-	if !stableSemver(version) {
+	if !releaseSemver(version) {
 		return "", fmt.Errorf("installer: invalid release version %q", version)
 	}
 	if architecture == "" || strings.ContainsAny(architecture, " \"\\/") {

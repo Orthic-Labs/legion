@@ -8,10 +8,15 @@ import (
 	"time"
 )
 
-func TestStableSemverRejectsTrailingJunk(t *testing.T) {
-	for _, value := range []string{"1.2.3x", "1.2.3-rc.1", " 1.2.3", "1.2.03"} {
-		if stableSemver(value) {
-			t.Fatalf("stableSemver accepted %q", value)
+func TestReleaseSemverAcceptsPreReleasesAndRejectsTheRest(t *testing.T) {
+	for _, value := range []string{"1.2.3", "1.0.6-rc.1", "1.0.6-rc", "2.0.0-alpha.beta.1", "1.0.0-0", "1.0.0-x-y.7"} {
+		if !releaseSemver(value) {
+			t.Errorf("releaseSemver refused %q", value)
+		}
+	}
+	for _, value := range []string{"1.2.3x", " 1.2.3", "1.2.03", "1.2", "1.2.3-", "1.2.3-rc.", "1.2.3-rc..1", "1.2.3-01", "1.2.3-RC.1", "1.2.3+build.5", "1.2.3-rc.1+build.5", "v1.2.3", "1.2.3-rc 1"} {
+		if releaseSemver(value) {
+			t.Errorf("releaseSemver accepted %q", value)
 		}
 	}
 }

@@ -52,7 +52,7 @@ func updateInsideInstall(exe, root string) bool {
 		return false
 	}
 	root, exe = updateResolved(root), updateResolved(exe)
-	for _, slot := range []string{"current", "previous", "older"} {
+	for _, slot := range []string{"current", "current.previous", "previous", "older"} {
 		rel, err := filepath.Rel(filepath.Join(root, slot), exe)
 		if err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
 			return true
@@ -537,17 +537,28 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 	checkOnly := fl.Bool("check", false, "read the published release, record it and install nothing")
 	channelFlag := fl.String("channel", "", "stable (the newest full release) or development (the newest release, pre-releases included)")
 	background := fl.Bool("background", false, "with --check: the daily check a session start begins; it follows the update settings of ~/.legion/config.json")
+	activate := fl.Bool("activate", false, "register the release that is already in current/ with the commands on PATH and each harness; it downloads and swaps nothing")
+	status := fl.Bool("status", false, "report the release in current/ as JSON and change nothing")
 	parseErr := fl.Parse(args)
-	download := *from == "" && !*rollback
+	modes := 0
+	for _, on := range []bool{*from != "", *rollback, *activate, *status} {
+		if on {
+			modes++
+		}
+	}
+	download := modes == 0
 	channelOK := *channelFlag == "" || (download && (*channelFlag == updatecheck.ChannelStable || *channelFlag == updatecheck.ChannelDevelop))
-	if parseErr != nil || fl.NArg() != 0 || (*from != "" && *rollback) || (*discard && !*rollback) || (*release != "" && !download) || (*waitPid != 0 && *from == "" && !*rollback) || (*checkOnly && (!download || *confirm)) || !channelOK || (*background && !*checkOnly) {
-		fmt.Fprintln(errOut, "Usage: legion update [--release TAG | --channel stable|development] [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --check [--release TAG | --channel stable|development] [--root DIR]\n       legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts] [--confirm]")
+	if parseErr != nil || fl.NArg() != 0 || modes > 1 || (*status && (*confirm || *noHosts || *noPath || *checkOnly || *background || *release != "" || *channelFlag != "" || *waitPid != 0 || *discard)) || (*discard && !*rollback) || (*release != "" && !download) || (*waitPid != 0 && *from == "" && !*rollback) || (*checkOnly && (!download || *confirm)) || !channelOK || (*background && !*checkOnly) {
+		fmt.Fprintln(errOut, "Usage: legion update [--release TAG | --channel stable|development] [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --check [--release TAG | --channel stable|development] [--root DIR]\n       legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts] [--confirm]\n       legion update --activate [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --status [--root DIR]")
 		return 2
 	}
 	root, err := updateInstallRoot(*rootFlag)
 	if err != nil {
 		fmt.Fprintf(errOut, "legion update: %v\n", err)
 		return 2
+	}
+	if *status {
+		return updateStatus(root, out)
 	}
 	u := &updateRun{root: root, current: filepath.Join(root, "current"), previous: filepath.Join(root, "previous"), noHosts: *noHosts, noPath: *noPath}
 	defer func() {
@@ -574,7 +585,15 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 	if installedErr == nil {
 		result["installed"] = installed
 	}
+	if *activate {
+		return updateActivate(u, result, finish, *confirm, errOut)
+	}
 	if *rollback {
+		if _, err := updateReadIdentity(u.previous); err != nil {
+			if _, alt := updateReadIdentity(updateCurrentPrevious(root)); alt == nil {
+				u.previous = updateCurrentPrevious(root)
+			}
+		}
 		before, err := updateReadIdentity(u.previous)
 		if err != nil {
 			fmt.Fprintf(errOut, "legion update --rollback: there is no previous release under %s\n", root)

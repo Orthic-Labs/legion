@@ -42,11 +42,13 @@ const (
 
 var (
 	libVersionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
-	libKebabRE   = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
-	libNameRE    = regexp.MustCompile(`^[a-z0-9-]+$`)
-	libToolRE    = regexp.MustCompile(`^([A-Z][A-Za-z0-9_]*(\(.*\))?|mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_*-]+)$`)
-	libIntRE     = regexp.MustCompile(`^-?[0-9]+$`)
-	libKeyLineRE = regexp.MustCompile(`^([A-Za-z0-9_-]+):(?:\s+(.*))?$`)
+
+	libReleaseVersionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-z-]+(\.[0-9a-z-]+)*)?$`)
+	libKebabRE          = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	libNameRE           = regexp.MustCompile(`^[a-z0-9-]+$`)
+	libToolRE           = regexp.MustCompile(`^([A-Z][A-Za-z0-9_]*(\(.*\))?|mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_*-]+)$`)
+	libIntRE            = regexp.MustCompile(`^-?[0-9]+$`)
+	libKeyLineRE        = regexp.MustCompile(`^([A-Za-z0-9_-]+):(?:\s+(.*))?$`)
 )
 
 // LibFlavor selects the differences between skill-library/tools/manifest.py
@@ -83,7 +85,7 @@ func libVersionFromJSON(root, rel string) string {
 		return libDefaultVersion
 	}
 	if m, ok := v.(map[string]any); ok {
-		if s, ok := m["version"].(string); ok && libVersionRE.MatchString(s) {
+		if s, ok := m["version"].(string); ok && libReleaseVersionRE.MatchString(s) {
 			return s
 		}
 	}
@@ -98,7 +100,7 @@ var LibFlavorSkillLibrary = &LibFlavor{
 		"lg-orders", "lg-qa", "lg-risk", "lg-route", "lg-seo", "lg-squeeze", "lg-stats", "lg-task", "lg-verify",
 	},
 	ReleaseVersion: func(root string) string {
-		if s, ok := libPackageSettings(root)["version"].(string); ok && libVersionRE.MatchString(s) {
+		if s, ok := libPackageSettings(root)["version"].(string); ok && libReleaseVersionRE.MatchString(s) {
 			return s
 		}
 		return libDefaultVersion

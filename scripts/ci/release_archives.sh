@@ -41,10 +41,10 @@ variant failing 9.0.2
 
 docker run --rm \
 	-e LEGION_JOURNEY_CLEAN=1 \
-	-v "$work:/work:ro" -v "$repo/packaging:/packaging:ro" -v "$repo/scripts/ci:/ci:ro" \
+	-v "$work:/work:ro" -v "$repo/scripts/ci:/ci:ro" \
 	ubuntu:24.04 sh -euc '
 		apt-get update -q >/dev/null
 		apt-get install -y -q git >/dev/null 2>&1
 		useradd -m legion
-		su legion -c "LEGION_JOURNEY_CLEAN=1 sh /ci/archive_journey.sh /packaging/install.sh /work/release/legion-'"$version"'-'"$label"'.tar.gz /work/upgrade/out/legion-9.0.1-'"$label"'.tar.gz /work/failing/out/legion-9.0.2-'"$label"'.tar.gz"
+		su legion -c "LEGION_JOURNEY_CLEAN=1 sh /ci/archive_journey.sh /work/release/legion-'"$version"'-'"$label"'.tar.gz /work/upgrade/out/legion-9.0.1-'"$label"'.tar.gz /work/failing/out/legion-9.0.2-'"$label"'.tar.gz"
 	'

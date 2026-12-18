@@ -209,7 +209,7 @@ func assembleReleaseVersion(repo string) (string, error) {
 		Kind          string `json:"kind"`
 		Version       string `json:"version"`
 	}
-	if json.Unmarshal(raw, &record) != nil || record.SchemaVersion != 1 || record.Kind != "legion-release-version" || !stableSemver(record.Version) {
+	if json.Unmarshal(raw, &record) != nil || record.SchemaVersion != 1 || record.Kind != "legion-release-version" || !releaseSemver(record.Version) {
 		return "", fmt.Errorf("assemble: invalid release version record: %s", path)
 	}
 	return record.Version, nil

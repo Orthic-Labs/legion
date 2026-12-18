@@ -11,7 +11,7 @@ import (
 func runPublicationGate(args []string) int {
 	fs := newFlags("publication-gate")
 	repo := repoRootFlag(fs)
-	dir := fs.String("dir", "", "the release directory that must hold the signed manifest, SBOM and provenance; without it only the policy and the contract are read")
+	dir := fs.String("dir", "", "the direct-release folder: release-manifest.json, its release-manifest.cat, checksums.json and every archive, SBOM and provenance file the manifest names; without it only the policy and the contract are read")
 	channels := fs.String("channels", "", "comma-separated channels of release/publication-policy.json that this publication uses")
 	list := fs.Bool("list", false, "print the names of the required files, one a line, in place of the JSON report")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || strings.TrimSpace(*channels) == "" {

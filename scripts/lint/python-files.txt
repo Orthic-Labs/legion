@@ -13,12 +13,10 @@ scripts/ci/audit-ember-bounded.py
 scripts/ci/background_site.py
 scripts/ci/manifest_schema.py
 scripts/ci/plugin_door_hook.py
-scripts/ci/private_release_server.py
 scripts/ci/fixtures/audit-security-controls/projects/absence/literal.py
 scripts/ci/fixtures/audit-security-controls/projects/absence/seed.py
 scripts/ci/fixtures/audit-security-controls/projects/absence/variant.py
 scripts/ci/fixtures/audit-security-controls/projects/positive/literal.py
 scripts/ci/fixtures/audit-security-controls/projects/positive/seed.py
 scripts/ci/fixtures/audit-security-controls/projects/positive/variant.py
-scripts/release/macos/test-fixed-install.py
 tests/qualification/audit_parity.py

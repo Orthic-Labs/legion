@@ -49,6 +49,7 @@ func TestValidateLibraryPackageAcceptsVaryingIdentity(t *testing.T) {
 		identityPkgOK,
 		strings.Replace(identityPkgOK, `"source_commit":null`, `"source_commit":"44befc78"`, 1),
 		strings.Replace(identityPkgOK, `"2.13.7"`, `"0.0.1"`, 1),
+		strings.Replace(identityPkgOK, `"2.13.7"`, `"1.0.6-rc.1"`, 1),
 		strings.Replace(identityPkgOK, `"public"`, `"private"`, 1),
 	}
 	for _, pkg := range good {

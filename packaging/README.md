@@ -1,11 +1,13 @@
 # Distribution
 
 The owner opened the public release channel on 15 December 2026. A version tag makes CI sign the macOS
-and Windows programs, package the four archives with their manifest, SBOM and provenance, sign the
-manifest and create the GitHub release with the two installers; nothing else publishes (engineering-first
-plan, sections 14 and 24). A tag with a suffix, such as `v1.0.1-rc.1`, is a pre-release. There is no
-plugin branch yet. The machine-readable state is `release/distribution-contract.json`,
-`release/publication-policy.json` and `packaging/channels.json`.
+and Windows programs, package the four archives, and then publish through RightKit's direct-release:
+`right-release direct-release finalize`, configured by `right-release.config.mjs`, writes the release
+manifest (signed on Windows), the SBOM and provenance of each archive and the two installers, and the run
+creates the GitHub release; nothing else publishes (engineering-first plan, sections 14 and 24). The tag
+is exactly `v<version>` for the version in `release/version.json`. There is no plugin branch yet. The
+machine-readable state is `release/distribution-contract.json`, `release/publication-policy.json` and
+`packaging/channels.json`.
 
 ## What a release is
 
@@ -28,12 +30,12 @@ This cross-builds with `CGO_ENABLED=0` for macOS arm64, Windows x64, Linux x64 a
 assembles each tree and writes one archive per platform (`.tar.gz`, `.zip` for Windows), a
 `<archive>.sha256` beside each, `SHA256SUMS` and `release-archives.json`. It runs on Linux or macOS.
 `--compact` writes each archive as a `.tar.xz` made with the `xz` program instead, about a quarter of
-the size, and nothing else. Releases from 1.0.5 on are built this way. The installers stop with a
-message naming what to install when the machine's `tar` cannot read xz; on Windows that is the
-`tar.exe` in `System32`. `legion update` reads xz itself from 1.0.4 on; older updaters read only
-`.tar.gz` and `.zip`, so they update to 1.0.4 first (`legion update --release v1.0.4 --confirm`).
-`legion update --confirm` shows the same one-line download progress as the installers when its error
-stream is a terminal.
+the size, and nothing else. Releases from 1.0.5 on are built this way, and those `.tar.xz` archives with
+`release-archives.json` are what an installed `legion update` downloads; every release keeps publishing
+them with the same names and layout. `legion update` reads xz itself from 1.0.4 on; older updaters read
+only `.tar.gz` and `.zip`, so they update to 1.0.4 first (`legion update --release v1.0.4 --confirm`).
+`legion update --confirm` shows a one-line download progress when its error stream is a terminal. The
+generated installers use their own `.tar.gz` (`.zip` on Windows) archives and need no xz.
 Claude Code reads the plugin in place from `current`, so every Claude Code profile registered once
 loads a new release at its next session with no command; `legion setup status` reports the version it
 loads. `legion update` also brings each remembered profile's own record up to date
@@ -69,11 +71,14 @@ in all four records.
 says whether the folder is a release: it exits 1 for a build whose programs are not signed, whose macOS
 programs Apple has not accepted, or that carries no qualification report.
 
-The manifest's signature, `legion-<version>.manifest.cat`, is a Windows catalog of the manifest signed
-with Microsoft Artifact Signing. It is made in the release run only. On Windows,
-`Test-FileCatalog -Path <manifest> -CatalogFilePath <catalog>` says whether the manifest is the one
-that was signed, and `Get-AuthenticodeSignature <catalog>` shows who signed it. The SBOM and the
-provenance are not signed by themselves: the signed manifest holds their SHA-256.
+This manifest is checked in the release run by `verify-release` and is not signed or published. The
+signed manifest of a release is the direct-release one, `release-manifest.json` with its Windows catalog
+`release-manifest.cat`, made with Microsoft Artifact Signing in the release run only. On Windows,
+`Test-FileCatalog -Path release-manifest.json -CatalogFilePath release-manifest.cat` says whether the
+manifest is the one that was signed, and `Get-AuthenticodeSignature release-manifest.cat` shows who
+signed it. The release also carries `checksums.json` and, for each of the four direct-release archives,
+`sbom-<target>.cdx.json` and `provenance-<target>.intoto.jsonl`; the signed manifest holds their SHA-256.
+The SBOM, provenance and notices above are published beside the `.tar.xz` archives they describe.
 
 ### A build outside CI
 
@@ -91,47 +96,65 @@ runs the macOS and Windows tests.
 
     gh workflow run go.yml --ref <branch> -f release_tag=v<version>
 
-The tag must be `v<version>` or `v<version>-<suffix>` for the version in `release/version.json`; a tag
-with a suffix becomes a pre-release. The run makes the tag at the commit it built, and refuses a tag
-that exists. Push nothing to the branch while it runs. The `legion-go` workflow runs its checks on Linux, macOS and
-Windows, signs the macOS programs with the Developer ID and has Apple notarize them, signs the Windows
-programs with Microsoft Artifact Signing, packages the four archives from the signed programs with the
-release's records, checks that the manifest verifies, signs the manifest's catalog and creates the
-GitHub release with the archives, `SHA256SUMS`, `release-archives.json`, the manifest and its
-signature, the SBOM, the provenance, the notices, Apple's answer, the qualification reports,
-`install.sh` and `install.ps1`. It publishes nothing when a check or a signature fails, and nothing
-unless `release/publication-policy.json` and `release/distribution-contract.json` allow it
-(`go run ./cmd/xtask publication-gate`). The signing credentials are the
-secrets and variables of the repository's `release` environment; none is in the repository. A manual
-run of the workflow with `sign_rehearsal` signs and verifies and publishes nothing.
+The tag must be exactly `v<version>` for the version in `release/version.json`, because the manifest
+that direct-release writes points at `releases/download/v<version>/`. The run makes the tag at the
+commit it built, and refuses a tag that exists. Push nothing to the branch while it runs. The
+`legion-go` workflow runs its checks on Linux, macOS and Windows, signs the macOS programs with the
+Developer ID and has Apple notarize them, signs the Windows programs with Microsoft Artifact Signing,
+and refuses to go on unless `release/publication-policy.json` and `release/distribution-contract.json`
+allow it (`go run ./cmd/xtask publication-gate`); job `release` runs the gate again with `--dir` on what `finalize` wrote, which checks `release-manifest.json`, its `release-manifest.cat`, `checksums.json` and every archive, SBOM and provenance file the manifest names. Job `package` then packages the four archives from the
+signed programs with the release's records, checks that they verify and reads each archive back into a
+release tree. Job `release`, on Windows, runs `right-release direct-release finalize` on those trees and
+creates the GitHub release with: `release/version.json` may hold a SemVer pre-release such as `1.0.6-rc.1`: the release is then published at tag `v1.0.6-rc.1` with `--prerelease`. Build metadata (`+`) is refused.
+
+- the four `.tar.xz` archives, their `.sha256` files, `SHA256SUMS` and `release-archives.json`, which
+  installed releases read with `legion update`;
+- the four direct-release archives (`.tar.gz`, `.zip` for Windows), `release-manifest.json` and its
+  signature `release-manifest.cat`, `checksums.json`, an SBOM and a provenance statement for each
+  archive, and the generated `install.sh` and `install.ps1`;
+- the xtask SBOM, provenance, notices, Apple's notarization answer and the qualification reports.
+
+It publishes nothing when a check or a signature fails. The signing credentials are the secrets and
+variables of the repository's `release` environment; none is in the repository. A manual run of the
+workflow with `sign_rehearsal` signs and verifies and publishes nothing. The version of
+`@rightkit/release` that the `release` job installs is the one pinned in `package.json`.
 
 ## Install
 
-`packaging/install.sh` (macOS and Linux) and `packaging/install.ps1` (Windows, PowerShell 7 or Windows
-PowerShell 5.1) install a release under the user's home with no `sudo` and no administrator rights.
-With no source they download the release for this system from GitHub and check its SHA-256. Once a
-release is published, the install is one command and needs no checkout and no Go:
+The installers are generated by RightKit's direct-release and published with each release as
+`install.sh` (macOS and Linux) and `install.ps1` (Windows). They install under the user's home with no
+`sudo` and no administrator rights. Once a release is published, the install is one command and needs
+no checkout and no Go:
 
     curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh
 
     iwr -useb https://github.com/Orthic-Labs/legion/releases/latest/download/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"
     powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"
 
-The installer a release carries installs that release; `--release TAG` (`-Release TAG`),
-`LEGION_VERSION` (`1.0.1` or `v1.0.1`) or `LEGION_RELEASE` picks another, in that order. A pre-release
-is not `latest`: use `…/releases/download/<tag>/install.sh`. With `GITHUB_TOKEN` set, the installers and
-`legion update` read a release that is not public through the GitHub API; the token is sent to
-`api.github.com` only, never to the host that stores the files. They also install from a local archive
-(the SHA-256 is required) or from a checkout (needs Go):
+`…/releases/download/<tag>/install.sh` installs that release. The options of `install.sh` are `--version X.Y.Z`, `--root DIR`, `--non-interactive`, `--allow-downgrade`, `--no-post-swap` (install the files and register no harness) and `--manifest-sha256 HEX` (insist on a manifest whose SHA-256 you already know). The installer reads the release manifest
+over HTTPS from the official GitHub release and checks each archive's SHA-256 against it. On Windows the
+manifest also carries an Authenticode catalog signature from Microsoft Artifact Signing, and the
+installer checks that the program is validly signed. On macOS it checks the code signature, the
+notarization and the Apple team `6KLGD3LLKF`; on Linux the checksum is the check. There is no
+manifest-signing key on macOS or Linux. With `GITHUB_TOKEN` set, the installer reads a release that is
+not public.
 
-    sh packaging/install.sh --archive legion-<version>-linux-x86_64.tar.xz --non-interactive
-    sh packaging/install.sh --from-source . --non-interactive
-    powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -Archive legion-<version>-windows-x86_64.tar.xz -NonInteractive
-    powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -FromSource . -NonInteractive
+The installer unpacks the release into `<install root>/.current-next`, renames `current` to
+`current.previous`, renames the new tree to `current`, and runs the new tree's
+`legion update --activate --root <install root> --confirm`. That puts the commands on `PATH`,
+registers each detected harness and reads back what it loaded, exactly as `legion update --from` does
+after it unpacks. It then runs `legion update --status`, which must report the release, `bin/legion`
+and `bin/lg-hook` (`.exe` on Windows) and a hook program that starts. When the activation or the
+status fails, the installer renames the folders back and activates the release it put back. It keeps
+the replaced release as `current.previous`, and it lets the activation run for up to 300 seconds
+because a harness command can take minutes. A harness's trust prompt for hooks is shown, never
+bypassed.
 
-Each runs the tree's own `legion update`, which verifies the tree, stages it, swaps `current`, puts the
-commands on `PATH`, registers each detected harness and reads back what it loaded. When any step fails
-it restores the previous release. A harness's trust prompt for hooks is shown, never bypassed.
+To install from a checkout, build and assemble a tree and let it install itself:
+
+    CGO_ENABLED=0 go run ./cmd/xtask build-binaries
+    go run ./cmd/xtask assemble-native-release --out <tree>
+    <tree>/bin/legion update --from <tree> --confirm
 
 ### In a cloud container
 
@@ -152,7 +175,7 @@ It exits 0 when Legion cannot be installed (no Go, no clone, a failed build, a m
 says why, so a session still starts; `--strict` exits 1 instead. `--ref REF` or `LEGION_REF` picks the
 branch or tag it clones when it is run on its own; `--no-hosts` registers no harness. The full output
 of a failed install is in `${TMPDIR:-/tmp}/legion-cloud-install.log`. It downloads no release: it
-builds what is in the checkout.
+builds what is in the checkout and installs it with `legion update --from`.
 
 | System | Install root |
 |---|---|
@@ -166,6 +189,8 @@ builds what is in the checkout.
     legion update --confirm
     legion update --release <tag> --confirm
     legion update --from <tree> --confirm
+    legion update --activate --confirm
+    legion update --status
     legion update --rollback --confirm
     legion update --rollback --discard --confirm
     legion setup status
@@ -226,6 +251,12 @@ plugin cache (contract C10, amendment of 15 December 2026).
 Two earlier releases are kept beside `current`: `previous` and `older`. `--rollback` exchanges `current`
 and `previous`. With `--discard` it deletes the release it rolls back from instead, and `older` becomes
 `previous` again.
+
+An install made by `install.sh` or `install.ps1` keeps the release it replaced as `current.previous` instead;
+`legion update --rollback` uses `previous` and falls back to `current.previous` when there is no `previous`.
+`legion update --activate` is what those installers run after their swap: it registers the release that is
+already in `current` and moves no folder (without `--confirm` it only verifies the tree). `legion update --status`
+prints JSON about `current` and changes nothing; the installers use it as their health check.
 
 ## The public plugin door (built, not published)
 

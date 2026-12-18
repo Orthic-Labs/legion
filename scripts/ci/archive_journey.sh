@@ -1,13 +1,12 @@
 set -eu
 
-if [ "$#" -ne 4 ]; then
-	echo "usage: archive_journey.sh INSTALLER FIRST_ARCHIVE UPGRADE_ARCHIVE FAILING_ARCHIVE" >&2
+if [ "$#" -ne 3 ]; then
+	echo "usage: archive_journey.sh FIRST_ARCHIVE UPGRADE_ARCHIVE FAILING_ARCHIVE" >&2
 	exit 2
 fi
-installer=$1
-first=$2
-second=$3
-failing=$4
+first=$1
+second=$2
+failing=$3
 
 fail() {
 	echo "archive-journey: FAIL: $1" >&2
@@ -27,7 +26,7 @@ root="${XDG_DATA_HOME:-$HOME/.local/share}/Orthic Labs/Legion"
 [ ! -e "$root" ] || fail "$root exists already; the journey needs an empty home"
 
 archive_version() {
-	basename "$1" | sed 's/^legion-\([0-9][0-9.]*\)-.*/\1/'
+	basename "$1" | sed 's/^legion-\(.*\)-\(linux\|macos\|windows\)-.*/\1/'
 }
 
 current() {
@@ -40,17 +39,28 @@ want() {
 	echo "archive-journey: pass: $2 (current is $got)"
 }
 
+unpacked=$(mktemp -d)
+trap 'rm -rf "$unpacked"' EXIT
+
+install_archive() {
+	dest=$(mktemp -d "$unpacked/tree.XXXXXX")
+	tar -xzf "$1" -C "$dest" || return 1
+	tree=""
+	for candidate in "$dest" "$dest"/*; do
+		if [ -x "$candidate/bin/legion" ]; then
+			tree=$candidate
+			break
+		fi
+	done
+	[ -n "$tree" ] || return 1
+	"$tree/bin/legion" update --from "$tree" --confirm
+}
+
 v1=$(archive_version "$first")
 v2=$(archive_version "$second")
 [ "$v1" != "$v2" ] || fail "the first and the upgrade archive have the same version"
 
-if sh "$installer" --archive "$first" --sha256 0000000000000000000000000000000000000000000000000000000000000000 --non-interactive >/dev/null 2>&1; then
-	fail "an archive with a wrong checksum was installed"
-fi
-[ ! -e "$root/current" ] || fail "a wrong checksum left an install behind"
-echo "archive-journey: pass: a wrong checksum is refused and nothing is written"
-
-sh "$installer" --archive "$first" --non-interactive >/dev/null
+install_archive "$first" >/dev/null
 want "$v1" "fresh install"
 [ -x "$HOME/.local/bin/legion" ] || fail "no legion command in $HOME/.local/bin"
 
@@ -60,11 +70,11 @@ want "$v1" "fresh install"
 }
 echo "archive-journey: pass: lg-doctor qualify from the installed commands: $(tail -n 1 "$HOME/qualify.out")"
 
-sh "$installer" --archive "$second" --non-interactive >/dev/null
+install_archive "$second" >/dev/null
 want "$v2" "upgrade"
 [ -d "$root/previous" ] || fail "the upgrade kept no previous release"
 
-if sh "$installer" --archive "$failing" --non-interactive >"$HOME/failing.out" 2>&1; then
+if install_archive "$failing" >"$HOME/failing.out" 2>&1; then
 	fail "the failing release was installed"
 fi
 grep -q "rollback" "$HOME/failing.out" || {

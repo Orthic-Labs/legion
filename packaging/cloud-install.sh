@@ -82,12 +82,19 @@ if [ -z "$src" ]; then
 		git clone --quiet --depth 1 --branch "$ref" "$url" "$src" || give_up "the clone of $url at $ref failed."
 	fi
 fi
-[ -f "$src/packaging/install.sh" ] || give_up "$src is not a checkout of the Legion repository."
+[ -f "$src/cmd/xtask/main.go" ] || give_up "$src is not a checkout of the Legion repository."
 
 log=${TMPDIR:-/tmp}/legion-cloud-install.log
-set -- --from-source "$src" --non-interactive
+work=$(mktemp -d "${TMPDIR:-/tmp}/legion-cloud-install.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+tree="$work/tree"
+if ! (cd "$src" && CGO_ENABLED=0 go run ./cmd/xtask build-binaries && go run ./cmd/xtask assemble-native-release --out "$tree") >"$log" 2>&1; then
+	tail -n 25 "$log"
+	give_up "the build failed. The full output is in $log."
+fi
+set -- update --from "$tree" --confirm
 [ "$hosts" -eq 1 ] || set -- "$@" --no-hosts
-if ! sh "$src/packaging/install.sh" "$@" >"$log" 2>&1; then
+if ! "$tree/bin/legion" "$@" >>"$log" 2>&1; then
 	tail -n 25 "$log"
 	give_up "the install failed. The full output is in $log."
 fi

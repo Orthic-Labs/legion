@@ -9,7 +9,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $rootPath = [IO.Path]::GetFullPath($InstallRoot).TrimEnd('\')
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid Legion version' }
+if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9a-z-]+(\.[0-9a-z-]+)*)?$') { throw 'Invalid Legion version' }
 $currentPath = Join-Path $rootPath 'current'
 $payloadPath = Join-Path $rootPath ('.next-version-' + $Version)
 $activationReceiptPath = Join-Path $rootPath 'activation.json'
@@ -116,7 +116,7 @@ function Get-OwnedPayload([string]$Path, [string]$ProductRoot, [bool]$AllowLegac
     if (-not $AllowLegacyJunction -or $item.LinkType -ne 'Junction' -or $targets.Count -ne 1) { throw "Unsupported prior payload link: $Path" }
     $payloadRoot = [IO.Path]::GetFullPath([string]$targets[0]).TrimEnd('\')
     $versionsRoot = Join-Path $ProductRoot 'versions'
-    if ((Split-Path -Parent $payloadRoot) -ine $versionsRoot -or (Split-Path -Leaf $payloadRoot) -notmatch '^\d+\.\d+\.\d+$') { throw "Prior current junction is outside owned version layout: $Path" }
+    if ((Split-Path -Parent $payloadRoot) -ine $versionsRoot -or (Split-Path -Leaf $payloadRoot) -notmatch '^\d+\.\d+\.\d+(-[0-9a-z-]+(\.[0-9a-z-]+)*)?$') { throw "Prior current junction is outside owned version layout: $Path" }
     Assert-RealAncestors $payloadRoot
     $legacyTarget = $payloadRoot
   }
@@ -124,7 +124,7 @@ function Get-OwnedPayload([string]$Path, [string]$ProductRoot, [bool]$AllowLegac
   $release = Get-Content -LiteralPath (Join-Path $payloadRoot 'share\legion\release.json') -Raw | ConvertFrom-Json -ErrorAction Stop
   $releaseVersion = [string]$release.releaseVersion
   $plugin = Get-Content -LiteralPath (Join-Path $payloadRoot 'plugin\.claude-plugin\plugin.json') -Raw | ConvertFrom-Json -ErrorAction Stop
-  if ($releaseVersion -notmatch '^\d+\.\d+\.\d+$' -or $release.runtime.platform -ne 'windows' -or
+  if ($releaseVersion -notmatch '^\d+\.\d+\.\d+(-[0-9a-z-]+(\.[0-9a-z-]+)*)?$' -or $release.runtime.platform -ne 'windows' -or
       $plugin.name -cne 'legion' -or $plugin.version -cne $releaseVersion -or
       ($legacyTarget -and (Split-Path -Leaf $legacyTarget) -cne $releaseVersion)) { throw "Prior payload lacks owned Windows release identity: $Path" }
   $declaredHash = ([string]$release.runtime.sha256).ToLowerInvariant() -replace '^sha256:', ''
