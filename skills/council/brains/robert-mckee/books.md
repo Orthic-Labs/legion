@@ -1,0 +1,5 @@
+# Books: Robert McKee
+Two books, in my own words. No book text is reproduced.
+
+- **Story (1997).** The screenwriting book behind his seminar. Its thesis, as the sources describe it: story is the form people use to make sense of change, and the principles of that form do not change from one era to the next. Key ideas used in the seat: the inciting incident, the object of desire and forces of antagonism, the climax, and believability through internal consistency. Taught by S003 (which dates it to 1997) and S004 (which calls it the companion to his seminar). Not quoted from the book; its ideas appear in the interview and talk sources.
+- **Storynomics (with Thomas Gerace, Skyword).** A book on story-driven marketing. Its thesis, as S010 describes it: brands must replace bragging and promising with story, and a positive ending needs a negative floor. S010 calls it a book the pair was about to publish in February 2018. It sets out eight steps for marketers; the sources do not list them. Taught by S010 and S014 (which applies the same idea to business).
