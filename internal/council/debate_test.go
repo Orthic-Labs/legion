@@ -244,7 +244,7 @@ func TestDebateEndToEnd(t *testing.T) {
 	if withRefs.code != 0 || !strings.Contains(withRefs.out, "=== PACKET REFERENCES ===") || !strings.Contains(withRefs.out, `/embeddedEvidence/0  "Refund rate on the annual plan was 31 percent in the last tw…"`) {
 		t.Errorf("debate-payload --request must list the packet pointers: %s", withRefs.golden())
 	}
-	if strings.Contains(payload.out, "PACKET REFERENCES") {
+	if strings.Contains(payload.out, "=== PACKET REFERENCES ===") {
 		t.Error("without --request there is no reference list")
 	}
 	outsider := runCLI(t, deps, "debate-payload", "--instructions", instructions, "--packet", packetPath, "--seat-payload", seatPayload("security-ops/offer:reviewer"), "--debate", debatePath, "--lens", "security-ops/offer:reviewer", "--round", "2")

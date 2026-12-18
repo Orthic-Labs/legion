@@ -84,9 +84,6 @@ func (d *Deps) builtinRoster() ([]Brain, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("brains/roster.json lists no seats")
-	}
 	return out, nil
 }
 
@@ -121,6 +118,9 @@ func (d *Deps) brainRoster() ([]Brain, error) {
 		if _, builtin := findBrain(out, b.Slug); !builtin {
 			out = append(out, b)
 		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("brains/roster.json lists no seats")
 	}
 	return out, nil
 }
