@@ -96,14 +96,14 @@
     {
       "id": "legion:council",
       "kind": "workflow",
-      "revision": 2,
-      "digest": "786685585500eb0b4eecf11be5c8bebfcb9a43a117b784a64888320afc9e48e5",
+      "revision": 3,
+      "digest": "adb00704c756d7bcc44487f0afc8e323fb30b19e4e2adb60642bf708a53c5a6f",
       "modes": [],
       "files": [
         {
           "role": "agent",
           "path": "roster/council/agent.yaml",
-          "sha256": "9a9a40705e0b8655d16d73b5b0408a0743069ff9528ad08fc2cebc16b37a9fa4",
+          "sha256": "ade788b6026672fc55684832deec7f8b9093182dbde69f7fa87ad4c69894a417",
           "size": 931
         },
         {
@@ -115,8 +115,8 @@
         {
           "role": "doctrine",
           "path": "roster/council/DOCTRINE.md",
-          "sha256": "9ae89fe2ab55d16a0ce1212c1d57ccd28fa4f5b4bc5670bd9ee4ba0ce42dee11",
-          "size": 18422
+          "sha256": "bf549caa1a7d690e0701b2056eaf15014d65edab48a354b7d89b6355723d6460",
+          "size": 18753
         }
       ]
     },
