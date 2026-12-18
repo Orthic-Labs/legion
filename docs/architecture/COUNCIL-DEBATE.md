@@ -88,8 +88,10 @@ Built with it, each checked by `brain-check`:
 | Matt Pocock | improvement-path | 30 | 123 | Half the sources undated; no talk transcript |
 | Lauren Tan | scope-alternatives | 23 | 120 | Nothing from 2021 to 2023; no position on AI-written code |
 | Garry Tan | user-outcome | 14 | 124 | Three sources are secondhand copies |
+| Rich Hickey | red-team | 28 | 119 | Nothing newer than 2023 except one 2025 note |
+| John Carmack | security-ops | 15 | 92 | Most principles rest on one source; keynotes not found as transcripts |
 
-The `engineering` board has four of six seats; red-team and security-ops are empty until two more engineers are named. Live run on an invented sync-design packet, the four engineers plus two founders-board practitioners in the empty seats: six cards, a false-unanimity exchange, `validate-debate` exit 0, 15 events, `check-quotes` 12 of 12.
+The `engineering` board is full. Caleb Ralston (8 sources, 80 quotes verified, thin) holds the first seat of a `personal-brand` board. Live run on an invented sync-design packet, the four engineers plus two founders-board practitioners in the empty seats: six cards, a false-unanimity exchange, `validate-debate` exit 0, 15 events, `check-quotes` 12 of 12.
 
 Not built: boards for personal brand, storytelling and SEO. They need named practitioners.
 

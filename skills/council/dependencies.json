@@ -833,6 +833,38 @@
     {
       "class": "PACKAGE_INTERNAL",
       "path": "brains/rich-hickey/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/john-carmack/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/john-carmack/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/john-carmack/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/john-carmack/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/john-carmack/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/john-carmack/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/john-carmack/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/john-carmack/voice.md"
     }
   ]
 }
