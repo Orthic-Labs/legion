@@ -112,7 +112,7 @@ In a repository with a `.gate.toml`, compile, test, vet and the repository's own
 
 **D2. Where Chrome for Testing lives and who starts it.** Ruled 18 December [A18-7]: A, with Legion's own Go launcher. Legion has no RightKit dependency at run time and keeps none. Release and packaging tooling are the only exception. Legion's Go program downloads one pinned Chrome for Testing build into Legion's folder, checks its SHA-256 against Legion's own pin, starts it with a pipe and a throwaway profile, and owns its whole process tree: a Job Object on Windows, a process group elsewhere. It uses no browser installed on the machine and no other copy of Chrome for Testing. The Node runner behind `bin/lg-qa` and `@rightkit/qa-chrome` are retired. The cost is one extra download on machines that already have RightKit's copy.
 
-**D3. The second real repository for the proofs.** RustRight and RightKit as discovery cases for nested Go modules and mixed-language workspaces, plus one shipped app audited end to end. Name the app: HeardRight or Prana.
+**D3. The second real repository for the proofs.** Ruled 18 December [A18-11]: Prana. RustRight and RightKit are discovery cases for nested Go modules and mixed-language workspaces. Prana (`bogusyogi/prana`) is the shipped app audited end to end. It has Rust and Swift with a rendered UI, so it exercises more lenses than HeardRight, which is Rust and Python. Both have a `.gate.toml` and neither has a `.legion/config.json`.
 
 ## 9. Not verified
 
@@ -162,6 +162,7 @@ Status: proposed, as the rest of the plan. Each row was checked against the sour
 | A18-8 | Step 0, proof | `go build ./...` and `go test ./cmd/... ./internal/...` | `gate preflight .` and `gate build . --workspace root`. Builds and tests run only through the gate. Gate 0.6.5 refuses a build that names no workspace |
 | A18-9 | Step 6 | Branch `claude/gallant-darwin-09cjqd` is not merged; fixtures move from `engine/crates/legion-audit/` | The branch no longer exists on GitHub. The folder still holds 282 fixture files and no Rust, so they move from the tree as written. PR 191 keeps `tests/qualification/audit_parity.py` |
 | A18-10 | Ledger, label table | 29 labels; 19 security topics "already listed"; `generic.source-accounting` and `native.family-suite` have "no row today" | `security.high-consequence` is not a lens in `src/registry/security-lenses.json` and was removed. `security.smart-contract`, `security.embedded-iot` and `security.ics-ot` were added. All 23 lenses now have a row. The two runtime extensions are registered in `src/registry/providers-runtime.json`; the ledger still needs their rows. The table now has 31 labels |
+| A18-11 | Decision D3 | Name the app: HeardRight or Prana | Prana. See D3 |
 
 **Review claims that did not hold**
 
