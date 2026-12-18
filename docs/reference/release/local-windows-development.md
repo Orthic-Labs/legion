@@ -15,10 +15,9 @@ install signs the payload; see the readiness note in the daily-probe work (Orthi
 
 CI qualifies only: push exact owned source to the existing `main` branch, or use an
 explicitly authorized branch through manual dispatch. Do not create a branch
-solely for this route. `.github/workflows/ci.yml` runs `rightkit-gate --to compile` on
-Windows & macOS. It uploads no development installer: `@rightkit/ci` 0.4.0 builds once
-(GC-A15) and the unsigned installer blocks of `scripts/ci/right-git-ci.sh` were retired
-(see `docs/provenance/retirements.d/CI04.md`). Build the unsigned installer locally with
+solely for this route. `.github/workflows/go.yml` builds and tests on
+Windows, macOS & Linux. It uploads no development installer; the unsigned installer
+blocks of the old CI script were retired (see `docs/provenance/retirements.d/CI04.md`). Build the unsigned installer locally with
 `pnpm release:build:win:unsigned`. A CI run is not proof of installation on the
 maintainer's machine.
 
