@@ -69,3 +69,25 @@ func TestPromptRouterRecordsRouteAndReadsFailureFacts(t *testing.T) {
 		t.Fatal("a failure within the hour must be a router fact")
 	}
 }
+
+func TestPromptRouterRoutesAMessageFromAnotherChatByItsBody(t *testing.T) {
+	cfg := DefaultHookConfig()
+	for name, prompt := range map[string]string{
+		"pulse":          "[Pulse Chat from Claude chat \"rk\" on BOGUS-DELL; id 7]\nfix the code in src/app.go",
+		"cross session":  "<cross-session-message from=\"rk\">fix the code in src/app.go</cross-session-message>",
+		"another claude": "Another Claude session sent a message:\nfix the code in src/app.go",
+	} {
+		if got := routeOf(t, prompt, cfg); got != "legion route: role=alchemist; intent=do; risk=L1; domain=engineering" {
+			t.Errorf("%s: route line = %q", name, got)
+		}
+	}
+	for name, prompt := range map[string]string{
+		"a wake line with no body": "[Pulse Chat from Claude chat \"rk\" on BOGUS-DELL; id 7]",
+		"an empty element":         "<cross-session-message from=\"rk\"></cross-session-message>",
+		"a task notification":      "<task-notification>fix the code in src/app.go</task-notification>",
+	} {
+		if got := routeOf(t, prompt, cfg); got != "" {
+			t.Errorf("%s is not routed: %q", name, got)
+		}
+	}
+}

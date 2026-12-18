@@ -125,6 +125,25 @@ func IsTyped(prompt string) bool {
 	return isTyped(prompt)
 }
 
+var peerEnvelope = regexp.MustCompile(`(?s)^<cross-session-message\b[^>]*>(.*?)(?:</cross-session-message>\s*)?$`)
+
+// PeerBody is the text another chat sent, with its envelope removed: a Pulse
+// header line or a cross-session-message element. It is never the user's
+// typed words, so it is routed and never read as a standing order.
+func PeerBody(prompt string) (string, bool) {
+	text := strings.TrimLeft(prompt, " \t\r\n\f\v")
+	switch {
+	case strings.HasPrefix(text, "[Pulse Chat"), strings.HasPrefix(text, "Another Claude session sent a message"):
+		_, body, found := strings.Cut(text, "\n")
+		return strings.TrimSpace(body), found && strings.TrimSpace(body) != ""
+	case strings.HasPrefix(text, "<cross-session-message"):
+		if m := peerEnvelope.FindStringSubmatch(text); m != nil && strings.TrimSpace(m[1]) != "" {
+			return strings.TrimSpace(m[1]), true
+		}
+	}
+	return "", false
+}
+
 // commandOf is classify._command_of: the slash command word and the rest of the text.
 func commandOf(text string) (string, string, bool) {
 	body := strings.TrimLeft(text, " \t\r\n\f\v")
