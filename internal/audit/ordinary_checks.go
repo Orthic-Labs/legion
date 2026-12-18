@@ -69,8 +69,7 @@ type OrdinaryCheckInput struct {
 
 var gateProviders = map[string]string{"legacy.quality.build": "gate.build", "legacy.quality.test": "gate.tests"}
 
-// BuildCheckRows returns one row for every selectable registry check, in registry order, and the findings the scanners reported.
-// It fails when a check is neither planned nor excluded, so a check can never silently drop out of the table.
+// BuildCheckRows returns one row per selectable registry check and fails when a check is neither planned nor excluded.
 func BuildCheckRows(in OrdinaryCheckInput) ([]CheckRow, []ToolFinding, error) {
 	specs, err := LoadNativeDefaultProviderSpecs()
 	if err != nil {

@@ -242,9 +242,7 @@ func ingestArgs(args []string, errOut io.Writer) (run, provider string, results 
 	return run, provider, results, followup, 0
 }
 
-// runAuditIngest takes a reviewer result into an ordinary run, or fails closed for a signed run. Signed ingest
-// would mint a receipt under the run's epoch key; the Go build plans no lens packet and holds no epoch key, so
-// there is nothing a result could be bound to, and it never fabricates a receipt.
+// runAuditIngest takes a reviewer result into an ordinary run and fails closed for a signed run, which it cannot bind a receipt to.
 func runAuditIngest(args []string, out, errOut io.Writer, jsonOut bool) int {
 	run, provider, results, _, code := ingestArgs(args, errOut)
 	if code != 0 {

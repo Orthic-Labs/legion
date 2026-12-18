@@ -24,8 +24,7 @@ type FactsFiles struct {
 	Digest    string         `json:"digest"`
 }
 
-// OrdinaryFacts is facts.json of an ordinary run. The same folder at the same commit gives the same bytes:
-// it holds no clock, no random id and no absolute path.
+// OrdinaryFacts is facts.json of an ordinary run; it holds no clock, no random id and no absolute path.
 type OrdinaryFacts struct {
 	SchemaVersion int            `json:"schemaVersion"`
 	Kind          string         `json:"kind"`
@@ -130,8 +129,7 @@ type LensScopes struct {
 	Lenses        map[string]LensScope `json:"lenses"`
 }
 
-// BuildLensScopes lists, for each planned reviewer lens, the judged files in its denominator.
-// A lens whose denominator cannot be evaluated from the frozen inventory gets no entry and stays a GAP.
+// BuildLensScopes lists the judged files of each planned reviewer lens; a lens that cannot be evaluated gets no entry.
 func BuildLensScopes(plan *NativePlan, files FrozenFiles) LensScopes {
 	judged := map[string]bool{}
 	for _, f := range files.Judged() {

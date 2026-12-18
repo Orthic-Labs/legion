@@ -416,8 +416,7 @@ type OrdinaryVerifyReport struct {
 	Drift    []string `json:"drift"`
 }
 
-// VerifyOrdinaryRun re-derives the verdict from the facts, files and reviews and compares it with verdict.json and report.md.
-// It also checks that the judged files still match the frozen list. Nothing here is signed, so a PASS is not release approval.
+// VerifyOrdinaryRun re-derives the verdict and compares it with verdict.json and report.md; nothing is signed.
 func VerifyOrdinaryRun(run string) (OrdinaryVerifyReport, error) {
 	out := OrdinaryVerifyReport{Problems: []string{}, Drift: []string{}}
 	r, err := ComputeOrdinaryRun(run)

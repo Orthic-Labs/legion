@@ -7,8 +7,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/audit"
 )
 
-// verifyOrdinary is legion verify for an unsigned run: it re-derives the verdict and checks the run holds together.
-// Exit status: 0 PASS, 1 BLOCK, 2 UNKNOWN, 5 a run that does not hold together.
+// verifyOrdinary is legion verify for an unsigned run; it exits 0 PASS, 1 BLOCK, 2 UNKNOWN, 5 for a run that does not hold together.
 func verifyOrdinary(run string, out, errOut io.Writer) int {
 	report, err := audit.VerifyOrdinaryRun(run)
 	if err != nil {

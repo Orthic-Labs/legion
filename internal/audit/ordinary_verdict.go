@@ -19,8 +19,7 @@ func severityRank(s string) int {
 	return 1
 }
 
-// PreReviewVerdict is the verdict of a run no reviewer has read yet. It is BLOCK when a scanner finding of medium
-// severity or worse stands or the gate's stored result failed, and otherwise UNKNOWN, because no file has been read.
+// PreReviewVerdict is BLOCK for a standing scanner finding or a failed gate result, and otherwise UNKNOWN.
 func PreReviewVerdict(facts OrdinaryFacts) string {
 	for _, row := range facts.Checks {
 		if row.Failed {

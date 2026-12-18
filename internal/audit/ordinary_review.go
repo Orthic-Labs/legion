@@ -95,8 +95,7 @@ func sampleFiles(judged []FrozenFile, n int) []string {
 	return out
 }
 
-// BuildReviewPlan groups the files of the chosen lenses into units and freezes the plan in review.json and units/.
-// A sample of n files restricts the review to those files; the report then says so and gives no PASS for the whole.
+// BuildReviewPlan groups the files of the chosen lenses into units and freezes the plan; a sample limits it to n files.
 func BuildReviewPlan(run string, lensIDs []string, sample int) (ReviewPlan, error) {
 	root, err := OrdinaryRoot(run)
 	if err != nil {
@@ -316,9 +315,7 @@ type ReviewRecord struct {
 
 var severityWords = map[string]bool{"critical": true, "high": true, "medium": true, "low": true}
 
-// IngestLensResult checks one reviewer result against the review plan and the frozen files and records it.
-// A finding whose quote fails the quote check is rejected on its own; the rest of the result is kept.
-// A result that names the wrong lens, unit or file list, or reads files that changed since the freeze, is refused whole.
+// IngestLensResult records one reviewer result; a finding with a bad quote is rejected alone, a result for the wrong unit whole.
 func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 	root, err := OrdinaryRoot(run)
 	if err != nil {
@@ -558,8 +555,7 @@ type challengeInput struct {
 	} `json:"groups"`
 }
 
-// IngestChallenge records a second agent's verdict on groups. A group is challenged once.
-// A refutation counts only with a disproof quote that passes the quote check; without one it is refused and the group stays standing.
+// IngestChallenge records a second agent's verdict on groups; a refutation counts only with a disproof quote that passes the check.
 func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 	root, err := OrdinaryRoot(run)
 	if err != nil {

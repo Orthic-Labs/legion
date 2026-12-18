@@ -38,8 +38,7 @@ func ordinaryExit(verdict string) int {
 	return ordinaryUnknown
 }
 
-// runOrdinaryAudit freezes the folder's files, runs every check Go can run and writes facts.json and the status table.
-// It signs nothing, writes no receipt or journal, runs no build and no project script, and calls no model.
+// runOrdinaryAudit freezes the folder's files, runs the checks Go can run and writes facts.json and the status table.
 func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map[audit.JSLinter]string, out, errOut io.Writer, jsonOut bool) int {
 	resolved, err := filepath.EvalSymlinks(root)
 	if err != nil {

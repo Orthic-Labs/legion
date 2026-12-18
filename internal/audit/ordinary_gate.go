@@ -43,8 +43,7 @@ type gateStored struct {
 	} `json:"workspaces"`
 }
 
-// ImportGate reads the gate's stored result for the audited commit and turns it into the gate rows of the status table.
-// A missing, stale or unreadable result is a GAP with the gate command that produces it.
+// ImportGate turns the gate's stored result for the audited commit into gate rows; a missing or stale result is a GAP.
 func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []CheckRow) {
 	facts := GateFacts{}
 	if info, err := os.Stat(filepath.Join(root, ".gate.toml")); err != nil || !info.Mode().IsRegular() {
