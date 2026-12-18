@@ -12,17 +12,12 @@ import (
 	"github.com/Orthic-Labs/legion/internal/evidence"
 	"github.com/Orthic-Labs/legion/internal/ladder"
 	"github.com/Orthic-Labs/legion/internal/lifecycle"
-	"github.com/Orthic-Labs/legion/internal/route"
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
 // Ports of checks.evidence_view, range_depth, push_problem and
 // delivery_problem (core/lib/checks.py) onto the Go ladder, evidence and
 // lifecycle packages. The hook only reads: it never records evidence.
-
-// hgLadderEnv is the ladder environment of a hook: git facts from GitEnv plus
-// the router's depth classifier (checks.depth_value), which GitEnv lacks.
-type hgLadderEnv struct{ ladder.GitEnv }
 
 // hgBaseBranch is the branch changes are measured against. ladder.Env does not
 // carry it; GitEnv does. An environment without it measures against HEAD, as
@@ -34,35 +29,13 @@ func hgBaseBranch(lenv ladder.Env, proj string) string {
 	return "HEAD"
 }
 
-// DepthFromDiff is classify.depth_from_diff over the paths' own signals when
-// the seam supplied none, like checks.depth_value.
-func (e hgLadderEnv) DepthFromDiff(paths []string, changedLines int, packages []string, newDep, publicAPI bool, cfg map[string]any) (int, bool) {
-	sig := route.DepthSignals(paths)
-	if len(packages) == 0 {
-		packages = sig.Packages
-	}
-	level := route.DepthFromDiff(paths, changedLines, packages, newDep || sig.NewDependency, publicAPI || sig.PublicAPI,
-		route.Config{CriticalPaths: cfgStrings(cfg, "depth.critical_paths"), VerifyIgnore: cfgStrings(cfg, "verify.ignore")})
-	switch level {
-	case "L0":
-		return 0, true
-	case "L1":
-		return 1, true
-	case "L2":
-		return 2, true
-	case "L3":
-		return 3, true
-	}
-	return 0, false
-}
-
 // hgLadderEnvFor builds the production ladder environment for one hook call.
 // Tests replace it to point the ladder at a scratch home.
 var hgLadderEnvFor = func(cfg map[string]any) ladder.Env {
-	return hgLadderEnv{ladder.GitEnv{
+	return ladder.GitEnv{
 		Config:  func(string) map[string]any { return cfg },
 		Timeout: 8 * time.Second,
-	}}
+	}
 }
 
 // hgView is checks.evidence_view: the active task, its lifecycle state, the

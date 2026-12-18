@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Orthic-Labs/legion/internal/route"
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
@@ -307,7 +308,26 @@ func (g GitEnv) Affected(paths []string, tree, proj string) map[string]any {
 }
 
 // DepthFromDiff has no router classifier here; the fallback rules apply.
+// It is the router's classifier over the paths' own signals (packages, a new
+// dependency, a public API), so the hooks and lg-verify size a change alike.
 func (g GitEnv) DepthFromDiff(paths []string, changedLines int, packages []string, newDep, publicAPI bool, cfg map[string]any) (int, bool) {
+	sig := route.DepthSignals(paths)
+	if len(packages) == 0 {
+		packages = sig.Packages
+	}
+	critical, _ := state.AsStrings(G(cfg, "depth.critical_paths", nil))
+	ignore, _ := state.AsStrings(G(cfg, "verify.ignore", nil))
+	switch route.DepthFromDiff(paths, changedLines, packages, newDep || sig.NewDependency, publicAPI || sig.PublicAPI,
+		route.Config{CriticalPaths: critical, VerifyIgnore: ignore}) {
+	case "L0":
+		return 0, true
+	case "L1":
+		return 1, true
+	case "L2":
+		return 2, true
+	case "L3":
+		return 3, true
+	}
 	return 0, false
 }
 
