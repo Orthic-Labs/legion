@@ -260,7 +260,7 @@ func specRequired(spec ProviderSpec) bool {
 func (n *NativePlan) DenominatorPaths(id string) (map[string]bool, error) {
 	for _, p := range n.Providers {
 		if p.ID == id {
-			return frozenProviderPaths(n.Inventory, n.InventoryDigest, map[string]any{"selector": p.Selector, "denominatorCount": p.DenominatorCount})
+			return frozenProviderPaths(n.Inventory, n.InventoryDigest, map[string]any{"selector": p.Selector, "denominatorCount": p.DenominatorCount, "denominatorDigest": p.DenominatorDigest})
 		}
 	}
 	return nil, fmt.Errorf("provider %q is not planned", id)

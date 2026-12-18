@@ -67,6 +67,9 @@ type OrdinaryCheckInput struct {
 	GateOn   bool
 }
 
+// GapNoGoCode is the gap of a check that nothing in Go runs yet.
+const GapNoGoCode = "no-go-code-yet"
+
 var gateProviders = map[string]string{"legacy.quality.build": "gate.build", "legacy.quality.test": "gate.tests"}
 
 // BuildCheckRows returns one row per selectable registry check and fails when a check is neither planned nor excluded.
@@ -190,6 +193,11 @@ func rowFromOutcome(p PlannedProvider, kind string, o ProviderOutcome, extras []
 		evidence = executedOutputName(p.ID)
 	}
 	row := CheckRow{ID: p.ID, Kind: kind, Required: p.Required, Files: p.DenominatorCount, Evidence: evidence}
+	if !p.Executable && !p.PendingHost {
+		row.Status, row.Gaps, row.Evidence = CheckGap, []string{GapNoGoCode}, ""
+		row.Reason = "no Go code runs this check yet; audit recovery plan step 4 ports it"
+		return row, nil
+	}
 	result := normalizeResultMap(o.Result)
 	gaps := map[string]bool{}
 	for _, g := range stringSlice(result["coverage_gaps"]) {

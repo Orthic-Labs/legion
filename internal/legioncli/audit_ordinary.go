@@ -60,7 +60,7 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 		return 1
 	}
 	tools := &toolLog{}
-	outcomes, extras := executeNativePlanDetailed(ctx, nativeExecEnv{root: resolved, plan: plan, shellcheck: shellcheck, timeout: timeout, assets: assets, tools: tools})
+	outcomes, extras := executeNativePlanDetailed(ctx, nativeExecEnv{root: resolved, plan: plan, shellcheck: shellcheck, timeout: timeout, assets: assets, tools: tools, ordinary: true})
 	gateFacts, gateRows := audit.ImportGate(ordinaryGate, resolved, git)
 	records, outputs := tools.records()
 	executed, err := audit.ExecutedOutputs(plan, outcomes)

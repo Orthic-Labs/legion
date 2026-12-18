@@ -147,6 +147,22 @@ func TestOrdinaryAuditUnreadableToolOutputIsAGapNotZeroFindings(t *testing.T) {
 	}
 }
 
+func TestOrdinaryAuditAReadableScannerReportIsCheckedWithoutAReviewer(t *testing.T) {
+	root := copyFixture(t, "service")
+	tool := fakeShellCheck(t, "case \"$1\" in\n--version) echo 'version: 0.9.0';;\n*) echo '[]';;\nesac")
+	run := newRun(t, root, "--shellcheck", tool)
+	facts := readFacts(t, run)
+	row := mustRow(t, facts, "security.scanner-shellcheck")
+	if row.Status != audit.CheckChecked || row.Findings != 0 || row.Evidence != "tools/shellcheck.json" {
+		t.Fatalf("a readable, in-scope scanner report is CHECKED: %+v", row)
+	}
+	for _, rec := range facts.Tools {
+		if rec.Check == "security.scanner-shellcheck" && (rec.Status != "ran" || rec.ExitCode == nil || *rec.ExitCode != 0 || !strings.Contains(rec.Version, "0.9.0")) {
+			t.Fatalf("tool record: %+v", rec)
+		}
+	}
+}
+
 func TestOrdinaryAuditEveryApplicableCheckAppearsExactlyOnce(t *testing.T) {
 	for _, name := range []string{"service", "app"} {
 		t.Run(name, func(t *testing.T) {
@@ -180,8 +196,11 @@ func TestOrdinaryAuditEveryApplicableCheckAppearsExactlyOnce(t *testing.T) {
 						t.Errorf("NA row without a reason: %+v", row)
 					}
 				case audit.CheckGap:
-					if len(row.Gaps) == 0 || row.Rerun == "" {
+					if len(row.Gaps) == 0 || (row.Rerun == "" && !contains(row.Gaps, audit.GapNoGoCode)) {
 						t.Errorf("GAP row without a reason or a command: %+v", row)
+					}
+					if contains(row.Gaps, audit.GapNoGoCode) && (row.Close != "" || row.Rerun != "" || contains(row.Gaps, "provider-failed") || row.Reason == "") {
+						t.Errorf("a check with no Go code must say so and offer no command: %+v", row)
 					}
 				default:
 					t.Errorf("row %s has state %q", row.ID, row.Status)

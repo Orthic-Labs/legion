@@ -50,7 +50,7 @@ Written on the branch `feat/audit-recovery`; nothing here has run on a real repo
 | A check with an empty denominator, or a lens whose trigger did not fire | `NA` with the reason |
 | `legacy.quality.build`, `legacy.quality.test`, and the rows `gate.preflight`, `gate.build`, `gate.tests` | read from the gate's stored result for the audited commit; `GAP` with the gate command when the result is missing, stale (another tree), the tree is dirty or the folder has no commit; `NA` without a `.gate.toml`; a stored failure stands as a failure |
 
-Finding while wiring: `CompileNativePlan` froze provider slots without `version`, `denominatorKind`, `runner` and `sourceSides`, so `ParseShellPlan` rejected every plan and `security.scanner-shellcheck` could only end `shellcheck-input-rejected`. The slots now carry them. Whether ShellCheck then runs on a real repository is not shown.
+Finding while wiring: `CompileNativePlan` froze provider slots without `version`, `denominatorKind`, `runner` and `sourceSides`, so `ParseShellPlan` rejected every plan and `security.scanner-shellcheck` could only end `shellcheck-input-rejected`. The slots now carry them, and ShellCheck ran in a real run of the fixture. A second defect hid behind it: `NativePlan.DenominatorPaths` never passed the frozen denominator digest, so it failed for every check; no reviewer lens got a file and every scanner finding was dropped. Both are fixed. In an ordinary run a readable ShellCheck report that covers its frozen files is `CHECKED` and its findings go to `facts.json`; the signed route still asks for a second report to compare with.
 
 ## The 100 checks in the registry
 

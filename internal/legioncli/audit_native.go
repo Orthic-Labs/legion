@@ -262,6 +262,7 @@ type nativeExecEnv struct {
 	timeout    time.Duration
 	assets     map[audit.JSLinter]string
 	tools      *toolLog
+	ordinary   bool
 }
 
 // executeNativePlan settles every planned provider in frozen order. Providers
@@ -327,8 +328,25 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		}
 		details := map[string]any{"candidateCount": res.Findings, "selected": len(res.Selected), "examined": res.Examined, "unresolved": res.Unresolved, "shellcheckStatus": res.Status, "reason": res.Reason, "evidenceDigest": res.EvidenceDigest}
 		denominator, derr := plan.DenominatorPaths(p.ID)
-		if derr == nil && res.Status == audit.ShellRunMatch && res.Unresolved == 0 && res.Examined == len(res.Selected) && sameStringSet(res.Selected, denominator) {
-			return providerOutcome(p, "finished", 1, "complete", true, nil, providerCoverage(p, res.Examined), details), candidateGap(p.ID, res.Findings)
+		scannerAlone := env.ordinary && len(env.expected) == 0 && res.Status == audit.ShellRunUnknown && res.Reason == audit.ShellReasonNoComparison
+		if derr == nil && (res.Status == audit.ShellRunMatch || scannerAlone) && res.Unresolved == 0 && res.Examined == len(res.Selected) && sameStringSet(res.Selected, denominator) {
+			outcome := providerOutcome(p, "finished", 1, "complete", true, nil, providerCoverage(p, res.Examined), details)
+			if !env.ordinary {
+				return outcome, candidateGap(p.ID, res.Findings)
+			}
+			if parity, perr := audit.TranslateShellCheckReport(res.RawReport, res.Selected); perr == nil && len(parity.Findings) == res.Findings {
+				records := make([]audit.ResultFinding, 0, len(parity.Findings))
+				for _, f := range parity.Findings {
+					records = append(records, toolFinding(p.ID, "shellcheck", f.Rule, f.Severity, f.Path, f.Message, int(f.Line)))
+				}
+				kept, dropped := frozenFindings(plan, p.ID, records)
+				if dropped == 0 {
+					if len(kept) > 0 {
+						audit.AttachFindings(outcome.Result, kept)
+					}
+					return outcome, nil
+				}
+			}
 		}
 		reason := res.Reason
 		if reason == "" {

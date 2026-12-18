@@ -219,6 +219,31 @@ func TestRowFromOutcomeIsCheckedOnlyForACompleteResultWithoutGaps(t *testing.T) 
 	}
 }
 
+func TestRowFromOutcomeForACheckWithNoGoCodeSaysSo(t *testing.T) {
+	p := PlannedProvider{ID: "x.unported", Required: true}
+	row, _ := rowFromOutcome(p, "script", UnavailableProviderResult(p), nil, "")
+	if row.Status != CheckGap || len(row.Gaps) != 1 || row.Gaps[0] != GapNoGoCode || row.Close != "" || row.Rerun != "" || row.Evidence != "" || !strings.Contains(row.Reason, "no Go code") {
+		t.Fatalf("%+v", row)
+	}
+}
+
+func TestPlannedDenominatorsCanBeRederived(t *testing.T) {
+	repo, _ := nativeFixture(t)
+	plan, err := CompileNativePlan(context.Background(), NativePlanRequest{Root: repo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range plan.Providers {
+		if m, ok := p.Selector.(map[string]any); ok && m["op"] == "securityCandidatesSelected" {
+			continue
+		}
+		paths, err := plan.DenominatorPaths(p.ID)
+		if err != nil || len(paths) != p.DenominatorCount {
+			t.Errorf("%s: %d paths, want %d: %v", p.ID, len(paths), p.DenominatorCount, err)
+		}
+	}
+}
+
 func TestVerdictNeverPassesWithARequiredGapOrAnUnreadFile(t *testing.T) {
 	base := func() *OrdinaryRun {
 		return &OrdinaryRun{

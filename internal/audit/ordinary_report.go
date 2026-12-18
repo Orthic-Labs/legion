@@ -391,6 +391,9 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		if cmd == "" {
 			cmd = row.Rerun
 		}
+		if cmd == "" {
+			cmd = "none yet (see the reason)"
+		}
 		required := "required"
 		if !row.Required {
 			required = "not required"
