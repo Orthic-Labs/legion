@@ -202,6 +202,14 @@ func Run(args []string, deps Deps) int {
 		return d.cmdBoard(rest)
 	case "check-quotes":
 		return d.cmdCheckQuotes(rest)
+	case "ideas-payload":
+		return d.cmdIdeasPayload(rest)
+	case "ideas-result":
+		return d.cmdIdeasResult(rest)
+	case "ideas-events":
+		return d.cmdIdeasEvents(rest)
+	case "validate-ideas":
+		return d.cmdValidateIdeas(rest)
 	case "cruxes":
 		return d.cmdCruxes(rest)
 	case "debate-payload":
@@ -379,7 +387,7 @@ func (d *Deps) cmdMix(args []string) int {
 }
 
 func (d *Deps) cmdSeats(args []string) int {
-	usage := "usage: lg-council seats [--mode DECISION_CHALLENGE|BLOCKER_CONSULT|DEBATE] [--seat <seat>=<provider>:<model>]...\n" +
+	usage := "usage: lg-council seats [--mode DECISION_CHALLENGE|BLOCKER_CONSULT|DEBATE|IDEATE] [--seat <seat>=<provider>:<model>]...\n" +
 		"Every seat and the adjudicator run on the host's default subagent model. --seat assigns a provider, a model or both\n" +
 		"to a stance, to adjudicator or to all; providers: " + strings.Join(seatProviders, ", ") + ". Standing assignments come from\n" +
 		"the JSON file named by " + seatsFileEnv + " and apply before --seat."
@@ -413,8 +421,8 @@ func (d *Deps) cmdSeats(args []string) int {
 			return d.usageError(usage)
 		}
 	}
-	if _, ok := outcomes[mode]; !ok && mode != debateMode {
-		return d.usageError("mode must be DECISION_CHALLENGE, BLOCKER_CONSULT or DEBATE")
+	if _, ok := outcomes[mode]; !ok && mode != debateMode && mode != ideateMode {
+		return d.usageError("mode must be DECISION_CHALLENGE, BLOCKER_CONSULT, DEBATE or IDEATE")
 	}
 	roster, err := SeatRoster(mode, assignments)
 	if err != nil {

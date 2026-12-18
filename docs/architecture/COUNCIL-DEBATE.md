@@ -93,6 +93,20 @@ The `engineering` board has four of six seats; red-team and security-ops are emp
 
 Not built: boards for personal brand, storytelling and SEO. They need named practitioners.
 
+## Ideas mode
+
+Adrian, 18 December 2026: "yes sometimes we want judging but that's not all, we also want collaborative ideas etc. so each one puts forward an idea and discusses it."
+
+IDEATE is a fourth request mode. Debate picks between options the user already has; ideas makes the options.
+
+1. Round 1, blind: every seat puts one idea on the table (title, pitch, first step, most likely failure).
+2. Round 2, open to all seats: each reads every idea, builds on another seat's idea, may challenge one or merge several, and picks the two it would back. A pick of its own idea is not counted.
+3. `lg-council ideas-result` counts backing, builds and challenges per idea and names the top three and any idea no seat touched. It is a count, not a verdict; the user chooses. A synthesis is written only when the user asks.
+
+Commands: `ideas-payload`, `ideas-result`, `validate-ideas`, `ideas-events`; record schema `council-ideas-v1`; seat instructions in `skills/council/references/ideate/`. The events (`seat.idea`, `seat.built`, `seat.challenged`, `seat.merged`, `seat.picked`, `shortlist.ready`, `synthesis.ready`) follow the same prefix-stable rule as a debate's, so the Prana room reads both the same way.
+
+Live run on an invented launch packet, six practitioners on the default Claude model: six ideas, six discussion replies, `validate-ideas` exit 0, 34 events, 14 of 14 sourced quotes verified. Five of six seats built on one idea, and four of the six ideas were variants of a numbered batch sale: one model in six seats gives less variety than six people would.
+
 ## Seats and models
 
 Adrian, 18 December 2026: "can you make it such that the coucil seats are filled by defauilt model, same as subagents with option to assign provider and model separately?"

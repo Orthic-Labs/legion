@@ -757,6 +757,82 @@
     {
       "class": "PACKAGE_INTERNAL",
       "path": "brains/matt-pocock/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "lib/schemas/council-ideas-v1.schema.json"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/ideate/idea.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/ideate/discuss.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/caleb-ralston/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/caleb-ralston/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/caleb-ralston/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/caleb-ralston/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/caleb-ralston/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/caleb-ralston/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/caleb-ralston/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/caleb-ralston/voice.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/rich-hickey/_hot.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/rich-hickey/books.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/rich-hickey/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/rich-hickey/positions.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/rich-hickey/principles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/rich-hickey/sources.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/rich-hickey/stories.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "brains/rich-hickey/voice.md"
     }
   ]
 }

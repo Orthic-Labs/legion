@@ -150,7 +150,7 @@ var secretPatterns = []struct{ name, pattern string }{
 var commandNames = []string{
 	"digest", "validate-record", "validate-packet", "nim-seat", "lens", "mix", "seats",
 	"seat-payload", "check-isolation", "boundaries", "board", "check-quotes", "brain-fetch", "brain-check", "brain-sources", "brain-add", "cruxes", "debate-payload", "debate-result",
-	"debate-events", "validate-debate",
+	"debate-events", "validate-debate", "ideas-payload", "ideas-result", "ideas-events", "validate-ideas",
 }
 
 func contains(list []string, s string) bool {
