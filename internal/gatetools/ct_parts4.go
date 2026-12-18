@@ -1386,6 +1386,13 @@ func (c *ct) partABudgets() {
 	c.R.check("C12-R01", "the check_budgets limits are the C12 numbers",
 		BudgetLimits["orders"] == 4096 && BudgetLimits["router_line"] == 300 && BudgetLimits["blueprint_line"] == 400 &&
 			BudgetLimits["generated_agent"] == 2048 && BudgetLimits["session_rules"] == 1200)
+	total, entries := BudgetSkillListing(c.repo, BudgetPluginSkillFiles(c.repo))
+	widest := 0
+	for _, e := range entries {
+		widest = max(widest, e.Text)
+	}
+	c.R.check("C12-R01", "the skill listing limits are the C12 numbers and the plugin's skills are inside them",
+		BudgetLimits["skill_listing"] == 9000 && BudgetLimits["skill_description"] == 250 && total > 0 && total <= 9000 && len(entries) >= 40 && widest <= 250)
 }
 
 // ContractTests is `legion-dev contract-tests [--lane L]`, the port of

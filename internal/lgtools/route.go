@@ -3,6 +3,7 @@ package lgtools
 import (
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/repoctx"
@@ -36,7 +37,21 @@ func routeObject(r route.Route) repoctx.Object {
 // The host facts (active task, recorded failures) and the repository
 // configuration are not read by this port yet, and the route event is not
 // written; the route itself is the tier-0 classification.
+// RouteDeps are what lg-route reads and writes outside the prompt: Classify
+// routes the prompt for a project, and Record appends the route event to the
+// project's repository store and reports whether it was written.
+type RouteDeps struct {
+	Classify func(proj, prompt string) (route.Route, error)
+	Record   func(proj string, data map[string]any) bool
+}
+
+// RunRoute is lg-route without a project store: default configuration, no facts, no record.
 func RunRoute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return RunRouteWith(args, stdin, stdout, stderr, RouteDeps{})
+}
+
+// RunRouteWith is lg-route; the route event is recorded unless --no-record is given.
+func RunRouteWith(args []string, stdin io.Reader, stdout, stderr io.Writer, deps RouteDeps) int {
 	line, record := false, true
 	cwd := ""
 	var words []string
@@ -74,21 +89,31 @@ func RunRoute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, routeUsage)
 		return 2
 	}
-	// The project root for --cwd is resolved for the host facts and the route
-	// record, which this port does not read or write yet.
-	if cwd != "" {
-		_ = repoctx.ProjectRootFor(cwd)
+	if cwd == "" {
+		cwd, _ = os.Getwd()
 	}
-	rules, err := route.DefaultRules()
-	if err != nil {
-		return fail(stderr, "lg-route", err.Error())
+	proj := repoctx.ProjectRootFor(cwd)
+	classify := deps.Classify
+	if classify == nil {
+		classify = func(_, prompt string) (route.Route, error) {
+			rules, err := route.DefaultRules()
+			if err != nil {
+				return route.Route{}, err
+			}
+			return route.Classify(prompt, route.Config{}, rules, route.Facts{})
+		}
 	}
-	r, err := route.Classify(prompt, route.Config{}, rules, route.Facts{})
+	r, err := classify(proj, prompt)
 	if err != nil {
 		return fail(stderr, "lg-route", err.Error())
 	}
 	if record {
-		fmt.Fprintln(stderr, "route event not recorded: the state writer is not ported to Go yet")
+		data := map[string]any{"role": routeRole(r.Role), "intent": r.Intent, "risk": r.Risk,
+			"conditions": map[string]any{"domain": r.Conditions.Domain, "critical_path": r.Conditions.CriticalPath, "failure": r.Conditions.Failure},
+			"why":        r.Why, "tier_used": r.TierUsed, "abstained": r.Abstained}
+		if deps.Record == nil || !deps.Record(proj, data) {
+			fmt.Fprintln(stderr, "route event not recorded")
+		}
 	}
 	if line {
 		fmt.Fprintln(stdout, route.RouteLine(r))
@@ -96,4 +121,11 @@ func RunRoute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintln(stdout, dumpValue(routeObject(r), 0))
 	return 0
+}
+
+func routeRole(role string) any {
+	if role == "" {
+		return nil
+	}
+	return role
 }
