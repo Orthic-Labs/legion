@@ -152,7 +152,17 @@ func (u *updateRun) step(name, status, detail string) {
 	u.steps = append(u.steps, updateStep{Name: name, Status: status, Detail: detail})
 }
 
+// updateInstallRoot resolves links in the root, so the paths written to the hosts
+// match the ones the host check reads back.
 func updateInstallRoot(flagRoot string) (string, error) {
+	root, err := updateRootPath(flagRoot)
+	if err != nil {
+		return "", err
+	}
+	return updateResolved(root), nil
+}
+
+func updateRootPath(flagRoot string) (string, error) {
 	if flagRoot != "" {
 		return filepath.Abs(flagRoot)
 	}
