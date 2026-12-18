@@ -1299,9 +1299,9 @@
     },
     {
       "id": "audit-visual",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "path": "library/engineering/audit-visual",
-      "digest": "449557388a5b0eee46ea56d40ab0ee037a5d2492e6c6bb4c3c76027637b02eb3",
+      "digest": "498ea028519c447c78bd9ef0c1437dab2be9551e3991ae98a42a685d717c9ad7",
       "domain": "engineering",
       "tier": "always",
       "description": "Enumerate, capture, and reconcile rendered UI evidence through Legion's shared Audit visual provider. Use for /audit-visual or rendered-state coverage.",
@@ -1315,8 +1315,7 @@
         "process-exec"
       ],
       "host_requirements": [
-        "legion",
-        "lg-qa"
+        "legion"
       ],
       "phone_capable": false,
       "files": [
@@ -1327,8 +1326,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "3ca306c9343af71e965e46903c7b23959721f9d0c6c8509632d73a4f831bd185",
-          "size": 2474
+          "sha256": "5976ac8eee6357dc88bd0fefb92db1db8b46a8223096d976b86e771e439765cf",
+          "size": 2836
         },
         {
           "path": "agents/openai.yaml",
@@ -1337,8 +1336,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "4c70363377b67e7bf60dc0ef8f0809e5b3960cdd5da6775fbb79be7053ecff0b",
-          "size": 799
+          "sha256": "3666afe813482ea11846e43a4815066ddc8b510c31bdb2ea434e3b23380a03b6",
+          "size": 724
         },
         {
           "path": "evals/evals.json",
@@ -1347,8 +1346,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "1961fdb5db60c5caa46ecd2ab8e6d7d2563f6603a78b74d1d4170870e7db6235",
-          "size": 10945
+          "sha256": "fdac7561c454dd4621c6b349d01cecfa42bebf6fbe814286a7c33cdccbe935cf",
+          "size": 11170
         },
         {
           "path": "references/platform-fidelity.md",
@@ -1362,8 +1361,8 @@
         },
         {
           "path": "references/visual-qa-capture.md",
-          "sha256": "8a0e8e6d26b3e604917e22204813ee9e15d325c768bf96271bd7f69d4cef6727",
-          "size": 6801
+          "sha256": "8370df523c6e514fd1874670492c22faf3cf215faa8493fc00eb4fc86ec04383",
+          "size": 5858
         }
       ]
     },
