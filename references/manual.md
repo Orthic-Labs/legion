@@ -161,7 +161,7 @@ signer when one is enrolled, or from your terminal (`lg-guard`, `lg-task`) while
 
 | Rung | What it proves |
 | --- | --- |
-| R0 | Deterministic, non-compiling checks. In a managed repository: the gate's Class A (`rightkit-host-gate --to check`), which Legion reads and does not re-run |
+| R0 | Deterministic, non-compiling checks. In a managed repository: the gate's Class A (`gate preflight`), which Legion reads and does not re-run |
 | R1 | Fast incremental diagnostics on affected files, through the seam |
 | R2 | Focused behavioral tests on the affected scope |
 | R3 | Full integration or release verification, through the broker or, with `push.qualification: ci`, a CI run verified for the pushed tree |

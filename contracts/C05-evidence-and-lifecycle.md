@@ -9,10 +9,10 @@ Lines marked "(defined here)" are not in a source. Lines marked "not verified" a
 
 | Rung | Proves | Managed repository (`ladder.mode` `managed`) | Local repository (`ladder.mode` `local`) |
 | --- | --- | --- | --- |
-| R0 | Deterministic checks that compile nothing | The gate's Class A verdict from `rightkit-host-gate --to check`, read by Legion. Legion runs no scanner of its own and starts no gate. `--to check` is never a run submission (C04-R27), so it can always be run, including after a failed run | `verify.commands` with `rung` 0 (diff hygiene, secrets, format check, linters, config validation) |
+| R0 | Deterministic checks that compile nothing | The gate's Class A verdict from `gate preflight`, read by Legion. Legion runs no scanner of its own and starts no gate. `gate preflight` is never a run submission (C04-R27), so it can always be run, including after a failed run | `verify.commands` with `rung` 0 (diff hygiene, secrets, format check, linters, config validation) |
 | R1 | Fast diagnostics on affected files | `seam.diagnostics`; an unavailable provider is `not-run (unavailable)`, which is not applicable, not a missing requirement | the same |
 | R2 | Focused tests on affected scope | A broker receipt for the affected tests | `verify.commands` with `rung` 2 |
-| R3 | Full integration or release verification | The full gate run through the broker, read as a receipt; or, for a push, a CI qualification run verified for the pushed tree | `verify.commands` with `rung` 3 |
+| R3 | Full integration or release verification | The full gate build through the broker, read as a receipt; or, for a push, a CI qualification run verified for the pushed tree | `verify.commands` with `rung` 3 |
 
 Rules of the ladder:
 
@@ -191,12 +191,12 @@ Plan-failure record (R3: a failure a static check could have caught is recorded 
 
 Reserved fields (defined here; Blueprint rev 2.1): `bp_signature_before` and `bp_signature_after`, optional strings, not read in 1.0.1.
 
-Intent record (R1), written by `lg-task intent`. It is for a run submission only. A Class A check (`rightkit-host-gate --to check`) is not a submission and needs no intent: `type` `intent`, `repo_key`, `kind`, `commit`, `purpose` (`compile`, `package`, `install`, `app-behaviour`, `cache`), `predictions` (object `acN` to `pass` or `fail`, optional). Consumed by one submission.
+Intent record (R1), written by `lg-task intent`. It is for a run submission only. A Class A check (`gate preflight`) is not a submission and needs no intent: `type` `intent`, `repo_key`, `kind`, `commit`, `purpose` (`compile`, `package`, `install`, `app-behaviour`, `cache`), `predictions` (object `acN` to `pass` or `fail`, optional). Consumed by one submission.
 
 Example:
 
 ```json
-{"type":"after_failure","repo_key":"3d9a41f20b7c55e1","kind":"gate:compile","failure_run_id":212,"failed_commit":"c098aec","issue":"bogusyogi/rightkit#2014","root_cause":"AA18 reads a path the gate does not copy into the snapshot","class":"static","static_check_id":"AA18","status":"accepted"}
+{"type":"after_failure","repo_key":"3d9a41f20b7c55e1","kind":"gate:build","failure_run_id":212,"failed_commit":"c098aec","issue":"bogusyogi/rightkit#2014","root_cause":"AA18 reads a path the gate does not copy into the snapshot","class":"static","static_check_id":"AA18","status":"accepted"}
 ```
 
 Illustrative.
@@ -289,7 +289,7 @@ Exit codes (defined here): `0` done; `1` refused by state (for example `close` o
 Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`) as the shape Legion is changed to (Orthic-Labs/legion#159). Items are added here, dated and numbered; nothing above is rewritten. The old gate's commands stay recognised until cutover, so both gates are seen during qualification.
 
 - 6D-1. A Go gate `code-failure` with no accepted after-failure record moves the task to `halted`. Two `infrastructure` results in a row for one repository and kind move it to `blocked` (blocker `infrastructure: <reason>`). Nothing else from the gate changes the state.
-- 6D-2. R2 and R3 on the Go gate need a signed receipt under the existing `rustright.provenance.v1` contract and verifier (G7). Until the gate's `HANDOFF.md` item 2 lands, every R2 and R3 from a Go gate run is `not-run` (or `pending` while a run is submitted) with reason `no-receipt`. `result.json` and an instant `pass` are never R2 or R3.
+- 6D-2. R2 and R3 on the Go gate need a signed receipt under the existing `rustright.provenance.v1` contract and verifier (G7). Until the gate's `HANDOFF.md` item 2 lands, every R2 and R3 from a Go gate build is `not-run` (or `pending` while a run is submitted) with reason `no-receipt`. `result.json` and an instant `pass` are never R2 or R3.
 - 6D-3. R0 on the Go gate is the verdict at `<GATE_HOME>/verdicts/<repoKey>/<commit>.json` (schema `rightkit.class-a-verdict/1`, as line 23), found through `gate verdict-path`.
 
 ## Amendment of 15 December 2026: Cognition V1
@@ -314,8 +314,8 @@ Adrian approved the frozen scope of Cognition V1 (`docs/plans/2026-12-14-enginee
 - Which field of the full signed receipt carries the gate tree. The source names `gate {commit, tree}` in the publication claim (attested-runs §4); the full payload lists `request.workspace` and `workspaceRoot`. Until read from a real receipt, binding uses `payload.gate.tree` when present and the `runs.tree` Legion recorded otherwise.
 - The on-disk path of Class A verdicts and of receipts. `ladder.R0.verdict_file` and `receipt.glob` are the repository's settings.
 - The value of `--host`, `--broker-digest`, `--key-id` and `--public-key` for either host. Each host's enrollment is RightKit's verifier's, not Legion's.
-- That `rightkit-host-gate --to check` is the whole Class A for every repository. The gate contract's `--to check|compile|package` stages were read, not run.
-- Which command is a repository's R3. The managed example in C08 uses `rightkit-host-gate --to compile`; the full gate run's stage name is the repository's.
+- That `gate preflight` is the whole Class A for every repository. The gate's `preflight`, `build` and `build --to package` commands were read from `gate --help`, not run.
+- Which command is a repository's R3. The managed example in C08 uses `gate build . --workspace root`; the workspace ids are the repository's.
 - That the Oracle skill writes `oracle_validation`.
 - Blueprint rev 2.1 (read in `bp-final-rev2`, packages 03 to 06 and `02-architecture.md` lines 255 to 270): the whole reserved section is defined here. The conditions source's real shape, the id and rank fields, how a stop ending reaches Legion, and Blueprint's failure-signature format are not specified in the pack. Which of `awaiting-run` and `implemented` an `unverified` ending is was chosen here and is not Blueprint's.
 - That Adrian accepts `push.qualification` `ci` (defined here; changes the plan's "CI counts as R3 for a push"): R0 and the tree identity gate the push and the CI R3 gates delivery. `local` is the default until he confirms.

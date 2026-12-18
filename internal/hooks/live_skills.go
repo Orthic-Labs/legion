@@ -17,7 +17,7 @@ const (
 	liveCommitNudge   = "Legion: this is a git commit. Use legion:commit (load it with the Skill tool) for the review, verify and commit workflow."
 )
 
-var liveCheckCommands = map[string]bool{"xcodebuild": true, "gradle": true, "gradlew": true, "gate": true, "run-batch.sh": true, "rightkit-host-gate": true}
+var liveCheckCommands = map[string]bool{"xcodebuild": true, "gradle": true, "gradlew": true, "gate": true, "run-batch.sh": true}
 
 func liveSkillRecords(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
 	if db == nil {

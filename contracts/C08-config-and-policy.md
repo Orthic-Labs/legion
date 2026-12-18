@@ -103,7 +103,7 @@ Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify`
 | --- | --- | --- | --- |
 | `run_halt.scope` | `"repo_kind"` | `"repo_kind"` | The only value. A failure halts only the same repository and run kind (C04) |
 | `run_halt.enforced_by` | `"legion"` or `"check-app"` | `"legion"` | `legion`: the hook refuses (C04). `check-app`: set once `run-batch.sh check-app` reports that it enforces the after-failure rule; Legion then records the failure, sets the task `halted`, and refuses nothing. Protected |
-| `run_halt.submit` | list of `{match, kind}` | `[]` | Additions to the built-in submission patterns of C04. `match` regex; `kind` string, `\1` is a capture group. A command that produces the R0 verdict is never a submission, whatever matches: `rightkit-host-gate ... --to check`, and any command equal to `ladder.R0.cmd`, are excluded after matching (defined here). The built-in `gate:<stage>` entry does not cover stage `check`. Protected |
+| `run_halt.submit` | list of `{match, kind}` | `[]` | Additions to the built-in submission patterns of C04. `match` regex; `kind` string, `\1` is a capture group. A command that produces the R0 verdict is never a submission, whatever matches: `gate preflight`, and any command equal to `ladder.R0.cmd`, are excluded after matching (defined here). The built-in `gate:build`, `gate:package`, `gate:ci` and `gate:remote` entries do not cover `gate preflight`. Protected |
 | `signer.command` | list of string or null | `null` | The signer executable and fixed arguments. Optional and external, so the core stays stdlib-only. Protected |
 | `signer.mode` | `"unsigned"` or `"signed"` | `"unsigned"` | See the policy section. Protected |
 | `blueprint.enabled` | boolean | `false` | The Blueprint status module (C04). Off until the SubagentStart spike has run |
@@ -165,10 +165,10 @@ RightKit's gate and RustRight's broker are the only definition of done. Angle-br
   "ladder": {
     "mode": "managed",
     "freshness_s": 86400,
-    "R0": {"source": "verdict", "cmd": "rightkit-host-gate --to check", "verdict_file": "<verdict directory>/{commit}.json"},
+    "R0": {"source": "verdict", "cmd": "gate preflight .", "verdict_file": "<verdict directory>/{commit}.json"},
     "R1": {"source": "seam"},
     "R2": {"source": "receipt"},
-    "R3": {"source": "receipt", "cmd": "rightkit-host-gate --to compile", "ci_cmd": null}
+    "R3": {"source": "receipt", "cmd": "gate build . --workspace root", "ci_cmd": null}
   },
   "push": {"policy": "by_depth", "qualification": "local"},
   "receipt": {
@@ -183,7 +183,7 @@ RightKit's gate and RustRight's broker are the only definition of done. Angle-br
 }
 ```
 
-Autodetect is off. R0 is the gate's Class A verdict from `rightkit-host-gate --to check`, read and not rerun. R3 is the full gate run through the broker, read as a receipt. Raw `cargo`, `xcodebuild` and `npm run build` are refused by `build-control-policy`, so `gate.rules` is empty; Legion records the event. The `cmd` entries are documentation: `lg-verify` starts none of them.
+Autodetect is off. R0 is the gate's Class A verdict from `gate preflight`, read and not rerun. R3 is `gate build` through the broker, read as a receipt. Raw `cargo`, `xcodebuild` and `npm run build` are refused by `build-control-policy`, so `gate.rules` is empty; Legion records the event. The `cmd` entries are documentation: `lg-verify` starts none of them.
 
 ## Shape: protected policy
 
@@ -303,7 +303,7 @@ Builds, runs, commits and pushes never need the signer. Neither do `lg-guard app
 - C08-R16. `gate.rules` entries marked `owner: "build"` are skipped where `build-control-policy` owns raw-build refusal (C04-R32).
 - C08-R17. `blueprint.enabled` is `false` by default and `blueprint.timeout_ms` is `2000`.
 - C08-R18. In `signed` mode a change to a protected file made outside the signer is detected by a digest mismatch (`guards` row `config_digest`, C14) and reported at `session_start` and by `lg-doctor`. It is not prevented.
-- C08-R19. A command that produces the R0 verdict (`--to check`, or `ladder.R0.cmd`) is never a run submission, so Class A can always run, including after a failed run (C04-R27).
+- C08-R19. A command that produces the R0 verdict (`gate preflight`, or `ladder.R0.cmd`) is never a run submission, so Class A can always run, including after a failed run (C04-R27).
 - C08-R20. `push.qualification` is `local` or `ci`. `ci` moves R3 from the push to delivery for L2 and L3 and changes nothing for L0 and L1. Moving from `local` to `ci` is a loosening change.
 - C08-R21. `verify.autodetect` is `false` by default. `lg-verify` starts a command marked `compiles` or matching `budget.expensive` in a local repository only when the repository's own file sets `ladder.mode` to `"local"`.
 - C08-R22. (Reserved; defined here; Blueprint rev 2.1.) `conditions.source` is `null` or `"blueprint"`. With the source absent, or `lg.conditions_open` returning `None`, no rule of C05 changes.
@@ -312,9 +312,9 @@ Builds, runs, commits and pushes never need the signer. Neither do `lg-guard app
 
 Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`) as the shape Legion is changed to (Orthic-Labs/legion#159). Items are added here, dated and numbered; nothing above is rewritten. The old gate's commands stay recognised until cutover, so both gates are seen during qualification.
 
-- 6D-1. Managed example for the Go gate, used at cutover: `"R0": {"source": "verdict", "cmd": "gate run --to check", "verdict_file": "<output of gate verdict-path>"}` and `"R3": {"source": "receipt", "cmd": "gate run --to build"}`; `receipt.verify_cmd` is unchanged until the gate's item 2. The example above stays on `rightkit-host-gate` until cutover, because the hosts run that gate today.
+- 6D-1. Managed example for the Go gate: `"R0": {"source": "verdict", "cmd": "gate preflight ."}` and `"R3": {"source": "receipt", "cmd": "gate build . --workspace root"}`; `receipt.verify_cmd` is unchanged until the gate's item 2.
 - 6D-2. `push.qualification` `ci` is confirmed for public repositories qualified by hosted CI (G8): `ladder.R3.ci_cmd` reports the `gate ci` workflow run for the pushed tree. `local` stays the default for private repositories.
-- 6D-3. `run_halt.submit` additions sit beside the built-in `gate run` pattern of C04 6D-1.
+- 6D-3. `run_halt.submit` additions sit beside the built-in `gate build` pattern of C04 6D-1.
 
 ## Amendment of 14 December 2026: the engineering foundation
 
@@ -350,11 +350,11 @@ Adrian reviewed head `b24b0073` (pull request 182) on 15 December 2026 and found
 
 - The Legion approval kind does not exist (above), so `signed` mode is untested against the real signer. The signer protocol here is Legion's side only; a test uses a stub command, which proves Legion's handling and nothing about Pulse.
 - Whether an agent's Bash tool allocates a terminal. The "terminal only" test (standard input and output are a terminal) is a detection, and the hook's denial is the other half (C04). Not checked on any harness.
-- The command and paths in the managed example. `rightkit-host-gate --to check` and `--to compile` are stages in the gate contract; the verdict and receipt directories and the full gate run's stage are the repository's. The pins are the host's.
+- The command and paths in the managed example. `gate preflight` and `gate build` are commands of the current gate; the verdict and receipt directories and the workspace ids are the repository's. The pins are the host's.
 - That `run-batch.sh check-app` reports enforcement. It is unbuilt (master v6, E3); the switch is the owner's.
 - Whether `~/.legion/` protection is enforceable for edits made through a harness that does not call the hook.
 - The defaults of `depth.critical_paths`. The base plan lists categories, not globs.
 - That Adrian accepts `push.qualification`. It is defined here, and it changes the plan's "CI counts as R3 for a push": with `ci`, a push needs R0 and the tree identity, and R3 gates delivery. Until he confirms, `local` is the only default.
-- Whether the exclusion of `--to check` from run submissions matches how the gate and the broker treat a static check. It follows Adrian's standing order that Class A checks may always run; the gate contract was not run.
+- Whether the exclusion of `gate preflight` from run submissions matches how the gate and the broker treat a static check. It follows Adrian's standing order that Class A checks may always run; the gate contract was not run.
 - Blueprint rev 2.1: `conditions.source` and the `blueprint.command` resolution are defined here. The pack names `membrane blueprint` and `pulse blueprint` commands, not a conditions endpoint or a mode switch.
 - Nothing was run.

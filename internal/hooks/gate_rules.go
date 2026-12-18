@@ -116,7 +116,7 @@ var hgCommitAll = hgRx(`\bgit\s+commit\b[^;&|]*(\s-[a-zA-Z]*a[a-zA-Z]*\b|\s--all
 var hgChainedAdd = hgRx(`\bgit\s+add\b`)
 var hgChainedAddAll = hgRx(`\bgit\s+add\s+(-A|--all|\.|-u\b|\*)`)
 var hgXargsRm = hgRx(`\bxargs\b[^|;&]*\brm\b`)
-var hgClassARx = hgRx(`^(rightkit-host-gate|gate\s+run)\b[^\n]*--to[ =]check\b`)
+var hgClassARx = hgRx(`^gate\s+preflight\b`)
 
 var hgPythonStyleSuffix = hgRx(`\.(py|cmd|exe)$`)
 

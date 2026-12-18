@@ -22,8 +22,10 @@ import (
 type hgSubmitPattern struct{ match, kind string }
 
 var hgSubmitBuiltin = []hgSubmitPattern{
-	{`\brightkit-host-gate\b[^\n]*?--to[ =]([a-z]+)`, "gate:${1}"},
-	{`\bgate\s+run\b[^\n]*?--to[ =](b|build|package)\b`, "gate:${1}"},
+	{`\bgate\s+build\b[^\n]*?--to[ =]package\b`, "gate:package"},
+	{`\bgate\s+build\b`, "gate:build"},
+	{`\bgate\s+ci\b`, "gate:ci"},
+	{`\bgate\s+remote\b`, "gate:remote"},
 	{`\brustright\s+cargo\s+([\w-]+)`, "cargo:${1}"},
 	{`\brustright\s+adapter\s+([\w-]+)`, "adapter:${1}"},
 	{`\brun-batch\.sh\s+([\w-]+)`, "batch:${1}"},

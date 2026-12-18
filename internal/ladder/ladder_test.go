@@ -441,9 +441,15 @@ func TestNewDependency(t *testing.T) {
 func TestRunKind(t *testing.T) {
 	tests := []struct{ cmd, want string }{
 		{"", ""},
-		{"rightkit-host-gate run --to build", "gate:build"},
-		{"gate run x --to=test", "gate:test"},
-		{"gate run --to check", ""},
+		{"gate build . --workspace root", "gate:build"},
+		{"gate build . --workspace root --to package", "gate:package"},
+		{"gate build . --workspace root --to=package", "gate:package"},
+		{"gate ci . --workspace root", "gate:ci"},
+		{"gate remote .", "gate:remote"},
+		{"gate preflight .", ""},
+		{"gate preflight . && gate build . --workspace root", "gate:build"},
+		{"gate status", ""},
+		{"gate wait", ""},
 		{"rustright cargo check -p x", "cargo:check"},
 		{"rustright adapter pack", "adapter:pack"},
 		{"./run-batch.sh nightly", "batch:nightly"},

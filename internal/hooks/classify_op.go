@@ -25,7 +25,7 @@ type ClassificationPolicy struct {
 }
 
 var destructiveOperation = regexp.MustCompile(`(?i)\bgit\s+(push|reset\s+--hard|clean|branch\s+-D|filter-|rebase)\b|\brm\s+-\w*r|Remove-Item\b.*-Recurse|\b(rd|rmdir|del)\s+/s`)
-var classAOperation = regexp.MustCompile(`(?i)^(rightkit-host-gate|gate\s+run)\b[^\n]*--to[ =]check\b`)
+var classAOperation = regexp.MustCompile(`(?i)^gate\s+preflight\b`)
 var shellRedirect = regexp.MustCompile(`^(?:\d*|&)>>?\|?`)
 var shellFD = regexp.MustCompile(`^\d*>&\d*-?$`)
 

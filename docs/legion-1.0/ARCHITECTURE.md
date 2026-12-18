@@ -394,7 +394,7 @@ unbuilt and unapproved), and a Windows Hello approval has never been measured on
 A failed broker run halts further runs for that work, whatever the error.
 
 - **Key:** the broker's recorded result for the repository and run kind, read once when the next run is submitted. Scope is per repository and run kind. The recorder reads the broker's `rustright-result` line from every shell output and from any prompt or notification text, matches it to its submitted `runs` row by `requestId`, and the one read at submission also consults the broker's durable store (`rustright status <request-id>` or `rustright list`), so a result no hook saw is still found. Nothing polls.
-- **Never a submission:** a Class A check (`rightkit-host-gate --to check`) is not a run submission. It needs no intent, is never halted or deduped, and always runs, because Class A is R0's only source.
+- **Never a submission:** a Class A check (`gate preflight`) is not a run submission. It needs no intent, is never halted or deduped, and always runs, because Class A is R0's only source.
 - **Release:** the next submission is refused until an after-failure record exists: the issue number, the root cause, and the Class A rule that fails on the failed commit. Legion verifies the last item itself from the gate's verdict on that commit. No reviewer and no approval is involved.
 - **No static check possible:** for stops such as JOB_GAP and for cache misses (master v5, section 4), the record names that class and cites the receipts and the fix commit instead. A fix made in another repository is named `<repo>@<sha>` and verified there. `lg-task after-failure` runs the verifier in-process, so the halted task is released at once, and the owner's failure reset also releases it.
 - **Rules (master v6):** R1, a run request states what the run is for, which can only be something no static check proves. R2, a failed run halts the next one until the record exists. R3, a failure a static check could have caught is recorded against the plan, not only fixed.
@@ -427,10 +427,10 @@ So no two modules can take turns reopening the session.
 
 | Rung | What it proves | Examples |
 | --- | --- | --- |
-| R0 | Deterministic, non-compiling checks | In a managed repository: the gate's Class A (`rightkit-host-gate --to check`). Elsewhere: diff hygiene, secrets, format check, non-compiling linters, config and schema validation |
+| R0 | Deterministic, non-compiling checks | In a managed repository: the gate's Class A (`gate preflight`). Elsewhere: diff hygiene, secrets, format check, non-compiling linters, config and schema validation |
 | R1 | Fast incremental diagnostics on affected files | language-server errors via the seam; `tsgo --noEmit -p <pkg>`, `ty check <pkg>` |
 | R2 | Focused behavioral tests on affected scope | affected packages' tests; pytest-testmon selections |
-| R3 | Full integration or release verification | the full gate run through the broker; or, with `push.qualification: ci`, a CI qualification run verified for the pushed tree, required before delivery |
+| R3 | Full integration or release verification | the full gate build through the broker; or, with `push.qualification: ci`, a CI qualification run verified for the pushed tree, required before delivery |
 
 - **Any command that compiles goes through your broker,** whatever its rung. R2 `cargo test -p x` is admitted exactly like R3.
 - **In a managed repository Legion runs no static scans of its own.** It reads the gate's verdict. A second static-check system beside the gate is a non-goal.

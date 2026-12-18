@@ -290,14 +290,17 @@ func ctRefMatching(patterns []string, command string) string {
 }
 
 var ctSubmitBuiltin = [][2]string{
-	{`\brightkit-host-gate\b[^\n]*?--to[ =]([a-z]+)`, `gate:\1`},
+	{`\bgate\s+build\b[^\n]*?--to[ =]package\b`, `gate:package`},
+	{`\bgate\s+build\b`, `gate:build`},
+	{`\bgate\s+ci\b`, `gate:ci`},
+	{`\bgate\s+remote\b`, `gate:remote`},
 	{`\brustright\s+cargo\s+([\w-]+)`, `cargo:\1`},
 	{`\brustright\s+adapter\s+([\w-]+)`, `adapter:\1`},
 	{`\brun-batch\.sh\s+([\w-]+)`, `batch:\1`},
 	{`\bgh\s+(?:workflow\s+run|run\s+rerun)\b`, `ci`},
 }
 
-var ctToCheckRE = regexp.MustCompile(`^rightkit-host-gate\b[^\n]*--to[ =]check\b`)
+var ctToCheckRE = regexp.MustCompile(`^gate\s+preflight\b`)
 
 // ctRefSubmission returns the run kind a command submits, or "" for none.
 func ctRefSubmission(command, r0 string, extra [][2]string) string {
@@ -873,11 +876,16 @@ func (c *ct) partARuns() {
 	compileCmd := ctStr(ctMap(ctMap(managed["ladder"])["R3"])["cmd"])
 	var badCases []string
 	for _, cs := range []struct{ cmd, kind string }{
-		{"rightkit-host-gate --to check", ""},
-		{"rightkit-host-gate --repo /w/legion --to check", ""},
-		{"rightkit-host-gate --to=check", ""},
-		{"rightkit-host-gate --to compile", "gate:compile"},
-		{"rightkit-host-gate --repo /w/legion --to package", "gate:package"},
+		{"gate preflight", ""},
+		{"gate preflight /w/legion", ""},
+		{"gate preflight /w/legion --json", ""},
+		{"gate build . --workspace root", "gate:build"},
+		{"gate build /w/legion --workspace root --to package", "gate:package"},
+		{"gate build /w/legion --workspace root --to=package", "gate:package"},
+		{"gate ci . --workspace root", "gate:ci"},
+		{"gate remote .", "gate:remote"},
+		{"gate status", ""},
+		{"gate wait", ""},
 		{"rustright cargo build --workspace", "cargo:build"},
 		{"rustright adapter xcode", "adapter:xcode"},
 		{"run-batch.sh check-app", "batch:check-app"},
@@ -891,14 +899,14 @@ func (c *ct) partARuns() {
 		}
 	}
 	R.check("C04-R27", "run submission kinds: only a stage other than check is a submission", len(badCases) == 0, strings.Join(badCases, "; "))
-	R.check("C08-R19", "the managed R0 command is never a run submission", ctRefSubmission(r0, r0, nil) == "" && strings.Contains(r0, "--to check"), r0)
+	R.check("C08-R19", "the managed R0 command is never a run submission", ctRefSubmission(r0, r0, nil) == "" && strings.Contains(r0, "gate preflight"), r0)
 	makeExtra := [][2]string{{`^make (\w+)`, `batch:\1`}}
 	R.check("C08-R19", "a command equal to ladder.R0.cmd is excluded even when a run_halt.submit entry matches it",
 		ctRefSubmission("make verdict", "make verdict", makeExtra) == "" && ctRefSubmission("make verdict", "", makeExtra) == "batch:verdict")
-	anyExtra := [][2]string{{`rightkit-host-gate`, `gate:any`}}
-	R.check("C04-R27", "a --to check command stays excluded when an addition matches it",
-		ctRefSubmission("rightkit-host-gate --to check", "", anyExtra) == "" && ctRefSubmission("rightkit-host-gate --to compile", r0, anyExtra) == "gate:compile")
-	R.check("C04-R27", "the managed gate stage after the check is a submission", ctRefSubmission(compileCmd, r0, nil) == "gate:compile", compileCmd)
+	anyExtra := [][2]string{{`\bgate\b`, `gate:any`}}
+	R.check("C04-R27", "a gate preflight command stays excluded when an addition matches it",
+		ctRefSubmission("gate preflight .", "", anyExtra) == "" && ctRefSubmission("gate build . --workspace root", r0, anyExtra) == "gate:build")
+	R.check("C04-R27", "the managed gate build after the preflight is a submission", ctRefSubmission(compileCmd, r0, nil) == "gate:build", compileCmd)
 	failedFx := must(c.fxJSON("runs/broker-failed.json")).(jm)
 	projFx := ctStr(ctMap(must(c.fxJSON("events/windows-edit.json")))["proj"])
 	keyFx := ctRefRepoKey(projFx+"/.git", "win32")
@@ -918,7 +926,7 @@ func (c *ct) partARuns() {
 	}
 	R.check("C04-R41", "request_digest is sha256 of the command, a NUL and the commit sha", failedFx["request_digest"] == any(ctSha(haltCmd+"\x00"+ctStr(failedFx["commit_sha"]))))
 	c04, c08 := must(c.contractText("C04")), must(c.contractText("C08"))
-	R.check("C04-R27", "C04 and C08 both say --to check is never a run submission", strings.Contains(c04, "never a run submission") && strings.Contains(c08, "never a run submission"))
+	R.check("C04-R27", "C04 and C08 both say gate preflight is never a run submission", strings.Contains(c04, "never a run submission") && strings.Contains(c08, "never a run submission"))
 	if len(ddls) == 0 {
 		return
 	}

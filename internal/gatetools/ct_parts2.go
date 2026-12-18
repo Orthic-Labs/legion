@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-var ctForbiddenStopText = regexp.MustCompile(`(?i)\brightkit-host-gate\b|\brun-batch\.sh\b|\bcargo\b|\bxcodebuild\b|\brustright\b|\brun\s+(?:the\s+|a\s+|your\s+)?(?:full\s+)?(?:gate|build|tests?|compile)\b`)
+var ctForbiddenStopText = regexp.MustCompile(`(?i)\bgate\s+(?:preflight|build|ci|remote)\b|\brun-batch\.sh\b|\bcargo\b|\bxcodebuild\b|\brustright\b|\brun\s+(?:the\s+|a\s+|your\s+)?(?:full\s+)?(?:gate|build|tests?|compile)\b`)
 
 func ctMergeViol(into, more ctViol) {
 	for rule, msgs := range more {
@@ -503,15 +503,15 @@ func (c *ct) partAEvents() {
 		{"lg-verify --status", "Check lg-verify --status for the lifecycle.", true},
 		{"run the gate", "Run the full gate before you stop.", false},
 		{"cargo test", "Please run cargo test again.", false},
-		{"a ladder command", "Run rightkit-host-gate --to check now.", false},
+		{"a ladder command", "Run gate preflight . now.", false},
 	} {
 		R.check("C04-R19", "stop text scan on "+item.label, !ctForbiddenStopText.MatchString(item.message) == item.ok)
 	}
-	k1 := ctRefDedupeKey("gate:compile", ctSha("inputs"), ctSha("env"))
+	k1 := ctRefDedupeKey("gate:build", ctSha("inputs"), ctSha("env"))
 	R.check("C04-R30", "dedupe key is 32 hex of sha256(kind NUL inputs NUL env)",
-		ctIsHex(k1, 32) && k1 == ctSha("gate:compile\x00" + ctSha("inputs") + "\x00" + ctSha("env"))[:32])
+		ctIsHex(k1, 32) && k1 == ctSha("gate:build\x00" + ctSha("inputs") + "\x00" + ctSha("env"))[:32])
 	R.check("C04-R30", "dedupe key moves with the inputs and with the toolchain",
-		k1 != ctRefDedupeKey("gate:compile", ctSha("other"), ctSha("env")) && k1 != ctRefDedupeKey("gate:compile", ctSha("inputs"), ctSha("env2")))
+		k1 != ctRefDedupeKey("gate:build", ctSha("other"), ctSha("env")) && k1 != ctRefDedupeKey("gate:build", ctSha("inputs"), ctSha("env2")))
 }
 
 func first1(s string, n int) string {
