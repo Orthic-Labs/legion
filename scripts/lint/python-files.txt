@@ -22,7 +22,3 @@ scripts/ci/fixtures/audit-security-controls/projects/positive/seed.py
 scripts/ci/fixtures/audit-security-controls/projects/positive/variant.py
 scripts/release/macos/test-fixed-install.py
 tests/qualification/audit_parity.py
-tests/qualification/harness.py
-tests/qualification/hook_latency.py
-tests/qualification/live_claude.py
-tests/qualification/report.py

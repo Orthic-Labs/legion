@@ -39,3 +39,8 @@ Kept: `contracts/tools/build_ledger.py` (frozen history), the `bin/lg-designer` 
 | `skill-library/tools/manifest.py` | deleted | Successor: `legion-dev skill-manifest`. |
 | `skill-library/tools/package.py` | deleted | Successor: `legion-dev skill-package`. |
 | `skill-library/tools/journey.py` | deleted | Successor: `legion-dev skill-journey`. |
+| `tests/qualification/harness.py` | deleted | Drove `core/hooks/run.py` through the qualification scenarios. Successor: `xtask qualify-scenarios --hook <lg-hook>` (`internal/qualify`). |
+| `tests/qualification/hook_latency.py` | deleted | Successor: `xtask hook-latency --hook <lg-hook> --host <label>`, which keeps the C12 budgets (150 ms p95 per event, 2000 ms stop). |
+| `tests/qualification/live_claude.py` | deleted | Successor: `xtask qualify-live-claude`. |
+| `tests/qualification/report.py` | deleted | Successor: `xtask qualify-report`. |
+| `tests/qualification/scenarios.jsonl` | deleted | Moved byte for byte to `internal/qualify/testdata/scenarios.jsonl` and embedded as the default scenario set. |
