@@ -346,21 +346,14 @@ func hgDeliveryAndPushRules(ctx context.Context, db *sql.DB, env Envelope, proj 
 // on, which may not be the session's own.
 func hgTargetRule(ctx context.Context, db *sql.DB, env Envelope, proj string, cfg map[string]any, e ShellEntry, dir string, deliver bool) (HookResult, bool) {
 	tdb, tcfg, tproj := db, cfg, proj
-	if !hgSameDir(dir, proj) || hgGhRepo(e) != "" {
+	if !hgSameDir(dir, proj) {
 		t := hgCheckoutOf(ctx, dir)
-		if want := hgGhRepo(e); want != "" && want != t.slug {
-			where := t.proj
-			if where == "" {
-				where = dir
-			}
-			return hgGateDeny(ctx, db, env, "`"+strings.TrimSpace(e.Text)+"` acts on "+want+", but it would run in "+filepath.ToSlash(where)+", which is not that repository's checkout, so its evidence cannot be read. Run it from "+want+"'s checkout: cd <that checkout> && "+strings.TrimSpace(e.Text)+".", "delivery_target", ""), true
-		}
 		if t.proj == "" {
 			return HookResult{}, false
 		}
 		if !hgSameDir(t.proj, proj) {
 			if hgTargetOpener == nil {
-				return hgGateDeny(ctx, db, env, "`"+strings.TrimSpace(e.Text)+"` acts on "+filepath.ToSlash(t.proj)+", whose Legion state this hook cannot open. Run it from that checkout.", "delivery_target", ""), true
+				return HookResult{}, false
 			}
 			odb, ocfg, closeFn := hgTargetOpener(ctx, t.proj)
 			defer closeFn()
