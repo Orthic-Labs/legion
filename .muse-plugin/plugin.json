@@ -238,8 +238,10 @@
         "id": "session-start",
         "event": "SessionStart",
         "command": [
-          "python3",
-          "core/hooks/muse/session_start.py"
+          "sh",
+          "core/hooks/lg-hook",
+          "muse",
+          "session_start"
         ],
         "timeoutMs": 10000
       },
@@ -247,8 +249,10 @@
         "id": "prompt",
         "event": "UserPromptSubmit",
         "command": [
-          "python3",
-          "core/hooks/muse/prompt.py"
+          "sh",
+          "core/hooks/lg-hook",
+          "muse",
+          "prompt"
         ],
         "timeoutMs": 8000
       },
@@ -256,8 +260,10 @@
         "id": "pre-tool",
         "event": "PreToolUse",
         "command": [
-          "python3",
-          "core/hooks/muse/pre_tool.py"
+          "sh",
+          "core/hooks/lg-hook",
+          "muse",
+          "pre_tool"
         ],
         "timeoutMs": 8000
       },
@@ -265,8 +271,10 @@
         "id": "post-tool",
         "event": "PostToolUse",
         "command": [
-          "python3",
-          "core/hooks/muse/post_tool.py"
+          "sh",
+          "core/hooks/lg-hook",
+          "muse",
+          "post_tool"
         ],
         "timeoutMs": 10000
       },
@@ -274,8 +282,10 @@
         "id": "stop",
         "event": "Stop",
         "command": [
-          "python3",
-          "core/hooks/muse/stop.py"
+          "sh",
+          "core/hooks/lg-hook",
+          "muse",
+          "stop"
         ],
         "timeoutMs": 20000
       },
@@ -283,8 +293,10 @@
         "id": "pre-compact",
         "event": "PreCompact",
         "command": [
-          "python3",
-          "core/hooks/muse/pre_compact.py"
+          "sh",
+          "core/hooks/lg-hook",
+          "muse",
+          "pre_compact"
         ],
         "timeoutMs": 15000
       },
@@ -292,8 +304,10 @@
         "id": "subagent-start",
         "event": "SubagentStart",
         "command": [
-          "python3",
-          "core/hooks/muse/subagent_start.py"
+          "sh",
+          "core/hooks/lg-hook",
+          "muse",
+          "subagent_start"
         ],
         "timeoutMs": 3000
       }

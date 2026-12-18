@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/gatetools"
 )
 
 type MachineOptions struct {
@@ -313,23 +315,12 @@ func machineVariantSource(repo, dest, from, to string, run CommandRunner) error 
 	return nil
 }
 
-func machineRegenerate(source string, run CommandRunner) error {
-	candidates := [][]string{{"python3"}, {"python"}}
-	if runtime.GOOS == "windows" {
-		candidates = [][]string{{"py", "-3"}, {"python"}, {"python3"}}
+func machineRegenerate(source string) error {
+	var out, errOut bytes.Buffer
+	if code := gatetools.GenerateAdapters(source, nil, &out, &errOut); code != 0 {
+		return fmt.Errorf("generate-adapters exit %d: %s%s", code, out.String(), errOut.String())
 	}
-	failed := errors.New("no Python was found to regenerate the manifests for the second version")
-	for _, python := range candidates {
-		if _, err := exec.LookPath(python[0]); err != nil {
-			continue
-		}
-		out, err := run(source, nil, append(python, "-I", "adapters/generate.py")...)
-		if err == nil {
-			return nil
-		}
-		failed = fmt.Errorf("adapters/generate.py with %s: %v: %s", strings.Join(python, " "), err, out)
-	}
-	return failed
+	return nil
 }
 
 func machineTree(repo, bin, out string, run CommandRunner) (AssembleResult, error) {
@@ -469,7 +460,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 		m.add(pinned, machineFail, "the second build's source: "+err.Error())
 		return m.report, nil
 	}
-	if err := machineRegenerate(filepath.Join(variant, "src"), run); err != nil {
+	if err := machineRegenerate(filepath.Join(variant, "src")); err != nil {
 		m.add(pinned, machineNotRun, err.Error())
 		return m.report, nil
 	}
