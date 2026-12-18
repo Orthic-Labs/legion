@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "product": "chrome-for-testing",
+  "channel": "Stable",
+  "version": "159.0.8154.112",
+  "revision": "1739869",
+  "versionSource": "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json",
+  "listedAt": "2026-12-18T20:11:24.875Z",
+  "artifacts": {
+    "darwin-arm64": {
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/mac-arm64/chrome-mac-arm64.zip",
+      "bytes": 201509367,
+      "sha256": "",
+      "executable": "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+    },
+    "darwin-amd64": {
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/mac-x64/chrome-mac-x64.zip",
+      "bytes": 213195981,
+      "sha256": "",
+      "executable": "chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+    },
+    "linux-amd64": {
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip",
+      "bytes": 209036698,
+      "sha256": "",
+      "executable": "chrome-linux64/chrome"
+    },
+    "windows-amd64": {
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/win64/chrome-win64.zip",
+      "bytes": 218390088,
+      "sha256": "",
+      "executable": "chrome-win64/chrome.exe"
+    }
+  }
+}
