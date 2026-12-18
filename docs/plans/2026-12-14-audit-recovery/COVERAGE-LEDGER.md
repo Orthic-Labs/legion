@@ -52,6 +52,25 @@ Written on the branch `feat/audit-recovery`; nothing here has run on a real repo
 
 Finding while wiring: `CompileNativePlan` froze provider slots without `version`, `denominatorKind`, `runner` and `sourceSides`, so `ParseShellPlan` rejected every plan and `security.scanner-shellcheck` could only end `shellcheck-input-rejected`. The slots now carry them, and ShellCheck ran in a real run of the fixture. A second defect hid behind it: `NativePlan.DenominatorPaths` never passed the frozen denominator digest, so it failed for every check; no reviewer lens got a file and every scanner finding was dropped. Both are fixed. In an ordinary run a readable ShellCheck report that covers its frozen files is `CHECKED` and its findings go to `facts.json`; the signed route still asks for a second report to compare with.
 
+## The tool table, step 2 [plan A14-2, A18-6, D1]
+
+`internal/audit/tooltable.go` holds one table: check, tool, fixed read-only argument list given the frozen files, how the output is read, install hint. `legion audit tools` prints it with what is on PATH. Written on `feat/audit-recovery-2`; no row has run on a real repository, so the last column of the ledger is untouched.
+
+| Rule | Behaviour |
+|---|---|
+| Missing tool | `GAP` `<tool>-tool-unavailable` with the install command; a tool found inside the audited folder is refused |
+| Tool fails, wrong exit status, unreadable or inconsistent output | `GAP` (`<tool>-exit-N`, `<tool>-output-unreadable`, `<tool>-timeout`); an exit status that disagrees with the findings printed is unreadable |
+| `CHECKED` | the tool ran and its output was read; `facts.json` records version, argv (`<N files>` for the file list), exit status and the output file under `tools/` |
+| Findings | recorded in `facts.json`; a finding outside the frozen file list is dropped; high and critical block, medium and low are listed |
+| Linters | `ruff` and `biome` run only without a gate; with a `.gate.toml` the lint row is the gate's stored preflight |
+| Held | `semgrep` (no pinned local rule set) and the Rust unsafe counter (compiles the crate) are `GAP tool-held-by-design`, with no command |
+| No input | a check whose tool has nothing to read here (for example `pip-audit` with no requirements file) is `GAP tool-table-has-no-input` with the reason |
+| Rust tools | the rows read `cargo-audit`, `cargo-deny`, `cargo-machete` and `cargo-outdated`; `legacy.security.rust-unsafe` is held for `cargo-geiger` |
+| Go analyzers | `go.staticcheck` and `go.govulncheck` are table rows with no registry check; `NA` without a `go.mod` |
+| Not in the table | `eslint` and the Rust linter (they load project code or compile), `yarn audit` (lockfile not read), and every `fs` or `grep` row (`legacy.apple.platform`, `architecture.decomposition`, `core.repo`, `debt-markers`, `negative-space`, `tool-coverage`, `binary-pins`, `dependency-pinning`, `vendored-dependencies`, `react.hooks-config`, `tauri.*`): `GAP no-go-code-yet`, step 4. These July checks are not restored |
+
+Bench detectors (`bench/manifest.json`): secrets, deps_cve, dead_code, duplication and types are wired. Each has a Go test that runs the table against the planted case and the negative control with a fake tool on PATH replaying `internal/audit/testdata/tools/<detector>/<id>.out`. Those recordings are written by hand in each tool's documented output shape, not captured from a real run, so the tests prove the reader and the row logic, not the tool's recall: knip does not report unreachable code, so a real knip will not find AU20-005. `drift` is not wired: no scanner reads a README against a constant, and a reviewer lens may not certify a scanner case (A18-5).
+
 ## The 100 checks in the registry
 
 | Check | Kind | Go code | Callable by | `legion audit` runs it (Legion, 14 Dec) | Proved on a real repository | Destination | In the August version | Step | State |
@@ -89,17 +108,17 @@ Finding while wiring: `CompileNativePlan` froze provider slots without `version`
 | `legacy.framework.major-suite` | script | yes | `legion audit` | yes: incomplete: framework-no-family-detected | no | Split | yes | 1 | open |
 | `legacy.data.internal-suite` | script | yes | `legion audit` | yes: complete | no: ran on Legion with 0 findings | Split | no | 1 | open |
 | `legacy.infrastructure.internal-suite` | script | yes | `legion audit` | yes: complete | no: ran on Legion with 0 findings | Split | no | 1 | open |
-| `legacy.quality.build` | tool check | no | nothing | no | no | Delegate | yes | 2 | open |
-| `legacy.quality.test` | tool check | no | nothing | no | no | Delegate | no | 2 | open |
-| `legacy.quality.dead-code` | tool check | no | nothing | no | no | Import | yes | 2 | open |
+| `legacy.quality.build` | tool check | imported from the gate (`gate.build`) | `legion audit` | yes: from the stored gate result; GAP with the gate command when missing | no | Delegate | yes | 2 | open |
+| `legacy.quality.test` | tool check | imported from the gate (`gate.tests`) | `legion audit` | yes: from the stored gate result; GAP with the gate command when missing | no | Delegate | no | 2 | open |
+| `legacy.quality.dead-code` | tool check | tool table: knip (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
 | `legacy.quality.debt-markers` | tool check | no | nothing | no | no | Optional | yes | 2 | open |
-| `legacy.quality.duplication` | tool check | no | nothing | no | no | Import | yes | 2 | open |
-| `legacy.quality.lint` | tool check | no | nothing | no | no | Import | yes | 2 | open |
+| `legacy.quality.duplication` | tool check | tool table: jscpd (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
+| `legacy.quality.lint` | tool check | tool table: ruff, biome (no gate); the gate preflight (gate repository) (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
 | `legacy.quality.negative-space` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.quality.rust-unused-deps` | tool check | no | nothing | no: not selected for Legion | no | Import | yes | 2 | open |
-| `legacy.quality.swift-lint` | tool check | no | nothing | no | no | Import | yes | 2 | open |
+| `legacy.quality.rust-unused-deps` | tool check | tool table: the Rust unused-dependency finder (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
+| `legacy.quality.swift-lint` | tool check | tool table: swiftlint (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
 | `legacy.quality.tool-coverage` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.quality.types` | tool check | no | nothing | no | no | Import | yes | 2 | open |
+| `legacy.quality.types` | tool check | tool table: tsc, mypy (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
 | `legacy.react.hooks-config` | tool check | no | nothing | no | no | Split | yes | 2 | open |
 | `legacy.runtime.app` | tool check | partial: `visual_runtime.go`, part of the visual code | tests only | no: not selected for Legion | no | Delegate | yes | 3 | open |
 | `reasoning.doc-drift` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
@@ -120,20 +139,20 @@ Finding while wiring: `CompileNativePlan` froze provider slots without `version`
 | `legacy.security.adjudication` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | yes | 1 | open |
 | `legacy.security.binary-pins` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
 | `legacy.security.dependency-pinning` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.security.docker` | tool check | no | nothing | no: not selected for Legion | no | Split | yes | 2 | open |
-| `legacy.security.github-actions-lint` | tool check | no | nothing | no | no | Import | yes | 2 | open |
-| `legacy.security.js-licenses` | tool check | no | nothing | no | no | Split | yes | 2 | open |
-| `legacy.security.node-dependencies` | tool check | no | nothing | no | no | Split | yes | 2 | open |
-| `legacy.security.python-dependencies` | tool check | reader of old signed runs: `legacy_python_requirements.go` | `legion verify` (old runs) | no: not selected for Legion | no | Split | yes | 2 | open |
-| `legacy.security.rust-advisories` | tool check | no | nothing | no: not selected for Legion | no | Split | yes | 2 | open |
-| `legacy.security.rust-policy` | tool check | no | nothing | no: not selected for Legion | no | Split | yes | 2 | open |
-| `legacy.security.rust-unsafe` | tool check | no | nothing | no: not selected for Legion | no | Import | yes | 2 | open |
-| `legacy.security.sast` | tool check | no | nothing | no | no | Split | yes | 2 | open |
-| `legacy.security.secrets` | tool check | no | nothing | no | no | Split | yes | 2 | open |
+| `legacy.security.docker` | tool check | tool table: hadolint (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
+| `legacy.security.github-actions-lint` | tool check | tool table: actionlint (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
+| `legacy.security.js-licenses` | tool check | tool table: license-checker (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
+| `legacy.security.node-dependencies` | tool check | tool table: npm audit, pnpm audit (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
+| `legacy.security.python-dependencies` | tool check | tool table: pip-audit (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
+| `legacy.security.rust-advisories` | tool check | tool table: the Rust advisory scanner (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
+| `legacy.security.rust-policy` | tool check | tool table: the Rust policy checker (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
+| `legacy.security.rust-unsafe` | tool check | tool table names it, held: the unsafe counter compiles the crate | nothing | no: GAP `tool-held-by-design` | no | Import | yes | 2 | open |
+| `legacy.security.sast` | tool check | tool table names it, held: semgrep needs a pinned local rule set | nothing | no: GAP `tool-held-by-design` | no | Split | yes | 2 | open |
+| `legacy.security.secrets` | tool check | tool table: gitleaks (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
 | `legacy.security.variant-analysis` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: not selected for Legion | no | Review | yes | 1 | open |
 | `legacy.security.vendored-dependencies` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.stack.node-outdated` | tool check | reader of old signed runs: `legacy_node_outdated.go` reads `npm outdated` output; nothing runs npm | `legion verify` (old runs) | no | no | Optional | yes | 2 | open |
-| `legacy.stack.rust-outdated` | tool check | reader of old signed runs: `legacy_rust_outdated.go` reads a cargo-outdated record; nothing runs it | `legion verify` (old runs) | no: not selected for Legion | no | Optional | yes | 2 | open |
+| `legacy.stack.node-outdated` | tool check | tool table: npm outdated, pnpm outdated (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Optional | yes | 2 | open |
+| `legacy.stack.rust-outdated` | tool check | tool table: the Rust outdated reporter (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Optional | yes | 2 | open |
 | `legacy.tauri.capabilities` | tool check | no | nothing | no: not selected for Legion | no | Keep | yes | 2 | open |
 | `legacy.tauri.contract-mirror` | tool check | no | nothing | no: not selected for Legion | no | Keep | yes | 2 | open |
 | `legacy.visual.core` | script | yes | `legion audit` | yes: incomplete: unavailable | no | Delegate | yes | 3 | open |

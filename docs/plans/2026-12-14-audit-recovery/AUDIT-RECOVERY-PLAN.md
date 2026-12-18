@@ -6,6 +6,8 @@ For Adrian, from the Legion cloud session, 14 December 2026. Status: **proposed*
 
 **Revised 18 December.** Gemini and GPT reviewed this plan. The Legion session checked each of their claims against the source at `849a264e`, and the claims that held are in section 12. A line that section 12 changes carries a mark such as "[corrected, A18-1]". Section 12 also lists the claims that did not hold.
 
+**Progress.** Step 1 is merged (PR #224). Step 2 is written on `feat/audit-recovery-2` and has not run on a real repository: one tool table (`internal/audit/tooltable.go`, listed by `legion audit tools`), the gate's results imported, and five of the six bench detectors wired with fake-tool tests (`drift` has no scanner and stays unwired, see the ledger). July's `fs` and `grep` checks are not restored; they are step 4.
+
 ## 1. What this file is
 
 One plan for getting a working audit. Until today the audit was described in five places that disagree, and none of them was approved as the plan:
