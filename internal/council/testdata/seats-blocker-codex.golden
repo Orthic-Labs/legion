@@ -3,25 +3,25 @@ exit=0
 {
   "seats": {
     "improvement-path": {
-      "name": "Wonder full",
-      "model": "muse-wonder-full-1.0",
-      "transport": "muse"
+      "name": "Host default",
+      "model": "default",
+      "transport": "host"
     },
     "red-team": {
-      "name": "Astra 6",
+      "name": "codex gpt-6-astra",
       "model": "gpt-6-astra",
       "transport": "codex"
     },
     "security-ops": {
-      "name": "GLM 5.3",
-      "model": "z-ai/glm-5.3",
-      "transport": "nim"
+      "name": "Host default",
+      "model": "default",
+      "transport": "host"
     }
   },
   "adjudicator": {
-    "name": "Fable 5.1",
-    "model": "claude-fable-5-1",
-    "transport": "claude"
+    "name": "Host default",
+    "model": "default",
+    "transport": "host"
   }
 }
 --stderr--

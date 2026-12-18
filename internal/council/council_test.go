@@ -78,7 +78,7 @@ func TestCLIMatchesPythonGolden(t *testing.T) {
 		{"mix-blogs", []string{"mix", "blogs"}},
 		{"mix-unknown", []string{"mix", "nope"}},
 		{"seats", []string{"seats"}},
-		{"seats-blocker-codex", []string{"seats", "--author", "Codex", "--mode", "BLOCKER_CONSULT"}},
+		{"seats-blocker-codex", []string{"seats", "--mode", "BLOCKER_CONSULT", "--seat", "red-team=codex:gpt-6-astra"}},
 		{"lens", []string{"lens", "red-team", "code", "Security/Reliability Reviewer"}},
 		{"boundaries", []string{"boundaries"}},
 		{"packet-template", []string{"validate-packet", "--template-self-check", template}},
@@ -233,26 +233,59 @@ func TestSeatMixEveryArtifactHasSixDistinctLenses(t *testing.T) {
 }
 
 func TestSeatRosterAndCommands(t *testing.T) {
-	plain := SeatRoster("", "DECISION_CHALLENGE")
-	if len(plain.Order) != 6 || plain.Seats["red-team"].Model != "claude-fable-5-1" || plain.Adjudicator.Model != "gpt-6-astra" {
-		t.Errorf("plain roster = %#v", plain)
+	plain, err := SeatRoster("DECISION_CHALLENGE", nil)
+	if err != nil || len(plain.Order) != 6 || plain.Adjudicator != hostSeat {
+		t.Fatalf("plain roster = %#v, %v", plain, err)
 	}
-	swapped := SeatRoster(" Astra ", "DECISION_CHALLENGE")
-	if swapped.Seats["red-team"].Model != "gpt-6-astra" || swapped.Adjudicator.Model != "claude-fable-5-1" {
-		t.Errorf("an Astra author must swap the red-team seat and the adjudicator: %#v", swapped)
+	for _, stance := range plain.Order {
+		if plain.Seats[stance] != hostSeat {
+			t.Errorf("%s must default to the host's subagent model, got %#v", stance, plain.Seats[stance])
+		}
 	}
-	blocker := SeatRoster("claude", "BLOCKER_CONSULT")
+	if SeatCommand(hostSeat, "in.md", "out.md", "high") != nil {
+		t.Error("a host seat has no command line: the host launches its own subagent")
+	}
+	assigned, err := SeatRoster("DECISION_CHALLENGE", []SeatAssignment{
+		{"all", "", "opus"}, {"red-team", "codex", ""}, {"minimize", "nim", "z-ai/glm-5.3-flash"}, {"adjudicator", "", "fable"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for stance, want := range map[string]Seat{
+		"user-outcome": {"host opus", "opus", "host"},
+		"red-team":     {"codex default", "default", "codex"},
+		"minimize":     {"nim z-ai/glm-5.3-flash", "z-ai/glm-5.3-flash", "nim"},
+	} {
+		if assigned.Seats[stance] != want {
+			t.Errorf("%s = %#v, want %#v", stance, assigned.Seats[stance], want)
+		}
+	}
+	if assigned.Adjudicator != (Seat{"host fable", "fable", "host"}) {
+		t.Errorf("adjudicator = %#v", assigned.Adjudicator)
+	}
+	blocker, _ := SeatRoster("BLOCKER_CONSULT", []SeatAssignment{{"minimize", "claude", ""}})
 	if strings.Join(blocker.Order, ",") != "improvement-path,red-team,security-ops" || len(blocker.Seats) != 3 {
 		t.Errorf("blocker roster = %#v", blocker)
+	}
+	for _, bad := range [][]SeatAssignment{{{"all", "ftp", ""}}, {{"nobody", "claude", ""}}, {{"red-team", "nim", ""}}} {
+		if _, err := SeatRoster("DECISION_CHALLENGE", bad); err == nil {
+			t.Errorf("%v must be refused", bad)
+		}
+	}
+	if a, err := ParseSeatAssignment("red-team=:gpt-6"); err != nil || a != (SeatAssignment{"red-team", "", "gpt-6"}) {
+		t.Errorf("model-only assignment = %#v, %v", a, err)
+	}
+	if _, err := ParseSeatAssignment("red-team="); err == nil {
+		t.Error("an assignment with neither provider nor model must be refused")
 	}
 	commands := []struct {
 		seat Seat
 		want string
 	}{
-		{seatRoster["improvement-path"], "muse exec --model muse-wonder-full-1.0 --disable-write --disable-shell --prompt-file in.md"},
-		{seatRoster["red-team"], "claude -p --model claude-fable-5-1 --permission-mode plan"},
-		{adjudicator, "codex exec -m gpt-6-astra -s read-only --skip-git-repo-check -"},
-		{seatRoster["user-outcome"], "lg-council nim-seat --model moonshotai/kimi-k2.6 --prompt-file in.md --out out.md --reasoning-effort high"},
+		{Seat{Model: "muse-wonder", Transport: "muse"}, "muse exec --model muse-wonder --disable-write --disable-shell --prompt-file in.md"},
+		{Seat{Model: "default", Transport: "claude"}, "claude -p --permission-mode plan"},
+		{Seat{Model: "gpt-6-astra", Transport: "codex"}, "codex exec -m gpt-6-astra -s read-only --skip-git-repo-check -"},
+		{Seat{Model: "moonshotai/kimi", Transport: "nim"}, "lg-council nim-seat --model moonshotai/kimi --prompt-file in.md --out out.md --reasoning-effort high"},
 	}
 	for _, c := range commands {
 		if got := strings.Join(SeatCommand(c.seat, "in.md", "out.md", "high"), " "); got != c.want {
@@ -261,6 +294,36 @@ func TestSeatRosterAndCommands(t *testing.T) {
 	}
 	if SeatCommand(Seat{Transport: "ftp"}, "a", "b", "low") != nil {
 		t.Errorf("an unknown transport has no command")
+	}
+}
+
+func TestSeatsCommandAssignments(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "seats.json")
+	if err := os.WriteFile(file, []byte(`{"all": {"provider": "claude"}, "adjudicator": {"provider": "codex", "model": "gpt-6-astra"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	deps := Deps{Lookup: func(name string) (string, bool) {
+		if name == seatsFileEnv {
+			return file, true
+		}
+		return "", false
+	}}
+	got := runCLI(t, deps, "seats", "--mode", "DEBATE", "--seat", "red-team=:claude-fable-5-1", "--seat", "minimize=host")
+	if got.code != 0 {
+		t.Fatalf("seats: %s", got.golden())
+	}
+	for _, want := range []string{
+		`"improvement-path": {\n      "name": "claude default",\n      "model": "default",\n      "transport": "claude"`,
+		`"red-team": {\n      "name": "claude claude-fable-5-1"`,
+		`"minimize": {\n      "name": "Host default",\n      "model": "default",\n      "transport": "host"`,
+		`"adjudicator": {\n    "name": "codex gpt-6-astra"`,
+	} {
+		if !strings.Contains(got.out, strings.ReplaceAll(want, `\n`, "\n")) {
+			t.Errorf("seats output lacks %s:\n%s", want, got.out)
+		}
+	}
+	if bad := runCLI(t, Deps{}, "seats", "--seat", "red-team=ftp"); bad.code != 2 || !strings.Contains(bad.err, "unknown provider ftp") {
+		t.Errorf("unknown provider: %s", bad.golden())
 	}
 }
 
@@ -455,14 +518,14 @@ func TestUsageAndExitStatus(t *testing.T) {
 		{"lens arity", []string{"lens", "a", "b"}, 2, "error: usage: lg-council lens <stance> <domain> <role>"},
 		{"mix arity", []string{"mix"}, 2, "error: usage: lg-council mix <artifact-type>"},
 		{"seats bad flag", []string{"seats", "--bogus"}, 2, "error: usage: lg-council seats"},
-		{"seats bad mode", []string{"seats", "--mode", "PACKET_ONLY"}, 2, "error: mode must be DECISION_CHALLENGE or BLOCKER_CONSULT"},
+		{"seats bad mode", []string{"seats", "--mode", "PACKET_ONLY"}, 2, "error: mode must be DECISION_CHALLENGE, BLOCKER_CONSULT, DEBATE or IDEATE"},
 		{"validate-record needs path", []string{"validate-record"}, 2, "error: record path is required"},
 		{"validate-record dangling flag", []string{"validate-record", "r.json", "--request"}, 2, "error: --request needs a path"},
 		{"validate-record extra", []string{"validate-record", "a.json", "b.json"}, 2, "error: unexpected argument b.json"},
 		{"validate-packet needs path", []string{"validate-packet", "--inline"}, 2, "error: packet path is required"},
 		{"validate-packet missing", []string{"validate-packet", "no-such.md"}, 2, "FAIL: packet file not found: no-such.md"},
 		{"isolation arity", []string{"check-isolation", "one"}, 2, "error: usage: lg-council check-isolation"},
-		{"seat-payload no args", []string{"seat-payload"}, 2, "lg-council seat-payload: error: the following arguments are required: --instructions, --packet, --stance, --domain, --role, --rubric"},
+		{"seat-payload no args", []string{"seat-payload"}, 2, "lg-council seat-payload: error: the following arguments are required: --instructions, --packet, --stance"},
 		{"nim-seat bad choice", []string{"nim-seat", "--model", "m", "--prompt-file", "p", "--out", "o", "--reasoning-effort", "huge"}, 2, "argument --reasoning-effort: invalid choice: 'huge' (choose from 'low', 'high', 'max')"},
 		{"nim-seat bad int", []string{"nim-seat", "--model", "m", "--prompt-file", "p", "--out", "o", "--max-tokens", "many"}, 2, "argument --max-tokens: invalid int value: 'many'"},
 		{"nim-seat zero", []string{"nim-seat", "--model", "m", "--prompt-file", "p", "--out", "o", "--timeout-secs", "0"}, 2, "error: --max-tokens and --timeout-secs must be positive integers"},
@@ -480,7 +543,7 @@ func TestUsageAndExitStatus(t *testing.T) {
 	if help.code != 0 || !strings.HasPrefix(help.out, "usage: lg-council nim-seat") {
 		t.Errorf("nim-seat -h: %#v", help)
 	}
-	if usage := runCLI(t, Deps{}); !strings.HasPrefix(usage.out, "usage: lg-council <digest|validate-record|validate-packet|nim-seat|lens|mix|seats|seat-payload|check-isolation|boundaries> [args]") {
+	if usage := runCLI(t, Deps{}); !strings.HasPrefix(usage.out, "usage: lg-council <digest|validate-record|validate-packet|nim-seat|lens|mix|seats|seat-payload|check-isolation|boundaries|board|check-quotes|brain-fetch|brain-check|brain-sources|brain-add|cruxes|debate-payload|debate-result|debate-events|validate-debate|ideas-payload|ideas-result|ideas-events|validate-ideas> [args]") {
 		t.Errorf("usage line = %q", usage.out)
 	}
 }

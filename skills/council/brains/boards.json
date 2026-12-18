@@ -1,0 +1,50 @@
+{
+  "copywriting": {
+    "improvement-path": "joanna-wiebe",
+    "red-team": "gary-halbert",
+    "scope-alternatives": "dan-kennedy",
+    "user-outcome": "harry-dry",
+    "security-ops": "alex-hormozi",
+    "minimize": "paul-graham"
+  },
+  "design": {
+    "improvement-path": "steve-schoger",
+    "red-team": "jakob-nielsen",
+    "scope-alternatives": "julie-zhuo",
+    "user-outcome": "don-norman",
+    "security-ops": "sara-blakely",
+    "minimize": "elon-musk"
+  },
+  "engineering": {
+    "improvement-path": "matt-pocock",
+    "minimize": "andrej-karpathy",
+    "red-team": "rich-hickey",
+    "scope-alternatives": "lauren-tan",
+    "security-ops": "john-carmack",
+    "user-outcome": "garry-tan"
+  },
+  "founders": {
+    "improvement-path": "alex-hormozi",
+    "minimize": "elon-musk",
+    "red-team": "warren-buffett",
+    "scope-alternatives": "jeff-bezos",
+    "security-ops": "gino-wickman",
+    "user-outcome": "paul-graham"
+  },
+  "personal-brand": {
+    "improvement-path": "caleb-ralston",
+    "red-team": "dan-koe",
+    "scope-alternatives": "nicolas-cole",
+    "user-outcome": "justin-welsh",
+    "security-ops": "alex-hormozi",
+    "minimize": "gary-vaynerchuk"
+  },
+  "storytelling": {
+    "improvement-path": "matthew-dicks",
+    "red-team": "robert-mckee",
+    "scope-alternatives": "donald-miller",
+    "user-outcome": "shaan-puri",
+    "security-ops": "sara-blakely",
+    "minimize": "gary-vaynerchuk"
+  }
+}

@@ -7,6 +7,7 @@
 package council
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 
@@ -31,7 +32,6 @@ var (
 		"altersSecurity",
 		"exceedsEffectClass",
 	}
-	swapAuthors = []string{"codex", "astra"}
 )
 
 // outcomes is OUTCOMES: the supported, revise and unresolved outcome of each mode.
@@ -40,7 +40,8 @@ var outcomes = map[string][3]string{
 	"BLOCKER_CONSULT":    {"CONTRACT_SAFE", "AMENDMENT_REQUIRED", "INSUFFICIENT_EVIDENCE"},
 }
 
-// Seat is one entry of the roster: a model and how it is reached.
+// Seat is one entry of the roster: a model and the provider that runs it.
+// The provider is recorded as the seat's transport.
 type Seat struct {
 	Name      string
 	Model     string
@@ -49,20 +50,20 @@ type Seat struct {
 
 var seatOrder = []string{"improvement-path", "scope-alternatives", "user-outcome", "red-team", "security-ops", "minimize"}
 
-var seatRoster = map[string]Seat{
-	"improvement-path":   {"Wonder full", "muse-wonder-full-1.0", "muse"},
-	"scope-alternatives": {"DeepSeek V4.1 Flash", "deepseek-ai/deepseek-v4.1-flash", "nim"},
-	"user-outcome":       {"Kimi K2.6", "moonshotai/kimi-k2.6", "nim"},
-	"red-team":           {"Fable 5.1", "claude-fable-5-1", "claude"},
-	"security-ops":       {"GLM 5.3", "z-ai/glm-5.3", "nim"},
-	"minimize":           {"GLM 5.3 Flash", "z-ai/glm-5.3-flash", "nim"},
-}
-
-var (
-	adjudicator        = Seat{"Astra 6", "gpt-6-astra", "codex"}
-	swappedAdjudicator = Seat{"Fable 5.1", "claude-fable-5-1", "claude"}
-	swappedRedTeam     = Seat{"Astra 6", "gpt-6-astra", "codex"}
+const (
+	hostProvider    = "host"
+	defaultModel    = "default"
+	adjudicatorSeat = "adjudicator"
+	seatsFileEnv    = "LEGION_COUNCIL_SEATS"
 )
+
+// seatProviders are the providers a seat can be assigned to. host is the
+// convening host's own council-seat subagent, on the model the host gives its
+// subagents; the others are the command lines of SeatCommand.
+var seatProviders = []string{hostProvider, "claude", "codex", "muse", "nim"}
+
+// hostSeat is every seat and the adjudicator until an assignment says otherwise.
+var hostSeat = Seat{"Host default", defaultModel, hostProvider}
 
 // seatMix is SEAT_MIX: for each artifact type the helpful and the challenging
 // role cards, in stance order. A card of the form domain:Role takes its card
@@ -148,7 +149,8 @@ var secretPatterns = []struct{ name, pattern string }{
 // commandNames is COMMANDS in the order of the usage line.
 var commandNames = []string{
 	"digest", "validate-record", "validate-packet", "nim-seat", "lens", "mix", "seats",
-	"seat-payload", "check-isolation", "boundaries",
+	"seat-payload", "check-isolation", "boundaries", "board", "check-quotes", "brain-fetch", "brain-check", "brain-sources", "brain-add", "cruxes", "debate-payload", "debate-result",
+	"debate-events", "validate-debate", "ideas-payload", "ideas-result", "ideas-events", "validate-ideas",
 }
 
 func contains(list []string, s string) bool {
@@ -225,48 +227,149 @@ func SeatMix(artifact string) ([]MixEntry, bool) {
 	return mix, true
 }
 
-// Roster is seat_roster: the seats in roster order, and the adjudicator.
+// Roster is the seats in roster order, and the adjudicator.
 type Roster struct {
 	Order       []string
 	Seats       map[string]Seat
 	Adjudicator Seat
 }
 
-// SeatRoster is seat_roster. A Codex or Astra author swaps the red-team seat and
-// the adjudicator so that no seat reviews its own family. BLOCKER_CONSULT keeps
-// three seats.
-func SeatRoster(author, mode string) Roster {
-	seats := map[string]Seat{}
-	for k, v := range seatRoster {
-		seats[k] = v
-	}
-	adj := adjudicator
-	if a := strings.ToLower(strings.TrimSpace(author)); a != "" && contains(swapAuthors, a) {
-		adj = swappedAdjudicator
-		seats["red-team"] = swappedRedTeam
-	}
+// SeatAssignment sets the provider, the model or both for one seat. Target is a
+// stance, "adjudicator" or "all". An empty field leaves that half unchanged.
+type SeatAssignment struct {
+	Target   string
+	Provider string
+	Model    string
+}
+
+// SeatRoster is the roster of a mode. Every seat and the adjudicator run on the
+// host's default subagent model unless an assignment names a provider, a model
+// or both; later assignments win. BLOCKER_CONSULT keeps three seats. The error
+// names a bad assignment.
+func SeatRoster(mode string, assignments []SeatAssignment) (Roster, error) {
 	order := append([]string(nil), seatOrder...)
 	if mode == "BLOCKER_CONSULT" {
 		order = append(append([]string(nil), blockerHelpful...), blockerChallenging...)
-		kept := map[string]Seat{}
-		for _, k := range order {
-			kept[k] = seats[k]
-		}
-		seats = kept
 	}
-	return Roster{Order: order, Seats: seats, Adjudicator: adj}
+	r := Roster{Order: order, Seats: map[string]Seat{}, Adjudicator: hostSeat}
+	for _, k := range order {
+		r.Seats[k] = hostSeat
+	}
+	apply := func(s Seat, a SeatAssignment) Seat {
+		if a.Provider != "" && a.Provider != s.Transport {
+			s.Transport = a.Provider
+			if a.Model == "" {
+				s.Model = defaultModel
+			}
+		}
+		if a.Model != "" {
+			s.Model = a.Model
+		}
+		s.Name = s.Transport + " " + s.Model
+		if s.Transport == hostProvider && s.Model == defaultModel {
+			s.Name = hostSeat.Name
+		}
+		return s
+	}
+	for _, a := range assignments {
+		if a.Provider != "" && !contains(seatProviders, a.Provider) {
+			return r, fmt.Errorf("unknown provider %s; known: %s", a.Provider, strings.Join(seatProviders, ", "))
+		}
+		switch {
+		case a.Target == "all":
+			for _, k := range order {
+				r.Seats[k] = apply(r.Seats[k], a)
+			}
+			r.Adjudicator = apply(r.Adjudicator, a)
+		case a.Target == adjudicatorSeat:
+			r.Adjudicator = apply(r.Adjudicator, a)
+		case contains(seatOrder, a.Target):
+			if _, ok := r.Seats[a.Target]; ok {
+				r.Seats[a.Target] = apply(r.Seats[a.Target], a)
+			}
+		default:
+			return r, fmt.Errorf("unknown seat %s; known: all, adjudicator, %s", a.Target, strings.Join(seatOrder, ", "))
+		}
+	}
+	for _, k := range append(append([]string(nil), order...), adjudicatorSeat) {
+		s := r.Adjudicator
+		if k != adjudicatorSeat {
+			s = r.Seats[k]
+		}
+		if s.Transport == "nim" && s.Model == defaultModel {
+			return r, fmt.Errorf("%s: provider nim has no default model; name one", k)
+		}
+	}
+	return r, nil
 }
 
-// SeatCommand is seat_command: the argument list that runs a seat. It returns
-// nil for an unknown transport.
+// ParseSeatAssignment reads "<seat>=<provider>:<model>". Either side of the
+// colon may be empty: "red-team=codex" sets only the provider and
+// "red-team=:gpt-6" only the model.
+func ParseSeatAssignment(text string) (SeatAssignment, error) {
+	target, value, ok := strings.Cut(text, "=")
+	provider, model, _ := strings.Cut(value, ":")
+	a := SeatAssignment{strings.TrimSpace(target), strings.TrimSpace(provider), strings.TrimSpace(model)}
+	if !ok || a.Target == "" || (a.Provider == "" && a.Model == "") {
+		return a, fmt.Errorf("seat assignment %q must be <seat>=<provider>:<model> with a provider, a model or both", text)
+	}
+	return a, nil
+}
+
+// seatFileAssignments reads the standing assignments of a seats file:
+// {"all": {"provider": "...", "model": "..."}, "red-team": {...}, "adjudicator": {...}}.
+// "all" applies first, then the named seats in roster order.
+func seatFileAssignments(value any) ([]SeatAssignment, error) {
+	obj, ok := value.(*pyjson.Object)
+	if !ok {
+		return nil, fmt.Errorf("the seats file is not a JSON object")
+	}
+	var out []SeatAssignment
+	known := append(append([]string{"all"}, seatOrder...), adjudicatorSeat)
+	for _, k := range obj.Keys() {
+		if !contains(known, k) {
+			return nil, fmt.Errorf("the seats file names unknown seat %s", k)
+		}
+	}
+	for _, k := range known {
+		if !obj.Has(k) {
+			continue
+		}
+		entry := asObject(obj.Value(k))
+		if entry == nil {
+			return nil, fmt.Errorf("the seats file entry %s is not an object", k)
+		}
+		for _, field := range entry.Keys() {
+			if field != "provider" && field != "model" {
+				return nil, fmt.Errorf("the seats file entry %s has unknown field %s", k, field)
+			}
+		}
+		a := SeatAssignment{k, strField(entry, "provider"), strField(entry, "model")}
+		if a.Provider == "" && a.Model == "" {
+			return nil, fmt.Errorf("the seats file entry %s needs a provider, a model or both", k)
+		}
+		out = append(out, a)
+	}
+	return out, nil
+}
+
+// SeatCommand is the argument list that runs a seat. It returns nil for a host
+// seat, which the convening host launches as its own council-seat subagent, and
+// for an unknown provider. A default model leaves the provider's own default.
 func SeatCommand(entry Seat, seatFile, replyFile, effort string) []string {
+	withModel := func(flag string, before, after []string) []string {
+		if entry.Model != defaultModel {
+			before = append(before, flag, entry.Model)
+		}
+		return append(before, after...)
+	}
 	switch entry.Transport {
 	case "muse":
-		return []string{"muse", "exec", "--model", entry.Model, "--disable-write", "--disable-shell", "--prompt-file", seatFile}
+		return withModel("--model", []string{"muse", "exec"}, []string{"--disable-write", "--disable-shell", "--prompt-file", seatFile})
 	case "claude":
-		return []string{"claude", "-p", "--model", entry.Model, "--permission-mode", "plan"}
+		return withModel("--model", []string{"claude", "-p"}, []string{"--permission-mode", "plan"})
 	case "codex":
-		return []string{"codex", "exec", "-m", entry.Model, "-s", "read-only", "--skip-git-repo-check", "-"}
+		return withModel("-m", []string{"codex", "exec"}, []string{"-s", "read-only", "--skip-git-repo-check", "-"})
 	case "nim":
 		return []string{"lg-council", "nim-seat", "--model", entry.Model, "--prompt-file", seatFile, "--out", replyFile, "--reasoning-effort", effort}
 	}

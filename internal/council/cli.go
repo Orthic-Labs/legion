@@ -190,6 +190,36 @@ func Run(args []string, deps Deps) int {
 		return d.cmdSeatPayload(rest)
 	case "check-isolation":
 		return d.cmdCheckIsolation(rest)
+	case "brain-fetch":
+		return d.cmdBrainFetch(rest)
+	case "brain-check":
+		return d.cmdBrainCheck(rest)
+	case "brain-sources":
+		return d.cmdBrainSources(rest)
+	case "brain-add":
+		return d.cmdBrainAdd(rest)
+	case "board":
+		return d.cmdBoard(rest)
+	case "check-quotes":
+		return d.cmdCheckQuotes(rest)
+	case "ideas-payload":
+		return d.cmdIdeasPayload(rest)
+	case "ideas-result":
+		return d.cmdIdeasResult(rest)
+	case "ideas-events":
+		return d.cmdIdeasEvents(rest)
+	case "validate-ideas":
+		return d.cmdValidateIdeas(rest)
+	case "cruxes":
+		return d.cmdCruxes(rest)
+	case "debate-payload":
+		return d.cmdDebatePayload(rest)
+	case "debate-result":
+		return d.cmdDebateResult(rest)
+	case "debate-events":
+		return d.cmdDebateEvents(rest)
+	case "validate-debate":
+		return d.cmdValidateDebate(rest)
 	case "boundaries":
 		fmt.Fprintln(d.Stdout, strings.Join(contractBoundaries, "\n"))
 		return 0
@@ -357,24 +387,48 @@ func (d *Deps) cmdMix(args []string) int {
 }
 
 func (d *Deps) cmdSeats(args []string) int {
-	author := ""
+	usage := "usage: lg-council seats [--mode DECISION_CHALLENGE|BLOCKER_CONSULT|DEBATE|IDEATE] [--seat <seat>=<provider>:<model>]...\n" +
+		"Every seat and the adjudicator run on the host's default subagent model. --seat assigns a provider, a model or both\n" +
+		"to a stance, to adjudicator or to all; providers: " + strings.Join(seatProviders, ", ") + ". Standing assignments come from\n" +
+		"the JSON file named by " + seatsFileEnv + " and apply before --seat."
 	mode := "DECISION_CHALLENGE"
+	var assignments []SeatAssignment
+	if path, _ := d.lookup(seatsFileEnv); path != "" {
+		value, err := d.readJSON(path)
+		if err != nil {
+			return d.usageError(err.Error())
+		}
+		if assignments, err = seatFileAssignments(value); err != nil {
+			return d.usageError(err.Error())
+		}
+	}
 	for i := 0; i < len(args); {
 		switch {
-		case args[i] == "--author" && i+1 < len(args):
-			author = args[i+1]
-			i += 2
+		case args[i] == "-h" || args[i] == "--help":
+			fmt.Fprintln(d.Stdout, usage)
+			return 0
 		case args[i] == "--mode" && i+1 < len(args):
 			mode = args[i+1]
 			i += 2
+		case args[i] == "--seat" && i+1 < len(args):
+			a, err := ParseSeatAssignment(args[i+1])
+			if err != nil {
+				return d.usageError(err.Error())
+			}
+			assignments = append(assignments, a)
+			i += 2
 		default:
-			return d.usageError("usage: lg-council seats [--author <family>] [--mode DECISION_CHALLENGE|BLOCKER_CONSULT]")
+			return d.usageError(usage)
 		}
 	}
-	if _, ok := outcomes[mode]; !ok {
-		return d.usageError("mode must be DECISION_CHALLENGE or BLOCKER_CONSULT")
+	if _, ok := outcomes[mode]; !ok && mode != debateMode && mode != ideateMode {
+		return d.usageError("mode must be DECISION_CHALLENGE, BLOCKER_CONSULT, DEBATE or IDEATE")
 	}
-	fmt.Fprintln(d.Stdout, pyjson.Dumps(SeatRoster(author, mode).object(), pyjson.Options{EnsureASCII: true, Indent: 2}))
+	roster, err := SeatRoster(mode, assignments)
+	if err != nil {
+		return d.usageError(err.Error())
+	}
+	fmt.Fprintln(d.Stdout, pyjson.Dumps(roster.object(), pyjson.Options{EnsureASCII: true, Indent: 2}))
 	return 0
 }
 
@@ -404,15 +458,24 @@ func (d *Deps) cmdSeatPayload(args []string) int {
 		{name: "instructions", required: true},
 		{name: "packet", required: true},
 		{name: "stance", required: true},
-		{name: "domain", required: true},
-		{name: "role", required: true},
-		{name: "rubric", required: true},
+		{name: "domain"},
+		{name: "role"},
+		{name: "rubric"},
+		{name: "brain"},
 		{name: "out"},
 	}
-	usage := "usage: lg-council seat-payload [-h] --instructions INSTRUCTIONS --packet PACKET --stance STANCE --domain DOMAIN --role ROLE --rubric RUBRIC [--out OUT]"
+	usage := "usage: lg-council seat-payload [-h] --instructions INSTRUCTIONS --packet PACKET --stance STANCE (--domain DOMAIN --role ROLE --rubric RUBRIC | --brain PRACTITIONER) [--out OUT]"
 	values, code, done := d.parseFlags("lg-council seat-payload", usage, specs, args)
 	if done {
 		return code
+	}
+	_, hasBrain := values["brain"]
+	for _, name := range []string{"domain", "role", "rubric"} {
+		if _, has := values[name]; has == hasBrain {
+			fmt.Fprintln(d.Stderr, usage)
+			fmt.Fprintln(d.Stderr, "lg-council seat-payload: error: give --domain, --role and --rubric, or --brain alone")
+			return 2
+		}
 	}
 	refs := filepath.Join(d.pluginRoot(), "skills", "council", "references")
 	read := func(path string) (string, bool) {
@@ -435,19 +498,28 @@ func (d *Deps) cmdSeatPayload(args []string) int {
 	if !ok3 {
 		return 2
 	}
-	domainText, ok4 := read(filepath.Join(refs, "lenses", values["domain"]+".md"))
-	if !ok4 {
-		return 2
+	var card, rubric, lens string
+	if hasBrain {
+		var err error
+		if card, rubric, err = d.brainCard(values["brain"]); err != nil {
+			return d.usageError(err.Error())
+		}
+		lens = LensID(values["stance"], brainDomain, values["brain"])
+	} else {
+		domainText, ok4 := read(filepath.Join(refs, "lenses", values["domain"]+".md"))
+		if !ok4 {
+			return 2
+		}
+		var ok5, found bool
+		if rubric, ok5 = read(values["rubric"]); !ok5 {
+			return 2
+		}
+		if card, found = ExtractCard(domainText, values["role"]); !found {
+			return d.usageError(fmt.Sprintf("no role card %s in lenses/%s.md", values["role"], values["domain"]))
+		}
+		lens = LensID(values["stance"], values["domain"], values["role"])
 	}
-	rubric, ok5 := read(values["rubric"])
-	if !ok5 {
-		return 2
-	}
-	card, found := ExtractCard(domainText, values["role"])
-	if !found {
-		return d.usageError(fmt.Sprintf("no role card %s in lenses/%s.md", values["role"], values["domain"]))
-	}
-	payload := BuildSeatPayload(instructions, LensID(values["stance"], values["domain"], values["role"]), packet, stance, card, rubric)
+	payload := BuildSeatPayload(instructions, lens, packet, stance, card, rubric)
 	if out, has := values["out"]; has {
 		if err := writeText(out, payload); err != nil {
 			fmt.Fprintf(d.Stderr, "error: %s\n", pyError(err, out))
