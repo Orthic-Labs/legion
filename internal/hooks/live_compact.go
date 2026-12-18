@@ -23,7 +23,7 @@ import (
 const compactInstructions = "Compaction rules (legion):\n" +
 	"- Keep verbatim: the user's original request and every explicit constraint or preference they stated.\n" +
 	"- Keep: decisions made and WHY; approaches that failed and why (so they are not retried); exact file paths, function names and commands that worked; the current plan step and remaining steps; open questions.\n" +
-	"- Keep the latest lifecycle state and evidence status (`lg-verify --status`) and the uncommitted-work state.\n" +
+	"- Keep the gate's latest result for this tree and the uncommitted-work state.\n" +
 	"- Drop: file contents that can be re-read, raw tool output, exploratory dead-end reading, pleasantries.\n" +
 	"- End with a 'Next action' line."
 
@@ -724,7 +724,7 @@ func compactSnapshot(ctx context.Context, db *sql.DB, env Envelope, cfg map[stri
 	if events := compactRecentEvents(ctx, db, 6, 15, env.Session); len(events) > 0 {
 		parts = append(parts, "## Recent legion events (dead ends and pushbacks: do not repeat them)\n- "+strings.Join(events, "\n- "))
 	}
-	parts = append(parts, "## Next action\nRe-read the plan and this file, check `lg-verify --status`, then continue with the first open item. Write Goal / Decisions / Dead ends with `lg-handoff <slug>` at the next boundary; that file carries no session tag, so resume does not offer it and the next session reads it by name (`lg-handoff --latest`).")
+	parts = append(parts, "## Next action\nRe-read the plan and this file, then continue with the first open item. Write Goal / Decisions / Dead ends with `lg-handoff <slug>` at the next boundary; that file carries no session tag, so resume does not offer it and the next session reads it by name (`lg-handoff --latest`).")
 	path, err := compactWriteHandoff(ctx, db, lenv, cfg, proj, "auto-compact", compactScopeTag(env.Session, taskID), strings.Join(parts, "\n"))
 	if err != nil {
 		return "", err

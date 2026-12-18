@@ -35,6 +35,8 @@ lg-guard approve [KEY]         allow ONE blocked call once; run it in your own t
 lg-guard reset-failures [all]  owner only (rule change): clear failure history and release a halt
 lg-guard config set [--user] KEY JSON | config unset [--user] KEY | config show
 lg-guard signer enroll | signer unsign | signer status
+lg-guard push-check             the pre-push decision; reads the pushed refs git writes on stdin
+lg-guard commit-check           the pre-commit decision; scans the index for secrets
 `
 
 // guardRefused is a refusal that lg-guard reports as "lg-guard: <message>".
@@ -724,6 +726,12 @@ func RunGuard(env *Env, args []string) int {
 	name := "status"
 	if len(args) > 0 {
 		name = args[0]
+	}
+	switch name {
+	case "push-check":
+		return runPushCheck(env)
+	case "commit-check":
+		return runCommitCheck(env)
 	}
 	commands := map[string]func(*guard, []string) (int, error){
 		"status": (*guard).cmdStatus, "freeze": (*guard).cmdFreeze, "unfreeze": (*guard).cmdUnfreeze,

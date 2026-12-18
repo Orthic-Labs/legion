@@ -465,6 +465,7 @@ func liveEditGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 	scope, scoped := hgWorkerScope(ctx, db, task, haveTask)
 	planDoc, planStates, havePlan := planStored(ctx, db, cfg)
 	havePlan = havePlan && cognitionEnabled(cfg)
+	planNote := ""
 	var notes []string
 
 	type item struct {
@@ -514,19 +515,6 @@ func liveEditGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 			r := hgEditDeny(fmt.Sprintf("`%s` is outside this assignment's scope (%s). Report it to the lead instead of editing it.", rel, strings.Join(shown, ", ")), "scope")
 			deny = &r
 		}
-		if deny == nil && havePlan && rel != "" && !strings.HasPrefix(rel, ".legion/") {
-			// C04 15D: a file that only waiting slices cover is not edited
-			// yet. The states come from stored rows; no file is read here.
-			if why := planstate.EditBlock(planDoc, planStates, rel); why != "" {
-				r := hgEditDeny(why, "plan_order")
-				deny = &r
-				owners := strings.Join(planstate.OwnersOf(planDoc, rel), ",")
-				since := turnStart(ctx, db, env)
-				if !cognitionLogged(ctx, db, env, since, "waiting_slice", owners, planMark(planDoc)) {
-					cognitionLog(ctx, db, env, cognitionNote{Handler: "edit_guard", Type: "check", Trigger: "waiting_slice", Slice: owners, Plan: planMark(planDoc)})
-				}
-			}
-		}
 		if deny == nil {
 			if why := hgWeakened(it.edit, rel); why != "" && !hgTaskNames(task, haveTask, rel) {
 				r := hgEditDeny(why+" Restore it, or have the task name this change.", "test_weakened")
@@ -536,6 +524,16 @@ func liveEditGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 		if deny != nil {
 			hgEditLog(ctx, db, env, fmt.Sprint(deny.Code), target)
 			return *deny, nil
+		}
+		if havePlan && planNote == "" && rel != "" && !strings.HasPrefix(rel, ".legion/") {
+			if why := planstate.EditBlock(planDoc, planStates, rel); why != "" {
+				planNote = why
+				owners := strings.Join(planstate.OwnersOf(planDoc, rel), ",")
+				since := turnStart(ctx, db, env)
+				if !cognitionLogged(ctx, db, env, since, "waiting_slice", owners, planMark(planDoc)) {
+					cognitionLog(ctx, db, env, cognitionNote{Handler: "edit_guard", Type: "check", Trigger: "waiting_slice", Slice: owners, Plan: planMark(planDoc)})
+				}
+			}
 		}
 		if len(hgSuppress.FindAllStringIndex(it.edit.new, -1)) > len(hgSuppress.FindAllStringIndex(it.edit.old, -1)) {
 			notes = append(notes, fmt.Sprintf("adds a lint or type suppression to `%s`: only acceptable with a reason stated in your reply", rel))
@@ -547,8 +545,15 @@ func liveEditGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 		}
 	}
 	hgRaiseDepth(ctx, db, task, haveTask, edits, proj, cfg, &notes)
+	text := ""
 	if len(notes) > 0 {
-		return HookResult{Context: "legion: this edit " + strings.Join(notes, " and ") + "."}, nil
+		text = "legion: this edit " + strings.Join(notes, " and ") + "."
+	}
+	if planNote != "" {
+		text = strings.TrimSpace(text + " legion plan: " + planNote)
+	}
+	if text != "" {
+		return HookResult{Context: text}, nil
 	}
 	return HookResult{}, nil
 }

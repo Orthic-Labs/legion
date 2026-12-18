@@ -265,8 +265,8 @@ func TestStopOtherItemsOrdersCleanupDriftComplexity(t *testing.T) {
 		{"complexity", "Complexity added: new dependencies: lodash. Name the requirement each one serves, or remove it."},
 	}
 	for i, w := range want {
-		if items[i].Kind != w.kind || items[i].Reason != w.reason || !items[i].Reopen {
-			t.Errorf("item %d = %+v, want %+v reopening", i, items[i], w)
+		if items[i].Kind != w.kind || items[i].Reason != w.reason || items[i].Reopen {
+			t.Errorf("item %d = %+v, want %+v as a note", i, items[i], w)
 		}
 	}
 	cfg := DefaultHookConfig()

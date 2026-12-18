@@ -24,7 +24,7 @@ metadata:
    - **blocked**: could not run here (say what blocked it: missing service, credentials, platform);
    - **not-run**: you did not run it (say why).
    Never describe a not-run or blocked check as passing, and never say "should work". Name the highest rung actually proven (`verified@R0`), never a bare "verified". In a managed repository, pass or fail comes from the gate's result file and the R0 verdict, never from an agent's statement; R0 is static evidence only, and a gate job that is queued, running or testing is pending.
-5. A session may end while the work is unverified, but the status stays unverified (`lg-verify --status`), the next session starts by saying so, and merging, releasing or publishing asks the user first. A task at depth 3 also needs an Oracle completion validation of the tree.
+5. A session may end while the work is unverified: say so plainly, with each check as pass, fail, blocked or not-run. Nothing reopens the turn for it. A push needs the gate's stored passing result for the commit (`gate build`), which git's pre-push hook reads; without it the push is refused with the command to run.
 6. No verify commands detected (`lg-verify` says so)? Ask the user for the test command once, and suggest adding it to `.legion/config.json` under `verify.commands` (the user approves that edit).
 
-Without this: no "done", "fixed" or "works". The stop gate blocks a finished-sounding reply when code changed and no full passing verification exists for it, and it rechecks the diff for weakened tests, debug leftovers and gate changes.
+Without this: no "done", "fixed" or "works". The stop gate does not check that you verified, so say what ran and what did not. It reopens a turn once for weakened tests, a change outside a freeze, changed quality gates or added suppressions.

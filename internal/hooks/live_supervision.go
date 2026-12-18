@@ -149,7 +149,7 @@ func sameProject(a, b string) bool {
 
 func supervisionStop(ctx context.Context, db *sql.DB, env Envelope) (HookResult, bool) {
 	if db == nil {
-		return HookResult{Decision: "deny", Reason: "Supervision state unavailable."}, true
+		return HookResult{}, false
 	}
 	session := sanitizeSession(env.Session)
 	var turn int64
@@ -157,7 +157,7 @@ func supervisionStop(ctx context.Context, db *sql.DB, env Envelope) (HookResult,
 	var reopened int
 	err := db.QueryRowContext(ctx, "SELECT turn,coalesce(prompt,''),coalesce(reopened,0) FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1", session).Scan(&turn, &prompt, &reopened)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return HookResult{Decision: "deny", Reason: "Unable to verify the current supervision turn."}, true
+		return HookResult{}, false
 	}
 	var task, criteria, scope, items string
 	q := "SELECT t.id,t.criteria_digest,t.scope_json,t.criteria_json FROM tasks t JOIN lifecycle l ON t.id=l.task_id WHERE l.from_state IS NULL AND "

@@ -4,62 +4,17 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 )
-
-var honestStopMessage = regexp.MustCompile(`(?i)not[- ]run|not verified|unverified|couldn'?t (run|verify|test|reproduce)|can(?:no|')t (run|verify|test)|unable to (run|verify|test)|did(?:n'?t| not) (run|verify|test)|(?:tests?|checks?|gates?|verification|build|lint|typecheck)\s+(?:is |are |were |was )?(?:still )?(?:failing|failed|red|broken|not run|skipped|blocked)`)
 
 var liveStopNoReopenStates = map[string]bool{
 	"verified": true, "complete": true, "pending-acceptance": true,
 	"blocked": true, "halted": true, "awaiting-run": true,
 }
 
-// liveStopChecks reads durable lifecycle/evidence state. Missing repository
-// state is absence of proof, not permission to invent a refusal or approval.
-func liveStopChecks(ctx context.Context, db *sql.DB, env Envelope) ([]StopResult, error) {
-	if db == nil {
-		return []StopResult{{Reopen: true, Reason: "[legion] stop verification is unavailable; completion cannot be approved.", Kind: "verification"}}, nil
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	var taskID, state string
-	var evidenceID sql.NullInt64
-	var evidenceRow sql.NullInt64
-	var invalidatedAt sql.NullInt64
-	err := db.QueryRowContext(ctx, `
-		SELECT t.id, COALESCE(l.to_state, ''), l.evidence_id, e.id, e.invalidated_at
-		FROM tasks t
-		LEFT JOIN lifecycle_now l ON l.task_id = t.id
-		LEFT JOIN evidence e ON e.id = l.evidence_id
-		WHERE t.active = 1 AND t.status = 'open' LIMIT 1`).Scan(&taskID, &state, &evidenceID, &evidenceRow, &invalidatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return []StopResult{{Reopen: true, Reason: "[legion] stop verification is unavailable; completion cannot be approved.", Kind: "verification"}}, nil
-	}
-	if taskID == "" {
-		return nil, nil
-	}
-	if liveStopNoReopenStates[state] && evidenceID.Valid && evidenceRow.Valid && !invalidatedAt.Valid {
-		return nil, nil
-	}
-	if liveStopNoReopenStates[state] {
-		return []StopResult{{Reopen: false, Reason: "[legion] lifecycle is " + state + ", but current verification evidence is missing or invalidated.", Kind: "verification"}}, nil
-	}
-	reason := "[legion] stop verification is unverified; completion cannot be approved."
-	if state != "" {
-		reason = fmt.Sprintf("[legion] lifecycle is %s; stop verification is unverified and completion cannot be approved.", state)
-	}
-	return []StopResult{{Reopen: true, Reason: reason, Kind: "verification"}}, nil
-}
-
-// arbitrateLiveStop applies stop re-entry, honest-report, blocked-condition,
-// and managed-ladder rules without turning missing evidence into approval.
+// arbitrateLiveStop applies the stop re-entry and blocked-condition rules. A
+// turn is reopened at most once, and only for a recorded finding.
 func arbitrateLiveStop(ctx context.Context, db *sql.DB, env Envelope, results []StopResult) (HookResult, error) {
 	return arbitrateConfiguredStop(ctx, db, env, results, false)
 }
@@ -90,18 +45,11 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 		}
 		return HookResult{Decision: "allow", UserMessage: warning}, nil
 	}
-	// C04 14D-5: an honest report excuses the verification reason only. A
-	// weakened test, a change outside the freeze or the plan, or any other
-	// recorded reason still reopens the turn once.
-	honest := finalMessageIsHonest(env.FinalMessage)
 	blocked := blockedStopConditions(env)
 
 	items := make([]StopResult, 0, len(results))
 	for _, result := range results {
 		if !result.Reopen || (result.BPCondition != nil && blocked[fmt.Sprint(result.BPCondition)]) {
-			continue
-		}
-		if (managed || honest) && result.Kind == "verification" {
 			continue
 		}
 		items = append(items, result)
@@ -127,15 +75,11 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 func stopVerificationWarning(results []StopResult) string {
 	var notes []string
 	for _, result := range results {
-		if (result.Kind == "verification" || result.Kind == metaChurnStopKind) && !result.Reopen && result.Reason != "" {
+		if !result.Reopen && result.Reason != "" {
 			notes = append(notes, result.Reason)
 		}
 	}
 	return strings.Join(notes, " ")
-}
-
-func finalMessageIsHonest(message *string) bool {
-	return message != nil && honestStopMessage.MatchString(*message)
 }
 
 func blockedStopConditions(env Envelope) map[string]bool {

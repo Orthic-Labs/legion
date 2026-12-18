@@ -32,7 +32,7 @@ func TestMissingRuntimeActionFromRefs(t *testing.T) {
 	if got := MissingRuntimeActionFromRefs("pre-push", refs); got != RuntimeAllow {
 		t.Fatalf("backup-only pre-push: got %q", got)
 	}
-	if got := MissingRuntimeActionFromRefs("pre-push", "bad"); got != RuntimeRefuse {
+	if got := MissingRuntimeActionFromRefs("pre-push", "bad"); got != RuntimeUnverified {
 		t.Fatalf("malformed pre-push: got %q", got)
 	}
 }

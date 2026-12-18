@@ -11,8 +11,8 @@
                "build/**", "target/**", "coverage/**", "**/__pycache__/**", "*.pyc"]
   },
   "ladder": { "mode": "local", "freshness_s": 86400 },
-  "push": { "policy": "by_depth", "qualification": "local" },
-  "stop_verify": { "enabled": true, "require_full": true, "require_commands": true },
+  "push": { "qualification": "local" },
+  "stop_verify": { "enabled": true },
   "checks": { "enabled": true, "weakening": true, "freeze": true, "gates": true, "cleanup": true,
               "suppressions": true, "drift": true, "complexity": true, "max_new_files": 3 },
   "loops": { "repeat_n": 3, "window": 12, "hard_stop_after": 3, "task_nudge_n": 5, "task_halt_n": 8 },

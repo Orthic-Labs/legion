@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Orthic-Labs/legion/internal/delivery"
 )
 
 func hgGateRun(t *testing.T, proj, command string, cfg map[string]any) HookResult {
@@ -193,25 +195,9 @@ func TestGateForcePushRules(t *testing.T) {
 	proj := t.TempDir()
 	hgExpectGate(t, proj, "git push --force origin HEAD:main", "deny", "protected_branch")
 	hgExpectGate(t, proj, "git push origin +release", "deny", "protected_branch")
-	hgExpectGate(t, proj, "git push -f origin feature", "ask", "rewrites_pushed")
 	got := hgGateRun(t, proj, "git push --force-with-lease origin feature", nil)
 	if got.Code == "protected_branch" {
 		t.Fatalf("a lease push to a feature branch is not a protected-branch push: %+v", got)
-	}
-}
-
-func TestGateHistoryRewriteAsksOnlyWhenPushed(t *testing.T) {
-	proj := t.TempDir()
-	got := hgExpectGate(t, proj, "git rebase main && git push origin feature", "ask", "rewrites_pushed")
-	if !strings.Contains(got.Reason, "Pushes a rebased or amended branch") {
-		t.Fatalf("reason: %q", got.Reason)
-	}
-	hgExpectGate(t, proj, "git commit --amend -m x && git push origin feature", "ask", "rewrites_pushed")
-	hgExpectGate(t, proj, "git push origin --delete feature", "ask", "rewrites_pushed")
-	hgExpectGate(t, proj, "git filter-repo --path x", "ask", "rewrites_pushed")
-	got = hgGateRun(t, proj, "git rebase main", nil)
-	if got.Decision == "ask" {
-		t.Fatalf("a local rebase is not a pushed-history rewrite: %+v", got)
 	}
 }
 
@@ -322,38 +308,38 @@ func hgTestRepo(t *testing.T) string {
 	return dir
 }
 
-func TestGateAsksBeforeDiscardingUncommittedWork(t *testing.T) {
+func TestGateNeverAsksForGitOperations(t *testing.T) {
+	real := delivery.DefaultRunner()
+	hgDeliveryRunner = func() delivery.Runner {
+		return delivery.Runner{Git: real.Git, Gate: func(string, ...string) (string, int, bool) { return "", 0, false }}
+	}
+	t.Cleanup(func() { hgDeliveryRunner = delivery.DefaultRunner })
 	repo := hgTestRepo(t)
-	hgExpectGate(t, repo, "git reset --hard", "", "") // clean tree: nothing to lose
+	hgGitIn(t, repo, "branch", "feature")
 	if err := os.WriteFile(filepath.Join(repo, "a.txt"), []byte("changed\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	hgExpectGate(t, repo, "git reset --hard", "ask", "destroys_uncommitted")
-	hgExpectGate(t, repo, "git checkout -- a.txt", "ask", "destroys_uncommitted")
-	hgExpectGate(t, repo, "git restore .", "ask", "destroys_uncommitted")
 	if err := os.MkdirAll(filepath.Join(repo, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(repo, "sub", "new.txt"), []byte("n\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(repo, "sub", "new.txt"), []byte("new\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	hgExpectGate(t, repo, "git clean -fd", "ask", "destroys_uncommitted")
-	hgExpectGate(t, repo, "git clean -n", "", "")
-	got := hgExpectGate(t, repo, "rm -rf sub", "ask", "destroys_uncommitted")
-	if !strings.Contains(got.Reason, "holds uncommitted work") {
-		t.Fatalf("reason: %q", got.Reason)
+	for _, command := range []string{
+		"git reset --hard",
+		"git checkout -- a.txt",
+		"git clean -fd",
+		"rm -rf sub",
+		"git branch -D feature",
+		"git push -f origin feature",
+		"git rebase main && git push origin feature",
+		"git push origin --delete feature",
+		"git filter-repo --path x",
+	} {
+		if got := hgGateRun(t, repo, command, nil); got.Decision == "ask" {
+			t.Errorf("%q: the host's own permission settings decide; Legion does not ask: %+v", command, got)
+		}
 	}
-	hgExpectGate(t, repo, "rm -rf node_modules", "", "")
-}
-
-func TestGateAsksBeforeDeletingUnpushedBranch(t *testing.T) {
-	repo := hgTestRepo(t)
-	hgGitIn(t, repo, "branch", "feature")
-	got := hgExpectGate(t, repo, "git branch -D feature", "ask", "deletes_unpushed_branch")
-	if !strings.Contains(got.Reason, "`feature`") {
-		t.Fatalf("reason: %q", got.Reason)
-	}
-	hgExpectGate(t, repo, "git branch -D nonexistent", "", "")
 }
 
 func TestGateSecretScanOnCommit(t *testing.T) {
@@ -400,6 +386,9 @@ func TestGateSecretScanCoversOnlyWhatTheCommitAdds(t *testing.T) {
 	if secretScan("cd " + repo + ` && git add .gate.toml && git commit -m "gate"`) {
 		t.Fatal("cd to the checkout before a named add still scans only the named path")
 	}
+	if secretScan(`git add .gate.toml && git commit -m "follow cd first, then git add the rest"`) {
+		t.Fatal("words inside a commit message are not commands")
+	}
 	if !secretScan(`git add . && git commit -m "all"`) {
 		t.Fatal("`git add .` stages the untracked file that holds the key")
 	}
@@ -415,6 +404,9 @@ func TestGateSecretScanCoversOnlyWhatTheCommitAdds(t *testing.T) {
 		`git -C . add qa/fixture_test.txt && git commit -m "work tree"`,
 		`cd qa && git add fixture_test.txt && git commit -m "relative cd"`,
 		"cd " + filepath.Join(repo, "qa") + ` && git add fixture_test.txt && git commit -m "absolute cd"`,
+		`(cd qa && git add fixture_test.txt) && git commit -m "subshell"`,
+		`git add -f qa/fixture_test.txt && git commit -m "forced"`,
+		"if true; then cd qa; fi; git add fixture_test.txt && git commit -m hidden",
 	} {
 		if !secretScan(command) {
 			t.Fatalf("%q stages the file that holds the key", command)
@@ -431,6 +423,17 @@ func TestGateSecretScanCoversOnlyWhatTheCommitAdds(t *testing.T) {
 	}
 	if !secretScan(`git commit -am "everything"`) {
 		t.Fatal("commit -a takes every tracked change, the key in src/b.rs included")
+	}
+	for _, command := range []string{`git -c core.editor=true commit -am "everything"`, `git commit -m "one path" src/b.rs`, `git commit --only src/b.rs -m "only"`} {
+		if !secretScan(command) {
+			t.Fatalf("%q records the working-tree key in src/b.rs", command)
+		}
+	}
+	if secretScan(`git commit -m "message only"`) {
+		t.Fatal("a plain commit records the index, which holds no key")
+	}
+	if secretScan(`git commit -uno -m "no untracked"`) {
+		t.Fatal("-uno is a status option, not --only")
 	}
 	write("src/a.rs", "aws="+key+"\n")
 	if !secretScan(`git add src/a.rs && git commit -m "a"`) {
@@ -468,5 +471,26 @@ func TestPushTargetAndGitParts(t *testing.T) {
 	}
 	if hgGitPartsOf(ParseShellEntries("ls")[0]).ok {
 		t.Fatal("only git entries have git parts")
+	}
+}
+
+func TestSecretScanReadsTheCheckoutTheCommitActsOn(t *testing.T) {
+	session := hgTestRepo(t)
+	other := hgTestRepo(t)
+	key := "AKIA" + "ABCDEFGHIJKLMNOP"
+	if err := os.WriteFile(filepath.Join(other, "cfg.txt"), []byte("aws="+key+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hgGitIn(t, other, "add", "cfg.txt")
+	for _, command := range []string{
+		"cd " + filepath.ToSlash(other) + ` && git commit -m "elsewhere"`,
+		"git -C " + filepath.ToSlash(other) + ` commit -m "elsewhere"`,
+	} {
+		if got := hgGateRun(t, session, command, nil); got.Code != "secret_scan" {
+			t.Errorf("%q commits the other checkout's index, which holds the key: %+v", command, got)
+		}
+	}
+	if got := hgGateRun(t, session, `git commit -m "here"`, nil); got.Code == "secret_scan" {
+		t.Fatalf("this checkout's index holds no key: %+v", got)
 	}
 }

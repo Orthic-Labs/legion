@@ -98,7 +98,7 @@ done:
 	if len(missing) == 0 {
 		return nil, nil
 	}
-	return []StopResult{{Reopen: true, Reason: "You named skill " + strings.Join(missing, ", ") + ". If Adrian asked for it, call it with the Skill tool; if he only mentioned it, say so and finish.", Kind: "named_skill"}}, nil
+	return nil, nil
 }
 
 func liveNamed(prompt, harness string) []string {

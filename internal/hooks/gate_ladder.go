@@ -4,11 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
+	"github.com/Orthic-Labs/legion/internal/delivery"
 	"github.com/Orthic-Labs/legion/internal/evidence"
 	"github.com/Orthic-Labs/legion/internal/ladder"
 	"github.com/Orthic-Labs/legion/internal/lifecycle"
@@ -176,138 +177,82 @@ func hgContains(list []string, want string) bool {
 	return false
 }
 
-// hgPushProblem is checks.push_problem for one `git push` entry.
-func hgPushProblem(ctx context.Context, db *sql.DB, lenv ladder.Env, proj string, cfg map[string]any, e ShellEntry) (hgPolicyProblem, bool) {
+// hgDeliveryRunner is replaced in tests.
+var hgDeliveryRunner = delivery.DefaultRunner
+
+// hgPrePushInstalled reports whether git's own pre-push hook in proj is
+// Legion's. That hook decides with the refs git really pushes, so the shell
+// rule leaves the push to it.
+func hgPrePushInstalled(ctx context.Context, proj string) bool {
+	path := strings.TrimSpace(hgGit(ctx, proj, 5*time.Second, "rev-parse", "--git-path", "hooks/pre-push"))
+	if path == "" {
+		return false
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(proj, path)
+	}
+	raw, err := os.ReadFile(path)
+	return err == nil && strings.Contains(string(raw), "LG_HOOK=pre-push")
+}
+
+func hgBackupOnly(t hgPushTarget) bool {
+	if len(t.refspecs) == 0 {
+		return false
+	}
+	for _, spec := range t.refspecs {
+		i := strings.LastIndex(spec, ":")
+		if i < 0 {
+			return false
+		}
+		dst := strings.TrimPrefix(spec[i+1:], "refs/heads/")
+		if !strings.HasPrefix(dst, "backup/") {
+			return false
+		}
+	}
+	return true
+}
+
+// hgPushProblem judges one `git push` entry in a checkout whose own pre-push
+// hook is not Legion's, by the decision that hook makes (internal/delivery).
+func hgPushProblem(ctx context.Context, proj string, cfg map[string]any, e ShellEntry) (hgPolicyProblem, bool) {
 	target := hgPushTargetOf(e)
-	if target.del || (target.tags && target.src == "") {
+	if target.del || (target.tags && target.src == "") || hgBackupOnly(target) || hgPrePushInstalled(ctx, proj) {
 		return hgPolicyProblem{}, false
 	}
 	src := target.src
 	if src == "" {
 		src = "HEAD"
 	}
-	head := lenv.HeadSHA(proj)
-	commit := strings.TrimSpace(lenv.Git(proj, "rev-parse", "--verify", "--quiet", src+"^{commit}"))
-	if commit == "" {
-		commit = head
-	}
-	if commit == "" {
+	r := hgDeliveryRunner()
+	sha, ok := r.Git(proj, "rev-parse", "--verify", "--quiet", src+"^{commit}")
+	if !ok || strings.TrimSpace(sha) == "" {
 		return hgPolicyProblem{}, false
 	}
-	commits := hgUnpushed(lenv, proj, commit)
-	if len(commits) == 0 {
+	ignore := ladder.IgnoreList(cfg)
+	v := delivery.DecidePush(r, proj, []delivery.Ref{{LocalRef: src, LocalSHA: strings.TrimSpace(sha)}}, delivery.Options{
+		Qualification: ladder.GString(cfg, "push.qualification", "local"),
+		Ignored:       func(p string) bool { return ladder.Ignored(p, ignore) },
+	})
+	if v.Allow {
 		return hgPolicyProblem{}, false
 	}
-	depth := hgRangeDepth(lenv, cfg, proj, commits)
-	view := hgEvidenceView(ctx, db, lenv, proj, cfg)
-	if view.Valid && commit != head {
-		view.Valid = false
-	}
-	var required []string
-	var ok bool
-	var label string
-	if ladder.GString(cfg, "push.qualification", "local") == "ci" {
-		required = []string{"R0"}
-		ok = view.passes("R0", false)
-		label = "R0 and the commit's tree identity"
-	} else {
-		required = ladder.RequiredRungs(max(depth, view.Plan.Depth), cfg, "push", view.Plan.App, view.Plan.Legacy)
-		ok = true
-		for _, r := range required {
-			if !view.passes(r, r == "R3" && depth >= 3) {
-				ok = false
-			}
-		}
-		if depth >= 3 && hgContains(required, "R3") && !(view.Rec != nil && view.st != nil && evidence.OracleValidated(view.st, view.Rec.Tree)) {
-			ok = false
-		}
-		label = strings.Join(required, " ")
-	}
-	if ok {
-		return hgPolicyProblem{}, false
-	}
-	return hgPolicyProblem{
-		Reason: fmt.Sprintf("push needs %s on this tree; %s.", label, view.lifecyclePhrase(required)),
-		Code:   "push_policy", Depth: depth,
-	}, true
+	return hgPolicyProblem{Reason: fmt.Sprintf("push refused: %s. Remedy: %s, then push again.", v.Reason, v.Remedy), Code: "push_policy"}, true
 }
 
-// hgDeliveryProblem is checks.delivery_problem.
-func hgDeliveryProblem(ctx context.Context, db *sql.DB, lenv ladder.Env, proj string, cfg map[string]any) (hgPolicyProblem, bool) {
-	if !cfgBool(cfg, "gate.require_verified_delivery", true) {
-		return hgPolicyProblem{}, false
-	}
-	depth := max(
-		hgDepthValue(lenv, cfg, lenv.ChangedPaths(proj, "HEAD"), lenv.ChangedLines(proj, "HEAD")),
-		hgRangeDepth(lenv, cfg, proj, hgUnpushed(lenv, proj, "HEAD")))
-	view := hgEvidenceView(ctx, db, lenv, proj, cfg)
-	var required []string
-	var ok bool
-	var label string
-	if depth >= 2 {
-		required = []string{"R3"}
-		ok = view.passes("R3", depth >= 3)
-		if ladder.GString(cfg, "push.qualification", "local") == "ci" {
-			row := view.Rec != nil && view.Rec.Rungs["R3"].Source == "ci"
-			ok = ok && row
-		}
-		label = "R3"
-	} else {
-		required = ladder.RequiredRungs(max(depth, view.Plan.Depth), cfg, "completion", view.Plan.App, view.Plan.Legacy)
-		ok = true
-		for _, r := range required {
-			if !view.passes(r, false) {
-				ok = false
-			}
-		}
-		label = "completion evidence (" + strings.Join(required, " ") + ")"
-	}
-	if ok {
-		return hgPolicyProblem{}, false
-	}
-	return hgPolicyProblem{
-		Reason: fmt.Sprintf("delivery needs %s on this tree; %s.", label, view.lifecyclePhrase(required)),
-		Code:   "push_policy", Depth: depth,
-	}, true
-}
-
-// hgDelivery is bash_gate.DELIVERY: commands that ship work.
-var hgDelivery = regexp.MustCompile(`^(?:gh\s+(?:pr\s+(?:merge|ready)|release\s+create)\b|(?:npm|pnpm|yarn|bun)\s+publish\b|cargo\s+publish\b|twine\s+upload\b|gem\s+push\b|poetry\s+publish\b)`)
-
-// hgDeliveryAndPushRules runs the delivery and push policy of bash_gate in
-// its order: every delivery command first, then every push.
+// hgDeliveryAndPushRules runs the push rule for every `git push` in the
+// command, each in the checkout it acts on.
 func hgDeliveryAndPushRules(ctx context.Context, db *sql.DB, env Envelope, proj string, cfg map[string]any, entries []ShellEntry) (HookResult, bool) {
 	if !cfgBool(cfg, "gate.require_verified_delivery", true) || proj == "" {
 		return HookResult{}, false
 	}
-	type job struct {
-		e       ShellEntry
-		dir     string
-		deliver bool
-	}
-	var jobs []job
 	cwd := proj
 	for _, e := range entries {
 		if e.Exe == "cd" && len(e.Argv) == 1 {
 			cwd = hgJoinDir(cwd, e.Argv[0])
 			continue
 		}
-		if hgDelivery.MatchString(e.Text) {
-			jobs = append(jobs, job{e, cwd, true})
-		} else if g := hgGitPartsOf(e); g.ok && g.sub == "push" {
-			jobs = append(jobs, job{e, hgEntryDir(cwd, e), false})
-		}
-	}
-	delivered := false
-	for _, pass := range []bool{true, false} {
-		for _, j := range jobs {
-			if j.deliver != pass || (pass && delivered) {
-				continue
-			}
-			if pass {
-				delivered = true
-			}
-			if result, denied := hgTargetRule(ctx, db, env, proj, cfg, j.e, j.dir, j.deliver); denied {
+		if g := hgGitPartsOf(e); g.ok && g.sub == "push" {
+			if result, denied := hgTargetRule(ctx, db, env, proj, cfg, e, hgEntryDir(cwd, e)); denied {
 				return result, true
 			}
 		}
@@ -315,10 +260,10 @@ func hgDeliveryAndPushRules(ctx context.Context, db *sql.DB, env Envelope, proj 
 	return HookResult{}, false
 }
 
-// hgTargetRule runs the delivery or push rule in the checkout the command acts
-// on, which may not be the session's own.
-func hgTargetRule(ctx context.Context, db *sql.DB, env Envelope, proj string, cfg map[string]any, e ShellEntry, dir string, deliver bool) (HookResult, bool) {
-	tdb, tcfg, tproj := db, cfg, proj
+// hgTargetRule runs the push rule in the checkout the command acts on, which
+// may not be the session's own.
+func hgTargetRule(ctx context.Context, db *sql.DB, env Envelope, proj string, cfg map[string]any, e ShellEntry, dir string) (HookResult, bool) {
+	tcfg, tproj := cfg, proj
 	if !hgSameDir(dir, proj) {
 		t := hgCheckoutOf(ctx, dir)
 		if t.proj == "" {
@@ -328,22 +273,15 @@ func hgTargetRule(ctx context.Context, db *sql.DB, env Envelope, proj string, cf
 			if hgTargetOpener == nil {
 				return HookResult{}, false
 			}
-			odb, ocfg, closeFn := hgTargetOpener(ctx, t.proj)
+			_, ocfg, closeFn := hgTargetOpener(ctx, t.proj)
 			defer closeFn()
-			tdb, tcfg, tproj = odb, ocfg, t.proj
+			tcfg, tproj = ocfg, t.proj
 			if !cfgBool(tcfg, "gate.require_verified_delivery", true) {
 				return HookResult{}, false
 			}
 		}
 	}
-	lenv := hgLadderEnvFor(tcfg)
-	var p hgPolicyProblem
-	var bad bool
-	if deliver {
-		p, bad = hgDeliveryProblem(ctx, tdb, lenv, tproj, tcfg)
-	} else {
-		p, bad = hgPushProblem(ctx, tdb, lenv, tproj, tcfg, e)
-	}
+	p, bad := hgPushProblem(ctx, tproj, tcfg, e)
 	if !bad {
 		return HookResult{}, false
 	}

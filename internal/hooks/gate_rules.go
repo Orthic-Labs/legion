@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/delivery"
 )
 
 // This file ports core/hooks/bash_gate.py's rules (everything except build
@@ -102,16 +104,6 @@ var hgNotes = []hgGateRule{
 	{hgRx(`(?i)(^|[;&|]\s*)sudo\b`), "runs with root privileges"},
 }
 
-var hgSecrets = []hgGateRule{
-	{hgRx(`AKIA[0-9A-Z]{16}`), "AWS access key"},
-	{hgRx(`-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----`), "private key"},
-	{hgRx(`\bgh[pousr]_[A-Za-z0-9]{36,}\b`), "GitHub token"},
-	{hgRx(`\bxox[baprs]-[A-Za-z0-9-]{10,}`), "Slack token"},
-	{hgRx(`\bsk-(live|proj|ant)-[A-Za-z0-9_\-]{20,}|\bsk_live_[A-Za-z0-9]{20,}`), "API secret key"},
-	{hgRx(`\bAIza[0-9A-Za-z\-_]{35}\b`), "Google API key"},
-	{hgRx(`(?i)\b(password|passwd|secret|api_?key|token)\s*[:=]\s*['"][^'"\s]{12,}['"]`), "hard-coded credential"},
-}
-
 var hgCommitAll = hgRx(`\bgit\s+commit\b[^;&|]*(\s-[a-zA-Z]*a[a-zA-Z]*\b|\s--all\b|\s--include\b|\s-i\b|\s--\s)`)
 var hgAddText = hgRx(`\bgit\s+(add|stage)\b`)
 
@@ -130,17 +122,17 @@ var hgMoveExes = map[string]bool{"cd": true, "chdir": true, "pushd": true, "popd
 // glob, pathspec magic, a variable, a pathspec file, another work tree, a
 // directory change it cannot follow, or an add the parser did not surface)
 // widens the scan to the tree.
-func hgAddTargets(proj, cwd string, entries []ShellEntry, cmd string) ([]string, int) {
+func hgAddTargets(proj, cwd string, entries []ShellEntry, cmd string) (paths []string, mode int, forced bool) {
 	base := proj
 	if cwd != "" {
 		base = cwd
 	}
-	var paths []string
-	adds, tracked, moved := 0, false, false
+	adds, tracked, moved, followed := 0, false, false, 0
 	for i, e := range entries {
 		if hgMoveExes[e.Exe] {
-			if i == 0 && e.Exe == "cd" && len(e.Argv) == 1 && filepath.IsAbs(e.Argv[0]) && !strings.ContainsAny(e.Argv[0], "$`*?[~") {
+			if i == 0 && e.Exe == "cd" && len(e.Argv) == 1 && filepath.IsAbs(e.Argv[0]) && !strings.ContainsAny(e.Argv[0], "$`*?[~") && strings.HasPrefix(strings.TrimSpace(cmd), "cd ") {
 				base = filepath.Clean(e.Argv[0])
+				followed = 1
 			} else {
 				moved = true
 			}
@@ -152,7 +144,7 @@ func hgAddTargets(proj, cwd string, entries []ShellEntry, cmd string) ([]string,
 		}
 		adds++
 		if moved || len(e.Argv) == 0 || e.Argv[0] != parts.sub {
-			return nil, hgAddTree
+			return nil, hgAddTree, forced
 		}
 		named, literal := 0, false
 		for _, a := range parts.args {
@@ -161,21 +153,28 @@ func hgAddTargets(proj, cwd string, entries []ShellEntry, cmd string) ([]string,
 				case a == "--":
 					literal = true
 				case a == "--all" || a == "--no-ignore-removal" || strings.HasPrefix(a, "--pathspec-from-file"):
-					return nil, hgAddTree
+					return nil, hgAddTree, forced
 				case a == "--update":
 					tracked = true
 					named++
+				case a == "--force":
+					forced = true
 				case strings.HasPrefix(a, "--"):
 				case strings.Contains(a, "A"):
-					return nil, hgAddTree
-				case strings.Contains(a, "u"):
-					tracked = true
-					named++
+					return nil, hgAddTree, forced
+				default:
+					if strings.Contains(a, "f") {
+						forced = true
+					}
+					if strings.Contains(a, "u") {
+						tracked = true
+						named++
+					}
 				}
 				continue
 			}
 			if a == "." || strings.HasPrefix(a, ":") || strings.ContainsAny(a, "*?[$`~") {
-				return nil, hgAddTree
+				return nil, hgAddTree, forced
 			}
 			full := a
 			if !filepath.IsAbs(full) {
@@ -183,7 +182,7 @@ func hgAddTargets(proj, cwd string, entries []ShellEntry, cmd string) ([]string,
 			}
 			rel, err := filepath.Rel(proj, full)
 			if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-				return nil, hgAddTree
+				return nil, hgAddTree, forced
 			}
 			paths = append(paths, rel)
 			named++
@@ -192,17 +191,70 @@ func hgAddTargets(proj, cwd string, entries []ShellEntry, cmd string) ([]string,
 			tracked = true
 		}
 	}
+	bare := hgQuoted.ReplaceAllString(cmd, "")
 	switch {
-	case adds < len(hgAddText.FindAllString(cmd, -1)):
-		return nil, hgAddTree
-	case adds == 0:
-		return nil, hgAddNone
+	case adds == 0 && len(hgAddText.FindAllString(bare, -1)) == 0:
+		return nil, hgAddNone, false
+	case adds < len(hgAddText.FindAllString(bare, -1)) || len(hgMoveText.FindAllString(bare, -1)) > followed:
+		return nil, hgAddTree, forced
 	case tracked && len(paths) > 0:
-		return nil, hgAddTree
+		return nil, hgAddTree, forced
 	case tracked:
-		return nil, hgAddTracked
+		return nil, hgAddTracked, forced
 	}
-	return paths, hgAddPaths
+	return paths, hgAddPaths, forced
+}
+
+// hgQuoted is a quoted span of a command: a message or a path, never a command word.
+var hgQuoted = hgRx(`"(?:[^"\\]|\\.)*"|'[^']*'`)
+
+var hgMoveText = hgRx(`(?i)(^|[\s;&|(){}])(cd|chdir|pushd|popd|set-location)\s`)
+
+var hgCommitValueFlags = map[string]bool{"--message": true, "--file": true, "--author": true, "--date": true, "--template": true, "--reuse-message": true, "--reedit-message": true, "--fixup": true, "--squash": true, "--cleanup": true, "--trailer": true}
+
+// hgCommitTakesTracked reports a git commit that records working-tree content
+// the index does not hold yet: -a, --include, --only, or named paths.
+func hgCommitTakesTracked(entries []ShellEntry) bool {
+	for _, e := range entries {
+		parts := hgGitPartsOf(e)
+		if parts.sub != "commit" {
+			continue
+		}
+		literal := false
+		for i := 0; i < len(parts.args); i++ {
+			a := parts.args[i]
+			switch {
+			case literal:
+				return true
+			case a == "--":
+				literal = true
+			case a == "--all" || a == "--include" || a == "--only":
+				return true
+			case strings.HasPrefix(a, "--"):
+				if hgCommitValueFlags[a] {
+					i++
+				}
+			case strings.HasPrefix(a, "-") && len(a) > 1:
+				for j, c := range a[1:] {
+					if c == 'u' || c == 'S' {
+						break
+					}
+					if c == 'a' || c == 'i' || c == 'o' {
+						return true
+					}
+					if strings.ContainsRune("mFCct", c) {
+						if j == len(a)-2 {
+							i++
+						}
+						break
+					}
+				}
+			default:
+				return true
+			}
+		}
+	}
+	return false
 }
 
 var hgXargsRm = hgRx(`\bxargs\b[^|;&]*\brm\b`)
@@ -741,193 +793,6 @@ var (
 	hgDeleteForce = hgRx(`^-[a-zA-Z]*D`)
 )
 
-// hgDestroys is bash_gate._destroys.
-func hgDestroys(ctx context.Context, entries []ShellEntry, proj, text string) string {
-	var tracked, untracked []string
-	loaded := false
-	status := func() ([]string, []string) {
-		if !loaded {
-			tracked, untracked = hgTreeStatus(ctx, proj)
-			loaded = true
-		}
-		return tracked, untracked
-	}
-	underAny := func(list []string, rel string) bool {
-		for _, d := range list {
-			if hgUnder(d, rel) {
-				return true
-			}
-		}
-		return false
-	}
-	for _, e := range entries {
-		if g := hgGitPartsOf(e); g.ok {
-			plain, flags := []string{}, []string{}
-			for _, a := range g.args {
-				if strings.HasPrefix(a, "-") {
-					flags = append(flags, a)
-				} else {
-					plain = append(plain, a)
-				}
-			}
-			switch {
-			case g.sub == "reset" && hgIn(flags, "--hard"):
-				if t, _ := status(); len(t) > 0 {
-					return "Discards uncommitted changes to tracked files."
-				}
-			case g.sub == "clean":
-				forced := false
-				for _, f := range flags {
-					if hgForceFlag.MatchString(f) || f == "--force" {
-						forced = true
-					}
-				}
-				if !forced {
-					continue
-				}
-				dry := false
-				for _, f := range flags {
-					if f == "-n" || f == "--dry-run" || hgDryRunShort.MatchString(f) {
-						dry = true
-					}
-				}
-				if dry {
-					continue
-				}
-				if _, u := status(); len(u) > 0 {
-					return "Deletes untracked files that are not committed."
-				}
-			case g.sub == "checkout" || g.sub == "restore":
-				paths := plain
-				if g.sub == "checkout" && hgIn(g.args, "--") {
-					for k, a := range g.args {
-						if a == "--" {
-							paths = g.args[k+1:]
-							break
-						}
-					}
-				} else if g.sub == "checkout" {
-					anyPath := false
-					for _, p := range plain {
-						if p == "." || p == ":/" || strings.Contains(p, "/") {
-							anyPath = true
-						} else if _, err := os.Stat(filepath.Join(proj, p)); err == nil {
-							anyPath = true
-						}
-					}
-					if !anyPath {
-						paths = nil
-					}
-				}
-				if len(paths) == 0 && !(g.sub == "restore" && len(plain) == 0) {
-					continue
-				}
-				dirty, _ := status()
-				for _, p := range paths {
-					if (p == "." || p == ":/") && len(dirty) > 0 {
-						return "Overwrites uncommitted changes."
-					}
-				}
-				for _, p := range paths {
-					rel := ""
-					if p != "." {
-						rel = strings.TrimLeft(strings.ReplaceAll(p, "\\", "/"), "./")
-					}
-					if underAny(dirty, rel) {
-						return fmt.Sprintf("Overwrites uncommitted changes to %s.", p)
-					}
-				}
-			}
-			continue
-		}
-		if hgRmExes[e.Exe] && hgIsRecursive(e) {
-			for _, t := range e.Argv {
-				if strings.HasPrefix(t, "-") || (e.Exe != "rm" && hgDriveFlag.MatchString(t)) {
-					continue
-				}
-				if t == "" || hgSafeTarget(t) {
-					continue
-				}
-				_, rel := hgPathState(strings.ReplaceAll(t, "\\", "/"), proj, map[string]any{})
-				if rel == "" {
-					continue
-				}
-				tr, un := status()
-				if underAny(append(append([]string{}, tr...), un...), rel) {
-					return fmt.Sprintf("Recursively deletes %s, which holds uncommitted work.", t)
-				}
-			}
-			continue
-		}
-		if e.Exe == "find" && hgIn(e.Argv, "-delete") {
-			if tr, un := status(); len(tr) > 0 || len(un) > 0 {
-				return "Bulk delete in a tree that has uncommitted work."
-			}
-		}
-		if hgXargsRm.MatchString(text) {
-			if tr, un := status(); len(tr) > 0 || len(un) > 0 {
-				return "Bulk delete in a tree that has uncommitted work."
-			}
-		}
-	}
-	return ""
-}
-
-// hgBranchDelete is bash_gate._branch_delete.
-func hgBranchDelete(ctx context.Context, entries []ShellEntry, proj string) string {
-	for _, e := range entries {
-		g := hgGitPartsOf(e)
-		if !g.ok || g.sub != "branch" {
-			continue
-		}
-		force := hgIn(g.args, "--delete") && hgIn(g.args, "--force") || hgIn(g.args, "-d") && hgIn(g.args, "--force")
-		for _, a := range g.args {
-			if hgDeleteForce.MatchString(a) {
-				force = true
-			}
-		}
-		if !force {
-			continue
-		}
-		for _, name := range hgPlainArgs(g.args) {
-			if hgBranchUnpushed(ctx, proj, name) {
-				return name
-			}
-		}
-	}
-	return ""
-}
-
-// hgHistoryRewrite is bash_gate._history_rewrite.
-func hgHistoryRewrite(entries []ShellEntry) string {
-	seenRewrite := false
-	for _, e := range entries {
-		g := hgGitPartsOf(e)
-		if !g.ok {
-			continue
-		}
-		switch g.sub {
-		case "filter-branch", "filter-repo":
-			return "Rewrites history."
-		case "rebase":
-			seenRewrite = true
-		case "commit":
-			if hgIn(g.args, "--amend") {
-				seenRewrite = true
-			}
-		case "push":
-			t := hgPushTargetOf(e)
-			if t.del && !t.tags {
-				return "Deletes a branch on the remote."
-			}
-			if seenRewrite {
-				return "Pushes a rebased or amended branch."
-			}
-		}
-	}
-	return ""
-}
-
 func hgNoteContext(text string) string {
 	var notes []string
 	for _, n := range hgNotes {
@@ -946,45 +811,31 @@ func hgNoteContext(text string) string {
 
 // hgSecretInDiff is checks.secret_in_diff.
 func hgSecretInDiff(diff string) (name, sample string, found bool) {
-	var added []string
-	for _, l := range strings.Split(diff, "\n") {
-		if strings.HasPrefix(l, "+") && !strings.HasPrefix(l, "+++") {
-			added = append(added, l)
-		}
-	}
-	body := strings.Join(added, "\n")
-	for _, s := range hgSecrets {
-		if m := s.rx.FindString(body); m != "" {
-			cut := m
-			if len(cut) > 12 {
-				cut = cut[:12]
-			}
-			return s.why, cut + "...", true
-		}
-	}
-	return "", "", false
+	return delivery.SecretInDiff(diff)
 }
 
 // hgStagedSecret is checks.staged_secret.
 func hgStagedSecret(ctx context.Context, proj, cwd string, entries []ShellEntry, cmd string) (string, string, bool) {
 	diff := hgGit(ctx, proj, 8*time.Second, "diff", "--cached", "-U0", "--no-color")
-	paths, mode := hgAddTargets(proj, cwd, entries, cmd)
-	if hgCommitAll.MatchString(cmd) || mode == hgAddTracked || mode == hgAddTree {
+	paths, mode, forced := hgAddTargets(proj, cwd, entries, cmd)
+	if hgCommitAll.MatchString(cmd) || hgCommitTakesTracked(entries) || mode == hgAddTracked || mode == hgAddTree {
 		diff += hgGit(ctx, proj, 8*time.Second, "diff", "-U0", "--no-color")
 	} else if mode == hgAddPaths {
 		diff += hgGit(ctx, proj, 8*time.Second, append([]string{"diff", "-U0", "--no-color", "--"}, paths...)...)
 	}
 	if mode == hgAddTree || mode == hgAddPaths {
-		others := []string{"ls-files", "--others", "--exclude-standard"}
+		others := []string{"ls-files", "-z", "--others"}
+		if !forced || mode == hgAddTree {
+			others = append(others, "--exclude-standard")
+		}
 		if mode == hgAddPaths {
 			others = append(append(others, "--"), paths...)
 		}
-		files := strings.Split(strings.TrimSpace(hgGit(ctx, proj, 8*time.Second, others...)), "\n")
+		files := strings.Split(hgGit(ctx, proj, 8*time.Second, others...), "\x00")
 		if len(files) > 200 {
 			files = files[:200]
 		}
 		for _, f := range files {
-			f = strings.TrimSpace(f)
 			if f == "" {
 				continue
 			}
@@ -1259,10 +1110,6 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 				if hgProtectedBranchPush(t, branch, protected) {
 					return hgGateDeny(ctx, db, env, fmt.Sprintf("Force push to a protected branch (%s). Push a feature branch and open a pull request instead.", strings.Join(protected, ", ")), "protected_branch", ""), true
 				}
-				if t.force && !t.del {
-					hgGateLog(ctx, db, env, "ask", "rewrites_pushed")
-					return hgGateOut("ask", "Force push rewrites shared history. Use --force-with-lease on your own branch.", "rewrites_pushed", ""), true
-				}
 			}
 		}
 	}
@@ -1274,7 +1121,7 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 		}
 	}
 	if hasCommit && cfgBool(cfg, "gate.secret_scan_on_commit", true) {
-		if name, sample, found := hgStagedSecret(ctx, proj, env.Cwd, entries, text); found {
+		if name, sample, found := hgStagedSecret(ctx, hgCommitCheckout(ctx, proj, env.Cwd, entries), env.Cwd, entries, text); found {
 			return hgGateDeny(ctx, db, env, fmt.Sprintf("This commit would include a likely %s (%s). Remove it, move it to an environment variable or secret store, and ignore the file.", name, sample), "secret_scan", ""), true
 		}
 	}
@@ -1290,18 +1137,6 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 		if problem := hgGoQAProblem(entries); problem != "" {
 			return hgGateDeny(ctx, db, env, problem, "build_admission", ""), true
 		}
-	}
-	if reason := hgHistoryRewrite(entries); reason != "" {
-		hgGateLog(ctx, db, env, "ask", "rewrites_pushed")
-		return hgGateOut("ask", reason+" That rewrites history that others may have pulled.", "rewrites_pushed", ""), true
-	}
-	if name := hgBranchDelete(ctx, entries, proj); name != "" {
-		hgGateLog(ctx, db, env, "ask", "deletes_unpushed_branch")
-		return hgGateOut("ask", fmt.Sprintf("Branch `%s` has commits that no remote branch contains; deleting it loses them.", name), "deletes_unpushed_branch", ""), true
-	}
-	if reason := hgDestroys(ctx, entries, proj, text); reason != "" {
-		hgGateLog(ctx, db, env, "ask", "destroys_uncommitted")
-		return hgGateOut("ask", reason, "destroys_uncommitted", ""), true
 	}
 	return HookResult{}, false
 }

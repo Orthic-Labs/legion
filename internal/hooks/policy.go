@@ -96,8 +96,9 @@ const (
 	RuntimeUnknown    RuntimeAction = "unknown"
 )
 
-// MissingRuntimeAction returns the evidenced pre-commit/pre-push policy. A
-// backup-only push preserves source and skips Legion's evidence check.
+// MissingRuntimeAction is what a git hook does when Legion's program is
+// missing: the commit or push goes and is logged as unverified (C04 19D-3). A
+// backup-only push is never checked.
 func MissingRuntimeAction(hook string, backupOnly bool) RuntimeAction {
 	switch hook {
 	case "pre-commit":
@@ -106,7 +107,7 @@ func MissingRuntimeAction(hook string, backupOnly bool) RuntimeAction {
 		if backupOnly {
 			return RuntimeAllow
 		}
-		return RuntimeRefuse
+		return RuntimeUnverified
 	default:
 		return RuntimeUnknown
 	}
