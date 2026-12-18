@@ -20,19 +20,20 @@ var (
 		"verification", "model_requirements", "tools", "isolation", "triggers", "can", "cannot", "escalation",
 		"output_words", "required_skills", "conditional_skills", "projection",
 	}
-	genModelReqKeys   = []string{"reasoning", "tier", "vision", "context_tokens", "tool_schema"}
-	genTiers          = []string{"frontier-judgment", "balanced-executor", "mechanical-cheap", "deliberation"}
-	genToolClasses    = []string{"read", "search", "edit", "shell", "git_read", "git_write", "web", "delegate"}
-	genToolSchemas    = []string{"basic", "standard", "advanced"}
-	genIsolations     = []string{"none", "fresh-context", "seat"}
-	genLifecycles     = []string{"task", "persistent", "both"}
-	genVerifyTokens   = []string{"independent-review", "evidence-before-completion", "scope-bound", "risk-gate"}
-	genLocked         = []string{"doctrine", "verification", "required_skills", "ceiling"}
-	genHarnessStems   = []string{"alchemist", "alchemist-specialist", "council-seat", "oracle", "oracle-light", "scout", "sage", "sentry"}
-	genKindOfRole     = map[string]string{"council": "workflow", "sentry": "workflow", "arcane": "module", "guard": "module"}
-	genLightModeTier  = map[string]string{"frontier-judgment": "balanced-executor", "deliberation": "balanced-executor"}
-	genCodexEffort    = map[int64]string{0: "low", 1: "low", 2: "medium", 3: "high"}
-	genClaudeToolName = map[string][]string{
+	genModelReqKeys     = []string{"reasoning", "tier", "vision", "context_tokens", "tool_schema"}
+	genTiers            = []string{"frontier-judgment", "balanced-executor", "mechanical-cheap", "deliberation"}
+	genToolClasses      = []string{"read", "search", "edit", "shell", "git_read", "git_write", "web", "delegate"}
+	genToolSchemas      = []string{"basic", "standard", "advanced"}
+	genIsolations       = []string{"none", "fresh-context", "seat"}
+	genLifecycles       = []string{"task", "persistent", "both"}
+	genVerifyTokens     = []string{"independent-review", "evidence-before-completion", "scope-bound", "risk-gate"}
+	genLocked           = []string{"doctrine", "verification", "required_skills", "ceiling"}
+	genHarnessStems     = []string{"alchemist", "alchemist-specialist", "council-seat", "oracle", "oracle-light", "scout", "sage", "sentry"}
+	genKindOfRole       = map[string]string{"council": "workflow", "sentry": "workflow", "arcane": "module", "guard": "module"}
+	genLightModeTier    = map[string]string{"frontier-judgment": "balanced-executor", "deliberation": "balanced-executor"}
+	genCodexEffort      = map[int64]string{0: "low", 1: "low", 2: "medium", 3: "high"}
+	genCodexEffortNames = []string{"low", "medium", "high", "xhigh"}
+	genClaudeToolName   = map[string][]string{
 		"read": {"Read"}, "search": {"Grep", "Glob"}, "edit": {"Edit", "Write"}, "shell": {"Bash"},
 		"git_read": {"Bash"}, "git_write": {"Bash"}, "web": {"WebFetch", "WebSearch"}, "delegate": {"Agent"},
 	}
@@ -573,17 +574,21 @@ func genTomlMultiline(text string) string {
 	return JSONString(text)
 }
 
-func genRenderCodexAgent(r *genRole, stem, mode string) string {
+func genRenderCodexAgent(r *genRole, stem, mode string, efforts map[string]string) string {
 	sandbox := "read-only"
 	if genHasTool(r, "edit") {
 		sandbox = "workspace-write"
 	}
 	reasoning, _ := genIntVal(genModelReq(r)["reasoning"])
+	effort := efforts[genTierFor(r, mode)]
+	if effort == "" {
+		effort = genCodexEffort[reasoning]
+	}
 	lines := []string{
 		"name = " + JSONString(stem),
 		"description = " + JSONString(genDescription(r, mode)),
 		"sandbox_mode = " + JSONString(sandbox),
-		"model_reasoning_effort = " + JSONString(genCodexEffort[reasoning]),
+		"model_reasoning_effort = " + JSONString(effort),
 		"developer_instructions = " + genTomlMultiline(genInstructions(r, mode)),
 	}
 	return strings.Join(lines, "\n") + "\n"
@@ -859,6 +864,36 @@ func genClaudeModels(root string) (map[string]string, error) {
 	return out, nil
 }
 
+// genCodexEfforts is the Codex reasoning effort each tier names in
+// src/config/model-tiers.json. A tier that names none falls back to the
+// role's reasoning level.
+func genCodexEfforts(root string) (map[string]string, error) {
+	text, err := ReadText(filepath.Join(root, "src", "config", "model-tiers.json"))
+	if err != nil {
+		return nil, err
+	}
+	v, err := ParseJSON(text)
+	if err != nil {
+		return nil, err
+	}
+	top, _ := v.(map[string]any)
+	tiers, _ := top["tiers"].(map[string]any)
+	out := map[string]string{}
+	for _, t := range genTiers {
+		tm, _ := tiers[t].(map[string]any)
+		effort, _ := tm["effort"].(map[string]any)
+		s, ok := effort["codex"].(string)
+		if !ok {
+			continue
+		}
+		if !libContains(genCodexEffortNames, s) {
+			return nil, errors.New("src/config/model-tiers.json: the codex effort of " + t + " is " + s + "; it is one of " + strings.Join(genCodexEffortNames, ", "))
+		}
+		out[t] = s
+	}
+	return out, nil
+}
+
 func genCommandNames(root string) []string {
 	var out []string
 	for _, name := range LibCommands {
@@ -880,6 +915,10 @@ type Generated struct {
 // the generator), the sources from root.
 func Generate(repo, root string, previous any, libraryRoot string) (*Generated, error) {
 	aliases, err := genClaudeModels(repo)
+	if err != nil {
+		return nil, err
+	}
+	efforts, err := genCodexEfforts(repo)
 	if err != nil {
 		return nil, err
 	}
@@ -933,7 +972,7 @@ func Generate(repo, root string, previous any, libraryRoot string) (*Generated, 
 			continue
 		}
 		claude := []byte(genRenderClaudeAgent(r, stem, mode, aliases))
-		codex := []byte(genRenderCodexAgent(r, stem, mode))
+		codex := []byte(genRenderCodexAgent(r, stem, mode, efforts))
 		for _, item := range []struct {
 			rel  string
 			data []byte

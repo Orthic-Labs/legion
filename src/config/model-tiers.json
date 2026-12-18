@@ -1,40 +1,42 @@
 {
   "schemaVersion": 1,
   "kind": "legion-model-tier-map",
-  "comment": "Host model policy: each intelligence tier resolves to a host-native model id per harness. Roster roles declare tiers only; explicit model choices live here, never in role or skill sources. Sage and Oracle run frontier-judgment (Opus on Claude Code, Sol on Codex); Alchemist runs mechanical-cheap by default (Haiku on Claude Code, Luna on Codex) and its alchemist-specialist card runs balanced-executor (Sonnet on Claude Code, Sol 6.1 on Codex); Sentry runs mechanical-cheap (Haiku on Claude Code, Luna on Codex). Council runs deliberation as six blind seats plus one adjudicator by role (improvement-path Wonder full via Muse CLI, scope-alternatives DeepSeek V4.1 Flash, user-outcome Kimi K2.6, red-team Fable 5.1 via Claude CLI, security-ops GLM 5.3, minimize GLM 5.3 Flash, adjudicator Astra 6 via Codex CLI; the NIM models run through the council nim-seat script); an explicit human reviewer override may select another available model, including Fable or Astra.",
+  "comment": "Host model policy: each intelligence tier resolves to a host-native model id and, on Codex, a reasoning effort. Roster roles declare tiers only; explicit model choices live here, never in role or skill sources. The generator reads the claude-code model and the codex effort of each tier; the codex model ids are the current names of the family each tier means and are not written into a Codex agent, which runs on the session's own model. Effort: high for the judgment tier (Sage, Oracle), medium for an executor and for a Council seat, low for mechanical work; an Oracle in light mode takes the executor's. Council seats run on the host's own subagent model unless the user assigns one (lg-council seats); no seat model is pinned here. Codex ids checked against the Codex model catalog on 19 December 2026.",
   "tiers": {
     "frontier-judgment": {
       "hosts": {
         "claude-code": "opus",
-        "codex": "gpt-6.1-sol"
+        "codex": "gpt-6.2-sol"
+      },
+      "effort": {
+        "codex": "high"
       }
     },
     "balanced-executor": {
       "hosts": {
         "claude-code": "sonnet",
-        "codex": "gpt-6.1-sol"
+        "codex": "gpt-6.2-sol"
+      },
+      "effort": {
+        "codex": "medium"
       }
     },
     "mechanical-cheap": {
       "hosts": {
         "claude-code": "haiku",
         "codex": "gpt-6-luna"
+      },
+      "effort": {
+        "codex": "low"
       }
     },
     "deliberation": {
       "hosts": {
         "claude-code": "opus",
-        "codex": "gpt-6-astra",
-        "muse": "muse-wonder-full-1.0"
+        "codex": "gpt-6.3-astra"
       },
-      "roles": {
-        "improvement-path": "muse-wonder-full-1.0",
-        "scope-alternatives": "deepseek-ai/deepseek-v4.1-flash",
-        "user-outcome": "moonshotai/kimi-k2.6",
-        "red-team": "claude-fable-5-1",
-        "security-ops": "z-ai/glm-5.3",
-        "minimize": "z-ai/glm-5.3-flash",
-        "adjudicator": "gpt-6-astra"
+      "effort": {
+        "codex": "medium"
       }
     }
   }
