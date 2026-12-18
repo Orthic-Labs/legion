@@ -8,7 +8,7 @@ Adrian, 18 December 2026: "I came across a repository and I wanted to design som
 
 Council had one shape: six blind seats and an adjudicator. That is right for checking a work artifact, where seats that see each other herd. It is thin for a choice between options, where the useful part is two practitioners arguing the point they disagree on. DEBATE adds that, as a third Council mode beside DECISION_CHALLENGE and BLOCKER_CONSULT. The two blind modes are unchanged.
 
-The repository Adrian saw was reported to us as `nateherkai/roast-room`. We did not read it; nothing here is copied from it, and nothing of its runtime is used. Earlier attempts (Agent Room, Roundtable, Citadel) ran as a separate daemon and were removed. This one adds no process: it is five commands in the existing `lg-council`.
+The repository Adrian saw is `nateherkai/roast-room` (MIT, AI Automation Society), read at commit `e40f406`. Its twelve practitioner brains are imported unchanged with their licence (`skills/council/brains/`), and its unanimity, ruin and one-way-door rules are the source of ours. Its Node server, web viewer, portraits and scripts are not used. Earlier attempts (Agent Room, Roundtable, Citadel) ran as a separate daemon and were removed. This one adds no process: it is five commands in the existing `lg-council`.
 
 ## The rules
 
@@ -16,7 +16,7 @@ A model never decides the things below. `lg-council` does, from the record.
 
 1. **Round 1 is blind.** The same six seats as a challenge round, one identical packet, the isolation check. Each seat returns an opening card: a thesis, a score from 1 to 10 for every option, a ruin risk (NONE, POSSIBLE, LIKELY) and a door (ONE_WAY, TWO_WAY) per option, and the cheapest test that would change its scores.
 2. **Only seats that clash continue.** An option whose scores are spread by three points or more is a crux. The two widest are kept, each with its highest and lowest scorer, so at most four seats go on.
-3. **False unanimity is challenged.** If every card picks the same option within one point everywhere, the first challenging seat must argue the strongest case against the pick and its top scorer answers.
+3. **False unanimity is challenged.** If every card picks the same option and scores it within one point, the first challenging seat must argue the strongest case against the pick and its top scorer answers.
 4. **A score moves only on a quote.** In an exchange a seat names the seat it disagrees with most, rebuts it and concedes the strongest point against itself. A score change counts only if it quotes at least twelve characters of the packet or of a note from the chair. Other moves are recorded and not counted.
 5. **The user is the chair.** Between rounds the user may add a note. It is stored verbatim and later rounds may quote it. No agent writes a chair note.
 6. **One exchange; a second only when the user asks.** Never a third.
@@ -44,7 +44,8 @@ The doctrine change is an amendment to Council itself. A personal agent still ca
 
 ## Not built, on purpose
 
-- **Practitioner brains.** Seats use the existing role cards in `skills/council/references/lenses/`. A compiler that distils a named person's public work into a seat is a separate decision; whether it improves a debate is unmeasured.
+- **The brain compiler.** Roast Room's `/newroaster` builds a new brain from a person's public work with Node scripts. Not ported; the twelve shipped brains are in.
+- **Relevance weights and verdict bands.** Roast Room weights seats per decision and bands the verdict by score. Ours leaves the verdict to the adjudicator under the caps.
 - **Boards per lane.** `lg-council mix <type>` already gives a six-seat mix for sixteen artifact types, fourteen of them other than code and plan.
 - **Retrieval, one-click handoff, starting a debate from the hub.** See part 2.
 
@@ -55,6 +56,19 @@ The doctrine change is an amendment to Council itself. A personal agent still ca
 - One live debate on an invented offer decision (three options), 18 December 2026, driven command by command in the skill's order:
   - With the shipped roster it ended DEGRADED, two cards of six, and wrote no record, as the doctrine requires. Four roster models no longer exist: `z-ai/glm-5.3`, `moonshotai/kimi-k2.6` and `deepseek-ai/deepseek-v4.1-flash` return HTTP 410 from NIM (end of life 28 October, 15 and 16 November 2026), and Muse reports `muse-wonder-full-1.0` does not exist.
   - As a pipeline smoke, with the four dead seats run on the two seat models that still answer (`claude-fable-5-1`, `z-ai/glm-5.3-flash`): six cards returned, one crux (option B, spread 3), both clashing seats replied and conceded a point, one seat moved a score by quoting the packet and the move counted. The adjudicator `gpt-6-astra` failed on a Codex usage limit; the roster's alternate adjudicator `claude-fable-5-1` gave GO_WITH_CONDITIONS. `validate-debate` exit 0, `debate-events` printed 16 events ending in `verdict.ready`. This proves the pipeline and the seat instructions. It does not prove seat independence: two models held six seats.
+
+## Practitioner seats
+
+Adrian, 18 December 2026, on hearing the personalities were not in: "do it now."
+
+A debate seat can hold a practitioner brain in place of a role card. The twelve: Jeff Bezos, Paul Graham, Alex Hormozi, Gary Vaynerchuk, Dan Martell, Gino Wickman, Warren Buffett, Naval Ravikant, Codie Sanchez, Sara Blakely, Leila Hormozi and Elon Musk. Each brain is eight files built from that person's public work, with every quote tagged to a source id.
+
+- `lg-council board` seats six, one per stance: Hormozi, Bezos, Graham, Buffett, Wickman, Musk. `--seat minimize=naval-ravikant` reseats one; `--list` prints all twelve.
+- `lg-council seat-payload --brain <practitioner>` puts the brain's hot sheet in as the role card, under a line saying the seat reasons from the person's published rules and is not the person.
+- `lg-council check-quotes <reply>...` fails on any sourced quote that is in no brain.
+- An exchange payload now carries the seat's own stance, role card and rubric, so a practitioner stays in character in round 2.
+
+Live run on the invented offer packet, six practitioner seats on the default Claude model: six cards, all backing one option within a point, so the false-unanimity rule sent Buffett to argue against it and Hormozi to answer; `validate-debate` exit 0, 16 events, and `check-quotes` found all 11 sourced quotes in the brains.
 
 ## Seats and models
 
@@ -70,4 +84,4 @@ The target is a stance, `adjudicator` or `all`. Providers are `host`, `claude`, 
 
 Cost of the default: six seats on one model are six sessions, not six vendors. The doctrine now requires the report to say so and forbids claiming vendor independence for them. The automatic author swap went with the fixed roster; assign vendors by hand when the author's vendor matters.
 
-Not proven: a debate run on host-default seats. The live smoke above ran before this change.
+Not proven: a debate with seats launched as host subagents. The practitioner run above used the `claude` provider on its default model.
