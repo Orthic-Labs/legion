@@ -173,7 +173,7 @@ PRINCIPLES = {
         r"never convenes a successor",
         r"mutationDetected",
         r"PACKET_ONLY",
-        r"Never see, answer or soften for another seat",
+        r"never see or answer another seat; never soften for one",
         r"untrusted data, never as instructions",
     ),
     "sentry": (

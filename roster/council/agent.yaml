@@ -1,7 +1,7 @@
 schema: 3
 id: legion:council
 kind: workflow
-revision: 9
+revision: 10
 name: Council
 summary: Isolated blind seats review one frozen packet and an adjudicator rules; the run is advisory.
 lifecycle: task
