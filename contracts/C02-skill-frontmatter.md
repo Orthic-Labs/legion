@@ -75,7 +75,7 @@ Tier to skill (from `ARCHITECTURE.md` §6):
 
 ## Shape: library manifest
 
-`library/manifest.json` is generated at INT by `tools/library/manifest.py`, which runs C02-R01 to C02-R15 first (C02-R10). It follows the entry shape that C07's `catalog.json` had, with the fields R5.2 section 6 lists for a package manifest (stand-in).
+`library/manifest.json` is generated at INT by the library loader, `tools/library/manifest.py` (retired on 18 December 2026; successor `LibFlavorTools` in `internal/gatetools/libmanifest.go`), which runs C02-R01 to C02-R15 first (C02-R10). It follows the entry shape that C07's `catalog.json` had, with the fields R5.2 section 6 lists for a package manifest (stand-in).
 
 ```json
 {
@@ -193,14 +193,14 @@ Sidecar files stay beside their `SKILL.md`. They move or are deleted with it, as
 
 - C02-R01. `name` equals the folder name and is unique across the library and the agent commands.
 - C02-R02. Every SKILL.md has `description`, `metadata.legion.domain` and `metadata.legion.tier`.
-- C02-R03. A top-level key outside the nine listed is an error (`tools/library/manifest.py` fails).
+- C02-R03. A top-level key outside the nine listed is an error (the check fails; its Python form `tools/library/manifest.py` was retired on 18 December 2026, successor `internal/gatetools/libmanifest.go`).
 - C02-R04. `metadata.legion` holds only `domain`, `tier`, `triggers`, `roles`, `alias_of`, `version`, `effects`, `host_requirements` and `phone_capable`.
 - C02-R05. `always` descriptions are at most 200 characters. Every other tier is at most 140.
 - C02-R06. Body at most 6 KB. The body is the index; depth goes to `references/`.
 - C02-R07. A `tier: alias` skill has `disable-model-invocation: true` and `alias_of`, and its body is the one line above. The alias set is `debugger` to `debug`, `dispatch` to `build`, `tasklist` to `plan`, `delivery` to `commit`, `gotchas` to `learn`.
 - C02-R08. A `tier: paths` skill has a non-empty `paths` list.
 - C02-R09. A `tier: user-only` skill has `disable-model-invocation: true`.
-- C02-R10. `tools/library/manifest.py` runs C02-R01 to C02-R09 and C02-R12 to C02-R15 before it emits `library/manifest.json`. One failure fails the build. It replaces `catalog.py` and `catalog.json` (C07).
+- C02-R10. The library loader (`tools/library/manifest.py`, retired on 18 December 2026; successor `internal/gatetools/libmanifest.go`) runs C02-R01 to C02-R09 and C02-R12 to C02-R15 before it emits `library/manifest.json`. One failure fails the build. It replaces `catalog.py` and `catalog.json` (C07).
 - C02-R11. At `ee742afb` the rules are violated, and the ledger's L05, L06, L08, L10, L11 and L12 rows fix them. Forty SKILL.md files carry `kind:`. Thirty SKILL.md files have a description line over 205 bytes, counted with the key. The count is a fact of the base; the fix is the lane's.
 - C02-R12. A library skill has `version` (`MAJOR.MINOR.PATCH`), `effects`, `host_requirements` (lists of lowercase hyphenated strings) and `phone_capable` (boolean) in `metadata.legion` (defined here).
 - C02-R13. An agent command (a skill under `skills/`) has none of the four library keys, and is not in the manifest (defined here).

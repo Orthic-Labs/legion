@@ -63,7 +63,4 @@ The hook never runs plan commands.
 
 ## Regression checks
 
-```text
-python -I -m unittest discover -s tests/core -p test_owned_worker.py
-python -I -m unittest discover -s tests/core -p test_supervision.py
-```
+Retired on 18 December 2026: the two Python modules `tests/core/test_owned_worker.py` and `tests/core/test_supervision.py`, and the commands that ran them. The supervision checks run under `go test` of the root workspace (`gate build .`), for example `TestSupervisedTaskNeedsCriteria` (`internal/lifecycle/lifecycle_test.go`) and `TestSupervisedJobForAWaitingSliceIsNotStarted` (`internal/lgtask/verify_slice_test.go`).

@@ -7,7 +7,7 @@ Lines marked "(defined here)" are not in a source. Lines marked "not verified" a
 
 ## Shape: stores
 
-Runtime state is SQLite, from Python's standard library. No locking code, no persistent process.
+Runtime state is SQLite, opened by the Go store in `internal/state`. The Python `store.py`, which used Python's standard library, was retired on 18 December 2026. No locking code, no persistent process.
 
 | Store | Path | Holds |
 | --- | --- | --- |
@@ -363,7 +363,7 @@ CREATE INDEX blueprint_session ON blueprint_events(session, ts);
 
 ## Shape: migration
 
-`schema_version` holds one row. `store.py` is the only code that opens a database, and it carries `MIGRATIONS`, a map from version number to DDL text. Version `1` is the DDL above.
+`schema_version` holds one row. `store.py`, retired on 18 December 2026, was the only code that opened a database and carried `MIGRATIONS`, a map from version number to DDL text; the Go store (`internal/state/store.go`, `repo_schema.go`, `user_schema.go`) now does. Version `1` is the DDL above.
 
 1. On open, read `version` (0 when the table is absent).
 2. Equal to the latest: proceed.
@@ -375,11 +375,11 @@ Retention (defined here): at `session_start`, `events`, `loop_calls`, `turns` an
 
 ## Shape: writers
 
-`store.py` takes a writer name on every write and refuses a table that writer does not own. Reads are open to every module. The writer names are the module, CLI or core handler names of C04, C05 and C08.
+`store.py` (retired on 18 December 2026; successor `internal/state/writers.go`) takes a writer name on every write and refuses a table that writer does not own. Reads are open to every module. The writer names are the module, CLI or core handler names of C04, C05 and C08.
 
 | Table | May write |
 | --- | --- |
-| `schema_version` | `store.py` migrations |
+| `schema_version` | migrations of `internal/state` (`store.py`, retired on 18 December 2026) |
 | `tasks` | `lg-task`; `stop_verify` (the implicit task, and `depth`); `edit_guard` (`depth`, at the first edit) |
 | `lifecycle` | `lg-task`, `lg-verify`, `stop_verify`, `post_tool` handlers that invalidate evidence, `loop_guard`, `run_halt`, `record_turn` (`blocked` to `active`), `lg-guard` (failure reset) |
 | `evidence`, `rungs` | `lg-verify` |
@@ -426,7 +426,7 @@ The trigger `lifecycle_pair` raises `lifecycle transition refused`.
 - C14-R01. The repository store is `<git-common-dir>/legion/state.db` and the user store is `~/.legion/user.db`, on every platform.
 - C14-R02. Every connection sets WAL, `busy_timeout=5000`, `synchronous=NORMAL` and `foreign_keys=ON`. Writes use `BEGIN IMMEDIATE`.
 - C14-R03. A write that cannot take the lock within the event's deadline (C04) is a module failure and follows the failure table. No module retries in a loop.
-- C14-R04. The DDL above is schema version 1. `store.py` creates it from nothing and migrates an older database in one transaction.
+- C14-R04. The DDL above is schema version 1. `store.py` (retired on 18 December 2026; successor `internal/state`) creates it from nothing and migrates an older database in one transaction.
 - C14-R05. A database with a newer version than the code is opened read-only and never written or downgraded.
 - C14-R06. A migration in 1.0.x only adds.
 - C14-R07. At most one task has `active = 1`.
@@ -435,7 +435,7 @@ The trigger `lifecycle_pair` raises `lifecycle transition refused`.
 - C14-R10. A `signer` signature row in state `granted` or `consumed` has its device, key, nonce, signature and times, and `expires_at - issued_at` at most 120. `nonce` and `request_id` are unique, so a signature is accepted once.
 - C14-R11. An after-failure record has an issue, a root cause, a class and a failed commit, a scan id when the class is `static`, and a no-static class, receipts and a fix commit when it is `no-static-check`. An intent has a purpose and a commit. The database refuses a row that lacks them.
 - C14-R12. A finding is withdrawn only with a citation (`withdrawn_cite`).
-- C14-R13. Only the writers in the table write a table. `store.py` refuses another writer's write.
+- C14-R13. Only the writers in the table write a table. `store.py` (retired on 18 December 2026; successor `internal/state/writers.go`) refuses another writer's write.
 - C14-R14. `lg.broker_result` reads `runs`, skips `submitted`, `cancelled` and `unknown` rows, and when a `submitted` row has no result it makes one read of the broker's store (`rustright status <job_id>` or `rustright list`) and records what it finds. It never polls.
 - C14-R18. `runs.status` `refused` means a broker or check-app refusal that printed a code. Legion's own `run_halt` and `dedupe` denials are `events` rows and are never `runs` rows.
 - C14-R15. Standing orders and prompt records are stored only in the user database, never in the repository store.
@@ -476,17 +476,17 @@ Adrian approved the frozen scope of Cognition V1 (`docs/plans/2026-12-14-enginee
   CREATE INDEX IF NOT EXISTS evidence_entries_entry ON evidence_entries(kind, owner, entry, id);
   ```
 
-  `evidence_id` is null for a baseline row and for a slice row, which belong to no evidence record. Like `runs.outcome` (6D-1) the table is created when a store is opened, without a new schema version, so an older installed copy that shares the store keeps working. Both the Go store (`internal/state/repo_schema.go`) and the Python store (`core/lib/store.py`) create it.
-- 15D-2. Writers of `evidence_entries`: `lg-verify` (inserts), `post_tool` and `lg-guard` (set `stale_at` only). The allow-lists in `internal/state/writers.go` and `core/lib/store.py` carry the same three names.
+  `evidence_id` is null for a baseline row and for a slice row, which belong to no evidence record. Like `runs.outcome` (6D-1) the table is created when a store is opened, without a new schema version, so an older installed copy that shares the store keeps working. The Go store (`internal/state/repo_schema.go`) creates it; the Python store (`core/lib/store.py`) did too until its retirement on 18 December 2026.
+- 15D-2. Writers of `evidence_entries`: `lg-verify` (inserts), `post_tool` and `lg-guard` (set `stale_at` only). The allow-list in `internal/state/writers.go` carries the three names; the Python allow-list in `core/lib/store.py` carried the same three until its retirement on 18 December 2026.
 - 15D-3 (E14-41). A Cognition intervention is an `events` row of kind `cognition` (C04 15D-8). No table and no column is added for it.
 
 ## Not verified
 
-- The SQLite version on either host. The DDL uses partial indexes (3.8), triggers and views, and avoids `STRICT` (3.37) and upsert (3.24). Python 3.9's bundled SQLite was not checked.
+- The SQLite version on either host. The DDL uses partial indexes (3.8), triggers and views, and avoids `STRICT` (3.37) and upsert (3.24). Python 3.9's bundled SQLite was not checked (retired on 18 December 2026: no Python opens the store).
 - WAL mode on the Dell's volume. Not tested.
 - Contention. `busy_timeout=5000` equals the `pre_tool` edit hook's 5 second timeout (C04 wiring), and the dispatcher's deadline is one second less, so under a lock the dispatcher's deadline fires first and the failure table applies. No contention was measured, and the pair is a conflict to settle if it occurs.
 - Blueprint rev 2.1: `bp_signature_before`, `bp_signature_after` and the `tier3` approval row are reserved and written by nothing in 1.0.1.
 - That the git common directory is writable by every agent and worktree. Under a sandbox that forbids writes to `.git/`, the store falls back to a module failure.
 - The `op_class` values and the `lifecycle_allowed` seed were checked against C05's table by reading, not by a test.
-- That the DDL parses on the SQLite of both hosts. It was parsed once in memory on the author's host (SQLite 3.53.4), with the lifecycle transitions of this contract inserted; no host's own Python was used.
+- That the DDL parses on the SQLite of both hosts. It was parsed once in memory on the author's host (SQLite 3.53.4), with the lifecycle transitions of this contract inserted; no host's own Python was used (the Python store was retired on 18 December 2026).
 - The `rustright status` and `rustright list` output shape: the RESULT event's `id`, `status` and `exitCode` were read in `cli.rs` tests, not run against a broker.

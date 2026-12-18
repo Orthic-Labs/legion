@@ -7,7 +7,7 @@ Lines marked "(defined here)" are not in a source. Lines marked "not verified" a
 
 ## Shape: normalized event
 
-Every harness payload becomes one event (`harness.normalize`). Modules see only this shape.
+Every harness payload becomes one event (`DecodeEnvelope` in `internal/hooks/envelope.go`; the Python `harness.normalize` was retired on 18 December 2026). Modules see only this shape.
 
 | Field | Type | Rule |
 | --- | --- | --- |
@@ -29,11 +29,11 @@ Every harness payload becomes one event (`harness.normalize`). Modules see only 
 | `transcript_path` | string | Optional (defined here). |
 | `extra` | object | Optional (defined here). Harness fields no module in this contract reads, kept for the modules that do: for `model_switch`, `estimated_cache_write_usd`, `prompt_cache_warm`, `context_tokens`, `to_model`, `source`. |
 
-`tool` keys: `name` (string), `kind` (`shell`, `edit`, `write`, `patch`, `web`, `mcp`, `other`, `none`; from `harness._kind`, defined here to add `powershell` and `shell_command` to the shell names, as `hooks/hooks.json` at `ee742afb` lists them), `input` (object), `command` (string or null; shell only; a list is joined with spaces), `output` (string or null; the text of `tool_response`), `output_obj` (any or null; the raw `tool_response`, kept so `replace_output` can keep its shape, defined here), `exit_code` (integer or null; read from `tool_response.exit_code`, `exitCode` or `returncode` when present, defined here).
+`tool` keys: `name` (string), `kind` (`shell`, `edit`, `write`, `patch`, `web`, `mcp`, `other`, `none`; from `harness._kind` (retired on 18 December 2026; successor `ToolKind` in `internal/hooks/envelope.go`), defined here to add `powershell` and `shell_command` to the shell names, as `hooks/hooks.json` at `ee742afb` lists them), `input` (object), `command` (string or null; shell only; a list is joined with spaces), `output` (string or null; the text of `tool_response`), `output_obj` (any or null; the raw `tool_response`, kept so `replace_output` can keep its shape, defined here), `exit_code` (integer or null; read from `tool_response.exit_code`, `exitCode` or `returncode` when present, defined here).
 
 `tool` has four more keys, all optional and set only when the harness gives them (15D-2): `tool_use_id` (string), `failure` (boolean, `true` for `PostToolUseFailure`), `is_error` (boolean) and `interrupted` (boolean).
 
-`edits` item: `path` (repository-relative, `/`; `""` when outside the repository), `abs` (absolute, `/`), `outside` (boolean), `old` (string), `new` (string), `op` (`edit`, `write`, `add`, `update`, `delete`), `append` (boolean, optional), `moved_to` (string, optional). `old` and `new` follow `harness._edits`: removed and added text, and for `write` the file's current text and the new content. For a Codex `apply_patch` envelope, one item per `*** Add|Update|Delete File:` header.
+`edits` item: `path` (repository-relative, `/`; `""` when outside the repository), `abs` (absolute, `/`), `outside` (boolean), `old` (string), `new` (string), `op` (`edit`, `write`, `add`, `update`, `delete`), `append` (boolean, optional), `moved_to` (string, optional). `old` and `new` follow `harness._edits` (retired on 18 December 2026; the `edits` list is kept in `Envelope.Native` and read by `internal/hooks/gate_edit.go`): removed and added text, and for `write` the file's current text and the new content. For a Codex `apply_patch` envelope, one item per `*** Add|Update|Delete File:` header.
 
 Event names:
 
@@ -102,11 +102,11 @@ Illustrative.
 
 Nothing mandatory depends on an `ask` interrupting: Claude Code's `ask` in bypass-permissions mode is not verified. A guard-loosening command is `deny` with a pointer to the signer (C08), never `ask`.
 
-On Codex and on any harness that cannot ask (`harness.render`), an `ask` becomes `deny` plus a pending approval in the `approvals` table (C14). The reason says: the owner runs `lg-guard approve <key>` in their own terminal, then the agent retries the exact same call within 15 minutes. An approval is single use, bound to the digest of the exact command or file set, and expires (`approvals.ttl_s`, 900 by default). It never grants a class of operations.
+On Codex and on any harness that cannot ask (`Render` in `internal/hooks/render.go`; the Python `harness.render` was retired on 18 December 2026), an `ask` becomes `deny` plus a pending approval in the `approvals` table (C14). The reason says: the owner runs `lg-guard approve <key>` in their own terminal, then the agent retries the exact same call within 15 minutes. An approval is single use, bound to the digest of the exact command or file set, and expires (`approvals.ttl_s`, 900 by default). It never grants a class of operations.
 
 ## Shape: harness output
 
-`harness.render(harness, event, decision) -> (stdout_text, exit_code)`. Exit code is `0` on every path. Differences from Claude Code are the ones tightloop's `lib/harness.py` states:
+The Python `harness.render(harness, event, decision) -> (stdout_text, exit_code)` was retired on 18 December 2026; its successor is `Render(host, event, decision)` in `internal/hooks/render.go`. Exit code is `0` on every path. Differences from Claude Code are the ones tightloop's `lib/harness.py` states:
 
 | Harness | `pre_tool` | `post_tool` | `stop` | `session_start`, `prompt`, `subagent_start` |
 | --- | --- | --- | --- | --- |
@@ -120,9 +120,7 @@ On Codex and on any harness that cannot ask (`harness.render`), an `ask` becomes
 
 ## Shape: module interface
 
-```python
-handle(event: dict, cfg: dict) -> dict | None
-```
+Retired on 18 December 2026: the Python signature `handle(event: dict, cfg: dict) -> dict | None`. The Go handlers in `internal/hooks` read the normalized `Envelope` and return a `HookResult` (`internal/hooks/merge.go`) with the same decision fields.
 
 `cfg` is the merged config (C08). Stop modules return, instead of a decision:
 
@@ -130,7 +128,7 @@ handle(event: dict, cfg: dict) -> dict | None
 {"reopen": true, "reason": "Tests weakened: tests/a_test.py lost 2 assertions.", "kind": "integrity"}
 ```
 
-`kind` is `integrity`, `verification`, `named_skill`, `progress`, `designer`, `cleanup`, `drift` or `complexity` (defined here). The arbiter reads them from `event["stop_results"]` (a list of `{module, reopen, reason, kind}` items in module order, set by the dispatcher), so a test calls `stop_arbiter.handle(event, cfg)` with a hand-built list and no stop module. The lifecycle state, the reopen count of the human turn and `highest_rung` are read from the store (C14), not from the event.
+`kind` is `integrity`, `verification`, `named_skill`, `progress`, `designer`, `cleanup`, `drift` or `complexity` (defined here). The arbiter reads them from `event["stop_results"]` (a list of `{module, reopen, reason, kind}` items in module order, set by the dispatcher), so a test calls the arbiter with a hand-built list and no stop module. The Python call `stop_arbiter.handle(event, cfg)` was retired on 18 December 2026; `RunStop` in `internal/hooks/stop.go` takes the arbiter as a handler. The lifecycle state, the reopen count of the human turn and `highest_rung` are read from the store (C14), not from the event.
 
 ### Modules
 
@@ -158,7 +156,7 @@ Order per event (fixed):
 
 ### Failure by operation
 
-If a mandatory module is missing, crashes or exceeds its deadline, the dispatcher classifies the operation itself (`classify_op`, which calls no module) and applies this table (`ARCHITECTURE.md` §8, with the run row added):
+If a mandatory module is missing, crashes or exceeds its deadline, the dispatcher classifies the operation itself (`ClassifyOp` in `internal/hooks/classify_op.go`, formerly the Python `classify_op`, which calls no module) and applies this table (`ARCHITECTURE.md` §8, with the run row added):
 
 | Operation | Result |
 | --- | --- |
@@ -172,7 +170,7 @@ If a mandatory module is missing, crashes or exceeds its deadline, the dispatche
 | `git push`, history rewrite, destructive git or filesystem command | `deny` |
 | Verification or completion claim | status `unverified` (C05) |
 
-`classify_op` rules (defined here): a shell command matching `\bgit\s+(push|reset\s+--hard|clean|branch\s+-D|filter-|rebase)\b`, `\brm\s+-\w*r`, `Remove-Item\b.*-Recurse`, `\b(rd|rmdir|del)\s+/s` is destructive; one matching a build pattern (`budget.expensive` or a run_halt submission pattern, C08) is a build; an edit whose `path` matches a protected path after normalization is protected. Every failure is written to `hook_errors` (C14) and listed at the next `session_start`. A failing optional module loses only its own feature. The dispatcher catches every exception; the process exits `0`.
+`ClassifyOp` rules (formerly `classify_op`; defined here): a shell command matching `\bgit\s+(push|reset\s+--hard|clean|branch\s+-D|filter-|rebase)\b`, `\brm\s+-\w*r`, `Remove-Item\b.*-Recurse`, `\b(rd|rmdir|del)\s+/s` is destructive; one matching a build pattern (`budget.expensive` or a run_halt submission pattern, C08) is a build; an edit whose `path` matches a protected path after normalization is protected. Every failure is written to `hook_errors` (C14) and listed at the next `session_start`. A failing optional module loses only its own feature. The dispatcher catches every exception; the process exits `0`.
 
 Deadlines: the wiring timeout of each event, less 1 second, per event (defined here). Latency budgets are C12's.
 
@@ -201,7 +199,7 @@ tightloop's `ask` rules map as follows (defined here, from `bash_gate.py` and `e
 
 ### Which text counts as a command
 
-Only the executable command words of a shell command count when `budget.expensive` and `run_halt.submit` are matched, and when `classify_op` decides a command is a build (defined here; C04-R47; it covers the 3 Dec false positives of Q31 and Q32). The deny rules (destructive, `hook_bypass`, `hidden_exec`) still match the whole text.
+Only the executable command words of a shell command count when `budget.expensive` and `run_halt.submit` are matched, and when `ClassifyOp` decides a command is a build (defined here; C04-R47; it covers the 3 Dec false positives of Q31 and Q32). The deny rules (destructive, `hook_bypass`, `hidden_exec`) still match the whole text.
 
 1. Remove heredoc bodies: from the line after one holding `<<WORD`, `<<-WORD`, `<<'WORD'` or `<<"WORD"` up to the line equal to `WORD`. The body is data. A here-string (`<<<`) operand is data.
 2. Drop comments (text after an unquoted `#`).
@@ -380,31 +378,7 @@ User-level state outside the repository (`~/.legion/**`, the git common director
 
 ## Shape: interpreter and wiring
 
-Resolution order is C10-R08: `py -3`, `python`, `python3`; the first that runs `-c ""`. Hooks start the interpreter through a launcher so one string works on every host (defined here).
-
-`core/hooks/lg-hook` (POSIX sh):
-
-```sh
-#!/bin/sh
-here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-for c in "py -3" python python3; do
-  if $c -c "" >/dev/null 2>&1; then exec $c "$here/run.py" "$@"; fi
-done
-mkdir -p "$HOME/.legion" && printf '%s no-python %s\n' "$(date +%s)" "$*" >> "$HOME/.legion/hook-errors.log"
-exit 0
-```
-
-`core/hooks/lg-hook.cmd`:
-
-```bat
-@echo off
-py -3 -c "" >nul 2>&1 && (py -3 "%~dp0run.py" %* & exit /b %errorlevel%)
-python -c "" >nul 2>&1 && (python "%~dp0run.py" %* & exit /b %errorlevel%)
-python3 -c "" >nul 2>&1 && (python3 "%~dp0run.py" %* & exit /b %errorlevel%)
-exit /b 0
-```
-
-With no interpreter the launcher exits 0 with no output. Protected operations are then caught only by the git hooks and the broker, and `lg-doctor` reports the log. The dispatcher is `core/hooks/run.py <harness> <event>`; stdin is the harness's JSON.
+Retired on 18 December 2026: interpreter resolution (`py -3`, `python`, `python3`; C10-R08), the launcher blocks that probed for an interpreter and ran `core/hooks/run.py`, and the rule that the launcher exits `0` with no output when no interpreter runs. The launchers `core/hooks/lg-hook` (POSIX sh) and `core/hooks/lg-hook.cmd` (Windows) now find the installed Go program as 15P-1 says and start it, so one string works on every host (defined here). Protected operations are then caught only by the git hooks and the broker, and `lg-doctor` reports the log. The dispatcher is `lg-hook <harness> <event>` (`cmd/lg-hook`, `internal/hooks`); stdin is the harness's JSON.
 
 Command strings. `<ROOT>` is the harness's plugin-root variable. `lg-install` writes the `sh` form when `sh` resolves on `PATH` and the `cmd` form otherwise.
 
@@ -412,8 +386,8 @@ Command strings. `<ROOT>` is the harness's plugin-root variable. `lg-install` wr
 | --- | --- | --- |
 | Claude Code | `"command": "sh", "args": ["${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook", "claude", "<event>"]` | `"command": "${CLAUDE_PLUGIN_ROOT}\\core\\hooks\\lg-hook.cmd", "args": ["claude", "<event>"]` |
 | Codex | `sh "$PLUGIN_ROOT/core/hooks/lg-hook" codex <event>` | `"%PLUGIN_ROOT%\core\hooks\lg-hook.cmd" codex <event>` |
-| Antigravity | `if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/run.py ]; then exec sh ./core/hooks/lg-hook agy <event>; else exec sh "$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook" agy <event>; fi` | not supported |
-| Muse | shim `core/hooks/muse/<event>.py`: `sys.exit(main(["muse", "<event>"]))` | same shim |
+| Antigravity | `if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/lg-hook ]; then exec sh ./core/hooks/lg-hook agy <event>; else exec sh "$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook" agy <event>; fi` | not supported |
+| Muse | `.muse-plugin/plugin.json` runs `sh core/hooks/lg-hook muse <event>`; the per-event Python shims `core/hooks/muse/<event>.py` were retired on 18 December 2026 | same entry |
 
 Wiring, taken from tightloop's `hooks/hooks.json`, `hooks/codex.json` and `hooks.json`, with the legion head's tool names and `PostCompact`. `<event>` in each row is the normalized event of the row.
 
@@ -440,8 +414,8 @@ Wiring, taken from tightloop's `hooks/hooks.json`, `hooks/codex.json` and `hooks
 | | `PreInvocation` | none | `pre_invocation` | 8 |
 | | `PreToolUse`, `PostToolUse` | `run_command\|write_file\|edit_file` | `pre_tool`, `post_tool` | 8 |
 | | `Stop` | none | `stop` | 20 |
-| Muse, `core/hooks/muse/*.py` | one shim per event, no matchers; the shim filters by tool | | | |
-| CodeRight | native: calls `core/hooks/run.py coderight <event>` or imports `core` | | | |
+| Muse, `.muse-plugin/plugin.json` | one `sh core/hooks/lg-hook muse <event>` entry per event, no matchers; the hook filters by tool (the Python shims `core/hooks/muse/*.py` were retired on 18 December 2026) | | | |
+| CodeRight | native: calls `bin/lg-hook coderight <event>` (`core/hooks/run.py` and the import of `core` were retired on 18 December 2026, C13) | | | |
 
 ## Shape: one owner per rule
 
@@ -500,14 +474,14 @@ Whether `subagent_start` text reaches a subagent is not verified; L01 runs that 
 
 ## Shape: git hooks
 
-`lg-install git` installs `core/git-hooks/pre-commit`, `pre-push` and `post-commit` (the commit classifier, C07-R14) through the repository's `core.hooksPath` and never discards what was there (defined here).
+`lg-install git` installs the shims that `internal/install/githooks.go` writes (the Python `core/git-hooks/` was retired on 18 December 2026): `pre-commit`, `pre-push` and `post-commit` (the commit classifier, C07-R14) through the repository's `core.hooksPath` and never discards what was there (defined here).
 
 1. Resolve the effective previous path: the repository-local `core.hooksPath`, else the global one, else `<git-common-dir>/hooks`. A relative value is relative to the repository root.
 2. Write `<git-common-dir>/legion/hooks/{pre-commit,pre-push}` (POSIX sh shims that call `lg-hook`'s resolver and run `lg-verify --status --for commit` or `--for push`) and `<git-common-dir>/legion/hooks/chain.json`:
    `{"v":1,"previous_local":"<value or null>","previous_effective":"<absolute path>","installed_at":<unix>}`.
 3. Set the repository-local `core.hooksPath` to the Legion directory.
 
-The push shim fails closed (orthic V5 B02): when the Legion root has no `bin/lg-verify`, or no Python 3 is found (`py -3`, `python`, `python3`), it refuses the push with the rule and the remedy and logs `refused git-hook pre-push: <why>` to `~/.legion/hook-errors.log`. The one exception is a push whose every remote ref is under `refs/heads/backup/`: it only preserves source, so the evidence check is skipped and the repository's own hook still runs. The commit shim never refuses for a missing runtime; it logs `unverified git-hook pre-commit: <why>`.
+The push shim fails closed (orthic V5 B02): when the Legion root has no `bin/lg-verify`, it refuses the push with the rule and the remedy and logs `refused git-hook pre-push: <why>` to `~/.legion/hook-errors.log`. The one exception is a push whose every remote ref is under `refs/heads/backup/`: it only preserves source, so the evidence check is skipped and the repository's own hook still runs. The commit shim never refuses for a missing runtime; it logs `unverified git-hook pre-commit: <why>`. The Python 3 probe (`py -3`, `python`, `python3`) was retired on 18 December 2026.
 4. Each shim runs the Legion policy first. If it exits non-zero, the shim exits with that status. If it passes, the shim runs `previous_effective/<same hook name>` when that file exists and is executable, with the same arguments and stdin, and exits with its status.
 5. `lg-doctor` compares `git config --get core.hooksPath` with the Legion directory. A mismatch (a tool such as husky rewrote it) is an error, `lg-install git --repair` restores it, and `session_start` reports it.
 6. Rollback, `lg-install git --rollback`: set `core.hooksPath` back to `previous_local` (unset it when `null`), delete `<git-common-dir>/legion/hooks/`, and confirm with `git config --get core.hooksPath`. The previous chain runs again unchanged.
@@ -525,7 +499,7 @@ Events and decisions
 - C04-R05. A guard-loosening command is `deny`, code `loosen`, and its reason points to the signer (C08). No mandatory behavior depends on an `ask` being shown.
 - C04-R06. On a harness that cannot ask, an `ask` becomes `deny` plus a pending approval. An approval is single use, bound to the digest of the exact command or file set, expires after `approvals.ttl_s`, and is never reused for a different call.
 - C04-R07. The dispatcher merges module results by the order and the severity rule above, and stops at the first `deny` or `halt`.
-- C04-R08. `harness.render` exits `0` on every path. agy `post_tool` output is `{}`.
+- C04-R08. `harness.render` (retired 18 December 2026; successor `Render`, `internal/hooks/render.go`) exits `0` on every path. agy `post_tool` output is `{}`.
 - C04-R09. `LEGION_HOOK_OFF` switches off optional modules only.
 
 Modules and failure
@@ -568,7 +542,7 @@ Run halt and dedupe
 - C04-R45. `lg-task after-failure` calls `run_halt`'s verifier in-process under writer `run_halt` and the halted task moves to `active` at once. An external fix `<repo>@<sha>` is verified in that repository, or a changed `budget.dedupe_inputs` file changes the key, or the owner's `guard.reset_failures` releases the halt.
 - C04-R46. Delivery commands (`DELIVERY`) are refused when R3 is not verified for the pushed tree at L2 or L3. Under `push.qualification` `ci` the push itself needs only R0 and the commit's tree identity (C05).
 
-- C04-R47. Only executable command words count when `budget.expensive` and `run_halt.submit` are matched and when `classify_op` finds a build: heredoc bodies, quoted text, comments and arguments of other commands never match, and a match must start at the executable word. `cat <<EOF ... cargo build ... EOF` and `echo "cargo build"` are neither expensive nor a submission. The deny rules still match the whole text.
+- C04-R47. Only executable command words count when `budget.expensive` and `run_halt.submit` are matched and when `ClassifyOp` finds a build: heredoc bodies, quoted text, comments and arguments of other commands never match, and a match must start at the executable word. `cat <<EOF ... cargo build ... EOF` and `echo "cargo build"` are neither expensive nor a submission. The deny rules still match the whole text.
 - C04-R48. The stop arbiter reads the stop modules' results from `event["stop_results"]`, a list of `{module, reopen, reason, kind}` set by the dispatcher in module order, so it is tested through `handle`.
 - C04-R49. Legion's dedupe applies only to broker jobs and to `budget.expensive` builds, never to a read, a search or Blueprint's rewrite or escape-hatch repeat (defined here; Blueprint rev 2.1).
 - C04-R50. (Reserved; defined here; Blueprint rev 2.1.) When Blueprint's managed mode is live, its Stop hook blocks once per open condition. The arbiter drops any reason whose `bp_condition` Blueprint already blocked on in this turn (arbiter item 3b), so no turn is blocked twice for one condition. Nothing runs in 1.0.1.
@@ -592,7 +566,7 @@ Blueprint and git
 - C04-R37. The failure line is exactly C06's `Blueprint unavailable: <reason>; use git and rg, say so in the output`, with `<reason>` one of `timeout`, `exit-nonzero`, `bad-output`, `no-command`, `cached-failure`.
 - C04-R38. `lg-install git` records the previous `core.hooksPath`, runs the previous hooks after Legion's policy passes, and `--rollback` restores the previous value exactly.
 - C04-R39. A mismatch between `core.hooksPath` and the Legion hooks directory is reported by `lg-doctor` and at `session_start`.
-- C04-R40. `lg-hook` tries `py -3`, `python`, `python3` in that order, with `-c ""` as the probe, and exits `0` with no output when none runs.
+- C04-R40. Retired on 18 December 2026: `lg-hook` no longer probes `py -3`, `python`, `python3`, and no interpreter decides whether a hook runs. The case it covered is now 14D-6.
 
 ## Amendment of 6 December 2026: the Go gate
 
@@ -614,14 +588,14 @@ Adrian approved decisions D1, D2 and D3 of `docs/plans/2026-12-14-engineering-fi
 - 14D-3 (D1). `run_halt` acts only on a run submission (`checks.submission_kind`: the gate past Class A, `rustright`, a batch script, a CI run, a `run_halt.submit` pattern). A raw build or test command is not a submission and needs no intent record. The Go port had treated `go`, `cargo`, `npm` and `python -m` commands as submissions and had refused `budget.expensive` commands whatever the owner; both are corrected to this contract.
 - 14D-4 (D1, residual). A Go test or `go generate` can itself start another program. The shell gate reads the command line and does not see that. The Rust build broker and build-control-policy remain the owners of Rust compilation admission at their own boundary.
 - 14D-5 (D2; narrows stop arbiter item 4 and C04-R18). A message that honestly reports failure or not verified excuses the reason of kind `verification` and nothing else. Every other reason with `reopen` true still reopens the turn: `integrity` (weakened tests, a change outside the freeze, changed gates or expected outputs, added suppressions), `cleanup`, `drift` (outside the plan or the task), `complexity`, `named_skill`, `progress`, `designer`. The earlier text let any matching message end the turn whatever the other reasons were. C04-R17 is unchanged: one reopen per human turn, and the second stop is allowed and recorded `unverified`. An allowed stop never moves the lifecycle forward; stopping is not completing.
-- 14D-6 (D3; replaces "With no interpreter the launcher exits 0 with no output" and C04-R40's last clause). When no hook program can run, the launcher says so. Two cases: no interpreter for the Python dispatcher (`no-python`), and the release files name the native `bin/lg-hook` but the file is absent (`no-native-hook`; the earlier launcher failed in `exec`). In both the launcher appends one line to `~/.legion/hook-errors.log`, writes one line to standard error on every event, and exits `0`. On `session_start` only, it also writes one line to standard output, which the harness adds to the session: no shell gate, no edit guard and no stop check are running; work may continue; the user is told; nothing is reported as verified unless `lg-verify` recorded it for the tree. On every other event standard output stays empty, so nothing can be read as a decision.
+- 14D-6 (D3; replaces "With no interpreter the launcher exits 0 with no output" and C04-R40's last clause). When no hook program can run, the launcher says so. Two cases, of which the first (no interpreter for the Python dispatcher, `no-python`) was retired on 18 December 2026: the release files name the native `bin/lg-hook` but the file is absent (`no-native-hook`; the earlier launcher failed in `exec`). In that case the launcher appends one line to `~/.legion/hook-errors.log`, writes one line to standard error on every event, and exits `0`. On `session_start` only, it also writes one line to standard output, which the harness adds to the session: no shell gate, no edit guard and no stop check are running; work may continue; the user is told; nothing is reported as verified unless `lg-verify` recorded it for the tree. On every other event standard output stays empty, so nothing can be read as a decision.
 - 14D-7 (D3). A missing hook weakens nothing that has its own boundary, and enforces nothing that has not. Read-only and ordinary work continue. A push is refused by the git hook when its check cannot run (the push shim, above). A Rust compile is admitted by the gate and the broker. An edit to a protected rule file is refused by the host's own permission settings where the owner set them, and by nothing where they are not set. `verified` is not reachable without `lg-verify`: no hook sets it. Legion never reports the session as enforced while the launcher is in this state; `lg-doctor` reports the log.
 
 ## Not verified
 
 - Whether Claude Code's `ask` stops an agent in bypass-permissions mode. Nothing mandatory depends on it.
 - Which shell each harness uses for hook commands on Windows. The `sh` and `cmd` forms are both given; `lg-install` picks by `PATH`.
-- Whether Muse's cleared environment (no `PATH`) lets the shim find an interpreter.
+- Retired on 18 December 2026 with the interpreter: whether Muse's cleared environment (no `PATH`) lets the shim find an interpreter.
 - Whether text from `PostCompact` reaches the model. `session_start` with source `compact` carries the same state and is the route that does.
 - Whether `subagent_start` text reaches a subagent (the Blueprint design's spike).
 - The result line and the classification were read from `cli.rs` (`gate_result`, `emit_gate_result`) and BROKER-CONTRACT, not from a run. `exit` `125` for a refusal is `EXIT_FAILURE` in that file.
@@ -634,7 +608,7 @@ Adrian approved decisions D1, D2 and D3 of `docs/plans/2026-12-14-engineering-fi
 - Codex tool names on Windows (`shell_command`, `PowerShell`).
 - The layout of `rightkit.class-a-verdict/1` files on disk. `ladder.R0.verdict_file` is the repository's own setting.
 - Whether `build-control-policy`'s hook entries can be recognized by the name `build-control-policy` in user settings.
-- A Python older than 3.9 passes the `-c ""` probe. `lg-doctor` checks the version.
+- Retired on 18 December 2026: a Python older than 3.9 passing the `-c ""` probe, since no Python is probed.
 - No hook p95 was measured (C12).
 - Blueprint rev 2.1 (read in `bp-final-rev2`, packages 03 to 06 and `02-architecture.md` lines 255 to 270): nothing in 1.0.1 runs on it, and each reserved line is defined here. How Legion detects that Blueprint's managed mode is live is not specified: the pack names a switch and a notice to Adrian, not a command, file or key to read. The field `event["extra"]["bp"]["blocked_conditions"]` and the item field `bp_condition` are defined here, not Blueprint's.
 - Whether `membrane blueprint status` is the right subcommand when `membrane` is on `PATH`. The pack names `membrane blueprint hook` and the CLI verbs; `status` comes from C06's query commands.
@@ -681,7 +655,7 @@ Adrian approved the frozen scope of Cognition V1 (`docs/plans/2026-12-14-enginee
 - 15D-12 (E14-40; amends the `verification` reason). When the tree is not verified and the active task has criteria, the reason names each unproven criterion with its text (at most 80 characters) and its latest result: `Verification: tree 9f2c1a is not verified (lifecycle: implemented). Unproven criteria: ac1 "the parser rejects an empty table" (not-run). Prove each with lg-verify, or report each as pass, fail, blocked or not-run.` The kind stays `verification`, so C04-R17, C04-R18 and 14D-5 apply unchanged, and no request text is quoted. A criterion is proven only by a `pass` entry of its own for the current tree and command, or by the owner's confirmation of a manual criterion (C05 15D-2). It writes a `check` row with trigger `unproven_criteria`.
 - 15D-13 (E14-40). Compaction. The snapshot written before compaction gains a section `## Open at compaction`, and the context restored after it gains the same lines: the unproven criteria, the plan's slice states (`ready: …; waiting: …; proven: …`), up to three grounding lines that no lookup followed, and up to three failure signatures still open with the command or edit each came from. Each line is built from the store at that moment, not from memory of the conversation.
 - 15D-14 (E14-39). A `subagent_start` event gains one line while a plan with a slice table is active: ``Active plan `<path>`: ready: …; waiting: …; proven: …. Edit only files of a ready slice; a waiting slice's files are refused until its prerequisite passes lg-verify --slice <id>.`` Whether that text reaches the subagent is as open as it was (see the Blueprint status section). A supervised job whose id is a criterion that only waiting slices prove is not queued; the supervision record gets event `not-started` with reason `waiting-slice: S2 waits for S1` (C05 15D-7).
-- 15D-15. Not covered, on record. Python (`core/hooks`) normalizes the failure event (15D-2) and creates the evidence table, and implements none of 15D-8 to 15D-14: those are in the Go dispatcher only. What Codex, agy and Muse deliver for a failed command and after compaction is not verified. Nothing in this amendment has run on the Mac or the Dell.
+- 15D-15. Not covered, on record. The Python hook (`core/hooks`) normalized the failure event (15D-2) and created the evidence table, and implemented none of 15D-8 to 15D-14. It was retired on 18 December 2026; those are in the Go dispatcher (`internal/hooks`) only. What Codex, agy and Muse deliver for a failed command and after compaction is not verified. Nothing in this amendment has run on the Mac or the Dell.
 - 15D-16. Repairs after the one integration review of 15 December; each narrows or makes exact an item above.
   - 15D-4: a declared red belongs to the active task and ends when its criterion has a later `pass`: from then on a failure of that command is an actual failure.
   - 15D-5: when fewer of the counted failures fall in this turn than in the window, the message says so (`3 of the last 12 calls, 1 of them in this turn,`); a repeat that lies wholly in an earlier turn produces no message and no hook error.
@@ -702,13 +676,13 @@ Adrian approved the packaging scope (`docs/plans/2026-12-14-engineering-first/EN
   4. The plugin's own `release/go-binaries.json` and `release/install.json`, the record the earlier installer wrote, with `bin/lg-hook` under the plugin.
 
   The hook program is `bin/lg-hook` (`lg-hook.exe`) under the tree found. Steps 1 and 3 do not depend on where the plugin is, so a plugin that a harness copied into its own cache runs the installed program. The launcher passes its own plugin directory to the program in `LEGION_PLUGIN_ROOT`.
-- 15P-2 (E14-45; extends 14D-6). When an install record is found, Python is never used. The launcher reports under 14D-6, with these reasons: `no-native-hook` (the record exists and the program is absent), `native-hook-will-not-start` (the program exists and the shell could not start it: exit 126 or 127), `no-install-at-LEGION_HOME` (`LEGION_HOME` is set and holds no install record), and `no-runtime` (the plugin carries a release identity, so it was assembled for an install, and no install was found). The Python dispatcher runs only for a plugin with no release identity on a machine with no install record: a development checkout. agy and Muse are unchanged and still run the Python dispatcher.
+- 15P-2 (E14-45; extends 14D-6). When an install record is found, no Python runs (the Python dispatcher was retired on 18 December 2026). The launcher reports under 14D-6, with these reasons: `no-native-hook` (the record exists and the program is absent), `native-hook-will-not-start` (the program exists and the shell could not start it: exit 126 or 127), `no-install-at-LEGION_HOME` (`LEGION_HOME` is set and holds no install record), and `no-runtime` (the plugin carries a release identity, so it was assembled for an install, and no install was found). Retired on 18 December 2026: the Python dispatcher ran only for a plugin with no release identity on a machine with no install record (a development checkout), and for agy and Muse. The launcher now reports a checkout with no install record as the `no-install` case, and agy and Muse run the Go program through the same launcher.
 - 15P-3 (E14-46). The assembler writes `legion-release.json` into the plugin: `kind` `legion-plugin-release`, `releaseVersion`, and `sourceRevision` when the build has one. At `session_start` the hook program compares it with the runtime's `share/legion/release.json` and adds one line when they differ (`!! version mismatch: the plugin at <path> is legion <version> (<revision>) and the hook program <path> is legion <version> (<revision>). …`), or when the plugin carries no identity while the program is an installed one. Equal versions with different revisions are a mismatch. It adds nothing when they match, and nothing in a development build that has no install record.
 - 15P-4 (E14-46). Every `session_start` in a repository writes one `events` row of kind `hook_identity` with the program's path, the runtime's version and revision, the plugin's directory, version and revision, and `match` (`match`, `mismatch`, `plugin-unidentified`, `unknown`). `lg-hook identity` prints the same record for the program it is. This is what an installed qualification reads to say which program a harness ran.
 - 15P-5. Not verified: the Windows launcher was changed the same way and checked by reading and by a test of its text only; `native-hook-will-not-start` on Windows covers only the shell's "not recognized" exit (9009). Nothing here ran on the Mac or the Dell. Whether a Claude Code plugin from a local-path marketplace is loaded in place (step 2) or copied (steps 1 and 3) on those machines is for their run to record.
 - 15P-6 (E14-42 item 2, E14-66). `lg-doctor qualify` is the installed check. It starts the launcher beside the tools it was run from (`<install>/current/plugin/core/hooks/lg-hook`, or `lg-hook.cmd` on Windows; `--launcher <path>` names another copy, such as the one a harness registered), once as `claude` and once as `codex`, in a new fixture repository under the temporary directory. It sends the launcher the same event JSON a harness sends, runs the installed `lg-task`, `lg-guard` and `lg-verify`, and prints each case as `pass`, `fail` or `not-run` with the hook's answer. The first case reads the `hook_identity` row (15P-4) and fails unless the program that answered is the one in the same `bin` directory and `match` is `match`. It exits 1 when a case fails and keeps that fixture. It uses the machine's real home directory and configuration, and it writes rows under session `legion-qualify` to the user store. `lg-doctor qualify --read <repository>` prints the `hook_identity` rows and a count of the `cognition` rows of a repository, by harness: this is how a live session's hook program is read after the session. The command proves the launcher, the programs and the store on that machine. It does not prove that a harness calls the launcher; the live steps in E14-67 do.
 - 15P-7. The loop guard's `loop` and `cognition` rows now carry the harness, as every other `events` row does. Before this they were written with none, so a per-harness read missed them.
-- 15P-8 (corrects 15D-13 and the PostCompact line under "Not verified"). Measured on Claude Code 2.1.346 with a real compaction: Claude Code rejects `hookSpecificOutput` on `PostCompact` ("Hook JSON output validation failed"), so the lines Legion wrote there never reached the model as context. `SessionStart` with source `compact` fires next and its text does reach the model. So for Claude Code `post_compact` now writes nothing (a `systemMessage` only when there is one), and `session_start` with source `compact` carries the lines of 15D-13 after "context was just compacted". Measured after the change: the next turn quoted `unproven criteria: ac1 "marker exists" (not-run)` and named `SessionStart:compact` as its source. The Python renderer is corrected the same way. Codex is unchanged and unverified.
+- 15P-8 (corrects 15D-13 and the PostCompact line under "Not verified"). Measured on Claude Code 2.1.346 with a real compaction: Claude Code rejects `hookSpecificOutput` on `PostCompact` ("Hook JSON output validation failed"), so the lines Legion wrote there never reached the model as context. `SessionStart` with source `compact` fires next and its text does reach the model. So for Claude Code `post_compact` now writes nothing (a `systemMessage` only when there is one), and `session_start` with source `compact` carries the lines of 15D-13 after "context was just compacted". Measured after the change: the next turn quoted `unproven criteria: ac1 "marker exists" (not-run)` and named `SessionStart:compact` as its source. The Python renderer, retired on 18 December 2026, was corrected the same way; `internal/hooks/render_claude.go` is the only renderer. Codex is unchanged and unverified.
 - 15P-9. `lg-doctor qualify` gains the cases this found: a named blocker (C05 item 15D-10), nothing written on `post_compact` for Claude Code, and the carry-over at `session_start` with source `compact`. Its fixture sets `decide.backend` `off`, so every decision it reports is made with the decision backend off.
 - 15P-10 (E14-51; replaces "checked by reading" in 15P-5 for the launcher's start). A Windows release does not need `sh`. Claude Code's hook file in the repository starts `sh <plugin>/core/hooks/lg-hook <host> <event>`; when the assembler builds a Windows tree it rewrites each such entry to `cmd /d /c <plugin>\core\hooks\lg-hook.cmd <host> <event>`, with the same host and event, and leaves every other entry as it is. `lg-doctor qualify` starts the launcher on Windows with the same `cmd /d /c`. Checked on a `windows-2025` runner of the `legion-go` workflow: the registered `session_start` command is started with only `System32` and Git's `cmd` directory on `PATH` (no `sh`), must exit 0, and `lg-doctor qualify --read` must then show the `hook_identity` row. Not verified: Claude Code itself starting that entry on the Dell.
 - 15P-11 (the follow-up record of 15D-8 and the snapshot line of 15D-13, on Windows). Found by the first run on Windows: after a grounding line, a `Read` of the dependency's installed source was not counted as a lookup, because the path was compared inside the tool input's JSON text, where Windows backslashes are doubled. The input's strings are now decoded before the comparison, so the snapshot no longer reports "no lookup followed" for a line that was followed.
@@ -719,7 +693,7 @@ Adrian approved the packaging scope (`docs/plans/2026-12-14-engineering-first/EN
   - The current release answers itself, with no hand-on, when: the session has no identity row or one without the two digests; the session's release is no longer on disk; its state schema version differs; the program is not in a `current/bin` folder (a development build); the handed-on program cannot be started.
   - The first hand-on of a session writes one `hook_pinned` row (`slot`, `version`, `current_version`, the two digests). `lg-doctor qualify --read` prints it.
   - Cost: three small file reads on each event once an older release is on disk, one indexed query, and one more process start only for a session that is being handed on.
-  - Limits, stated: this pins the hook program and the plugin folder it reads. The harness itself reads skill files from `current/plugin` when a skill is invoked, so a skill opened after the upgrade is the new text. A session two upgrades behind is kept only while its release is still in `older`. The Python dispatcher has no hand-on, so an Antigravity or Muse session takes the new release at its next event.
+  - Limits, stated: this pins the hook program and the plugin folder it reads. The harness itself reads skill files from `current/plugin` when a skill is invoked, so a skill opened after the upgrade is the new text. A session two upgrades behind is kept only while its release is still in `older`. Retired on 18 December 2026: the Python dispatcher, which had no hand-on, so an Antigravity or Muse session took the new release at its next event.
   - Measured with Claude Code 2.1.347: a session answered on 1.0.1, an upgrade to 1.0.2, the same session resumed (same session id): its hooks were answered by `previous/bin/lg-hook`, runtime and plugin 1.0.1, `match`; a new session started after the upgrade was answered by `current/bin/lg-hook`, 1.0.2.
 - 15P-13 (repairs to 15P-12 from its one integration review, 15 December).
   - A hand-on is decided by the session's record alone. Before this, a failure while the stores closed left the event with no answer from either release and exit 0, which a harness reads as allow. Now the older release's program is still run, and when it gives no answer the current release answers.
@@ -754,8 +728,8 @@ Adrian reviewed head `b24b0073` (pull request 182) on 15 December 2026. The item
 - 15R-5 (E14-55, P12; amends the `no-runtime` case of 15P-2 and, for that case only, 14D-6). A plugin with no Legion installed prints the one install line at session start and does nothing else.
   - The case is unchanged: the plugin carries a release identity (`legion-release.json`), `LEGION_HOME` is not set, and no install record is found beside the plugin or at the system's install root.
   - On `session_start` the launcher writes one line to standard output and exits `0`: the plugin is loaded, Legion itself is not installed on this machine, so no Legion hook checks anything in this session, and the command the user runs to install it. On macOS and Linux that command is `curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh`; on Windows (`lg-hook.cmd`, or `lg-hook` where `OS` is `Windows_NT`) it is the two PowerShell commands of `packaging/README.md` for `install.ps1`.
-  - On every other event it writes nothing and exits `0`. In this case it writes no line to standard error and no line to `~/.legion/hook-errors.log`, which 14D-6 required of the other cases and still does. It starts no program, reads no network and never downloads anything; the Python dispatcher is not run.
-  - The other reasons of 15P-2 (`no-native-hook`, `native-hook-will-not-start`, `no-install-at-LEGION_HOME`) and `no-python` are unchanged: they mean an install is damaged, and they keep the warning of 14D-6.
+  - On every other event it writes nothing and exits `0`. In this case it writes no line to standard error and no line to `~/.legion/hook-errors.log`, which 14D-6 required of the other cases and still does. It starts no program, reads no network and never downloads anything; no dispatcher is run (the Python dispatcher was retired on 18 December 2026).
+  - The other reasons of 15P-2 (`no-native-hook`, `native-hook-will-not-start`, `no-install-at-LEGION_HOME`) are unchanged: they mean an install is damaged, and they keep the warning of 14D-6. `no-python` was retired on 18 December 2026: the launcher has no Python path.
   - Proven by `cmd/lg-hook/install_journey_test.go` (one line, the installer for the system, silence on another event, nothing written to the home directory) and by `scripts/ci/plugin_door.sh` with Claude Code 2.1.347 (C10 15R-13); `lg-hook.cmd` by a step of job `systems` on Windows.
   - Not proven: the address in the line. No release is published, so the installer it names does not exist yet (C10 15P-16).
 - 15R-6 (amends 15R-4; C10 15R-15). What the check a session start begins may read, and how it is claimed.

@@ -53,6 +53,6 @@ The first two rows, and the last two, are real ledger successors. The third is i
 
 ## Not verified
 
-- `check_ledger.py --final` does not read fragments at `ee742afb`. C01-R08 says it does. That check is an amendment, not yet written.
+- Retired on 18 December 2026: `check_ledger.py --final` (successor `legion-dev check-ledger --final`) did not read fragments at `ee742afb`. C01-R08 says it does. That check is an amendment, not yet written.
 - Whether `legion-dev check-retirements` reads `docs/provenance/retirements.d/` or only `retirements.md`. Not read.
 - No fragment exists yet.
