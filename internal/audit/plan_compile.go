@@ -190,12 +190,17 @@ func CompileNativePlan(ctx context.Context, req NativePlanRequest) (*NativePlan,
 		if dependsOn == nil {
 			dependsOn = []string{}
 		}
+		runner, err := roundTripJSON(spec.Runner)
+		if err != nil {
+			return nil, fmt.Errorf("provider %q runner is not encodable: %w", id, err)
+		}
 		slots = append(slots, map[string]any{
-			"id": id, "providerVersion": spec.ProviderVersion, "family": spec.Family, "role": spec.Role, "phase": spec.Phase,
+			"id": id, "providerVersion": spec.ProviderVersion, "version": spec.ProviderVersion, "family": spec.Family, "role": spec.Role, "phase": spec.Phase,
 			"kind": item.spec.Runner, "required": item.spec.Required, "dependsOn": dependsOn,
 			"selector": item.row["selector"],
 			"configuration": map[string]any{
 				"selector": item.row["selector"], "denominatorDigest": item.spec.DenominatorDigest, "denominatorCount": item.spec.DenominatorCount,
+				"denominatorKind": spec.DenominatorKind, "runner": runner, "sourceSides": map[string]any{},
 			},
 		})
 	}

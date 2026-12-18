@@ -64,6 +64,17 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 	outcomes, extras := executeNativePlanDetailed(ctx, nativeExecEnv{root: resolved, plan: plan, shellcheck: shellcheck, timeout: timeout, assets: assets, tools: tools})
 	gateFacts, gateRows := audit.ImportGate(ordinaryGate, resolved, git)
 	records, outputs := tools.records()
+	executed, err := audit.ExecutedOutputs(plan, outcomes)
+	if err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
+	if outputs == nil {
+		outputs = map[string][]byte{}
+	}
+	for name, raw := range executed {
+		outputs[name] = raw
+	}
 	evidence := map[string]string{}
 	for _, r := range records {
 		if r.Output != "" {

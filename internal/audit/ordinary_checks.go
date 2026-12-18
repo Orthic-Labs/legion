@@ -166,7 +166,30 @@ func gateBackedRow(p PlannedProvider, kind, gateID string, in OrdinaryCheckInput
 	return row
 }
 
+// ExecutedOutputs returns the result of every check that ran, keyed by the run-relative file that holds it.
+func ExecutedOutputs(plan *NativePlan, outcomes []ProviderOutcome) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for i, p := range plan.Providers {
+		if !ranInGo(p) {
+			continue
+		}
+		raw, err := json.MarshalIndent(normalizeResultMap(outcomes[i].Result), "", "  ")
+		if err != nil {
+			return nil, err
+		}
+		out[executedOutputName(p.ID)] = append(raw, '\n')
+	}
+	return out, nil
+}
+
+func ranInGo(p PlannedProvider) bool { return p.Executable && !p.PendingHost }
+
+func executedOutputName(id string) string { return "checks/" + id + ".json" }
+
 func rowFromOutcome(p PlannedProvider, kind string, o ProviderOutcome, extras []string, evidence string) (CheckRow, []ToolFinding) {
+	if evidence == "" && ranInGo(p) {
+		evidence = executedOutputName(p.ID)
+	}
 	row := CheckRow{ID: p.ID, Kind: kind, Required: p.Required, Files: p.DenominatorCount, Evidence: evidence}
 	result := normalizeResultMap(o.Result)
 	gaps := map[string]bool{}
@@ -197,6 +220,11 @@ func rowFromOutcome(p PlannedProvider, kind string, o ProviderOutcome, extras []
 	}
 	row.Status = CheckGap
 	row.Gaps = sortedSet(gaps)
+	if details, ok := result["details"].(map[string]any); ok {
+		if note, ok := details["note"].(string); ok && note != "" {
+			row.Reason = truncateReason(note)
+		}
+	}
 	row.Rerun = "legion audit " + FolderToken
 	if kind == "reviewer" {
 		row.Rerun = "legion audit units " + RunToken + " --lens " + p.ID
@@ -208,6 +236,14 @@ func rowFromOutcome(p PlannedProvider, kind string, o ProviderOutcome, extras []
 		}
 	}
 	return row, found
+}
+
+func truncateReason(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 200 {
+		return string(r[:200]) + "..."
+	}
+	return s
 }
 
 // GapAdvice names the step that closes a gap, or returns "" when no command closes it yet.
@@ -289,9 +325,12 @@ func RenderStatusTable(rows []CheckRow, folder, run string) string {
 	var b strings.Builder
 	b.WriteString("| Check | Kind | State | Why | Command |\n|---|---|---|---|---|\n")
 	for _, r := range rows {
-		why := r.Reason
-		if len(r.Gaps) > 0 {
-			why = strings.Join(r.Gaps, ", ")
+		why := strings.Join(r.Gaps, ", ")
+		if r.Reason != "" {
+			if why != "" {
+				why += ": "
+			}
+			why += r.Reason
 		}
 		if r.Failed {
 			why = strings.TrimSpace("failed. " + why)

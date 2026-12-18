@@ -38,6 +38,20 @@ Made on the branch `feat/audit-recovery`. "Reached" means a symbol-level walk fr
 | `dotnet_sdk.go`, `go_*.go`, `gomodules.go` (except `GoVariant`), `tree.go`, `workspace_inputs.go`, `js_package*.go`, `kotlin_scope.go`, `python_{compile,manifest,mypy,record,snapshot,tree,wheel}.go`, `shell_{evidence,gaps,ledger,observation,path_compare,paths,selection,candidates}.go`, `reasoning_challenge.go`, `review_{gather,host,stream}.go`, dead chunks of `lens_plan.go` | retired | only the retired programs or tests called them |
 | `GoVariant` (`gomodules.go`) | kept | `VerifyProviderSettlements` reads old signed Go settlements with it |
 
+## What `legion audit <folder>` does with a check, step 1
+
+Written on the branch `feat/audit-recovery`; nothing here has run on a real repository yet, so no row changes state. The fixtures under `internal/legioncli/testdata/audit/` are not a proof.
+
+| Kind of check | Result in `facts.json` |
+|---|---|
+| The 12 checks Go can run (`audit_native.go`) | `CHECKED` only when the result is complete and holds no gap, no degradation and no unadjudicated candidate; otherwise `GAP` with the executor's own gap codes. Output is in `checks/<id>.json`; ShellCheck and Ruff also write `tools/` with command, exit status and raw output |
+| Every other applicable check with no executor | `GAP` with `provider-execution-unavailable:<id>`; no command closes it yet |
+| The 17 reviewer lenses | `GAP` until `legion audit units`, `ingest` and `report` cover every file of the lens; a lens that adjudicates scanner candidates, or holds no readable file, is `GAP` with `reasoning-lens-unplannable` |
+| A check with an empty denominator, or a lens whose trigger did not fire | `NA` with the reason |
+| `legacy.quality.build`, `legacy.quality.test`, and the rows `gate.preflight`, `gate.build`, `gate.tests` | read from the gate's stored result for the audited commit; `GAP` with the gate command when the result is missing, stale (another tree), the tree is dirty or the folder has no commit; `NA` without a `.gate.toml`; a stored failure stands as a failure |
+
+Finding while wiring: `CompileNativePlan` froze provider slots without `version`, `denominatorKind`, `runner` and `sourceSides`, so `ParseShellPlan` rejected every plan and `security.scanner-shellcheck` could only end `shellcheck-input-rejected`. The slots now carry them. Whether ShellCheck then runs on a real repository is not shown.
+
 ## The 100 checks in the registry
 
 | Check | Kind | Go code | Callable by | `legion audit` runs it (Legion, 14 Dec) | Proved on a real repository | Destination | In the August version | Step | State |

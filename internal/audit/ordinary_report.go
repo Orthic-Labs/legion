@@ -395,7 +395,11 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		if !row.Required {
 			required = "not required"
 		}
-		fmt.Fprintf(&b, "- `%s` (%s): %s. To close or rerun: `%s`\n", row.ID, required, Fill(strings.Join(row.Gaps, ", "), folder, run), Fill(cmd, folder, run))
+		why := strings.Join(row.Gaps, ", ")
+		if row.Reason != "" {
+			why += " (" + row.Reason + ")"
+		}
+		fmt.Fprintf(&b, "- `%s` (%s): %s. To close or rerun: `%s`\n", row.ID, required, Fill(why, folder, run), Fill(cmd, folder, run))
 	}
 	if gaps == 0 {
 		b.WriteString("None.\n")
@@ -442,7 +446,7 @@ func VerifyOrdinaryRun(run string) (OrdinaryVerifyReport, error) {
 		decodeErr := json.Unmarshal(rawVerdict, &stored)
 		got, _ := json.Marshal(stored)
 		if decodeErr != nil || string(got) != string(want) {
-			out.Problems = append(out.Problems, "verdict.json differs from the verdict derived from the run")
+			out.Problems = append(out.Problems, "verdict.json differs from the verdict derived from the run: run legion audit report to refresh it, or the run was edited")
 		}
 	}
 	report, err := os.ReadFile(filepath.Join(run, "report.md"))
@@ -455,7 +459,7 @@ func VerifyOrdinaryRun(run string) (OrdinaryVerifyReport, error) {
 		out.Problems = append(out.Problems, "report.md does not carry the derived verdict "+r.Verdict)
 	}
 	for _, row := range r.Rows {
-		if row.Evidence != "" && strings.HasPrefix(row.Evidence, "tools/") {
+		if strings.HasPrefix(row.Evidence, "tools/") || strings.HasPrefix(row.Evidence, "checks/") {
 			if _, err := os.Lstat(filepath.Join(run, filepath.FromSlash(row.Evidence))); err != nil {
 				out.Problems = append(out.Problems, "the output of "+row.ID+" is missing: "+row.Evidence)
 			}
