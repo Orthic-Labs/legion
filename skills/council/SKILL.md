@@ -11,7 +11,7 @@ metadata:
 # Council
 
 PRIMARY_DELIVERABLE: Digest-bound Council request, record or packet-only artifact.
-CHILD_AGENTS_MAX: 7
+CHILD_AGENTS_MAX: 7 (DEBATE: 11, or 15 with the second exchange round)
 EXTERNAL_REQUESTS_MAX: 0 beyond the seat and adjudicator sessions (the owner's source research for a blocker is outside them)
 MAY_ADD_TASKS: NO
 MAY_CALL_SKILLS: NONE
@@ -29,6 +29,7 @@ Only the Legion main thread convenes, on the user's `/council` (also `/covenant`
 | `/council again` | Round 2 on the revised artifact, only when the user asks |
 | `/council packet` | PACKET_ONLY: author an outside-reviewer brief, run nothing |
 | BLOCKER_CONSULT | Three seats and the adjudicator |
+| `/council debate` | DEBATE: blind opening cards, an exchange between the seats that clash, then the adjudicator |
 
 At most two rounds per artifact state; a changed artifact makes an earlier verdict stale. Never re-run on unchanged material.
 
@@ -36,6 +37,8 @@ At most two rounds per artifact state; a changed artifact makes an earlier verdi
 
 Capture the working-state baseline first. Then: request with the verbatim user intent and `transcriptRef`; `lg-council digest` into `packetDigest`; six seats in parallel from `lg-council mix <type>` and `lg-council seats`, each payload from `lg-council seat-payload`, checked with `lg-council check-isolation`; the adjudicator; the read-only assertion against the baseline; `lg-council validate-record <record> --request <request>`; report with attribution and dissents; fixes by the owner; hand off the next state. NIM seats run `lg-council nim-seat`. Fewer than four seats returned is DEGRADED with no record; a failed seat is never replaced, simulated or relaunched on another model.
 
+## DEBATE
+Only when the user asks for a debate on two to five named options; the request has mode `DEBATE` and `options`. Round 1 is the blind round above with `references/debate/opening.md` as the instructions; put each returned card in the debate record (`lib/schemas/council-debate-v1.schema.json`). `lg-council cruxes <debate>` names the continuing seats; store its output as `cruxes`. Ask the user, as chair, for any note before each exchange. For each continuing seat build `lg-council debate-payload --instructions references/debate/exchange.md --packet <packet> --debate <debate> --lens <lens> --round 2` and run it on that seat's model in a fresh session. Round 3 runs only when the user asks. Then the adjudicator; store `lg-council debate-result <debate> --request <request>` as `result` and its outcome as `outcome`; `lg-council validate-debate <debate> --request <request>`. `lg-council debate-events <debate> --request <request>` prints the debate as ordered JSON lines for a viewer and may be run after every step.
 ## PACKET_ONLY
 
 Fill `assets/external-review-packet-template.md` and validate it with `lg-council validate-packet`. No seats run and no record or outcome exists.

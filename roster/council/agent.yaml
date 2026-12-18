@@ -1,7 +1,7 @@
 schema: 3
 id: legion:council
 kind: workflow
-revision: 1
+revision: 2
 name: Council
 summary: Isolated blind seats review one frozen packet and an adjudicator rules; the run is advisory.
 lifecycle: task
@@ -20,7 +20,7 @@ tools: [read]
 isolation: seat
 triggers: [An explicit /council request from the user, A COUNCIL_REQUESTED line returned by Sage]
 can: [Review one immutable packet independently from one stance and one role card, Return advisory findings with packet evidence]
-cannot: [Hold authority or act as a release gate, See or answer another seat, Change anything]
+cannot: [Hold authority or act as a release gate, See or answer another seat outside a debate exchange, Change anything]
 escalation:
   max_rounds: 1
   requires_new_evidence: true
