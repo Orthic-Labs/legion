@@ -342,3 +342,11 @@ Adrian reviewed head `b24b0073` (pull request 182) on 15 December 2026 and found
   - The runner compares the tree before and after a rung's commands (`changed-during-run`). That verdict is now kept for each entry: a criterion or slice command that exited 0 while the tree changed is `not-run`, reason `the tree changed while the command ran`, with its exit code kept. Before this the per-entry result read the exit code alone and stored `pass`.
   - A slice's proof is bound to the inputs checked before the run. `lg-verify --slice` takes the inputs digest of the slice, and of every slice that shares its verify command in the same boundary, before the command starts, and stores that digest with the row. It takes the digests again afterwards. If any differs, no row is a `pass`: the slice's row is `not-run`, reason `the inputs of S1 changed while the command ran`, and the slices sharing the command get no row. This also covers an input the tree does not hold, such as a file named exactly that git ignores.
   - Not covered, unchanged: a file the tree identity ignores by design (`verify.ignore`: documentation, build output) can be changed by a criterion's command without being seen, because a criterion's inputs are the tree.
+
+## Amendment of 19 December 2026: evidence is no longer required to push or to stop
+
+Owner decision of 19 December 2026; the record and the evidence are in C04 (items 19D-1 to 19D-12).
+
+- 19E-1. A push is decided by the gate's stored result for the tip it sends (C04 19D-1). The push column of the depth table, `push.policy` (C05-R06) and the Oracle validation of an L3 push are no longer read at a push. `push.qualification` is still read: under `ci` the stored preflight is enough.
+- 19E-2. `lg-verify --status --for push` and `--for commit` no longer answer from a rung record. They run the pre-push and pre-commit decisions of C04 19D-3.
+- 19E-3. Nothing reads a rung, a depth or a lifecycle state to allow an edit or to end a turn. `lg-verify`, the rung record, criterion and slice proof and the lifecycle stay as they are for a task that asks for proof.

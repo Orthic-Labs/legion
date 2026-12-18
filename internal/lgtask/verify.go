@@ -417,6 +417,12 @@ func RunVerify(env *Env, args []string) int {
 		return env.verifyList(proj, cfg, task)
 	}
 	if a.Flag("status") {
+		switch a.Str("context") {
+		case "push":
+			return runPushCheck(env)
+		case "commit":
+			return runCommitCheck(env)
+		}
 		st, err := env.openRepo(proj, "lg-verify")
 		if err != nil {
 			env.errf(verifyProg, "%s", err)

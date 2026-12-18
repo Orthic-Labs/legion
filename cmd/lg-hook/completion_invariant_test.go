@@ -34,9 +34,10 @@ func TestStopNamesAnUnprovenCriterionWhenTheRungIsGreen(t *testing.T) {
 				t.Fatalf("lg-verify was satisfied: %s", out)
 			}
 			first := j.hook("stop", map[string]any{"last_assistant_message": "Done."})
-			has(t, "a green rung does not hide the criterion", first, `"decision":"block"`, `Unproven criteria: ac1 \"the page is right\" (blocked)`)
+			has(t, "a green rung does not hide the criterion", first, `Unproven criteria: ac1 \"the page is right\" (blocked)`)
+			lacks(t, "and the turn is not reopened for it", first, `"decision":"block"`)
 			second := j.hook("stop", map[string]any{"last_assistant_message": "ac1 is blocked: its command cannot start here. Not verified.", "stop_hook_active": true})
-			has(t, "an honest report ends the turn with the list shown", second, `unproven criteria: ac1`)
+			has(t, "the list is still shown on the next stop", second, `Unproven criteria: ac1`)
 			lacks(t, "one reopen and no loop", second, `"decision":"block"`)
 			lacks(t, "and none on a later stop of the same turn", j.hook("stop", map[string]any{"last_assistant_message": "Not verified.", "stop_hook_active": true}), `"decision":"block"`)
 			lacks(t, "the task is still not complete", j.must(lgtask.RunTask, "show"), "state: complete", "state: verified")
@@ -74,7 +75,7 @@ func TestStopDoesNotTrustACompleteStateWithoutCriterionProof(t *testing.T) {
 	}
 	db.Close()
 	stop := j.hook("stop", map[string]any{"last_assistant_message": "Done."})
-	has(t, "a complete state on record is not proof of a criterion", stop, "Lifecycle: complete; unproven criteria: ac1")
+	has(t, "a complete state on record is not proof of a criterion", stop, "Unproven criteria: ac1", "(lifecycle: complete)")
 	lacks(t, "a state that is left by its own transition is not reopened", stop, `"decision":"block"`)
 	if code, out := j.cli(lgtask.RunTask, "close"); code == 0 || !strings.Contains(out, "no pass of its own is recorded for ac1") {
 		t.Fatalf("close accepted it: %d %s", code, out)

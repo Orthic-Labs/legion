@@ -106,7 +106,7 @@ func liveDesignerStop(ctx context.Context, db *sql.DB, env Envelope) (StopResult
 	_ = db.QueryRowContext(ctx, "SELECT COALESCE(MAX(id),0) FROM events WHERE kind='ui_edit' AND session=?", s).Scan(&edit)
 	_ = db.QueryRowContext(ctx, "SELECT COALESCE(MAX(id),0) FROM events WHERE kind='visual_capture' AND session=?", s).Scan(&capture)
 	if edit > capture {
-		return StopResult{Reopen: true, Reason: "Recorded: the turn changed UI files; no rendered capture of them is recorded.", Kind: "designer"}, nil
+		return StopResult{Reason: "Recorded: the turn changed UI files; no rendered capture of them is recorded.", Kind: "designer"}, nil
 	}
 	return StopResult{Kind: "designer"}, nil
 }

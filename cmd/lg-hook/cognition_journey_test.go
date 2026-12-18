@@ -201,7 +201,7 @@ func TestCognitionV1Journey(t *testing.T) {
 			j.must(lgtask.RunTask, "new", "work", "--accept", "it holds :: true")
 			j.must(lgtask.RunGuard, "plan", "plan.md")
 
-			has(t, "a waiting slice's file is refused", j.edit("src/b.go"), "belongs to slice S2", "S1 (ready; lg-verify --slice S1, which runs `git --version`)", "Ready now: S1")
+			has(t, "a waiting slice's file is noted with its prerequisite", j.edit("src/b.go"), "belongs to slice S2", "S1 (ready; lg-verify --slice S1, which runs `git --version`)", "Ready now: S1")
 			lacks(t, "a ready slice's file is editable", j.edit("src/a.go"), "belongs to slice")
 			lacks(t, "a path no slice covers behaves as before", j.edit("README.md"), "belongs to slice")
 			if code, out := j.cli(lgtask.RunVerify, "--slice", "S2"); code == 0 || !strings.Contains(out, "S1 has no current pass") {
@@ -210,9 +210,9 @@ func TestCognitionV1Journey(t *testing.T) {
 
 			j.write("src/b.go", "package src\n\nvar viaShell = 1\n")
 			out = j.hook("stop", map[string]any{"last_assistant_message": "I could not verify this change; the checks were not run."})
-			has(t, "a shell edit to a waiting slice's file reopens the stop, and an honest note does not excuse it", out,
+			has(t, "a shell edit to a waiting slice's file is noted at the stop", out,
 				"Changed out of plan order", "`src/b.go` (slice S2, which waits for S1)")
-			lacks(t, "one reopen", j.hook("stop", map[string]any{"last_assistant_message": "Done.", "stop_hook_active": true}), "Changed out of plan order")
+			lacks(t, "and the turn is not reopened", out, `"decision":"block"`)
 			j.write("src/b.go", "package src\n")
 
 			has(t, "the prerequisite is verified", j.must(lgtask.RunVerify, "--slice", "S1"), "slice S1: pass", "ready now: S2")

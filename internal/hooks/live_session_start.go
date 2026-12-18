@@ -20,7 +20,7 @@ import (
 // sessionRules is session_start.RULES, injected at every session start.
 var sessionRules = []string{
 	"Smallest diff that solves it; delete before adding; no drive-by edits, new dependencies or abstraction layers the task does not need (the stop gate lists them).",
-	"Evidence before 'done': `lg-verify --status` shows what is proven for this tree and what is not; the stop gate reads the same record.",
+	"Evidence before 'done': build and test through the repository's gate and say what passed; a push needs the gate's stored pass for its commit.",
 	"Report every check as pass / fail / blocked / not-run. Never present an unrun check as passing.",
 	"Ask the user only about choices that cannot be undone or that conflict; otherwise decide, and write the assumption down (plan file or final message).",
 	"A blocked or 'ask' command means: ask the user. Never route around it with a script, alias, encoding or another tool.",

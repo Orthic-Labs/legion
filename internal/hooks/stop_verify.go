@@ -345,13 +345,13 @@ func stopIntegrityItems(f hgFindings, cfg map[string]any, task *lifecycle.Task) 
 func stopOtherItems(f hgFindings, cfg map[string]any) []StopResult {
 	var items []StopResult
 	if cfgBool(cfg, "checks.cleanup", true) && len(f.cleanup) > 0 {
-		items = append(items, stopItem(stopSection("Cleanup", f.cleanup, "Remove these, or say why each must stay."), "cleanup", true))
+		items = append(items, stopItem(stopSection("Cleanup", f.cleanup, "Remove these, or say why each must stay."), "cleanup", false))
 	}
 	if cfgBool(cfg, "checks.drift", true) && len(f.drift) > 0 {
-		items = append(items, stopItem(fmt.Sprintf("Outside the active plan or task (%s): %s. Justify each in your reply or revert it.", f.plan, strings.Join(f.drift, ", ")), "drift", true))
+		items = append(items, stopItem(fmt.Sprintf("Outside the active plan or task (%s): %s. Justify each in your reply or revert it.", f.plan, strings.Join(f.drift, ", ")), "drift", false))
 	}
 	if cfgBool(cfg, "checks.complexity", true) && len(f.complexity) > 0 {
-		items = append(items, stopItem(stopSection("Complexity added", f.complexity, "Name the requirement each one serves, or remove it."), "complexity", true))
+		items = append(items, stopItem(stopSection("Complexity added", f.complexity, "Name the requirement each one serves, or remove it."), "complexity", false))
 	}
 	return items
 }
@@ -446,7 +446,7 @@ func stopTouched(before, after map[string]string, proj string) []string {
 // newer-schema flag of the repository store.
 func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env Envelope, cfg map[string]any) ([]StopResult, error) {
 	if db == nil {
-		return liveStopChecks(ctx, db, env)
+		return nil, nil
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -514,69 +514,20 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 		f = hgAnalyze(ctx, db, proj, turn.head, touched, cfg, before, task)
 	}
 	items := stopIntegrityItems(f, cfg, task)
-	items = append(items, planOrderItems(ctx, db, env, proj, cfg, touched)...)
-	if cfgBool(cfg, "stop_verify.require_full", true) || cfgBool(cfg, "stop_verify.require_commands", true) {
-		view := hgEvidenceView(ctx, db, lenv, proj, cfg)
-		life := view.State
-		depth := hgDepthValue(lenv, cfg, lenv.ChangedPaths(proj, "HEAD"), lenv.ChangedLines(proj, "HEAD"))
-		if view.Task != nil {
-			depth = max(depth, view.Task.Depth)
-		}
-		required := ladder.RequiredRungs(max(depth, view.Plan.Depth), cfg, "completion", view.Plan.App, view.Plan.Legacy)
-		verified := len(required) == 0
-		if !verified && view.Valid {
-			verified = true
-			for _, r := range required {
-				if !view.passes(r, false) {
-					verified = false
-				}
+	for _, it := range planOrderItems(ctx, db, env, proj, cfg, touched) {
+		it.Reopen = false
+		items = append(items, it)
+	}
+	if task != nil && len(task.Criteria) > 0 {
+		if open := unprovenCriteria(ctx, db, task, lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))); len(open) > 0 {
+			life, _ := lst.StateOf(task.ID)
+			if life == "" {
+				life = "none"
 			}
-		}
-		tree := ""
-		var open []openCriterion
-		if view.Task != nil && len(view.Task.Criteria) > 0 {
-			tree = lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))
-			open = unprovenCriteria(ctx, db, view.Task, tree)
-		}
-		proven := unprovenCommandCount(open) == 0
-		heldByState := view.Task != nil && hgContains([]string{"verified", "complete", "pending-acceptance"}, life) && view.Valid
-		if !(verified && proven) && !(heldByState && proven) {
-			text := view.statusText(required)
-			if tree == "" {
-				tree = lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))
+			if cognitionEnabled(cfg) {
+				cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "unproven_criteria", Criterion: criteriaIDs(open), Task: task.ID})
 			}
-			short := tree
-			if len(short) > 7 {
-				short = short[:7]
-			}
-			shown := life
-			if shown == "" {
-				shown = "none"
-			}
-			highest := -1
-			if view.Rec != nil {
-				highest = view.Rec.HighestRung
-			}
-			var item StopResult
-			if !cognitionEnabled(cfg) && (proven || !verified) {
-				open = nil
-			}
-			if len(open) > 0 && cognitionEnabled(cfg) {
-				cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "unproven_criteria", Criterion: criteriaIDs(open), Task: view.Task.ID})
-			}
-			switch {
-			case len(open) > 0 && (ladder.IsManaged(cfg) || hgContains(stopNoReopenStates, life) || turn.reopened >= 1):
-				item = stopItem(fmt.Sprintf("Lifecycle: %s; unproven criteria: %s.", shown, criteriaText(open)), "verification", false)
-			case len(open) > 0:
-				item = stopItem(fmt.Sprintf("Verification: tree %s is not verified (lifecycle: %s). Unproven criteria: %s. Prove each with lg-verify, or report each as pass, fail, blocked or not-run.", short, shown, criteriaText(open)), "verification", true)
-			case ladder.IsManaged(cfg) || hgContains(stopNoReopenStates, life) || turn.reopened >= 1:
-				item = stopItem(fmt.Sprintf("Lifecycle: %s; %s.", shown, text), "verification", false)
-			case highest < 0:
-				item = stopItem(fmt.Sprintf("Verification: tree %s is unverified; no rung has passed (lifecycle: %s). Report each check as pass, fail, blocked or not-run.", short, shown), "verification", true)
-			default:
-				item = stopItem(fmt.Sprintf("Verification: tree %s is not verified (lifecycle: %s). Report each check as pass, fail, blocked or not-run.", short, shown), "verification", true)
-			}
-			items = append([]StopResult{item}, items...)
+			items = append(items, stopItem(fmt.Sprintf("Unproven criteria: %s (lifecycle: %s). Prove each with lg-verify, or report each as pass, fail, blocked or not-run.", criteriaText(open), life), "verification", false))
 		}
 	}
 	items = append(items, stopOtherItems(f, cfg)...)

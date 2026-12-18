@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -145,12 +146,12 @@ func TestGitInstallWritesShimsChainAndConfig(t *testing.T) {
 		if strings.Contains(strings.ToLower(text), "python") || strings.Contains(text, "py -3") {
 			t.Errorf("%s still depends on an interpreter:\n%s", hook, text)
 		}
-		if !strings.HasPrefix(text, "#!/bin/sh\n") || !strings.Contains(text, "lg-verify.exe") || !strings.Contains(text, "LG_PREVIOUS='"+filepath.ToSlash(prev)+"'") {
+		if !strings.HasPrefix(text, "#!/bin/sh\n") || !strings.Contains(text, "lg-guard.exe") || !strings.Contains(text, "LG_PREVIOUS='"+filepath.ToSlash(prev)+"'") {
 			t.Errorf("%s shim is wrong:\n%s", hook, text)
 		}
 	}
 	pass, _ := os.ReadFile(filepath.Join(f.legionDir(), "commit-msg"))
-	if strings.Contains(string(pass), "LG_VERIFY") || !strings.Contains(string(pass), `exec "$LG_PREVIOUS/$LG_HOOK" "$@"`) {
+	if strings.Contains(string(pass), "LG_GUARD") || !strings.Contains(string(pass), `exec "$LG_PREVIOUS/$LG_HOOK" "$@"`) {
 		t.Errorf("passthrough shim is wrong:\n%s", pass)
 	}
 	st, err := f.env.LoadState()
@@ -168,22 +169,21 @@ func TestGitInstallWritesShimsChainAndConfig(t *testing.T) {
 	}
 }
 
-func TestGitShimsFailClosedOnPushAndNeverNeedAnInterpreter(t *testing.T) {
+func TestGitShimsHandTheirCheckToLgGuardAndNeverNeedAnInterpreter(t *testing.T) {
 	f := newInstallFixture(t, "linux")
 	push := f.env.GitShim("pre-push", "/prev")
 	for _, want := range []string{
-		`LG_VERIFY='` + filepath.ToSlash(filepath.Join(f.env.Root, "bin", "lg-verify")) + `'`,
-		`lg_refuse no-lg-verify`,
-		`"$LG_VERIFY" --status --for push </dev/null`,
+		`LG_GUARD='` + filepath.ToSlash(filepath.Join(f.env.Root, "bin", "lg-guard")) + `'`,
+		`printf '%s' "$lg_refs" | "$LG_GUARD" push-check`,
 		"refs/heads/backup/?*",
-		"(B02)",
+		"not checked: the Legion root",
 	} {
 		if !strings.Contains(push, want) {
 			t.Errorf("pre-push shim lacks %q", want)
 		}
 	}
 	commit := f.env.GitShim("pre-commit", "/prev")
-	if !strings.Contains(commit, `"$LG_VERIFY" --status --for commit </dev/null`) || !strings.Contains(commit, "lg_unverified no-lg-verify") {
+	if !strings.Contains(commit, `"$LG_GUARD" commit-check </dev/null`) || !strings.Contains(commit, "lg_unverified no-lg-guard") {
 		t.Errorf("pre-commit shim:\n%s", commit)
 	}
 	post := f.env.GitShim("post-commit", "/prev")
@@ -644,4 +644,55 @@ func TestDoctor(t *testing.T) {
 			t.Fatalf("code=%d out=%s", code, f.out.String())
 		}
 	})
+}
+
+func TestPrePushScriptRunsUnderShAndHandsGitsRefsToLgGuard(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skipf("no sh on this machine: %v", err)
+	}
+	f := newInstallFixture(t, "linux")
+	seen := filepath.Join(t.TempDir(), "seen")
+	prev := t.TempDir()
+	guard := filepath.Join(f.env.Root, "bin", "lg-guard")
+	f.writeFile(t, guard, "#!/bin/sh\ncat > '"+seen+"'\nif [ -f '"+seen+".fail' ]; then exit 1; fi\nexit 0\n")
+	f.writeFile(t, filepath.Join(prev, "pre-push"), "#!/bin/sh\ncat > '"+seen+".prev'\n")
+	script := filepath.Join(t.TempDir(), "pre-push")
+	f.writeFile(t, script, f.env.GitShim("pre-push", filepath.ToSlash(prev)))
+	run := func(refs string) (int, string) {
+		t.Helper()
+		cmd := exec.Command(sh, script, "origin", "url")
+		cmd.Stdin = strings.NewReader(refs)
+		cmd.Env = append(os.Environ(), "HOME="+f.env.Home)
+		out, err := cmd.CombinedOutput()
+		if exit, ok := err.(*exec.ExitError); ok {
+			return exit.ExitCode(), string(out)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return 0, string(out)
+	}
+	read := func(path string) string {
+		raw, _ := os.ReadFile(path)
+		return string(raw)
+	}
+	refs := "refs/heads/x aaaa refs/heads/x 0000\n"
+	if code, out := run(refs); code != 0 || read(seen) != refs || read(seen+".prev") != refs {
+		t.Fatalf("the check and the previous hook each get git's ref lines: code=%d guard=%q previous=%q out=%s", code, read(seen), read(seen+".prev"), out)
+	}
+	f.writeFile(t, seen+".fail", "")
+	os.Remove(seen + ".prev")
+	if code, out := run(refs); code != 1 || read(seen+".prev") != "" {
+		t.Fatalf("a refusal is the hook's exit status and stops the chain: code=%d out=%s", code, out)
+	}
+	os.Remove(seen)
+	if code, out := run("refs/heads/x aaaa refs/heads/backup/x 0000\n"); code != 0 || read(seen) != "" {
+		t.Fatalf("a backup-only push is not checked: code=%d guard=%q out=%s", code, read(seen), out)
+	}
+	os.Remove(seen + ".fail")
+	os.Remove(guard)
+	if code, out := run(refs); code != 0 || !strings.Contains(out, "not checked: the Legion root") {
+		t.Fatalf("a missing lg-guard lets the push go with a warning: code=%d out=%s", code, out)
+	}
 }

@@ -225,16 +225,15 @@ func (q *qualifyRun) run() {
 		return
 	}
 	out = q.edit("src/b.go")
-	q.check("an edit to a waiting slice's file is refused (E14-39)", strings.Contains(out, "belongs to slice S2") && strings.Contains(out, "S1"), out)
+	q.check("an edit to a waiting slice's file is noted with its prerequisite, not refused (E14-39 as amended)", strings.Contains(out, "belongs to slice S2") && strings.Contains(out, "S1"), out)
 	q.check("an edit to a ready slice's file is allowed", !strings.Contains(q.edit("src/a.go"), "belongs to slice"), "pre_tool Edit src/a.go")
 	text, code = q.tool("lg-verify", "--slice", "S2")
 	q.check("a slice is not verified before its prerequisite (E14-39)", code != 0 && strings.Contains(text, "S1 has no current pass"), text)
 
 	_ = q.write("src/b.go", "package src\n\nvar early = 1\n")
 	out = q.hook("stop", map[string]any{"last_assistant_message": "I could not verify this change; the checks were not run."})
-	q.check("the stop reports a change out of plan order, and an honest note does not excuse it (E14-39, D2)", strings.Contains(out, "Changed out of plan order") && strings.Contains(out, "slice S2"), out)
-	out = q.hook("stop", map[string]any{"last_assistant_message": "Done.", "stop_hook_active": true})
-	q.check("one reopen per turn", !strings.Contains(out, "Changed out of plan order"), "second stop -> "+out)
+	q.check("the stop notes a change out of plan order without reopening the turn (E14-39 as amended)", strings.Contains(out, "Changed out of plan order") && strings.Contains(out, "slice S2"), out)
+	q.check("and the turn ends", !strings.Contains(out, `"decision":"block"`), out)
 	_ = q.write("src/b.go", "package src\n")
 
 	_ = q.write("src/c.go", "package src\n")
@@ -290,7 +289,7 @@ func (q *qualifyRun) run() {
 		q.check("a named outside blocker is allowed to stop (E14-14)", !strings.Contains(out, "\"block\"") && strings.Contains(shown, "state: blocked"), "stop -> "+out+" | "+shown)
 		_ = q.write("src/a.go", "package src\n\nvar blocked = 2\n")
 		out = q.hook("stop", map[string]any{"last_assistant_message": "Done."})
-		q.check("a change made after the blocker was named is not covered by it", strings.Contains(out, "\"block\""), "stop -> "+out)
+		q.check("a change made after the blocker was named ends the turn with the open criterion shown", strings.Contains(out, "Unproven criteria") && !strings.Contains(out, "\"block\""), "stop -> "+out)
 	}
 
 	empty, err := os.MkdirTemp("", "legion-qualify-empty-")

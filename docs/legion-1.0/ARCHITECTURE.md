@@ -361,12 +361,14 @@ hosts, so every control here is detection until an owner boundary exists outside
 
 ### Interruption policy: almost never ask
 
+Amended 19 December 2026 (C04 19D-5): Legion no longer asks before discarding uncommitted work, rewriting pushed history or deleting an unpushed branch. The host's own permission settings decide those.
+
 | You are asked before | Denied with a reason (the agent finds another way) |
 | --- | --- |
-| Deleting uncommitted work (`reset --hard` on a dirty tree, `clean -fd`, overwriting unstaged changes) | Test weakening, unless the task names it |
-| Rewriting pushed history | Edits to protected files; any command that loosens a guard or policy (the reason points to the owner signer) |
-| Deleting a branch with unpushed commits | Raw builds that bypass the broker |
-| Anything your own `gate.rules` mark "ask" (never a command that loosens a guard or policy) | Force-push to a protected branch, secrets in commits, catastrophic commands |
+| Anything your own `gate.rules` mark "ask" (never a command that loosens a guard or policy) | Test weakening, unless the task names it |
+| | Edits to protected files; any command that loosens a guard or policy (the reason points to the owner signer) |
+| | Raw builds that bypass the broker |
+| | Force-push to a protected branch, secrets in commits, catastrophic commands |
 | | Re-running an expensive build on identical inputs |
 | | Adding a token such as `# rerun` or `LEGION_RERUN` to a command: no such waiver exists |
 
@@ -438,6 +440,8 @@ So no two modules can take turns reopening the session.
 - **Status always names the highest rung actually proven** (`verified@R0`), so a passing preflight is never presented as a passing build.
 
 ### Evidence required for completion and push
+
+Amended 19 December 2026 (C04 19D-1, C05 19E): a push needs the gate's stored passing result for the tip it sends, and nothing in the push column below is read. The stop no longer reopens for an unverified tree (C04 19D-6).
 
 | Task (depth) | Completion requires | Push requires (default `push.policy: by_depth`) |
 | --- | --- | --- |

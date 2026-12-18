@@ -7,71 +7,104 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Orthic-Labs/legion/internal/delivery"
 )
 
-// hgLadderRepo is a repository whose ladder is configured with one R0
-// command, so push and delivery policy have something to require. The user
-// home is isolated so no personal config leaks in.
-func hgLadderRepo(t *testing.T) (string, map[string]any) {
+const (
+	hgGateUnbuilt = `{"class_a":"none","tests_status":"missing","tree":"t","workspaces":{"root":{"not_stored":["test:1"],"stored":[]}}}`
+	hgGateBuilt   = `{"class_a":"pass","tests_status":"pass","tree":"t","workspaces":{"root":{"not_stored":[],"stored":[{}]}}}`
+)
+
+// hgPushRepo is a repository with an isolated home and a gate that answers
+// with stored for every commit; asked collects what the gate was asked.
+func hgPushRepo(t *testing.T, stored string, found bool) (repo string, cfg map[string]any, asked *[]string) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	repo := hgTestRepo(t)
-	dir := filepath.Join(repo, ".legion")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
+	repo = hgTestRepo(t)
+	asked = &[]string{}
+	real := delivery.DefaultRunner()
+	hgDeliveryRunner = func() delivery.Runner {
+		return delivery.Runner{Git: real.Git, Gate: func(dir string, args ...string) (string, int, bool) {
+			*asked = append(*asked, dir+" "+strings.Join(args[2:], " "))
+			return stored, 0, found
+		}}
 	}
-	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"ladder":{"R0":{"cmd":"true"}}}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	cfg := DefaultHookConfig()
-	cfg["verify"] = map[string]any{"commands": []any{map[string]any{"name": "lint", "cmd": "true", "rung": float64(0)}}}
-	return repo, cfg
+	t.Cleanup(func() { hgDeliveryRunner = delivery.DefaultRunner })
+	return repo, DefaultHookConfig(), asked
 }
 
-func TestPushWithoutEvidenceIsDeniedByLadderPolicy(t *testing.T) {
-	repo, cfg := hgLadderRepo(t)
+func TestPushWithoutAStoredGateBuildIsRefused(t *testing.T) {
+	repo, cfg, _ := hgPushRepo(t, hgGateUnbuilt, true)
 	got := hgGateRun(t, repo, "git push origin HEAD", cfg)
 	if got.Decision != "deny" || got.Code != "push_policy" {
-		t.Fatalf("plain push without evidence: %+v", got)
+		t.Fatalf("a push of an unbuilt commit: %+v", got)
 	}
-	want := hgGatePrefix + "push needs R0 on this tree; lifecycle: none (unverified, R0 not run)."
-	if got.Reason != want {
-		t.Fatalf("reason = %q, want %q", got.Reason, want)
+	for _, want := range []string{"push refused: HEAD at ", "no stored passing gate build", "not stored: root test:1", "Remedy: run: gate build . --workspace root, then push again."} {
+		if !strings.Contains(got.Reason, want) {
+			t.Errorf("reason lacks %q: %q", want, got.Reason)
+		}
+	}
+}
+
+func TestPushGoesOnAStoredPassAndWhenTheGateCannotAnswer(t *testing.T) {
+	repo, cfg, _ := hgPushRepo(t, hgGateBuilt, true)
+	if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code == "push_policy" {
+		t.Fatalf("a built commit: %+v", got)
+	}
+	repo, cfg, _ = hgPushRepo(t, "", false)
+	if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code == "push_policy" {
+		t.Fatalf("no gate on this machine must not refuse the push: %+v", got)
 	}
 }
 
 func TestPushPolicyExemptions(t *testing.T) {
-	repo, cfg := hgLadderRepo(t)
+	repo, cfg, asked := hgPushRepo(t, hgGateUnbuilt, true)
 	for _, command := range []string{
 		"git push origin :old-branch",
 		"git push --delete origin old-branch",
 		"git push origin --tags",
+		"git push origin HEAD:refs/heads/backup/wip",
+		"git push origin HEAD:backup/wip",
 		"git status",
+		"gh pr merge 12 --squash",
+		"npm publish",
+		"gh release create v1",
 	} {
-		if got := hgGateRun(t, repo, command, cfg); got.Decision == "deny" && got.Code == "push_policy" {
-			t.Errorf("%q must not need verification: %+v", command, got)
+		if got := hgGateRun(t, repo, command, cfg); got.Code == "push_policy" {
+			t.Errorf("%q must not need a stored build: %+v", command, got)
 		}
 	}
+	if len(*asked) != 0 {
+		t.Fatalf("the gate was asked for an exempt command: %v", *asked)
+	}
 	off := DefaultHookConfig()
-	off["verify"] = cfg["verify"]
 	off["gate"] = map[string]any{"require_verified_delivery": false}
 	if got := hgGateRun(t, repo, "git push origin HEAD", off); got.Code == "push_policy" {
 		t.Fatalf("gate.require_verified_delivery=false still enforced push policy: %+v", got)
 	}
 }
 
-func TestPushPolicyNeedsNothingWhenNothingIsUnpushed(t *testing.T) {
-	repo, cfg := hgLadderRepo(t)
+func TestPushPolicyNeedsNothingWhenNothingIsUnpushedOrOnlyIgnoredPathsChange(t *testing.T) {
+	repo, cfg, asked := hgPushRepo(t, hgGateUnbuilt, true)
 	remote := t.TempDir()
 	hgGitIn(t, remote, "init", "-q", "--bare")
 	hgGitIn(t, repo, "remote", "add", "origin", remote)
 	hgGitIn(t, repo, "push", "-q", "origin", "HEAD:refs/heads/main")
-	if got := hgGateRun(t, repo, "git push origin HEAD:main", cfg); got.Code == "push_policy" {
-		t.Fatalf("nothing is unpushed, yet the policy fired: %+v", got)
+	hgGitIn(t, repo, "fetch", "-q", "origin")
+	if got := hgGateRun(t, repo, "git push origin HEAD:main", cfg); got.Code == "push_policy" || len(*asked) != 0 {
+		t.Fatalf("nothing is unpushed, yet the policy fired: %+v asked %v", got, *asked)
 	}
-	// A new local commit is unpushed again and needs evidence.
+	if err := os.WriteFile(filepath.Join(repo, "NOTES.md"), []byte("two\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hgGitIn(t, repo, "add", "NOTES.md")
+	hgGitIn(t, repo, "commit", "-q", "-m", "notes")
+	if got := hgGateRun(t, repo, "git push origin HEAD:main", cfg); got.Code == "push_policy" || len(*asked) != 0 {
+		t.Fatalf("a commit of ignored paths needs no build: %+v asked %v", got, *asked)
+	}
 	if err := os.WriteFile(filepath.Join(repo, "b.txt"), []byte("two\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -79,52 +112,33 @@ func TestPushPolicyNeedsNothingWhenNothingIsUnpushed(t *testing.T) {
 	hgGitIn(t, repo, "commit", "-q", "-m", "second")
 	got := hgGateRun(t, repo, "git push origin HEAD:main", cfg)
 	if got.Decision != "deny" || got.Code != "push_policy" {
-		t.Fatalf("an unpushed commit without evidence: %+v", got)
+		t.Fatalf("an unpushed commit with no stored build: %+v", got)
 	}
 }
 
-func TestPushPolicyCIQualificationNamesTheTreeIdentity(t *testing.T) {
-	repo, cfg := hgLadderRepo(t)
+func TestPushPolicyCIQualificationAsksOnlyForThePreflight(t *testing.T) {
+	repo, cfg, asked := hgPushRepo(t, hgGateUnbuilt, true)
 	cfg["push"] = map[string]any{"qualification": "ci"}
 	got := hgGateRun(t, repo, "git push origin HEAD", cfg)
-	if got.Decision != "deny" || !strings.Contains(got.Reason, "push needs R0 and the commit's tree identity on this tree") {
+	if got.Decision != "deny" || !strings.Contains(got.Reason, "no stored passing gate preflight") || !strings.Contains(got.Reason, "Remedy: run: gate preflight .") {
 		t.Fatalf("ci qualification: %+v", got)
 	}
-}
-
-func TestDeliveryCommandsNeedCompletionEvidence(t *testing.T) {
-	repo, cfg := hgLadderRepo(t)
-	for _, command := range []string{"gh pr merge 12 --squash", "npm publish", "cargo publish", "gh release create v1", "twine upload dist/*"} {
-		got := hgGateRun(t, repo, command, cfg)
-		want := hgGatePrefix + "delivery needs completion evidence (R0) on this tree; lifecycle: none (unverified, R0 not run)."
-		if got.Decision != "deny" || got.Code != "push_policy" || got.Reason != want {
-			t.Errorf("%q: %+v", command, got)
-		}
-	}
-	for _, command := range []string{"gh pr view 12", "gh pr list", "npm install", "echo gh pr merge"} {
-		if got := hgGateRun(t, repo, command, cfg); got.Code == "push_policy" {
-			t.Errorf("%q is not a delivery command: %+v", command, got)
-		}
+	if len(*asked) != 1 || !strings.HasSuffix((*asked)[0], "--to preflight") {
+		t.Fatalf("asked: %v", *asked)
 	}
 }
 
-func TestDeliveryRegexMatchesOnlyCommandStarts(t *testing.T) {
-	for text, want := range map[string]bool{
-		"gh pr merge 3":         true,
-		"gh  pr  ready":         true,
-		"yarn publish":          true,
-		"poetry publish":        true,
-		"gem push x.gem":        true,
-		"gh pr merged":          false,
-		"cargo publishing":      false,
-		"sudo npm publish":      false,
-		"gh release create":     true,
-		"gh release list":       false,
-		"git push origin merge": false,
-	} {
-		if got := hgDelivery.MatchString(text); got != want {
-			t.Errorf("hgDelivery(%q) = %v, want %v", text, got, want)
-		}
+func TestShellPushRuleLeavesThePushToGitsOwnHookWhenItIsLegions(t *testing.T) {
+	repo, cfg, asked := hgPushRepo(t, hgGateUnbuilt, true)
+	hook := filepath.Join(repo, ".git", "hooks", "pre-push")
+	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\nLG_HOOK=pre-push\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code == "push_policy" || len(*asked) != 0 {
+		t.Fatalf("the installed pre-push hook decides, not the shell rule: %+v asked %v", got, *asked)
 	}
 }
 
@@ -141,8 +155,8 @@ func TestNumstatLinesAndPolicyPhrase(t *testing.T) {
 	}
 }
 
-func TestPushAndDeliveryAreJudgedInTheCheckoutTheyActOn(t *testing.T) {
-	repo, cfg := hgLadderRepo(t)
+func TestPushIsJudgedInTheCheckoutItActsOn(t *testing.T) {
+	repo, cfg, asked := hgPushRepo(t, hgGateUnbuilt, true)
 	other := hgTestRepo(t)
 	opened := ""
 	hgTargetOpener = func(_ context.Context, project string) (*sql.DB, map[string]any, func()) {
@@ -150,19 +164,17 @@ func TestPushAndDeliveryAreJudgedInTheCheckoutTheyActOn(t *testing.T) {
 		return nil, LoadHookConfig(os.Getenv("HOME"), project), func() {}
 	}
 	t.Cleanup(func() { hgTargetOpener = nil })
-	if got := hgGateRun(t, repo, "git -C "+filepath.ToSlash(other)+" push origin HEAD", cfg); got.Code == "push_policy" {
-		t.Fatalf("a push in another checkout was judged by this one: %+v", got)
+	got := hgGateRun(t, repo, "git -C "+filepath.ToSlash(other)+" push origin HEAD", cfg)
+	if got.Code != "push_policy" || !strings.Contains(got.Reason, "(in ") {
+		t.Fatalf("a push in another checkout is judged there and says so: %+v", got)
 	}
 	if !hgSameDir(opened, other) {
 		t.Fatalf("the push opened %q, want the other checkout %q", opened, other)
 	}
-	if got := hgGateRun(t, repo, "cd "+filepath.ToSlash(other)+" && gh pr merge 3 --squash", cfg); got.Code == "push_policy" {
-		t.Fatalf("a merge after cd into another checkout was judged by this one: %+v", got)
+	if len(*asked) != 1 || !hgSameDir(strings.Fields((*asked)[0])[0], other) {
+		t.Fatalf("the gate was asked about the wrong checkout: %v", *asked)
 	}
-	if got := hgGateRun(t, repo, "git -C "+filepath.ToSlash(repo)+" push origin HEAD", cfg); got.Decision != "deny" || got.Code != "push_policy" {
-		t.Fatalf("git -C naming this checkout still needs its evidence: %+v", got)
-	}
-	if got := hgGateRun(t, repo, "gh pr merge 3 --repo acme/elsewhere --squash", cfg); got.Code == "delivery_target" {
-		t.Fatalf("--repo is never refused for where it runs: %+v", got)
+	if got := hgGateRun(t, repo, "git -C "+filepath.ToSlash(repo)+" push origin HEAD", cfg); got.Decision != "deny" || got.Code != "push_policy" || strings.Contains(got.Reason, "(in ") {
+		t.Fatalf("git -C naming this checkout is judged here: %+v", got)
 	}
 }

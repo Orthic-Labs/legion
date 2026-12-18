@@ -1662,7 +1662,7 @@
       "id": "commit",
       "version": "1.0.1",
       "path": "library/engineering/commit",
-      "digest": "abe31a4938dcc129da44dcb054402eea6567f3b726a32a686541b31b437ea8c4",
+      "digest": "fffbade456fef82c8cd0371d47d056bff9eb14120bd41703c946a25e4d59f6c6",
       "domain": "engineering",
       "tier": "always",
       "description": "Split the working tree into atomic commits by hunk id, review the frozen diff, push only when asked, read back remote HEAD.",
@@ -1693,8 +1693,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "5ba195a3fb4dc17d70f85d00b1651b2e42efc3a2872791d43751bb5bb3155249",
-          "size": 3469
+          "sha256": "2b8269a13e50bf9c3a938d306e8382e384aacbf81800ef4f5bbb880ca6cdd2cc",
+          "size": 3498
         },
         {
           "path": "evals/evals.json",
@@ -5959,7 +5959,7 @@
       "id": "verify",
       "version": "1.0.1",
       "path": "library/engineering/verify",
-      "digest": "e5cc611d745a4e1a7751afb1143913370890579481f4aad7aba4fbcd7cd13cae",
+      "digest": "733bf0839efd9f1fb7240d8684db713f244479d3732acc381d5a28f12c576487",
       "domain": "engineering",
       "tier": "always",
       "description": "Before saying done, fixed or passing: run every gate with lg-verify and exercise the real behavior.",
@@ -5985,8 +5985,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "bee9b58ef0837b040ac8519f343b4ea4b814c748000f61d7bf935a41c97c8681",
-          "size": 3623
+          "sha256": "d9bf3caa416f0cf65cc222c81152ac2c76c4ae714d8c0a6ffacb2f04176315e3",
+          "size": 3668
         },
         {
           "path": "evals/evals.json",

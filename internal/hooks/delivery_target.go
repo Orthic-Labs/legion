@@ -66,3 +66,27 @@ func hgSameDir(a, b string) bool {
 	}
 	return filepath.Clean(a) == filepath.Clean(b)
 }
+
+// hgCommitCheckout is the checkout a `git commit` in the command acts on: the
+// session's own unless a cd or git -C names another.
+func hgCommitCheckout(ctx context.Context, proj, cwd string, entries []ShellEntry) string {
+	if cwd == "" {
+		cwd = proj
+	}
+	for _, e := range entries {
+		if e.Exe == "cd" && len(e.Argv) == 1 {
+			cwd = hgJoinDir(cwd, e.Argv[0])
+			continue
+		}
+		if g := hgGitPartsOf(e); g.ok && g.sub == "commit" {
+			dir := hgEntryDir(cwd, e)
+			if !hgSameDir(dir, proj) {
+				if t := hgCheckoutOf(ctx, dir); t.proj != "" {
+					return t.proj
+				}
+			}
+			return proj
+		}
+	}
+	return proj
+}

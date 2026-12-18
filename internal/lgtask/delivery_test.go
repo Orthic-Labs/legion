@@ -1,0 +1,151 @@
+package lgtask
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Orthic-Labs/legion/internal/delivery"
+)
+
+const (
+	gateUnbuilt = `{"class_a":"none","tests_status":"missing","tree":"t","workspaces":{"root":{"not_stored":["test:1"],"stored":[]}}}`
+	gateBuilt   = `{"class_a":"pass","tests_status":"pass","tree":"t","workspaces":{"root":{"not_stored":[],"stored":[{}]}}}`
+	zeroRef     = "0000000000000000000000000000000000000000"
+)
+
+func hookGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// hookRepoEnv is a test Env whose project is a real repository with one commit
+// and a gate that answers stored for every commit.
+func hookRepoEnv(t *testing.T, stored *string) (*testEnv, string) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skipf("git is not installed: %v", err)
+	}
+	te := newTestEnv(t)
+	hookGit(t, te.proj, "init", "-q")
+	if err := os.WriteFile(filepath.Join(te.proj, "a.txt"), []byte("one\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hookGit(t, te.proj, "add", "a.txt")
+	hookGit(t, te.proj, "commit", "-q", "-m", "init")
+	real := delivery.DefaultRunner()
+	deliveryRunner = func() delivery.Runner {
+		return delivery.Runner{Git: real.Git, Gate: func(string, ...string) (string, int, bool) { return *stored, 0, true }}
+	}
+	t.Cleanup(func() { deliveryRunner = delivery.DefaultRunner })
+	return te, hookGit(t, te.proj, "rev-parse", "HEAD")
+}
+
+func TestPushCheckJudgesTheRefsGitHandsIt(t *testing.T) {
+	stored := gateUnbuilt
+	te, head := hookRepoEnv(t, &stored)
+	te.Stdin = strings.NewReader("refs/heads/x " + head + " refs/heads/x " + zeroRef + "\n")
+	if code := RunGuard(te.Env, []string{"push-check"}); code != 1 {
+		t.Fatalf("an unbuilt outgoing commit is refused: %d %s", code, te.errOut.String())
+	}
+	for _, want := range []string{"legion pre-push: refused: refs/heads/x at " + head[:10], "remedy: run: gate build . --workspace root, then push again.", "git push --no-verify"} {
+		if !strings.Contains(te.errOut.String(), want) {
+			t.Errorf("message lacks %q:\n%s", want, te.errOut.String())
+		}
+	}
+	te.reset()
+	te.Stdin = strings.NewReader("refs/heads/x " + head + " refs/heads/backup/x " + zeroRef + "\n")
+	if code := RunGuard(te.Env, []string{"push-check"}); code != 0 {
+		t.Fatalf("a backup ref is not checked: %d %s", code, te.errOut.String())
+	}
+	stored = gateBuilt
+	te.Stdin = strings.NewReader("refs/heads/x " + head + " refs/heads/x " + zeroRef + "\n")
+	if code := RunGuard(te.Env, []string{"push-check"}); code != 0 || te.errOut.Len() != 0 {
+		t.Fatalf("a built commit goes silently: %d %s", code, te.errOut.String())
+	}
+}
+
+func TestAnInstalledOlderPushHookStillGetsADecision(t *testing.T) {
+	stored := gateUnbuilt
+	te, head := hookRepoEnv(t, &stored)
+	if code := RunVerify(te.Env, []string{"--status", "--for", "push"}); code != 1 || !strings.Contains(te.errOut.String(), "refused: HEAD at "+head[:10]) {
+		t.Fatalf("lg-verify --status --for push with no refs judges HEAD: %d %s", code, te.errOut.String())
+	}
+	te.reset()
+	if err := os.MkdirAll(filepath.Join(te.proj, ".legion"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(te.proj, ".legion", "config.json"), []byte(`{"gate":{"require_verified_delivery":false}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := RunVerify(te.Env, []string{"--status", "--for", "push"}); code != 0 {
+		t.Fatalf("gate.require_verified_delivery=false switches the check off: %d %s", code, te.errOut.String())
+	}
+}
+
+func TestCommitCheckScansTheIndexAndNothingElse(t *testing.T) {
+	stored := gateBuilt
+	te, _ := hookRepoEnv(t, &stored)
+	key := "AKIA" + "ABCDEFGHIJKLMNOP"
+	if err := os.WriteFile(filepath.Join(te.proj, "fixture.txt"), []byte("aws="+key+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(te.proj, "a.txt"), []byte("two\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hookGit(t, te.proj, "add", "a.txt")
+	if code := RunGuard(te.Env, []string{"commit-check"}); code != 0 {
+		t.Fatalf("an untracked file is not in the commit: %d %s", code, te.errOut.String())
+	}
+	hookGit(t, te.proj, "add", "fixture.txt")
+	if code := RunGuard(te.Env, []string{"commit-check"}); code != 1 || !strings.Contains(te.errOut.String(), "likely AWS access key (AKIAABCDEFGH...)") {
+		t.Fatalf("a staged key is refused: %d %s", code, te.errOut.String())
+	}
+	te.reset()
+	if code := RunVerify(te.Env, []string{"--status", "--for", "commit"}); code != 1 {
+		t.Fatalf("an installed older pre-commit hook gets the same decision: %d %s", code, te.errOut.String())
+	}
+}
+
+func TestPushCheckSeesCodeThatArrivesInAMerge(t *testing.T) {
+	stored := gateUnbuilt
+	te, _ := hookRepoEnv(t, &stored)
+	remote := t.TempDir()
+	hookGit(t, remote, "init", "-q", "--bare")
+	hookGit(t, te.proj, "remote", "add", "origin", remote)
+	hookGit(t, te.proj, "push", "-q", "origin", "HEAD:refs/heads/main")
+	hookGit(t, te.proj, "fetch", "-q", "origin")
+	base := hookGit(t, te.proj, "rev-parse", "--abbrev-ref", "HEAD")
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(te.proj, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		hookGit(t, te.proj, "add", name)
+		hookGit(t, te.proj, "commit", "-q", "-m", name)
+	}
+	push := func() int {
+		te.reset()
+		te.Stdin = strings.NewReader("refs/heads/main " + hookGit(t, te.proj, "rev-parse", "HEAD") + " refs/heads/main " + zeroRef + "\n")
+		return RunGuard(te.Env, []string{"push-check"})
+	}
+	hookGit(t, te.proj, "checkout", "-q", "-b", "feature")
+	write("code.go", "package x\n")
+	hookGit(t, te.proj, "checkout", "-q", base)
+	write("NOTES.md", "notes\n")
+	if code := push(); code != 0 {
+		t.Fatalf("a commit of ignored paths needs no build: %d %s", code, te.errOut.String())
+	}
+	hookGit(t, te.proj, "merge", "-q", "--no-ff", "--no-edit", "feature")
+	if code := push(); code != 1 || !strings.Contains(te.errOut.String(), "no stored passing gate build") {
+		t.Fatalf("code that arrives in a merge needs the build: %d %s", code, te.errOut.String())
+	}
+}

@@ -39,7 +39,7 @@ func TestMissingRuntimeAction(t *testing.T) {
 	if MissingRuntimeAction("pre-commit", false) != RuntimeUnverified {
 		t.Error("pre-commit missing runtime must be unverified")
 	}
-	if MissingRuntimeAction("pre-push", false) != RuntimeRefuse {
+	if MissingRuntimeAction("pre-push", false) != RuntimeUnverified {
 		t.Error("ordinary pre-push missing runtime must refuse")
 	}
 	if MissingRuntimeAction("pre-push", true) != RuntimeAllow {

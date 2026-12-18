@@ -171,7 +171,7 @@ func (e Env) gitShimHead(hook, previous string) []string {
 	return []string{
 		"#!/bin/sh",
 		"LG_ROOT=" + shQuote(slash(e.Root)),
-		"LG_VERIFY=" + shQuote(slash(filepath.Join(e.Root, "bin", e.exeName("lg-verify")))),
+		"LG_GUARD=" + shQuote(slash(filepath.Join(e.Root, "bin", e.exeName("lg-guard")))),
 		"LG_DECIDE=" + shQuote(slash(filepath.Join(e.Root, "bin", e.exeName("lg-decide")))),
 		"LG_PREVIOUS=" + shQuote(previous),
 		"LG_HOOK=" + hook,
@@ -188,7 +188,7 @@ var gitShimTail = []string{
 }
 
 // GitShim returns the text of one of Legion's own hooks. The checks are the
-// installed Go binaries lg-verify and lg-decide; no interpreter is involved.
+// installed Go binaries lg-guard and lg-decide; no interpreter is involved.
 func (e Env) GitShim(hook, previous string) string {
 	head := e.gitShimHead(hook, previous)
 	switch hook {
@@ -204,12 +204,12 @@ func (e Env) GitShim(hook, previous string) string {
 	}
 	body := []string{
 		`lg_unverified() { mkdir -p "$HOME/.legion" && printf '%s unverified git-hook %s: %s\n' "$(date +%s)" "$LG_HOOK" "$1" >> "$HOME/.legion/hook-errors.log"; }`,
-		`if [ -f "$LG_VERIFY" ]; then`,
-		`  "$LG_VERIFY" --status --for commit </dev/null`,
+		`if [ -f "$LG_GUARD" ]; then`,
+		`  "$LG_GUARD" commit-check </dev/null`,
 		"  code=$?",
 		`  if [ "$code" -ne 0 ]; then exit "$code"; fi`,
 		"else",
-		"  lg_unverified no-lg-verify",
+		"  lg_unverified no-lg-guard",
 		"fi",
 	}
 	return strings.Join(concat(head, body, gitShimTail), "\n")
@@ -223,10 +223,11 @@ func concat(parts ...[]string) []string {
 	return out
 }
 
-// prePushLines is B02: a push fails closed. Without lg-verify the check cannot
-// run, so the push is refused with the rule and the remedy. The one exception
-// is a push whose every remote ref is under refs/heads/backup/: it only
-// preserves source. Previous-hook chaining is static.
+// prePushLines hands the refs git pushes to lg-guard push-check, which asks the
+// gate for each outgoing commit. A push whose every remote ref is under
+// refs/heads/backup/ is not checked: it only preserves source. When lg-guard
+// is missing the push goes with a logged warning. Previous-hook chaining is
+// static.
 func prePushLines() []string {
 	return []string{
 		"lg_sentinel=__LEGION_PRE_PUSH_SENTINEL__",
@@ -249,21 +250,15 @@ func prePushLines() []string {
 		`if [ -n "$lg_refs" ] && printf '%s' "$lg_refs" | lg_backup_only; then`,
 		"  lg_backup=1",
 		"fi",
-		"lg_refuse() {",
-		`  mkdir -p "$HOME/.legion" && printf '%s refused git-hook %s: %s\n' "$(date +%s)" "$LG_HOOK" "$1" >> "$HOME/.legion/hook-errors.log"`,
-		`  printf 'legion pre-push: refused: %s.\n' "$2" >&2`,
-		`  printf '  rule: Legion checks a push before it leaves this machine; when the check cannot run, the push does not go (B02).\n' >&2`,
-		`  printf '  remedy: %s\n' "$3" >&2`,
-		`  printf '  a push whose every ref is under refs/heads/backup/ still goes: it only preserves source.\n' >&2`,
-		"  exit 1",
-		"}",
 		`if [ "$lg_backup" -ne 1 ]; then`,
-		`  if [ ! -f "$LG_VERIFY" ]; then`,
-		`    lg_refuse no-lg-verify "the Legion root $LG_ROOT has no bin/lg-verify" "reinstall Legion, then run lg-install git --repair in this repository"`,
+		`  if [ -f "$LG_GUARD" ]; then`,
+		`    printf '%s' "$lg_refs" | "$LG_GUARD" push-check`,
+		"    code=$?",
+		`    if [ "$code" -ne 0 ]; then exit "$code"; fi`,
+		"  else",
+		`    mkdir -p "$HOME/.legion" && printf '%s unverified git-hook %s: %s\n' "$(date +%s)" "$LG_HOOK" no-lg-guard >> "$HOME/.legion/hook-errors.log"`,
+		`    printf 'legion pre-push: not checked: the Legion root %s has no bin/lg-guard. Reinstall Legion, then run lg-install git --repair here.\n' "$LG_ROOT" >&2`,
 		"  fi",
-		`  "$LG_VERIFY" --status --for push </dev/null`,
-		"  code=$?",
-		`  if [ "$code" -ne 0 ]; then exit "$code"; fi`,
 		"fi",
 		`if [ -n "$LG_PREVIOUS" ] && [ "$LG_PREVIOUS" != "$here" ] && [ -x "$LG_PREVIOUS/$LG_HOOK" ]; then`,
 		`  if [ -z "$lg_refs" ]; then exec "$LG_PREVIOUS/$LG_HOOK" "$@" </dev/null; fi`,
