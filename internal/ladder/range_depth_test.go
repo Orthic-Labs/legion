@@ -55,3 +55,12 @@ func TestNumstatLinesSkipsBinaryRows(t *testing.T) {
 		t.Fatalf("NumstatLines = %d, want 17", got)
 	}
 }
+
+func TestLadderAndHooksSizeTwoPackagesAlike(t *testing.T) {
+	env := GitEnv{}
+	paths := []string{"packages/release/recipe-build.mjs", "packages/release/package.json", "packages/build-control-policy/src/versions.json"}
+	facts := Facts{Paths: paths, ChangedLines: 42}
+	if got := DepthOf(env, map[string]any{}, facts, 0); got < 2 {
+		t.Fatalf("a change across two packages with a manifest has depth %d, want at least 2, as the push rule sizes it", got)
+	}
+}
