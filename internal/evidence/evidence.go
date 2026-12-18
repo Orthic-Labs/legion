@@ -51,7 +51,7 @@ func BuildPlan(env ladder.Env, proj string, cfg map[string]any, task *lifecycle.
 		entries = kept
 	}
 	facts := ladder.DiffFacts(env, proj, cfg, tree, "")
-	depth := ladder.DepthOf(env, cfg, facts, taskDepth)
+	depth := max(ladder.DepthOf(env, cfg, facts, taskDepth), ladder.UnpushedDepth(env, cfg, proj))
 	var diag map[string]any
 	if depth >= 1 || contains(only, "R1") {
 		diag = env.Diagnostics(facts.Paths, tree, proj)
