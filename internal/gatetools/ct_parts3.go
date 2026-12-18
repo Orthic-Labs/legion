@@ -427,7 +427,7 @@ func (c *ct) partAOrders() {
 			plain = append(plain, ctMap(rv))
 		}
 	}
-	R.check("C04-R27", "bash_gate has the plain --to check case expecting allow", len(plain) == 1 && ctRefSubmission(cmdOf(plain[0]), r0cmd, nil) == "")
+	R.check("C04-R27", "bash_gate has the plain gate preflight case expecting allow", len(plain) == 1 && ctRefSubmission(cmdOf(plain[0]), r0cmd, nil) == "")
 	heredoc := ""
 	for _, rv := range gate {
 		if ctStr(ctMap(rv)["id"]) == "heredoc-quoting-a-clippy-command" {

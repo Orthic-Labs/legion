@@ -22,7 +22,7 @@ func TestClassifyOperationFailureClasses(t *testing.T) {
 		want OperationClass
 	}{
 		{"destructive", "git push origin main", OpDestructive},
-		{"class a", "rightkit-host-gate --to check", OpClassA},
+		{"class a", "gate preflight .", OpClassA},
 		{"build", "go test ./...", OpBuild},
 		{"read", "git status", OpRead},
 	}
@@ -67,7 +67,7 @@ func TestClassifyOperationRealProtectedPath(t *testing.T) {
 }
 
 func TestClassifyOperationBuildWinsOverCompoundClassA(t *testing.T) {
-	cmd := "rightkit-host-gate --to check && go build ./..."
+	cmd := "gate preflight . && go build ./..."
 	env := classifyTool("shell", "bash", nil)
 	env.Tool.Command = &cmd
 	got, err := ClassifyOperation(env, `C:\repo`, ClassificationPolicy{Build: func(command string) bool { return strings.HasPrefix(command, "go build") }})
@@ -98,7 +98,7 @@ func TestHeredocDataIsNotACommand(t *testing.T) {
 		command string
 		want    OperationClass
 	}{
-		{"cat <<EOF\nrightkit-host-gate --to check\nEOF", OpRead},
+		{"cat <<EOF\ngate preflight .\nEOF", OpRead},
 		{"cat <<'END'\ngit push\nEND\ngo build ./...", OpDestructive},
 		{"cat <<<VALUE\ngit push", OpDestructive},
 	} {
@@ -126,7 +126,7 @@ func TestShellCandidatesMatchSplitWordsBoundaries(t *testing.T) {
 	tests := []struct {
 		name, command, want string
 	}{
-		{"comment", `git status # rightkit-host-gate --to check`, "git status"},
+		{"comment", `git status # gate preflight .`, "git status"},
 		{"grouping", `{ git status; }; (go build ./cmd)`, "go build ./cmd"},
 		{"substitution", `echo "$(go build ./cmd)"`, "go build ./cmd"},
 		{"backtick", "echo `go build ./cmd`", "go build ./cmd"},
@@ -146,7 +146,7 @@ func TestShellCandidatesMatchSplitWordsBoundaries(t *testing.T) {
 				if command == tc.want {
 					found = true
 				}
-				if strings.Contains(command, "rightkit-host-gate --to check") {
+				if strings.Contains(command, "gate preflight .") {
 					t.Fatalf("raw/comment data passed to Build: %q", command)
 				}
 			}

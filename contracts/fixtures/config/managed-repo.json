@@ -13,7 +13,7 @@
     "freshness_s": 86400,
     "R0": {
       "source": "verdict",
-      "cmd": "rightkit-host-gate --to check",
+      "cmd": "gate preflight .",
       "verdict_file": ".gate/verdicts/{commit}.json"
     },
     "R1": {
@@ -24,7 +24,7 @@
     },
     "R3": {
       "source": "receipt",
-      "cmd": "rightkit-host-gate --to compile",
+      "cmd": "gate build . --workspace root",
       "ci_cmd": null
     }
   },

@@ -253,7 +253,7 @@ func hgCommitTakesTracked(entries []ShellEntry) bool {
 	return false
 }
 
-var hgClassARx = hgRx(`^(rightkit-host-gate|gate\s+run)\b[^\n]*--to[ =]check\b`)
+var hgClassARx = hgRx(`^gate\s+preflight\b`)
 
 var hgPythonStyleSuffix = hgRx(`\.(py|cmd|exe)$`)
 
