@@ -911,14 +911,92 @@ def secret_in_diff(diff: str):
     return None
 
 
-def staged_secret(proj: str, cmd: str = ""):
+ADD_NONE, ADD_PATHS, ADD_TRACKED, ADD_TREE = range(4)
+
+
+MOVE_EXES = frozenset(("cd", "chdir", "pushd", "popd", "set-location", "sl", "push-location", "pop-location"))
+
+
+def _git_sub(argv):
+    i = 0
+    while i < len(argv) and argv[i].startswith("-"):
+        i += 2 if argv[i] in ("-C", "--git-dir", "--work-tree", "--namespace", "--exec-path", "-c") else 1
+    return (argv[i], argv[i + 1:], i) if i < len(argv) else ("", [], i)
+
+
+def add_targets(proj: str, cmd: str, entries=None, cwd: str = ""):
+    """What the git add commands in a chain stage, as paths relative to proj. It
+    reads the parsed entries, so quoting is already resolved. Anything it cannot
+    resolve exactly (a whole-tree flag, a glob, pathspec magic, a variable, a
+    pathspec file, another work tree, a directory change it cannot follow, or an
+    add the parser did not surface) widens the scan to the tree."""
+    base = cwd or proj
+    paths, adds, tracked, moved = [], 0, False, False
+    for i, e in enumerate(parse_shell(cmd) if entries is None else entries):
+        exe, argv = e["exe"], e["argv"]
+        if exe in MOVE_EXES:
+            if i == 0 and exe == "cd" and len(argv) == 1 and os.path.isabs(argv[0]) and not any(c in argv[0] for c in "$`*?[~"):
+                base = os.path.normpath(argv[0])
+            else:
+                moved = True
+            continue
+        if exe != "git":
+            continue
+        sub, args, at = _git_sub(argv)
+        if sub not in ("add", "stage"):
+            continue
+        adds += 1
+        if moved or at != 0:
+            return [], ADD_TREE
+        named, literal = 0, False
+        for a in args:
+            if not literal and a.startswith("-") and a != "-":
+                if a == "--":
+                    literal = True
+                elif a in ("--all", "--no-ignore-removal") or a.startswith("--pathspec-from-file"):
+                    return [], ADD_TREE
+                elif a == "--update":
+                    tracked = True
+                    named += 1
+                elif a.startswith("--"):
+                    pass
+                elif "A" in a:
+                    return [], ADD_TREE
+                elif "u" in a:
+                    tracked = True
+                    named += 1
+                continue
+            if a == "." or a.startswith(":") or any(c in a for c in "*?[$`~"):
+                return [], ADD_TREE
+            try:
+                rel = os.path.relpath(a if os.path.isabs(a) else os.path.join(base, a), proj)
+            except ValueError:
+                return [], ADD_TREE
+            if rel in (".", "..") or rel.startswith(".." + os.sep):
+                return [], ADD_TREE
+            paths.append(rel)
+            named += 1
+        if named == 0:
+            tracked = True
+    if adds < len(re.findall(r"\bgit\s+(?:add|stage)\b", cmd)):
+        return [], ADD_TREE
+    if adds == 0:
+        return [], ADD_NONE
+    if tracked:
+        return [], ADD_TREE if paths else ADD_TRACKED
+    return paths, ADD_PATHS
+
+
+def staged_secret(proj: str, cmd: str = "", entries=None, cwd: str = ""):
     diff = lg._git("diff", "--cached", "-U0", "--no-color", cwd=proj, timeout=8)
-    commit_all = COMMIT_ALL.search(cmd)
-    chained_add = re.search(r"\bgit\s+add\b", cmd)
-    if commit_all or chained_add:
+    paths, mode = add_targets(proj, cmd, entries, cwd)
+    if COMMIT_ALL.search(cmd) or mode in (ADD_TRACKED, ADD_TREE):
         diff += lg._git("diff", "-U0", "--no-color", cwd=proj, timeout=8)
-    if chained_add and re.search(r"\bgit\s+add\s+(-A|--all|\.|-u\b|\*)", cmd):
-        for f in lg._git("ls-files", "--others", "--exclude-standard", cwd=proj, timeout=8).splitlines()[:200]:
+    elif mode == ADD_PATHS:
+        diff += lg._git("diff", "-U0", "--no-color", "--", *paths, cwd=proj, timeout=8)
+    if mode in (ADD_TREE, ADD_PATHS):
+        others = ["ls-files", "--others", "--exclude-standard"] + (["--"] + paths if mode == ADD_PATHS else [])
+        for f in lg._git(*others, cwd=proj, timeout=8).splitlines()[:200]:
             try:
                 p = os.path.join(proj, f)
                 if os.path.getsize(p) < 200000:

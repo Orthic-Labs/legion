@@ -466,7 +466,7 @@ def handle(event, cfg):
         for e in entries:
             parts = _git_parts(e)
             if parts and parts[0] == "commit":
-                found = checks.staged_secret(proj, text)
+                found = checks.staged_secret(proj, text, entries, event.get("cwd") or "")
                 if found:
                     return _deny(event, proj, "This commit would include a likely %s (%s). Remove it, move it to an environment variable or secret store, and ignore the file." % found, "secret_scan")
                 break

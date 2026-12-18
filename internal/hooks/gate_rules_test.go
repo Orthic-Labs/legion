@@ -334,6 +334,69 @@ func TestGateSecretScanOnCommit(t *testing.T) {
 	}
 }
 
+func TestGateSecretScanCoversOnlyWhatTheCommitAdds(t *testing.T) {
+	repo := hgTestRepo(t)
+	key := "AKIA" + "ABCDEFGHIJKLMNOP"
+	write := func(name, body string) {
+		t.Helper()
+		p := filepath.Join(repo, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	secretScan := func(command string) bool {
+		t.Helper()
+		return hgGateRun(t, repo, command, nil).Code == "secret_scan"
+	}
+	write(".gate.toml", "setup = []\n")
+	write("qa/fixture_test.txt", "aws="+key+"\n")
+	if secretScan(`git add .gate.toml && git commit -m "gate"`) {
+		t.Fatal("a dot-file path is not `git add .`: an unrelated untracked file was scanned")
+	}
+	if secretScan("cd " + repo + ` && git add .gate.toml && git commit -m "gate"`) {
+		t.Fatal("cd to the checkout before a named add still scans only the named path")
+	}
+	if !secretScan(`git add . && git commit -m "all"`) {
+		t.Fatal("`git add .` stages the untracked file that holds the key")
+	}
+	if !secretScan(`git add qa/fixture_test.txt && git commit -m "fixture"`) {
+		t.Fatal("a named untracked file that holds the key is scanned")
+	}
+	write("list.txt", "qa/fixture_test.txt\n")
+	for _, command := range []string{
+		`git add -Av && git commit -m "all"`,
+		`git add --pathspec-from-file list.txt && git commit -m "list"`,
+		`git add "qa/fixture_test.txt" && git commit -m "quoted"`,
+		`git stage qa/fixture_test.txt && git commit -m "stage"`,
+		`git -C . add qa/fixture_test.txt && git commit -m "work tree"`,
+		`cd qa && git add fixture_test.txt && git commit -m "relative cd"`,
+		"cd " + filepath.Join(repo, "qa") + ` && git add fixture_test.txt && git commit -m "absolute cd"`,
+	} {
+		if !secretScan(command) {
+			t.Fatalf("%q stages the file that holds the key", command)
+		}
+	}
+	write("src/a.rs", "fn a() {}\n")
+	write("src/b.rs", "fn b() {}\n")
+	hgGitIn(t, repo, "add", "src")
+	hgGitIn(t, repo, "commit", "-q", "-m", "src")
+	write("src/b.rs", "aws="+key+"\n")
+	write("src/a.rs", "fn a() { }\n")
+	if secretScan(`git add src/a.rs && git commit -m "a"`) {
+		t.Fatal("a key in unstaged src/b.rs is not part of a commit that adds src/a.rs")
+	}
+	if !secretScan(`git commit -am "everything"`) {
+		t.Fatal("commit -a takes every tracked change, the key in src/b.rs included")
+	}
+	write("src/a.rs", "aws="+key+"\n")
+	if !secretScan(`git add src/a.rs && git commit -m "a"`) {
+		t.Fatal("a key in the named file is scanned")
+	}
+}
+
 func TestSecretInDiffIgnoresRemovedAndHeaderLines(t *testing.T) {
 	key := "AKIA" + "ABCDEFGHIJKLMNOP"
 	if _, _, found := hgSecretInDiff("--- a/x\n+++ b/x\n-aws=" + key + "\n"); found {
