@@ -315,7 +315,7 @@
   "scripts/ci/audit-capsule-preflight.py": 7,
   "scripts/ci/linux-audit-artifact.sh": 6,
   "scripts/ci/regenerate.sh": 5,
-  "scripts/ci/sign-existing-verify.sh": 1,
+  "scripts/ci/sign-existing-verify.sh": 1
  },
  "outside": [
   "(^|/)fixtures/",
