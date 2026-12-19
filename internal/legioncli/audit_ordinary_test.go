@@ -710,3 +710,36 @@ func TestAuditToolsListsTheTableWithInstallCommands(t *testing.T) {
 		}
 	}
 }
+
+func TestOrdinaryAuditALinterErrorNeverBlocks(t *testing.T) {
+	root := copyFixture(t, "app")
+	if err := os.WriteFile(filepath.Join(root, "A.swift"), []byte("import Foundation\nlet value = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := fakeGitleaks(t, `[{"file":"`+filepath.ToSlash(root)+`/A.swift","line":2,"severity":"Error","rule_id":"line_length","reason":"Line should be 120 characters or less"}]`+"\n", 2)
+	script, err := os.ReadFile(filepath.Join(dir, "gitleaks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "swiftlint"), script, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	code, doc, diag := auditJSON(t, append([]string{root}, noShellCheck(t)...)...)
+	if code != 2 || doc["verdict"] != audit.VerdictUnknown {
+		t.Fatalf("a linter's error level must not block: code=%d doc=%v stderr=%s", code, doc, diag)
+	}
+	facts := readFacts(t, doc["run"].(string))
+	var found bool
+	for _, f := range facts.Findings {
+		if f.Check == "legacy.quality.swift-lint" {
+			found = true
+			if f.Severity == "high" || f.Severity == "critical" {
+				t.Fatalf("a style finding reached %s", f.Severity)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("the swiftlint finding is not recorded: %+v", facts.Findings)
+	}
+}

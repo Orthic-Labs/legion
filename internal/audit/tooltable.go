@@ -60,6 +60,7 @@ type ToolSpec struct {
 	VersionArgs []string
 	NoInput     string
 	NoGate      bool
+	MaxSeverity string
 	Plan        func(toolPlanInput) ([]ToolInvocation, []string)
 	Read        func(ToolReadInput) ([]ToolFinding, error)
 }
@@ -74,6 +75,14 @@ type ToolOutcome struct {
 	Close    string
 	Findings []ToolFinding
 	Evidence string
+}
+
+// CapSeverity lowers a severity to at most max; an empty max leaves it alone. Style and maintainability tools never reach high.
+func CapSeverity(severity, max string) string {
+	if max != "" && severityRank(severity) > severityRank(max) {
+		return max
+	}
+	return severity
 }
 
 // ToolTableOptions says which checks apply and whether the repository has a gate, which owns the linters.
@@ -209,14 +218,14 @@ func toolTable() []ToolSpec {
 			Plan: func(toolPlanInput) ([]ToolInvocation, []string) {
 				return []ToolInvocation{{Args: []string{"dir", "--no-banner", "--no-color", "--redact", "--log-level", "error", "--report-format", "json", "--report-path", "-", "."}, OKExits: []int{0, 1}}}, nil
 			}, Read: readGitleaks},
-		{Check: "legacy.quality.duplication", Name: "jscpd", Install: "npm install --global jscpd", NoInput: "jscpd has no source file in the types it reads",
+		{Check: "legacy.quality.duplication", MaxSeverity: "low", Name: "jscpd", Install: "npm install --global jscpd", NoInput: "jscpd has no source file in the types it reads",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				if len(in.withExt(".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".py", ".go", ".rs", ".java", ".kt", ".swift", ".c", ".cc", ".cpp", ".h", ".cs", ".rb", ".php")) == 0 {
 					return nil, nil
 				}
 				return []ToolInvocation{{Args: []string{"--silent", "--reporters", "json", "--output", toolOutDir, "--gitignore", "--ignore", "**/node_modules/**,**/.audit/**", "."}, Output: "jscpd-report.json", OKExits: []int{0}}}, nil
 			}, Read: readJscpd},
-		{Check: "legacy.quality.dead-code", Name: "knip", Install: "npm install --global knip", NoInput: "knip reads a package.json directory and none was frozen",
+		{Check: "legacy.quality.dead-code", MaxSeverity: "low", Name: "knip", Install: "npm install --global knip", NoInput: "knip reads a package.json directory and none was frozen",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				dirs, gaps := capDirs(in.dirsHolding("package.json"))
 				var out []ToolInvocation
@@ -225,7 +234,7 @@ func toolTable() []ToolSpec {
 				}
 				return out, gaps
 			}, Read: readKnip},
-		{Check: "legacy.quality.types", Name: "tsc", Install: "npm install --global typescript", NoInput: "no TypeScript file",
+		{Check: "legacy.quality.types", Name: "tsc", MaxSeverity: "medium", Install: "npm install --global typescript", NoInput: "no TypeScript file",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				files := in.withExt(".ts", ".tsx", ".mts", ".cts")
 				if in.Has["tsconfig.json"] {
@@ -236,33 +245,33 @@ func toolTable() []ToolSpec {
 				}
 				return withFiles([]string{"--noEmit", "--pretty", "false", "--skipLibCheck", "--strict"}, files, 0, 1, 2)
 			}, Read: readTsc},
-		{Check: "legacy.quality.types", Name: "mypy", Install: "pipx install mypy (or: pip install mypy)", NoInput: "no Python file",
+		{Check: "legacy.quality.types", Name: "mypy", MaxSeverity: "medium", Install: "pipx install mypy (or: pip install mypy)", NoInput: "no Python file",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				return withFiles([]string{"--config-file=", "--no-color-output", "--show-column-numbers", "--show-error-codes", "--ignore-missing-imports", "--no-incremental", "--cache-dir=" + nullDevice()}, in.withExt(".py"), 0, 1)
 			}, Read: readMypy},
-		{Check: "legacy.quality.lint", Name: "ruff", Install: "pipx install ruff (or: brew install ruff)", NoGate: true, NoInput: "ruff reads Python and the repository has none",
+		{Check: "legacy.quality.lint", Name: "ruff", MaxSeverity: "medium", Install: "pipx install ruff (or: brew install ruff)", NoGate: true, NoInput: "ruff reads Python and the repository has none",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				return withFiles([]string{"check", "--isolated", "--no-cache", "--output-format", "json", "--"}, in.withExt(".py"), 0, 1)
 			}, Read: readRuff},
-		{Check: "legacy.quality.lint", Name: "biome", Install: "npm install --global @biomejs/biome (or: brew install biome)", NoGate: true, NoInput: "biome reads JavaScript and TypeScript and the repository has none",
+		{Check: "legacy.quality.lint", Name: "biome", MaxSeverity: "medium", Install: "npm install --global @biomejs/biome (or: brew install biome)", NoGate: true, NoInput: "biome reads JavaScript and TypeScript and the repository has none",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				return withFiles([]string{"lint", "--reporter=json", "--colors=off", "--no-errors-on-unmatched"}, in.withExt(".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"), 0, 1)
 			}, Read: readBiome},
-		{Check: "legacy.quality.swift-lint", Name: "swiftlint", Install: "brew install swiftlint", VersionArgs: []string{"version"},
+		{Check: "legacy.quality.swift-lint", MaxSeverity: "medium", Name: "swiftlint", Install: "brew install swiftlint", VersionArgs: []string{"version"},
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				return withFiles([]string{"lint", "--quiet", "--reporter", "json", "--no-cache"}, in.withExt(".swift"), 0, 1, 2)
 			}, Read: readSwiftlint},
-		{Check: "legacy.security.docker", Name: "hadolint", Install: "brew install hadolint",
+		{Check: "legacy.security.docker", MaxSeverity: "medium", Name: "hadolint", Install: "brew install hadolint",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				return withFiles([]string{"--format", "json", "--no-color"}, in.named(isDockerfile), 0, 1)
 			}, Read: readHadolint},
-		{Check: "legacy.security.github-actions-lint", Name: "actionlint", Install: "brew install actionlint", VersionArgs: []string{"-version"},
+		{Check: "legacy.security.github-actions-lint", MaxSeverity: "medium", Name: "actionlint", Install: "brew install actionlint", VersionArgs: []string{"-version"},
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				return withFiles([]string{"-no-color", "-format", "{{json .}}"}, in.named(isWorkflow), 0, 1)
 			}, Read: readActionlint},
 		{Check: "legacy.security.node-dependencies", Name: "npm", Install: nodeInstall, NoInput: "no package.json directory",
 			Plan: planNodeAudit, Read: readNodeAudit},
-		{Check: "legacy.security.js-licenses", Name: "license-checker", Install: "npm install --global license-checker", NoInput: "no package.json directory",
+		{Check: "legacy.security.js-licenses", MaxSeverity: "low", Name: "license-checker", Install: "npm install --global license-checker", NoInput: "no package.json directory",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				dirs, gaps := capDirs(in.dirsHolding("package.json"))
 				var out []ToolInvocation
@@ -275,7 +284,7 @@ func toolTable() []ToolSpec {
 				}
 				return out, gaps
 			}, Read: readLicenseChecker},
-		{Check: "legacy.stack.node-outdated", Name: "npm", Install: nodeInstall, NoInput: "no npm or pnpm lockfile",
+		{Check: "legacy.stack.node-outdated", MaxSeverity: "low", Name: "npm", Install: nodeInstall, NoInput: "no npm or pnpm lockfile",
 			Plan: planNodeOutdated, Read: readNodeOutdated},
 		{Check: "legacy.security.python-dependencies", Name: "pip-audit", Install: "pipx install pip-audit", NoInput: "pip-audit reads requirements files and none was frozen",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
@@ -290,18 +299,18 @@ func toolTable() []ToolSpec {
 			}, Read: readPipAudit},
 		{Check: "legacy.security.rust-advisories", Name: "cargo-audit", Install: "cargo install cargo-audit --locked (or: brew install cargo-audit)", NoInput: "no Cargo.lock",
 			Plan: cargoPlan([]string{"audit", "--json", "--file", "Cargo.lock"}, []int{0, 1}, "Cargo.lock"), Read: readCargoAudit},
-		{Check: "legacy.security.rust-policy", Name: "cargo-deny", Install: "cargo install cargo-deny --locked (or: brew install cargo-deny)", NoInput: "no root Cargo.toml",
+		{Check: "legacy.security.rust-policy", MaxSeverity: "medium", Name: "cargo-deny", Install: "cargo install cargo-deny --locked (or: brew install cargo-deny)", NoInput: "no root Cargo.toml",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				if !in.Has["Cargo.toml"] {
 					return nil, nil
 				}
 				return []ToolInvocation{{Args: []string{"--format", "json", "check"}, Output: "stderr", OKExits: []int{0, 1}}}, nil
 			}, Read: readCargoDeny},
-		{Check: "legacy.quality.rust-unused-deps", Name: "cargo-machete", Install: "cargo install cargo-machete --locked (or: brew install cargo-machete)", NoInput: "no Cargo.toml",
+		{Check: "legacy.quality.rust-unused-deps", MaxSeverity: "low", Name: "cargo-machete", Install: "cargo install cargo-machete --locked (or: brew install cargo-machete)", NoInput: "no Cargo.toml",
 			Plan: cargoPlan([]string{"."}, []int{0, 1}, "Cargo.toml"), Read: readCargoMachete},
-		{Check: "legacy.stack.rust-outdated", Name: "cargo-outdated", Install: "cargo install cargo-outdated --locked", NoInput: "no Cargo.lock",
+		{Check: "legacy.stack.rust-outdated", MaxSeverity: "low", Name: "cargo-outdated", Install: "cargo install cargo-outdated --locked", NoInput: "no Cargo.lock",
 			Plan: cargoPlan([]string{"outdated", "--format", "json", "--root-deps-only"}, []int{0}, "Cargo.lock"), Read: readCargoOutdated},
-		{Check: "go.staticcheck", Name: "staticcheck", Install: "go install honnef.co/go/tools/cmd/staticcheck@latest (or: brew install staticcheck)", VersionArgs: []string{"-version"},
+		{Check: "go.staticcheck", MaxSeverity: "medium", Name: "staticcheck", Install: "go install honnef.co/go/tools/cmd/staticcheck@latest (or: brew install staticcheck)", VersionArgs: []string{"-version"},
 			Plan: goPlan([]string{"-f", "json", "./..."}, []int{0, 1}), Read: readStaticcheck},
 		{Check: "go.govulncheck", Name: "govulncheck", Install: "go install golang.org/x/vuln/cmd/govulncheck@latest", VersionArgs: []string{"-version"},
 			Plan: goPlan([]string{"-format", "json", "./..."}, []int{0}), Read: readGovulncheck},
@@ -529,6 +538,7 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		}
 		for _, f := range found {
 			f.Check = spec.Check
+			f.Severity = CapSeverity(f.Severity, spec.MaxSeverity)
 			if p := locationPath(f.Location); p != "" && !frozen[p] {
 				continue
 			}

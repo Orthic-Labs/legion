@@ -455,6 +455,7 @@ func toolFinding(provider, tool, rule, severity, path, message string, line int)
 		line = 1
 	}
 	location := fmt.Sprintf("%s:%d", path, line)
+	severity = audit.CapSeverity(audit.NormalizeSeverity(severity), "medium")
 	return audit.ResultFinding{
 		ID: fmt.Sprintf("%s:%s:%s", provider, rule, location), Severity: severity, Title: rule, Message: message, Location: location,
 		Evidence: map[string]any{"tool": tool, "ruleId": rule, "message": message, "path": path, "line": line},

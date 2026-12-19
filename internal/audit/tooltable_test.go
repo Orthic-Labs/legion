@@ -400,3 +400,17 @@ func TestToolReadersParseTheirTools(t *testing.T) {
 		})
 	}
 }
+
+func TestCapSeverityKeepsStyleToolsBelowHigh(t *testing.T) {
+	if CapSeverity("high", "medium") != "medium" || CapSeverity("medium", "low") != "low" || CapSeverity("low", "medium") != "low" || CapSeverity("high", "") != "high" {
+		t.Fatal("CapSeverity")
+	}
+	for _, spec := range toolTable() {
+		switch spec.Name {
+		case "swiftlint", "ruff", "biome", "tsc", "mypy", "hadolint", "actionlint", "staticcheck", "jscpd", "knip":
+			if spec.MaxSeverity == "" || spec.MaxSeverity == "high" {
+				t.Errorf("%s has no cap below high", spec.Name)
+			}
+		}
+	}
+}
