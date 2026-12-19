@@ -92,10 +92,10 @@ func TestUpdateReadsAPrivateReleaseWithATokenAndAPinnedVersion(t *testing.T) {
 	site := newPrivateSite(t, "secret")
 	t.Setenv("LEGION_RELEASE_BASE", site.public.URL)
 	t.Setenv("LEGION_RELEASE_API", site.api.URL)
-	v1 := updateTree(t, filepath.Join(base, "v1"), "1.0.0", "1.0.0", false)
+	v1 := updateTree(t, filepath.Join(base, "v1"), "1.0.10", "1.0.10", false)
 	v2 := updateTree(t, filepath.Join(base, "v2"), "2.0.0", "2.0.0", false)
 	site.publish(t, "latest", "2.0.0", v2, filepath.Join(base, "site"))
-	site.publish(t, "v1.0.0", "1.0.0", v1, filepath.Join(base, "site"))
+	site.publish(t, "v1.0.10", "1.0.10", v1, filepath.Join(base, "site"))
 	run := func(args ...string) (int, map[string]any, string) {
 		t.Helper()
 		var out, errOut bytes.Buffer
@@ -123,12 +123,12 @@ func TestUpdateReadsAPrivateReleaseWithATokenAndAPinnedVersion(t *testing.T) {
 	if code, got, errText = run(); code != 0 || target(got) != "2.0.0" {
 		t.Fatalf("the newest release with the token: exit %d, %v, %s", code, got, errText)
 	}
-	t.Setenv("LEGION_VERSION", "1.0.0")
-	if code, got, errText = run(); code != 0 || target(got) != "1.0.0" {
+	t.Setenv("LEGION_VERSION", "1.0.10")
+	if code, got, errText = run(); code != 0 || target(got) != "1.0.10" {
 		t.Fatalf("LEGION_VERSION pins the release: exit %d, %v, %s", code, got, errText)
 	}
-	t.Setenv("LEGION_VERSION", "v1.0.0")
-	if code, got, errText = run(); code != 0 || target(got) != "1.0.0" {
+	t.Setenv("LEGION_VERSION", "v1.0.10")
+	if code, got, errText = run(); code != 0 || target(got) != "1.0.10" {
 		t.Fatalf("LEGION_VERSION with its v: exit %d, %v, %s", code, got, errText)
 	}
 	if code, got, errText = run("--release", "latest"); code != 0 || target(got) != "2.0.0" {
@@ -138,13 +138,13 @@ func TestUpdateReadsAPrivateReleaseWithATokenAndAPinnedVersion(t *testing.T) {
 		t.Fatalf("the pinned install: exit %d, %v, %s", code, got, errText)
 	}
 	id, err := updateReadIdentity(filepath.Join(root, "current"))
-	if err != nil || id.Version != "1.0.0" {
-		t.Fatalf("installed %v %v, want 1.0.0", id, err)
+	if err != nil || id.Version != "1.0.10" {
+		t.Fatalf("installed %v %v, want 1.0.10", id, err)
 	}
 	if site.leaked {
 		t.Fatal("the token left the host it was given for")
 	}
-	if strings.Join(site.listed, " ") != "/latest /tags/v1.0.0 /tags/v1.0.0 /latest /tags/v1.0.0" {
+	if strings.Join(site.listed, " ") != "/latest /tags/v1.0.10 /tags/v1.0.10 /latest /tags/v1.0.10" {
 		t.Fatalf("release listings read: %v", site.listed)
 	}
 }

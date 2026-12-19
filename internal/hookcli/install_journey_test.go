@@ -145,9 +145,9 @@ func TestInstalledPluginRunsTheInstalledGoHook(t *testing.T) {
 	revA, revB := strings.Repeat("a", 40), strings.Repeat("b", 40)
 	xdg := filepath.Join(in.base, "data")
 	fixedRoot := filepath.Join(xdg, "Orthic Labs", "Legion")
-	fixed := in.install(fixedRoot, "1.0.1", revA, true)
-	inPlace := in.plugin(filepath.Join(fixed, "plugin"), "1.0.1", revA)
-	cached := in.plugin(filepath.Join(in.home, ".claude", "plugins", "cache", "legion", "1.0.1"), "1.0.1", revA)
+	fixed := in.install(fixedRoot, "1.0.11", revA, true)
+	inPlace := in.plugin(filepath.Join(fixed, "plugin"), "1.0.11", revA)
+	cached := in.plugin(filepath.Join(in.home, ".claude", "plugins", "cache", "legion", "1.0.11"), "1.0.11", revA)
 	sameExe := func(got, wantCurrent string) bool {
 		want, err := filepath.EvalSymlinks(filepath.Join(wantCurrent, "bin", "legion"))
 		return err == nil && got == filepath.ToSlash(want)
@@ -158,7 +158,7 @@ func TestInstalledPluginRunsTheInstalledGoHook(t *testing.T) {
 	if !strings.Contains(out, "[legion]") || in.pythonRan() || !sameExe(id.Exe, fixed) || id.Match != "match" || strings.Contains(out, "version mismatch") {
 		t.Fatalf("plugin loaded in place: python=%v identity=%+v out=%s", in.pythonRan(), id, out)
 	}
-	if id.RuntimeVersion != "1.0.1" || id.RuntimeRevision != revA || id.PluginRevision != revA {
+	if id.RuntimeVersion != "1.0.11" || id.RuntimeRevision != revA || id.PluginRevision != revA {
 		t.Fatalf("identity = %+v", id)
 	}
 
@@ -174,11 +174,11 @@ func TestInstalledPluginRunsTheInstalledGoHook(t *testing.T) {
 	}
 
 	otherRoot := filepath.Join(in.base, "other")
-	other := in.install(otherRoot, "1.0.1", revB, true)
+	other := in.install(otherRoot, "1.0.11", revB, true)
 	out, _ = in.start(cached, "XDG_DATA_HOME="+xdg, "LEGION_HOME="+otherRoot)
 	id = in.lastIdentity()
 	if !sameExe(id.Exe, other) || id.Match != "mismatch" || strings.Count(out, "version mismatch") != 1 ||
-		!strings.Contains(out, "legion 1.0.1 (aaaaaaaaaaaa)") || !strings.Contains(out, "legion 1.0.1 (bbbbbbbbbbbb)") {
+		!strings.Contains(out, "legion 1.0.11 (aaaaaaaaaaaa)") || !strings.Contains(out, "legion 1.0.11 (bbbbbbbbbbbb)") {
 		t.Fatalf("LEGION_HOME must win and the mismatch must be reported once: identity=%+v out=%s", id, out)
 	}
 
@@ -200,7 +200,7 @@ func TestAnInstallNeverFallsBackToPython(t *testing.T) {
 	rev := strings.Repeat("c", 40)
 	xdg := filepath.Join(in.base, "data")
 	fixedRoot := filepath.Join(xdg, "Orthic Labs", "Legion")
-	cached := in.plugin(filepath.Join(in.home, ".codex", "plugins", "legion"), "1.0.1", rev)
+	cached := in.plugin(filepath.Join(in.home, ".codex", "plugins", "legion"), "1.0.11", rev)
 
 	out, diag := in.start(cached, "XDG_DATA_HOME="+xdg)
 	if strings.Count(out, "\n") != 1 || !strings.Contains(out, "Legion itself is not installed on this machine") || !strings.Contains(out, "curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh") || diag != "" || in.pythonRan() {
@@ -221,7 +221,7 @@ func TestAnInstallNeverFallsBackToPython(t *testing.T) {
 		t.Fatal("with no runtime the launcher wrote into the home directory")
 	}
 
-	current := in.install(fixedRoot, "1.0.1", rev, false)
+	current := in.install(fixedRoot, "1.0.11", rev, false)
 	out, _ = in.start(cached, "XDG_DATA_HOME="+xdg)
 	if !strings.Contains(out, "(no-native-hook)") || in.pythonRan() {
 		t.Fatalf("an install record with no hook program: python=%v out=%s", in.pythonRan(), out)
@@ -276,5 +276,47 @@ func TestTheWindowsLauncherKeepsCRLFLineEndings(t *testing.T) {
 	}
 	if strings.Count(text, "releases/latest/download/install.ps1") != 1 || strings.Contains(text, "LG_WHY=no-runtime") {
 		t.Fatal("core/hooks/lg-hook.cmd does not carry the one install line for a plugin with no Legion installed")
+	}
+}
+
+func TestTheLauncherPicksTheHookProgramByTheReleaseIdentity(t *testing.T) {
+	in := newInstalled(t)
+	xdg := filepath.Join(in.base, "data")
+	root := filepath.Join(xdg, "Orthic Labs", "Legion")
+	launcher := in.plugin(filepath.Join(in.base, "cache", "legion", "plugin-copy"), "", "")
+	for _, c := range []struct {
+		name, version string
+		earlier, one  bool // bin holds lg-hook; bin holds a legion with a hook subcommand
+		want          string
+	}{
+		{"1.0.9 with its lg-hook", "1.0.9", true, true, "earlier-hook"},
+		{"1.0.9 whose lg-hook is gone fails open", "1.0.9", false, true, "(no-native-hook)"},
+		{"1.0.10 with an lg-hook left in bin", "1.0.10", true, true, "one-program-hook"},
+		{"1.0.10-rc.1 with an lg-hook left in bin", "1.0.10-rc.1", true, true, "one-program-hook"},
+		{"0.0.0 of one program", "0.0.0", false, true, "one-program-hook"},
+		{"0.0.0 with an lg-hook", "0.0.0", true, true, "earlier-hook"},
+		{"no identity value, one program", "", false, true, "one-program-hook"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if err := os.RemoveAll(root); err != nil {
+				t.Fatal(err)
+			}
+			release := filepath.Join(root, "current", "share", "legion", "release.json")
+			if c.version == "" {
+				in.file(release, "{}", 0o644)
+			} else {
+				in.file(release, in.identity(c.version, strings.Repeat("a", 40)), 0o644)
+			}
+			if c.one {
+				in.file(filepath.Join(root, "current", "bin", "legion"), "#!/bin/sh\necho one-program-hook\n", 0o755)
+			}
+			if c.earlier {
+				in.file(filepath.Join(root, "current", "bin", "lg-hook"), "#!/bin/sh\necho earlier-hook\n", 0o755)
+			}
+			out, _ := in.start(launcher, "XDG_DATA_HOME="+xdg)
+			if !strings.Contains(out, c.want) || in.pythonRan() {
+				t.Fatalf("want %q, python=%v, got: %s", c.want, in.pythonRan(), out)
+			}
+		})
 	}
 }

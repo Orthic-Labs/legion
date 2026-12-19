@@ -72,10 +72,10 @@ func updateHostsJSON(id, state, installed string, detected bool) string {
 
 func TestUpdateIsNotAppliedWhileADetectedHarnessReadsBackWrong(t *testing.T) {
 	cases := map[string]string{
-		"stale":             updateHostsJSON("claude-code", "stale", "1.0.1", true),
+		"stale":             updateHostsJSON("claude-code", "stale", "1.0.11", true),
 		"absent":            updateHostsJSON("claude-code", "absent", "", true),
 		"unreadable":        updateHostsJSON("claude-code", "unreadable", "", true),
-		"current but old":   updateHostsJSON("claude-code", "current", "1.0.1", true),
+		"current but old":   updateHostsJSON("claude-code", "current", "1.0.11", true),
 		"status failed":     `{"status":"failed","hosts":[]}`,
 		"no host list":      `not json`,
 		"every host is old": `{"hosts":[{"id":"claude-code","detected":true,"state":"stale"},{"id":"codex","detected":true,"state":"stale"}]}`,
@@ -83,18 +83,18 @@ func TestUpdateIsNotAppliedWhileADetectedHarnessReadsBackWrong(t *testing.T) {
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
 			h := newUpdateHarness(t)
-			h.install("1.0.1")
-			v2 := h.tree("1.0.2")
-			updateScripted(t, v2, "1.0.2", "", body)
+			h.install("1.0.11")
+			v2 := h.tree("1.0.12")
+			updateScripted(t, v2, "1.0.12", "", body)
 			code, got, errOut := h.run("--from", v2, "--confirm")
 			if code != 1 || got["status"] != "rolled-back" || !strings.Contains(errOut, "rolled back") {
 				t.Fatalf("a wrong readback is not applied: %d %v %s", code, got, errOut)
 			}
-			if h.version("current") != "1.0.1" {
+			if h.version("current") != "1.0.11" {
 				t.Fatalf("the previous release is current again, got %q", h.version("current"))
 			}
 			calls, _ := os.ReadFile(filepath.Join(h.base, "calls.log"))
-			if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.1 --json setup refresh --confirm") {
+			if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.11 --json setup refresh --confirm") {
 				t.Fatalf("the restored release registers itself again:\n%s", calls)
 			}
 		})
@@ -103,17 +103,17 @@ func TestUpdateIsNotAppliedWhileADetectedHarnessReadsBackWrong(t *testing.T) {
 
 func TestUpdateIgnoresHarnessesItDoesNotManage(t *testing.T) {
 	h := newUpdateHarness(t)
-	h.install("1.0.1")
-	v2 := h.tree("1.0.2")
+	h.install("1.0.11")
+	v2 := h.tree("1.0.12")
 	body := `{"hosts":[` +
-		`{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.2"},` +
+		`{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.12"},` +
 		`{"id":"codex","detected":false,"state":"not-detected"},` +
 		`{"id":"cursor","detected":true,"state":"unmanaged"},` +
 		`{"id":"pi","detected":true,"state":"absent"}],` +
 		`"steps":[{"host":"pi","kind":"skip","status":"skipped"}]}`
-	updateScripted(t, v2, "1.0.2", "", body)
+	updateScripted(t, v2, "1.0.12", "", body)
 	code, got, errOut := h.run("--from", v2, "--confirm")
-	if code != 0 || got["status"] != "applied" || h.version("current") != "1.0.2" {
+	if code != 0 || got["status"] != "applied" || h.version("current") != "1.0.12" {
 		t.Fatalf("undetected, unmanaged and skipped harnesses do not fail an update: %d %v %s", code, got, errOut)
 	}
 	if left := updateStepsNamed(got, "harness not registered"); len(left) != 1 || !strings.Contains(left[0], "the detected harness pi reads back absent") {
@@ -135,16 +135,16 @@ func updateStepsNamed(got map[string]any, name string) []string {
 
 func TestUpdateNamesADetectedHarnessItCouldNotRegister(t *testing.T) {
 	h := newUpdateHarness(t)
-	h.install("1.0.1")
-	v2 := h.tree("1.0.2")
+	h.install("1.0.11")
+	v2 := h.tree("1.0.12")
 	body := `{"hosts":[` +
-		`{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.2"},` +
-		`{"id":"antigravity","detected":true,"state":"stale","installedVersion":"1.0.1"},` +
+		`{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.12"},` +
+		`{"id":"antigravity","detected":true,"state":"stale","installedVersion":"1.0.11"},` +
 		`{"id":"cursor","detected":true,"state":"unmanaged"}],` +
 		`"steps":[{"host":"claude-code","kind":"command","status":"ok"},` +
 		`{"host":"antigravity","kind":"skip","status":"skipped","detail":"agy is not on PATH; its registration commands cannot run"},` +
 		`{"host":"cursor","kind":"skip","status":"skipped","detail":"registered by hand"}]}`
-	updateScripted(t, v2, "1.0.2", "", body)
+	updateScripted(t, v2, "1.0.12", "", body)
 	code, got, errOut := h.run("--from", v2, "--confirm")
 	if code != 0 || got["status"] != "applied" {
 		t.Fatalf("a harness that could not be reached does not fail the update: %d %v %s", code, got, errOut)
@@ -156,12 +156,12 @@ func TestUpdateNamesADetectedHarnessItCouldNotRegister(t *testing.T) {
 }
 
 func TestAFailedFirstInstallRemovesTheRegistrationItBegan(t *testing.T) {
-	body := `{"status":"failed","hosts":[{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.1"},{"id":"codex","detected":true,"state":"current","installedVersion":"1.0.1"}],` +
+	body := `{"status":"failed","hosts":[{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.11"},{"id":"codex","detected":true,"state":"current","installedVersion":"1.0.11"}],` +
 		`"steps":[{"host":"claude-code","kind":"command","status":"ok"},{"host":"codex","kind":"command","status":"ok"},{"host":"pi","kind":"skip","status":"skipped"}]}`
 	t.Run("removed", func(t *testing.T) {
 		h := newUpdateHarness(t)
-		v1 := h.tree("1.0.1")
-		updateScripted(t, v1, "1.0.1", "", body)
+		v1 := h.tree("1.0.11")
+		updateScripted(t, v1, "1.0.11", "", body)
 		code, got, errOut := h.run("--from", v1, "--confirm")
 		if code != 1 || got["status"] != "rolled-back" {
 			t.Fatalf("a first install whose host operation fails without naming a harness is rolled back: %d %v %s", code, got, errOut)
@@ -170,7 +170,7 @@ func TestAFailedFirstInstallRemovesTheRegistrationItBegan(t *testing.T) {
 			t.Fatal("the failed tree is still current")
 		}
 		calls, _ := os.ReadFile(filepath.Join(h.base, "calls.log"))
-		if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.1 --json setup uninstall --client claude-code,codex --confirm") {
+		if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.11 --json setup uninstall --client claude-code,codex --confirm") {
 			t.Fatalf("the registration the install began is not removed:\n%s", calls)
 		}
 		if done := updateStepsNamed(got, "rollback"); len(done) != 1 || !strings.Contains(done[0], "ok: nothing was installed before; the failed tree is removed; the registration this install began in claude-code,codex is removed") {
@@ -179,8 +179,8 @@ func TestAFailedFirstInstallRemovesTheRegistrationItBegan(t *testing.T) {
 	})
 	t.Run("not removed", func(t *testing.T) {
 		h := newUpdateHarness(t)
-		v1 := h.tree("1.0.1")
-		updateScripted(t, v1, "1.0.1", "case \"$*\" in *uninstall*) echo 'cannot uninstall' >&2; exit 9;; esac", body)
+		v1 := h.tree("1.0.11")
+		updateScripted(t, v1, "1.0.11", "case \"$*\" in *uninstall*) echo 'cannot uninstall' >&2; exit 9;; esac", body)
 		code, got, errOut := h.run("--from", v1, "--confirm")
 		if code != 1 || got["status"] != "recovery-failed" {
 			t.Fatalf("a registration that could not be removed is not a clean rollback: %d %v %s", code, got, errOut)
@@ -191,8 +191,8 @@ func TestAFailedFirstInstallRemovesTheRegistrationItBegan(t *testing.T) {
 	})
 	t.Run("nothing begun", func(t *testing.T) {
 		h := newUpdateHarness(t)
-		v1 := h.tree("1.0.1")
-		updateScripted(t, v1, "1.0.1", "", `{"status":"failed","hosts":[],"steps":[{"host":"claude-code","kind":"skip","status":"skipped"}]}`)
+		v1 := h.tree("1.0.11")
+		updateScripted(t, v1, "1.0.11", "", `{"status":"failed","hosts":[],"steps":[{"host":"claude-code","kind":"skip","status":"skipped"}]}`)
 		code, got, errOut := h.run("--from", v1, "--confirm")
 		if code != 1 || got["status"] != "rolled-back" {
 			t.Fatalf("%d %v %s", code, got, errOut)
@@ -236,19 +236,19 @@ func TestOneHarnessThatWillNotRegisterDoesNotUndoTheInstall(t *testing.T) {
 		t.Run(op, func(t *testing.T) {
 			h := newUpdateHarness(t)
 			if op == "refresh" {
-				h.install("1.0.1")
+				h.install("1.0.11")
 			}
-			v2 := h.tree("1.0.2")
-			updateScriptedReport(t, v2, "1.0.2", 1, updatePiBroken("1.0.2"))
+			v2 := h.tree("1.0.12")
+			updateScriptedReport(t, v2, "1.0.12", 1, updatePiBroken("1.0.12"))
 			code, got, errOut := h.run("--from", v2, "--confirm")
 			if code != 0 || got["status"] != "installed-with-unregistered-hosts" {
 				t.Fatalf("one broken harness leaves the install standing: %d %v %s", code, got, errOut)
 			}
-			if h.version("current") != "1.0.2" {
+			if h.version("current") != "1.0.12" {
 				t.Fatalf("the new release is current, got %q", h.version("current"))
 			}
 			calls, _ := os.ReadFile(filepath.Join(h.base, "calls.log"))
-			if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.2 --json setup "+op+" --confirm") || strings.Contains(string(calls), "uninstall") {
+			if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.12 --json setup "+op+" --confirm") || strings.Contains(string(calls), "uninstall") {
 				t.Fatalf("nothing is restored and no registration is undone:\n%s", calls)
 			}
 			missing := updateUnregisteredOf(got)
@@ -267,7 +267,7 @@ func TestOneHarnessThatWillNotRegisterDoesNotUndoTheInstall(t *testing.T) {
 				t.Fatalf("the failure is printed on stderr: %s", errOut)
 			}
 			registration := updateStepsNamed(got, "harness registration")
-			if len(registration) != 1 || !strings.HasPrefix(registration[0], "ok: claude-code current 1.0.2; antigravity current 1.0.2") {
+			if len(registration) != 1 || !strings.HasPrefix(registration[0], "ok: claude-code current 1.0.12; antigravity current 1.0.12") {
 				t.Fatalf("the harnesses that registered are still reported as registered: %v", registration)
 			}
 		})
@@ -276,9 +276,9 @@ func TestOneHarnessThatWillNotRegisterDoesNotUndoTheInstall(t *testing.T) {
 
 func TestAHarnessLauncherThatCannotRunIsReportedWithItsReason(t *testing.T) {
 	h := newUpdateHarness(t)
-	h.install("1.0.1")
-	v2 := h.tree("1.0.2")
-	updateScriptedReport(t, v2, "1.0.2", 1, `{"status":"failed","hosts":[{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.2"},{"id":"pi","detected":true,"state":"absent"}],`+
+	h.install("1.0.11")
+	v2 := h.tree("1.0.12")
+	updateScriptedReport(t, v2, "1.0.12", 1, `{"status":"failed","hosts":[{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.12"},{"id":"pi","detected":true,"state":"absent"}],`+
 		`"steps":[{"host":"claude-code","kind":"command","status":"ok"},`+
 		`{"host":"pi","kind":"command","argv":["C:/Tools/pi.cmd","install","legion"],"status":"failed","exitCode":-1,"detail":"exec: pi.cmd: executable file not found in PATH"}]}`)
 	code, got, errOut := h.run("--from", v2, "--confirm")
@@ -290,16 +290,16 @@ func TestAHarnessLauncherThatCannotRunIsReportedWithItsReason(t *testing.T) {
 
 func TestUpdateIsRolledBackWhenNoDetectedHarnessRegisters(t *testing.T) {
 	h := newUpdateHarness(t)
-	h.install("1.0.1")
-	v2 := h.tree("1.0.2")
-	updateScriptedReport(t, v2, "1.0.2", 1, `{"status":"failed","hosts":[{"id":"claude-code","detected":true,"state":"absent"},{"id":"pi","detected":true,"state":"absent"}],`+
+	h.install("1.0.11")
+	v2 := h.tree("1.0.12")
+	updateScriptedReport(t, v2, "1.0.12", 1, `{"status":"failed","hosts":[{"id":"claude-code","detected":true,"state":"absent"},{"id":"pi","detected":true,"state":"absent"}],`+
 		`"steps":[{"host":"claude-code","kind":"command","argv":["claude","plugin","install"],"status":"failed","exitCode":1,"output":"claude: broken"},`+
 		`{"host":"pi","kind":"command","argv":["pi","install"],"status":"failed","exitCode":1,"output":"pi: broken"}]}`)
 	code, got, errOut := h.run("--from", v2, "--confirm")
 	if code != 1 || got["status"] != "rolled-back" || !strings.Contains(errOut, "no detected harness registered with this release (claude-code, pi)") || !strings.Contains(errOut, "rolled back") {
 		t.Fatalf("a release no harness accepts is rolled back: %d %v %s", code, got, errOut)
 	}
-	if h.version("current") != "1.0.1" {
+	if h.version("current") != "1.0.11" {
 		t.Fatalf("the previous release is current again, got %q", h.version("current"))
 	}
 	if left := updateStepsNamed(got, "harness not registered"); len(left) != 2 || !strings.Contains(left[1], "pi: reads back absent; its command `pi install` exited 1: pi: broken") {
@@ -309,22 +309,22 @@ func TestUpdateIsRolledBackWhenNoDetectedHarnessRegisters(t *testing.T) {
 
 func TestUpdateIsRolledBackWhenSetupCrashes(t *testing.T) {
 	h := newUpdateHarness(t)
-	h.install("1.0.1")
-	v2 := h.tree("1.0.2")
-	updateScripted(t, v2, "1.0.2", "echo 'panic: setup crashed' >&2\nexit 2", "")
+	h.install("1.0.11")
+	v2 := h.tree("1.0.12")
+	updateScripted(t, v2, "1.0.12", "echo 'panic: setup crashed' >&2\nexit 2", "")
 	code, got, errOut := h.run("--from", v2, "--confirm")
-	if code != 1 || got["status"] != "rolled-back" || !strings.Contains(errOut, "rolled back") || h.version("current") != "1.0.1" {
+	if code != 1 || got["status"] != "rolled-back" || !strings.Contains(errOut, "rolled back") || h.version("current") != "1.0.11" {
 		t.Fatalf("a setup that crashed is rolled back: %d %v %s", code, got, errOut)
 	}
 }
 
 func TestARollbackOnRequestStandsWhileOneHarnessWillNotRegister(t *testing.T) {
 	h := newUpdateHarness(t)
-	h.install("1.0.1")
-	h.install("1.0.2")
-	updateScriptedReport(t, filepath.Join(h.root, "previous"), "1.0.1", 1, updatePiBroken("1.0.1"))
+	h.install("1.0.11")
+	h.install("1.0.12")
+	updateScriptedReport(t, filepath.Join(h.root, "previous"), "1.0.11", 1, updatePiBroken("1.0.11"))
 	code, got, errOut := h.run("--rollback", "--confirm")
-	if code != 0 || got["status"] != "installed-with-unregistered-hosts" || h.version("current") != "1.0.1" {
+	if code != 0 || got["status"] != "installed-with-unregistered-hosts" || h.version("current") != "1.0.11" {
 		t.Fatalf("a rollback on request with one harness that will not register stands: %d %v %s", code, got, errOut)
 	}
 	if missing := updateUnregisteredOf(got); len(missing) != 1 || missing[0]["id"] != "pi" {
@@ -334,12 +334,12 @@ func TestARollbackOnRequestStandsWhileOneHarnessWillNotRegister(t *testing.T) {
 
 func TestUpdateSaysWhenTheRecoveryFailed(t *testing.T) {
 	h := newUpdateHarness(t)
-	v1 := h.tree("1.0.1")
-	updateScripted(t, v1, "1.0.1", "case \"$*\" in *refresh*) echo 'cannot refresh' >&2; exit 9;; esac", updateHostsJSON("claude-code", "current", "1.0.1", true))
+	v1 := h.tree("1.0.11")
+	updateScripted(t, v1, "1.0.11", "case \"$*\" in *refresh*) echo 'cannot refresh' >&2; exit 9;; esac", updateHostsJSON("claude-code", "current", "1.0.11", true))
 	if code, got, errOut := h.run("--from", v1, "--confirm"); code != 0 || got["status"] != "applied" {
 		t.Fatalf("install: %d %v %s", code, got, errOut)
 	}
-	v2 := updateTree(t, filepath.Join(h.base, "v2"), "1.0.2", "1.0.2", true)
+	v2 := updateTree(t, filepath.Join(h.base, "v2"), "1.0.12", "1.0.12", true)
 	code, got, errOut := h.run("--from", v2, "--confirm")
 	if code != 1 || got["status"] != "recovery-failed" {
 		t.Fatalf("a failed recovery is not a rollback: %d %v %s", code, got, errOut)
@@ -347,20 +347,20 @@ func TestUpdateSaysWhenTheRecoveryFailed(t *testing.T) {
 	if strings.Contains(errOut, "was rolled back") || !strings.Contains(errOut, "recovery failed") || !strings.Contains(errOut, "legion setup refresh --confirm") {
 		t.Fatalf("the error says what state the install is in and what to run: %s", errOut)
 	}
-	if h.version("current") != "1.0.1" {
+	if h.version("current") != "1.0.11" {
 		t.Fatalf("the previous tree is back even though its registration failed: %q", h.version("current"))
 	}
 }
 
 func TestUpdateSaysWhatIsCurrentWhenThePreviousReleaseIsMissing(t *testing.T) {
 	h := newUpdateHarness(t)
-	h.install("1.0.1")
+	h.install("1.0.11")
 	u := &updateRun{root: h.root, current: filepath.Join(h.root, "current"), previous: filepath.Join(h.root, "previous")}
 	err := u.restore(true)
 	if err == nil || !strings.Contains(err.Error(), "still current") || !strings.Contains(err.Error(), "legion update --rollback --confirm") {
 		t.Fatalf("restore reports what it could not do: %v", err)
 	}
-	if h.version("current") != "1.0.1" {
+	if h.version("current") != "1.0.11" {
 		t.Fatalf("the failed release is put back where it was: %q", h.version("current"))
 	}
 }
@@ -446,8 +446,8 @@ func updateWaitForLog(t *testing.T, log, want string) string {
 
 func TestUpdateHandsOffFromTheInstalledProgram(t *testing.T) {
 	h := newUpdateHarness(t)
-	h.install("1.0.1")
-	h.install("1.0.2")
+	h.install("1.0.11")
+	h.install("1.0.12")
 	oldHands, oldExe := updateHandsOff, updateExecutable
 	defer func() { updateHandsOff, updateExecutable = oldHands, oldExe }()
 	installed := filepath.Join(h.root, "current", "bin", "legion")
@@ -466,7 +466,7 @@ func TestUpdateHandsOffFromTheInstalledProgram(t *testing.T) {
 	if code != 0 || got["status"] != "handed-off" {
 		t.Fatalf("rollback from the installed program: %d %v %s", code, got, errOut)
 	}
-	if h.version("current") != "1.0.2" || h.version("previous") != "1.0.1" {
+	if h.version("current") != "1.0.12" || h.version("previous") != "1.0.11" {
 		t.Fatalf("the installed program moved nothing itself: current %q previous %q", h.version("current"), h.version("previous"))
 	}
 	if _, err := os.Stat(stale); err == nil {
@@ -477,36 +477,36 @@ func TestUpdateHandsOffFromTheInstalledProgram(t *testing.T) {
 		t.Fatalf("the helper is a copy of the running program outside current: %v", err)
 	}
 	text := updateWaitForLog(t, log, "update --rollback --root "+updateResolved(h.root)+" --wait-pid "+strconv.Itoa(os.Getpid())+" --confirm --discard --no-hosts")
-	if !strings.Contains(text, "1.0.2 update --rollback") {
+	if !strings.Contains(text, "1.0.12 update --rollback") {
 		t.Fatalf("the helper is the running program:\n%s", text)
 	}
 
-	v3 := h.tree("1.0.3")
+	v3 := h.tree("1.0.13")
 	code, got, errOut = h.run("--from", v3, "--no-path", "--confirm")
-	if code != 0 || got["status"] != "handed-off" || h.version("current") != "1.0.2" {
+	if code != 0 || got["status"] != "handed-off" || h.version("current") != "1.0.12" {
 		t.Fatalf("--from by the installed program: %d %v %s", code, got, errOut)
 	}
-	updateWaitForLog(t, log, "1.0.3 update --from "+v3+" --root "+updateResolved(h.root)+" --wait-pid "+strconv.Itoa(os.Getpid())+" --confirm --no-path")
+	updateWaitForLog(t, log, "1.0.13 update --from "+v3+" --root "+updateResolved(h.root)+" --wait-pid "+strconv.Itoa(os.Getpid())+" --confirm --no-path")
 
 	updateExecutable = func() string { return filepath.Join(h.base, "outside", "legion") }
-	if code, got, errOut := h.run("--from", v3, "--confirm"); code != 0 || got["status"] != "applied" || h.version("current") != "1.0.3" {
+	if code, got, errOut := h.run("--from", v3, "--confirm"); code != 0 || got["status"] != "applied" || h.version("current") != "1.0.13" {
 		t.Fatalf("a program outside the installation installs by itself: %d %v %s", code, got, errOut)
 	}
-	if code, got, errOut := h.run("--rollback", "--confirm"); code != 0 || got["status"] != "applied" || h.version("current") != "1.0.2" {
+	if code, got, errOut := h.run("--rollback", "--confirm"); code != 0 || got["status"] != "applied" || h.version("current") != "1.0.12" {
 		t.Fatalf("a program outside the installation rolls back by itself: %d %v %s", code, got, errOut)
 	}
 }
 
 func TestUpdateHelperWaitsForTheProgramThatStartedIt(t *testing.T) {
 	h := newUpdateHarness(t)
-	h.install("1.0.1")
-	h.install("1.0.2")
+	h.install("1.0.11")
+	h.install("1.0.12")
 	oldHands, oldExe := updateHandsOff, updateExecutable
 	defer func() { updateHandsOff, updateExecutable = oldHands, oldExe }()
 	updateHandsOff = true
 	updateExecutable = func() string { return filepath.Join(h.root, "helper", "legion-1") }
 	code, got, errOut := h.run("--rollback", "--no-hosts", "--wait-pid", "999999", "--confirm")
-	if code != 0 || got["status"] != "applied" || h.version("current") != "1.0.1" || h.version("previous") != "1.0.2" {
+	if code != 0 || got["status"] != "applied" || h.version("current") != "1.0.11" || h.version("previous") != "1.0.12" {
 		t.Fatalf("the helper rolls back: %d %v %s", code, got, errOut)
 	}
 	if code, _, _ := h.run("--wait-pid", "1"); code != 2 {
