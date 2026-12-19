@@ -80,11 +80,20 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 			evidence[r.Check] = r.Output
 		}
 	}
+	applicable := map[string]bool{}
+	for _, p := range plan.Providers {
+		applicable[p.ID] = true
+	}
+	table := audit.RunToolTable(ctx, resolved, files, audit.ToolTableOptions{Applicable: applicable, HasGate: gateFacts.Configured})
+	records = append(records, table.Records...)
+	for name, raw := range table.Outputs {
+		outputs[name] = raw
+	}
 	gateByID := map[string]audit.CheckRow{}
 	for _, r := range gateRows {
 		gateByID[r.ID] = r
 	}
-	rows, findings, err := audit.BuildCheckRows(audit.OrdinaryCheckInput{Plan: plan, Outcomes: outcomes, Extras: extras, Evidence: evidence, Gate: gateByID, GateOn: gateFacts.Configured})
+	rows, findings, err := audit.BuildCheckRows(audit.OrdinaryCheckInput{Plan: plan, Outcomes: outcomes, Extras: extras, Evidence: evidence, Gate: gateByID, GateOn: gateFacts.Configured, Tools: table.Outcomes})
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)
 		return 1
@@ -109,8 +118,11 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 			"counts": counts, "checks": rows, "artifacts": map[string]string{"facts": filepath.Join(runDir, "facts.json"), "files": filepath.Join(runDir, "files.json"), "status": filepath.Join(runDir, "status.md")},
 		}, ordinaryExit(verdict))
 	}
-	fmt.Fprintf(out, "legion audit %s\nrun: %s\nchecks: %d CHECKED, %d NA, %d GAP\nfiles: %d frozen, %d judged\nverdict so far: %s (no reviewer has run)\n\n", resolved, runDir, counts[audit.CheckChecked], counts[audit.CheckNA], counts[audit.CheckGap], len(files.Files), len(files.Judged()), verdict)
-	fmt.Fprint(out, audit.RenderStatusTable(rows, resolved, runDir))
+	fmt.Fprintf(out, "legion audit %s\nrun: %s\nchecks: %d CHECKED, %d NA, %d GAP\nfiles: %d frozen, %d judged\nverdict before review: %s\n", resolved, runDir, counts[audit.CheckChecked], counts[audit.CheckNA], counts[audit.CheckGap], len(files.Files), len(files.Judged()), verdict)
+	for _, why := range audit.PreReviewBlockers(facts) {
+		fmt.Fprintf(out, "blocking: %s\n", why)
+	}
+	fmt.Fprintf(out, "\n%s", audit.RenderStatusTable(rows, resolved, runDir))
 	fmt.Fprintf(out, "\nnext: /audit reviews the code in units; or legion audit units %s, then legion audit report %s\n", runDir, runDir)
 	return ordinaryExit(verdict)
 }

@@ -65,6 +65,7 @@ type OrdinaryCheckInput struct {
 	Evidence map[string]string
 	Gate     map[string]CheckRow
 	GateOn   bool
+	Tools    map[string]ToolOutcome
 }
 
 // GapNoGoCode is the gap of a check that nothing in Go runs yet.
@@ -120,11 +121,50 @@ func BuildCheckRows(in OrdinaryCheckInput) ([]CheckRow, []ToolFinding, error) {
 			rows = append(rows, gateBackedRow(p, kind, gateID, in))
 			continue
 		}
+		if in.GateOn && spec.ID == "legacy.quality.lint" {
+			rows = append(rows, gateBackedRow(p, kind, "gate.preflight", in))
+			continue
+		}
+		if o, ok := in.Tools[spec.ID]; ok {
+			row, found := rowFromTool(p, kind, o)
+			rows = append(rows, row)
+			findings = append(findings, found...)
+			continue
+		}
 		row, found := rowFromOutcome(p, kind, in.Outcomes[i], in.Extras[i], in.Evidence[spec.ID])
 		rows = append(rows, row)
 		findings = append(findings, found...)
 	}
+	for _, id := range GoToolChecks {
+		o := in.Tools[id]
+		if !o.Active {
+			rows = append(rows, CheckRow{ID: id, Kind: "tool", Status: CheckNA, Reason: "no go.mod in this repository"})
+			continue
+		}
+		row, found := rowFromTool(PlannedProvider{ID: id}, "tool", o)
+		rows = append(rows, row)
+		findings = append(findings, found...)
+	}
 	return rows, findings, nil
+}
+
+// Gaps of the tool table that no command closes.
+const (
+	GapToolHeld    = "tool-held-by-design"
+	GapNoToolInput = "tool-table-has-no-input"
+)
+
+func rowFromTool(p PlannedProvider, kind string, o ToolOutcome) (CheckRow, []ToolFinding) {
+	row := CheckRow{ID: p.ID, Kind: kind, Required: p.Required, Files: p.DenominatorCount, Evidence: o.Evidence, Findings: len(o.Findings)}
+	if len(o.Gaps) == 0 {
+		row.Status = CheckChecked
+		return row, o.Findings
+	}
+	row.Status, row.Gaps, row.Reason, row.Close = CheckGap, o.Gaps, o.Reason, o.Close
+	if !contains(o.Gaps, GapToolHeld) && !contains(o.Gaps, GapNoToolInput) {
+		row.Rerun = "legion audit " + FolderToken
+	}
+	return row, o.Findings
 }
 
 func checkKind(spec ProviderSpec) string {
@@ -312,7 +352,7 @@ func NormalizeSeverity(s string) string {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "critical", "high", "error":
 		return "high"
-	case "medium", "warning", "warn":
+	case "medium", "warning", "warn", "moderate":
 		return "medium"
 	}
 	return "low"

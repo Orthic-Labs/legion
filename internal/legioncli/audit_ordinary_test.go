@@ -172,7 +172,7 @@ func TestOrdinaryAuditEveryApplicableCheckAppearsExactlyOnce(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := map[string]bool{"gate.preflight": true, "gate.build": true, "gate.tests": true}
+			want := map[string]bool{"gate.preflight": true, "gate.build": true, "gate.tests": true, "go.staticcheck": true, "go.govulncheck": true}
 			for _, spec := range specs {
 				if spec.Selectable {
 					want[spec.ID] = true
@@ -196,7 +196,7 @@ func TestOrdinaryAuditEveryApplicableCheckAppearsExactlyOnce(t *testing.T) {
 						t.Errorf("NA row without a reason: %+v", row)
 					}
 				case audit.CheckGap:
-					if len(row.Gaps) == 0 || (row.Rerun == "" && !contains(row.Gaps, audit.GapNoGoCode)) {
+					if len(row.Gaps) == 0 || (row.Rerun == "" && !contains(row.Gaps, audit.GapNoGoCode) && !contains(row.Gaps, audit.GapToolHeld) && !contains(row.Gaps, audit.GapNoToolInput)) {
 						t.Errorf("GAP row without a reason or a command: %+v", row)
 					}
 					if contains(row.Gaps, audit.GapNoGoCode) && (row.Close != "" || row.Rerun != "" || contains(row.Gaps, "provider-failed") || row.Reason == "") {
@@ -637,5 +637,109 @@ func TestOrdinaryAuditRefusesFlagsOfTheSignedRoute(t *testing.T) {
 		if code := runAudit([]string{sub, root}, &out, &diag, true); code != 2 || !strings.Contains(diag.String(), "not an ordinary audit run") {
 			t.Fatalf("%s on a folder that is no run: code=%d %s", sub, code, diag.String())
 		}
+	}
+}
+
+func fakeGitleaks(t *testing.T, report string, exit int) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX shell")
+	}
+	dir := t.TempDir()
+	recorded := filepath.Join(dir, "recorded.out")
+	if err := os.WriteFile(recorded, []byte(report), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	script := fmt.Sprintf("#!/bin/sh\ncase \"$1\" in version) echo 'fake 1.2.3'; exit 0;; esac\n/bin/cat '%s'\nexit %d\n", recorded, exit)
+	if err := os.WriteFile(filepath.Join(dir, "gitleaks"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestOrdinaryAuditToolRowsRecordTheRunAndTheVerdictBeforeReviewIsUnknown(t *testing.T) {
+	root := copyFixture(t, "app")
+	t.Setenv("PATH", fakeGitleaks(t, "[]\n", 0))
+	run := newRun(t, root, noShellCheck(t)...)
+	facts := readFacts(t, run)
+	row := mustRow(t, facts, "legacy.security.secrets")
+	if row.Status != audit.CheckChecked || row.Findings != 0 || !strings.HasPrefix(row.Evidence, "tools/") {
+		t.Fatalf("%+v", row)
+	}
+	var found bool
+	for _, rec := range facts.Tools {
+		if rec.Check == "legacy.security.secrets" {
+			found = true
+			if rec.Version != "fake 1.2.3" || rec.Status != "ran" || rec.ExitCode == nil || *rec.ExitCode != 0 || len(rec.Command) < 2 || rec.Command[0] != "gitleaks" {
+				t.Fatalf("%+v", rec)
+			}
+			if _, err := os.Stat(filepath.Join(run, filepath.FromSlash(rec.Output))); err != nil {
+				t.Fatalf("the output named in facts.json is missing: %v", err)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("facts.json has no record of the gitleaks run")
+	}
+	if code, doc, _ := auditJSON(t, "report", run); code != 2 || doc["verdict"] != audit.VerdictUnknown {
+		t.Fatalf("a run nobody reviewed is UNKNOWN: %v", doc)
+	}
+}
+
+func TestOrdinaryAuditAStandingScannerFindingBlocks(t *testing.T) {
+	root := copyFixture(t, "app")
+	t.Setenv("PATH", fakeGitleaks(t, `[{"RuleID":"generic-api-key","Description":"credential","File":"app.py","StartLine":2}]`+"\n", 1))
+	code, doc, diag := auditJSON(t, append([]string{root}, noShellCheck(t)...)...)
+	if code != 1 || doc["verdict"] != audit.VerdictBlock {
+		t.Fatalf("code=%d doc=%v stderr=%s", code, doc, diag)
+	}
+	facts := readFacts(t, doc["run"].(string))
+	if len(facts.Findings) != 1 || facts.Findings[0].Check != "legacy.security.secrets" || facts.Findings[0].Location != "app.py:2" {
+		t.Fatalf("%+v", facts.Findings)
+	}
+}
+
+func TestAuditToolsListsTheTableWithInstallCommands(t *testing.T) {
+	var out, diag bytes.Buffer
+	if code := runAudit([]string{"tools"}, &out, &diag, false); code != 0 {
+		t.Fatalf("%d %s", code, diag.String())
+	}
+	for _, want := range []string{"gitleaks\t", "brew install gitleaks", "staticcheck\t", "govulncheck\t", "cargo-audit\t", "held: legacy.security.sast"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("legion audit tools lacks %q:\n%s", want, out.String())
+		}
+	}
+}
+
+func TestOrdinaryAuditALinterErrorNeverBlocks(t *testing.T) {
+	root := copyFixture(t, "app")
+	if err := os.WriteFile(filepath.Join(root, "A.swift"), []byte("import Foundation\nlet value = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := fakeGitleaks(t, `[{"file":"`+filepath.ToSlash(root)+`/A.swift","line":2,"severity":"Error","rule_id":"line_length","reason":"Line should be 120 characters or less"}]`+"\n", 2)
+	script, err := os.ReadFile(filepath.Join(dir, "gitleaks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "swiftlint"), script, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	code, doc, diag := auditJSON(t, append([]string{root}, noShellCheck(t)...)...)
+	if code != 2 || doc["verdict"] != audit.VerdictUnknown {
+		t.Fatalf("a linter's error level must not block: code=%d doc=%v stderr=%s", code, doc, diag)
+	}
+	facts := readFacts(t, doc["run"].(string))
+	var found bool
+	for _, f := range facts.Findings {
+		if f.Check == "legacy.quality.swift-lint" {
+			found = true
+			if f.Severity == "high" || f.Severity == "critical" {
+				t.Fatalf("a style finding reached %s", f.Severity)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("the swiftlint finding is not recorded: %+v", facts.Findings)
 	}
 }

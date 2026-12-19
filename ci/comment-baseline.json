@@ -319,6 +319,7 @@
  },
  "outside": [
   "(^|/)fixtures/",
+  "(^|/)testdata/",
   "^bench/"
  ],
  "required": [

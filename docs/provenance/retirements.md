@@ -21,6 +21,7 @@ These entries implement the [L09 amendment](retirements.d/L09.md#go-migration-17
 | `engine/bins/legion-hook/**/*.rs` | Go hook entry point is `cmd/lg-hook`. Installed enforcement & latency remain unverified. |
 | `engine/bins/legion-dev/**/*.rs` | Development checks move to `cmd/legion-dev`. Generator coverage remains open. |
 | `engine/crates/**/*.rs` | Library implementations removed at owner cutoff. Use Git for missing behavior & regression fixtures. |
+| `engine/crates/legion-audit/tests/fixtures/` | Moved with `git mv` to `internal/audit/testdata/legacy/` (277 files; history follows). Each file is `keep` in `docs/legion-1.0/MIGRATION-LEDGER.csv`. No Go test reads them by path. |
 | `engine/xtask/**/*.rs` | Go release tooling lives in `cmd/xtask`. Delivery remains unqualified. |
 | `bench/corpora/rust/**/*.rs` | Historical positive & denominator inputs remain in Git for audit comparison. |
 | `engine/**/Cargo.toml` | Nested Cargo manifests & fixture manifests are retired with Rust sources. |

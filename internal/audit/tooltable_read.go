@@ -1,0 +1,701 @@
+package audit
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+func jsonBody(in ToolReadInput) ([]byte, error) {
+	body := bytes.TrimSpace(in.Stdout)
+	if in.Inv.Output != "" {
+		if in.Inv.Output == "stderr" {
+			body = bytes.TrimSpace(in.Stderr)
+		} else {
+			body = bytes.TrimSpace(in.File)
+		}
+	}
+	if len(body) == 0 {
+		return nil, errors.New("the tool printed no report")
+	}
+	return body, nil
+}
+
+func exitMatchesFindings(in ToolReadInput, found int) error {
+	if (in.Exit != 0) != (found > 0) {
+		return fmt.Errorf("exit status %d does not match %d findings", in.Exit, found)
+	}
+	return nil
+}
+
+func readGitleaks(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var leaks []struct {
+		RuleID      string
+		Description string
+		File        string
+		StartLine   int
+	}
+	if err := json.Unmarshal(body, &leaks); err != nil {
+		return nil, fmt.Errorf("gitleaks report is not a JSON array: %w", err)
+	}
+	if err := exitMatchesFindings(in, len(leaks)); err != nil {
+		return nil, err
+	}
+	var out []ToolFinding
+	for _, l := range leaks {
+		out = append(out, newToolFinding("gitleaks", l.RuleID, "high", relToRoot(in.Root, in.Inv.Dir, l.File), l.StartLine, l.Description))
+	}
+	return out, nil
+}
+
+func readJscpd(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var report struct {
+		Duplicates *[]struct {
+			Lines     int
+			FirstFile struct {
+				Name  string
+				Start int
+			}
+			SecondFile struct {
+				Name  string
+				Start int
+			}
+		}
+	}
+	if err := json.Unmarshal(body, &report); err != nil || report.Duplicates == nil {
+		return nil, errors.New("jscpd report has no duplicates list")
+	}
+	var out []ToolFinding
+	for _, d := range *report.Duplicates {
+		msg := fmt.Sprintf("%d duplicated lines, also in %s:%d", d.Lines, d.SecondFile.Name, d.SecondFile.Start)
+		out = append(out, newToolFinding("jscpd", "duplicated-block", "low", relToRoot(in.Root, in.Inv.Dir, d.FirstFile.Name), d.FirstFile.Start, msg))
+	}
+	return out, nil
+}
+
+func readKnip(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(body, &top); err != nil {
+		return nil, fmt.Errorf("knip report is not a JSON object: %w", err)
+	}
+	_, hasFiles := top["files"]
+	_, hasIssues := top["issues"]
+	if !hasFiles && !hasIssues {
+		return nil, errors.New("knip report has neither files nor issues")
+	}
+	var out []ToolFinding
+	var files []string
+	if raw, ok := top["files"]; ok {
+		if err := json.Unmarshal(raw, &files); err != nil {
+			return nil, fmt.Errorf("knip files list: %w", err)
+		}
+	}
+	for _, f := range files {
+		out = append(out, newToolFinding("knip", "unused-file", "low", relToRoot(in.Root, in.Inv.Dir, f), 0, "the file is not used"))
+	}
+	var issues []map[string]json.RawMessage
+	if raw, ok := top["issues"]; ok {
+		if err := json.Unmarshal(raw, &issues); err != nil {
+			return nil, fmt.Errorf("knip issues list: %w", err)
+		}
+	}
+	for _, issue := range issues {
+		var file string
+		if raw, ok := issue["file"]; ok {
+			_ = json.Unmarshal(raw, &file)
+		}
+		kinds := make([]string, 0, len(issue))
+		for k := range issue {
+			if k != "file" && k != "owners" {
+				kinds = append(kinds, k)
+			}
+		}
+		sort.Strings(kinds)
+		for _, kind := range kinds {
+			var items []struct {
+				Name string
+				Line int
+			}
+			if json.Unmarshal(issue[kind], &items) != nil {
+				continue
+			}
+			for _, it := range items {
+				out = append(out, newToolFinding("knip", "unused-"+kind, "low", relToRoot(in.Root, in.Inv.Dir, file), it.Line, it.Name))
+			}
+		}
+	}
+	return out, nil
+}
+
+var tscLine = regexp.MustCompile(`^(.+?)\((\d+),\d+\): (error|warning) (TS\d+): (.*)$`)
+
+func readTsc(in ToolReadInput) ([]ToolFinding, error) {
+	var out []ToolFinding
+	for _, line := range strings.Split(string(in.Stdout), "\n") {
+		if m := tscLine.FindStringSubmatch(strings.TrimRight(line, "\r")); m != nil {
+			n, _ := strconv.Atoi(m[2])
+			out = append(out, newToolFinding("tsc", m[4], m[3], relToRoot(in.Root, in.Inv.Dir, m[1]), n, m[5]))
+		}
+	}
+	if in.Exit == 0 && len(out) == 0 {
+		return nil, nil
+	}
+	if in.Exit != 0 && len(out) == 0 {
+		return nil, errors.New("tsc failed and printed no diagnostic Legion can read")
+	}
+	return out, nil
+}
+
+var (
+	mypyLine    = regexp.MustCompile(`^(.+?):(\d+):\d+: (error|warning): (.*?)(?:  \[([\w-]+)\])?$`)
+	mypyFound   = regexp.MustCompile(`^Found (\d+) errors? in `)
+	mypySuccess = regexp.MustCompile(`^Success: no issues found in `)
+)
+
+func readMypy(in ToolReadInput) ([]ToolFinding, error) {
+	var out []ToolFinding
+	declared, success := -1, false
+	for _, line := range strings.Split(string(in.Stdout), "\n") {
+		line = strings.TrimRight(line, "\r")
+		if m := mypyLine.FindStringSubmatch(line); m != nil {
+			n, _ := strconv.Atoi(m[2])
+			rule := m[5]
+			if rule == "" {
+				rule = "mypy"
+			}
+			out = append(out, newToolFinding("mypy", rule, m[3], relToRoot(in.Root, in.Inv.Dir, m[1]), n, m[4]))
+		} else if m := mypyFound.FindStringSubmatch(line); m != nil {
+			declared, _ = strconv.Atoi(m[1])
+		} else if mypySuccess.MatchString(line) {
+			success = true
+		}
+	}
+	switch {
+	case in.Exit == 0 && success && len(out) == 0:
+		return nil, nil
+	case in.Exit == 1 && declared > 0 && declared == len(out):
+		return out, nil
+	}
+	return nil, fmt.Errorf("mypy summary does not match its diagnostics (%d parsed, %d declared)", len(out), declared)
+}
+
+func readRuff(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		Code     string
+		Message  string
+		Filename string
+		Location struct{ Row int }
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, fmt.Errorf("ruff report is not a JSON array: %w", err)
+	}
+	if err := exitMatchesFindings(in, len(rows)); err != nil {
+		return nil, err
+	}
+	var out []ToolFinding
+	for _, r := range rows {
+		out = append(out, newToolFinding("ruff", r.Code, "warning", relToRoot(in.Root, in.Inv.Dir, r.Filename), r.Location.Row, r.Message))
+	}
+	return out, nil
+}
+
+func readBiome(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	start := bytes.IndexByte(body, '{')
+	if start < 0 {
+		return nil, errors.New("biome printed no JSON object")
+	}
+	var report struct {
+		Diagnostics *[]struct {
+			Category    string
+			Severity    string
+			Description string
+			Location    struct {
+				Path json.RawMessage
+			}
+		}
+	}
+	if err := json.NewDecoder(bytes.NewReader(body[start:])).Decode(&report); err != nil || report.Diagnostics == nil {
+		return nil, errors.New("biome report has no diagnostics list")
+	}
+	var out []ToolFinding
+	for _, d := range *report.Diagnostics {
+		var file string
+		var wrapped struct{ File string }
+		if json.Unmarshal(d.Location.Path, &file) != nil {
+			if json.Unmarshal(d.Location.Path, &wrapped) == nil {
+				file = wrapped.File
+			}
+		}
+		out = append(out, newToolFinding("biome", d.Category, d.Severity, relToRoot(in.Root, in.Inv.Dir, file), 0, d.Description))
+	}
+	if in.Exit == 1 && len(out) == 0 {
+		return nil, errors.New("biome exited with 1 and listed no diagnostic")
+	}
+	return out, nil
+}
+
+func readSwiftlint(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		File     string
+		Line     int
+		Severity string
+		RuleID   string `json:"rule_id"`
+		Reason   string
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, fmt.Errorf("swiftlint report is not a JSON array: %w", err)
+	}
+	var out []ToolFinding
+	for _, r := range rows {
+		out = append(out, newToolFinding("swiftlint", r.RuleID, r.Severity, relToRoot(in.Root, in.Inv.Dir, r.File), r.Line, r.Reason))
+	}
+	return out, nil
+}
+
+func readHadolint(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		Code    string
+		File    string
+		Level   string
+		Line    int
+		Message string
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, fmt.Errorf("hadolint report is not a JSON array: %w", err)
+	}
+	if err := exitMatchesFindings(in, len(rows)); err != nil {
+		return nil, err
+	}
+	var out []ToolFinding
+	for _, r := range rows {
+		out = append(out, newToolFinding("hadolint", r.Code, r.Level, relToRoot(in.Root, in.Inv.Dir, r.File), r.Line, r.Message))
+	}
+	return out, nil
+}
+
+func readActionlint(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		Message  string
+		Filepath string
+		Line     int
+		Kind     string
+	}
+	if string(body) != "null" {
+		if err := json.Unmarshal(body, &rows); err != nil {
+			return nil, fmt.Errorf("actionlint report is not a JSON array: %w", err)
+		}
+	}
+	if err := exitMatchesFindings(in, len(rows)); err != nil {
+		return nil, err
+	}
+	var out []ToolFinding
+	for _, r := range rows {
+		rule := r.Kind
+		if rule == "" {
+			rule = "actionlint"
+		}
+		out = append(out, newToolFinding("actionlint", rule, "warning", relToRoot(in.Root, in.Inv.Dir, r.Filepath), r.Line, r.Message))
+	}
+	return out, nil
+}
+
+func readNodeAudit(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var top struct {
+		Vulnerabilities map[string]struct {
+			Severity string
+			Via      []json.RawMessage
+			Range    string
+		}
+		Advisories map[string]struct {
+			ModuleName         string `json:"module_name"`
+			Severity           string
+			Title              string
+			VulnerableVersions string `json:"vulnerable_versions"`
+		}
+		Metadata json.RawMessage
+		Error    json.RawMessage
+	}
+	if err := json.Unmarshal(body, &top); err != nil {
+		return nil, fmt.Errorf("audit report is not JSON: %w", err)
+	}
+	if len(top.Error) > 0 && string(top.Error) != "null" {
+		return nil, errors.New("the audit command reported an error instead of a report")
+	}
+	manifest := relToRoot(in.Root, in.Inv.Dir, "package.json")
+	var out []ToolFinding
+	switch {
+	case top.Vulnerabilities != nil:
+		names := make([]string, 0, len(top.Vulnerabilities))
+		for n := range top.Vulnerabilities {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			v := top.Vulnerabilities[n]
+			title := "vulnerable " + n + " " + v.Range
+			for _, via := range v.Via {
+				var advisory struct{ Title string }
+				if json.Unmarshal(via, &advisory) == nil && advisory.Title != "" {
+					title = advisory.Title
+					break
+				}
+			}
+			out = append(out, newToolFinding("npm-audit", n, v.Severity, manifest, 0, title))
+		}
+	case top.Advisories != nil:
+		ids := make([]string, 0, len(top.Advisories))
+		for id := range top.Advisories {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			a := top.Advisories[id]
+			out = append(out, newToolFinding("npm-audit", a.ModuleName, a.Severity, manifest, 0, a.Title+" ("+a.VulnerableVersions+")"))
+		}
+	default:
+		return nil, errors.New("audit report has neither vulnerabilities nor advisories")
+	}
+	return out, nil
+}
+
+func readLicenseChecker(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var rows map[string]struct{ Licenses json.RawMessage }
+	if err := json.Unmarshal(body, &rows); err != nil || rows == nil {
+		return nil, errors.New("license-checker report is not a JSON object")
+	}
+	names := make([]string, 0, len(rows))
+	for n := range rows {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	manifest := relToRoot(in.Root, in.Inv.Dir, "package.json")
+	flagged := regexp.MustCompile(`(?i)\b(a?gpl|unlicensed|unknown)`)
+	var out []ToolFinding
+	for _, n := range names {
+		license := strings.Trim(string(rows[n].Licenses), `"[]`)
+		if flagged.MatchString(license) {
+			out = append(out, newToolFinding("license-checker", "license", "low", manifest, 0, n+" is licensed "+license))
+		}
+	}
+	return out, nil
+}
+
+func readNodeOutdated(in ToolReadInput) ([]ToolFinding, error) {
+	body := bytes.TrimSpace(in.Stdout)
+	if len(body) == 0 {
+		if in.Exit == 0 {
+			return nil, nil
+		}
+		return nil, errors.New("outdated exited with 1 and printed nothing")
+	}
+	var rows map[string]struct {
+		Current string
+		Wanted  string
+		Latest  string
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, fmt.Errorf("outdated report is not a JSON object: %w", err)
+	}
+	if in.Exit == 1 && len(rows) == 0 {
+		return nil, errors.New("outdated exited with 1 and listed nothing")
+	}
+	names := make([]string, 0, len(rows))
+	for n := range rows {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	manifest := relToRoot(in.Root, in.Inv.Dir, "package.json")
+	var out []ToolFinding
+	for _, n := range names {
+		r := rows[n]
+		out = append(out, newToolFinding("outdated", n, "low", manifest, 0, fmt.Sprintf("%s is at %s, latest is %s", n, r.Current, r.Latest)))
+	}
+	return out, nil
+}
+
+func readPipAudit(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	type dep struct {
+		Name    string
+		Version string
+		Vulns   []struct {
+			ID          string
+			Description string
+		}
+	}
+	var deps []dep
+	var wrapped struct{ Dependencies *[]dep }
+	if json.Unmarshal(body, &wrapped) == nil && wrapped.Dependencies != nil {
+		deps = *wrapped.Dependencies
+	} else if err := json.Unmarshal(body, &deps); err != nil {
+		return nil, fmt.Errorf("pip-audit report is not readable: %w", err)
+	}
+	file := ""
+	for _, a := range in.Inv.Args {
+		if strings.HasPrefix(a, "requirements") {
+			file = a
+		}
+	}
+	var out []ToolFinding
+	for _, d := range deps {
+		for _, v := range d.Vulns {
+			out = append(out, newToolFinding("pip-audit", v.ID, "high", relToRoot(in.Root, in.Inv.Dir, file), 0, d.Name+" "+d.Version+": "+v.Description))
+		}
+	}
+	if err := exitMatchesFindings(in, len(out)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func readCargoAudit(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var report struct {
+		Vulnerabilities *struct {
+			List []struct {
+				Advisory struct{ ID, Title string }
+				Package  struct{ Name, Version string }
+			}
+		}
+	}
+	if err := json.Unmarshal(body, &report); err != nil || report.Vulnerabilities == nil {
+		return nil, errors.New("cargo-audit report has no vulnerabilities section")
+	}
+	lock := relToRoot(in.Root, in.Inv.Dir, "Cargo.lock")
+	var out []ToolFinding
+	for _, v := range report.Vulnerabilities.List {
+		out = append(out, newToolFinding("cargo-audit", v.Advisory.ID, "high", lock, 0, v.Package.Name+" "+v.Package.Version+": "+v.Advisory.Title))
+	}
+	if err := exitMatchesFindings(in, len(out)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func readCargoDeny(in ToolReadInput) ([]ToolFinding, error) {
+	dec := json.NewDecoder(bytes.NewReader(in.Stderr))
+	manifest := relToRoot(in.Root, in.Inv.Dir, "Cargo.toml")
+	var out []ToolFinding
+	summary := false
+	for {
+		var line struct {
+			Type   string
+			Fields struct {
+				Code     string
+				Message  string
+				Severity string
+			}
+		}
+		err := dec.Decode(&line)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("cargo-deny output is not JSON lines: %w", err)
+		}
+		switch line.Type {
+		case "summary":
+			summary = true
+		case "diagnostic":
+			if line.Fields.Severity == "error" || line.Fields.Severity == "warning" {
+				code := line.Fields.Code
+				if code == "" {
+					code = "cargo-deny"
+				}
+				out = append(out, newToolFinding("cargo-deny", code, line.Fields.Severity, manifest, 0, line.Fields.Message))
+			}
+		}
+	}
+	if !summary {
+		return nil, errors.New("cargo-deny printed no summary line")
+	}
+	return out, nil
+}
+
+func readCargoMachete(in ToolReadInput) ([]ToolFinding, error) {
+	text := string(in.Stdout)
+	if in.Exit == 0 && strings.Contains(text, "didn't find any unused dependencies") {
+		return nil, nil
+	}
+	if in.Exit != 1 || !strings.Contains(text, "found the following unused dependencies") {
+		return nil, errors.New("cargo-machete output is neither clean nor a list of unused dependencies")
+	}
+	var out []ToolFinding
+	manifest := ""
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimRight(line, "\r")
+		switch {
+		case strings.Contains(line, " -- ") && strings.HasSuffix(line, ":"):
+			parts := strings.SplitN(line, " -- ", 2)
+			manifest = relToRoot(in.Root, in.Inv.Dir, strings.TrimSuffix(parts[1], ":"))
+		case strings.HasPrefix(line, "\t") && manifest != "":
+			out = append(out, newToolFinding("cargo-machete", "unused-dependency", "low", manifest, 0, strings.TrimSpace(line)))
+		}
+	}
+	if len(out) == 0 {
+		return nil, errors.New("cargo-machete exited 1 and listed no dependency")
+	}
+	return out, nil
+}
+
+func readCargoOutdated(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var report struct {
+		Dependencies *[]struct {
+			Name    string
+			Project string
+			Latest  string
+		}
+	}
+	if err := json.Unmarshal(body, &report); err != nil || report.Dependencies == nil {
+		return nil, errors.New("cargo-outdated report has no dependencies list")
+	}
+	lock := relToRoot(in.Root, in.Inv.Dir, "Cargo.lock")
+	var out []ToolFinding
+	for _, d := range *report.Dependencies {
+		if d.Latest != "" && d.Latest != "---" && d.Latest != d.Project {
+			out = append(out, newToolFinding("cargo-outdated", d.Name, "low", lock, 0, fmt.Sprintf("%s is at %s, latest is %s", d.Name, d.Project, d.Latest)))
+		}
+	}
+	return out, nil
+}
+
+func readStaticcheck(in ToolReadInput) ([]ToolFinding, error) {
+	dec := json.NewDecoder(bytes.NewReader(in.Stdout))
+	var out []ToolFinding
+	for {
+		var row struct {
+			Code     string
+			Severity string
+			Location struct {
+				File string
+				Line int
+			}
+			Message string
+		}
+		err := dec.Decode(&row)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("staticcheck output is not JSON lines: %w", err)
+		}
+		if row.Severity == "ignored" {
+			continue
+		}
+		out = append(out, newToolFinding("staticcheck", row.Code, row.Severity, relToRoot(in.Root, in.Inv.Dir, row.Location.File), row.Location.Line, row.Message))
+	}
+	if err := exitMatchesFindings(in, len(out)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func readGovulncheck(in ToolReadInput) ([]ToolFinding, error) {
+	dec := json.NewDecoder(bytes.NewReader(in.Stdout))
+	configured := false
+	var out []ToolFinding
+	for {
+		var msg struct {
+			Config  json.RawMessage
+			Finding *struct {
+				OSV          string
+				FixedVersion string `json:"fixed_version"`
+				Trace        []struct {
+					Module   string
+					Version  string
+					Function string
+					Position *struct {
+						Filename string
+						Line     int
+					}
+				}
+			}
+		}
+		err := dec.Decode(&msg)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("govulncheck output is not a JSON stream: %w", err)
+		}
+		if msg.Config != nil {
+			configured = true
+		}
+		f := msg.Finding
+		if f == nil || len(f.Trace) == 0 || f.Trace[0].Function == "" {
+			continue
+		}
+		file, line := "", 0
+		for i := len(f.Trace) - 1; i >= 0; i-- {
+			if p := f.Trace[i].Position; p != nil && p.Filename != "" {
+				file, line = relToRoot(in.Root, in.Inv.Dir, p.Filename), p.Line
+				break
+			}
+		}
+		if file == "" {
+			file = relToRoot(in.Root, in.Inv.Dir, "go.mod")
+		}
+		message := fmt.Sprintf("%s %s calls %s; fixed in %s", f.Trace[0].Module, f.Trace[0].Version, f.Trace[0].Function, f.FixedVersion)
+		out = append(out, newToolFinding("govulncheck", f.OSV, "high", file, line, message))
+	}
+	if !configured {
+		return nil, errors.New("govulncheck printed no config message")
+	}
+	return out, nil
+}

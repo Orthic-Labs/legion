@@ -216,12 +216,12 @@ func ordinaryBlockers(r *OrdinaryRun) (blockers, gaps []string) {
 		}
 	}
 	for _, f := range r.Facts.Findings {
-		if severityRank(f.Severity) >= severityRank("medium") {
+		if blocksVerdict(f.Severity) {
 			blockers = append(blockers, fmt.Sprintf("%s finding %s (%s) at %s", f.Check, f.ID, f.Severity, f.Location))
 		}
 	}
 	for _, g := range r.Groups {
-		if g.Challenge != ChallengeRefuted && severityRank(g.Severity) >= severityRank("medium") {
+		if g.Challenge != ChallengeRefuted && blocksVerdict(g.Severity) {
 			blockers = append(blockers, fmt.Sprintf("finding group %s (%s, %s) in %s, challenge: %s", g.ID, g.Severity, g.Cause, g.Path, g.Challenge))
 		}
 	}

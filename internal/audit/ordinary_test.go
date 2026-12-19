@@ -287,15 +287,15 @@ func TestVerdictNeverPassesWithARequiredGapOrAnUnreadFile(t *testing.T) {
 
 func TestVerdictBlocksOnStandingFindingsAndFailedGateRows(t *testing.T) {
 	gap := CheckRow{ID: "c", Required: true, Status: CheckGap, Gaps: []string{"tool-missing"}}
-	r := &OrdinaryRun{Rows: []CheckRow{gap}, Facts: OrdinaryFacts{Findings: []ToolFinding{{Check: "x", ID: "f", Severity: "medium", Location: "a.go:1"}}}}
+	r := &OrdinaryRun{Rows: []CheckRow{gap}, Facts: OrdinaryFacts{Findings: []ToolFinding{{Check: "x", ID: "f", Severity: "high", Location: "a.go:1"}}}}
 	r.Blockers, r.GapIDs = ordinaryBlockers(r)
 	if v, w := ordinaryVerdict(r); v != VerdictBlock || w != VerdictBlock {
 		t.Fatalf("a standing finding blocks even with open gaps, got %s %s", v, w)
 	}
-	r = &OrdinaryRun{Facts: OrdinaryFacts{Findings: []ToolFinding{{Check: "x", ID: "f", Severity: "low"}}}, Judged: 1, Scope: 1, Reviewed: 1}
+	r = &OrdinaryRun{Facts: OrdinaryFacts{Findings: []ToolFinding{{Check: "x", ID: "f", Severity: "low"}, {Check: "x", ID: "g", Severity: "medium"}}}, Judged: 1, Scope: 1, Reviewed: 1}
 	r.Blockers, r.GapIDs = ordinaryBlockers(r)
 	if v, _ := ordinaryVerdict(r); v != VerdictPass {
-		t.Fatalf("a low finding does not block, got %s", v)
+		t.Fatalf("a low or medium finding does not block, got %s", v)
 	}
 	r = &OrdinaryRun{Rows: []CheckRow{{ID: "gate.tests", Required: true, Status: CheckChecked, Failed: true}}, Judged: 1, Scope: 1, Reviewed: 1}
 	r.Blockers, r.GapIDs = ordinaryBlockers(r)
