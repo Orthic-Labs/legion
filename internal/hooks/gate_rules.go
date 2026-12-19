@@ -40,32 +40,32 @@ type hgGateRule struct {
 	why string
 }
 
+// hgCatastrophic are the rules that read the shape of the command line. What a
+// command deletes, formats or overwrites is read from its words by
+// hgCatastrophicWhy, once the quoting is resolved.
 var hgCatastrophic = []hgGateRule{
-	{hgRx(`(?i)\brm\s+(-\w*\s+)*-\w*[rR]\w*\s+(-\w+\s+)*(--no-preserve-root\s+)?(/|/\*|~|~/|\$HOME|\$\{HOME\}|/(etc|usr|var|bin|boot|lib|opt|home|Users))(\s|$|/\s|/\*)`),
-		"Recursive delete of the filesystem root, home or a system directory."},
-	{hgRx(`(?i)\bmkfs(\.\w+)?\b|\bdd\s+[^|;]*\bof=/dev/(sd|nvme|disk|hd)`), "Writes to a raw disk device."},
 	{hgRx(`(?i):\(\)\s*\{\s*:\|:&\s*\};:`), "Fork bomb."},
-	{hgRx(`(?i)\bchmod\s+(-\w+\s+)*-R\s+0?777\s+/(\s|$)`), "Makes the whole filesystem world-writable."},
-	{hgRx(`(?i)>\s*/dev/(sd|nvme|disk)\w*`), "Overwrites a disk device."},
-	{hgRx(`(?i)\b(Format-Volume|Clear-Disk|diskpart)\b|(^|[;&|]\s*)format\s+[A-Za-z]:`), "Formats or wipes a disk."},
-	{hgRx(`(?i)\b(Remove-Item|ri|rm|del|erase)\b[^;&|\n]*-Recurse[^;&|\n]*\s['"]?([A-Za-z]:[\\/]?|[\\/]|~[\\/]?|\$HOME|\$env:(USERPROFILE|SystemRoot|windir))['"]?(\s|$)`),
-		"Recursive delete of a drive root, the home directory or a system directory."},
-	{hgRx(`(?i)\b(rd|rmdir)\s+/s\b[^;&|\n]*\s['"]?[A-Za-z]:[\\/]?['"]?(\s|$)`), "Recursive delete of a drive root."},
 }
 
-var hgHookBypassText = hgRx(`(?i)\bHUSKY\s*=\s*0\b|\bcore\.hooksPath\b`)
+var hgHookBypassText = hgRx(`(?i)\bcore\.hooksPath\b`)
 var hgHookBypassGit = hgRx(`(?i)\bgit\b[^;&|\n]*\b(config|-c)\b`)
 var hgHooksPathCfg = hgRx(`(?i)^core\.hookspath\s*=`)
 var hgShortNoVerify = hgRx(`^-[a-zA-Z]*n[a-zA-Z]*$`)
 
+// hgHidden are the rules that read the text of a command. A download piped
+// into an interpreter and an interpreter one-liner that deletes files are read
+// from the command's words and its inline programs, in hgHiddenExec.
 var hgHidden = []hgGateRule{
-	{hgRx(`(?is)\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^|;\n]*\|\s*(sudo\s+)?((ba|z|da|k)?sh|python3?|node|perl|ruby|iex|Invoke-Expression|pwsh|powershell)\b`), "Pipes a remote script into an interpreter."},
 	{hgRx(`(?is)\bbase64\s+(-d|--decode|-D)\b[^;&]*\|\s*(sudo\s+)?(ba|z|da)?sh\b|\|\s*(ba|z)?sh\s+-c\s+"?\$\(`), "Runs a decoded command, which hides what runs."},
 	{hgRx(`(?is)\beval\s+["']?\$\(.*(base64|xxd|openssl)`), "Evaluates decoded text."},
 	{hgRx(`(?is)\bxxd\s+-r[^|;]*\|\s*(sudo\s+)?(ba|z)?sh\b`), "Runs a decoded command, which hides what runs."},
 	{hgRx(`(?is)\b(iex|Invoke-Expression)\b[^;&\n]*(DownloadString|FromBase64String|Invoke-WebRequest|iwr|irm)`), "Evaluates downloaded or decoded text."},
-	{hgRx(`(?is)\b(python3?|node|deno|bun|ruby|perl|php)\b[^|;&]*\s(-c|-e|--eval|-r)\s.*(rmtree|os\.remove|os\.unlink|\.unlink\(|unlinkSync|rmSync|rmdirSync|\bfs\.rm\b|rm_rf|FileUtils\.rm|File\.delete|shutil\.move|os\.rename|truncate|DROP\s+TABLE)`), "Deletes or moves files through an interpreter one-liner."},
 }
+
+const (
+	hgRemoteWhy   = "Pipes a remote script into an interpreter."
+	hgOneLinerWhy = "Deletes or moves files through an interpreter one-liner."
+)
 
 var hgSymlinkText = hgRx(`(?i)\bmklink\b|-ItemType\s+['"]?(SymbolicLink|Junction|HardLink)|\bos\.symlink\b|\bsymlinkSync\b|\bln\s+(-\w*s\w*|--symbolic)\b`)
 var hgSymlinkFlag = hgRx(`^-[a-zA-Z]*s[a-zA-Z]*$`)
@@ -646,6 +646,9 @@ func hgArgsWrite(e ShellEntry) bool {
 		return false
 	}
 	switch e.Exe {
+	case "sqlite3":
+		// A bounded read-only inspection reads; anything else writes, or can.
+		return !hgSqliteReadOnly(e.Argv)
 	case "git":
 		if g := hgGitPartsOf(e); g.ok && hgGitRead[g.sub] {
 			return false
@@ -723,9 +726,12 @@ func hgProtectedWrite(entries []ShellEntry, proj string, cfg map[string]any) (hi
 }
 
 // hgHookBypass is bash_gate._hook_bypass.
-func hgHookBypass(entries []ShellEntry, text string) string {
-	if m := hgHookBypassText.FindString(text); m != "" {
-		if strings.HasPrefix(strings.ToUpper(m), "HUSKY") || hgHookBypassGit.MatchString(text) {
+func hgHookBypass(entries []ShellEntry, view hgExecText) string {
+	if view.husky {
+		return "Hook bypass."
+	}
+	for _, text := range view.shell {
+		if hgHookBypassText.MatchString(text) && hgHookBypassGit.MatchString(text) {
 			return "Hook bypass."
 		}
 	}
@@ -773,19 +779,48 @@ func hgHookBypass(entries []ShellEntry, text string) string {
 	return ""
 }
 
-func hgHiddenExec(text string) string {
-	for _, r := range hgHidden {
-		if r.rx.MatchString(text) {
-			return r.why
+// hgHiddenExec reads the executable text of a command (view) for code that
+// hides what runs. A download piped into an interpreter is refused when the
+// interpreter takes its program from that pipe; when it has a program of its
+// own the pipe is data, and the program is read for what it does with it.
+func hgHiddenExec(view hgExecText, entries []ShellEntry) string {
+	inline := false
+	for _, text := range view.shell {
+		program, data := hgRemotePipe(text)
+		if program {
+			return hgRemoteWhy
+		}
+		inline = inline || data
+	}
+	for _, text := range view.shell {
+		for _, r := range hgHidden {
+			if r.rx.MatchString(text) {
+				return r.why
+			}
 		}
 	}
-	if hgUndecodableEncoded(text) {
-		return "An encoded command that cannot be decoded hides what runs."
+	for _, p := range view.progs {
+		if inline && !p.stdin && hgStdinExec.MatchString(p.text) {
+			return hgRemoteWhy
+		}
+		if hgProgDestructive(p) {
+			return hgOneLinerWhy
+		}
+	}
+	for _, text := range view.shell {
+		if hgUndecodableEncoded(text) {
+			return "An encoded command that cannot be decoded hides what runs."
+		}
+	}
+	for _, e := range entries {
+		if hgUndecodableCommand(e) {
+			return "An encoded command that cannot be decoded hides what runs."
+		}
 	}
 	return ""
 }
 
-func hgSymlink(entries []ShellEntry, text string) bool {
+func hgSymlink(entries []ShellEntry, view hgExecText) bool {
 	for _, e := range entries {
 		if e.Exe == "ln" {
 			for _, a := range e.Argv {
@@ -794,11 +829,21 @@ func hgSymlink(entries []ShellEntry, text string) bool {
 				}
 			}
 		}
-		if e.Exe == "mklink" {
+		if e.Exe == "mklink" || hgLinkCommand(e) {
 			return true
 		}
 	}
-	return hgSymlinkText.MatchString(text)
+	for _, text := range view.shell {
+		if hgSymlinkText.MatchString(text) {
+			return true
+		}
+	}
+	for _, p := range view.progs {
+		if hgSymlinkProg.MatchString(hgStripLiterals(p.lang, p.text)) {
+			return true
+		}
+	}
+	return false
 }
 
 // hgPushTarget is checks.push_target.
@@ -1178,24 +1223,26 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	if proj == "" {
 		proj = env.Cwd
 	}
-	for _, c := range hgCatastrophic {
-		if c.rx.MatchString(text) {
-			return hgGateDeny(ctx, db, env, c.why+" Blocked by policy; ask the owner to run it themselves if it is truly intended.", "destructive", ""), true
-		}
+	// One read of the command decides the blocking rules: what it executes, not
+	// the data it carries. Code handed to an interpreter is part of it.
+	view := hgExecView(text, entries)
+	code := append(append([]ShellEntry(nil), entries...), view.entries...)
+	if why := hgDestructiveWhy(code, view); why != "" {
+		return hgGateDeny(ctx, db, env, why+" Blocked by policy; ask the owner to run it themselves if it is truly intended.", "destructive", ""), true
 	}
-	if why := hgHookBypass(entries, text); why != "" {
+	if why := hgHookBypass(code, view); why != "" {
 		return hgGateDeny(ctx, db, env, why+" Fix the hook failure instead of bypassing the hook.", "hook_bypass", ""), true
 	}
-	if why := hgHiddenExec(text); why != "" {
+	if why := hgHiddenExec(view, code); why != "" {
 		return hgGateDeny(ctx, db, env, why+" Do not hide the command in an encoding, a pipe or a one-liner; write the plain command.", "hidden_exec", ""), true
 	}
-	if hgSymlink(entries, text) {
+	if hgSymlink(code, view) {
 		return hgGateDeny(ctx, db, env, "Symbolic links, junctions and hard links are not allowed in this workspace.", "symlink", ""), true
 	}
-	if loosening := hgLoosen(entries); loosening != "" {
+	if loosening := hgLoosen(code); loosening != "" {
 		return hgGateDeny(ctx, db, env, "`"+loosening+"` loosens a guard or approves a blocked call. Only the owner does that: from their own terminal, or through the enrolled signer (rule changes).", "loosen", ""), true
 	}
-	if hit, frozenRel := hgProtectedWrite(entries, proj, cfg); hit {
+	if hit, frozenRel := hgProtectedWrite(code, proj, cfg); hit {
 		if frozenRel != "" {
 			return hgGateDeny(ctx, db, env, hgFrozenReason(frozenRel, proj), "frozen_path", ""), true
 		}

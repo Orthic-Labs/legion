@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-var bashGateCatastrophic = regexp.MustCompile(`(?i)(?:\brm\s+(?:-[^\s]*r[^\s]*\s+)?/(?:\s|$)|\b(?:mkfs|fdisk)\b|\bdd\b.*\bof=/dev/|chmod\s+-R\s+777\s+/|Remove-Item\b.*-Recurse\b.*(?:[A-Za-z]:[\\/]*|[\\/]\s*$))`)
-
 // liveShellGate ports bash_gate with the default configuration. The
 // dispatcher binds liveShellGateCfg with the layered configuration.
 func liveShellGate(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
@@ -22,6 +20,25 @@ func liveShellGate(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 // recorded where the build-control policy owns them. Go commands are not on
 // that list and run directly (G20).
 func liveShellGateCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (HookResult, error) {
+	if cfg == nil {
+		cfg = DefaultHookConfig()
+	}
+	result, err := liveShellGateRun(ctx, db, env, cfg)
+	// A repository rule whose pattern does not compile was left out when the
+	// configuration loaded; the built-in rules ran regardless. Say so with the
+	// decision, so that a rule that guards nothing is not left unnoticed.
+	if warnings := cfgStrings(cfg, "gate.rule_warnings"); err == nil && len(warnings) > 0 && env.Tool != nil &&
+		strings.ToLower(env.Tool.Kind) == "shell" && env.Tool.Command != nil && cfgBool(cfg, "gate.enabled", true) {
+		note := "legion: " + strings.Join(warnings, " ")
+		if result.UserMessage != "" {
+			note = result.UserMessage + "\n" + note
+		}
+		result.UserMessage = note
+	}
+	return result, err
+}
+
+func liveShellGateRun(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (HookResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -45,9 +62,6 @@ func liveShellGateCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 		return result, nil
 	}
 	unchecked := result
-	if bashGateCatastrophic.MatchString(command) {
-		return HookResult{Decision: "deny", Reason: "[legion rule] catastrophic command refused.", Code: "destructive"}, nil
-	}
 	if hgConfiguredBuild(cfg, parsed) || hgCandidateBuild(cfg, commandCandidates(stripHookHeredocs(command))) {
 		if hgRawOwner(cfg) == "legion" {
 			hgGateLog(ctx, db, env, "deny", "build_admission")

@@ -151,16 +151,53 @@ func hgUnescapeDouble(body string) string {
 	return b.String()
 }
 
+// hgHereString is the word a here-string (<<<) hands to a command, with the
+// words of that command read so far.
+type hgHereString struct {
+	value string
+	cmd   []hgWord
+}
+
+// hgLexed is what hgLex reads from one command text. bare is the text with the
+// data taken out (quoted spans become "", comments and here-string operands are
+// dropped) and the syntax kept: separators, operators, and the commands inside
+// substitutions, which are kept inline with their own data masked.
+type hgLexed struct {
+	cmds   [][]hgWord
+	nested []string
+	bare   string
+	here   []hgHereString
+}
+
 // hgSplitWords ports checks.split_words byte for byte. Every delimiter is
 // ASCII, so scanning bytes preserves multi-byte text unchanged.
 func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
+	l := hgLex(text)
+	return l.cmds, l.nested
+}
+
+// hgInnerBare is the bare text of a substitution payload.
+func hgInnerBare(inner string) string { return hgLex(stripHookHeredocs(inner)).bare }
+
+func hgLex(text string) hgLexed {
+	var cmds [][]hgWord
+	var nested []string
+	var bare strings.Builder
+	var here []hgHereString
 	n := len(text)
 	var words []hgWord
 	var rebuilt, value, dyn strings.Builder
 	in, skip := false, false
+	// emit writes data-free text; the operand of a here-string is not written.
+	emit := func(s string) {
+		if !skip {
+			bare.WriteString(s)
+		}
+	}
 	endWord := func() {
 		if in {
 			if skip {
+				here = append(here, hgHereString{value.String(), append([]hgWord(nil), words...)})
 				skip = false
 			} else {
 				words = append(words, hgWord{rebuilt.String(), value.String(), dyn.String()})
@@ -184,9 +221,11 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 		switch {
 		case c == ' ' || c == '\t' || c == '\r':
 			endWord()
+			emit(" ")
 		case c == '\\' && i+1 < n:
 			rebuilt.WriteString(text[i : i+2])
 			value.WriteByte(text[i+1])
+			emit(text[i : i+2])
 			in = true
 			i++
 		case c == '\'':
@@ -194,6 +233,7 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 			if k := strings.IndexByte(text[i+1:], '\''); k >= 0 {
 				j = i + 1 + k
 			}
+			emit(`""`)
 			rebuilt.WriteString(`""`)
 			value.WriteString(text[i+1 : j])
 			in = true
@@ -212,11 +252,13 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 				end = n
 			}
 			body := text[i+1 : end]
+			var subs strings.Builder
 			for p := 0; p+1 < len(body); p++ {
 				if body[p] == '$' && body[p+1] == '(' {
 					k := matchingShell(body, p+1, '(', ')')
 					nested = append(nested, body[p+2:k])
 					dyn.WriteString(body[p+2:k] + " ")
+					subs.WriteString("$(" + hgInnerBare(body[p+2:k]) + ")")
 				}
 			}
 			// A backtick pair inside double quotes substitutes too, unless it is
@@ -237,9 +279,11 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 					}
 					nested = append(nested, body[p+1:k])
 					dyn.WriteString(body[p+1:k] + " ")
+					subs.WriteString("`" + hgInnerBare(body[p+1:k]) + "`")
 					p = k
 				}
 			}
+			emit(`"` + subs.String() + `"`)
 			rebuilt.WriteString(`""`)
 			value.WriteString(hgUnescapeDouble(body))
 			in = true
@@ -256,6 +300,7 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 			if j > n {
 				j = n
 			}
+			emit(`""`)
 			rebuilt.WriteString(`""`)
 			value.WriteString(text[i+2 : j])
 			in = true
@@ -264,6 +309,7 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 			k := matchingShell(text, i+1, '(', ')')
 			nested = append(nested, text[i+2:k])
 			dyn.WriteString(text[i+2:k] + " ")
+			emit("$(" + hgInnerBare(text[i+2:k]) + ")")
 			rebuilt.WriteString(`""`)
 			in = true
 			i = k
@@ -273,6 +319,7 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 			if end > n {
 				end = n
 			}
+			emit(text[i:end])
 			rebuilt.WriteString(text[i:end])
 			value.WriteString(text[i:end])
 			in = true
@@ -284,6 +331,7 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 			}
 			nested = append(nested, text[i+1:k])
 			dyn.WriteString(text[i+1:k] + " ")
+			emit("`" + hgInnerBare(text[i+1:k]) + "`")
 			rebuilt.WriteString(`""`)
 			in = true
 			i = k
@@ -297,12 +345,17 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 			skip = true
 			i += 2
 		case c == '&' && ((i > 0 && text[i-1] == '>') || (i+1 < n && text[i+1] == '>')):
+			emit("&")
 			rebuilt.WriteByte(c)
 			value.WriteByte(c)
 			in = true
 		case c == ';' || c == '&' || c == '|' || c == '\n' || c == '(' || c == ')' || c == '{' || c == '}':
 			endCmd()
+			bare.WriteByte(c)
 		default:
+			if !skip {
+				bare.WriteByte(c)
+			}
 			rebuilt.WriteByte(c)
 			value.WriteByte(c)
 			in = true
@@ -310,7 +363,7 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 		i++
 	}
 	endCmd()
-	return cmds, nested
+	return hgLexed{cmds: cmds, nested: nested, bare: bare.String(), here: here}
 }
 
 func hgPullRedirects(words []hgWord) (kept []hgWord, targets []string) {

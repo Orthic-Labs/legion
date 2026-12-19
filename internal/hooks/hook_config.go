@@ -3,9 +3,11 @@ package hooks
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -395,6 +397,28 @@ func DefaultHookConfig() map[string]any {
 	return cfg
 }
 
+// hgDropInvalidRules checks the pattern of each repository rule as the layer
+// loads. A rule whose pattern does not compile is left out, and named with the
+// file it came from; the rules after it still load, and the built-in rules do
+// not depend on any of them.
+func hgDropInvalidRules(value any, source string, warnings *[]string) any {
+	items, ok := value.([]any)
+	if !ok {
+		return value
+	}
+	kept := make([]any, 0, len(items))
+	for i, item := range items {
+		rule, _ := item.(map[string]any)
+		match, _ := rule["match"].(string)
+		if _, err := regexp.Compile(match); err != nil {
+			*warnings = append(*warnings, fmt.Sprintf("gate.rules[%d] in %s has a pattern that does not compile (%v); the rule is not applied and the built-in rules stay active.", i, source, err))
+			continue
+		}
+		kept = append(kept, item)
+	}
+	return kept
+}
+
 // LoadHookConfig ports lg.load_config: defaults, then the user layer
 // (<home>/.legion/config.json), then the repository layer
 // (<project>/.legion/config.json). A layer that does not parse, and any key
@@ -402,11 +426,13 @@ func DefaultHookConfig() map[string]any {
 // another. A managed ladder that is not fully configured falls back to local.
 func LoadHookConfig(home, project string) map[string]any {
 	cfg := DefaultHookConfig()
+	var warnings []string
 	for _, root := range []string{home, project} {
 		if root == "" {
 			continue
 		}
-		layer, ok := hgReadConfigLayer(filepath.Join(root, ".legion", "config.json"))
+		source := filepath.Join(root, ".legion", "config.json")
+		layer, ok := hgReadConfigLayer(source)
 		if !ok {
 			continue
 		}
@@ -416,9 +442,15 @@ func LoadHookConfig(home, project string) map[string]any {
 				continue
 			}
 			if value, ok := hgTypeOK(e.tag, raw); ok {
+				if e.key == "gate.rules" {
+					value = hgDropInvalidRules(value, source, &warnings)
+				}
 				hgSetPath(cfg, e.key, value)
 			}
 		}
+	}
+	if len(warnings) > 0 {
+		hgSetPath(cfg, "gate.rule_warnings", warnings)
 	}
 	if cfgString(cfg, "ladder.mode") == "managed" {
 		ok := cfgString(cfg, "ladder.R0.source") == "verdict" && cfgString(cfg, "ladder.R0.verdict_file") != "" &&

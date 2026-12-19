@@ -400,21 +400,81 @@ func ClassifyOp(env Envelope, projectRoot string, policy ClassificationPolicy) (
 }
 
 // Match checks.strip_heredocs. Keep the command line and drop data bodies
-// in redirection order. A here-string (<<<) does not start a document.
+// in redirection order. A here-string (<<<) does not start a document, and
+// neither does a << inside a quoted span or a comment.
 var hookHeredoc = regexp.MustCompile(`<<-?\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_]\w*))`)
 
+// hgHeredoc is one document: the command line that opened it, where its
+// operator stands in that line, and its body.
+type hgHeredoc struct {
+	line string
+	pos  int
+	body string
+}
+
+// hgDataAt reports whether byte pos of a line is inside a quoted span or after
+// a comment mark, where a << is text and not an operator. A command
+// substitution inside double quotes is code again: the here-document of
+// "$(cat <<EOF" is a document. The line is read from its start; a quote that
+// opened on an earlier line is not known.
+func hgDataAt(line string, pos int) bool {
+	stack := []byte{'c'}
+	for i := 0; i < pos && i < len(line); i++ {
+		c := line[i]
+		switch {
+		case c == '\\':
+			i++
+		case stack[len(stack)-1] == 'd':
+			switch {
+			case c == '"':
+				stack = stack[:len(stack)-1]
+			case c == '$' && i+1 < len(line) && line[i+1] == '(':
+				stack = append(stack, 'c')
+				i++
+			}
+		case c == '\'':
+			k := strings.IndexByte(line[i+1:], '\'')
+			if k < 0 || i+1+k >= pos {
+				return true
+			}
+			i += k + 1
+		case c == '"':
+			stack = append(stack, 'd')
+		case c == '$' && i+1 < len(line) && line[i+1] == '(':
+			stack = append(stack, 'c')
+			i++
+		case c == ')' && len(stack) > 1:
+			stack = stack[:len(stack)-1]
+		case c == '#' && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t' || line[i-1] == ';'):
+			return true
+		}
+	}
+	return stack[len(stack)-1] == 'd'
+}
+
 func stripHookHeredocs(text string) string {
+	out, _ := hgSplitHeredocs(text)
+	return out
+}
+
+// hgSplitHeredocs is stripHookHeredocs that also returns the documents it took
+// out, so a body that an interpreter runs can still be read.
+func hgSplitHeredocs(text string) (string, []hgHeredoc) {
 	if !strings.Contains(text, "<<") {
-		return text
+		return text, nil
 	}
 	lines := strings.Split(text, "\n")
 	var out []string
+	var docs []hgHeredoc
 	for i := 0; i < len(lines); {
 		line := lines[i]
 		out = append(out, line)
 		i++
 		for _, m := range hookHeredoc.FindAllStringSubmatchIndex(line, -1) {
 			if m[0] > 0 && line[m[0]-1] == '<' {
+				continue
+			}
+			if hgDataAt(line, m[0]) {
 				continue
 			}
 			var word string
@@ -424,11 +484,13 @@ func stripHookHeredocs(text string) string {
 					break
 				}
 			}
+			start := min(i, len(lines))
 			for i < len(lines) && strings.TrimSpace(lines[i]) != word {
 				i++
 			}
+			docs = append(docs, hgHeredoc{line: line, pos: m[0], body: strings.Join(lines[start:min(i, len(lines))], "\n")})
 			i++
 		}
 	}
-	return strings.Join(out, "\n")
+	return strings.Join(out, "\n"), docs
 }

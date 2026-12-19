@@ -139,8 +139,23 @@ func hgProtectedPolicy(rel string) bool {
 	return false
 }
 
+// hgEnvTemplate reports the two file names that hold an example of an env file
+// and no secret: .env.example and .env.template, by exact name.
+func hgEnvTemplate(rel string) bool {
+	base := hgFold(rel)
+	if i := strings.LastIndexAny(base, `/\`); i >= 0 {
+		base = base[i+1:]
+	}
+	return base == ".env.example" || base == ".env.template"
+}
+
 func hgProtectedGlobs(rel string, cfg map[string]any) bool {
+	template := hgEnvTemplate(rel)
 	for _, pat := range cfgStrings(cfg, "edits.protect") {
+		// The wildcard that guards real env files does not reach their templates.
+		if template && pat == ".env.*" {
+			continue
+		}
 		if hgGlobMatch(rel, pat) {
 			return true
 		}

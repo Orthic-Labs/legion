@@ -72,7 +72,7 @@ func liveParseScope(raw string) []string {
 
 func liveProtectedPath(rel string) bool {
 	clean := path.Clean(strings.TrimPrefix(rel, "./"))
-	return clean == ".legion" || strings.HasPrefix(clean, ".legion/") || clean == ".git" || strings.HasPrefix(clean, ".git/") || strings.HasPrefix(path.Base(clean), ".env")
+	return clean == ".legion" || strings.HasPrefix(clean, ".legion/") || clean == ".git" || strings.HasPrefix(clean, ".git/") || (strings.HasPrefix(path.Base(clean), ".env") && !hgEnvTemplate(clean))
 }
 
 func liveUnder(rel, root string) bool {
