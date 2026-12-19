@@ -100,7 +100,7 @@ func chainPlan(verify1, verify2 string) string {
 	return planOf(
 		"| S1 | first | a.txt | - | - | no | `"+verify1+"` | ac1 | no |",
 		"| S2 | second | b.txt | a.txt | S1 | no | `"+verify2+"` | - | no |",
-		"| S3 | notes | notes.txt | - | - | yes | `test -f notes.txt` | - | no |")
+		"| S3 | notes | notes.txt | - | - | yes | `git hash-object notes.txt` | - | no |")
 }
 
 func activatePlan(t *testing.T, te *testEnv, body string) {
@@ -110,7 +110,7 @@ func activatePlan(t *testing.T, te *testEnv, body string) {
 		te.write(t, name, name+" 1")
 	}
 	if code, _, _ := te.run(RunTask, "show"); code != 0 {
-		te.mustRun(t, RunTask, "new", "work", "--accept", "it holds :: true")
+		te.mustRun(t, RunTask, "new", "work", "--accept", "it holds :: exit 0")
 	}
 	te.mustRun(t, RunGuard, "plan", "plan.md")
 }
@@ -121,7 +121,7 @@ func TestSliceJourneyFromRefusalToProof(t *testing.T) {
 	if code, _, errOut := te.run(RunVerify, "--slice", "S1"); code != 2 || !strings.Contains(errOut, "no active plan") {
 		t.Fatalf("exit %d err %q", code, errOut)
 	}
-	activatePlan(t, te, chainPlan("false", "true"))
+	activatePlan(t, te, chainPlan("exit 1", "exit 0"))
 	if code, _, errOut := te.run(RunVerify, "--slice", "S9"); code != 2 || !strings.Contains(errOut, "S9") {
 		t.Fatalf("exit %d err %q", code, errOut)
 	}
@@ -148,7 +148,7 @@ func TestSliceJourneyFromRefusalToProof(t *testing.T) {
 		t.Fatalf("status %q", out)
 	}
 
-	te.write(t, "plan.md", chainPlan("true", "true"))
+	te.write(t, "plan.md", chainPlan("exit 0", "exit 0"))
 	code, _, errOut = te.run(RunVerify, "--slice", "S1")
 	if code != 1 || errOut != "lg-verify: the plan changed since it was activated; run legion guard plan <file> again\n" {
 		t.Fatalf("exit %d err %q", code, errOut)
@@ -223,8 +223,8 @@ func TestAHeavyPrerequisiteThatCannotStartHereHoldsNothingBack(t *testing.T) {
 	te.write(t, ".gitignore", ".legion/\nruns.log\n")
 	activatePlan(t, te, planOf(
 		"| S1 | types | a.txt | - | - | no | `sh build.sh` | ac1 | no |",
-		"| S2 | docs | b.txt | - | S1 | no | `test -f b.txt` | - | no |",
-		"| S3 | notes | notes.txt | b.txt | S2 | no | `test -f notes.txt` | - | no |"))
+		"| S2 | docs | b.txt | - | S1 | no | `git hash-object b.txt` | - | no |",
+		"| S3 | notes | notes.txt | b.txt | S2 | no | `git hash-object notes.txt` | - | no |"))
 	code, out, _ := te.run(RunVerify, "--slice", "S1")
 	if rows := te.entries(t, "kind = 'slice'"); code == 0 || strings.Join(rows, "; ") != "slice S1 verify blocked by legion" {
 		t.Fatalf("the compile-dependent command is not started here and its exit is unknown: exit %d out %q rows %v", code, out, rows)
@@ -307,7 +307,9 @@ func TestCriterionJourneyFromBaselineToProof(t *testing.T) {
 	if code, _, errOut := te.run(RunVerify, "--baseline"); code != 1 || !strings.Contains(errOut, "needs an active task") {
 		t.Fatalf("exit %d err %q", code, errOut)
 	}
-	newCriteriaTask(t, te, "marker exists :: test -f marker", "always fine :: true", "someone looks", "the harness exists :: no-such-command-here")
+	// The marker starts unset, so ac1 fails with exit 1 until it holds "x".
+	te.write(t, "marker", "unset\n")
+	newCriteriaTask(t, te, "marker exists :: git grep --no-index -q -w x marker", "always fine :: exit 0", "someone looks", "the harness exists :: no-such-command-here")
 	before := te.mustRun(t, RunTask, "show")
 	out := te.mustRun(t, RunVerify, "--baseline", "--expect-fail", "ac1", "--expect-fail", "ac4")
 	for _, want := range []string{"ac1: fail (expected)\n", "ac2: pass\n", "ac3: not-run (manual; not confirmed)\n",
@@ -361,7 +363,7 @@ func TestCriterionJourneyFromBaselineToProof(t *testing.T) {
 func TestACommandThatRanNoTestProvesNothing(t *testing.T) {
 	te := newTestEnv(t)
 	te.repo(t)
-	newCriteriaTask(t, te, "the parser test passes :: echo 'ok  	example/pkg	0.01s [no tests to run]'", "always fine :: true")
+	newCriteriaTask(t, te, "the parser test passes :: echo 'ok  	example/pkg	0.01s [no tests to run]'", "always fine :: exit 0")
 	code, out, _ := te.run(RunVerify)
 	if code == 0 || !strings.Contains(out, "ac1: not-run -> not-run") || !strings.Contains(out, "ac2: not-run -> pass") ||
 		!strings.Contains(out, "not proven: ac1 (not-run: the command ran no test)") {

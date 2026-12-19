@@ -9,7 +9,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/lgtask"
 )
 
-const journeyLightGate = `"verify": {"commands": [{"name": "lint", "cmd": "true", "rung": 0, "compiles": false}]}`
+const journeyLightGate = `"verify": {"commands": [{"name": "lint", "cmd": "exit 0", "rung": 0, "compiles": false}]}`
 
 func docsJourney(t *testing.T, config, accept string) *journey {
 	t.Helper()
@@ -27,7 +27,7 @@ func TestStopNamesAnUnprovenCriterionWhenTheRungIsGreen(t *testing.T) {
 		"cognition turned off": `{"cognition": {"enabled": false}, ` + journeyLightGate + `}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			j := docsJourney(t, config, "the page is right :: false")
+			j := docsJourney(t, config, "the page is right :: exit 1")
 			code, out := j.cli(lgtask.RunVerify)
 			has(t, "the rung is green and the criterion never ran", out, "depth: L0", "R0 pass", "ac1: not-run -> blocked", "lifecycle: active")
 			if code == 0 {
@@ -46,7 +46,7 @@ func TestStopNamesAnUnprovenCriterionWhenTheRungIsGreen(t *testing.T) {
 }
 
 func TestStopNamesAFailedCriterionOfAnR0OnlyTask(t *testing.T) {
-	j := docsJourney(t, `{"ladder": {"mode": "local"}, `+journeyLightGate+`}`, "the page is right :: false")
+	j := docsJourney(t, `{"ladder": {"mode": "local"}, `+journeyLightGate+`}`, "the page is right :: exit 1")
 	code, out := j.cli(lgtask.RunVerify)
 	has(t, "the criterion's own command ran and failed", out, "depth: L0", "R0 pass", "ac1: not-run -> fail")
 	if code != 1 {

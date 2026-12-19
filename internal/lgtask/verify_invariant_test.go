@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const lightGate = `"verify": {"commands": [{"name": "lint", "cmd": "true", "rung": 0, "compiles": false}]}`
+const lightGate = `"verify": {"commands": [{"name": "lint", "cmd": "exit 0", "rung": 0, "compiles": false}]}`
 
 func docsTask(t *testing.T, te *testEnv, config, accept string) {
 	t.Helper()
@@ -30,7 +30,7 @@ func lifecycleOf(t *testing.T, te *testEnv) string {
 
 func TestAFalseAcceptanceCommandNeverCompletesAnR0OnlyTask(t *testing.T) {
 	te := newTestEnv(t)
-	docsTask(t, te, `{"ladder": {"mode": "local"}, `+lightGate+`}`, "the page is right :: false")
+	docsTask(t, te, `{"ladder": {"mode": "local"}, `+lightGate+`}`, "the page is right :: exit 1")
 	code, out, errOut := te.run(RunVerify)
 	if !strings.Contains(out, "depth: L0") || !strings.Contains(out, "R0 pass") || !strings.Contains(out, "R2 not-run   not-required") {
 		t.Fatalf("the case needs a task whose depth requires only R0, and a green R0: %q %q", out, errOut)
@@ -56,7 +56,7 @@ func TestACriterionThatCannotStartHereLeavesTheTaskOpen(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			te := newTestEnv(t)
-			docsTask(t, te, config, "the page is right :: false")
+			docsTask(t, te, config, "the page is right :: exit 1")
 			code, out, errOut := te.run(RunVerify)
 			if code == 0 || !strings.Contains(out, "ac1: not-run -> blocked") || !strings.Contains(out, "not proven: ac1 (blocked: ") {
 				t.Fatalf("exit %d out %q err %q", code, out, errOut)
@@ -70,7 +70,7 @@ func TestACriterionThatCannotStartHereLeavesTheTaskOpen(t *testing.T) {
 
 func TestAnR0OnlyTaskCompletesOnItsOwnCriterionPass(t *testing.T) {
 	te := newTestEnv(t)
-	docsTask(t, te, `{"ladder": {"mode": "local"}, `+lightGate+`}`, "the page is right :: grep -q documentation README.md")
+	docsTask(t, te, `{"ladder": {"mode": "local"}, `+lightGate+`}`, "the page is right :: git grep --no-index -q documentation README.md")
 	out := te.mustRun(t, RunVerify)
 	if !strings.Contains(out, "depth: L0") || !strings.Contains(out, "ac1: not-run -> pass") || strings.Contains(out, "not proven") {
 		t.Fatalf("out %q", out)
@@ -83,7 +83,7 @@ func TestAnR0OnlyTaskCompletesOnItsOwnCriterionPass(t *testing.T) {
 
 func TestACriterionThatChangesTheTreeIsNotProof(t *testing.T) {
 	te := newTestEnv(t)
-	docsTask(t, te, `{"ladder": {"mode": "local"}, `+lightGate+`}`, "the page is right :: grep -q documentation README.md && echo changed > notes.txt")
+	docsTask(t, te, `{"ladder": {"mode": "local"}, `+lightGate+`}`, "the page is right :: git grep --no-index -q documentation README.md && echo changed > notes.txt")
 	code, out, _ := te.run(RunVerify)
 	if code == 0 || !strings.Contains(out, "not proven: ac1 (not-run: the tree changed while the command ran)") {
 		t.Fatalf("exit %d out %q", code, out)
@@ -98,7 +98,7 @@ func TestACriterionThatChangesTheTreeIsNotProof(t *testing.T) {
 
 func TestCloseNeedsEachCriterionProvenOnTheCompletingTree(t *testing.T) {
 	te := newTestEnv(t)
-	docsTask(t, te, `{"ladder": {"mode": "local"}, `+lightGate+`}`, "the page is right :: grep -q documentation README.md")
+	docsTask(t, te, `{"ladder": {"mode": "local"}, `+lightGate+`}`, "the page is right :: git grep --no-index -q documentation README.md")
 	te.mustRun(t, RunVerify)
 	st, err := te.Env.openRepo(te.proj, "lg-verify")
 	if err != nil {
@@ -116,7 +116,7 @@ func TestCloseNeedsEachCriterionProvenOnTheCompletingTree(t *testing.T) {
 func TestASliceCommandThatChangesWhatItCheckedIsNotProof(t *testing.T) {
 	te := newTestEnv(t)
 	te.repo(t)
-	activatePlan(t, te, chainPlan("grep -q ok a.txt && echo bad > a.txt", "true"))
+	activatePlan(t, te, chainPlan("git grep --no-index -q ok a.txt && echo bad > a.txt", "exit 0"))
 	te.write(t, "a.txt", "ok\n")
 	code, out, errOut := te.run(RunVerify, "--slice", "S1")
 	if code != 1 || !strings.Contains(out, "slice S1: not-run") || !strings.Contains(out, "changed while the command ran") {
@@ -142,7 +142,7 @@ func TestASliceInputOutsideTheTreeIsComparedToo(t *testing.T) {
 	te.write(t, ".gitignore", ".legion/\ngen.txt\n")
 	te.write(t, "gen.txt", "ok\n")
 	activatePlan(t, te, planOf(
-		"| S1 | generated | gen.txt | - | - | no | `grep -q ok gen.txt && echo bad > gen.txt` | ac1 | no |"))
+		"| S1 | generated | gen.txt | - | - | no | `git grep --no-index -q ok gen.txt && echo bad > gen.txt` | ac1 | no |"))
 	code, out, errOut := te.run(RunVerify, "--slice", "S1")
 	if code != 1 || !strings.Contains(out, "slice S1: not-run (the inputs of S1 changed while the command ran)") {
 		t.Fatalf("exit %d out %q err %q", code, out, errOut)
@@ -169,7 +169,7 @@ func TestASharedCommandThatChangesAMemberProvesNeither(t *testing.T) {
 func TestASliceProofIsBoundToTheInputsCheckedBeforeTheRun(t *testing.T) {
 	te := newTestEnv(t)
 	te.repo(t)
-	activatePlan(t, te, chainPlan("true", "true"))
+	activatePlan(t, te, chainPlan("exit 0", "exit 0"))
 	te.mustRun(t, RunVerify, "--slice", "S1")
 	if status := te.mustRun(t, RunGuard, "plan", "status"); !strings.Contains(status, "S1 proven") {
 		t.Fatalf("status %q", status)
