@@ -3,8 +3,8 @@
 CodeRight is a client of Legion. It does not parse Legion's Markdown and it does not crawl skill folders. It reads two manifests and calls one entry point.
 
 ## Entry points (C04)
-- Hooks: `lg-hook coderight <event>` (`cmd/lg-hook`), with the harness JSON on stdin and the answer on stdout. The Python `core/hooks/run.py` and the import of `core` as a library (C13) were retired on 18 December 2026. Events are the normalized names of C04: `session_start`, `prompt`, `pre_tool`, `post_tool`, `post_tool_batch`, `stop`, `pre_compact`, `post_compact`, `subagent_start`, `model_switch`.
-- Route: `lg-route <prompt>` prints `{role, intent, risk, conditions, why, tier_used, abstained}` and writes a `route` record to the state store (C07).
+- Hooks: `legion hook coderight <event>` (`internal/hookcli`), with the harness JSON on stdin and the answer on stdout. The Python `core/hooks/run.py` and the import of `core` as a library (C13) were retired on 18 December 2026. Events are the normalized names of C04: `session_start`, `prompt`, `pre_tool`, `post_tool`, `post_tool_batch`, `stop`, `pre_compact`, `post_compact`, `subagent_start`, `model_switch`.
+- Route: `legion route <prompt>` prints `{role, intent, risk, conditions, why, tier_used, abstained}` and writes a `route` record to the state store (C07).
 
 ## Agent catalog manifest
 `adapters/catalog/manifest.json` has one entry per role: `id`, `kind`, `revision`, `digest`, `modes` and the three files (`agent.yaml`, `SOUL.md`, `DOCTRINE.md`) with their `sha256` and size. Ten entries, sorted by id. It replaces `adapters/coderight/roles.json`.

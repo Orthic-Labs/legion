@@ -19,9 +19,17 @@ echo [legion] The Legion plugin is loaded, but Legion itself is not installed on
 exit /b 0
 :run_native
 set "LG_WHY=no-native-hook"
+if exist "%LG_CUR%\bin\lg-hook.exe" goto run_old
 if not exist "%LG_CUR%\bin\legion.exe" goto missing
 set "LEGION_PLUGIN_ROOT=%~dp0..\.."
 "%LG_CUR%\bin\legion.exe" hook %*
+if not errorlevel 9009 exit /b %errorlevel%
+set "LG_WHY=native-hook-will-not-start"
+goto missing
+:run_old
+rem An install from before 1.0.10 has no `legion hook`; run its own lg-hook.
+set "LEGION_PLUGIN_ROOT=%~dp0..\.."
+"%LG_CUR%\bin\lg-hook.exe" %*
 if not errorlevel 9009 exit /b %errorlevel%
 set "LG_WHY=native-hook-will-not-start"
 goto missing

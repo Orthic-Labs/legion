@@ -34,9 +34,12 @@ fi
 if [ -z "$cur" ] && [ -f "$plugin/release/go-binaries.json" ] && [ -f "$plugin/release/install.json" ]; then cur="$plugin"; fi
 if [ -n "$cur" ]; then
   exe="$cur/bin/legion"
+  sub=hook
+  # An install from before 1.0.10 has no `legion hook`; run its own lg-hook.
+  if [ -f "$cur/bin/lg-hook" ] || [ -f "$cur/bin/lg-hook.exe" ]; then exe="$cur/bin/lg-hook"; sub=""; fi
   if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
   if [ ! -f "$exe" ]; then lg_missing no-native-hook "$*" "$2"; fi
-  LEGION_PLUGIN_ROOT="$plugin" "$exe" hook "$@"
+  LEGION_PLUGIN_ROOT="$plugin" "$exe" ${sub:+"$sub"} "$@"
   rc=$?
   if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then lg_missing native-hook-will-not-start "$*" "$2"; fi
   exit "$rc"

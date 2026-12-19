@@ -69,7 +69,7 @@ var (
 	ciRepeatRerunRE    = regexp.MustCompile(`\bgh\s+run\s+rerun\s+(\d+)`)
 	ciRepeatWorkflowRE = regexp.MustCompile(`\bgh\s+workflow\s+run\s+([^\s;&|]+)`)
 
-	ciRepeatLGCIRE   = regexp.MustCompile(`^(?:\S*[\\/])?(?:lg-ci|legion\s+ci)(?:\.exe)?(?:\s|$)`)
+	ciRepeatLGCIRE   = regexp.MustCompile(`^(?:\S*[\\/])?(?:lg-ci(?:\.exe)?|legion(?:\.exe)?\s+ci)(?:\s|$)`)
 	ciRepeatRunLine  = regexp.MustCompile(`(?m)^(?:lg-ci|legion ci): run (\S+): \d+ failed job/step\(s\)\s*$`)
 	ciRepeatJobHead  = regexp.MustCompile(`(?m)^## j\d+ \[[^\]]*\] (.+)$`)
 	ciRepeatLogField = regexp.MustCompile(`^(?:log|failing): `)
