@@ -1,5 +1,7 @@
 package hooks
 
+import "time"
+
 // HookPlan is the pure dispatch plan for one canonical hook event.
 // It describes work for a caller; it does not execute handlers.
 type HookPlan struct {
@@ -30,6 +32,17 @@ var hookTimeouts = map[string]int{
 	"post_tool": 10, "post_web": 6, "post_tool_batch": 5, "stop": 20,
 	"pre_compact": 15, "post_compact": 10, "subagent_start": 3,
 	"model_switch": 5, "pre_invocation": 8,
+}
+
+// HostTimeout is how long the host gives one hook of this event before it
+// kills it; 0 when the event has no entry. A pre-tool event is taken at the
+// shell limit, the longer of its two.
+func HostTimeout(event string) time.Duration {
+	key := CanonicalEvent(event)
+	if key == "pre_tool" {
+		key = "pre_tool_shell"
+	}
+	return time.Duration(hookTimeouts[key]) * time.Second
 }
 
 // HookKey applies run.py's pre-tool split. Other events retain their name.

@@ -54,7 +54,11 @@ func renderCodexMuse(host, event string, d HookResult) (string, error) {
 
 	case "stop":
 		if d.Decision == "deny" {
-			return dumpHook(map[string]any{"decision": "block", "reason": d.Reason})
+			out := map[string]any{"decision": "block", "reason": d.Reason}
+			if msg != "" {
+				out["systemMessage"] = msg
+			}
+			return dumpHook(out)
 		}
 		if msg != "" {
 			return dumpHook(map[string]any{"systemMessage": msg})

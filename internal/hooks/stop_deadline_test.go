@@ -2,7 +2,9 @@ package hooks
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -104,6 +106,20 @@ func TestStopDeadlineKeepsAConfirmedReopen(t *testing.T) {
 	}
 	if !strings.Contains(response.Result.UserMessage, "progress timed out") {
 		t.Fatalf("the warning must accompany the reopen: %q", response.Result.UserMessage)
+	}
+	// The host sees only the rendered output: the warning must be in it too.
+	var out map[string]any
+	if err := json.Unmarshal([]byte(response.Output), &out); err != nil {
+		t.Fatalf("stop output: %v %q", err, response.Output)
+	}
+	if out["decision"] != "block" || !strings.Contains(fmt.Sprint(out["systemMessage"]), "progress timed out") {
+		t.Fatalf("the rendered reopen must carry the warning: %q", response.Output)
+	}
+	for _, host := range []string{HostCodex} {
+		got, err := Render(host, "stop", response.Result)
+		if err != nil || !strings.Contains(got, "progress timed out") || !strings.Contains(got, `"block"`) {
+			t.Fatalf("%s stop render keeps the warning on a reopen: %v %q", host, err, got)
+		}
 	}
 }
 

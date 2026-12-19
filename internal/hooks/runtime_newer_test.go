@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"modernc.org/sqlite"
 
@@ -80,16 +81,26 @@ func squeezeRequest(t *testing.T, project string) DispatchRequest {
 	return DispatchRequest{Host: HostClaude, Hook: "post_tool", Input: raw}
 }
 
+func promptRequest(t *testing.T, host, project string) DispatchRequest {
+	t.Helper()
+	raw, err := json.Marshal(map[string]any{"session_id": "s1", "cwd": project, "hook_event_name": "UserPromptSubmit", "prompt": "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return DispatchRequest{Host: host, Hook: "prompt", Input: raw}
+}
+
 // A repository store written by a newer Legion is read-only here: no
 // repo-store writer is handed it, the stateless handlers keep running, and the
-// degradation is reported once.
+// degradation is shown once, on an event every host renders, before it is
+// recorded as reported.
 func TestNewerRepoStoreIsNotWrittenAndIsReportedOnce(t *testing.T) {
 	home, project := t.TempDir(), t.TempDir()
 	path := newerRepoStore(t, home, project, 99)
 
-	dispatch := func() DispatchResponse {
+	dispatch := func(req DispatchRequest) DispatchResponse {
 		t.Helper()
-		response, err := DispatchWithRuntime(context.Background(), squeezeRequest(t, project), LiveDependencies(), &sqlite.Driver{}, home, project, "")
+		response, err := DispatchWithRuntime(context.Background(), req, LiveDependencies(), &sqlite.Driver{}, home, project, "")
 		for _, failure := range HandlerFailures(err) {
 			if strings.Contains(failure.Error, "readonly") || strings.Contains(failure.Error, "schema-newer") {
 				t.Fatalf("a newer store must not surface as a failure: %+v", failure)
@@ -98,25 +109,33 @@ func TestNewerRepoStoreIsNotWrittenAndIsReportedOnce(t *testing.T) {
 		return response
 	}
 
-	first := dispatch()
-	if first.Result.ReplaceOutput == nil {
-		t.Fatalf("a stateless handler (squeeze) must still run on a newer store: %+v", first.Result)
+	tool := dispatch(squeezeRequest(t, project))
+	if tool.Result.ReplaceOutput == nil {
+		t.Fatalf("a stateless handler (squeeze) must still run on a newer store: %+v", tool.Result)
 	}
-	for _, want := range []string{"schema 99", "supports schema 1", "loop guard", "read-only", "nothing was migrated or downgraded"} {
-		if !strings.Contains(first.Result.UserMessage, want) {
-			t.Fatalf("the notice must say %q: %q", want, first.Result.UserMessage)
-		}
+	if strings.Contains(tool.Output, "state database is schema") {
+		t.Fatalf("a tool event is not where the notice goes (some hosts drop it there): %q", tool.Output)
 	}
-	if got := strings.Count(first.Result.UserMessage, "state database is schema 99"); got != 1 {
-		t.Fatalf("exactly one notice, got %d: %q", got, first.Result.UserMessage)
+	if n := userStoreCount(t, home, "SELECT COUNT(*) FROM hook_errors WHERE module = 'store'"); n != 0 {
+		t.Fatalf("nothing is recorded as reported before it is shown, got %d", n)
 	}
 
-	second := dispatch()
-	if strings.Contains(second.Result.UserMessage, "state database is schema") {
-		t.Fatalf("the notice is shown once, not on every dispatch: %q", second.Result.UserMessage)
-	}
-	if second.Result.ReplaceOutput == nil {
-		t.Fatal("the stateless handler must keep running on later dispatches")
+	for _, host := range []string{HostCodex, HostClaude} {
+		first := dispatch(promptRequest(t, host, project))
+		if host == HostClaude {
+			if strings.Contains(first.Output, "state database is schema") {
+				t.Fatalf("the notice is shown once across hosts, not again on %s: %q", host, first.Output)
+			}
+			continue
+		}
+		for _, want := range []string{"schema 99", "supports schema 1", "loop guard", "read-only", "nothing was migrated or downgraded"} {
+			if !strings.Contains(first.Output, want) {
+				t.Fatalf("the rendered %s prompt output must say %q: %q", host, want, first.Output)
+			}
+		}
+		if got := strings.Count(first.Output, "state database is schema 99"); got != 1 {
+			t.Fatalf("exactly one notice, got %d: %q", got, first.Output)
+		}
 	}
 	if n := userStoreCount(t, home, "SELECT COUNT(*) FROM hook_errors WHERE module = 'store'"); n != 1 {
 		t.Fatalf("one recorded row for the repeated condition, got %d", n)
@@ -191,5 +210,13 @@ func TestDispatchClearsAForeignWorkingDirectoryWhenThereIsNoProject(t *testing.T
 	}
 	if seen.Cwd != "" || seen.ProjectRoot != "" {
 		t.Fatalf("a foreign path must not be used as a directory here: cwd=%q project=%q", seen.Cwd, seen.ProjectRoot)
+	}
+}
+
+func TestHostTimeoutIsTheHostsLimitForTheEvent(t *testing.T) {
+	for event, want := range map[string]int{"stop": 20, "pre_tool": 8, "session_start": 10, "no_such_event": 0} {
+		if got := HostTimeout(event); got != time.Duration(want)*time.Second {
+			t.Errorf("%s: %v, want %ds", event, got, want)
+		}
 	}
 }

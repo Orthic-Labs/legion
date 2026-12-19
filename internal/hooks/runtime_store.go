@@ -184,9 +184,12 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 	// recorded row. Later dispatches stay quiet: the stores are already opened
 	// read-only and the stateful handlers are not bound (see Dependencies).
 	var schemaDiagnostic error
-	if stores.Repo != nil && stores.Repo.Newer {
+	// Only session_start and prompt carry a message on every host (Codex and
+	// Muse drop it on tool events, agy on all others), so the notice is shown
+	// and recorded there and nowhere else: a recorded notice was a shown one.
+	if stores.Repo != nil && stores.Repo.Newer && (env.Event == "session_start" || env.Event == "prompt") {
 		var notice string
-		notice, schemaDiagnostic = reportNewerRepoStore(ctx, stores.Repo, deps)
+		notice, schemaDiagnostic = reportNewerRepoStore(ctx, stores.Repo, deps, env.Event)
 		deps.Notice = notice
 	}
 	// Only the validated runtime root can identify the repository in persisted rows.
@@ -221,7 +224,7 @@ const newerStoreDegraded = "loop guard, run halt, turn and task records, progres
 // repository. The store is opened read-only and is neither migrated nor
 // downgraded here. A failure to record the notice is returned; the notice
 // itself still stands.
-func reportNewerRepoStore(ctx context.Context, repo *state.Store, deps DispatchDependencies) (string, error) {
+func reportNewerRepoStore(ctx context.Context, repo *state.Store, deps DispatchDependencies, event string) (string, error) {
 	found := int64(0)
 	if probe, err := state.ProbeVersion(ctx, repo.DB, state.RepoSchemaLatest); err == nil && probe.Status == state.VersionFuture {
 		found = probe.Version
@@ -229,8 +232,13 @@ func reportNewerRepoStore(ctx context.Context, repo *state.Store, deps DispatchD
 	diagnostic := schemaNewerError{Found: found, Supported: state.RepoSchemaLatest}
 	notice := fmt.Sprintf("[legion] This repository's state database is schema %d, written by a newer Legion than this one (it supports schema %d). It is read-only here, so these checks are off: %s. The stateless checks still run. Update Legion to a release that supports repository schema %d to restore them; nothing was migrated or downgraded.",
 		found, state.RepoSchemaLatest, newerStoreDegraded, found)
-	if deps.Failures == nil {
-		return notice, nil
+	// Without a user store that can record it (missing, or itself newer), the
+	// notice cannot be deduplicated: it is shown once per session instead.
+	if deps.Failures == nil || deps.Failures.DB == nil || deps.Failures.Newer {
+		if event == "session_start" {
+			return notice, nil
+		}
+		return "", nil
 	}
 	if deps.Failures.recorded(ctx, canonicalRepo(deps.ProjectRoot), "store", failureText(diagnostic)) {
 		return "", nil
