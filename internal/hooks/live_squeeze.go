@@ -15,13 +15,63 @@ import (
 )
 
 var squeezeDigits = regexp.MustCompile(`[0-9]+`)
-var liveSqueezeExempt = []*regexp.Regexp{
-	regexp.MustCompile(`^\s*(cat|bat|less|head|tail|sed\s+-n|awk|jq|yq|git\s+(show|diff|blame)|lg-)\b`),
-	// The tools that were the lg-* programs are legion subcommands now, and their
-	// output is already a digest.
-	regexp.MustCompile(`^\s*legion\s+(hook|guard|task|verify|ctx|decide|doctor|files|hunks|risk|ci|squeeze|stats|orders|handoff|council|route|seo|research|apple|install|host|foundation|conflicts|hotspots|mobile-build|brand-identity|skill-evidence|verify-skills)\b`),
+
+// The tools that were the lg-* programs are legion subcommands now, and their
+// output is already a digest.
+var liveSqueezeToolsExempt = regexp.MustCompile(`^\s*legion\s+(hook|guard|task|verify|ctx|decide|doctor|files|hunks|risk|ci|squeeze|stats|orders|handoff|council|route|seo|research|apple|install|host|foundation|conflicts|hotspots|mobile-build|brand-identity|skill-evidence|verify-skills)\b`)
+
+// The opt-out markers are always honoured, whatever squeeze.exempt holds.
+var liveSqueezeMarkerExempt = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)#\s*no-squeeze`),
 	regexp.MustCompile(`LEGION_NO_SQUEEZE=1`),
+}
+
+// liveSqueezeExempt is the built-in exemption list, used when no merged
+// configuration is supplied.
+var liveSqueezeExempt = append([]*regexp.Regexp{
+	regexp.MustCompile(`^\s*(cat|bat|less|head|tail|sed\s+-n|awk|jq|yq|git\s+(show|diff|blame)|lg-)\b`),
+	liveSqueezeToolsExempt,
+}, liveSqueezeMarkerExempt...)
+
+const (
+	liveSqueezeMaxChars = 6000
+	liveSqueezeHead     = 25
+	liveSqueezeTail     = 60
+)
+
+// squeezeSettings is the effective squeeze configuration of one call.
+type squeezeSettings struct {
+	max, head, tail int
+	exempt          []*regexp.Regexp
+}
+
+// liveSqueezeSettings reads squeeze.enabled, squeeze.max_chars, squeeze.head,
+// squeeze.tail and squeeze.exempt from the merged settings (defaults, user
+// layer, then repository layer). ok is false when squeezing is disabled. A nil
+// map means no configuration was supplied and the built-in values apply.
+func liveSqueezeSettings(cfg map[string]any) (s squeezeSettings, ok bool) {
+	s = squeezeSettings{max: liveSqueezeMaxChars, head: liveSqueezeHead, tail: liveSqueezeTail, exempt: liveSqueezeExempt}
+	if cfg == nil {
+		return s, true
+	}
+	if !cfgBool(cfg, "squeeze.enabled", true) {
+		return s, false
+	}
+	if n := int(cfgNumber(cfg, "squeeze.max_chars", liveSqueezeMaxChars)); n > 0 {
+		s.max = n
+	}
+	s.head = max(0, int(cfgNumber(cfg, "squeeze.head", liveSqueezeHead)))
+	s.tail = max(0, int(cfgNumber(cfg, "squeeze.tail", liveSqueezeTail)))
+	if _, present := cfgLookup(cfg, "squeeze.exempt"); present {
+		s.exempt = append([]*regexp.Regexp{liveSqueezeToolsExempt}, liveSqueezeMarkerExempt...)
+		for _, pattern := range cfgStrings(cfg, "squeeze.exempt") {
+			// A pattern that does not compile exempts nothing.
+			if rx, err := regexp.Compile(pattern); err == nil {
+				s.exempt = append(s.exempt, rx)
+			}
+		}
+	}
+	return s, true
 }
 
 var liveSqueezeANSI = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07`)
@@ -30,11 +80,23 @@ var liveSqueezeNoise = regexp.MustCompile(`(?i)^\s*$|^\s*[|/\\-]\s*$|\d{1,3}%\s*
 var liveSqueezePass = regexp.MustCompile(`(?i)^\s*(✓|✔|√|PASS\b|ok\b|\[ok\]|passed\b|test .* \.\.\. ok$|•|\.+$)`)
 
 func liveSqueezePost(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
+	return liveSqueezePostCfg(ctx, db, env, nil, "")
+}
+
+// liveSqueezePostCfg squeezes a long shell output under the merged settings.
+// home is the user's home, whose .legion/logs holds the full output when the
+// project is not a git repository (or there is no project). It never needs a
+// repository.
+func liveSqueezePostCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any, home string) (HookResult, error) {
 	if env.Host == HostAgy || env.Tool == nil || env.Tool.Kind != "shell" || env.Tool.Command == nil {
 		return HookResult{}, nil
 	}
+	settings, enabled := liveSqueezeSettings(cfg)
+	if !enabled {
+		return HookResult{}, nil
+	}
 	cmd := *env.Tool.Command
-	if liveSqueezeExemptCommand(cmd) {
+	if liveSqueezeExemptWith(settings.exempt, cmd) {
 		return HookResult{}, nil
 	}
 	stdout, stderr := "", ""
@@ -59,15 +121,19 @@ func liveSqueezePost(ctx context.Context, db *sql.DB, env Envelope) (HookResult,
 	if stderr != "" {
 		full += "\n[stderr]\n" + stderr
 	}
-	if utf8.RuneCountInString(full) <= 6000 {
+	if utf8.RuneCountInString(full) <= settings.max {
 		return HookResult{}, nil
 	}
-	text, raw, squeezed := liveSqueezeText(full, 6000, 25, 60)
+	text, raw, squeezed := liveSqueezeText(full, settings.max, settings.head, settings.tail)
 	if !squeezed {
 		return HookResult{}, nil
 	}
 	compressedLen := utf8.RuneCountInString(text)
-	path, err := liveSqueezeLog(env.ProjectRoot, full)
+	path, err := liveSqueezeLog(env.ProjectRoot, home, full)
+	if errors.Is(err, errSqueezeNoLogLocation) {
+		// Nowhere to keep the full output: leave it whole rather than drop it.
+		return HookResult{}, nil
+	}
 	if err != nil {
 		return HookResult{}, err
 	}
@@ -92,7 +158,11 @@ func liveSqueezePost(ctx context.Context, db *sql.DB, env Envelope) (HookResult,
 }
 
 func liveSqueezeExemptCommand(cmd string) bool {
-	for _, r := range liveSqueezeExempt {
+	return liveSqueezeExemptWith(liveSqueezeExempt, cmd)
+}
+
+func liveSqueezeExemptWith(exempt []*regexp.Regexp, cmd string) bool {
+	for _, r := range exempt {
 		if r.MatchString(cmd) {
 			return true
 		}
@@ -179,17 +249,33 @@ func liveSqueezeText(text string, max, head, tail int) (string, int, bool) {
 	return result, raw, true
 }
 
-func liveSqueezeLog(root, text string) (string, error) {
-	if root == "" || !filepath.IsAbs(root) {
-		return "", errors.New("squeeze: missing repository root")
+// errSqueezeNoLogLocation means neither a git repository nor a user Legion
+// folder is available to hold the full output. It is not a failure.
+var errSqueezeNoLogLocation = errors.New("squeeze: no place to keep the full output")
+
+// liveSqueezeLog keeps the full output. A validated git repository keeps it in
+// its own .legion/logs and the returned path is relative to the repository. Any
+// other project (or none) keeps it in the user's own <home>/.legion/logs and the
+// returned path is absolute.
+func liveSqueezeLog(root, home, text string) (string, error) {
+	if root != "" && filepath.IsAbs(root) {
+		if realRoot, err := filepath.EvalSymlinks(root); err == nil {
+			if _, err = os.Stat(filepath.Join(realRoot, ".git")); err == nil {
+				return liveSqueezeWriteLog(realRoot, text, false)
+			}
+		}
 	}
-	realRoot, err := filepath.EvalSymlinks(root)
+	if home == "" || !filepath.IsAbs(home) {
+		return "", errSqueezeNoLogLocation
+	}
+	realHome, err := filepath.EvalSymlinks(home)
 	if err != nil {
-		return "", err
+		return "", errSqueezeNoLogLocation
 	}
-	if _, err = os.Stat(filepath.Join(realRoot, ".git")); err != nil {
-		return "", errors.New("squeeze: repository is not validated")
-	}
+	return liveSqueezeWriteLog(realHome, text, true)
+}
+
+func liveSqueezeWriteLog(realRoot, text string, absolute bool) (string, error) {
 	repo, err := os.OpenRoot(realRoot)
 	if err != nil {
 		return "", err
@@ -216,6 +302,9 @@ func liveSqueezeLog(root, text string) (string, error) {
 	}
 	if err = f.Close(); err != nil {
 		return "", err
+	}
+	if absolute {
+		return filepath.ToSlash(filepath.Join(realRoot, path)), nil
 	}
 	return filepath.ToSlash(path), nil
 }

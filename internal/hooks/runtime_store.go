@@ -25,32 +25,41 @@ type RuntimeStore struct {
 
 // OpenRuntimeStore validates every supplied location before CreateOrOpen* can
 // create anything, then opens repository and user stores on the host platform.
+//
+// An empty project means the host named no project this machine can use (for
+// example a foreign-platform working directory): no repository store is opened
+// or created, and only the user store is. A non-empty project that is not an
+// absolute host path is still an error.
 func OpenRuntimeStore(ctx context.Context, sqlite driver.Driver, home, project, commonDir string) (*RuntimeStore, error) {
 	p := state.HostPlatform()
 	_, err := state.NormalizedAbs(p, home)
 	if err != nil {
 		return nil, fmt.Errorf("hooks: invalid home: %w", err)
 	}
-	_, err = state.NormalizedAbs(p, project)
-	if err != nil {
-		return nil, fmt.Errorf("hooks: invalid project: %w", err)
-	}
-
-	if commonDir != "" {
-		_, err = state.NormalizedAbs(p, commonDir)
+	if project != "" {
+		_, err = state.NormalizedAbs(p, project)
 		if err != nil {
-			return nil, fmt.Errorf("hooks: invalid common directory: %w", err)
+			return nil, fmt.Errorf("hooks: invalid project: %w", err)
+		}
+		if commonDir != "" {
+			_, err = state.NormalizedAbs(p, commonDir)
+			if err != nil {
+				return nil, fmt.Errorf("hooks: invalid common directory: %w", err)
+			}
 		}
 	}
 	// Preserve native path spelling for case-sensitive filesystems. Only
 	// identity keys may be case-folded.
-	stores := &RuntimeStore{home: home, project: filepath.Clean(project)}
+	stores := &RuntimeStore{home: home}
 	// Repository and user state are independent. A failed optional store must
 	// not prevent dispatch, nor leave an unrelated caller database in use.
 	var openErr error
-	stores.Repo, openErr = state.CreateOrOpenRepo(ctx, sqlite, p, home, project, commonDir)
-	if openErr != nil {
-		stores.diagnostics = append(stores.diagnostics, redactedStoreDiagnostic("repository", openErr))
+	if project != "" {
+		stores.project = filepath.Clean(project)
+		stores.Repo, openErr = state.CreateOrOpenRepo(ctx, sqlite, p, home, project, commonDir)
+		if openErr != nil {
+			stores.diagnostics = append(stores.diagnostics, redactedStoreDiagnostic("repository", openErr))
+		}
 	}
 	stores.User, openErr = state.CreateOrOpenUser(ctx, sqlite, p, home)
 	if openErr != nil {
@@ -93,8 +102,15 @@ func (s *RuntimeStore) Dependencies(deps DispatchDependencies, project string) (
 	deps.DB = nil
 	deps.User = s.User
 	deps.Repo = s.Repo
-	if s.Repo != nil {
+	deps.Home = s.home
+	// A repository store written by a newer Legion stays read-only, and its
+	// schema is not ours to interpret: no repo-store handler is handed it. The
+	// stateless handlers see the same "no repository store" they see when it
+	// cannot be opened.
+	if s.Repo != nil && !s.Repo.Newer {
 		deps.DB = s.Repo.DB
+	} else {
+		deps.Repo = nil
 	}
 	if s.project != "" {
 		project = s.project
@@ -145,7 +161,7 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 		}
 		cfg := LoadHookConfig(home, other)
 		s, err := OpenRuntimeStore(ctx, sqlite, home, other, common)
-		if err != nil || s == nil || s.Repo == nil {
+		if err != nil || s == nil || s.Repo == nil || s.Repo.Newer {
 			if s != nil {
 				return nil, cfg, func() { _ = s.Close() }
 			}
@@ -163,15 +179,18 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 		}
 	})
 	defer func() { dispatchErr = errors.Join(dispatchErr, finish(stores.Close)) }()
+	// A newer repository store is reported once per (repository, found schema,
+	// supported schema), as a notice with the dispatch's own output and as one
+	// recorded row. Later dispatches stay quiet: the stores are already opened
+	// read-only and the stateful handlers are not bound (see Dependencies).
 	var schemaDiagnostic error
-	if stores.Repo != nil && stores.Repo.Newer {
-		env := Envelope{Host: "-", Event: "-", ProjectRoot: deps.ProjectRoot}
-		diagnostic := fmt.Errorf("schema-newer: %s", stores.Repo.Path)
-		if recordErr := deps.Failures.Record(ctx, env, "", HookResult{Decision: "allow"}, HandlerError{Name: "store", Err: diagnostic}); recordErr != nil {
-			schemaDiagnostic = errors.Join(diagnostic, recordErr)
-		} else {
-			schemaDiagnostic = diagnostic
-		}
+	// Only session_start and prompt carry a message on every host (Codex and
+	// Muse drop it on tool events, agy on all others), so the notice is shown
+	// and recorded there and nowhere else: a recorded notice was a shown one.
+	if stores.Repo != nil && stores.Repo.Newer && (env.Event == "session_start" || env.Event == "prompt") {
+		var notice string
+		notice, schemaDiagnostic = reportNewerRepoStore(ctx, stores.Repo, deps, env.Event)
+		deps.Notice = notice
 	}
 	// Only the validated runtime root can identify the repository in persisted rows.
 	env.ProjectRoot = deps.ProjectRoot
@@ -187,4 +206,43 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 	}
 	response, dispatchErr = Dispatch(ctx, req, deps)
 	return response, errors.Join(dispatchErr, schemaDiagnostic, storeDiagnostic)
+}
+
+// schemaNewerError names a repository store written by a newer Legion.
+type schemaNewerError struct{ Found, Supported int64 }
+
+func (e schemaNewerError) Error() string {
+	return fmt.Sprintf("schema-newer: repository store is schema %d, this Legion supports schema %d", e.Found, e.Supported)
+}
+
+// newerStoreDegraded names the checks that need the repository store. The
+// stateless checks (shell and edit rules, and the like) keep running.
+const newerStoreDegraded = "loop guard, run halt, turn and task records, progress and designer, edit-scope and plan checks, stop verification state, cognition notes"
+
+// reportNewerRepoStore returns the one notice for a repository store written
+// by a newer Legion, or "" when this schema pair was already reported for this
+// repository. The store is opened read-only and is neither migrated nor
+// downgraded here. A failure to record the notice is returned; the notice
+// itself still stands.
+func reportNewerRepoStore(ctx context.Context, repo *state.Store, deps DispatchDependencies, event string) (string, error) {
+	found := int64(0)
+	if probe, err := state.ProbeVersion(ctx, repo.DB, state.RepoSchemaLatest); err == nil && probe.Status == state.VersionFuture {
+		found = probe.Version
+	}
+	diagnostic := schemaNewerError{Found: found, Supported: state.RepoSchemaLatest}
+	notice := fmt.Sprintf("[legion] This repository's state database is schema %d, written by a newer Legion than this one (it supports schema %d). It is read-only here, so these checks are off: %s. The stateless checks still run. Update Legion to a release that supports repository schema %d to restore them; nothing was migrated or downgraded.",
+		found, state.RepoSchemaLatest, newerStoreDegraded, found)
+	// Without a user store that can record it (missing, or itself newer), the
+	// notice cannot be deduplicated: it is shown once per session instead.
+	if deps.Failures == nil || deps.Failures.DB == nil || deps.Failures.Newer {
+		if event == "session_start" {
+			return notice, nil
+		}
+		return "", nil
+	}
+	if deps.Failures.recorded(ctx, canonicalRepo(deps.ProjectRoot), "store", failureText(diagnostic)) {
+		return "", nil
+	}
+	env := Envelope{Host: "-", Event: "-", ProjectRoot: deps.ProjectRoot}
+	return notice, deps.Failures.Record(ctx, env, "", HookResult{Decision: "allow"}, HandlerError{Name: "store", Err: diagnostic})
 }

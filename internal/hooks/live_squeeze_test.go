@@ -43,8 +43,13 @@ func TestLiveSqueezePostDoesNotLogExemptOrUnvalidated(t *testing.T) {
 		if tc.cmd == "cat file" && (err != nil || got.ReplaceOutput != nil) {
 			t.Fatalf("exempt result=%#v err=%v", got, err)
 		}
-		if tc.cmd == "printf" && (err == nil || got.ReplaceOutput != nil) {
+		// Not a git repository and no user folder to keep the full output in:
+		// the output is left whole. That is a normal case, not an error.
+		if tc.cmd == "printf" && (err != nil || got.ReplaceOutput != nil) {
 			t.Fatalf("unvalidated result=%#v err=%v", got, err)
+		}
+		if _, statErr := os.Stat(filepath.Join(tc.root, ".legion")); !os.IsNotExist(statErr) {
+			t.Fatalf("a non-git root must not get a .legion folder: %v", statErr)
 		}
 	}
 }

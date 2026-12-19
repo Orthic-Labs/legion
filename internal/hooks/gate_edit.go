@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/planstate"
@@ -340,12 +341,17 @@ func hgEditInScope(rel string, scope []string) bool {
 	return false
 }
 
-var hgCriticalGlobCache = map[string]*regexp.Regexp{}
+// hgCriticalGlobCache memoizes compiled globs. Handlers run on their own
+// goroutines (and a timed-out one outlives its dispatch), so the cache is a
+// sync.Map like hgFnmatchCache; a compiled regexp is immutable and safe to share.
+var hgCriticalGlobCache sync.Map
 
 // hgRouterGlob is router/classify._glob_regex.
 func hgRouterGlob(pattern string) *regexp.Regexp {
-	if rx, ok := hgCriticalGlobCache[pattern]; ok {
-		return rx
+	if cached, ok := hgCriticalGlobCache.Load(pattern); ok {
+		if rx, ok := cached.(*regexp.Regexp); ok {
+			return rx
+		}
 	}
 	pat := hgSlash(pattern)
 	var out strings.Builder
@@ -373,8 +379,8 @@ func hgRouterGlob(pattern string) *regexp.Regexp {
 		text = text[:len(text)-3] + "(?:/.*)?"
 	}
 	rx := hgRx(`(?is)^` + text + `\z`)
-	hgCriticalGlobCache[pattern] = rx
-	return rx
+	actual, _ := hgCriticalGlobCache.LoadOrStore(pattern, rx)
+	return actual.(*regexp.Regexp)
 }
 
 // hgCriticalEdit is router/classify.depth_at_edit == "L3": the edited path

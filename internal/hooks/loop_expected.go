@@ -58,6 +58,13 @@ func loopCriterionNote(ctx context.Context, q loopQuerier, command string, exitC
 }
 
 func classifyLoopFailure(ctx context.Context, q loopQuerier, session, root string, c liveLoopCall) loopFailureClass {
+	return classifyLoopFailureWith(ctx, q, session, c, func() (liveRunIdentity, error) { return readLiveRunIdentity(ctx, root) })
+}
+
+// classifyLoopFailureWith takes the run identity from the caller, so a caller
+// holding a write transaction reads it (a git call) before the transaction
+// opens and never inside it.
+func classifyLoopFailureWith(ctx context.Context, q loopQuerier, session string, c liveLoopCall, readIdentity func() (liveRunIdentity, error)) loopFailureClass {
 	if c.kind != "shell" {
 		return loopFailureActual
 	}
@@ -72,7 +79,7 @@ func classifyLoopFailure(ctx context.Context, q loopQuerier, session, root strin
 	if q.QueryRowContext(ctx, "SELECT 1 FROM runs WHERE session = ? LIMIT 1", session).Scan(&pending) != nil {
 		return loopFailureActual
 	}
-	identity, err := readLiveRunIdentity(ctx, root)
+	identity, err := readIdentity()
 	if err != nil {
 		return loopFailureActual
 	}
