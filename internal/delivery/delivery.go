@@ -38,29 +38,45 @@ type Runner struct {
 	Gate func(dir string, args ...string) (out string, code int, found bool)
 }
 
-// DefaultRunner runs the real git and the gate found on PATH.
-func DefaultRunner() Runner {
+// DefaultRunner runs the real git and the gate found on PATH, with no deadline
+// beyond the per-call limit.
+func DefaultRunner() Runner { return RunnerWithin(context.Background()) }
+
+// outputLimit bounds what one call may print; the rest is dropped and the
+// answer is then unreadable, never silently partial.
+const outputLimit = 8 << 20
+
+// RunnerWithin runs the real git and the gate under ctx: no call outlives the
+// caller's deadline, and a call cut off by it says so.
+func RunnerWithin(parent context.Context) Runner {
 	run := func(dir, name string, args ...string) (string, int, bool) {
 		path, err := exec.LookPath(name)
 		if err != nil {
 			return "", 0, false
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), runLimit)
+		ctx, cancel := context.WithTimeout(parent, runLimit)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, path, args...)
 		cmd.Dir = dir
-		out, err := cmd.Output()
-		if err == nil {
-			return string(out), 0, true
-		}
+		var stdout, stderr limitedBuffer
+		stdout.max, stderr.max = outputLimit, 64<<10
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		err = cmd.Run()
 		if ctx.Err() != nil {
-			return name + " did not answer in " + runLimit.String(), -1, true
+			return name + " did not answer before the deadline", -1, true
+		}
+		if stdout.over {
+			return name + " printed more than " + fmt.Sprint(outputLimit>>20) + " MiB", -1, true
+		}
+		if err == nil {
+			return stdout.String(), 0, true
 		}
 		if exit, isExit := err.(*exec.ExitError); isExit {
-			if len(out) == 0 {
-				out = exit.Stderr
+			out := stdout.String()
+			if out == "" {
+				out = stderr.String()
 			}
-			return string(out), exit.ExitCode(), true
+			return out, exit.ExitCode(), true
 		}
 		return "", 0, false
 	}
@@ -71,6 +87,20 @@ func DefaultRunner() Runner {
 		},
 		Gate: func(dir string, args ...string) (string, int, bool) { return run(dir, "gate", args...) },
 	}
+}
+
+type limitedBuffer struct {
+	strings.Builder
+	max  int
+	over bool
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if b.Len()+len(p) > b.max {
+		b.over = true
+		return len(p), nil
+	}
+	return b.Builder.Write(p)
 }
 
 // Options are the repository's own settings.
@@ -111,8 +141,11 @@ func short(sha string) string {
 
 // DecidePush answers for the commits a push sends. A deleted ref, a ref under
 // refs/heads/backup/, commits already on a remote and commits that change only
-// ignored paths need nothing. When the gate cannot answer, the push goes and
-// the verdict says why it was not checked.
+// ignored paths need nothing. For the rest the gate's stored preflight is
+// required, and with push.qualification "local" also the stored build and
+// tests of every workspace the pushed commits touch: the gate's own dry-run
+// plan says which files each workspace reads. When the gate cannot answer,
+// the push goes unchecked and the verdict's notes say so.
 func DecidePush(r Runner, repo string, refs []Ref, opt Options) Verdict {
 	v := Verdict{Allow: true}
 	seen := map[string]bool{}
@@ -126,7 +159,9 @@ func DecidePush(r Runner, repo string, refs []Ref, opt Options) Verdict {
 		if ok && strings.TrimSpace(fresh) == "" {
 			continue
 		}
-		if paths, ok := r.Git(repo, "log", "-m", "--format=", "--name-only", tip, "--not", "--remotes"); ok && opt.Ignored != nil && onlyIgnored(paths, opt.Ignored) {
+		listed, listedOK := r.Git(repo, "log", "-m", "--format=", "--name-only", tip, "--not", "--remotes")
+		changed := changedPaths(listed)
+		if listedOK && opt.Ignored != nil && len(changed) > 0 && onlyIgnored(changed, opt.Ignored) {
 			continue
 		}
 		to := "build"
@@ -143,11 +178,19 @@ func DecidePush(r Runner, repo string, refs []Ref, opt Options) Verdict {
 			if strings.Contains(out, "no step list in the commit") {
 				continue
 			}
-			first := strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
-			v.Notes = append(v.Notes, fmt.Sprintf("the gate gave no stored result for %s (exit %d: %s), so it was not checked", short(tip), code, first))
+			v.Notes = append(v.Notes, fmt.Sprintf("the gate gave no stored result for %s (exit %d: %s), so it was not checked", short(tip), code, firstLine(out)))
 			continue
 		}
-		problem, remedy, failed := judge(s, to)
+		var affected []string
+		if to == "build" {
+			var note string
+			affected, note = affectedWorkspaces(r, repo, tip, changed, listedOK)
+			if note != "" {
+				v.Notes = append(v.Notes, note+", so "+short(tip)+" was not checked")
+				continue
+			}
+		}
+		problem, remedy, failed := judge(s, to, affected)
 		if problem == "" {
 			continue
 		}
@@ -166,53 +209,136 @@ func DecidePush(r Runner, repo string, refs []Ref, opt Options) Verdict {
 	return v
 }
 
-func judge(s stored, to string) (problem, remedy string, failed bool) {
+func firstLine(out string) string {
+	return strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
+}
+
+func changedPaths(listed string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, p := range strings.Split(listed, "\n") {
+		p = strings.TrimSpace(p)
+		if p != "" && !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+type plan struct {
+	Workspaces []struct {
+		ID    string   `json:"id"`
+		Reads []string `json:"reads"`
+	} `json:"workspaces"`
+}
+
+// affectedWorkspaces names the workspaces whose declared inputs hold a changed
+// path, from the gate's dry-run plan of the commit. A path read by every
+// workspace (a shared lockfile) selects every workspace: Legion never guesses
+// which of them a change really reaches. An answer that cannot be proved is a
+// note, never an empty set.
+func affectedWorkspaces(r Runner, repo, tip string, changed []string, listedOK bool) ([]string, string) {
+	if !listedOK {
+		return nil, "git could not list the files the push changes"
+	}
+	out, code, found := r.Gate(repo, "preflight", repo, "--commit", tip, "--dry-run", "--json")
+	if !found {
+		return nil, "the gate is not installed here"
+	}
+	var p plan
+	if code != 0 || json.Unmarshal([]byte(out), &p) != nil {
+		return nil, fmt.Sprintf("the gate gave no plan for %s (exit %d: %s)", short(tip), code, firstLine(out))
+	}
+	var ids []string
+	for _, w := range p.Workspaces {
+		if w.ID == "" {
+			continue
+		}
+		if len(w.Reads) == 0 {
+			ids = append(ids, w.ID)
+			continue
+		}
+		if touches(w.Reads, changed) {
+			ids = append(ids, w.ID)
+		}
+	}
+	sort.Strings(ids)
+	return ids, ""
+}
+
+func touches(reads, changed []string) bool {
+	for _, r := range reads {
+		r = strings.TrimSuffix(strings.TrimPrefix(r, "./"), "/")
+		for _, c := range changed {
+			if r == "" || r == "." || c == r || strings.HasPrefix(c, r+"/") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// listLimit bounds how many workspace names a refusal prints.
+const listLimit = 8
+
+func judge(s stored, to string, affected []string) (problem, remedy string, failed bool) {
 	if s.ClassA == "fail" || s.TestsStatus == "fail" {
 		return fmt.Sprintf("the gate's stored result is a failure (preflight %s, tests %s)", s.ClassA, s.TestsStatus),
 			"fix what failed and run the gate again", true
 	}
-	if to == "preflight" {
-		if s.ClassA == "pass" {
-			return "", "", false
-		}
-		return "no stored passing gate preflight (preflight " + s.ClassA + ")", "run: gate preflight .", false
+	var problems, remedies []string
+	if s.ClassA != "pass" {
+		problems = append(problems, "no stored passing gate preflight (preflight "+s.ClassA+")")
+		remedies = append(remedies, "gate preflight .")
 	}
-	var missing, ids []string
-	for id, w := range s.Workspaces {
-		ids = append(ids, id)
-		for _, step := range w.NotStored {
-			missing = append(missing, id+" "+step)
+	if to == "build" {
+		var missing, ids []string
+		for _, id := range affected {
+			w, ok := s.Workspaces[id]
+			switch {
+			case !ok:
+				missing = append(missing, id+" (no stored result)")
+			case len(w.NotStored) > 0:
+				missing = append(missing, id+" "+strings.Join(w.NotStored, " "))
+			default:
+				continue
+			}
+			ids = append(ids, id)
+		}
+		if len(ids) > 0 {
+			problems = append(problems, fmt.Sprintf("%d of the %d workspaces this push touches have no stored passing build or tests: %s", len(ids), len(affected), capList(missing)))
+			build := "gate build ."
+			for _, id := range ids[:min(len(ids), listLimit)] {
+				build += " --workspace " + id
+			}
+			if len(ids) > listLimit {
+				build += fmt.Sprintf(" (plus --workspace for the other %d; gate preflight . --dry-run --json lists them)", len(ids)-listLimit)
+			}
+			remedies = append(remedies, build)
 		}
 	}
-	sort.Strings(missing)
-	sort.Strings(ids)
-	if s.ClassA == "pass" && (s.TestsStatus == "pass" || s.TestsStatus == "not-required") && len(missing) == 0 {
+	if len(problems) == 0 {
 		return "", "", false
 	}
-	problem = fmt.Sprintf("no stored passing gate build (preflight %s, tests %s", s.ClassA, s.TestsStatus)
-	if len(missing) > 0 {
-		problem += "; not stored: " + strings.Join(missing, ", ")
-	}
-	remedy = "run: gate build ."
-	for _, id := range ids {
-		remedy += " --workspace " + id
-	}
-	return problem + ")", remedy, false
+	return strings.Join(problems, "; "), "run: " + strings.Join(remedies, ", then "), false
 }
 
-func onlyIgnored(paths string, ignored func(string) bool) bool {
-	any := false
-	for _, p := range strings.Split(paths, "\n") {
-		p = strings.TrimSpace(p)
-		if p == "" {
-			continue
-		}
-		any = true
+func capList(items []string) string {
+	if len(items) <= listLimit {
+		return strings.Join(items, "; ")
+	}
+	return strings.Join(items[:listLimit], "; ") + fmt.Sprintf("; and %d more", len(items)-listLimit)
+}
+
+func onlyIgnored(paths []string, ignored func(string) bool) bool {
+	for _, p := range paths {
 		if !ignored(p) {
 			return false
 		}
 	}
-	return any
+	return len(paths) > 0
 }
 
 type secretRule struct {

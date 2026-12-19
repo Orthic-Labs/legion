@@ -310,10 +310,10 @@ func hgTestRepo(t *testing.T) string {
 
 func TestGateNeverAsksForGitOperations(t *testing.T) {
 	real := delivery.DefaultRunner()
-	hgDeliveryRunner = func() delivery.Runner {
+	hgDeliveryRunner = func(context.Context) delivery.Runner {
 		return delivery.Runner{Git: real.Git, Gate: func(string, ...string) (string, int, bool) { return "", 0, false }}
 	}
-	t.Cleanup(func() { hgDeliveryRunner = delivery.DefaultRunner })
+	t.Cleanup(func() { hgDeliveryRunner = delivery.RunnerWithin })
 	repo := hgTestRepo(t)
 	hgGitIn(t, repo, "branch", "feature")
 	if err := os.WriteFile(filepath.Join(repo, "a.txt"), []byte("changed\n"), 0o644); err != nil {

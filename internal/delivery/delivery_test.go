@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -18,7 +19,10 @@ type fake struct {
 	gateCode int
 	noGate   bool
 	asked    []string
+	plans    map[string]string
 }
+
+const onePlan = `{"workspaces":[{"id":"root","reads":["."]}]}`
 
 func (f *fake) runner() Runner {
 	return Runner{
@@ -40,6 +44,12 @@ func (f *fake) runner() Runner {
 				return "", 0, false
 			}
 			f.asked = append(f.asked, strings.Join(args, " "))
+			if args[0] == "preflight" {
+				if plan, ok := f.plans[args[3]]; ok {
+					return plan, 0, true
+				}
+				return onePlan, 0, true
+			}
 			return f.stored[args[3]], f.gateCode, true
 		},
 	}
@@ -72,7 +82,7 @@ func TestPushIsJudgedByTheOutgoingCommitNotTheCheckout(t *testing.T) {
 	if bad.Allow || bad.Code != "not-built" || !strings.Contains(bad.Reason, "refs/heads/b at bbbbbbbbbb") || !strings.Contains(bad.Reason, "root test:1") {
 		t.Fatalf("the unbuilt ref is named: %+v", bad)
 	}
-	if bad.Remedy != "run: gate build . --workspace root" {
+	if bad.Remedy != "run: gate preflight ., then gate build . --workspace root" {
 		t.Fatalf("remedy: %q", bad.Remedy)
 	}
 }
@@ -110,7 +120,7 @@ func TestStoredFailureRefusesAndCIQualificationAsksOnlyForPreflight(t *testing.T
 	}
 	f.stored[tipA], f.asked = unbuilt, nil
 	v = DecidePush(f.runner(), "/r", []Ref{{"", tipA, "refs/heads/a", zero}}, Options{Qualification: "ci"})
-	if v.Allow || v.Remedy != "run: gate preflight ." || !strings.HasSuffix(f.asked[0], "--to preflight") {
+	if v.Allow || v.Remedy != "run: gate preflight ." || !strings.HasSuffix(f.asked[0], "--to preflight") || len(f.asked) != 1 {
 		t.Fatalf("ci qualification: %+v asked %v", v, f.asked)
 	}
 	f.stored[tipA] = `{"class_a":"pass","tests_status":"missing","workspaces":{"root":{"not_stored":["test:1"]}}}`
@@ -129,6 +139,81 @@ func TestPushGoesWithANoteWhenTheGateCannotAnswer(t *testing.T) {
 	v = DecidePush(f.runner(), "/r", []Ref{{"", tipA, "refs/heads/a", zero}}, Options{})
 	if !v.Allow || len(v.Notes) != 1 || !strings.Contains(v.Notes[0], "exit 2: gate stored: no manifest") {
 		t.Fatalf("no answer: %+v", v)
+	}
+}
+
+// rightkitLike has one shared lockfile every Rust workspace reads, two crates
+// and a package no workspace reads.
+const rightkitLike = `{"workspaces":[
+{"id":"crate-a","reads":[".cargo","Cargo.lock","Cargo.toml","crates/crate-a"]},
+{"id":"crate-b","reads":[".cargo","Cargo.lock","Cargo.toml","crates/crate-b"]},
+{"id":"crate-c","reads":[".cargo","Cargo.lock","Cargo.toml","crates/crate-c"]}]}`
+
+const nothingStored = `{"class_a":"pass","tests_status":"missing","workspaces":{
+"crate-a":{"not_stored":["build:1","test:1"]},"crate-b":{"not_stored":["build:1","test:1"]},"crate-c":{"not_stored":["build:1","test:1"]}}}`
+
+const onlyAStored = `{"class_a":"pass","tests_status":"missing","workspaces":{
+"crate-a":{"not_stored":[]},"crate-b":{"not_stored":["build:1","test:1"]},"crate-c":{"not_stored":["build:1","test:1"]}}}`
+
+func TestPushAsksOnlyForTheWorkspacesItTouches(t *testing.T) {
+	ref := []Ref{{"refs/heads/a", tipA, "refs/heads/a", zero}}
+	f := &fake{fresh: map[string]bool{tipA: true}, paths: map[string]string{tipA: "crates/crate-a/src/lib.rs\n"},
+		stored: map[string]string{tipA: onlyAStored}, plans: map[string]string{tipA: rightkitLike}}
+	if v := DecidePush(f.runner(), "/r", ref, Options{}); !v.Allow {
+		t.Fatalf("a one-crate change needs only that crate: %+v", v)
+	}
+	f.stored[tipA] = nothingStored
+	v := DecidePush(f.runner(), "/r", ref, Options{})
+	if v.Allow || !strings.Contains(v.Reason, "1 of the 1 workspaces") || v.Remedy != "run: gate build . --workspace crate-a" {
+		t.Fatalf("only the touched crate is named: %+v", v)
+	}
+	f.paths[tipA] = "docs/guide.md\npackages/release/x.mjs\n"
+	if v := DecidePush(f.runner(), "/r", ref, Options{}); !v.Allow {
+		t.Fatalf("a change no workspace reads needs only the preflight: %+v", v)
+	}
+	f.paths[tipA] = "Cargo.lock\n"
+	v = DecidePush(f.runner(), "/r", ref, Options{})
+	if v.Allow || !strings.Contains(v.Reason, "3 of the 3 workspaces") {
+		t.Fatalf("a shared lockfile stays broad until the gate can narrow it: %+v", v)
+	}
+}
+
+func TestRefusalListIsBounded(t *testing.T) {
+	var plan, stored strings.Builder
+	plan.WriteString(`{"workspaces":[`)
+	stored.WriteString(`{"class_a":"pass","tests_status":"missing","workspaces":{`)
+	for i := 0; i < 300; i++ {
+		if i > 0 {
+			plan.WriteString(",")
+			stored.WriteString(",")
+		}
+		id := "w" + strconv.Itoa(i)
+		plan.WriteString(`{"id":"` + id + `","reads":["Cargo.lock"]}`)
+		stored.WriteString(`"` + id + `":{"not_stored":["build:1","test:1"]}`)
+	}
+	plan.WriteString("]}")
+	stored.WriteString("}}")
+	f := &fake{fresh: map[string]bool{tipA: true}, paths: map[string]string{tipA: "Cargo.lock\n"},
+		stored: map[string]string{tipA: stored.String()}, plans: map[string]string{tipA: plan.String()}}
+	v := DecidePush(f.runner(), "/r", []Ref{{"refs/heads/a", tipA, "refs/heads/a", zero}}, Options{})
+	if v.Allow || !strings.Contains(v.Reason, "300 of the 300") || !strings.Contains(v.Reason, "and 292 more") {
+		t.Fatalf("bounded reason: %+v", v)
+	}
+	if strings.Count(v.Remedy, "--workspace") != listLimit+1 || len(v.Reason)+len(v.Remedy) > 2000 {
+		t.Fatalf("bounded remedy (%d chars): %s", len(v.Reason)+len(v.Remedy), v.Remedy)
+	}
+}
+
+func TestUnprovableScopeIsANoteNeverAnEmptySet(t *testing.T) {
+	f := &fake{fresh: map[string]bool{tipA: true}, paths: map[string]string{tipA: "crates/crate-a/x.rs\n"},
+		stored: map[string]string{tipA: onlyAStored}, plans: map[string]string{tipA: "not json"}}
+	v := DecidePush(f.runner(), "/r", []Ref{{"refs/heads/a", tipA, "refs/heads/a", zero}}, Options{})
+	if !v.Allow || len(v.Notes) != 1 || !strings.Contains(v.Notes[0], "no plan") || !strings.Contains(v.Notes[0], "was not checked") {
+		t.Fatalf("an unreadable plan is reported as unchecked: %+v", v)
+	}
+	f.plans[tipA] = `{"workspaces":[{"id":"crate-b","reads":[]}]}`
+	if v := DecidePush(f.runner(), "/r", []Ref{{"refs/heads/a", tipA, "refs/heads/a", zero}}, Options{}); v.Allow {
+		t.Fatalf("a workspace with no declared inputs counts as touched: %+v", v)
 	}
 }
 
