@@ -414,3 +414,50 @@ func TestUpdateFromAnEarlierLayoutRemovesItsProgramsAndRegistersAgain(t *testing
 		}
 	}
 }
+
+func TestAFailedUpgradeFromAnEarlierLayoutGivesItsLaunchersAndGitHooksBack(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the release programs are stood in for by shell scripts")
+	}
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(base, "Orthic Labs", "Legion")
+	home := filepath.Join(base, "home")
+	tools := filepath.Join(base, "tools.log")
+	t.Setenv("LEGION_UPDATE_TEST_LOG", filepath.Join(base, "calls.log"))
+	t.Setenv("LEGION_UPDATE_TEST_TOOLS", tools)
+	t.Setenv("LEGION_HOME", "")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	run := func(args ...string) (int, map[string]any, string) {
+		t.Helper()
+		var out, errOut bytes.Buffer
+		code := runUpdate(append(args, "--root", root), &out, &errOut)
+		var got map[string]any
+		_ = json.Unmarshal(out.Bytes(), &got)
+		return code, got, errOut.String()
+	}
+	old := updateLegacyTreeOf(t, filepath.Join(base, "v1.0.9"), "1.0.9")
+	fresh := updateTree(t, filepath.Join(base, "v1.0.10"), "1.0.10", "1.0.10", false)
+	// The new release's harness registration fails after its launchers and git
+	// hooks were already written.
+	updateScripted(t, fresh, "1.0.10", "case \"$*\" in *refresh*) echo 'cannot refresh' >&2; exit 9;; esac", updateHostsJSON("claude-code", "current", "1.0.10", true))
+	if code, got, errOut := run("--from", old, "--confirm"); code != 0 || got["status"] != "applied" {
+		t.Fatalf("install of the earlier layout: %d %v %s", code, got, errOut)
+	}
+	code, got, errOut := run("--from", fresh, "--confirm")
+	if code != 1 || got["status"] != "rolled-back" {
+		t.Fatalf("the failed upgrade is rolled back: %d %v %s", code, got, errOut)
+	}
+	if id, err := updateReadIdentity(filepath.Join(root, "current")); err != nil || id.Version != "1.0.9" {
+		t.Fatalf("the earlier release is current again: %+v %v", id, err)
+	}
+	raw, _ := os.ReadFile(tools)
+	calls := string(raw)
+	first := strings.Index(calls, "1.0.10 install path")
+	if first < 0 || strings.Count(calls, "1.0.9 lg-install path") < 2 || strings.LastIndex(calls, "1.0.9 lg-install path") < first {
+		t.Fatalf("the launchers the failed release removed are written again by the release that is back:\n%s", calls)
+	}
+}

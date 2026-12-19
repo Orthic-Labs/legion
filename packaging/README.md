@@ -13,7 +13,7 @@ One tree per platform, the same one a harness loads and the commands run from:
 
 | Folder | Holds |
 |---|---|
-| `bin/` | The Go commands: `legion` and the `lg-*` tools |
+| `bin/` | The one Go program, `legion`; every tool is a `legion` subcommand |
 | `share/legion/` | The runtime identity (`release.json`) and the assets the commands read |
 | `plugin/` | The generated plugin: every harness manifest, the hooks, the ten agent commands and the 45 library skills. No MCP server and no top-level `bin/` |
 
@@ -302,8 +302,8 @@ One command runs a machine's installed qualification and writes the report:
 
     go run ./cmd/xtask qualify-machine --install --report legion-qualification.md
 
-It builds the checkout, runs `lg-doctor qualify` on the build, installs it as the machine's release
-(the release that was installed stays as `previous`), runs `lg-doctor qualify` again from the install,
+It builds the checkout, runs `legion doctor qualify` on the build, installs it as the machine's release
+(the release that was installed stays as `previous`), runs `legion doctor qualify` again from the install,
 starts one live Claude Code session that runs a failing command and reads back which hook program
 answered, checks that Claude Code did not cut the skill listing, installs a second build with the next
 version number over the open session and checks that the session stays on its release, then rolls back

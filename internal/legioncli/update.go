@@ -404,6 +404,24 @@ func (u *updateRun) refreshGitHooks() error {
 	return nil
 }
 
+// restoreLegacyCommands gives a release of the earlier layout that is current
+// again its launchers and its git hooks. The release that failed removed the
+// launchers of the lg-* programs and pointed the git hooks at itself, and the
+// earlier release's legion has no guard command for those hooks to call.
+func (u *updateRun) restoreLegacyCommands() {
+	if !updateLegacyTree(u.current) {
+		return
+	}
+	if !u.noPath {
+		if out, err := u.run(u.current, "lg-install", "path"); err != nil {
+			u.step("commands on PATH", "failed", out)
+		} else {
+			u.step("commands on PATH", "ok", lastLine(out))
+		}
+	}
+	_ = u.refreshGitHooks()
+}
+
 func (u *updateRun) runShown(tree, name string, args ...string) (string, string, error) {
 	cmd := exec.Command(updateExe(tree, name), args...)
 	cmd.Env = append(os.Environ(), "LEGION_PROGRESS=1")
@@ -742,6 +760,7 @@ func (u *updateRun) restore(hadPrevious bool) error {
 	}
 	_ = os.RemoveAll(failed)
 	_ = os.Rename(u.older(), u.previous)
+	u.restoreLegacyCommands()
 	detail := "the previous release is current again"
 	if !u.noHosts {
 		if err := u.registerHosts("refresh", "rollback registration"); err != nil {
