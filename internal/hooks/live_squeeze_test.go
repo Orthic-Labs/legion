@@ -55,3 +55,16 @@ func TestLiveSqueezeTextRetainsFailureSignal(t *testing.T) {
 		t.Fatalf("output omitted signal: %q", out)
 	}
 }
+
+func TestLiveSqueezeLeavesTheOutputOfLegionToolsAlone(t *testing.T) {
+	for _, cmd := range []string{"lg-ctx", "legion ctx", "legion hunks --worktree", "legion task show", "legion verify --status"} {
+		if !liveSqueezeExemptCommand(cmd) {
+			t.Errorf("%q prints a digest already and is not squeezed", cmd)
+		}
+	}
+	for _, cmd := range []string{"legion update --check", "legion audit .", "legion", "legionella ctx", "go test ./..."} {
+		if liveSqueezeExemptCommand(cmd) {
+			t.Errorf("%q is not a tool and is squeezed like any command", cmd)
+		}
+	}
+}

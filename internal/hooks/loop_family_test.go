@@ -205,3 +205,16 @@ func TestTokenizeFailureAndDanglingFlag(t *testing.T) {
 		t.Error("cmd family has no selection")
 	}
 }
+
+func TestLegionReadToolsAreReadOnlyLikeLgTools(t *testing.T) {
+	for _, cmd := range []string{"lg-ctx", "legion ctx", "legion hunks --staged", "legion risk", "legion files retry", "legion stats --since 7d", "legion hotspots"} {
+		if !loopFamReadOnly.MatchString(cmd) {
+			t.Errorf("%q reads and is read-only", cmd)
+		}
+	}
+	for _, cmd := range []string{"legion task new x", "legion guard approve k", "legion update", "legion install git"} {
+		if loopFamReadOnly.MatchString(cmd) {
+			t.Errorf("%q is not a read tool", cmd)
+		}
+	}
+}
