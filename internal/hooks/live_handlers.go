@@ -87,7 +87,7 @@ func bindLiveHandlers(deps *DispatchDependencies) {
 			if !failed {
 				reopenErr = liveReopenOnEdit(ctx, db, env, cfg)
 			}
-			result, handled, err := genericResult(liveSqueezePost(ctx, db, env))
+			result, handled, err := genericResult(liveSqueezePostCfg(ctx, db, env, cfg, deps.Home))
 			if !failed {
 				if line := groundEdit(ctx, db, env, cfg); line != "" {
 					result.Context = strings.TrimSpace(result.Context + "\n" + line)

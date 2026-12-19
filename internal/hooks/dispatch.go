@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/state"
@@ -30,6 +31,8 @@ type DispatchDependencies struct {
 	User        *state.Store     // User store (orders, failures); caller-owned.
 	Failures    *FailureRecorder // Separate user database, never the repository store.
 	ProjectRoot string
+	Home        string // The user's home; its .legion folder holds user-level logs.
+	Notice      string // One visible message added to this dispatch's result.
 	Now         int64
 	Config      map[string]any
 	Disabled    string
@@ -68,6 +71,11 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 	env.ProjectRoot = deps.ProjectRoot
 	if env.Cwd == "" {
 		env.Cwd = env.ProjectRoot
+	} else if env.ProjectRoot == "" && !filepath.IsAbs(filepath.FromSlash(env.Cwd)) {
+		// No usable project, and the host's directory is not a path on this
+		// machine (a foreign platform's, or relative). Handlers that fall back
+		// to the working directory must not resolve it against our own.
+		env.Cwd = ""
 	}
 	if deps.Config == nil {
 		deps.Config = map[string]any{}
@@ -134,6 +142,13 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 			}
 		}
 		result, runErr = RunGeneric(runCtx, env, deps.Disabled, handler)
+	}
+
+	if deps.Notice != "" {
+		if result.UserMessage != "" {
+			result.UserMessage += "\n"
+		}
+		result.UserMessage += deps.Notice
 	}
 
 	// Rendering is pure and must still run after a handler deadline.

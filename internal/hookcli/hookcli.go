@@ -83,6 +83,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// A host reports its own working directory (agy runs hooks in the plugin
 	// directory), so the project comes from the payload unless --project says
 	// otherwise. The payload is read once here and handed on unchanged.
+	projectUnavailable := false
 	if !explicitProject && stdin != nil {
 		raw, readErr := hooks.ReadHostInput(ctx, stdin)
 		if readErr != nil {
@@ -91,15 +92,25 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			stdin = bytes.NewReader(raw)
 			if cwd := hooks.PayloadCwd(fs.Arg(0), raw); cwd != "" {
 				native := filepath.FromSlash(cwd)
-				if info, statErr := os.Stat(native); statErr == nil && info.IsDir() && filepath.IsAbs(native) {
+				if !filepath.IsAbs(native) {
+					// The host named a directory that is not a path on this
+					// machine (a Windows path on a POSIX host, or the reverse).
+					// It is not a local repository, and no trusted mapping
+					// resolves it, so there is no project: the process
+					// directory is not a stand-in for it.
+					projectUnavailable = true
+				} else if info, statErr := os.Stat(native); statErr == nil && info.IsDir() {
 					*project = filepath.Clean(native)
 				}
 			}
 		}
 	}
+	if projectUnavailable {
+		*project, *common = "", ""
+	}
 	// modernc's driver is pure Go and its zero-value driver has no optional
 	// registrations; this keeps one process per request and no global state.
-	if *common == "" {
+	if *common == "" && *project != "" {
 		cmd := exec.CommandContext(ctx, "git", "-C", *project, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir")
 		if raw, e := cmd.Output(); e == nil {
 			paths := strings.Split(strings.TrimRight(string(raw), "\r\n"), "\n")

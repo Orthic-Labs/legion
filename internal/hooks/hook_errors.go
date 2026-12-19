@@ -77,6 +77,11 @@ func (r FailureRecorder) Record(ctx context.Context, env Envelope, opClass Opera
 			if failure.Module == "dispatcher" && result.Decision == "deny" {
 				outcome = "denied"
 			}
+			// A stop check that ran out of time is incomplete, not passed,
+			// whichever check it was.
+			if event == "stop" && strings.HasPrefix(failure.Error, "StopTimeoutError:") {
+				outcome = "unverified"
+			}
 			moduleOp = operationName(opClass)
 			if failure.Module == "squeeze" {
 				moduleOp = "squeeze"
@@ -93,6 +98,17 @@ func (r FailureRecorder) Record(ctx context.Context, env Envelope, opClass Opera
 		return r.recordFallback(writeErr, env, opClass, result, err)
 	}
 	return nil
+}
+
+// recorded reports whether the user store already holds a row for this module,
+// repository and exact error text. It reads only; an unavailable or newer
+// store reads as "not recorded".
+func (r FailureRecorder) recorded(ctx context.Context, repo, module, text string) bool {
+	if r.DB == nil || r.Newer {
+		return false
+	}
+	var one int
+	return r.DB.QueryRowContext(ctx, "SELECT 1 FROM hook_errors WHERE module = ? AND repo = ? AND error = ? LIMIT 1", module, repo, text).Scan(&one) == nil
 }
 
 // withImmediateWrite keeps BEGIN IMMEDIATE and all statements on one SQLite

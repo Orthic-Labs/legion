@@ -50,12 +50,61 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 	if session == "" {
 		session = "default"
 	}
-	fingerprint := env.ProjectRoot
-	tx, err := db.BeginTx(ctx, nil)
+	// One immediate write transaction: the read of the sequence and every update
+	// that follows it are serialized with any other writer. A deferred
+	// transaction that reads first and writes later fails with
+	// SQLITE_BUSY_SNAPSHOT when another process wrote in between, and its
+	// counter updates would be lost. Contention is bounded by the store's busy
+	// timeout; nothing inside the transaction calls out of the process.
+	readIdentity := liveLoopPrefetchIdentity(ctx, db, env, calls, session)
+	var result HookResult
+	err := withImmediateWrite(ctx, db, func(conn *sql.Conn) error {
+		var runErr error
+		result, runErr = liveLoopGuardTx(ctx, conn, env, calls, session, now, readIdentity)
+		return runErr
+	})
 	if err != nil {
 		return HookResult{}, err
 	}
-	defer func() { _ = tx.Rollback() }()
+	return result, nil
+}
+
+// loopTx is the statement surface of the open write transaction. Commit and
+// rollback belong to withImmediateWrite.
+type loopTx interface {
+	loopQuerier
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// liveLoopPrefetchIdentity reads the run identity (git calls) before the write
+// transaction opens, and only when a failing shell call in this batch could be
+// matched against a submitted run. The returned reader never calls out.
+func liveLoopPrefetchIdentity(ctx context.Context, db *sql.DB, env Envelope, calls []liveLoopCall, session string) func() (liveRunIdentity, error) {
+	missing := func() (liveRunIdentity, error) { return liveRunIdentity{}, errors.New("run identity not read") }
+	candidate := false
+	for _, call := range calls {
+		if call.interrupted || call.kind != "shell" {
+			continue
+		}
+		if base, _, _ := liveLoopSignature(call, env.ProjectRoot); base != "" && !strings.HasPrefix(base, "refusal-") {
+			candidate = true
+			break
+		}
+	}
+	if !candidate {
+		return missing
+	}
+	var one int
+	if db.QueryRowContext(ctx, "SELECT 1 FROM runs WHERE session = ? LIMIT 1", session).Scan(&one) != nil {
+		return missing
+	}
+	identity, err := readLiveRunIdentity(ctx, env.ProjectRoot)
+	return func() (liveRunIdentity, error) { return identity, err }
+}
+
+func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, calls []liveLoopCall, session string, now int64, readIdentity func() (liveRunIdentity, error)) (HookResult, error) {
+	fingerprint := env.ProjectRoot
+	var err error
 	var seq int64
 	if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM loop_calls WHERE session = ?", session).Scan(&seq); err != nil {
 		return HookResult{}, err
@@ -83,7 +132,7 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 		}
 		base, passed, family := liveLoopSignature(call, fingerprint)
 		if base != "" && !strings.HasPrefix(base, "refusal-") {
-			class := classifyLoopFailure(ctx, tx, session, env.ProjectRoot, call)
+			class := classifyLoopFailureWith(ctx, tx, session, call, readIdentity)
 			if class == loopFailureExpected || class == loopFailurePending {
 				continue
 			}
@@ -118,7 +167,7 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 		}
 	}
 	if recorded == 0 {
-		return HookResult{}, tx.Commit()
+		return HookResult{}, nil
 	}
 	if _, err = tx.ExecContext(ctx, "DELETE FROM loop_calls WHERE session = ? AND seq <= ?", session, seq-liveLoopKeep); err != nil {
 		return HookResult{}, err
@@ -202,9 +251,6 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 			return liveLoopRecord(ctx, tx, session, env.Host, now, liveLoopNote{reason: fmt.Sprintf("alternating between %s and %s with the same inputs and results", recent[0].tool, recent[1].tool), trigger: "ping_pong"}, false)
 		}
 	}
-	if err = tx.Commit(); err != nil {
-		return HookResult{}, err
-	}
 	return HookResult{}, nil
 }
 
@@ -260,7 +306,7 @@ type liveLoopNote struct {
 	reason, facts, trigger, signature string
 }
 
-func liveLoopRecord(ctx context.Context, tx *sql.Tx, session, harness string, now int64, note liveLoopNote, halted bool) (HookResult, error) {
+func liveLoopRecord(ctx context.Context, tx loopTx, session, harness string, now int64, note liveLoopNote, halted bool) (HookResult, error) {
 	var turn, nudges, last, seq, priorHalt int
 	err := tx.QueryRowContext(ctx, "SELECT turn,nudges,last_nudge_seq,halted,(SELECT COALESCE(MAX(seq),0) FROM loop_calls WHERE session=?) FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1", session, session).Scan(&turn, &nudges, &last, &priorHalt, &seq)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -268,7 +314,7 @@ func liveLoopRecord(ctx context.Context, tx *sql.Tx, session, harness string, no
 	}
 	if err == nil {
 		if seq-last < liveLoopNudgeGap {
-			return HookResult{}, tx.Commit()
+			return HookResult{}, nil
 		}
 		nudges++
 		halted = halted || priorHalt != 0 || nudges >= 3
@@ -289,9 +335,9 @@ func liveLoopRecord(ctx context.Context, tx *sql.Tx, session, harness string, no
 		return HookResult{}, err
 	}
 	if halted {
-		return HookResult{Decision: "halt", Reason: note.reason}, tx.Commit()
+		return HookResult{Decision: "halt", Reason: note.reason}, nil
 	}
-	return HookResult{Context: "legion loop-guard: " + note.reason + "." + note.facts}, tx.Commit()
+	return HookResult{Context: "legion loop-guard: " + note.reason + "." + note.facts}, nil
 }
 
 func liveLoopHash(s string) string {
