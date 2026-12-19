@@ -241,9 +241,14 @@ func hgLex(text string) hgLexed {
 		case c == '"':
 			j := i + 1
 			for j < n && text[j] != '"' {
-				if text[j] == '\\' {
+				switch {
+				case text[j] == '\\':
 					j += 2
-				} else {
+				case text[j] == '$' && j+1 < n && text[j+1] == '(':
+					// A quote inside $(...) belongs to the substitution, not
+					// to this string.
+					j = matchingShell(text, j+1, '(', ')') + 1
+				default:
 					j++
 				}
 			}
