@@ -94,8 +94,14 @@ func RunHostOperation(specs []HostSpec, env HostEnv, op string, opts HostOperati
 	return result, nil
 }
 
+// recordedVersionStale reports a host's own version record disagreeing with
+// the release. A host that keeps a record is stale when the record is missing
+// too: a confirmed registration must write it, not merely load the new files.
 func recordedVersionStale(h HostStatus) bool {
-	return h.RecordedVersion != "" && h.SourceVersion != "" && h.RecordedVersion != h.SourceVersion
+	if h.SourceVersion == "" {
+		return false
+	}
+	return h.RecordedVersion != h.SourceVersion && (h.RecordedVersion != "" || h.RecordsVersion)
 }
 
 func unconfirmedHosts(steps []HostStep, after []HostStatus) []string {
@@ -114,7 +120,11 @@ func unconfirmedHosts(steps []HostStep, after []HostStatus) []string {
 		case h.State != StateCurrent:
 			out = append(out, fmt.Sprintf("%s: its command exited 0 and it reads back %s, not current", h.ID, h.State))
 		case recordedVersionStale(h):
-			out = append(out, fmt.Sprintf("%s: its command exited 0, but its own record still names %s, not %s", h.ID, h.RecordedVersion, h.SourceVersion))
+			record := h.RecordedVersion
+			if record == "" {
+				record = "no version"
+			}
+			out = append(out, fmt.Sprintf("%s: its command exited 0, but its own record names %s, not %s", h.ID, record, h.SourceVersion))
 		}
 	}
 	return out

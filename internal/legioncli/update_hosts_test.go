@@ -77,6 +77,7 @@ func TestUpdateIsNotAppliedWhileADetectedHarnessReadsBackWrong(t *testing.T) {
 		"unreadable":             updateHostsJSON("claude-code", "unreadable", "", true),
 		"current but old":        updateHostsJSON("claude-code", "current", "1.0.11", true),
 		"current but old record": `{"hosts":[{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.12","recordedVersion":"1.0.11"}]}`,
+		"current but no record":  `{"hosts":[{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.12","recordsVersion":true}]}`,
 		"status failed":          `{"status":"failed","hosts":[]}`,
 		"no host list":           `not json`,
 		"every host is old":      `{"hosts":[{"id":"claude-code","detected":true,"state":"stale"},{"id":"codex","detected":true,"state":"stale"}]}`,

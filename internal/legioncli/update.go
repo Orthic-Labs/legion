@@ -638,6 +638,7 @@ type updateHostReport struct {
 	Status string `json:"status"`
 	Hosts  []struct {
 		ID, State, InstalledVersion, RecordedVersion string
+		RecordsVersion                               bool
 		Detected                                     bool
 	} `json:"hosts"`
 	Steps []updateHostStep `json:"steps"`
@@ -713,11 +714,15 @@ func updateHostReadbackOf(got updateHostReport, release string) updateHostReadba
 		case h.InstalledVersion != "" && release != "" && h.InstalledVersion != release:
 			fail.Problem = fmt.Sprintf("is registered at %s, not at release %s", h.InstalledVersion, release)
 			fail.Observed = fail.Problem
-		case h.RecordedVersion != "" && release != "" && h.RecordedVersion != release:
+		case (h.RecordedVersion != "" || h.RecordsVersion) && release != "" && h.RecordedVersion != release:
 			if !failedStep {
 				evidence = "its command ran and exited 0"
 			}
-			fail.Problem = fmt.Sprintf("its own record still names %s, not release %s", h.RecordedVersion, release)
+			if h.RecordedVersion == "" {
+				fail.Problem = fmt.Sprintf("its own record names no version, not release %s", release)
+			} else {
+				fail.Problem = fmt.Sprintf("its own record still names %s, not release %s", h.RecordedVersion, release)
+			}
 			fail.Observed = fail.Problem + "; " + evidence
 		case failedStep:
 			fail.Problem = "reads back current, but a registration step failed"
@@ -800,6 +805,7 @@ func updateHostSummary(raw string) string {
 	var got struct {
 		Hosts []struct {
 			ID, State, InstalledVersion, RecordedVersion string
+			RecordsVersion                               bool
 			Detected                                     bool
 		} `json:"hosts"`
 		Steps []struct {
@@ -813,8 +819,12 @@ func updateHostSummary(raw string) string {
 	for _, h := range got.Hosts {
 		if h.Detected {
 			entry := strings.TrimSpace(h.ID + " " + h.State + " " + h.InstalledVersion)
-			if h.RecordedVersion != "" && h.RecordedVersion != h.InstalledVersion {
-				entry += " (record " + h.RecordedVersion + ")"
+			if h.RecordsVersion && h.RecordedVersion != h.InstalledVersion {
+				record := h.RecordedVersion
+				if record == "" {
+					record = "none"
+				}
+				entry += " (record " + record + ")"
 			}
 			parts = append(parts, entry)
 		}

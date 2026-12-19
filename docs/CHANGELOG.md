@@ -17,8 +17,8 @@ All notable changes to Legion are recorded here.
   are not protected. An invalid `gate.rules` pattern is a warning, and the built-in rules stay on. Custom
   rules now match executable text only.
 - Update: `legion update` keeps Claude Code's recorded version separate from the runtime version loaded from
-  `current`, refreshes when Claude's own record is stale, and reports the upgrade incomplete if Claude's
-  record stays stale after a zero-exit refresh.
+  `current`, refreshes when Claude's own record is stale or missing, and reports the upgrade incomplete if
+  Claude's record stays stale or missing after a zero-exit refresh.
 - Stop always renders its deadline warning. A newer repository store is read-only, reported once. Squeeze
   honours `squeeze.*` and works outside git. The loop guard counts in one transaction.
 

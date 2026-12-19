@@ -252,6 +252,33 @@ func TestClaudeStaleRecordRunsRefreshAndFailsWhenUnchanged(t *testing.T) {
 	}
 }
 
+func TestClaudeBlankRecordRunsRefreshAndFailsWhenUnchanged(t *testing.T) {
+	f := newHostFixture(t, "claude")
+	f.runner.effect = nil // simulate Claude exiting 0 without writing its own record
+	if err := os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.claudeStore(f.userEntry(""), f.current, true)
+	res, err := RunHostOperation(DefaultHosts(), f.env, OpInstall, HostOperationOptions{Only: []string{"claude"}, Confirm: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"claude plugin marketplace update orthic-labs",
+		"claude plugin update legion@orthic-labs --scope user",
+	}
+	if got := strings.Join(f.runner.joined(), "\n"); got != strings.Join(want, "\n") {
+		t.Fatalf("a missing record is not refreshed\n got %q\nwant %q", got, strings.Join(want, "\n"))
+	}
+	if res.Status != "failed" {
+		t.Fatalf("status = %s, want failed when Claude's record stays missing (problems=%v)", res.Status, res.Problems)
+	}
+	joined := strings.Join(res.Problems, "|")
+	if !strings.Contains(joined, "no version") || !strings.Contains(joined, "1.0.1") {
+		t.Fatalf("problems %v must name the missing record and source 1.0.1", res.Problems)
+	}
+}
+
 func TestProbeNotDetectedAndManualHosts(t *testing.T) {
 	f := newHostFixture(t) // no CLI on PATH, empty home
 	for id, want := range map[string]string{"claude-code": StateNotDetected, "codex": StateNotDetected, "antigravity": StateNotDetected, "pi": StateNotDetected, "muse": StateNotDetected, "cursor": StateUnmanaged, "devin": StateUnmanaged} {

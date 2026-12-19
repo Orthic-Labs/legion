@@ -20,6 +20,7 @@ type HostStatus struct {
 	Scope            string         `json:"scope,omitempty"`
 	InstalledVersion string         `json:"installedVersion,omitempty"`
 	RecordedVersion  string         `json:"recordedVersion,omitempty"`
+	RecordsVersion   bool           `json:"recordsVersion,omitempty"`
 	SourceVersion    string         `json:"sourceVersion,omitempty"`
 	Evidence         []string       `json:"evidence,omitempty"`
 	Stray            []StrayFinding `json:"stray,omitempty"`
@@ -79,6 +80,7 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 	}
 	res := probe(spec, env)
 	st.Scope, st.InstalledVersion, st.RecordedVersion = res.Scope, res.Version, res.RecordedVersion
+	st.RecordsVersion = spec.Probe.RecordsVersion
 	st.Evidence = append(st.Evidence, res.Evidence...)
 	switch {
 	case res.Err != nil:
