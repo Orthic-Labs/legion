@@ -284,21 +284,34 @@ func hgHookValue(text, name string) string {
 // configuration decides what is sent; remote is the remote the command names.
 func hgPushSources(e ShellEntry) (srcs []string, exact, implicit bool, remote string) {
 	argv := e.Argv
+	// Configuration given on the command line or in GIT_CONFIG_* can change
+	// what a push sends, and the shell does not read it.
+	if strings.Contains(e.Text, "GIT_CONFIG") {
+		return nil, false, false, ""
+	}
 	i := 0
 	for i < len(argv) && argv[i] != "push" {
-		switch argv[i] {
-		case "-C", "-c", "--git-dir", "--work-tree", "--namespace":
+		switch {
+		case argv[i] == "-c", argv[i] == "--config-env", strings.HasPrefix(argv[i], "--config-env="):
+			return nil, false, false, ""
+		case argv[i] == "-C", argv[i] == "--git-dir", argv[i] == "--work-tree", argv[i] == "--namespace":
 			i++
 		}
 		i++
 	}
 	var pos []string
+	repoOpt := ""
 	for k := i + 1; k < len(argv); k++ {
 		a := argv[k]
 		switch {
 		case a == "--all", a == "--mirror", a == "--tags", a == "--branches":
 			return nil, false, false, ""
-		case a == "-o", a == "--push-option", a == "--repo", a == "--receive-pack", a == "--exec":
+		case a == "--repo" && k+1 < len(argv):
+			repoOpt = argv[k+1]
+			k++
+		case strings.HasPrefix(a, "--repo="):
+			repoOpt = strings.TrimPrefix(a, "--repo=")
+		case a == "-o", a == "--push-option", a == "--receive-pack", a == "--exec":
 			k++
 		case strings.HasPrefix(a, "-"):
 		default:
@@ -307,6 +320,8 @@ func hgPushSources(e ShellEntry) (srcs []string, exact, implicit bool, remote st
 	}
 	if len(pos) > 0 {
 		remote = pos[0]
+	} else {
+		remote = repoOpt
 	}
 	if len(pos) < 2 {
 		return []string{"HEAD"}, true, true, remote
@@ -352,7 +367,8 @@ func hgPushSendsMore(ctx context.Context, proj, remote string) bool {
 	if remote == "" {
 		remote = "origin"
 	}
-	if get("remote."+remote+".mirror") == "true" {
+	// git reads yes, on, 1 and a bare key as true too.
+	if strings.TrimSpace(hgGit(ctx, proj, 2*time.Second, "config", "--type=bool", "--get", "remote."+remote+".mirror")) == "true" {
 		return true
 	}
 	return strings.TrimSpace(hgGit(ctx, proj, 2*time.Second, "config", "--get-all", "remote."+remote+".push")) != ""

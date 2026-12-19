@@ -222,6 +222,20 @@ func TestShellPushReportsRefsItCannotJudge(t *testing.T) {
 		t.Fatalf("push.default=matching sends more than HEAD: %+v", got)
 	}
 	hgGitIn(t, repo, "config", "--unset", "push.default")
+	// Configuration the shell cannot read: on the command line or in the env.
+	for _, cmd := range []string{"git -c push.default=matching push origin", "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=push.default GIT_CONFIG_VALUE_0=matching git push origin"} {
+		if got := hgGateRun(t, repo, cmd, cfg); !strings.Contains(got.Context, "cannot name") {
+			t.Fatalf("%s: %+v", cmd, got)
+		}
+	}
+	// git's other spellings of true, and the remote --repo names.
+	hgGitIn(t, repo, "config", "remote.mirror-host.url", "/nowhere")
+	hgGitIn(t, repo, "config", "remote.mirror-host.mirror", "yes")
+	for _, cmd := range []string{"git push mirror-host", "git push --repo mirror-host", "git push --repo=mirror-host"} {
+		if got := hgGateRun(t, repo, cmd, cfg); !strings.Contains(got.Context, "cannot name") {
+			t.Fatalf("%s: a mirror remote sends every ref: %+v", cmd, got)
+		}
+	}
 	hgGitIn(t, repo, "config", "remote.origin.mirror", "true")
 	if got := hgGateRun(t, repo, "git push origin", cfg); !strings.Contains(got.Context, "cannot name") {
 		t.Fatalf("a mirror remote sends every ref: %+v", got)
