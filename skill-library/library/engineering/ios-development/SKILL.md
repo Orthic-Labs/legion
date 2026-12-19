@@ -8,7 +8,7 @@ metadata:
     tier: paths
     version: 1.0.1
     effects: [source-read, repository-write, artifact-write, process-exec, network-request]
-    host_requirements: [legion, legion mobile-build]
+    host_requirements: [legion, lg-mobile-build]
     phone_capable: false
 ---
 

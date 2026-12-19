@@ -7,7 +7,7 @@ metadata:
     tier: domain
     version: 1.0.1
     effects: [source-read, artifact-write]
-    host_requirements: [legion, legion brand-identity]
+    host_requirements: [legion, lg-brand-identity]
     phone_capable: false
 ---
 

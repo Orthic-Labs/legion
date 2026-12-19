@@ -8,7 +8,7 @@ metadata:
     triggers: [foundation, atom inventory, capability canon, bakeoff, closure count, foundation compare]
     version: 1.0.1
     effects: [source-read, artifact-write]
-    host_requirements: [legion, legion foundation]
+    host_requirements: [legion, lg-foundation]
     phone_capable: false
 ---
 # Foundation

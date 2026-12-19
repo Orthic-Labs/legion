@@ -3,7 +3,7 @@ name: guard
 description: "Session safety switches the hooks enforce: freeze edits to a directory, careful mode, active plan, lane, approvals, status."
 disable-model-invocation: true
 argument-hint: "freeze <dir> | unfreeze | careful on|off | plan <file>|off | lane <glob>...|off | pending | reset-failures | status"
-allowed-tools: [legion guard]
+allowed-tools: ["Bash(legion guard *)"]
 metadata:
   legion:
     domain: core
@@ -11,7 +11,7 @@ metadata:
     triggers: [freeze, careful mode, approve]
     version: 1.0.1
     effects: [process-exec]
-    host_requirements: [legion guard, legion task]
+    host_requirements: [lg-guard, lg-task]
     phone_capable: false
 ---
 Run `legion guard $ARGUMENTS` and report the resulting state in one line.

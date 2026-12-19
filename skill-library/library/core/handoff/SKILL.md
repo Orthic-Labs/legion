@@ -9,7 +9,7 @@ metadata:
     triggers: [handoff, new chat, context full, continue later]
     version: 1.0.1
     effects: [source-read, artifact-write, process-exec]
-    host_requirements: [legion handoff, legion task, legion verify]
+    host_requirements: [lg-handoff, lg-task, lg-verify]
     phone_capable: false
 ---
 # handoff: intentional compaction

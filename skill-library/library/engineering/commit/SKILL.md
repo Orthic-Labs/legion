@@ -1,7 +1,7 @@
 ---
 name: commit
 description: Split the working tree into atomic commits by hunk id, review the frozen diff, push only when asked, read back remote HEAD.
-allowed-tools: [legion verify, "Bash(legion task supervision)", "Bash(legion hunks *)", "Bash(git commit *)", "Bash(git status *)"]
+allowed-tools: ["Bash(legion verify *)", "Bash(legion task supervision)", "Bash(legion hunks *)", "Bash(git commit *)", "Bash(git status *)"]
 metadata:
   legion:
     domain: engineering
@@ -10,7 +10,7 @@ metadata:
     roles: [oracle]
     version: 1.0.1
     effects: [source-read, repository-write, process-exec, network-request]
-    host_requirements: [legion hunks, legion verify, legion task, github-cli]
+    host_requirements: [lg-hunks, lg-verify, lg-task, github-cli]
     phone_capable: false
 ---
 # commit: atomic commits from hunk ids

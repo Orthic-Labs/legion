@@ -1,7 +1,7 @@
 ---
 name: decide
 description: Offload one repeated judgment over 5+ items (label, filter, rank, yes/no, risk score) to a cheap decision model with legion decide instead of reading the items yourself.
-allowed-tools: [legion decide]
+allowed-tools: ["Bash(legion decide *)"]
 metadata:
   legion:
     domain: core
@@ -9,7 +9,7 @@ metadata:
     triggers: [classify many items, triage, rank files, flaky or real, label commits]
     version: 1.0.1
     effects: [source-read, network-request, process-exec]
-    host_requirements: [legion, legion decide, legion hunks, legion files]
+    host_requirements: [legion, lg-decide, lg-hunks, lg-files]
     phone_capable: false
 ---
 # decide: typed judgments for pennies

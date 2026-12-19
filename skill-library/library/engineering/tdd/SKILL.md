@@ -8,7 +8,7 @@ metadata:
     triggers: [implement feature, fix bug, test first]
     version: 1.0.1
     effects: [source-read, repository-write, process-exec]
-    host_requirements: [legion verify]
+    host_requirements: [lg-verify]
     phone_capable: false
 ---
 # tdd: one behavior at a time

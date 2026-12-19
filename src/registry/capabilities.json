@@ -412,7 +412,7 @@
       "degradation": "The step that calls `lg-brand-identity` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-brand-identity"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-brand-identity` is on PATH.",
       "grok-bot": {
@@ -426,7 +426,7 @@
       "degradation": "The step that calls `lg-ci` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-ci"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-ci` is on PATH.",
       "grok-bot": {
@@ -440,7 +440,7 @@
       "degradation": "The step that calls `lg-conflicts` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-conflicts"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-conflicts` is on PATH.",
       "grok-bot": {
@@ -454,7 +454,7 @@
       "degradation": "The step that calls `lg-ctx` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-ctx"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-ctx` is on PATH.",
       "grok-bot": {
@@ -468,7 +468,7 @@
       "degradation": "The step that calls `lg-decide` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-decide"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-decide` is on PATH.",
       "grok-bot": {
@@ -496,7 +496,7 @@
       "degradation": "The step that calls `lg-files` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-files"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-files` is on PATH.",
       "grok-bot": {
@@ -510,7 +510,7 @@
       "degradation": "The step that calls `lg-foundation` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-foundation"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-foundation` is on PATH.",
       "grok-bot": {
@@ -524,7 +524,7 @@
       "degradation": "The step that calls `lg-guard` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-guard"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-guard` is on PATH.",
       "grok-bot": {
@@ -538,7 +538,7 @@
       "degradation": "The step that calls `lg-handoff` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-handoff"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-handoff` is on PATH.",
       "grok-bot": {
@@ -552,7 +552,7 @@
       "degradation": "The step that calls `lg-hotspots` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-hotspots"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-hotspots` is on PATH.",
       "grok-bot": {
@@ -566,7 +566,7 @@
       "degradation": "The step that calls `lg-hunks` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-hunks"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-hunks` is on PATH.",
       "grok-bot": {
@@ -580,7 +580,7 @@
       "degradation": "The step that calls `lg-mobile-build` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-mobile-build"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-mobile-build` is on PATH.",
       "grok-bot": {
@@ -608,7 +608,7 @@
       "degradation": "The step that calls `lg-risk` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-risk"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-risk` is on PATH.",
       "grok-bot": {
@@ -622,7 +622,7 @@
       "degradation": "The step that calls `lg-seo` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-seo"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-seo` is on PATH.",
       "grok-bot": {
@@ -636,7 +636,7 @@
       "degradation": "The step that calls `lg-squeeze` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-squeeze"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-squeeze` is on PATH.",
       "grok-bot": {
@@ -650,7 +650,7 @@
       "degradation": "The step that calls `lg-task` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-task"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-task` is on PATH.",
       "grok-bot": {
@@ -664,7 +664,7 @@
       "degradation": "The step that calls `lg-verify` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command",
-        "command": "lg-verify"
+        "command": "legion"
       },
       "remedy": "Install Legion with `lg-install` so `lg-verify` is on PATH.",
       "grok-bot": {

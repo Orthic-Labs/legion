@@ -10,7 +10,7 @@ metadata:
     roles: [oracle]
     version: 1.0.1
     effects: [source-read, repository-write, process-exec, network-request]
-    host_requirements: [legion risk, legion verify, legion task, github-cli]
+    host_requirements: [lg-risk, lg-verify, lg-task, github-cli]
     phone_capable: false
 ---
 # review: spend the strong model only where risk is

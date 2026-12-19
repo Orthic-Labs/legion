@@ -9,7 +9,7 @@ metadata:
     triggers: [architecture audit, hotspots, coupling]
     version: 1.0.1
     effects: [source-read, artifact-write, process-exec]
-    host_requirements: [legion hotspots]
+    host_requirements: [lg-hotspots]
     phone_capable: false
 ---
 # arch-audit: find the expensive mud

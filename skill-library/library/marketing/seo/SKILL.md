@@ -7,7 +7,7 @@ metadata:
     tier: domain
     version: 1.0.1
     effects: [source-read, artifact-write, process-exec, network-request]
-    host_requirements: [legion, legion seo, banana-image, dataforseo, firecrawl, ahrefs, web-search, okf]
+    host_requirements: [legion, lg-seo, banana-image, dataforseo, firecrawl, ahrefs, web-search, okf]
     phone_capable: false
 ---
 

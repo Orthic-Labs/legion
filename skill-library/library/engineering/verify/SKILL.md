@@ -9,7 +9,7 @@ metadata:
     roles: [oracle]
     version: 1.0.1
     effects: [source-read, process-exec]
-    host_requirements: [legion verify]
+    host_requirements: [lg-verify]
     phone_capable: false
 ---
 # verify: evidence before claims

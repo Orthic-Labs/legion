@@ -9,7 +9,7 @@ metadata:
     triggers: [vague request, product-level work, high stakes]
     version: 1.0.1
     effects: [source-read, artifact-write, process-exec]
-    host_requirements: [legion ctx]
+    host_requirements: [lg-ctx]
     phone_capable: false
 ---
 # grill: alignment before any plan

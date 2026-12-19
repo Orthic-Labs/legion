@@ -9,7 +9,7 @@ metadata:
     triggers: [ci failed, failing checks]
     version: 1.0.1
     effects: [source-read, repository-write, process-exec, network-request]
-    host_requirements: [legion ci, legion verify, github-cli]
+    host_requirements: [lg-ci, lg-verify, github-cli]
     phone_capable: false
 ---
 # ci-fix: triage first, then fix only what is real

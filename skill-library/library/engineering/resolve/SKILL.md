@@ -8,7 +8,7 @@ metadata:
     triggers: [merge conflict, rebase conflict]
     version: 1.0.1
     effects: [source-read, repository-write, process-exec]
-    host_requirements: [legion conflicts, legion verify]
+    host_requirements: [lg-conflicts, lg-verify]
     phone_capable: false
 ---
 # resolve: conflicts by category

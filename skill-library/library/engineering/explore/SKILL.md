@@ -12,7 +12,7 @@ metadata:
     roles: [scout]
     version: 1.0.1
     effects: [source-read, process-exec]
-    host_requirements: [legion files, legion decide]
+    host_requirements: [lg-files, lg-decide]
     phone_capable: false
 ---
 Question: $ARGUMENTS
