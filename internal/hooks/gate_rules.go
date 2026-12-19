@@ -123,11 +123,16 @@ func hgAddTargets(proj, cwd string, entries []ShellEntry, cmd string) (paths []s
 	if cwd != "" {
 		base = cwd
 	}
+	// One directory has several spellings: an 8.3 short name on Windows
+	// (RUNNER~1), a symlinked parent on macOS (/var -> /private/var). Paths
+	// are compared in their real form, or a named file looks outside the
+	// checkout and the whole tree is scanned.
+	base, real := hgRealpath(base), hgRealpath(proj)
 	adds, tracked, moved, followed := 0, false, false, 0
 	for i, e := range entries {
 		if hgMoveExes[e.Exe] {
-			if i == 0 && e.Exe == "cd" && len(e.Argv) == 1 && filepath.IsAbs(e.Argv[0]) && !strings.ContainsAny(e.Argv[0], "$`*?[~") && strings.HasPrefix(strings.TrimSpace(cmd), "cd ") {
-				base = filepath.Clean(e.Argv[0])
+			if dir, ok := hgLeadingCd(e, i, cmd, real); ok {
+				base = dir
 				followed = 1
 			} else {
 				moved = true
@@ -176,7 +181,7 @@ func hgAddTargets(proj, cwd string, entries []ShellEntry, cmd string) (paths []s
 			if !filepath.IsAbs(full) {
 				full = filepath.Join(base, a)
 			}
-			rel, err := filepath.Rel(proj, full)
+			rel, err := filepath.Rel(real, full)
 			if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 				return nil, hgAddTree, forced
 			}
@@ -1413,4 +1418,33 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	}
 	// Not handled: pushResult carries only a warning for a push that went out unchecked.
 	return pushResult, false
+}
+
+// hgLeadingCd is the directory a command's leading `cd <absolute dir>` moves
+// to, in its real form. A `~` inside a name is a Windows 8.3 short name
+// (C:/Users/RUNNER~1): it is trusted only once it resolves to an existing
+// directory inside the checkout. Any other dynamic word is not followed.
+func hgLeadingCd(e ShellEntry, i int, cmd, realProj string) (string, bool) {
+	if i != 0 || e.Exe != "cd" || len(e.Argv) != 1 || !strings.HasPrefix(strings.TrimSpace(cmd), "cd ") {
+		return "", false
+	}
+	dir := e.Argv[0]
+	if !filepath.IsAbs(dir) || strings.ContainsAny(dir, "$`*?[") {
+		return "", false
+	}
+	if !strings.Contains(dir, "~") {
+		return hgRealpath(dir), true
+	}
+	r, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", false
+	}
+	if info, err := os.Stat(r); err != nil || !info.IsDir() {
+		return "", false
+	}
+	rel, err := filepath.Rel(realProj, r)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", false
+	}
+	return r, true
 }
