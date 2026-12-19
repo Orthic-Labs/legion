@@ -113,8 +113,8 @@ The commands, in PowerShell over SSH, from a clean checkout of the commit being 
 
     node --version
     pnpm install --frozen-lockfile --ignore-scripts
-    go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out dist\local-sign\bin
-    $programs = @(Get-ChildItem dist\local-sign\bin -Filter *.exe | ForEach-Object { $_.FullName })
+    go run ./cmd/xtask build-binaries --static --release --goos windows --goarch amd64 --out dist\local-sign\bin
+    $programs = @("dist\local-sign\bin\legion.exe")
     node node_modules/@rightkit/release/sign-windows.mjs --dry-run @programs
     node node_modules/@rightkit/release/sign-windows.mjs --receipt dist\local-sign\receipt.json @programs
     node node_modules/@rightkit/release/sign-windows.mjs --verify-only @programs
@@ -173,6 +173,24 @@ is not `latest`: use `…/releases/download/<tag>/install.sh`. With `GITHUB_TOKE
 Each runs the tree's own `legion update`, which verifies the tree, stages it, swaps `current`, puts the
 commands on `PATH`, registers each detected harness and reads back what it loaded. When any step fails
 it restores the previous release. A harness's trust prompt for hooks is shown, never bypassed.
+
+### Upgrading from 1.0.9 or earlier
+
+Legion 1.0.10 ships one program, `legion`. An install of 1.0.9 or earlier carries the old layout with a
+second executable, `legion-hook`, and its updater rejects a payload without that executable. Such an install
+therefore upgrades once by hand, with either of:
+
+    curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh
+
+    iwr -useb https://github.com/Orthic-Labs/legion/releases/latest/download/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"
+    powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"
+
+or, with an unpacked 1.0.10 tree (`<tree>` is that folder, whose program is `<tree>/bin/legion`):
+
+    <tree>/bin/legion update --from <tree> --confirm
+
+Until that one upgrade is done, automatic update on an old install fails. After it, `legion update` works as
+usual.
 
 ### In a cloud container
 

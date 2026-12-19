@@ -10,6 +10,9 @@ import (
 	"strings"
 )
 
+// shippingProgram is the one executable a release ships.
+const shippingProgram = "legion"
+
 // CommandRunner runs one external command. Production uses RunCommand; tests
 // inject a recorder so nothing is built or launched.
 type CommandRunner func(dir string, env []string, argv ...string) (string, error)
@@ -38,12 +41,16 @@ type BuildOptions struct {
 	GOOS   string
 	GOARCH string
 	Static bool
+	// Release builds only cmd/legion, the one program a release ships, so
+	// signing and packaging never see xtask or legion-dev.
+	Release bool
 }
 
 // BuildBinaries compiles every program under cmd/ into OutDir with one `go
-// build ./cmd/...`, so the result is the set the assembler expects. It returns
-// the binary names found afterwards. Callers run it only where a build is
-// permitted (the gate); this function does not decide that.
+// build ./cmd/...`, so the result is the set the assembler expects. With
+// Release set it builds only ./cmd/legion. It returns the binary names found
+// afterwards. Callers run it only where a build is permitted (the gate); this
+// function does not decide that.
 func BuildBinaries(opts BuildOptions, run CommandRunner) ([]string, error) {
 	repo, err := filepath.Abs(opts.RepoRoot)
 	if err != nil || opts.RepoRoot == "" {
@@ -78,15 +85,26 @@ func BuildBinaries(opts BuildOptions, run CommandRunner) ([]string, error) {
 		env = append(env, "CGO_ENABLED=0")
 	}
 	// A trailing separator makes `go build -o` write one file per main package.
-	output, err := run(repo, env, "go", "build", "-trimpath", "-ldflags=-s -w", "-o", out+string(os.PathSeparator), "./cmd/...")
+	pattern := "./cmd/..."
+	if opts.Release {
+		pattern = "./cmd/" + shippingProgram
+		if info, err := os.Stat(filepath.Join(repo, "cmd", shippingProgram)); err != nil || !info.IsDir() {
+			return nil, fmt.Errorf("build-binaries: cmd/%s is missing from the repository", shippingProgram)
+		}
+	}
+	output, err := run(repo, env, "go", "build", "-trimpath", "-ldflags=-s -w", "-o", out+string(os.PathSeparator), pattern)
 	if err != nil {
 		return nil, fmt.Errorf("build-binaries: go build failed: %w\n%s", err, strings.TrimSpace(output))
 	}
-	names, err := assembleExpectedBinaries(repo, suffix)
-	if err != nil {
-		return nil, err
+	var names []string
+	if opts.Release {
+		names = []string{shippingProgram + suffix}
+	} else {
+		if names, err = assembleExpectedBinaries(repo, suffix); err != nil {
+			return nil, err
+		}
+		names = append(names, assembleBuiltTools(repo, suffix)...)
 	}
-	names = append(names, assembleBuiltTools(repo, suffix)...)
 	var built []string
 	for _, name := range names {
 		info, err := os.Lstat(filepath.Join(out, name))

@@ -491,7 +491,7 @@ jobs:
             Remove-Item Env:LEGION_RELEASE_BASE -ErrorAction SilentlyContinue
           }
           exit 0
-      - name: legion update --from and --rollback through the installed program
+      - name: Swap-logic test of update --from and --rollback (renamed copy of the candidate; not a compatibility proof)
         if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installers')
         shell: pwsh
         run: |
@@ -570,7 +570,7 @@ jobs:
           set -euo pipefail
           work="$RUNNER_TEMP/sign-rehearsal"
           version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' release/version.json | head -n 1)
-          go run ./cmd/xtask build-binaries --static --goos darwin --goarch arm64 --out "$work/bin"
+          go run ./cmd/xtask build-binaries --static --release --goos darwin --goarch arm64 --out "$work/bin"
           sh scripts/ci/sign_macos.sh "$work/bin" --ad-hoc
           xcrun notarytool --version
           go run ./cmd/xtask package-release --targets darwin/arm64 --out "$work/release" --signed "darwin/arm64=$work/bin" --compact >/dev/null
@@ -647,7 +647,7 @@ jobs:
               Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
             }
           }
-          go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out $bin
+          go run ./cmd/xtask build-binaries --static --release --goos windows --goarch amd64 --out $bin
           if ($LASTEXITCODE -ne 0) { throw "the build failed" }
           $programs = @(Get-ChildItem -LiteralPath $bin -Filter *.exe | ForEach-Object { $_.FullName })
           foreach ($one in (go run ./cmd/xtask signature-status --goos windows @programs | ConvertFrom-Json).files) {
@@ -771,8 +771,8 @@ jobs:
       - name: Build the macOS and Windows programs once, here, for the signing machines
         run: |
           set -euo pipefail
-          go run ./cmd/xtask build-binaries --static --goos darwin --goarch arm64 --out "$RUNNER_TEMP/darwin/bin"
-          go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out "$RUNNER_TEMP/windows/bin"
+          go run ./cmd/xtask build-binaries --static --release --goos darwin --goarch arm64 --out "$RUNNER_TEMP/darwin/bin"
+          go run ./cmd/xtask build-binaries --static --release --goos windows --goarch amd64 --out "$RUNNER_TEMP/windows/bin"
           tar -C "$RUNNER_TEMP/darwin" -cf "$RUNNER_TEMP/unsigned-darwin-arm64.tar" bin
           tar -C "$RUNNER_TEMP/windows" -cf "$RUNNER_TEMP/unsigned-windows-amd64.tar" bin
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -907,8 +907,8 @@ jobs:
           AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
         run: |
           $ErrorActionPreference = "Stop"
-          $programs = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP "signed\bin") -Filter *.exe | ForEach-Object { $_.FullName })
-          if ($programs.Count -eq 0) { throw "no programs to sign" }
+          $programs = @(Join-Path $env:RUNNER_TEMP "signed\bin\legion.exe")
+          if (-not (Test-Path -LiteralPath $programs[0])) { throw "legion.exe is missing from the signed bin" }
           node node_modules/@rightkit/release/sign-windows.mjs @programs
           if ($LASTEXITCODE -ne 0) { throw "sign-windows.mjs failed on the programs" }
       - name: Sign the catalog of a stand-in manifest

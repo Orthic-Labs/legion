@@ -311,15 +311,12 @@
   "library/design/designer/engine/huashu/assets/design_canvas.jsx": 25,
   "library/design/designer/engine/huashu/assets/ios_frame.jsx": 16,
   "library/design/designer/engine/huashu/assets/macos_window.jsx": 8,
-  "right-release.config.mjs": 20,
   "scripts/cargo.sh": 3,
   "scripts/ci/audit-capsule-preflight.py": 7,
   "scripts/ci/linux-audit-artifact.sh": 6,
   "scripts/ci/regenerate.sh": 5,
   "scripts/ci/sign-existing-verify.sh": 1,
   "scripts/release/local-windows-development.ps1": 4,
-  "scripts/release/macos/LegionInstaller.swift": 24,
-  "scripts/release/macos/test-fixed-install.py": 2,
   "scripts/release/windows/activate.ps1": 18
  },
  "outside": [
