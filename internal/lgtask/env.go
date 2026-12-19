@@ -160,8 +160,10 @@ func (e *Env) defaultPluginRoot() string {
 		dir := exe
 		for i := 0; i < 4; i++ {
 			dir = parentDir(dir)
-			if _, err := os.Stat(joinPath(dir, "hooks", "hooks.json")); err == nil {
-				return dir
+			for _, name := range []string{"claude-hooks.json", "hooks.json"} {
+				if _, err := os.Stat(joinPath(dir, "hooks", name)); err == nil {
+					return dir
+				}
 			}
 		}
 	}

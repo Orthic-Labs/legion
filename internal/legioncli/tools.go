@@ -134,8 +134,10 @@ func runRouteTool(args []string, stdin io.Reader, out, errOut io.Writer) int {
 	return code
 }
 
-// runSEOTool is `legion seo`. The Legion checkout is the parent of the
-// directory holding this program; the arguments go to the upstream SEO tool.
+// runSEOTool is `legion seo`. The install root of a release, or the Legion
+// checkout, is the parent of the directory holding this program; the skill's
+// UPSTREAM record is found under it in either layout, and the arguments go to
+// the upstream SEO tool.
 func runSEOTool(args []string, stdin io.Reader, out, errOut io.Writer) int {
 	exe, err := os.Executable()
 	if err != nil {
