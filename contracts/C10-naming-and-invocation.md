@@ -62,7 +62,7 @@ A hook command written for 1.0.1 (defined here):
 py -3 "${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py" claude PreToolUse
 ```
 
-The `run.py` form was retired on 18 December 2026; the current command is `sh "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook" claude PreToolUse`. Illustrative. The exact hook command is C04's.
+The `run.py` form was retired on 18 December 2026; the current command is `sh "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook" claude PreToolUse`. Illustrative. The exact hook command is C04's.
 
 ## Not verified
 

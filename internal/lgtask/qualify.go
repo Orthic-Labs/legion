@@ -356,9 +356,9 @@ func (e *Env) readQualify(proj string) int {
 }
 
 func qualifyDefaultLauncher(bin string) string {
-	name := "lg-hook"
+	name := "legion-hook"
 	if runtime.GOOS == "windows" {
-		name = "lg-hook.cmd"
+		name = "legion-hook.cmd"
 	}
 	return filepath.Join(filepath.Dir(bin), "plugin", "core", "hooks", name)
 }

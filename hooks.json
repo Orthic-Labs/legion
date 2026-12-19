@@ -5,14 +5,14 @@
       {
         "type": "command",
         "timeout": 10,
-        "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/lg-hook ]; then exec sh ./core/hooks/lg-hook agy session_start; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook\" agy session_start; fi"
+        "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/legion-hook ]; then exec sh ./core/hooks/legion-hook agy session_start; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/legion-hook\" agy session_start; fi"
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
         "timeout": 8,
-        "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/lg-hook ]; then exec sh ./core/hooks/lg-hook agy pre_invocation; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook\" agy pre_invocation; fi"
+        "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/legion-hook ]; then exec sh ./core/hooks/legion-hook agy pre_invocation; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/legion-hook\" agy pre_invocation; fi"
       }
     ],
     "PreToolUse": [
@@ -22,7 +22,7 @@
           {
             "type": "command",
             "timeout": 8,
-            "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/lg-hook ]; then exec sh ./core/hooks/lg-hook agy pre_tool; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook\" agy pre_tool; fi"
+            "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/legion-hook ]; then exec sh ./core/hooks/legion-hook agy pre_tool; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/legion-hook\" agy pre_tool; fi"
           }
         ]
       }
@@ -34,7 +34,7 @@
           {
             "type": "command",
             "timeout": 8,
-            "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/lg-hook ]; then exec sh ./core/hooks/lg-hook agy post_tool; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook\" agy post_tool; fi"
+            "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/legion-hook ]; then exec sh ./core/hooks/legion-hook agy post_tool; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/legion-hook\" agy post_tool; fi"
           }
         ]
       }
@@ -43,7 +43,7 @@
       {
         "type": "command",
         "timeout": 20,
-        "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/lg-hook ]; then exec sh ./core/hooks/lg-hook agy stop; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/lg-hook\" agy stop; fi"
+        "command": "if [ -f ./.antigravity-plugin/plugin.json ] && [ -f ./core/hooks/legion-hook ]; then exec sh ./core/hooks/legion-hook agy stop; else exec sh \"$HOME/.gemini/config/plugins/legion/core/hooks/legion-hook\" agy stop; fi"
       }
     ]
   }

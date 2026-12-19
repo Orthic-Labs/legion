@@ -10,9 +10,9 @@ import (
 )
 
 func TestQualifyDrivesTheInstalledLauncherAndTools(t *testing.T) {
-	exe, launcherName := "", "lg-hook"
+	exe, launcherName := "", "legion-hook"
 	if runtime.GOOS == "windows" {
-		exe, launcherName = ".exe", "lg-hook.cmd"
+		exe, launcherName = ".exe", "legion-hook.cmd"
 	}
 	for _, tool := range []string{"git", "go"} {
 		if _, err := exec.LookPath(tool); err != nil {

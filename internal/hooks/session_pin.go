@@ -89,7 +89,7 @@ func sessionPinCandidates(exe string) (slotRelease, []SessionPin) {
 // hook. From 1.0.10 a release is one program, legion, and the hook is its hook
 // subcommand; an earlier release has the hook program lg-hook beside it, and a
 // session that started on one keeps running it. The release version decides, as
-// it does in the launcher (core/hooks/lg-hook): 1.0.10 and later is legion hook,
+// it does in the launcher (core/hooks/legion-hook): 1.0.10 and later is legion hook,
 // so an lg-hook left in a newer release is not run; 1.0.0 to 1.0.9 is lg-hook,
 // and when that program is gone the release is not started rather than handed to
 // a legion that has no hook subcommand; 0.x and a version that cannot be read are

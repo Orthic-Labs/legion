@@ -7,7 +7,7 @@ if not exist "%LEGION_HOME%\current\share\legion\release.json" goto missing
 set "LG_CUR=%LEGION_HOME%\current"
 goto run_native
 :in_place
-if exist "%~dp0..\..\..\share\legion\release.json" if exist "%~dp0..\..\..\plugin\core\hooks\lg-hook.cmd" set "LG_CUR=%~dp0..\..\.."
+if exist "%~dp0..\..\..\share\legion\release.json" if exist "%~dp0..\..\..\plugin\core\hooks\legion-hook.cmd" set "LG_CUR=%~dp0..\..\.."
 if defined LG_CUR goto run_native
 if defined LOCALAPPDATA if exist "%LOCALAPPDATA%\Orthic Labs\Legion\current\share\legion\release.json" set "LG_CUR=%LOCALAPPDATA%\Orthic Labs\Legion\current"
 if defined LG_CUR goto run_native

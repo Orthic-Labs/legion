@@ -77,10 +77,10 @@ flowchart TB
 ```text
 legion/
 ├── .claude-plugin/ .codex-plugin/ .agents/ .antigravity-plugin/ .muse-plugin/   # generated at integration
-├── hooks/hooks.json            # Claude Code wiring → core/hooks/lg-hook (all tightloop matchers kept, plus PostCompact)
+├── hooks/hooks.json            # Claude Code wiring → core/hooks/legion-hook (all tightloop matchers kept, plus PostCompact)
 ├── hooks.json                  # Antigravity wiring
 ├── bin/                        # lg-* tools: on PATH in Claude Code; `legion install path` elsewhere
-├── core/                       # launchers: hooks/lg-hook, hooks/lg-hook.cmd, hooks/codex.json; examples/ (config examples, managed repo with broker). The Python engine (core/hooks, core/lib, core/router, core/git-hooks) was retired on 18 December 2026; the Go code is in cmd/ and internal/
+├── core/                       # launchers: hooks/legion-hook, hooks/legion-hook.cmd, hooks/codex.json; examples/ (config examples, managed repo with broker). The Python engine (core/hooks, core/lib, core/router, core/git-hooks) was retired on 18 December 2026; the Go code is in cmd/ and internal/
 ├── roster/<role>/             # agent.yaml, SOUL.md, DOCTRINE.md for each of the ten roles (the source)
 ├── library/{core,engineering,design,writing,research,marketing,operations}/<name>/SKILL.md, library/_shared/,
 │                               #   library/manifest.json (generated): the skill library's source (directory now, package later)
@@ -665,4 +665,4 @@ hosts.
 - **It does not make agents use the Blueprint graph.** It shows them the graph's state every session. The graph itself is stale on the Dell until RightKit's fix (rightkit#2014) reaches a Pulse build.
 - **It does not read the roughly 1,370 broker commits for the classifier.** That work, which v6 assigns to this chat, is separate and not part of 1.0.1.
 - **It does not edit your `settings.json`.** The file is yours. Consolidating its six PreToolUse hooks and the `Write(~/.claude/**)` allowance is a separate proposal to you, not lane work.
-- **It does not use a compiled Rust launcher for hooks** until the measurement of the Python hooks shows a need (the Python hooks were retired on 18 December 2026; the launcher `core/hooks/lg-hook` starts the Go `legion hook`).
+- **It does not use a compiled Rust launcher for hooks** until the measurement of the Python hooks shows a need (the Python hooks were retired on 18 December 2026; the launcher `core/hooks/legion-hook` starts the Go `legion hook`).

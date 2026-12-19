@@ -75,7 +75,7 @@ func readReleaseVersion(root string) string {
 //     earliest releases and development builds are told apart: the program is
 //     there or it is not.
 //
-// The sh in the git hooks (gitShimHead) and in core/hooks/lg-hook is this function.
+// The sh in the git hooks (gitShimHead) and in core/hooks/legion-hook is this function.
 func ProgramsOfEarlierLayout(root, marker string) bool {
 	version := readReleaseVersion(root)
 	if n, ok := releaseParts(version); ok {

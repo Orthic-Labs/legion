@@ -828,8 +828,8 @@ func TestHostCommandsGoThroughTheDescriptorList(t *testing.T) {
 }
 
 const codexHooksFixture = `{"hooks":{
- "SessionStart":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex session_start","commandWindows":"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex session_start\""}]}],
- "Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex stop","commandWindows":"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex stop\""}]}]}}`
+ "SessionStart":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/legion-hook\" codex session_start","commandWindows":"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd\" codex session_start\""}]}],
+ "Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/legion-hook\" codex stop","commandWindows":"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd\" codex stop\""}]}]}}`
 
 func TestDoctor(t *testing.T) {
 	build := func(t *testing.T) *installFixture {
@@ -842,7 +842,7 @@ func TestDoctor(t *testing.T) {
 		} {
 			f.writeFile(t, filepath.Join(f.env.Root, filepath.FromSlash(rel)), `{}`)
 		}
-		for _, rel := range []string{"bin/legion", "plugin/rules/AGENTS.md", "plugin/assets/logo.svg", "plugin/core/hooks/lg-hook", "plugin/core/hooks/lg-hook.cmd"} {
+		for _, rel := range []string{"bin/legion", "plugin/rules/AGENTS.md", "plugin/assets/logo.svg", "plugin/core/hooks/legion-hook", "plugin/core/hooks/legion-hook.cmd"} {
 			f.writeFile(t, filepath.Join(f.env.Root, filepath.FromSlash(rel)), "x")
 		}
 		f.writeFile(t, filepath.Join(f.env.Root, "plugin", ".codex-plugin", "plugin.json"), `{"version":"1.0.1","hooks":"./core/hooks/codex.json"}`)
@@ -898,7 +898,7 @@ func TestDoctor(t *testing.T) {
 		}
 	})
 	t.Run("codex hooks name the launcher of this OS", func(t *testing.T) {
-		for goos, want := range map[string]string{"linux": "core/hooks/lg-hook\n", "windows": "core/hooks/lg-hook.cmd\n"} {
+		for goos, want := range map[string]string{"linux": "core/hooks/legion-hook\n", "windows": "core/hooks/legion-hook.cmd\n"} {
 			f := build(t)
 			f.env.GOOS = goos
 			f.env.Doctor()
@@ -911,7 +911,7 @@ func TestDoctor(t *testing.T) {
 		f := build(t)
 		f.env.GOOS = "windows"
 		f.writeFile(t, filepath.Join(f.env.Root, "plugin", "core", "hooks", "codex.json"),
-			`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex stop"}]}]}}`)
+			`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/legion-hook\" codex stop"}]}]}}`)
 		if code := f.env.Doctor(); code != 1 || !strings.Contains(f.out.String(), "FAIL codex hooks: Stop starts") || !strings.Contains(f.out.String(), "no sh") {
 			t.Fatalf("code=%d out=%s", code, f.out.String())
 		}
@@ -920,7 +920,7 @@ func TestDoctor(t *testing.T) {
 		f := build(t)
 		f.env.GOOS = "windows"
 		f.writeFile(t, filepath.Join(f.env.Root, "plugin", "core", "hooks", "codex.json"),
-			`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh x","commandWindows":"cmd /d /c %PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd codex stop"}]}]}}`)
+			`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh x","commandWindows":"cmd /d /c %PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd codex stop"}]}]}}`)
 		if code := f.env.Doctor(); code != 1 || !strings.Contains(f.out.String(), "FAIL codex hooks: Stop runs") || !strings.Contains(f.out.String(), "does not quote PLUGIN_ROOT") {
 			t.Fatalf("code=%d out=%s", code, f.out.String())
 		}
@@ -928,8 +928,8 @@ func TestDoctor(t *testing.T) {
 	t.Run("a missing launcher fails", func(t *testing.T) {
 		f := build(t)
 		f.env.GOOS = "windows"
-		os.Remove(filepath.Join(f.env.Root, "plugin", "core", "hooks", "lg-hook.cmd"))
-		if code := f.env.Doctor(); code != 1 || !strings.Contains(f.out.String(), "FAIL codex hooks: Stop launcher core/hooks/lg-hook.cmd is missing") {
+		os.Remove(filepath.Join(f.env.Root, "plugin", "core", "hooks", "legion-hook.cmd"))
+		if code := f.env.Doctor(); code != 1 || !strings.Contains(f.out.String(), "FAIL codex hooks: Stop launcher core/hooks/legion-hook.cmd is missing") {
 			t.Fatalf("code=%d out=%s", code, f.out.String())
 		}
 	})

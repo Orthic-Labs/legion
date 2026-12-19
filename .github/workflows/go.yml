@@ -391,7 +391,7 @@ jobs:
           $env:LOCALAPPDATA = Join-Path $door "empty-local"
           $env:USERPROFILE = Join-Path $door "home"
           Remove-Item Env:LEGION_HOME -ErrorAction SilentlyContinue
-          $launcher = Join-Path $door "legion\core\hooks\lg-hook.cmd"
+          $launcher = Join-Path $door "legion\core\hooks\legion-hook.cmd"
           $said = Join-Path $door "stderr.txt"
           $out = @("{}" | & cmd /d /c $launcher claude session_start 2>$said)
           if ($LASTEXITCODE -ne 0) { throw "the launcher exited $LASTEXITCODE" }

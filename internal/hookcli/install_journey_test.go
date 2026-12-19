@@ -89,16 +89,16 @@ func (in *installed) install(root, version, revision string, withHook bool) stri
 
 func (in *installed) plugin(dir, version, revision string) string {
 	in.t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "core", "hooks", "lg-hook"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "core", "hooks", "legion-hook"))
 	if err != nil {
 		in.t.Fatal(err)
 	}
-	in.file(filepath.Join(dir, "core", "hooks", "lg-hook"), string(raw), 0o755)
+	in.file(filepath.Join(dir, "core", "hooks", "legion-hook"), string(raw), 0o755)
 	in.file(filepath.Join(dir, "core", "hooks", "run.py"), "raise SystemExit(0)\n", 0o644)
 	if version != "" {
 		in.file(filepath.Join(dir, hooks.PluginIdentityFile), in.identity(version, revision), 0o644)
 	}
-	return filepath.Join(dir, "core", "hooks", "lg-hook")
+	return filepath.Join(dir, "core", "hooks", "legion-hook")
 }
 
 func (in *installed) start(launcher string, extra ...string) (string, string) {
@@ -258,24 +258,24 @@ func TestAnInstallNeverFallsBackToPython(t *testing.T) {
 }
 
 func TestTheWindowsLauncherKeepsCRLFLineEndings(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "core", "hooks", "lg-hook.cmd"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "core", "hooks", "legion-hook.cmd"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(raw)
 	if lines := strings.Count(text, "\n"); lines == 0 || lines != strings.Count(text, "\r\n") {
-		t.Fatalf("core/hooks/lg-hook.cmd has %d line ends and %d of them are CRLF; cmd.exe loses its labels in a file with bare line feeds", lines, strings.Count(text, "\r\n"))
+		t.Fatalf("core/hooks/legion-hook.cmd has %d line ends and %d of them are CRLF; cmd.exe loses its labels in a file with bare line feeds", lines, strings.Count(text, "\r\n"))
 	}
 	for _, label := range []string{":in_place", ":run_native", ":missing"} {
 		if !strings.Contains(text, "\r\n"+label+"\r\n") {
-			t.Fatalf("core/hooks/lg-hook.cmd has no label %s on a line of its own", label)
+			t.Fatalf("core/hooks/legion-hook.cmd has no label %s on a line of its own", label)
 		}
 	}
 	if strings.Contains(text, "run.py") || strings.Contains(text, "python") {
-		t.Fatal("core/hooks/lg-hook.cmd still falls back to Python")
+		t.Fatal("core/hooks/legion-hook.cmd still falls back to Python")
 	}
 	if strings.Count(text, "releases/latest/download/install.ps1") != 1 || strings.Contains(text, "LG_WHY=no-runtime") {
-		t.Fatal("core/hooks/lg-hook.cmd does not carry the one install line for a plugin with no Legion installed")
+		t.Fatal("core/hooks/legion-hook.cmd does not carry the one install line for a plugin with no Legion installed")
 	}
 }
 

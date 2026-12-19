@@ -148,12 +148,12 @@ func (e *Env) doctorWiring(rep *doctorReport) {
 			continue
 		}
 		text, _ := json.Marshal(entry)
-		if !strings.Contains(string(text), "lg-hook") {
-			rep.add("error", "wiring", name+" does not call lg-hook")
+		if !strings.Contains(string(text), "legion-hook") {
+			rep.add("error", "wiring", name+" does not call legion-hook")
 		}
 	}
 	if !rep.has("wiring") {
-		rep.add("ok", "wiring", fmt.Sprintf("%s wires %d events through lg-hook", shown, len(doctorClaudeEvents)))
+		rep.add("ok", "wiring", fmt.Sprintf("%s wires %d events through legion-hook", shown, len(doctorClaudeEvents)))
 	}
 }
 

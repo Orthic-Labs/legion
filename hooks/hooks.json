@@ -9,7 +9,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "session_start"
             ],
@@ -25,7 +25,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "prompt"
             ],
@@ -42,7 +42,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "pre_tool"
             ],
@@ -57,7 +57,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "pre_tool"
             ],
@@ -74,7 +74,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "post_tool"
             ],
@@ -89,7 +89,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "post_tool"
             ],
@@ -106,7 +106,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "post_tool"
             ],
@@ -121,7 +121,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "post_tool"
             ],
@@ -137,7 +137,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "post_tool_batch"
             ],
@@ -153,7 +153,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "stop"
             ],
@@ -169,7 +169,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "pre_compact"
             ],
@@ -186,7 +186,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "post_compact"
             ],
@@ -202,7 +202,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "subagent_start"
             ],
@@ -218,7 +218,7 @@
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook",
+              "${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook",
               "claude",
               "model_switch"
             ],
