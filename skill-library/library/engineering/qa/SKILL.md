@@ -1,14 +1,14 @@
 ---
 name: qa
 description: "Write tests only for native, backend, or web behavior, or run web app QA with functional browser assertions, viewport evidence and runtime checks. Desktop and Tauri QA runs through RightKit QA."
-allowed-tools: [lg-qa]
+allowed-tools: []
 metadata:
   legion:
     domain: engineering
     tier: always
     version: 1.0.1
     effects: [source-read, artifact-write, process-exec]
-    host_requirements: [legion, lg-qa]
+    host_requirements: [legion]
     phone_capable: false
 ---
 
@@ -36,7 +36,7 @@ For a test-authoring-only request, follow `Test-only authoring` in `references/m
        - repository-truth-read
        - source-read
 3. Use the smallest decisive project-native check. Choose `kind` first: `kind = "functional"` (default) for clicks, typing, and assertions, with no screenshots; `kind = "visual"` only for appearance checks that feed audit-visual. Set `kind` on every scenario (needs rightkit-qa 0.5.0 or later); a functional run refuses screenshot steps.
-   Web/browser: `lg-qa qa-functional` for behavior; `lg-qa qa-shot` only in a visual scenario, for viewport artifacts against frozen criteria. Focused native checks need no browser. Evidence lives only in git-ignored `.cache/rightkit-qa`; never commit or copy it elsewhere.
+   Web/browser: web functional QA runs through RightKit QA scenarios with `kind = "functional"`, the same scenario model described above for desktop (needs rightkit-qa 0.5.0 or later). Viewport and screenshot evidence for a visual audit comes from `legion audit visual`, which uses a contained Chrome for Testing that Legion fetches, starts, and stops. Focused native checks need no browser. Evidence lives only in git-ignored `.cache/rightkit-qa`; never commit or copy it elsewhere.
    EXECUTOR:
      semantic: conditional
      capabilities:
@@ -49,6 +49,6 @@ For a test-authoring-only request, follow `Test-only authoring` in `references/m
        - source-read
        - artifact-write
 
-Desktop and Tauri app QA runs headless and agent-driven through RightKit QA against the real installed build, with `kind = "functional"` or `kind = "visual"` scenarios. A dev server, a `?qa=1` route, a localhost URL, or a browser mock is never proof of a desktop or Tauri app; the loopback runners in step 3 do not apply to it.
+Desktop and Tauri app QA runs headless and agent-driven through RightKit QA against the real installed build, with `kind = "functional"` or `kind = "visual"` scenarios. A dev server, a `?qa=1` route, a localhost URL, or a browser mock is never proof of a desktop or Tauri app; the web-only rules in step 3 do not apply to it.
 
 Read `references/manual.md` for the web harness, browser acceptance or native checks; desktop and Tauri QA follow the rule above. For an existing coverage, duplication or mutation report, use `references/quality-observations.md` and `legion quality summarize --input normalized.json --report original.json`; it interprets imported evidence without executing tools or turning unavailable measurements into passing scores.

@@ -1,4 +1,3 @@
-> **本版本未提供。** 下文标注 "(not in this release)" 的 `legion designer` 子命令在发布的工具树中没有对应脚本。不要运行它们；将该步骤报告为未运行，不要声称有结果。
 
 # Workflow：从接到任务到交付
 
@@ -150,7 +149,7 @@ HTML文件头部先写你的**assumptions+reasoning comments**，像junior给man
 
 ### Pass 4：验证+交付
 
-- 用 `verify (not in this release)` 截图（见`./verification.md`）
+- 用宿主浏览器截图（见`./verification.md`）
 - 打开浏览器肉眼确认
 - 总结**极简**：只说caveats和next steps
 

@@ -602,21 +602,6 @@
         "fallback": "Not available on bots: drop the step and say it was skipped."
       }
     },
-    "lg-qa": {
-      "kind": "command-line-tool",
-      "summary": "Legion's QA tools: page screenshots and functional browser checks (`tools/qa`, launched by `bin/lg-qa`; a source-checkout helper, not part of an installed release).",
-      "degradation": "The step that calls `lg-qa` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
-      "probe": {
-        "kind": "command-companion",
-        "command": "lg-qa",
-        "companion": "../tools/qa"
-      },
-      "remedy": "`lg-qa` is a helper of a Legion source checkout (`bin/lg-qa` runs `tools/qa` with Node). An installed release does not ship it and has no `legion qa` subcommand, so on an installed release this step is unavailable: report it as not run. In a checkout, put the checkout's bin/ on PATH and install Node.",
-      "grok-bot": {
-        "provider": null,
-        "fallback": "Not available on bots: drop the step and say it was skipped."
-      }
-    },
     "lg-risk": {
       "kind": "command-line-tool",
       "summary": "Legion's risk scorer: tiers for the hunks of a diff.",

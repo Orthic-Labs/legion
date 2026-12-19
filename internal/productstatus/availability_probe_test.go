@@ -100,7 +100,7 @@ func TestVersionComparison(t *testing.T) {
 	}
 }
 
-// lg-designer and lg-qa are launchers for files kept beside them in a source
+// lg-designer is a launcher for files kept beside it in a source
 // checkout. A launcher left on PATH by an install that no longer ships those
 // files must read as unavailable.
 func TestCommandCompanionProbeNeedsTheFilesTheLauncherRuns(t *testing.T) {

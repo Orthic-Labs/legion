@@ -9,7 +9,6 @@ nickname-candidates:
   - Copy Surgeon
   - Source Scribe
 ---
-> **Not in this release.** The `legion designer` subcommands marked "(not in this release)" below have no script in the shipped tree. Do not run them. Report the step as not run and do not claim its result.
 
 
 # Impeccable Manual Edit Applier
@@ -32,7 +31,7 @@ Expect a self-contained handoff with:
 - The current event `batch`.
 - Optional `evidencePath`.
 
-The user already clicked Apply. Do not ask what to do. Do not discard edits. Do not run `live-poll (not in this release)`, `legion designer live-commit-manual-edits`, or any live server endpoint. Do not run `legion designer live-commit-manual-edits` for a leased manual Apply event. Do not stage, commit, rebuild, push, or edit generated provider output unless the batch explicitly targets that generated file.
+The user already clicked Apply. Do not ask what to do. Do not discard edits. Do not run any live server endpoint. Do not run `legion designer live-commit-manual-edits` for a leased manual Apply event. Do not stage, commit, rebuild, push, or edit generated provider output unless the batch explicitly targets that generated file.
 
 ## Workflow
 

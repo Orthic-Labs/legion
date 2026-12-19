@@ -1,13 +1,11 @@
-> **本版本未提供。** 下文标注 "(not in this release)" 的 `legion designer` 子命令在发布的工具树中没有对应脚本。不要运行它们；将该步骤报告为未运行，不要声称有结果。
-
 # Video Export：HTML 动画导出为 MP4/GIF
 
-动画 HTML 完成后，用户常想「能导出视频吗」。这份指南给出完整流程。
+动画 HTML 完成后，用户常想「能导出视频吗」。这份指南给出导出时机、成片规格、导出前自检和交付说明。
 
 ## 何时导出
 
 **导出时机**：
-- 动画完整跑通、视觉验证过（Playwright 截图确认各时间点状态正确）
+- 动画完整跑通、视觉验证过（截图确认各时间点状态正确）
 - 用户在浏览器里看过至少一次，表示效果 OK
 - **不要**在动画 bug 没修完的阶段导出——导出到视频后改起来更贵
 
@@ -19,101 +17,13 @@
 
 ## 产出规格
 
-默认一次给三种格式，让用户选：
+常见成片规格，按用户需要选择：
 
 | 格式 | 规格 | 适合场景 | 典型大小（30s） |
 |---|---|---|---|
 | MP4 25fps | 1920×1080 · H.264 · CRF 18 | 公众号嵌入、视频号、YouTube | 1-2 MB |
 | MP4 60fps | 1920×1080 · minterpolate 插帧 · H.264 · CRF 18 | 高帧率展示、B站、作品集 | 1.5-3 MB |
 | GIF | 960×540 · 15fps · palette 优化 | Twitter/X、README、Slack 预览 | 2-4 MB |
-
-## 工具链
-
-以下工具均通过 `legion designer <name>` 运行（`legion designer` 的名称见 `engine/GUIDE.md`）；需要宿主提供 Chromium 与 ffmpeg（缺一则如实报告该步未执行）：
-
-### 1. `render-video (not in this release)` — HTML → MP4
-
-录一个 25fps 的 MP4 基础版本。
-
-```bash
-render-video (not in this release) <html文件>
-```
-
-可选参数：
-- `--duration=30` 动画时长（秒）
-- `--width=1920 --height=1080` 分辨率
-- `--trim=2.2` 从视频开头裁掉的秒数（去掉 reload + 字体加载时间）
-- `--fontwait=1.5` 字体加载等待时间（秒），字体多时调高
-
-输出：与 HTML 同目录，同名 `.mp4`。
-
-### 2. `convert-formats (not in this release)` — MP4 → 60fps MP4 + GIF
-
-从已有 MP4 生成 60fps 版本和 GIF。
-
-```bash
-convert-formats (not in this release) in.mp4
-```
-
-输出（与输入同目录）：
-- `<name>-60fps.mp4` — 默认用 `fps=60` 帧复制（兼容性广）；加 `--minterpolate` 启用高质量插帧
-- `<name>.gif` — palette 优化的 GIF（默认 960 宽，可改）
-
-**60fps 模式选择**：
-
-| 模式 | 命令 | 兼容性 | 使用场景 |
-|---|---|---|---|
-| 帧复制（默认）| `convert-formats (not in this release) in.mp4` | QuickTime/Safari/Chrome/VLC 全通 | 通用交付、上传平台、社交媒体 |
-| minterpolate 插帧 | `convert-formats (not in this release) in.mp4 --minterpolate` | macOS QuickTime/Safari 可能拒打 | B站等需要真插帧的展示场景，**交付前必须本地测**目标播放器 |
-
-为什么默认改成帧复制？minterpolate 输出的 H.264 elementary stream 有 known compat bug——之前默认 minterpolate 时多次踩到「macOS QuickTime 打不开」的问题。详见 `animation-pitfalls.md` §14。
-
-`gif_width` 参数：
-- 960（默认）—— 社交平台通用
-- 1280 —— 更清晰但文件更大
-- 600 —— Twitter/X 优先加载
-
-### 3. `render-video-seek (not in this release)` — 真 60fps / 确定性渲染（推荐高质量交付）
-
-`render-video (not in this release)` 的 recordVideo 路径有三个固有限制：帧率被 Chromium compositor 锁死 25fps、开头有加载黑帧需 trim、60fps 只能靠事后 minterpolate 插帧（有 ghosting + macOS QuickTime 兼容 bug，见 `animation-pitfalls.md §14`）。需要**真 60fps、确定性输出、或交付 B站/作品集**时，改用 seek 渲染。
-
-它逐帧 seek 到时间戳截图、再用 ffmpeg 把 PNG 序列编码成 MP4。技术内核借鉴 HeyGen HyperFrames（Apache 2.0）的「冻结时钟 + seek 截图」思路，但不引入任何第三方包——只用本 skill 已有的 playwright + ffmpeg，runtime 中立。
-
-```bash
-render-video-seek (not in this release) <html文件> --fps=60
-```
-
-参数：`--duration` · `--fps`（默认 60）· `--width` · `--height` · `--concurrency`（默认 4 个 worker 并行）· `--settle`（seek 后等几个 rAF 再截图，默认 2，重 layout 动画可调高）· `--keep-chrome`。输出与 HTML 同目录、同名 `.mp4`。
-
-正面解决 recordVideo 三死结：
-- **真原生任意帧率**：`--fps=60` 出真 60fps（每帧都是真实 seek 画面），不再经 `convert-formats (not in this release)` 的 minterpolate 插帧，绕开 ghosting + macOS 兼容 bug
-- **无开头黑帧**：不录屏，根本没有加载期黑帧，不需要 `--trim` / `--fontwait`
-- **确定性**：seek 到时间戳截图，同输入同输出，不受机器负载/丢帧影响
-
-**适用边界（重要）**：只支持走 Stage 时钟的动画——`assets/animations.jsx` 的 `<Stage>`，它会响应 `window.__seekRender` 冻结自驱时钟并暴露 `window.__seek(t)`。纯 CSS `@keyframes` / Lottie / 手写非 Stage 动画不吃 `__seek`，这类继续用 `render-video (not in this release)`（脚本检测不到 `__seek` 会报错并提示）。
-
-**代价**：逐帧截图，长视频总耗时可能比 recordVideo 实时录更久（靠 `--concurrency` 多 worker 缓解）；大量临时 PNG 占盘，渲染前建议关其他大内存 App。
-
-**二选一策略**：默认仍用 `render-video (not in this release)`（零风险、覆盖所有动画类型）；需要真 60fps / 确定性 / 高质量交付、且动画走 Stage 时钟时，用 `render-video-seek (not in this release)`。
-
-## 完整流程（标准推荐）
-
-用户说「导出视频」后：
-
-```bash
-cd <项目目录>
-
-# 1. 录 25fps 基础 MP4
-render-video (not in this release) my-animation.html
-
-# 2. 派生 60fps MP4 和 GIF
-convert-formats (not in this release) my-animation.mp4
-
-# 产出清单：
-# my-animation.mp4         (25fps · 1-2 MB)
-# my-animation-60fps.mp4   (60fps · 1.5-3 MB)
-# my-animation.gif         (15fps · 2-4 MB)
-```
 
 ## 技术细节（排错用）
 
@@ -122,8 +32,6 @@ convert-formats (not in this release) my-animation.mp4
 - 帧率固定 25fps，无法直接录 60fps（Chromium headless 的 compositor 上限）
 - 从 context 创建就开始录，必须用 `trim` 裁掉前面的加载时间
 - 默认 webm 格式，需要 ffmpeg 转 H.264 MP4 才能通用播放
-
-`render-video (not in this release)` 已处理以上问题。
 
 ### ffmpeg minterpolate 参数
 

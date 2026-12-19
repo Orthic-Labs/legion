@@ -50,19 +50,19 @@ Capture the following:
 
 1. **Homepage hero section** (above the fold):
 ```bash
-lg-qa qa-shot --url [url] --out ./brand-screenshots/
+RightKit QA visual scenario (`kind = "visual"`): viewport of [url], save to ./brand-screenshots/
 ```
 Saves: `./brand-screenshots/{domain}_homepage.png`
 
 2. **Product or services page**:
 ```bash
-lg-qa qa-shot --url [url]/products --out ./brand-screenshots/
+RightKit QA visual scenario (`kind = "visual"`): viewport of [url]/products, save to ./brand-screenshots/
 ```
 Saves: `./brand-screenshots/{domain}_product.png`
 
 3. **About page** (brand personality):
 ```bash
-lg-qa qa-shot --url [url]/about --out ./brand-screenshots/
+RightKit QA visual scenario (`kind = "visual"`): viewport of [url]/about, save to ./brand-screenshots/
 ```
 Saves: `./brand-screenshots/{domain}_about.png`
 

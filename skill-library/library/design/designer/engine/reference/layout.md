@@ -155,5 +155,3 @@ For variants whose topology genuinely changes (stacked vs. side-by-side, grid vs
   {"value":"bento","label":"Bento"}
 ]}
 ```
-
-See `reference/live.md` for the full params contract.
