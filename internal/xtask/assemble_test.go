@@ -51,6 +51,9 @@ func newAssembleRepo(t *testing.T) string {
 	for _, rel := range []string{"adapters/templates/plugin-payload.json", "adapters/templates/plugin-rules.md", ".github/orthic-labs-mark.svg"} {
 		copyRealRepoFile(t, repo, rel)
 	}
+	for _, rel := range assembleDesignerFiles {
+		copyRealRepoFile(t, repo, "tools/designer/"+rel)
+	}
 	files := map[string]string{
 		"release/version.json":                              `{"schemaVersion":1,"kind":"legion-release-version","version":"1.0.1"}`,
 		".claude-plugin/plugin.json":                        `{"name":"legion","version":"1.0.1","description":"a & b"}`,

@@ -94,7 +94,7 @@ Use existing host adapters. The following are fields at boundaries, not new serv
 
 ## What to keep, change & remove
 
-**Migrate hooks to Go.** Current [hook dispatcher](../../cmd/lg-hook/main.go) already handles routing & enforcement (the Python `core/hooks/run.py` it replaced was retired on 18 December 2026). Measure cold start, event latency & launch failures on installed hosts before & after migration. If the hook program is missing, report reduced coverage. A host that depends on a mandatory control must deny the affected operation. The current [shell launcher](../../core/hooks/lg-hook) can log a missing hook program & exit successfully.
+**Migrate hooks to Go.** Current [hook dispatcher](../../cmd/lg-hook/main.go) already handles routing & enforcement (the Python `core/hooks/run.py` it replaced was retired on 18 December 2026). Measure cold start, event latency & launch failures on installed hosts before & after migration. If the hook program is missing, report reduced coverage. A host that depends on a mandatory control must deny the affected operation. The current [shell launcher](../../core/hooks/legion-hook) can log a missing hook program & exit successfully.
 
 Under the proposed contract the host classifies the event before dispatch. Mandatory events require an explicit allow decision bound to this invocation. Missing hook program (formerly missing Python, retired on 18 December 2026), timeout, malformed response or exit zero without that decision denies the operation. Optional context hooks may return unavailable & continue with a visible limitation. Record required but unavailable review evidence as a gap. Hosts unable to enforce mandatory decisions must leave the affected capability disabled.
 

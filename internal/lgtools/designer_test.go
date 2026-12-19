@@ -72,7 +72,7 @@ func TestDesignerFindsTheTreeInACheckout(t *testing.T) {
 	tree := filepath.Join(repo, "tools", "designer")
 	designerWriteTree(t, tree)
 	for _, exe := range []string{filepath.Join(repo, "bin", "legion"), filepath.Join(repo, "dist", "bin", "legion")} {
-		got, tried := resolveDesignerTree(exe, "design-gate")
+		got, tried := resolveDesignerTree(exe, "detect")
 		if got != tree || tried != nil {
 			t.Errorf("checkout program %s: tree %q (tried %v), want %q", exe, got, tried, tree)
 		}
@@ -104,7 +104,7 @@ func TestDesignerMissingNodeNamesNode(t *testing.T) {
 	designerWriteTree(t, filepath.Join(root, "share", "legion", "assets", "tools", "designer"))
 	designerPATH(t, "")
 	var out, errOut bytes.Buffer
-	code := RunDesigner(filepath.Join(root, "bin", "legion"), []string{"open-for-review"}, strings.NewReader(""), &out, &errOut)
+	code := RunDesigner(filepath.Join(root, "bin", "legion"), []string{"detect"}, strings.NewReader(""), &out, &errOut)
 	if code != 2 || !strings.Contains(errOut.String(), "node was not found on PATH") {
 		t.Errorf("missing node: code %d, stderr %q", code, errOut.String())
 	}
@@ -119,7 +119,7 @@ func TestDesignerRunsTheScriptWithPassthrough(t *testing.T) {
 	root := t.TempDir()
 	tree := filepath.Join(root, "share", "legion", "assets", "tools", "designer")
 	designerWriteTree(t, tree)
-	designerPATH(t, "#!/bin/sh\necho \"entry=$1\"\nshift\necho \"args=$*\"\ncat\nexit 3\n")
+	designerPATH(t, "#!/bin/sh\necho \"entry=$1\"\nshift\necho \"args=$*\"\nwhile IFS= read -r l; do echo \"$l\"; done\nexit 3\n")
 	var out, errOut bytes.Buffer
 	code := RunDesigner(filepath.Join(root, "bin", "legion"), []string{"detect", "--json", "x.html"}, strings.NewReader("stdin-text\n"), &out, &errOut)
 	if code != 3 {
