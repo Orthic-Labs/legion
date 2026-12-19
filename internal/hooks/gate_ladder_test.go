@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -26,13 +27,16 @@ func hgPushRepo(t *testing.T, stored string, found bool) (repo string, cfg map[s
 	repo = hgTestRepo(t)
 	asked = &[]string{}
 	real := delivery.DefaultRunner()
-	hgDeliveryRunner = func() delivery.Runner {
+	hgDeliveryRunner = func(context.Context) delivery.Runner {
 		return delivery.Runner{Git: real.Git, Gate: func(dir string, args ...string) (string, int, bool) {
+			if args[0] == "preflight" {
+				return `{"workspaces":[{"id":"root","reads":["."]}]}`, 0, found
+			}
 			*asked = append(*asked, dir+" "+strings.Join(args[2:], " "))
 			return stored, 0, found
 		}}
 	}
-	t.Cleanup(func() { hgDeliveryRunner = delivery.DefaultRunner })
+	t.Cleanup(func() { hgDeliveryRunner = delivery.RunnerWithin })
 	return repo, DefaultHookConfig(), asked
 }
 
@@ -42,7 +46,7 @@ func TestPushWithoutAStoredGateBuildIsRefused(t *testing.T) {
 	if got.Decision != "deny" || got.Code != "push_policy" {
 		t.Fatalf("a push of an unbuilt commit: %+v", got)
 	}
-	for _, want := range []string{"push refused: HEAD at ", "no stored passing gate build", "not stored: root test:1", "Remedy: run: gate build . --workspace root, then push again."} {
+	for _, want := range []string{"push refused: HEAD at ", "no stored passing gate preflight", "1 of the 1 workspaces this push touches have no stored passing build or tests: root test:1", "Remedy: run: gate preflight ., then gate build . --workspace root, then push again."} {
 		if !strings.Contains(got.Reason, want) {
 			t.Errorf("reason lacks %q: %q", want, got.Reason)
 		}
@@ -130,15 +134,85 @@ func TestPushPolicyCIQualificationAsksOnlyForThePreflight(t *testing.T) {
 
 func TestShellPushRuleLeavesThePushToGitsOwnHookWhenItIsLegions(t *testing.T) {
 	repo, cfg, asked := hgPushRepo(t, hgGateUnbuilt, true)
+	legion := filepath.Join(t.TempDir(), "legion")
+	if err := os.WriteFile(legion, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	working := "#!/bin/sh\n# LG_GIT_HOOK=legion: written by legion install git\nLG_LEGION='" + filepath.ToSlash(legion) + "'\nLG_HOOK=pre-push\n"
 	hook := filepath.Join(repo, ".git", "hooks", "pre-push")
-	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
-		t.Fatal(err)
+	writeHook := func(path, text string, mode os.FileMode) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), mode); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\nLG_HOOK=pre-push\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeHook(hook, working, 0o755)
 	if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code == "push_policy" || len(*asked) != 0 {
 		t.Fatalf("the installed pre-push hook decides, not the shell rule: %+v asked %v", got, *asked)
+	}
+	// A marker alone is not a working hook: no Legion mark, or a legion
+	// program that is gone, leaves the shell rule on.
+	for name, text := range map[string]string{
+		"marker only":    "#!/bin/sh\nLG_HOOK=pre-push\n",
+		"legion missing": strings.Replace(working, filepath.ToSlash(legion), filepath.ToSlash(legion)+"-gone", 1),
+	} {
+		writeHook(hook, text, 0o755)
+		if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code != "push_policy" {
+			t.Fatalf("%s: the shell rule still judges: %+v", name, got)
+		}
+	}
+	if runtime.GOOS != "windows" {
+		writeHook(hook, working, 0o644)
+		if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code != "push_policy" {
+			t.Fatalf("a hook git cannot execute does not count: %+v", got)
+		}
+	}
+	// The configured hooks directory moves the hook git runs; one left in
+	// .git/hooks is then idle.
+	writeHook(hook, working, 0o755)
+	hgGitIn(t, repo, "config", "core.hooksPath", "elsewhere")
+	if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code != "push_policy" {
+		t.Fatalf("the hook git really runs is the one judged: %+v", got)
+	}
+	writeHook(filepath.Join(repo, "elsewhere", "pre-push"), working, 0o755)
+	*asked = nil
+	if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code == "push_policy" || len(*asked) != 0 {
+		t.Fatalf("a working hook in the configured directory decides: %+v asked %v", got, *asked)
+	}
+}
+
+func TestShellPushChecksEveryRefItNames(t *testing.T) {
+	repo, cfg, asked := hgPushRepo(t, hgGateUnbuilt, true)
+	hgGitIn(t, repo, "branch", "two")
+	hgGitIn(t, repo, "tag", "v1")
+	got := hgGateRun(t, repo, "git push origin HEAD:backup/x two v1", cfg)
+	if got.Code != "push_policy" || !strings.Contains(got.Reason, "two at ") {
+		t.Fatalf("the first non-backup ref is refused: %+v", got)
+	}
+	*asked = nil
+	if got := hgGateRun(t, repo, "git push origin HEAD:backup/today", cfg); got.Code == "push_policy" || len(*asked) != 0 {
+		t.Fatalf("a backup-only push needs nothing: %+v asked %v", got, *asked)
+	}
+	for _, cmd := range []string{"git push --all origin", "git push --mirror origin", "git push --tags origin"} {
+		*asked = nil
+		res := hgGateRun(t, repo, cmd, cfg)
+		if res.Decision == "deny" || len(*asked) != 0 || !strings.Contains(res.Context, "not checked") || !strings.Contains(res.Context, "legion install git") {
+			t.Fatalf("%s: unknown refs are reported, never judged as one guessed tip: %+v asked %v", cmd, res, *asked)
+		}
+	}
+}
+
+func TestShellPushWithoutAGateIsVisiblyUnchecked(t *testing.T) {
+	repo, cfg, _ := hgPushRepo(t, "", false)
+	res := hgGateRun(t, repo, "git push origin HEAD", cfg)
+	if res.Decision == "deny" || !strings.Contains(res.Context, "not checked") || !strings.Contains(res.UserMessage, "gate is not installed") {
+		t.Fatalf("an unavailable gate is a visible warning: %+v", res)
 	}
 }
 

@@ -43,7 +43,12 @@ func hookRepoEnv(t *testing.T, stored *string) (*testEnv, string) {
 	hookGit(t, te.proj, "commit", "-q", "-m", "init")
 	real := delivery.DefaultRunner()
 	deliveryRunner = func() delivery.Runner {
-		return delivery.Runner{Git: real.Git, Gate: func(string, ...string) (string, int, bool) { return *stored, 0, true }}
+		return delivery.Runner{Git: real.Git, Gate: func(_ string, args ...string) (string, int, bool) {
+			if args[0] == "preflight" {
+				return `{"workspaces":[{"id":"root","reads":["."]}]}`, 0, true
+			}
+			return *stored, 0, true
+		}}
 	}
 	t.Cleanup(func() { deliveryRunner = delivery.DefaultRunner })
 	return te, hookGit(t, te.proj, "rev-parse", "HEAD")
@@ -56,7 +61,7 @@ func TestPushCheckJudgesTheRefsGitHandsIt(t *testing.T) {
 	if code := RunGuard(te.Env, []string{"push-check"}); code != 1 {
 		t.Fatalf("an unbuilt outgoing commit is refused: %d %s", code, te.errOut.String())
 	}
-	for _, want := range []string{"legion pre-push: refused: refs/heads/x at " + head[:10], "remedy: run: gate build . --workspace root, then push again.", "git push --no-verify"} {
+	for _, want := range []string{"legion pre-push: refused: refs/heads/x at " + head[:10], "remedy: run: gate preflight ., then gate build . --workspace root, then push again.", "git push --no-verify"} {
 		if !strings.Contains(te.errOut.String(), want) {
 			t.Errorf("message lacks %q:\n%s", want, te.errOut.String())
 		}
@@ -145,7 +150,7 @@ func TestPushCheckSeesCodeThatArrivesInAMerge(t *testing.T) {
 		t.Fatalf("a commit of ignored paths needs no build: %d %s", code, te.errOut.String())
 	}
 	hookGit(t, te.proj, "merge", "-q", "--no-ff", "--no-edit", "feature")
-	if code := push(); code != 1 || !strings.Contains(te.errOut.String(), "no stored passing gate build") {
+	if code := push(); code != 1 || !strings.Contains(te.errOut.String(), "have no stored passing build or tests: root test:1") {
 		t.Fatalf("code that arrives in a merge needs the build: %d %s", code, te.errOut.String())
 	}
 }

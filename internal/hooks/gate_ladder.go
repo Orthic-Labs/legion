@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -168,73 +169,165 @@ func hgContains(list []string, want string) bool {
 }
 
 // hgDeliveryRunner is replaced in tests.
-var hgDeliveryRunner = delivery.DefaultRunner
+var hgDeliveryRunner = delivery.RunnerWithin
 
-// hgPrePushInstalled reports whether git's own pre-push hook in proj is
-// Legion's. That hook decides with the refs git really pushes, so the shell
-// rule leaves the push to it.
+// hgPushBudget bounds the whole shell push check. The shell hook is cut off at
+// 8 s (plan.go); the rest is left for the other rules and for rendering the
+// verdict, so a slow gate ends as a visible "not checked", never as a hook the
+// host killed.
+const hgPushBudget = 6 * time.Second
+
+// hgGitHookMark is install.GitHookMark: the line every hook `legion install
+// git` writes carries it (internal/install cannot be imported from here).
+const hgGitHookMark = "LG_GIT_HOOK=legion"
+
+// hgPrePushInstalled reports whether the pre-push hook git will really run in
+// proj is a working Legion hook: core.hooksPath is honoured, the file is an
+// executable Legion hook, and the legion program it calls exists. A marker
+// alone, or a hook in another checkout, proves nothing.
 func hgPrePushInstalled(ctx context.Context, proj string) bool {
-	path := strings.TrimSpace(hgGit(ctx, proj, 5*time.Second, "rev-parse", "--git-path", "hooks/pre-push"))
-	if path == "" {
-		return false
+	var path string
+	if dir := strings.TrimSpace(hgGit(ctx, proj, 5*time.Second, "config", "--path", "--get", "core.hooksPath")); dir != "" {
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(proj, dir)
+		}
+		path = filepath.Join(dir, "pre-push")
+	} else {
+		path = strings.TrimSpace(hgGit(ctx, proj, 5*time.Second, "rev-parse", "--git-path", "hooks/pre-push"))
+		if path == "" {
+			return false
+		}
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(proj, path)
+		}
 	}
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(proj, path)
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0) {
+		return false
 	}
 	raw, err := os.ReadFile(path)
-	return err == nil && strings.Contains(string(raw), "LG_HOOK=pre-push")
-}
-
-func hgBackupOnly(t hgPushTarget) bool {
-	if len(t.refspecs) == 0 {
+	if err != nil {
 		return false
 	}
-	for _, spec := range t.refspecs {
-		i := strings.LastIndex(spec, ":")
-		if i < 0 {
-			return false
+	text := string(raw)
+	if !strings.Contains(text, "LG_HOOK=pre-push") || !strings.Contains(text, hgGitHookMark) {
+		return false
+	}
+	legion := hgHookValue(text, "LG_LEGION")
+	if legion == "" {
+		return false
+	}
+	exe, err := os.Stat(filepath.FromSlash(legion))
+	return err == nil && exe.Mode().IsRegular()
+}
+
+// hgHookValue reads NAME='value' from a hook Legion wrote.
+func hgHookValue(text, name string) string {
+	for _, line := range strings.Split(text, "\n") {
+		v, ok := strings.CutPrefix(strings.TrimSpace(line), name+"=")
+		if !ok {
+			continue
 		}
-		dst := strings.TrimPrefix(spec[i+1:], "refs/heads/")
-		if !strings.HasPrefix(dst, "backup/") {
-			return false
+		v = strings.TrimSpace(v)
+		if len(v) >= 2 && v[0] == '\'' && v[len(v)-1] == '\'' {
+			return strings.ReplaceAll(v[1:len(v)-1], `'\''`, "'")
+		}
+		return v
+	}
+	return ""
+}
+
+// hgPushSources lists the local refs one `git push` sends, one per refspec.
+// exact is false when the shell cannot know them (--all, --mirror, --tags,
+// --branches): only git's own pre-push hook sees those refs.
+func hgPushSources(e ShellEntry) (srcs []string, exact bool) {
+	argv := e.Argv
+	i := 0
+	for i < len(argv) && argv[i] != "push" {
+		switch argv[i] {
+		case "-C", "-c", "--git-dir", "--work-tree", "--namespace":
+			i++
+		}
+		i++
+	}
+	var pos []string
+	for k := i + 1; k < len(argv); k++ {
+		a := argv[k]
+		switch {
+		case a == "--all", a == "--mirror", a == "--tags", a == "--branches":
+			return nil, false
+		case a == "-o", a == "--push-option", a == "--repo", a == "--receive-pack", a == "--exec":
+			k++
+		case strings.HasPrefix(a, "-"):
+		default:
+			pos = append(pos, a)
 		}
 	}
-	return true
+	if len(pos) < 2 {
+		return []string{"HEAD"}, true
+	}
+	for _, spec := range pos[1:] {
+		spec = strings.TrimPrefix(spec, "+")
+		src, dst, hasDst := strings.Cut(spec, ":")
+		if !hasDst {
+			dst = src
+		}
+		if src == "" || strings.HasPrefix(strings.TrimPrefix(dst, "refs/heads/"), "backup/") {
+			continue
+		}
+		srcs = append(srcs, src)
+	}
+	return srcs, true
 }
 
 // hgPushProblem judges one `git push` entry in a checkout whose own pre-push
-// hook is not Legion's, by the decision that hook makes (internal/delivery).
-func hgPushProblem(ctx context.Context, proj string, cfg map[string]any, e ShellEntry) (hgPolicyProblem, bool) {
-	target := hgPushTargetOf(e)
-	if target.del || (target.tags && target.src == "") || hgBackupOnly(target) || hgPrePushInstalled(ctx, proj) {
-		return hgPolicyProblem{}, false
+// hook is not Legion's, by the decision that hook makes (internal/delivery):
+// every ref the command sends, under one deadline. warn says what went out
+// unchecked and why.
+func hgPushProblem(ctx context.Context, proj string, cfg map[string]any, e ShellEntry) (problem hgPolicyProblem, warn string, bad bool) {
+	if hgIn(e.Argv, "--delete") || hgIn(e.Argv, "-d") || hgPrePushInstalled(ctx, proj) {
+		return hgPolicyProblem{}, "", false
 	}
-	src := target.src
-	if src == "" {
-		src = "HEAD"
+	srcs, exact := hgPushSources(e)
+	if !exact {
+		return hgPolicyProblem{}, "this push names its refs with --all, --mirror, --tags or --branches, which only git's own pre-push hook sees, so they were not checked; run `legion install git` in " + filepath.ToSlash(proj) + " to check them", false
 	}
-	r := hgDeliveryRunner()
-	sha, ok := r.Git(proj, "rev-parse", "--verify", "--quiet", src+"^{commit}")
-	if !ok || strings.TrimSpace(sha) == "" {
-		return hgPolicyProblem{}, false
+	ctx, cancel := context.WithTimeout(ctx, hgPushBudget)
+	defer cancel()
+	r := hgDeliveryRunner(ctx)
+	var refs []delivery.Ref
+	for _, src := range srcs {
+		sha, ok := r.Git(proj, "rev-parse", "--verify", "--quiet", src+"^{commit}")
+		if !ok || strings.TrimSpace(sha) == "" {
+			continue
+		}
+		refs = append(refs, delivery.Ref{LocalRef: src, LocalSHA: strings.TrimSpace(sha)})
+	}
+	if len(refs) == 0 {
+		return hgPolicyProblem{}, "", false
 	}
 	ignore := ladder.IgnoreList(cfg)
-	v := delivery.DecidePush(r, proj, []delivery.Ref{{LocalRef: src, LocalSHA: strings.TrimSpace(sha)}}, delivery.Options{
+	v := delivery.DecidePush(r, proj, refs, delivery.Options{
 		Qualification: ladder.GString(cfg, "push.qualification", "local"),
 		Ignored:       func(p string) bool { return ladder.Ignored(p, ignore) },
 	})
 	if v.Allow {
-		return hgPolicyProblem{}, false
+		if len(v.Notes) > 0 {
+			warn = strings.Join(v.Notes, "; ") + "; run `legion install git` in " + filepath.ToSlash(proj) + " so git's own pre-push hook checks it without the host's time limit"
+		}
+		return hgPolicyProblem{}, warn, false
 	}
-	return hgPolicyProblem{Reason: fmt.Sprintf("push refused: %s. Remedy: %s, then push again.", v.Reason, v.Remedy), Code: "push_policy"}, true
+	return hgPolicyProblem{Reason: fmt.Sprintf("push refused: %s. Remedy: %s, then push again.", v.Reason, v.Remedy), Code: "push_policy"}, "", true
 }
 
 // hgDeliveryAndPushRules runs the push rule for every `git push` in the
-// command, each in the checkout it acts on.
+// command, each in the checkout it acts on. When nothing is refused, the
+// result carries a warning for every push that went out unchecked.
 func hgDeliveryAndPushRules(ctx context.Context, db *sql.DB, env Envelope, proj string, cfg map[string]any, entries []ShellEntry) (HookResult, bool) {
 	if !cfgBool(cfg, "gate.require_verified_delivery", true) || proj == "" {
 		return HookResult{}, false
 	}
+	var warns []string
 	cwd := proj
 	for _, e := range entries {
 		if e.Exe == "cd" && len(e.Argv) == 1 {
@@ -242,41 +335,50 @@ func hgDeliveryAndPushRules(ctx context.Context, db *sql.DB, env Envelope, proj 
 			continue
 		}
 		if g := hgGitPartsOf(e); g.ok && g.sub == "push" {
-			if result, denied := hgTargetRule(ctx, db, env, proj, cfg, e, hgEntryDir(cwd, e)); denied {
+			result, denied, warn := hgTargetRule(ctx, db, env, proj, cfg, e, hgEntryDir(cwd, e))
+			if denied {
 				return result, true
+			}
+			if warn != "" {
+				warns = append(warns, warn)
 			}
 		}
 	}
-	return HookResult{}, false
+	if len(warns) == 0 {
+		return HookResult{}, false
+	}
+	hgGateLog(ctx, db, env, "unchecked", "push_unchecked")
+	msg := "Legion push check: not checked: " + strings.Join(warns, "; ") + "."
+	return HookResult{Context: msg, UserMessage: msg}, false
 }
 
 // hgTargetRule runs the push rule in the checkout the command acts on, which
 // may not be the session's own.
-func hgTargetRule(ctx context.Context, db *sql.DB, env Envelope, proj string, cfg map[string]any, e ShellEntry, dir string) (HookResult, bool) {
+func hgTargetRule(ctx context.Context, db *sql.DB, env Envelope, proj string, cfg map[string]any, e ShellEntry, dir string) (HookResult, bool, string) {
 	tcfg, tproj := cfg, proj
 	if !hgSameDir(dir, proj) {
 		t := hgCheckoutOf(ctx, dir)
 		if t.proj == "" {
-			return HookResult{}, false
+			return HookResult{}, false, ""
 		}
 		if !hgSameDir(t.proj, proj) {
 			if hgTargetOpener == nil {
-				return HookResult{}, false
+				return HookResult{}, false, ""
 			}
 			_, ocfg, closeFn := hgTargetOpener(ctx, t.proj)
 			defer closeFn()
 			tcfg, tproj = ocfg, t.proj
 			if !cfgBool(tcfg, "gate.require_verified_delivery", true) {
-				return HookResult{}, false
+				return HookResult{}, false, ""
 			}
 		}
 	}
-	p, bad := hgPushProblem(ctx, tproj, tcfg, e)
+	p, warn, bad := hgPushProblem(ctx, tproj, tcfg, e)
 	if !bad {
-		return HookResult{}, false
+		return HookResult{}, false, warn
 	}
 	if tproj != proj {
 		p.Reason = strings.TrimSuffix(p.Reason, ".") + " (in " + filepath.ToSlash(tproj) + ")."
 	}
-	return hgGateDeny(ctx, db, env, p.Reason, p.Code, ""), true
+	return hgGateDeny(ctx, db, env, p.Reason, p.Code, ""), true, ""
 }

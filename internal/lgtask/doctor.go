@@ -1,6 +1,7 @@
 package lgtask
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -84,6 +85,7 @@ func RunDoctor(env *Env, args []string) int {
 	}
 	env.doctorErrors(rep)
 	doctorTools(rep)
+	doctorGate(rep, proj)
 	if asJSON {
 		checks := make([]any, 0, len(rep.rows))
 		for _, row := range rep.rows {
@@ -355,6 +357,64 @@ func (e *Env) doctorErrors(rep *doctorReport) {
 	if _, err := os.Stat(logPath); err == nil {
 		rep.add("warn", "hook-errors", logPath+" holds errors that could not reach the store")
 	}
+}
+
+// doctorGate shows the gate pushes are judged by and the home it keeps results
+// in, as the gate itself reports them (gate doctor), here and in a login shell.
+// Two homes mean results stored from one are invisible to the other.
+func doctorGate(rep *doctorReport, proj string) {
+	path, err := exec.LookPath("gate")
+	if err != nil {
+		rep.add("warn", "gate", "gate is not on PATH: pushes go out unchecked")
+		return
+	}
+	here := gateHome(proj, path)
+	rep.add("ok", "gate", "executable "+path+", home "+orUnknown(here))
+	shell := os.Getenv("SHELL")
+	if runtime.GOOS == "windows" || shell == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, shell, "-l", "-c", `p=$(command -v gate) || exit 3; printf '%s\n' "$p"; "$p" doctor .`)
+	cmd.Dir = proj
+	out, _ := cmd.Output()
+	lines := strings.SplitN(string(out), "\n", 2)
+	if len(lines) < 2 || strings.TrimSpace(lines[0]) == "" {
+		rep.add("info", "gate", "a login shell ("+shell+") did not report its gate, so the two were not compared")
+		return
+	}
+	loginPath, loginHome := strings.TrimSpace(lines[0]), homeFrom(lines[1])
+	if loginPath != path || loginHome != here {
+		rep.add("warn", "gate", fmt.Sprintf("a login shell uses gate %s with home %s, this process gate %s with home %s: results stored by one are not seen by the other", loginPath, orUnknown(loginHome), path, orUnknown(here)))
+	}
+}
+
+func gateHome(proj, path string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, "doctor", ".")
+	cmd.Dir = proj
+	out, _ := cmd.Output()
+	return homeFrom(string(out))
+}
+
+// homeFrom reads the gate doctor line "ok    home <path> is writable".
+func homeFrom(out string) string {
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) >= 3 && f[1] == "home" {
+			return f[2]
+		}
+	}
+	return ""
+}
+
+func orUnknown(s string) string {
+	if s == "" {
+		return "(not reported)"
+	}
+	return s
 }
 
 func doctorTools(rep *doctorReport) {

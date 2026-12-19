@@ -40,9 +40,11 @@ func liveShellGateCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 	}
 	text := strings.ReplaceAll(command, "\r", "")
 	parsed := ParseShellEntries(text)
-	if result, handled := hgRunGateRules(ctx, db, env, cfg, parsed, text); handled {
+	result, handled := hgRunGateRules(ctx, db, env, cfg, parsed, text)
+	if handled {
 		return result, nil
 	}
+	unchecked := result
 	if bashGateCatastrophic.MatchString(command) {
 		return HookResult{Decision: "deny", Reason: "[legion rule] catastrophic command refused.", Code: "destructive"}, nil
 	}
@@ -53,7 +55,10 @@ func liveShellGateCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 		}
 		hgRawBuildSeen(ctx, db, env)
 	}
-	return hgNoteResult(text), nil
+	if unchecked.Context == "" {
+		return hgNoteResult(text), nil
+	}
+	return MergeResults([]HookResult{hgNoteResult(text), unchecked}), nil
 }
 
 const hgBuildRefusal = "A raw build or test command is refused here: it bypasses the build broker, so its result cannot be recorded. Builds go through the repository's broker, not through this shell."

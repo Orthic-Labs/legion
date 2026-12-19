@@ -1264,13 +1264,15 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 			return hgGateDeny(ctx, db, env, reason, code, ""), true
 		}
 	}
-	if result, denied := hgDeliveryAndPushRules(ctx, db, env, proj, cfg, entries); denied {
-		return result, true
+	pushResult, denied := hgDeliveryAndPushRules(ctx, db, env, proj, cfg, entries)
+	if denied {
+		return pushResult, true
 	}
 	if owner == "legion" {
 		if problem := hgGoQAProblem(entries); problem != "" {
 			return hgGateDeny(ctx, db, env, problem, "build_admission", ""), true
 		}
 	}
-	return HookResult{}, false
+	// Not handled: pushResult carries only a warning for a push that went out unchecked.
+	return pushResult, false
 }
