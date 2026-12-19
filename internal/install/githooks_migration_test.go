@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -583,6 +584,9 @@ func TestDoctorChecksTheHooksGitWillRun(t *testing.T) {
 		}
 	})
 	t.Run("a hook that is not executable is an error", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("Windows files have no executable bit for git to honour")
+		}
 		f, _ := setup(t, "1.0.10", false)
 		if err := os.Chmod(filepath.Join(f.legionDir(), "pre-commit"), 0o644); err != nil {
 			t.Fatal(err)

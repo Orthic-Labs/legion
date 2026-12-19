@@ -185,8 +185,12 @@ func TestOpenRuntimeStoreWithoutAProjectOpensOnlyTheUserStore(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".legion", "nogit")); !os.IsNotExist(err) {
 		t.Fatalf("no repository store directory may be created: %v", err)
 	}
-	if _, err := OpenRuntimeStore(context.Background(), &sqlite.Driver{}, home, `D:\claude\legion`, ""); stateHostIsPOSIX() && err == nil {
+	if foreign, err := OpenRuntimeStore(context.Background(), &sqlite.Driver{}, home, `D:\claude\legion`, ""); stateHostIsPOSIX() && err == nil {
 		t.Fatal("a foreign-platform path given as a project must still be rejected, not normalised")
+	} else if foreign != nil {
+		if closeErr := foreign.Close(); closeErr != nil {
+			t.Fatal(closeErr)
+		}
 	}
 }
 
