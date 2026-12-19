@@ -1,6 +1,6 @@
 # For the Legion agent: the shared intelligence service
 
-6 December 2026, R11 (every ruling given; R8, R9 and R11 change none; the R9 and R11 lines below are proposals awaiting Adrian's approval). One document for the Legion agent, to commit at `docs/architecture/decision-service-handoff.md`. If an earlier copy of the decision-service common file sits in this repository, it becomes a one-line pointer to RightKit. The Unified Agent Architecture (`unified-agent-architecture.md`, R5.2) is a different document and is left alone. Legion already has the caller this architecture needs: `lg-decide` sends typed questions and reads probabilities. The ask is one more backend, and no change to what Legion decides.
+6 December 2026, R11 (every ruling given; R8, R9 and R11 change none; the R9 and R11 lines below are proposals awaiting Adrian's approval). One document for the Legion agent, to commit at `docs/architecture/decision-service-handoff.md`. If an earlier copy of the decision-service common file sits in this repository, it becomes a one-line pointer to RightKit. The Unified Agent Architecture (`unified-agent-architecture.md`, R5.2) is a different document and is left alone. Legion already has the caller this architecture needs: `legion decide` sends typed questions and reads probabilities. The ask is one more backend, and no change to what Legion decides.
 
 It does not change Legion 1.0.1's plan or contracts until Legion's own owner edits them. It is not permission to build, run, publish or push. Confirm Adrian's words with him; a document carries no approval.
 
@@ -30,7 +30,7 @@ Read at: Legion `287a41f2`; the paths named below were confirmed again at `e5150
 
 | Piece | Where |
 |---|---|
-| `lg-decide`: yes or no, pick one, ordered score, over up to 48 items a call | `cmd/lg-decide` (the Python `bin/lg-decide` was retired on 18 December 2026); `library/core/decide/SKILL.md` |
+| `legion decide`: yes or no, pick one, ordered score, over up to 48 items a call | `cmd/lg-decide` (the Python `bin/lg-decide` was retired on 18 December 2026); `library/core/decide/SKILL.md` |
 | Backends `off`, `auto`, `scaledown`, `subq`, `typesafe`, `openrouter`, `scaledown-or`, `cloudflare`, `systemone` | `internal/decide` (the Python `core/lib/lg.py` was retired on 18 December 2026); C08 |
 | `systemone` defaults to a loopback address | `internal/decide` (the Python `core/lib/lg.py` was retired on 18 December 2026) |
 | ScaleDown serves the commit classifier only, opt-in, shadow first | C07-R07, R13, R14 |
@@ -40,7 +40,7 @@ Read at: Legion `287a41f2`; the paths named below were confirmed again at `e5150
 ## What stays exactly as it is
 
 - Legion owns its questions: what counts as a repeat, a risk, a flaky test. The service never supplies them.
-- ScaleDown remains the commit classifier's backend, under C07-R07, until the local decider passes `lg-decide commit-accuracy` on the labelled commits. The common file names this exception E1: it is the only path by which code reaches a hosted provider, with exactly C07-R14's payload: the diff cut at a stated size and the matching corpus rows, opt-in, shadow first, never from a hook.
+- ScaleDown remains the commit classifier's backend, under C07-R07, until the local decider passes `legion decide commit-accuracy` on the labelled commits. The common file names this exception E1: it is the only path by which code reaches a hosted provider, with exactly C07-R14's payload: the diff cut at a stated size and the matching corpus rows, opt-in, shadow first, never from a hook.
 - Hooks make no network call. A call to a local service on the same machine is still a model call, so C07-R06 covers it unchanged.
 - Legion holds no model, no weights and no label file.
 
@@ -56,7 +56,7 @@ If no model is installed, or the client cannot be found, the backend reports "un
 
 ### LG-D2. The accuracy test decides the switch
 
-The commit classifier moves from ScaleDown to the local backend only after `lg-decide commit-accuracy` passes on it. That is journey D-J6. Until then both may run, the local one in shadow.
+The commit classifier moves from ScaleDown to the local backend only after `legion decide commit-accuracy` passes on it. That is journey D-J6. Until then both may run, the local one in shadow.
 
 ### LG-D3. Data for the spike
 
@@ -68,11 +68,11 @@ Tell the Prana lead where the labelled commits and the corpus rows live and who 
 
 ### LG-D5. Pin the schemas
 
-When RightKit publishes the JSON Schemas for the typed-questions request and result (RK-D1), pin them in the client and add one contract fixture. The shapes match what `lg-decide` builds today.
+When RightKit publishes the JSON Schemas for the typed-questions request and result (RK-D1), pin them in the client and add one contract fixture. The shapes match what `legion decide` builds today.
 
 ### LG-D6. Registry entries (R5)
 
-Register `legion.commit_classifier` with `content_class = code` and exception E1 as its only hosted permission, and Legion's other `lg-decide` families as local-only. The hosted backend then refuses anything else from Legion by registry, whatever a request declares.
+Register `legion.commit_classifier` with `content_class = code` and exception E1 as its only hosted permission, and Legion's other `legion decide` families as local-only. The hosted backend then refuses anything else from Legion by registry, whatever a request declares.
 
 ### LG-D7. Receipts and an independent check (R11, proposed)
 
@@ -82,7 +82,7 @@ Register `legion.commit_classifier` with `content_class = code` and exception E1
 
 ### LG-D8. What the rest of this architecture asks of Legion (6 December)
 
-The Legion documents Adrian approved on 6 December carry a section for this, "what the Prana, Membrane and RightKit architecture asks of Legion", in `LEGION-INTEGRATION.md`, items PL1 to PL15. That section is the working copy for the Legion agent. In short: a skill is never admitted by rule; `lg-task` is a run's record and not a second task list (ruling B1); Membrane attaches nothing to a Claude Code or Codex chat (C-M1); gate results reach Ledger by reference; an order comes only from a person's own typed turn; a key pin and a receipt name their algorithm; a skill's digest is checked when it is loaded; product pilots inside Pulse follow Pulse's own test rule.
+The Legion documents Adrian approved on 6 December carry a section for this, "what the Prana, Membrane and RightKit architecture asks of Legion", in `LEGION-INTEGRATION.md`, items PL1 to PL15. That section is the working copy for the Legion agent. In short: a skill is never admitted by rule; `legion task` is a run's record and not a second task list (ruling B1); Membrane attaches nothing to a Claude Code or Codex chat (C-M1); gate results reach Ledger by reference; an order comes only from a person's own typed turn; a key pin and a receipt name their algorithm; a skill's digest is checked when it is loaded; product pilots inside Pulse follow Pulse's own test rule.
 
 ## What Legion does not do
 

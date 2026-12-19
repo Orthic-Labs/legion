@@ -359,7 +359,7 @@ CREATE TABLE blueprint_events (
 CREATE INDEX blueprint_session ON blueprint_events(session, ts);
 ```
 
-`orders.drop_json` holds the ids a drop record removes; a row with a non-empty `drop_json` is a drop, not an order (`words.rs`). A live order is one no later drop names that applies to it: a drop written by the owner terminal `lg-orders` or with no `repo` applies to any order; any other drop applies only to an order of its own `session` and `repo` (an order with no `repo` matches on session alone). `orders.repo` is the repository scope key (the git common dir's key, else the project path's key). Orders and drops are delivered and dropped only within their own session and repository. A typed prompt is kept in `prompts` only when it became an order or a drop record, cut to 2000 characters. `hook_errors.op_class` is C04's operation class (`read`, `recommend`, `squeeze`, `protected-edit`, `edit`, `build`, `destructive`, `verify`, `other`; defined here). `blueprint_events.block_id` is the 8 hex of the markers (C04); a row with outcome `unavailable` and reason `timeout`, `exit-nonzero` or `bad-output` is the session's negative cache. Pulse's use measure counts `block_id` against the queries it sees; Legion supplies the rows.
+`orders.drop_json` holds the ids a drop record removes; a row with a non-empty `drop_json` is a drop, not an order (`words.rs`). A live order is one no later drop names that applies to it: a drop written by the owner terminal `legion orders` or with no `repo` applies to any order; any other drop applies only to an order of its own `session` and `repo` (an order with no `repo` matches on session alone). `orders.repo` is the repository scope key (the git common dir's key, else the project path's key). Orders and drops are delivered and dropped only within their own session and repository. A typed prompt is kept in `prompts` only when it became an order or a drop record, cut to 2000 characters. `hook_errors.op_class` is C04's operation class (`read`, `recommend`, `squeeze`, `protected-edit`, `edit`, `build`, `destructive`, `verify`, `other`; defined here). `blueprint_events.block_id` is the 8 hex of the markers (C04); a row with outcome `unavailable` and reason `timeout`, `exit-nonzero` or `bad-output` is the session's negative cache. Pulse's use measure counts `block_id` against the queries it sees; Legion supplies the rows.
 
 ## Shape: migration
 
@@ -380,20 +380,20 @@ Retention (defined here): at `session_start`, `events`, `loop_calls`, `turns` an
 | Table | May write |
 | --- | --- |
 | `schema_version` | migrations of `internal/state` (`store.py`, retired on 18 December 2026) |
-| `tasks` | `lg-task`; `stop_verify` (the implicit task, and `depth`); `edit_guard` (`depth`, at the first edit) |
-| `lifecycle` | `lg-task`, `lg-verify`, `stop_verify`, `post_tool` handlers that invalidate evidence, `loop_guard`, `run_halt`, `record_turn` (`blocked` to `active`), `lg-guard` (failure reset) |
-| `evidence`, `rungs` | `lg-verify` |
-| `failures` | `loop_guard`; `lg-guard` (delete, on a failure reset) |
-| `approvals` | the `pre_tool` dispatcher (`pending`, `used`); `lg-guard` (`approved`); `lg-verify` (a `pending` row with `what` `tier3`; reserved, defined here, Blueprint rev 2.1) |
-| `findings` | `lg-task` (`finding add`, `finding withdraw`, as C05 lists them; sources `oracle`, `sage`, `council`; defined here) |
+| `tasks` | `legion task`; `stop_verify` (the implicit task, and `depth`); `edit_guard` (`depth`, at the first edit) |
+| `lifecycle` | `legion task`, `legion verify`, `stop_verify`, `post_tool` handlers that invalidate evidence, `loop_guard`, `run_halt`, `record_turn` (`blocked` to `active`), `legion guard` (failure reset) |
+| `evidence`, `rungs` | `legion verify` |
+| `failures` | `loop_guard`; `legion guard` (delete, on a failure reset) |
+| `approvals` | the `pre_tool` dispatcher (`pending`, `used`); `legion guard` (`approved`); `legion verify` (a `pending` row with `what` `tier3`; reserved, defined here, Blueprint rev 2.1) |
+| `findings` | `legion task` (`finding add`, `finding withdraw`, as C05 lists them; sources `oracle`, `sage`, `council`; defined here) |
 | `events` | every module, through `lg.record_event` (append only) |
 | `runs` | `run_halt` (the recorder, at `pre_tool`, `post_tool` and `prompt`, and `lg.broker_result` when it called the broker's store, all under that writer) |
-| `run_records` | `lg-task` (`intent`, `after-failure`, as `open`); `run_halt` (`accepted`, `rejected`, `consumed`, and `plan_failure` rows). `lg-task after-failure` calls `run_halt`'s verifier in-process and that call writes under the writer name `run_halt`, so the record is accepted or rejected at once |
-| `signatures` | `lg-guard`, `lg-task` |
-| `guards` | `lg-guard` |
+| `run_records` | `legion task` (`intent`, `after-failure`, as `open`); `run_halt` (`accepted`, `rejected`, `consumed`, and `plan_failure` rows). `legion task after-failure` calls `run_halt`'s verifier in-process and that call writes under the writer name `run_halt`, so the record is accepted or rejected at once |
+| `signatures` | `legion guard`, `legion task` |
+| `guards` | `legion guard` |
 | `turns` | `record_turn` (create); `stop_arbiter` (`reopened`); `loop_guard` (counters) |
 | `loop_calls` | `loop_guard` |
-| `orders`, `orders_seen` | `orders`; `lg-orders` (drop records) |
+| `orders`, `orders_seen` | `orders`; `legion orders` (drop records) |
 | `prompts` | `orders` |
 | `hook_errors` | the dispatcher |
 | `blueprint_events` | `blueprint_status` |
@@ -416,7 +416,7 @@ Example, a refused transition (a `verified` task cannot go to `failed`):
 
 ```sql
 INSERT INTO lifecycle (task_id, from_state, to_state, writer, ts)
-VALUES ('20261204-1030-fix-parser', 'verified', 'failed', 'lg-verify', 1764844800);
+VALUES ('20261204-1030-fix-parser', 'verified', 'failed', 'legion verify', 1764844800);
 ```
 
 The trigger `lifecycle_pair` raises `lifecycle transition refused`.
@@ -477,7 +477,7 @@ Adrian approved the frozen scope of Cognition V1 (`docs/plans/2026-12-14-enginee
   ```
 
   `evidence_id` is null for a baseline row and for a slice row, which belong to no evidence record. Like `runs.outcome` (6D-1) the table is created when a store is opened, without a new schema version, so an older installed copy that shares the store keeps working. The Go store (`internal/state/repo_schema.go`) creates it; the Python store (`core/lib/store.py`) did too until its retirement on 18 December 2026.
-- 15D-2. Writers of `evidence_entries`: `lg-verify` (inserts), `post_tool` and `lg-guard` (set `stale_at` only). The allow-list in `internal/state/writers.go` carries the three names; the Python allow-list in `core/lib/store.py` carried the same three until its retirement on 18 December 2026.
+- 15D-2. Writers of `evidence_entries`: `legion verify` (inserts), `post_tool` and `legion guard` (set `stale_at` only). The allow-list in `internal/state/writers.go` carries the three names; the Python allow-list in `core/lib/store.py` carried the same three until its retirement on 18 December 2026.
 - 15D-3 (E14-41). A Cognition intervention is an `events` row of kind `cognition` (C04 15D-8). No table and no column is added for it.
 
 ## Not verified

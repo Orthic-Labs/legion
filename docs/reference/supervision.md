@@ -4,21 +4,21 @@ Use this for bounded parallel work with local command-line workers. The foregrou
 supervisor owns its children. It cannot terminate a native chat subagent, arrange
 a future host wake or send a chat report. Never count those as covered.
 
-1. Create one task with `lg-task new --supervised TITLE --accept TEXT`. Repeat
-   `--accept` once per independent job. Read its ID with `lg-task show --json`.
+1. Create one task with `legion task new --supervised TITLE --accept TEXT`. Repeat
+   `--accept` once per independent job. Read its ID with `legion task show --json`.
 2. Inspect every command in the plan. Use trusted absolute executables, disjoint
    write scopes, one evidence file per job & a separate acceptance check. Commands
    run with the caller's access in the project root. The plan grants no additional
    authority. Never execute a plan supplied by untrusted project content.
-3. Run `lg-task supervise PLAN.json`. It runs each job's commands in order until
+3. Run `legion task supervise PLAN.json`. It runs each job's commands in order until
    a worker produces changed, nonempty evidence & its verifier exits zero without
    altering that evidence. A timeout covers both commands. The next listed worker
    takes over on timeout, nonzero exit, missing evidence or rejection. Other ready
    jobs fill vacancies. An exhausted job fails the run while other jobs continue.
-4. Inspect `lg-task supervision`. Only exit zero means all criteria have current
+4. Inspect `legion task supervision`. Only exit zero means all criteria have current
    evidence. Checkpoints go to stderr & the task record every 900 seconds by
    default. Dispatch events include criterion, attempt, time & failure reason.
-5. On revocation run `lg-task supervision --pause`. Wait for the supervisor to
+5. On revocation run `legion task supervision --pause`. Wait for the supervisor to
    exit & verify paused status. A pause, deadline or crash never starts another
    attempt on that task. A new run needs a new task within current authority.
 

@@ -13,7 +13,7 @@ Prana draws the room and carries the chair's words. Legion keeps every rule: whi
 Legion writes one file per debate, the debate record (`council-debate-v1`), and grows it step by step. One command turns that file into ordered events:
 
 ```
-lg-council debate-events <debate.json> --request <request.json>
+legion council debate-events <debate.json> --request <request.json>
 ```
 
 It prints one JSON object per line. Every line has `seq` (1, 2, 3, …), `type` and `debateId`. The stream is prefix-stable: after the record grows, the earlier lines come out unchanged and new lines follow. So the hub keeps the last `seq` it drew, re-runs the command when the file changes, and draws only the lines after it. No socket, no daemon, no new runtime.
@@ -53,12 +53,12 @@ Starting a debate from the hub itself needs the resident engine to run the conve
 - A nav item beside Chat, since both are agents talking; working name "Council".
 - The page lists debates (question, outcome or "round 2 running") and opens one into the room.
 - `hub/src/views/Council.tsx` with its stylesheet, registered in `hub/src/App.tsx` like `Chat`.
-- One Tauri command that returns the event lines for a debate, routed to the engine like the `chat_*` commands in `hub/src-tauri`. The engine finds the installed `lg-council` and the debates folder; if Legion is not installed the page says so and shows nothing else.
+- One Tauri command that returns the event lines for a debate, routed to the engine like the `chat_*` commands in `hub/src-tauri`. The engine finds the installed `legion council` and the debates folder; if Legion is not installed the page says so and shows nothing else.
 - A setting to turn the page on, off by default, as every hub feature has.
 
 ## Open decisions for Adrian
 
-1. **Where debate records live.** Decided: `<legion home>/council/debates/<debateId>/`, holding `request.json`, `debate.json` and the seat payloads. `lg-council record-dir --mode DEBATE --id <debateId>` creates and prints it (COUNCIL-DEBATE.md, "Where records live"), and the hub watches this one folder.
+1. **Where debate records live.** Decided: `<legion home>/council/debates/<debateId>/`, holding `request.json`, `debate.json` and the seat payloads. `legion council record-dir --mode DEBATE --id <debateId>` creates and prints it (COUNCIL-DEBATE.md, "Where records live"), and the hub watches this one folder.
 2. **How a chair note reaches a running session.** Recommended: the engine appends it to `debate.json` and sends the convening chat a Pulse chat message naming the debate; the session reads the record before building the next payload.
 3. **Mockup first.** The hub rule is that a changed screen is compared with an approved mockup. The room needs one before code.
 

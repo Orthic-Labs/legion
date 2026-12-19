@@ -8,7 +8,7 @@ metadata:
     triggers: [foundation, atom inventory, capability canon, bakeoff, closure count, foundation compare]
     version: 1.0.1
     effects: [source-read, artifact-write]
-    host_requirements: [legion, lg-foundation]
+    host_requirements: [legion, legion foundation]
     phone_capable: false
 ---
 # Foundation
@@ -41,7 +41,7 @@ One atom is one independently observable behavior with one owner and one closure
 
 ## Proof gate
 
-`Observed` needs the exact production path, a symbol that performs the atom, a live caller, a matching platform and direct evidence of any claimed state, fallback, persistence, privacy or test behavior; else `Unclear` or `Not found`. Only operative source proves claims: never read READMEs, docs, issues, benchmarks or earlier research during inspection. Keep minority findings; never majority-vote. One adversarial self-review per pass. Run `lg-foundation validate-atom-report` on every inventory, comparison and final report; a PASS does not replace semantic review.
+`Observed` needs the exact production path, a symbol that performs the atom, a live caller, a matching platform and direct evidence of any claimed state, fallback, persistence, privacy or test behavior; else `Unclear` or `Not found`. Only operative source proves claims: never read READMEs, docs, issues, benchmarks or earlier research during inspection. Keep minority findings; never majority-vote. One adversarial self-review per pass. Run `legion foundation validate-atom-report` on every inventory, comparison and final report; a PASS does not replace semantic review.
 
 ## Completion
 

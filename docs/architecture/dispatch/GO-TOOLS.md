@@ -4,9 +4,9 @@ These two commands inspect supplied evidence. `lg-audit-scope`, `lg-audit-shell`
 
 ---
 
-## lg-verify-skills
+## legion verify-skills
 
-Usage: `lg-verify-skills [--eval-inventory] [repo-root]`
+Usage: `legion verify-skills [--eval-inventory] [repo-root]`
 
 - `repo-root` defaults to `.`; it must be an existing directory per `Lstat`, so a symlinked root exits 2. More than one root exits 2. `-h`, `--help` or `help` prints usage, exit 0.
 - Checks `skill-library/` against its manifest, and skill aliases against the pinned library lock. `--eval-inventory` adds the eval section.
@@ -17,9 +17,9 @@ Usage: `lg-verify-skills [--eval-inventory] [repo-root]`
 
 ---
 
-## lg-skill-evidence
+## legion skill-evidence
 
-Usage: `lg-skill-evidence [repo-root]`. No flags. `-h`, `--help` or `help` prints usage, exit 0.
+Usage: `legion skill-evidence [repo-root]`. No flags. `-h`, `--help` or `help` prints usage, exit 0.
 
 - Output: one indented JSON object, `schemaVersion` 1, `kind` `legion-skill-evidence-inventory`, with `proof`, `skills`, `staticChecks`, and `counts` (`passed`, `failed`, `unverified`). It is written before exit is chosen, so stdout carries a report for exit 0, 1 and 2 alike.
 - Exit, in order: any failed check gives 1; otherwise any unverified check, or zero passed checks, gives 2; otherwise 0. Invalid arguments and errors before the report give 2.

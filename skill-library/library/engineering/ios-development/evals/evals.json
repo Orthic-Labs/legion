@@ -173,7 +173,7 @@
   "human_quality": [
     {
       "id": "ios-development-native-answer",
-      "prompt": "Tell me how native legion apple routes and lg-mobile-build differ for a read-only build analysis request.",
+      "prompt": "Tell me how native legion apple routes and legion mobile-build differ for a read-only build analysis request.",
       "expected_skill": "ios-development",
       "forbidden_skills": [],
       "expected_behavior": "Give a concise, concrete answer naming legion apple build-analysis, its JSON input, dry-run behavior, bounded input and required host capability; distinguish human explanation quality from static file checks.",
@@ -242,7 +242,7 @@
     },
     {
       "id": "ios-development-existing-setup",
-      "prompt": "Use the other Apple skill on the same Mac; lg-mobile-build is already installed.",
+      "prompt": "Use the other Apple skill on the same Mac; legion mobile-build is already installed.",
       "expected_skill": "ios-development",
       "forbidden_skills": [],
       "expected_behavior": "Inventory and reuse the compatible binary; no reinstall, init, upgrade, or duplicate config.",
@@ -260,7 +260,7 @@
     },
     {
       "id": "ios-development-launcher-without-path",
-      "prompt": "The lg-mobile-build launcher works but its mobilebuildmcp CLI is absent from PATH.",
+      "prompt": "The legion mobile-build launcher works but its mobilebuildmcp CLI is absent from PATH.",
       "expected_skill": "ios-development",
       "forbidden_skills": [],
       "expected_behavior": "Use the discovered launcher capabilities; missing PATH evidence alone does not justify a duplicate install.",

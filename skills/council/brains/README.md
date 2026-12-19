@@ -12,6 +12,6 @@ Source: `nateherkai/roast-room`, commit `e40f406`, MIT, copyright (c) 2026 AI Au
 
 Built here on 18 December 2026 with `references/brains/BUILD.md`, each from the person's own free public pages, with every quote checked word for word against its source: Andrej Karpathy, Matt Pocock, Lauren Tan, Garry Tan, Rich Hickey, John Carmack (engineering); Caleb Ralston, Nicolas Cole, Justin Welsh, Dan Koe (personal brand); Matthew Dicks, Donald Miller, Shaan Puri, Robert McKee (storytelling); Joanna Wiebe, Dan Kennedy, Harry Dry, Gary Halbert (copywriting); Steve Schoger, Julie Zhuo, Don Norman, Jakob Nielsen (design). Their source lists are thinner than the imported twelve; each `sources.md` shows what was read.
 
-`boards.json` names the boards. `lg-council board <board>` seats one practitioner per stance. `lg-council check-quotes --brain <slug> <file>...` fails on any quote of a reply that is not that practitioner's own text under the source id it cites.
+`boards.json` names the boards. `legion council board <board>` seats one practitioner per stance. `legion council check-quotes --brain <slug> <file>...` fails on any quote of a reply that is not that practitioner's own text under the source id it cites.
 
 These brains are read-only. Brains and boards you add live in `<legion home>/council/brains/` and are laid over these.

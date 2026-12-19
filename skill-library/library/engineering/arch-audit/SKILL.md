@@ -9,12 +9,12 @@ metadata:
     triggers: [architecture audit, hotspots, coupling]
     version: 1.0.1
     effects: [source-read, artifact-write, process-exec]
-    host_requirements: [lg-hotspots]
+    host_requirements: [legion hotspots]
     phone_capable: false
 ---
 # arch-audit: find the expensive mud
 
-Run `lg-hotspots` first: it prints the churn-by-size hotspots and the cross-module co-change pairs.
+Run `legion hotspots` first: it prints the churn-by-size hotspots and the cross-module co-change pairs.
 
 You run in a fresh subagent; everything you need is here and in the repository.
 

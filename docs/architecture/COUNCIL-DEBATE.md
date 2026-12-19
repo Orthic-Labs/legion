@@ -8,11 +8,11 @@ Adrian, 18 December 2026: "I came across a repository and I wanted to design som
 
 Council had one shape: six blind seats and an adjudicator. That is right for checking a work artifact, where seats that see each other herd. It is thin for a choice between options, where the useful part is two practitioners arguing the point they disagree on. DEBATE adds that, as a third Council mode beside DECISION_CHALLENGE and BLOCKER_CONSULT. The two blind modes are unchanged.
 
-The repository Adrian saw is `nateherkai/roast-room` (MIT, AI Automation Society), read at commit `e40f406`. Its twelve practitioner brains are imported unchanged with their licence (`skills/council/brains/`), and its unanimity, ruin and one-way-door rules are the source of ours. Its Node server, web viewer, portraits and scripts are not used. Earlier attempts (Agent Room, Roundtable, Citadel) ran as a separate daemon and were removed. This one adds no process: it is five commands in the existing `lg-council`.
+The repository Adrian saw is `nateherkai/roast-room` (MIT, AI Automation Society), read at commit `e40f406`. Its twelve practitioner brains are imported unchanged with their licence (`skills/council/brains/`), and its unanimity, ruin and one-way-door rules are the source of ours. Its Node server, web viewer, portraits and scripts are not used. Earlier attempts (Agent Room, Roundtable, Citadel) ran as a separate daemon and were removed. This one adds no process: it is five commands in the existing `legion council`.
 
 ## The rules
 
-A model never decides the things below. `lg-council` does, from the record.
+A model never decides the things below. `legion council` does, from the record.
 
 1. **Round 1 is blind.** The same six seats as a challenge round, one identical packet, the isolation check. Each seat returns an opening card: a thesis, a score from 1 to 10 for every option, a ruin risk (NONE, POSSIBLE, LIKELY) and a door (ONE_WAY, TWO_WAY) per option, and the cheapest test that would change its scores.
 2. **Only seats that clash continue.** An option whose scores are spread by three points or more is a crux. The two widest are kept, each with its highest and lowest scorer, so at most four seats go on.
@@ -29,12 +29,12 @@ A model never decides the things below. `lg-council` does, from the record.
 | Piece | Where |
 | --- | --- |
 | The rules above, as code | `internal/council/debate.go` |
-| `lg-council cruxes <debate>` | The cruxes and the continuing seats |
-| `lg-council debate-payload --instructions … --packet … --debate … --lens … --round 2\|3 [--request <request>]` | What a continuing seat reads; other seats by lens, never by model |
-| `lg-council debate-result <debate> --request <request>` | Means, leader, cap, preconditions, dissents, uncounted moves, outcome |
-| `lg-council validate-debate <debate> --request <request>` | Schema, digest, seats, and that the stored cruxes, result and outcome equal the computed ones |
-| `lg-council debate-events <debate> [--request <request>]` | The debate as ordered JSON lines for a viewer |
-| `lg-council record-dir --mode DEBATE --id <debateId>` | The debate's folder, created; see "Where records live" |
+| `legion council cruxes <debate>` | The cruxes and the continuing seats |
+| `legion council debate-payload --instructions … --packet … --debate … --lens … --round 2\|3 [--request <request>]` | What a continuing seat reads; other seats by lens, never by model |
+| `legion council debate-result <debate> --request <request>` | Means, leader, cap, preconditions, dissents, uncounted moves, outcome |
+| `legion council validate-debate <debate> --request <request>` | Schema, digest, seats, and that the stored cruxes, result and outcome equal the computed ones |
+| `legion council debate-events <debate> [--request <request>]` | The debate as ordered JSON lines for a viewer |
+| `legion council record-dir --mode DEBATE --id <debateId>` | The debate's folder, created; see "Where records live" |
 | Record schema | `skills/council/lib/schemas/council-debate-v2.schema.json`; `council-debate-v1.schema.json` stays for stored records, which keep the old counting (a quote of the packet or a chair note, no reference) |
 | Request schema | `council-request-v2` gains mode `DEBATE` and `options` |
 | Seat instructions | `skills/council/references/debate/opening.md`, `exchange.md` |
@@ -46,7 +46,7 @@ The doctrine change is an amendment to Council itself. A personal agent still ca
 ## Not built, on purpose
 
 - **Relevance weights and verdict bands.** Roast Room weights seats per decision and bands the verdict by score. Ours leaves the verdict to the adjudicator under the caps.
-- **Boards per lane.** `lg-council mix <type>` already gives a six-seat mix for sixteen artifact types, fourteen of them other than code and plan.
+- **Boards per lane.** `legion council mix <type>` already gives a six-seat mix for sixteen artifact types, fourteen of them other than code and plan.
 - **Retrieval, one-click handoff, starting a debate from the hub.** See part 2.
 
 ## Proof
@@ -63,10 +63,10 @@ Adrian, 18 December 2026, on hearing the personalities were not in: "do it now."
 
 A debate seat can hold a practitioner brain in place of a role card. The twelve: Jeff Bezos, Paul Graham, Alex Hormozi, Gary Vaynerchuk, Dan Martell, Gino Wickman, Warren Buffett, Naval Ravikant, Codie Sanchez, Sara Blakely, Leila Hormozi and Elon Musk. Each brain is eight files built from that person's public work, with every quote tagged to a source id.
 
-- `lg-council board` seats six, one per stance: Hormozi, Bezos, Graham, Buffett, Wickman, Musk. `--seat minimize=naval-ravikant` reseats one; `--list` prints all twelve.
-- `lg-council seat-payload --brain <practitioner>` puts the brain's hot sheet in as the role card, under a line saying the seat reasons from the person's published rules and is not the person.
-- `lg-council check-quotes --brain <practitioner> [--request <request>] [--packet <file>] <reply>...` checks every quotation of 20 or more characters in a seat's reply. A JSON reply is read key by key and string by string, also when it sits inside prose or a code fence; a quotation may use double, smart, guillemet, German, single or backtick marks (a mismatched pair too) and may be longer than 600 characters or span a blank line. A quotation with a cite, `(S046)`, `(see S046)`, `[S046]`, `(S046, S047)` or `— S046`, must be that practitioner's own text under the cited source: with several ids every id must exist and at least one must hold the text, and the reply may shorten a passage or use `...`, never extend it. A cited quotation that does not bind fails (exit 1): another practitioner's text, an unknown id, text cited to a different id, or text that runs past the passage. A quotation with no cite that is not verbatim in the packet is listed as `unsourced` (a separate list and count, exit 0): it is not attributable to the brain, so the convener leaves it in place and flags it to the adjudicator. The count of quotes checked is printed, and a reply whose quotation marks enclose text that could not be checked fails. `--brain` is required; run it once per seat reply with that seat's practitioner.
-- New records are `council-debate-v2`. `lg-council debate-result` always counts under the v2 rule and returns `"schemaVersion": "council-debate-v2"` in the result, so a record written as v1 cannot carry it. `validate-debate` prints `legacy record: untyped moves counted under the v1 rule` when it validates a stored v1 record.
+- `legion council board` seats six, one per stance: Hormozi, Bezos, Graham, Buffett, Wickman, Musk. `--seat minimize=naval-ravikant` reseats one; `--list` prints all twelve.
+- `legion council seat-payload --brain <practitioner>` puts the brain's hot sheet in as the role card, under a line saying the seat reasons from the person's published rules and is not the person.
+- `legion council check-quotes --brain <practitioner> [--request <request>] [--packet <file>] <reply>...` checks every quotation of 20 or more characters in a seat's reply. A JSON reply is read key by key and string by string, also when it sits inside prose or a code fence; a quotation may use double, smart, guillemet, German, single or backtick marks (a mismatched pair too) and may be longer than 600 characters or span a blank line. A quotation with a cite, `(S046)`, `(see S046)`, `[S046]`, `(S046, S047)` or `— S046`, must be that practitioner's own text under the cited source: with several ids every id must exist and at least one must hold the text, and the reply may shorten a passage or use `...`, never extend it. A cited quotation that does not bind fails (exit 1): another practitioner's text, an unknown id, text cited to a different id, or text that runs past the passage. A quotation with no cite that is not verbatim in the packet is listed as `unsourced` (a separate list and count, exit 0): it is not attributable to the brain, so the convener leaves it in place and flags it to the adjudicator. The count of quotes checked is printed, and a reply whose quotation marks enclose text that could not be checked fails. `--brain` is required; run it once per seat reply with that seat's practitioner.
+- New records are `council-debate-v2`. `legion council debate-result` always counts under the v2 rule and returns `"schemaVersion": "council-debate-v2"` in the result, so a record written as v1 cannot carry it. `validate-debate` prints `legacy record: untyped moves counted under the v1 rule` when it validates a stored v1 record.
 - An exchange payload now carries the seat's own stance, role card and rubric, so a practitioner stays in character in round 2.
 
 Live run on the invented offer packet, six practitioner seats on the default Claude model: six cards, all backing one option within a point, so the false-unanimity rule sent Buffett to argue against it and Hormozi to answer; `validate-debate` exit 0, 16 events, and `check-quotes` found all 11 sourced quotes in the brains.
@@ -77,11 +77,11 @@ Adrian, 18 December 2026: "i want to add my own practitioners because i asked fo
 
 Roast Room's `/newroaster` is ported to Go as four commands; the method is `skills/council/references/brains/BUILD.md`.
 
-- `lg-council brain-fetch <build> <url>...` saves public pages as text with a source id; `--add` takes a transcript file. Web pages only: no YouTube or PDF.
-- `lg-council brain-check <build> <brain>` passes only when the eight files exist, the hot sheet says where the lens misfires, and every quote is word for word in the source it cites.
-- `lg-council brain-sources` writes `sources.md`; `lg-council brain-add` adds the roster entry and a place on a named board.
+- `legion council brain-fetch <build> <url>...` saves public pages as text with a source id; `--add` takes a transcript file. Web pages only: no YouTube or PDF.
+- `legion council brain-check <build> <brain>` passes only when the eight files exist, the hot sheet says where the lens misfires, and every quote is word for word in the source it cites.
+- `legion council brain-sources` writes `sources.md`; `legion council brain-add` adds the roster entry and a place on a named board.
 - The built-in brains ship with the release and are never written. Brains a user adds, and the boards they name, live in the user's state, `<legion home>/council/brains/` (`<slug>/` with the eight files, `roster.json`, `boards.json`), and survive a release swap. They are laid over the built-in roster and boards: `board`, `seat-payload`, `check-quotes` and `brain-add` read both. A user brain with a built-in's slug is refused by `brain-add` and ignored if found in the user roster, so a release cannot be shadowed. A board entry of the user's replaces the built-in entry for that board and stance.
-- `lg-council board <board>` prints a board from `brains/boards.json` and the user's boards. `founders` is the Roast Room set.
+- `legion council board <board>` prints a board from `brains/boards.json` and the user's boards. `founders` is the Roast Room set.
 
 Built with it, each checked by `brain-check`:
 
@@ -107,11 +107,11 @@ Four more boards were built the same way on Adrian's "build them, can always swa
 
 Weakest, first to swap: Dan Kennedy (about 17,000 words of company-blog posts, nothing after 2022), Steve Schoger (seven sources, none after 2020), Caleb Ralston (interviews only, none written by him), Robert McKee (nothing in his words after 2018). Each brain's `sources.md` lists exactly what was read. Paid books, courses and newsletters were not used for anyone.
 
-To swap or add: build the brain per `BUILD.md`, then `lg-council brain-add --board <board> --stance <stance>`; one run can also reseat with `lg-council board <board> --seat <stance>=<practitioner>`. Live run on an invented sync-design packet, the four engineers plus two founders-board practitioners in the empty seats: six cards, a false-unanimity exchange, `validate-debate` exit 0, 15 events, `check-quotes` 12 of 12 (before quotes were bound to the seat's own practitioner).
+To swap or add: build the brain per `BUILD.md`, then `legion council brain-add --board <board> --stance <stance>`; one run can also reseat with `legion council board <board> --seat <stance>=<practitioner>`. Live run on an invented sync-design packet, the four engineers plus two founders-board practitioners in the empty seats: six cards, a false-unanimity exchange, `validate-debate` exit 0, 15 events, `check-quotes` 12 of 12 (before quotes were bound to the seat's own practitioner).
 
 ## Where records live
 
-`lg-council record-dir --mode DEBATE|IDEATE --id <id>` creates and prints the one folder a record lives in:
+`legion council record-dir --mode DEBATE|IDEATE --id <id>` creates and prints the one folder a record lives in:
 
 - DEBATE: `<legion home>/council/debates/<debateId>/`, holding `request.json`, `debate.json` and the seat payloads.
 - IDEATE: `<legion home>/council/ideas/<id>/`, holding `request.json` and `ideas.json`.
@@ -126,7 +126,7 @@ IDEATE is a fourth request mode. Debate picks between options the user already h
 
 1. Round 1, blind: every seat puts one idea on the table (title, pitch, first step, most likely failure).
 2. Round 2, open to all seats: each reads every idea, builds on another seat's idea, may challenge one or merge several, and picks the two it would back. A pick of its own idea is not counted.
-3. `lg-council ideas-result` counts backing, builds and challenges per idea and names the top three and any idea no seat touched. It is a count, not a verdict; the user chooses. A synthesis is written only when the user asks.
+3. `legion council ideas-result` counts backing, builds and challenges per idea and names the top three and any idea no seat touched. It is a count, not a verdict; the user chooses. A synthesis is written only when the user asks.
 
 Commands: `ideas-payload`, `ideas-result`, `validate-ideas`, `ideas-events`; record schema `council-ideas-v1`; seat instructions in `skills/council/references/ideate/`. The events (`seat.idea`, `seat.built`, `seat.challenged`, `seat.merged`, `seat.picked`, `shortlist.ready`, `synthesis.ready`) follow the same prefix-stable rule as a debate's, so the Prana room reads both the same way.
 
@@ -139,7 +139,7 @@ Adrian, 18 December 2026: "can you make it such that the coucil seats are filled
 The fixed vendor roster is gone; four of its six models no longer existed. Every seat and the adjudicator now run as the host's own `council-seat` subagent on the host's default model, each in its own session. A provider, a model or both can be assigned per seat:
 
 ```
-lg-council seats --seat red-team=codex:gpt-6-astra --seat all=:opus --seat adjudicator=claude
+legion council seats --seat red-team=codex:gpt-6-astra --seat all=:opus --seat adjudicator=claude
 ```
 
 The target is a stance, `adjudicator` or `all`. Providers are `host`, `claude`, `codex`, `muse` and `nim`; `nim` needs a model named. Standing assignments go in a JSON file named by `LEGION_COUNCIL_SEATS`, for example `{"all": {"provider": "claude"}, "adjudicator": {"model": "opus"}}`, and apply before `--seat`.

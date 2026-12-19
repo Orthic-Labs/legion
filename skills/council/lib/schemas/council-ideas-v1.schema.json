@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "legion-council-ideas-v1",
   "title": "CouncilIdeas",
-  "description": "Advisory record of a Council IDEATE session: one blind round in which every seat puts one idea on the table, one discussion round in which every seat builds on an idea, may challenge or merge ideas and picks two that are not its own, the chair's notes, an optional synthesis, and the result the council tool computes. result is written by lg-council, never by a model. The record grants no authority.",
+  "description": "Advisory record of a Council IDEATE session: one blind round in which every seat puts one idea on the table, one discussion round in which every seat builds on an idea, may challenge or merge ideas and picks two that are not its own, the chair's notes, an optional synthesis, and the result the council tool computes. result is written by legion council, never by a model. The record grants no authority.",
   "type": "object",
   "additionalProperties": false,
   "required": [

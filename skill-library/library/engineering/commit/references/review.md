@@ -13,7 +13,7 @@ Use frozen candidate paths or hunks only. Do not widen callers, tests, history, 
 
 ## 1. Scope the diff: one explicit delivery unit
 
-`lg-hunks --worktree` and `lg-risk --worktree` give the inventory: unstaged and untracked changes, with a risk tier per hunk. Committed-but-unpushed, staged, unstaged and untracked changes can be four different tasks from four sessions; fusing them yields a commit message that is true of nothing. Narrow to the working tree (`--worktree`), the last commit, a base (`--base <ref>`) or an explicit path or hunk set. When the `legion` CLI is installed, `legion audit <root> --type local` writes the same inventory; never use `--type all` there, which means whole repository and returns no changed files. If the set is empty, stop: nothing to commit.
+`legion hunks --worktree` and `legion risk --worktree` give the inventory: unstaged and untracked changes, with a risk tier per hunk. Committed-but-unpushed, staged, unstaged and untracked changes can be four different tasks from four sessions; fusing them yields a commit message that is true of nothing. Narrow to the working tree (`--worktree`), the last commit, a base (`--base <ref>`) or an explicit path or hunk set. When the `legion` CLI is installed, `legion audit <root> --type local` writes the same inventory; never use `--type all` there, which means whole repository and returns no changed files. If the set is empty, stop: nothing to commit.
 
 **Mixed intent.** Before accepting the set as one commit, look for unrelated clusters: different package boundaries, unrelated directories, two distinct semantic changes. When clearly separable, propose two commits (or a stacked sequence), say which files fall in which cluster and let the user pick.
 
@@ -50,7 +50,7 @@ Fan the lenses out as parallel subagents only when the diff is large enough to j
 
 **Refutation rule: a finding is withdrawn only by citing the line that disproves it.**
 - *No anchor.* A candidate with no verbatim `file:line` and quote, or whose failing input you cannot name, is dropped or kept as `possible`. Doubt alone drops an unanchored guess.
-- *Anchored.* A finding with a real anchor is withdrawn only by quoting the line (in the diff or in a named out-of-diff file) that proves it wrong: the guard, the validation, the test that pins the behavior, the generated-file header, the documented invariant. "Probably handled elsewhere" or "seems intentional" does not withdraw it. Without a citable line it stays, at most downgraded to `possible`, and is listed in one line as unrefuted. Withdraw with `lg-task finding withdraw <id> --cite <path:line>`.
+- *Anchored.* A finding with a real anchor is withdrawn only by quoting the line (in the diff or in a named out-of-diff file) that proves it wrong: the guard, the validation, the test that pins the behavior, the generated-file header, the documented invariant. "Probably handled elsewhere" or "seems intentional" does not withdraw it. Without a citable line it stays, at most downgraded to `possible`, and is listed in one line as unrefuted. Withdraw with `legion task finding withdraw <id> --cite <path:line>`.
 - *Protected subjects.* Secrets, authn and authz, data loss, destructive or irreversible operations and public-contract breaks are never dropped on doubt; only a cited disproving line withdraws them, otherwise they trip the hard stops.
 Record every withdrawal in the gate artifact with its disproving `file:line`.
 
@@ -67,7 +67,7 @@ Evidence strength: verified | strong-inference | possible
 Fixability: AUTO | GUIDED | MANUAL
 ```
 
-The axes are independent: severity is impact, evidence strength is certainty, fixability is who can safely apply the change. A verified mechanical security fix can be AUTO when narrowly scoped and covered by a test; leaked credentials, authz changes, ambiguous policy changes and destructive fixes are hard stops. Interpretive or style findings never auto-fix unless a formatter or repository rule makes the change deterministic. Store each kept finding anchored: `lg-task finding add --source oracle --path <file> --line <n> --severity blocker|major|minor|note "<text>"`.
+The axes are independent: severity is impact, evidence strength is certainty, fixability is who can safely apply the change. A verified mechanical security fix can be AUTO when narrowly scoped and covered by a test; leaked credentials, authz changes, ambiguous policy changes and destructive fixes are hard stops. Interpretive or style findings never auto-fix unless a formatter or repository rule makes the change deterministic. Store each kept finding anchored: `legion task finding add --source oracle --path <file> --line <n> --severity blocker|major|minor|note "<text>"`.
 
 **A finding may point outside the diff.** The defect in a changed contract often surfaces in an unchanged caller, serializer, config consumer or downstream package. Use two spans:
 
@@ -120,7 +120,7 @@ Any fix that touches a file outside the diff's own tree, or adds or removes a fi
 
 Rerun steps 1 and 2 after fixing. Allow at most two repair-or-recheck cycles in total; stop earlier when no progress is proven; at the cap or at no progress, report `incomplete` with the open findings and do not commit or push. **No progress needs stable fingerprints, not identical text**: declare it when the fingerprint set is unchanged and no severity fell and no affected-span count shrank and the same gates still fail.
 
-**Then run the tests; clean scanners are not intact behavior.** Run the project's fast or unit suite, or the tests covering the changed files, through the integration owner's verification batch (`lg-verify`). A red test is a hard stop: do not commit, do not push; fix or revert and report. Never auto-run integration or end-to-end suites that hit a live database or network; if only those cover the change, say so and treat shipping as user-gated.
+**Then run the tests; clean scanners are not intact behavior.** Run the project's fast or unit suite, or the tests covering the changed files, through the integration owner's verification batch (`legion verify`). A red test is a hard stop: do not commit, do not push; fix or revert and report. Never auto-run integration or end-to-end suites that hit a live database or network; if only those cover the change, say so and treat shipping as user-gated.
 
 ## 4. Commit message: intent-linked, not diff-summarized
 
@@ -183,7 +183,7 @@ Legion owns integration and delivery; this workflow coordinates capabilities and
 2. One integration owner holds HEAD, the index, receipts and outward effects. Parallelize independently ready changes with disjoint writes through `legion:build`; keep implementation moving while admitted checks run, within build admission and the root-only verification rule.
 3. Complete and verify the change. Oracle independently reviews others' work against the raw intent and the exact head and base; unresolved outcome or safety findings stay visible. Council stays an optional advisory challenge.
 4. Before a push on a PR intended for user handoff, inspect existing auto-merge and merge-queue state: the push can trigger an already configured merge. Stop that effect until the user authorizes it or the mechanism is safely disabled through an authorized host action.
-5. For a PR goal, take one bounded observation (`lg-ctx --pr`, or `gh pr view` and `gh pr checks`) and bind all checks, policy and proofs to the current head and base. Missing access, incomplete pages, pending checks, stale proofs or unknown policy leave readiness unproven. Never invent success and never poll repeatedly. Use a wake only for a real host event or one bounded authorized inspection; with no external event source, return a blocker and the resume action, never a watcher loop.
+5. For a PR goal, take one bounded observation (`legion ctx --pr`, or `gh pr view` and `gh pr checks`) and bind all checks, policy and proofs to the current head and base. Missing access, incomplete pages, pending checks, stale proofs or unknown policy leave readiness unproven. Never invent success and never poll repeatedly. Use a wake only for a real host event or one bounded authorized inspection; with no external event source, return a blocker and the resume action, never a watcher loop.
 6. Return PR-ready-for-user only after required checks, reviews, threads and exact-revision proofs pass, with auto-merge disabled and the PR outside the merge queue. For an authorized merge, use an existing host action, revalidate the revision immediately before it, then read back the merged state and merge commit. A ready assessment grants no effect authority.
 
 Report only reached states: branch pushed, PR ready, merged, deployed and verified in production are different outcomes. Do not claim installed, live, visual, cross-host, release or production acceptance without matching receipts.

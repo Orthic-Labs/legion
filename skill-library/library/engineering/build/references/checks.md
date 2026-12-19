@@ -13,7 +13,7 @@ run.
 | Rust in a managed repository | format check and the static (Class A) checks | Class A for the slice; tests written first, their red reported `not-run`; local commit | one admitted job through the broker; never polled | qualification on the exact commit, then the installed build |
 | Documentation only | the documentation and contract checks | the same | the same | no build |
 
-`lg-verify` runs the commands the repository declares for the task's depth. This table says what to
+`legion verify` runs the commands the repository declares for the task's depth. This table says what to
 expect at each moment; the repository's own rules file wins where it differs. Where a shell hook
 refuses one of these commands, report the refusal and never route around it.
 
@@ -22,7 +22,7 @@ refuses one of these commands, report the refusal and never route around it.
 - Inline work: the agent runs every column itself, slice by slice.
 - A delegated worker is edit-only. It runs no build, test, type check or lint: those read files
   other workers are changing, so the result would describe no tree anyone can name.
-- The integration owner runs `lg-verify` on the primary checkout when the workers of a group have
+- The integration owner runs `legion verify` on the primary checkout when the workers of a group have
   returned: after each group, never once at the end. Only that run is evidence.
 
 ## Rust in a managed repository
@@ -31,7 +31,7 @@ A Rust compile goes through the broker as the repository's gate rules say; no Ru
 slice. The loop is: edit, Class A, local commit, next slice. When a dependency level of slices is
 committed, the integration owner submits one job for the group, and work continues on the next
 ready slices while it queues. A failed job stops only the slices that depend on it, and the
-after-failure record (`lg-task after-failure`) comes before the next submission. Class A is static
+after-failure record (`legion task after-failure`) comes before the next submission. Class A is static
 evidence only. A job that is queued, running or testing is pending, never a pass.
 
 Late compile feedback is paid for in design. Keep logic in small crates with few dependencies, so a

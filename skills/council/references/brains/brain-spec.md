@@ -15,13 +15,13 @@ Folder: `skills/council/brains/<slug>/`
 | `voice.md` | 400 to 700 words | How they talk: sentence length, cadence, signature phrases (verbatim, with how many sources use them), go-to analogies, how they open and close an argument, how they disagree, words and moves they never use. Then 8 to 12 short verbatim voice anchors (under 45 words each, with source ids). |
 | `stories.md` | 10 to 20 entries | The stories and case studies they reuse, one or two lines each with the lesson and source ids. |
 | `books.md` | one entry per book | Title, year, core thesis, key frameworks in your own words, which sources teach it. Never reproduce book text. If they have no books, say so in one line and list their major essays or series instead. |
-| `sources.md` | all | Written by `lg-council brain-sources`: a header with counts and total words, then `id | title | url | date | words` per source. |
+| `sources.md` | all | Written by `legion council brain-sources`: a header with counts and total words, then `id | title | url | date | words` per source. |
 
 Each file opens with a `# <File>: <Full Name>` heading and one line on what it was built from.
 
 ## Rules
 
-- Every quote is verbatim from the corpus and carries a source id from `sources.md`, like "..." (S014). Quotes stay under 45 words. `lg-council brain-check` must pass on the whole folder.
+- Every quote is verbatim from the corpus and carries a source id from `sources.md`, like "..." (S014). Quotes stay under 45 words. `legion council brain-check` must pass on the whole folder.
 - Quotation marks mean verbatim. Signature questions, paraphrases, and your own summaries go without them, so no agent later passes them off as the person's words.
 - Never attribute a view without a source id. A line that is your reading of several sources says "inferred from S0xx, S0yy".
 - Plain English. No em dashes. No filler.

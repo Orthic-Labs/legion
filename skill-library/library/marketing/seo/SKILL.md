@@ -7,7 +7,7 @@ metadata:
     tier: domain
     version: 1.0.1
     effects: [source-read, artifact-write, process-exec, network-request]
-    host_requirements: [legion, lg-seo, banana-image, dataforseo, firecrawl, ahrefs, web-search, okf]
+    host_requirements: [legion, legion seo, banana-image, dataforseo, firecrawl, ahrefs, web-search, okf]
     phone_capable: false
 ---
 
@@ -25,7 +25,7 @@ Freeze domain, market, language, pages, queries, dates, access, goal, irreversib
 
 ## Tool
 
-Upstream work runs through `lg-seo`, the launcher for the pinned `bogusyogi/SEO` CLI (pin in `library/marketing/seo/UPSTREAM`). Run `lg-seo --help` for its commands. If the upstream is not installed, follow `references/setup.md`; never install silently.
+Upstream work runs through `legion seo`, the launcher for the pinned `bogusyogi/SEO` CLI (pin in `library/marketing/seo/UPSTREAM`). Run `legion seo --help` for its commands. If the upstream is not installed, follow `references/setup.md`; never install silently.
 
 ## Execute
 

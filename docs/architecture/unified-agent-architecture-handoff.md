@@ -80,7 +80,7 @@ Arcane decides the role, the intent (design or do), the risk and the task condit
 
 ### LG-7. Installing Legion
 
-`lg-install` installs the plugin with its pinned agent files and skill copy, the hooks and the tools; nothing else is needed for Claude Code and Codex, and nothing stays running. 1.0.1's "self-contained" principle holds. CodeRight and Pulse install the shared packages themselves; the Legion plugin does not need the shared install.
+`legion install` installs the plugin with its pinned agent files and skill copy, the hooks and the tools; nothing else is needed for Claude Code and Codex, and nothing stays running. 1.0.1's "self-contained" principle holds. CodeRight and Pulse install the shared packages themselves; the Legion plugin does not need the shared install.
 
 ### LG-8. Sentry runs on the host's scheduler
 

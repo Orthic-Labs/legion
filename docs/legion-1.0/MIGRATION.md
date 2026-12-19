@@ -11,8 +11,8 @@ pending)" and a `[ruling N]` tag in the architecture files.
 
 | Area | 0.3.23 | 1.0.1 |
 | --- | --- | --- |
-| Engine | Rust binary `legion` with the `legion-hook` binary | Go commands in the installed `bin/`: `legion`, the hook program `lg-hook` and the `lg-*` tools. The Rust engine is removed. The Python core in `core/` is the reference the Go port was checked against and still serves Antigravity and Muse |
-| Tools | `legion <command>` | Bare `lg-*` tools (`lg-verify`, `lg-task`, `lg-install`, `lg-guard`, `lg-orders`, `lg-route`, `lg-doctor`) in the installed release's `bin/`. The install puts them on `PATH`; the plugin has no `bin/` of its own |
+| Engine | Rust binary `legion` with the `legion-hook` binary | Go commands in the installed `bin/`: `legion`, the hook program `legion hook` and the `lg-*` tools. The Rust engine is removed. The Python core in `core/` is the reference the Go port was checked against and still serves Antigravity and Muse |
+| Tools | `legion <command>` | Bare `lg-*` tools (`legion verify`, `legion task`, `legion install`, `legion guard`, `legion orders`, `legion route`, `legion doctor`) in the installed release's `bin/`. The install puts them on `PATH`; the plugin has no `bin/` of its own |
 | Roles | `src/roster/*.md`, `agents/*.md`, `doctrine/*.md` | `roster/<role>/` with `agent.yaml`, `SOUL.md` and `DOCTRINE.md`. Ten roles: `legion`, `scout`, `alchemist`, `alchemist-specialist`, `oracle`, `sage`, `council`, `sentry`, `arcane`, `guard`. Generated cards are in `adapters/cards/` |
 | Skills | `skills/<name>/` with a flat catalog | Domain and method skills are in the library, `library/<domain>/<name>/`, with `library/manifest.json`. The role-entry skills (`alchemist`, `oracle`, `council`, `watchdog`, `wake`) and the alias stubs stay in `skills/<name>/` |
 | Helper scripts | `skills/<name>/scripts/` and `legion script` | `tools/<name>/`, called through a `bin/lg-*` launcher. The library holds no executable file except under `assets/` |
@@ -20,7 +20,7 @@ pending)" and a `[ruling N]` tag in the architecture files.
 | User state | 0.3.23 layout is kept under `pre-1.0` | `~/.legion/` on every platform (`user.db` for standing orders and prompt records) |
 | Environment | tightloop: `TL_*` | `LEGION_*`. Harness variables such as `CLAUDE_PLUGIN_ROOT` keep their names |
 | Background processes | MCP server (`legion serve`) | None. Hooks start, decide and exit. No MCP server, no monitors |
-| Network | ScaleDown calls when a key existed | Hooks make no network calls. The commit classifier is `lg-decide`, opt-in and in shadow mode first |
+| Network | ScaleDown calls when a key existed | Hooks make no network calls. The commit classifier is `legion decide`, opt-in and in shadow mode first |
 
 ## Renames
 
@@ -32,9 +32,9 @@ Apply these to scripts, notes and muscle memory. C10 is the contract.
 | `.tl/` (state path) | `.legion/` |
 | `tightloop:` (invocation) | `legion:` |
 | `TL_` (environment) | `LEGION_` |
-| `legion-hook` (Rust hook binary) | `lg-hook <harness> <event>`, started by the plugin's launcher |
+| `legion-hook` (Rust hook binary) | `legion hook <harness> <event>`, started by the plugin's launcher |
 
-Example: `tl-verify --status` becomes `lg-verify --status`. `TL_DECIDE_BACKEND` becomes `LEGION_DECIDE_BACKEND`.
+Example: `tl-verify --status` becomes `legion verify --status`. `TL_DECIDE_BACKEND` becomes `LEGION_DECIDE_BACKEND`.
 
 ## Alias commands
 
@@ -49,7 +49,7 @@ Your old command names keep working through alias stubs. Each stub is an agent c
 | `/legion:delivery` | `legion:delivery` | `legion:commit` |
 | `/legion:gotchas` | `legion:gotchas` | `legion:learn` |
 
-The `session` compatibility modes are dropped. Their successors are `lg-ctx` (status and brief), handoff
+The `session` compatibility modes are dropped. Their successors are `legion ctx` (status and brief), handoff
 (`library/core/handoff`) and Scout (file search).
 
 Named roles keep their identities and invocations: `legion:alchemist`, `legion:oracle`, `legion:sage`,
@@ -64,7 +64,7 @@ Named roles keep their identities and invocations: `legion:alchemist`, `legion:o
 - **No waiver token.** `# rerun` and `LEGION_RERUN` have no effect. A failed broker run halts the next run for that
   repository and run kind until an after-failure record exists.
 - **Rule changes go through the owner signer.** Loosening policy, unfreezing, amending acceptance criteria and force-closing
-  a task run from your terminal (`lg-guard`, `lg-task`) while no signer is enrolled. Builds never need a signature.
+  a task run from your terminal (`legion guard`, `legion task`) while no signer is enrolled. Builds never need a signature.
 - **Standing orders record only your typed words.** Relays, scheduled tasks, host notices and cross-session messages
   are never orders.
 - **Stopping is not completing.** `awaiting-run`, `blocked`, `halted`, `pending-acceptance`, `verified` and `complete`
@@ -88,11 +88,11 @@ Named roles keep their identities and invocations: `legion:alchemist`, `legion:o
   rest.
 - The install is one release tree under your home (`bin/`, `share/legion/`, `plugin/`) with the commands on `PATH`. It
   registers each harness it finds: Claude Code through a local marketplace at `current/plugin`, read in place.
-- `legion update --rollback --confirm` returns to the previous release. `lg-install git --rollback` restores a
+- `legion update --rollback --confirm` returns to the previous release. `legion install git --rollback` restores a
   repository's previous `core.hooksPath`. Nothing creates a symlink.
 - Check the plugin with `claude plugin validate` and `claude plugin details legion@orthic-labs`. With all 55 skills the
   always-on cost measures about 3,000 tokens; the budget is in contract C12.
-- Run `lg-doctor` after any install. `lg-doctor qualify` runs the installed hook program and tools through the cases
+- Run `legion doctor` after any install. `legion doctor qualify` runs the installed hook program and tools through the cases
   the contracts require.
 - `pre-1.0` is the rollback point for a 0.3.23 machine.
 

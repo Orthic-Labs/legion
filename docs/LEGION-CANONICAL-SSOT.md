@@ -5,7 +5,7 @@
 **Adopted:** 19 August 2026  
 **Supersedes as active architecture authority:** `docs/provenance/LEGION-CANONICAL-SSOT-v2.md`, `docs/architecture.md`, `docs/provenance/canon-map-archived.md` (architecture-authority claims)
 
-**1.0.1 note (4 Dec 2026):** `docs/legion-1.0/ARCHITECTURE.md` governs where it differs from this file. Roles live in `roster/<role>/` (three files each). Where a path below names `legion-hook` or `engine/bins/legion-hook/**`, that is the 0.3.23 Rust hook, whose successor is the Go `lg-hook` (`cmd/lg-hook`, `internal/hooks`); the Python `core/hooks/run.py` that followed it was retired on 18 December 2026. Moved paths are mapped in `docs/legion-1.0/MIGRATION.md`. Unified Agent Architecture R5.2 lines are proposals until Adrian rules.
+**1.0.1 note (4 Dec 2026):** `docs/legion-1.0/ARCHITECTURE.md` governs where it differs from this file. Roles live in `roster/<role>/` (three files each). Where a path below names `legion-hook` or `engine/bins/legion-hook/**`, that is the 0.3.23 Rust hook, whose successor is the Go `legion hook` (`cmd/lg-hook`, `internal/hooks`); the Python `core/hooks/run.py` that followed it was retired on 18 December 2026. Moved paths are mapped in `docs/legion-1.0/MIGRATION.md`. Unified Agent Architecture R5.2 lines are proposals until Adrian rules.
 
 This file is the **one permanent root system-architecture SSOT** for Legion. It owns system
 architecture, ownership boundaries, global invariants, orchestration semantics,
