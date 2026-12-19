@@ -285,17 +285,21 @@ func hgHookValue(text, name string) string {
 func hgPushSources(e ShellEntry) (srcs []string, exact, implicit bool, remote string) {
 	argv := e.Argv
 	// Configuration given on the command line or in GIT_CONFIG_* can change
-	// what a push sends, and the shell does not read it.
+	// what a push with no refspec sends, and the shell does not read it.
+	configured := false
 	for _, a := range e.Env {
 		if strings.HasPrefix(a, "GIT_CONFIG") {
-			return nil, false, false, ""
+			configured = true
 		}
 	}
 	i := 0
 	for i < len(argv) && argv[i] != "push" {
 		switch {
-		case argv[i] == "-c", argv[i] == "--config-env", strings.HasPrefix(argv[i], "--config-env="):
-			return nil, false, false, ""
+		case argv[i] == "-c", argv[i] == "--config-env":
+			configured = true
+			i++
+		case strings.HasPrefix(argv[i], "--config-env="):
+			configured = true
 		case argv[i] == "-C", argv[i] == "--git-dir", argv[i] == "--work-tree", argv[i] == "--namespace":
 			i++
 		}
@@ -326,7 +330,7 @@ func hgPushSources(e ShellEntry) (srcs []string, exact, implicit bool, remote st
 		remote = repoOpt
 	}
 	if len(pos) < 2 {
-		return []string{"HEAD"}, true, true, remote
+		return []string{"HEAD"}, !configured, true, remote
 	}
 	for _, spec := range pos[1:] {
 		if strings.ContainsAny(spec, "*") || strings.HasPrefix(spec, "^") {
@@ -437,7 +441,17 @@ func hgDeliveryAndPushRules(ctx context.Context, db *sql.DB, env Envelope, proj 
 	}
 	var warns []string
 	cwd := proj
+	exported := false
 	for _, e := range entries {
+		// export GIT_CONFIG_...=... earlier in the command reaches later pushes.
+		if e.Exe == "export" {
+			for _, a := range e.Argv {
+				exported = exported || strings.HasPrefix(a, "GIT_CONFIG")
+			}
+		}
+		if exported {
+			e.Env = append(e.Env, "GIT_CONFIG_EXPORTED=1")
+		}
 		if e.Exe == "cd" && len(e.Argv) == 1 {
 			cwd = hgJoinDir(cwd, e.Argv[0])
 			continue
