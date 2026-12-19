@@ -474,10 +474,10 @@ func RunKind(cmd string) string {
 	if cmd == "" {
 		return ""
 	}
+	if runKindGatePackage.MatchString(cmd) {
+		return "gate:package"
+	}
 	if m := runKindGate.FindStringSubmatch(cmd); m != nil {
-		if m[1] == "check" {
-			return ""
-		}
 		return "gate:" + m[1]
 	}
 	if m := runKindCargo.FindStringSubmatch(cmd); m != nil {
@@ -496,11 +496,12 @@ func RunKind(cmd string) string {
 }
 
 var (
-	runKindGate    = regexp.MustCompile(`\b(?:rightkit-host-gate|gate\s+run)\b.*?--to[ =](\w+)`)
-	runKindCargo   = regexp.MustCompile(`\brustright\s+cargo\s+(\S+)`)
-	runKindAdapter = regexp.MustCompile(`\brustright\s+adapter\s+(\S+)`)
-	runKindBatch   = regexp.MustCompile(`\brun-batch\.sh\s+(\S+)`)
-	runKindCI      = regexp.MustCompile(`\bgh\s+(workflow\s+run|run\s+rerun)\b`)
+	runKindGatePackage = regexp.MustCompile(`\bgate\s+build\b.*?--to[ =]package\b`)
+	runKindGate        = regexp.MustCompile(`\bgate\s+(build|ci|remote)\b`)
+	runKindCargo       = regexp.MustCompile(`\brustright\s+cargo\s+(\S+)`)
+	runKindAdapter     = regexp.MustCompile(`\brustright\s+adapter\s+(\S+)`)
+	runKindBatch       = regexp.MustCompile(`\brun-batch\.sh\s+(\S+)`)
+	runKindCI          = regexp.MustCompile(`\bgh\s+(workflow\s+run|run\s+rerun)\b`)
 )
 
 // sortedKeys returns the keys of a string set in order.

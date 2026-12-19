@@ -4,7 +4,7 @@
   "revision": "2b214ddf3326016519afcb268f63623b80b91a65",
   "tree": "dc9c5edb8b2d479e697b4b0b8ab874f32b325138",
   "criteria_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-  "policy_digest": "db657988531b82e29bfe7cf6161ae450f7d83e14751459d70da7bc30fc45e605",
+  "policy_digest": "76c0dc8059d64f7ce3be43c89dd8bfe385b2e060f82662924673d9e08afd8acc",
   "env_digest": "8eb464f191f31461fa44c0e10533762b81593e65f2b6120f88271ed33a763cc3",
   "rungs": {
     "R0": {

@@ -1,7 +1,7 @@
 {
   "id": 212,
   "repo_key": "300c04d49d55304f",
-  "kind": "gate:compile",
+  "kind": "gate:build",
   "job_id": "job-0212-7e3a",
   "dedupe_key": "eba1f84dea392f55cccb423711633e99",
   "commit_sha": "c098aec5f7ec618ed02105db47d0726cf87eaabd",
@@ -12,7 +12,7 @@
   "refusal_code": null,
   "receipt_path": null,
   "nonce": "42253c445504b155837b125c475eac20",
-  "request_digest": "3ec80be915d44e7550033dd660bccef3968aacd171bed6d5dd85b46045f202f5",
+  "request_digest": "564e3a61dde105eb28c4fd4332ed402c0195d1a727c107d2715a8b4d57679d7e",
   "source": "result-line",
   "session": "2f3c9e58-1a4b-4c7d-9e21-5b8f0a6d3c14",
   "submitted_at": 1764841200,

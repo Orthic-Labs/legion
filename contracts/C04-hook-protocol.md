@@ -166,7 +166,7 @@ If a mandatory module is missing, crashes or exceeds its deadline, the dispatche
 | Edit to a protected path (C08) | `deny` |
 | Any other edit | `allow`; re-checked from the diff at stop |
 | Build or test command admission, and a broker run submission | `deny` |
-| A Class A check (`rightkit-host-gate ... --to check`) | `allow`; it is never a run submission |
+| A Class A check (`gate preflight`) | `allow`; it is never a run submission |
 | `git push`, history rewrite, destructive git or filesystem command | `deny` |
 | Verification or completion claim | status `unverified` (C05) |
 
@@ -266,9 +266,9 @@ Illustrative.
 
 `run_halt` implements the after-failure rule (final plan, change 3, master v6 rules R1 to R3). It handles `pre_tool` (shell: the check, and the record of an allowed submission), `post_tool` (results in any shell output) and `prompt` (results that arrive as prompt text).
 
-A run submission is a shell command that matches an entry of `run_halt.submit` (C08). Each entry gives a `kind`. The built-in entries (defined here): `rightkit-host-gate ... --to <stage>` for a stage other than `check` is kind `gate:<stage>`; `rustright cargo <subcommand>` is `cargo:<subcommand>`; `rustright adapter <id>` is `adapter:<id>`; `run-batch.sh <verb>` is `batch:<verb>`; a CI dispatch (`gh workflow run`, `gh run rerun`) is `ci`. The run kind is that string.
+A run submission is a shell command that matches an entry of `run_halt.submit` (C08). Each entry gives a `kind`. The built-in entries (defined here): `gate build` is kind `gate:build`, and `gate build ... --to package` is kind `gate:package`; `gate ci` is kind `gate:ci`; `gate remote` is kind `gate:remote`; `rustright cargo <subcommand>` is `cargo:<subcommand>`; `rustright adapter <id>` is `adapter:<id>`; `run-batch.sh <verb>` is `batch:<verb>`; a CI dispatch (`gh workflow run`, `gh run rerun`) is `ci`. The run kind is that string.
 
-A command that produces the R0 verdict is never a run submission: `rightkit-host-gate ... --to check`, and any command equal to `ladder.R0.cmd`, are excluded after matching (defined here; Adrian's standing order that Class A checks may always run). Such a command is never halted, never denied by dedupe, needs no intent, and writes no `runs` row. Class A is R0's only source, so a halt must never stop it.
+A command that produces the R0 verdict is never a run submission: `gate preflight`, and any command equal to `ladder.R0.cmd`, are excluded after matching (defined here; Adrian's standing order that Class A checks may always run). Such a command is never halted, never denied by dedupe, needs no intent, and writes no `runs` row. Class A is R0's only source, so a halt must never stop it.
 
 At `pre_tool`, for a submission of kind `K` in repository `R`:
 
@@ -532,7 +532,7 @@ Run halt and dedupe
 - C04-R24. Legion verifies the static check itself: the gate's verdict for `failed_commit` has a `scans` row with `id` equal to `static_check_id` and `status` `fail`. Legion reads it; it starts no gate.
 - C04-R25. In the no-static-check class, the record names `JOB_GAP`, `STOP` or `CACHE_MISS`, cites receipts that verify, and names a `fix_commit` that descends from `failed_commit`.
 - C04-R26. An accepted static-class record writes a `plan_failure` row (R3).
-- C04-R27. R1: a run submission needs an unconsumed intent record with a purpose from `compile`, `package`, `install`, `app-behaviour`, `cache`. The submission consumes it. `rightkit-host-gate ... --to check`, and any command that produces the R0 verdict, is never a run submission: it needs no intent, is never halted or deduped, and writes no `runs` row, so Class A can always run.
+- C04-R27. R1: a run submission needs an unconsumed intent record with a purpose from `compile`, `package`, `install`, `app-behaviour`, `cache`. The submission consumes it. `gate preflight`, and any command that produces the R0 verdict, is never a run submission: it needs no intent, is never halted or deduped, and writes no `runs` row, so Class A can always run.
 - C04-R28. When `run_halt.enforced_by` is `check-app`, `run_halt` records and sets the task `halted` on a failure, and refuses nothing.
 - C04-R29. `run_halt` and `bash_gate` produce a refusal that names missing items, never the command to run.
 - C04-R30. The dedupe key is `sha256(kind NUL input_digest NUL env_digest)[:32]`. Two commands with different text and the same kind, inputs and environment have the same key.
@@ -575,8 +575,8 @@ Blueprint and git
 
 Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`) as the shape Legion is changed to (Orthic-Labs/legion#159). Items are added here, dated and numbered; nothing above is rewritten. The old gate's commands stay recognised until cutover, so both gates are seen during qualification.
 
-- 6D-1. `gate run ... --to b|build|package` is a built-in run submission of kind `gate:<stage>`. `gate run ... --to check` is the R0 verdict command: never a submission, never halted, never deduped, no intent, no `runs` row. One pattern (`checks.CLASS_A`) holds both gates' check commands for `run_halt`, `bash_gate` and the dispatcher.
-- 6D-2. At `post_tool` of a `gate run --json` submission, the recorder reads the gate's reply. `queued`: the row takes the job id from `jobs[].job` (one `runs` row per job). `pass`: the row is `succeeded`, outcome `pass`, and is not suspicious (G3). `busy`, `class-a-failed`, `bad-config`, `no-config`, `error`: the row is `unknown` with the reply status as `reason`, and an `events` row `gate_reply` names the holding job for `busy`. No JSON reply: the row stays `submitted`.
+- 6D-1. `gate build`, `gate build ... --to package`, `gate ci` and `gate remote` are built-in run submissions of kind `gate:build`, `gate:package`, `gate:ci` and `gate:remote`. `gate preflight` is the R0 verdict command (stages 0 and 1, every Class A check, no compile): never a submission, never halted, never deduped, no intent, no `runs` row. `gate wait`, `status`, `cancel`, `stored`, `fetch`, `lock`, `standard`, `doctor` and `version` are not submissions and not Class A. One pattern holds the Class A command for `run_halt`, `bash_gate` and the dispatcher.
+- 6D-2. At `post_tool` of a `gate build --json` submission, the recorder reads the gate's reply. `queued`: the row takes the job id from `jobs[].job` (one `runs` row per job). `pass`: the row is `succeeded`, outcome `pass`, and is not suspicious (G3). `busy`, `class-a-failed`, `bad-config`, `no-config`, `error`: the row is `unknown` with the reply status as `reason`, and an `events` row `gate_reply` names the holding job for `busy`. No JSON reply: the row stays `submitted`.
 - 6D-3. `lg.broker_result` reads a `submitted` `gate:` row that has a job id with one call of `gate status <job> --json`, 2000 ms deadline, no polling. `queued`, `running`, `testing` and `unknown` are pending (`awaiting-run`); `testing` is never a pass (G1).
 - 6D-4. A gate result is classified by `outcome`, never by `status`. `pass` is `succeeded`; `code-failure` is `failed`; `infrastructure` is `failed` with outcome `infrastructure`; `refused` is `refused`; `cancelled` is `cancelled`. A missing or unknown outcome on a finished result is `infrastructure`; this covers the gate's `interrupted` status and a `fail` with no failed step (runner error), which the 6 December documents do not list. `reason` is the result's reason or the first failed step's reason (`unexpected-rebuild`, `edited-the-commit`, a timeout).
 - 6D-5. Only outcome `code-failure` halts (step 3 above, for the Go gate). `infrastructure` allows one more request; a second in a row for the same repository and kind moves the task to `blocked` and the next request is refused with a report to the owner, until the owner runs `legion guard reset-failures`. `refused`, `cancelled`, `busy` and `class-a-failed` leave the state as it is. `unexpected-rebuild` needs no after-failure record. Rows from the old broker keep the classification above.
@@ -607,7 +607,7 @@ Adrian approved decisions D1, D2 and D3 of `docs/plans/2026-12-14-engineering-fi
 - That a result printed in a file nobody reads reaches Legion: the single broker-store read at the next submission is the net, and `run-batch.sh check-app` is the owner of the rule (v6, E3), not built.
 - Which commands count as `install_attempt`, `install_readback` and `visual_capture` for `progress` and `designer`; their patterns are the repository's and are defined here.
 - That Adrian accepts `push.qualification` `ci` (defined here; changes the plan's "CI counts as R3 for a push"). Without his confirmation `local` is the only default.
-- The names `rightkit-host-gate`, `run-batch.sh` and the broker verbs in `run_halt.submit` are from the workspace rules and BROKER-CONTRACT, not from a run.
+- The names `gate`, `run-batch.sh` and the broker verbs in `run_halt.submit` are from the workspace rules and BROKER-CONTRACT, not from a run.
 - Codex tool names on Windows (`shell_command`, `PowerShell`).
 - The layout of `rightkit.class-a-verdict/1` files on disk. `ladder.R0.verdict_file` is the repository's own setting.
 - Whether `build-control-policy`'s hook entries can be recognized by the name `build-control-policy` in user settings.
@@ -618,7 +618,7 @@ Adrian approved decisions D1, D2 and D3 of `docs/plans/2026-12-14-engineering-fi
 - The exact `stop_verify` text for `highest_rung` `-1` and the `<tree7>` form are defined here.
 - A refused raw build (build admission) has no deny code, unlike every other deny. L01 assigns one.
 - Whether `proj` is real-pathed before step 9's comparison (C13-R04 is silent). On macOS a repository under a symlinked `/tmp` or `/var` would make `real=True` raise for an inside path. L01 real-paths `proj` first.
-- Command-word parsing does not yet cover redirect operands, `$(...)` inside double quotes, or `${...}`, and a chained `--to check` is judged per simple command. L01 settles these with fixtures.
+- Command-word parsing does not yet cover redirect operands, `$(...)` inside double quotes, or `${...}`, and a chained `gate preflight` is judged per simple command. L01 settles these with fixtures.
 
 ## Amendment of 15 December 2026: Cognition V1
 

@@ -242,7 +242,7 @@ func TestGateBuildAdmissionWithOwnerLegion(t *testing.T) {
 			t.Fatalf("%q: %+v", command, got)
 		}
 	}
-	for _, command := range []string{"cargo build", "cargo test --workspace", "cargo check", "cargo clippy", "cargo run", "cargo nextest run", "go vet ./... && cargo build", "go test ./... && cargo check", "cd crate && cargo build", "env RUSTFLAGS=-g cargo build", "bash -c 'cargo build'", "gate run --to check && cargo build", "make all"} {
+	for _, command := range []string{"cargo build", "cargo test --workspace", "cargo check", "cargo clippy", "cargo run", "cargo nextest run", "go vet ./... && cargo build", "go test ./... && cargo check", "cd crate && cargo build", "env RUSTFLAGS=-g cargo build", "bash -c 'cargo build'", "gate preflight . && cargo build", "make all"} {
 		if got := hgGateRun(t, proj, command, cfg); got.Decision != "deny" {
 			t.Fatalf("%q must stay refused: %+v", command, got)
 		}

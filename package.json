@@ -71,16 +71,10 @@
     "release:archives:check": "go run ./cmd/xtask package-release --check",
     "release:stage-summary": "go run ./cmd/xtask release-stage-summary",
     "release:verify-evidence": "go run ./cmd/xtask release-evidence-verification",
-    "test": "gate build ."
-  },
-  "dependencies": {
-    "@rightkit/hooks": "0.1.2"
+    "test": "gate build . --workspace root"
   },
   "devDependencies": {
-    "@rightkit/ax": "0.3.2",
-    "@rightkit/ci": "0.5.1",
     "@rightkit/lint": "0.2.3",
-    "@rightkit/qa-chrome": "0.1.12",
     "@rightkit/release": "0.6.115"
   }
 }

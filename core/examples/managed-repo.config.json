@@ -7,10 +7,10 @@
   "ladder": {
     "mode": "managed",
     "freshness_s": 86400,
-    "R0": { "source": "verdict", "cmd": "rightkit-host-gate --to check", "verdict_file": "<verdict directory>/{commit}.json" },
+    "R0": { "source": "verdict", "cmd": "gate preflight .", "verdict_file": "<verdict directory>/{commit}.json" },
     "R1": { "source": "seam" },
     "R2": { "source": "receipt" },
-    "R3": { "source": "receipt", "cmd": "rightkit-host-gate --to compile", "ci_cmd": null }
+    "R3": { "source": "receipt", "cmd": "gate build . --workspace root", "ci_cmd": null }
   },
   "push": { "policy": "by_depth", "qualification": "local" },
   "receipt": {

@@ -13,7 +13,7 @@ import (
 )
 
 func TestLiveRunHaltIgnoresNonSubmission(t *testing.T) {
-	for _, command := range []string{"pwd", "go build ./...", "go test ./...", "go install ./...", "cargo build", "pnpm test", "python3 -m unittest", "rightkit-host-gate --to check", "gate run --to check"} {
+	for _, command := range []string{"pwd", "go build ./...", "go test ./...", "go install ./...", "cargo build", "pnpm test", "python3 -m unittest", "gate preflight .", "gate preflight . --json", "gate status", "gate wait", "gate fetch ."} {
 		got, err := liveRunHalt(context.Background(), nil, Envelope{Tool: &Tool{Kind: "shell", Command: &command}})
 		if err != nil || got.Decision != "" {
 			t.Fatalf("%q is not a submission: %+v, %v", command, got, err)
@@ -22,7 +22,7 @@ func TestLiveRunHaltIgnoresNonSubmission(t *testing.T) {
 }
 
 func TestLiveRunHaltDeniesSubmissionWithoutDatabase(t *testing.T) {
-	for _, command := range []string{"rustright cargo build", "rightkit-host-gate --to compile", "gate run --to build", "gh workflow run ci.yml", "cd repo && ./run-batch.sh nightly"} {
+	for _, command := range []string{"rustright cargo build", "gate build . --workspace root", "gate build . --workspace root --to package", "gate ci . --workspace root", "gate remote .", "gh workflow run ci.yml", "cd repo && ./run-batch.sh nightly"} {
 		got, err := liveRunHalt(context.Background(), nil, Envelope{Tool: &Tool{Kind: "shell", Command: &command}})
 		if err != nil || got.Decision != "deny" || got.Code != "run_halt" {
 			t.Fatalf("%q without a database = %+v, %v", command, got, err)
@@ -34,16 +34,21 @@ func TestSubmissionKindMatchesTheReference(t *testing.T) {
 	cfg := DefaultHookConfig()
 	hgSetPath(cfg, "run_halt.submit", []any{map[string]any{"match": `\bdeploy\s+(\w+)`, "kind": `deploy:\1`}})
 	for command, want := range map[string]string{
-		"rightkit-host-gate --to compile":       "gate:compile",
-		"gate run --to package":                 "gate:package",
-		"rustright cargo nextest":               "cargo:nextest",
-		"rustright adapter tauri":               "adapter:tauri",
-		"gh run rerun 12":                       "ci",
-		"deploy staging":                        "deploy:staging",
-		"go vet ./... && rustright cargo build": "cargo:build",
-		"gate run --to check":                   "",
-		"go test ./...":                         "",
-		"echo rightkit-host-gate --to compile":  "",
+		"gate build . --workspace root":              "gate:build",
+		"gate build . --workspace root --to package": "gate:package",
+		"gate build . --to=package --workspace root": "gate:package",
+		"gate ci . --workspace root":                 "gate:ci",
+		"gate remote .":                              "gate:remote",
+		"rustright cargo nextest":                    "cargo:nextest",
+		"rustright adapter tauri":                    "adapter:tauri",
+		"gh run rerun 12":                            "ci",
+		"deploy staging":                             "deploy:staging",
+		"go vet ./... && rustright cargo build":      "cargo:build",
+		"gate preflight .":                           "",
+		"gate status":                                "",
+		"gate stored":                                "",
+		"go test ./...":                              "",
+		"echo gate build . --workspace root":         "",
 	} {
 		if got := hgSubmissionKind(command, cfg, ParseShellEntries(command)); got != want {
 			t.Fatalf("%q: kind %q, want %q", command, got, want)

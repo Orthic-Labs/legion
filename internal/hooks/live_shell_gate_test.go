@@ -10,7 +10,7 @@ func shellEnvelope(command string) Envelope {
 }
 
 func TestLiveShellGateAllowsClassAAndGoVet(t *testing.T) {
-	for _, command := range []string{"rightkit-host-gate --to check", "go vet ./..."} {
+	for _, command := range []string{"gate preflight .", "go vet ./..."} {
 		got, err := liveShellGate(context.Background(), nil, shellEnvelope(command))
 		if err != nil || got.Decision != "" {
 			t.Fatalf("%q: got %+v, err %v", command, got, err)
@@ -41,7 +41,7 @@ func TestLiveShellGateRunsGoDirectly(t *testing.T) {
 }
 
 func TestLiveShellGateDoesNotLetGoHideARustBuild(t *testing.T) {
-	for _, command := range []string{"go vet ./... && cargo build", "go test ./... ; cargo test", "rightkit-host-gate --to check && cargo build", "sh -c 'go build ./... && cargo check'"} {
+	for _, command := range []string{"go vet ./... && cargo build", "go test ./... ; cargo test", "gate preflight . && cargo build", "sh -c 'go build ./... && cargo check'"} {
 		got, err := liveShellGateCfg(context.Background(), nil, shellEnvelope(command), liveLegionOwner())
 		if err != nil || got.Decision != "deny" || got.Code != "build_admission" {
 			t.Fatalf("%q: got %+v, err %v", command, got, err)
