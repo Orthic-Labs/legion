@@ -94,6 +94,16 @@ func RunHostOperation(specs []HostSpec, env HostEnv, op string, opts HostOperati
 	return result, nil
 }
 
+// recordedVersionStale reports a host's own version record disagreeing with
+// the release. A host that keeps a record is stale when the record is missing
+// too: a confirmed registration must write it, not merely load the new files.
+func recordedVersionStale(h HostStatus) bool {
+	if h.SourceVersion == "" {
+		return false
+	}
+	return h.RecordedVersion != h.SourceVersion && (h.RecordedVersion != "" || h.RecordsVersion)
+}
+
 func unconfirmedHosts(steps []HostStep, after []HostStatus) []string {
 	ran := map[string]bool{}
 	for _, s := range steps {
@@ -103,8 +113,18 @@ func unconfirmedHosts(steps []HostStep, after []HostStatus) []string {
 	}
 	var out []string
 	for _, h := range after {
-		if ran[h.ID] && h.State != StateCurrent {
+		if !ran[h.ID] {
+			continue
+		}
+		switch {
+		case h.State != StateCurrent:
 			out = append(out, fmt.Sprintf("%s: its command exited 0 and it reads back %s, not current", h.ID, h.State))
+		case recordedVersionStale(h):
+			record := h.RecordedVersion
+			if record == "" {
+				record = "no version"
+			}
+			out = append(out, fmt.Sprintf("%s: its command exited 0, but its own record names %s, not %s", h.ID, record, h.SourceVersion))
 		}
 	}
 	return out
@@ -172,6 +192,10 @@ func planHost(spec HostSpec, env HostEnv, op string, before HostStatus, covered 
 			wanted = spec.Install
 		case StateStale:
 			wanted = spec.Refresh
+		case StateCurrent:
+			if recordedVersionStale(before) {
+				wanted = spec.Refresh
+			}
 		}
 	case OpRefresh:
 		if before.State == StateAbsent || before.State == StateUnreadable {

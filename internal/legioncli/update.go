@@ -637,8 +637,9 @@ type updateHostStep struct {
 type updateHostReport struct {
 	Status string `json:"status"`
 	Hosts  []struct {
-		ID, State, InstalledVersion string
-		Detected                    bool
+		ID, State, InstalledVersion, RecordedVersion string
+		RecordsVersion                               bool
+		Detected                                     bool
 	} `json:"hosts"`
 	Steps []updateHostStep `json:"steps"`
 }
@@ -713,6 +714,16 @@ func updateHostReadbackOf(got updateHostReport, release string) updateHostReadba
 		case h.InstalledVersion != "" && release != "" && h.InstalledVersion != release:
 			fail.Problem = fmt.Sprintf("is registered at %s, not at release %s", h.InstalledVersion, release)
 			fail.Observed = fail.Problem
+		case (h.RecordedVersion != "" || h.RecordsVersion) && release != "" && h.RecordedVersion != release:
+			if !failedStep {
+				evidence = "its command ran and exited 0"
+			}
+			if h.RecordedVersion == "" {
+				fail.Problem = fmt.Sprintf("its own record names no version, not release %s", release)
+			} else {
+				fail.Problem = fmt.Sprintf("its own record still names %s, not release %s", h.RecordedVersion, release)
+			}
+			fail.Observed = fail.Problem + "; " + evidence
 		case failedStep:
 			fail.Problem = "reads back current, but a registration step failed"
 			fail.Observed = "reads back current, but " + evidence
@@ -793,8 +804,9 @@ func lastLine(text string) string {
 func updateHostSummary(raw string) string {
 	var got struct {
 		Hosts []struct {
-			ID, State, InstalledVersion string
-			Detected                    bool
+			ID, State, InstalledVersion, RecordedVersion string
+			RecordsVersion                               bool
+			Detected                                     bool
 		} `json:"hosts"`
 		Steps []struct {
 			Kind, File, Status, Detail string
@@ -806,7 +818,15 @@ func updateHostSummary(raw string) string {
 	var parts []string
 	for _, h := range got.Hosts {
 		if h.Detected {
-			parts = append(parts, strings.TrimSpace(h.ID+" "+h.State+" "+h.InstalledVersion))
+			entry := strings.TrimSpace(h.ID + " " + h.State + " " + h.InstalledVersion)
+			if h.RecordsVersion && h.RecordedVersion != h.InstalledVersion {
+				record := h.RecordedVersion
+				if record == "" {
+					record = "none"
+				}
+				entry += " (record " + record + ")"
+			}
+			parts = append(parts, entry)
 		}
 	}
 	if len(parts) == 0 {

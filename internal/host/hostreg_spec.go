@@ -65,6 +65,10 @@ type HostProbe struct {
 	// the marketplace points at the installed release, that copy says nothing
 	// about what the harness loads, so it is not compared.
 	InPlace bool `json:"inPlace,omitempty"`
+	// RecordsVersion marks a harness that keeps its own installed-version
+	// record apart from what it loads. A confirmed registration must leave
+	// that record at the release version, even when it is missing.
+	RecordsVersion bool `json:"recordsVersion,omitempty"`
 }
 
 // HostStray names one kind of leftover registration to detect and remove.
@@ -218,7 +222,7 @@ func claudeStoreHost(id, display, mechanism, binary string, aliases []string, co
 			{Argv: []string{binary, "plugin", "marketplace", "remove", claudeMarketplaceName}, Tolerate: true},
 		},
 		Probe: HostProbe{Kind: ProbeClaudePlugins, File: ".claude/plugins/installed_plugins.json", Key: claudePluginKey, Marketplace: claudeMarketplaceName,
-			Fingerprint: []string{".claude-plugin/plugin.json", "hooks/claude-hooks.json", "rules/AGENTS.md"}},
+			Fingerprint: []string{".claude-plugin/plugin.json", "hooks/claude-hooks.json", "rules/AGENTS.md"}, RecordsVersion: true},
 	}
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "legion",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Legion routes work to the right role (Sage plans, Alchemist builds, Oracle verifies, Arcane routes), keeps agents inside their scope and checks completion against evidence. Agent commands and hooks for Codex.",
   "author": {
     "name": "Orthic Labs"
