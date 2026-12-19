@@ -740,6 +740,6 @@ func TestOrdinaryAuditALinterErrorNeverBlocks(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("the swiftlint finding is not recorded: %+v", facts.Findings)
+		t.Fatalf("the swiftlint finding is not recorded: findings=%+v tools=%+v", facts.Findings, facts.Tools)
 	}
 }

@@ -305,9 +305,12 @@ func TestGateBuildAdmissionFollowsTheOwner(t *testing.T) {
 func hgGitIn(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	full := append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)
-	out, err := exec.Command("git", full...).CombinedOutput()
+	cmd := exec.Command("git", full...)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
+		t.Fatalf("git %v: %v\n%s%s", args, err, out, stderr.String())
 	}
 	return string(out)
 }
@@ -404,7 +407,7 @@ func TestGateSecretScanCoversOnlyWhatTheCommitAdds(t *testing.T) {
 	if secretScan(`git add .gate.toml && git commit -m "gate"`) {
 		t.Fatal("a dot-file path is not `git add .`: an unrelated untracked file was scanned")
 	}
-	if secretScan("cd " + repo + ` && git add .gate.toml && git commit -m "gate"`) {
+	if secretScan("cd '" + filepath.ToSlash(repo) + `' && git add .gate.toml && git commit -m "gate"`) {
 		t.Fatal("cd to the checkout before a named add still scans only the named path")
 	}
 	if secretScan(`git add .gate.toml && git commit -m "follow cd first, then git add the rest"`) {
@@ -424,7 +427,7 @@ func TestGateSecretScanCoversOnlyWhatTheCommitAdds(t *testing.T) {
 		`git stage qa/fixture_test.txt && git commit -m "stage"`,
 		`git -C . add qa/fixture_test.txt && git commit -m "work tree"`,
 		`cd qa && git add fixture_test.txt && git commit -m "relative cd"`,
-		"cd " + filepath.Join(repo, "qa") + ` && git add fixture_test.txt && git commit -m "absolute cd"`,
+		"cd '" + filepath.ToSlash(filepath.Join(repo, "qa")) + `' && git add fixture_test.txt && git commit -m "absolute cd"`,
 		`(cd qa && git add fixture_test.txt) && git commit -m "subshell"`,
 		`git add -f qa/fixture_test.txt && git commit -m "forced"`,
 		"if true; then cd qa; fi; git add fixture_test.txt && git commit -m hidden",
