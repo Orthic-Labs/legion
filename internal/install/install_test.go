@@ -805,7 +805,7 @@ func TestPrePushScriptRunsUnderShAndHandsGitsRefsToLegionGuard(t *testing.T) {
 	}
 }
 
-func TestAnEarlierReleasesGitHooksAreRefreshedAndDoctorNamesThemWhileStale(t *testing.T) {
+func TestAnEarlierReleasesGitHooksAreRefreshedInPlace(t *testing.T) {
 	f := newInstallFixture(t, "linux")
 	if code := Main([]string{"git"}, f.env); code != 0 {
 		t.Fatalf("code=%d err=%s", code, f.errs.String())
