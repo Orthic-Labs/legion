@@ -2,7 +2,22 @@
 
 All notable changes to Legion are recorded here.
 
-## [1.0.10] — unreleased
+## [1.0.11] — unreleased
+
+- Push check: a push needs the stored preflight, plus stored build and tests only for the workspaces the
+  pushed files reach (the gate's own plan). A path every workspace reads, such as a shared lockfile, stays
+  broad. A gate that cannot answer gives a visible "not checked", never a silent pass. The shell rule judges
+  every ref a command names and defers only to a working Legion pre-push hook. `legion doctor` shows the
+  gate's executable and home.
+- Shell rules judge what runs: quoted data, comments and heredocs that feed no interpreter no longer cause
+  refusals. Code handed to `sh -c`, `eval`, `ssh`, `win`, interpreters and unquoted heredoc expansions is
+  read as code. `sqlite3 -readonly` reads are allowed. `.env.example` and `.env.template` are not protected.
+  An invalid `gate.rules` pattern is a warning, and the built-in rules stay on. Custom rules now match
+  executable text only.
+- Stop always renders its deadline warning. A newer repository store is read-only, reported once. Squeeze
+  honours `squeeze.*` and works outside git. The loop guard counts in one transaction.
+
+## [1.0.10]
 
 - One program: `legion`. A release no longer builds, signs or ships `legion-hook` or `legion-mcp` as separate
   executables. `legion-dev` and `xtask` are build tools and are not signed or packaged.
