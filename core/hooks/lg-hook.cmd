@@ -19,7 +19,16 @@ echo [legion] The Legion plugin is loaded, but Legion itself is not installed on
 exit /b 0
 :run_native
 set "LG_WHY=no-native-hook"
+rem A release before 1.0.10 has no `legion hook`; its own lg-hook.exe is run. The release identity decides: 1.0.0 to 1.0.9 run lg-hook (a missing one fails open at :missing), 1.0.10 and later run legion hook, so an lg-hook.exe left in a newer tree is not run. 0.x and an identity that cannot be read are told apart by the file.
+findstr /r /c:"releaseVersion.: *.[0-9]" "%LG_CUR%\share\legion\release.json" >nul 2>&1
+if errorlevel 1 goto by_file
+findstr /r /c:"releaseVersion.: *.1\.0\.[0-9][^0-9]" "%LG_CUR%\share\legion\release.json" >nul 2>&1
+if not errorlevel 1 goto run_old
+findstr /r /c:"releaseVersion.: *.0\." "%LG_CUR%\share\legion\release.json" >nul 2>&1
+if errorlevel 1 goto run_new
+:by_file
 if exist "%LG_CUR%\bin\lg-hook.exe" goto run_old
+:run_new
 if not exist "%LG_CUR%\bin\legion.exe" goto missing
 set "LEGION_PLUGIN_ROOT=%~dp0..\.."
 "%LG_CUR%\bin\legion.exe" hook %*
