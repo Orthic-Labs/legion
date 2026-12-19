@@ -19,13 +19,17 @@ const PinnedEnv = "LEGION_HOOK_PINNED"
 const pinnedMargin = 250 * time.Millisecond
 
 type SessionPin struct {
-	Program    string `json:"program"`
-	PluginRoot string `json:"plugin_root"`
-	Slot       string `json:"slot"`
-	Version    string `json:"version"`
-	SHA256     string `json:"runtime_sha256"`
-	Assets     string `json:"assets_sha256"`
-	Current    string `json:"current_version"`
+	Program string `json:"program"`
+	// Lead is what stands between the program and the hook's own arguments:
+	// "hook" for a release that is one program, nothing for one that has the
+	// hook program lg-hook of its own.
+	Lead       []string `json:"-"`
+	PluginRoot string   `json:"plugin_root"`
+	Slot       string   `json:"slot"`
+	Version    string   `json:"version"`
+	SHA256     string   `json:"runtime_sha256"`
+	Assets     string   `json:"assets_sha256"`
+	Current    string   `json:"current_version"`
 }
 
 type SessionPinner func(ctx context.Context, db *sql.DB, env Envelope) (SessionPin, bool)
@@ -72,13 +76,32 @@ func sessionPinCandidates(exe string) (slotRelease, []SessionPin) {
 		if release.ReleaseVersion == "" || release.Runtime.SHA256 == "" || release.same(self.Runtime.SHA256, self.Assets) || release.StateSchemaVersion != self.StateSchemaVersion {
 			continue
 		}
-		program := filepath.Join(dir, "bin", filepath.Base(exe))
-		if info, err := os.Stat(program); err != nil || !info.Mode().IsRegular() {
+		program, lead, found := sessionPinProgram(dir, exe)
+		if !found {
 			continue
 		}
-		pins = append(pins, SessionPin{Program: program, PluginRoot: filepath.Join(dir, "plugin"), Slot: slot, Version: release.ReleaseVersion, SHA256: release.Runtime.SHA256, Assets: release.Assets, Current: self.ReleaseVersion})
+		pins = append(pins, SessionPin{Program: program, Lead: lead, PluginRoot: filepath.Join(dir, "plugin"), Slot: slot, Version: release.ReleaseVersion, SHA256: release.Runtime.SHA256, Assets: release.Assets, Current: self.ReleaseVersion})
 	}
 	return self, pins
+}
+
+// sessionPinProgram finds the program of the release in dir that answers for the
+// hook. From 1.0.10 a release is one program, legion, and the hook is its hook
+// subcommand; an earlier release has the hook program lg-hook beside it, and a
+// session that started on one keeps running it.
+func sessionPinProgram(dir, exe string) (string, []string, bool) {
+	bin := filepath.Join(dir, "bin")
+	for _, name := range []string{"lg-hook", "lg-hook.exe"} {
+		program := filepath.Join(bin, name)
+		if info, err := os.Stat(program); err == nil && info.Mode().IsRegular() {
+			return program, nil, true
+		}
+	}
+	program := filepath.Join(bin, filepath.Base(exe))
+	if info, err := os.Stat(program); err == nil && info.Mode().IsRegular() {
+		return program, []string{"hook"}, true
+	}
+	return "", nil, false
 }
 
 func ResolveSessionPin(ctx context.Context, db *sql.DB, env Envelope, exe string) (SessionPin, bool) {
@@ -144,7 +167,7 @@ func runPinnedProgram(ctx context.Context, pin SessionPin, host, hook string, ra
 		args = append(args, "--common-dir", commonDir)
 	}
 	args = append(args, host, hook)
-	cmd := exec.CommandContext(ctx, pin.Program, args...)
+	cmd := exec.CommandContext(ctx, pin.Program, append(append([]string{}, pin.Lead...), args...)...)
 	cmd.Dir = project
 	for _, item := range os.Environ() {
 		if strings.HasPrefix(item, PluginRootEnv+"=") || strings.HasPrefix(item, PinnedEnv+"=") {

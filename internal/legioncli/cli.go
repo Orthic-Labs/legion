@@ -1,13 +1,9 @@
 package legioncli
 
 import (
-	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
-	"github.com/Orthic-Labs/legion/internal/apple"
 	"github.com/Orthic-Labs/legion/internal/productstatus"
-	"github.com/Orthic-Labs/legion/internal/research"
 	"github.com/Orthic-Labs/legion/internal/topology"
 	registrydata "github.com/Orthic-Labs/legion/src/registry"
 	"io"
@@ -20,6 +16,11 @@ import (
 
 // Run dispatches Legion commands. Discovery reads the checked-in registry.
 func Run(args []string, out, errOut io.Writer) int {
+	return RunIO(args, os.Stdin, out, errOut)
+}
+
+// RunIO is Run with the standard input of the tool subcommands given.
+func RunIO(args []string, stdin io.Reader, out, errOut io.Writer) int {
 	if len(args) == 1 && (args[0] == "--version" || args[0] == "-V") {
 		fmt.Fprintln(out, "legion "+productstatus.Version)
 		return 0
@@ -27,6 +28,11 @@ func Run(args []string, out, errOut io.Writer) int {
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
 		usage(out)
 		return 0
+	}
+	// A tool subcommand gets its arguments untouched: it parses its own flags,
+	// --json included, and reads the standard input it was started with.
+	if run, ok := tools[args[0]]; ok {
+		return run(args[1:], stdin, out, errOut)
 	}
 	jsonOut := false
 	rest := make([]string, 0, len(args))
@@ -42,6 +48,10 @@ func Run(args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	cmd := rest[0]
+	if _, ok := tools[cmd]; ok {
+		fmt.Fprintf(errOut, "legion: --json goes after the tool name: legion %s --json\n", cmd)
+		return 2
+	}
 	if cmd == "providers" && len(rest) > 1 && rest[1] == "compare" {
 		return runProvidersCompare(rest[2:], out, errOut)
 	}
@@ -78,14 +88,8 @@ func Run(args []string, out, errOut io.Writer) int {
 		value, err = providers()
 	case "rules":
 		value, err = rules()
-	case "apple":
-		return runApple(rest[1:], out, errOut)
-	case "research":
-		return research.RunCLI(rest[1:], out, errOut)
 	case "audit":
 		return runAudit(rest[1:], out, errOut, jsonOut)
-	case "verify":
-		return runVerify(rest[1:], out, errOut, jsonOut)
 	case "explain":
 		return runExplain(rest[1:], out, errOut, jsonOut)
 	case "report":
@@ -211,8 +215,11 @@ func writeNewReport(path string, data []byte) error {
 	return closeErr
 }
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: legion [--json] <status|inspect|targets|components|stacks|controls|languages|providers|rules|audit|verify|report|explain|apple|research|fix|quality|setup|update|keys> [ROOT]")
+	fmt.Fprintln(w, "Usage: legion [--json] <status|inspect|targets|components|stacks|controls|languages|providers|rules|audit|report|explain|fix|quality|setup|update|keys> [ROOT]")
 	fmt.Fprintln(w, "       legion controls --registry [--json]")
+	fmt.Fprintln(w, "       legion audit verify RUN [--replay OTHER_RUN]")
+	fmt.Fprintln(w, toolUsage())
+	fmt.Fprintln(w, "       Each tool parses its own flags: legion <tool> --help")
 }
 func writeJSON(w io.Writer, v any) int {
 	b, e := json.MarshalIndent(v, "", "  ")
@@ -482,46 +489,4 @@ func rules() (map[string]any, error) {
 	}
 	sort.Strings(ids)
 	return map[string]any{"schemaVersion": 1, "kind": "legion-rules", "rules": ids}, nil
-}
-
-func runApple(args []string, out, errOut io.Writer) int {
-	op := "catalog"
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		op, args = args[0], args[1:]
-	}
-	fs := flag.NewFlagSet("legion apple", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	in, inFile := fs.String("input", "", ""), fs.String("input-file", "", "")
-	execute := fs.Bool("execute", false, "")
-	if e := fs.Parse(args); e != nil || fs.NArg() != 0 {
-		fmt.Fprintln(errOut, "Usage: legion apple [operation] [--input JSON|--input-file FILE] [--execute]")
-		return 2
-	}
-	if *in != "" && *inFile != "" {
-		fmt.Fprintln(errOut, "legion apple: provide at most one input source")
-		return 2
-	}
-	raw := []byte(*in)
-	if *inFile != "" {
-		var e error
-		raw, e = os.ReadFile(filepath.Clean(*inFile))
-		if e != nil {
-			fmt.Fprintf(errOut, "legion apple: input unreadable: %v\n", e)
-			return 2
-		}
-	}
-	if *execute {
-		var obj map[string]any
-		if len(raw) > apple.MaxInput || json.Unmarshal(raw, &obj) != nil || obj == nil {
-			fmt.Fprintln(errOut, "legion apple: --execute requires JSON object input")
-			return 2
-		}
-		obj["execute"] = true
-		raw, _ = json.Marshal(obj)
-	}
-	if e := apple.Run(context.Background(), op, raw, out); e != nil {
-		fmt.Fprintln(errOut, "legion apple:", e)
-		return 1
-	}
-	return 0
 }

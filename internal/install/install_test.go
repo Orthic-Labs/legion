@@ -146,12 +146,12 @@ func TestGitInstallWritesShimsChainAndConfig(t *testing.T) {
 		if strings.Contains(strings.ToLower(text), "python") || strings.Contains(text, "py -3") {
 			t.Errorf("%s still depends on an interpreter:\n%s", hook, text)
 		}
-		if !strings.HasPrefix(text, "#!/bin/sh\n") || !strings.Contains(text, "lg-guard.exe") || !strings.Contains(text, "LG_PREVIOUS='"+filepath.ToSlash(prev)+"'") {
+		if !strings.HasPrefix(text, "#!/bin/sh\n") || !strings.Contains(text, "legion.exe") || !strings.Contains(text, "LG_PREVIOUS='"+filepath.ToSlash(prev)+"'") {
 			t.Errorf("%s shim is wrong:\n%s", hook, text)
 		}
 	}
 	pass, _ := os.ReadFile(filepath.Join(f.legionDir(), "commit-msg"))
-	if strings.Contains(string(pass), "LG_GUARD") || !strings.Contains(string(pass), `exec "$LG_PREVIOUS/$LG_HOOK" "$@"`) {
+	if strings.Contains(string(pass), "LG_LEGION") || !strings.Contains(string(pass), `exec "$LG_PREVIOUS/$LG_HOOK" "$@"`) {
 		t.Errorf("passthrough shim is wrong:\n%s", pass)
 	}
 	st, err := f.env.LoadState()
@@ -169,12 +169,12 @@ func TestGitInstallWritesShimsChainAndConfig(t *testing.T) {
 	}
 }
 
-func TestGitShimsHandTheirCheckToLgGuardAndNeverNeedAnInterpreter(t *testing.T) {
+func TestGitShimsHandTheirCheckToLegionGuardAndNeverNeedAnInterpreter(t *testing.T) {
 	f := newInstallFixture(t, "linux")
 	push := f.env.GitShim("pre-push", "/prev")
 	for _, want := range []string{
-		`LG_GUARD='` + filepath.ToSlash(filepath.Join(f.env.Root, "bin", "lg-guard")) + `'`,
-		`printf '%s' "$lg_refs" | "$LG_GUARD" push-check`,
+		`LG_LEGION='` + filepath.ToSlash(filepath.Join(f.env.Root, "bin", "legion")) + `'`,
+		`printf '%s' "$lg_refs" | "$LG_LEGION" guard push-check`,
 		"refs/heads/backup/?*",
 		"not checked: the Legion root",
 	} {
@@ -183,15 +183,20 @@ func TestGitShimsHandTheirCheckToLgGuardAndNeverNeedAnInterpreter(t *testing.T) 
 		}
 	}
 	commit := f.env.GitShim("pre-commit", "/prev")
-	if !strings.Contains(commit, `"$LG_GUARD" commit-check </dev/null`) || !strings.Contains(commit, "lg_unverified no-lg-guard") {
+	if !strings.Contains(commit, `"$LG_LEGION" guard commit-check </dev/null`) || !strings.Contains(commit, "lg_unverified no-legion") {
 		t.Errorf("pre-commit shim:\n%s", commit)
 	}
 	post := f.env.GitShim("post-commit", "/prev")
-	if !strings.Contains(post, `"$LG_DECIDE" commit --rev HEAD`) {
+	if !strings.Contains(post, `"$LG_LEGION" decide commit --rev HEAD`) {
 		t.Errorf("post-commit shim:\n%s", post)
 	}
 	if got := shQuote("it's"); got != `'it'\''s'` {
 		t.Errorf("shQuote = %s", got)
+	}
+	for _, hook := range []string{"pre-commit", "pre-push", "post-commit"} {
+		if text := f.env.GitShim(hook, "/prev"); strings.Contains(text, "lg-guard") || strings.Contains(text, "lg-decide") || strings.Contains(text, "LG_GUARD") || strings.Contains(text, "LG_DECIDE") {
+			t.Errorf("the %s shim still names a program that no longer exists:\n%s", hook, text)
+		}
 	}
 }
 
@@ -328,12 +333,26 @@ func TestPathInstallWritesLaunchersAndRollbackReversesThem(t *testing.T) {
 		t.Run(tc.goos, func(t *testing.T) {
 			f := newInstallFixture(t, tc.goos)
 			newToolRoot(t, f, tc.suffix, "lg-verify", "lg-decide", "legion", "legion-dev")
+			stale := filepath.Join(t.TempDir(), "launchers")
+			f.writeFile(t, filepath.Join(stale, "lg-verify"+tc.launcher), "#!/bin/sh\n"+ShimMark+"\nexec x\n")
+			f.writeFile(t, filepath.Join(stale, "lg-theirs"+tc.launcher), "#!/bin/sh\necho mine\n")
 			f.writeFile(t, filepath.Join(f.env.Root, "bin", "notes.txt"), "x")
-			dir := filepath.Join(t.TempDir(), "launchers")
+			dir := stale
 			if code := Main([]string{"path", "--dir", dir}, f.env); code != 0 {
 				t.Fatalf("code=%d err=%s", code, f.errs.String())
 			}
-			for _, name := range []string{"lg-verify", "lg-decide", "legion"} {
+			if _, err := os.Stat(filepath.Join(dir, "lg-verify"+tc.launcher)); err == nil {
+				t.Error("a launcher an earlier release wrote for lg-verify is still there")
+			}
+			if _, err := os.Stat(filepath.Join(dir, "lg-theirs"+tc.launcher)); err != nil {
+				t.Error("a file of the user's own with an lg- name was removed")
+			}
+			for _, name := range []string{"lg-verify", "lg-decide"} {
+				if _, err := os.Stat(filepath.Join(dir, name+tc.launcher)); err == nil {
+					t.Errorf("a launcher was written for %s, which is not a program of this release", name)
+				}
+			}
+			for _, name := range []string{"legion"} {
 				raw, err := os.ReadFile(filepath.Join(dir, name+tc.launcher))
 				if err != nil {
 					t.Fatalf("launcher %s: %v", name, err)
@@ -346,7 +365,7 @@ func TestPathInstallWritesLaunchersAndRollbackReversesThem(t *testing.T) {
 				}
 			}
 			if _, err := os.Stat(filepath.Join(dir, "legion-dev"+tc.launcher)); err == nil {
-				t.Error("a program that is neither lg-* nor legion got a launcher")
+				t.Error("a program that is not legion got a launcher")
 			}
 			if !strings.Contains(f.out.String(), "(add it to your PATH)") {
 				t.Errorf("PATH hint missing: %s", f.out.String())
@@ -354,8 +373,11 @@ func TestPathInstallWritesLaunchersAndRollbackReversesThem(t *testing.T) {
 			if code := f.env.Rollback(false, ""); code != 0 {
 				t.Fatalf("rollback: %s", f.errs.String())
 			}
-			if entries, _ := os.ReadDir(dir); len(entries) != 0 {
-				t.Fatalf("launchers survived rollback: %v", entries)
+			if _, err := os.Stat(filepath.Join(dir, "legion"+tc.launcher)); err == nil {
+				t.Fatal("the launcher survived rollback")
+			}
+			if _, err := os.Stat(filepath.Join(dir, "lg-verify"+tc.launcher)); err != nil {
+				t.Fatalf("rollback did not give back the launcher the install removed: %v", err)
 			}
 			if st, _ := f.env.LoadState(); len(st.History) != 0 {
 				t.Fatalf("history = %+v", st.History)
@@ -368,13 +390,16 @@ func TestPathUninstallRemovesOnlyOwnLaunchers(t *testing.T) {
 	f := newInstallFixture(t, "linux")
 	dir := t.TempDir()
 	f.writeFile(t, filepath.Join(dir, "lg-ours"), "#!/bin/sh\n"+ShimMark+"\nexec x\n")
+	f.writeFile(t, filepath.Join(dir, "legion"), "#!/bin/sh\n"+ShimMark+"\nexec x\n")
 	f.writeFile(t, filepath.Join(dir, "lg-theirs"), "#!/bin/sh\necho mine\n")
 	f.writeFile(t, filepath.Join(dir, "other"), ShimMark)
 	if code := Main([]string{"uninstall", "path", "--dir", dir}, f.env); code != 0 {
 		t.Fatal(f.errs.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "lg-ours")); err == nil {
-		t.Error("own launcher kept")
+	for _, gone := range []string{"lg-ours", "legion"} {
+		if _, err := os.Stat(filepath.Join(dir, gone)); err == nil {
+			t.Errorf("own launcher %s kept", gone)
+		}
 	}
 	for _, keep := range []string{"lg-theirs", "other"} {
 		if _, err := os.Stat(filepath.Join(dir, keep)); err != nil {
@@ -393,7 +418,7 @@ func TestPathInstallRefusals(t *testing.T) {
 	})
 	t.Run("a git checkout", func(t *testing.T) {
 		f := newInstallFixture(t, "linux")
-		newToolRoot(t, f, "", "lg-a")
+		newToolRoot(t, f, "", "legion")
 		if err := os.MkdirAll(filepath.Join(f.env.Root, ".git"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -403,14 +428,14 @@ func TestPathInstallRefusals(t *testing.T) {
 	})
 	t.Run("unknown style", func(t *testing.T) {
 		f := newInstallFixture(t, "linux")
-		newToolRoot(t, f, "", "lg-a")
+		newToolRoot(t, f, "", "legion")
 		if code := Main([]string{"path", "--dir", t.TempDir(), "--style", "fish"}, f.env); code != 1 || !strings.Contains(f.errs.String(), "unknown launcher style") {
 			t.Fatalf("code=%d err=%s", code, f.errs.String())
 		}
 	})
 	t.Run("dry run writes nothing", func(t *testing.T) {
 		f := newInstallFixture(t, "linux")
-		newToolRoot(t, f, "", "lg-a")
+		newToolRoot(t, f, "", "legion")
 		dir := filepath.Join(t.TempDir(), "d")
 		if code := Main([]string{"path", "--dir", dir, "--dry-run"}, f.env); code != 0 {
 			t.Fatal(f.errs.String())
@@ -423,9 +448,9 @@ func TestPathInstallRefusals(t *testing.T) {
 
 func TestRollbackRestoresAReplacedFile(t *testing.T) {
 	f := newInstallFixture(t, "linux")
-	newToolRoot(t, f, "", "lg-a")
+	newToolRoot(t, f, "", "legion")
 	dir := t.TempDir()
-	existing := filepath.Join(dir, "lg-a")
+	existing := filepath.Join(dir, "legion")
 	f.writeFile(t, existing, "user's own script")
 	if code := Main([]string{"path", "--dir", dir}, f.env); code != 0 {
 		t.Fatal(f.errs.String())
@@ -449,7 +474,7 @@ func TestRollbackRestoresAReplacedFile(t *testing.T) {
 
 func TestRollbackListAndSelection(t *testing.T) {
 	f := newInstallFixture(t, "linux")
-	newToolRoot(t, f, "", "lg-a")
+	newToolRoot(t, f, "", "legion")
 	for i := 0; i < 2; i++ {
 		if code := Main([]string{"path", "--dir", filepath.Join(t.TempDir(), "d")}, f.env); code != 0 {
 			t.Fatal(f.errs.String())
@@ -528,7 +553,7 @@ func TestStateKeepsUnknownFieldsTrimsHistoryAndRejectsGarbage(t *testing.T) {
 
 func TestMainRoutesAndSupersededCommands(t *testing.T) {
 	f := newInstallFixture(t, "linux")
-	if code := Main(nil, f.env); code != 0 || !strings.Contains(f.out.String(), "usage: lg-install") {
+	if code := Main(nil, f.env); code != 0 || !strings.Contains(f.out.String(), "usage: legion install") {
 		t.Fatalf("help: code=%d out=%s", code, f.out.String())
 	}
 	for cmd, hint := range map[string]string{"codex": "legion setup install --client codex", "agy": "--client antigravity", "muse": "--client muse", "claude": "--client claude-code", "library": "ships inside", "app": "installer"} {
@@ -595,7 +620,7 @@ func TestDoctor(t *testing.T) {
 		} {
 			f.writeFile(t, filepath.Join(f.env.Root, filepath.FromSlash(rel)), `{}`)
 		}
-		for _, rel := range []string{"bin/legion", "bin/lg-verify", "plugin/rules/AGENTS.md", "plugin/assets/logo.svg", "plugin/core/hooks/lg-hook", "plugin/core/hooks/lg-hook.cmd"} {
+		for _, rel := range []string{"bin/legion", "plugin/rules/AGENTS.md", "plugin/assets/logo.svg", "plugin/core/hooks/lg-hook", "plugin/core/hooks/lg-hook.cmd"} {
 			f.writeFile(t, filepath.Join(f.env.Root, filepath.FromSlash(rel)), "x")
 		}
 		f.writeFile(t, filepath.Join(f.env.Root, "plugin", ".codex-plugin", "plugin.json"), `{"version":"1.0.1","hooks":"./core/hooks/codex.json"}`)
@@ -729,7 +754,7 @@ func TestDoctor(t *testing.T) {
 	})
 }
 
-func TestPrePushScriptRunsUnderShAndHandsGitsRefsToLgGuard(t *testing.T) {
+func TestPrePushScriptRunsUnderShAndHandsGitsRefsToLegionGuard(t *testing.T) {
 	sh, err := exec.LookPath("sh")
 	if err != nil {
 		t.Skipf("no sh on this machine: %v", err)
@@ -737,7 +762,7 @@ func TestPrePushScriptRunsUnderShAndHandsGitsRefsToLgGuard(t *testing.T) {
 	f := newInstallFixture(t, "linux")
 	seen := filepath.Join(t.TempDir(), "seen")
 	prev := t.TempDir()
-	guard := filepath.Join(f.env.Root, "bin", "lg-guard")
+	guard := filepath.Join(f.env.Root, "bin", "legion")
 	f.writeFile(t, guard, "#!/bin/sh\ncat > '"+seen+"'\nif [ -f '"+seen+".fail' ]; then exit 1; fi\nexit 0\n")
 	f.writeFile(t, filepath.Join(prev, "pre-push"), "#!/bin/sh\ncat > '"+seen+".prev'\n")
 	script := filepath.Join(t.TempDir(), "pre-push")
@@ -776,6 +801,47 @@ func TestPrePushScriptRunsUnderShAndHandsGitsRefsToLgGuard(t *testing.T) {
 	os.Remove(seen + ".fail")
 	os.Remove(guard)
 	if code, out := run(refs); code != 0 || !strings.Contains(out, "not checked: the Legion root") {
-		t.Fatalf("a missing lg-guard lets the push go with a warning: code=%d out=%s", code, out)
+		t.Fatalf("a missing legion lets the push go with a warning: code=%d out=%s", code, out)
+	}
+}
+
+func TestAnEarlierReleasesGitHooksAreRefreshedAndDoctorNamesThemWhileStale(t *testing.T) {
+	f := newInstallFixture(t, "linux")
+	if code := Main([]string{"git"}, f.env); code != 0 {
+		t.Fatalf("code=%d err=%s", code, f.errs.String())
+	}
+	old := "#!/bin/sh\nLG_ROOT='/r'\nLG_GUARD='/r/bin/lg-guard'\nLG_DECIDE='/r/bin/lg-decide'\nexit 0\n"
+	for _, hook := range GitHooksOwn {
+		f.writeFile(t, filepath.Join(f.legionDir(), hook), old)
+	}
+	if got := StaleGitHooks(f.legionDir()); len(got) != 3 {
+		t.Fatalf("stale hooks = %v", got)
+	}
+	f.env.Cwd = f.top
+	if got := f.env.RecordedGitRepos(); len(got) != 1 || got[0] != filepath.ToSlash(f.top) {
+		t.Fatalf("recorded repos = %v", got)
+	}
+	f.out.Reset()
+	if code := Main([]string{"refresh-git"}, f.env); code != 0 {
+		t.Fatalf("code=%d err=%s", code, f.errs.String())
+	}
+	if got := StaleGitHooks(f.legionDir()); len(got) != 0 {
+		t.Fatalf("still stale after the refresh: %v", got)
+	}
+	for _, hook := range GitHooksOwn {
+		raw, _ := os.ReadFile(filepath.Join(f.legionDir(), hook))
+		if !strings.Contains(string(raw), "LG_LEGION='"+filepath.ToSlash(filepath.Join(f.env.Root, "bin", "legion"))+"'") {
+			t.Errorf("%s does not call this release:\n%s", hook, raw)
+		}
+		info, err := os.Stat(filepath.Join(f.legionDir(), hook))
+		if err != nil || info.Mode().Perm()&0o100 == 0 {
+			t.Errorf("%s is not executable after the refresh: %v", hook, err)
+		}
+	}
+	if chain := f.readChain(t); chain.PreviousEffective != filepath.ToSlash(filepath.Join(f.top, ".git", "hooks")) {
+		t.Errorf("the chain of the repository's own hooks changed: %+v", chain)
+	}
+	if st, _ := f.env.LoadState(); len(st.History) != 1 {
+		t.Errorf("the refresh added history: %d entries", len(st.History))
 	}
 }

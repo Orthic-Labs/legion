@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Orthic-Labs/legion/internal/install"
 	"github.com/Orthic-Labs/legion/internal/updatecheck"
 )
 
@@ -216,7 +217,11 @@ func updateReadIdentity(tree string) (updateIdentity, error) {
 	if runtimeID != pluginID {
 		return updateIdentity{}, fmt.Errorf("the tree is mixed: its programs are %s (%s) and its plugin is %s (%s)", runtimeID.Version, runtimeID.Revision, pluginID.Version, pluginID.Revision)
 	}
-	for _, name := range []string{"legion", "lg-hook", "lg-install"} {
+	programs := []string{"legion"}
+	if updateLegacyTree(tree) {
+		programs = append(programs, "lg-hook", "lg-install")
+	}
+	for _, name := range programs {
 		if info, err := os.Stat(updateExe(tree, name)); err != nil || !info.Mode().IsRegular() {
 			return updateIdentity{}, fmt.Errorf("not a Legion release tree: %s is missing", updateExe(tree, name))
 		}
@@ -224,8 +229,50 @@ func updateReadIdentity(tree string) (updateIdentity, error) {
 	return runtimeID, nil
 }
 
+// updateLegacyTree reports whether tree is a release of 1.0.9 or earlier, which
+// shipped a program for each tool (lg-hook, lg-install, ...) beside legion.
+// From 1.0.10 there is one program, and every tool is a legion subcommand.
+func updateLegacyTree(tree string) bool {
+	info, err := os.Stat(updateExe(tree, "lg-hook"))
+	return err == nil && info.Mode().IsRegular()
+}
+
+// updateHookProgram is the command that answers for the hook of tree: the hook
+// subcommand of legion, or, in a release that predates it, the lg-hook program.
+func updateHookProgram(tree string) (string, []string) {
+	if updateLegacyTree(tree) {
+		return updateExe(tree, "lg-hook"), nil
+	}
+	return updateExe(tree, "legion"), []string{"hook"}
+}
+
+// updateStaleBin removes the lg-* files a release tree of this layout still holds
+// in bin, and returns their names. A tree that has one program has none: a file
+// there came from an overlay or an older tree, and it names a program that is
+// gone. A release of the earlier layout is left as it is.
+func updateStaleBin(tree string) []string {
+	if updateLegacyTree(tree) {
+		return nil
+	}
+	entries, err := os.ReadDir(filepath.Join(tree, "bin"))
+	if err != nil {
+		return nil
+	}
+	var removed []string
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasPrefix(e.Name(), "lg-") {
+			continue
+		}
+		if os.Remove(filepath.Join(tree, "bin", e.Name())) == nil {
+			removed = append(removed, e.Name())
+		}
+	}
+	return removed
+}
+
 func updateHookStarts(tree string) error {
-	cmd := exec.Command(updateExe(tree, "lg-hook"), "identity")
+	program, lead := updateHookProgram(tree)
+	cmd := exec.Command(program, append(lead, "identity")...)
 	cmd.Env = append(os.Environ(), "LEGION_PLUGIN_ROOT="+filepath.Join(tree, "plugin"))
 	out, err := cmd.Output()
 	if err != nil {
@@ -292,20 +339,69 @@ func (u *updateRun) activate(hostOp string) error {
 		u.step("hook program", "failed", err.Error())
 		return err
 	}
-	u.step("hook program", "ok", updateExe(u.current, "lg-hook"))
+	hook, lead := updateHookProgram(u.current)
+	u.step("hook program", "ok", strings.Join(append([]string{hook}, lead...), " "))
+	if left := updateStaleBin(u.current); len(left) > 0 {
+		u.step("earlier programs", "ok", "removed from bin: "+strings.Join(left, ", "))
+	}
+	// The path step is the release's own: the earlier layout writes one launcher
+	// per program, this one a launcher for legion and removes the others.
+	pathProgram, pathArgs := "legion", []string{"install", "path"}
+	if updateLegacyTree(u.current) {
+		pathProgram, pathArgs = "lg-install", []string{"path"}
+	}
 	if u.noPath {
 		u.step("commands on PATH", "skipped", "--no-path")
-	} else if out, err := u.run(u.current, "lg-install", "path"); err != nil {
+	} else if out, err := u.run(u.current, pathProgram, pathArgs...); err != nil {
 		u.step("commands on PATH", "failed", out)
-		return fmt.Errorf("lg-install path: %v", err)
+		return fmt.Errorf("%s %s: %v", pathProgram, strings.Join(pathArgs, " "), err)
 	} else {
 		u.step("commands on PATH", "ok", lastLine(out))
+	}
+	if err := u.refreshGitHooks(); err != nil {
+		return err
 	}
 	if u.noHosts {
 		u.step("harness registration", "skipped", "--no-hosts")
 		return nil
 	}
 	return u.registerHosts(hostOp, "harness registration")
+}
+
+// refreshGitHooks points the git hooks of every repository Legion installed them
+// in at the release that is now current. A hook an earlier release wrote names a
+// program of that release; once the programs are one, such a hook finds nothing
+// to run and lets a commit or a push go unchecked. The release that is current
+// writes its own form: `legion guard` for this layout, `lg-install git --repair`
+// for the earlier one, which a roll back restores. A repository that cannot be
+// rewritten is reported and does not stop the update: its hooks stay as they
+// were, and legion doctor names them.
+func (u *updateRun) refreshGitHooks() error {
+	if !updateLegacyTree(u.current) {
+		if out, err := u.run(u.current, "legion", "install", "refresh-git"); err != nil {
+			u.step("git hooks", "failed", out)
+			fmt.Fprintf(os.Stderr, "legion update: the git hooks could not be rewritten for this release (%v); they check nothing until `legion install git --repair` is run in each repository\n", err)
+		} else {
+			u.step("git hooks", "ok", lastLine(out))
+		}
+		return nil
+	}
+	env, err := install.NewEnv("", io.Discard, io.Discard)
+	if err != nil {
+		u.step("git hooks", "skipped", err.Error())
+		return nil
+	}
+	repaired := 0
+	for _, repo := range env.InstalledGitRepos() {
+		if out, err := u.run(u.current, "lg-install", "git", "--repair", "--repo", repo); err != nil {
+			u.step("git hooks", "failed", repo+": "+out)
+			fmt.Fprintf(os.Stderr, "legion update: the git hooks of %s could not be rewritten for this release (%v); run `lg-install git --repair` there\n", repo, err)
+			continue
+		}
+		repaired++
+	}
+	u.step("git hooks", "ok", fmt.Sprintf("rewritten in %d repositories", repaired))
+	return nil
 }
 
 func (u *updateRun) runShown(tree, name string, args ...string) (string, string, error) {
@@ -767,7 +863,10 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 			}
 			u.step("swap", "ok", "the previous release is current; the one it replaced is kept as previous")
 		}
-		u.noPath = true
+		// A release of the earlier layout wrote one launcher per program and the
+		// install since removed them, so the path step runs for it. For this
+		// layout the launcher of legion is already there.
+		u.noPath = *noPath || !updateLegacyTree(u.current)
 		if err := u.activate("refresh"); err != nil {
 			result["status"] = "failed"
 			now := "unreadable"

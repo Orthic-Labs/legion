@@ -59,7 +59,7 @@ func TestUpdateRegistersEveryRememberedClaudeProfile(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	tree := func(name, version string) string {
 		dir := updateTree(t, filepath.Join(base, name), version, version, false)
-		fake := "#!/bin/sh\necho \"" + version + " $* cfg=$CLAUDE_CONFIG_DIR\" >> \"$LEGION_UPDATE_TEST_LOG\"\n" +
+		fake := "#!/bin/sh\n" + updateFakeTools(version, false) + "echo \"" + version + " $* cfg=$CLAUDE_CONFIG_DIR\" >> \"$LEGION_UPDATE_TEST_LOG\"\n" +
 			"seen=\"" + version + "\"\n[ \"$CLAUDE_CONFIG_DIR\" != \"" + stale + "\" ] || seen=0.0.1\n" +
 			"echo '{\"hosts\":[{\"id\":\"claude-code\",\"detected\":true,\"state\":\"current\",\"installedVersion\":\"'\"$seen\"'\"}]}'\n"
 		if err := os.WriteFile(filepath.Join(dir, "bin", "legion"), []byte(fake), 0o755); err != nil {

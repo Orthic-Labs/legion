@@ -38,8 +38,8 @@ func (d *Deps) cmdRecordDir(args []string) int {
 		{name: "mode", required: true, choices: []string{"DEBATE", "IDEATE"}},
 		{name: "id", required: true},
 	}
-	usage := "usage: lg-council record-dir --mode DEBATE|IDEATE --id <id>"
-	values, code, done := d.parseFlags("lg-council record-dir", usage, specs, args)
+	usage := "usage: legion council record-dir --mode DEBATE|IDEATE --id <id>"
+	values, code, done := d.parseFlags("legion council record-dir", usage, specs, args)
 	if done {
 		return code
 	}

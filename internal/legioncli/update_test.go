@@ -33,14 +33,21 @@ func updateTree(t *testing.T, dir, version, pluginVersion string, pathFails bool
 	}
 	write("share/legion/release.json", identity(version), 0o644)
 	write("plugin/legion-release.json", identity(pluginVersion), 0o644)
-	write("bin/lg-hook", "#!/bin/sh\necho '{\"match\":\"match\"}'\n", 0o755)
-	if pathFails {
-		write("bin/lg-install", "#!/bin/sh\necho 'the new release cannot write its launchers' >&2\nexit 7\n", 0o755)
-	} else {
-		write("bin/lg-install", "#!/bin/sh\necho 'wrote 2 tools'\n", 0o755)
-	}
-	write("bin/legion", "#!/bin/sh\necho \""+version+" $*\" >> \"$LEGION_UPDATE_TEST_LOG\"\necho '{\"hosts\":[{\"id\":\"claude-code\",\"detected\":true,\"state\":\"current\",\"installedVersion\":\""+version+"\"}]}'\n", 0o755)
+	write("bin/legion", "#!/bin/sh\n"+updateFakeTools(version, pathFails)+"echo \""+version+" $*\" >> \"$LEGION_UPDATE_TEST_LOG\"\necho '{\"hosts\":[{\"id\":\"claude-code\",\"detected\":true,\"state\":\"current\",\"installedVersion\":\""+version+"\"}]}'\n", 0o755)
 	return dir
+}
+
+// updateFakeTools is the part of a stand-in `legion` that answers the tool
+// subcommands the update runs on a release tree: `hook identity`, `install path`
+// and `install refresh-git`. They are not logged in calls.log, which keeps to
+// harness registration; LEGION_UPDATE_TEST_TOOLS, when set, records them.
+func updateFakeTools(version string, pathFails bool) string {
+	fail := ""
+	if pathFails {
+		fail = "[ \"$2\" != path ] || { echo 'the new release cannot write its launchers' >&2; exit 7; }\n"
+	}
+	return "case \"$1\" in\nhook) [ -z \"$LEGION_UPDATE_TEST_TOOLS\" ] || echo \"" + version + " $*\" >> \"$LEGION_UPDATE_TEST_TOOLS\"; echo '{\"match\":\"match\"}'; exit 0;;\n" +
+		"install) [ -z \"$LEGION_UPDATE_TEST_TOOLS\" ] || echo \"" + version + " $*\" >> \"$LEGION_UPDATE_TEST_TOOLS\"\n" + fail + "echo 'wrote 1 launcher'; exit 0;;\nesac\n"
 }
 
 func TestUpdateInstallsUpgradesAndRollsBack(t *testing.T) {
@@ -270,5 +277,140 @@ func TestInstallScriptVerifiesUnpacksAndInstalls(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(base, "legion-install.*")); len(left) != 0 {
 		t.Fatalf("the download leaves no work directory: %v", left)
+	}
+}
+
+// updateLegacyTreeOf is a release tree of 1.0.9 or earlier: a program for each
+// tool beside legion. Its lg-hook and lg-install are stand-ins, and
+// LEGION_UPDATE_TEST_TOOLS records the calls made to the latter.
+func updateLegacyTreeOf(t *testing.T, dir, version string) string {
+	t.Helper()
+	updateTree(t, dir, version, version, false)
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, "bin", name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("lg-hook", "#!/bin/sh\necho '{\"match\":\"match\"}'\n")
+	write("lg-install", "#!/bin/sh\n[ -z \"$LEGION_UPDATE_TEST_TOOLS\" ] || echo \""+version+" lg-install $*\" >> \"$LEGION_UPDATE_TEST_TOOLS\"\necho 'wrote 2 tools'\n")
+	write("lg-guard", "#!/bin/sh\nexit 0\n")
+	return dir
+}
+
+func TestUpdateFromAnEarlierLayoutRemovesItsProgramsAndRegistersAgain(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the release programs are stood in for by shell scripts")
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skipf("git is not installed: %v", err)
+	}
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(base, "Orthic Labs", "Legion")
+	home := filepath.Join(base, "home")
+	log, tools := filepath.Join(base, "calls.log"), filepath.Join(base, "tools.log")
+	t.Setenv("LEGION_UPDATE_TEST_LOG", log)
+	t.Setenv("LEGION_UPDATE_TEST_TOOLS", tools)
+	t.Setenv("LEGION_HOME", "")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	run := func(args ...string) (int, map[string]any, string) {
+		t.Helper()
+		var out, errOut bytes.Buffer
+		code := runUpdate(append(args, "--root", root), &out, &errOut)
+		var got map[string]any
+		_ = json.Unmarshal(out.Bytes(), &got)
+		return code, got, errOut.String()
+	}
+	version := func(slot string) string {
+		id, err := updateReadIdentity(filepath.Join(root, slot))
+		if err != nil {
+			return ""
+		}
+		return id.Version
+	}
+	read := func(path string) string {
+		raw, _ := os.ReadFile(path)
+		return string(raw)
+	}
+	stepNames := func(got map[string]any) string {
+		var names []string
+		steps, _ := got["steps"].([]any)
+		for _, s := range steps {
+			if m, ok := s.(map[string]any); ok {
+				names = append(names, fmt.Sprint(m["name"]))
+			}
+		}
+		return strings.Join(names, ",")
+	}
+
+	old := updateLegacyTreeOf(t, filepath.Join(base, "v1.0.9"), "1.0.9")
+	fresh := updateTree(t, filepath.Join(base, "v1.0.10"), "1.0.10", "1.0.10", false)
+	// A file of an earlier layout that came along into the new tree's bin.
+	if err := os.WriteFile(filepath.Join(fresh, "bin", "lg-guard"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if code, got, errOut := run("--from", old, "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.9" {
+		t.Fatalf("install of the earlier layout: %d %v %s", code, got, errOut)
+	}
+	if !updateLegacyTree(filepath.Join(root, "current")) {
+		t.Fatal("the earlier release is not recognised as the earlier layout")
+	}
+	// A repository whose git hooks this installation wrote.
+	repo := filepath.Join(base, "repo")
+	if out, err := exec.Command("git", "init", "-q", repo).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	chain := filepath.Join(repo, ".git", "legion", "hooks", "chain.json")
+	if err := os.MkdirAll(filepath.Dir(chain), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(chain, []byte(`{"v":1,"previous_local":null,"previous_effective":"x","installed_at":1}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Join(home, ".legion", "install", "state.json")
+	if err := os.MkdirAll(filepath.Dir(state), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	history := fmt.Sprintf(`{"v":1,"history":[{"id":"1","at":1,"kind":"git","label":%q,"version":"1.0.9","root":"r","actions":[{"op":"git","repo":%q}]}]}`, filepath.ToSlash(repo), filepath.ToSlash(repo))
+	if err := os.WriteFile(state, []byte(history), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, got, errOut := run("--from", fresh, "--confirm")
+	if code != 0 || got["status"] != "applied" || version("current") != "1.0.10" || version("previous") != "1.0.9" {
+		t.Fatalf("upgrade: %d %v %s", code, got, errOut)
+	}
+	leftover, _ := filepath.Glob(filepath.Join(root, "current", "bin", "lg-*"))
+	if len(leftover) != 0 {
+		t.Fatalf("lg-* programs are left in bin: %v", leftover)
+	}
+	if !strings.Contains(stepNames(got), "earlier programs") {
+		t.Fatalf("the removal of the stale programs is not reported: %s", stepNames(got))
+	}
+	if !strings.HasSuffix(strings.TrimSpace(read(log)), "1.0.10 --json setup refresh --confirm") {
+		t.Fatalf("the new release registers itself with each harness:\n%s", read(log))
+	}
+	calls := read(tools)
+	for _, want := range []string{"1.0.10 hook identity", "1.0.10 install path", "1.0.10 install refresh-git"} {
+		if !strings.Contains(calls, want) {
+			t.Fatalf("the update did not run %q on the new release:\n%s", want, calls)
+		}
+	}
+	if strings.Contains(calls, "1.0.10 lg-install") {
+		t.Fatalf("the new release was asked for a program it does not have:\n%s", calls)
+	}
+
+	if code, got, errOut := run("--rollback", "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.9" {
+		t.Fatalf("rollback to the earlier layout: %d %v %s", code, got, errOut)
+	}
+	calls = read(tools)
+	for _, want := range []string{"1.0.9 lg-install path", "1.0.9 lg-install git --repair --repo " + repo} {
+		if !strings.Contains(calls, want) {
+			t.Fatalf("the rollback did not give the earlier release its launchers and git hooks back (%q):\n%s", want, calls)
+		}
 	}
 }

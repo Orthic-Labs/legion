@@ -117,7 +117,7 @@ func addSource(build string, sources *[]brainSource, title, url, date, text stri
 }
 
 func (d *Deps) cmdBrainFetch(args []string) int {
-	usage := "usage: lg-council brain-fetch <build dir> <url>... | <build dir> --add <file> --title <title> [--url <url>] [--date <YYYY-MM-DD>]\n" +
+	usage := "usage: legion council brain-fetch <build dir> <url>... | <build dir> --add <file> --title <title> [--url <url>] [--date <YYYY-MM-DD>]\n" +
 		"Fetch public web pages into a brain build folder as plain text, or add a local text file (a transcript, notes, your own posts).\n" +
 		"Each source gets an id in sources.json. A URL already fetched is skipped. The build folder never ships."
 	if len(args) < 2 || hasHelp(args) {
@@ -133,7 +133,7 @@ func (d *Deps) cmdBrainFetch(args []string) int {
 		return d.usageError(err.Error())
 	}
 	if args[1] == "--add" {
-		values, code, done := d.parseFlags("lg-council brain-fetch", usage, []flagSpec{{name: "add", required: true}, {name: "title", required: true}, {name: "url"}, {name: "date"}}, args[1:])
+		values, code, done := d.parseFlags("legion council brain-fetch", usage, []flagSpec{{name: "add", required: true}, {name: "title", required: true}, {name: "url"}, {name: "date"}}, args[1:])
 		if done {
 			return code
 		}
@@ -164,7 +164,7 @@ func (d *Deps) cmdBrainFetch(args []string) int {
 			failed++
 			continue
 		}
-		req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; lg-council brain-fetch)")
+		req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; legion council brain-fetch)")
 		resp, herr := d.http().Do(req)
 		if herr != nil {
 			fmt.Fprintf(d.Stdout, "FAIL  %s  %s\n", url, herr)
@@ -267,7 +267,7 @@ func CheckBrainQuotes(text string, corpus map[string]string) (checked int, defec
 }
 
 func (d *Deps) cmdBrainCheck(args []string) int {
-	usage := "usage: lg-council brain-check <build dir> <brain dir or file>...\n" +
+	usage := "usage: legion council brain-check <build dir> <brain dir or file>...\n" +
 		"Check a brain before it ships: the eight files exist, the hot sheet says where the lens misfires, and every quote with a\n" +
 		"source id is word for word in that source (exit 0 ready, 1 defects, 2 usage/IO)."
 	if len(args) < 2 || hasHelp(args) {
@@ -337,7 +337,7 @@ func (d *Deps) cmdBrainCheck(args []string) int {
 
 func (d *Deps) cmdBrainSources(args []string) int {
 	if len(args) != 2 {
-		return d.usageError("usage: lg-council brain-sources <build dir> <full name>")
+		return d.usageError("usage: legion council brain-sources <build dir> <full name>")
 	}
 	sources, err := readSources(args[0])
 	if err != nil || len(sources) == 0 {
@@ -353,8 +353,8 @@ func (d *Deps) cmdBrainAdd(args []string) int {
 		{name: "slug", required: true}, {name: "name", required: true}, {name: "pillar", required: true},
 		{name: "question", required: true}, {name: "dimension", required: true}, {name: "board"}, {name: "stance", choices: seatOrder},
 	}
-	usage := "usage: lg-council brain-add --slug SLUG --name NAME --pillar PILLAR --question QUESTION --dimension DIMENSION [--board BOARD --stance STANCE]"
-	values, code, done := d.parseFlags("lg-council brain-add", usage, specs, args)
+	usage := "usage: legion council brain-add --slug SLUG --name NAME --pillar PILLAR --question QUESTION --dimension DIMENSION [--board BOARD --stance STANCE]"
+	values, code, done := d.parseFlags("legion council brain-add", usage, specs, args)
 	if done {
 		return code
 	}

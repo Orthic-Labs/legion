@@ -371,7 +371,7 @@ func SeatCommand(entry Seat, seatFile, replyFile, effort string) []string {
 	case "codex":
 		return withModel("-m", []string{"codex", "exec"}, []string{"-s", "read-only", "--skip-git-repo-check", "-"})
 	case "nim":
-		return []string{"lg-council", "nim-seat", "--model", entry.Model, "--prompt-file", seatFile, "--out", replyFile, "--reasoning-effort", effort}
+		return []string{"legion", "council", "nim-seat", "--model", entry.Model, "--prompt-file", seatFile, "--out", replyFile, "--reasoning-effort", effort}
 	}
 	return nil
 }

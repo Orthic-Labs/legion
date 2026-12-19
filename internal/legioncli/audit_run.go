@@ -24,6 +24,8 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 			return runAuditContinue(args[1:], out, errOut, jsonOut)
 		case "run-reasoning":
 			return runAuditReasoning(args[1:], out, errOut, jsonOut)
+		case "verify":
+			return runVerify(args[1:], out, errOut, jsonOut)
 		case "--help", "-h", "help":
 			fmt.Fprint(out, auditUsage)
 			return 0

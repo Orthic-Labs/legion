@@ -285,7 +285,7 @@ func TestSeatRosterAndCommands(t *testing.T) {
 		{Seat{Model: "muse-wonder", Transport: "muse"}, "muse exec --model muse-wonder --disable-write --disable-shell --prompt-file in.md"},
 		{Seat{Model: "default", Transport: "claude"}, "claude -p --permission-mode plan"},
 		{Seat{Model: "gpt-6-astra", Transport: "codex"}, "codex exec -m gpt-6-astra -s read-only --skip-git-repo-check -"},
-		{Seat{Model: "moonshotai/kimi", Transport: "nim"}, "lg-council nim-seat --model moonshotai/kimi --prompt-file in.md --out out.md --reasoning-effort high"},
+		{Seat{Model: "moonshotai/kimi", Transport: "nim"}, "legion council nim-seat --model moonshotai/kimi --prompt-file in.md --out out.md --reasoning-effort high"},
 	}
 	for _, c := range commands {
 		if got := strings.Join(SeatCommand(c.seat, "in.md", "out.md", "high"), " "); got != c.want {
@@ -512,20 +512,20 @@ func TestUsageAndExitStatus(t *testing.T) {
 	}{
 		{"no arguments", nil, 2, ""},
 		{"help", []string{"--help"}, 0, ""},
-		{"unknown command", []string{"nonsense"}, 2, "error: unknown command nonsense\nusage: lg-council <digest|"},
+		{"unknown command", []string{"nonsense"}, 2, "error: unknown command nonsense\nusage: legion council <digest|"},
 		{"digest without argument", []string{"digest"}, 2, "error: expected one argument <file|->"},
 		{"digest missing file", []string{"digest", "no-such-file.json"}, 2, "error: cannot read no-such-file.json: [Errno 2] No such file or directory: 'no-such-file.json'"},
-		{"lens arity", []string{"lens", "a", "b"}, 2, "error: usage: lg-council lens <stance> <domain> <role>"},
-		{"mix arity", []string{"mix"}, 2, "error: usage: lg-council mix <artifact-type>"},
-		{"seats bad flag", []string{"seats", "--bogus"}, 2, "error: usage: lg-council seats"},
+		{"lens arity", []string{"lens", "a", "b"}, 2, "error: usage: legion council lens <stance> <domain> <role>"},
+		{"mix arity", []string{"mix"}, 2, "error: usage: legion council mix <artifact-type>"},
+		{"seats bad flag", []string{"seats", "--bogus"}, 2, "error: usage: legion council seats"},
 		{"seats bad mode", []string{"seats", "--mode", "PACKET_ONLY"}, 2, "error: mode must be DECISION_CHALLENGE, BLOCKER_CONSULT, DEBATE or IDEATE"},
 		{"validate-record needs path", []string{"validate-record"}, 2, "error: record path is required"},
 		{"validate-record dangling flag", []string{"validate-record", "r.json", "--request"}, 2, "error: --request needs a path"},
 		{"validate-record extra", []string{"validate-record", "a.json", "b.json"}, 2, "error: unexpected argument b.json"},
 		{"validate-packet needs path", []string{"validate-packet", "--inline"}, 2, "error: packet path is required"},
 		{"validate-packet missing", []string{"validate-packet", "no-such.md"}, 2, "FAIL: packet file not found: no-such.md"},
-		{"isolation arity", []string{"check-isolation", "one"}, 2, "error: usage: lg-council check-isolation"},
-		{"seat-payload no args", []string{"seat-payload"}, 2, "lg-council seat-payload: error: the following arguments are required: --instructions, --packet, --stance"},
+		{"isolation arity", []string{"check-isolation", "one"}, 2, "error: usage: legion council check-isolation"},
+		{"seat-payload no args", []string{"seat-payload"}, 2, "legion council seat-payload: error: the following arguments are required: --instructions, --packet, --stance"},
 		{"nim-seat bad choice", []string{"nim-seat", "--model", "m", "--prompt-file", "p", "--out", "o", "--reasoning-effort", "huge"}, 2, "argument --reasoning-effort: invalid choice: 'huge' (choose from 'low', 'high', 'max')"},
 		{"nim-seat bad int", []string{"nim-seat", "--model", "m", "--prompt-file", "p", "--out", "o", "--max-tokens", "many"}, 2, "argument --max-tokens: invalid int value: 'many'"},
 		{"nim-seat zero", []string{"nim-seat", "--model", "m", "--prompt-file", "p", "--out", "o", "--timeout-secs", "0"}, 2, "error: --max-tokens and --timeout-secs must be positive integers"},
@@ -540,10 +540,10 @@ func TestUsageAndExitStatus(t *testing.T) {
 		}
 	}
 	help := runCLI(t, Deps{}, "nim-seat", "-h")
-	if help.code != 0 || !strings.HasPrefix(help.out, "usage: lg-council nim-seat") {
+	if help.code != 0 || !strings.HasPrefix(help.out, "usage: legion council nim-seat") {
 		t.Errorf("nim-seat -h: %#v", help)
 	}
-	if usage := runCLI(t, Deps{}); !strings.HasPrefix(usage.out, "usage: lg-council <digest|validate-record|validate-packet|nim-seat|lens|mix|seats|seat-payload|check-isolation|boundaries|board|check-quotes|brain-fetch|brain-check|brain-sources|brain-add|cruxes|debate-payload|debate-result|debate-events|validate-debate|ideas-payload|ideas-result|ideas-events|validate-ideas|record-dir> [args]") {
+	if usage := runCLI(t, Deps{}); !strings.HasPrefix(usage.out, "usage: legion council <digest|validate-record|validate-packet|nim-seat|lens|mix|seats|seat-payload|check-isolation|boundaries|board|check-quotes|brain-fetch|brain-check|brain-sources|brain-add|cruxes|debate-payload|debate-result|debate-events|validate-debate|ideas-payload|ideas-result|ideas-events|validate-ideas|record-dir> [args]") {
 		t.Errorf("usage line = %q", usage.out)
 	}
 }

@@ -180,7 +180,7 @@ func (d *Deps) usageError(message string) int {
 }
 
 func (d *Deps) usageLine() string {
-	return "usage: lg-council <" + strings.Join(commandNames, "|") + "> [args]"
+	return "usage: legion council <" + strings.Join(commandNames, "|") + "> [args]"
 }
 
 // Run is cli(argv): it runs one lg-council command and returns the exit status.
@@ -273,7 +273,7 @@ func hasHelp(args []string) bool {
 
 func (d *Deps) cmdDigest(args []string) int {
 	if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Fprintln(d.Stdout, "usage: lg-council digest <file|->\nPrint the canonical sha256 digest of a Council request JSON document.")
+		fmt.Fprintln(d.Stdout, "usage: legion council digest <file|->\nPrint the canonical sha256 digest of a Council request JSON document.")
 		return 0
 	}
 	if len(args) != 1 {
@@ -296,7 +296,7 @@ func (d *Deps) printDefects(kind string, errs []string) {
 
 func (d *Deps) cmdValidateRecord(args []string) int {
 	if hasHelp(args) {
-		fmt.Fprintln(d.Stdout, "usage: lg-council validate-record <record.json> [--request <req.json>]\n"+
+		fmt.Fprintln(d.Stdout, "usage: legion council validate-record <record.json> [--request <req.json>]\n"+
 			"Validate a Council record against its schema and recomputed request digest; without --request digest "+
 			"verification fails (exit 0 valid, 1 defects, 2 usage/IO).")
 		return 0
@@ -354,7 +354,7 @@ func (d *Deps) cmdValidateRecord(args []string) int {
 
 func (d *Deps) cmdValidatePacket(args []string) int {
 	if hasHelp(args) {
-		fmt.Fprintln(d.Stdout, "usage: lg-council validate-packet [--inline] [--template-self-check] <packet.md>\n"+
+		fmt.Fprintln(d.Stdout, "usage: legion council validate-packet [--inline] [--template-self-check] <packet.md>\n"+
 			"Validate a PACKET_ONLY Council external review packet (exit 0 valid, 1 defects, 2 usage/IO).")
 		return 0
 	}
@@ -393,7 +393,7 @@ func (d *Deps) cmdValidatePacket(args []string) int {
 
 func (d *Deps) cmdLens(args []string) int {
 	if len(args) != 3 {
-		return d.usageError("usage: lg-council lens <stance> <domain> <role>")
+		return d.usageError("usage: legion council lens <stance> <domain> <role>")
 	}
 	fmt.Fprintln(d.Stdout, LensID(args[0], args[1], args[2]))
 	return 0
@@ -401,7 +401,7 @@ func (d *Deps) cmdLens(args []string) int {
 
 func (d *Deps) cmdMix(args []string) int {
 	if len(args) != 1 {
-		return d.usageError("usage: lg-council mix <artifact-type>")
+		return d.usageError("usage: legion council mix <artifact-type>")
 	}
 	mix, ok := SeatMix(args[0])
 	if !ok {
@@ -421,7 +421,7 @@ func (d *Deps) cmdMix(args []string) int {
 }
 
 func (d *Deps) cmdSeats(args []string) int {
-	usage := "usage: lg-council seats [--mode DECISION_CHALLENGE|BLOCKER_CONSULT|DEBATE|IDEATE] [--seat <seat>=<provider>:<model>]...\n" +
+	usage := "usage: legion council seats [--mode DECISION_CHALLENGE|BLOCKER_CONSULT|DEBATE|IDEATE] [--seat <seat>=<provider>:<model>]...\n" +
 		"Every seat and the adjudicator run on the host's default subagent model. --seat assigns a provider, a model or both\n" +
 		"to a stance, to adjudicator or to all; providers: " + strings.Join(seatProviders, ", ") + ". Standing assignments come from\n" +
 		"the JSON file named by " + seatsFileEnv + " and apply before --seat."
@@ -468,7 +468,7 @@ func (d *Deps) cmdSeats(args []string) int {
 
 func (d *Deps) cmdCheckIsolation(args []string) int {
 	if len(args) < 2 {
-		return d.usageError("usage: lg-council check-isolation <payload> <payload> [...]")
+		return d.usageError("usage: legion council check-isolation <payload> <payload> [...]")
 	}
 	payloads := make([]string, len(args))
 	for i, p := range args {
@@ -498,8 +498,8 @@ func (d *Deps) cmdSeatPayload(args []string) int {
 		{name: "brain"},
 		{name: "out"},
 	}
-	usage := "usage: lg-council seat-payload [-h] --instructions INSTRUCTIONS --packet PACKET --stance STANCE (--domain DOMAIN --role ROLE --rubric RUBRIC | --brain PRACTITIONER) [--out OUT]"
-	values, code, done := d.parseFlags("lg-council seat-payload", usage, specs, args)
+	usage := "usage: legion council seat-payload [-h] --instructions INSTRUCTIONS --packet PACKET --stance STANCE (--domain DOMAIN --role ROLE --rubric RUBRIC | --brain PRACTITIONER) [--out OUT]"
+	values, code, done := d.parseFlags("legion council seat-payload", usage, specs, args)
 	if done {
 		return code
 	}
@@ -507,7 +507,7 @@ func (d *Deps) cmdSeatPayload(args []string) int {
 	for _, name := range []string{"domain", "role", "rubric"} {
 		if _, has := values[name]; has == hasBrain {
 			fmt.Fprintln(d.Stderr, usage)
-			fmt.Fprintln(d.Stderr, "lg-council seat-payload: error: give --domain, --role and --rubric, or --brain alone")
+			fmt.Fprintln(d.Stderr, "legion council seat-payload: error: give --domain, --role and --rubric, or --brain alone")
 			return 2
 		}
 	}
@@ -574,8 +574,8 @@ func (d *Deps) cmdNimSeat(args []string) int {
 		{name: "max-tokens", isInt: true},
 		{name: "timeout-secs", isInt: true},
 	}
-	usage := "usage: lg-council nim-seat [-h] --model MODEL --prompt-file PROMPT_FILE --out OUT [--reasoning-effort {low,high,max}] [--max-tokens MAX_TOKENS] [--timeout-secs TIMEOUT_SECS]"
-	values, code, done := d.parseFlags("lg-council nim-seat", usage, specs, args)
+	usage := "usage: legion council nim-seat [-h] --model MODEL --prompt-file PROMPT_FILE --out OUT [--reasoning-effort {low,high,max}] [--max-tokens MAX_TOKENS] [--timeout-secs TIMEOUT_SECS]"
+	values, code, done := d.parseFlags("legion council nim-seat", usage, specs, args)
 	if done {
 		return code
 	}

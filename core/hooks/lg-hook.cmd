@@ -19,9 +19,9 @@ echo [legion] The Legion plugin is loaded, but Legion itself is not installed on
 exit /b 0
 :run_native
 set "LG_WHY=no-native-hook"
-if not exist "%LG_CUR%\bin\lg-hook.exe" goto missing
+if not exist "%LG_CUR%\bin\legion.exe" goto missing
 set "LEGION_PLUGIN_ROOT=%~dp0..\.."
-"%LG_CUR%\bin\lg-hook.exe" %*
+"%LG_CUR%\bin\legion.exe" hook %*
 if not errorlevel 9009 exit /b %errorlevel%
 set "LG_WHY=native-hook-will-not-start"
 goto missing
@@ -30,5 +30,5 @@ if not exist "%USERPROFILE%\.legion" mkdir "%USERPROFILE%\.legion" >nul 2>&1
 >>"%USERPROFILE%\.legion\hook-errors.log" echo %DATE% %TIME% %LG_WHY% %*
 echo legion: no hook program can run here [%LG_WHY%]; Legion checks nothing in this session. 1>&2
 if /i not "%~2"=="session_start" exit /b 0
-echo [legion] No Legion hook can run on this machine [%LG_WHY%]. This session has no shell gate, no edit guard and no stop check. Work may continue. Tell the user the hooks are not running, and report nothing as verified unless lg-verify recorded it for this tree. A push and a Rust build are still checked by the git hook and the gate where those are installed.
+echo [legion] No Legion hook can run on this machine [%LG_WHY%]. This session has no shell gate, no edit guard and no stop check. Work may continue. Tell the user the hooks are not running, and report nothing as verified unless legion verify recorded it for this tree. A push and a Rust build are still checked by the git hook and the gate where those are installed.
 exit /b 0

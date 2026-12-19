@@ -983,7 +983,7 @@ func (d *Deps) printJSON(v any) {
 }
 
 func (d *Deps) cmdCruxes(args []string) int {
-	db, _, _, code := d.debateArgs("usage: lg-council cruxes <debate.json>", args)
+	db, _, _, code := d.debateArgs("usage: legion council cruxes <debate.json>", args)
 	if db == nil {
 		return code
 	}
@@ -992,7 +992,7 @@ func (d *Deps) cmdCruxes(args []string) int {
 }
 
 func (d *Deps) cmdDebateResult(args []string) int {
-	db, _, request, code := d.debateArgs("usage: lg-council debate-result <debate.json> --request <req.json>", args)
+	db, _, request, code := d.debateArgs("usage: legion council debate-result <debate.json> --request <req.json>", args)
 	if db == nil {
 		return code
 	}
@@ -1006,7 +1006,7 @@ func (d *Deps) cmdDebateResult(args []string) int {
 }
 
 func (d *Deps) cmdDebateEvents(args []string) int {
-	db, _, request, code := d.debateArgs("usage: lg-council debate-events <debate.json> [--request <req.json>]", args)
+	db, _, request, code := d.debateArgs("usage: legion council debate-events <debate.json> [--request <req.json>]", args)
 	if db == nil {
 		return code
 	}
@@ -1018,7 +1018,7 @@ func (d *Deps) cmdDebateEvents(args []string) int {
 }
 
 func (d *Deps) cmdValidateDebate(args []string) int {
-	db, obj, request, code := d.debateArgs("usage: lg-council validate-debate <debate.json> --request <req.json>", args)
+	db, obj, request, code := d.debateArgs("usage: legion council validate-debate <debate.json> --request <req.json>", args)
 	if db == nil {
 		return code
 	}
@@ -1058,8 +1058,8 @@ func (d *Deps) cmdDebatePayload(args []string) int {
 		{name: "request"},
 		{name: "out"},
 	}
-	usage := "usage: lg-council debate-payload [-h] --instructions INSTRUCTIONS --packet PACKET --seat-payload ROUND1_PAYLOAD --debate DEBATE --lens LENS --round {2,3} [--request REQUEST] [--out OUT]"
-	values, code, done := d.parseFlags("lg-council debate-payload", usage, specs, args)
+	usage := "usage: legion council debate-payload [-h] --instructions INSTRUCTIONS --packet PACKET --seat-payload ROUND1_PAYLOAD --debate DEBATE --lens LENS --round {2,3} [--request REQUEST] [--out OUT]"
+	values, code, done := d.parseFlags("legion council debate-payload", usage, specs, args)
 	if done {
 		return code
 	}
@@ -1083,7 +1083,7 @@ func (d *Deps) cmdDebatePayload(args []string) int {
 		return d.usageError(err.Error())
 	}
 	if db.Cruxes == nil || !sameJSON(*db.Cruxes, ComputeCruxes(db)) {
-		return d.usageError("the debate's cruxes are missing or stale; store the output of lg-council cruxes first")
+		return d.usageError("the debate's cruxes are missing or stale; store the output of legion council cruxes first")
 	}
 	if !contains(db.Cruxes.Continuing, values["lens"]) {
 		return d.usageError(fmt.Sprintf("%s is not a continuing seat; continuing: %s", values["lens"], strings.Join(db.Cruxes.Continuing, ", ")))

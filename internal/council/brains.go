@@ -159,7 +159,7 @@ func (d *Deps) brainCard(slug string) (card, rubric string, err error) {
 }
 
 func (d *Deps) cmdBoard(args []string) int {
-	usage := "usage: lg-council board [<board>] [--list] [--boards] [--seat <stance>=<practitioner>]...\n" +
+	usage := "usage: legion council board [<board>] [--list] [--boards] [--seat <stance>=<practitioner>]...\n" +
 		"Print a practitioner board for a debate: one practitioner brain per stance (default board: " + defaultBoardName + ").\n" +
 		"--boards names the boards, --list prints every practitioner, --seat reseats one stance."
 	roster, err := d.brainRoster()
@@ -201,7 +201,7 @@ func (d *Deps) cmdBoard(args []string) int {
 		case args[i] == "--seat" && i+1 < len(args):
 			stance, slug, ok := strings.Cut(args[i+1], "=")
 			if _, known := findBrain(roster, slug); !ok || !contains(seatOrder, stance) || !known {
-				return d.usageError(fmt.Sprintf("--seat %s must be <stance>=<practitioner>; see lg-council board --list", args[i+1]))
+				return d.usageError(fmt.Sprintf("--seat %s must be <stance>=<practitioner>; see legion council board --list", args[i+1]))
 			}
 			board[stance] = slug
 			i += 2
@@ -585,7 +585,7 @@ func checkReply(text string, seat *brainMaterial, others []*brainMaterial, packe
 }
 
 func (d *Deps) cmdCheckQuotes(args []string) int {
-	usage := "usage: lg-council check-quotes --brain <practitioner> [--packet <file>]... [--request <request.json>]... <reply>...\n" +
+	usage := "usage: legion council check-quotes --brain <practitioner> [--packet <file>]... [--request <request.json>]... <reply>...\n" +
 		"Check every quotation of 20 or more characters in a reply of the seat that holds <practitioner>. A JSON reply is read key by key and string by string, also inside prose or a code fence.\n" +
 		"A quotation cited with a source id right after it, as (S014), (see S014), [S014], (S014, S015) or — S014, must be text that practitioner's brain cites to that source: with several ids\n" +
 		"every id must exist and at least one must hold the text; the reply may shorten a passage or use ..., never extend it. A cited quotation that is not so bound fails (exit 1).\n" +

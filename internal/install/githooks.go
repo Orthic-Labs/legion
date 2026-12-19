@@ -171,8 +171,7 @@ func (e Env) gitShimHead(hook, previous string) []string {
 	return []string{
 		"#!/bin/sh",
 		"LG_ROOT=" + shQuote(slash(e.Root)),
-		"LG_GUARD=" + shQuote(slash(filepath.Join(e.Root, "bin", e.exeName("lg-guard")))),
-		"LG_DECIDE=" + shQuote(slash(filepath.Join(e.Root, "bin", e.exeName("lg-decide")))),
+		"LG_LEGION=" + shQuote(slash(filepath.Join(e.Root, "bin", e.exeName("legion")))),
 		"LG_PREVIOUS=" + shQuote(previous),
 		"LG_HOOK=" + hook,
 		`here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)`,
@@ -188,14 +187,14 @@ var gitShimTail = []string{
 }
 
 // GitShim returns the text of one of Legion's own hooks. The checks are the
-// installed Go binaries lg-guard and lg-decide; no interpreter is involved.
+// installed program's `guard` and `decide` commands; no interpreter is involved.
 func (e Env) GitShim(hook, previous string) string {
 	head := e.gitShimHead(hook, previous)
 	switch hook {
 	case "post-commit":
 		body := []string{
-			`if [ -f "$LG_DECIDE" ]; then`,
-			`  ( "$LG_DECIDE" commit --rev HEAD </dev/null >/dev/null 2>&1 & )`,
+			`if [ -f "$LG_LEGION" ]; then`,
+			`  ( "$LG_LEGION" decide commit --rev HEAD </dev/null >/dev/null 2>&1 & )`,
 			"fi",
 		}
 		return strings.Join(concat(head, body, gitShimTail), "\n")
@@ -204,12 +203,12 @@ func (e Env) GitShim(hook, previous string) string {
 	}
 	body := []string{
 		`lg_unverified() { mkdir -p "$HOME/.legion" && printf '%s unverified git-hook %s: %s\n' "$(date +%s)" "$LG_HOOK" "$1" >> "$HOME/.legion/hook-errors.log"; }`,
-		`if [ -f "$LG_GUARD" ]; then`,
-		`  "$LG_GUARD" commit-check </dev/null`,
+		`if [ -f "$LG_LEGION" ]; then`,
+		`  "$LG_LEGION" guard commit-check </dev/null`,
 		"  code=$?",
 		`  if [ "$code" -ne 0 ]; then exit "$code"; fi`,
 		"else",
-		"  lg_unverified no-lg-guard",
+		"  lg_unverified no-legion",
 		"fi",
 	}
 	return strings.Join(concat(head, body, gitShimTail), "\n")
@@ -223,9 +222,9 @@ func concat(parts ...[]string) []string {
 	return out
 }
 
-// prePushLines hands the refs git pushes to lg-guard push-check, which asks the
-// gate for each outgoing commit. A push whose every remote ref is under
-// refs/heads/backup/ is not checked: it only preserves source. When lg-guard
+// prePushLines hands the refs git pushes to `legion guard push-check`, which asks
+// the gate for each outgoing commit. A push whose every remote ref is under
+// refs/heads/backup/ is not checked: it only preserves source. When the program
 // is missing the push goes with a logged warning. Previous-hook chaining is
 // static.
 func prePushLines() []string {
@@ -251,13 +250,13 @@ func prePushLines() []string {
 		"  lg_backup=1",
 		"fi",
 		`if [ "$lg_backup" -ne 1 ]; then`,
-		`  if [ -f "$LG_GUARD" ]; then`,
-		`    printf '%s' "$lg_refs" | "$LG_GUARD" push-check`,
+		`  if [ -f "$LG_LEGION" ]; then`,
+		`    printf '%s' "$lg_refs" | "$LG_LEGION" guard push-check`,
 		"    code=$?",
 		`    if [ "$code" -ne 0 ]; then exit "$code"; fi`,
 		"  else",
-		`    mkdir -p "$HOME/.legion" && printf '%s unverified git-hook %s: %s\n' "$(date +%s)" "$LG_HOOK" no-lg-guard >> "$HOME/.legion/hook-errors.log"`,
-		`    printf 'legion pre-push: not checked: the Legion root %s has no bin/lg-guard. Reinstall Legion, then run lg-install git --repair here.\n' "$LG_ROOT" >&2`,
+		`    mkdir -p "$HOME/.legion" && printf '%s unverified git-hook %s: %s\n' "$(date +%s)" "$LG_HOOK" no-legion >> "$HOME/.legion/hook-errors.log"`,
+		`    printf 'legion pre-push: not checked: the Legion root %s has no bin/legion. Reinstall Legion, then run legion install git --repair here.\n' "$LG_ROOT" >&2`,
 		"  fi",
 		"fi",
 		`if [ -n "$LG_PREVIOUS" ] && [ "$LG_PREVIOUS" != "$here" ] && [ -x "$LG_PREVIOUS/$LG_HOOK" ]; then`,
@@ -301,7 +300,7 @@ func (e *Env) GitInstall(top string, repair, dry bool, txn *Txn) error {
 	localNow, hasLocal := e.configValue(top, "--local", true)
 	inside := hasLocal && localNow != "" && e.absHooksPath(top, localNow) == legionSlash
 	if repair && chain == nil {
-		return fmt.Errorf("legion git hooks are not installed in %s; run lg-install git first", slash(top))
+		return fmt.Errorf("legion git hooks are not installed in %s; run legion install git first", slash(top))
 	}
 	if inside && chain == nil {
 		return fmt.Errorf("core.hooksPath already points at %s but chain.json is missing; nothing was changed", legionSlash)
@@ -409,4 +408,110 @@ func derefOr(p *string, fallback string) string {
 		return fallback
 	}
 	return *p
+}
+
+// RecordedGitRepos lists the repositories whose git hooks this installation
+// wrote, newest first and without repeats, from the install history.
+func (e Env) RecordedGitRepos() []string {
+	st, err := e.LoadState()
+	if err != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var repos []string
+	for i := len(st.History) - 1; i >= 0; i-- {
+		for _, a := range st.History[i].Actions {
+			if a.Op != "git" || a.Repo == "" || seen[a.Repo] {
+				continue
+			}
+			seen[a.Repo] = true
+			repos = append(repos, a.Repo)
+		}
+	}
+	return repos
+}
+
+// StaleGitHooks names the hooks of Legion's own in dir that still call the
+// separate lg-guard and lg-decide programs an earlier release shipped. Those
+// programs are gone, so such a hook checks nothing: it lets the commit or the
+// push go with a logged warning.
+func StaleGitHooks(dir string) []string {
+	var stale []string
+	for _, hook := range GitHooksOwn {
+		raw, err := os.ReadFile(filepath.Join(dir, hook))
+		if err != nil {
+			continue
+		}
+		text := string(raw)
+		if strings.Contains(text, "LG_GUARD=") || strings.Contains(text, "LG_DECIDE=") {
+			stale = append(stale, hook)
+		}
+	}
+	return stale
+}
+
+// RefreshGitHooks rewrites Legion's own hooks of every recorded repository that
+// still has them installed, so that they call this release's program. It
+// changes no git configuration and adds nothing to the history: the hooks are
+// generated files, and the chain of the repository's own hooks is kept as it
+// was. It returns 1 when a repository's hooks could not be rewritten.
+func (e *Env) RefreshGitHooks() int {
+	failed, refreshed := 0, 0
+	for _, repo := range e.RecordedGitRepos() {
+		top, err := e.repoTop(filepath.FromSlash(repo))
+		if err != nil {
+			continue
+		}
+		chain, err := e.readChain(top)
+		if err != nil {
+			e.errorln("legion install: %s: %v", slash(top), err)
+			failed++
+			continue
+		}
+		dir, err := e.hooksDir(top)
+		if chain == nil || err != nil {
+			continue
+		}
+		wrote := true
+		for _, hook := range GitHooksOwn {
+			path := filepath.Join(dir, hook)
+			if err := writeAtomic(path, []byte(e.GitShim(hook, chain.PreviousEffective)), 0o755); err != nil {
+				e.errorln("legion install: %s: %v", slash(path), err)
+				wrote = false
+				break
+			}
+			if err := os.Chmod(path, 0o755); err != nil {
+				e.errorln("legion install: %s: %v", slash(path), err)
+				wrote = false
+				break
+			}
+		}
+		if wrote {
+			refreshed++
+		} else {
+			failed++
+		}
+	}
+	e.println("git hooks refreshed in %d repositories", refreshed)
+	if failed > 0 {
+		return 1
+	}
+	return 0
+}
+
+// InstalledGitRepos lists, as their top directories, the recorded repositories
+// that still have Legion's git hooks installed: the repository exists and its
+// hook directory holds a chain.json.
+func (e *Env) InstalledGitRepos() []string {
+	var tops []string
+	for _, repo := range e.RecordedGitRepos() {
+		top, err := e.repoTop(filepath.FromSlash(repo))
+		if err != nil {
+			continue
+		}
+		if chain, err := e.readChain(top); err == nil && chain != nil {
+			tops = append(tops, top)
+		}
+	}
+	return tops
 }

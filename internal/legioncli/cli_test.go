@@ -123,10 +123,10 @@ func TestRunDiscoveryTextPrintsRows(t *testing.T) {
 }
 
 func TestAuditAndVerifyNeverAcceptIncompleteEvidence(t *testing.T) {
-	for _, cmd := range []string{"audit", "verify"} {
+	for _, cmd := range [][]string{{"audit"}, {"audit", "verify"}} {
 		var out, diag bytes.Buffer
-		if code := Run([]string{cmd, t.TempDir()}, &out, &diag); code == 0 {
-			t.Fatalf("%s accepted incomplete evidence: %s", cmd, out.String())
+		if code := Run(append(cmd, t.TempDir()), &out, &diag); code == 0 {
+			t.Fatalf("%v accepted incomplete evidence: %s", cmd, out.String())
 		}
 	}
 }

@@ -24,7 +24,7 @@ func TestVerifyFileUsesSiblingOrEmbeddedPlan(t *testing.T) {
 			}
 		}
 		var out, diag bytes.Buffer
-		if Run([]string{"verify", facts}, &out, &diag) == 0 {
+		if Run([]string{"audit", "verify", facts}, &out, &diag) == 0 {
 			t.Fatal("accepted unverified plan")
 		}
 		want := "unverifiable-signature"

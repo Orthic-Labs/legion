@@ -15,7 +15,7 @@ import (
 
 func updateScripted(t *testing.T, tree, version, extra, body string) {
 	t.Helper()
-	script := "#!/bin/sh\necho \"" + version + " $*\" >> \"$LEGION_UPDATE_TEST_LOG\"\n" + extra + "\necho '" + body + "'\n"
+	script := "#!/bin/sh\n" + updateFakeTools(version, false) + "echo \"" + version + " $*\" >> \"$LEGION_UPDATE_TEST_LOG\"\n" + extra + "\necho '" + body + "'\n"
 	if err := os.WriteFile(filepath.Join(tree, "bin", "legion"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}

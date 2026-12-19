@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -92,6 +93,11 @@ func (d Dispatcher) Dispatch(root, harness, event string, body map[string]any, e
 		return nil, "cannot encode payload: " + err.Error()
 	}
 	var args []string
+	// The hook is a subcommand of legion; the launcher script and the lg-hook
+	// program of an earlier release take the hook's arguments directly.
+	if name := strings.ToLower(strings.TrimSuffix(filepath.Base(d.Hook), filepath.Ext(d.Hook))); name == "legion" {
+		args = append(args, "hook")
+	}
 	if d.Home != "" {
 		args = append(args, "--home", d.Home)
 	}

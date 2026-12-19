@@ -54,9 +54,12 @@ func (e *Env) Doctor() int {
 		line(true, "codex hooks: %d hooks on %s start %s", codex.Hooks, e.GOOS, strings.Join(codex.Launchers, ", "))
 	}
 	if tools, err := e.ToolNames(); err == nil {
-		line(len(tools) > 0, "%d lg-* tools in bin", len(tools))
+		line(len(tools) > 0, "%d program in bin", len(tools))
 	} else {
 		line(false, "tools: %v", err)
+	}
+	if left := e.staleProgramsInBin(); len(left) > 0 {
+		line(false, "bin holds programs of an earlier release that no longer exist as programs: %s; legion update removes them", strings.Join(left, ", "))
 	}
 	if top, err := e.repoTop(e.Cwd); err == nil {
 		if chain, err := e.readChain(top); err == nil && chain != nil {
@@ -66,7 +69,9 @@ func (e *Env) Doctor() int {
 			if has {
 				now = e.absHooksPath(top, current)
 			}
-			line(now == slash(dir), "core.hooksPath is %s (expected %s); lg-install git --repair restores it", now, slash(dir))
+			line(now == slash(dir), "core.hooksPath is %s (expected %s); legion install git --repair restores it", now, slash(dir))
+			stale := StaleGitHooks(dir)
+			line(len(stale) == 0, "git hooks call this release's program (stale: %s); legion install git --repair rewrites them", strings.Join(stale, ", "))
 		}
 	}
 	if e.HostEnv != nil {
@@ -85,4 +90,20 @@ func (e *Env) Doctor() int {
 		return 0
 	}
 	return 1
+}
+
+// staleProgramsInBin lists the lg-* files left in the installed bin directory.
+// There is one executable now; a left-over lg-* program is a stale file.
+func (e Env) staleProgramsInBin() []string {
+	entries, err := os.ReadDir(filepath.Join(e.Root, "bin"))
+	if err != nil {
+		return nil
+	}
+	var left []string
+	for _, ent := range entries {
+		if !ent.IsDir() && strings.HasPrefix(ent.Name(), "lg-") {
+			left = append(left, ent.Name())
+		}
+	}
+	return left
 }

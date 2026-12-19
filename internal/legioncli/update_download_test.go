@@ -126,7 +126,7 @@ func TestUpdateDownloadsThePublishedRelease(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "download")); err == nil {
 		t.Fatal("the downloaded files were left behind")
 	}
-	if info, err := os.Stat(filepath.Join(root, "current", "bin", "lg-hook")); err != nil || info.Mode().Perm()&0o100 == 0 {
+	if info, err := os.Stat(filepath.Join(root, "current", "bin", "legion")); err != nil || info.Mode().Perm()&0o100 == 0 {
 		t.Fatal("the downloaded hook program is not executable")
 	}
 

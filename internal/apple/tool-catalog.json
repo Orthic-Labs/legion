@@ -45,17 +45,16 @@
       "name": "MobileBuildMCP (formerly XcodeBuildMCP)",
       "source": "https://github.com/getsentry/MobileBuildMCP",
       "executables": [
-        "lg-mobile-build",
         "mobilebuildmcp",
         "xcodebuildmcp"
       ],
       "platforms": [
         "Darwin"
       ],
-      "scope": "environment binary; invoked through lg-mobile-build",
+      "scope": "environment binary; invoked through legion mobile-build",
       "useWhen": "build, test, simulator/device, logs and debugging",
       "setupRecipe": "brew tap getsentry/xcodebuildmcp; brew install mobilebuildmcp OR npm install -g mobilebuildmcp@<approved-version>",
-      "verify": "Before invocation set process MOBILEBUILDMCP_SENTRY_DISABLED=true and inspect higher-priority project/session overrides; lg-mobile-build --help; lg-mobile-build tools; inspect the installed CLI help for the commands used",
+      "verify": "Before invocation set process MOBILEBUILDMCP_SENTRY_DISABLED=true and inspect higher-priority project/session overrides; legion mobile-build --help; legion mobile-build tools; inspect the installed CLI help for the commands used",
       "versionPolicy": "Preserve a compatible existing XcodeBuildMCP install; confirm renamed interface, package version and project pin before migration.",
       "recipeReference": "references/tool-setup.md#mobilebuildmcp"
     },

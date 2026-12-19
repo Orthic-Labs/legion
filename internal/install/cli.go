@@ -4,12 +4,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 
 	"github.com/Orthic-Labs/legion/internal/host"
 )
 
-// supersededCommands are lg-install commands whose work moved to `legion
+// supersededCommands are `legion install` commands whose work moved to `legion
 // setup`, which registers every harness from one descriptor list, or to the
 // installer itself.
 var supersededCommands = map[string]string{
@@ -21,24 +22,25 @@ var supersededCommands = map[string]string{
 	"app":     "run the Legion installer; it activates the release and registers every harness",
 }
 
-const usageText = `usage: lg-install <command>
+const usageText = `usage: legion install <command>
 
   doctor                          check the install, change nothing
   refresh-hosts                   register or refresh every harness (legion setup refresh --confirm)
+  refresh-git                     rewrite Legion's git hooks in every repository they were installed in
   path [--dir D] [--style sh|cmd] [--dry-run]
-                                  write a launcher for legion and each lg-* tool
+                                  write the launcher for legion, and remove the lg-* launchers an earlier release wrote
   git [--repo D] [--repair] [--rollback] [--dry-run]
                                   chain Legion's git hooks in front of the repository's own
   uninstall <git|path|codex|agy|muse|claude> [--repo D] [--dir D] [--style S] [--dry-run]
   rollback [--list] [--id ID]     reverse a recorded install`
 
 func newFlagSet(name string) *flag.FlagSet {
-	fs := flag.NewFlagSet("lg-install "+name, flag.ContinueOnError)
+	fs := flag.NewFlagSet("legion install "+name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	return fs
 }
 
-// Main runs one lg-install invocation and returns its exit code.
+// Main runs one `legion install` invocation and returns its exit code.
 func Main(args []string, env *Env) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		env.println("%s", usageText)
@@ -46,7 +48,7 @@ func Main(args []string, env *Env) int {
 	}
 	cmd, rest := args[0], args[1:]
 	if hint, ok := supersededCommands[cmd]; ok {
-		env.errorln("lg-install %s is superseded: %s", cmd, hint)
+		env.errorln("legion install %s is superseded: %s", cmd, hint)
 		return 2
 	}
 	switch cmd {
@@ -54,13 +56,15 @@ func Main(args []string, env *Env) int {
 		return env.Doctor()
 	case "refresh-hosts":
 		return env.refreshHosts()
+	case "refresh-git":
+		return env.RefreshGitHooks()
 	case "path":
 		fs := newFlagSet(cmd)
 		dir := fs.String("dir", "", "launcher directory")
 		style := fs.String("style", "", "sh or cmd")
 		dry := fs.Bool("dry-run", false, "show what would change")
 		if err := fs.Parse(rest); err != nil || fs.NArg() != 0 {
-			env.errorln("usage: lg-install path [--dir D] [--style sh|cmd] [--dry-run]")
+			env.errorln("usage: legion install path [--dir D] [--style sh|cmd] [--dry-run]")
 			return 2
 		}
 		return env.report(env.PathInstall(*dir, *style, *dry))
@@ -71,7 +75,7 @@ func Main(args []string, env *Env) int {
 		rollback := fs.Bool("rollback", false, "restore the previous hooks")
 		dry := fs.Bool("dry-run", false, "show what would change")
 		if err := fs.Parse(rest); err != nil || fs.NArg() != 0 {
-			env.errorln("usage: lg-install git [--repo D] [--repair] [--rollback] [--dry-run]")
+			env.errorln("usage: legion install git [--repo D] [--repair] [--rollback] [--dry-run]")
 			return 2
 		}
 		return env.report(env.gitCommand(*repo, *repair, *rollback, *dry))
@@ -82,19 +86,19 @@ func Main(args []string, env *Env) int {
 		list := fs.Bool("list", false, "list recorded installs")
 		id := fs.String("id", "", "install id")
 		if err := fs.Parse(rest); err != nil || fs.NArg() != 0 {
-			env.errorln("usage: lg-install rollback [--list] [--id ID]")
+			env.errorln("usage: legion install rollback [--list] [--id ID]")
 			return 2
 		}
 		return env.Rollback(*list, *id)
 	}
-	env.errorln("lg-install: unknown command %q", cmd)
+	env.errorln("legion install: unknown command %q", cmd)
 	env.errorln("%s", usageText)
 	return 2
 }
 
 func (e *Env) report(err error) int {
 	if err != nil {
-		e.errorln("lg-install: %v", err)
+		e.errorln("legion install: %v", err)
 		return 1
 	}
 	return 0
@@ -123,7 +127,7 @@ func (e *Env) gitCommand(repo string, repair, rollback, dry bool) error {
 
 func (e *Env) uninstall(args []string) int {
 	if len(args) == 0 {
-		e.errorln("usage: lg-install uninstall <git|path|codex|agy|muse|claude> [--repo D] [--dir D] [--style S] [--dry-run]")
+		e.errorln("usage: legion install uninstall <git|path|codex|agy|muse|claude> [--repo D] [--dir D] [--style S] [--dry-run]")
 		return 2
 	}
 	target, rest := args[0], args[1:]
@@ -134,7 +138,7 @@ func (e *Env) uninstall(args []string) int {
 	fs.String("project", "", "accepted for compatibility")
 	dry := fs.Bool("dry-run", false, "show what would change")
 	if err := fs.Parse(rest); err != nil || fs.NArg() != 0 {
-		e.errorln("usage: lg-install uninstall %s [--repo D] [--dir D] [--dry-run]", target)
+		e.errorln("usage: legion install uninstall %s [--repo D] [--dir D] [--dry-run]", target)
 		return 2
 	}
 	switch target {
@@ -148,18 +152,18 @@ func (e *Env) uninstall(args []string) int {
 		return e.report(e.PathUninstall(*dir, *dry))
 	case "codex", "agy", "muse", "claude":
 		if e.HostEnv == nil {
-			e.errorln("lg-install: host registration is not available here")
+			e.errorln("legion install: host registration is not available here")
 			return 1
 		}
 		return e.hostOperation(host.OpUninstall, target, !*dry)
 	}
-	e.errorln("lg-install: cannot uninstall %q", target)
+	e.errorln("legion install: cannot uninstall %q", target)
 	return 2
 }
 
 func (e *Env) refreshHosts() int {
 	if e.HostEnv == nil {
-		e.errorln("lg-install: host registration is not available here")
+		e.errorln("legion install: host registration is not available here")
 		return 1
 	}
 	return e.hostOperation(host.OpRefresh, "", true)
@@ -172,7 +176,7 @@ func (e *Env) hostOperation(op, client string, confirm bool) int {
 	}
 	result, err := host.RunHostOperation(host.DefaultHosts(), e.HostEnv(), op, opts)
 	if err != nil {
-		e.errorln("lg-install: %v", err)
+		e.errorln("legion install: %v", err)
 		return 1
 	}
 	for _, s := range result.Steps {
@@ -190,4 +194,25 @@ func (e *Env) hostOperation(op, client string, confirm bool) int {
 		return 1
 	}
 	return 0
+}
+
+// RunCLI is `legion install`; args are what follows the subcommand. The
+// installed payload root is the parent of the bin directory holding the running
+// program, and empty when the program does not run from an installed release.
+func RunCLI(args []string, stdout, stderr io.Writer) int {
+	root := ""
+	if exe, err := os.Executable(); err == nil {
+		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = resolved
+		}
+		if dir := filepath.Dir(exe); filepath.Base(dir) == "bin" {
+			root = filepath.Dir(dir)
+		}
+	}
+	env, err := NewEnv(root, stdout, stderr)
+	if err != nil {
+		fmt.Fprintln(stderr, "legion install: "+err.Error())
+		return 1
+	}
+	return Main(args, &env)
 }

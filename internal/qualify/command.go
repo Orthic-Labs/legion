@@ -76,7 +76,7 @@ func dispatcherFor(hook string) (Dispatcher, func(), error) {
 func RunScenarios(args []string, stdout, stderr io.Writer) int {
 	const synopsis = "qualify-scenarios --hook PATH [--root DIR] [--scenarios FILE] [--runs N] [--seed N] [--only ID]... [--out FILE]"
 	fs := newFlagSet("qualify-scenarios")
-	hook := fs.String("hook", "", "path to the lg-hook binary")
+	hook := fs.String("hook", "", "path to the legion program (or an earlier release's lg-hook)")
 	root := fs.String("root", ".", "repository root holding the fixtures")
 	scenarios := fs.String("scenarios", "", "scenario file (default: the embedded set)")
 	runs := fs.Int("runs", DefaultRuns, "runs per scenario")

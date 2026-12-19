@@ -102,7 +102,7 @@ func TestAuditOutPlansSignsAndWritesVerifiableArtifacts(t *testing.T) {
 		t.Fatalf("source languages stayed unclassified: %v", scope)
 	}
 
-	// legion verify: no missing-artifact errors, authenticated journal and receipts.
+	// legion audit verify: no missing-artifact errors, authenticated journal and receipts.
 	var vout, verr bytes.Buffer
 	runVerify([]string{run}, &vout, &verr, true)
 	var verified map[string]any

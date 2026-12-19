@@ -22,7 +22,7 @@ func (e *Env) undoActions(entry Entry) error {
 			continue
 		}
 		if err := e.GitRollback(a.Repo, true); err != nil {
-			e.errorln("lg-install: git rollback skipped: %v", err)
+			e.errorln("legion install: git rollback skipped: %v", err)
 			continue
 		}
 		if top, err := e.repoTop(a.Repo); err == nil {
@@ -101,7 +101,7 @@ func (e *Env) undoActions(entry Entry) error {
 func (e *Env) Rollback(list bool, id string) int {
 	st, err := e.LoadState()
 	if err != nil {
-		e.errorln("lg-install: %v", err)
+		e.errorln("legion install: %v", err)
 		return 1
 	}
 	if list {
@@ -114,7 +114,7 @@ func (e *Env) Rollback(list bool, id string) int {
 		return 0
 	}
 	if len(st.History) == 0 {
-		e.errorln("lg-install: nothing to roll back")
+		e.errorln("legion install: nothing to roll back")
 		return 1
 	}
 	index := len(st.History) - 1
@@ -127,14 +127,14 @@ func (e *Env) Rollback(list bool, id string) int {
 			}
 		}
 		if index < 0 {
-			e.errorln("lg-install: no install with id %s", id)
+			e.errorln("legion install: no install with id %s", id)
 			return 1
 		}
 	}
 	entry := st.History[index]
 	e.println("rolling back: %s", FormatEntry(entry))
 	if err := e.undoActions(entry); err != nil {
-		e.errorln("lg-install: rollback stopped, history kept: %v", err)
+		e.errorln("legion install: rollback stopped, history kept: %v", err)
 		return 1
 	}
 	if entry.Kind == "claude" {
@@ -142,7 +142,7 @@ func (e *Env) Rollback(list bool, id string) int {
 	}
 	st.History = append(st.History[:index], st.History[index+1:]...)
 	if err := e.SaveState(st); err != nil {
-		e.errorln("lg-install: %v", err)
+		e.errorln("legion install: %v", err)
 		return 1
 	}
 	os.RemoveAll(filepath.Join(e.installDir(), "backups", entry.ID))

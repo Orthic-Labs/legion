@@ -558,19 +558,19 @@ func ResolveRepo(proj, name string) string {
 	return ""
 }
 
-// RunVerifyStatus runs `lg-verify --status --json` for another repository.
+// RunVerifyStatus runs `legion verify --status --json` for another repository.
 // It is a variable so tests can replace it.
 var RunVerifyStatus = func(other string) ([]byte, error) {
-	exe := "lg-verify"
+	exe := "legion"
 	if self, err := os.Executable(); err == nil {
-		for _, name := range []string{"lg-verify", "lg-verify.exe"} {
+		for _, name := range []string{"legion", "legion.exe"} {
 			if _, err := os.Stat(filepath.Join(filepath.Dir(self), name)); err == nil {
 				exe = filepath.Join(filepath.Dir(self), name)
 				break
 			}
 		}
 	}
-	cmd := state.Command(nil, other, exe, "--status", "--json")
+	cmd := state.Command(nil, other, exe, "verify", "--status", "--json")
 	cmd.Env = append(os.Environ(), "LEGION_PROJECT_DIR="+other)
 	return cmd.Output()
 }

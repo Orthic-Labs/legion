@@ -535,7 +535,7 @@ func TestJourneyServiceRepository(t *testing.T) {
 	}
 
 	var out, errOut bytes.Buffer
-	if code := Run([]string{"verify", run}, &out, &errOut); code != 2 {
+	if code := Run([]string{"audit", "verify", run}, &out, &errOut); code != 2 {
 		t.Fatalf("verify exit %d: %s %s", code, out.String(), errOut.String())
 	}
 	var verified map[string]any
@@ -555,7 +555,7 @@ func TestJourneyServiceRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	Run([]string{"verify", run}, &out, &errOut)
+	Run([]string{"audit", "verify", run}, &out, &errOut)
 	if err := json.Unmarshal(out.Bytes(), &verified); err != nil || !contains(stringsOf(verified["drift"]), "main.go") {
 		t.Fatalf("verify missed a file that changed after the freeze: %v %s", err, out.String())
 	}
@@ -569,7 +569,7 @@ func TestJourneyServiceRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := Run([]string{"verify", run}, &out, &errOut); code != 5 {
+	if code := Run([]string{"audit", "verify", run}, &out, &errOut); code != 5 {
 		t.Fatalf("verify accepted a verdict.json that says PASS: exit %d %s", code, out.String())
 	}
 	out.Reset()

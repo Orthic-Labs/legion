@@ -14,7 +14,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
-const doctorUsage = "lg-doctor [--json]   check the runtime, git, hook wiring, git hooks, config, signer, hook errors and optional tools\n" + qualifyUsage
+const doctorUsage = "legion doctor [--json]   check the runtime, git, hook wiring, git hooks, config, signer, hook errors and optional tools\n" + qualifyUsage
 
 var (
 	doctorOptionalTools = []string{"legion", "mobilebuildmcp", "node"}
@@ -165,7 +165,7 @@ func (e *Env) doctorGitHooks(rep *doctorReport, proj string) {
 	ours := filepath.Join(common, "legion", "hooks")
 	chain := filepath.Join(ours, "chain.json")
 	if _, err := os.Stat(chain); err != nil {
-		rep.add("warn", "git-hooks", "Legion's git hooks are not installed here (`lg-install git`)")
+		rep.add("warn", "git-hooks", "Legion's git hooks are not installed here (`legion install git`)")
 		return
 	}
 	cur, _ := state.Git(proj, 5*time.Second, "config", "--get", "core.hooksPath")
@@ -182,12 +182,20 @@ func (e *Env) doctorGitHooks(rep *doctorReport, proj string) {
 		if shown == "" {
 			shown = "unset"
 		}
-		rep.add("error", "git-hooks", fmt.Sprintf("core.hooksPath is %s, not Legion's directory %s (`lg-install git --repair`)", shown, ours))
+		rep.add("error", "git-hooks", fmt.Sprintf("core.hooksPath is %s, not Legion's directory %s (`legion install git --repair`)", shown, ours))
 		return
 	}
 	for _, name := range []string{"pre-commit", "pre-push"} {
 		if st, err := os.Stat(filepath.Join(ours, name)); err != nil || st.IsDir() {
 			rep.add("error", "git-hooks", fmt.Sprintf("%s is missing from %s", name, ours))
+		}
+	}
+	// A hook an earlier release wrote runs the lg-guard or lg-decide program of
+	// that release. Those programs are gone: such a hook finds nothing to run and
+	// lets the commit or the push go unchecked.
+	for _, name := range []string{"pre-commit", "pre-push", "post-commit"} {
+		if text, err := os.ReadFile(filepath.Join(ours, name)); err == nil && (strings.Contains(string(text), "LG_GUARD=") || strings.Contains(string(text), "LG_DECIDE=")) {
+			rep.add("error", "git-hooks", fmt.Sprintf("%s still runs a program of an earlier release, which no longer exists, so it checks nothing (`legion install git --repair`)", name))
 		}
 	}
 	raw, err := os.ReadFile(chain)

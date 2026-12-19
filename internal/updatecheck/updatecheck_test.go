@@ -159,11 +159,11 @@ func TestACheckIsClaimedAtMostOnceInADay(t *testing.T) {
 func TestTheInstallRootIsReadFromTheProgramPath(t *testing.T) {
 	root := testRoot(t, "1.0.1", "a")
 	for _, slot := range []string{"current", "previous", "older"} {
-		if got, ok := RootOf(filepath.Join(root, slot, "bin", "lg-hook")); !ok || got != root {
+		if got, ok := RootOf(filepath.Join(root, slot, "bin", "legion")); !ok || got != root {
 			t.Errorf("%s: %q %v", slot, got, ok)
 		}
 	}
-	for _, elsewhere := range []string{filepath.Join(root, "staged", "bin", "lg-hook"), filepath.Join(root, "current", "lg-hook"), filepath.Join(t.TempDir(), "current", "bin", "lg-hook")} {
+	for _, elsewhere := range []string{filepath.Join(root, "staged", "bin", "legion"), filepath.Join(root, "current", "legion"), filepath.Join(t.TempDir(), "current", "bin", "legion")} {
 		if got, ok := RootOf(elsewhere); ok {
 			t.Errorf("%s was read as installed under %s", elsewhere, got)
 		}

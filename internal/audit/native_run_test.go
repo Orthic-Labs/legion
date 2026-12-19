@@ -148,7 +148,7 @@ func TestCompileNativePlanFreezesSelectionBeforeSealing(t *testing.T) {
 	}
 }
 
-// TestNativeRunSatisfiesEveryVerifier replays what `legion verify` checks:
+// TestNativeRunSatisfiesEveryVerifier replays what `legion audit verify` checks:
 // plan seal and host custody, hash-chained anchored journal, signed provider
 // receipts, facts reconciliation and the reconstructed verdict.
 func TestNativeRunSatisfiesEveryVerifier(t *testing.T) {

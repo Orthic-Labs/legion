@@ -191,7 +191,7 @@ func checkStatus(result map[string]any) string {
 
 // WriteNativeRun settles every planned provider, writes the signed journal and
 // provider receipts and then the plan, facts, execution and report artifacts
-// that `legion verify` and `legion report` read. The key is persisted first so
+// that `legion audit verify` and `legion report` read. The key is persisted first so
 // a later verify can authenticate the plan; the run never carries key material.
 func WriteNativeRun(dir string, plan *NativePlan, outcomes []ProviderOutcome, opts RunOptions) (*RunSummary, error) {
 	if len(outcomes) != len(plan.Providers) {
@@ -421,7 +421,7 @@ type outcomeView struct {
 }
 
 // summarizeOutcomes derives the gap set the way ReconstructVerdict does, so the
-// stored claims agree with what `legion verify` recomputes.
+// stored claims agree with what `legion audit verify` recomputes.
 func summarizeOutcomes(plan *NativePlan, outcomes []ProviderOutcome) outcomeView {
 	v := outcomeView{ids: []string{}, lenses: []string{}, pendingHost: []string{}, executed: []string{}, unavailable: []string{}, lensCoverage: []any{}}
 	gaps := map[string]bool{}
