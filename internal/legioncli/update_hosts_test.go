@@ -75,8 +75,9 @@ func TestUpdateIsNotAppliedWhileADetectedHarnessReadsBackWrong(t *testing.T) {
 		"stale":             updateHostsJSON("claude-code", "stale", "1.0.11", true),
 		"absent":            updateHostsJSON("claude-code", "absent", "", true),
 		"unreadable":        updateHostsJSON("claude-code", "unreadable", "", true),
-		"current but old":   updateHostsJSON("claude-code", "current", "1.0.11", true),
-		"status failed":     `{"status":"failed","hosts":[]}`,
+		"current but old":      updateHostsJSON("claude-code", "current", "1.0.11", true),
+		"current but old record": `{"hosts":[{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.12","recordedVersion":"1.0.11"}]}`,
+		"status failed":          `{"status":"failed","hosts":[]}`,
 		"no host list":      `not json`,
 		"every host is old": `{"hosts":[{"id":"claude-code","detected":true,"state":"stale"},{"id":"codex","detected":true,"state":"stale"}]}`,
 	}
@@ -152,6 +153,25 @@ func TestUpdateNamesADetectedHarnessItCouldNotRegister(t *testing.T) {
 	left := updateStepsNamed(got, "harness not registered")
 	if len(left) != 1 || !strings.Contains(left[0], "skipped: the detected harness antigravity reads back stale and no command was run for it: agy is not on PATH") {
 		t.Fatalf("the update does not say which detected harness it left stale: %v", left)
+	}
+}
+
+func TestUpdateReportsIncompleteWhenClaudeRecordStaysStaleAfterRefresh(t *testing.T) {
+	h := newUpdateHarness(t)
+	h.install("1.0.11")
+	v2 := h.tree("1.0.12")
+	body := `{"hosts":[` +
+		`{"id":"claude-code","detected":true,"state":"current","installedVersion":"1.0.12","recordedVersion":"1.0.11"},` +
+		`{"id":"antigravity","detected":true,"state":"current","installedVersion":"1.0.12"}],` +
+		`"steps":[{"host":"claude-code","kind":"command","status":"ok"},` +
+		`{"host":"antigravity","kind":"command","status":"ok"}]}`
+	updateScripted(t, v2, "1.0.12", "", body)
+	code, got, errOut := h.run("--from", v2, "--confirm")
+	if code != 0 || got["status"] != updateStatusUnregistered {
+		t.Fatalf("status = %v (exit %d), want %s when Claude's record stays stale: %s", got["status"], code, updateStatusUnregistered, errOut)
+	}
+	if !strings.Contains(errOut, "claude-code") || !strings.Contains(errOut, "1.0.11") || !strings.Contains(errOut, "1.0.12") {
+		t.Fatalf("warning must name claude-code and both versions: %s", errOut)
 	}
 }
 

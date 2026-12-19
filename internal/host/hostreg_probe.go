@@ -19,6 +19,7 @@ type HostStatus struct {
 	State            string         `json:"state"`
 	Scope            string         `json:"scope,omitempty"`
 	InstalledVersion string         `json:"installedVersion,omitempty"`
+	RecordedVersion  string         `json:"recordedVersion,omitempty"`
 	SourceVersion    string         `json:"sourceVersion,omitempty"`
 	Evidence         []string       `json:"evidence,omitempty"`
 	Stray            []StrayFinding `json:"stray,omitempty"`
@@ -26,10 +27,11 @@ type HostStatus struct {
 }
 
 type hostProbeResult struct {
-	Registered bool
-	Scope      string
-	Version    string
-	Stale      bool
+	Registered      bool
+	Scope           string
+	Version         string
+	RecordedVersion string
+	Stale           bool
 	Evidence   []string
 	Err        error
 }
@@ -76,7 +78,7 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 		st.Stray = FindStray(spec, env)
 	}
 	res := probe(spec, env)
-	st.Scope, st.InstalledVersion = res.Scope, res.Version
+	st.Scope, st.InstalledVersion, st.RecordedVersion = res.Scope, res.Version, res.RecordedVersion
 	st.Evidence = append(st.Evidence, res.Evidence...)
 	switch {
 	case res.Err != nil:
@@ -125,7 +127,7 @@ func probeClaudePlugins(spec HostSpec, env HostEnv) hostProbeResult {
 	var installPath string
 	for _, e := range doc.Plugins[spec.Probe.Key] {
 		if e.Scope == "user" {
-			r.Registered, r.Scope, r.Version, installPath = true, "user", e.Version, e.InstallPath
+			r.Registered, r.Scope, r.Version, r.RecordedVersion, installPath = true, "user", e.Version, e.Version, e.InstallPath
 			break
 		}
 	}

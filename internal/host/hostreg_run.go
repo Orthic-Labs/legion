@@ -94,6 +94,10 @@ func RunHostOperation(specs []HostSpec, env HostEnv, op string, opts HostOperati
 	return result, nil
 }
 
+func recordedVersionStale(h HostStatus) bool {
+	return h.RecordedVersion != "" && h.SourceVersion != "" && h.RecordedVersion != h.SourceVersion
+}
+
 func unconfirmedHosts(steps []HostStep, after []HostStatus) []string {
 	ran := map[string]bool{}
 	for _, s := range steps {
@@ -103,8 +107,14 @@ func unconfirmedHosts(steps []HostStep, after []HostStatus) []string {
 	}
 	var out []string
 	for _, h := range after {
-		if ran[h.ID] && h.State != StateCurrent {
+		if !ran[h.ID] {
+			continue
+		}
+		switch {
+		case h.State != StateCurrent:
 			out = append(out, fmt.Sprintf("%s: its command exited 0 and it reads back %s, not current", h.ID, h.State))
+		case recordedVersionStale(h):
+			out = append(out, fmt.Sprintf("%s: its command exited 0, but its own record still names %s, not %s", h.ID, h.RecordedVersion, h.SourceVersion))
 		}
 	}
 	return out
@@ -172,6 +182,10 @@ func planHost(spec HostSpec, env HostEnv, op string, before HostStatus, covered 
 			wanted = spec.Install
 		case StateStale:
 			wanted = spec.Refresh
+		case StateCurrent:
+			if recordedVersionStale(before) {
+				wanted = spec.Refresh
+			}
 		}
 	case OpRefresh:
 		if before.State == StateAbsent || before.State == StateUnreadable {

@@ -209,6 +209,44 @@ func TestProbeClaudeStates(t *testing.T) {
 			if tc.note != "" && !strings.Contains(strings.Join(got.Evidence, "|"), tc.note) {
 				t.Fatalf("evidence %v lacks %q", got.Evidence, tc.note)
 			}
+			if tc.name == "an old version in its record is current when it reads current in place" {
+				if got.RecordedVersion != "0.9.0" || got.InstalledVersion != "1.0.1" {
+					t.Fatalf("recorded=%q installed=%q, want recorded=0.9.0 installed=1.0.1", got.RecordedVersion, got.InstalledVersion)
+				}
+			}
+		})
+	}
+}
+
+func TestClaudeStaleRecordRunsRefreshAndFailsWhenUnchanged(t *testing.T) {
+	for _, op := range []string{OpInstall, OpRefresh} {
+		t.Run(op, func(t *testing.T) {
+			f := newHostFixture(t, "claude")
+			if err := os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			f.claudeStore(f.userEntry("0.9.0"), f.current, true)
+			res, err := RunHostOperation(DefaultHosts(), f.env, op, HostOperationOptions{Only: []string{"claude"}, Confirm: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []string{
+				"claude plugin marketplace update orthic-labs",
+				"claude plugin update legion@orthic-labs --scope user",
+			}
+			if got := strings.Join(f.runner.joined(), "\n"); got != strings.Join(want, "\n") {
+				t.Fatalf("refresh was skipped or wrong\n got %q\nwant %q", got, strings.Join(want, "\n"))
+			}
+			if res.Status != "failed" {
+				t.Fatalf("status = %s, want failed when Claude's record stays at 0.9.0 (problems=%v)", res.Status, res.Problems)
+			}
+			joined := strings.Join(res.Problems, "|")
+			if !strings.Contains(joined, "0.9.0") || !strings.Contains(joined, "1.0.1") {
+				t.Fatalf("problems %v must name recorded 0.9.0 and source 1.0.1", res.Problems)
+			}
+			if len(res.Hosts) != 1 || res.Hosts[0].RecordedVersion != "0.9.0" || res.Hosts[0].InstalledVersion != "1.0.1" {
+				t.Fatalf("host readback = %+v, want recorded=0.9.0 installed=1.0.1", res.Hosts)
+			}
 		})
 	}
 }
