@@ -184,9 +184,9 @@ func TestStatsEmpty(t *testing.T) {
 
 func TestStatsHelp(t *testing.T) {
 	te := newTestEnv(t)
-	want := "lg-stats            this project: squeezes, gate verdicts, router hints, loop nudges, stop blocks, hook errors, decision-model usage\n" +
-		"lg-stats --since 24h | 7d\n" +
-		"lg-stats --shadow   what the decision model would have decided while in shadow mode\n"
+	want := "legion stats            this project: squeezes, gate verdicts, router hints, loop nudges, stop blocks, hook errors, decision-model usage\n" +
+		"legion stats --since 24h | 7d\n" +
+		"legion stats --shadow   what the decision model would have decided while in shadow mode\n"
 	for _, flag := range []string{"--help", "-h"} {
 		if got := te.mustRun(t, RunStats, flag); got != want {
 			t.Fatalf("%s: got %q", flag, got)

@@ -14,9 +14,9 @@ import (
 	"github.com/Orthic-Labs/legion/internal/repoctx"
 )
 
-const filesUsage = `lg-files "retry backoff"                      shortlist by keyword hits (git grep), else all code files
-lg-files "retry backoff" --max 120 --lines 80 cap candidates and the excerpt per file
-lg-files "auth" --glob 'src/**'
+const filesUsage = `legion files "retry backoff"                      shortlist by keyword hits (git grep), else all code files
+legion files "retry backoff" --max 120 --lines 80 cap candidates and the excerpt per file
+legion files "auth" --glob 'src/**'
 
 Each record is JSONL: {"id": <path>, "text": <path + matching lines + head excerpt>}.
 `

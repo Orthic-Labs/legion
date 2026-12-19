@@ -526,7 +526,7 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 			if cognitionEnabled(cfg) {
 				cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "unproven_criteria", Criterion: criteriaIDs(open), Task: task.ID})
 			}
-			items = append(items, stopItem(fmt.Sprintf("Unproven criteria: %s (lifecycle: %s). Prove each with lg-verify, or report each as pass, fail, blocked or not-run.", criteriaText(open), life), "verification", false))
+			items = append(items, stopItem(fmt.Sprintf("Unproven criteria: %s (lifecycle: %s). Prove each with legion verify, or report each as pass, fail, blocked or not-run.", criteriaText(open), life), "verification", false))
 		}
 	}
 	items = append(items, stopOtherItems(f, cfg)...)

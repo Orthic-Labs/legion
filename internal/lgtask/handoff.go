@@ -18,9 +18,9 @@ import (
 // lg-handoff, ported from bin/lg-handoff and checks.handoff_facts /
 // checks.write_handoff.
 
-const handoffUsage = `lg-handoff SLUG < narrative.md   write .legion/handoff/<date>-<slug>.md from facts plus your narrative
-lg-handoff --latest              print the newest handoff
-lg-handoff --list                list the newest ten
+const handoffUsage = `legion handoff SLUG < narrative.md   write .legion/handoff/<date>-<slug>.md from facts plus your narrative
+legion handoff --latest              print the newest handoff
+legion handoff --list                list the newest ten
 `
 
 var handoffHeadings = []string{

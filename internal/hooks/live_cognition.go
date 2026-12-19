@@ -189,7 +189,7 @@ func planOrderItems(ctx context.Context, db *sql.DB, env Envelope, proj string, 
 		return nil
 	}
 	cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "waiting_slice_changed", Slice: strings.Join(slices, ","), Plan: planMark(doc)})
-	return []StopResult{stopItem("Changed out of plan order: "+strings.Join(parts, "; ")+". Verify each prerequisite first (lg-verify --slice <id>), or revert the change.", "integrity", true)}
+	return []StopResult{stopItem("Changed out of plan order: "+strings.Join(parts, "; ")+". Verify each prerequisite first (legion verify --slice <id>), or revert the change.", "integrity", true)}
 }
 
 type openCriterion = evidence.OpenCriterion
@@ -787,5 +787,5 @@ func subagentPlanLine(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 	if !ok {
 		return ""
 	}
-	return fmt.Sprintf("Active plan `%s`: %s. Edit only files of a ready slice; a waiting slice's files are refused until its prerequisite passes lg-verify --slice <id>.", doc.Plan, planstate.Summary(states))
+	return fmt.Sprintf("Active plan `%s`: %s. Edit only files of a ready slice; a waiting slice's files are refused until its prerequisite passes legion verify --slice <id>.", doc.Plan, planstate.Summary(states))
 }

@@ -32,11 +32,11 @@ const SupervisedPrefix = "supervised task created/"
 
 // OwnerActions maps owner-only actions to the command that performs them.
 var OwnerActions = map[string]string{
-	"task.confirm":     "lg-task confirm",
-	"task.amend":       "lg-task amend",
-	"task.close_force": "lg-task close --force",
-	"task.off":         "lg-task off",
-	"task.replace":     "lg-task new --replace",
+	"task.confirm":     "legion task confirm",
+	"task.amend":       "legion task amend",
+	"task.close_force": "legion task close --force",
+	"task.off":         "legion task off",
+	"task.replace":     "legion task new --replace",
 }
 
 // Refused is a refused operation: a bad transition, a missing blocker, a

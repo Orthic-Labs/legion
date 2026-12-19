@@ -284,7 +284,7 @@ func TestTaskArgumentErrors(t *testing.T) {
 		code int
 		err  string
 	}{
-		{"no command", nil, 2, "usage: lg-task"},
+		{"no command", nil, 2, "usage: legion task"},
 		{"unknown command", []string{"frobnicate"}, 2, "invalid choice"},
 		{"new without a title", []string{"new"}, 2, "the following arguments are required: title"},
 		{"intent without its options", []string{"intent"}, 2, "required"},

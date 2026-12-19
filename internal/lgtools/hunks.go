@@ -14,13 +14,13 @@ import (
 	"github.com/Orthic-Labs/legion/internal/repoctx"
 )
 
-const hunksUsage = `lg-hunks                  hunks of the working tree vs the merge-base with the default branch (review scope)
-lg-hunks --worktree       unstaged and untracked changes (commit scope)
-lg-hunks --staged         staged changes
-lg-hunks --base REF       vs merge-base with REF
-lg-hunks --show h3 h7     print the full text of selected hunks (from the last listing)
-lg-hunks --jsonl          one JSON object per hunk {id,file,add,del,text}
-lg-hunks --stage h1 h4    stage exactly these hunks (after a --worktree listing)
+const hunksUsage = `legion hunks                  hunks of the working tree vs the merge-base with the default branch (review scope)
+legion hunks --worktree       unstaged and untracked changes (commit scope)
+legion hunks --staged         staged changes
+legion hunks --base REF       vs merge-base with REF
+legion hunks --show h3 h7     print the full text of selected hunks (from the last listing)
+legion hunks --jsonl          one JSON object per hunk {id,file,add,del,text}
+legion hunks --stage h1 h4    stage exactly these hunks (after a --worktree listing)
 `
 
 // hunkCache is the .legion/state/hunks.json listing that --show and --stage read.
@@ -83,7 +83,7 @@ func RunHunks(args []string, stdout, stderr io.Writer) int {
 		var saved hunkCache
 		data, readErr := os.ReadFile(cache)
 		if readErr != nil || json.Unmarshal(data, &saved) != nil {
-			return fail(stderr, "lg-hunks", "no cached listing; run lg-hunks first")
+			return fail(stderr, "lg-hunks", "no cached listing; run legion hunks first")
 		}
 		by := map[string]repoctx.Hunk{}
 		for _, h := range saved.Hunks {
@@ -106,7 +106,7 @@ func RunHunks(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 		if saved.Mode != "worktree" {
-			return fail(stderr, "lg-hunks", "--stage needs a --worktree listing (run: lg-hunks --worktree)")
+			return fail(stderr, "lg-hunks", "--stage needs a --worktree listing (run: legion hunks --worktree)")
 		}
 		var patch, whole []string
 		files := map[string][]repoctx.Hunk{}
@@ -135,7 +135,7 @@ func RunHunks(args []string, stdout, stderr io.Writer) int {
 			body := strings.Join(patch, "\n") + "\n"
 			_, errOut, code := repoctx.GitWithInput(proj, []byte(body), "apply", "--cached", "--recount", "-")
 			if code != 0 {
-				return fail(stderr, "lg-hunks", "git apply failed (worktree changed? re-run lg-hunks --worktree)\n"+repoctx.RunePrefix(errOut, 800))
+				return fail(stderr, "lg-hunks", "git apply failed (worktree changed? re-run legion hunks --worktree)\n"+repoctx.RunePrefix(errOut, 800))
 			}
 		}
 		for _, path := range whole {

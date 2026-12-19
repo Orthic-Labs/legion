@@ -63,7 +63,7 @@ func TestProgressionFollowsRecordedProof(t *testing.T) {
 		t.Fatalf("start: %s", got)
 	}
 	msg := EditBlock(doc, full(), "src/validate.go")
-	for _, want := range []string{"slice S2", "S1 (ready; lg-verify --slice S1, which runs `true`)", "Ready now: S1, S3."} {
+	for _, want := range []string{"slice S2", "S1 (ready; legion verify --slice S1, which runs `true`)", "Ready now: S1, S3."} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("the refusal names the slice, the prerequisite and its command: %q lacks %q", msg, want)
 		}

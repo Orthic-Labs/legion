@@ -37,7 +37,7 @@ func TestRunPreToolMandatoryFailureDeniesBeforeNextHandler(t *testing.T) {
 			called = append(called, name)
 			return HookResult{}, errors.New("broken")
 		})
-	if result.Decision != "deny" || result.Code != "hook_failure" || result.Reason != "[legion] a mandatory hook module failed; build operations are refused until it is repaired (lg-doctor lists the error)." {
+	if result.Decision != "deny" || result.Code != "hook_failure" || result.Reason != "[legion] a mandatory hook module failed; build operations are refused until it is repaired (legion doctor lists the error)." {
 		t.Fatalf("result = %#v", result)
 	}
 	if err == nil || len(called) != 1 || called[0] != "bash_gate" {

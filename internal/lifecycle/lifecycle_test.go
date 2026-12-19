@@ -345,7 +345,7 @@ func TestOwnerAuthorizeTerminalAndRefusal(t *testing.T) {
 		t.Fatalf("unknown action: %v %q", ok, why)
 	}
 	ok, why := st.OwnerAuthorize("/p", nil, false, "task.off", map[string]any{"task": "t1"}, nil, nil)
-	if ok || !strings.Contains(why, "lg-task off runs only from the owner's terminal") {
+	if ok || !strings.Contains(why, "legion task off runs only from the owner's terminal") {
 		t.Fatalf("non-terminal: %v %q", ok, why)
 	}
 	ok, why = st.OwnerAuthorize("/p", nil, true, "task.off", map[string]any{"task": "t1"}, nil, nil)

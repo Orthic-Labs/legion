@@ -164,7 +164,7 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	var intentID int64
 	err = db.QueryRowContext(ctx, "SELECT id FROM run_records WHERE type = 'intent' AND status = 'open' AND repo_key = ? AND kind = ? AND commit_sha = ? AND purpose IS NOT NULL ORDER BY id LIMIT 1", identity.repoKey, kind, identity.commit).Scan(&intentID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return deny(fmt.Sprintf("A %s request needs an intent record for this commit with a purpose. Record it with lg-task intent; the request then consumes it.", kind))
+		return deny(fmt.Sprintf("A %s request needs an intent record for this commit with a purpose. Record it with legion task intent; the request then consumes it.", kind))
 	}
 	if err != nil {
 		return deny("The intent record could not be read. Try again.")

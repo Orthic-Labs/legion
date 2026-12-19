@@ -117,7 +117,7 @@ func outsideText(doc planstate.Doc, states []planstate.SliceState, outside []str
 	parts := make([]string, len(outside))
 	for i, id := range outside {
 		dep, _ := doc.Slice(id)
-		how := "lg-verify --slice " + id
+		how := "legion verify --slice " + id
 		if dep.Manual {
 			how += " --confirm, by the owner"
 		}
@@ -153,11 +153,11 @@ func (e *Env) sliceGate(proj string, cfg map[string]any, doc planstate.Doc, s pl
 		return members, 0, false
 	}
 	if !confirm {
-		e.errf(verifyProg, "slice %s is manual: the owner confirms it with lg-verify --slice %s --confirm from a terminal", s.ID, s.ID)
+		e.errf(verifyProg, "slice %s is manual: the owner confirms it with legion verify --slice %s --confirm from a terminal", s.ID, s.ID)
 		return nil, exitRefused, true
 	}
 	if !e.terminal() {
-		e.errf(verifyProg, "confirming a manual slice is the owner's: not an owner context: lg-verify --slice %s --confirm runs only from the owner's terminal", s.ID)
+		e.errf(verifyProg, "confirming a manual slice is the owner's: not an owner context: legion verify --slice %s --confirm runs only from the owner's terminal", s.ID)
 		return nil, exitOwner, true
 	}
 	return nil, 0, false
@@ -191,7 +191,7 @@ func (e *Env) verifySlice(proj string, cfg map[string]any, id string, confirm, a
 	defer st.Close()
 	doc, ok := planstate.LoadDoc(guardValue(e.ctx(), st.S, planstate.KeySlices))
 	if !ok {
-		e.errf(verifyProg, "no active plan with slices; activate one with lg-guard plan <file>")
+		e.errf(verifyProg, "no active plan with slices; activate one with legion guard plan <file>")
 		return exitUsage
 	}
 	slice, ok := doc.Slice(id)
@@ -200,7 +200,7 @@ func (e *Env) verifySlice(proj string, cfg map[string]any, id string, confirm, a
 		return exitUsage
 	}
 	if planChanged(proj, doc) {
-		e.errf(verifyProg, "the plan changed since it was activated; run lg-guard plan <file> again")
+		e.errf(verifyProg, "the plan changed since it was activated; run legion guard plan <file> again")
 		return exitRefused
 	}
 	members, code, stop := e.sliceGate(proj, cfg, doc, slice, e.sliceStates(proj, cfg, st.S, doc), confirm)

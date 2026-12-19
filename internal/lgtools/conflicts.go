@@ -15,10 +15,10 @@ import (
 	"github.com/Orthic-Labs/legion/internal/repoctx"
 )
 
-const conflictsUsage = `lg-conflicts                                   list conflict blocks: id, file, ours/theirs sizes, first lines
-lg-conflicts --classify                        label each block with the decision model (if configured)
-lg-conflicts --show c3                         print one block (ours / base / theirs)
-lg-conflicts --take c3=ours c4=theirs c5=both  resolve blocks mechanically
+const conflictsUsage = `legion conflicts                                   list conflict blocks: id, file, ours/theirs sizes, first lines
+legion conflicts --classify                        label each block with the decision model (if configured)
+legion conflicts --show c3                         print one block (ours / base / theirs)
+legion conflicts --take c3=ours c4=theirs c5=both  resolve blocks mechanically
 `
 
 var conflictClasses = map[string]any{

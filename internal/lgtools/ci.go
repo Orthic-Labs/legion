@@ -21,9 +21,9 @@ import (
 // its failed jobs, a full log and an excerpt for each job, and a model
 // classification of each job when a decider is configured.
 
-const ciUsage = `lg-ci                 latest failed run for the current branch
-lg-ci --run ID        a specific run
-lg-ci --no-model      skip classification
+const ciUsage = `legion ci                 latest failed run for the current branch
+legion ci --run ID        a specific run
+legion ci --no-model      skip classification
 `
 
 const (

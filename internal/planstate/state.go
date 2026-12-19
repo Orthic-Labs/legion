@@ -402,7 +402,7 @@ func EditBlock(doc Doc, states []SliceState, rel string) string {
 			}
 			seen[dep] = true
 			d, _ := doc.Slice(dep)
-			how := "lg-verify --slice " + dep
+			how := "legion verify --slice " + dep
 			if d.Manual {
 				how += " --confirm, by the owner"
 			} else {

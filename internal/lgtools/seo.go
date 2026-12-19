@@ -20,7 +20,7 @@ func seoFail(stderr io.Writer, message string) int {
 func RunSEO(root string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	data, err := os.ReadFile(filepath.Join(root, "library", "marketing", "seo", "UPSTREAM"))
 	if err != nil {
-		return seoFail(stderr, fmt.Sprintf("cannot read UPSTREAM: %v. The seo skill lives in the shared skill library; run `lg-install library` to install and link it", err))
+		return seoFail(stderr, fmt.Sprintf("cannot read UPSTREAM: %v. The seo skill lives in the shared skill library; run `legion install library` to install and link it", err))
 	}
 	values := map[string]string{}
 	for _, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {

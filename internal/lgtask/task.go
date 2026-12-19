@@ -29,7 +29,7 @@ var (
 	citeRe         = regexp.MustCompile(`^(.+):([0-9]+)$`)
 )
 
-const taskUsage = "usage: lg-task [-h] {new,supervise,supervision,show,list,confirm,amend,close,off,finding,block,intent,after-failure} ...\n"
+const taskUsage = "usage: legion task [-h] {new,supervise,supervision,show,list,confirm,amend,close,off,finding,block,intent,after-failure} ...\n"
 
 var taskCommands = []string{"new", "supervise", "supervision", "show", "list", "confirm", "amend", "close", "off", "finding", "block", "intent", "after-failure"}
 
@@ -594,7 +594,7 @@ func (t *taskCmd) closeTask(a *parsedArgs) taskResult {
 		return done(1)
 	}
 	if open := t.unprovenAtCompletion(task); len(open) > 0 {
-		t.err("task %s is complete on record, but no pass of its own is recorded for %s on the tree that completed it; run lg-verify, or close it without completion with --force", task.ID, strings.Join(open, ", "))
+		t.err("task %s is complete on record, but no pass of its own is recorded for %s on the tree that completed it; run legion verify, or close it without completion with --force", task.ID, strings.Join(open, ", "))
 		return done(1)
 	}
 	if err := t.st.RequireSupervision(task.ID); err != nil {

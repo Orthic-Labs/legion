@@ -127,7 +127,7 @@ func preToolFallback(op OperationClass) HookResult {
 	if FailureDecision("pre_tool", "dispatcher", op) != DecisionDeny {
 		return FillDecision(HookResult{})
 	}
-	return HookResult{Decision: "deny", Reason: fmt.Sprintf("[legion] a mandatory hook module failed; %s operations are refused until it is repaired (lg-doctor lists the error).", strings.ReplaceAll(string(op), "_", " ")), Code: "hook_failure"}
+	return HookResult{Decision: "deny", Reason: fmt.Sprintf("[legion] a mandatory hook module failed; %s operations are refused until it is repaired (legion doctor lists the error).", strings.ReplaceAll(string(op), "_", " ")), Code: "hook_failure"}
 }
 
 // Leave a second for the host and 200ms for merge and rendering (run.py).

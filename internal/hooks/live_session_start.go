@@ -25,7 +25,7 @@ var sessionRules = []string{
 	"Ask the user only about choices that cannot be undone or that conflict; otherwise decide, and write the assumption down (plan file or final message).",
 	"A blocked or 'ask' command means: ask the user. Never route around it with a script, alias, encoding or another tool.",
 	"Bulk reading and searching goes to a cheap subagent where the tool has one; keep this thread for decisions.",
-	"Pre-digested tools beat raw output: lg-ctx, lg-hunks, lg-risk, lg-ci, lg-files. Big outputs are auto-squeezed.",
+	"Pre-digested tools beat raw output: legion ctx, legion hunks, legion risk, legion ci, legion files. Big outputs are auto-squeezed.",
 	"Ground material claims in live source, records or version-pinned docs; fetch a missing fact, never guess.",
 	"Test a decisive assumption once; settle a contradiction before using either side.",
 	"Before replying, reread the request; finish what is in scope; name what is undone.",
@@ -77,7 +77,7 @@ func liveSessionStartCfg(ctx context.Context, stores liveSessionStores, env Enve
 		if exe, err := os.Executable(); err == nil {
 			bin = filepath.Dir(exe)
 		}
-		lines = append(lines, fmt.Sprintf("legion tools: %s (if `lg-ctx` is not found, call it by that path, or have the user run `lg-install path` once)", strings.ReplaceAll(bin, "\\", "/")))
+		lines = append(lines, fmt.Sprintf("legion tools: %s/legion (every tool is a subcommand, as in `legion ctx`; if `legion` is not found, call it by that path, or have the user run `legion install path` once)", strings.ReplaceAll(bin, "\\", "/")))
 	}
 	if line := liveHookIdentity(ctx, stores.DB, env); line != "" {
 		lines = append(lines, line)
@@ -87,7 +87,7 @@ func liveSessionStartCfg(ctx context.Context, stores liveSessionStores, env Enve
 	}
 	lines = append(lines, "decision model: "+liveDecisionModel(cfg))
 	if env.Host == HostCodex || env.Host == HostAgy {
-		lines = append(lines, "gate.rules: a command that matches this repository's gate.rules needs the user's OK; the user runs `lg-guard approve <key>` in their own terminal, then you retry.")
+		lines = append(lines, "gate.rules: a command that matches this repository's gate.rules needs the user's OK; the user runs `legion guard approve <key>` in their own terminal, then you retry.")
 	}
 	rules := make([]string, len(sessionRules))
 	for i, r := range sessionRules {
@@ -123,13 +123,13 @@ func liveSessionRepoLines(ctx context.Context, stores liveSessionStores, lenv la
 	lines := []string{fmt.Sprintf("[legion] %s @ %s (vs %s: +%s -%s) dirty=%d lifecycle=%s evidence=%s",
 		filepath.Base(proj), branch, base, counts[1], counts[0], dirty, life, status)}
 	if view.Task != nil && dirty > 0 && hgContains([]string{"failed", "halted", "blocked", "implemented"}, life) {
-		lines = append(lines, fmt.Sprintf("!! task %s is %s (%s). Resolve that before new work, or tell the user. `lg-verify --status`.", view.Task.ID, strings.ToUpper(life), status))
+		lines = append(lines, fmt.Sprintf("!! task %s is %s (%s). Resolve that before new work, or tell the user. `legion verify --status`.", view.Task.ID, strings.ToUpper(life), status))
 	}
 	if view.Task != nil {
-		lines = append(lines, fmt.Sprintf("active task %s: %s (%d acceptance criteria; `lg-task show`)", view.Task.ID, view.Task.Title, len(view.Task.Criteria)))
+		lines = append(lines, fmt.Sprintf("active task %s: %s (%d acceptance criteria; `legion task show`)", view.Task.ID, view.Task.Title, len(view.Task.Criteria)))
 	}
 	if n := liveHookErrorCount(ctx, stores.User, proj, 24); n > 0 {
-		lines = append(lines, fmt.Sprintf("!! %d Legion hook error(s) in the last 24h (hooks fail open, so those checks did not run). `lg-doctor` lists them.", n))
+		lines = append(lines, fmt.Sprintf("!! %d Legion hook error(s) in the last 24h (hooks fail open, so those checks did not run). `legion doctor` lists them.", n))
 	}
 	if problem := liveHooksPathProblem(proj, lenv); problem != "" {
 		lines = append(lines, problem)
@@ -182,7 +182,7 @@ func liveHooksPathProblem(proj string, lenv ladder.Env) string {
 	if current == "" {
 		current = "unset"
 	}
-	return fmt.Sprintf("!! core.hooksPath no longer points at Legion's git hooks (now: %s), so commit and push checks are off. `lg-install git --repair` restores them.", current)
+	return fmt.Sprintf("!! core.hooksPath no longer points at Legion's git hooks (now: %s), so commit and push checks are off. `legion install git --repair` restores them.", current)
 }
 
 // hgSameHookPath is os.path.normcase(normpath(a)) == normcase(normpath(b)): only

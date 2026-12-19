@@ -179,7 +179,7 @@ func supervisionStop(ctx context.Context, db *sql.DB, env Envelope) (HookResult,
 		if state == "passed" {
 			return HookResult{}, false
 		}
-		reason = "supervision " + state + " prevents completion. Inspect lg-task supervision."
+		reason = "supervision " + state + " prevents completion. Inspect legion task supervision."
 	}
 	final := ""
 	if env.FinalMessage != nil {

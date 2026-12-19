@@ -13,9 +13,9 @@ import (
 	"github.com/Orthic-Labs/legion/internal/repoctx"
 )
 
-const riskUsage = `lg-risk [--base REF | --staged | --worktree]   score hunks, print tiers
-lg-risk --show deep|light|skip                  print the hunk texts for one tier
-lg-risk --no-model                              heuristics only
+const riskUsage = `legion risk [--base REF | --staged | --worktree]   score hunks, print tiers
+legion risk --show deep|light|skip                  print the hunk texts for one tier
+legion risk --no-model                              heuristics only
 `
 
 var (
@@ -165,7 +165,7 @@ func RunRiskModel(args []string, stdout, stderr io.Writer, model RiskModel) int 
 		data, err := os.ReadFile(outPath)
 		var saved riskCache
 		if err != nil || json.Unmarshal(data, &saved) != nil {
-			return fail(stderr, "lg-risk", "no saved risk listing; run lg-risk first")
+			return fail(stderr, "lg-risk", "no saved risk listing; run legion risk first")
 		}
 		for _, h := range saved.Hunks {
 			if h.Tier == tier {

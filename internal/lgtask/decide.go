@@ -27,18 +27,18 @@ const decideProg = "lg-decide"
 
 const decideHelp = `lg-decide: typed judgments from a decision model, and the commit classifier.
 
-  lg-decide doctor
-  lg-decide yes "Is this a flaky failure?" --state-file log.txt [--yes D --no D]
-  lg-decide pick "Which team owns this?" --option payments="Checkout" --option frontend="UI" --state "..."
-  lg-decide rate "How risky is this change?" --level low --level medium --level high --state-file diff.patch
-  lg-decide classify --items items.jsonl --instructions "Classify the failure." --class real="Assertion" --class flaky="Timing"
-  lg-decide check --items items.jsonl --question "Does it touch auth?" [--yes D --no D]
-  lg-decide score --items items.jsonl --question "Merge risk" --level low --level medium --level high
-  lg-decide rank --items items.jsonl --query "Where is retry backoff configured?" [--top 5]
-  lg-decide ask --questions-json '{"q": {...}}' --state-json '{...}'
-  lg-decide usage [--last N]
-  lg-decide commit [--rev REV | --diff FILE|-] [--corpus FILE] [--label NAME=RUBRIC ...] [--max-chars N] [--threshold P]
-  lg-decide commit-accuracy --labels FILE [--corpus FILE] [--threshold P]
+  legion decide doctor
+  legion decide yes "Is this a flaky failure?" --state-file log.txt [--yes D --no D]
+  legion decide pick "Which team owns this?" --option payments="Checkout" --option frontend="UI" --state "..."
+  legion decide rate "How risky is this change?" --level low --level medium --level high --state-file diff.patch
+  legion decide classify --items items.jsonl --instructions "Classify the failure." --class real="Assertion" --class flaky="Timing"
+  legion decide check --items items.jsonl --question "Does it touch auth?" [--yes D --no D]
+  legion decide score --items items.jsonl --question "Merge risk" --level low --level medium --level high
+  legion decide rank --items items.jsonl --query "Where is retry backoff configured?" [--top 5]
+  legion decide ask --questions-json '{"q": {...}}' --state-json '{...}'
+  legion decide usage [--last N]
+  legion decide commit [--rev REV | --diff FILE|-] [--corpus FILE] [--label NAME=RUBRIC ...] [--max-chars N] [--threshold P]
+  legion decide commit-accuracy --labels FILE [--corpus FILE] [--threshold P]
 
 Items are JSONL {"id", "text"} or plain lines. Output is TSV, or JSON with --json.
 Exit codes: 0 ok, 2 no backend or request failed, 3 commit flagged in enforcing mode.
@@ -850,7 +850,7 @@ func (d *decideRun) cmdDoctor() {
 			pass = "passed"
 		}
 		d.env.out("accuracy test: %s\n", pass)
-		d.env.outln("Note: lg-decide commit sends the diff, cut at a stated size, and the matching corpus rows to ScaleDown.")
+		d.env.outln("Note: legion decide commit sends the diff, cut at a stated size, and the matching corpus rows to ScaleDown.")
 		return
 	}
 	if backend == "" {
@@ -980,7 +980,7 @@ func (d *decideRun) cmdCommit() {
 	shadow := d.shadow()
 	threshold := d.threshold()
 	if !shadow && !d.accuracyPassed(threshold) {
-		d.fail("enforcing mode needs a passing accuracy test; run lg-decide commit-accuracy, or leave decide.shadow true")
+		d.fail("enforcing mode needs a passing accuracy test; run legion decide commit-accuracy, or leave decide.shadow true")
 	}
 	maxChars := int64(maxCharsDefault)
 	if a.Has("max_chars") {

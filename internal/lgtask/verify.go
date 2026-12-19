@@ -15,10 +15,10 @@ import (
 
 const verifyProg = "lg-verify"
 
-const verifyUsage = "usage: lg-verify [-h] [--rung {0,1,2,3}] [--status] [--list] [--affected]\n" +
+const verifyUsage = "usage: legion verify [-h] [--rung {0,1,2,3}] [--status] [--list] [--affected]\n" +
 	"                 [--for {push,commit}] [--json]\n" +
-	"       lg-verify --slice ID [--confirm] [--json]\n" +
-	"       lg-verify --baseline [--expect-fail CRITERION]... [--json]\n" +
+	"       legion verify --slice ID [--confirm] [--json]\n" +
+	"       legion verify --baseline [--expect-fail CRITERION]... [--json]\n" +
 	"\n" +
 	"  --slice ID       verify one slice of the active plan; refused until its prerequisites have a current pass\n" +
 	"  --confirm        with --slice: the owner passes a manual slice (terminal only)\n" +

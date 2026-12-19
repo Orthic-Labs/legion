@@ -60,7 +60,7 @@ func ConvertAsk(ctx context.Context, db *sql.DB, event Envelope, projectRoot str
 	if reason == "" {
 		reason = "Needs the owner's OK."
 	}
-	reason = fmt.Sprintf("%s\nlegion: this needs the owner's OK. Ask the owner. If they agree, THEY run `lg-guard approve %s` in their own terminal (it is blocked for you), then you retry the exact same call within %d min. Do not work around this with a different command.", reason, key, minutes)
+	reason = fmt.Sprintf("%s\nlegion: this needs the owner's OK. Ask the owner. If they agree, THEY run `legion guard approve %s` in their own terminal (it is blocked for you), then you retry the exact same call within %d min. Do not work around this with a different command.", reason, key, minutes)
 	return HookResult{Decision: "deny", Reason: reason, Context: merged.Context, UserMessage: "", Code: merged.Code}, nil
 }
 
