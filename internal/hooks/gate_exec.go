@@ -46,12 +46,69 @@ func hgExecView(text string, entries []ShellEntry) hgExecText {
 
 var hgHuskyOff = hgRx(`(?i)^HUSKY\s*=\s*0\b`)
 
+var hgEnvSetters = hgSet("export", "declare", "typeset", "readonly", "local", "setenv")
+
+// hgHuskyOffIn reports a command that turns the hook runner off through the
+// environment: as an assignment word or an env argument before the command, or
+// as an argument of export and its kind. The values are read, so a quoted word
+// is the same assignment; the same words later in another command (a commit
+// message) are data.
+func hgHuskyOffIn(cmd []hgWord) bool {
+	lead, setter := true, false
+	for _, w := range cmd {
+		if lead {
+			if hgHuskyOff.MatchString(w.value) {
+				return true
+			}
+			name := strings.ToLower(hgExeName(w.value))
+			if strings.HasPrefix(w.value, "-") || hgAssign.MatchString(w.value) || hgWrappers[name] {
+				continue
+			}
+			lead, setter = false, hgEnvSetters[name]
+			continue
+		}
+		if setter && hgHuskyOff.MatchString(w.value) {
+			return true
+		}
+	}
+	return false
+}
+
+// hgSubstitutions lists the command substitutions the shell expands in text:
+// $(...) and backtick pairs that are not escaped.
+func hgSubstitutions(body string) []string {
+	var out []string
+	for i := 0; i < len(body); i++ {
+		switch {
+		case body[i] == '\\':
+			i++
+		case body[i] == '$' && i+1 < len(body) && body[i+1] == '(':
+			k := matchingShell(body, i+1, '(', ')')
+			out = append(out, body[i+2:k])
+			i = k
+		case body[i] == '`':
+			k := len(body)
+			for q := i + 1; q < len(body); q++ {
+				if body[q] == '\\' {
+					q++
+				} else if body[q] == '`' {
+					k = q
+					break
+				}
+			}
+			out = append(out, body[i+1:k])
+			i = k
+		}
+	}
+	return out
+}
+
 // hgPipeToCode finds a pipe whose receiving command may take its program from
 // standard input. Group 2 is the command word, group 3 its arguments.
-var hgPipeToCode = hgRx(`\|&?\s*((?:(?:sudo|env|command|exec|nohup|time|nice)\s+(?:-\S+\s+)*)*)([A-Za-z][\w.+-]*)([^|;&\n]*)`)
+var hgPipeToCode = hgRx(`\|&?\s*((?:(?:sudo|env|command|exec|nohup|time|nice)\s+(?:-\S+\s+)*)*)([A-Za-z][\w.+-]*|\.)([^|;&\n)\x60]*)`)
 
 // hgDownloadPipe is a download piped into the next command.
-var hgDownloadPipe = hgRx(`(?is)\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^|;\n]*\|&?\s*((?:(?:sudo|env|command|exec|nohup|time|nice)\s+(?:-\S+\s+)*)*)([A-Za-z][\w.+-]*)([^|;&\n]*)`)
+var hgDownloadPipe = hgRx(`(?is)\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^|;\n]*\|&?\s*((?:(?:sudo|env|command|exec|nohup|time|nice)\s+(?:-\S+\s+)*)*)([A-Za-z][\w.+-]*|\.)([^|;&\n)\x60]*)`)
 
 func (v *hgExecText) scan(text string, entries []ShellEntry, depth int) {
 	if v.seen["s:"+text] || depth > hgMaxNest {
@@ -62,10 +119,8 @@ func (v *hgExecText) scan(text string, entries []ShellEntry, depth int) {
 	lx := hgLex(stripped)
 	v.shell = append(v.shell, lx.bare)
 	for _, cmd := range lx.cmds {
-		for _, w := range cmd {
-			if hgAssign.MatchString(w.rebuilt) && hgHuskyOff.MatchString(w.value) {
-				v.husky = true
-			}
+		if hgHuskyOffIn(cmd) {
+			v.husky = true
 		}
 	}
 	if entries == nil {
@@ -92,24 +147,42 @@ func (v *hgExecText) scan(text string, entries []ShellEntry, depth int) {
 			v.fed(es[0], d.body, depth)
 		}
 	}
+	// A here-document whose end marker is not quoted is expanded: a command
+	// substitution in it runs, whatever the document is written to.
+	for _, d := range docs {
+		if !d.quoted {
+			for _, sub := range hgSubstitutions(d.body) {
+				v.payload(sub, depth)
+			}
+		}
+	}
 	// What is piped into a program reader is code: the documents, here-strings
 	// and echoed or printed words that feed it are read as commands, and the
 	// whole text is read as it was before data was set apart.
-	if hgPipesIntoCode(lx.bare) {
+	if langs := hgPipedCode(lx.bare); len(langs) > 0 {
 		if !v.seen["r:"+text] {
 			v.seen["r:"+text] = true
 			v.shell = append(v.shell, text)
 		}
+		var data []string
 		for _, d := range docs {
-			v.payload(d.body, depth)
+			data = append(data, d.body)
 		}
 		for _, h := range lx.here {
-			v.payload(h.value, depth)
+			data = append(data, h.value)
 		}
 		for _, e := range entries {
 			if e.Exe == "echo" || e.Exe == "printf" {
-				lines := strings.NewReplacer(`\n`, "\n", `\t`, " ").Replace(strings.Join(e.Argv, " "))
-				v.payload(lines, depth)
+				data = append(data, strings.NewReplacer(`\n`, "\n", `\t`, " ").Replace(strings.Join(e.Argv, " ")))
+			}
+		}
+		for _, d := range data {
+			for _, lang := range langs {
+				if hgShellish(lang) {
+					v.payload(d, depth)
+				} else {
+					v.addProg(lang, d, true)
+				}
 			}
 		}
 	}
@@ -181,15 +254,17 @@ func hgQuoteJoin(words []string) string {
 	return strings.Join(quoted, " ")
 }
 
-// hgPipesIntoCode reports a pipe into an interpreter that runs what it reads.
-func hgPipesIntoCode(bare string) bool {
+// hgPipedCode names the kind of each interpreter a pipe feeds that runs what it
+// reads.
+func hgPipedCode(bare string) []string {
+	var langs []string
 	for _, m := range hgPipeToCode.FindAllStringSubmatch(bare, -1) {
 		exe := strings.ToLower(hgExeName(m[2]))
 		if hgStdinIsProgram(exe, strings.Fields(m[3])) {
-			return true
+			langs = append(langs, hgLang(exe))
 		}
 	}
-	return false
+	return langs
 }
 
 var hgPythonName = hgRx(`^(?:python[0-9.]*|py|pypy[0-9.]*)$`)
@@ -213,6 +288,8 @@ func hgLang(exe string) string {
 		return exe
 	case "iex", "invoke-expression":
 		return "iex"
+	case "source", ".":
+		return "shell"
 	}
 	return ""
 }
@@ -316,6 +393,15 @@ func hgStdinIsProgram(exe string, argv []string) bool {
 		return false
 	case "iex":
 		return true
+	}
+	if exe == "source" || exe == "." {
+		// They run a file; only standard input is a program read from the pipe.
+		for _, a := range argv {
+			if a == "-" || a == "/dev/stdin" || a == "/dev/fd/0" {
+				return true
+			}
+		}
+		return false
 	}
 	sawS := false
 	for i := 0; i < len(argv); i++ {
@@ -429,12 +515,23 @@ var hgProgCalls = map[string]*regexp.Regexp{
 	"php":    hgRx(`\b(?:unlink|rmdir|rename|ftruncate)\s*\(`),
 }
 
+// hgSubStdin is a substitution that reads standard input: $(cat), `cat -`.
+var hgSubStdin = hgRx(`(?:\$\(|\x60)\s*cat(?:\s+-|\s+/dev/(?:stdin|fd/0))?\s*(?:\)|\x60)`)
+
+// hgMatchesCode matches a repository rule against the executable text of a
+// command, the text every other rule reads, and not against its data.
+func hgMatchesCode(rx *regexp.Regexp, view hgExecText) bool {
+	for _, text := range view.shell {
+		if rx.MatchString(text) {
+			return true
+		}
+	}
+	return false
+}
+
 var hgSymlinkProg = hgRx(`\bos\.symlink\b|\bsymlinkSync\b`)
 
 func hgProgDestructive(p hgProg) bool {
-	if p.stdin {
-		return false
-	}
 	rx := hgProgCalls[p.lang]
 	return rx != nil && rx.MatchString(hgStripLiterals(p.lang, p.text))
 }
@@ -565,11 +662,55 @@ func hgDestructiveWhy(code []ShellEntry, view hgExecText) string {
 		if why := hgCatastrophicWhy(e); why != "" {
 			return why
 		}
+		if why := hgDelegatedWhy(e); why != "" {
+			return why
+		}
 	}
 	for _, text := range view.shell {
 		for _, c := range hgCatastrophic {
 			if c.rx.MatchString(text) {
 				return c.why
+			}
+		}
+	}
+	return ""
+}
+
+// hgDataHolders are commands whose arguments are text, not a command to run.
+var hgDataHolders = hgSet("echo", "printf", "cat", "tee", "git", "gh", "grep", "egrep", "fgrep", "rg", "sed", "awk", "head", "tail", "less", "more",
+	"diff", "jq", "test", "[", "wc", "sort", "cut", "tr", "uniq", "ls", "man", "type", "which", "touch", "mkdir",
+	"legion", "gate", "pulse", "curl", "wget", "sqlite3")
+var hgDeleteExes = hgSet("rm", "rmdir", "rd", "del", "erase", "remove-item", "ri")
+
+// hgDelegatedWhy reads the arguments of a command that is not known to hold
+// data as a command that may run: a wrapper this gate does not know (caffeinate,
+// flock), a remote shell (ssh) or the Windows bridge (win "..."). Only the
+// delete of the root, the home or a drive is looked for here, so that a wrapper
+// does not hide it. A word that is a delete command itself is read with the
+// words after it; a single argument that holds a command line is parsed and its
+// own commands are read.
+func hgDelegatedWhy(e ShellEntry) string {
+	if e.Exe == "" || hgDataHolders[e.Exe] || hgDeleteExes[e.Exe] || hgLang(e.Exe) != "" {
+		return ""
+	}
+	for i, a := range e.Argv {
+		name := strings.ToLower(hgExeName(a))
+		if !strings.ContainsAny(a, " \t\n") {
+			if hgDeleteExes[name] {
+				if why := hgCatastrophicWhy(ShellEntry{Exe: name, Argv: e.Argv[i+1:]}); why != "" {
+					return why
+				}
+			}
+			continue
+		}
+		// A line that ends in a stray quote (win "rd /s /q C:\") is read without it.
+		for _, line := range []string{a, strings.TrimRight(a, "\"'")} {
+			for _, sub := range hgParseShell(line, hgMaxNest) {
+				if hgDeleteExes[sub.Exe] {
+					if why := hgCatastrophicWhy(sub); why != "" {
+						return why
+					}
+				}
 			}
 		}
 	}
@@ -635,7 +776,7 @@ var hgSqliteDot = hgSet(".tables", ".table", ".schema", ".indexes", ".indices", 
 var hgSqliteFlags = hgSet("-readonly", "-batch", "-header", "-noheader", "-csv", "-column", "-json", "-line", "-list", "-html", "-table",
 	"-markdown", "-box", "-quote", "-ascii", "-tabs", "-echo", "-bail", "-stats", "-version", "-help", "-safe")
 var hgSqliteValueFlags = hgSet("-separator", "-nullvalue", "-newline", "-mmap", "-vfs")
-var hgSqliteWrite = hgRx(`\b(?:insert|update|delete|drop|create|alter|attach|detach|vacuum|reindex|analyze|begin|commit|rollback|savepoint|release|load_extension|writefile|readfile|edit|fts3_tokenizer)\b|\breplace\s+into\b`)
+var hgSqliteWrite = hgRx(`\b(?:insert|update|delete|drop|create|alter|attach|detach|vacuum|reindex|analyze|load_extension|writefile|readfile|fts3_tokenizer)\b|\bedit\s*\(|\breplace\s+into\b`)
 var hgSqliteStart = hgRx(`^(?:select|with|values|explain)\b|^pragma\s+(?:\w+\.)?(?:table_info|table_xinfo|table_list|index_list|index_info|index_xinfo|foreign_key_list|database_list|integrity_check|quick_check|compile_options|function_list|collation_list|page_count|freelist_count)\b[^=]*$`)
 
 // hgSqliteReadOnly reports a sqlite3 call that provably only reads one

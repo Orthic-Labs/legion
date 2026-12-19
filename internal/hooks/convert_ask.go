@@ -43,7 +43,7 @@ func ConvertAsk(ctx context.Context, db *sql.DB, event Envelope, projectRoot str
 		return denyAsk(merged, "approval state unavailable: "+err.Error()), err
 	}
 	if approved {
-		out := HookResult{Decision: "allow", Context: merged.Context}
+		out := HookResult{Decision: "allow", Context: merged.Context, UserMessage: merged.UserMessage}
 		if out.Context != "" {
 			out.Context += "\n"
 		}
@@ -61,11 +61,11 @@ func ConvertAsk(ctx context.Context, db *sql.DB, event Envelope, projectRoot str
 		reason = "Needs the owner's OK."
 	}
 	reason = fmt.Sprintf("%s\nlegion: this needs the owner's OK. Ask the owner. If they agree, THEY run `legion guard approve %s` in their own terminal (it is blocked for you), then you retry the exact same call within %d min. Do not work around this with a different command.", reason, key, minutes)
-	return HookResult{Decision: "deny", Reason: reason, Context: merged.Context, UserMessage: "", Code: merged.Code}, nil
+	return HookResult{Decision: "deny", Reason: reason, Context: merged.Context, UserMessage: merged.UserMessage, Code: merged.Code}, nil
 }
 
 func denyAsk(merged HookResult, reason string) HookResult {
-	return HookResult{Decision: "deny", Reason: reason, Context: merged.Context, UserMessage: "", Code: merged.Code}
+	return HookResult{Decision: "deny", Reason: reason, Context: merged.Context, UserMessage: merged.UserMessage, Code: merged.Code}
 }
 
 func approvalTTL(cfg map[string]any) int {

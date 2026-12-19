@@ -259,6 +259,8 @@ func hgLex(text string) hgLexed {
 					nested = append(nested, body[p+2:k])
 					dyn.WriteString(body[p+2:k] + " ")
 					subs.WriteString("$(" + hgInnerBare(body[p+2:k]) + ")")
+					// The payload is parsed again as a whole; what is inside it is its own.
+					p = k
 				}
 			}
 			// A backtick pair inside double quotes substitutes too, unless it is
@@ -283,7 +285,12 @@ func hgLex(text string) hgLexed {
 					p = k
 				}
 			}
-			emit(`"` + subs.String() + `"`)
+			if skip {
+				// A here-string operand is data, but a substitution in it runs.
+				bare.WriteString(" " + subs.String() + " ")
+			} else {
+				emit(`"` + subs.String() + `"`)
+			}
 			rebuilt.WriteString(`""`)
 			value.WriteString(hgUnescapeDouble(body))
 			in = true
@@ -309,7 +316,7 @@ func hgLex(text string) hgLexed {
 			k := matchingShell(text, i+1, '(', ')')
 			nested = append(nested, text[i+2:k])
 			dyn.WriteString(text[i+2:k] + " ")
-			emit("$(" + hgInnerBare(text[i+2:k]) + ")")
+			bare.WriteString("$(" + hgInnerBare(text[i+2:k]) + ")")
 			rebuilt.WriteString(`""`)
 			in = true
 			i = k
@@ -331,7 +338,7 @@ func hgLex(text string) hgLexed {
 			}
 			nested = append(nested, text[i+1:k])
 			dyn.WriteString(text[i+1:k] + " ")
-			emit("`" + hgInnerBare(text[i+1:k]) + "`")
+			bare.WriteString("`" + hgInnerBare(text[i+1:k]) + "`")
 			rebuilt.WriteString(`""`)
 			in = true
 			i = k

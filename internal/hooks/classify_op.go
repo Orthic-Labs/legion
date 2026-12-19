@@ -405,11 +405,14 @@ func ClassifyOp(env Envelope, projectRoot string, policy ClassificationPolicy) (
 var hookHeredoc = regexp.MustCompile(`<<-?\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_]\w*))`)
 
 // hgHeredoc is one document: the command line that opened it, where its
-// operator stands in that line, and its body.
+// operator stands in that line, and its body. quoted is set when the end marker
+// was quoted: the shell then leaves the body as it is, and when it is not, the
+// body is expanded, so a command substitution in it runs.
 type hgHeredoc struct {
-	line string
-	pos  int
-	body string
+	line   string
+	pos    int
+	body   string
+	quoted bool
 }
 
 // hgDataAt reports whether byte pos of a line is inside a quoted span or after
@@ -478,9 +481,11 @@ func hgSplitHeredocs(text string) (string, []hgHeredoc) {
 				continue
 			}
 			var word string
+			quoted := false
 			for j := 2; j < len(m); j += 2 {
 				if m[j] >= 0 {
 					word = line[m[j]:m[j+1]]
+					quoted = j < 6
 					break
 				}
 			}
@@ -488,7 +493,7 @@ func hgSplitHeredocs(text string) (string, []hgHeredoc) {
 			for i < len(lines) && strings.TrimSpace(lines[i]) != word {
 				i++
 			}
-			docs = append(docs, hgHeredoc{line: line, pos: m[0], body: strings.Join(lines[start:min(i, len(lines))], "\n")})
+			docs = append(docs, hgHeredoc{line: line, pos: m[0], body: strings.Join(lines[start:min(i, len(lines))], "\n"), quoted: quoted})
 			i++
 		}
 	}

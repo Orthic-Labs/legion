@@ -799,6 +799,25 @@ func hgHiddenExec(view hgExecText, entries []ShellEntry) string {
 			}
 		}
 	}
+	if inline {
+		// The interpreter has a program of its own, but if that program reads
+		// the pipe as code (source /dev/stdin, "$(cat)") the download runs.
+		for _, e := range entries {
+			if (e.Exe == "source" || e.Exe == ".") && hgStdinIsProgram(e.Exe, e.Argv) {
+				return hgRemoteWhy
+			}
+		}
+		for _, text := range view.shell {
+			if hgSubStdin.MatchString(text) {
+				return hgRemoteWhy
+			}
+		}
+		for _, p := range view.progs {
+			if hgSubStdin.MatchString(p.text) {
+				return hgRemoteWhy
+			}
+		}
+	}
 	for _, p := range view.progs {
 		if inline && !p.stdin && hgStdinExec.MatchString(p.text) {
 			return hgRemoteWhy
@@ -1262,7 +1281,7 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 			continue
 		}
 		rx, err := regexp.Compile(match)
-		if err != nil || !rx.MatchString(text) {
+		if err != nil || !hgMatchesCode(rx, view) {
 			continue
 		}
 		decision := "ask"
