@@ -10,8 +10,12 @@ on:
         description: Sign and verify the macOS and Windows programs, and publish nothing
         type: boolean
         default: false
+      publish:
+        description: With release_tag set, publish the staged release; false builds, signs and stages it only
+        type: boolean
+        default: true
       release_tag:
-        description: Publish the commit this run builds as this new version tag, v<version> or v<version>-<suffix>; empty publishes nothing
+        description: Release tag for this run, v<version> or v<version>-<suffix>; empty builds no release
         type: string
         default: ""
 permissions:
@@ -1164,9 +1168,20 @@ jobs:
         with:
           name: release-manifest-signature
           path: ${{ runner.temp }}/release
-      - name: Check the packaged release again and publish it
+      - name: Check the packaged release again and stage or publish it
         run: |
           set -euo pipefail
           go run ./cmd/xtask package-release --check --out "$RUNNER_TEMP/release"
           grep -q '^  "signed": true' "$RUNNER_TEMP/release/release-archives.json"
-          sh scripts/ci/publish_release.sh "$RELEASE_TAG" "$RUNNER_TEMP/release" "$RUNNER_TEMP/stage" --publish
+          if [ "${{ inputs.publish }}" = "true" ]; then
+            sh scripts/ci/publish_release.sh "$RELEASE_TAG" "$RUNNER_TEMP/release" "$RUNNER_TEMP/stage" --publish
+          else
+            sh scripts/ci/publish_release.sh "$RELEASE_TAG" "$RUNNER_TEMP/release" "$RUNNER_TEMP/stage"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: (!inputs.publish)
+        with:
+          name: release-staged
+          path: ${{ runner.temp }}/stage
+          retention-days: 1
+          if-no-files-found: error
