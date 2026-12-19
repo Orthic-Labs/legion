@@ -53,21 +53,23 @@ func QualifyTool(ctx context.Context, name, executable string, versionArgs []str
 	out, err := exec.CommandContext(probeCtx, executable, versionArgs...).CombinedOutput()
 	sum := sha256.Sum256(out)
 	result.Probe.OutputDigest = "sha256:" + hex.EncodeToString(sum[:])
+	// A program that is not there is missing however long the search for it
+	// took: on a busy machine the PATH search alone can outlast the timeout.
+	if err != nil && (errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist)) {
+		result.Status = ToolMissingExecutable
+		return result
+	}
 	if probeCtx.Err() == context.DeadlineExceeded {
 		result.Status = ToolTimeout
 		result.Error = probeCtx.Err().Error()
 		return result
 	}
 	if err != nil {
-		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
-			result.Status = ToolMissingExecutable
-		} else {
-			result.Status = ToolProbeError
-			result.Error = err.Error()
-			if ee, ok := err.(*exec.ExitError); ok {
-				code := ee.ExitCode()
-				result.Probe.ExitCode = &code
-			}
+		result.Status = ToolProbeError
+		result.Error = err.Error()
+		if ee, ok := err.(*exec.ExitError); ok {
+			code := ee.ExitCode()
+			result.Probe.ExitCode = &code
 		}
 		return result
 	}

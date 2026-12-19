@@ -28,6 +28,15 @@ func TestQualifyToolMissing(t *testing.T) {
 	}
 }
 
+// A missing program is missing even when its PATH search outlasts the timeout,
+// as on a loaded Windows machine: the test spends the whole timeout up front.
+func TestQualifyToolMissingAfterTimeout(t *testing.T) {
+	got := QualifyTool(context.Background(), "missing", "definitely-not-a-real-tool-9f2", nil, time.Nanosecond)
+	if got.Status != ToolMissingExecutable {
+		t.Fatalf("status = %q", got.Status)
+	}
+}
+
 func TestQualifyToolTimeout(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("portable shell timeout fixture is unavailable")
