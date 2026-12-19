@@ -484,7 +484,7 @@
     },
     "lg-designer": {
       "kind": "command-line-tool",
-      "summary": "Legion's designer tools, run as `legion designer <design-gate|open-for-review|detect|live>`: the design gate, open-for-review, the anti-pattern detector and the live browser session. They are Node scripts: the release ships them under share/legion/assets/tools/designer and a checkout runs them from tools/designer.",
+      "summary": "Legion's designer tools, run as `legion designer <detect|context|live-commit-manual-edits>`: the anti-pattern detector, the project context loader and the manual-edit commit. They are Node scripts: the release ships them under share/legion/assets/tools/designer and a checkout runs them from tools/designer. The other designer steps (live server, video and deck export, verify) have no script in this release and are reported as not run.",
       "degradation": "The step that calls `legion designer` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
         "kind": "command-version",

@@ -41,14 +41,14 @@ func TestDesignerDispatchRejectsNoToolAndUnknownTool(t *testing.T) {
 	if code := RunDesigner(filepath.Join(t.TempDir(), "bin", "legion"), nil, strings.NewReader(""), &out, &errOut); code != 2 {
 		t.Fatalf("no tool: code %d", code)
 	}
-	if !strings.HasPrefix(errOut.String(), "legion designer: usage: legion designer <design-gate|open-for-review|detect|live>") {
+	if !strings.HasPrefix(errOut.String(), "legion designer: usage: legion designer <detect|context|live-commit-manual-edits>") {
 		t.Errorf("no tool: stderr %q", errOut.String())
 	}
 	errOut.Reset()
 	if code := RunDesigner(filepath.Join(t.TempDir(), "bin", "legion"), []string{"lg-designer"}, strings.NewReader(""), &out, &errOut); code != 2 {
 		t.Fatalf("unknown tool: code %d", code)
 	}
-	if !strings.Contains(errOut.String(), "no tool named 'lg-designer'. Known: design-gate, open-for-review, detect, live") {
+	if !strings.Contains(errOut.String(), "no tool named 'lg-designer'. Known: detect, context, live-commit-manual-edits") {
 		t.Errorf("unknown tool: stderr %q", errOut.String())
 	}
 }

@@ -10,19 +10,20 @@ import (
 	"strings"
 )
 
-// designerEntries maps each `legion designer` tool to its script under the
-// designer tree (tools/designer in a checkout, share/legion/assets/tools/designer
-// in a release). The map is the one bin/lg-designer ran; the tools are Node
-// programs that run in the caller's standard streams.
+// designerEntries maps each `legion designer` tool to the script that implements
+// it, under the designer tree (tools/designer in a checkout,
+// share/legion/assets/tools/designer in a release). Each script is a Node
+// program that runs with the caller's standard streams. A subcommand the skills
+// call with no script behind it is not listed: its skill step is written as
+// not available rather than dispatched to a missing file.
 var designerEntries = map[string]string{
-	"design-gate":     "scripts/design-gate.mjs",
-	"open-for-review": "scripts/open-for-review.mjs",
-	"detect":          "engine/scripts/detector/cli/main.mjs",
-	"live":            "engine/scripts/live-browser.js",
+	"detect":                   "engine/scripts/detector/cli/main.mjs",
+	"context":                  "engine/scripts/context.mjs",
+	"live-commit-manual-edits": "engine/scripts/live-commit-manual-edits.mjs",
 }
 
 // designerToolNames is the list shown in usage errors, in a fixed order.
-var designerToolNames = []string{"design-gate", "open-for-review", "detect", "live"}
+var designerToolNames = []string{"detect", "context", "live-commit-manual-edits"}
 
 // designerAncestors is how far above the program's directory a checkout's
 // tools/designer is looked for: bin/legion finds the checkout root, and

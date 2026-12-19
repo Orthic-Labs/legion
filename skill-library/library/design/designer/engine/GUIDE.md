@@ -6,6 +6,8 @@ user-invocable: false
 argument-hint: "[craft|shape · audit|critique · animate|bolder|colorize|delight|layout|overdrive|quieter|typeset · morph|clarify|distill · harden|onboard|optimize|polish · init|document|extract|live] [target]"
 license: Apache 2.0
 ---
+> **Not in this release.** The `legion designer` subcommands marked "(not in this release)" below have no script in the shipped tree. Do not run them. Report the step as not run and do not claim its result.
+
 
 Designs and iterates production-grade frontend interfaces. Real working code, committed design choices, exceptional craft.
 
@@ -17,7 +19,7 @@ You MUST do these steps before proceeding:
 2. If the user invoked a sub-command (`craft`, `shape`, `audit`, `polish`, ...), you MUST read `reference/<command>.md` next. Non-optional. The reference defines the command's flow; without it you will skip steps the user expects.
 3. Familiarize yourself with any existing design system, conventions, and components in the code. Read at least one project file (CSS / tokens / theme / a representative component or page). **Required even when you've loaded a sub-command reference in step 2.** Don't reinvent the wheel; use what's there when it works, branch out when the UX wins.
 4. Read the matching register reference. **This is non-optional; skipping it produces generic output.** If the project is marketing, a landing page, a campaign, long-form content, or a portfolio (design IS the product), read `reference/brand.md`. If it is app UI, admin, a dashboard, or a tool (design SERVES the product), read `reference/product.md`. Pick by first match: (1) task cue ("landing page" vs "dashboard"); (2) surface in focus (the page, file, or route being worked on); (3) `register` field in PRODUCT.md.
-5. **If the project is brand-new (no existing CSS tokens / theme / committed brand colors found in step 3)**, run `legion designer palette` to receive a brand seed color and composition guidance. This is the anchor for your primary brand color. Compose the rest of the palette (bg, surface, ink, accent, muted) around it per the script's instructions. Use OKLCH throughout. **Skip this step only if step 3 found committed brand colors in existing tokens; in that case identity-preservation wins.**
+5. **If the project is brand-new (no existing CSS tokens / theme / committed brand colors found in step 3)**, run `palette (not in this release)` to receive a brand seed color and composition guidance. This is the anchor for your primary brand color. Compose the rest of the palette (bg, surface, ink, accent, muted) around it per the script's instructions. Use OKLCH throughout. **Skip this step only if step 3 found committed brand colors in existing tokens; in that case identity-preservation wins.**
 
 ## Design guidance
 
@@ -140,11 +142,11 @@ The `hooks <on|off|status|...>` management command is detailed below. Standalone
 
 ### Deliverables engine (huashu)
 
-The `deck` / `motion` / `video` commands route into the folded-in **huashu** sub-engine (`huashu/GUIDE.md` + `huashu/references/` + `huashu/scripts/` + `huashu/assets/`). It turns a design into a shippable artifact: HTML slides exported to editable PPTX/PDF (`legion designer export-deck-pptx`), a Stage+Sprite motion timeline rendered to MP4/GIF (`legion designer render-video`). Output is silent: this skill does not produce voiceover, narration, music, or sound effects. Device frames (iOS / Android / macOS / browser) live in `huashu/assets/`. When one of these commands is invoked, read `huashu/GUIDE.md` first for its 7-phase flow, then the matching `huashu/references/*.md`. **Setup note:** the huashu export/render steps run through the designer entries (`legion designer <name>`) and need a host Chromium and `ffmpeg`, which the host must provide (if absent, report the step as not run); no Python or Node install is required for them. The design phases work without that toolchain; only the final export step needs it.
+The `deck` / `motion` / `video` commands route into the folded-in **huashu** sub-engine (`huashu/GUIDE.md` + `huashu/references/` + `huashu/scripts/` + `huashu/assets/`). It turns a design into a shippable artifact: HTML slides exported to editable PPTX/PDF (`export-deck-pptx (not in this release)`), a Stage+Sprite motion timeline rendered to MP4/GIF (`render-video (not in this release)`). Output is silent: this skill does not produce voiceover, narration, music, or sound effects. Device frames (iOS / Android / macOS / browser) live in `huashu/assets/`. When one of these commands is invoked, read `huashu/GUIDE.md` first for its 7-phase flow, then the matching `huashu/references/*.md`. **Setup note:** the huashu export/render steps run through the designer entries (`legion designer <name>`) and need a host Chromium and `ffmpeg`, which the host must provide (if absent, report the step as not run); no Python or Node install is required for them. The design phases work without that toolchain; only the final export step needs it.
 
 ### Routing rules
 
-1. **No argument**: the user is asking "what should I do?" Make the menu context-aware instead of static. Setup has already run `legion designer context`; if that reported `NO_PRODUCT_MD` you are already in init (setup), so finish that and skip this. Otherwise run `legion designer context-signals` once and read its JSON, then lead with the **2-3 highest-value next commands**, each with a one-line reason pulled from the signals, followed by the full menu (the table above, grouped by category). **Never auto-run a command; the recommendation is a suggestion the user confirms.**
+1. **No argument**: the user is asking "what should I do?" Make the menu context-aware instead of static. Setup has already run `legion designer context`; if that reported `NO_PRODUCT_MD` you are already in init (setup), so finish that and skip this. Otherwise run `context-signals (not in this release)` once and read its JSON, then lead with the **2-3 highest-value next commands**, each with a one-line reason pulled from the signals, followed by the full menu (the table above, grouped by category). **Never auto-run a command; the recommendation is a suggestion the user confirms.**
 
    Reason over the signals; there is no score to obey:
    - `setup.hasDesign` false while `setup.hasCode` true → `document` (capture the visual system).

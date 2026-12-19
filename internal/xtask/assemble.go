@@ -387,12 +387,13 @@ func assembleAssets(repo, assets, schemaPath string) ([]byte, error) {
 	if err := assembleFlattenLibrary(filepath.Join(repo, "skill-library", "library"), filepath.Join(assets, "skills")); err != nil {
 		return nil, err
 	}
-	// `legion designer` runs the designer scripts from here. The detector's test
-	// fixtures and smoke test are development files and do not ship.
-	designerFilter := assembleDefaultFilter()
-	designerFilter.names = append(designerFilter.names, "tests")
-	if err := assembleCopyTree(filepath.Join(repo, "tools", "designer"), filepath.Join(assets, "tools", "designer"), designerFilter); err != nil {
-		return nil, err
+	// `legion designer` runs the designer scripts from here: the files in
+	// assembleDesignerFiles, which are the scripts of its dispatch table and every
+	// module they import. Nothing else of the designer tree ships.
+	for _, rel := range assembleDesignerFiles {
+		if err := assembleCopyFile(filepath.Join(repo, "tools", "designer", filepath.FromSlash(rel)), filepath.Join(assets, "tools", "designer", filepath.FromSlash(rel)), 0o644); err != nil {
+			return nil, err
+		}
 	}
 	schemaRaw, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(assembleMCPSchemaSource)))
 	if err != nil {
@@ -412,6 +413,40 @@ func assembleAssets(repo, assets, schemaPath string) ([]byte, error) {
 		return nil, err
 	}
 	return policy, nil
+}
+
+// assembleDesignerFiles are the files of tools/designer that the release ships:
+// the entry scripts of the `legion designer` dispatch table (detect, context,
+// live-commit-manual-edits) and their static import closure. The closure is
+// checked by TestDesignerFilesAreClosed; a file added to an entry's imports
+// must be added here.
+var assembleDesignerFiles = []string{
+	"engine/scripts/context.mjs",
+	"engine/scripts/detector/cli/main.mjs",
+	"engine/scripts/detector/design-system.mjs",
+	"engine/scripts/detector/engines/browser/detect-url-cdp.mjs",
+	"engine/scripts/detector/engines/browser/detect-url.mjs",
+	"engine/scripts/detector/engines/regex/detect-text.mjs",
+	"engine/scripts/detector/engines/site/sweep.mjs",
+	"engine/scripts/detector/engines/static-html/css-cascade.mjs",
+	"engine/scripts/detector/engines/static-html/detect-html.mjs",
+	"engine/scripts/detector/engines/visual/screenshot-contrast.mjs",
+	"engine/scripts/detector/findings.mjs",
+	"engine/scripts/detector/node/file-system.mjs",
+	"engine/scripts/detector/profile/profiler.mjs",
+	"engine/scripts/detector/registry/antipatterns.mjs",
+	"engine/scripts/detector/rules/checks.mjs",
+	"engine/scripts/detector/shared/color.mjs",
+	"engine/scripts/detector/shared/constants.mjs",
+	"engine/scripts/detector/shared/page.mjs",
+	"engine/scripts/live-commit-manual-edits.mjs",
+	"engine/scripts/live-copy-edit-agent.mjs",
+	"engine/scripts/live-manual-edit-evidence.mjs",
+	"engine/scripts/live/manual-edits-buffer.mjs",
+	"engine/scripts/lib/impeccable-config.mjs",
+	"engine/scripts/lib/impeccable-paths.mjs",
+	"engine/scripts/lib/is-generated.mjs",
+	"engine/scripts/lib/target-args.mjs",
 }
 
 func assembleFlattenLibrary(library, skills string) error {

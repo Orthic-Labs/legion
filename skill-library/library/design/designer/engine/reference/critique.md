@@ -1,3 +1,5 @@
+> **Not in this release.** The `legion designer` subcommands marked "(not in this release)" below have no script in the shipped tree. Do not run them. Report the step as not run and do not claim its result.
+
 ### Purpose
 
 Resolve one stable target, run a design assessment plus independent deterministic/rendered evidence, synthesize a design critique, and persist a snapshot when available. The chat response is the primary deliverable; the snapshot is an archive/backlog for future commands.
@@ -22,7 +24,7 @@ Resolve one stable target, run a design assessment plus independent deterministi
    - "this page" -> the current URL or source file
 2. **Compute the slug**:
    ```bash
-   legion designer critique-storage slug "<resolved-path-or-url>"
+   critique-storage (not in this release) slug "<resolved-path-or-url>"
    ```
    Keep it. If the command exits non-zero, skip persistence and trend for this run, but continue the critique.
 3. **Read `.impeccable/critique/ignore.md`** if it exists. Drop matching findings silently; it is the only prior-run input critique consumes.
@@ -193,7 +195,7 @@ Skip this step if the Setup slug was null (vague or root-level target).
 2. **Pass the structured metadata** through `IMPECCABLE_CRITIQUE_META` (JSON), then run the write command:
    ```bash
    IMPECCABLE_CRITIQUE_META='{"target":"<user phrasing>","total_score":<n>,"p0_count":<n>,"p1_count":<n>}' \
-     legion designer critique-storage write <slug> <body-file>
+     critique-storage (not in this release) write <slug> <body-file>
    ```
    The helper prints the absolute path it wrote.
 
@@ -201,7 +203,7 @@ Skip this step if the Setup slug was null (vague or root-level target).
 
 4. **Read the trend** for context:
    ```bash
-   legion designer critique-storage trend <slug> 5
+   critique-storage (not in this release) trend <slug> 5
    ```
    This returns a JSON array of the last 5 frontmatter entries (including the one you just wrote).
 

@@ -1,3 +1,5 @@
+> **本版本未提供。** 下文标注 "(not in this release)" 的 `legion designer` 子命令在发布的工具树中没有对应脚本。不要运行它们；将该步骤报告为未运行，不要声称有结果。
+
 # Verification：输出验证流程
 
 一些 design-agent 原生环境（如 Claude.ai Artifacts）有内置的 `fork_verifier_agent` 起 subagent 用 iframe 截图检查。大部分 agent 环境（Claude Code / Codex / Cursor / Trae / 等）里没有这个内置能力——用 Playwright 手动做就能覆盖相同的验证场景。
@@ -21,7 +23,7 @@ open -a "Google Chrome" "/path/to/your/design.html"
 HTML文件里最常见的问题是JS报错导致白屏。用Playwright跑一遍：
 
 ```bash
-legion designer verify path/to/design.html
+verify (not in this release) path/to/design.html
 ```
 
 这个脚本会：
@@ -30,7 +32,7 @@ legion designer verify path/to/design.html
 3. 抓取控制台错误
 4. 报告status
 
-详见`legion designer verify`。
+详见`verify (not in this release)`。
 
 
 ### 3. 多视口检查
@@ -38,7 +40,7 @@ legion designer verify path/to/design.html
 如果是响应式设计，抓多个viewport：
 
 ```bash
-legion designer verify design.html --viewports 1920x1080,1440x900,768x1024,375x667
+verify (not in this release) design.html --viewports 1920x1080,1440x900,768x1024,375x667
 ```
 
 ### 4. 交互检查
@@ -54,14 +56,14 @@ page.video.record('interaction.mp4')
 Deck类HTML，一张张截：
 
 ```bash
-legion designer verify deck.html --slides 10  # 截前10张
+verify (not in this release) deck.html --slides 10  # 截前10张
 ```
 
 生成 `deck-slide-01.png`、`deck-slide-02.png`... 方便快速浏览。
 
 ## Playwright Setup
 
-`legion designer verify` 使用宿主的 Chromium，无需另外安装 Playwright 或 Python。宿主没有可用的 Chromium 时，如实报告验证未运行，不要声称已验证。自己写的 Playwright 脚本才需要自行安装 Playwright。
+`verify (not in this release)` 使用宿主的 Chromium，无需另外安装 Playwright 或 Python。宿主没有可用的 Chromium 时，如实报告验证未运行，不要声称已验证。自己写的 Playwright 脚本才需要自行安装 Playwright。
 
 ## 截图最佳实践
 
@@ -156,17 +158,17 @@ open screenshot.png
 
 ```bash
 # 基础：打开+截图+抓错
-legion designer verify design.html
+verify (not in this release) design.html
 
 # 多viewport
-legion designer verify design.html --viewports 1920x1080,375x667
+verify (not in this release) design.html --viewports 1920x1080,375x667
 
 # 多slide
-legion designer verify deck.html --slides 10
+verify (not in this release) deck.html --slides 10
 
 # 输出到指定目录
-legion designer verify design.html --output ./screenshots/
+verify (not in this release) design.html --output ./screenshots/
 
 # headless=false，打开真实浏览器给你看
-legion designer verify design.html --show
+verify (not in this release) design.html --show
 ```
