@@ -123,11 +123,16 @@ func hgAddTargets(proj, cwd string, entries []ShellEntry, cmd string) (paths []s
 	if cwd != "" {
 		base = cwd
 	}
+	// One directory has several spellings: an 8.3 short name on Windows
+	// (RUNNER~1), a symlinked parent on macOS (/var -> /private/var). Paths
+	// are compared in their real form, or a named file looks outside the
+	// checkout and the whole tree is scanned.
+	base, real := hgRealPath(base), hgRealPath(proj)
 	adds, tracked, moved, followed := 0, false, false, 0
 	for i, e := range entries {
 		if hgMoveExes[e.Exe] {
 			if i == 0 && e.Exe == "cd" && len(e.Argv) == 1 && filepath.IsAbs(e.Argv[0]) && !strings.ContainsAny(e.Argv[0], "$`*?[~") && strings.HasPrefix(strings.TrimSpace(cmd), "cd ") {
-				base = filepath.Clean(e.Argv[0])
+				base = hgRealPath(e.Argv[0])
 				followed = 1
 			} else {
 				moved = true
@@ -176,7 +181,7 @@ func hgAddTargets(proj, cwd string, entries []ShellEntry, cmd string) (paths []s
 			if !filepath.IsAbs(full) {
 				full = filepath.Join(base, a)
 			}
-			rel, err := filepath.Rel(proj, full)
+			rel, err := filepath.Rel(real, full)
 			if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 				return nil, hgAddTree, forced
 			}
@@ -1413,4 +1418,13 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	}
 	// Not handled: pushResult carries only a warning for a push that went out unchecked.
 	return pushResult, false
+}
+
+// hgRealPath is p with symlinks and short names resolved; p cleaned when it
+// cannot be resolved.
+func hgRealPath(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return filepath.Clean(p)
 }

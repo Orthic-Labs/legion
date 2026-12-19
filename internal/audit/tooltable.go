@@ -653,9 +653,19 @@ func invokeTool(ctx context.Context, root, bin string, inv ToolInvocation) ([]by
 func relToRoot(root, dir, p string) string {
 	p = filepath.ToSlash(p)
 	if filepath.IsAbs(filepath.FromSlash(p)) {
-		rel, err := filepath.Rel(root, filepath.FromSlash(p))
+		abs := filepath.FromSlash(p)
+		rel, err := filepath.Rel(root, abs)
 		if err != nil || !filepath.IsLocal(rel) {
-			return ""
+			// A tool may print /var/... for a root resolved to /private/var/...
+			// (or the reverse): compare the real paths before giving up.
+			realRoot, e1 := filepath.EvalSymlinks(root)
+			realAbs, e2 := filepath.EvalSymlinks(abs)
+			if e1 != nil || e2 != nil {
+				return ""
+			}
+			if rel, err = filepath.Rel(realRoot, realAbs); err != nil || !filepath.IsLocal(rel) {
+				return ""
+			}
 		}
 		return filepath.ToSlash(rel)
 	}

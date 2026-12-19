@@ -108,7 +108,9 @@ func (in *installed) start(launcher string, extra ...string) (string, string) {
 	cmd := exec.Command("sh", launcher, "claude", "session_start")
 	cmd.Dir = in.project
 	cmd.Stdin = strings.NewReader(string(payload))
-	cmd.Env = append([]string{"HOME=" + in.home, "PATH=" + in.fakeBin + string(os.PathListSeparator) + os.Getenv("PATH")}, extra...)
+	// No background update check: it is detached, outlives the hook and writes
+	// into the test's directories while they are removed.
+	cmd.Env = append([]string{"HOME=" + in.home, "PATH=" + in.fakeBin + string(os.PathListSeparator) + os.Getenv("PATH"), "LEGION_UPDATE_CHECK=off"}, extra...)
 	var out, diag strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &diag
 	if err := cmd.Run(); err != nil {
