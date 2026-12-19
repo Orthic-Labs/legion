@@ -2,9 +2,11 @@ package lgtask
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/ladder"
@@ -369,6 +371,29 @@ type Problems struct {
 	InvalidKeys    []string
 	UnknownKeys    []string
 	ManagedInvalid bool
+	// InvalidRules names each gate.rules entry whose pattern does not compile,
+	// with the file it is in. The hooks leave such a rule out and keep the
+	// built-in rules, so the rule guards nothing until it is fixed.
+	InvalidRules []string
+}
+
+// invalidRules lists the entries of a layer's gate.rules whose match pattern is
+// not a valid regular expression.
+func invalidRules(layer map[string]any, source string) []string {
+	node, _ := GetPath(layer, "gate.rules")
+	items, _ := node.([]any)
+	var out []string
+	for i, item := range items {
+		rule, _ := item.(map[string]any)
+		match, ok := rule["match"].(string)
+		if !ok {
+			continue
+		}
+		if _, err := regexp.Compile(match); err != nil {
+			out = append(out, fmt.Sprintf("gate.rules[%d] in %s has a pattern that does not compile (%v); the rule is not applied and the built-in rules stay active", i, source, err))
+		}
+	}
+	return out
 }
 
 func hasSchemaPrefix(dotted string) bool {
@@ -459,6 +484,9 @@ func (e *Env) LoadConfig(proj string) (map[string]any, Problems) {
 			continue
 		}
 		flat := Sanitize(layer, &problems)
+		if _, valid := flat["gate.rules"]; valid {
+			problems.InvalidRules = append(problems.InvalidRules, invalidRules(layer, path)...)
+		}
 		for _, k := range schema {
 			if v, has := flat[k.Key]; has {
 				SetPath(cfg, k.Key, v)
