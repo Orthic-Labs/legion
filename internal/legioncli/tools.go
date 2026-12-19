@@ -71,6 +71,7 @@ var tools = map[string]tool{
 	"route":          runRouteTool,
 	"seo":            runSEOTool,
 	"council":        runCouncilTool,
+	"designer":       runDesignerTool,
 	"foundation":     plain(foundation.Run),
 	"research":       plain(research.RunCLI),
 	"apple":          plain(apple.RunCLI),
@@ -149,6 +150,21 @@ func runSEOTool(args []string, stdin io.Reader, out, errOut io.Writer) int {
 	}
 	root := filepath.Dir(filepath.Dir(exe))
 	return lgtools.RunSEO(root, args, stdin, out, errOut)
+}
+
+// runDesignerTool is `legion designer`: the designer tools (design gate, review,
+// anti-pattern detector, live browser). The tree they run from is found beside
+// this program, as runSEOTool finds its record.
+func runDesignerTool(args []string, stdin io.Reader, out, errOut io.Writer) int {
+	exe, err := os.Executable()
+	if err != nil {
+		fmt.Fprintf(errOut, "legion designer: %v\n", err)
+		return 1
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	return lgtools.RunDesigner(exe, args, stdin, out, errOut)
 }
 
 func toolUsage() string {

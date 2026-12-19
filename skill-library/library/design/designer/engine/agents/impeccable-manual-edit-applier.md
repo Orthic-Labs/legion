@@ -30,7 +30,7 @@ Expect a self-contained handoff with:
 - The current event `batch`.
 - Optional `evidencePath`.
 
-The user already clicked Apply. Do not ask what to do. Do not discard edits. Do not run `lg-designer live-poll`, `lg-designer live-commit-manual-edits`, or any live server endpoint. Do not run `lg-designer live-commit-manual-edits` for a leased manual Apply event. Do not stage, commit, rebuild, push, or edit generated provider output unless the batch explicitly targets that generated file.
+The user already clicked Apply. Do not ask what to do. Do not discard edits. Do not run `legion designer live-poll`, `legion designer live-commit-manual-edits`, or any live server endpoint. Do not run `legion designer live-commit-manual-edits` for a leased manual Apply event. Do not stage, commit, rebuild, push, or edit generated provider output unless the batch explicitly targets that generated file.
 
 ## Workflow
 

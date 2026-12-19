@@ -4,8 +4,8 @@
 
 **本 skill 的能力覆盖**：
 - **HTML 演示版（基础产物，永远默认必做）** → 每页独立 HTML + `assets/deck_index.html` 聚合，浏览器里键盘翻页、全屏演讲
-- HTML → PDF 导出 → `lg-designer export-deck-pdf` / `lg-designer export-deck-stage-pdf`
-- HTML → 可编辑 PPTX 导出 → `./editable-pptx.md` + `lg-designer export-deck-pptx`（html2pptx 翻译器是其内部实现，无独立入口）（要求 HTML 按 4 条硬约束写）
+- HTML → PDF 导出 → `legion designer export-deck-pdf` / `legion designer export-deck-stage-pdf`
+- HTML → 可编辑 PPTX 导出 → `./editable-pptx.md` + `legion designer export-deck-pptx`（html2pptx 翻译器是其内部实现，无独立入口）（要求 HTML 按 4 条硬约束写）
 
 > **⚠️ HTML 是基础，PDF/PPTX 是衍生物。** 不管最终交付什么格式，都**必须**先做 HTML 聚合演示版（`index.html` + `slides/*.html`），它是幻灯片作品的「源」。PDF/PPTX 是从 HTML 一行命令导出的快照。
 >
@@ -15,7 +15,7 @@
 > - 是 PDF/PPTX 导出的唯一上游（避免「导出后才发现要改 HTML 又要重出」的死循环）
 > - 交付物可以是「HTML + PDF」或「HTML + PPTX」双份，接收方爱用哪个用哪个
 >
-> 2026-04-22 moxt brochure 实测：做完 13 页 HTML + index.html 聚合后，`lg-designer export-deck-pdf` 一行导出 PDF，零改动。HTML 版本身就是可直接浏览器演讲的交付物。
+> 2026-04-22 moxt brochure 实测：做完 13 页 HTML + index.html 聚合后，`legion designer export-deck-pdf` 一行导出 PDF，零改动。HTML 版本身就是可直接浏览器演讲的交付物。
 
 ---
 
@@ -32,11 +32,11 @@
    │
    ├── 只要浏览器演讲 / 本地 HTML 存档   → 到这里已经完成，HTML 视觉自由度最大
    │
-   ├── 还要 PDF（打印 / 发群 / 存档）     → 跑 lg-designer export-deck-pdf 一键出
+   ├── 还要 PDF（打印 / 发群 / 存档）     → 跑 legion designer export-deck-pdf 一键出
    │                                          HTML 写法自由，视觉无约束
    │
    └── 还要可编辑 PPTX（同事要改文字）    → 从第一行 HTML 就按 4 条硬约束写
-                                              跑 lg-designer export-deck-pptx 一键出
+                                              跑 legion designer export-deck-pptx 一键出
                                               牺牲渐变 / web component / 复杂 SVG
 ```
 
@@ -170,11 +170,11 @@ Chromium 默认不带彩色 emoji 字体，`page.pdf()` 或 `page.screenshot()` 
 
 **对策**：用 Unicode 文字符号（`✦` `✓` `✕` `→` `·` `—`）替代，或直接改纯文字（「Email · 23」而不是「📧 23 emails」）。
 
-### 2. `lg-designer export-deck-pdf` 报错 `Cannot find package 'playwright'`
+### 2. `legion designer export-deck-pdf` 报错 `Cannot find package 'playwright'`
 
-原因：旧版 Node 脚本依赖 deck 项目里的 `node_modules`。现在由 `lg-designer export-deck-pdf` 原生端口运行，不再需要把脚本复制进项目或在项目里安装依赖。
+原因：旧版 Node 脚本依赖 deck 项目里的 `node_modules`。现在由 `legion designer export-deck-pdf` 原生端口运行，不再需要把脚本复制进项目或在项目里安装依赖。
 
-**对策**：直接运行 `lg-designer export-deck-pdf --slides slides --out output/deck.pdf`。若报浏览器不可用，说明宿主没有可用的 Chromium，如实报告，不要改用别的导出路径冒充。
+**对策**：直接运行 `legion designer export-deck-pdf --slides slides --out output/deck.pdf`。若报浏览器不可用，说明宿主没有可用的 Chromium，如实报告，不要改用别的导出路径冒充。
 
 ### 3. Google Fonts 没加载完就截图 → 中文显示为系统默认黑体
 
@@ -303,9 +303,9 @@ window.DECK_MANIFEST = [
 2. **任意页数都要自适应**：固定列数 + 给整墙写死强倾斜，页一多就溢出塌角/透视失真。必须按页数+视口算列数、行多则倾斜变平、一屏放不下就滚动。
 3. **缩略图分辨率别太低**：画廊缩略图 < 1000px，hover 放大后发虚。默认 1600px。
 
-**为画廊生成缩略图**：用 `lg-designer gen-deck-thumbs`（原生端口）：
+**为画廊生成缩略图**：用 `legion designer gen-deck-thumbs`（原生端口）：
 ```bash
-lg-designer gen-deck-thumbs --slides slides --out thumbs --width 1600
+legion designer gen-deck-thumbs --slides slides --out thumbs --width 1600
 ```
 然后给 MANIFEST 每项加 `thumb: "thumbs/<同名>.jpg"`。网格模式忽略 thumb（始终 iframe），只有画廊模式用它。
 
@@ -578,12 +578,12 @@ Deck 需要 **intentional variety**：
 
 ## 导出为 PPTX / PDF（自助脚本）
 
-HTML 优先是第一公民。但用户经常需要 PPTX/PDF 交付。提供两个通用导出路由，**任何多文件 deck 都能用**，通过 `lg-designer <name>` 调用：
+HTML 优先是第一公民。但用户经常需要 PPTX/PDF 交付。提供两个通用导出路由，**任何多文件 deck 都能用**，通过 `legion designer <name>` 调用：
 
-### `lg-designer export-deck-pdf` — 导出矢量 PDF（多文件架构）
+### `legion designer export-deck-pdf` — 导出矢量 PDF（多文件架构）
 
 ```bash
-lg-designer export-deck-pdf --slides <slides-dir> --out deck.pdf
+legion designer export-deck-pdf --slides <slides-dir> --out deck.pdf
 ```
 
 **特点**：
@@ -596,17 +596,17 @@ lg-designer export-deck-pdf --slides <slides-dir> --out deck.pdf
 
 **限制**：PDF 不能再编辑文字——要改回到 HTML 改。
 
-### `lg-designer export-deck-stage-pdf` — 单文件 deck-stage 架构专用 ⚠️
+### `legion designer export-deck-stage-pdf` — 单文件 deck-stage 架构专用 ⚠️
 
-**什么时候用**：deck 是单 HTML 文件 + `<deck-stage>` web component 包裹 N 个 `<section>`（即路径 B 架构）。此时 `lg-designer export-deck-pdf` 那套「每个 HTML 一次 `page.pdf()`」走不通，需要走这个专用脚本。
+**什么时候用**：deck 是单 HTML 文件 + `<deck-stage>` web component 包裹 N 个 `<section>`（即路径 B 架构）。此时 `legion designer export-deck-pdf` 那套「每个 HTML 一次 `page.pdf()`」走不通，需要走这个专用脚本。
 
 ```bash
-lg-designer export-deck-stage-pdf --html deck.html --out deck.pdf
+legion designer export-deck-stage-pdf --html deck.html --out deck.pdf
 # 原生 Rust 端口（推荐）：
-lg-designer export-deck-stage-pdf --html deck.html --out deck.pdf
+legion designer export-deck-stage-pdf --html deck.html --out deck.pdf
 ```
 
-**为什么不能复用 `lg-designer export-deck-pdf`**（2026-04-20 真实踩坑记录）：
+**为什么不能复用 `legion designer export-deck-pdf`**（2026-04-20 真实踩坑记录）：
 
 1. **Shadow DOM 赢过 `!important`**：deck-stage 的 shadow CSS 里有 `::slotted(section) { display: none }`（只 active 的那张 `display: block`）。即使在 light DOM 用 `@media print { deck-stage > section { display: block !important } }` 也压不住——`page.pdf()` 触发 print 媒体后 Chromium 最终渲染只有 active 那一张，结果**整个 PDF 只有 1 页**（当前 active slide 的重复）。
 
@@ -653,13 +653,13 @@ await page.pdf({ width: '1920px', height: '1080px', printBackground: true, prefe
 
 ---
 
-### `lg-designer export-deck-pptx` — 导出可编辑 PPTX
+### `legion designer export-deck-pptx` — 导出可编辑 PPTX
 
 ```bash
 # 唯一模式：文本框原生可编辑（字体会回落到系统字体）
-lg-designer export-deck-pptx --slides <dir> --out deck.pptx
+legion designer export-deck-pptx --slides <dir> --out deck.pptx
 # 原生 Rust 端口（推荐）：
-lg-designer export-deck-pptx --slides <dir> --out deck.pptx
+legion designer export-deck-pptx --slides <dir> --out deck.pptx
 ```
 
 工作原理：`html2pptx` 逐元素读 computedStyle 把 DOM 翻译成 PowerPoint 对象（text frame / shape / picture）。文字变成真文本框，PPT 里双击即可编辑。
@@ -679,11 +679,11 @@ lg-designer export-deck-pptx --slides <dir> --out deck.pptx
 - 两者不同时会有**溢出或错位**——每页都要肉眼过
 - 建议目标机器装好 HTML 里用的字体，或 fallback 到 `system-ui`
 
-**视觉优先场景不要走这条路径** → 改用 `lg-designer export-deck-pdf` 出 PDF。PDF 视觉 100% 保真、矢量、跨平台、文字可搜——是视觉优先 deck 的真正归宿，不是什么「不可编辑的妥协」。
+**视觉优先场景不要走这条路径** → 改用 `legion designer export-deck-pdf` 出 PDF。PDF 视觉 100% 保真、矢量、跨平台、文字可搜——是视觉优先 deck 的真正归宿，不是什么「不可编辑的妥协」。
 
 ### 从一开始就让 HTML 对导出友好
 
-对性能最稳的 deck：**从写 HTML 时就按 editable 的 4 条硬约束写**。这样 `lg-designer export-deck-pptx` 可以直接全部 pass。额外成本不大：
+对性能最稳的 deck：**从写 HTML 时就按 editable 的 4 条硬约束写**。这样 `legion designer export-deck-pptx` 可以直接全部 pass。额外成本不大：
 
 ```html
 <!-- ❌ 不好 -->
@@ -712,7 +712,7 @@ lg-designer export-deck-pptx --slides <dir> --out deck.pptx
 
 ## 导出为可编辑 PPTX 的深度路径（仅长期项目）
 
-如果你的 deck 会长期维护、反复修改、团队协作——建议**一开始就按 html2pptx 约束写 HTML**，这样 `lg-designer export-deck-pptx` 可以直接全部 pass。详见 `./editable-pptx.md`（4 条硬约束 + HTML 模板 + 常见错误速查 + 已有视觉稿的 fallback 流程）。
+如果你的 deck 会长期维护、反复修改、团队协作——建议**一开始就按 html2pptx 约束写 HTML**，这样 `legion designer export-deck-pptx` 可以直接全部 pass。详见 `./editable-pptx.md`（4 条硬约束 + HTML 模板 + 常见错误速查 + 已有视觉稿的 fallback 流程）。
 
 ---
 
@@ -744,5 +744,5 @@ lg-designer export-deck-pptx --slides <dir> --out deck.pptx
 2. [ ] 按 → 键翻到每一页，没有空白页、没有布局错位
 3. [ ] 按 P 键打印预览，每页恰好一张 A4（或 1920×1080）且无裁切
 4. [ ] 随机选 3 页 Cmd+Shift+R 强刷，localStorage 记忆正常工作
-5. [ ] 批量截图（`lg-designer verify`）（单页架构：遍历 `slides/*.html`；单文件架构：用 goTo 切换），人工肉眼过一遍
+5. [ ] 批量截图（`legion designer verify`）（单页架构：遍历 `slides/*.html`；单文件架构：用 goTo 切换），人工肉眼过一遍
 6. [ ] 搜一下 `TODO` / `placeholder` 残留，确认都清理了

@@ -56,7 +56,7 @@ how good the page looks.
 
 ## Site completeness contract (detector-backed via `--site`)
 
-Run on the homepage: `lg-designer detect --json --site --site-type=<app|ecommerce|content> <url>`
+Run on the homepage: `legion designer detect --json --site --site-type=<app|ecommerce|content> <url>`
 
 | Requirement | Rule id |
 |---|---|
@@ -95,10 +95,10 @@ Lens 14 judgment check.
 ## Mandatory scan protocol for any website/landing audit
 
 ```text
-lg-designer detect --json --viewport=1440x900 <url>
-lg-designer detect --json --tablet <url>
-lg-designer detect --json --mobile <url>
-lg-designer detect --json --site --site-type=<app|ecommerce|content> <homepage-url>
+legion designer detect --json --viewport=1440x900 <url>
+legion designer detect --json --tablet <url>
+legion designer detect --json --mobile <url>
+legion designer detect --json --site --site-type=<app|ecommerce|content> <homepage-url>
 ```
 
 - All runs are REQUIRED before a verdict (site sweep once, on the homepage); save the JSON outputs
@@ -111,5 +111,5 @@ lg-designer detect --json --site --site-type=<app|ecommerce|content> <homepage-u
   `broken-internal-link`, `missing-required-page`) on a marketing/landing surface floor the
   verdict at REVISE. Only the designated approver can waive one, explicitly, per finding. Agents — including this
   one — cannot argue a measured structure blocker down to a Note.
-- Re-runnable proof of the rule pack: run `lg-designer detect --json` against the fixtures in
+- Re-runnable proof of the rule pack: run `legion designer detect --json` against the fixtures in
   `engine/scripts/detector/tests/structure/*.html` and confirm each rule fires on its fixture.

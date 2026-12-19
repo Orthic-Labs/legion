@@ -21,7 +21,7 @@ open -a "Google Chrome" "/path/to/your/design.html"
 HTML文件里最常见的问题是JS报错导致白屏。用Playwright跑一遍：
 
 ```bash
-lg-designer verify path/to/design.html
+legion designer verify path/to/design.html
 ```
 
 这个脚本会：
@@ -30,7 +30,7 @@ lg-designer verify path/to/design.html
 3. 抓取控制台错误
 4. 报告status
 
-详见`lg-designer verify`。
+详见`legion designer verify`。
 
 
 ### 3. 多视口检查
@@ -38,7 +38,7 @@ lg-designer verify path/to/design.html
 如果是响应式设计，抓多个viewport：
 
 ```bash
-lg-designer verify design.html --viewports 1920x1080,1440x900,768x1024,375x667
+legion designer verify design.html --viewports 1920x1080,1440x900,768x1024,375x667
 ```
 
 ### 4. 交互检查
@@ -54,14 +54,14 @@ page.video.record('interaction.mp4')
 Deck类HTML，一张张截：
 
 ```bash
-lg-designer verify deck.html --slides 10  # 截前10张
+legion designer verify deck.html --slides 10  # 截前10张
 ```
 
 生成 `deck-slide-01.png`、`deck-slide-02.png`... 方便快速浏览。
 
 ## Playwright Setup
 
-`lg-designer verify` 使用宿主的 Chromium，无需另外安装 Playwright 或 Python。宿主没有可用的 Chromium 时，如实报告验证未运行，不要声称已验证。自己写的 Playwright 脚本才需要自行安装 Playwright。
+`legion designer verify` 使用宿主的 Chromium，无需另外安装 Playwright 或 Python。宿主没有可用的 Chromium 时，如实报告验证未运行，不要声称已验证。自己写的 Playwright 脚本才需要自行安装 Playwright。
 
 ## 截图最佳实践
 
@@ -156,17 +156,17 @@ open screenshot.png
 
 ```bash
 # 基础：打开+截图+抓错
-lg-designer verify design.html
+legion designer verify design.html
 
 # 多viewport
-lg-designer verify design.html --viewports 1920x1080,375x667
+legion designer verify design.html --viewports 1920x1080,375x667
 
 # 多slide
-lg-designer verify deck.html --slides 10
+legion designer verify deck.html --slides 10
 
 # 输出到指定目录
-lg-designer verify design.html --output ./screenshots/
+legion designer verify design.html --output ./screenshots/
 
 # headless=false，打开真实浏览器给你看
-lg-designer verify design.html --show
+legion designer verify design.html --show
 ```

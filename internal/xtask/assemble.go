@@ -387,6 +387,13 @@ func assembleAssets(repo, assets, schemaPath string) ([]byte, error) {
 	if err := assembleFlattenLibrary(filepath.Join(repo, "skill-library", "library"), filepath.Join(assets, "skills")); err != nil {
 		return nil, err
 	}
+	// `legion designer` runs the designer scripts from here. The detector's test
+	// fixtures and smoke test are development files and do not ship.
+	designerFilter := assembleDefaultFilter()
+	designerFilter.names = append(designerFilter.names, "tests")
+	if err := assembleCopyTree(filepath.Join(repo, "tools", "designer"), filepath.Join(assets, "tools", "designer"), designerFilter); err != nil {
+		return nil, err
+	}
 	schemaRaw, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(assembleMCPSchemaSource)))
 	if err != nil {
 		return nil, fmt.Errorf("assemble: %w", err)

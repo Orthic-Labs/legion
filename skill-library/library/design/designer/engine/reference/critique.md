@@ -22,7 +22,7 @@ Resolve one stable target, run a design assessment plus independent deterministi
    - "this page" -> the current URL or source file
 2. **Compute the slug**:
    ```bash
-   lg-designer critique-storage slug "<resolved-path-or-url>"
+   legion designer critique-storage slug "<resolved-path-or-url>"
    ```
    Keep it. If the command exits non-zero, skip persistence and trend for this run, but continue the critique.
 3. **Read `.impeccable/critique/ignore.md`** if it exists. Drop matching findings silently; it is the only prior-run input critique consumes.
@@ -58,8 +58,8 @@ Run any supported deterministic scan and gather rendered evidence separately fro
 
 CLI scans (always pass an explicit target):
 ```bash
-lg-designer detect --json <markup-file-or-scannable-directory>
-lg-designer detect --json <http(s)-url>
+legion designer detect --json <markup-file-or-scannable-directory>
+legion designer detect --json <http(s)-url>
 ```
 
 - Use the source route for supported markup/text files or scannable directories; do not pass CSS-only files, screenshots, or native app targets.
@@ -74,7 +74,7 @@ states they show; false positives; and not-applicable, unavailable, skipped, or 
 with concrete reasons and coverage limits. Do not claim an overlay or browser state unless an
 actual artifact or capture proves it.
 
-After Assessment B returns usable CLI findings, reuse them. Do not rerun `lg-designer detect` in the parent unless Assessment B failed, was truncated, or omitted count, rule names, or file locations.
+After Assessment B returns usable CLI findings, reuse them. Do not rerun `legion designer detect` in the parent unless Assessment B failed, was truncated, or omitted count, rule names, or file locations.
 
 ### Generate Combined Critique Report
 
@@ -193,7 +193,7 @@ Skip this step if the Setup slug was null (vague or root-level target).
 2. **Pass the structured metadata** through `IMPECCABLE_CRITIQUE_META` (JSON), then run the write command:
    ```bash
    IMPECCABLE_CRITIQUE_META='{"target":"<user phrasing>","total_score":<n>,"p0_count":<n>,"p1_count":<n>}' \
-     lg-designer critique-storage write <slug> <body-file>
+     legion designer critique-storage write <slug> <body-file>
    ```
    The helper prints the absolute path it wrote.
 
@@ -201,7 +201,7 @@ Skip this step if the Setup slug was null (vague or root-level target).
 
 4. **Read the trend** for context:
    ```bash
-   lg-designer critique-storage trend <slug> 5
+   legion designer critique-storage trend <slug> 5
    ```
    This returns a JSON array of the last 5 frontmatter entries (including the one you just wrote).
 

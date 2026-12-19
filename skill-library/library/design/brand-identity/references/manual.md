@@ -305,7 +305,7 @@ Manual detector:
 
 If a visible artifact is produced:
 
-- Run `lg-designer detect --json <dir>` when the `legion` CLI is available; otherwise run the 9-item manual checklist above and label the result "Manual QA — detector not run."
+- Run `legion designer detect --json <dir>` when the `legion` CLI is available; otherwise run the 9-item manual checklist above and label the result "Manual QA — detector not run."
 - Use `audit-visual` for UI/site/app visual QA only when the requested deliverable is a UI/site/app artifact. For a brand identity artifact, QA the board as identity proof: small mark legibility, one-color behavior, palette contrast, type fit, sibling separation, and absence of full website mockups.
 - Inspect screenshots/artifacts for hallucinated text, bad hierarchy, weak spacing, inaccessible contrast, cramped line length, generic gradients, and stock-like imagery.
 
