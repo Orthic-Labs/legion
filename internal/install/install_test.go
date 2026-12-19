@@ -174,8 +174,10 @@ func TestGitShimsHandTheirCheckToLegionGuardAndNeverNeedAnInterpreter(t *testing
 	push := f.env.GitShim("pre-push", "/prev")
 	for _, want := range []string{
 		`LG_LEGION='` + filepath.ToSlash(filepath.Join(f.env.Root, "bin", "legion")) + `'`,
-		`lg_guard=$LG_LEGION; lg_guard_sub=guard; lg_decide=$LG_LEGION; lg_decide_sub=decide`,
-		`printf '%s' "$lg_refs" | "$lg_guard" ${lg_guard_sub:+"$lg_guard_sub"} push-check`,
+		`lg_guard=$LG_LEGION; lg_decide=$LG_LEGION; lg_decide_sub=decide`,
+		`lg_push_check() { "$LG_LEGION" guard push-check; }`,
+		`lg_push_check() { "$LG_OLD_VERIFY" --status --for push </dev/null; }`,
+		`printf '%s' "$lg_refs" | lg_push_check`,
 		"refs/heads/backup/?*",
 		"not checked: the Legion root",
 	} {
@@ -184,7 +186,8 @@ func TestGitShimsHandTheirCheckToLegionGuardAndNeverNeedAnInterpreter(t *testing
 		}
 	}
 	commit := f.env.GitShim("pre-commit", "/prev")
-	if !strings.Contains(commit, `"$lg_guard" ${lg_guard_sub:+"$lg_guard_sub"} commit-check </dev/null`) || !strings.Contains(commit, `lg_unverified "no-${lg_guard##*/}"`) {
+	if !strings.Contains(commit, `lg_commit_check() { "$LG_LEGION" guard commit-check </dev/null; }`) ||
+		!strings.Contains(commit, `lg_commit_check() { "$LG_OLD_VERIFY" --status --for commit </dev/null; }`) || !strings.Contains(commit, `lg_unverified "no-${lg_guard##*/}"`) {
 		t.Errorf("pre-commit shim:\n%s", commit)
 	}
 	post := f.env.GitShim("post-commit", "/prev")

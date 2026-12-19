@@ -183,6 +183,7 @@ func (e Env) gitShimHead(hook, previous string) []string {
 		"LG_ROOT=" + shQuote(slash(e.Root)),
 		"LG_LEGION=" + shQuote(slash(filepath.Join(e.Root, "bin", e.exeName("legion")))),
 		"LG_OLD_GUARD=" + shQuote(slash(filepath.Join(e.Root, "bin", e.exeName("lg-guard")))),
+		"LG_OLD_VERIFY=" + shQuote(slash(filepath.Join(e.Root, "bin", e.exeName("lg-verify")))),
 		"LG_OLD_DECIDE=" + shQuote(slash(filepath.Join(e.Root, "bin", e.exeName("lg-decide")))),
 		"LG_PREVIOUS=" + shQuote(previous),
 		"LG_HOOK=" + hook,
@@ -201,9 +202,15 @@ func (e Env) gitShimHead(hook, previous string) []string {
 		`  [ -f "$LG_OLD_GUARD" ]`,
 		"}",
 		"if lg_old; then",
-		`  lg_guard=$LG_OLD_GUARD; lg_guard_sub=; lg_decide=$LG_OLD_DECIDE; lg_decide_sub=`,
+		// An earlier release's own hooks ran `lg-verify --status --for commit|push`;
+		// 1.0.8 has no `lg-guard commit-check`, so the earlier layout runs that.
+		`  lg_guard=$LG_OLD_VERIFY; lg_decide=$LG_OLD_DECIDE; lg_decide_sub=`,
+		`  lg_commit_check() { "$LG_OLD_VERIFY" --status --for commit </dev/null; }`,
+		`  lg_push_check() { "$LG_OLD_VERIFY" --status --for push </dev/null; }`,
 		"else",
-		`  lg_guard=$LG_LEGION; lg_guard_sub=guard; lg_decide=$LG_LEGION; lg_decide_sub=decide`,
+		`  lg_guard=$LG_LEGION; lg_decide=$LG_LEGION; lg_decide_sub=decide`,
+		`  lg_commit_check() { "$LG_LEGION" guard commit-check </dev/null; }`,
+		`  lg_push_check() { "$LG_LEGION" guard push-check; }`,
 		"fi",
 	}
 }
@@ -236,7 +243,7 @@ func (e Env) GitShim(hook, previous string) string {
 	body := []string{
 		`lg_unverified() { mkdir -p "$HOME/.legion" && printf '%s unverified git-hook %s: %s\n' "$(date +%s)" "$LG_HOOK" "$1" >> "$HOME/.legion/hook-errors.log"; }`,
 		`if [ -f "$lg_guard" ]; then`,
-		`  "$lg_guard" ${lg_guard_sub:+"$lg_guard_sub"} commit-check </dev/null`,
+		"  lg_commit_check",
 		"  code=$?",
 		`  if [ "$code" -ne 0 ]; then exit "$code"; fi`,
 		"else",
@@ -283,7 +290,7 @@ func prePushLines() []string {
 		"fi",
 		`if [ "$lg_backup" -ne 1 ]; then`,
 		`  if [ -f "$lg_guard" ]; then`,
-		`    printf '%s' "$lg_refs" | "$lg_guard" ${lg_guard_sub:+"$lg_guard_sub"} push-check`,
+		`    printf '%s' "$lg_refs" | lg_push_check`,
 		"    code=$?",
 		`    if [ "$code" -ne 0 ]; then exit "$code"; fi`,
 		"  else",

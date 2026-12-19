@@ -48,6 +48,7 @@ func (l *layoutFixture) release(version string, earlier bool) {
 	if earlier {
 		program("legion", fmt.Sprintf("echo \"legion-of-%s $*\" >> '%s'\necho 'legion: unknown command' >&2\nexit 2\n", version, l.log))
 		program("lg-guard", fmt.Sprintf(`cat > /dev/null; echo "lg-guard $*" >> '%s'`+"\nexit 0\n", l.log))
+		program("lg-verify", fmt.Sprintf(`cat > /dev/null; echo "lg-verify $*" >> '%s'`+"\nexit 0\n", l.log))
 		program("lg-decide", fmt.Sprintf(`echo "lg-decide $*" >> '%s'`+"\nexit 0\n", l.log))
 		return
 	}
@@ -142,10 +143,10 @@ func TestDowngradeToAnEarlierLayoutLeavesTheHooksCallingLgGuard(t *testing.T) {
 	if err := os.WriteFile(l.log, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, out := l.run("pre-commit", "", "lg-guard commit-check"); code != 0 {
+	if code, out := l.run("pre-commit", "", "lg-verify --status --for commit"); code != 0 {
 		t.Fatalf("a commit is refused after the downgrade: code=%d out=%s", code, out)
 	}
-	if code, out := l.run("pre-push", pushRefs, "lg-guard push-check"); code != 0 {
+	if code, out := l.run("pre-push", pushRefs, "lg-verify --status --for push"); code != 0 {
 		t.Fatalf("a push is refused after the downgrade: code=%d out=%s", code, out)
 	}
 	if code, out := l.run("post-commit", "", "lg-decide commit --rev HEAD"); code != 0 {
@@ -165,20 +166,20 @@ func TestAnEarlierReleaseWhoseGuardIsGoneFailsOpenAndNeverCallsItsLegion(t *test
 	l.release("1.0.10", false)
 	installHooks(t, f)
 	l.release("1.0.9", true)
-	if err := os.Remove(filepath.Join(f.env.Root, "bin", "lg-guard")); err != nil {
+	if err := os.Remove(filepath.Join(f.env.Root, "bin", "lg-verify")); err != nil {
 		t.Fatal(err)
 	}
 	if code, out := l.run("pre-commit", "", ""); code != 0 {
 		t.Fatalf("a commit is refused: code=%d out=%s", code, out)
 	}
-	if code, out := l.run("pre-push", pushRefs, ""); code != 0 || !strings.Contains(out, "not checked: the Legion root") || !strings.Contains(out, "bin/lg-guard") {
+	if code, out := l.run("pre-push", pushRefs, ""); code != 0 || !strings.Contains(out, "not checked: the Legion root") || !strings.Contains(out, "bin/lg-verify") {
 		t.Fatalf("a push goes with a warning that names the missing program: code=%d out=%s", code, out)
 	}
 	if strings.Contains(l.calls(), "legion-of-") {
 		t.Fatalf("the legion of the earlier release was asked for a guard it does not have:\n%s", l.calls())
 	}
 	raw, _ := os.ReadFile(filepath.Join(f.env.Home, ".legion", "hook-errors.log"))
-	if !strings.Contains(string(raw), "no-lg-guard") {
+	if !strings.Contains(string(raw), "no-lg-verify") {
 		t.Fatalf("the unchecked commit is not logged: %q", raw)
 	}
 }
@@ -215,7 +216,7 @@ func TestTheReleaseIdentityDecidesWhichProgramAHookCalls(t *testing.T) {
 			}
 			want := c.want
 			if want == "lg-guard" {
-				want = "lg-guard commit-check"
+				want = "lg-verify --status --for commit"
 			} else {
 				want += " commit-check"
 			}
@@ -223,7 +224,7 @@ func TestTheReleaseIdentityDecidesWhichProgramAHookCalls(t *testing.T) {
 				t.Fatalf("code=%d out=%s calls:\n%s\nwant %q", code, out, l.calls(), want)
 			}
 			// The Go side tells the same.
-			wantEarlier := strings.HasPrefix(want, "lg-guard")
+			wantEarlier := c.want == "lg-guard"
 			if got := ProgramsOfEarlierLayout(f.env.Root, "lg-guard"); got != wantEarlier {
 				t.Fatalf("ProgramsOfEarlierLayout = %v, the hook called %q", got, want)
 			}
@@ -510,16 +511,16 @@ func TestDoctorChecksTheHooksGitWillRun(t *testing.T) {
 	t.Run("on an earlier layout the programs are lg-guard and lg-decide", func(t *testing.T) {
 		f, _ := setup(t, "1.0.9", true)
 		out := doctor(f)
-		for _, want := range []string{"ok   git hook pre-commit in", "calls lg-guard; bin/lg-guard exists", "calls lg-decide; bin/lg-decide exists"} {
+		for _, want := range []string{"ok   git hook pre-commit in", "calls lg-verify --status; bin/lg-verify exists", "calls lg-decide; bin/lg-decide exists"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("missing %q in:\n%s", want, out)
 			}
 		}
-		if err := os.Remove(filepath.Join(f.env.Root, "bin", "lg-guard")); err != nil {
+		if err := os.Remove(filepath.Join(f.env.Root, "bin", "lg-verify")); err != nil {
 			t.Fatal(err)
 		}
-		// Without lg-guard the identity still says earlier layout, and the program is gone.
-		if out := doctor(f); strings.Contains(out, "ok   git hook pre-commit in") || !strings.Contains(out, "FAIL git hook pre-commit in") || !strings.Contains(out, "has no bin/lg-guard") {
+		// Without lg-verify the identity still says earlier layout, and the program is gone.
+		if out := doctor(f); strings.Contains(out, "ok   git hook pre-commit in") || !strings.Contains(out, "FAIL git hook pre-commit in") || !strings.Contains(out, "has no bin/lg-verify") {
 			t.Fatalf("a hook whose program is gone is current:\n%s", out)
 		}
 	})

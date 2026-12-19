@@ -104,7 +104,7 @@ func (e *Env) doctorGitRepo(top string, cwd bool, line func(bool, string, ...any
 		case legacy && hook == "post-commit":
 			program, name = "lg-decide", "lg-decide"
 		case legacy:
-			program, name = "lg-guard", "lg-guard"
+			program, name = "lg-verify", "lg-verify --status"
 		case hook == "post-commit":
 			name = "legion decide"
 		}
