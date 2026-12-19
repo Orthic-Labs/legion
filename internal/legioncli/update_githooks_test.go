@@ -274,7 +274,7 @@ func TestAReleaseOfOneProgramIsToldFromTheEarlierLayoutByItsIdentity(t *testing.
 		dir := updateTree(t, filepath.Join(base, name), version, version, false)
 		if hook {
 			for _, program := range []string{"lg-hook", "lg-install"} {
-				if err := os.WriteFile(filepath.Join(dir, "bin", program), []byte("#!/bin/sh\n"), 0o755); err != nil {
+				if err := os.WriteFile(updateExe(dir, program), []byte("#!/bin/sh\n"), 0o755); err != nil {
 					t.Fatal(err)
 				}
 			}

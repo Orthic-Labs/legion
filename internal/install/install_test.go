@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -1055,7 +1056,7 @@ func TestAnEarlierReleasesGitHooksAreRefreshedInPlace(t *testing.T) {
 			t.Errorf("%s does not call this release:\n%s", hook, raw)
 		}
 		info, err := os.Stat(filepath.Join(f.legionDir(), hook))
-		if err != nil || info.Mode().Perm()&0o100 == 0 {
+		if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm()&0o100 == 0) {
 			t.Errorf("%s is not executable after the refresh: %v", hook, err)
 		}
 	}

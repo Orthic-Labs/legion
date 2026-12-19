@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -87,7 +88,7 @@ func (e *Env) doctorGitRepo(top string, cwd bool, line func(bool, string, ...any
 			line(false, "git hook %s in %s is not a hook Legion wrote, or it was edited since, so Legion's check is not in force at that step; move it aside, then %s", hook, legionDir, repair)
 			continue
 		}
-		if info, err := os.Stat(path); err == nil && e.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
+		if info, err := os.Stat(path); err == nil && runtime.GOOS != "windows" && e.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
 			line(false, "git hook %s in %s is not executable, and git skips a hook that is not; %s rewrites it", hook, legionDir, repair)
 			continue
 		}
