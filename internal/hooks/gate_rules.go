@@ -64,7 +64,7 @@ var hgHidden = []hgGateRule{
 
 const (
 	hgRemoteWhy   = "Pipes a remote script into an interpreter."
-	hgOneLinerWhy = "Deletes or moves files through an interpreter one-liner."
+	hgOneLinerWhy = "Deletes or moves files through an inline interpreter program."
 )
 
 var hgSymlinkText = hgRx(`(?i)\bmklink\b|-ItemType\s+['"]?(SymbolicLink|Junction|HardLink)|\bos\.symlink\b|\bsymlinkSync\b|\bln\s+(-\w*s\w*|--symbolic)\b`)

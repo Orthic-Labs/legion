@@ -54,14 +54,26 @@ var hgEnvSetters = hgSet("export", "declare", "typeset", "readonly", "local", "s
 // is the same assignment; the same words later in another command (a commit
 // message) are data.
 func hgHuskyOffIn(cmd []hgWord) bool {
-	lead, setter := true, false
-	for _, w := range cmd {
+	lead, setter, wrapper := true, false, ""
+	for i := 0; i < len(cmd); i++ {
+		w := cmd[i]
 		if lead {
 			if hgHuskyOff.MatchString(w.value) {
 				return true
 			}
 			name := strings.ToLower(hgExeName(w.value))
-			if strings.HasPrefix(w.value, "-") || hgAssign.MatchString(w.value) || hgWrappers[name] {
+			if strings.HasPrefix(w.value, "-") {
+				// A wrapper option that takes a value (env -u NAME) takes the next word.
+				if hgWrapperValueFlags[wrapper][w.value] {
+					i++
+				}
+				continue
+			}
+			if hgAssign.MatchString(w.value) {
+				continue
+			}
+			if hgWrappers[name] {
+				wrapper = name
 				continue
 			}
 			lead, setter = false, hgEnvSetters[name]
@@ -226,6 +238,15 @@ func (v *hgExecText) code(e ShellEntry, depth int) {
 	switch e.Exe {
 	case "eval":
 		v.payload(strings.Join(e.Argv, " "), depth)
+	case "ssh":
+		// A remote shell runs the words after the host as one command line.
+		if i := hgSSHHost(e.Argv); i >= 0 && i+1 < len(e.Argv) {
+			v.payload(strings.Join(e.Argv[i+1:], " "), depth)
+		}
+	case "win":
+		// The Windows bridge runs its argument as a command line there; a
+		// trailing stray quote (win "rd /s /q C:\") is dropped.
+		v.payload(strings.TrimRight(strings.Join(e.Argv, " "), "\"'"), depth)
 	case "find":
 		for i, a := range e.Argv {
 			switch a {
@@ -676,10 +697,35 @@ func hgDestructiveWhy(code []ShellEntry, view hgExecText) string {
 	return ""
 }
 
+// hgSSHValueFlags are ssh options that take the next word as their value.
+var hgSSHValueFlags = hgSet("-b", "-c", "-D", "-E", "-e", "-F", "-I", "-i", "-J", "-L", "-l", "-m", "-O", "-o", "-p", "-Q", "-R", "-S", "-W", "-w")
+
+// hgSSHHost is the index of the host word in ssh's arguments, or -1.
+func hgSSHHost(argv []string) int {
+	for i := 0; i < len(argv); i++ {
+		a := argv[i]
+		switch {
+		case a == "--":
+			if i+1 < len(argv) {
+				return i + 1
+			}
+			return -1
+		case hgSSHValueFlags[a]:
+			i++
+		case strings.HasPrefix(a, "-"):
+		default:
+			return i
+		}
+	}
+	return -1
+}
+
 // hgDataHolders are commands whose arguments are text, not a command to run.
 var hgDataHolders = hgSet("echo", "printf", "cat", "tee", "git", "gh", "grep", "egrep", "fgrep", "rg", "sed", "awk", "head", "tail", "less", "more",
 	"diff", "jq", "test", "[", "wc", "sort", "cut", "tr", "uniq", "ls", "man", "type", "which", "touch", "mkdir",
-	"legion", "gate", "pulse", "curl", "wget", "sqlite3")
+	"legion", "gate", "pulse", "curl", "wget", "sqlite3",
+	// Tools that take a message, a prompt or a test name as text.
+	"jj", "hg", "say", "notify-send", "claude", "codex", "osascript")
 var hgDeleteExes = hgSet("rm", "rmdir", "rd", "del", "erase", "remove-item", "ri")
 
 // hgDelegatedWhy reads the arguments of a command that is not known to hold
