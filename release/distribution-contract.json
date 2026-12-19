@@ -6,7 +6,7 @@
   "release": {
     "contents": "one tree per platform; the same tree is what a harness loads and what the commands run from",
     "tree": {
-      "bin": "the Go commands (legion and the lg-* tools), one program each",
+      "bin": "bin/legion only (cmd/legion, built with build-binaries --release); xtask and legion-dev are build and development tools and are neither signed nor shipped",
       "share/legion": "runtime identity (release.json) and the assets the commands read",
       "plugin": "the generated plugin folder: every harness manifest, the hooks, the ten agent commands and the 45 library skills; no MCP server and no top-level bin"
     },
@@ -51,14 +51,14 @@
       "file": "SHA256SUMS",
       "perArchive": "<archive>.sha256",
       "record": "release-archives.json",
-      "signed": "the macOS and Windows programs, in the release run only; a local build is not signed"
+      "signed": "the macOS program legion and the Windows program legion.exe, one file per platform, in the release run only; a local build is not signed"
     },
     "signedManifest": {
       "status": "produced",
       "file": "legion-<version>.manifest.json",
       "signature": "legion-<version>.manifest.cat",
       "producedBy": "go run ./cmd/xtask package-release; the signature is a Windows catalog of the manifest, signed with Microsoft Artifact Signing in the release run only",
-      "lists": "every archive, SHA256SUMS, the SBOM, the provenance, the notices, the signature read from each macOS and Windows program, Apple's notarization answer and the qualification reports, each with its SHA-256",
+      "lists": "every archive, SHA256SUMS, the SBOM, the provenance, the notices, the signature read from the macOS program legion and the Windows program legion.exe, Apple's notarization answer and the qualification reports, each with its SHA-256",
       "check": "go run ./cmd/xtask verify-release --manifest <folder>/legion-<version>.manifest.json"
     },
     "sbom": {
@@ -162,8 +162,8 @@
     "signingAndPublication": {
       "owner": "workflow legion-go on a version tag, in the repository's release environment",
       "jobs": {
-        "sign-macos": "the macOS programs: Developer ID signature and Apple notarization",
-        "sign-windows": "the Windows programs: Microsoft Artifact Signing",
+        "sign-macos": "the macOS program legion: Developer ID signature and Apple notarization",
+        "sign-windows": "the Windows program legion.exe: Microsoft Artifact Signing",
         "package": "the four archives from the signed programs, with the manifest, SBOM, provenance, notices, notarization answer and qualification reports; the manifest must verify",
         "sign-manifest": "a Windows catalog of the manifest, signed with Microsoft Artifact Signing",
         "release": "the publication gate, then the GitHub release"
@@ -174,7 +174,7 @@
     },
     "generatedWorkflows": {
       "status": "removed on 15 December 2026: the right-git profile rust-hybrid (.rightgit.json), its five generated workflows and the Rust build scripts they ran (docs/provenance/retirements.d/E14.md); .github/workflows/go.yml is the only workflow and is written by hand",
-      "left": "right-release.config.mjs and release/obligations.json, the inputs of RightKit Release on a protected release host; they still describe the Rust release, and their Go form is RightKit's to define"
+      "left": "release/obligations.json, an input of RightKit Release on a protected release host; it still describes the Rust release, and its Go form is RightKit's to define. right-release.config.mjs no longer describes a release: it refuses to load and names the Go archive path"
     }
   },
   "nodePackage": {

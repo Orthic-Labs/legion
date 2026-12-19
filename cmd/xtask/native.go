@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
-	"runtime"
 
 	"github.com/Orthic-Labs/legion/internal/xtask"
 )
@@ -72,65 +70,6 @@ func runAssemble(args []string) int {
 		return 1
 	}
 	if err := printJSON(os.Stdout, result); err != nil {
-		return 1
-	}
-	return 0
-}
-
-func runPackageWindowsInstaller(args []string) int {
-	fs := newFlags("package-windows-installer")
-	repo := repoRootFlag(fs)
-	input := fs.String("input-root", "", "assembled payload root")
-	output := fs.String("output", "", "directory the setup program is written to")
-	development := fs.Bool("development", false, "build the unsigned development installer")
-	iscc := fs.String("iscc", "", "path to ISCC.exe (default: search the usual places)")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: xtask package-windows-installer --input-root DIR --output DIR [--repo DIR] [--development] [--iscc PATH]")
-		return 2
-	}
-	if runtime.GOOS != "windows" {
-		fmt.Fprintln(os.Stderr, "package-windows-installer needs a Windows host (Inno Setup)")
-		return 2
-	}
-	if *input != "" {
-		*input = filepath.Clean(*input)
-	}
-	result, err := xtask.PackageWindowsInstaller(*repo, xtask.InstallerOptions{InputRoot: *input, OutputRoot: *output, Development: *development, InnoCompiler: *iscc}, os.Getenv, xtask.RunCommand)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	if err := printJSON(os.Stdout, result); err != nil {
-		return 1
-	}
-	return 0
-}
-
-func runLocalWindowsDevelopment(args []string) int {
-	fs := newFlags("local-windows-development")
-	repo := repoRootFlag(fs)
-	buildOnly := fs.Bool("build-only", false, "stop once the unsigned installer exists")
-	skipBuild := fs.Bool("skip-build", false, "reuse <repo>/dist/bin instead of compiling")
-	iscc := fs.String("iscc", "", "path to ISCC.exe (default: search the usual places)")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: xtask local-windows-development [--repo DIR] [--build-only] [--skip-build] [--iscc PATH]")
-		return 2
-	}
-	if runtime.GOOS != "windows" {
-		fmt.Fprintln(os.Stderr, "local-windows-development needs a Windows host")
-		return 2
-	}
-	result, err := xtask.LocalWindowsDevelopment(xtask.LocalWindowsOptions{RepoRoot: *repo, BuildOnly: *buildOnly, SkipBuild: *skipBuild, InnoCompiler: *iscc}, os.Getenv, xtask.RunCommand)
-	if result.Status != "" {
-		if printErr := printJSON(os.Stdout, result); printErr != nil {
-			return 1
-		}
-	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	if result.Status == "installed-registration-incomplete" {
 		return 1
 	}
 	return 0

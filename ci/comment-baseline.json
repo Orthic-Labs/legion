@@ -316,8 +316,6 @@
   "scripts/ci/linux-audit-artifact.sh": 6,
   "scripts/ci/regenerate.sh": 5,
   "scripts/ci/sign-existing-verify.sh": 1,
-  "scripts/release/local-windows-development.ps1": 4,
-  "scripts/release/windows/activate.ps1": 18
  },
  "outside": [
   "(^|/)fixtures/",

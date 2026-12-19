@@ -9,7 +9,8 @@ All notable changes to Legion are recorded here.
 - Release path: `go run ./cmd/xtask build-binaries --release`, then sign `legion` only, then `package-release --signed`,
   then `verify-release`. Install with `install.sh` or `install.ps1`, and update with `legion update`
   (`packaging/README.md`). The Rust release recipe in `right-release.config.mjs`, the macOS Swift installer and its
-  test are retired. The Windows Inno installer is outside the release path.
+  test are retired. The Windows Inno installer and its xtask commands (`package-windows-installer`,
+  `local-windows-development`) are deleted.
 - Upgrade: an install of 1.0.9 or earlier must upgrade once, with `install.sh` or `install.ps1`, or with
   `<tree>/bin/legion update --from <tree> --confirm`. Its updater rejects the one-program layout, so automatic
   update on those installs fails until that upgrade is done (`packaging/README.md`, "Upgrading from 1.0.9 or earlier").

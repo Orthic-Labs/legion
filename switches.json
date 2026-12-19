@@ -51,7 +51,7 @@
       "channel": "env",
       "anchor": "engine/xtask/src/assemble_native_release.rs:423",
       "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
+      "note": "Release and build tooling (xtask, legion-dev); never read by a shipped binary (the release ships only bin/legion). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
       "name": "CARGO_HOME",
@@ -67,7 +67,7 @@
       "channel": "env",
       "anchor": "engine/xtask/src/release/admission.rs:66",
       "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
+      "note": "Release and build tooling (xtask, legion-dev); never read by a shipped binary (the release ships only bin/legion). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
       "name": "CI",
@@ -267,7 +267,7 @@
       "channel": "env",
       "anchor": "engine/bins/legion-dev/src/generators/native_cli_rust_characterization.rs:88",
       "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
+      "note": "Release and build tooling (xtask, legion-dev); never read by a shipped binary (the release ships only bin/legion). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
       "name": "LEGION_HARNESS",
@@ -278,20 +278,12 @@
       "note": "Host session or harness attribution id; selects no mode, root or identity of authority."
     },
     {
-      "name": "LEGION_MACOS_ARCH",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "right-release.config.mjs:103",
-      "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
-    },
-    {
       "name": "LEGION_NATIVE_BUILD_EVIDENCE",
       "class": "S6",
       "channel": "env",
       "anchor": "engine/bins/legion-dev/src/generators/native_cli_installed_parity.rs:48",
       "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
+      "note": "Release and build tooling (xtask, legion-dev); never read by a shipped binary (the release ships only bin/legion). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
       "name": "LEGION_RELEASE_ARCHITECTURE",
@@ -299,7 +291,7 @@
       "channel": "env",
       "anchor": "engine/xtask/src/prepare_unsigned_candidate.rs:487",
       "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
+      "note": "Release and build tooling (xtask, legion-dev); never read by a shipped binary (the release ships only bin/legion). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
       "name": "LEGION_RELEASE_PLATFORM",
@@ -307,7 +299,7 @@
       "channel": "env",
       "anchor": "engine/xtask/src/prepare_unsigned_candidate.rs:482",
       "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
+      "note": "Release and build tooling (xtask, legion-dev); never read by a shipped binary (the release ships only bin/legion). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
       "name": "LEGION_SMOKE_ROOT",
@@ -315,15 +307,7 @@
       "channel": "env",
       "anchor": "engine/xtask/src/native_installed_smoke.rs:249",
       "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
-    },
-    {
-      "name": "LEGION_SOURCE_REVISION",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "right-release.config.mjs:80",
-      "valueType": "enum",
-      "note": "Release and build tooling (right-release.config.mjs, xtask); never read by a shipped binary. S6 enum per sibling-inventory precedent for non-shipped tooling."
+      "note": "Release and build tooling (xtask, legion-dev); never read by a shipped binary (the release ships only bin/legion). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
       "name": "LEGION_STATE_ROOT",
@@ -331,22 +315,6 @@
       "channel": "env",
       "anchor": "engine/crates/legion-host/src/setup_registry.rs:4560",
       "note": "Overrides the Legion state root (read in legion, legion-hook, legion-host, legion-audit, legion-contracts and the macOS installer); no cfg gate."
-    },
-    {
-      "name": "LEGION_UNSIGNED_CANDIDATE_ROOT",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "right-release.config.mjs:79",
-      "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
-    },
-    {
-      "name": "LEGION_WINDOWS_ARCH",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "right-release.config.mjs:69",
-      "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
       "name": "LOCALAPPDATA",
@@ -426,15 +394,7 @@
       "channel": "env",
       "anchor": "engine/xtask/src/prepare_unsigned_candidate.rs:159",
       "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
-    },
-    {
-      "name": "RIGHT_GIT_RELEASE_ARCHITECTURE",
-      "class": "S6",
-      "channel": "env",
-      "anchor": "right-release.config.mjs:69",
-      "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
+      "note": "Release and build tooling (xtask, legion-dev); never read by a shipped binary (the release ships only bin/legion). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
       "name": "RIGHT_GIT_RELEASE_PLATFORM",
@@ -442,7 +402,7 @@
       "channel": "env",
       "anchor": "engine/xtask/src/prepare_unsigned_candidate.rs:481",
       "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
+      "note": "Release and build tooling (xtask, legion-dev); never read by a shipped binary (the release ships only bin/legion). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
       "name": "rs",
@@ -490,7 +450,7 @@
       "channel": "env",
       "anchor": "engine/xtask/src/prepare_unsigned_candidate.rs:265",
       "valueType": "enum",
-      "note": "Release and build tooling (xtask, legion-dev, right-release.config.mjs); never read by a shipped binary (the release assembles only legion, legion-hook and legion-mcp). S6 enum per sibling-inventory precedent for non-shipped tooling."
+      "note": "Release and build tooling (xtask, legion-dev); never read by a shipped binary (the release ships only bin/legion). S6 enum per sibling-inventory precedent for non-shipped tooling."
     },
     {
       "name": "SystemRoot",
