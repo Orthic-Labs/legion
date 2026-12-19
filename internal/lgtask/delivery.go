@@ -1,10 +1,12 @@
 package lgtask
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/Orthic-Labs/legion/internal/delivery"
 	"github.com/Orthic-Labs/legion/internal/ladder"
@@ -19,7 +21,11 @@ func cfgFlag(cfg map[string]any, key string, def bool) bool {
 }
 
 // deliveryRunner is replaced in tests.
-var deliveryRunner = delivery.DefaultRunner
+var deliveryRunner = delivery.RunnerWithin
+
+// gitHookLimit bounds one git hook's whole delivery check: git sets no limit,
+// so a gate that never answers ends as "not checked", never as a hung push.
+const gitHookLimit = 2 * time.Minute
 
 // hookRepo is the checkout a git hook runs in: git's own top level of the
 // start directory, never the session's project.
@@ -51,7 +57,9 @@ func (e *Env) deliveryEvent(proj, hook string, v delivery.Verdict) {
 // runPushCheck is the pre-push decision: the pushed refs come on stdin as git
 // writes them; with none, HEAD is judged.
 func runPushCheck(env *Env) int {
-	r := deliveryRunner()
+	ctx, cancel := context.WithTimeout(context.Background(), gitHookLimit)
+	defer cancel()
+	r := deliveryRunner(ctx)
 	proj := env.hookRepo(r)
 	cfg, _ := env.LoadConfig(proj)
 	if !cfgFlag(cfg, "gate.require_verified_delivery", true) {
@@ -93,7 +101,9 @@ func runPushCheck(env *Env) int {
 
 // runCommitCheck is the pre-commit decision: the index is scanned for secrets.
 func runCommitCheck(env *Env) int {
-	r := deliveryRunner()
+	ctx, cancel := context.WithTimeout(context.Background(), gitHookLimit)
+	defer cancel()
+	r := deliveryRunner(ctx)
 	proj := env.hookRepo(r)
 	cfg, _ := env.LoadConfig(proj)
 	if !cfgFlag(cfg, "gate.secret_scan_on_commit", true) {

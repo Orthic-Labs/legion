@@ -379,15 +379,23 @@ func doctorGate(rep *doctorReport, proj string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, shell, "-l", "-c", `p=$(command -v gate) || exit 3; printf '%s\n' "$p"; "$p" doctor .`)
+	// The login shell's profile may print anything: the gate's path is read from
+	// its own marked line, and stdin is closed so the profile cannot wait on it.
+	cmd := exec.CommandContext(ctx, shell, "-l", "-c", `p=$(command -v gate) || exit 3; printf 'legion-gate-path %s\n' "$p"; "$p" doctor .`)
 	cmd.Dir = proj
+	cmd.WaitDelay = 2 * time.Second
 	out, _ := cmd.Output()
-	lines := strings.SplitN(string(out), "\n", 2)
-	if len(lines) < 2 || strings.TrimSpace(lines[0]) == "" {
+	var loginPath string
+	for _, line := range strings.Split(string(out), "\n") {
+		if p, ok := strings.CutPrefix(line, "legion-gate-path "); ok {
+			loginPath = strings.TrimSpace(p)
+		}
+	}
+	if loginPath == "" {
 		rep.add("info", "gate", "a login shell ("+shell+") did not report its gate, so the two were not compared")
 		return
 	}
-	loginPath, loginHome := strings.TrimSpace(lines[0]), homeFrom(lines[1])
+	loginHome := homeFrom(string(out))
 	if loginPath != path || loginHome != here {
 		rep.add("warn", "gate", fmt.Sprintf("a login shell uses gate %s with home %s, this process gate %s with home %s: results stored by one are not seen by the other", loginPath, orUnknown(loginHome), path, orUnknown(here)))
 	}
@@ -398,17 +406,25 @@ func gateHome(proj, path string) string {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, "doctor", ".")
 	cmd.Dir = proj
+	cmd.WaitDelay = 2 * time.Second
 	out, _ := cmd.Output()
 	return homeFrom(string(out))
 }
 
-// homeFrom reads the gate doctor line "ok    home <path> is writable".
+// homeFrom reads the gate doctor line "ok    home <path> is writable"; the
+// path may hold spaces.
 func homeFrom(out string) string {
 	for _, line := range strings.Split(out, "\n") {
 		f := strings.Fields(line)
-		if len(f) >= 3 && f[1] == "home" {
-			return f[2]
+		if len(f) < 3 || f[1] != "home" {
+			continue
 		}
+		_, rest, _ := strings.Cut(line, " home ")
+		rest = strings.TrimSpace(rest)
+		if i := strings.LastIndex(rest, " is "); i > 0 {
+			rest = rest[:i]
+		}
+		return rest
 	}
 	return ""
 }

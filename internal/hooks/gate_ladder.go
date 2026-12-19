@@ -2,7 +2,10 @@ package hooks
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -177,6 +180,22 @@ var hgDeliveryRunner = delivery.RunnerWithin
 // host killed.
 const hgPushBudget = 6 * time.Second
 
+// hgPushRenderReserve is kept back from the caller's deadline so the verdict,
+// or the "not checked" warning, is still rendered when the gate is slow.
+const hgPushRenderReserve = 1500 * time.Millisecond
+
+// hgPushDeadline is the time the push check may use: what is left of the
+// caller's deadline less the render reserve, and never more than the budget.
+func hgPushDeadline(ctx context.Context) time.Duration {
+	budget := hgPushBudget
+	if dl, ok := ctx.Deadline(); ok {
+		if left := time.Until(dl) - hgPushRenderReserve; left < budget {
+			budget = left
+		}
+	}
+	return budget
+}
+
 // hgGitHookMark is install.GitHookMark: the line every hook `legion install
 // git` writes carries it (internal/install cannot be imported from here).
 const hgGitHookMark = "LG_GIT_HOOK=legion"
@@ -213,12 +232,33 @@ func hgPrePushInstalled(ctx context.Context, proj string) bool {
 	if !strings.Contains(text, "LG_HOOK=pre-push") || !strings.Contains(text, hgGitHookMark) {
 		return false
 	}
+	// Legion's own and unedited: the digest written.json recorded for it.
+	if !hgHookUnedited(filepath.Dir(path), "pre-push", raw) {
+		return false
+	}
 	legion := hgHookValue(text, "LG_LEGION")
 	if legion == "" {
 		return false
 	}
 	exe, err := os.Stat(filepath.FromSlash(legion))
 	return err == nil && exe.Mode().IsRegular()
+}
+
+// hgHookUnedited reports whether raw is what `legion install git` wrote for
+// hook in dir, by the sha256 it recorded in written.json (install.HookRecordFile).
+func hgHookUnedited(dir, hook string, raw []byte) bool {
+	rec, err := os.ReadFile(filepath.Join(dir, "written.json"))
+	if err != nil {
+		return false
+	}
+	var doc struct {
+		SHA256 map[string]string `json:"sha256"`
+	}
+	if json.Unmarshal(rec, &doc) != nil {
+		return false
+	}
+	sum := sha256.Sum256(raw)
+	return doc.SHA256[hook] != "" && doc.SHA256[hook] == hex.EncodeToString(sum[:])
 }
 
 // hgHookValue reads NAME='value' from a hook Legion wrote.
@@ -239,8 +279,10 @@ func hgHookValue(text, name string) string {
 
 // hgPushSources lists the local refs one `git push` sends, one per refspec.
 // exact is false when the shell cannot know them (--all, --mirror, --tags,
-// --branches): only git's own pre-push hook sees those refs.
-func hgPushSources(e ShellEntry) (srcs []string, exact bool) {
+// --branches, a wildcard or negative refspec): only git's own pre-push hook
+// sees those refs. implicit is set when the command names no refspec, so git's
+// configuration decides what is sent; remote is the remote the command names.
+func hgPushSources(e ShellEntry) (srcs []string, exact, implicit bool, remote string) {
 	argv := e.Argv
 	i := 0
 	for i < len(argv) && argv[i] != "push" {
@@ -255,7 +297,7 @@ func hgPushSources(e ShellEntry) (srcs []string, exact bool) {
 		a := argv[k]
 		switch {
 		case a == "--all", a == "--mirror", a == "--tags", a == "--branches":
-			return nil, false
+			return nil, false, false, ""
 		case a == "-o", a == "--push-option", a == "--repo", a == "--receive-pack", a == "--exec":
 			k++
 		case strings.HasPrefix(a, "-"):
@@ -263,10 +305,16 @@ func hgPushSources(e ShellEntry) (srcs []string, exact bool) {
 			pos = append(pos, a)
 		}
 	}
+	if len(pos) > 0 {
+		remote = pos[0]
+	}
 	if len(pos) < 2 {
-		return []string{"HEAD"}, true
+		return []string{"HEAD"}, true, true, remote
 	}
 	for _, spec := range pos[1:] {
+		if strings.ContainsAny(spec, "*") || strings.HasPrefix(spec, "^") {
+			return nil, false, false, remote
+		}
 		spec = strings.TrimPrefix(spec, "+")
 		src, dst, hasDst := strings.Cut(spec, ":")
 		if !hasDst {
@@ -277,7 +325,19 @@ func hgPushSources(e ShellEntry) (srcs []string, exact bool) {
 		}
 		srcs = append(srcs, src)
 	}
-	return srcs, true
+	return srcs, true, false, remote
+}
+
+// hgPushSendsMore reports a configuration under which a push that names no
+// refspec sends more than the current branch.
+func hgPushSendsMore(ctx context.Context, proj, remote string) bool {
+	if strings.TrimSpace(hgGit(ctx, proj, 2*time.Second, "config", "--get", "push.default")) == "matching" {
+		return true
+	}
+	if remote == "" {
+		remote = "origin"
+	}
+	return strings.TrimSpace(hgGit(ctx, proj, 2*time.Second, "config", "--get-all", "remote."+remote+".push")) != ""
 }
 
 // hgPushProblem judges one `git push` entry in a checkout whose own pre-push
@@ -288,23 +348,34 @@ func hgPushProblem(ctx context.Context, proj string, cfg map[string]any, e Shell
 	if hgIn(e.Argv, "--delete") || hgIn(e.Argv, "-d") || hgPrePushInstalled(ctx, proj) {
 		return hgPolicyProblem{}, "", false
 	}
-	srcs, exact := hgPushSources(e)
-	if !exact {
-		return hgPolicyProblem{}, "this push names its refs with --all, --mirror, --tags or --branches, which only git's own pre-push hook sees, so they were not checked; run `legion install git` in " + filepath.ToSlash(proj) + " to check them", false
+	install := "; run `legion install git` in " + filepath.ToSlash(proj) + " so git's own pre-push hook checks them"
+	srcs, exact, implicit, remote := hgPushSources(e)
+	if exact && implicit && hgPushSendsMore(ctx, proj, remote) {
+		exact = false
 	}
-	ctx, cancel := context.WithTimeout(ctx, hgPushBudget)
+	if !exact {
+		return hgPolicyProblem{}, "this push sends refs the shell cannot name (--all, --mirror, --tags, --branches, a wildcard, or push.default or a remote push setting), so they were not checked" + install, false
+	}
+	budget := hgPushDeadline(ctx)
+	if budget <= 0 {
+		return hgPolicyProblem{}, "no time was left to check this push" + install, false
+	}
+	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	r := hgDeliveryRunner(ctx)
 	var refs []delivery.Ref
+	var missed []string
 	for _, src := range srcs {
 		sha, ok := r.Git(proj, "rev-parse", "--verify", "--quiet", src+"^{commit}")
 		if !ok || strings.TrimSpace(sha) == "" {
+			missed = append(missed, src)
 			continue
 		}
 		refs = append(refs, delivery.Ref{LocalRef: src, LocalSHA: strings.TrimSpace(sha)})
 	}
-	if len(refs) == 0 {
-		return hgPolicyProblem{}, "", false
+	var notes []string
+	if len(missed) > 0 {
+		notes = append(notes, "the shell could not resolve "+strings.Join(missed, ", ")+", so it was not checked")
 	}
 	ignore := ladder.IgnoreList(cfg)
 	v := delivery.DecidePush(r, proj, refs, delivery.Options{
@@ -312,8 +383,9 @@ func hgPushProblem(ctx context.Context, proj string, cfg map[string]any, e Shell
 		Ignored:       func(p string) bool { return ladder.Ignored(p, ignore) },
 	})
 	if v.Allow {
-		if len(v.Notes) > 0 {
-			warn = strings.Join(v.Notes, "; ") + "; run `legion install git` in " + filepath.ToSlash(proj) + " so git's own pre-push hook checks it without the host's time limit"
+		notes = append(notes, v.Notes...)
+		if len(notes) > 0 {
+			warn = strings.Join(notes, "; ") + install
 		}
 		return hgPolicyProblem{}, warn, false
 	}
@@ -347,7 +419,8 @@ func hgDeliveryAndPushRules(ctx context.Context, db *sql.DB, env Envelope, proj 
 	if len(warns) == 0 {
 		return HookResult{}, false
 	}
-	hgGateLog(ctx, db, env, "unchecked", "push_unchecked")
+	// The event outlives a deadline the check may have used up.
+	hgGateLog(context.WithoutCancel(ctx), db, env, "unchecked", "push_unchecked")
 	msg := "Legion push check: not checked: " + strings.Join(warns, "; ") + "."
 	return HookResult{Context: msg, UserMessage: msg}, false
 }

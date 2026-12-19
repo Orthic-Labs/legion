@@ -155,11 +155,14 @@ func DecidePush(r Runner, repo string, refs []Ref, opt Options) Verdict {
 			continue
 		}
 		seen[tip] = true
-		fresh, ok := r.Git(repo, "rev-list", "--max-count=1", tip, "--not", "--remotes")
+		// A commit counts as already delivered only when a remote branch other
+		// than a backup holds it: a backup push must not clear the way.
+		fresh, ok := r.Git(repo, "rev-list", "--max-count=1", tip, "--not", notBackup, "--remotes")
 		if ok && strings.TrimSpace(fresh) == "" {
 			continue
 		}
-		listed, listedOK := r.Git(repo, "log", "-m", "--format=", "--name-only", tip, "--not", "--remotes")
+		// -z: paths unquoted; --no-renames: a move lists the path it left too.
+		listed, listedOK := r.Git(repo, "log", "-m", "-z", "--no-renames", "--format=", "--name-only", tip, "--not", notBackup, "--remotes")
 		changed := changedPaths(listed)
 		if listedOK && opt.Ignored != nil && len(changed) > 0 && onlyIgnored(changed, opt.Ignored) {
 			continue
@@ -184,7 +187,7 @@ func DecidePush(r Runner, repo string, refs []Ref, opt Options) Verdict {
 		var affected []string
 		if to == "build" {
 			var note string
-			affected, note = affectedWorkspaces(r, repo, tip, changed, listedOK)
+			affected, note = affectedWorkspaces(r, repo, tip, changed, listedOK, listed)
 			if note != "" {
 				v.Notes = append(v.Notes, note+", so "+short(tip)+" was not checked")
 				continue
@@ -213,10 +216,13 @@ func firstLine(out string) string {
 	return strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
 }
 
+// notBackup keeps remote backup branches out of the next --remotes.
+const notBackup = "--exclude=refs/remotes/*/backup/*"
+
 func changedPaths(listed string) []string {
 	seen := map[string]bool{}
 	var out []string
-	for _, p := range strings.Split(listed, "\n") {
+	for _, p := range strings.FieldsFunc(listed, func(r rune) bool { return r == 0 || r == '\n' }) {
 		p = strings.TrimSpace(p)
 		if p != "" && !seen[p] {
 			seen[p] = true
@@ -228,7 +234,7 @@ func changedPaths(listed string) []string {
 }
 
 type plan struct {
-	Workspaces []struct {
+	Workspaces *[]struct {
 		ID    string   `json:"id"`
 		Reads []string `json:"reads"`
 	} `json:"workspaces"`
@@ -239,9 +245,9 @@ type plan struct {
 // workspace (a shared lockfile) selects every workspace: Legion never guesses
 // which of them a change really reaches. An answer that cannot be proved is a
 // note, never an empty set.
-func affectedWorkspaces(r Runner, repo, tip string, changed []string, listedOK bool) ([]string, string) {
+func affectedWorkspaces(r Runner, repo, tip string, changed []string, listedOK bool, listed string) ([]string, string) {
 	if !listedOK {
-		return nil, "git could not list the files the push changes"
+		return nil, "git could not list the files the push changes (" + firstLine(listed) + ")"
 	}
 	out, code, found := r.Gate(repo, "preflight", repo, "--commit", tip, "--dry-run", "--json")
 	if !found {
@@ -251,8 +257,11 @@ func affectedWorkspaces(r Runner, repo, tip string, changed []string, listedOK b
 	if code != 0 || json.Unmarshal([]byte(out), &p) != nil {
 		return nil, fmt.Sprintf("the gate gave no plan for %s (exit %d: %s)", short(tip), code, firstLine(out))
 	}
+	if p.Workspaces == nil || len(*p.Workspaces) == 0 {
+		return nil, "the gate's plan for " + short(tip) + " names no workspace"
+	}
 	var ids []string
-	for _, w := range p.Workspaces {
+	for _, w := range *p.Workspaces {
 		if w.ID == "" {
 			continue
 		}
@@ -272,7 +281,9 @@ func touches(reads, changed []string) bool {
 	for _, r := range reads {
 		r = strings.TrimSuffix(strings.TrimPrefix(r, "./"), "/")
 		for _, c := range changed {
-			if r == "" || r == "." || c == r || strings.HasPrefix(c, r+"/") {
+			// A changed path inside a read, or a read inside a changed path
+			// (a submodule pointer, a moved folder).
+			if r == "" || r == "." || c == r || strings.HasPrefix(c, r+"/") || strings.HasPrefix(r, c+"/") {
 				return true
 			}
 		}

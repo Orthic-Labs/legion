@@ -27,7 +27,7 @@ const onePlan = `{"workspaces":[{"id":"root","reads":["."]}]}`
 func (f *fake) runner() Runner {
 	return Runner{
 		Git: func(dir string, args ...string) (string, bool) {
-			tip := args[len(args)-3]
+			tip := args[len(args)-4]
 			switch args[0] {
 			case "rev-list":
 				if f.fresh[tip] {
@@ -201,6 +201,31 @@ func TestRefusalListIsBounded(t *testing.T) {
 	}
 	if strings.Count(v.Remedy, "--workspace") != listLimit+1 || len(v.Reason)+len(v.Remedy) > 2000 {
 		t.Fatalf("bounded remedy (%d chars): %s", len(v.Reason)+len(v.Remedy), v.Remedy)
+	}
+}
+
+func TestEmptyPlanIsNotZeroWork(t *testing.T) {
+	ref := []Ref{{"refs/heads/a", tipA, "refs/heads/a", zero}}
+	for _, empty := range []string{`{}`, `{"workspaces":[]}`, `{"steps":[]}`} {
+		f := &fake{fresh: map[string]bool{tipA: true}, paths: map[string]string{tipA: "crates/crate-a/x.rs\n"},
+			stored: map[string]string{tipA: nothingStored}, plans: map[string]string{tipA: empty}}
+		v := DecidePush(f.runner(), "/r", ref, Options{})
+		if !v.Allow || len(v.Notes) != 1 || !strings.Contains(v.Notes[0], "names no workspace") {
+			t.Fatalf("%s: an empty plan is reported as unchecked, never as nothing to build: %+v", empty, v)
+		}
+	}
+}
+
+func TestChangedPathsReadNulSeparatedListsAndReadsInsideChangedPaths(t *testing.T) {
+	got := changedPaths("crates/a/café.rs\x00crates/b/x.rs\x00\ncrates/a/café.rs\x00")
+	if len(got) != 2 || got[0] != "crates/a/café.rs" || got[1] != "crates/b/x.rs" {
+		t.Fatalf("paths: %q", got)
+	}
+	if !touches([]string{"vendor/x/src"}, []string{"vendor/x"}) {
+		t.Fatal("a submodule pointer change reaches a read inside it")
+	}
+	if touches([]string{"crates/ab"}, []string{"crates/a"}) {
+		t.Fatal("a sibling with a shared prefix is not inside")
 	}
 }
 

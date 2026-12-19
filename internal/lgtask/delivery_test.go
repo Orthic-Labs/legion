@@ -1,6 +1,7 @@
 package lgtask
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,7 +43,7 @@ func hookRepoEnv(t *testing.T, stored *string) (*testEnv, string) {
 	hookGit(t, te.proj, "add", "a.txt")
 	hookGit(t, te.proj, "commit", "-q", "-m", "init")
 	real := delivery.DefaultRunner()
-	deliveryRunner = func() delivery.Runner {
+	deliveryRunner = func(context.Context) delivery.Runner {
 		return delivery.Runner{Git: real.Git, Gate: func(_ string, args ...string) (string, int, bool) {
 			if args[0] == "preflight" {
 				return `{"workspaces":[{"id":"root","reads":["."]}]}`, 0, true
@@ -50,8 +51,32 @@ func hookRepoEnv(t *testing.T, stored *string) (*testEnv, string) {
 			return *stored, 0, true
 		}}
 	}
-	t.Cleanup(func() { deliveryRunner = delivery.DefaultRunner })
+	t.Cleanup(func() { deliveryRunner = delivery.RunnerWithin })
 	return te, hookGit(t, te.proj, "rev-parse", "HEAD")
+}
+
+// A commit that went out to a backup branch is not thereby delivered: pushing
+// it to a real branch afterwards is still judged.
+func TestABackupPushDoesNotClearTheWayForTheSameCommits(t *testing.T) {
+	stored := gateUnbuilt
+	te, head := hookRepoEnv(t, &stored)
+	bare := t.TempDir()
+	hookGit(t, bare, "init", "-q", "--bare")
+	hookGit(t, te.proj, "remote", "add", "origin", bare)
+	hookGit(t, te.proj, "push", "-q", "--no-verify", "origin", "HEAD:refs/heads/backup/x")
+	if got := hookGit(t, te.proj, "rev-parse", "origin/backup/x"); got != head {
+		t.Fatalf("the backup branch is a remote-tracking ref: %q", got)
+	}
+	te.Stdin = strings.NewReader("refs/heads/main " + head + " refs/heads/main " + zeroRef + "\n")
+	if code := RunGuard(te.Env, []string{"push-check"}); code != 1 {
+		t.Fatalf("commits only on a backup branch still need their proof: %d %s", code, te.errOut.String())
+	}
+	hookGit(t, te.proj, "push", "-q", "--no-verify", "origin", "HEAD:refs/heads/main")
+	te.reset()
+	te.Stdin = strings.NewReader("refs/heads/other " + head + " refs/heads/other " + zeroRef + "\n")
+	if code := RunGuard(te.Env, []string{"push-check"}); code != 0 {
+		t.Fatalf("commits already on a real remote branch need nothing: %d %s", code, te.errOut.String())
+	}
 }
 
 func TestPushCheckJudgesTheRefsGitHandsIt(t *testing.T) {

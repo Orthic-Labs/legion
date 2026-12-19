@@ -2,7 +2,9 @@ package hooks
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -151,6 +153,12 @@ func TestShellPushRuleLeavesThePushToGitsOwnHookWhenItIsLegions(t *testing.T) {
 		if err := os.Chmod(path, mode); err != nil {
 			t.Fatal(err)
 		}
+		// The record legion install git keeps beside the hooks it wrote.
+		sum := sha256.Sum256([]byte(text))
+		rec := `{"v":1,"sha256":{"pre-push":"` + hex.EncodeToString(sum[:]) + `"}}`
+		if err := os.WriteFile(filepath.Join(filepath.Dir(path), "written.json"), []byte(rec), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	writeHook(hook, working, 0o755)
 	if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code == "push_policy" || len(*asked) != 0 {
@@ -166,6 +174,14 @@ func TestShellPushRuleLeavesThePushToGitsOwnHookWhenItIsLegions(t *testing.T) {
 		if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code != "push_policy" {
 			t.Fatalf("%s: the shell rule still judges: %+v", name, got)
 		}
+	}
+	// A hook edited after legion wrote it is not the hook legion wrote.
+	writeHook(hook, working, 0o755)
+	if err := os.WriteFile(hook, []byte(working+"exit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code != "push_policy" {
+		t.Fatalf("an edited hook does not count: %+v", got)
 	}
 	if runtime.GOOS != "windows" {
 		writeHook(hook, working, 0o644)
@@ -184,6 +200,26 @@ func TestShellPushRuleLeavesThePushToGitsOwnHookWhenItIsLegions(t *testing.T) {
 	*asked = nil
 	if got := hgGateRun(t, repo, "git push origin HEAD", cfg); got.Code == "push_policy" || len(*asked) != 0 {
 		t.Fatalf("a working hook in the configured directory decides: %+v asked %v", got, *asked)
+	}
+}
+
+// Refs the shell cannot name or resolve are reported as not checked, never
+// passed in silence.
+func TestShellPushReportsRefsItCannotJudge(t *testing.T) {
+	repo, cfg, _ := hgPushRepo(t, hgGateBuilt, true)
+	for cmd, want := range map[string]string{
+		"git push origin no-such-branch":              "could not resolve no-such-branch",
+		"git push origin 'refs/heads/*:refs/heads/*'": "cannot name",
+		"git push origin ^main":                       "cannot name",
+	} {
+		got := hgGateRun(t, repo, cmd, cfg)
+		if got.Decision == "deny" || !strings.Contains(got.Context, "not checked") || !strings.Contains(got.Context, want) {
+			t.Fatalf("%s: %+v", cmd, got)
+		}
+	}
+	hgGitIn(t, repo, "config", "push.default", "matching")
+	if got := hgGateRun(t, repo, "git push origin", cfg); !strings.Contains(got.Context, "cannot name") {
+		t.Fatalf("push.default=matching sends more than HEAD: %+v", got)
 	}
 }
 
