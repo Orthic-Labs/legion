@@ -61,19 +61,7 @@ func (e *Env) Doctor() int {
 	if left := e.staleProgramsInBin(); len(left) > 0 {
 		line(false, "bin holds programs of an earlier release that no longer exist as programs: %s; legion update removes them", strings.Join(left, ", "))
 	}
-	if top, err := e.repoTop(e.Cwd); err == nil {
-		if chain, err := e.readChain(top); err == nil && chain != nil {
-			dir, _ := e.hooksDir(top)
-			current, has := e.configValue(top, "--local", true)
-			now := ""
-			if has {
-				now = e.absHooksPath(top, current)
-			}
-			line(now == slash(dir), "core.hooksPath is %s (expected %s); legion install git --repair restores it", now, slash(dir))
-			stale := StaleGitHooks(dir)
-			line(len(stale) == 0, "git hooks call this release's program (stale: %s); legion install git --repair rewrites them", strings.Join(stale, ", "))
-		}
-	}
+	e.doctorGitHooks(line)
 	if e.HostEnv != nil {
 		for _, st := range host.HostStatuses(host.DefaultHosts(), e.HostEnv()) {
 			detail := st.State

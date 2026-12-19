@@ -20,6 +20,19 @@ lg_install() {
   exit 0
 }
 lg_record() { [ -f "$1/share/legion/release.json" ]; }
+lg_old_layout() {
+  lg_ver=$(sed -n 's/.*"releaseVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1/share/legion/release.json" 2>/dev/null | sed -n 1p)
+  lg_ver=${lg_ver#v}
+  lg_core=${lg_ver%%[-+]*}
+  case "$lg_core" in
+    ""|*[!0-9.]*|.*|*..*|*.|*.*.*.*) ;;
+    *.*.*)
+      lg_major=${lg_core%%.*}; lg_rest=${lg_core#*.}; lg_minor=${lg_rest%%.*}; lg_patch=${lg_rest#*.}
+      if [ "$lg_major" -gt 1 ] || { [ "$lg_major" -eq 1 ] && { [ "$lg_minor" -gt 0 ] || [ "$lg_patch" -ge 10 ]; }; }; then return 1; fi
+      if [ "$lg_major" -ge 1 ]; then return 0; fi;;
+  esac
+  [ -f "$1/bin/lg-hook" ] || [ -f "$1/bin/lg-hook.exe" ]
+}
 cur=""
 if [ -n "$LEGION_HOME" ]; then
   lg_record "$LEGION_HOME/current" || lg_missing no-install-at-LEGION_HOME "$*" "$2"
@@ -35,8 +48,11 @@ if [ -z "$cur" ] && [ -f "$plugin/release/go-binaries.json" ] && [ -f "$plugin/r
 if [ -n "$cur" ]; then
   exe="$cur/bin/legion"
   sub=hook
-  # An install from before 1.0.10 has no `legion hook`; run its own lg-hook.
-  if [ -f "$cur/bin/lg-hook" ] || [ -f "$cur/bin/lg-hook.exe" ]; then exe="$cur/bin/lg-hook"; sub=""; fi
+  # A release before 1.0.10 has no `legion hook`; run its own lg-hook. The release
+  # identity decides (1.0.10 and later: legion hook, so an lg-hook left in a newer
+  # tree is not run; 1.0.0 to 1.0.9: lg-hook, and a missing one fails open below);
+  # 0.x and an identity that cannot be read are told apart by the file.
+  if lg_old_layout "$cur"; then exe="$cur/bin/lg-hook"; sub=""; fi
   if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
   if [ ! -f "$exe" ]; then lg_missing no-native-hook "$*" "$2"; fi
   LEGION_PLUGIN_ROOT="$plugin" "$exe" ${sub:+"$sub"} "$@"

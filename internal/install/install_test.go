@@ -174,7 +174,8 @@ func TestGitShimsHandTheirCheckToLegionGuardAndNeverNeedAnInterpreter(t *testing
 	push := f.env.GitShim("pre-push", "/prev")
 	for _, want := range []string{
 		`LG_LEGION='` + filepath.ToSlash(filepath.Join(f.env.Root, "bin", "legion")) + `'`,
-		`printf '%s' "$lg_refs" | "$LG_LEGION" guard push-check`,
+		`lg_guard=$LG_LEGION; lg_guard_sub=guard; lg_decide=$LG_LEGION; lg_decide_sub=decide`,
+		`printf '%s' "$lg_refs" | "$lg_guard" ${lg_guard_sub:+"$lg_guard_sub"} push-check`,
 		"refs/heads/backup/?*",
 		"not checked: the Legion root",
 	} {
@@ -183,21 +184,73 @@ func TestGitShimsHandTheirCheckToLegionGuardAndNeverNeedAnInterpreter(t *testing
 		}
 	}
 	commit := f.env.GitShim("pre-commit", "/prev")
-	if !strings.Contains(commit, `"$LG_LEGION" guard commit-check </dev/null`) || !strings.Contains(commit, "lg_unverified no-legion") {
+	if !strings.Contains(commit, `"$lg_guard" ${lg_guard_sub:+"$lg_guard_sub"} commit-check </dev/null`) || !strings.Contains(commit, `lg_unverified "no-${lg_guard##*/}"`) {
 		t.Errorf("pre-commit shim:\n%s", commit)
 	}
 	post := f.env.GitShim("post-commit", "/prev")
-	if !strings.Contains(post, `"$LG_LEGION" decide commit --rev HEAD`) {
+	if !strings.Contains(post, `"$lg_decide" ${lg_decide_sub:+"$lg_decide_sub"} commit --rev HEAD`) {
 		t.Errorf("post-commit shim:\n%s", post)
 	}
 	if got := shQuote("it's"); got != `'it'\''s'` {
 		t.Errorf("shQuote = %s", got)
 	}
 	for _, hook := range []string{"pre-commit", "pre-push", "post-commit"} {
-		if text := f.env.GitShim(hook, "/prev"); strings.Contains(text, "lg-guard") || strings.Contains(text, "lg-decide") || strings.Contains(text, "LG_GUARD") || strings.Contains(text, "LG_DECIDE") {
-			t.Errorf("the %s shim still names a program that no longer exists:\n%s", hook, text)
+		text := f.env.GitShim(hook, "/prev")
+		// The shim names the earlier layout's programs only as the ones it falls
+		// back to; it must not name them as the form StaleGitHooks looks for.
+		if !strings.Contains(text, "LG_OLD_GUARD='"+filepath.ToSlash(filepath.Join(f.env.Root, "bin", "lg-guard"))+"'") || hasLinePrefix(text, "LG_GUARD=") || hasLinePrefix(text, "LG_DECIDE=") || !strings.Contains(text, GitHookMark) {
+			t.Errorf("the %s shim is not in this release's form:\n%s", hook, text)
+		}
+		if !gitHookOwned(text, hook) {
+			t.Errorf("the %s shim is not recognised as Legion's own", hook)
 		}
 	}
+}
+
+func TestGitHookOwnership(t *testing.T) {
+	f := newInstallFixture(t, "linux")
+	for _, hook := range GitHooksOwn {
+		if !gitHookOwned(f.env.GitShim(hook, "/prev"), hook) {
+			t.Errorf("this release's %s is not recognised", hook)
+		}
+		if !gitHookOwned(oldGitShim("/r", hook, "/prev"), hook) {
+			t.Errorf("an earlier release's %s is not recognised", hook)
+		}
+		for name, text := range map[string]string{
+			"a person's script":    "#!/bin/sh\nnpx lint-staged\n",
+			"another hook's shim":  f.env.GitShim("pre-push", "/prev"),
+			"a bash script":        "#!/bin/bash\nLG_ROOT=x\nLG_LEGION=y\nLG_PREVIOUS=z\nLG_HOOK=" + hook + "\n",
+			"a shim with no chain": "#!/bin/sh\nLG_ROOT=x\nLG_LEGION=y\nLG_HOOK=" + hook + "\n",
+			"an empty file":        "",
+		} {
+			if hook == "pre-push" && name == "another hook's shim" {
+				continue
+			}
+			if gitHookOwned(text, hook) {
+				t.Errorf("%s is taken for Legion's %s", name, hook)
+			}
+		}
+	}
+	if !gitHookOwned(PassthroughShim("commit-msg", "/prev"), "commit-msg") || gitHookOwned("#!/bin/sh\nexit 1\n", "commit-msg") {
+		t.Error("a pass-through shim is Legion's and a person's script is not")
+	}
+}
+
+// oldGitShim is the form of a hook an earlier release (1.0.9 and before) wrote:
+// it calls lg-guard and lg-decide directly.
+func oldGitShim(root, hook, previous string) string {
+	return strings.Join([]string{
+		"#!/bin/sh",
+		"LG_ROOT=" + shQuote(root),
+		"LG_GUARD=" + shQuote(root+"/bin/lg-guard"),
+		"LG_DECIDE=" + shQuote(root+"/bin/lg-decide"),
+		"LG_PREVIOUS=" + shQuote(previous),
+		"LG_HOOK=" + hook,
+		`here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)`,
+		`if [ -f "$LG_GUARD" ]; then "$LG_GUARD" commit-check; fi`,
+		"exit 0",
+		"",
+	}, "\n")
 }
 
 func TestGitInstallKeepsPreviousLocalPathAndRollbackRestoresIt(t *testing.T) {
@@ -284,7 +337,8 @@ func TestGitRepairRewritesShimsAndKeepsTheChain(t *testing.T) {
 	}
 	first := f.readChain(t)
 	shim := filepath.Join(f.legionDir(), "pre-push")
-	if err := os.WriteFile(shim, []byte("tampered"), 0o755); err != nil {
+	stale := oldGitShim("/r", "pre-push", first.PreviousEffective)
+	if err := os.WriteFile(shim, []byte(stale), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	f.git.local = strp("elsewhere") // repair must not re-read previous config as the new previous
@@ -292,11 +346,34 @@ func TestGitRepairRewritesShimsAndKeepsTheChain(t *testing.T) {
 	if code := Main([]string{"git", "--repair"}, f.env); code != 0 {
 		t.Fatalf("repair: %s", f.errs.String())
 	}
-	if raw, _ := os.ReadFile(shim); string(raw) == "tampered" {
-		t.Fatal("repair left the tampered hook")
+	if raw, _ := os.ReadFile(shim); string(raw) == stale {
+		t.Fatal("repair left the stale hook")
 	}
 	if again := f.readChain(t); again.InstalledAt != first.InstalledAt || again.PreviousEffective != first.PreviousEffective {
 		t.Fatalf("chain changed: %+v -> %+v", first, again)
+	}
+}
+
+func TestGitInstallAndRepairNeverReplaceAHookLegionDidNotWrite(t *testing.T) {
+	f := newInstallFixture(t, "linux")
+	if code := Main([]string{"git"}, f.env); code != 0 {
+		t.Fatal(f.errs.String())
+	}
+	mine := filepath.Join(f.legionDir(), "pre-commit")
+	if err := os.WriteFile(mine, []byte("#!/bin/sh\nnpx lint-staged\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.errs.Reset()
+	if code := Main([]string{"git", "--repair"}, f.env); code != 1 || !strings.Contains(f.errs.String(), "pre-commit is not a hook Legion wrote") {
+		t.Fatalf("repair over a hook of someone's: code=%d err=%s", code, f.errs.String())
+	}
+	if raw, _ := os.ReadFile(mine); string(raw) != "#!/bin/sh\nnpx lint-staged\n" {
+		t.Fatalf("the hook was overwritten: %q", raw)
+	}
+	for _, hook := range []string{"pre-push", "post-commit"} {
+		if raw, _ := os.ReadFile(filepath.Join(f.legionDir(), hook)); !gitHookOwned(string(raw), hook) {
+			t.Fatalf("a refused repair left %s changed or half-written:\n%s", hook, raw)
+		}
 	}
 }
 
@@ -810,9 +887,8 @@ func TestAnEarlierReleasesGitHooksAreRefreshedInPlace(t *testing.T) {
 	if code := Main([]string{"git"}, f.env); code != 0 {
 		t.Fatalf("code=%d err=%s", code, f.errs.String())
 	}
-	old := "#!/bin/sh\nLG_ROOT='/r'\nLG_GUARD='/r/bin/lg-guard'\nLG_DECIDE='/r/bin/lg-decide'\nexit 0\n"
 	for _, hook := range GitHooksOwn {
-		f.writeFile(t, filepath.Join(f.legionDir(), hook), old)
+		f.writeFile(t, filepath.Join(f.legionDir(), hook), oldGitShim("/r", hook, filepath.ToSlash(filepath.Join(f.top, ".git", "hooks"))))
 	}
 	if got := StaleGitHooks(f.legionDir()); len(got) != 3 {
 		t.Fatalf("stale hooks = %v", got)

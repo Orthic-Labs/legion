@@ -76,7 +76,7 @@ func sessionPinCandidates(exe string) (slotRelease, []SessionPin) {
 		if release.ReleaseVersion == "" || release.Runtime.SHA256 == "" || release.same(self.Runtime.SHA256, self.Assets) || release.StateSchemaVersion != self.StateSchemaVersion {
 			continue
 		}
-		program, lead, found := sessionPinProgram(dir, exe)
+		program, lead, found := sessionPinProgram(dir, exe, release.ReleaseVersion)
 		if !found {
 			continue
 		}
@@ -88,13 +88,24 @@ func sessionPinCandidates(exe string) (slotRelease, []SessionPin) {
 // sessionPinProgram finds the program of the release in dir that answers for the
 // hook. From 1.0.10 a release is one program, legion, and the hook is its hook
 // subcommand; an earlier release has the hook program lg-hook beside it, and a
-// session that started on one keeps running it.
-func sessionPinProgram(dir, exe string) (string, []string, bool) {
+// session that started on one keeps running it. The release version decides, as
+// it does in the launcher (core/hooks/lg-hook): 1.0.10 and later is legion hook,
+// so an lg-hook left in a newer release is not run; 1.0.0 to 1.0.9 is lg-hook,
+// and when that program is gone the release is not started rather than handed to
+// a legion that has no hook subcommand; 0.x and a version that cannot be read are
+// told apart by the file.
+func sessionPinProgram(dir, exe, version string) (string, []string, bool) {
 	bin := filepath.Join(dir, "bin")
-	for _, name := range []string{"lg-hook", "lg-hook.exe"} {
-		program := filepath.Join(bin, name)
-		if info, err := os.Stat(program); err == nil && info.Mode().IsRegular() {
-			return program, nil, true
+	layout := releaseLayoutOf(version)
+	if layout != layoutOneProgram {
+		for _, name := range []string{"lg-hook", "lg-hook.exe"} {
+			program := filepath.Join(bin, name)
+			if info, err := os.Stat(program); err == nil && info.Mode().IsRegular() {
+				return program, nil, true
+			}
+		}
+		if layout == layoutEarlier {
+			return "", nil, false
 		}
 	}
 	program := filepath.Join(bin, filepath.Base(exe))
@@ -102,6 +113,41 @@ func sessionPinProgram(dir, exe string) (string, []string, bool) {
 		return program, []string{"hook"}, true
 	}
 	return "", nil, false
+}
+
+const (
+	layoutUnknown    = iota // 0.x or a version that cannot be read: the file decides
+	layoutEarlier           // 1.0.0 to 1.0.9: separate lg-* programs
+	layoutOneProgram        // 1.0.10 and later: legion alone
+)
+
+// releaseLayoutOf reads a release version (an optional leading v, a pre-release
+// or build suffix) and says which layout the release has.
+func releaseLayoutOf(version string) int {
+	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
+	if i := strings.IndexAny(version, "-+"); i >= 0 {
+		version = version[:i]
+	}
+	parts := strings.Split(version, ".")
+	if len(parts) != 3 {
+		return layoutUnknown
+	}
+	var n [3]int
+	for i, p := range parts {
+		if p == "" || len(p) > 9 || strings.Trim(p, "0123456789") != "" {
+			return layoutUnknown
+		}
+		for _, c := range p {
+			n[i] = n[i]*10 + int(c-'0')
+		}
+	}
+	switch {
+	case n[0] > 1 || (n[0] == 1 && (n[1] > 0 || n[2] >= 10)):
+		return layoutOneProgram
+	case n[0] == 1:
+		return layoutEarlier
+	}
+	return layoutUnknown
 }
 
 func ResolveSessionPin(ctx context.Context, db *sql.DB, env Envelope, exe string) (SessionPin, bool) {

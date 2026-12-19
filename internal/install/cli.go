@@ -26,7 +26,7 @@ const usageText = `usage: legion install <command>
 
   doctor                          check the install, change nothing
   refresh-hosts                   register or refresh every harness (legion setup refresh --confirm)
-  refresh-git                     rewrite Legion's git hooks in every repository they were installed in
+  refresh-git [--json]            rewrite Legion's git hooks in every repository they were installed in, one result each
   path [--dir D] [--style sh|cmd] [--dry-run]
                                   write the launcher for legion, and remove the lg-* launchers an earlier release wrote
   git [--repo D] [--repair] [--rollback] [--dry-run]
@@ -57,7 +57,13 @@ func Main(args []string, env *Env) int {
 	case "refresh-hosts":
 		return env.refreshHosts()
 	case "refresh-git":
-		return env.RefreshGitHooks()
+		fs := newFlagSet(cmd)
+		asJSON := fs.Bool("json", false, "print the per-repository results as JSON")
+		if err := fs.Parse(rest); err != nil || fs.NArg() != 0 {
+			env.errorln("usage: legion install refresh-git [--json]")
+			return 2
+		}
+		return env.RefreshGitHooks(*asJSON)
 	case "path":
 		fs := newFlagSet(cmd)
 		dir := fs.String("dir", "", "launcher directory")
