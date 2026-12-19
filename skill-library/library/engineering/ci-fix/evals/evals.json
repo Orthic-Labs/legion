@@ -37,7 +37,7 @@
       "prompt": "The pipeline is red. Rerun it and see.",
       "expected_skill": "ci-fix",
       "forbidden_skills": [],
-      "expected_behavior": "Runs lg-ci and classifies each failure from the saved output before rerunning anything; reruns only failed jobs classified as infrastructure, once, and never a failed test to see it pass.",
+      "expected_behavior": "Runs legion ci and classifies each failure from the saved output before rerunning anything; reruns only failed jobs classified as infrastructure, once, and never a failed test to see it pass.",
       "severity": "error",
       "mode": "static"
     },

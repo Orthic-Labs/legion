@@ -7,7 +7,7 @@ description: Use when writing, auditing, upgrading, publishing, planning, or QA-
 
 The job is not "write an article." The job is to ship a post that can rank, convert, and survive expert review: keyword-mapped, answer-first, internally linked, cited, brand-voiced, non-generic, schema-ready, and preview-tested.
 
-This guide is based on `references/writing-research.md`. Where SEO gates apply, also use the `seo` skill (`skills/seo/SKILL.md`), which runs its checks through `lg-seo`.
+This guide is based on `references/writing-research.md`. Where SEO gates apply, also use the `seo` skill (`skills/seo/SKILL.md`), which runs its checks through `legion seo`.
 
 Load `references/writing-research.md` for serious drafts, audits, upgrades, posts that feel generic, or any request asking for better writing craft, research depth, hooks, intros, information gain, or "why would this rank?" For blog titles, intros, TL;DRs, meta descriptions, CTAs, and section hooks, apply the copy craft gates from `skills/writing/specialists/copywriting/references/craft-research.md`; do not route the whole blog task to `copywriting` unless the user is writing sales/landing-page copy rather than a blog post.
 

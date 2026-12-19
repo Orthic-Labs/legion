@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "legion-model-tier-map",
-  "comment": "Host model policy: each intelligence tier resolves to a host-native model id and, on Codex, a reasoning effort. Roster roles declare tiers only; explicit model choices live here, never in role or skill sources. The generator reads the claude-code model and the codex effort of each tier; the codex model ids are the current names of the family each tier means and are not written into a Codex agent, which runs on the session's own model. Effort: high for the judgment tier (Sage, Oracle), medium for an executor and for a Council seat, low for mechanical work; an Oracle in light mode takes the executor's. Council seats run on the host's own subagent model unless the user assigns one (lg-council seats); no seat model is pinned here. Codex ids checked against the Codex model catalog on 19 December 2026.",
+  "comment": "Host model policy: each intelligence tier resolves to a host-native model id and, on Codex, a reasoning effort. Roster roles declare tiers only; explicit model choices live here, never in role or skill sources. The generator reads the claude-code model and the codex effort of each tier; the codex model ids are the current names of the family each tier means and are not written into a Codex agent, which runs on the session's own model. Effort: high for the judgment tier (Sage, Oracle), medium for an executor and for a Council seat, low for mechanical work; an Oracle in light mode takes the executor's. Council seats run on the host's own subagent model unless the user assigns one (legion council seats); no seat model is pinned here. Codex ids checked against the Codex model catalog on 19 December 2026.",
   "tiers": {
     "frontier-judgment": {
       "hosts": {

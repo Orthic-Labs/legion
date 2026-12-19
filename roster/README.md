@@ -58,7 +58,7 @@ Each row also has a `move` row in `docs/provenance/retirements.d/L05.md`.
 
 ## Council tool
 
-`lg-council` (`cmd/lg-council`, `internal/council`) holds the request digest, record and packet validation, the seat mix by artifact type, the seat roster, the seat payload, the isolation check and the NIM seat stream. Seat models and the artifact-to-card mix are host configuration held in that command, never in a role file.
+`legion council` (`cmd/lg-council`, `internal/council`) holds the request digest, record and packet validation, the seat mix by artifact type, the seat roster, the seat payload, the isolation check and the NIM seat stream. Seat models and the artifact-to-card mix are host configuration held in that command, never in a role file.
 
 ## Tests
 

@@ -130,7 +130,7 @@ Before any pass says complete: exact canon row count; no duplicate tuple; all ap
 Run the validator with the corpus manifest so it verifies expected repository names & cited file existence:
 
 ```bash
-lg-foundation validate-atom-report REPORT.md --mode stage2 --expected-rows N --manifest corpus.json --require-revisions
+legion foundation validate-atom-report REPORT.md --mode stage2 --expected-rows N --manifest corpus.json --require-revisions
 ```
 
 Use `--require-revisions` for creation/comparison validation & PASS receipts. It requires an exact
@@ -151,7 +151,7 @@ Mark a repository and atom pair `Observed` only when all are true: the exact pro
 
 Only operative source proves claims. Never read a README, docs, marketing, web pages, issues, benchmark claims or prior research reports during inspection passes. Preserve unique and minority findings; never majority-vote facts. Run one adversarial self-review per pass, fix the defects, then stop: never demand exhaustiveness.
 
-Run `lg-foundation validate-atom-report` against every inventory, comparison and final report. Automated PASS does not replace semantic review. The export tool is `lg-foundation export-analytics --canon <canon.md> --cards <card.md> ... --out-dir <dir>`.
+Run `legion foundation validate-atom-report` against every inventory, comparison and final report. Automated PASS does not replace semantic review. The export tool is `legion foundation export-analytics --canon <canon.md> --cards <card.md> ... --out-dir <dir>`.
 
 ## Completion (relative to the frozen scope)
 

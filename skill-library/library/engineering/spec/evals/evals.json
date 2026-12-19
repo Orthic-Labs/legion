@@ -46,7 +46,7 @@
       "prompt": "Write the spec and make done checkable.",
       "expected_skill": "spec",
       "forbidden_skills": [],
-      "expected_behavior": "Turns the criteria into the active task with lg-task new, giving each criterion a check command where one can exist and marking the rest manual.",
+      "expected_behavior": "Turns the criteria into the active task with legion task new, giving each criterion a check command where one can exist and marking the rest manual.",
       "severity": "error",
       "mode": "static"
     }

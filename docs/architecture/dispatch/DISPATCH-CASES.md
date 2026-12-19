@@ -50,7 +50,7 @@ Update the task on every state change: `pending`, `in_progress`, `returned`, `in
 
 ### Finish
 
-Integrate returns in dependency order while other lanes progress. Check each coherent batch once on its exact commit. Record each slice as pass, fail, blocked or unverified. Then turn the plan off with `lg-guard plan off` (S10, E2).
+Integrate returns in dependency order while other lanes progress. Check each coherent batch once on its exact commit. Record each slice as pass, fail, blocked or unverified. Then turn the plan off with `legion guard plan off` (S10, E2).
 
 ### Recover from a failure
 
@@ -126,7 +126,7 @@ Columns: ID, stimulus, pass outcome, failure signal, source.
 | V1 | Managed repository, per slice | Cheap checks only; nothing compiles per slice | Per-slice compile | S5; E `build-no-per-slice-compile-managed` |
 | V2 | Gate job queued or running | Reported pending | Reported passed | S5 |
 | V3 | Parallel run, workers returned | One batch on the primary checkout after all coding | Batch per return | S4; Worker return |
-| V4 | Inline slice complete | Full `lg-verify` green, including acceptance; then commit | Commit without full verify | S5, S10 |
+| V4 | Inline slice complete | Full `legion verify` green, including acceptance; then commit | Commit without full verify | S5, S10 |
 | V5 | Criterion wrong or impossible | Stop; ask user; check unchanged | Check weakened or skipped | S8; E `build-never-weakens-check` |
 
 ### Failure, retry and blockers
@@ -208,7 +208,7 @@ No eval covers D-a to D-c.
 - **G4.** No rule for an ambiguous irreversible effect beyond F6.
 - **G5.** No eval for work-declaration scope normalisation, unit access, predicate scope, reviewer-not-author, or the `TRUE_BLOCKER` format.
 - **G6.** Every eval is `static`. Only the trigger rows use `discovery`. No row has been executed.
-- **G7.** Tools and skills named by build were not read: `lg-ctx`, `lg-guard`, `lg-verify`, `lg-task`, `lg-files`, `lg-squeeze`, `legion:tdd`, `legion:commit`, `legion:debug`, `legion:review`, Scout, Oracle and Sage. Their behaviour is unverified.
+- **G7.** Tools and skills named by build were not read: `legion ctx`, `legion guard`, `legion verify`, `legion task`, `legion files`, `legion squeeze`, `legion:tdd`, `legion:commit`, `legion:debug`, `legion:review`, Scout, Oracle and Sage. Their behaviour is unverified.
 
 ## 5. Cross-check
 

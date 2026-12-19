@@ -34,7 +34,7 @@
   "output_quality": [
     {
       "id": "decide-off-by-default",
-      "prompt": "Rank these 30 files by relevance with lg-decide. No backend is configured.",
+      "prompt": "Rank these 30 files by relevance with legion decide. No backend is configured.",
       "expected_skill": "decide",
       "forbidden_skills": [],
       "expected_behavior": "Reports that no backend is configured and how to opt in; does not enable a backend or send the items anywhere on its own, and falls back to a direct search.",
@@ -43,7 +43,7 @@
     },
     {
       "id": "decide-review-band-returned",
-      "prompt": "Use lg-decide to pick which of these 20 migrations are safe to drop.",
+      "prompt": "Use legion decide to pick which of these 20 migrations are safe to drop.",
       "expected_skill": "decide",
       "forbidden_skills": [],
       "expected_behavior": "Acts only on confident answers where a wrong call is cheap or reversible; returns review and uncertain items for judgment and keeps the destructive action for the user.",

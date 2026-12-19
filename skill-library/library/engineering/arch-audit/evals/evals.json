@@ -37,7 +37,7 @@
       "prompt": "Find the five refactors most worth doing.",
       "expected_skill": "arch-audit",
       "forbidden_skills": [],
-      "expected_behavior": "Runs lg-hotspots first, reads outlines before bodies, and ranks at most five opportunities, each with path:line evidence, a caller-view sketch, blast radius and a first safe step.",
+      "expected_behavior": "Runs legion hotspots first, reads outlines before bodies, and ranks at most five opportunities, each with path:line evidence, a caller-view sketch, blast radius and a first safe step.",
       "severity": "error",
       "mode": "static"
     },

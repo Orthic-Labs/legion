@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "legion-council-debate-v1",
   "title": "CouncilDebate",
-  "description": "Advisory record of a Council DEBATE: one blind round of opening cards, the cruxes computed from them, at most two exchange rounds between the seats that clash, the chair's notes, the adjudicator's verdict and the result the council tool computes. cruxes and result are written by lg-council, never by a model. The record grants no authority.",
+  "description": "Advisory record of a Council DEBATE: one blind round of opening cards, the cruxes computed from them, at most two exchange rounds between the seats that clash, the chair's notes, the adjudicator's verdict and the result the council tool computes. cruxes and result are written by legion council, never by a model. The record grants no authority.",
   "type": "object",
   "additionalProperties": false,
   "required": [

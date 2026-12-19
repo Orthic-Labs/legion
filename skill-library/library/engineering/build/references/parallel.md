@@ -8,7 +8,7 @@ Delegate only when it adds useful parallelism, isolation, machine access or focu
 
 ## Mode by ready slices
 
-`dispatch` is an alias of `build`: the same caller, inline execution and gates. Count only ready slices (dependencies done) whose write scopes are disjoint. Required parallel or supervised work must use `lg-task new --supervised TITLE --accept TEXT [--accept TEXT ...]` followed by `lg-task supervise <reviewed-plan.json>` before workers start. Plan names trusted-worker argv, alternates, evidence files, independent verifier per criterion, timeout and absolute deadline. No unenforced default, silent restart, or native-chat-worker control claim.
+`dispatch` is an alias of `build`: the same caller, inline execution and gates. Count only ready slices (dependencies done) whose write scopes are disjoint. Required parallel or supervised work must use `legion task new --supervised TITLE --accept TEXT [--accept TEXT ...]` followed by `legion task supervise <reviewed-plan.json>` before workers start. Plan names trusted-worker argv, alternates, evidence files, independent verifier per criterion, timeout and absolute deadline. No unenforced default, silent restart, or native-chat-worker control claim.
 
 | Ready disjoint slices | Mode |
 | --- | --- |
@@ -23,7 +23,7 @@ A user who directs a specialist, or a handoff to an external or existing session
 
 ## Routes: guide, role, executor, delivery
 
-- **Guide only** (`dispatch guide`, or the user asks for assignments without running them): write the handoffs and stop. No `lg-guard plan`, no worker launch, no edit to any implementation file.
+- **Guide only** (`dispatch guide`, or the user asks for assignments without running them): write the handoffs and stop. No `legion guard plan`, no worker launch, no edit to any implementation file.
 - **Plan identity.** Delegated work names its plan file and slice ids. With no plan named, use the newest plan only when it is this request's plan; never pick an unrelated newer plan.
 - Keep three facts apart in every handoff: the **role** (which sets the tier), the **actual executor** (the session or agent that will do the work, as the host reports it) and the **delivery** (how the host hands it over: a native spawn, a session message, or text the user pastes). Never assume a connection exists, and never switch model or executor silently.
 - **No native connection:** offer one complete pasteable handoff for an existing session the user has authorized, and wait for its return. Do not claim it was sent.
@@ -84,7 +84,7 @@ On Codex hosts, spawn a role with the host's agent-spawn tool, passing the role 
 ## Ownership
 
 - One agent per ready repository or bounded change, within real host capacity, budget and safety limits. Independent ready changes are never grouped into broad serial lanes.
-- One integration owner per repository reconciles output, alone runs `lg-verify` on the primary checkout after each group of slices (`references/checks.md`), and advances the remaining work.
+- One integration owner per repository reconciles output, alone runs `legion verify` on the primary checkout after each group of slices (`references/checks.md`), and advances the remaining work.
 - Reads may overlap; writes may not. Each repository-relative file has exactly one implementation owner across the whole dispatch. That owner makes every known change to it end to end, gathering every finding for the file into one assignment. Never hand a file from one issue-category lane to the next; an ordering dependency between two writers of one file does not satisfy this. Overlapping directory or glob scopes and path aliases count as the same file. Other specialists give the owner read-only findings.
 - Every assignment gets an exact file allowlist, and every owned file gets a one-touch ledger entry.
 - After a failed check the original owner repairs. A replacement first revokes the prior assignment, keeps its work, and refreshes the base, live changes and scope before the new handoff.
@@ -101,7 +101,7 @@ When independently executable units share a repository, or completion needs expl
 2. A scope is a repository-relative file or directory in normalized `/`-separated components. Root paths, traversal, globs, platform aliases, device names and ambiguous separators are rejected; comparison folds ASCII case conservatively.
 3. Every predicate names an artifact path, revision and digest; for a write unit the artifact lies inside its write scope.
 4. Resolve missing dependencies, cycles and scope conflicts before assignment. A shared owner identity does not permit concurrent conflicting writes, and a dependency never makes two units writers of one scope: a dependency orders writes to separate files only.
-5. A unit stays pending until all named evidence is supplied as passed and its dependencies are complete. Evidence must match its requirement, predicate, owner and exact artifact revision. A required review names a reviewer other than the author. After a material change, replace stale evidence and revalidate. The declaration is checked by the plan skill's checklist and `lg-task`; it is caller-supplied assertion data, never proof.
+5. A unit stays pending until all named evidence is supplied as passed and its dependencies are complete. Evidence must match its requirement, predicate, owner and exact artifact revision. A required review names a reviewer other than the author. After a material change, replace stale evidence and revalidate. The declaration is checked by the plan skill's checklist and `legion task`; it is caller-supplied assertion data, never proof.
 
 ## Acceptance and authority
 
@@ -128,7 +128,7 @@ commands: <actions run or none>
 next: <root integration or reassignment action>
 ```
 
-An incomplete result is a handoff for continued work, not delivery. The root agent verifies actual changed paths against ownership, integrates, then runs `lg-verify` for that group before the next group starts and before claiming completion.
+An incomplete result is a handoff for continued work, not delivery. The root agent verifies actual changed paths against ownership, integrates, then runs `legion verify` for that group before the next group starts and before claiming completion.
 
 ## Experiments and lifecycle runs
 

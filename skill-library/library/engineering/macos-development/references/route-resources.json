@@ -30,7 +30,7 @@
     "apple-build-mcp": [
       {
         "class": "HOST_CAPABILITY",
-        "capability": "lg-mobile-build"
+        "capability": "legion mobile-build"
       }
     ],
     "axe": [

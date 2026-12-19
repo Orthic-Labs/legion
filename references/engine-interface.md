@@ -10,7 +10,7 @@ Use audit doctor and these flags for local-review convenience without changing `
 - `legion doctor` prints scanner readiness without running scanners; `legion audit <root> --plan-only --out <run-dir>` freezes and seals the plan without executing it.
 - `--dir <path>` records a directory scope in `facts.scope` and filters changed files to that directory.
 - `--type all|local|committed|uncommitted`, `--base <branch>`, and `--base-commit <sha>` record diff context in `facts.scope`. `all` = whole-repo (default, no diff scope); `local` = ALL local changes (committed-but-unpushed ∪ staged ∪ unstaged ∪ untracked — what `/commit` uses); `uncommitted` = working tree only; `committed` = last commit.
-- `legion report <report.json> --format md|html|sarif|json [--out <file>]` renders a frozen report; `legion verify <run-dir>` re-checks a persisted run against its plan.
+- `legion report <report.json> --format md|html|sarif|json [--out <file>]` renders a frozen report; `legion audit verify <run-dir>` re-checks a persisted run against its plan.
 - `legion audit ... --json` and `legion report <report.json> --format json` emit compact JSON for agent/CI consumption.
 - For portable agent consumption, also emit findings as a **compressed OKF bundle** (one concept per finding, required `type` frontmatter, link graph; prose compressed structure-safely) via the `okf` host capability (`okf emit <root>/.audit/<ts>/okf <concepts.json> --compress`; absent = skip and say so). `report.json` stays the machine source of truth and the rendered `.md` stays the uncompressed human report. Pattern: `references/okf-output.md`. For the lens INPUTS, prep agents read files directly; the retired Crypt prep compression is not shipped. Full compaction stack: `references/okf-output.md`.
 

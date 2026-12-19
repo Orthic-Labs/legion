@@ -22,7 +22,7 @@ credentials remain host requirements for selected actions.
 required. `build-analysis`, `flamegraph`, `memgraph` & `build-log` consume bounded
 supplied text/files without running tools. `project.*`, `swiftpm.*`, `simulator.*`,
 `device.*`, `debug.batch` & `profile` are typed native routes. Use native routes
-before optional compatibility adapters below. Build, test, run, simulator, device, log and UI work goes through `lg-mobile-build` (see [tools](tools.md)).
+before optional compatibility adapters below. Build, test, run, simulator, device, log and UI work goes through `legion mobile-build` (see [tools](tools.md)).
 
 Lifecycle is detect → select → reuse → authorized setup only when missing → verify.
 Existing user authorization covers scope already granted by request; do not add second
@@ -107,7 +107,7 @@ when one is necessary. Never silently upgrade a dependency to make an example wo
 ## mobilebuildmcp
 
 Official [MobileBuildMCP repository](https://github.com/getsentry/MobileBuildMCP)
-provides the CLI that `lg-mobile-build` runs. Existing XcodeBuildMCP may still be the
+provides the CLI that `legion mobile-build` runs. Existing XcodeBuildMCP may still be the
 compatible project choice: inspect its version/interface before any migration.
 
 After selecting a supported version, choose one installation method:
@@ -122,10 +122,10 @@ npm install -g mobilebuildmcp@<approved-version>
 The npm route needs a supported Node runtime; check upstream's current requirements.
 Before any invocation, opt out of telemetry in the process environment and inspect
 higher-priority project/session overrides. On POSIX shells, probe with
-`MOBILEBUILDMCP_SENTRY_DISABLED=true lg-mobile-build --help`, then the same environment
-for `lg-mobile-build tools`.
+`MOBILEBUILDMCP_SENTRY_DISABLED=true legion mobile-build --help`, then the same environment
+for `legion mobile-build tools`.
 Use the actual version's help output, not historical command names. The skills call only
-`lg-mobile-build`, never the upstream binary directly.
+`legion mobile-build`, never the upstream binary directly.
 
 Upstream documents runtime telemetry, a per-workspace daemon and macro-validation
 bypass behavior. Inspect these before invocation. Do not invoke a build route that
