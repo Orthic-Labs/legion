@@ -404,14 +404,29 @@ func TestUpdateFromAnEarlierLayoutRemovesItsProgramsAndRegistersAgain(t *testing
 		t.Fatalf("the new release was asked for a program it does not have:\n%s", calls)
 	}
 
-	if code, got, errOut := run("--rollback", "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.9" {
+	mine := filepath.Join(repo, ".git", "legion", "hooks", "pre-commit")
+	mineText := "#!/bin/sh\n# a person's hook, kept in Legion's hook folder\nnpx lint-staged\n"
+	if err := os.WriteFile(mine, []byte(mineText), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	code, got, errOut = run("--rollback", "--confirm")
+	if code != 0 || got["status"] != "applied" || version("current") != "1.0.9" {
 		t.Fatalf("rollback to the earlier layout: %d %v %s", code, got, errOut)
 	}
 	calls = read(tools)
-	for _, want := range []string{"1.0.9 lg-install path", "1.0.9 lg-install git --repair --repo " + repo} {
-		if !strings.Contains(calls, want) {
-			t.Fatalf("the rollback did not give the earlier release its launchers and git hooks back (%q):\n%s", want, calls)
-		}
+	if !strings.Contains(calls, "1.0.9 lg-install path") {
+		t.Fatalf("the rollback did not give the earlier release its launchers back:\n%s", calls)
+	}
+	// The earlier release's repair overwrites every file in the hook folder, a hook
+	// a person wrote included; the rollback does not run it, and the hook stays.
+	if strings.Contains(calls, "lg-install git") {
+		t.Fatalf("the rollback ran the earlier release's git repair, which overwrites hooks a person wrote:\n%s", calls)
+	}
+	if got := read(mine); got != mineText {
+		t.Fatalf("the hook a person wrote was changed by the rollback:\n%s", got)
+	}
+	if !strings.Contains(stepNames(got), "git hooks") {
+		t.Fatalf("the rollback does not report what it did with the git hooks: %s", stepNames(got))
 	}
 }
 

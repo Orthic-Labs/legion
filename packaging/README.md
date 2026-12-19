@@ -177,7 +177,7 @@ it restores the previous release. A harness's trust prompt for hooks is shown, n
 ### Upgrading from 1.0.9 or earlier
 
 Legion 1.0.10 ships one program, `legion`. An install of 1.0.9 or earlier carries the old layout with a
-second executable, `legion-hook`, and its updater rejects a payload without that executable. Such an install
+set of programs of its own (`lg-hook`, `lg-install` and the other `lg-*` tools), and its updater rejects a payload without `lg-hook`. Such an install
 therefore upgrades once by hand, with either of:
 
     curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh

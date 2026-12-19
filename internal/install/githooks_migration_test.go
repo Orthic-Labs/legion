@@ -308,6 +308,114 @@ func TestRefreshNeverOverwritesAHookLegionDidNotWriteAndSaysSo(t *testing.T) {
 	}
 }
 
+func TestRefreshLeavesAnEditedLegionHookAloneAndSaysSo(t *testing.T) {
+	f := newInstallFixture(t, "linux")
+	installHooks(t, f)
+	file := filepath.Join(f.legionDir(), "pre-push")
+	raw, _ := os.ReadFile(file)
+	edited := strings.Replace(string(raw), "exit 0\n", "echo mine\nexit 0\n", 1)
+	if edited == string(raw) || !strings.Contains(edited, GitHookMark) || !strings.Contains(edited, "LG_ROOT=") {
+		t.Fatal("the edit must keep Legion's marker and structure")
+	}
+	f.writeFile(t, file, edited)
+	recordedBefore := readHookRecord(f.legionDir())["pre-push"]
+
+	got := f.env.RefreshGitRepos()
+	if len(got) != 1 || got[0].Status != GitSkippedNotOwned || !got[0].Degraded() || len(got[0].Hooks) != 1 || got[0].Hooks[0] != "pre-push" ||
+		!strings.Contains(got[0].Detail, "edited") || !strings.Contains(got[0].Detail, "rewritten: pre-commit, post-commit") || got[0].Repair == "" {
+		t.Fatalf("an edited hook is reported, not rewritten: %+v", got)
+	}
+	if now, _ := os.ReadFile(file); string(now) != edited {
+		t.Fatalf("the edit was overwritten:\n%s", now)
+	}
+	if after := readHookRecord(f.legionDir())["pre-push"]; after != recordedBefore || after == hookDigest(edited) {
+		t.Fatalf("the record must keep the digest of what Legion wrote, not take the edit: before %s after %s", recordedBefore, after)
+	}
+	// It stays the person's on every later refresh.
+	if again := f.env.RefreshGitRepos(); len(again) != 1 || again[0].Status != GitSkippedNotOwned {
+		t.Fatalf("second refresh: %+v", again)
+	}
+	f.errs.Reset()
+	if code := Main([]string{"refresh-git"}, f.env); code != 1 || !strings.Contains(f.errs.String(), "skipped-not-owned") {
+		t.Fatalf("code=%d err=%s", code, f.errs.String())
+	}
+}
+
+func TestRefreshRecordsWhatItWritesAndRewritesWhatItRecorded(t *testing.T) {
+	f := newInstallFixture(t, "linux")
+	installHooks(t, f)
+	prev := f.readChain(t).PreviousEffective
+	// Another install root wrote these hooks and recorded their text.
+	other := *f.env
+	other.Root = filepath.Join(t.TempDir(), "elsewhere")
+	sums := readHookRecord(f.legionDir())
+	for _, hook := range GitHooksOwn {
+		text := other.GitShim(hook, prev)
+		f.writeFile(t, filepath.Join(f.legionDir(), hook), text)
+		sums[hook] = hookDigest(text)
+	}
+	recorded, err := encodeHookRecord(sums)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.writeFile(t, filepath.Join(f.legionDir(), HookRecordFile), string(recorded))
+
+	if got := f.env.RefreshGitRepos(); len(got) != 1 || got[0].Status != GitRefreshed || len(got[0].Hooks) != 3 {
+		t.Fatalf("hooks that match their record are Legion's: %+v", got)
+	}
+	record := readHookRecord(f.legionDir())
+	for _, hook := range GitHooksOwn {
+		raw, _ := os.ReadFile(filepath.Join(f.legionDir(), hook))
+		if string(raw) != f.env.GitShim(hook, prev) || record[hook] != hookDigest(string(raw)) {
+			t.Errorf("%s is not this release's text, or the record does not hold its digest", hook)
+		}
+	}
+}
+
+func TestRefreshRewritesAnUneditedHookOfAnEarlierReleaseThatHasNoRecord(t *testing.T) {
+	f := newInstallFixture(t, "linux")
+	installHooks(t, f)
+	prev := f.readChain(t).PreviousEffective
+	if err := os.Remove(filepath.Join(f.legionDir(), HookRecordFile)); err != nil {
+		t.Fatal(err)
+	}
+	for _, hook := range GitHooksOwn {
+		f.writeFile(t, filepath.Join(f.legionDir(), hook), oldGitShim("/some/older/install root", hook, prev))
+	}
+	if got := f.env.RefreshGitRepos(); len(got) != 1 || got[0].Status != GitRefreshed || len(got[0].Hooks) != 3 {
+		t.Fatalf("what an earlier release wrote, unedited, is Legion's: %+v", got)
+	}
+	record := readHookRecord(f.legionDir())
+	for _, hook := range GitHooksOwn {
+		raw, _ := os.ReadFile(filepath.Join(f.legionDir(), hook))
+		if !hasLinePrefix(string(raw), "LG_OLD_GUARD=") || record[hook] != hookDigest(string(raw)) {
+			t.Errorf("%s was not rewritten and recorded:\n%s", hook, raw)
+		}
+	}
+}
+
+func TestRefreshLeavesAnEditedHookOfAnEarlierRelease(t *testing.T) {
+	f := newInstallFixture(t, "linux")
+	installHooks(t, f)
+	prev := f.readChain(t).PreviousEffective
+	if err := os.Remove(filepath.Join(f.legionDir(), HookRecordFile)); err != nil {
+		t.Fatal(err)
+	}
+	edited := oldGitShim("/r", "pre-commit", prev) + "npx lint-staged\n"
+	f.writeFile(t, filepath.Join(f.legionDir(), "pre-commit"), edited)
+	f.writeFile(t, filepath.Join(f.legionDir(), "pre-push"), oldGitShim("/r", "pre-push", prev))
+	got := f.env.RefreshGitRepos()
+	if len(got) != 1 || got[0].Status != GitSkippedNotOwned || len(got[0].Hooks) != 1 || got[0].Hooks[0] != "pre-commit" {
+		t.Fatalf("an edited hook of an earlier release is reported: %+v", got)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(f.legionDir(), "pre-commit")); string(raw) != edited {
+		t.Fatalf("the edit was overwritten:\n%s", raw)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(f.legionDir(), "pre-push")); !hasLinePrefix(string(raw), "LG_OLD_GUARD=") {
+		t.Fatalf("the unedited hook beside it was not refreshed:\n%s", raw)
+	}
+}
+
 func TestRefreshKeepsAHooksChainThatDiffersFromChainJson(t *testing.T) {
 	f := newInstallFixture(t, "linux")
 	installHooks(t, f)
@@ -344,7 +452,7 @@ func TestRefreshGivesEveryRecordedRepositoryAResult(t *testing.T) {
 		if got := f.env.RefreshGitRepos(); len(got) != 1 || got[0].Status != GitRefreshed {
 			t.Fatalf("results = %+v", got)
 		}
-		if raw, _ := os.ReadFile(filepath.Join(f.legionDir(), "pre-push")); !gitHookOwned(string(raw), "pre-push") {
+		if raw, _ := os.ReadFile(filepath.Join(f.legionDir(), "pre-push")); !f.env.gitHookOwned(string(raw), "pre-push", readHookRecord(f.legionDir()), f.readChain(t).PreviousEffective) {
 			t.Fatalf("pre-push was not written again:\n%s", raw)
 		}
 	})
@@ -494,7 +602,16 @@ func TestDoctorChecksTheHooksGitWillRun(t *testing.T) {
 		f, _ := setup(t, "1.0.10", false)
 		other := *f.env
 		other.Root = t.TempDir()
-		f.writeFile(t, filepath.Join(f.legionDir(), "pre-commit"), other.GitShim("pre-commit", f.readChain(t).PreviousEffective))
+		// Another install of Legion wrote it, and recorded the text it wrote.
+		text := other.GitShim("pre-commit", f.readChain(t).PreviousEffective)
+		f.writeFile(t, filepath.Join(f.legionDir(), "pre-commit"), text)
+		sums := readHookRecord(f.legionDir())
+		sums["pre-commit"] = hookDigest(text)
+		recorded, err := encodeHookRecord(sums)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.writeFile(t, filepath.Join(f.legionDir(), HookRecordFile), string(recorded))
 		if out := doctor(f); !strings.Contains(out, "FAIL git hook pre-commit in") || !strings.Contains(out, "is stale") {
 			t.Fatalf("out=%s", out)
 		}

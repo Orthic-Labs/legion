@@ -204,7 +204,7 @@ func TestRollingBackToTheEarlierLayoutSaysHowToUpgradeAgain(t *testing.T) {
 				return
 			}
 			program := filepath.Join(kept, "bin", "legion")
-			if !strings.Contains(errOut, `"`+program+`" update --from "`+kept+`"`) || !strings.Contains(errOut, `--root "`+root+`" --confirm`) || !strings.Contains(commands, program) {
+			if !strings.Contains(errOut, `'`+program+`' update --from '`+kept+`'`) || !strings.Contains(errOut, `--root '`+root+`' --confirm`) || !strings.Contains(commands, program) {
 				t.Fatalf("the new release's own program is named with its tree and root:\n%s", errOut)
 			}
 			// The command works: run by the new program, from the earlier install state.
@@ -233,7 +233,7 @@ func TestAFailedUpgradeRolledBackToTheEarlierLayoutSaysHowToUpgradeAgain(t *test
 	if code != 1 || got["status"] != "rolled-back" {
 		t.Fatalf("the failed upgrade is rolled back: %d %v %s", code, got, errOut)
 	}
-	for _, want := range []string{"cannot install release 1.0.10", `"` + filepath.Join(fresh, "bin", "legion") + `" update --from "` + fresh + `"`, `--root "` + root + `" --confirm`, "releases/download/v1.0.10/install.sh"} {
+	for _, want := range []string{"cannot install release 1.0.10", `'` + filepath.Join(fresh, "bin", "legion") + `' update --from '` + fresh + `'`, `--root '` + root + `' --confirm`, "releases/download/v1.0.10/install.sh"} {
 		if !strings.Contains(errOut, want) {
 			t.Fatalf("the rolled-back upgrade does not say %q:\n%s", want, errOut)
 		}
@@ -241,6 +241,31 @@ func TestAFailedUpgradeRolledBackToTheEarlierLayoutSaysHowToUpgradeAgain(t *test
 	if advice, _ := got["reupgrade"].(map[string]any); advice["version"] != "1.0.10" {
 		t.Fatalf("result = %v", got)
 	}
+}
+
+func TestTheUpgradeAgainCommandIsInTheFormOfTheShell(t *testing.T) {
+	t.Run("PowerShell on Windows: the call operator and single quotes", func(t *testing.T) {
+		got := updateReupgradeCommand("windows", `C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion\previous\bin\legion.exe`, `C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion\previous`, `C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion`)
+		want := `& 'C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion\previous\bin\legion.exe' update --from 'C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion\previous' --root 'C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion' --confirm`
+		if got != want {
+			t.Fatalf("got  %s\nwant %s", got, want)
+		}
+		if got := updateReupgradeCommand("windows", `C:\Ann's\legion.exe`, `C:\Ann's`, `C:\Ann’s`); got != `& 'C:\Ann''s\legion.exe' update --from 'C:\Ann''s' --root 'C:\Ann’’s' --confirm` {
+			t.Fatalf("a quote in a path is doubled: %s", got)
+		}
+	})
+	t.Run("sh elsewhere: single quotes, no call operator", func(t *testing.T) {
+		for _, goos := range []string{"darwin", "linux"} {
+			got := updateReupgradeCommand(goos, "/opt/Orthic Labs/Legion/previous/bin/legion", "/opt/Orthic Labs/Legion/previous", "/opt/Orthic Labs/Legion")
+			want := `'/opt/Orthic Labs/Legion/previous/bin/legion' update --from '/opt/Orthic Labs/Legion/previous' --root '/opt/Orthic Labs/Legion' --confirm`
+			if got != want {
+				t.Fatalf("%s: got  %s\nwant %s", goos, got, want)
+			}
+		}
+		if got := updateReupgradeCommand("linux", "/a/it's/legion", "/a/it's", "/a"); got != `'/a/it'\''s/legion' update --from '/a/it'\''s' --root '/a' --confirm` {
+			t.Fatalf("a quote in a path is closed, escaped and reopened: %s", got)
+		}
+	})
 }
 
 func TestAReleaseOfOneProgramIsToldFromTheEarlierLayoutByItsIdentity(t *testing.T) {

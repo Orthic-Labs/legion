@@ -75,7 +75,7 @@ func (e *Env) doctorGitRepo(top string, cwd bool, line func(bool, string, ...any
 	legacy := ProgramsOfEarlierLayout(e.Root, "lg-guard")
 	for _, hook := range GitHooksOwn {
 		path := filepath.Join(dir, hook)
-		text, exists, owned, err := gitHookFile(path, hook)
+		text, exists, owned, err := e.gitHookFile(dir, hook, chain.PreviousEffective)
 		switch {
 		case err != nil:
 			line(false, "git hook %s in %s cannot be read: %v", hook, where, err)
@@ -84,7 +84,7 @@ func (e *Env) doctorGitRepo(top string, cwd bool, line func(bool, string, ...any
 			line(false, "git hook %s is missing from %s, so git runs no Legion check at that step; %s writes it", hook, legionDir, repair)
 			continue
 		case !owned:
-			line(false, "git hook %s in %s is not a hook Legion wrote, so Legion's check is not in force at that step; move it aside, then %s", hook, legionDir, repair)
+			line(false, "git hook %s in %s is not a hook Legion wrote, or it was edited since, so Legion's check is not in force at that step; move it aside, then %s", hook, legionDir, repair)
 			continue
 		}
 		if info, err := os.Stat(path); err == nil && e.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
@@ -117,7 +117,7 @@ func (e *Env) doctorGitRepo(top string, cwd bool, line func(bool, string, ...any
 		}
 	}
 	for _, hook := range previousHookNames(chain.PreviousEffective) {
-		_, exists, owned, err := gitHookFile(filepath.Join(dir, hook), hook)
+		_, exists, owned, err := e.gitHookFile(dir, hook, chain.PreviousEffective)
 		if err != nil || !exists || !owned {
 			line(false, "the repository's own %s hook (%s) is not chained from %s, so git does not run it; %s", hook, chain.PreviousEffective, legionDir, repair)
 		}

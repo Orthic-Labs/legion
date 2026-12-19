@@ -567,7 +567,16 @@ func hgLoosen(entries []ShellEntry) string {
 				}
 			}
 		case "lg-install":
-			if sub == "rollback" || sub == "uninstall" || hgIn(words, "--rollback") || hgIn(words, "--uninstall") {
+			// Go reads -rollback, --rollback and either with =value as the same
+			// flag, so any of them is held, as --confirm=false is.
+			flagged := false
+			for _, w := range words {
+				if name := hgCoreFlag(w); name == "rollback" || name == "uninstall" {
+					flagged = true
+					break
+				}
+			}
+			if sub == "rollback" || sub == "uninstall" || flagged {
 				name := sub
 				if name == "" {
 					name = "rollback"

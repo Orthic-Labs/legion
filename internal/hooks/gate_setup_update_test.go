@@ -164,3 +164,132 @@ func TestGateHoldsSourceRunOfLegionToTheSameRules(t *testing.T) {
 		}
 	}
 }
+
+// A wrapper and a computed command word do not hide an owner-only call: the
+// gate reads through the wrapper's own options and operands, and through a
+// command word that is a substitution naming legion.
+func TestGateHoldsOwnerOnlyCallsThroughWrappersAndComputedPrograms(t *testing.T) {
+	proj := t.TempDir()
+	deny := map[string]string{
+		"$(command -v legion) update --confirm":                 "legion update --confirm",
+		"`command -v legion` update --confirm":                  "legion update --confirm",
+		"$(which legion) update --confirm":                      "legion update --confirm",
+		"$(type -p legion) setup uninstall":                     "legion setup uninstall",
+		`"$(command -v legion)" update --rollback`:              "legion update --rollback",
+		"\"`command -v legion`\" update --confirm":              "legion update --confirm",
+		"$(readlink -f $(command -v legion)) update --from /x":  "legion update --from",
+		"$(command -v legion) guard approve abc12345":           "legion guard approve",
+		`"${LEGION_BIN:-legion}" update --confirm`:              "legion update --confirm",
+		"$LEGION update --confirm":                              "legion update --confirm",
+		"timeout 60 legion update --confirm":                    "legion update --confirm",
+		"timeout -s KILL 60 legion update --confirm":            "legion update --confirm",
+		"timeout --signal=KILL 60 legion setup uninstall":       "legion setup uninstall",
+		"timeout -k 5 60 legion update --rollback":              "legion update --rollback",
+		"gtimeout 60 legion update --confirm":                   "legion update --confirm",
+		"nice legion update --confirm":                          "legion update --confirm",
+		"nice -n 10 legion update --confirm":                    "legion update --confirm",
+		"nice -10 legion update --confirm":                      "legion update --confirm",
+		"nice --adjustment=5 legion update --confirm":           "legion update --confirm",
+		"env -u FOO legion update --confirm":                    "legion update --confirm",
+		"env -i PATH=/bin legion update --confirm":              "legion update --confirm",
+		"env -C /tmp legion update --confirm":                   "legion update --confirm",
+		"env -S 'legion update --confirm'":                      "legion update --confirm",
+		"env -- legion update --confirm":                        "legion update --confirm",
+		"command legion update --confirm":                       "legion update --confirm",
+		"command -p legion update --confirm":                    "legion update --confirm",
+		"exec legion update --confirm":                          "legion update --confirm",
+		"exec -a other legion update --confirm":                 "legion update --confirm",
+		"time legion update --confirm":                          "legion update --confirm",
+		"time -p legion update --confirm":                       "legion update --confirm",
+		"time -f %e legion update --confirm":                    "legion update --confirm",
+		"sudo -u root legion update --confirm":                  "legion update --confirm",
+		"nice -n 5 timeout 10 env -u X legion update --confirm": "legion update --confirm",
+		"echo x | xargs -n 1 legion update --confirm":           "legion update --confirm",
+		"timeout 5 legion guard approve abc12345":               "legion guard approve",
+		"timeout 5 go run ./cmd/legion update --confirm":        "legion update --confirm",
+		"echo \"`legion update --confirm`\"":                    "legion update --confirm",
+		"legion install git -rollback":                          "legion install git",
+		"legion install git --rollback=true":                    "legion install git",
+		"legion install git --rollback=false":                   "legion install git",
+		"legion install -rollback":                              "legion install rollback",
+		"legion install git -uninstall":                         "legion install git",
+		"timeout 5 legion install git --rollback":               "legion install git",
+		"$(command -v legion) install git --rollback":           "legion install git",
+	}
+	for command, want := range deny {
+		if got := hgLoosen(ParseShellEntries(command)); !strings.Contains(got, want) {
+			t.Errorf("%q: hgLoosen = %q, want it to name %q", command, got, want)
+		}
+	}
+	for _, command := range []string{
+		"timeout 60 legion update --confirm",
+		"$(command -v legion) update --confirm",
+		"nice -n 10 legion update --confirm",
+		"legion install git --rollback=true",
+		"legion install git -rollback",
+	} {
+		hgExpectGate(t, proj, command, "deny", "loosen")
+	}
+	for _, command := range []string{
+		"timeout 60 legion update --check",
+		"nice -n 10 legion setup status",
+		"env -u FOO legion update",
+		"env -S 'legion update --check'",
+		"time legion guard status",
+		"time -p legion task show",
+		"exec legion guard config show",
+		"command legion setup status",
+		"command -v legion",
+		"which legion",
+		"type -p legion",
+		"echo $(command -v legion)",
+		"$(command -v legion) update --check",
+		"$(command -v legion) guard status",
+		"`command -v legion` setup status",
+		`"$(command -v legion)" task show`,
+		"$HOME/.legion/bin/tool update --confirm",
+		"$(git rev-parse --show-toplevel)/bin/tool update --confirm",
+		"legion install git",
+		"legion install git --repair",
+		"legion install git --dry-run",
+		"legion install refresh-git --json",
+		"legion install doctor",
+		"legion install path",
+		"timeout 5 legion install doctor",
+		"legion verify --status",
+		"legion audit verify .audit/run",
+	} {
+		if got := hgLoosen(ParseShellEntries(command)); got != "" {
+			t.Errorf("%q only reads or plans but was held to the owner: %q", command, got)
+		}
+	}
+}
+
+// The wrapper's own options never become the program: the call is read as the
+// command the wrapper runs.
+func TestParseShellEntriesReadsThroughWrapperOptions(t *testing.T) {
+	for command, want := range map[string]string{
+		"timeout 60 cargo build":           "cargo",
+		"timeout -s KILL 60 cargo build":   "cargo",
+		"nice -n 10 cargo build":           "cargo",
+		"nice -10 cargo build":             "cargo",
+		"env -u FOO cargo build":           "cargo",
+		"env -i A=1 cargo build":           "cargo",
+		"exec -a x cargo build":            "cargo",
+		"time -f %e cargo build":           "cargo",
+		"sudo -u root cargo build":         "cargo",
+		"nohup cargo build":                "cargo",
+		"command -p cargo build":           "cargo",
+		"nice -n 5 timeout 10 cargo build": "cargo",
+		"$(command -v cargo) build":        "",
+	} {
+		entries := ParseShellEntries(command)
+		if len(entries) == 0 {
+			t.Errorf("%q: no entries", command)
+			continue
+		}
+		if entries[0].Exe != want {
+			t.Errorf("%q: exe = %q, want %q", command, entries[0].Exe, want)
+		}
+	}
+}

@@ -1,9 +1,12 @@
 package install
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -31,7 +34,65 @@ type Chain struct {
 	InstalledAt       int64   `json:"installed_at"`
 }
 
+// HookRecordFile is the sidecar of chain.json in Legion's hook directory. It
+// holds the sha256 of the exact text Legion last wrote for each hook, so that a
+// later refresh can tell a hook it wrote and nobody touched from one a person
+// edited. chain.json is left as it is: an earlier release reads and rewrites it.
+const HookRecordFile = "written.json"
+
+// hookRecord is written.json.
+type hookRecord struct {
+	V      int               `json:"v"`
+	SHA256 map[string]string `json:"sha256"`
+}
+
+func hookDigest(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:])
+}
+
+// readHookRecord returns the recorded digests of dir, hook name to sha256. A
+// directory with no record, or one that does not parse, has an empty map: no hook
+// is then owned by its digest.
+func readHookRecord(dir string) map[string]string {
+	out := map[string]string{}
+	raw, err := os.ReadFile(filepath.Join(dir, HookRecordFile))
+	if err != nil {
+		return out
+	}
+	var rec hookRecord
+	if json.Unmarshal(raw, &rec) != nil {
+		return out
+	}
+	for hook, sum := range rec.SHA256 {
+		out[hook] = sum
+	}
+	return out
+}
+
+func encodeHookRecord(sums map[string]string) ([]byte, error) {
+	encoded, err := json.MarshalIndent(hookRecord{V: 1, SHA256: sums}, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(encoded, '\n'), nil
+}
+
 func shQuote(text string) string { return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'" }
+
+// shUnquote reverses shQuote: text must be exactly one single-quoted word.
+func shUnquote(text string) (string, bool) {
+	if len(text) < 2 || text[0] != '\'' || text[len(text)-1] != '\'' {
+		return "", false
+	}
+	parts := strings.Split(text[1:len(text)-1], `'\''`)
+	for _, part := range parts {
+		if strings.Contains(part, "'") {
+			return "", false
+		}
+	}
+	return strings.Join(parts, "'"), true
+}
 
 func (e Env) exeName(name string) string {
 	if e.GOOS == "windows" {
@@ -362,24 +423,40 @@ func (e *Env) GitInstall(top string, repair, dry bool, txn *Txn) error {
 	}
 	info := Chain{V: 1, PreviousLocal: previousLocal, PreviousEffective: previous, InstalledAt: installedAt}
 	chained := previousHookNames(previous)
-	// A file already in Legion's directory that Legion did not write is not
-	// replaced, repair or not: the hook is a person's.
+	// A file already in Legion's directory that Legion did not write, or that was
+	// edited since, is not replaced, repair or not: the hook is a person's.
+	known := []string{previous}
+	if chain != nil {
+		known = append(known, chain.PreviousEffective)
+	}
 	for _, hook := range append(append([]string{}, GitHooksOwn...), chained...) {
-		if _, exists, owned, err := gitHookFile(filepath.Join(legionDir, hook), hook); err != nil {
+		if _, exists, owned, err := e.gitHookFile(legionDir, hook, known...); err != nil {
 			return err
 		} else if exists && !owned {
-			return fmt.Errorf("%s is not a hook Legion wrote; move it aside, then run legion install git again. Nothing was changed", slash(filepath.Join(legionDir, hook)))
+			return fmt.Errorf("%s is not a hook Legion wrote, or it was edited since; move it aside, then run legion install git again. Nothing was changed", slash(filepath.Join(legionDir, hook)))
 		}
 	}
+	written := readHookRecord(legionDir)
 	for _, hook := range GitHooksOwn {
-		if err := txn.WriteFile(filepath.Join(legionDir, hook), []byte(e.GitShim(hook, previous)), 0o755); err != nil {
+		text := e.GitShim(hook, previous)
+		if err := txn.WriteFile(filepath.Join(legionDir, hook), []byte(text), 0o755); err != nil {
 			return err
 		}
+		written[hook] = hookDigest(text)
 	}
 	for _, hook := range chained {
-		if err := txn.WriteFile(filepath.Join(legionDir, hook), []byte(PassthroughShim(hook, previous)), 0o755); err != nil {
+		text := PassthroughShim(hook, previous)
+		if err := txn.WriteFile(filepath.Join(legionDir, hook), []byte(text), 0o755); err != nil {
 			return err
 		}
+		written[hook] = hookDigest(text)
+	}
+	record, err := encodeHookRecord(written)
+	if err != nil {
+		return err
+	}
+	if err := txn.WriteFile(filepath.Join(legionDir, HookRecordFile), record, 0); err != nil {
+		return err
 	}
 	encoded, err := json.MarshalIndent(info, "", "  ")
 	if err != nil {
@@ -501,39 +578,176 @@ func StaleGitHooks(dir string) []string {
 	return stale
 }
 
-// gitHookOwned reports whether text is a hook Legion wrote for hook: either of
-// its own hooks, in this release's form or an earlier one's, or a pass-through
-// for a hook of the previous directory. A file somebody wrote, or that does not
-// read as a shell script of Legion's, is not Legion's and is never overwritten.
-func gitHookOwned(text, hook string) bool {
-	if !strings.HasPrefix(text, "#!/bin/sh\n") && !strings.HasPrefix(text, "#!/bin/sh\r\n") {
+// gitHookOwned reports whether text is a hook Legion wrote for hook and nobody
+// has edited since. Owned means unedited, whatever the file looks like: a hook
+// someone changed, even one that keeps Legion's marker and its structure, is
+// theirs and is never overwritten. text is owned when
+//   - its sha256 is the one recorded in written.json for hook, the exact text
+//     Legion last wrote there;
+//   - it is the text this release writes for hook, chained to one of previous;
+//   - it is, byte for byte, a form an earlier release wrote (earlierReleaseWrote),
+//     which has no record.
+func (e Env) gitHookOwned(text, hook string, record map[string]string, previous ...string) bool {
+	if text == "" {
 		return false
 	}
-	var named, previous, root, program, mark, passes bool
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSuffix(line, "\r")
-		switch {
-		case line == "LG_HOOK="+hook:
-			named = true
-		case strings.HasPrefix(line, "LG_PREVIOUS="):
-			previous = true
-		case strings.HasPrefix(line, "LG_ROOT="):
-			root = true
-		case strings.HasPrefix(line, "LG_LEGION="), strings.HasPrefix(line, "LG_GUARD="), strings.HasPrefix(line, "LG_DECIDE="):
-			program = true
-		case strings.Contains(line, GitHookMark):
-			mark = true
-		case strings.TrimSpace(line) == `exec "$LG_PREVIOUS/$LG_HOOK" "$@"`:
-			passes = true
+	if sum, ok := record[hook]; ok && sum == hookDigest(text) {
+		return true
+	}
+	own := contains(GitHooksOwn, hook)
+	for _, p := range previous {
+		if own && text == e.GitShim(hook, p) || !own && text == PassthroughShim(hook, p) {
+			return true
 		}
 	}
-	if !named || !previous {
+	return earlierReleaseWrote(text, hook)
+}
+
+// earlierReleaseWrote reports whether text is, byte for byte, what a release
+// before this one (every tag from v1.0.1 to v1.0.8 shares the one generator)
+// wrote for hook. Only the quoted values of LG_ROOT and LG_PREVIOUS differ from
+// one install to the next, so they are read from text and the hook is generated
+// again from them: any other difference, a changed line, an added line, a changed
+// path to the programs, makes the text an edit.
+func earlierReleaseWrote(text, hook string) bool {
+	values := map[string]string{}
+	for _, line := range strings.Split(text, "\n") {
+		for _, key := range []string{"LG_ROOT=", "LG_PREVIOUS="} {
+			if !strings.HasPrefix(line, key) {
+				continue
+			}
+			if _, seen := values[key]; seen {
+				continue
+			}
+			value, ok := shUnquote(line[len(key):])
+			if !ok {
+				return false
+			}
+			values[key] = value
+		}
+	}
+	previous, ok := values["LG_PREVIOUS="]
+	if !ok {
 		return false
 	}
-	if contains(GitHooksOwn, hook) {
-		return root && (program || mark)
+	if !contains(GitHooksOwn, hook) {
+		return text == PassthroughShim(hook, previous)
 	}
-	return passes && !root
+	root, ok := values["LG_ROOT="]
+	if !ok {
+		return false
+	}
+	return text == earlierReleaseShim(root, hook, previous, "") || text == earlierReleaseShim(root, hook, previous, ".exe")
+}
+
+// earlierReleaseShim is the text of one of Legion's own hooks as the releases
+// before the one-program layout wrote it (internal/install/githooks.go at
+// v1.0.8), with root as the quoted install root and exe the suffix of its
+// programs. It is kept only to recognise those hooks: nothing writes it.
+func earlierReleaseShim(root, hook, previous, exe string) string {
+	head := []string{
+		"#!/bin/sh",
+		"LG_ROOT=" + shQuote(root),
+		"LG_VERIFY=" + shQuote(path.Join(root, "bin", "lg-verify"+exe)),
+		"LG_DECIDE=" + shQuote(path.Join(root, "bin", "lg-decide"+exe)),
+		"LG_PREVIOUS=" + shQuote(previous),
+		"LG_HOOK=" + hook,
+		`here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)`,
+	}
+	switch hook {
+	case "post-commit":
+		body := []string{
+			`if [ -f "$LG_DECIDE" ]; then`,
+			`  ( "$LG_DECIDE" commit --rev HEAD </dev/null >/dev/null 2>&1 & )`,
+			"fi",
+		}
+		return strings.Join(concat(head, body, gitShimTail), "\n")
+	case "pre-push":
+		return strings.Join(concat(head, earlierPrePushLines()), "\n")
+	}
+	body := []string{
+		`lg_unverified() { mkdir -p "$HOME/.legion" && printf '%s unverified git-hook %s: %s\n' "$(date +%s)" "$LG_HOOK" "$1" >> "$HOME/.legion/hook-errors.log"; }`,
+		`if [ -f "$LG_VERIFY" ]; then`,
+		`  "$LG_VERIFY" --status --for commit </dev/null`,
+		"  code=$?",
+		`  if [ "$code" -ne 0 ]; then exit "$code"; fi`,
+		"else",
+		"  lg_unverified no-lg-verify",
+		"fi",
+	}
+	return strings.Join(concat(head, body, gitShimTail), "\n")
+}
+
+// earlierPrePushLines is the pre-push body of those releases: a push fails
+// closed when lg-verify is missing.
+func earlierPrePushLines() []string {
+	return []string{
+		"lg_sentinel=__LEGION_PRE_PUSH_SENTINEL__",
+		`lg_refs=$(cat; printf '%s' "$lg_sentinel")`,
+		"lg_refs=${lg_refs%$lg_sentinel}",
+		"lg_backup=0",
+		"lg_backup_only() {",
+		"  lg_seen=0",
+		`  while IFS= read -r lg_line || [ -n "$lg_line" ]; do`,
+		`    case "$lg_line" in *"$(printf '\r')") lg_line=${lg_line%"$(printf '\r')"};; esac`,
+		"    IFS=' \t'",
+		`    set -- $lg_line`,
+		`    if [ "$#" -ne 4 ]; then return 1; fi`,
+		`    case "$3" in refs/heads/backup/?*) ;; *) return 1;; esac`,
+		"    lg_seen=1",
+		"  done",
+		`  [ "$lg_seen" -eq 1 ]`,
+		"}",
+		"set -f",
+		`if [ -n "$lg_refs" ] && printf '%s' "$lg_refs" | lg_backup_only; then`,
+		"  lg_backup=1",
+		"fi",
+		"lg_refuse() {",
+		`  mkdir -p "$HOME/.legion" && printf '%s refused git-hook %s: %s\n' "$(date +%s)" "$LG_HOOK" "$1" >> "$HOME/.legion/hook-errors.log"`,
+		`  printf 'legion pre-push: refused: %s.\n' "$2" >&2`,
+		`  printf '  rule: Legion checks a push before it leaves this machine; when the check cannot run, the push does not go (B02).\n' >&2`,
+		`  printf '  remedy: %s\n' "$3" >&2`,
+		`  printf '  a push whose every ref is under refs/heads/backup/ still goes: it only preserves source.\n' >&2`,
+		"  exit 1",
+		"}",
+		`if [ "$lg_backup" -ne 1 ]; then`,
+		`  if [ ! -f "$LG_VERIFY" ]; then`,
+		`    lg_refuse no-lg-verify "the Legion root $LG_ROOT has no bin/lg-verify" "reinstall Legion, then run lg-install git --repair in this repository"`,
+		"  fi",
+		`  "$LG_VERIFY" --status --for push </dev/null`,
+		"  code=$?",
+		`  if [ "$code" -ne 0 ]; then exit "$code"; fi`,
+		"fi",
+		`if [ -n "$LG_PREVIOUS" ] && [ "$LG_PREVIOUS" != "$here" ] && [ -x "$LG_PREVIOUS/$LG_HOOK" ]; then`,
+		`  if [ -z "$lg_refs" ]; then exec "$LG_PREVIOUS/$LG_HOOK" "$@" </dev/null; fi`,
+		`  printf '%s' "$lg_refs" | "$LG_PREVIOUS/$LG_HOOK" "$@"`,
+		"  exit $?",
+		"fi",
+		"exit 0",
+		"",
+	}
+}
+
+// gitHookFile reads one hook in dir, Legion's hook directory: its text, whether
+// it is there, and whether it is a regular file Legion wrote for hook and nobody
+// edited since (gitHookOwned, with the digests recorded in dir).
+func (e Env) gitHookFile(dir, hook string, previous ...string) (text string, exists, owned bool, err error) {
+	file := filepath.Join(dir, hook)
+	info, err := os.Lstat(file)
+	if os.IsNotExist(err) {
+		return "", false, false, nil
+	}
+	if err != nil {
+		return "", true, false, err
+	}
+	if !info.Mode().IsRegular() {
+		return "", true, false, nil
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return "", true, false, err
+	}
+	return string(raw), true, e.gitHookOwned(string(raw), hook, readHookRecord(dir), previous...), nil
 }
 
 // gitHookChains reports whether the hook runs previous after Legion's check.
@@ -545,26 +759,6 @@ func gitHookChains(text, previous string) bool {
 		}
 	}
 	return false
-}
-
-// gitHookFile reads one hook of Legion's directory: its text, whether it is
-// there, and whether it is a regular file Legion wrote for hook.
-func gitHookFile(path, hook string) (text string, exists, owned bool, err error) {
-	info, err := os.Lstat(path)
-	if os.IsNotExist(err) {
-		return "", false, false, nil
-	}
-	if err != nil {
-		return "", true, false, err
-	}
-	if !info.Mode().IsRegular() {
-		return "", true, false, nil
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return "", true, false, err
-	}
-	return string(raw), true, gitHookOwned(string(raw), hook), nil
 }
 
 // The outcomes of refreshing one repository's hooks.
@@ -641,7 +835,7 @@ func (e *Env) refreshGitRepo(repo string) GitHookResult {
 	}
 	var write, foreign []string
 	for _, hook := range GitHooksOwn {
-		text, exists, owned, err := gitHookFile(filepath.Join(dir, hook), hook)
+		text, exists, owned, err := e.gitHookFile(dir, hook, chain.PreviousEffective)
 		switch {
 		case err != nil:
 			return fail("%s: %v", slash(filepath.Join(dir, hook)), err)
@@ -655,20 +849,32 @@ func (e *Env) refreshGitRepo(repo string) GitHookResult {
 			write = append(write, hook)
 		}
 	}
+	written := readHookRecord(dir)
 	for _, hook := range write {
-		path := filepath.Join(dir, hook)
-		if err := writeAtomic(path, []byte(e.GitShim(hook, chain.PreviousEffective)), 0o755); err != nil {
-			return fail("%s: %v", slash(path), err)
+		file := filepath.Join(dir, hook)
+		text := e.GitShim(hook, chain.PreviousEffective)
+		if err := writeAtomic(file, []byte(text), 0o755); err != nil {
+			return fail("%s: %v", slash(file), err)
 		}
-		if err := os.Chmod(path, 0o755); err != nil {
-			return fail("%s: %v", slash(path), err)
+		if err := os.Chmod(file, 0o755); err != nil {
+			return fail("%s: %v", slash(file), err)
+		}
+		written[hook] = hookDigest(text)
+	}
+	if len(write) > 0 {
+		record, err := encodeHookRecord(written)
+		if err == nil {
+			err = writeAtomic(filepath.Join(dir, HookRecordFile), record, 0o644)
+		}
+		if err != nil {
+			return fail("%s: %v", slash(filepath.Join(dir, HookRecordFile)), err)
 		}
 	}
 	res.Hooks = write
 	if len(foreign) > 0 {
 		res.Status = GitSkippedNotOwned
 		res.Hooks = foreign
-		res.Detail = fmt.Sprintf("%s in %s is not a hook Legion wrote, or chains somewhere else than chain.json; it was left as it is, so Legion's check is not in force in that hook", strings.Join(foreign, ", "), slash(dir))
+		res.Detail = fmt.Sprintf("%s in %s is not a hook Legion wrote, was edited since, or chains somewhere else than chain.json; it was left as it is, so Legion's check is not in force in that hook", strings.Join(foreign, ", "), slash(dir))
 		if len(write) > 0 {
 			res.Detail += "; rewritten: " + strings.Join(write, ", ")
 		}

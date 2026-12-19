@@ -375,8 +375,10 @@ func (u *updateRun) activate(hostOp string) error {
 // program of that release; once the programs are one, such a hook finds nothing
 // to run and lets a commit or a push go unchecked. The release that is current
 // writes its own form: `legion install refresh-git` for this layout, which
-// leaves a hook it did not write alone, `lg-install git --repair` for the
-// earlier one, which a roll back restores. A repository that cannot be rewritten,
+// leaves a hook it did not write or that was edited alone. For the earlier
+// layout nothing is rewritten: the hooks already follow the active release, and
+// the earlier release's own `lg-install git --repair` overwrites every file in
+// the hook folder, a hook a person wrote included. A repository that cannot be rewritten,
 // or whose hook is not Legion's to rewrite, does not stop the update and is not
 // passed over: it is kept in u.gitHooks, and the update ends degraded
 // (installed-with-unrefreshed-git-hooks), naming each repository and its repair.
@@ -414,24 +416,12 @@ func (u *updateRun) refreshGitHooks() error {
 		u.step("git hooks", "failed", detail)
 		return nil
 	}
-	env, err := install.NewEnv("", io.Discard, io.Discard)
-	if err != nil {
-		u.gitHooks = []updateGitHook{{Repo: "(the recorded repositories)", Status: install.GitFailed, Detail: err.Error(), Repair: "lg-install git --repair"}}
-		u.step("git hooks", "failed", err.Error())
-		return nil
-	}
-	repaired := 0
-	for _, repo := range env.InstalledGitRepos() {
-		if out, err := u.run(u.current, "lg-install", "git", "--repair", "--repo", repo); err != nil {
-			u.step("git hooks", "failed", repo+": "+out)
-			u.gitHooks = append(u.gitHooks, updateGitHook{Repo: repo, Status: install.GitFailed, Detail: fmt.Sprintf("lg-install git --repair failed (%v): %s", err, updateShortLine(out)), Repair: "lg-install git --repair --repo " + repo})
-			continue
-		}
-		repaired++
-	}
-	if len(u.gitHooks) == 0 {
-		u.step("git hooks", "ok", fmt.Sprintf("rewritten in %d repositories", repaired))
-	}
+	// The earlier layout is current (a roll back, or an install of an earlier
+	// release). Its own `lg-install git --repair` rewrites every file in Legion's
+	// hook folder, a hook someone wrote or edited there included, so it is not
+	// run. The hooks need no rewrite: they pick the earlier programs or legion by
+	// the identity of the release that is active when they run.
+	u.step("git hooks", "ok", "left as they are; they follow the active release, and the earlier release's lg-install git --repair is not run because it overwrites every file in the hook folder")
 	return nil
 }
 
@@ -466,9 +456,11 @@ func (u *updateRun) runSplit(tree, name string, args ...string) (string, string,
 }
 
 // restoreLegacyCommands gives a release of the earlier layout that is current
-// again its launchers and its git hooks. The release that failed removed the
-// launchers of the lg-* programs and pointed the git hooks at itself, and the
-// earlier release's legion has no guard command for those hooks to call.
+// again its launchers. The release that failed removed the launchers of the
+// lg-* programs. The git hooks are not rewritten: they pick the program by the
+// release identity, so once the earlier release is current they run
+// lg-verify --status, and the earlier release's own repair would overwrite
+// hooks a person wrote.
 func (u *updateRun) restoreLegacyCommands() {
 	if !updateLegacyTree(u.current) {
 		return
@@ -1298,13 +1290,12 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 // itself, from tree when the tree is still on disk, or the installer of that
 // release, pinned to its tag.
 func (u *updateRun) reupgradeAdvice(result map[string]any, errOut io.Writer, version, tree string) {
-	quote := func(path string) string { return `"` + path + `"` }
 	base := "https://github.com/Orthic-Labs/legion/releases/download/v" + version
 	shell := "curl -fsSL " + base + "/install.sh | sh"
 	powershell := `iwr -useb ` + base + `/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"`
 	var commands []string
 	if tree != "" {
-		commands = append(commands, quote(updateExe(tree, "legion"))+" update --from "+quote(tree)+" --root "+quote(u.root)+" --confirm")
+		commands = append(commands, updateReupgradeCommand(runtime.GOOS, updateExe(tree, "legion"), tree, u.root))
 	}
 	commands = append(commands, shell, powershell)
 	result["reupgrade"] = map[string]any{"version": version, "commands": commands}
@@ -1313,6 +1304,26 @@ func (u *updateRun) reupgradeAdvice(result map[string]any, errOut io.Writer, ver
 		fmt.Fprintf(errOut, "  with the new release's own program (its tree is kept at %s):\n    %s\n", filepath.ToSlash(tree), commands[0])
 	}
 	fmt.Fprintf(errOut, "  or with the installer pinned to release %s:\n    macOS and Linux: %s\n    Windows PowerShell: %s\n", version, shell, powershell)
+}
+
+// updateReupgradeCommand is the command that runs the new release's own program
+// to install its tree again, in the form of the shell the person is in. A
+// quoted program path is a string in PowerShell, not a command: it needs the
+// call operator, and a path with a quote in it doubles that quote. A POSIX
+// shell takes the same words in single quotes, which expand nothing.
+func updateReupgradeCommand(goos, program, tree, root string) string {
+	if goos == "windows" {
+		quote := func(path string) string {
+			// PowerShell reads the typographic single quotes as quotes too.
+			for _, q := range []string{"'", "\u2018", "\u2019", "\u201a", "\u201b"} {
+				path = strings.ReplaceAll(path, q, q+q)
+			}
+			return "'" + path + "'"
+		}
+		return "& " + quote(program) + " update --from " + quote(tree) + " --root " + quote(root) + " --confirm"
+	}
+	quote := func(path string) string { return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'" }
+	return quote(program) + " update --from " + quote(tree) + " --root " + quote(root) + " --confirm"
 }
 
 // updateReportApplied marks the run applied and reports the release now in

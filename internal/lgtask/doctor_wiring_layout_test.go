@@ -85,3 +85,56 @@ func TestDoctorHooksFileNamesEitherLayout(t *testing.T) {
 		}
 	}
 }
+
+// `legion doctor` run from a terminal has no plugin-root variable: it finds the
+// wiring from the path of the program. An installed release keeps it in
+// <install>/current/plugin, beside bin/.
+func TestPluginRootIsFoundFromAnInstalledReleaseAndFromACheckout(t *testing.T) {
+	t.Run("installed: current/bin/legion finds current/plugin", func(t *testing.T) {
+		install := t.TempDir()
+		plugin := filepath.Join(install, "current", "plugin")
+		writeWiring(t, plugin, "claude-hooks.json", wiringText("lg-hook claude event"))
+		exe := filepath.Join(install, "current", "bin", "legion")
+		if got := pluginRootFrom(exe); got != plugin {
+			t.Fatalf("pluginRootFrom(%s) = %q, want %q", exe, got, plugin)
+		}
+		te := newTestEnv(t)
+		te.PluginRoot = pluginRootFrom(exe)
+		rep := &doctorReport{}
+		te.doctorWiring(rep)
+		if len(rep.rows) != 1 || rep.rows[0].Level != "ok" || !strings.Contains(rep.rows[0].Text, "hooks/claude-hooks.json") {
+			t.Fatalf("the hook wiring is checked from the installed plugin: %+v", rep.rows)
+		}
+	})
+	t.Run("installed: a launcher in the install root finds current/plugin", func(t *testing.T) {
+		install := t.TempDir()
+		plugin := filepath.Join(install, "current", "plugin")
+		writeWiring(t, plugin, "claude-hooks.json", wiringText("lg-hook claude event"))
+		if got := pluginRootFrom(filepath.Join(install, "bin", "legion")); got != plugin {
+			t.Fatalf("got %q, want %q", got, plugin)
+		}
+	})
+	t.Run("installed: plugin beside bin is found too", func(t *testing.T) {
+		tree := t.TempDir()
+		plugin := filepath.Join(tree, "plugin")
+		writeWiring(t, plugin, "hooks.json", wiringText("lg-hook claude event"))
+		if got := pluginRootFrom(filepath.Join(tree, "bin", "legion")); got != plugin {
+			t.Fatalf("got %q, want %q", got, plugin)
+		}
+	})
+	t.Run("a checkout is found as before, and before any installed plugin", func(t *testing.T) {
+		repo := t.TempDir()
+		writeWiring(t, repo, "hooks.json", wiringText("lg-hook claude event"))
+		writeWiring(t, filepath.Join(repo, "plugin"), "claude-hooks.json", wiringText("lg-hook claude event"))
+		for _, exe := range []string{filepath.Join(repo, "bin", "legion"), filepath.Join(repo, "dist", "bin", "legion")} {
+			if got := pluginRootFrom(exe); got != repo {
+				t.Errorf("pluginRootFrom(%s) = %q, want the checkout %q", exe, got, repo)
+			}
+		}
+	})
+	t.Run("nothing near the program is no root", func(t *testing.T) {
+		if got := pluginRootFrom(filepath.Join(t.TempDir(), "bin", "legion")); got != "" {
+			t.Fatalf("got %q", got)
+		}
+	})
+}

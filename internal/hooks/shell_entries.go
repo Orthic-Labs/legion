@@ -19,7 +19,11 @@ type ShellEntry struct {
 	Words  []string
 }
 
-type hgWord struct{ rebuilt, value string }
+// hgWord is one word of a command. dyn is the text of the command substitutions
+// and parameter expansions inside it ("$(command -v legion)", a backtick pair,
+// "${X:-legion}"), which value leaves out: a word that is only a substitution
+// has an empty value, so what program it names is read from dyn.
+type hgWord struct{ rebuilt, value, dyn string }
 
 var (
 	hgRedirOnly     = regexp.MustCompile(`^(?:\d*|&)>>?\|?$`)
@@ -32,11 +36,89 @@ var (
 	hgEncoded       = regexp.MustCompile("(?i)\\b(?:powershell|pwsh)(?:\\.exe)?\\b[^|;&\\n]*?\\s-(?:e|ec|enc|encodedcommand)\\s+['\"]?([A-Za-z0-9+/=]+)")
 )
 
-var hgWrappers = map[string]bool{"env": true, "time": true, "nohup": true, "command": true, "exec": true, "sudo": true, "nice": true, "xargs": true}
+var hgWrappers = map[string]bool{"env": true, "time": true, "nohup": true, "command": true, "exec": true, "sudo": true, "nice": true, "xargs": true, "timeout": true, "gtimeout": true, "doas": true, "ionice": true, "setsid": true}
 var hgShellWords = map[string]bool{"sh": true, "bash": true, "zsh": true, "cmd": true, "powershell": true, "pwsh": true}
 var hgScriptRunners = map[string]bool{"sh": true, "bash": true, "zsh": true}
 
 const hgMaxNest = 3
+
+// hgWrapperValueFlags are the options of each wrapper that take the next word as
+// their value: `nice -n 10 legion` runs legion, not a program called 10.
+var hgWrapperValueFlags = map[string]map[string]bool{
+	"env":     hgSet("-u", "-C", "-S", "-P", "--unset", "--chdir", "--split-string"),
+	"nice":    hgSet("-n", "--adjustment"),
+	"timeout": hgSet("-s", "-k", "--signal", "--kill-after"),
+	"exec":    hgSet("-a"),
+	"time":    hgSet("-f", "-o", "--format", "--output"),
+	"sudo":    hgSet("-u", "-g", "-C", "-h", "-p", "-r", "-t", "-D", "-U", "-T", "--user", "--group", "--host", "--prompt", "--role", "--type", "--chdir", "--other-user", "--command-timeout", "--close-from"),
+	"doas":    hgSet("-u", "-C"),
+	"ionice":  hgSet("-c", "-n", "-p", "-P", "-u"),
+	"xargs":   hgSet("-n", "-I", "-L", "-P", "-s", "-d", "-E", "-a", "--max-args", "--max-procs", "--max-lines", "--max-chars", "--delimiter", "--arg-file", "--eof"),
+}
+
+// hgDurationWrappers take the duration as their first operand: `timeout 60 cmd`.
+var hgDurationWrappers = map[string]bool{"timeout": true, "gtimeout": true}
+
+// hgSkipWrapper returns the index of the command a wrapper runs, given the index
+// of the word after the wrapper: its options, the values of those that take one,
+// and its own operand (the duration of timeout) are passed over. split is the
+// STRING of `env -S STRING`, a whole command line.
+func hgSkipWrapper(name string, words []hgWord, i int) (next int, split string) {
+	valued := hgWrapperValueFlags[name]
+	if name == "gtimeout" {
+		valued = hgWrapperValueFlags["timeout"]
+	}
+	for i < len(words) && strings.HasPrefix(words[i].value, "-") {
+		flag := words[i].value
+		i++
+		if flag == "--" {
+			break
+		}
+		key, attached := flag, ""
+		if k := strings.IndexByte(flag, '='); k > 0 && strings.HasPrefix(flag, "--") {
+			key, attached = flag[:k], flag[k+1:]
+		}
+		switch {
+		case name == "env" && (key == "-S" || key == "--split-string"):
+			if attached != "" {
+				split = attached
+			} else if i < len(words) {
+				split = words[i].value
+				i++
+			}
+		case name == "env" && strings.HasPrefix(flag, "-S") && len(flag) > 2:
+			split = flag[2:]
+		case valued[key] && attached == "" && i < len(words):
+			i++
+		}
+	}
+	if hgDurationWrappers[name] && i < len(words) {
+		i++
+	}
+	return i, split
+}
+
+// hgLegionNamed finds the word legion in the text of a substitution: a path,
+// an argument of command -v, which, type or whereis, or an echoed name.
+var hgLegionNamed = regexp.MustCompile(`(?i)(^|[^a-z0-9_])legion([^a-z0-9_-]|$)`)
+
+// hgDynamicLegion reports a command word that is computed (a command
+// substitution, a backtick pair, a parameter expansion) and whose text names
+// legion, so that `$(command -v legion) update --confirm` is read as a call of
+// legion. Only a word that is wholly computed counts (a substitution, a backtick
+// pair, a ${...}, or a variable called legion): `$HOME/.legion/bin/tool` is a
+// path to a program of its own and is left alone.
+func hgDynamicLegion(w hgWord, exe string) bool {
+	v := w.value
+	whole := exe == "" ||
+		strings.HasPrefix(v, "$(") && strings.HasSuffix(v, ")") ||
+		strings.HasPrefix(v, "${") && strings.HasSuffix(v, "}") ||
+		strings.HasPrefix(v, "`") && strings.HasSuffix(v, "`") && len(v) > 1 ||
+		hgLegionVar.MatchString(v)
+	return whole && hgLegionNamed.MatchString(w.dyn+" "+v)
+}
+
+var hgLegionVar = regexp.MustCompile(`(?i)^\$\{?legion\}?$`)
 
 // ParseShellEntries ports checks.parse_shell: heredoc bodies are removed,
 // comments dropped, the text split at command separators, wrappers and
@@ -74,18 +156,19 @@ func hgUnescapeDouble(body string) string {
 func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 	n := len(text)
 	var words []hgWord
-	var rebuilt, value strings.Builder
+	var rebuilt, value, dyn strings.Builder
 	in, skip := false, false
 	endWord := func() {
 		if in {
 			if skip {
 				skip = false
 			} else {
-				words = append(words, hgWord{rebuilt.String(), value.String()})
+				words = append(words, hgWord{rebuilt.String(), value.String(), dyn.String()})
 			}
 		}
 		rebuilt.Reset()
 		value.Reset()
+		dyn.Reset()
 		in = false
 	}
 	endCmd := func() {
@@ -133,6 +216,28 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 				if body[p] == '$' && body[p+1] == '(' {
 					k := matchingShell(body, p+1, '(', ')')
 					nested = append(nested, body[p+2:k])
+					dyn.WriteString(body[p+2:k] + " ")
+				}
+			}
+			// A backtick pair inside double quotes substitutes too, unless it is
+			// escaped; the payload was never parsed, so a command in it went unseen.
+			for p := 0; p < len(body); p++ {
+				switch {
+				case body[p] == '\\':
+					p++
+				case body[p] == '`':
+					k := len(body)
+					for q := p + 1; q < len(body); q++ {
+						if body[q] == '\\' {
+							q++
+						} else if body[q] == '`' {
+							k = q
+							break
+						}
+					}
+					nested = append(nested, body[p+1:k])
+					dyn.WriteString(body[p+1:k] + " ")
+					p = k
 				}
 			}
 			rebuilt.WriteString(`""`)
@@ -158,6 +263,7 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 		case c == '$' && i+1 < n && text[i+1] == '(':
 			k := matchingShell(text, i+1, '(', ')')
 			nested = append(nested, text[i+2:k])
+			dyn.WriteString(text[i+2:k] + " ")
 			rebuilt.WriteString(`""`)
 			in = true
 			i = k
@@ -177,6 +283,7 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 				k = i + 1 + p
 			}
 			nested = append(nested, text[i+1:k])
+			dyn.WriteString(text[i+1:k] + " ")
 			rebuilt.WriteString(`""`)
 			in = true
 			i = k
@@ -243,13 +350,15 @@ func hgParseShell(text string, depth int) []ShellEntry {
 		words, redirs := hgPullRedirects(all)
 		i := 0
 		for i < len(words) {
-			name := hgExeName(words[i].value)
+			name := strings.ToLower(hgExeName(words[i].value))
 			if hgAssign.MatchString(words[i].rebuilt) {
 				i++
 			} else if hgWrappers[name] {
-				i++
-				for i < len(words) && strings.HasPrefix(words[i].value, "-") {
-					i++
+				var split string
+				i, split = hgSkipWrapper(name, words, i+1)
+				if split != "" && depth < hgMaxNest {
+					// env -S STRING runs STRING as a command line.
+					entries = append(entries, hgParseShell(split, depth+1)...)
 				}
 			} else {
 				break
@@ -266,6 +375,11 @@ func hgParseShell(text string, depth int) []ShellEntry {
 		first := strings.ReplaceAll(words[i].rebuilt, "\\", "/")
 		if k := strings.LastIndexByte(first, '/'); k >= 0 {
 			first = first[k+1:]
+		}
+		if hgDynamicLegion(words[i], exe) {
+			// $(command -v legion), `which legion`, "${LEGION:-legion}": the word is
+			// computed, and what it computes is legion.
+			exe, first = "legion", "legion"
 		}
 		parts := []string{hgExeSuffix.ReplaceAllString(first, "")}
 		argv := make([]string, 0, len(rest))
