@@ -20,7 +20,7 @@ func TestBuildBinariesRunsOneGoBuildForEveryCommand(t *testing.T) {
 	var got []recordedCommand
 	run := func(dir string, env []string, argv ...string) (string, error) {
 		got = append(got, recordedCommand{dir, env, argv})
-		for _, name := range []string{"legion", "lg-hook", "xtask"} {
+		for _, name := range []string{"legion", "legion-dev", "xtask"} {
 			writeAssembleFile(t, out, name+hostSuffix(), "x")
 		}
 		return "", nil
@@ -36,7 +36,7 @@ func TestBuildBinariesRunsOneGoBuildForEveryCommand(t *testing.T) {
 	if strings.Join(got[0].argv, "|") != strings.Join(want, "|") {
 		t.Fatalf("argv = %q, want %q", got[0].argv, want)
 	}
-	if strings.Join(built, ",") != "legion"+hostSuffix()+",lg-hook"+hostSuffix()+",xtask"+hostSuffix() {
+	if strings.Join(built, ",") != "legion"+hostSuffix()+",legion-dev"+hostSuffix()+",xtask"+hostSuffix() {
 		t.Fatalf("built = %v", built)
 	}
 }
@@ -47,7 +47,7 @@ func TestBuildBinariesCrossTargetSetsEnvironment(t *testing.T) {
 	var env []string
 	run := func(dir string, e []string, argv ...string) (string, error) {
 		env = e
-		for _, name := range []string{"legion", "lg-hook", "xtask"} {
+		for _, name := range []string{"legion", "legion-dev", "xtask"} {
 			writeAssembleFile(t, out, name, "x")
 		}
 		return "", nil

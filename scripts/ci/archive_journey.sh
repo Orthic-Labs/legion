@@ -54,11 +54,11 @@ sh "$installer" --archive "$first" --non-interactive >/dev/null
 want "$v1" "fresh install"
 [ -x "$HOME/.local/bin/legion" ] || fail "no legion command in $HOME/.local/bin"
 
-"$HOME/.local/bin/lg-doctor" qualify >"$HOME/qualify.out" 2>&1 || {
+"$HOME/.local/bin/legion" doctor qualify >"$HOME/qualify.out" 2>&1 || {
 	tail -n 40 "$HOME/qualify.out" >&2
 	fail "the installed commands do not qualify"
 }
-echo "archive-journey: pass: lg-doctor qualify from the installed commands: $(tail -n 1 "$HOME/qualify.out")"
+echo "archive-journey: pass: legion doctor qualify from the installed command: $(tail -n 1 "$HOME/qualify.out")"
 
 sh "$installer" --archive "$second" --non-interactive >/dev/null
 want "$v2" "upgrade"

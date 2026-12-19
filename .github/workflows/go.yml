@@ -134,7 +134,7 @@ jobs:
           home="$RUNNER_TEMP/cloud-home"
           mkdir -p "$home"
           env -u XDG_DATA_HOME HOME="$home" sh packaging/cloud-install.sh --no-hosts --strict
-          env -u XDG_DATA_HOME HOME="$home" "$home/.local/bin/lg-doctor" qualify
+          env -u XDG_DATA_HOME HOME="$home" "$home/.local/bin/legion" doctor qualify
           env -u XDG_DATA_HOME HOME="$home" PATH="/usr/bin:/bin" sh packaging/cloud-install.sh --no-hosts
       - name: A session start begins the daily check, the next one prints its line, and automatic apply is opt-in
         run: sh scripts/ci/background_check.sh "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current" "$RUNNER_TEMP/background-check"
@@ -337,7 +337,7 @@ jobs:
       - name: Installed qualification
         if: (matrix.part == 'all' || matrix.part == 'installed')
         run: |
-          "$LEGION_ROOT/current/bin/lg-doctor" qualify
+          "$LEGION_ROOT/current/bin/legion" doctor qualify
       - name: A session start begins the daily check, the next one prints its line, and automatic apply is opt-in
         if: (matrix.part == 'all' || matrix.part == 'installed')
         run: |
@@ -350,8 +350,8 @@ jobs:
         run: |
           $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch '\\usr\\bin|\\mingw64\\bin|\\Git\\bin' }) -join ';'
           if (Get-Command test -ErrorAction SilentlyContinue) { throw "a Unix test command is still on PATH" }
-          & "$env:LEGION_ROOT\current\bin\lg-doctor.exe" qualify
-          if ($LASTEXITCODE -ne 0) { throw "lg-doctor qualify failed with no Unix tools on PATH" }
+          & "$env:LEGION_ROOT\current\bin\legion.exe" doctor qualify
+          if ($LASTEXITCODE -ne 0) { throw "legion doctor qualify failed with no Unix tools on PATH" }
       - name: The Windows registration starts the hook without sh
         if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installed')
         shell: pwsh
@@ -378,7 +378,7 @@ jobs:
           Write-Output "exit $code"
           Write-Output $out
           if ($code -ne 0) { throw "the hook exited $code" }
-          & (Join-Path $env:LEGION_ROOT "current\bin\lg-doctor.exe") qualify --read $repo
+          & (Join-Path $env:LEGION_ROOT "current\bin\legion.exe") doctor qualify --read $repo
           if ($LASTEXITCODE -ne 0) { throw "the Go hook recorded no session start" }
       - name: A plugin with no Legion installed prints the one install line and does nothing else
         if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installed')
@@ -410,7 +410,7 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP "ps install\Legion"
           ./packaging/install.ps1 -FromSource . -Root $root -NoHosts -NonInteractive
           if ($LASTEXITCODE -ne 0) { throw "install.ps1 -FromSource exited $LASTEXITCODE" }
-          & (Join-Path $root "current\bin\lg-doctor.exe") qualify
+          & (Join-Path $root "current\bin\legion.exe") doctor qualify
           if ($LASTEXITCODE -ne 0) { throw "the release installed by install.ps1 did not qualify" }
           $archive = Join-Path $env:RUNNER_TEMP "legion-windows.zip"
           Compress-Archive -Path (Join-Path $env:LEGION_TREE "*") -DestinationPath $archive
@@ -421,7 +421,7 @@ jobs:
           if (Test-Path -LiteralPath $second) { throw "a refused archive left an install behind" }
           powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Archive $archive -Sha256 $sum -Root $second -NoHosts -NonInteractive
           if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Archive exited $LASTEXITCODE under Windows PowerShell" }
-          & (Join-Path $second "current\bin\lg-hook.exe") identity
+          & (Join-Path $second "current\bin\legion.exe") hook identity
           if ($LASTEXITCODE -ne 0) { throw "the archive install has no working hook program" }
           powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Archive $archive
           if ($LASTEXITCODE -ne 2) { throw "install.ps1 with -Release and -Archive should exit 2, got $LASTEXITCODE" }
@@ -450,7 +450,7 @@ jobs:
             if (Test-Path -LiteralPath $third) { throw "a missing release left an install behind" }
             powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Root $third -NoHosts -NonInteractive
             if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Release exited $LASTEXITCODE" }
-            & (Join-Path $third "current\bin\lg-hook.exe") identity
+            & (Join-Path $third "current\bin\legion.exe") hook identity
             if ($LASTEXITCODE -ne 0) { throw "the downloaded install has no working hook program" }
             $identity = Get-Content -Raw -LiteralPath (Join-Path $env:LEGION_TREE "share\legion\release.json") | ConvertFrom-Json
             if (-not $identity.sourceRevision) { throw "the build carries no source revision" }
@@ -478,7 +478,7 @@ jobs:
             if (-not $moved) { throw "the downloaded release did not become current" }
             if (-not (Get-Content -Raw -LiteralPath (Join-Path $third "previous\share\legion\release.json")).Contains("0000older")) { throw "the release that was installed is not kept as previous" }
             Start-Sleep -Seconds 3
-            & (Join-Path $third "current\bin\lg-doctor.exe") qualify
+            & (Join-Path $third "current\bin\legion.exe") doctor qualify
             if ($LASTEXITCODE -ne 0) { throw "the release installed by legion update did not qualify" }
             Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$("0" * 64)  legion-0.0.0-windows-x86_64.tar.xz"
             $fourth = Join-Path $env:RUNNER_TEMP "ps tampered\Legion"
@@ -555,7 +555,7 @@ jobs:
           Wait-Releases "the last --from through the installed program" $real "0000older"
           $helpers = @(Get-ChildItem -LiteralPath (Join-Path $root "helper") -ErrorAction SilentlyContinue)
           if ($helpers.Count -gt 2) { throw "helper copies are not cleaned: $($helpers.Count) left" }
-          & (Join-Path $root "current\bin\lg-doctor.exe") qualify
+          & (Join-Path $root "current\bin\legion.exe") doctor qualify
           if ($LASTEXITCODE -ne 0) { throw "the release left current by the hand-offs did not qualify" }
       - name: install.sh from source
         if: runner.os == 'macOS'
@@ -563,7 +563,7 @@ jobs:
           set -euo pipefail
           root="$RUNNER_TEMP/sh install/Legion"
           sh packaging/install.sh --from-source . --root "$root" --no-hosts --non-interactive
-          "$root/current/bin/lg-doctor" qualify
+          "$root/current/bin/legion" doctor qualify
       - name: The signed release path, rehearsed with a throwaway identity
         if: runner.os == 'macOS'
         run: |
@@ -589,7 +589,7 @@ jobs:
             shown=$(codesign --display --verbose=2 "$file" 2>&1)
             case "$shown" in *runtime*) ;; *) printf '%s has no hardened runtime\n' "$file" >&2; exit 1 ;; esac
           done
-          "$root/current/bin/lg-doctor" qualify
+          "$root/current/bin/legion" doctor qualify
       - name: The build reads a real Developer ID signature as signed
         if: runner.os == 'macOS'
         run: |
@@ -705,7 +705,7 @@ jobs:
             if (-not $signature.SignerCertificate) { throw "$($file.Name) lost its signature on the way to the install" }
             if ($signature.Status -eq "HashMismatch") { throw "$($file.Name) no longer matches its signature" }
           }
-          & (Join-Path $root "current\bin\lg-doctor.exe") qualify
+          & (Join-Path $root "current\bin\legion.exe") doctor qualify
           if ($LASTEXITCODE -ne 0) { throw "the signed install did not qualify" }
           $manifest = Join-Path $work "legion-rehearsal.manifest.json"
           Copy-Item -LiteralPath "release/version.json" -Destination $manifest

@@ -23,7 +23,7 @@ func newLocalWindowsFixture(t *testing.T) *localWindowsFixture {
 	for _, rel := range []string{"scripts/release/windows/legion.iss", "scripts/release/windows/activate.ps1"} {
 		copyRealRepoFile(t, f.repo, rel)
 	}
-	for _, name := range []string{"legion", "lg-hook", "xtask"} {
+	for _, name := range []string{"legion", "legion-dev", "xtask"} {
 		writeAssembleFile(t, filepath.Join(f.repo, "dist", "bin"), name+".exe", "binary "+name)
 	}
 	f.payload = filepath.Join(f.repo, "dist", "local-windows", "payload")

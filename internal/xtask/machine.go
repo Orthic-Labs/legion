@@ -58,7 +58,7 @@ var machineByHand = []string{
 	"You cancel a turn: it stops at once and is not reopened (E14-14)",
 	"A broker job is queued: the state is awaiting-run, with no reopen and no instruction to run or poll (E14-14)",
 	"A named outside blocker in the final message: allowed, state blocked (E14-14)",
-	"The decision backend is off: lg-doctor qualify gives the same results (E14-14)",
+	"The decision backend is off: legion doctor qualify gives the same results (E14-14)",
 	"An ordinary commit and push with Legion's git hooks: no build starts (E14-21)",
 	"A real compaction, then a turn: the open criteria are listed to the session (E14-14, E14-40)",
 	"Codex: the same command fails three times; record what Codex delivers (E14-36)",
@@ -155,7 +155,7 @@ func machineEnv(scratch string) ([]string, error) {
 }
 
 func machineQualify(m *machineRun, name, tree string) bool {
-	out, errs, code := m.exec(10*time.Minute, m.opts.Work, "", machineProgram(tree, "lg-doctor"), "qualify", "--json")
+	out, errs, code := m.exec(10*time.Minute, m.opts.Work, "", machineProgram(tree, "legion"), "doctor", "qualify", "--json")
 	var got struct {
 		Cases []struct {
 			Host   string `json:"host"`
@@ -267,7 +267,7 @@ func (m *machineRun) turn(claude, repo, prompt string, extra ...string) (machine
 }
 
 func (m *machineRun) read(repo string) []string {
-	out, _, _ := m.exec(time.Minute, m.opts.Work, "", machineProgram(m.current, "lg-doctor"), "qualify", "--read", repo)
+	out, _, _ := m.exec(time.Minute, m.opts.Work, "", machineProgram(m.current, "legion"), "doctor", "qualify", "--read", repo)
 	var lines []string
 	for _, line := range strings.Split(out, "\n") {
 		if strings.TrimSpace(line) != "" {
@@ -391,7 +391,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 	m.report.Version, m.report.Revision = built.ReleaseVersion, built.SourceRevision
 	m.add("the programs build and assemble", machinePass, fmt.Sprintf("release %s (%s)", built.ReleaseVersion, built.SourceRevision))
 	m.current = tree
-	machineQualify(m, "the built programs pass lg-doctor qualify", tree)
+	machineQualify(m, "the built program passes legion doctor qualify", tree)
 
 	installed, detail := m.update(tree, "--from", tree, "--confirm")
 	where := "the build installs under a scratch home"
@@ -406,7 +406,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 	m.current = filepath.Join(filepath.FromSlash(installed.Root), "current")
 	_, beforeID := machineRelease(filepath.Join(filepath.Dir(m.current), "previous"))
 	m.add(where, machinePass, detail)
-	machineQualify(m, "the installed programs pass lg-doctor qualify", m.current)
+	machineQualify(m, "the installed program passes legion doctor qualify", m.current)
 
 	claude, err := exec.LookPath("claude")
 	if err != nil {
@@ -441,7 +441,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 	_ = os.Remove(debug)
 	first, turnErr := m.turn(claude, live, "Run the shell command `false` once with the Bash tool, then reply with the single word done.", "--debug-file", debug)
 	lines := m.read(live)
-	hook := filepath.ToSlash(machineProgram(m.current, "lg-hook"))
+	hook := filepath.ToSlash(machineProgram(m.current, "legion"))
 	var start string
 	for _, line := range lines {
 		if strings.Contains(filepath.ToSlash(line), hook) && strings.HasSuffix(line, ", match") && (first.Session == "" || strings.Contains(line, first.Session)) {

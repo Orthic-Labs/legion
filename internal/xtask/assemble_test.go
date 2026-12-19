@@ -75,7 +75,7 @@ func newAssembleRepo(t *testing.T) string {
 		"src/registry/mcp-tools.json":                       fixtureMCPSchema,
 		"src/lib/guard/compat/policy/arcane-policy-v1.json": fixturePolicy,
 		"cmd/legion/main.go":                                "package main\n",
-		"cmd/lg-hook/main.go":                               "package main\n",
+		"cmd/legion-dev/main.go":                            "package main\n",
 		"cmd/xtask/main.go":                                 "package main\n",
 		"skill-library/library/engineering/plan/SKILL.md":   fixtureLibrarySkill,
 		"skill-library/library/_shared/shared.md":           "shared\n",
@@ -90,7 +90,7 @@ func newAssembleRepo(t *testing.T) string {
 func newAssembleBins(t *testing.T, suffix string) string {
 	t.Helper()
 	bins := t.TempDir()
-	for _, name := range []string{"legion", "lg-hook", "xtask"} {
+	for _, name := range []string{"legion", "legion-dev", "xtask"} {
 		writeAssembleFile(t, bins, name+suffix, "binary "+name)
 	}
 	return bins
@@ -128,11 +128,14 @@ func TestAssembleNativeReleaseWritesAVerifiedPayload(t *testing.T) {
 	if res.Status != "complete" || !res.Verified || res.ReleaseVersion != "1.0.1" || res.RuntimeSHA256 == "" {
 		t.Fatalf("result = %+v", res)
 	}
-	if strings.Join(res.Binaries, ",") != "legion"+hostSuffix()+",lg-hook"+hostSuffix() {
-		t.Fatalf("binaries = %v (the build tool must not ship)", res.Binaries)
+	if strings.Join(res.Binaries, ",") != "legion"+hostSuffix() {
+		t.Fatalf("binaries = %v (Legion ships one executable: neither the build tool nor the developer tool ships)", res.Binaries)
+	}
+	if entries, err := os.ReadDir(filepath.Join(out, "bin")); err != nil || len(entries) != 1 || entries[0].Name() != "legion"+hostSuffix() {
+		t.Fatalf("bin of the payload = %v (%v)", entries, err)
 	}
 	for _, rel := range []string{
-		"bin/legion" + hostSuffix(), "bin/lg-hook" + hostSuffix(),
+		"bin/legion" + hostSuffix(),
 		"share/legion/release.json", "share/legion/composition.json",
 		"share/legion/assets/registry/index.json", "share/legion/assets/registry/capability-aliases.json",
 		"share/legion/assets/schemas/mcp-tools.schema.json", "share/legion/assets/policy/arcane-m1-policy.json",
@@ -370,9 +373,14 @@ func TestAssembleRefusals(t *testing.T) {
 	}{
 		{"no repository", func(t *testing.T, f *fixture) AssembleOptions { return AssembleOptions{} }, "repository root is required"},
 		{"missing binary", func(t *testing.T, f *fixture) AssembleOptions {
-			os.Remove(filepath.Join(f.bins, "lg-hook"+hostSuffix()))
+			os.Remove(filepath.Join(f.bins, "legion"+hostSuffix()))
 			return AssembleOptions{RepoRoot: f.repo, BinDir: f.bins, Out: f.out}
-		}, "lg-hook"},
+		}, "legion"},
+		{"a second program in cmd", func(t *testing.T, f *fixture) AssembleOptions {
+			writeAssembleFile(t, f.repo, "cmd/lg-hook/main.go", "package main\n")
+			writeAssembleFile(t, f.bins, "lg-hook"+hostSuffix(), "binary lg-hook")
+			return AssembleOptions{RepoRoot: f.repo, BinDir: f.bins, Out: f.out}
+		}, "Legion ships one executable"},
 		{"output holds the repository", func(t *testing.T, f *fixture) AssembleOptions {
 			return AssembleOptions{RepoRoot: f.repo, BinDir: f.bins, Out: filepath.Dir(f.repo)}
 		}, "contains the repository"},

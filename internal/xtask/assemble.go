@@ -62,6 +62,9 @@ const (
 	assemblePayloadSpecRel  = "adapters/templates/plugin-payload.json"
 	assemblePolicySource    = "src/lib/guard/compat/policy/arcane-policy-v1.json"
 	assembleToolExcluded    = "xtask"
+	// assembleDevTool is the developer tool beside the build tool: it checks and
+	// generates the repository and never ships.
+	assembleDevTool = "legion-dev"
 )
 
 // AssembleNativeRelease writes the payload tree described above.
@@ -297,8 +300,10 @@ func assemblePrepareOutput(repo, out string, force bool) error {
 	return os.MkdirAll(out, 0o755)
 }
 
-// assembleExpectedBinaries lists the program names cmd/ defines, minus the
-// build tool itself.
+// assembleExpectedBinaries lists the programs of cmd/ that ship, which are not
+// the build tool xtask or the developer tool legion-dev. Legion ships one
+// executable, legion, and every other tool is one of its subcommands, so a
+// second program in cmd/ would put a stray file into bin: it is refused.
 func assembleExpectedBinaries(repo, suffix string) ([]string, error) {
 	entries, err := os.ReadDir(filepath.Join(repo, "cmd"))
 	if err != nil {
@@ -306,7 +311,7 @@ func assembleExpectedBinaries(repo, suffix string) ([]string, error) {
 	}
 	var names []string
 	for _, e := range entries {
-		if !e.IsDir() || e.Name() == assembleToolExcluded {
+		if !e.IsDir() || e.Name() == assembleToolExcluded || e.Name() == assembleDevTool {
 			continue
 		}
 		goFiles, _ := filepath.Glob(filepath.Join(repo, "cmd", e.Name(), "*.go"))
@@ -315,7 +320,20 @@ func assembleExpectedBinaries(repo, suffix string) ([]string, error) {
 		}
 	}
 	sort.Strings(names)
+	if len(names) > 1 || (len(names) == 1 && names[0] != "legion"+suffix) {
+		return nil, fmt.Errorf("assemble: cmd/ defines %s besides legion; Legion ships one executable, and every other tool is a legion subcommand", strings.Join(names, ", "))
+	}
 	return names, nil
+}
+
+// assembleBuiltTools lists the programs the build produces that are not part of
+// a release: the build tool, and the developer tool when cmd/ has it.
+func assembleBuiltTools(repo, suffix string) []string {
+	var tools []string
+	if goFiles, _ := filepath.Glob(filepath.Join(repo, "cmd", assembleDevTool, "*.go")); len(goFiles) > 0 {
+		tools = append(tools, assembleDevTool+suffix)
+	}
+	return append(tools, assembleToolExcluded+suffix)
 }
 
 func assembleCopyBinaries(repo, binDir, out, suffix string) ([]string, error) {

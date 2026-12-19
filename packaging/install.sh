@@ -316,6 +316,6 @@ printf 'install.sh: installing; each harness is then registered, which can take 
 
 case ":$PATH:" in
 *":$HOME/.local/bin:"*) ;;
-*) printf 'install.sh: add %s to PATH to run legion and the lg-* commands by name.\n' "$HOME/.local/bin" ;;
+*) printf 'install.sh: add %s to PATH to run legion by name.\n' "$HOME/.local/bin" ;;
 esac
 printf 'install.sh: installed. Start a new harness session to load it.\n'

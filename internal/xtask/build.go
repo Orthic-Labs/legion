@@ -86,7 +86,7 @@ func BuildBinaries(opts BuildOptions, run CommandRunner) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	names = append(names, assembleToolExcluded+suffix)
+	names = append(names, assembleBuiltTools(repo, suffix)...)
 	var built []string
 	for _, name := range names {
 		info, err := os.Lstat(filepath.Join(out, name))
