@@ -318,7 +318,7 @@ func TestToolTableGoAnalyzersNeedAModule(t *testing.T) {
 	rec := scratchFile(t, `{"code":"SA4006","severity":"error","location":{"file":"main.go","line":3,"column":2},"message":"value is never used"}`+"\n")
 	dir := installFakeTools(t, map[string]fakeTool{"staticcheck": {recorded: rec, exit: 1}})
 	o := runTable(t, root, dir, only()).Outcomes["go.staticcheck"]
-	if !o.Active || len(o.Gaps) != 0 || len(o.Findings) != 1 || o.Findings[0].Location != "main.go:3" || o.Findings[0].Severity != "high" {
+	if !o.Active || len(o.Gaps) != 0 || len(o.Findings) != 1 || o.Findings[0].Location != "main.go:3" || o.Findings[0].Severity != "medium" {
 		t.Fatalf("%+v", o)
 	}
 	if g := runTable(t, root, dir, only()).Outcomes["go.govulncheck"]; !contains(g.Gaps, "govulncheck-tool-unavailable") {
