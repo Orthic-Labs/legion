@@ -11,14 +11,19 @@ import (
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
-// A Windows working directory reported to a POSIX host is not a local
-// repository. Nothing resolves it, so there is no project: no repository store
+// foreignDir is a working directory from the other platform: a Windows path
+// on a POSIX host, a POSIX path on Windows. Neither is absolute here.
+func foreignDir() string {
+	if runtime.GOOS == "windows" {
+		return "/Volumes/D/claude/legion"
+	}
+	return `D:\claude\legion`
+}
+
+// A working directory from the other platform is not a local repository. Nothing resolves it, so there is no project: no repository store
 // is created for it, none for the process directory standing in for it, and no
 // directory named after the foreign path appears.
 func TestRunTreatsAForeignPlatformDirectoryAsNoProject(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip(`D:\ is a local path on Windows`)
-	}
 	t.Setenv("LEGION_HOOK_OFF", "")
 	t.Setenv("CLAUDE_PROJECT_DIR", "")
 	t.Setenv("LEGION_PROJECT_DIR", "")
@@ -28,12 +33,12 @@ func TestRunTreatsAForeignPlatformDirectoryAsNoProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := t.TempDir()
-	raw, _ := json.Marshal(map[string]any{"session_id": "s1", "cwd": `D:\claude\legion`, "tool_name": "Bash", "tool_input": map[string]any{"command": "pwd"}})
+	raw, _ := json.Marshal(map[string]any{"session_id": "s1", "cwd": foreignDir(), "tool_name": "Bash", "tool_input": map[string]any{"command": "pwd"}})
 	var out, diag bytes.Buffer
 	if code := run([]string{"--home", home, "claude", "pre_tool"}, bytes.NewReader(raw), &out, &diag); code != 0 {
 		t.Fatalf("a foreign directory must not fail the hook, exit %d: %s", code, diag.String())
 	}
-	for _, project := range []string{cwd, `D:\claude\legion`, "D:/claude/legion"} {
+	for _, project := range []string{cwd, foreignDir(), filepath.ToSlash(foreignDir())} {
 		if db, err := state.RepoDBPath(state.HostPlatform(), home, project, ""); err == nil {
 			if _, statErr := os.Stat(db); statErr == nil {
 				t.Fatalf("no repository store may exist for %q: %s", project, db)

@@ -193,12 +193,16 @@ func TestOpenRuntimeStoreWithoutAProjectOpensOnlyTheUserStore(t *testing.T) {
 func stateHostIsPOSIX() bool { return filepath.Separator == '/' }
 
 func TestDispatchClearsAForeignWorkingDirectoryWhenThereIsNoProject(t *testing.T) {
+	foreign := `D:\claude\legion`
 	if !stateHostIsPOSIX() {
-		t.Skip("D:\\ is a local path on Windows")
+		foreign = "/Volumes/D/claude/legion" // not absolute on Windows: no volume
 	}
-	raw := []byte(`{"session_id":"s1","cwd":"D:\\claude\\legion","hook_event_name":"UserPromptSubmit","prompt":"hello"}`)
+	raw, err := json.Marshal(map[string]any{"session_id": "s1", "cwd": foreign, "hook_event_name": "UserPromptSubmit", "prompt": "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	var seen Envelope
-	_, err := Dispatch(context.Background(), DispatchRequest{Host: HostClaude, Hook: "prompt", Input: raw}, DispatchDependencies{
+	_, err = Dispatch(context.Background(), DispatchRequest{Host: HostClaude, Hook: "prompt", Input: raw}, DispatchDependencies{
 		Generic: func(_ context.Context, _ string, env Envelope) (HookResult, bool, error) {
 			seen = env
 			return HookResult{}, false, nil
