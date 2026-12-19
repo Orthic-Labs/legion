@@ -216,8 +216,9 @@ func firstLine(out string) string {
 	return strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
 }
 
-// notBackup keeps remote backup branches out of the next --remotes.
-const notBackup = "--exclude=refs/remotes/*/backup/*"
+// notBackup keeps remote backup branches out of the next --remotes. With
+// --remotes git matches the pattern below refs/remotes/, so it names no prefix.
+const notBackup = "--exclude=*/backup/*"
 
 func changedPaths(listed string) []string {
 	seen := map[string]bool{}
