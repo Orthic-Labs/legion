@@ -106,17 +106,19 @@ Full detail, including the lifecycle states and the budgets checked in CI, is in
 
 ## Audit
 
-The audit runs in the Go program. It freezes the file list, runs the checks it has code for and reports every other
-check as a coverage gap. Output includes JSON, SARIF and Markdown.
+`legion audit <folder>` with no flags freezes the files it will judge, runs the checks Go can run and writes
+`<folder>/.audit/<run>/` with `files.json`, `lenses.json`, `facts.json`, `status.md` and `tools/`. Nothing is signed.
+`/audit` reviews the run in units and writes one `report.md` with a verdict of BLOCK, UNKNOWN or PASS.
 
 ```sh
-legion audit . --out .audit/<run>
-legion verify .audit/<run>
-legion report .audit/<run>/report.json --format md
+legion audit <folder>
+legion audit units <run>
+legion audit report <run>
 ```
 
-Skipped required checks, stale inventory, missing adjudication or unproven coverage prevent a clean verdict. Today 12
-of the 100 registered checks have Go code, so a run ends `incomplete`. The plan to finish the audit is in
+A gap in a required check or a file nobody read makes the verdict UNKNOWN. An ordinary run is never release approval;
+release approval uses the separate signed route, `legion audit <folder> --out <run>` followed by `legion audit gate`.
+The plan to finish the audit is in
 [docs/plans/2026-12-14-audit-recovery](docs/plans/2026-12-14-audit-recovery/AUDIT-RECOVERY-PLAN.md).
 
 ## Repository
