@@ -494,3 +494,112 @@ func TestSecretScanReadsTheCheckoutTheCommitActsOn(t *testing.T) {
 		t.Fatalf("this checkout's index holds no key: %+v", got)
 	}
 }
+
+// Legion ships as one executable: every lg-<tool> is now `legion <tool>`. The
+// owner-only commands must stay owner-only whichever way the call is spelled,
+// so the new forms are held to the rules of the old.
+func TestGateDeniesLooseningThroughTheOneExecutable(t *testing.T) {
+	proj := t.TempDir()
+	for _, command := range []string{
+		"legion guard unfreeze",
+		"legion guard careful off",
+		"legion guard plan off",
+		"legion guard approve abc12345",
+		"legion guard config set --user gate.rules '[]'",
+		"legion guard signer enroll",
+		"legion guard reset-failures all",
+		"legion task close --force",
+		"legion task new --replace",
+		"legion task confirm",
+		"legion task amend",
+		"legion task off",
+		"legion install rollback",
+		"legion install uninstall path",
+		"legion install git --rollback",
+		`"/Users/me/Library/Application Support/Orthic Labs/Legion/current/bin/legion" guard approve abc12345`,
+		"./bin/legion task close --force",
+		"~/.local/bin/legion.exe guard unfreeze",
+		`"C:\Legion\current\bin\legion.exe" guard approve abc12345`,
+		`"/opt/Orthic Labs/Legion/current/bin/legion" guard approve abc12345`,
+		"cd repo && legion guard unfreeze",
+		"true; legion task off",
+		"FOO=1 legion guard approve abc12345",
+		"env FOO=1 legion guard approve abc12345",
+		"nohup legion guard approve abc12345",
+		`sh -c "legion guard approve abc12345"`,
+		`bash -c 'cd x && legion task new --replace'`,
+		"echo $(legion guard approve abc12345)",
+		"legion --json guard approve abc12345",
+		"legion GUARD approve abc12345",
+		`legion "guard" approve abc12345`,
+	} {
+		hgExpectGate(t, proj, command, "deny", "loosen")
+	}
+	for _, command := range []string{
+		"legion guard config show",
+		"legion guard status",
+		"legion guard pending",
+		"legion task show",
+		"legion task list",
+		"legion task new fix --accept 'c :: true'",
+		"legion verify --status",
+		"legion install doctor",
+		"legion hook identity",
+		"legion update --check",
+		"legion audit verify .audit/run",
+	} {
+		hgExpectGate(t, proj, command, "", "")
+	}
+}
+
+// The reason names the command the way it was typed, so the owner sees the
+// command to run in their own terminal.
+func TestGateLooseningReasonNamesTheCommandAsSpelled(t *testing.T) {
+	proj := t.TempDir()
+	for command, want := range map[string]string{
+		"legion guard approve abc12345":       "legion guard approve",
+		"/x/bin/legion task close --force":    "legion task close --force",
+		"legion install uninstall path":       "legion install uninstall",
+		"legion guard plan off":               "legion guard plan off",
+		"lg-guard approve abc12345":           "lg-guard approve",
+		"/x/bin/lg-task new --replace":        "lg-task new --replace",
+		"python tools/lg-task.py off":         "lg-task off",
+		"legion --json task new --replace -x": "legion task new --replace",
+	} {
+		got := hgGateRun(t, proj, command, nil)
+		if got.Decision != "deny" || got.Code != "loosen" || !strings.Contains(got.Reason, want) {
+			t.Errorf("%q: decision=%q code=%v reason=%q, want a denial naming %q", command, got.Decision, got.Code, got.Reason, want)
+		}
+	}
+}
+
+func TestLegionToolRecognitionCoversEveryTool(t *testing.T) {
+	for _, tool := range []string{"hook", "guard", "task", "verify", "ctx", "decide", "doctor", "files", "hunks", "risk", "ci", "squeeze", "stats", "orders", "handoff",
+		"council", "route", "seo", "research", "apple", "install", "host", "foundation", "conflicts", "hotspots", "mobile-build", "brand-identity", "skill-evidence", "verify-skills"} {
+		entries := ParseShellEntries("legion " + tool + " --help")
+		if len(entries) != 1 {
+			t.Fatalf("%s: entries = %+v", tool, entries)
+		}
+		if got, args := hgLegionTool(entries[0]); got != "lg-"+tool || len(args) != 1 || args[0] != "--help" {
+			t.Errorf("%s: tool=%q args=%v", tool, got, args)
+		}
+		if hgArgsWrite(entries[0]) {
+			t.Errorf("%s: a legion tool does not write through its arguments, as lg-%s did not", tool, tool)
+		}
+		if got, _ := hgLgTool(ParseShellEntries("lg-" + tool + " --help")[0]); got != "lg-"+tool {
+			t.Errorf("%s: the old form is no longer recognised: %q", tool, got)
+		}
+	}
+	for _, command := range []string{"legion update --check", "legion setup refresh", "legion audit .", "legion", "legion --version", "legion keys", "legionella guard approve"} {
+		entries := ParseShellEntries(command)
+		if len(entries) != 1 {
+			t.Fatalf("%q: entries = %+v", command, entries)
+		}
+		if got, _ := hgLegionTool(entries[0]); got != "" {
+			t.Errorf("%q is no tool but was read as %q", command, got)
+		}
+	}
+	if !hgArgsWrite(ParseShellEntries("legion update --root x")[0]) {
+		t.Error("a legion command that is no tool keeps the default: it may write through its arguments")
+	}
+}

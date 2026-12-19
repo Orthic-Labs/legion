@@ -69,8 +69,8 @@ var (
 	ciRepeatRerunRE    = regexp.MustCompile(`\bgh\s+run\s+rerun\s+(\d+)`)
 	ciRepeatWorkflowRE = regexp.MustCompile(`\bgh\s+workflow\s+run\s+([^\s;&|]+)`)
 
-	ciRepeatLGCIRE   = regexp.MustCompile(`^(?:\S*[\\/])?lg-ci(?:\.exe)?(?:\s|$)`)
-	ciRepeatRunLine  = regexp.MustCompile(`(?m)^lg-ci: run (\S+): \d+ failed job/step\(s\)\s*$`)
+	ciRepeatLGCIRE   = regexp.MustCompile(`^(?:\S*[\\/])?(?:lg-ci|legion\s+ci)(?:\.exe)?(?:\s|$)`)
+	ciRepeatRunLine  = regexp.MustCompile(`(?m)^(?:lg-ci|legion ci): run (\S+): \d+ failed job/step\(s\)\s*$`)
 	ciRepeatJobHead  = regexp.MustCompile(`(?m)^## j\d+ \[[^\]]*\] (.+)$`)
 	ciRepeatLogField = regexp.MustCompile(`^(?:log|failing): `)
 )
@@ -340,9 +340,9 @@ func ciRepeatTaskID(ctx context.Context, db *sql.DB) (string, error) {
 
 type ciRepeatParsed struct{ run, check, target, signature string }
 
-// ciRepeatParseOutput reads the failed jobs out of lg-ci's output: its
-// "lg-ci: run ID: N failed job/step(s)" line and one "## jN [..] job / step"
-// block per failed job.
+// ciRepeatParseOutput reads the failed jobs out of legion ci's output: its
+// "legion ci: run ID: N failed job/step(s)" line (lg-ci: in an earlier release)
+// and one "## jN [..] job / step" block per failed job.
 func ciRepeatParseOutput(text string) []ciRepeatParsed {
 	runMatch := ciRepeatRunLine.FindStringSubmatch(text)
 	if runMatch == nil {
@@ -392,7 +392,7 @@ func ciRepeatToolText(env Envelope) string {
 }
 
 // liveCIRecordFailures records a ci_failure event for each failed job that an
-// lg-ci run printed. Any other command records nothing.
+// legion ci (lg-ci before 1.0.10) run printed. Any other command records nothing.
 func liveCIRecordFailures(ctx context.Context, db *sql.DB, env Envelope) error {
 	if db == nil || env.Tool == nil || env.Tool.Kind != "shell" || env.Tool.Command == nil {
 		return nil

@@ -42,7 +42,7 @@ var hgCriticalPaths = []string{
 var hgEditsProtect = []string{".env", ".env.*", "*.pem", "*.key", "id_rsa*", ".git/*"}
 var hgEditsNote = []string{"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "Cargo.lock", "poetry.lock", "uv.lock", "go.sum"}
 var hgSqueezeExempt = []string{
-	`^\s*(cat|bat|less|head|tail|sed\s+-n|awk|jq|yq|git\s+(show|diff|blame)|lg-)\b`,
+	`^\s*(cat|bat|less|head|tail|sed\s+-n|awk|jq|yq|git\s+(show|diff|blame)|lg-|legion\s+(hook|guard|task|verify|ctx|decide|doctor|files|hunks|risk|ci|squeeze|stats|orders|handoff|council|route|seo|research|apple|install|host|foundation|conflicts|hotspots|mobile-build|brand-identity|skill-evidence|verify-skills))\b`,
 	`#\s*no-squeeze`,
 	"LEGION_NO_SQUEEZE=1",
 }

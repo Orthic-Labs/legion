@@ -302,7 +302,48 @@ func hgGitPartsOf(e ShellEntry) hgGitParts {
 	return hgGitParts{ok: true, sub: argv[i], args: argv[i+1:], configs: configs}
 }
 
+// hgLegionTools are the tools that run as `legion <tool>`: each was a program of
+// its own, lg-<tool>, before Legion shipped as one executable. The gate keeps
+// both forms under one set of rules, so a call through the new name is held to
+// the same owner-only limits as a call through the old.
+var hgLegionTools = hgSet("hook", "guard", "task", "verify", "ctx", "decide", "doctor", "files", "hunks", "risk", "ci", "squeeze", "stats", "orders", "handoff",
+	"council", "route", "seo", "research", "apple", "install", "host", "foundation", "conflicts", "hotspots", "mobile-build", "brand-identity", "skill-evidence", "verify-skills")
+
+// hgLegionTool reads a call of the one executable, `legion <tool> ...` or
+// `<path>/bin/legion <tool> ...`, and returns the tool's old program name
+// (guard is lg-guard) with the arguments after the tool, so one set of rules
+// covers both forms. The first word that is not a flag names the tool; a word
+// that is no tool, as in `legion update`, returns nothing. The match is
+// deliberately wide: a flag put before the tool name does not hide it.
+func hgLegionTool(e ShellEntry) (string, []string) {
+	if e.Exe != "legion" {
+		return "", nil
+	}
+	for i, word := range e.Argv {
+		if strings.HasPrefix(word, "-") {
+			continue
+		}
+		if name := strings.ToLower(word); hgLegionTools[name] {
+			return "lg-" + name, e.Argv[i+1:]
+		}
+		break
+	}
+	return "", nil
+}
+
+// hgToolLabel names a tool the way the call spelled it: legion guard for a call
+// of the one executable, lg-guard for the program of an earlier release.
+func hgToolLabel(e ShellEntry, tool string) string {
+	if e.Exe == "legion" {
+		return "legion " + strings.TrimPrefix(tool, "lg-")
+	}
+	return tool
+}
+
 func hgLgTool(e ShellEntry) (string, []string) {
+	if tool, args := hgLegionTool(e); tool != "" {
+		return tool, args
+	}
 	if strings.HasPrefix(e.Exe, "lg-") {
 		return e.Exe, e.Argv
 	}
@@ -368,23 +409,23 @@ func hgLoosen(entries []ShellEntry) string {
 			}
 			switch sub {
 			case "unfreeze", "approve", "config", "signer", "reset-failures":
-				return "lg-guard " + sub
+				return hgToolLabel(e, tool) + " " + sub
 			case "careful", "plan":
 				if hgIn(words, "off") {
-					return "lg-guard " + sub + " off"
+					return hgToolLabel(e, tool) + " " + sub + " off"
 				}
 			}
 		case "lg-task":
 			switch sub {
 			case "amend", "confirm", "off":
-				return "lg-task " + sub
+				return hgToolLabel(e, tool) + " " + sub
 			case "close":
 				if hgIn(words, "--force") {
-					return "lg-task close --force"
+					return hgToolLabel(e, tool) + " close --force"
 				}
 			case "new":
 				if hgIn(words, "--replace") {
-					return "lg-task new --replace"
+					return hgToolLabel(e, tool) + " new --replace"
 				}
 			}
 		case "lg-install":
@@ -393,7 +434,7 @@ func hgLoosen(entries []ShellEntry) string {
 				if name == "" {
 					name = "rollback"
 				}
-				return "lg-install " + name
+				return hgToolLabel(e, tool) + " " + name
 			}
 		}
 	}
@@ -452,6 +493,9 @@ func hgWriteTargets(e ShellEntry) []string {
 // write destination, never the command's other arguments.
 func hgArgsWrite(e ShellEntry) bool {
 	if strings.HasPrefix(e.Exe, "lg-") {
+		return false
+	}
+	if tool, _ := hgLegionTool(e); tool != "" {
 		return false
 	}
 	switch e.Exe {
