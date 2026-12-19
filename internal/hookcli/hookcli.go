@@ -49,14 +49,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: legion hook [--timeout duration] [--home path] [--project path] [--common-dir path] <claude|codex|agy|muse|coderight> <event>\n       legion hook identity")
 		return 2
 	}
-	// Unless told otherwise, the process ends a second before the host would
-	// kill it, counted from process start, so startup cannot eat the time the
-	// verdict needs to be rendered.
-	explicitTimeout := false
-	fs.Visit(func(f *flag.Flag) { explicitTimeout = explicitTimeout || f.Name == "timeout" })
-	if host := hooks.HostTimeout(fs.Arg(1)); !explicitTimeout && host > 2*time.Second {
-		*timeout = host - time.Second
-	}
 	if *timeout <= 0 {
 		fmt.Fprintln(stderr, "timeout must be positive")
 		return 2

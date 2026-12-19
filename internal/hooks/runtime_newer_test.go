@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"modernc.org/sqlite"
 
@@ -210,13 +209,5 @@ func TestDispatchClearsAForeignWorkingDirectoryWhenThereIsNoProject(t *testing.T
 	}
 	if seen.Cwd != "" || seen.ProjectRoot != "" {
 		t.Fatalf("a foreign path must not be used as a directory here: cwd=%q project=%q", seen.Cwd, seen.ProjectRoot)
-	}
-}
-
-func TestHostTimeoutIsTheHostsLimitForTheEvent(t *testing.T) {
-	for event, want := range map[string]int{"stop": 20, "pre_tool": 8, "session_start": 10, "no_such_event": 0} {
-		if got := HostTimeout(event); got != time.Duration(want)*time.Second {
-			t.Errorf("%s: %v, want %ds", event, got, want)
-		}
 	}
 }
