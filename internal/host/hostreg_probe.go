@@ -32,8 +32,8 @@ type hostProbeResult struct {
 	Version         string
 	RecordedVersion string
 	Stale           bool
-	Evidence   []string
-	Err        error
+	Evidence        []string
+	Err             error
 }
 
 type hostProbeFunc func(spec HostSpec, env HostEnv) hostProbeResult
