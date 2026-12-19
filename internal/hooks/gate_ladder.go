@@ -329,13 +329,31 @@ func hgPushSources(e ShellEntry) (srcs []string, exact, implicit bool, remote st
 }
 
 // hgPushSendsMore reports a configuration under which a push that names no
-// refspec sends more than the current branch.
+// refspec sends more than the current branch: push.default=matching, or a
+// mirror or push setting on the remote the push really goes to.
 func hgPushSendsMore(ctx context.Context, proj, remote string) bool {
-	if strings.TrimSpace(hgGit(ctx, proj, 2*time.Second, "config", "--get", "push.default")) == "matching" {
+	get := func(key string) string {
+		return strings.TrimSpace(hgGit(ctx, proj, 2*time.Second, "config", "--get", key))
+	}
+	if get("push.default") == "matching" {
 		return true
 	}
 	if remote == "" {
+		branch := strings.TrimSpace(hgGit(ctx, proj, 2*time.Second, "symbolic-ref", "--quiet", "--short", "HEAD"))
+		for _, key := range []string{"branch." + branch + ".pushRemote", "remote.pushDefault", "branch." + branch + ".remote"} {
+			if branch == "" && strings.HasPrefix(key, "branch.") {
+				continue
+			}
+			if remote = get(key); remote != "" {
+				break
+			}
+		}
+	}
+	if remote == "" {
 		remote = "origin"
+	}
+	if get("remote."+remote+".mirror") == "true" {
+		return true
 	}
 	return strings.TrimSpace(hgGit(ctx, proj, 2*time.Second, "config", "--get-all", "remote."+remote+".push")) != ""
 }

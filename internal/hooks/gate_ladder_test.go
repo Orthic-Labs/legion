@@ -221,6 +221,18 @@ func TestShellPushReportsRefsItCannotJudge(t *testing.T) {
 	if got := hgGateRun(t, repo, "git push origin", cfg); !strings.Contains(got.Context, "cannot name") {
 		t.Fatalf("push.default=matching sends more than HEAD: %+v", got)
 	}
+	hgGitIn(t, repo, "config", "--unset", "push.default")
+	hgGitIn(t, repo, "config", "remote.origin.mirror", "true")
+	if got := hgGateRun(t, repo, "git push origin", cfg); !strings.Contains(got.Context, "cannot name") {
+		t.Fatalf("a mirror remote sends every ref: %+v", got)
+	}
+	// With no remote named, the one git pushes to is the configured one.
+	hgGitIn(t, repo, "config", "--unset", "remote.origin.mirror")
+	hgGitIn(t, repo, "config", "remote.pushDefault", "backup-host")
+	hgGitIn(t, repo, "config", "remote.backup-host.push", "refs/heads/*:refs/heads/*")
+	if got := hgGateRun(t, repo, "git push", cfg); !strings.Contains(got.Context, "cannot name") {
+		t.Fatalf("the push-default remote's push setting decides: %+v", got)
+	}
 }
 
 func TestShellPushChecksEveryRefItNames(t *testing.T) {

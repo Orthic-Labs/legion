@@ -30,7 +30,8 @@ func TestASlowGateEndsAsAVisibleNotCheckedThroughTheHostEntry(t *testing.T) {
 	input := `{"session_id":"s-slow","cwd":` + jsonString(repo) + `,"tool_name":"Bash","tool_input":{"command":"git push origin HEAD"}}`
 	var out, diag bytes.Buffer
 	start := time.Now()
-	code := RunHost(context.Background(), []string{HostClaude, "pre_tool"}, strings.NewReader(input), &out, &diag, DispatchDependencies{}, &sqlite.Driver{}, home, repo, "")
+	// As the CLI (hookcli) calls it: live handlers, the repo and its common dir.
+	code := RunHost(context.Background(), []string{HostClaude, "pre_tool"}, strings.NewReader(input), &out, &diag, LiveDependencies(), &sqlite.Driver{}, home, repo, filepath.Join(repo, ".git"))
 	took := time.Since(start)
 	if code != 0 {
 		t.Fatalf("code=%d diag=%s", code, diag.String())
