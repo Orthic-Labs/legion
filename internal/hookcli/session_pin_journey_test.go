@@ -139,25 +139,25 @@ func (j *pinJourney) lastIdentity(session string) hooks.HookIdentity {
 
 func TestARunningSessionKeepsTheReleaseItStartedWith(t *testing.T) {
 	j := newPinJourney(t)
-	j.release("current", "1.0.1", "aaaa", 1)
+	j.release("current", "1.0.11", "aaaa", 1)
 	j.fire("before", "session_start", "startup")
-	if id := j.lastIdentity("before"); id.RuntimeVersion != "1.0.1" || id.RuntimeSHA256 != "aaaa" {
+	if id := j.lastIdentity("before"); id.RuntimeVersion != "1.0.11" || id.RuntimeSHA256 != "aaaa" {
 		t.Fatalf("the first session start recorded %+v", id)
 	}
 
 	if err := os.Rename(filepath.Join(j.root, "current"), filepath.Join(j.root, "previous")); err != nil {
 		t.Fatal(err)
 	}
-	j.release("current", "1.0.2", "bbbb", 1)
+	j.release("current", "1.0.12", "bbbb", 1)
 
 	j.fire("before", "prompt", "")
 	pinned := j.rows("hook_pinned", "before")
-	if len(pinned) != 1 || !strings.Contains(pinned[0], `"slot":"previous"`) || !strings.Contains(pinned[0], `"version":"1.0.1"`) || !strings.Contains(pinned[0], `"current_version":"1.0.2"`) {
+	if len(pinned) != 1 || !strings.Contains(pinned[0], `"slot":"previous"`) || !strings.Contains(pinned[0], `"version":"1.0.11"`) || !strings.Contains(pinned[0], `"current_version":"1.0.12"`) {
 		t.Fatalf("hook_pinned rows = %v", pinned)
 	}
 	j.fire("before", "session_start", "compact")
 	id := j.lastIdentity("before")
-	if id.RuntimeVersion != "1.0.1" || id.PluginVersion != "1.0.1" || id.Match != "match" || !strings.Contains(id.Exe, "/previous/bin/") {
+	if id.RuntimeVersion != "1.0.11" || id.PluginVersion != "1.0.11" || id.Match != "match" || !strings.Contains(id.Exe, "/previous/bin/") {
 		t.Fatalf("after the upgrade the running session was answered by %+v", id)
 	}
 	if again := j.rows("hook_pinned", "before"); len(again) != 1 {
@@ -165,7 +165,7 @@ func TestARunningSessionKeepsTheReleaseItStartedWith(t *testing.T) {
 	}
 
 	j.fire("after", "session_start", "startup")
-	if id := j.lastIdentity("after"); id.RuntimeVersion != "1.0.2" || !strings.Contains(id.Exe, "/current/bin/") {
+	if id := j.lastIdentity("after"); id.RuntimeVersion != "1.0.12" || !strings.Contains(id.Exe, "/current/bin/") {
 		t.Fatalf("a new session must run the new release, got %+v", id)
 	}
 	j.fire("after", "prompt", "")
@@ -174,28 +174,28 @@ func TestARunningSessionKeepsTheReleaseItStartedWith(t *testing.T) {
 	}
 
 	j.fire("before", "session_start", "clear")
-	if id := j.lastIdentity("before"); id.RuntimeVersion != "1.0.2" {
+	if id := j.lastIdentity("before"); id.RuntimeVersion != "1.0.12" {
 		t.Fatalf("a cleared session starts again on the current release, got %+v", id)
 	}
 }
 
 func TestASessionWhoseReleaseIsGoneRunsTheCurrentOne(t *testing.T) {
 	j := newPinJourney(t)
-	j.release("current", "1.0.1", "aaaa", 1)
+	j.release("current", "1.0.11", "aaaa", 1)
 	j.fire("gone", "session_start", "startup")
 	j.fire("schema", "session_start", "startup")
 	if err := os.RemoveAll(filepath.Join(j.root, "current")); err != nil {
 		t.Fatal(err)
 	}
-	j.release("current", "1.0.2", "bbbb", 1)
+	j.release("current", "1.0.12", "bbbb", 1)
 	j.fire("gone", "session_start", "compact")
-	if id := j.lastIdentity("gone"); id.RuntimeVersion != "1.0.2" {
+	if id := j.lastIdentity("gone"); id.RuntimeVersion != "1.0.12" {
 		t.Fatalf("with no older release on disk the current one answers, got %+v", id)
 	}
 
-	j.release("previous", "1.0.1", "aaaa", 0)
+	j.release("previous", "1.0.11", "aaaa", 0)
 	j.fire("schema", "session_start", "compact")
-	if id := j.lastIdentity("schema"); id.RuntimeVersion != "1.0.2" {
+	if id := j.lastIdentity("schema"); id.RuntimeVersion != "1.0.12" {
 		t.Fatalf("a release with another state schema is never started, got %+v", id)
 	}
 	if rows := j.rows("hook_pinned", "schema"); len(rows) != 0 {

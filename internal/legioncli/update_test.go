@@ -84,48 +84,48 @@ func TestUpdateInstallsUpgradesAndRollsBack(t *testing.T) {
 		}
 		return strings.Join(names, ",")
 	}
-	v1 := updateTree(t, filepath.Join(base, "v1"), "1.0.1", "1.0.1", false)
-	v2 := updateTree(t, filepath.Join(base, "v2"), "1.0.2", "1.0.2", false)
-	v3 := updateTree(t, filepath.Join(base, "v3"), "1.0.3", "1.0.3", true)
-	mixed := updateTree(t, filepath.Join(base, "mixed"), "1.0.4", "1.0.3", false)
+	v1 := updateTree(t, filepath.Join(base, "v1"), "1.0.11", "1.0.11", false)
+	v2 := updateTree(t, filepath.Join(base, "v2"), "1.0.12", "1.0.12", false)
+	v3 := updateTree(t, filepath.Join(base, "v3"), "1.0.13", "1.0.13", true)
+	mixed := updateTree(t, filepath.Join(base, "mixed"), "1.0.14", "1.0.13", false)
 
 	if code, got, _ := run("--from", v1); code != 0 || got["status"] != "planned" || slots() != "" {
 		t.Fatalf("a plan changes nothing: %d %v %q", code, got, slots())
 	}
-	if code, got, errOut := run("--from", v1, "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.1" || slots() != "current" {
+	if code, got, errOut := run("--from", v1, "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.11" || slots() != "current" {
 		t.Fatalf("fresh install: %d %v %q %s", code, got, slots(), errOut)
 	}
-	if code, got, errOut := run("--from", v2, "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.2" || version("previous") != "1.0.1" || slots() != "current,previous" {
+	if code, got, errOut := run("--from", v2, "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.12" || version("previous") != "1.0.11" || slots() != "current,previous" {
 		t.Fatalf("upgrade: %d %v %q %s", code, got, slots(), errOut)
 	}
-	if code, _, errOut := run("--from", mixed, "--confirm"); code != 1 || !strings.Contains(errOut, "the tree is mixed") || version("current") != "1.0.2" {
+	if code, _, errOut := run("--from", mixed, "--confirm"); code != 1 || !strings.Contains(errOut, "the tree is mixed") || version("current") != "1.0.12" {
 		t.Fatalf("a mixed tree is refused before anything changes: %d %s", code, errOut)
 	}
 	code, got, errOut := run("--from", v3, "--confirm")
 	if code != 1 || got["status"] != "rolled-back" || !strings.Contains(errOut, "rolled back") {
 		t.Fatalf("failed upgrade: %d %v %s", code, got, errOut)
 	}
-	if version("current") != "1.0.2" || version("previous") != "1.0.1" || slots() != "current,previous" {
+	if version("current") != "1.0.12" || version("previous") != "1.0.11" || slots() != "current,previous" {
 		t.Fatalf("after the rollback: current %s, previous %s, slots %q", version("current"), version("previous"), slots())
 	}
 	calls, _ := os.ReadFile(log)
-	if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.2 --json setup refresh --confirm") {
+	if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.12 --json setup refresh --confirm") {
 		t.Fatalf("the restored release registers itself again:\n%s", calls)
 	}
-	if strings.Contains(string(calls), "1.0.3 ") {
+	if strings.Contains(string(calls), "1.0.13 ") {
 		t.Fatalf("the failed release never reached the harnesses:\n%s", calls)
 	}
-	if code, got, errOut := run("--rollback", "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.1" || version("previous") != "1.0.2" {
+	if code, got, errOut := run("--rollback", "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.11" || version("previous") != "1.0.12" {
 		t.Fatalf("rollback on request: %d %v %s", code, got, errOut)
 	}
-	v5 := updateTree(t, filepath.Join(base, "v5"), "1.0.5", "1.0.5", false)
-	if code, got, errOut := run("--from", v5, "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.5" || version("previous") != "1.0.1" || version("older") != "1.0.2" {
+	v5 := updateTree(t, filepath.Join(base, "v5"), "1.0.15", "1.0.15", false)
+	if code, got, errOut := run("--from", v5, "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.15" || version("previous") != "1.0.11" || version("older") != "1.0.12" {
 		t.Fatalf("two earlier releases are kept: %d %v %q %s", code, got, slots(), errOut)
 	}
 	if code, _, _ := run("--from", v5, "--discard", "--confirm"); code != 2 {
 		t.Fatalf("--discard without --rollback: %d", code)
 	}
-	if code, got, errOut := run("--rollback", "--discard", "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.1" || version("previous") != "1.0.2" || slots() != "current,previous" {
+	if code, got, errOut := run("--rollback", "--discard", "--confirm"); code != 0 || got["status"] != "applied" || version("current") != "1.0.11" || version("previous") != "1.0.12" || slots() != "current,previous" {
 		t.Fatalf("rollback that discards: %d %v %q %s", code, got, slots(), errOut)
 	}
 }
@@ -172,8 +172,8 @@ func TestInstallScriptVerifiesUnpacksAndInstalls(t *testing.T) {
 	}
 	base := t.TempDir()
 	root := filepath.Join(base, "Orthic Labs", "Legion")
-	archive := filepath.Join(base, "legion-1.0.1-test.tar.gz")
-	tree := updateTree(t, filepath.Join(base, "v1"), "1.0.1", "1.0.1", false)
+	archive := filepath.Join(base, "legion-1.0.11-test.tar.gz")
+	tree := updateTree(t, filepath.Join(base, "v1"), "1.0.11", "1.0.11", false)
 	if err := os.Remove(filepath.Join(tree, "bin", "legion")); err != nil {
 		t.Fatal(err)
 	}
@@ -211,13 +211,13 @@ func TestInstallScriptVerifiesUnpacksAndInstalls(t *testing.T) {
 	if code, out := run("--archive", archive, "--sha256", strings.Repeat("0", 64), "--root", root, "--no-hosts", "--non-interactive"); code != 1 || !strings.Contains(out, "checksum mismatch") || installed() {
 		t.Fatalf("a wrong checksum: %d %s", code, out)
 	}
-	if err := os.WriteFile(archive+".sha256", []byte(sum+"  legion-1.0.1-test.tar.gz\n"), 0o644); err != nil {
+	if err := os.WriteFile(archive+".sha256", []byte(sum+"  legion-1.0.11-test.tar.gz\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if code, out := run("--archive", archive, "--root", root, "--no-hosts", "--non-interactive"); code != 0 || !installed() || !strings.Contains(out, `"status": "applied"`) {
 		t.Fatalf("install: %d %s", code, out)
 	}
-	if id, err := updateReadIdentity(filepath.Join(root, "current")); err != nil || id.Version != "1.0.1" {
+	if id, err := updateReadIdentity(filepath.Join(root, "current")); err != nil || id.Version != "1.0.11" {
 		t.Fatalf("installed identity: %+v %v", id, err)
 	}
 	if left, _ := filepath.Glob(filepath.Join(base, "legion-install.*")); len(left) != 0 {
@@ -261,7 +261,7 @@ func TestInstallScriptVerifiesUnpacksAndInstalls(t *testing.T) {
 	if code, out := download(fresh); code != 1 || !strings.Contains(out, "no Legion release could be read") {
 		t.Fatalf("with no release published: %d %s", code, out)
 	}
-	publish("latest", "1.0.1", sum)
+	publish("latest", "1.0.11", sum)
 	publish("v0.9.0", "0.9.0", strings.Repeat("0", 64))
 	if code, out := download(fresh, "--release", "v0.9.0"); code != 1 || !strings.Contains(out, "checksum mismatch") {
 		t.Fatalf("a downloaded archive that does not match SHA256SUMS: %d %s", code, out)
@@ -272,7 +272,7 @@ func TestInstallScriptVerifiesUnpacksAndInstalls(t *testing.T) {
 	if code, out := download(fresh); code != 0 || !strings.Contains(out, `"status": "applied"`) || !strings.Contains(out, "downloading file://") {
 		t.Fatalf("download and install: %d %s", code, out)
 	}
-	if id, err := updateReadIdentity(filepath.Join(fresh, "current")); err != nil || id.Version != "1.0.1" {
+	if id, err := updateReadIdentity(filepath.Join(fresh, "current")); err != nil || id.Version != "1.0.11" {
 		t.Fatalf("downloaded identity: %+v %v", id, err)
 	}
 	if left, _ := filepath.Glob(filepath.Join(base, "legion-install.*")); len(left) != 0 {

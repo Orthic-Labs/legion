@@ -56,10 +56,10 @@ func TestAnUpdateThatCannotRefreshAGitHookIsDegradedAndNamesTheRepairNeverOk(t *
 	refreshed := updateGitHookResult("/work/lib", "refreshed", "", "")
 	t.Run("a hook that is not Legion's", func(t *testing.T) {
 		h := newUpdateHarness(t)
-		h.install("1.0.1")
-		v2 := updateRefreshTree(t, h.tree("1.0.2"), "1.0.2", updateGitHooksReport(refreshed, notOwned), 1, updateHostsJSON("claude-code", "current", "1.0.2", true), 0)
+		h.install("1.0.11")
+		v2 := updateRefreshTree(t, h.tree("1.0.12"), "1.0.12", updateGitHooksReport(refreshed, notOwned), 1, updateHostsJSON("claude-code", "current", "1.0.12", true), 0)
 		code, got, errOut := h.run("--from", v2, "--confirm")
-		if code != 0 || got["status"] != "installed-with-unrefreshed-git-hooks" || h.version("current") != "1.0.2" {
+		if code != 0 || got["status"] != "installed-with-unrefreshed-git-hooks" || h.version("current") != "1.0.12" {
 			t.Fatalf("the release stands, and the result says its hooks do not: code=%d status=%v current=%q\n%s", code, got["status"], h.version("current"), errOut)
 		}
 		list, _ := got["gitHooks"].([]any)
@@ -85,8 +85,8 @@ func TestAnUpdateThatCannotRefreshAGitHookIsDegradedAndNamesTheRepairNeverOk(t *
 	})
 	t.Run("a refresh that failed outright", func(t *testing.T) {
 		h := newUpdateHarness(t)
-		h.install("1.0.1")
-		v2 := updateRefreshTree(t, h.tree("1.0.2"), "1.0.2", "panic: cannot open the install history\n", 3, updateHostsJSON("claude-code", "current", "1.0.2", true), 0)
+		h.install("1.0.11")
+		v2 := updateRefreshTree(t, h.tree("1.0.12"), "1.0.12", "panic: cannot open the install history\n", 3, updateHostsJSON("claude-code", "current", "1.0.12", true), 0)
 		code, got, errOut := h.run("--from", v2, "--confirm")
 		if code != 0 || got["status"] != "installed-with-unrefreshed-git-hooks" {
 			t.Fatalf("an unreadable result is degraded, never ok: code=%d status=%v\n%s", code, got["status"], errOut)
@@ -102,16 +102,16 @@ func TestAnUpdateThatCannotRefreshAGitHookIsDegradedAndNamesTheRepairNeverOk(t *
 	})
 	t.Run("a fresh install with a refresh that failed", func(t *testing.T) {
 		h := newUpdateHarness(t)
-		v1 := updateRefreshTree(t, h.tree("1.0.1"), "1.0.1", "no\n", 2, updateHostsJSON("claude-code", "current", "1.0.1", true), 0)
+		v1 := updateRefreshTree(t, h.tree("1.0.11"), "1.0.11", "no\n", 2, updateHostsJSON("claude-code", "current", "1.0.11", true), 0)
 		if code, got, _ := h.run("--from", v1, "--confirm"); code != 0 || got["status"] != "installed-with-unrefreshed-git-hooks" {
 			t.Fatalf("code=%d status=%v", code, got["status"])
 		}
 	})
 	t.Run("both a harness and a hook are left", func(t *testing.T) {
 		h := newUpdateHarness(t)
-		h.install("1.0.1")
-		v2 := h.tree("1.0.2")
-		updateRefreshTree(t, v2, "1.0.2", updateGitHooksReport(notOwned), 1, updatePiBroken("1.0.2"), 1)
+		h.install("1.0.11")
+		v2 := h.tree("1.0.12")
+		updateRefreshTree(t, v2, "1.0.12", updateGitHooksReport(notOwned), 1, updatePiBroken("1.0.12"), 1)
 		code, got, errOut := h.run("--from", v2, "--confirm")
 		if code != 0 || got["status"] != "installed-degraded" {
 			t.Fatalf("code=%d status=%v\n%s", code, got["status"], errOut)
@@ -125,10 +125,10 @@ func TestAnUpdateThatCannotRefreshAGitHookIsDegradedAndNamesTheRepairNeverOk(t *
 	})
 	t.Run("a repository that is gone or was rolled back is not a degraded update", func(t *testing.T) {
 		h := newUpdateHarness(t)
-		h.install("1.0.1")
+		h.install("1.0.11")
 		quiet := updateGitHooksReport(updateGitHookResult("/work/gone", "skipped-missing", "the repository is not at this path any more", ""),
 			updateGitHookResult("/work/off", "skipped-not-installed", "Legion's git hooks are not installed here (no chain.json)", ""), refreshed)
-		v2 := updateRefreshTree(t, h.tree("1.0.2"), "1.0.2", quiet, 0, updateHostsJSON("claude-code", "current", "1.0.2", true), 0)
+		v2 := updateRefreshTree(t, h.tree("1.0.12"), "1.0.12", quiet, 0, updateHostsJSON("claude-code", "current", "1.0.12", true), 0)
 		code, got, errOut := h.run("--from", v2, "--confirm")
 		if code != 0 || got["status"] != "applied" || got["gitHooks"] != nil {
 			t.Fatalf("code=%d status=%v\n%s", code, got["status"], errOut)

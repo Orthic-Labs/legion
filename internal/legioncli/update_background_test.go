@@ -74,8 +74,8 @@ func TestTheBackgroundCheckFollowsTheUserSettings(t *testing.T) {
 	}
 	now := time.Now()
 
-	if code, _, errText := run("--from", tree("1.0.0"), "--no-hosts", "--no-path", "--confirm"); code != 0 {
-		t.Fatalf("install 1.0.0: exit %d, %s", code, errText)
+	if code, _, errText := run("--from", tree("1.0.10"), "--no-hosts", "--no-path", "--confirm"); code != 0 {
+		t.Fatalf("install 1.0.10: exit %d, %s", code, errText)
 	}
 	if code, _, _ := run("--background"); code != 2 {
 		t.Fatalf("--background without --check: exit %d, want 2", code)
@@ -100,7 +100,7 @@ func TestTheBackgroundCheckFollowsTheUserSettings(t *testing.T) {
 	if code, got, _ := run("--check", "--background"); code != 0 || got["status"] != "off" {
 		t.Fatalf("update.check false: exit %d, %v", code, got)
 	}
-	if _, ok := updatecheck.Read(root); ok || installed() != "1.0.0" {
+	if _, ok := updatecheck.Read(root); ok || installed() != "1.0.10" {
 		t.Fatal("a check that is off read or installed something")
 	}
 
@@ -108,10 +108,10 @@ func TestTheBackgroundCheckFollowsTheUserSettings(t *testing.T) {
 	if code, got, errText := run("--check", "--background"); code != 0 || got["status"] != "update-available" {
 		t.Fatalf("the daily check: exit %d, %v, %s", code, got, errText)
 	}
-	if check := recorded(); check.Available.Version != "1.1.0" || check.Channel != "stable" || check.Pin != "" || check.Automatic != nil || installed() != "1.0.0" {
+	if check := recorded(); check.Available.Version != "1.1.0" || check.Channel != "stable" || check.Pin != "" || check.Automatic != nil || installed() != "1.0.10" {
 		t.Fatalf("the daily check installs nothing unless asked: %+v, installed %s", check, installed())
 	}
-	if line := updatecheck.Line(root, now); !strings.Contains(line, "release 1.1.0 is available (installed: 1.0.0)") {
+	if line := updatecheck.Line(root, now); !strings.Contains(line, "release 1.1.0 is available (installed: 1.0.10)") {
 		t.Fatalf("the session line: %q", line)
 	}
 	if asked != 0 {
@@ -135,15 +135,15 @@ func TestTheBackgroundCheckFollowsTheUserSettings(t *testing.T) {
 		t.Fatalf("--channel stable: exit %d, %v", code, got)
 	}
 
-	publishRelease(t, site, "download/v1.0.5", "1.0.5", tree("1.0.5"))
-	settings(`{"update":{"channel":"development","pin":"1.0.5"}}`)
+	publishRelease(t, site, "download/v1.0.15", "1.0.15", tree("1.0.15"))
+	settings(`{"update":{"channel":"development","pin":"1.0.15"}}`)
 	if code, got, errText := run("--check", "--background"); code != 0 {
 		t.Fatalf("a pin: exit %d, %v, %s", code, got, errText)
 	}
-	if check := recorded(); check.Available.Version != "1.0.5" || check.Pin != "1.0.5" || installed() != "1.0.0" {
+	if check := recorded(); check.Available.Version != "1.0.15" || check.Pin != "1.0.15" || installed() != "1.0.10" {
 		t.Fatalf("a pin names the one release that is read: %+v", check)
 	}
-	if code, got, _ := run(); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.0.5" {
+	if code, got, _ := run(); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.0.15" {
 		t.Fatalf("legion update with a pin: exit %d, %v", code, got)
 	}
 	if code, got, _ := run("--release", "v1.2.0-rc.2"); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.2.0" {
@@ -158,7 +158,7 @@ func TestTheBackgroundCheckFollowsTheUserSettings(t *testing.T) {
 	if installed() != "1.1.0" || check.Automatic == nil || check.Automatic.Status != updatecheck.AutoApplied || check.Automatic.Release != "1.1.0" {
 		t.Fatalf("automatic apply installs the newer release and records it: installed %s, %+v", installed(), check.Automatic)
 	}
-	if id, err := updateReadIdentity(filepath.Join(root, "previous")); err != nil || id.Version != "1.0.0" {
+	if id, err := updateReadIdentity(filepath.Join(root, "previous")); err != nil || id.Version != "1.0.10" {
 		t.Fatalf("the release it replaced is kept: %+v %v", id, err)
 	}
 	if line := updatecheck.Line(root, now); !strings.Contains(line, "release 1.1.0 was installed automatically") {
@@ -168,7 +168,7 @@ func TestTheBackgroundCheckFollowsTheUserSettings(t *testing.T) {
 		t.Fatalf("a second check the same day: exit %d, %v", code, got)
 	}
 
-	publishRelease(t, site, "latest/download", "1.0.0", tree("1.0.0"))
+	publishRelease(t, site, "latest/download", "1.0.10", tree("1.0.10"))
 	if code, got, _ := run("--check", "--background"); code != 0 || got["status"] != "update-available" || installed() != "1.1.0" || recorded().Automatic != nil {
 		t.Fatalf("an older release is never installed by itself: exit %d, %v, installed %s", code, got, installed())
 	}
@@ -257,8 +257,8 @@ func TestTheBackgroundCheckTakesItsSourceFromTheUserFileOnly(t *testing.T) {
 		id, _ := updatecheck.Installed(root)
 		return id
 	}
-	if code, _, errText := run("--from", tree("1.0.0"), "--no-hosts", "--no-path", "--confirm"); code != 0 {
-		t.Fatalf("install 1.0.0: exit %d, %s", code, errText)
+	if code, _, errText := run("--from", tree("1.0.10"), "--no-hosts", "--no-path", "--confirm"); code != 0 {
+		t.Fatalf("install 1.0.10: exit %d, %s", code, errText)
 	}
 	publishRelease(t, site, "latest/download", "1.1.0", tree("1.1.0"))
 	publishRelease(t, other, "latest/download", "9.9.9", tree("9.9.9"))
