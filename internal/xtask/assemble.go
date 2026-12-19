@@ -799,7 +799,7 @@ func assembleRootManifest(plugin, version string) error {
 // assembleWindowsClaudeHooks rewrites Claude Code's hook registration for a
 // Windows tree. The source registers `sh <launcher> <host> <event>`, and
 // Claude Code starts a hook command without a shell, so on Windows that needs
-// sh.exe on PATH. cmd.exe always is, and lg-hook.cmd is the same launcher.
+// sh.exe on PATH. cmd.exe always is, and legion-hook.cmd is the same launcher.
 func assembleWindowsClaudeHooks(plugin string) error {
 	path := filepath.Join(plugin, filepath.FromSlash(assembleClaudeHooksRel))
 	raw, err := os.ReadFile(path)
@@ -827,7 +827,7 @@ func assembleWindowsClaudeHooks(plugin string) error {
 					continue
 				}
 				launcher, _ := args[0].(string)
-				if !strings.HasSuffix(launcher, "/core/hooks/lg-hook") {
+				if !strings.HasSuffix(launcher, "/core/hooks/legion-hook") {
 					continue
 				}
 				hook["command"] = "cmd"
@@ -844,7 +844,7 @@ func assembleWindowsClaudeHooks(plugin string) error {
 
 // assembleCheckWindowsCodexHooks refuses a Windows tree whose Codex hooks would
 // still need a Unix shell. Codex runs `commandWindows` instead of `command` on
-// Windows, so every command hook must name lg-hook.cmd through cmd with the
+// Windows, so every command hook must name legion-hook.cmd through cmd with the
 // path quoted (a user folder may hold a space), and the tree must contain that
 // launcher.
 func assembleCheckWindowsCodexHooks(plugin string) error {
@@ -901,14 +901,14 @@ func assembleCheckWindowsCodexHooks(plugin string) error {
 	return nil
 }
 
-var assembleAgyShellHook = regexp.MustCompile(`exec sh \./core/hooks/lg-hook agy (\w+);`)
+var assembleAgyShellHook = regexp.MustCompile(`exec sh \./core/hooks/legion-hook agy (\w+);`)
 
-var assembleAgyCmdHook = regexp.MustCompile(`^cmd /d /c core\\hooks\\lg-hook\.cmd agy \w+$`)
+var assembleAgyCmdHook = regexp.MustCompile(`^cmd /d /c core\\hooks\\legion-hook\.cmd agy \w+$`)
 
 // assembleWindowsAgyHooks rewrites Antigravity's hook registration for a
 // Windows tree. The source runs `sh` through an `if [ -f ... ]` test, which
 // needs a Unix shell. Antigravity starts a hook with the plugin folder as the
-// working folder, so each command becomes `cmd /d /c core\hooks\lg-hook.cmd agy
+// working folder, so each command becomes `cmd /d /c core\hooks\legion-hook.cmd agy
 // <event>`; every command hook that is left must have that form, and the tree
 // must contain the launcher.
 func assembleWindowsAgyHooks(plugin string) error {
@@ -938,18 +938,18 @@ func assembleWindowsAgyHooks(plugin string) error {
 	for _, hook := range hooks {
 		command, _ := hook["command"].(string)
 		if m := assembleAgyShellHook.FindStringSubmatch(command); m != nil {
-			hook["command"] = `cmd /d /c core\hooks\lg-hook.cmd agy ` + m[1]
+			hook["command"] = `cmd /d /c core\hooks\legion-hook.cmd agy ` + m[1]
 			changed = true
 		}
 	}
 	for _, hook := range hooks {
 		if command, _ := hook["command"].(string); !assembleAgyCmdHook.MatchString(command) {
-			return fmt.Errorf("assemble: hooks.json hook %q cannot run on Windows; it must be `cmd /d /c core\\hooks\\lg-hook.cmd agy <event>`", command)
+			return fmt.Errorf("assemble: hooks.json hook %q cannot run on Windows; it must be `cmd /d /c core\\hooks\\legion-hook.cmd agy <event>`", command)
 		}
 	}
 	if len(hooks) > 0 {
-		if _, err := os.Stat(filepath.Join(plugin, "core", "hooks", "lg-hook.cmd")); err != nil {
-			return fmt.Errorf("assemble: hooks.json runs core\\hooks\\lg-hook.cmd, which the plugin does not contain")
+		if _, err := os.Stat(filepath.Join(plugin, "core", "hooks", "legion-hook.cmd")); err != nil {
+			return fmt.Errorf("assemble: hooks.json runs core\\hooks\\legion-hook.cmd, which the plugin does not contain")
 		}
 	}
 	if !changed {
