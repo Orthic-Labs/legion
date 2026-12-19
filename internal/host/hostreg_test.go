@@ -222,6 +222,7 @@ func TestClaudeStaleRecordRunsRefreshAndFailsWhenUnchanged(t *testing.T) {
 	for _, op := range []string{OpInstall, OpRefresh} {
 		t.Run(op, func(t *testing.T) {
 			f := newHostFixture(t, "claude")
+			f.runner.effect = nil // simulate Claude exiting 0 without updating its own record
 			if err := os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755); err != nil {
 				t.Fatal(err)
 			}
