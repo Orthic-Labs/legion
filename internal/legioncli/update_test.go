@@ -33,7 +33,7 @@ func updateTree(t *testing.T, dir, version, pluginVersion string, pathFails bool
 	}
 	write("share/legion/release.json", identity(version), 0o644)
 	write("plugin/legion-release.json", identity(pluginVersion), 0o644)
-	write("bin/legion", "#!/bin/sh\n"+updateFakeTools(version, pathFails)+"echo \""+version+" $*\" >> \"$LEGION_UPDATE_TEST_LOG\"\necho '{\"hosts\":[{\"id\":\"claude-code\",\"detected\":true,\"state\":\"current\",\"installedVersion\":\""+version+"\"}]}'\n", 0o755)
+	write(filepath.ToSlash(filepath.Join("bin", filepath.Base(updateExe(dir, "legion")))), "#!/bin/sh\n"+updateFakeTools(version, pathFails)+"echo \""+version+" $*\" >> \"$LEGION_UPDATE_TEST_LOG\"\necho '{\"hosts\":[{\"id\":\"claude-code\",\"detected\":true,\"state\":\"current\",\"installedVersion\":\""+version+"\"}]}'\n", 0o755)
 	return dir
 }
 

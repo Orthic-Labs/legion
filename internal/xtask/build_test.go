@@ -75,7 +75,7 @@ func TestBuildBinariesReleaseRefusesAMissingShippingProgram(t *testing.T) {
 func TestBuildBinariesWithoutReleaseKeepsTheFullSet(t *testing.T) {
 	repo := repoWithPrograms(t, "legion", "legion-dev", "xtask")
 	var argv []string
-	built, err := BuildBinaries(BuildOptions{RepoRoot: repo, OutDir: t.TempDir()},
+	built, err := BuildBinaries(BuildOptions{RepoRoot: repo, OutDir: t.TempDir(), GOOS: "linux"},
 		fakeBuild(t, []string{"legion", "legion-dev", "xtask"}, &argv))
 	if err != nil {
 		t.Fatal(err)

@@ -321,6 +321,12 @@ jobs:
       - name: go vet
         if: (matrix.part == 'all' || matrix.part == 'signing')
         run: go vet ./cmd/... ./internal/...
+      - name: The pinned ruff for the Python lint test
+        if: (matrix.part == 'all' || matrix.part == 'signing')
+        run: go run ./cmd/legion-dev python-lint install
+      - name: go test
+        if: (always()) && (matrix.part == 'all' || matrix.part == 'signing')
+        run: go test -count=1 ./cmd/... ./internal/...
       - name: Assemble the release tree
         if: (matrix.part == 'all' || matrix.part == 'installed' || matrix.part == 'installers')
         run: |
@@ -752,12 +758,6 @@ jobs:
           path: ${{ runner.temp }}/qualification/${{ matrix.os }}.md
           retention-days: 1
           if-no-files-found: error
-      - name: The pinned ruff for the Python lint test
-        if: (always()) && (matrix.part == 'all' || matrix.part == 'signing')
-        run: go run ./cmd/legion-dev python-lint install
-      - name: go test
-        if: (always()) && (matrix.part == 'all' || matrix.part == 'signing')
-        run: go test -count=1 ./cmd/... ./internal/...
   unsigned:
     if: (inputs.release_tag != '') || inputs.sign_rehearsal
     runs-on: ubuntu-24.04
@@ -913,7 +913,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           $programs = @(Join-Path $env:RUNNER_TEMP "signed\bin\legion.exe")
           if (-not (Test-Path -LiteralPath $programs[0])) { throw "legion.exe is missing from the signed bin" }
-          node node_modules/@rightkit/release/sign-windows.mjs @programs
+          node --input-type=module -e "import { main } from '@rightkit/release/sign-windows.mjs'; process.exit(main(process.argv.slice(1)))" -- @programs
           if ($LASTEXITCODE -ne 0) { throw "sign-windows.mjs failed on the programs" }
       - name: Sign the catalog of a stand-in manifest
         shell: pwsh
@@ -930,7 +930,7 @@ jobs:
           $catalog = $manifest -replace '\.json$', '.cat'
           New-FileCatalog -Path $manifest -CatalogFilePath $catalog -CatalogVersion 2.0 | Out-Null
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "$catalog does not hold the hash of $manifest" }
-          node node_modules/@rightkit/release/sign-windows.mjs $catalog
+          node --input-type=module -e "import { main } from '@rightkit/release/sign-windows.mjs'; process.exit(main(process.argv.slice(1)))" -- $catalog
           if ($LASTEXITCODE -ne 0) { throw "sign-windows.mjs failed on the catalog of the stand-in manifest" }
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog no longer holds the hash of $manifest" }
       - name: Pack the signed programs
@@ -1129,7 +1129,7 @@ jobs:
           if (Test-Path -LiteralPath $catalog) { Remove-Item -Force -LiteralPath $catalog }
           New-FileCatalog -Path $manifest -CatalogFilePath $catalog -CatalogVersion 2.0 | Out-Null
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "$catalog does not hold the hash of $manifest" }
-          node node_modules/@rightkit/release/sign-windows.mjs $catalog
+          node --input-type=module -e "import { main } from '@rightkit/release/sign-windows.mjs'; process.exit(main(process.argv.slice(1)))" -- $catalog
           if ($LASTEXITCODE -ne 0) { throw "sign-windows.mjs failed on the catalog of the release manifest" }
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog no longer holds the hash of $manifest" }
           $signed = $found[0].FullName -replace '\.json$', '.cat'
