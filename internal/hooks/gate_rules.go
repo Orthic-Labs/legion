@@ -725,13 +725,85 @@ func hgProtectedWrite(entries []ShellEntry, proj string, cfg map[string]any) (hi
 	return false, ""
 }
 
+var hgHookBypassSplit = hgRx(`[;&|\n` + "`" + `)]|\$\(`)
+
+// hgGitConfigGetReadOnly reports whether git-config arguments are strictly a
+// read-only --get lookup.
+func hgGitConfigGetReadOnly(args []string) bool {
+	hasGet := false
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			break
+		}
+		if !strings.HasPrefix(a, "-") {
+			continue
+		}
+		switch a {
+		case "--get":
+			hasGet = true
+		case "--file", "-f", "--blob", "--type", "--default":
+			if i+1 >= len(args) {
+				return false
+			}
+			i++
+		case "--local", "--global", "--system", "--worktree",
+			"--path", "--bool", "--int", "--bool-or-int", "--bool-or-str",
+			"--null", "-z", "--show-origin", "--show-scope", "--name-only",
+			"--fixed-value", "--includes", "--no-includes":
+		default:
+			if strings.HasPrefix(a, "--file=") || strings.HasPrefix(a, "--blob=") ||
+				strings.HasPrefix(a, "--type=") || strings.HasPrefix(a, "--default=") {
+				continue
+			}
+			return false
+		}
+	}
+	return hasGet
+}
+
+// hgHookBypassTextReadOnly reports whether every git reference to
+// core.hooksPath inside text is a read-only `git config --get` lookup.
+func hgHookBypassTextReadOnly(text string) bool {
+	matched := false
+	for _, seg := range hgHookBypassSplit.Split(text, -1) {
+		if !hgHookBypassText.MatchString(seg) || !hgHookBypassGit.MatchString(seg) {
+			continue
+		}
+		matched = true
+		segEntries := hgParseShell(seg, 0)
+		foundGitConfig := false
+		for _, e := range segEntries {
+			g := hgGitPartsOf(e)
+			if !g.ok {
+				continue
+			}
+			for _, c := range g.configs {
+				if hgHooksPathCfg.MatchString(c) {
+					return false
+				}
+			}
+			if g.sub == "config" {
+				foundGitConfig = true
+				if !hgGitConfigGetReadOnly(g.args) {
+					return false
+				}
+			}
+		}
+		if !foundGitConfig {
+			return false
+		}
+	}
+	return matched
+}
+
 // hgHookBypass is bash_gate._hook_bypass.
 func hgHookBypass(entries []ShellEntry, view hgExecText) string {
 	if view.husky {
 		return "Hook bypass."
 	}
 	for _, text := range view.shell {
-		if hgHookBypassText.MatchString(text) && hgHookBypassGit.MatchString(text) {
+		if hgHookBypassText.MatchString(text) && hgHookBypassGit.MatchString(text) && !hgHookBypassTextReadOnly(text) {
 			return "Hook bypass."
 		}
 	}
@@ -745,7 +817,7 @@ func hgHookBypass(entries []ShellEntry, view hgExecText) string {
 				return "Changes the hooks path for one command."
 			}
 		}
-		if g.sub == "config" {
+		if g.sub == "config" && !hgGitConfigGetReadOnly(g.args) {
 			for _, a := range g.args {
 				if strings.ToLower(a) == "core.hookspath" {
 					return "Changes the hooks path."

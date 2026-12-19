@@ -52,8 +52,29 @@ func TestGateDeniesHookBypass(t *testing.T) {
 		"HUSKY=0 git push origin feature",
 		"git -c core.hooksPath=/dev/null commit -m x",
 		"git config core.hooksPath /tmp/hooks",
+		"git config --unset core.hooksPath",
+		"git config --add core.hooksPath /tmp/hooks",
+		"git config --get core.hooksPath --unset core.hooksPath",
+		"git -c core.hooksPath=/dev/null config --get core.hooksPath",
+		`sh -c 'git config core.hooksPath /tmp/hooks'`,
+		"sh -u <<'SHEOF'\ngit -C \"$REPO\" config core.hooksPath /tmp/hooks\nSHEOF",
+		`git config --get core.hooksPath && git config core.hooksPath /tmp/hooks`,
 	} {
 		hgExpectGate(t, proj, command, "deny", "hook_bypass")
+	}
+	// Read-only lookups of core.hooksPath do not change hook configuration.
+	for _, command := range []string{
+		"git config --get core.hooksPath",
+		`git -C "$REPO" config --get core.hooksPath`,
+		"git config --path --get core.hooksPath",
+		"git config --local --get core.hooksPath",
+		`HOOKS_PATH="$(git -C "$REPO" config --get core.hooksPath)"`,
+		`sh -c 'git config --get core.hooksPath'`,
+		"sh -u <<'SHEOF'\ngit -C \"$REPO\" config --get core.hooksPath\nSHEOF",
+	} {
+		if got := hgGateRun(t, proj, command, nil); got.Decision == "deny" {
+			t.Fatalf("read-only lookup %q must not be denied: %+v", command, got)
+		}
 	}
 	// The -m message is data, so a word "n" inside it is not a bypass.
 	got := hgGateRun(t, proj, `git commit -m "fix: n is fine"`, nil)
