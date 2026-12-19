@@ -319,30 +319,107 @@ func hgLegionTool(e ShellEntry) (string, []string) {
 	if e.Exe != "legion" {
 		return "", nil
 	}
-	for i, word := range e.Argv {
+	return hgToolOfWords(e.Argv)
+}
+
+func hgToolOfWords(argv []string) (string, []string) {
+	for i, word := range argv {
 		if strings.HasPrefix(word, "-") {
 			continue
 		}
 		if name := strings.ToLower(word); hgLegionTools[name] {
-			return "lg-" + name, e.Argv[i+1:]
+			return "lg-" + name, argv[i+1:]
 		}
 		break
 	}
 	return "", nil
 }
 
+// hgLegionCore are the commands of the one executable that are no old tool:
+// legion setup and legion update register, replace and remove Legion itself.
+var hgLegionCore = hgSet("setup", "update")
+
+// hgCoreOfWords names setup or update when it is the first word that is no
+// flag. The tool name is legion-setup or legion-update: no program of an
+// earlier release carried either name.
+func hgCoreOfWords(argv []string) (string, []string) {
+	for i, word := range argv {
+		if strings.HasPrefix(word, "-") {
+			continue
+		}
+		if name := strings.ToLower(word); hgLegionCore[name] {
+			return "legion-" + name, argv[i+1:]
+		}
+		break
+	}
+	return "", nil
+}
+
+// hgGoRunLegion reads a `go run` of the legion command's package as a call of
+// legion: the program built from source is the same program, so its arguments
+// meet the same rules. The package is the first word after run that names
+// cmd/legion by path or by import path (a version suffix, a trailing slash or
+// main.go may follow), or the current directory, which is how it is run from
+// inside cmd/legion. Words before it are go's own flags and their values.
+func hgGoRunLegion(e ShellEntry) ([]string, bool) {
+	if e.Exe != "go" {
+		return nil, false
+	}
+	run := -1
+	for i, w := range e.Argv {
+		if strings.ToLower(w) == "run" {
+			run = i
+			break
+		}
+	}
+	if run < 0 {
+		return nil, false
+	}
+	for i := run + 1; i < len(e.Argv); i++ {
+		if hgLegionPackage(e.Argv[i]) {
+			return e.Argv[i+1:], true
+		}
+	}
+	return nil, false
+}
+
+func hgLegionPackage(word string) bool {
+	w := strings.ReplaceAll(strings.ToLower(word), "\\", "/")
+	if k := strings.IndexByte(w, '@'); k >= 0 {
+		w = w[:k]
+	}
+	w = strings.TrimSuffix(w, "/main.go")
+	w = strings.TrimRight(w, "/")
+	return w == "." || w == "cmd/legion" || strings.HasSuffix(w, "/cmd/legion")
+}
+
+// hgLegionWords gives the arguments after the legion word of a call of legion,
+// whether it is the installed program or the one `go run` builds.
+func hgLegionWords(e ShellEntry) ([]string, bool) {
+	if e.Exe == "legion" {
+		return e.Argv, true
+	}
+	return hgGoRunLegion(e)
+}
+
 // hgToolLabel names a tool the way the call spelled it: legion guard for a call
 // of the one executable, lg-guard for the program of an earlier release.
 func hgToolLabel(e ShellEntry, tool string) string {
-	if e.Exe == "legion" {
+	if strings.HasPrefix(tool, "legion-") {
+		return "legion " + strings.TrimPrefix(tool, "legion-")
+	}
+	if _, ok := hgLegionWords(e); ok {
 		return "legion " + strings.TrimPrefix(tool, "lg-")
 	}
 	return tool
 }
 
 func hgLgTool(e ShellEntry) (string, []string) {
-	if tool, args := hgLegionTool(e); tool != "" {
-		return tool, args
+	if argv, ok := hgLegionWords(e); ok {
+		if tool, args := hgToolOfWords(argv); tool != "" {
+			return tool, args
+		}
+		return hgCoreOfWords(argv)
 	}
 	if strings.HasPrefix(e.Exe, "lg-") {
 		return e.Exe, e.Argv
@@ -364,6 +441,63 @@ func hgLgTool(e ShellEntry) (string, []string) {
 		}
 	}
 	return "", nil
+}
+
+// hgCoreFlag reads one word as a Go flag: -name, --name and either form with
+// =value give name. A word that is no flag gives "".
+func hgCoreFlag(word string) string {
+	if !strings.HasPrefix(word, "-") {
+		return ""
+	}
+	name := strings.TrimLeft(word, "-")
+	if k := strings.IndexByte(name, '='); k >= 0 {
+		name = name[:k]
+	}
+	return name
+}
+
+// hgLoosenCore holds legion setup and legion update to the owner where they
+// remove or replace Legion or its host registration. It returns the command to
+// name in the denial, or "". Reading stays open: setup status, check, preview,
+// capabilities and any setup operation without --confirm, and an update
+// without --confirm, --from or --rollback, only plan or report. Any value of
+// --confirm counts, so --confirm=false is held too. The CLI drops --json
+// wherever it stands, so the words here do the same.
+func hgLoosenCore(tool string, words []string) string {
+	var kept []string
+	for _, w := range words {
+		if w != "--json" {
+			kept = append(kept, w)
+		}
+	}
+	has := func(flag string) bool {
+		for _, w := range kept {
+			if hgCoreFlag(w) == flag {
+				return true
+			}
+		}
+		return false
+	}
+	switch tool {
+	case "legion-setup":
+		for _, w := range kept {
+			if w == "uninstall" || w == "remove" {
+				return "legion setup " + w
+			}
+		}
+		for _, flag := range []string{"rollback", "confirm"} {
+			if has(flag) {
+				return "legion setup --" + flag
+			}
+		}
+	case "legion-update":
+		for _, flag := range []string{"rollback", "from", "confirm"} {
+			if has(flag) {
+				return "legion update --" + flag
+			}
+		}
+	}
+	return ""
 }
 
 func hgIn(list []string, want string) bool {
@@ -410,10 +544,14 @@ func hgLoosen(entries []ShellEntry) string {
 			switch sub {
 			case "unfreeze", "approve", "config", "signer", "reset-failures":
 				return hgToolLabel(e, tool) + " " + sub
-			case "careful", "plan":
+			case "careful", "plan", "lane":
 				if hgIn(words, "off") {
 					return hgToolLabel(e, tool) + " " + sub + " off"
 				}
+			}
+		case "legion-setup", "legion-update":
+			if why := hgLoosenCore(tool, words); why != "" {
+				return why
 			}
 		case "lg-task":
 			switch sub {

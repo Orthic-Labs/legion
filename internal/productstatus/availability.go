@@ -12,19 +12,26 @@ import (
 type object = map[string]any
 
 func commandPresent(command string, environment *env.Env) bool {
+	_, ok := commandPath(command, environment)
+	return ok
+}
+
+// commandPath finds the file a shell would run for command, by PATH in the
+// captured environment, or the file itself when command is a path.
+func commandPath(command string, environment *env.Env) (string, bool) {
 	executable := func(path string) bool {
 		st, err := os.Stat(path)
 		return err == nil && st.Mode().IsRegular() && (runtime.GOOS == "windows" || st.Mode().Perm()&0111 != 0)
 	}
 	if command == "" {
-		return false
+		return "", false
 	}
 	if filepath.IsAbs(command) || filepath.Base(command) != command {
-		return executable(command)
+		return command, executable(command)
 	}
 	path, ok := environment.Path()
 	if !ok {
-		return false
+		return "", false
 	}
 	suffixes := []string{""}
 	if runtime.GOOS == "windows" {
@@ -32,12 +39,12 @@ func commandPresent(command string, environment *env.Env) bool {
 	}
 	for _, dir := range filepath.SplitList(path) {
 		for _, suffix := range suffixes {
-			if executable(filepath.Join(dir, command+suffix)) {
-				return true
+			if candidate := filepath.Join(dir, command+suffix); executable(candidate) {
+				return candidate, true
 			}
 		}
 	}
-	return false
+	return "", false
 }
 
 func probeAvailability(raw any, environment *env.Env) string {
@@ -56,6 +63,20 @@ func probeAvailability(raw any, environment *env.Env) string {
 			return "unknown"
 		}
 		available = commandPresent(command, environment)
+	case "command-version":
+		command, ok := probe["command"].(string)
+		minimum, okMin := probe["min"].(string)
+		if !ok || !okMin {
+			return "unknown"
+		}
+		available = commandVersionAtLeast(command, minimum, environment)
+	case "command-companion":
+		command, ok := probe["command"].(string)
+		companion, okCompanion := probe["companion"].(string)
+		if !ok || !okCompanion {
+			return "unknown"
+		}
+		available = commandCompanionPresent(command, companion, environment)
 	case "command-any":
 		options, _ := probe["commands"].([]any)
 		found := false

@@ -130,21 +130,21 @@ func (e *Env) doctorWiring(rep *doctorReport) {
 		rep.add("warn", "wiring", "the plugin root is unknown (set LEGION_PLUGIN_ROOT); hook wiring was not checked")
 		return
 	}
-	path := filepath.Join(e.PluginRoot, "hooks", "hooks.json")
-	raw, err := os.ReadFile(path)
+	shown := doctorHooksFile(e.PluginRoot)
+	raw, err := os.ReadFile(filepath.Join(e.PluginRoot, filepath.FromSlash(shown)))
 	var data map[string]any
 	if err == nil {
 		err = json.Unmarshal([]byte(strings.TrimPrefix(string(raw), "\ufeff")), &data)
 	}
 	if err != nil {
-		rep.add("error", "wiring", "hooks/hooks.json: "+err.Error())
+		rep.add("error", "wiring", shown+": "+err.Error())
 		return
 	}
 	hooks, _ := data["hooks"].(map[string]any)
 	for _, name := range doctorClaudeEvents {
 		entry, ok := hooks[name]
 		if !ok {
-			rep.add("error", "wiring", "hooks/hooks.json has no "+name+" entry")
+			rep.add("error", "wiring", shown+" has no "+name+" entry")
 			continue
 		}
 		text, _ := json.Marshal(entry)
@@ -153,8 +153,23 @@ func (e *Env) doctorWiring(rep *doctorReport) {
 		}
 	}
 	if !rep.has("wiring") {
-		rep.add("ok", "wiring", fmt.Sprintf("hooks/hooks.json wires %d events through lg-hook", len(doctorClaudeEvents)))
+		rep.add("ok", "wiring", fmt.Sprintf("%s wires %d events through lg-hook", shown, len(doctorClaudeEvents)))
 	}
+}
+
+// doctorHooksFile names, relative to the plugin root, the file that holds
+// Claude's hook wiring. The installed plugin carries it as hooks/claude-hooks.json
+// (the release build moves it there so agy does not auto-load it); a checkout
+// holds it as hooks/hooks.json. The installed name is read first. When neither
+// exists the checkout name is returned, so the error names the file a checkout
+// is missing.
+func doctorHooksFile(root string) string {
+	for _, rel := range []string{"hooks/claude-hooks.json", "hooks/hooks.json"} {
+		if st, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err == nil && !st.IsDir() {
+			return rel
+		}
+	}
+	return "hooks/hooks.json"
 }
 
 func (e *Env) doctorGitHooks(rep *doctorReport, proj string) {
