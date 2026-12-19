@@ -7,17 +7,18 @@ argument-hint: "[craft|shape · audit|critique · animate|bolder|colorize|deligh
 license: Apache 2.0
 ---
 
+
 Designs and iterates production-grade frontend interfaces. Real working code, committed design choices, exceptional craft.
 
 ## Setup
 
 You MUST do these steps before proceeding:
 
-1. Run `lg-designer context` once per session. If the request names or implies a file, route, or app inside a monorepo, infer the concrete path and run `lg-designer context --target <path>` instead. If you've already seen its output in this conversation, do not re-run it. The script either prints the project's PRODUCT.md (and DESIGN.md when present) as a markdown block, or tells you it's missing. Follow whatever it prints. **If it reports `NO_PRODUCT_MD`, stop and follow `reference/init.md` before doing anything else.** If the output ends with an `UPDATE_AVAILABLE` directive, follow it (ask the user once about updating, then continue). It never blocks the current task.
+1. Run `legion designer context` once per session. If the request names or implies a file, route, or app inside a monorepo, infer the concrete path and run `legion designer context --target <path>` instead. If you've already seen its output in this conversation, do not re-run it. The script either prints the project's PRODUCT.md (and DESIGN.md when present) as a markdown block, or tells you it's missing. Follow whatever it prints. **If it reports `NO_PRODUCT_MD`, stop and follow `reference/init.md` before doing anything else.** If the output ends with an `UPDATE_AVAILABLE` directive, follow it (ask the user once about updating, then continue). It never blocks the current task.
 2. If the user invoked a sub-command (`craft`, `shape`, `audit`, `polish`, ...), you MUST read `reference/<command>.md` next. Non-optional. The reference defines the command's flow; without it you will skip steps the user expects.
 3. Familiarize yourself with any existing design system, conventions, and components in the code. Read at least one project file (CSS / tokens / theme / a representative component or page). **Required even when you've loaded a sub-command reference in step 2.** Don't reinvent the wheel; use what's there when it works, branch out when the UX wins.
 4. Read the matching register reference. **This is non-optional; skipping it produces generic output.** If the project is marketing, a landing page, a campaign, long-form content, or a portfolio (design IS the product), read `reference/brand.md`. If it is app UI, admin, a dashboard, or a tool (design SERVES the product), read `reference/product.md`. Pick by first match: (1) task cue ("landing page" vs "dashboard"); (2) surface in focus (the page, file, or route being worked on); (3) `register` field in PRODUCT.md.
-5. **If the project is brand-new (no existing CSS tokens / theme / committed brand colors found in step 3)**, run `lg-designer palette` to receive a brand seed color and composition guidance. This is the anchor for your primary brand color. Compose the rest of the palette (bg, surface, ink, accent, muted) around it per the script's instructions. Use OKLCH throughout. **Skip this step only if step 3 found committed brand colors in existing tokens; in that case identity-preservation wins.**
+5. **If the project is brand-new (no existing CSS tokens / theme / committed brand colors found in step 3)**, choose a brand seed color yourself. This is the anchor for your primary brand color. Compose the rest of the palette (bg, surface, ink, accent, muted) around it. Use OKLCH throughout. **Skip this step only if step 3 found committed brand colors in existing tokens; in that case identity-preservation wins.**
 
 ## Design guidance
 
@@ -111,7 +112,7 @@ If someone could look at this interface and say "AI made that" without doubt, it
 |---|---|---|---|
 | `craft [feature]` | Build | Shape, then build a feature end-to-end | [reference/craft.md](legion-skill://designer/engine/reference/craft.md) |
 | `shape [feature]` | Build | Plan UX/UI before writing code | [reference/shape.md](legion-skill://designer/engine/reference/shape.md) |
-| `init` | Build | Set up project context: PRODUCT.md, DESIGN.md, live config, next steps | [reference/init.md](legion-skill://designer/engine/reference/init.md) |
+| `init` | Build | Set up project context: PRODUCT.md, DESIGN.md, next steps | [reference/init.md](legion-skill://designer/engine/reference/init.md) |
 | `document` | Build | Generate DESIGN.md from existing project code | [reference/document.md](legion-skill://designer/engine/reference/document.md) |
 | `extract [target]` | Build | Pull reusable tokens and components into design system | [reference/extract.md](legion-skill://designer/engine/reference/extract.md) |
 | `critique [target]` | Evaluate | UX design review with heuristic scoring | [reference/critique.md](legion-skill://designer/engine/reference/critique.md) |
@@ -131,33 +132,30 @@ If someone could look at this interface and say "AI made that" without doubt, it
 | `clarify [target]` | Fix | Improve UX copy, labels, and error messages | [reference/clarify.md](legion-skill://designer/engine/reference/clarify.md) |
 | `morph [target]` | Fix | Morph for different devices and screen sizes | [reference/adapt.md](legion-skill://designer/engine/reference/adapt.md) |
 | `optimize [target]` | Fix | Diagnose and fix UI performance | [reference/optimize.md](legion-skill://designer/engine/reference/optimize.md) |
-| `live` | Iterate | Visual variant mode: pick elements in the browser, generate alternatives | [reference/live.md](legion-skill://designer/engine/reference/live.md) |
-| `deck [topic]` | Deliverable | HTML slide deck → editable PPTX / PDF (huashu) | [huashu/references/slide-decks.md](legion-skill://designer/engine/huashu/references/slide-decks.md) |
+| `deck [topic]` | Deliverable | HTML slide deck (huashu) | [huashu/references/slide-decks.md](legion-skill://designer/engine/huashu/references/slide-decks.md) |
 | `motion [target]` | Deliverable | Stage+Sprite motion sequences at 60fps (huashu) | [huashu/references/animations.md](legion-skill://designer/engine/huashu/references/animations.md) |
-| `video [target]` | Deliverable | Render motion to MP4 / GIF (huashu) | [huashu/references/video-export.md](legion-skill://designer/engine/huashu/references/video-export.md) |
 
-The `hooks <on|off|status|...>` management command is detailed below. Standalone shortcut generation is disabled so the engine cannot recreate top-level command clutter.
+Standalone shortcut generation is disabled so the engine cannot recreate top-level command clutter.
 
 ### Deliverables engine (huashu)
 
-The `deck` / `motion` / `video` commands route into the folded-in **huashu** sub-engine (`huashu/GUIDE.md` + `huashu/references/` + `huashu/scripts/` + `huashu/assets/`). It turns a design into a shippable artifact: HTML slides exported to editable PPTX/PDF (`lg-designer export-deck-pptx`), a Stage+Sprite motion timeline rendered to MP4/GIF (`lg-designer render-video`). Output is silent: this skill does not produce voiceover, narration, music, or sound effects. Device frames (iOS / Android / macOS / browser) live in `huashu/assets/`. When one of these commands is invoked, read `huashu/GUIDE.md` first for its 7-phase flow, then the matching `huashu/references/*.md`. **Setup note:** the huashu export/render steps run through the designer entries (`lg-designer <name>`) and need a host Chromium and `ffmpeg`, which the host must provide (if absent, report the step as not run); no Python or Node install is required for them. The design phases work without that toolchain; only the final export step needs it.
+The `deck` / `motion` commands route into the folded-in **huashu** sub-engine (`huashu/GUIDE.md` + `huashu/references/` + `huashu/scripts/` + `huashu/assets/`). It turns a design into a shippable artifact: HTML slides and a Stage+Sprite motion timeline. Output is silent: this skill does not produce voiceover, narration, music, or sound effects. Device frames (iOS / Android / macOS / browser) live in `huashu/assets/`. When one of these commands is invoked, read `huashu/GUIDE.md` first for its 7-phase flow, then the matching `huashu/references/*.md`.
 
 ### Routing rules
 
-1. **No argument**: the user is asking "what should I do?" Make the menu context-aware instead of static. Setup has already run `lg-designer context`; if that reported `NO_PRODUCT_MD` you are already in init (setup), so finish that and skip this. Otherwise run `lg-designer context-signals` once and read its JSON, then lead with the **2-3 highest-value next commands**, each with a one-line reason pulled from the signals, followed by the full menu (the table above, grouped by category). **Never auto-run a command; the recommendation is a suggestion the user confirms.**
+1. **No argument**: the user is asking "what should I do?" Make the menu context-aware instead of static. Setup has already run `legion designer context`; if that reported `NO_PRODUCT_MD` you are already in init (setup), so finish that and skip this. Otherwise read the context output that setup produced, then lead with the **2-3 highest-value next commands**, each with a one-line reason pulled from the signals, followed by the full menu (the table above, grouped by category). **Never auto-run a command; the recommendation is a suggestion the user confirms.**
 
    Reason over the signals; there is no score to obey:
    - `setup.hasDesign` false while `setup.hasCode` true → `document` (capture the visual system).
    - `critique.latest` is `null` → the project has never been critiqued; for a set-up project with a real surface, offering `/designer critique <surface>` is a strong default.
    - `critique.latest` with a low `score` or non-zero `p0` / `p1` → `polish` (it reads that snapshot as its backlog), or re-run `critique` if the snapshot looks stale.
    - `git.changedFiles` pointing at one surface → scope `audit` or `polish` to those files specifically, naming them.
-   - `devServer.running` true → `live` is available for in-browser iteration; if false, don't lead with `live`.
    - Otherwise group by intent exactly as init's "Recommend starting points" step does (build new / improve what's there / iterate visually), tailored to `setup.register`.
 
-   **If `scan.targets` is non-empty, run `lg-designer detect --json <scan.targets joined by spaces>` once** (the bundled detector over local files: no network, no npx). `scan.via` tells you what they are: `git-changes` (the markup/style files in your dirty tree, the most relevant set), `source-dir` (e.g. `src`, `app`), `html`, or `root`. Fold the hits into your picks: many quality / contrast hits → `audit` or `polish`; a specific slop family → the matching command (gradient text or eyebrows → `quieter` / `typeset`, flat or gray palette → `colorize`, and so on). It's a real, current signal that beats guessing. If detect errors or the tree is large and slow, skip it and recommend the user run `audit` themselves; never block the suggestion on it.
+   **If `scan.targets` is non-empty, run `legion designer detect --json <scan.targets joined by spaces>` once** (the bundled detector over local files: no network, no npx). `scan.via` tells you what they are: `git-changes` (the markup/style files in your dirty tree, the most relevant set), `source-dir` (e.g. `src`, `app`), `html`, or `root`. Fold the hits into your picks: many quality / contrast hits → `audit` or `polish`; a specific slop family → the matching command (gradient text or eyebrows → `quieter` / `typeset`, flat or gray palette → `colorize`, and so on). It's a real, current signal that beats guessing. If detect errors or the tree is large and slow, skip it and recommend the user run `audit` themselves; never block the suggestion on it.
 
    Keep it to 2-3 pointed picks with the exact command to type. The menu stays the fallback; the recommendation is the lede.
-2. **First word matches a command** (table above or `hooks`): load its reference file and follow its instructions. Everything after the command name is the target.
+2. **First word matches a command** (table above): load its reference file and follow its instructions. Everything after the command name is the target.
 3. **First word doesn't match, but the intent clearly maps to one command** (e.g. "fix the spacing" → `layout`, "rewrite this error message" → `clarify`, "the colors feel flat" → `colorize`): load that command's reference and proceed as if invoked. If two commands could fit, ask once which.
 4. **No clear command match**: general design invocation. Apply the setup steps, the General rules, and the loaded register reference, using the full argument as context.
 
@@ -166,7 +164,3 @@ Setup (context gathering, register) is already loaded by then; sub-commands don'
 If the first word is `craft`, setup still runs first, but [reference/craft.md](legion-skill://designer/engine/reference/craft.md) owns the rest of the flow. If setup invokes `init` as a blocker, finish init, refresh context, then resume the original command and target.
 
 `teach` is a deprecated alias for `init`: if the user types it, load [reference/init.md](legion-skill://designer/engine/reference/init.md) and proceed as if they ran `init`.
-
-## Hooks
-
-`/designer hooks <on|off|status|ignore-rule|ignore-file|ignore-value|reset>` manages the design detector hook for this project. The hook auto-runs the detector after direct UI file edits and surfaces findings as system reminders. Full flow is in [reference/hooks.md](legion-skill://designer/engine/reference/hooks.md); load it when the user invokes `/designer hooks` with any argument.

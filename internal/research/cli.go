@@ -9,7 +9,7 @@ import (
 )
 
 func RunCLI(args []string, out, errOut io.Writer) int {
-	f := flag.NewFlagSet("lg-research", flag.ContinueOnError)
+	f := flag.NewFlagSet("legion research", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	o := Options{}
 	f.StringVar(&o.Query, "query", "", "route query")
@@ -38,7 +38,7 @@ func RunCLI(args []string, out, errOut io.Writer) int {
 	var records string
 	f.StringVar(&records, "source-record", "", "host source records, comma-separated")
 	if x := f.Parse(args); x != nil || f.NArg() != 0 {
-		fmt.Fprintln(errOut, "usage: lg-research --query QUERY [--source-record FILE,...] [--step STEP]")
+		fmt.Fprintln(errOut, "usage: legion research --query QUERY [--source-record FILE,...] [--step STEP]")
 		return 2
 	}
 	if records != "" {

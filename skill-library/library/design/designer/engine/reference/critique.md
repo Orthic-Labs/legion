@@ -1,6 +1,7 @@
+
 ### Purpose
 
-Resolve one stable target, run a design assessment plus independent deterministic/rendered evidence, synthesize a design critique, and persist a snapshot when available. The chat response is the primary deliverable; the snapshot is an archive/backlog for future commands.
+Resolve one stable target, run a design assessment plus independent deterministic/rendered evidence, synthesize a design critique, The chat response is the primary deliverable.
 
 **Required reads:** this reference for qualitative critique; [`visual-qa-capture.md`](legion-skill://designer/references/visual-qa-capture.md) when rendered pixels are needed; [`animations.md`](legion-skill://designer/references/animations.md) when motion is in scope. For an animation design task, also load the motion specialist guide and applicable platform reference.
 
@@ -20,12 +21,7 @@ Resolve one stable target, run a design assessment plus independent deterministi
    - "the homepage" -> `site/pages/index.astro` or `index.html`
    - "the settings modal" -> the primary component file
    - "this page" -> the current URL or source file
-2. **Compute the slug**:
-   ```bash
-   lg-designer critique-storage slug "<resolved-path-or-url>"
-   ```
-   Keep it. If the command exits non-zero, skip persistence and trend for this run, but continue the critique.
-3. **Read `.impeccable/critique/ignore.md`** if it exists. Drop matching findings silently; it is the only prior-run input critique consumes.
+2. **Read `.impeccable/critique/ignore.md`** if it exists. Drop matching findings silently; it is the only prior-run input critique consumes.
 
 ### Assessment Orchestration
 
@@ -58,8 +54,8 @@ Run any supported deterministic scan and gather rendered evidence separately fro
 
 CLI scans (always pass an explicit target):
 ```bash
-lg-designer detect --json <markup-file-or-scannable-directory>
-lg-designer detect --json <http(s)-url>
+legion designer detect --json <markup-file-or-scannable-directory>
+legion designer detect --json <http(s)-url>
 ```
 
 - Use the source route for supported markup/text files or scannable directories; do not pass CSS-only files, screenshots, or native app targets.
@@ -74,13 +70,13 @@ states they show; false positives; and not-applicable, unavailable, skipped, or 
 with concrete reasons and coverage limits. Do not claim an overlay or browser state unless an
 actual artifact or capture proves it.
 
-After Assessment B returns usable CLI findings, reuse them. Do not rerun `lg-designer detect` in the parent unless Assessment B failed, was truncated, or omitted count, rule names, or file locations.
+After Assessment B returns usable CLI findings, reuse them. Do not rerun `legion designer detect` in the parent unless Assessment B failed, was truncated, or omitted count, rule names, or file locations.
 
 ### Generate Combined Critique Report
 
 Synthesize both assessments into a single report. Do NOT simply concatenate. Weave the findings together, noting where the LLM review and detector agree, where the detector caught issues the LLM missed, and where detector findings are false positives.
 
-The chat response is the primary user-facing deliverable. Present the full structured critique below in chat; do not replace it with a summary and a link. The persisted snapshot is only an archive/backlog for later commands.
+The chat response is the primary user-facing deliverable. Present the full structured critique below in chat; do not replace it with a summary and a link.
 
 Structure your feedback as a design director would:
 
@@ -181,38 +177,6 @@ Provocative questions that might unlock better solutions:
 - Give concrete suggestions. Cut "consider exploring..." entirely.
 - Prioritize ruthlessly. If everything is important, nothing is.
 - Don't soften criticism. Developers need honest feedback to ship great design.
-
-### Persist the Snapshot
-
-Once the report above is finalized, write it to `.impeccable/critique/` so the user can refer back, and so `/designer polish` can pick up the priority issues without a copy-paste.
-
-Skip this step if the Setup slug was null (vague or root-level target).
-
-1. **Write the body to a temp file** so you can pipe it to the helper. Use the full critique report (heuristic table, anti-patterns verdict, priority issues, persona red flags, minor observations, and questions), but stop before the "Ask the User" / "Recommended Actions" sections that come later.
-
-2. **Pass the structured metadata** through `IMPECCABLE_CRITIQUE_META` (JSON), then run the write command:
-   ```bash
-   IMPECCABLE_CRITIQUE_META='{"target":"<user phrasing>","total_score":<n>,"p0_count":<n>,"p1_count":<n>}' \
-     lg-designer critique-storage write <slug> <body-file>
-   ```
-   The helper prints the absolute path it wrote.
-
-3. **Delete the temp body file** after the write attempt completes, whether the write succeeded or failed. If deletion fails, mention `temp-file cleanup failed: <reason>` briefly in the final output, but do not block the critique.
-
-4. **Read the trend** for context:
-   ```bash
-   lg-designer critique-storage trend <slug> 5
-   ```
-   This returns a JSON array of the last 5 frontmatter entries (including the one you just wrote).
-
-5. **Append a single line to the user-visible output**, after the report and before the questions:
-
-   > **Trend for `<slug>` (last 5 runs): 24 → 28 → 32 → 29 → 32**
-   > Wrote `.impeccable/critique/<filename>`.
-
-   If this is the first run for the slug, the trend is just one score; say so: "First run for this target, no trend yet."
-
-This is fire-and-forget. Do not show the user the helper's JSON output; only the human-readable trend line and the written path. Failures here should not block the rest of the flow; print the error and move on.
 
 ### Ask the User
 

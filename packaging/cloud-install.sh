@@ -101,6 +101,6 @@ if [ "$hosts" -eq 1 ] && ! command -v claude >/dev/null 2>&1; then
 fi
 case ":$PATH:" in
 *":$HOME/.local/bin:"*) ;;
-*) say "add $HOME/.local/bin to PATH to run legion and the lg-* commands by name." ;;
+*) say "add $HOME/.local/bin to PATH to run legion by name." ;;
 esac
 say "a session that is already open loads Legion when it is next started."

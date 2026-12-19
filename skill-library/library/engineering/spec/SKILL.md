@@ -22,8 +22,8 @@ metadata:
    - **Non-goals**, **Constraints**, **Open questions**.
    - **Verification**: which tests or commands prove each criterion.
 3. **Fix the contract** so "done" is checked, not claimed: turn the acceptance criteria into the active task:
-   `lg-task new "<title>" --accept "<criterion> :: <command that proves it>" ... --scope "<glob>"`.
-   Give every criterion a check command when one can exist (a specific test, a CLI call with expected output); the rest are manual and the user confirms them. `lg-verify` then runs each check as a gate, and the stop gate holds the task unverified until they pass. Changing the contract later (`lg-task amend`) needs the user's OK.
+   `legion task new "<title>" --accept "<criterion> :: <command that proves it>" ... --scope "<glob>"`.
+   Give every criterion a check command when one can exist (a specific test, a CLI call with expected output); the rest are manual and the user confirms them. `legion verify` then runs each check as a gate, and the stop gate holds the task unverified until they pass. Changing the contract later (`legion task amend`) needs the user's OK.
 4. With `--issue` and a working `gh`: `gh issue create --title "<title>" --body-file .legion/specs/<slug>.md`, and print the URL. Filing an issue on a public repository is publication: show the draft and ask once first.
 
 Next: `legion:plan .legion/specs/<slug>.md`.

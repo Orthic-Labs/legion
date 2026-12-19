@@ -14,7 +14,7 @@ metadata:
 ---
 # arch-audit: find the expensive mud
 
-Run `lg-hotspots` first: it prints the churn-by-size hotspots and the cross-module co-change pairs.
+Run `legion hotspots` first: it prints the churn-by-size hotspots and the cross-module co-change pairs.
 
 You run in a fresh subagent; everything you need is here and in the repository.
 

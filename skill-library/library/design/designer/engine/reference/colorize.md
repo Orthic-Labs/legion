@@ -140,18 +140,6 @@ Test that colorization improves the experience:
 
 When the palette earns its place, hand off to `/designer polish` for the final pass.
 
-## Live-mode signature params
-
-When invoked from live mode, each variant MUST declare a `color-amount` param so the user can dial between a restrained accent and a drenched surface without regeneration. Author the variant's CSS against `var(--p-color-amount, 0.5)`, typically as the alpha multiplier on backgrounds, or as a scaling factor on the chroma axis in an OKLCH expression. 0 = neutral/monochrome, 1 = full saturation / dominant coverage.
-
-```json
-{"id":"color-amount","kind":"range","min":0,"max":1,"step":0.05,"default":0.5,"label":"Color amount"}
-```
-
-Layer 1-2 variant-specific params on top: palette selection (`steps` with named options), temperature warmth, or tint vs. true color. See `reference/live.md` for the full params contract.
-
----
-
 ## Reference Material
 
 The sections below were previously `color-and-contrast.md` and live inline now so the colorize flow has its deep color reference in one place.

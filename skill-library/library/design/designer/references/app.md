@@ -108,8 +108,8 @@ sets · tabs only for sibling views · stable dimensions for repeated controls.
 - Advanced operational controls use progressive disclosure; the default pane is a task-oriented
   summary, not a permanent wall of raw inputs.
 
-Use the qa-engine for hidden/background QA (project `qa:browser` contract, `lg-qa qa-functional` for
-hover/click/type/key/assert, `lg-qa qa-shot` for app-viewport screenshots). No foreground native
+Use the `qa` skill for hidden/background QA (project `qa:browser` contract; RightKit QA `kind = "functional"`
+scenarios for hover/click/type/key/assert; `legion audit visual` for app-viewport screenshots). No foreground native
 windows or desktop screenshots by default.
 
 ## Phase 6 — audit-visual gate

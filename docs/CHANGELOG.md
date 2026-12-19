@@ -2,6 +2,27 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.10] — unreleased
+
+- One program: `legion`. A release no longer builds, signs or ships `legion-hook` or `legion-mcp` as separate
+  executables. `legion-dev` and `xtask` are build tools and are not signed or packaged.
+- Release path: `go run ./cmd/xtask build-binaries --release`, then sign `legion` only, then `package-release --signed`,
+  then `verify-release`. Install with `install.sh` or `install.ps1`, and update with `legion update`
+  (`packaging/README.md`). The Rust release recipe in `right-release.config.mjs`, the macOS Swift installer and its
+  test are retired. The Windows Inno installer and its xtask commands (`package-windows-installer`,
+  `local-windows-development`) are deleted.
+- Upgrade: an install of 1.0.9 or earlier must upgrade once, with `install.sh` or `install.ps1`, or with
+  `<tree>/bin/legion update --from <tree> --confirm`. Its updater rejects the one-program layout, so automatic
+  update on those installs fails until that upgrade is done (`packaging/README.md`, "Upgrading from 1.0.9 or earlier").
+
+- Renamed command: `legion verify RUN` is now `legion audit verify RUN`. `legion verify --status` is unchanged.
+- Git hooks follow the active release. A hook picks `legion guard commit-check` and `legion guard push-check`, or on an
+  earlier layout `lg-verify --status --for commit|push`, from the release identity when it runs, so an update or a roll
+  back needs no rewrite. `legion update` refreshes the hooks of this layout with `legion install refresh-git`; a roll back
+  to an earlier release leaves them as they are and does not run that release's `lg-install git --repair`, which
+  overwrites every file in the hook folder. A hook is Legion's only while it is unedited (`written.json` holds the sha256
+  of what was written); an edited hook is reported as `skipped-not-owned` and kept.
+
 ## [1.0.1] — unreleased (lands as a tag on `main` after integration and qualification)
 
 Base: `ee742afb` (0.3.23 plus 26 local commits) and tightloop 1.2.0. Migration steps and alias commands are in

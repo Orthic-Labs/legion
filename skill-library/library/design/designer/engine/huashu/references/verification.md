@@ -1,3 +1,4 @@
+
 # Verification：输出验证流程
 
 一些 design-agent 原生环境（如 Claude.ai Artifacts）有内置的 `fork_verifier_agent` 起 subagent 用 iframe 截图检查。大部分 agent 环境（Claude Code / Codex / Cursor / Trae / 等）里没有这个内置能力——用 Playwright 手动做就能覆盖相同的验证场景。
@@ -18,28 +19,12 @@ open -a "Google Chrome" "/path/to/your/design.html"
 
 ### 2. 控制台错误检查
 
-HTML文件里最常见的问题是JS报错导致白屏。用Playwright跑一遍：
-
-```bash
-lg-designer verify path/to/design.html
-```
-
-这个脚本会：
-1. 用headless chromium打开HTML
-2. 截图保存到项目目录
-3. 抓取控制台错误
-4. 报告status
-
-详见`lg-designer verify`。
+HTML文件里最常见的问题是JS报错导致白屏。用宿主浏览器或 Playwright 打开一遍，抓取控制台错误并如实报告结果。
 
 
 ### 3. 多视口检查
 
-如果是响应式设计，抓多个viewport：
-
-```bash
-lg-designer verify design.html --viewports 1920x1080,1440x900,768x1024,375x667
-```
+如果是响应式设计，在多个viewport下检查：1920x1080、1440x900、768x1024、375x667。
 
 ### 4. 交互检查
 
@@ -51,17 +36,11 @@ page.video.record('interaction.mp4')
 
 ### 5. 幻灯片逐页检查
 
-Deck类HTML，一张张截：
-
-```bash
-lg-designer verify deck.html --slides 10  # 截前10张
-```
-
-生成 `deck-slide-01.png`、`deck-slide-02.png`... 方便快速浏览。
+Deck类HTML，一张张截，逐页检查（至少前10张）。
 
 ## Playwright Setup
 
-`lg-designer verify` 使用宿主的 Chromium，无需另外安装 Playwright 或 Python。宿主没有可用的 Chromium 时，如实报告验证未运行，不要声称已验证。自己写的 Playwright 脚本才需要自行安装 Playwright。
+宿主没有可用的 Chromium 时，如实报告验证未运行，不要声称已验证。自己写的 Playwright 脚本才需要自行安装 Playwright。
 
 ## 截图最佳实践
 
@@ -151,22 +130,3 @@ open screenshot.png
 - Tweaks切换后某些组件没响应
 
 **最后1分钟的验证可以省1小时的返工**。
-
-## 常用验证脚本命令
-
-```bash
-# 基础：打开+截图+抓错
-lg-designer verify design.html
-
-# 多viewport
-lg-designer verify design.html --viewports 1920x1080,375x667
-
-# 多slide
-lg-designer verify deck.html --slides 10
-
-# 输出到指定目录
-lg-designer verify design.html --output ./screenshots/
-
-# headless=false，打开真实浏览器给你看
-lg-designer verify design.html --show
-```

@@ -31,7 +31,7 @@ Idea → live URL with email capture in <4 hours.
 ### Phase 3 — Ship (30 min)
 2. Connect domain
 3. Email capture: ConvertKit form embed = fastest
-4. Verify end-to-end. For local/live page QA, use the shared `qa` skill headlessly: project `qa:browser` when available, `lg-qa qa-shot` for app/page viewport screenshots, and `lg-qa qa-functional` for email-capture click/type/assert flows. Do not use desktop screenshots for routine visual proof.
+4. Verify end-to-end. For local/live page QA, use the shared `qa` skill headlessly: project `qa:browser` when available, `legion audit visual` for app/page viewport screenshots, and RightKit QA `kind = "functional"` scenarios for email-capture click/type/assert flows. Do not use desktop screenshots for routine visual proof.
 
 ### Phase 4 — Tease (1 hour)
 1. `/designer static` — 3 social variants (1:1, 9:16, 16:9)

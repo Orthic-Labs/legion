@@ -26,7 +26,7 @@ This adds platform expertise to Legion; it does not replace its runtime or autho
 3. For execution or tool-dependent work, follow the [tool setup](references/tool-setup.md#native-first-lifecycle)
    lifecycle: detect → select → reuse → authorized setup only when missing → verify → continue.
    The agent owns finding and proposing needed tools. Each workflow names one tool:
-   `lg-mobile-build` for build, test, run, debug and logs; `legion apple` for catalog,
+   `legion mobile-build` for build, test, run, debug and logs; `legion apple` for catalog,
    preflight and extras ([tools](references/tools.md)). Load only the references the task
    needs from the [reference map](references/macos-workflows.md#reference-map).
 4. Implement the bounded change and verify at its actual layer. Swift unit tests, Cargo

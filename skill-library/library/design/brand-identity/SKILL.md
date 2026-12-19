@@ -27,7 +27,7 @@ TERMINAL: Identity decisions, assets, restrictions, & QA evidence exist.
 4. Read the project's brand registry before the differentiation guard (`references/brand-registry.md` is its template; the consuming project owns the file); use `visual-reference-libraries.md` only when visual research is needed.
 5. Define one signature identity mechanism before colors, type, marks, voice, & applications.
 6. Create materially divergent directions when exploration is requested.
-7. Test contrast, scale, reproduction, accessibility, platform fit, & banned defaults. Measure every text or accent color pair with `lg-brand-identity contrast`, and check a whole palette with `lg-brand-identity audit`; never record a ratio from memory. If `lg-brand-identity` is unavailable, record the pair as UNVERIFIED.
+7. Test contrast, scale, reproduction, accessibility, platform fit, & banned defaults. Measure every text or accent color pair with `legion brand-identity contrast`, and check a whole palette with `legion brand-identity audit`; never record a ratio from memory. If `legion brand-identity` is unavailable, record the pair as UNVERIFIED.
 8. Separate approved identity from exploration; never overwrite locked assets or rules.
 9. Deliver decisions, tokens, assets, application examples, restrictions, provenance, & QA evidence.
 

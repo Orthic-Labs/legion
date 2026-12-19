@@ -20,24 +20,24 @@ instead of passing. Nothing stays running: no MCP server, no monitors, no backgr
 ## 2. Install
 
 The repository root is the plugin for every harness. Tools live in the top-level `bin/` and are called by bare name
-(`lg-verify`). Skills contain no harness-specific paths.
+(`legion verify`). Skills contain no harness-specific paths.
 
 | Harness | Install | Fidelity |
 | --- | --- | --- |
 | Claude Code | Load the repository root as the plugin. `bin/` is on `PATH`. Roles are generated as subagents. The always-on cost is reported by `claude plugin details` | High; qualified live (required) |
-| Codex | Harness-native install. `lg-install path` for the tools and `lg-install git` for git hooks. Generated agents | Medium; payload-tested, live on first use |
+| Codex | Harness-native install. `legion install path` for the tools and `legion install git` for git hooks. Generated agents | Medium; payload-tested, live on first use |
 | Antigravity | Harness-native install; router line through PreInvocation | Medium; payload-tested, live on first use |
 | Muse | Harness-native install; roles inline | Medium; payload-tested, live on first use |
-| CodeRight | Native; speaks C04 directly (`lg-hook coderight <event>`). The Python `core/hooks/run.py` and the import of `core` as a library were retired on 18 December 2026 | Exact, when its entry point lands |
+| CodeRight | Native; speaks C04 directly (`legion hook coderight <event>`). The Python `core/hooks/run.py` and the import of `core` as a library were retired on 18 December 2026 | Exact, when its entry point lands |
 
-Windows is first class. `lg-install path` writes `.cmd` shims and copies. It never makes symlinks. The hook command
-resolved the interpreter as `py -3`, then `python`, then `python3`; retired on 18 December 2026, it runs the installed Go `lg-hook` with no interpreter. State lives under `~/.legion/` on every platform.
+Windows is first class. `legion install path` writes `.cmd` shims and copies. It never makes symlinks. The hook command
+resolved the interpreter as `py -3`, then `python`, then `python3`; retired on 18 December 2026, it runs the installed Go `legion hook` with no interpreter. State lives under `~/.legion/` on every platform.
 
-`lg-install git` chains Legion's `pre-commit` and `pre-push` hooks into the repository's existing git hooks. It does
-not replace `core.hooksPath`. `lg-install git --rollback` restores the previous value. `pre-1.0` plus `lg-install`
+`legion install git` chains Legion's `pre-commit` and `pre-push` hooks into the repository's existing git hooks. It does
+not replace `core.hooksPath`. `legion install git --rollback` restores the previous value. `pre-1.0` plus `legion install`
 rollback is the way back.
 
-`lg-doctor` reports repository, binding and state health. It shows "rule changes unsigned" while no owner signer is
+`legion doctor` reports repository, binding and state health. It shows "rule changes unsigned" while no owner signer is
 enrolled.
 
 ## 3. The ten roles
@@ -116,7 +116,7 @@ Arcane decides four things and no skill:
 
 A `design` route runs no jury by itself. A `do` route runs no ceremony. A second round needs new evidence. "Just do it"
 skips planning ceremony, never a security or verification gate: a first edit to a critical path raises risk to L3.
-The hook line is at most 300 characters and names no skill. `lg-route` prints the structured route.
+The hook line is at most 300 characters and names no skill. `legion route` prints the structured route.
 
 ## 6. The hands-off loop
 
@@ -138,7 +138,7 @@ happens. Git hooks and the build broker enforce again where hooks can be bypasse
   destroys data or spends money is brought to you.
 - **Standing orders.** A prompt beginning "from now on", "always", "never" or "standing rule" (or `/order`), typed by
   you, is stored and delivered to every session. Relays, scheduled tasks, host notices and cross-session messages are
-  never orders. `lg-orders` lists them.
+  never orders. `legion orders` lists them.
 
 Hooks are not a sandbox. Agents, the broker and build jobs run as one user, so every control is detection until an
 owner boundary exists outside the agent's reach. Receipts stop accidents, not a determined agent.
@@ -150,12 +150,12 @@ The states are `active`, `implemented`, `verifying`, `awaiting-run`, `verified`,
 `failed`, `blocked` and `halted`. C05's transition table is the source. Stopping is not completing: a session may stop
 in `blocked`, `halted`, `awaiting-run`, `pending-acceptance`, `verified` or `complete` and report that state honestly.
 
-Only you confirm manual criteria and amend acceptance criteria (`lg-task confirm`). The agent's attempt is denied and
+Only you confirm manual criteria and amend acceptance criteria (`legion task confirm`). The agent's attempt is denied and
 recorded. A changed criterion invalidates evidence. An edit to an affected path invalidates the rungs that covered it
 and moves the task back to `active`.
 
 Rule changes (loosening policy, unfreezing, amending or confirming criteria, force-closing a task) run through the owner
-signer when one is enrolled, or from your terminal (`lg-guard`, `lg-task`) while it is not. Builds never need a signature.
+signer when one is enrolled, or from your terminal (`legion guard`, `legion task`) while it is not. Builds never need a signature.
 
 ## 8. Verification ladder, evidence and push policy
 
@@ -220,7 +220,7 @@ A budget that fails stops the build. No token in a command, variable or approval
 - No second verification system beside the ladder and the broker.
 - No ScaleDown stop review, no Oracle-receipt stop gate, no `legion serve`, no portable Agent Plugin projection,
   no `legion sweep`.
-- No compiled hook launcher until the Python hooks measure a need (retired on 18 December 2026: the hook is now the compiled Go `lg-hook`).
+- No compiled hook launcher until the Python hooks measure a need (retired on 18 December 2026: the hook is now the compiled Go `legion hook`).
 
 ## Not verified
 

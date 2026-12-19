@@ -59,7 +59,7 @@ func TestUpdateRegistersEveryRememberedClaudeProfile(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	tree := func(name, version string) string {
 		dir := updateTree(t, filepath.Join(base, name), version, version, false)
-		fake := "#!/bin/sh\necho \"" + version + " $* cfg=$CLAUDE_CONFIG_DIR\" >> \"$LEGION_UPDATE_TEST_LOG\"\n" +
+		fake := "#!/bin/sh\n" + updateFakeTools(version, false) + "echo \"" + version + " $* cfg=$CLAUDE_CONFIG_DIR\" >> \"$LEGION_UPDATE_TEST_LOG\"\n" +
 			"seen=\"" + version + "\"\n[ \"$CLAUDE_CONFIG_DIR\" != \"" + stale + "\" ] || seen=0.0.1\n" +
 			"echo '{\"hosts\":[{\"id\":\"claude-code\",\"detected\":true,\"state\":\"current\",\"installedVersion\":\"'\"$seen\"'\"}]}'\n"
 		if err := os.WriteFile(filepath.Join(dir, "bin", "legion"), []byte(fake), 0o755); err != nil {
@@ -75,7 +75,7 @@ func TestUpdateRegistersEveryRememberedClaudeProfile(t *testing.T) {
 		_ = json.Unmarshal(out.Bytes(), &got)
 		return code, got, errOut.String()
 	}
-	if code, got, errOut := run("--from", tree("v1", "1.0.1"), "--confirm"); code != 0 || got["status"] != "applied" {
+	if code, got, errOut := run("--from", tree("v1", "1.0.11"), "--confirm"); code != 0 || got["status"] != "applied" {
 		t.Fatalf("install: %d %v %s", code, got, errOut)
 	}
 	if got := strings.Join(updateProfilesRead(root), ","); got != "" || len(updateProfilesRead(root)) != 1 {
@@ -87,16 +87,16 @@ func TestUpdateRegistersEveryRememberedClaudeProfile(t *testing.T) {
 		}
 	}
 	_ = os.Remove(log)
-	code, got, errOut := run("--from", tree("v2", "1.0.2"), "--confirm")
+	code, got, errOut := run("--from", tree("v2", "1.0.12"), "--confirm")
 	if code != 0 || got["status"] != "applied" {
 		t.Fatalf("a failing second profile must not undo the update: %d %v %s", code, got, errOut)
 	}
 	calls, _ := os.ReadFile(log)
 	text := string(calls)
-	if !strings.Contains(text, "1.0.2 --json setup refresh --confirm cfg=\n") {
+	if !strings.Contains(text, "1.0.12 --json setup refresh --confirm cfg=\n") {
 		t.Fatalf("the profile the update runs in was not registered:\n%s", text)
 	}
-	if !strings.Contains(text, "1.0.2 --json setup refresh --confirm --client claude-code cfg="+second+"\n") {
+	if !strings.Contains(text, "1.0.12 --json setup refresh --confirm --client claude-code cfg="+second+"\n") {
 		t.Fatalf("the second profile was not registered:\n%s", text)
 	}
 	if strings.Contains(text, "cfg="+gone) || strings.Count(text, "\n") != 3 {
@@ -118,11 +118,11 @@ func TestUpdateRegistersEveryRememberedClaudeProfile(t *testing.T) {
 
 	t.Setenv("CLAUDE_CONFIG_DIR", second)
 	_ = os.Remove(log)
-	if code, got, errOut := run("--from", tree("v3", "1.0.3"), "--confirm"); code != 0 || got["status"] != "applied" {
+	if code, got, errOut := run("--from", tree("v3", "1.0.13"), "--confirm"); code != 0 || got["status"] != "applied" {
 		t.Fatalf("update from the second profile: %d %v %s", code, got, errOut)
 	}
 	calls, _ = os.ReadFile(log)
-	if !strings.Contains(string(calls), "1.0.3 --json setup refresh --confirm --client claude-code cfg=\n") {
+	if !strings.Contains(string(calls), "1.0.13 --json setup refresh --confirm --client claude-code cfg=\n") {
 		t.Fatalf("an update run in the second profile did not register the default one:\n%s", calls)
 	}
 }

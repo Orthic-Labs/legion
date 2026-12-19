@@ -14,7 +14,7 @@ import (
 )
 
 func verifyArgs(args []string) (run, other string, err error) {
-	bad := fmt.Errorf("Usage: legion verify RUN [--replay OTHER_RUN]")
+	bad := fmt.Errorf("Usage: legion audit verify RUN [--replay OTHER_RUN]")
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--replay" {
@@ -69,7 +69,7 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 	run = abs(run)
 	info, err := os.Lstat(run)
 	if err != nil {
-		fmt.Fprintln(errOut, "legion verify:", err)
+		fmt.Fprintln(errOut, "legion audit verify:", err)
 		return 1
 	}
 	factsPath := filepath.Join(run, "facts.json")
@@ -79,7 +79,7 @@ func runVerify(args []string, out, errOut io.Writer, jsonOut bool) int {
 	}
 	if audit.IsOrdinaryRun(run) {
 		if replay != "" {
-			fmt.Fprintln(errOut, "legion verify: --replay compares signed runs; an ordinary run has no signed receipts to replay")
+			fmt.Fprintln(errOut, "legion audit verify: --replay compares signed runs; an ordinary run has no signed receipts to replay")
 			return 2
 		}
 		return verifyOrdinary(run, out, errOut)

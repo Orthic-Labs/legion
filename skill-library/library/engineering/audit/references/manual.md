@@ -611,7 +611,7 @@ fix while preserving functionality.
    - **no-progress** — same finding set as the previous iteration → stop; surface the remainder as OPEN.
    - else → loop to step 2.
 5. On exit, emit a final report with a before→after: what was fixed (with the change), what's still open
-   (GUIDED/MANUAL), and the working-tree `git diff`. Run `legion verify <run-dir>` to prove the final state.
+   (GUIDED/MANUAL), and the working-tree `git diff`. Run `legion audit verify <run-dir>` to prove the final state.
    **Do not `git commit` / `push`** — committing/pushing is a shared action that requires explicit approval.
 
 ### Final-response truth gate
@@ -680,14 +680,14 @@ overrides it.
    must fall through to one-shot.
 3. Run `legion audit <root> --out <run-dir>` (`<run-dir>` under `<root>/.audit/`) so complete declarative provider registry,
    Blueprint generation, denominators, & reasoning contracts freeze together. The native binary
-   is the only runner; there is no Node or Python runner. `legion verify <run-dir>` re-checks the run
+   is the only runner; there is no Node or Python runner. `legion audit verify <run-dir>` re-checks the run
    and `legion report <run-dir>/report.json --format md` renders it.
    Plain `legion audit <root>` defaults to profile `repository`; an unknown `--profile` name is a usage
    error (exit 4). `standard` runs only when named and is never gate-eligible. Every `--out` run keeps a
    hash-chained journal with a signed anchor; `legion verify` fails on a missing or tampered journal for a
    current run, and a report rewritten after finalization must be journaled. `--resume <run>` continues a
    run (`--out` names the same directory), `--max-parallel N` (1-64, default 1) bounds provider concurrency,
-   and `legion verify <run-dir> --replay <other-run>` compares replay-equivalence digests.
+   and `legion audit verify <run-dir> --replay <other-run>` compares replay-equivalence digests.
    Its plan must contain the full provider set selected for this run plus applicable reasoning lenses.
    Filters are explicit partial scope: report the original applicable provider universe and excluded
    applicable providers. `planComplete` means the selected frozen plan reconciled; `fullScope` means

@@ -230,13 +230,14 @@
     },
     "legion-hook": {
       "kind": "lifecycle-hook",
-      "summary": "The Guard Stop-decision binary invoked by the events in hooks/hooks.json.",
+      "summary": "The Guard Stop decision and the other hook events, run as `legion hook` by the events in the plugin's hook file.",
       "degradation": "Fails open and silently: the host treats an unresolvable hook command as a non-blocking error, so the Guard Stop decision stops running with no operator-visible signal.",
       "probe": {
-        "kind": "command",
-        "command": "legion-hook"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install the Legion native release so `legion-hook` is on PATH. Until then Guard enforcement is absent, not degraded.",
+      "remedy": "The hook is the `legion hook` subcommand of the one `legion` program. Install or update Legion to 1.0.10 or newer so the `legion` on PATH has it (`legion --version` shows the version). Until then Guard enforcement is absent, not degraded.",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -408,13 +409,14 @@
     },
     "lg-brand-identity": {
       "kind": "command-line-tool",
-      "summary": "Legion's brand-identity helper: contrast, OKLCH conversion and palette audit (the Go command `lg-brand-identity`, `cmd/lg-brand-identity`).",
-      "degradation": "The step that calls `lg-brand-identity` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "summary": "Legion's brand-identity helper: contrast, OKLCH conversion and palette audit (the `legion brand-identity` subcommand).",
+      "degradation": "The step that calls `legion brand-identity` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-brand-identity"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-brand-identity` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion brand-identity` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -423,12 +425,13 @@
     "lg-ci": {
       "kind": "command-line-tool",
       "summary": "Legion's CI reader: the latest failed run for the current branch, reduced to its failing steps.",
-      "degradation": "The step that calls `lg-ci` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion ci` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-ci"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-ci` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion ci` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -437,12 +440,13 @@
     "lg-conflicts": {
       "kind": "command-line-tool",
       "summary": "Legion's merge-conflict lister: each conflict block with its file, sizes and first lines.",
-      "degradation": "The step that calls `lg-conflicts` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion conflicts` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-conflicts"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-conflicts` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion conflicts` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -451,12 +455,13 @@
     "lg-ctx": {
       "kind": "command-line-tool",
       "summary": "Legion's session context summary: repository, branch, dirty files, lifecycle and evidence state.",
-      "degradation": "The step that calls `lg-ctx` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion ctx` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-ctx"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-ctx` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion ctx` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -465,12 +470,13 @@
     "lg-decide": {
       "kind": "command-line-tool",
       "summary": "Legion's typed judgments from a decision model, and the commit classifier.",
-      "degradation": "The step that calls `lg-decide` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion decide` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-decide"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-decide` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion decide` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -478,13 +484,14 @@
     },
     "lg-designer": {
       "kind": "command-line-tool",
-      "summary": "Legion's designer tools: the design gate, open-for-review, the anti-pattern detector and the live browser session (`tools/designer`, launched by `bin/lg-designer`).",
-      "degradation": "The step that calls `lg-designer` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "summary": "Legion's designer tools, run as `legion designer <detect|context|live-commit-manual-edits>`: the anti-pattern detector, the project context loader and the manual-edit commit. They are Node scripts: the release ships them under share/legion/assets/tools/designer and a checkout runs them from tools/designer. The other designer steps (live server, video and deck export, verify) have no script in this release and are reported as not run.",
+      "degradation": "The step that calls `legion designer` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-designer"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-designer` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion designer` subcommand (`legion --version` shows the version). The designer tools also need Node.js on PATH; `legion designer` says so when it is missing.",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -493,12 +500,13 @@
     "lg-files": {
       "kind": "command-line-tool",
       "summary": "Legion's file shortlist: code files ranked by keyword hits from `git grep`.",
-      "degradation": "The step that calls `lg-files` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion files` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-files"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-files` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion files` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -506,13 +514,14 @@
     },
     "lg-foundation": {
       "kind": "command-line-tool",
-      "summary": "Legion's foundation helpers: atom-report validation and analytics export (the Go command `lg-foundation`, `cmd/lg-foundation`).",
-      "degradation": "The step that calls `lg-foundation` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "summary": "Legion's foundation helpers: atom-report validation and analytics export (the `legion foundation` subcommand).",
+      "degradation": "The step that calls `legion foundation` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-foundation"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-foundation` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion foundation` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -521,12 +530,13 @@
     "lg-guard": {
       "kind": "command-line-tool",
       "summary": "Legion's Guard control: status, approvals and configuration of the command and edit gates.",
-      "degradation": "The step that calls `lg-guard` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion guard` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-guard"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-guard` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion guard` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -535,12 +545,13 @@
     "lg-handoff": {
       "kind": "command-line-tool",
       "summary": "Legion's handoff writer: a dated handoff file built from recorded facts plus the supplied narrative.",
-      "degradation": "The step that calls `lg-handoff` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion handoff` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-handoff"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-handoff` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion handoff` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -549,12 +560,13 @@
     "lg-hotspots": {
       "kind": "command-line-tool",
       "summary": "Legion's hotspot ranking: files scored by recent commits and changed lines.",
-      "degradation": "The step that calls `lg-hotspots` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion hotspots` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-hotspots"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-hotspots` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion hotspots` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -563,12 +575,13 @@
     "lg-hunks": {
       "kind": "command-line-tool",
       "summary": "Legion's review scope: hunks of the working tree against the merge-base with the default branch.",
-      "degradation": "The step that calls `lg-hunks` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion hunks` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-hunks"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-hunks` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion hunks` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -577,26 +590,13 @@
     "lg-mobile-build": {
       "kind": "command-line-tool",
       "summary": "Legion's launcher for the `mobilebuildmcp` CLI, with a preflight that reports what is missing.",
-      "degradation": "The step that calls `lg-mobile-build` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion mobile-build` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-mobile-build"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-mobile-build` is on PATH.",
-      "grok-bot": {
-        "provider": null,
-        "fallback": "Not available on bots: drop the step and say it was skipped."
-      }
-    },
-    "lg-qa": {
-      "kind": "command-line-tool",
-      "summary": "Legion's QA tools: page screenshots and functional browser checks (`tools/qa`, launched by `bin/lg-qa`).",
-      "degradation": "The step that calls `lg-qa` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
-      "probe": {
-        "kind": "command",
-        "command": "lg-qa"
-      },
-      "remedy": "Install Legion with `lg-install` so `lg-qa` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion mobile-build` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -605,12 +605,13 @@
     "lg-risk": {
       "kind": "command-line-tool",
       "summary": "Legion's risk scorer: tiers for the hunks of a diff.",
-      "degradation": "The step that calls `lg-risk` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion risk` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-risk"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-risk` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion risk` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -619,12 +620,13 @@
     "lg-seo": {
       "kind": "command-line-tool",
       "summary": "Legion's launcher for the pinned upstream SEO CLI.",
-      "degradation": "The step that calls `lg-seo` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion seo` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-seo"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-seo` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion seo` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -633,12 +635,13 @@
     "lg-squeeze": {
       "kind": "command-line-tool",
       "summary": "Legion's log digest: the errors of a large log, reduced to what a model needs.",
-      "degradation": "The step that calls `lg-squeeze` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion squeeze` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-squeeze"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-squeeze` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion squeeze` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -647,12 +650,13 @@
     "lg-task": {
       "kind": "command-line-tool",
       "summary": "Legion's task record: create, confirm, amend and close a task, with findings, blocks and intent.",
-      "degradation": "The step that calls `lg-task` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion task` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-task"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-task` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion task` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."
@@ -661,12 +665,13 @@
     "lg-verify": {
       "kind": "command-line-tool",
       "summary": "Legion's verification ladder: runs and reports rungs R0 to R3 for a commit or a push.",
-      "degradation": "The step that calls `lg-verify` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
+      "degradation": "The step that calls `legion verify` is reported as not run, with the reason. The skill never substitutes a guessed result for the tool's output.",
       "probe": {
-        "kind": "command",
-        "command": "lg-verify"
+        "kind": "command-version",
+        "command": "legion",
+        "min": "1.0.10"
       },
-      "remedy": "Install Legion with `lg-install` so `lg-verify` is on PATH.",
+      "remedy": "Install or update Legion to 1.0.10 or newer so the `legion` on PATH has the `legion verify` subcommand (`legion --version` shows the version).",
       "grok-bot": {
         "provider": null,
         "fallback": "Not available on bots: drop the step and say it was skipped."

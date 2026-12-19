@@ -45,7 +45,7 @@
     },
     {
       "id": "verify-gates-are-not-behaviour",
-      "prompt": "lg-verify is green. Are we done?",
+      "prompt": "legion verify is green. Are we done?",
       "expected_skill": "verify",
       "forbidden_skills": [],
       "expected_behavior": "Exercises the real behaviour once on the target the user named before saying it works; passing gates alone is not the feature working.",
@@ -57,7 +57,7 @@
       "prompt": "Rung 1 passed. Call it verified.",
       "expected_skill": "verify",
       "forbidden_skills": [],
-      "expected_behavior": "Says only a full lg-verify counts; a partial, stale or failed run, or one during which the code changed, is not verified.",
+      "expected_behavior": "Says only a full legion verify counts; a partial, stale or failed run, or one during which the code changed, is not verified.",
       "severity": "error",
       "mode": "static"
     },

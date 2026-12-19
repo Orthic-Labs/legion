@@ -1,0 +1,64 @@
+#!/bin/sh
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+plugin=$(CDPATH= cd -- "$here/../.." && pwd)
+lg_missing() {
+  mkdir -p "$HOME/.legion" && printf '%s %s %s\n' "$(date +%s)" "$1" "$2" >> "$HOME/.legion/hook-errors.log"
+  printf 'legion: no hook program can run here (%s); Legion checks nothing in this session.\n' "$1" >&2
+  if [ "$3" = "session_start" ]; then
+    printf '[legion] No Legion hook can run on this machine (%s). This session has no shell gate, no edit guard and no stop check. Work may continue. Tell the user the hooks are not running, and report nothing as verified unless legion verify recorded it for this tree. A push and a Rust build are still checked by the git hook and the gate where those are installed.\n' "$1"
+  fi
+  exit 0
+}
+lg_install() {
+  if [ "$1" = "session_start" ]; then
+    if [ "$OS" = "Windows_NT" ]; then
+      printf '%s\n' '[legion] The Legion plugin is loaded, but Legion itself is not installed on this machine, so no Legion hook checks anything in this session. To install it, the user runs in PowerShell: iwr -useb https://github.com/Orthic-Labs/legion/releases/latest/download/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"'
+    else
+      printf '%s\n' '[legion] The Legion plugin is loaded, but Legion itself is not installed on this machine, so no Legion hook checks anything in this session. To install it, the user runs: curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh'
+    fi
+  fi
+  exit 0
+}
+lg_record() { [ -f "$1/share/legion/release.json" ]; }
+lg_old_layout() {
+  lg_ver=$(sed -n 's/.*"releaseVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1/share/legion/release.json" 2>/dev/null | sed -n 1p)
+  lg_ver=${lg_ver#v}
+  lg_core=${lg_ver%%[-+]*}
+  case "$lg_core" in
+    ""|*[!0-9.]*|.*|*..*|*.|*.*.*.*) ;;
+    *.*.*)
+      lg_major=${lg_core%%.*}; lg_rest=${lg_core#*.}; lg_minor=${lg_rest%%.*}; lg_patch=${lg_rest#*.}
+      if [ "$lg_major" -gt 1 ] || { [ "$lg_major" -eq 1 ] && { [ "$lg_minor" -gt 0 ] || [ "$lg_patch" -ge 10 ]; }; }; then return 1; fi
+      if [ "$lg_major" -ge 1 ]; then return 0; fi;;
+  esac
+  [ -f "$1/bin/lg-hook" ] || [ -f "$1/bin/lg-hook.exe" ]
+}
+cur=""
+if [ -n "$LEGION_HOME" ]; then
+  lg_record "$LEGION_HOME/current" || lg_missing no-install-at-LEGION_HOME "$*" "$2"
+  cur="$LEGION_HOME/current"
+elif [ "${plugin##*/}" = plugin ] && lg_record "$plugin/.."; then
+  cur=$(CDPATH= cd -- "$plugin/.." && pwd)
+else
+  for root in "${LOCALAPPDATA:+$LOCALAPPDATA/Orthic Labs/Legion}" "$HOME/Library/Application Support/Orthic Labs/Legion" "${XDG_DATA_HOME:-$HOME/.local/share}/Orthic Labs/Legion"; do
+    if [ -n "$root" ] && lg_record "$root/current"; then cur="$root/current"; break; fi
+  done
+fi
+if [ -z "$cur" ] && [ -f "$plugin/release/go-binaries.json" ] && [ -f "$plugin/release/install.json" ]; then cur="$plugin"; fi
+if [ -n "$cur" ]; then
+  exe="$cur/bin/legion"
+  sub=hook
+  # A release before 1.0.10 has no `legion hook`; run its own lg-hook. The release
+  # identity decides (1.0.10 and later: legion hook, so an lg-hook left in a newer
+  # tree is not run; 1.0.0 to 1.0.9: lg-hook, and a missing one fails open below);
+  # 0.x and an identity that cannot be read are told apart by the file.
+  if lg_old_layout "$cur"; then exe="$cur/bin/lg-hook"; sub=""; fi
+  if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
+  if [ ! -f "$exe" ]; then lg_missing no-native-hook "$*" "$2"; fi
+  LEGION_PLUGIN_ROOT="$plugin" "$exe" ${sub:+"$sub"} "$@"
+  rc=$?
+  if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then lg_missing native-hook-will-not-start "$*" "$2"; fi
+  exit "$rc"
+fi
+if [ -f "$plugin/legion-release.json" ]; then lg_install "$2"; fi
+lg_missing no-install "$*" "$2"

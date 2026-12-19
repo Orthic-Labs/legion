@@ -9,7 +9,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/route"
 )
 
-const routeUsage = "lg-route [--line] [--no-record] [--cwd DIR] [PROMPT ...]  (reads the prompt from stdin when none is given)"
+const routeUsage = "legion route [--line] [--no-record] [--cwd DIR] [PROMPT ...]  (reads the prompt from stdin when none is given)"
 
 // routeObject is the JSON form of a route, with keys in classify's order.
 func routeObject(r route.Route) repoctx.Object {

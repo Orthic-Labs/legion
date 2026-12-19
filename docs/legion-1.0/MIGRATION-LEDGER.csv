@@ -2002,12 +2002,12 @@ schemas/route-outcome-trace.v1.schema.json,existing,L09,keep,,,"engine data, cor
 schemas/route-outcome-trace.v2.md,existing,L09,keep,,,"engine data, corpora, release tooling"
 schemas/route-outcome-trace.v2.schema.json,existing,L09,keep,,,"engine data, corpora, release tooling"
 scripts/cargo.sh,existing,L09,delete,,,Owner cutoff #175 before qualification. See docs/provenance/retirements.d/L09.md
-scripts/release/local-windows-development.ps1,existing,L09,keep,,,"engine data, corpora, release tooling"
-scripts/release/macos/LegionInstaller.swift,existing,L09,keep,,,"engine data, corpora, release tooling"
-scripts/release/macos/test-fixed-install.py,existing,L09,keep,,,"engine data, corpora, release tooling"
+scripts/release/local-windows-development.ps1,existing,L09,delete,,,"retired with the Windows installer route in the one-program 1.0.10 release; see docs/provenance/retirements.md"
+scripts/release/macos/LegionInstaller.swift,existing,L09,delete,,,"retired in the one-program 1.0.10 release (it required bin/legion-hook); see docs/provenance/retirements.md"
+scripts/release/macos/test-fixed-install.py,existing,L09,delete,,,"retired with LegionInstaller.swift in the one-program 1.0.10 release; see docs/provenance/retirements.md"
 scripts/release/native-check-local.ps1,existing,L09,keep,,,"engine data, corpora, release tooling"
-scripts/release/windows/activate.ps1,existing,L09,keep,,,"engine data, corpora, release tooling"
-scripts/release/windows/legion.iss,existing,L09,keep,,,"engine data, corpora, release tooling"
+scripts/release/windows/activate.ps1,existing,L09,delete,,,"retired in the one-program 1.0.10 release; deleted with the Windows installer route; see docs/provenance/retirements.md"
+scripts/release/windows/legion.iss,existing,L09,delete,,,"retired in the one-program 1.0.10 release (it stopped legion-hook.exe); deleted with the Windows installer route; see docs/provenance/retirements.md"
 skills/audit-fix/RIGHTS.json,existing,L09,move,library/engineering/audit-fix/RIGHTS.json,,library skill; frontmatter normalised (C02)
 skills/audit-fix/SKILL.md,existing,L09,move,library/engineering/audit-fix/SKILL.md,,library skill; frontmatter normalised (C02)
 skills/audit-fix/agents/openai.yaml,existing,L09,move,library/engineering/audit-fix/agents/openai.yaml,,library skill; frontmatter normalised (C02)
@@ -3160,7 +3160,7 @@ docs/provenance/sage-architect-archived.md,existing,L13,keep,,,frozen history
 docs/provenance/sage-diagnose-archived.md,existing,L13,keep,,,frozen history
 docs/reference/audit-state-root.md,existing,L13,edit,,,reviewed; edited where it references a retired path
 docs/reference/deps/outdated-2026-11-03.md,existing,L13,edit,,,reviewed; edited where it references a retired path
-docs/reference/release/local-windows-development.md,existing,L13,edit,,,reviewed; edited where it references a retired path
+docs/reference/release/local-windows-development.md,existing,L13,delete,,,"deleted with the Windows installer route in the one-program 1.0.10 release; AGENTS.md:21 and docs/agent-rules.md:15 still point here and need an owner edit"
 docs/research/2026-11-03-skill-routing-effectiveness.md,existing,L13,edit,,,reviewed; edited where it references a retired path
 docs/research/competitors/CORPUS-INDEX.md,existing,L13,edit,,,reviewed; edited where it references a retired path
 docs/research/tightloop-research.md,new,L13,create,,tightloop-1.2.0:docs/RESEARCH.md,
@@ -3199,7 +3199,7 @@ docs/provenance/retirements.d/L14.md,new,L14,create,,,
 package.json,existing,L14,edit,,,version and qualification outputs
 pnpm-lock.yaml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
 pnpm-workspace.yaml,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
-right-release.config.mjs,existing,L14,edit,,,version and qualification outputs
+right-release.config.mjs,existing,L14,edit,,,"reduced to a refusal to load in the one-program 1.0.10 release, which names the Go archive path; see docs/provenance/retirements.md"
 rightkit-lint.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
 rightkit-mandatory.json,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally
 scripts/ci/audit-capsule-preflight.py,existing,L14,keep,,,unchanged in 1.0.1: CI is right-git managed and the Python contract checks run locally

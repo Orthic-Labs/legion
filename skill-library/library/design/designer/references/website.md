@@ -109,10 +109,10 @@ for site truth, signature, or differentiation.
 website-structure scan against the rendered page at both viewports:
 
 ```text
-lg-designer detect --json --viewport=1440x900 <url>
-lg-designer detect --json --tablet <url>
-lg-designer detect --json --mobile <url>
-lg-designer detect --json --site --site-type=<app|ecommerce|content> <homepage-url>
+legion designer detect --json --viewport=1440x900 <url>
+legion designer detect --json --tablet <url>
+legion designer detect --json --mobile <url>
+legion designer detect --json --site --site-type=<app|ecommerce|content> <homepage-url>
 ```
 
 Any `structure` hit (`cta-below-fold`, `hero-cta-competition`, `headline-word-wall`,

@@ -130,7 +130,7 @@ func TestSliceJourneyFromRefusalToProof(t *testing.T) {
 	}
 
 	code, _, errOut := te.run(RunVerify, "--slice", "S2")
-	if code != 1 || errOut != "lg-verify: slice S2 cannot be verified yet: S1 has no current pass (ready; lg-verify --slice S1). Nothing was recorded.\n" {
+	if code != 1 || errOut != "lg-verify: slice S2 cannot be verified yet: S1 has no current pass (ready; legion verify --slice S1). Nothing was recorded.\n" {
 		t.Fatalf("a waiting slice's entry is not proof: exit %d err %q", code, errOut)
 	}
 	if rows := te.entries(t, "kind = 'slice'"); len(rows) != 0 {
@@ -150,7 +150,7 @@ func TestSliceJourneyFromRefusalToProof(t *testing.T) {
 
 	te.write(t, "plan.md", chainPlan("true", "true"))
 	code, _, errOut = te.run(RunVerify, "--slice", "S1")
-	if code != 1 || errOut != "lg-verify: the plan changed since it was activated; run lg-guard plan <file> again\n" {
+	if code != 1 || errOut != "lg-verify: the plan changed since it was activated; run legion guard plan <file> again\n" {
 		t.Fatalf("exit %d err %q", code, errOut)
 	}
 	te.mustRun(t, RunGuard, "plan", "plan.md")
@@ -252,7 +252,7 @@ func TestManualSliceNeedsTheOwnerAtATerminal(t *testing.T) {
 	te.repo(t)
 	activatePlan(t, te, planOf("| S1 | look | a.txt | - | - | no | manual | ac1 | no |"))
 	code, _, errOut := te.run(RunVerify, "--slice", "S1")
-	if code != 1 || errOut != "lg-verify: slice S1 is manual: the owner confirms it with lg-verify --slice S1 --confirm from a terminal\n" {
+	if code != 1 || errOut != "lg-verify: slice S1 is manual: the owner confirms it with legion verify --slice S1 --confirm from a terminal\n" {
 		t.Fatalf("exit %d err %q", code, errOut)
 	}
 	code, _, errOut = te.run(RunVerify, "--slice", "S1", "--confirm")

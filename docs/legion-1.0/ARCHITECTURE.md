@@ -45,7 +45,7 @@ flowchart TB
   subgraph Harnesses
     CC[Claude Code] --- CX[Codex] --- AG[Antigravity] --- MU[Muse] --- CR[CodeRight] --- BOT[Bot systems]
   end
-  Harnesses -->|normalized events C04| RUN[lg-hook dispatcher in Go]
+  Harnesses -->|normalized events C04| RUN[legion hook dispatcher in Go]
   subgraph Core["Legion core (Go)"]
     RUN --> GUARD[Guard: gates, loop guard, after-failure halt, stop arbiter]
     RUN --> ARC[Arcane: classify role, intent, risk, conditions; response policy]
@@ -77,10 +77,10 @@ flowchart TB
 ```text
 legion/
 ├── .claude-plugin/ .codex-plugin/ .agents/ .antigravity-plugin/ .muse-plugin/   # generated at integration
-├── hooks/hooks.json            # Claude Code wiring → core/hooks/lg-hook (all tightloop matchers kept, plus PostCompact)
+├── hooks/hooks.json            # Claude Code wiring → core/hooks/legion-hook (all tightloop matchers kept, plus PostCompact)
 ├── hooks.json                  # Antigravity wiring
-├── bin/                        # lg-* tools: on PATH in Claude Code; `lg-install path` elsewhere
-├── core/                       # launchers: hooks/lg-hook, hooks/lg-hook.cmd, hooks/codex.json; examples/ (config examples, managed repo with broker). The Python engine (core/hooks, core/lib, core/router, core/git-hooks) was retired on 18 December 2026; the Go code is in cmd/ and internal/
+├── bin/                        # lg-* tools: on PATH in Claude Code; `legion install path` elsewhere
+├── core/                       # launchers: hooks/legion-hook, hooks/legion-hook.cmd, hooks/codex.json; examples/ (config examples, managed repo with broker). The Python engine (core/hooks, core/lib, core/router, core/git-hooks) was retired on 18 December 2026; the Go code is in cmd/ and internal/
 ├── roster/<role>/             # agent.yaml, SOUL.md, DOCTRINE.md for each of the ten roles (the source)
 ├── library/{core,engineering,design,writing,research,marketing,operations}/<name>/SKILL.md, library/_shared/,
 │                               #   library/manifest.json (generated): the skill library's source (directory now, package later)
@@ -92,8 +92,8 @@ legion/
 └── docs/ references/ tests/ …
 ```
 
-**Tools live in a top-level `bin/` and are called by bare name (`lg-verify`).** Claude Code puts a plugin's `bin/`
-on `PATH`; the other harnesses get the same names from `lg-install path`. Skills therefore contain no
+**Tools live in a top-level `bin/` and are called by bare name (`legion verify`).** Claude Code puts a plugin's `bin/`
+on `PATH`; the other harnesses get the same names from `legion install path`. Skills therefore contain no
 harness-specific paths. The trade-off: claude.ai and Cowork org sync refuse plugins that contain a top-level `bin/`.
 Legion's hooks are for terminal harnesses, so this is acceptable. The alternative was per-harness rewritten skill
 text, which is the machinery we are removing.
@@ -148,9 +148,9 @@ Roles are function names, never domain names: lead, planner, doer, reviewer, inv
 
 | Work | Default executor |
 | --- | --- |
-| Locate a definition or symbol | Deterministic search (`rg`, `lg-files`) |
+| Locate a definition or symbol | Deterministic search (`rg`, `legion files`) |
 | Inspect a known file | Main thread, bounded read |
-| Extract errors from a large log | `lg-squeeze` / saved-log digest |
+| Extract errors from a large log | `legion squeeze` / saved-log digest |
 | Understand an unfamiliar subsystem | Scout, when two direct searches didn't answer it |
 | Small implementation | Main thread |
 | Independent parallel slices | Alchemist (at most 4) |
@@ -203,7 +203,7 @@ The engineering rules that the role cards carried at 1.0.1 (workers run no build
 
 **Library and agent commands (LG-3, LG-4; assumed, pack recommendation; ruling pending) [ruling 1].** A domain or method skill is a library skill: it lives in `library/<domain>/<name>/`, the source of the skill library, and the library's manifest, `library/manifest.json`, is generated at integration. A skill that calls an agent or Legion itself (the five role-entry skills `alchemist`, `oracle`, `council`, `watchdog`, `wake`, and the five alias stubs) is an agent command and stays in the plugin at `skills/<name>/`. A helper script is a tool in `tools/<name>/` called by a bare `bin/lg-*` name; the library holds no executable file except under `assets/` (C02-R15). Membrane's library format does not exist, so the manifest and the move are a stand-in: a directory now, a package later. A machine with only the Legion plugin gets a digest-pinned generated copy of the library (`adapters/plugin/library.lock.json`) and needs neither Membrane nor Pulse.
 
-**Handed to Membrane (9 December 2026; rulings L1 and P2; LG-4, LG-5).** The library's source is no longer in this repository. It is `membrane/skill-library/` in `bogusyogi/pulse`, with its manifest builder and package tool, and Membrane serves it (`membrane memory ingest-skills`, `skill-read`). Where this document says `library/<domain>/<name>/`, read that source. Legion keeps: the ten agent commands in `skills/`; `adapters/plugin/library.lock.json`, which pins the library version, the manifest digest and each skill's id, version, digest and path; the tools the skills call, in `bin/`; and the library loader `tools/library/manifest.py` (retired on 18 December 2026; successor `LibFlavorTools` in `internal/gatetools/libmanifest.go`), which checked agent-command frontmatter (C02) and built a manifest for test fixtures. Delivery is one shared install per machine at `<suite>/tools/skill-library/current`. `lg-install library` detects it, verifies every file against the pinned manifest, installs it from a package when asked, fetches it when the lock names a download address (none until the package is published), and writes a generated projection into the plugin's `library/` folder for harnesses that read skills from the plugin. The projection is ignored by git and is never a link (C10-R07). The router already decides no skill (section 7): it reports role, intent, risk and conditions, and Membrane resolves skills from those.
+**Handed to Membrane (9 December 2026; rulings L1 and P2; LG-4, LG-5).** The library's source is no longer in this repository. It is `membrane/skill-library/` in `bogusyogi/pulse`, with its manifest builder and package tool, and Membrane serves it (`membrane memory ingest-skills`, `skill-read`). Where this document says `library/<domain>/<name>/`, read that source. Legion keeps: the ten agent commands in `skills/`; `adapters/plugin/library.lock.json`, which pins the library version, the manifest digest and each skill's id, version, digest and path; the tools the skills call, in `bin/`; and the library loader `tools/library/manifest.py` (retired on 18 December 2026; successor `LibFlavorTools` in `internal/gatetools/libmanifest.go`), which checked agent-command frontmatter (C02) and built a manifest for test fixtures. Delivery is one shared install per machine at `<suite>/tools/skill-library/current`. `legion install library` detects it, verifies every file against the pinned manifest, installs it from a package when asked, fetches it when the lock names a download address (none until the package is published), and writes a generated projection into the plugin's `library/` folder for harnesses that read skills from the plugin. The projection is ignored by git and is never a link (C10-R07). The router already decides no skill (section 7): it reports role, intent, risk and conditions, and Membrane resolves skills from those.
 
 **Aliases** keep your old commands working. `/legion:debugger` loads a stub that routes to `debug`. The stubs are
 agent commands, user-invoked only (`disable-model-invocation: true`), so they never appear in the model's context.
@@ -280,7 +280,7 @@ current docs) is settled before the port ships.
 - **risk:** `L0` to `L3`, the depth table below, set from the diff and never from words.
 - **conditions:** `domain`, `critical_path`, `failure`, the task facts that a role's conditional skills name in their `when` clauses.
 
-A `design` route never runs jurors by itself, a `do` route never runs a jury or a planning ceremony, and no second round runs without new evidence. "Just do it" skips planning ceremony, never a security or verification gate: a first edit to a critical path raises risk to `L3` whatever the intent (C07-R15, C07-R16). The hook line is at most 300 characters and names no skill. CodeRight and `lg-route` get the structured route, `{role, intent, risk, conditions, why, tier_used, abstained}`, which is also written to the state store as a `route` record. The catalog of skills, domain tiers and skill-choice fixtures leave Legion (C07).
+A `design` route never runs jurors by itself, a `do` route never runs a jury or a planning ceremony, and no second round runs without new evidence. "Just do it" skips planning ceremony, never a security or verification gate: a first edit to a critical path raises risk to `L3` whatever the intent (C07-R15, C07-R16). The hook line is at most 300 characters and names no skill. CodeRight and `legion route` get the structured route, `{role, intent, risk, conditions, why, tier_used, abstained}`, which is also written to the state store as a `route` record. The catalog of skills, domain tiers and skill-choice fixtures leave Legion (C07).
 
 ### Execution depth
 
@@ -315,7 +315,7 @@ These are the session-start rules (≤ 1.2 KB):
 
 ## 8. Guard: the hook engine
 
-One dispatcher, `lg-hook <harness> <event>` (`cmd/lg-hook`; the Python `core/hooks/run.py` was retired on 18 December 2026), normalizes payloads (C04), runs the modules registered for
+One dispatcher, `legion hook <harness> <event>` (`cmd/lg-hook`; the Python `core/hooks/run.py` was retired on 18 December 2026), normalizes payloads (C04), runs the modules registered for
 the event in a fixed order, and renders the harness's format. Modules are **mandatory** (bash_gate, edit_guard,
 stop_verify, stop_arbiter, loop_guard, run_halt) or **optional** (router, orders, progress, designer,
 skill_records, squeeze, injection_screen, precompact, postcompact, blueprint_status).
@@ -344,14 +344,14 @@ Four hook sources fire on the same events on these hosts, so each rule has one o
 - **Raw builds:** RightKit's build-control-policy refuses a raw build in a repository that carries it. Legion records the event and does not re-decide it. In a repository without that policy, Legion's `bash_gate` refuses.
 - **The after-failure halt:** one owner at a time (below).
 - **Blueprint injection:** where Legion's `blueprint_status` module is installed, build-control-policy does not also inject.
-- **Git hooks:** `lg-install` chains to a repository's existing git hooks. It does not replace `core.hooksPath`.
+- **Git hooks:** `legion install` chains to a repository's existing git hooks. It does not replace `core.hooksPath`.
 
 ### Enforcement at the real boundaries
 
 Regex gates catch the common routes, not every route. So the protected operations are enforced again where they
 actually happen:
 
-- **Push and commit:** `lg-install` installs the git hook shims that `internal/install/githooks.go` writes (`core/git-hooks/`, the Python hooks, was retired on 18 December 2026): `pre-commit`, `pre-push` and `post-commit`, into each repo and chains to any git hook the repo already has. They apply the same policy even when the agent pushes through a script or another tool.
+- **Push and commit:** `legion install` installs the git hook shims that `internal/install/githooks.go` writes (`core/git-hooks/`, the Python hooks, was retired on 18 December 2026): `pre-commit`, `pre-push` and `post-commit`, into each repo and chains to any git hook the repo already has. They apply the same policy even when the agent pushes through a script or another tool.
 - **Builds:** your broker remains the build boundary; Legion only records its receipts.
 - **Evidence:** only the issuer can make a receipt verifiable (section 9). An agent-written file never satisfies a receipt requirement.
 
@@ -384,7 +384,7 @@ criteria, and force-closing a task. The agent's attempt is denied and recorded. 
 
 The signer has two modes:
 
-- **Unsigned (no signer enrolled on the host):** rule changes run only from your terminal (`lg-guard`, `lg-task`). `lg-doctor` and every session start show "rule changes unsigned".
+- **Unsigned (no signer enrolled on the host):** rule changes run only from your terminal (`legion guard`, `legion task`). `legion doctor` and every session start show "rule changes unsigned".
 - **Signed (a signer is enrolled on the host):** an unsigned rule change is refused there. Going back to unsigned itself needs a signature.
 
 The signer cannot do this today. The crate needs a new approval kind and Pulse a new request type (master v6, E11,
@@ -397,7 +397,7 @@ A failed broker run halts further runs for that work, whatever the error.
 - **Key:** the broker's recorded result for the repository and run kind, read once when the next run is submitted. Scope is per repository and run kind. The recorder reads the broker's `rustright-result` line from every shell output and from any prompt or notification text, matches it to its submitted `runs` row by `requestId`, and the one read at submission also consults the broker's durable store (`rustright status <request-id>` or `rustright list`), so a result no hook saw is still found. Nothing polls.
 - **Never a submission:** a Class A check (`rightkit-host-gate --to check`) is not a run submission. It needs no intent, is never halted or deduped, and always runs, because Class A is R0's only source.
 - **Release:** the next submission is refused until an after-failure record exists: the issue number, the root cause, and the Class A rule that fails on the failed commit. Legion verifies the last item itself from the gate's verdict on that commit. No reviewer and no approval is involved.
-- **No static check possible:** for stops such as JOB_GAP and for cache misses (master v5, section 4), the record names that class and cites the receipts and the fix commit instead. A fix made in another repository is named `<repo>@<sha>` and verified there. `lg-task after-failure` runs the verifier in-process, so the halted task is released at once, and the owner's failure reset also releases it.
+- **No static check possible:** for stops such as JOB_GAP and for cache misses (master v5, section 4), the record names that class and cites the receipts and the fix commit instead. A fix made in another repository is named `<repo>@<sha>` and verified there. `legion task after-failure` runs the verifier in-process, so the halted task is released at once, and the owner's failure reset also releases it.
 - **Rules (master v6):** R1, a run request states what the run is for, which can only be something no static check proves. R2, a failed run halts the next one until the record exists. R3, a failure a static check could have caught is recorded against the plan, not only fixed.
 - **Outside the broker:** failures keep the loop guard's rule of three, or A-B-A-B.
 - **State:** the task moves to `halted` (section 9).
@@ -469,7 +469,7 @@ A run's evidence records:
 Evidence is invalid when any bound input changes. An edit that touches an affected path invalidates the rungs that
 covered it and moves the task back to `active`.
 
-**Receipts are asynchronous.** In a managed repository `lg-verify` starts no compiling command. It reads receipts
+**Receipts are asynchronous.** In a managed repository `legion verify` starts no compiling command. It reads receipts
 bound to the tree and checks each with `rustright verify-receipt`, so a file the agent writes can't pass. There is no
 time-of-write test and no timeout on a queued build, because the broker queues and nobody polls. A receipt the broker
 can't verify is recorded as `self-issued` and doesn't satisfy pushes that require issuer verification.
@@ -508,7 +508,7 @@ stateDiagram-v2
   verifying --> verified: required rungs for the depth passed
   verified --> pending_acceptance: manual criteria remain
   verified --> complete: no manual criteria
-  pending_acceptance --> complete: you confirm (lg-task confirm)
+  pending_acceptance --> complete: you confirm (legion task confirm)
   verified --> active: relevant edit invalidates evidence
   pending_acceptance --> active: relevant edit invalidates evidence
 ```
@@ -522,7 +522,7 @@ stateDiagram-v2
 
 | Port | Behavior |
 | --- | --- |
-| Standing orders | A prompt that opens with "from now on / always / never / standing rule…" (or `/order`), typed by you, is stored and delivered to every new session, newest first. "drop order N" removes one. `lg-orders` lists them. Only your typed words count: relays, scheduled tasks, host notices, cross-session messages and Codex's suggestion prompt are never orders. The filters are ported from the hook at `ee742afb`. Orders are never truncated silently: past the 4 KB order budget you get a visible warning to consolidate, and a fresh session gets the full list |
+| Standing orders | A prompt that opens with "from now on / always / never / standing rule…" (or `/order`), typed by you, is stored and delivered to every new session, newest first. "drop order N" removes one. `legion orders` lists them. Only your typed words count: relays, scheduled tasks, host notices, cross-session messages and Codex's suggestion prompt are never orders. The filters are ported from the hook at `ee742afb`. Orders are never truncated silently: past the 4 KB order budget you get a visible warning to consolidate, and a fresh session gets the full list |
 | Named-skill check | A named skill that wasn't called reopens the turn once (through the stop arbiter) |
 | Progress checks | A stall, open task items, or an install command with no recorded read-back reopen once from the recorded facts (through the stop arbiter). The words "ready" and "installed" never reopen, and no reason names a run |
 | Designer reminder | After edits to UI files, a reminder to use the designer method; the stop states as a fact that no rendered capture is recorded, and names no run (through the stop arbiter) |
@@ -545,8 +545,8 @@ logs stay files.
 
 | Kind | Rule | Examples |
 | --- | --- | --- |
-| Core and small helpers | Go, no pip installs (the Python 3.9+ stdlib core was retired on 18 December 2026) | `lg-*`, council, foundation and brand-identity helpers (Go commands `lg-council`, `lg-foundation`, `lg-brand-identity`; the Python helpers in `tools/<name>/` were retired on 18 December 2026) |
-| Browser tooling | `.mjs`, pinned, fetched on demand | designer gate (Lighthouse, axe), QA (`tools/designer`, `tools/qa`, launched by `bin/lg-designer` and `bin/lg-qa`) |
+| Core and small helpers | Go, no pip installs (the Python 3.9+ stdlib core was retired on 18 December 2026) | `lg-*`, council, foundation and brand-identity helpers (Go commands `legion council`, `legion foundation`, `legion brand-identity`; the Python helpers in `tools/<name>/` were retired on 18 December 2026) |
+| Browser tooling | `.mjs`, pinned, fetched on demand | designer gate (Lighthouse, axe), designer (`tools/designer`, launched by `bin/lg-designer`); web QA runs through RightKit QA scenarios and `legion audit visual` |
 | Has an upstream | Install and call the upstream's CLI | SEO (`bogusyogi/SEO` CLI behind a thin skill), Apple build/test/simulator (MobileBuildMCP CLI, telemetry off) |
 | Compiled and working | Kept in Rust, called as a command | `legion audit/verify/report/fix/rules/providers/languages/coverage/explain/research/quality/inspect/targets/components/stacks/controls`, all `legion apple` commands |
 | Long-running processes | None in the plugin | — |
@@ -557,8 +557,8 @@ The no-comments ratchet and the agent-prose ratchet live once, in `@rightkit/lin
 
 - Paths are normalized to `/` before every prefix check (freeze, protected paths, ownership).
 - Retired on 18 December 2026: the hook command resolved the interpreter as `py -3`, then `python`, then `python3`; it now starts the Go program with none.
-- `lg-install path` writes `.cmd` shims and copies. It never makes symlinks.
-- Every harness reads Legion from an installed release, never from a source checkout (Adrian, 6 December 2026, #161). `lg-install app` fetches the pushed commit from GitHub and installs it read-only under the user's application folder (`~/Library/Application Support/Orthic Labs/Legion` on macOS, `%LOCALAPPDATA%\Orthic Labs\Legion` on Windows) as `versions/<version>-<commit12>`, then activates it as `current` and keeps `current.previous`. The harness bindings (`claude`, `codex`, `agy`, `muse`, `path`) run from `current/bin/lg-install` and refuse to run from a git checkout.
+- `legion install path` writes `.cmd` shims and copies. It never makes symlinks.
+- Every harness reads Legion from an installed release, never from a source checkout (Adrian, 6 December 2026, #161). `legion install app` fetches the pushed commit from GitHub and installs it read-only under the user's application folder (`~/Library/Application Support/Orthic Labs/Legion` on macOS, `%LOCALAPPDATA%\Orthic Labs\Legion` on Windows) as `versions/<version>-<commit12>`, then activates it as `current` and keeps `current.previous`. The harness bindings (`claude`, `codex`, `agy`, `muse`, `path`) run from `current/bin/lg-install` and refuse to run from a git checkout.
 - `bash_gate` carries PowerShell and `cmd` patterns beside the POSIX ones.
 - State lives under `~/.legion/`.
 
@@ -606,12 +606,12 @@ The measure of graph use belongs to the Pulse lead; Legion supplies the markers.
 | --- | --- | --- | --- | --- | --- |
 | Skills and router line | ✓ | ✓ | ✓ (PreInvocation) | ✓ | ✓ exact |
 | Roles as subagents | ✓ generated | ✓ generated | inline | inline | ✓ agent catalog manifest |
-| Command and edit gates | ✓ | ✓ (asks → `lg-guard approve`) | ✓ | ✓ | ✓ native |
+| Command and edit gates | ✓ | ✓ (asks → `legion guard approve`) | ✓ | ✓ | ✓ native |
 | Stop arbiter, evidence, lifecycle | ✓ | ✓ | ✓ (every turn with changes) | ✓ | ✓ native |
 | Git boundary hooks | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Qualified live in 1.0.1** | **required** | payload-tested; live on first use | payload-tested; live on first use | payload-tested; live on first use | when its entry point lands |
 
-**CodeRight speaks C04 natively.** It calls `lg-hook coderight <event>`. The Python `core/hooks/run.py` and the import of `core` as a library were retired on 18 December 2026.
+**CodeRight speaks C04 natively.** It calls `legion hook coderight <event>`. The Python `core/hooks/run.py` and the import of `core` as a library were retired on 18 December 2026.
 
 ---
 
@@ -635,7 +635,7 @@ hosts.
 
 ## 15. Privacy and network
 
-- Hooks make no network calls. The commit classifier is the tool `lg-decide`, which Legion's `post-commit` git hook starts detached after every commit. It is off by default and makes no external call until turned on (`decide.commit_classifier` `on`, an approved corpus file in `decide.commit_corpus`, and a ScaleDown key). It stays in shadow mode until `commit-accuracy` passes. When it is on, it sends the commit's diff (cut at a stated size) and the matching corpus rows to ScaleDown. It never runs in the stop, loop or squeeze hooks.
+- Hooks make no network calls. The commit classifier is the tool `legion decide`, which Legion's `post-commit` git hook starts detached after every commit. It is off by default and makes no external call until turned on (`decide.commit_classifier` `on`, an approved corpus file in `decide.commit_corpus`, and a ScaleDown key). It stays in shadow mode until `commit-accuracy` passes. When it is on, it sends the commit's diff (cut at a stated size) and the matching corpus rows to ScaleDown. It never runs in the stop, loop or squeeze hooks.
 - Network fetches happen only when you or a skill run a tool: `npx --yes <pkg>@<pin>` for browser tooling, `brew install` for MobileBuildMCP, the SEO CLI's own installer. These are tool installs started by a running skill, not background plugin traffic.
 - Standing orders and prompt records stay in `~/.legion/`.
 - MobileBuildMCP telemetry is switched off by its documented opt-out.
@@ -665,4 +665,4 @@ hosts.
 - **It does not make agents use the Blueprint graph.** It shows them the graph's state every session. The graph itself is stale on the Dell until RightKit's fix (rightkit#2014) reaches a Pulse build.
 - **It does not read the roughly 1,370 broker commits for the classifier.** That work, which v6 assigns to this chat, is separate and not part of 1.0.1.
 - **It does not edit your `settings.json`.** The file is yours. Consolidating its six PreToolUse hooks and the `Write(~/.claude/**)` allowance is a separate proposal to you, not lane work.
-- **It does not use a compiled Rust launcher for hooks** until the measurement of the Python hooks shows a need (the Python hooks were retired on 18 December 2026; the launcher `core/hooks/lg-hook` starts the Go `lg-hook`).
+- **It does not use a compiled Rust launcher for hooks** until the measurement of the Python hooks shows a need (the Python hooks were retired on 18 December 2026; the launcher `core/hooks/legion-hook` starts the Go `legion hook`).

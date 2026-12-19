@@ -93,9 +93,9 @@ func libVersionFromJSON(root, rel string) string {
 // LibFlavorSkillLibrary is skill-library/tools/manifest.py.
 var LibFlavorSkillLibrary = &LibFlavor{
 	LGTools: []string{
-		"lg-brand-identity", "lg-ci", "lg-conflicts", "lg-council", "lg-ctx", "lg-decide", "lg-designer", "lg-doctor",
+		"lg-brand-identity", "lg-ci", "lg-conflicts", "lg-council", "lg-ctx", "lg-decide", "lg-doctor",
 		"lg-files", "lg-foundation", "lg-guard", "lg-handoff", "lg-hotspots", "lg-hunks", "lg-install", "lg-mobile-build",
-		"lg-orders", "lg-qa", "lg-risk", "lg-route", "lg-seo", "lg-squeeze", "lg-stats", "lg-task", "lg-verify",
+		"lg-orders", "lg-risk", "lg-route", "lg-seo", "lg-squeeze", "lg-stats", "lg-task", "lg-verify",
 	},
 	ReleaseVersion: func(root string) string {
 		if s, ok := libPackageSettings(root)["version"].(string); ok && libVersionRE.MatchString(s) {
@@ -115,7 +115,7 @@ var LibFlavorSkillLibrary = &LibFlavor{
 var LibFlavorTools = &LibFlavor{
 	LGTools: []string{
 		"lg-verify", "lg-task", "lg-install", "lg-guard", "lg-orders", "lg-decide", "lg-doctor",
-		"lg-designer", "lg-qa", "lg-council", "lg-foundation", "lg-brand-identity", "lg-seo", "lg-mobile-build", "lg-route",
+		"lg-council", "lg-foundation", "lg-brand-identity", "lg-seo", "lg-mobile-build", "lg-route",
 	},
 	ReleaseVersion:  func(root string) string { return libVersionFromJSON(root, "release/version.json") },
 	FixedVisibility: "public",

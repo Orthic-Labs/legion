@@ -75,7 +75,7 @@ func TestUpdateTakesTheCompactArchiveAndUnpacksIt(t *testing.T) {
 	if len(a) == 0 || string(a) != string(b) {
 		t.Fatalf("the two archives unpack differently: %q and %q", a, b)
 	}
-	if info, err := os.Stat(filepath.Join(fromXz, "bin", "lg-hook")); err != nil || info.Mode().Perm()&0o100 == 0 {
+	if info, err := os.Stat(filepath.Join(fromXz, "bin", "legion")); err != nil || info.Mode().Perm()&0o100 == 0 {
 		t.Fatal("the hook program from the compact archive is not executable")
 	}
 }

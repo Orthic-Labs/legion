@@ -354,7 +354,7 @@ func (d *Deps) readIdeas(path string) (*ideasSession, *pyjson.Object, error) {
 
 func (d *Deps) cmdIdeasResult(args []string) int {
 	if len(args) != 1 {
-		return d.usageError("usage: lg-council ideas-result <ideas.json>")
+		return d.usageError("usage: legion council ideas-result <ideas.json>")
 	}
 	s, _, err := d.readIdeas(args[0])
 	if err != nil {
@@ -366,7 +366,7 @@ func (d *Deps) cmdIdeasResult(args []string) int {
 
 func (d *Deps) cmdIdeasEvents(args []string) int {
 	if len(args) != 1 {
-		return d.usageError("usage: lg-council ideas-events <ideas.json>")
+		return d.usageError("usage: legion council ideas-events <ideas.json>")
 	}
 	s, _, err := d.readIdeas(args[0])
 	if err != nil {
@@ -380,7 +380,7 @@ func (d *Deps) cmdIdeasEvents(args []string) int {
 }
 
 func (d *Deps) cmdValidateIdeas(args []string) int {
-	usage := "usage: lg-council validate-ideas <ideas.json> --request <req.json>"
+	usage := "usage: legion council validate-ideas <ideas.json> --request <req.json>"
 	if len(args) != 3 || args[1] != "--request" {
 		return d.usageError(usage)
 	}
@@ -417,8 +417,8 @@ func (d *Deps) cmdIdeasPayload(args []string) int {
 		{name: "instructions", required: true}, {name: "packet", required: true}, {name: "seat-payload", required: true},
 		{name: "ideas", required: true}, {name: "lens", required: true}, {name: "out"},
 	}
-	usage := "usage: lg-council ideas-payload [-h] --instructions INSTRUCTIONS --packet PACKET --seat-payload ROUND1_PAYLOAD --ideas IDEAS --lens LENS [--out OUT]"
-	values, code, done := d.parseFlags("lg-council ideas-payload", usage, specs, args)
+	usage := "usage: legion council ideas-payload [-h] --instructions INSTRUCTIONS --packet PACKET --seat-payload ROUND1_PAYLOAD --ideas IDEAS --lens LENS [--out OUT]"
+	values, code, done := d.parseFlags("legion council ideas-payload", usage, specs, args)
 	if done {
 		return code
 	}

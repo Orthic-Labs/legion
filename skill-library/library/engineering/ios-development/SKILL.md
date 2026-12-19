@@ -26,7 +26,7 @@ platform expertise within Legion, not a new authority, agent harness, or permiss
 3. For execution or tool-dependent work, follow the [tool setup](references/tool-setup.md#native-first-lifecycle)
    lifecycle: detect → select → reuse → authorized setup only when missing → verify → continue.
    The agent owns finding and proposing needed tools. Each workflow names one tool:
-   `lg-mobile-build` for build, test, run, simulator, device, logs and UI automation; `legion apple`
+   `legion mobile-build` for build, test, run, simulator, device, logs and UI automation; `legion apple`
    for catalog, preflight and extras ([tools](references/tools.md)). Load only the references
    the task needs from the [reference map](references/ios-workflows.md#reference-map).
 4. Make the smallest coherent change, then run the existing focused checks and the actual

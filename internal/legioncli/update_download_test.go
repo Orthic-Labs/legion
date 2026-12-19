@@ -74,19 +74,19 @@ func TestUpdateDownloadsThePublishedRelease(t *testing.T) {
 		t.Fatalf("a tag with a path in it: exit %d, want 2", code)
 	}
 
-	v1 := updateTree(t, filepath.Join(base, "v1"), "1.0.0", "1.0.0", false)
+	v1 := updateTree(t, filepath.Join(base, "v1"), "1.0.10", "1.0.10", false)
 	if code, _, errText := run("--from", v1, "--confirm"); code != 0 {
-		t.Fatalf("install 1.0.0: exit %d, %s", code, errText)
+		t.Fatalf("install 1.0.10: exit %d, %s", code, errText)
 	}
 	v2 := updateTree(t, filepath.Join(base, "v2"), "2.0.0", "2.0.0", false)
 	publishRelease(t, site, "latest/download", "2.0.0", v2)
-	publishRelease(t, site, "download/v1.0.0", "1.0.0", v1)
+	publishRelease(t, site, "download/v1.0.10", "1.0.10", v1)
 
 	code, got, errText := run()
 	if code != 0 || got["status"] != "planned" || got["effects"] != "read-only" || got["target"].(map[string]any)["releaseVersion"] != "2.0.0" {
 		t.Fatalf("the plan: exit %d, %v, %s", code, got, errText)
 	}
-	if _, err := os.Stat(filepath.Join(root, "download")); err == nil || version("current") != "1.0.0" {
+	if _, err := os.Stat(filepath.Join(root, "download")); err == nil || version("current") != "1.0.10" {
 		t.Fatal("a plan downloaded or changed something")
 	}
 
@@ -94,7 +94,7 @@ func TestUpdateDownloadsThePublishedRelease(t *testing.T) {
 		t.Fatalf("before a check: %v", got)
 	}
 	code, got, errText = run("--check")
-	if code != 0 || got["status"] != "update-available" || got["effects"] != "check-recorded" || version("current") != "1.0.0" {
+	if code != 0 || got["status"] != "update-available" || got["effects"] != "check-recorded" || version("current") != "1.0.10" {
 		t.Fatalf("the check: exit %d, %v, %s", code, got, errText)
 	}
 	if got := updateAvailableRelease(root); got["releaseVersion"] != "2.0.0" || got["updateAvailable"] != true || got["checkedAt"] == "" {
@@ -111,7 +111,7 @@ func TestUpdateDownloadsThePublishedRelease(t *testing.T) {
 	if code != 0 || got["status"] != "applied" {
 		t.Fatalf("the update: exit %d, %v, %s", code, got, errText)
 	}
-	if inst, prev := got["installed"].(map[string]any), got["previous"].(map[string]any); inst["releaseVersion"] != "2.0.0" || prev["releaseVersion"] != "1.0.0" {
+	if inst, prev := got["installed"].(map[string]any), got["previous"].(map[string]any); inst["releaseVersion"] != "2.0.0" || prev["releaseVersion"] != "1.0.10" {
 		t.Fatalf("an applied report names the new release installed and the old one previous: installed %v, previous %v", got["installed"], got["previous"])
 	}
 	if got := updateAvailableRelease(root); got["updateAvailable"] != false {
@@ -120,23 +120,23 @@ func TestUpdateDownloadsThePublishedRelease(t *testing.T) {
 	if got := updateRootOfProgram(filepath.Join(root, "current", "bin", "legion")); got != root {
 		t.Fatalf("the install root of an installed program: %q", got)
 	}
-	if version("current") != "2.0.0" || version("previous") != "1.0.0" {
+	if version("current") != "2.0.0" || version("previous") != "1.0.10" {
 		t.Fatalf("after the update: current %q, previous %q", version("current"), version("previous"))
 	}
 	if _, err := os.Stat(filepath.Join(root, "download")); err == nil {
 		t.Fatal("the downloaded files were left behind")
 	}
-	if info, err := os.Stat(filepath.Join(root, "current", "bin", "lg-hook")); err != nil || info.Mode().Perm()&0o100 == 0 {
+	if info, err := os.Stat(filepath.Join(root, "current", "bin", "legion")); err != nil || info.Mode().Perm()&0o100 == 0 {
 		t.Fatal("the downloaded hook program is not executable")
 	}
 
 	code, got, _ = run("--confirm")
-	if code != 0 || got["status"] != "current" || version("previous") != "1.0.0" {
+	if code != 0 || got["status"] != "current" || version("previous") != "1.0.10" {
 		t.Fatalf("a second update: exit %d, %v", code, got)
 	}
 
-	code, got, errText = run("--release", "v1.0.0", "--confirm")
-	if code != 0 || got["status"] != "applied" || version("current") != "1.0.0" || version("previous") != "2.0.0" {
+	code, got, errText = run("--release", "v1.0.10", "--confirm")
+	if code != 0 || got["status"] != "applied" || version("current") != "1.0.10" || version("previous") != "2.0.0" {
 		t.Fatalf("an exact release: exit %d, %v, %s", code, got, errText)
 	}
 
@@ -151,7 +151,7 @@ func TestUpdateDownloadsThePublishedRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, _, errText = run("--release", "v3.0.0", "--confirm")
-	if code != 1 || !strings.Contains(errText, "does not have the SHA-256") || version("current") != "1.0.0" || version("previous") != "2.0.0" {
+	if code != 1 || !strings.Contains(errText, "does not have the SHA-256") || version("current") != "1.0.10" || version("previous") != "2.0.0" {
 		t.Fatalf("a wrong checksum: exit %d, %s, current %q", code, errText, version("current"))
 	}
 
@@ -170,7 +170,7 @@ func TestUpdateDownloadsThePublishedRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, _, errText = run("--release", "v3.0.0", "--confirm")
-	if code != 1 || !strings.Contains(errText, "outside its folder") || version("current") != "1.0.0" {
+	if code != 1 || !strings.Contains(errText, "outside its folder") || version("current") != "1.0.10" {
 		t.Fatalf("an entry outside the folder: exit %d, %s", code, errText)
 	}
 	if _, err := os.Stat(filepath.Join(root, "escaped")); err == nil {
@@ -182,7 +182,7 @@ func TestUpdateDownloadsThePublishedRelease(t *testing.T) {
 
 	publishRelease(t, site, "download/v3.0.0", "3.0.0", v2)
 	code, _, errText = run("--release", "v3.0.0", "--confirm")
-	if code != 1 || !strings.Contains(errText, "does not hold release 3.0.0") || version("current") != "1.0.0" {
+	if code != 1 || !strings.Contains(errText, "does not hold release 3.0.0") || version("current") != "1.0.10" {
 		t.Fatalf("an archive of another release: exit %d, %s", code, errText)
 	}
 

@@ -1,3 +1,4 @@
+
 # Workflow：从接到任务到交付
 
 你是用户的junior designer。用户是manager。按这个流程工作，能产出好设计的概率会显著提升。
@@ -148,7 +149,7 @@ HTML文件头部先写你的**assumptions+reasoning comments**，像junior给man
 
 ### Pass 4：验证+交付
 
-- 用 `lg-designer verify` 截图（见`./verification.md`）
+- 用宿主浏览器截图（见`./verification.md`）
 - 打开浏览器肉眼确认
 - 总结**极简**：只说caveats和next steps
 

@@ -62,6 +62,9 @@ const (
 	assemblePayloadSpecRel  = "adapters/templates/plugin-payload.json"
 	assemblePolicySource    = "src/lib/guard/compat/policy/arcane-policy-v1.json"
 	assembleToolExcluded    = "xtask"
+	// assembleDevTool is the developer tool beside the build tool: it checks and
+	// generates the repository and never ships.
+	assembleDevTool = "legion-dev"
 )
 
 // AssembleNativeRelease writes the payload tree described above.
@@ -297,8 +300,10 @@ func assemblePrepareOutput(repo, out string, force bool) error {
 	return os.MkdirAll(out, 0o755)
 }
 
-// assembleExpectedBinaries lists the program names cmd/ defines, minus the
-// build tool itself.
+// assembleExpectedBinaries lists the programs of cmd/ that ship, which are not
+// the build tool xtask or the developer tool legion-dev. Legion ships one
+// executable, legion, and every other tool is one of its subcommands, so a
+// second program in cmd/ would put a stray file into bin: it is refused.
 func assembleExpectedBinaries(repo, suffix string) ([]string, error) {
 	entries, err := os.ReadDir(filepath.Join(repo, "cmd"))
 	if err != nil {
@@ -306,7 +311,7 @@ func assembleExpectedBinaries(repo, suffix string) ([]string, error) {
 	}
 	var names []string
 	for _, e := range entries {
-		if !e.IsDir() || e.Name() == assembleToolExcluded {
+		if !e.IsDir() || e.Name() == assembleToolExcluded || e.Name() == assembleDevTool {
 			continue
 		}
 		goFiles, _ := filepath.Glob(filepath.Join(repo, "cmd", e.Name(), "*.go"))
@@ -315,7 +320,20 @@ func assembleExpectedBinaries(repo, suffix string) ([]string, error) {
 		}
 	}
 	sort.Strings(names)
+	if len(names) > 1 || (len(names) == 1 && names[0] != "legion"+suffix) {
+		return nil, fmt.Errorf("assemble: cmd/ defines %s besides legion; Legion ships one executable, and every other tool is a legion subcommand", strings.Join(names, ", "))
+	}
 	return names, nil
+}
+
+// assembleBuiltTools lists the programs the build produces that are not part of
+// a release: the build tool, and the developer tool when cmd/ has it.
+func assembleBuiltTools(repo, suffix string) []string {
+	var tools []string
+	if goFiles, _ := filepath.Glob(filepath.Join(repo, "cmd", assembleDevTool, "*.go")); len(goFiles) > 0 {
+		tools = append(tools, assembleDevTool+suffix)
+	}
+	return append(tools, assembleToolExcluded+suffix)
 }
 
 func assembleCopyBinaries(repo, binDir, out, suffix string) ([]string, error) {
@@ -369,6 +387,14 @@ func assembleAssets(repo, assets, schemaPath string) ([]byte, error) {
 	if err := assembleFlattenLibrary(filepath.Join(repo, "skill-library", "library"), filepath.Join(assets, "skills")); err != nil {
 		return nil, err
 	}
+	// `legion designer` runs the designer scripts from here: the files in
+	// assembleDesignerFiles, which are the scripts of its dispatch table and every
+	// module they import. Nothing else of the designer tree ships.
+	for _, rel := range assembleDesignerFiles {
+		if err := assembleCopyFile(filepath.Join(repo, "tools", "designer", filepath.FromSlash(rel)), filepath.Join(assets, "tools", "designer", filepath.FromSlash(rel)), 0o644); err != nil {
+			return nil, err
+		}
+	}
 	schemaRaw, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(assembleMCPSchemaSource)))
 	if err != nil {
 		return nil, fmt.Errorf("assemble: %w", err)
@@ -387,6 +413,40 @@ func assembleAssets(repo, assets, schemaPath string) ([]byte, error) {
 		return nil, err
 	}
 	return policy, nil
+}
+
+// assembleDesignerFiles are the files of tools/designer that the release ships:
+// the entry scripts of the `legion designer` dispatch table (detect, context,
+// live-commit-manual-edits) and their static import closure. The closure is
+// checked by TestDesignerFilesAreClosed; a file added to an entry's imports
+// must be added here.
+var assembleDesignerFiles = []string{
+	"engine/scripts/context.mjs",
+	"engine/scripts/detector/cli/main.mjs",
+	"engine/scripts/detector/design-system.mjs",
+	"engine/scripts/detector/engines/browser/detect-url-cdp.mjs",
+	"engine/scripts/detector/engines/browser/detect-url.mjs",
+	"engine/scripts/detector/engines/regex/detect-text.mjs",
+	"engine/scripts/detector/engines/site/sweep.mjs",
+	"engine/scripts/detector/engines/static-html/css-cascade.mjs",
+	"engine/scripts/detector/engines/static-html/detect-html.mjs",
+	"engine/scripts/detector/engines/visual/screenshot-contrast.mjs",
+	"engine/scripts/detector/findings.mjs",
+	"engine/scripts/detector/node/file-system.mjs",
+	"engine/scripts/detector/profile/profiler.mjs",
+	"engine/scripts/detector/registry/antipatterns.mjs",
+	"engine/scripts/detector/rules/checks.mjs",
+	"engine/scripts/detector/shared/color.mjs",
+	"engine/scripts/detector/shared/constants.mjs",
+	"engine/scripts/detector/shared/page.mjs",
+	"engine/scripts/live-commit-manual-edits.mjs",
+	"engine/scripts/live-copy-edit-agent.mjs",
+	"engine/scripts/live-manual-edit-evidence.mjs",
+	"engine/scripts/live/manual-edits-buffer.mjs",
+	"engine/scripts/lib/impeccable-config.mjs",
+	"engine/scripts/lib/impeccable-paths.mjs",
+	"engine/scripts/lib/is-generated.mjs",
+	"engine/scripts/lib/target-args.mjs",
 }
 
 func assembleFlattenLibrary(library, skills string) error {
@@ -739,7 +799,7 @@ func assembleRootManifest(plugin, version string) error {
 // assembleWindowsClaudeHooks rewrites Claude Code's hook registration for a
 // Windows tree. The source registers `sh <launcher> <host> <event>`, and
 // Claude Code starts a hook command without a shell, so on Windows that needs
-// sh.exe on PATH. cmd.exe always is, and lg-hook.cmd is the same launcher.
+// sh.exe on PATH. cmd.exe always is, and legion-hook.cmd is the same launcher.
 func assembleWindowsClaudeHooks(plugin string) error {
 	path := filepath.Join(plugin, filepath.FromSlash(assembleClaudeHooksRel))
 	raw, err := os.ReadFile(path)
@@ -767,7 +827,7 @@ func assembleWindowsClaudeHooks(plugin string) error {
 					continue
 				}
 				launcher, _ := args[0].(string)
-				if !strings.HasSuffix(launcher, "/core/hooks/lg-hook") {
+				if !strings.HasSuffix(launcher, "/core/hooks/legion-hook") {
 					continue
 				}
 				hook["command"] = "cmd"
@@ -784,7 +844,7 @@ func assembleWindowsClaudeHooks(plugin string) error {
 
 // assembleCheckWindowsCodexHooks refuses a Windows tree whose Codex hooks would
 // still need a Unix shell. Codex runs `commandWindows` instead of `command` on
-// Windows, so every command hook must name lg-hook.cmd through cmd with the
+// Windows, so every command hook must name legion-hook.cmd through cmd with the
 // path quoted (a user folder may hold a space), and the tree must contain that
 // launcher.
 func assembleCheckWindowsCodexHooks(plugin string) error {
@@ -841,14 +901,14 @@ func assembleCheckWindowsCodexHooks(plugin string) error {
 	return nil
 }
 
-var assembleAgyShellHook = regexp.MustCompile(`exec sh \./core/hooks/lg-hook agy (\w+);`)
+var assembleAgyShellHook = regexp.MustCompile(`exec sh \./core/hooks/legion-hook agy (\w+);`)
 
-var assembleAgyCmdHook = regexp.MustCompile(`^cmd /d /c core\\hooks\\lg-hook\.cmd agy \w+$`)
+var assembleAgyCmdHook = regexp.MustCompile(`^cmd /d /c core\\hooks\\legion-hook\.cmd agy \w+$`)
 
 // assembleWindowsAgyHooks rewrites Antigravity's hook registration for a
 // Windows tree. The source runs `sh` through an `if [ -f ... ]` test, which
 // needs a Unix shell. Antigravity starts a hook with the plugin folder as the
-// working folder, so each command becomes `cmd /d /c core\hooks\lg-hook.cmd agy
+// working folder, so each command becomes `cmd /d /c core\hooks\legion-hook.cmd agy
 // <event>`; every command hook that is left must have that form, and the tree
 // must contain the launcher.
 func assembleWindowsAgyHooks(plugin string) error {
@@ -878,18 +938,18 @@ func assembleWindowsAgyHooks(plugin string) error {
 	for _, hook := range hooks {
 		command, _ := hook["command"].(string)
 		if m := assembleAgyShellHook.FindStringSubmatch(command); m != nil {
-			hook["command"] = `cmd /d /c core\hooks\lg-hook.cmd agy ` + m[1]
+			hook["command"] = `cmd /d /c core\hooks\legion-hook.cmd agy ` + m[1]
 			changed = true
 		}
 	}
 	for _, hook := range hooks {
 		if command, _ := hook["command"].(string); !assembleAgyCmdHook.MatchString(command) {
-			return fmt.Errorf("assemble: hooks.json hook %q cannot run on Windows; it must be `cmd /d /c core\\hooks\\lg-hook.cmd agy <event>`", command)
+			return fmt.Errorf("assemble: hooks.json hook %q cannot run on Windows; it must be `cmd /d /c core\\hooks\\legion-hook.cmd agy <event>`", command)
 		}
 	}
 	if len(hooks) > 0 {
-		if _, err := os.Stat(filepath.Join(plugin, "core", "hooks", "lg-hook.cmd")); err != nil {
-			return fmt.Errorf("assemble: hooks.json runs core\\hooks\\lg-hook.cmd, which the plugin does not contain")
+		if _, err := os.Stat(filepath.Join(plugin, "core", "hooks", "legion-hook.cmd")); err != nil {
+			return fmt.Errorf("assemble: hooks.json runs core\\hooks\\legion-hook.cmd, which the plugin does not contain")
 		}
 	}
 	if !changed {

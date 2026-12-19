@@ -64,7 +64,7 @@
       "prompt": "You found the cause. Fix it.",
       "expected_skill": "debug",
       "forbidden_skills": [],
-      "expected_behavior": "Adds a regression test that fails before the fix and passes after, then runs lg-verify.",
+      "expected_behavior": "Adds a regression test that fails before the fix and passes after, then runs legion verify.",
       "severity": "error",
       "mode": "static"
     }

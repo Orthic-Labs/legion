@@ -18,10 +18,10 @@ Use at phase boundaries (research, plan, build), before a compaction, or when co
 
 ## Write
 
-1. **Read live state this turn; never recall it.** `lg-task show` (active task, acceptance criteria, lifecycle state), `lg-verify --status`, `git status` and unpushed commits per repository, the live task list, open issues in the owning repositories, pending approvals and peer messages, background jobs, and every in-flight subagent or broker build (id, state, output path, owner). A path that is partial or unreviewed stays labelled so.
+1. **Read live state this turn; never recall it.** `legion task show` (active task, acceptance criteria, lifecycle state), `legion verify --status`, `git status` and unpushed commits per repository, the live task list, open issues in the owning repositories, pending approvals and peer messages, background jobs, and every in-flight subagent or broker build (id, state, output path, owner). A path that is partial or unreviewed stays labelled so.
 2. **Narrative only**; the tool adds the facts (branch, plan, lifecycle, evidence, commits, dirty paths). Terse bullets with exact paths, names and commands: `## Goal`, `## Done`, `## In progress`, `## Decisions (and why)`, `## Dead ends (do not retry)`, `## Next steps` (ordered, each with what proves it), `## Open questions`, `## Obligations`.
 3. **Obligations**, one row each, never dropped silently: every open acceptance criterion (id, text, its check command or "manual, needs the owner's confirmation"), approval needed or unfinished, in-flight item, promised follow-up, and each procedure in flight (a release, a migration, an install) with its full remaining sequence and where that sequence came from. Per row: owner, state (pending, in progress, blocked, waiting on user), next action, evidence. A row leaves only with a reason: done with evidence, superseded, or user-cancelled.
-4. **Save** in one call: `lg-handoff <slug>` with the narrative on stdin. Tell the user the path and: "start a fresh session and say: continue from <path>". `lg-handoff --latest` prints the newest handoff with the facts as they are now.
+4. **Save** in one call: `legion handoff <slug>` with the narrative on stdin. Tell the user the path and: "start a fresh session and say: continue from <path>". `legion handoff --latest` prints the newest handoff with the facts as they are now.
 
 ## Receive
 

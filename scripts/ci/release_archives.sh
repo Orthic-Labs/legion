@@ -32,7 +32,7 @@ variant() {
 	sed -i "s/\"version\": *\"$version\"/\"version\": \"$number\"/" "$work/$name/src/release/version.json"
 	(cd "$work/$name/src" && go run ./cmd/legion-dev generate-adapters >/dev/null)
 	if [ "$name" = failing ]; then
-		printf 'package main\n\nimport (\n\t"fmt"\n\t"os"\n)\n\nfunc main() {\n\tfmt.Fprintln(os.Stderr, "lg-install: this build fails on purpose")\n\tos.Exit(7)\n}\n' >"$work/$name/src/cmd/lg-install/main.go"
+		printf 'package main\n\nimport (\n\t"fmt"\n\t"os"\n\n\t"github.com/Orthic-Labs/legion/internal/legioncli"\n)\n\nfunc main() {\n\tif len(os.Args) > 2 && os.Args[1] == "install" && os.Args[2] == "path" {\n\t\tfmt.Fprintln(os.Stderr, "legion install: this build fails on purpose")\n\t\tos.Exit(7)\n\t}\n\tos.Exit(legioncli.Run(os.Args[1:], os.Stdout, os.Stderr))\n}\n' >"$work/$name/src/cmd/legion/main.go"
 	fi
 	go run ./cmd/xtask package-release --repo "$work/$name/src" --out "$work/$name/out" --targets "$target" >/dev/null
 }

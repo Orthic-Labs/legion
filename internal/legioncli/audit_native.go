@@ -239,7 +239,7 @@ func runNativeAudit(root, runArg, expectedPath, shellcheck string, timeout time.
 		"applicableProviders": summary.ApplicableIDs, "selectedApplicableProviders": summary.SelectedIDs,
 		"excludedApplicableProviders": summary.ExcludedIDs, "fullScope": !summary.FilteredRun,
 		"scope": map[string]any{"total": scope.Total, "classified": scope.Classified, "unclassified": len(scope.Unclassified), "languages": scope.Languages, "inventoryOnlyLanguages": scope.InventoryOnly},
-		"next":  []string{"legion verify " + runDir, "legion report " + filepath.Join(runDir, "report.json") + " --format md"},
+		"next":  []string{"legion audit verify " + runDir, "legion report " + filepath.Join(runDir, "report.json") + " --format md"},
 	}
 	return finishNative(out, errOut, doc, code)
 }

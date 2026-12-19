@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "legion",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "displayName": "Legion",
   "description": "Legion routes work to the right role (Sage plans, Alchemist builds, Oracle verifies, Arcane routes), keeps agents inside their scope and checks completion against evidence. Skills, hooks, tools and ten roles for Claude Code.",
   "author": {
@@ -35,25 +35,25 @@
     "SCALEDOWN_API_KEY": {
       "type": "string",
       "title": "ScaleDown API key (optional)",
-      "description": "Used only by lg-decide when a decision backend is switched on. Hooks never use it.",
+      "description": "Used only by legion decide when a decision backend is switched on. Hooks never use it.",
       "sensitive": true
     },
     "SUBQ_API_KEY": {
       "type": "string",
       "title": "SubQ API key (optional)",
-      "description": "Used only by lg-decide when a decision backend is switched on. Hooks never use it.",
+      "description": "Used only by legion decide when a decision backend is switched on. Hooks never use it.",
       "sensitive": true
     },
     "TYPESAFE_API_KEY": {
       "type": "string",
       "title": "TypeSafe API key (optional)",
-      "description": "Used only by lg-decide when a decision backend is switched on. Hooks never use it.",
+      "description": "Used only by legion decide when a decision backend is switched on. Hooks never use it.",
       "sensitive": true
     },
     "OPENROUTER_API_KEY": {
       "type": "string",
       "title": "OpenRouter API key (optional)",
-      "description": "Used only by lg-decide when a decision backend is switched on. Hooks never use it.",
+      "description": "Used only by legion decide when a decision backend is switched on. Hooks never use it.",
       "sensitive": true
     }
   }

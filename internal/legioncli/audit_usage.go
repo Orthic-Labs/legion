@@ -37,7 +37,7 @@ second look per group of findings; report writes report.md and verdict.json with
 the verdict BLOCK, UNKNOWN or PASS and "reviewed N of M files". A GAP in a required
 check, or a file nobody read, makes the verdict UNKNOWN unless a sample was asked
 for with --sample, and then PASS covers only the files read.
-An ordinary run is unsigned: legion verify RUN_DIR re-derives its verdict, and
+An ordinary run is unsigned: legion audit verify RUN_DIR re-derives its verdict, and
 legion audit gate never returns eligible for it.
 Exit status of the ordinary audit and of report: 0 PASS, 1 BLOCK, 2 UNKNOWN; 5 a
 run that does not hold together.
@@ -50,7 +50,7 @@ report.json, report.sarif, inventory.json, the provider receipts and the signed
 journal to RUN_DIR. A provider the Go build cannot run, and every reasoning lens,
 stays an explicit coverage gap; none is reported as passed. RUN_DIR inside ROOT
 must sit under ROOT/.audit/. --plan-only freezes and signs the plan only.
-Run: legion verify RUN_DIR; legion report RUN_DIR/report.json --format md.
+Run: legion audit verify RUN_DIR; legion report RUN_DIR/report.json --format md.
 Exit status: with --out, 0 clean, 1 findings, 2 incomplete; with --plan, 1
 incomplete or failed; 2 for a usage error.
 `

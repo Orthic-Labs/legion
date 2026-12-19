@@ -51,6 +51,9 @@ func newAssembleRepo(t *testing.T) string {
 	for _, rel := range []string{"adapters/templates/plugin-payload.json", "adapters/templates/plugin-rules.md", ".github/orthic-labs-mark.svg"} {
 		copyRealRepoFile(t, repo, rel)
 	}
+	for _, rel := range assembleDesignerFiles {
+		copyRealRepoFile(t, repo, "tools/designer/"+rel)
+	}
 	files := map[string]string{
 		"release/version.json":                              `{"schemaVersion":1,"kind":"legion-release-version","version":"1.0.1"}`,
 		".claude-plugin/plugin.json":                        `{"name":"legion","version":"1.0.1","description":"a & b"}`,
@@ -65,7 +68,7 @@ func newAssembleRepo(t *testing.T) string {
 		"skills/alchemist/__pycache__/x.pyc":                "junk",
 		"adapters/claude/agents/alchemist.md":               "agent\n",
 		"adapters/codex/agents/alchemist.toml":              "agent\n",
-		"core/hooks/lg-hook":                                "#!/bin/sh\n",
+		"core/hooks/legion-hook":                            "#!/bin/sh\n",
 		"core/hooks/__pycache__/run.cpython.pyc":            "junk",
 		"src/registry/skills/index.json":                    `{"schemaVersion":2,"bundles":[{"id":"alchemist","source":"skills/alchemist/SKILL.md","manifest":null},{"id":"plan","source":"skills/plan/SKILL.md","manifest":null}]}`,
 		"src/config/capability-aliases.json":                `{}`,
@@ -75,7 +78,7 @@ func newAssembleRepo(t *testing.T) string {
 		"src/registry/mcp-tools.json":                       fixtureMCPSchema,
 		"src/lib/guard/compat/policy/arcane-policy-v1.json": fixturePolicy,
 		"cmd/legion/main.go":                                "package main\n",
-		"cmd/lg-hook/main.go":                               "package main\n",
+		"cmd/legion-dev/main.go":                            "package main\n",
 		"cmd/xtask/main.go":                                 "package main\n",
 		"skill-library/library/engineering/plan/SKILL.md":   fixtureLibrarySkill,
 		"skill-library/library/_shared/shared.md":           "shared\n",
@@ -90,7 +93,7 @@ func newAssembleRepo(t *testing.T) string {
 func newAssembleBins(t *testing.T, suffix string) string {
 	t.Helper()
 	bins := t.TempDir()
-	for _, name := range []string{"legion", "lg-hook", "xtask"} {
+	for _, name := range []string{"legion", "legion-dev", "xtask"} {
 		writeAssembleFile(t, bins, name+suffix, "binary "+name)
 	}
 	return bins
@@ -128,18 +131,21 @@ func TestAssembleNativeReleaseWritesAVerifiedPayload(t *testing.T) {
 	if res.Status != "complete" || !res.Verified || res.ReleaseVersion != "1.0.1" || res.RuntimeSHA256 == "" {
 		t.Fatalf("result = %+v", res)
 	}
-	if strings.Join(res.Binaries, ",") != "legion"+hostSuffix()+",lg-hook"+hostSuffix() {
-		t.Fatalf("binaries = %v (the build tool must not ship)", res.Binaries)
+	if strings.Join(res.Binaries, ",") != "legion"+hostSuffix() {
+		t.Fatalf("binaries = %v (Legion ships one executable: neither the build tool nor the developer tool ships)", res.Binaries)
+	}
+	if entries, err := os.ReadDir(filepath.Join(out, "bin")); err != nil || len(entries) != 1 || entries[0].Name() != "legion"+hostSuffix() {
+		t.Fatalf("bin of the payload = %v (%v)", entries, err)
 	}
 	for _, rel := range []string{
-		"bin/legion" + hostSuffix(), "bin/lg-hook" + hostSuffix(),
+		"bin/legion" + hostSuffix(),
 		"share/legion/release.json", "share/legion/composition.json",
 		"share/legion/assets/registry/index.json", "share/legion/assets/registry/capability-aliases.json",
 		"share/legion/assets/schemas/mcp-tools.schema.json", "share/legion/assets/policy/arcane-m1-policy.json",
 		"share/legion/assets/skills/alchemist/SKILL.md", "share/legion/assets/skills/plan/SKILL.md", "share/legion/assets/skills/_shared/shared.md",
 		"plugin/.claude-plugin/plugin.json", "plugin/.codex-plugin/plugin.json", "plugin/.antigravity-plugin/plugin.json", "plugin/.muse-plugin/plugin.json",
 		"plugin/skills/alchemist/SKILL.md", "plugin/hooks.json", "plugin/hooks/claude-hooks.json",
-		"plugin/rules/AGENTS.md", "plugin/assets/logo.svg", "plugin/core/hooks/lg-hook",
+		"plugin/rules/AGENTS.md", "plugin/assets/logo.svg", "plugin/core/hooks/legion-hook",
 		".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json",
 	} {
 		if !exists(out, rel) {
@@ -370,9 +376,14 @@ func TestAssembleRefusals(t *testing.T) {
 	}{
 		{"no repository", func(t *testing.T, f *fixture) AssembleOptions { return AssembleOptions{} }, "repository root is required"},
 		{"missing binary", func(t *testing.T, f *fixture) AssembleOptions {
-			os.Remove(filepath.Join(f.bins, "lg-hook"+hostSuffix()))
+			os.Remove(filepath.Join(f.bins, "legion"+hostSuffix()))
 			return AssembleOptions{RepoRoot: f.repo, BinDir: f.bins, Out: f.out}
-		}, "lg-hook"},
+		}, "legion"},
+		{"a second program in cmd", func(t *testing.T, f *fixture) AssembleOptions {
+			writeAssembleFile(t, f.repo, "cmd/lg-hook/main.go", "package main\n")
+			writeAssembleFile(t, f.bins, "lg-hook"+hostSuffix(), "binary lg-hook")
+			return AssembleOptions{RepoRoot: f.repo, BinDir: f.bins, Out: f.out}
+		}, "Legion ships one executable"},
 		{"output holds the repository", func(t *testing.T, f *fixture) AssembleOptions {
 			return AssembleOptions{RepoRoot: f.repo, BinDir: f.bins, Out: filepath.Dir(f.repo)}
 		}, "contains the repository"},
@@ -547,7 +558,7 @@ func TestAWindowsTreeStartsClaudeHooksThroughCmd(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	source := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh","args":["${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook","claude","stop"],"timeout":12},{"type":"command","command":"node","args":["x.js"]}]}]}}`
+	source := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh","args":["${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook","claude","stop"],"timeout":12},{"type":"command","command":"node","args":["x.js"]}]}]}}`
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -571,7 +582,7 @@ func TestAWindowsTreeStartsClaudeHooksThroughCmd(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := doc.Hooks["Stop"][0].Hooks
-	want := []string{"/d", "/c", `${CLAUDE_PLUGIN_ROOT}\core\hooks\lg-hook.cmd`, "claude", "stop"}
+	want := []string{"/d", "/c", `${CLAUDE_PLUGIN_ROOT}\core\hooks\legion-hook.cmd`, "claude", "stop"}
 	if got[0].Command != "cmd" || strings.Join(got[0].Args, "|") != strings.Join(want, "|") || got[0].Timeout != 12 {
 		t.Fatalf("the Legion hook: %+v", got[0])
 	}
@@ -588,7 +599,7 @@ func newCodexHooksRepo(t *testing.T) string {
 	repo := newAssembleRepo(t)
 	writeAssembleFile(t, repo, ".codex-plugin/plugin.json", `{"name":"legion","version":"1.0.1","hooks":"./core/hooks/codex.json"}`)
 	copyRealRepoFile(t, repo, "core/hooks/codex.json")
-	copyRealRepoFile(t, repo, "core/hooks/lg-hook.cmd")
+	copyRealRepoFile(t, repo, "core/hooks/legion-hook.cmd")
 	copyRealRepoFile(t, repo, "hooks.json")
 	return repo
 }
@@ -624,7 +635,7 @@ func TestAWindowsTreeStartsCodexHooksThroughCmd(t *testing.T) {
 		for _, group := range groups {
 			for _, hook := range group.Hooks {
 				seen++
-				if !strings.HasPrefix(hook.CommandWindows, `cmd /d /s /c ""%PLUGIN_ROOT%\core\hooks\lg-hook.cmd" codex `) {
+				if !strings.HasPrefix(hook.CommandWindows, `cmd /d /s /c ""%PLUGIN_ROOT%\core\hooks\legion-hook.cmd" codex `) {
 					t.Errorf("%s: commandWindows = %q", event, hook.CommandWindows)
 				}
 				if strings.Contains(hook.CommandWindows, "sh ") || strings.Contains(hook.CommandWindows, "$PLUGIN_ROOT") {
@@ -636,7 +647,7 @@ func TestAWindowsTreeStartsCodexHooksThroughCmd(t *testing.T) {
 	if seen != 7 {
 		t.Fatalf("checked %d Codex hooks, want 7", seen)
 	}
-	if !exists(out, "plugin/core/hooks/lg-hook.cmd") {
+	if !exists(out, "plugin/core/hooks/legion-hook.cmd") {
 		t.Fatal("the Windows tree lacks the launcher its Codex hooks name")
 	}
 }
@@ -653,7 +664,7 @@ func TestAUnixTreeKeepsItsCodexHooksAsWritten(t *testing.T) {
 	for event, groups := range readCodexHooks(t, out, "plugin/core/hooks/codex.json").Hooks {
 		for _, group := range groups {
 			for _, hook := range group.Hooks {
-				if !strings.HasPrefix(hook.Command, `sh "$PLUGIN_ROOT/core/hooks/lg-hook" codex `) {
+				if !strings.HasPrefix(hook.Command, `sh "$PLUGIN_ROOT/core/hooks/legion-hook" codex `) {
 					t.Errorf("%s: command = %q", event, hook.Command)
 				}
 			}
@@ -670,7 +681,7 @@ func windowsAssemble(t *testing.T, repo string) (string, error) {
 
 func TestAWindowsTreeAcceptsTheQuotedCodexLauncher(t *testing.T) {
 	repo := newCodexHooksRepo(t)
-	writeAssembleFile(t, repo, "core/hooks/codex.json", `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh x","commandWindows":"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex stop\""}]}]}}`)
+	writeAssembleFile(t, repo, "core/hooks/codex.json", `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh x","commandWindows":"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd\" codex stop\""}]}]}}`)
 	if _, err := windowsAssemble(t, repo); err != nil {
 		t.Fatal(err)
 	}
@@ -717,7 +728,7 @@ func TestAWindowsTreeStartsAntigravityHooksThroughCmd(t *testing.T) {
 	}
 	want := map[string]string{"SessionStart": "session_start", "PreInvocation": "pre_invocation", "PreToolUse": "pre_tool", "PostToolUse": "post_tool", "Stop": "stop"}
 	for event, slug := range want {
-		if got := commands[event]; len(got) != 1 || got[0] != `cmd /d /c core\hooks\lg-hook.cmd agy `+slug {
+		if got := commands[event]; len(got) != 1 || got[0] != `cmd /d /c core\hooks\legion-hook.cmd agy `+slug {
 			t.Errorf("%s: %q", event, got)
 		}
 	}
@@ -749,7 +760,7 @@ func TestAWindowsTreeRefusesAntigravityHooksThatCannotRun(t *testing.T) {
 	t.Run("a launcher the tree lacks", func(t *testing.T) {
 		repo := newCodexHooksRepo(t)
 		writeAssembleFile(t, repo, ".codex-plugin/plugin.json", `{"name":"legion","version":"1.0.1"}`)
-		if err := os.Remove(filepath.Join(repo, "core", "hooks", "lg-hook.cmd")); err != nil {
+		if err := os.Remove(filepath.Join(repo, "core", "hooks", "legion-hook.cmd")); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := windowsAssemble(t, repo); err == nil || !strings.Contains(err.Error(), "which the plugin does not contain") {
@@ -760,17 +771,17 @@ func TestAWindowsTreeRefusesAntigravityHooksThatCannotRun(t *testing.T) {
 
 func TestAWindowsTreeRefusesCodexHooksThatNeedAUnixShell(t *testing.T) {
 	hook := func(windows string) string {
-		return `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex stop","commandWindows":` + windows + `}]}]}}`
+		return `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh \"$PLUGIN_ROOT/core/hooks/legion-hook\" codex stop","commandWindows":` + windows + `}]}]}}`
 	}
 	tests := []struct {
 		name, hooks, want string
 	}{
 		{"no commandWindows", `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"sh x"}]}]}}`, "needs a commandWindows"},
-		{"sh launcher", hook(`"sh \"%PLUGIN_ROOT%/core/hooks/lg-hook\" codex stop"`), "needs a commandWindows"},
-		{"PLUGIN_ROOT left unquoted", hook(`"cmd /d /c %PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd codex stop"`), "needs a commandWindows"},
-		{"the old unquoted launcher under /s", hook(`"cmd /d /s /c %PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd codex stop"`), "needs a commandWindows"},
-		{"a launcher outside the plugin root", hook(`"cmd /d /s /c \"\"C:\\tools\\lg-hook.cmd\" codex stop\""`), "must run a quoted .cmd launcher"},
-		{"a launcher that is not .cmd", hook(`"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook\" codex stop\""`), "must run a quoted .cmd launcher"},
+		{"sh launcher", hook(`"sh \"%PLUGIN_ROOT%/core/hooks/legion-hook\" codex stop"`), "needs a commandWindows"},
+		{"PLUGIN_ROOT left unquoted", hook(`"cmd /d /c %PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd codex stop"`), "needs a commandWindows"},
+		{"the old unquoted launcher under /s", hook(`"cmd /d /s /c %PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd codex stop"`), "needs a commandWindows"},
+		{"a launcher outside the plugin root", hook(`"cmd /d /s /c \"\"C:\\tools\\legion-hook.cmd\" codex stop\""`), "must run a quoted .cmd launcher"},
+		{"a launcher that is not .cmd", hook(`"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\legion-hook\" codex stop\""`), "must run a quoted .cmd launcher"},
 		{"a launcher the tree lacks", hook(`"cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\missing.cmd\" codex stop\""`), "does not contain"},
 		{"no command hooks", `{"hooks":{}}`, "declares no command hooks"},
 	}

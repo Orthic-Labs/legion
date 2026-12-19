@@ -132,7 +132,7 @@ func pluginBranchWindowsTree(plugin string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return bytes.Contains(raw, []byte(`lg-hook.cmd`)), nil
+	return bytes.Contains(raw, []byte(`legion-hook.cmd`)), nil
 }
 
 func PluginBranch(opts PluginBranchOptions) (PluginBranchResult, error) {
@@ -170,7 +170,7 @@ func PluginBranch(opts PluginBranchOptions) (PluginBranchResult, error) {
 	if windows {
 		return result, errors.New("plugin-branch: this tree was assembled for Windows; the branch serves every system and is made from a macOS or Linux tree")
 	}
-	for _, need := range []string{".claude-plugin/plugin.json", "core/hooks/lg-hook", "core/hooks/lg-hook.cmd", assembleClaudeHooksRel} {
+	for _, need := range []string{".claude-plugin/plugin.json", "core/hooks/legion-hook", "core/hooks/legion-hook.cmd", assembleClaudeHooksRel} {
 		if info, err := os.Stat(filepath.Join(plugin, filepath.FromSlash(need))); err != nil || !info.Mode().IsRegular() {
 			return result, fmt.Errorf("plugin-branch: the plugin has no %s", need)
 		}

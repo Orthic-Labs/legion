@@ -13,16 +13,16 @@ func pluginBranchTestTree(t *testing.T) (string, string) {
 	base := t.TempDir()
 	repo, tree := filepath.Join(base, "repo"), filepath.Join(base, "tree")
 	files := map[string]string{
-		filepath.Join(repo, ".claude-plugin", "marketplace.json"):      `{"name":"orthic-labs","owner":{"name":"Orthic Labs"},"plugins":[{"name":"legion","source":"./","version":"0.0.1"}]}`,
-		filepath.Join(tree, "bin", "legion"):                           "\x7fELF program",
-		filepath.Join(tree, "share", "legion", "release.json"):         `{"releaseVersion":"1.0.1","sourceRevision":"abc"}`,
-		filepath.Join(tree, "plugin", "legion-release.json"):           `{"kind":"legion-plugin-release","releaseVersion":"1.0.1","sourceRevision":"abc"}`,
-		filepath.Join(tree, "plugin", ".claude-plugin", "plugin.json"): `{"name":"legion"}`,
-		filepath.Join(tree, "plugin", "core", "hooks", "lg-hook"):      "exit 0\n",
-		filepath.Join(tree, "plugin", "core", "hooks", "lg-hook.cmd"):  "exit /b 0\r\n",
-		filepath.Join(tree, "plugin", "hooks", "claude-hooks.json"):    `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"sh","args":["${CLAUDE_PLUGIN_ROOT}/core/hooks/lg-hook","claude","session_start"]}]}]}}`,
-		filepath.Join(tree, "plugin", "skills", "review", "SKILL.md"):  "# review\n",
-		filepath.Join(tree, "plugin", "__pycache__", "left.pyc"):       "cache",
+		filepath.Join(repo, ".claude-plugin", "marketplace.json"):         `{"name":"orthic-labs","owner":{"name":"Orthic Labs"},"plugins":[{"name":"legion","source":"./","version":"0.0.1"}]}`,
+		filepath.Join(tree, "bin", "legion"):                              "\x7fELF program",
+		filepath.Join(tree, "share", "legion", "release.json"):            `{"releaseVersion":"1.0.1","sourceRevision":"abc"}`,
+		filepath.Join(tree, "plugin", "legion-release.json"):              `{"kind":"legion-plugin-release","releaseVersion":"1.0.1","sourceRevision":"abc"}`,
+		filepath.Join(tree, "plugin", ".claude-plugin", "plugin.json"):    `{"name":"legion"}`,
+		filepath.Join(tree, "plugin", "core", "hooks", "legion-hook"):     "exit 0\n",
+		filepath.Join(tree, "plugin", "core", "hooks", "legion-hook.cmd"): "exit /b 0\r\n",
+		filepath.Join(tree, "plugin", "hooks", "claude-hooks.json"):       `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"sh","args":["${CLAUDE_PLUGIN_ROOT}/core/hooks/legion-hook","claude","session_start"]}]}]}}`,
+		filepath.Join(tree, "plugin", "skills", "review", "SKILL.md"):     "# review\n",
+		filepath.Join(tree, "plugin", "__pycache__", "left.pyc"):          "cache",
 	}
 	for path, text := range files {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -51,7 +51,7 @@ func TestThePluginBranchHoldsThePluginFolderAloneAndTheMarketplacePointsAtItByRe
 			t.Fatalf("the branch folder holds %s", absent)
 		}
 	}
-	for _, present := range []string{"legion-release.json", ".claude-plugin/plugin.json", "core/hooks/lg-hook", "skills/review/SKILL.md"} {
+	for _, present := range []string{"legion-release.json", ".claude-plugin/plugin.json", "core/hooks/legion-hook", "skills/review/SKILL.md"} {
 		if _, err := os.Stat(filepath.Join(out, "branch", filepath.FromSlash(present))); err != nil {
 			t.Fatalf("the branch folder lacks %s", present)
 		}
@@ -174,7 +174,7 @@ func TestThePluginBranchRefusesWhatItMustNotCarry(t *testing.T) {
 		t.Fatal(err)
 	}
 	hooks := filepath.Join(tree, "plugin", "hooks", "claude-hooks.json")
-	if err := os.WriteFile(hooks, []byte(`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"cmd","args":["/d","/c","${CLAUDE_PLUGIN_ROOT}\\core\\hooks\\lg-hook.cmd","claude","session_start"]}]}]}}`), 0o644); err != nil {
+	if err := os.WriteFile(hooks, []byte(`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"cmd","args":["/d","/c","${CLAUDE_PLUGIN_ROOT}\\core\\hooks\\legion-hook.cmd","claude","session_start"]}]}]}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := run(func(o *PluginBranchOptions) {}); err == nil || !strings.Contains(err.Error(), "assembled for Windows") {

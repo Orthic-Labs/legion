@@ -348,3 +348,44 @@ func TestLiveRunHaltCIStopKeepsTheApprovalRequirement(t *testing.T) {
 		t.Fatalf("an unlocked start still needs its intent: %+v, %v", got, err)
 	}
 }
+
+// `legion ci` is the old lg-ci: the hook reads its failed jobs the same way,
+// whether it prints the run line as legion ci: or as lg-ci:.
+func TestCIRepeatParsesLegionCIOutputAndRecordsItsFailures(t *testing.T) {
+	output := strings.Replace(ciLGCIOutput, "lg-ci: run", "legion ci: run", 1)
+	if got := ciRepeatParseOutput(strings.ReplaceAll(output, "RUN", "201")); len(got) != 2 || got[0].run != "201" {
+		t.Fatalf("parsed %+v", got)
+	}
+	if ciRepeatParseOutput("legion ci: no failed runs on main\n") != nil {
+		t.Fatal("no failure to parse")
+	}
+	db := ciRepeatTestDB(t)
+	project, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("INSERT INTO tasks (id, title, active, criteria_digest, created_at) VALUES ('TASK-1', 't', 1, 'd', 1)"); err != nil {
+		t.Fatal(err)
+	}
+	for i, spelled := range []string{"legion ci --run 301", "/opt/Legion/current/bin/legion ci --run 302"} {
+		run := []string{"301", "302"}[i]
+		out := strings.ReplaceAll(output, "RUN", run)
+		env := Envelope{Event: "post_tool", ProjectRoot: project, Session: "s", Tool: &Tool{Kind: "shell", Command: &spelled, Output: &out}}
+		if _, err := liveRunHalt(context.Background(), db, env); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n int
+	if err := db.QueryRow("SELECT COUNT(*) FROM events WHERE kind = 'ci_failure' AND task_id = 'TASK-1'").Scan(&n); err != nil || n != 4 {
+		t.Fatalf("recorded %d ci_failure events for the task (%v)", n, err)
+	}
+	other := "legion cix --run 304"
+	otherOut := strings.ReplaceAll(output, "RUN", "304")
+	env := Envelope{Event: "post_tool", ProjectRoot: project, Session: "s", Tool: &Tool{Kind: "shell", Command: &other, Output: &otherOut}}
+	if _, err := liveRunHalt(context.Background(), db, env); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow("SELECT COUNT(*) FROM events WHERE kind = 'ci_failure'").Scan(&n); err != nil || n != 4 {
+		t.Fatalf("a command that is not legion ci recorded failures: %d (%v)", n, err)
+	}
+}

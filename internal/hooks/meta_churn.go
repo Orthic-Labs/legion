@@ -145,7 +145,7 @@ func metaChurnMessage(f metaChurnFacts) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%s: %s since %s. Run lg-verify to record a passing check, or amend the task scope. This is a warning; nothing is blocked.",
+	return fmt.Sprintf("%s: %s since %s. Run legion verify to record a passing check, or amend the task scope. This is a warning; nothing is blocked.",
 		metaChurnEvent, strings.Join(parts, " and "), f.Since)
 }
 

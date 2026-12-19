@@ -95,15 +95,10 @@ This is the regression harness surface.
 
 ### Shared QA Tooling
 
-This shared skill provides two native runners through the `lg-qa` launcher:
-
-- `lg-qa qa-functional --url <url> --actions <actions.json>`: functional hover/click/type/key/assert actions; `screenshot` only in `kind = "visual"` scenarios.
-- `lg-qa qa-shot --url <url> --out <file.png>`: viewport screenshot, visual scenarios only (also `--sweep`).
-
-They use installed Chrome/Edge directly through headless flags and raw CDP, and do not use Playwright
-or Puppeteer. They are the Rust port `legion-runtime::wf_port::r54`. `lg-qa` runs the restored Node runner
-`tools/qa/legacy-source/qa/scripts/qa.mjs` (`qa-shot` adds `--shot`); the two are not verified to match, and a consuming app that shells out
-must call `lg-qa ...` instead. `qa/browser.sh`, `qa/browser-stop.sh`, and their `.ps1`
+Web functional QA runs as RightKit QA scenarios (`kind = "functional"`, rightkit-qa 0.5.0 or later)
+against a loopback URL with `?qa=1`. Visual viewport evidence for an audit comes from `legion audit visual`,
+which uses a contained Chrome for Testing that Legion fetches, starts, and stops. Do not add Playwright
+or Puppeteer. `qa/browser.sh`, `qa/browser-stop.sh`, and their `.ps1`
 equivalents are not package files — they are project scripts a consuming app authors itself.
 
 ## Best Implementation For A New Web App
@@ -117,7 +112,7 @@ qa/browser.sh
 qa/browser-stop.sh
 ```
 
-Use `lg-qa qa-functional` and `lg-qa qa-shot` for the runners themselves (no equivalent project script needed).
+Run the functional and visual scenarios through RightKit QA and `legion audit visual` (no runner script needed).
 
 Recommended `package.json` commands:
 
@@ -143,27 +138,8 @@ Mac/Linux:
 }
 ```
 
-Project wrappers can either call the shared runners directly or delegate to them:
-
-Windows:
-
-```powershell
-lg-qa qa-shot --url (Get-Content .cache\qa-browser\url.txt) --out .cache\qa-shots\app.png
-```
-
-```powershell
-lg-qa qa-functional --url (Get-Content .cache\qa-browser\url.txt) --actions .cache\qa-actions.json
-```
-
-Mac/Linux:
-
-```bash
-lg-qa qa-shot --url "$(cat .cache/qa-browser/url.txt)" --out .cache/qa-shots/app.png
-```
-
-```bash
-lg-qa qa-functional --url "$(cat .cache/qa-browser/url.txt)" --actions .cache/qa-actions.json
-```
+Project wrappers write the URL to `.cache/qa-browser/url.txt`; the RightKit QA scenarios and
+`legion audit visual` read that URL.
 
 ## Functionality QA
 
@@ -194,27 +170,15 @@ Example actions:
 ]
 ```
 
-Run:
+Express these steps as a RightKit QA scenario with `kind = "functional"` against
+`http://127.0.0.1:3000/?qa=1`.
 
-Windows:
-
-```powershell
-lg-qa qa-functional --url "http://127.0.0.1:3000/?qa=1" --actions ".cache/qa-actions.json"
-```
-
-Mac/Linux:
-
-```bash
-lg-qa qa-functional --url "http://127.0.0.1:3000/?qa=1" --actions ".cache/qa-actions.json"
-```
-
-Supported actions:
+Scenario steps:
 
 - `waitFor`, `waitForText`
 - `click`, `hover`, `type`, `press`
 - `eval`
 - `assertVisible`, `assertText`, `assertAriaLabel`, `assertCursor`, `assertStyle`
-- `screenshot` (visual scenarios only)
 - `sleep`
 
 ## Rendered browser checks
@@ -226,26 +190,15 @@ Web products only. Desktop and Tauri apps capture rendered states through RightK
 
 Use SampleApp-style capture:
 
-- `--shot` captures only the app viewport: no desktop, wallpaper, other windows, or browser chrome.
+- Viewport captures show only the app viewport: no desktop, wallpaper, other windows, or browser chrome.
 - Functional checks assert default, hover, active, selected, focused, disabled, error, empty, loading, long-text, and scrolled states through DOM, ARIA, and computed-style assertions. Capture them as screenshots only in `kind = "visual"` scenarios.
 - Assert only frozen observable criteria such as visibility, overlap, focus, state transition, exact computed style, viewport containment, or required text.
 - Use computed styles to verify exact cursor/color/spacing acceptance; screenshots are supporting evidence, not a qualitative design oracle.
 - Refer rendered-state enumeration, regression comparison, & evidence coverage to Audit Visual (named as the owner; QA does not invoke it).
 - Refer subjective hierarchy, typography, spacing craft, density, theme fit, brand expression, & polish judgment or remediation to Designer (named as the owner; QA does not invoke it).
 
-Run (web products, visual scenarios only):
-
-Windows:
-
-```powershell
-lg-qa qa-shot --url "http://127.0.0.1:3000/?qa=1" --out ".cache/qa-shots/app.png"
-```
-
-Mac/Linux:
-
-```bash
-lg-qa qa-shot --url "http://127.0.0.1:3000/?qa=1" --out ".cache/qa-shots/app.png"
-```
+Viewport evidence (web products, visual scenarios only): run `legion audit visual` against the
+app URL. Screenshot scenarios use `kind = "visual"` in RightKit QA.
 
 Screenshot modes every app should support at the project wrapper level:
 
@@ -289,7 +242,7 @@ Lead with findings:
 
 ## Verification
 - `pnpm qa:browser`
-- `lg-qa qa-functional --url "http://127.0.0.1:3000/?qa=1" --actions .cache/qa-actions.json`
+- RightKit QA functional scenario (`kind = "functional"`) against `http://127.0.0.1:3000/?qa=1`
 
 ## Skipped coverage
 - List each frozen case not run, with the reason. Write `none` only when nothing was skipped.

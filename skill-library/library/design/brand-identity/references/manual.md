@@ -148,15 +148,15 @@ The strategic tests above decide *which* colors. This subsection grounds *how* t
 5. **Color-blind safety.** ~8% of men have red-green color vision deficiency. Never encode meaning (state, success/error, data series, active/inactive) in hue alone — pair hue with lightness, shape, icon, or label. Check status dots, diff colors, and chart palettes specifically.
 6. **Generate theme tokens as perceptual ramps.** For multi-theme or light/dark token systems, derive each theme as a tonal ramp in a perceptual space (e.g. an OKLCH lightness ladder, or Material 3's HCT tonal palettes) rather than hand-picking each stop. This keeps surfaces, lines, and text steps consistent across themes and makes a shared theme pool coherent.
 
-**Verify with the script, never from memory (HARD).** Do NOT report an OKLCH value or a WCAG ratio you computed in your head — a hallucinated "4.6:1" that is really 4.2:1 ships an inaccessible palette under a false compliance claim. Run the color checker (`lg-brand-identity`) for every pair before recording it. If the `legion` CLI is unavailable, record the pair as UNVERIFIED, never as compliant:
+**Verify with the script, never from memory (HARD).** Do NOT report an OKLCH value or a WCAG ratio you computed in your head — a hallucinated "4.6:1" that is really 4.2:1 ships an inaccessible palette under a false compliance claim. Run the color checker (`legion brand-identity`) for every pair before recording it. If the `legion` CLI is unavailable, record the pair as UNVERIFIED, never as compliant:
 
 ```bash
-lg-brand-identity contrast "#FF5630" "#211D1A"   # ratio + AA/AAA
-lg-brand-identity oklch "#B87333"                 # sRGB -> L/C/H
-lg-brand-identity audit '[{"name":"body/bg","fg":"#211C18","bg":"#F7F3EC","min":4.5}]'   # whole-palette table, exits 1 on ANY fail
+legion brand-identity contrast "#FF5630" "#211D1A"   # ratio + AA/AAA
+legion brand-identity oklch "#B87333"                 # sRGB -> L/C/H
+legion brand-identity audit '[{"name":"body/bg","fg":"#211C18","bg":"#F7F3EC","min":4.5}]'   # whole-palette table, exits 1 on ANY fail
 ```
 
-If a text/accent pair fails its `min`, loop back and adjust lightness (use `lg-brand-identity oklch-to-hex <L> <C> <H>` to find the highest-L value that still clears the bar), then re-run — do not record a failing pair as compliant. Record the final palette's per-color OKLCH (L/C/H) and the **script-measured** WCAG ratios against its real backgrounds in the guidelines, so the system is auditable later, not re-eyeballed.
+If a text/accent pair fails its `min`, loop back and adjust lightness (use `legion brand-identity oklch-to-hex <L> <C> <H>` to find the highest-L value that still clears the bar), then re-run — do not record a failing pair as compliant. Record the final palette's per-color OKLCH (L/C/H) and the **script-measured** WCAG ratios against its real backgrounds in the guidelines, so the system is auditable later, not re-eyeballed.
 
 ## Type Strategy Gate
 
@@ -305,7 +305,7 @@ Manual detector:
 
 If a visible artifact is produced:
 
-- Run `lg-designer detect --json <dir>` when the `legion` CLI is available; otherwise run the 9-item manual checklist above and label the result "Manual QA — detector not run."
+- Run `legion designer detect --json <dir>` when the `legion` CLI is available; otherwise run the 9-item manual checklist above and label the result "Manual QA — detector not run."
 - Use `audit-visual` for UI/site/app visual QA only when the requested deliverable is a UI/site/app artifact. For a brand identity artifact, QA the board as identity proof: small mark legibility, one-color behavior, palette contrast, type fit, sibling separation, and absence of full website mockups.
 - Inspect screenshots/artifacts for hallucinated text, bad hierarchy, weak spacing, inaccessible contrast, cramped line length, generic gradients, and stock-like imagery.
 

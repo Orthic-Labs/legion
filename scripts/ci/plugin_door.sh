@@ -75,5 +75,5 @@ fi
 event SessionStart
 ! grep -q "is not installed on this machine" "$work/hook.out" || fail "with Legion installed the plugin still says it is not"
 grep -q "^decision model:" "$work/hook.out" || fail "with Legion installed the plugin's session start did not run the hook program"
-env HOME="$work/home" USERPROFILE="$work/home" "$root/current/bin/lg-doctor$exe" qualify --read "$work/repo" >/dev/null || fail "the hook program recorded no session start for the plugin"
+env HOME="$work/home" USERPROFILE="$work/home" "$root/current/bin/legion$exe" doctor qualify --read "$work/repo" >/dev/null || fail "the hook program recorded no session start for the plugin"
 printf 'plugin_door.sh: pass (Claude Code installed the plugin folder from a branch by ref; with no Legion it prints one install line and does nothing else; with Legion installed its hooks run)\n'

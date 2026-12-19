@@ -1,2 +1,2 @@
 #!/bin/sh
-exec sh "$(dirname -- "$0")/../lg-hook" muse pre_compact "$@"
+exec sh "$(dirname -- "$0")/../legion-hook" muse pre_compact "$@"

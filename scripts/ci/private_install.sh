@@ -42,7 +42,7 @@ attempt() {
 }
 
 installed() {
-	[ -x "$work/root/current/bin/legion" ] && "$work/root/current/bin/lg-hook" identity >/dev/null
+	[ -x "$work/root/current/bin/legion" ] && "$work/root/current/bin/legion" hook identity >/dev/null
 }
 
 for pretty in 1 ""; do

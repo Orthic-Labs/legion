@@ -468,3 +468,29 @@ func TestEncodeJSONMatchesPythonDumps(t *testing.T) {
 		t.Fatalf("got\n%s\nwant\n%s", text, want)
 	}
 }
+
+func TestDispatchTakesTheHookSubcommandOfTheLegionProgram(t *testing.T) {
+	dir := t.TempDir()
+	program := filepath.Join(dir, "legion")
+	if err := os.WriteFile(program, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var seen ExecRequest
+	record := func(req ExecRequest) (ExecResult, error) {
+		seen = req
+		return ExecResult{Stdout: []byte("{}")}, nil
+	}
+	body := BasePayload("claude", "session_start", "/w", "s")
+	if result, problem := (Dispatcher{Hook: program, Home: "/h", Exec: record}).Dispatch("/w", "claude", "session_start", body, nil); result == nil {
+		t.Fatal(problem)
+	}
+	if !reflect.DeepEqual(seen.Args, []string{"hook", "--home", "/h", "claude", "session_start"}) {
+		t.Fatalf("the legion program is called through its hook subcommand: %v", seen.Args)
+	}
+	if result, problem := (Dispatcher{Hook: fakeHookFile(t), Home: "/h", Exec: record}).Dispatch("/w", "claude", "session_start", body, nil); result == nil {
+		t.Fatal(problem)
+	}
+	if !reflect.DeepEqual(seen.Args, []string{"--home", "/h", "claude", "session_start"}) {
+		t.Fatalf("a launcher or an earlier release's hook program takes the hook's arguments directly: %v", seen.Args)
+	}
+}

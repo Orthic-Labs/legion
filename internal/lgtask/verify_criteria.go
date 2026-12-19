@@ -248,7 +248,7 @@ func (e *Env) verifyBaseline(proj string, cfg map[string]any, expect []string, a
 	defer st.Close()
 	task, _ := st.ActiveTask()
 	if task == nil || task.Implicit || len(task.Criteria) == 0 {
-		e.errf(verifyProg, "--baseline needs an active task with acceptance criteria; create one with lg-task new")
+		e.errf(verifyProg, "--baseline needs an active task with acceptance criteria; create one with legion task new")
 		return 1
 	}
 	if bad := unknownCriteria(task, expect); len(bad) > 0 {

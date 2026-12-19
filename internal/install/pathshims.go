@@ -8,7 +8,9 @@ import (
 	"strings"
 )
 
-// ToolNames lists legion and the lg-* programs in the installed bin directory.
+// ToolNames lists the programs of the installed bin directory that get a
+// launcher on PATH: the one executable, legion. Every other tool of Legion is a
+// subcommand of it, so a stale lg-* file left in bin gets no launcher.
 func (e Env) ToolNames() ([]string, error) {
 	dir := filepath.Join(e.Root, "bin")
 	entries, err := os.ReadDir(dir)
@@ -19,7 +21,7 @@ func (e Env) ToolNames() ([]string, error) {
 	for _, ent := range entries {
 		name := ent.Name()
 		base := strings.TrimSuffix(strings.ToLower(name), ".exe")
-		if (!strings.HasPrefix(name, "lg-") && base != "legion") || ent.IsDir() {
+		if base != "legion" || ent.IsDir() {
 			continue
 		}
 		if e.GOOS == "windows" {
@@ -82,10 +84,10 @@ func (e Env) isCheckout() bool {
 // PathInstall writes one launcher per installed tool into dir.
 func (e *Env) PathInstall(dir, style string, dry bool) error {
 	if e.Root == "" {
-		return fmt.Errorf("lg-install: not running from an installed release; run <install root>/current/bin/lg-install")
+		return fmt.Errorf("legion install: not running from an installed release; run <install root>/current/bin/legion install")
 	}
 	if e.isCheckout() {
-		return fmt.Errorf("lg-install: %s is a git checkout; harnesses bind only to an installed release. Run this command from <install root>/current/bin/lg-install", slash(e.Root))
+		return fmt.Errorf("legion install: %s is a git checkout; harnesses bind only to an installed release. Run this command from <install root>/current/bin/legion install", slash(e.Root))
 	}
 	names, err := e.ToolNames()
 	if err != nil {
@@ -97,6 +99,11 @@ func (e *Env) PathInstall(dir, style string, dry bool) error {
 		return fmt.Errorf("unknown launcher style %q", style)
 	}
 	txn := e.NewTxn("path", slash(dir), dry)
+	// A launcher an earlier release wrote for a program that no longer exists
+	// would name a file that is gone, so it goes first.
+	if err := removeOwnLaunchers(txn, dir, isLegacyLauncher); err != nil {
+		return err
+	}
 	for _, name := range names {
 		program := filepath.Join(e.Root, "bin", name)
 		if style == "cmd" {
@@ -124,7 +131,47 @@ func (e *Env) PathInstall(dir, style string, dry bool) error {
 		if !onPath {
 			note = " (add it to your PATH)"
 		}
-		e.println("wrote %d tools into %s%s", len(names), slash(dir), note)
+		e.println("wrote %d launcher into %s%s", len(names), slash(dir), note)
+	}
+	return nil
+}
+
+// isLegacyLauncher reports whether name is the launcher an earlier release wrote
+// for one of its lg-* programs.
+func isLegacyLauncher(name string) bool { return strings.HasPrefix(name, "lg-") }
+
+// isLauncher reports whether name is a launcher this tool writes today or wrote
+// before: legion, or an lg-* program, with or without the .cmd of Windows.
+func isLauncher(name string) bool {
+	base := strings.TrimSuffix(name, ".cmd")
+	return base == "legion" || isLegacyLauncher(name)
+}
+
+// removeOwnLaunchers removes through txn every file of dir that match accepts by
+// name and that carries ShimMark: a file of the user's own is never touched.
+func removeOwnLaunchers(txn *Txn, dir string, match func(name string) bool) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	for _, ent := range entries {
+		name := ent.Name()
+		if !match(name) || ent.IsDir() {
+			continue
+		}
+		full := filepath.Join(dir, name)
+		raw, err := os.ReadFile(full)
+		if err != nil {
+			continue
+		}
+		if len(raw) > 4096 {
+			raw = raw[:4096]
+		}
+		if strings.Contains(string(raw), ShimMark) {
+			if err := txn.RemoveFile(full); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -133,27 +180,8 @@ func (e *Env) PathInstall(dir, style string, dry bool) error {
 func (e *Env) PathUninstall(dir string, dry bool) error {
 	dir = e.PathDir(dir)
 	txn := e.NewTxn("uninstall-path", slash(dir), dry)
-	entries, err := os.ReadDir(dir)
-	if err == nil {
-		for _, ent := range entries {
-			name := ent.Name()
-			if !strings.HasPrefix(name, "lg-") || ent.IsDir() {
-				continue
-			}
-			full := filepath.Join(dir, name)
-			raw, err := os.ReadFile(full)
-			if err != nil {
-				continue
-			}
-			if len(raw) > 4096 {
-				raw = raw[:4096]
-			}
-			if strings.Contains(string(raw), ShimMark) {
-				if err := txn.RemoveFile(full); err != nil {
-					return err
-				}
-			}
-		}
+	if err := removeOwnLaunchers(txn, dir, isLauncher); err != nil {
+		return err
 	}
 	return txn.Commit()
 }

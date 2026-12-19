@@ -1,88 +1,17 @@
+
 # Slide Decks：HTML幻灯片制作规范
 
-做幻灯片是设计工作的高频场景。这份文档说明怎么做好HTML幻灯片——从架构选型、单页设计，到 PDF/PPTX 导出的完整路径。
+做幻灯片是设计工作的高频场景。这份文档说明怎么做好HTML幻灯片——从架构选型到单页设计。
 
 **本 skill 的能力覆盖**：
 - **HTML 演示版（基础产物，永远默认必做）** → 每页独立 HTML + `assets/deck_index.html` 聚合，浏览器里键盘翻页、全屏演讲
-- HTML → PDF 导出 → `lg-designer export-deck-pdf` / `lg-designer export-deck-stage-pdf`
-- HTML → 可编辑 PPTX 导出 → `./editable-pptx.md` + `lg-designer export-deck-pptx`（html2pptx 翻译器是其内部实现，无独立入口）（要求 HTML 按 4 条硬约束写）
 
-> **⚠️ HTML 是基础，PDF/PPTX 是衍生物。** 不管最终交付什么格式，都**必须**先做 HTML 聚合演示版（`index.html` + `slides/*.html`），它是幻灯片作品的「源」。PDF/PPTX 是从 HTML 一行命令导出的快照。
+> **⚠️ HTML 是基础。** 不管最终交付什么，都**必须**先做 HTML 聚合演示版（`index.html` + `slides/*.html`），它是幻灯片作品的「源」。
 >
 > **为什么 HTML 优先**：
 > - 演讲/演示现场最好用（投影仪 / 共享屏幕直接全屏，键盘翻页，不依赖 Keynote/PPT 软件）
-> - 开发过程中每页可单独双击打开验证，不用每次重新跑导出
-> - 是 PDF/PPTX 导出的唯一上游（避免「导出后才发现要改 HTML 又要重出」的死循环）
-> - 交付物可以是「HTML + PDF」或「HTML + PPTX」双份，接收方爱用哪个用哪个
+> - 开发过程中每页可单独双击打开验证
 >
-> 2026-04-22 moxt brochure 实测：做完 13 页 HTML + index.html 聚合后，`lg-designer export-deck-pdf` 一行导出 PDF，零改动。HTML 版本身就是可直接浏览器演讲的交付物。
-
----
-
-## 🛑 开工前先确认交付格式（最硬的 checkpoint）
-
-**这个决策比「单文件还是多文件」更先。** 2026-04-20 期权私董会项目实测：**不在动手前确认交付格式 = 2-3 小时返工。**
-
-### 决策树（HTML-first 架构）
-
-所有交付都从同一套 HTML 聚合页（`index.html` + `slides/*.html`）开始。交付格式只决定 **HTML 的写法约束** 和 **导出命令**：
-
-```
-【永远默认 · 必做】 HTML 聚合演示版（index.html + slides/*.html）
-   │
-   ├── 只要浏览器演讲 / 本地 HTML 存档   → 到这里已经完成，HTML 视觉自由度最大
-   │
-   ├── 还要 PDF（打印 / 发群 / 存档）     → 跑 lg-designer export-deck-pdf 一键出
-   │                                          HTML 写法自由，视觉无约束
-   │
-   └── 还要可编辑 PPTX（同事要改文字）    → 从第一行 HTML 就按 4 条硬约束写
-                                              跑 lg-designer export-deck-pptx 一键出
-                                              牺牲渐变 / web component / 复杂 SVG
-```
-
-### 开工话术（抄走即用）
-
-> 不管最后交付是 HTML、PDF 还是 PPTX，我都会先做一个可在浏览器里切换和演讲的 HTML 聚合版（`index.html` 加键盘翻页）——这是永远的默认基础产物。在此之上再问你要不要额外出 PDF / PPTX 的快照。
->
-> 你需要哪个导出格式？
-> - **只要 HTML**（演讲/存档）→ 视觉完全自由
-> - **还要 PDF** → 同上，加一条导出命令
-> - **还要可编辑 PPTX**（同事会在 PPT 里改文字）→ 我必须从第一行 HTML 就按 4 条硬约束写，会牺牲一些视觉能力（无渐变、无 web component、无复杂 SVG）。
-
-### 为什么「要 PPTX 就得从头走 4 条硬约束」
-
-PPTX 可编辑的前提是 `html2pptx.js` 能把 DOM 逐元素翻译为 PowerPoint 对象。它需要 **4 条硬约束**：
-
-1. body 固定 960pt × 540pt（匹配 `LAYOUT_WIDE`，13.333″ × 7.5″，不是 1920×1080px）
-2. 所有文字包在 `<p>`/`<h1>`-`<h6>` 里（禁止 div 直接放文字，禁止用 `<span>` 承载主文字）
-3. `<p>`/`<h*>` 自身不能有 background/border/shadow（放外层 div）
-4. `<div>` 不能用 `background-image`（用 `<img>` 标签）
-5. 不用 CSS gradient、不用 web component、不用复杂 SVG 装饰
-
-**本 skill 默认的 HTML 视觉自由度高**——大量 span、嵌套 flex、复杂 SVG、web component（如 `<deck-stage>`）、CSS 渐变——**几乎没有一条能天然过 html2pptx 的约束**（实测视觉驱动的 HTML 直接上 html2pptx，pass 率 < 30%）。
-
-### 两条真实路径的代价对比（2026-04-20 真实踩坑）
-
-| 路径 | 做法 | 结果 | 代价 |
-|------|------|------|------|
-| ❌ **先自由写 HTML，事后补救 PPTX** | 单文件 deck-stage + 大量 SVG/span 装饰 | 要可编辑 PPTX 只剩两条路：<br>A. 手写 pptxgenjs 几百行 hardcode 坐标<br>B. 重写 17 页 HTML 成 Path A 格式 | 2-3 小时返工，且手写版**维护成本永续**（HTML 改一个字，PPTX 要再人肉同步） |
-| ✅ **从第一步按 Path A 约束写** | 每页独立 HTML + 4 条硬约束 + 960×540pt | 一条命令导出 100% 可编辑 PPTX，同时也能浏览器全屏演讲（Path A HTML 就是浏览器可播放的标准 HTML） | 写 HTML 时多花 5 分钟想「文字怎么包进 `<p>`」，零返工 |
-
-### 混合交付怎么办
-
-用户说「我要 HTML 演讲 **和** 可编辑 PPTX」——**这不是混合**，是 PPTX 需求覆盖 HTML 需求。按 Path A 写出来的 HTML 本身就能浏览器全屏演讲（加个 `deck_index.html` 拼接器就行）。**没有额外代价。**
-
-用户说「我要 PPTX **和** 动画 / web component」——**这是真矛盾**。告诉用户：要可编辑 PPTX 就得牺牲这些视觉能力。让他做取舍，不要偷偷做手写 pptxgenjs 方案（会变成永续维护债）。
-
-### 事后才知道要 PPTX 怎么办（紧急补救）
-
-极个别情况：HTML 已经写好了才发现要 PPTX。推荐走 **fallback 流程**（完整说明见 `./editable-pptx.md` 末尾「Fallback：已有视觉稿但用户坚持要 editable PPTX」）：
-
-1. **首选：改出 PDF**（视觉 100% 保留，跨平台，接收方能看能印）—— 如果接收方实际需求是「演讲/存档」，PDF 就是最佳交付物
-2. **次选：AI 以视觉稿为蓝本，重写一版 editable HTML** → 导出 editable PPTX —— 保留色彩/布局/文案的设计决策，牺牲渐变、web component、复杂 SVG 等视觉能力
-3. **不推荐：手写 pptxgenjs 重建**——位置、字体、对齐都要手调，维护成本高，且后续 HTML 改一个字都得再人肉同步一次
-
-永远把选择告诉用户，让他决定。**永远不要第一反应就开始手写 pptxgenjs**——那是最后的兜底手段。
 
 ---
 
@@ -93,7 +22,7 @@ PPTX 可编辑的前提是 `html2pptx.js` 能把 DOM 逐元素翻译为 PowerPoi
 1. 选 **2 个视觉差异最大的页面类型**先做 showcase（如「封面」+「情绪/引用页」，或「封面」+「产品展示页」）
 2. 截图让用户确认 grammar（masthead / 字体 / 色 / 间距 / 结构 / 中英双语比例）
 3. 方向通过了再批量推剩下 N-2 页，每页复用已建立的 grammar
-4. 全部完成后一起合成 HTML 聚合 + PDF / PPTX 衍生物
+4. 全部完成后一起合成 HTML 聚合演示版
 
 **为什么**：直接写 13 页到底 → 用户说「方向不对」= 返工 13 次。先做 2 页 showcase → 方向错 = 返工 2 次。视觉 grammar 一旦确立，后续 N 页的决策空间大幅收窄，只剩「内容怎么放进去」。
 
@@ -170,17 +99,11 @@ Chromium 默认不带彩色 emoji 字体，`page.pdf()` 或 `page.screenshot()` 
 
 **对策**：用 Unicode 文字符号（`✦` `✓` `✕` `→` `·` `—`）替代，或直接改纯文字（「Email · 23」而不是「📧 23 emails」）。
 
-### 2. `lg-designer export-deck-pdf` 报错 `Cannot find package 'playwright'`
-
-原因：旧版 Node 脚本依赖 deck 项目里的 `node_modules`。现在由 `lg-designer export-deck-pdf` 原生端口运行，不再需要把脚本复制进项目或在项目里安装依赖。
-
-**对策**：直接运行 `lg-designer export-deck-pdf --slides slides --out output/deck.pdf`。若报浏览器不可用，说明宿主没有可用的 Chromium，如实报告，不要改用别的导出路径冒充。
-
-### 3. Google Fonts 没加载完就截图 → 中文显示为系统默认黑体
+### 2. Google Fonts 没加载完就截图 → 中文显示为系统默认黑体
 
 Playwright 截图/PDF 前至少 `wait-for-timeout=3500` 让 webfont 下载并 paint。或者把字体 self-host 到 `shared/fonts/` 减少网络依赖。
 
-### 4. 信息密度失衡：内容页塞太多
+### 3. 信息密度失衡：内容页塞太多
 
 moxt philosophy 页第一版用 2×2 = 4 段 + 底部 3 信条 = 7 块内容，挤压且重复。改成 1×3 = 3 段后呼吸感立刻回来。
 
@@ -302,12 +225,6 @@ window.DECK_MANIFEST = [
 1. **概览墙绝不用 `transform-style: preserve-3d` 做卡片墙**。preserve-3d 的 3D 场景里浏览器对「往后退的卡片」（顶排）命中测试不可靠 → 顶排点不到、中排时好时坏。**正解**：整墙作**单个被 3D 倾斜的平面**（不开 preserve-3d），所有卡片共面，点击反投影到一个平面 → 可靠。hover 用 2D `scale` 不用 `translateZ`。
 2. **任意页数都要自适应**：固定列数 + 给整墙写死强倾斜，页一多就溢出塌角/透视失真。必须按页数+视口算列数、行多则倾斜变平、一屏放不下就滚动。
 3. **缩略图分辨率别太低**：画廊缩略图 < 1000px，hover 放大后发虚。默认 1600px。
-
-**为画廊生成缩略图**：用 `lg-designer gen-deck-thumbs`（原生端口）：
-```bash
-lg-designer gen-deck-thumbs --slides slides --out thumbs --width 1600
-```
-然后给 MANIFEST 每项加 `thumb: "thumbs/<同名>.jpg"`。网格模式忽略 thumb（始终 iframe），只有画廊模式用它。
 
 ### 单页验证（这是多文件架构的杀手级优势）
 
@@ -576,146 +493,6 @@ Deck 需要 **intentional variety**：
 
 ---
 
-## 导出为 PPTX / PDF（自助脚本）
-
-HTML 优先是第一公民。但用户经常需要 PPTX/PDF 交付。提供两个通用导出路由，**任何多文件 deck 都能用**，通过 `lg-designer <name>` 调用：
-
-### `lg-designer export-deck-pdf` — 导出矢量 PDF（多文件架构）
-
-```bash
-lg-designer export-deck-pdf --slides <slides-dir> --out deck.pdf
-```
-
-**特点**：
-- 文字**保留矢量**（可复制、可搜索）
-- 视觉 100% 保真（Playwright 内嵌 Chromium 渲染后打印）
-- **不需要改 HTML 任何一个字**
-- 每个 slide 独立 `page.pdf()`，再用 `pdf-lib` 合并
-
-**依赖**：宿主需要可用的 Chromium；其余由 `legion` 内置。
-
-**限制**：PDF 不能再编辑文字——要改回到 HTML 改。
-
-### `lg-designer export-deck-stage-pdf` — 单文件 deck-stage 架构专用 ⚠️
-
-**什么时候用**：deck 是单 HTML 文件 + `<deck-stage>` web component 包裹 N 个 `<section>`（即路径 B 架构）。此时 `lg-designer export-deck-pdf` 那套「每个 HTML 一次 `page.pdf()`」走不通，需要走这个专用脚本。
-
-```bash
-lg-designer export-deck-stage-pdf --html deck.html --out deck.pdf
-# 原生 Rust 端口（推荐）：
-lg-designer export-deck-stage-pdf --html deck.html --out deck.pdf
-```
-
-**为什么不能复用 `lg-designer export-deck-pdf`**（2026-04-20 真实踩坑记录）：
-
-1. **Shadow DOM 赢过 `!important`**：deck-stage 的 shadow CSS 里有 `::slotted(section) { display: none }`（只 active 的那张 `display: block`）。即使在 light DOM 用 `@media print { deck-stage > section { display: block !important } }` 也压不住——`page.pdf()` 触发 print 媒体后 Chromium 最终渲染只有 active 那一张，结果**整个 PDF 只有 1 页**（当前 active slide 的重复）。
-
-2. **循环 goto 每页还是只出 1 页**：直觉解法「对每个 `#slide-N` navigate 一次再 `page.pdf({pageRanges:'1'})`」也失败——因为 print CSS 在 shadow DOM 之外也有 `deck-stage > section { display: block }` 规则被 override 后，最终渲染永远是 section 列表的第一个（不是你 navigate 到的那一页）。结果 17 次循环得到 17 张 P01 封面。
-
-3. **absolute 子元素跑到下一页**：即使成功让所有 section 渲染出来，section 本身若 `position: static`，其 absolute 定位的 `cover-footer`/`slide-footer` 会相对 initial containing block 定位——当 section 被 print 强制为 1080px 高度，absolute footer 可能被推到下一页（表现为 PDF 比 section 数量多 1 页，多出来的那页只含 footer 孤儿）。
-
-**修复策略**（脚本已实现）：
-
-```js
-// 打开 HTML 后，用 page.evaluate 把 section 从 deck-stage slot 中提出来，
-// 直接挂到 body 下一个普通 div 里，并内联 style 确保 position:relative + 固定尺寸
-await page.evaluate(() => {
-  const stage = document.querySelector('deck-stage');
-  const sections = Array.from(stage.querySelectorAll(':scope > section'));
-  document.head.appendChild(Object.assign(document.createElement('style'), {
-    textContent: `
-      @page { size: 1920px 1080px; margin: 0; }
-      html, body { margin: 0 !important; padding: 0 !important; }
-      deck-stage { display: none !important; }
-    `,
-  }));
-  const container = document.createElement('div');
-  sections.forEach(s => {
-    s.style.cssText = 'width:1920px!important;height:1080px!important;display:block!important;position:relative!important;overflow:hidden!important;page-break-after:always!important;break-after:page!important;background:#F7F4EF;margin:0!important;padding:0!important;';
-    container.appendChild(s);
-  });
-  // 最后一页禁分页，避免尾部空白页
-  sections[sections.length - 1].style.pageBreakAfter = 'auto';
-  sections[sections.length - 1].style.breakAfter = 'auto';
-  document.body.appendChild(container);
-});
-
-await page.pdf({ width: '1920px', height: '1080px', printBackground: true, preferCSSPageSize: true });
-```
-
-**为什么这能 work**：
-- 把 section 从 shadow DOM slot 拔到 light DOM 的普通 div——彻底绕过 `::slotted(section) { display: none }` 规则
-- 内联 `position: relative` 让 absolute 子元素相对 section 定位，不会溢出
-- `page-break-after: always` 让浏览器 print 时每 section 独立一页
-- `:last-child` 不分页避免尾部空白页
-
-**用 `mdls -name kMDItemNumberOfPages` 验证时注意**：macOS 的 Spotlight metadata 有缓存，PDF 重写后要跑 `mdimport file.pdf` 强制刷新，否则显示旧的页数。用 `pdfinfo` 或 `pdftoppm` 数文件数才是真数。
-
----
-
-### `lg-designer export-deck-pptx` — 导出可编辑 PPTX
-
-```bash
-# 唯一模式：文本框原生可编辑（字体会回落到系统字体）
-lg-designer export-deck-pptx --slides <dir> --out deck.pptx
-# 原生 Rust 端口（推荐）：
-lg-designer export-deck-pptx --slides <dir> --out deck.pptx
-```
-
-工作原理：`html2pptx` 逐元素读 computedStyle 把 DOM 翻译成 PowerPoint 对象（text frame / shape / picture）。文字变成真文本框，PPT 里双击即可编辑。
-
-**硬性约束**（HTML 必须满足，否则该页 skip，详细说明见 `./editable-pptx.md`）：
-- 所有文字必须在 `<p>`/`<h1>`-`<h6>`/`<ul>`/`<ol>` 里（禁止裸文本 div）
-- `<p>`/`<h*>` 标签自身不能有 background/border/shadow（放外层 div）
-- 不用 `::before`/`::after` 插入装饰文字（伪元素提不出来）
-- inline 元素（span/em/strong）不能有 margin
-- 不用 CSS gradient（不可渲染）
-- div 不用 `background-image`（用 `<img>`）
-
-脚本已内置**自动预处理器**——把 "叶子 div 里的裸文本" 自动包成 `<p>`（保留 class）。这解决了最常见的违规（裸文本）。但其他违规（p 上有 border、span 上有 margin 等）仍需 HTML 源头合规。
-
-**字体回落 caveat**：
-- Playwright 用 webfont 测量 text-box 尺寸；PowerPoint/Keynote 用本机字体渲染
-- 两者不同时会有**溢出或错位**——每页都要肉眼过
-- 建议目标机器装好 HTML 里用的字体，或 fallback 到 `system-ui`
-
-**视觉优先场景不要走这条路径** → 改用 `lg-designer export-deck-pdf` 出 PDF。PDF 视觉 100% 保真、矢量、跨平台、文字可搜——是视觉优先 deck 的真正归宿，不是什么「不可编辑的妥协」。
-
-### 从一开始就让 HTML 对导出友好
-
-对性能最稳的 deck：**从写 HTML 时就按 editable 的 4 条硬约束写**。这样 `lg-designer export-deck-pptx` 可以直接全部 pass。额外成本不大：
-
-```html
-<!-- ❌ 不好 -->
-<div class="title">关键发现</div>
-
-<!-- ✅ 好（p 包裹，class 继承） -->
-<p class="title">关键发现</p>
-
-<!-- ❌ 不好（border 在 p 上） -->
-<p class="stat" style="border-left: 3px solid red;">41%</p>
-
-<!-- ✅ 好（border 在外层 div） -->
-<div class="stat-wrap" style="border-left: 3px solid red;">
-  <p class="stat">41%</p>
-</div>
-```
-
-### 何时选哪个
-
-| 场景 | 推荐 |
-|------|------|
-| 给主办方/档案存档 | **PDF**（通用、高保真、文字可搜） |
-| 发给协作者让他们微调文字 | **PPTX editable**（接受字体回落） |
-| 要现场演讲、不改内容 | **PDF**（矢量保真，跨平台） |
-| HTML 是首选呈现媒介 | 直接浏览器播放，导出只是备份 |
-
-## 导出为可编辑 PPTX 的深度路径（仅长期项目）
-
-如果你的 deck 会长期维护、反复修改、团队协作——建议**一开始就按 html2pptx 约束写 HTML**，这样 `lg-designer export-deck-pptx` 可以直接全部 pass。详见 `./editable-pptx.md`（4 条硬约束 + HTML 模板 + 常见错误速查 + 已有视觉稿的 fallback 流程）。
-
----
-
 ## 常见问题
 
 **多文件：iframe 里的页打不开 / 白屏**
@@ -744,5 +521,5 @@ lg-designer export-deck-pptx --slides <dir> --out deck.pptx
 2. [ ] 按 → 键翻到每一页，没有空白页、没有布局错位
 3. [ ] 按 P 键打印预览，每页恰好一张 A4（或 1920×1080）且无裁切
 4. [ ] 随机选 3 页 Cmd+Shift+R 强刷，localStorage 记忆正常工作
-5. [ ] 批量截图（`lg-designer verify`）（单页架构：遍历 `slides/*.html`；单文件架构：用 goTo 切换），人工肉眼过一遍
+5. [ ] 批量截图（宿主浏览器）（单页架构：遍历 `slides/*.html`；单文件架构：用 goTo 切换），人工肉眼过一遍
 6. [ ] 搜一下 `TODO` / `placeholder` 残留，确认都清理了

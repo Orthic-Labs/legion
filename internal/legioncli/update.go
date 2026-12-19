@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Orthic-Labs/legion/internal/install"
 	"github.com/Orthic-Labs/legion/internal/updatecheck"
 )
 
@@ -126,6 +127,7 @@ type updateRun struct {
 	noHosts, noPath         bool
 	touched                 []string
 	unregistered            []updateUnregistered
+	gitHooks                []updateGitHook
 	unlock                  func()
 }
 
@@ -216,7 +218,11 @@ func updateReadIdentity(tree string) (updateIdentity, error) {
 	if runtimeID != pluginID {
 		return updateIdentity{}, fmt.Errorf("the tree is mixed: its programs are %s (%s) and its plugin is %s (%s)", runtimeID.Version, runtimeID.Revision, pluginID.Version, pluginID.Revision)
 	}
-	for _, name := range []string{"legion", "lg-hook", "lg-install"} {
+	programs := []string{"legion"}
+	if updateLegacyTree(tree) {
+		programs = append(programs, "lg-hook", "lg-install")
+	}
+	for _, name := range programs {
 		if info, err := os.Stat(updateExe(tree, name)); err != nil || !info.Mode().IsRegular() {
 			return updateIdentity{}, fmt.Errorf("not a Legion release tree: %s is missing", updateExe(tree, name))
 		}
@@ -224,8 +230,51 @@ func updateReadIdentity(tree string) (updateIdentity, error) {
 	return runtimeID, nil
 }
 
+// updateLegacyTree reports whether tree is a release of 1.0.9 or earlier, which
+// shipped a program for each tool (lg-hook, lg-install, ...) beside legion.
+// From 1.0.10 there is one program, and every tool is a legion subcommand. The
+// release identity decides: an lg-hook left in a newer tree does not make it an
+// earlier one, and a tree whose identity cannot be read is told apart by the file.
+func updateLegacyTree(tree string) bool {
+	return install.ProgramsOfEarlierLayout(tree, "lg-hook")
+}
+
+// updateHookProgram is the command that answers for the hook of tree: the hook
+// subcommand of legion, or, in a release that predates it, the lg-hook program.
+func updateHookProgram(tree string) (string, []string) {
+	if updateLegacyTree(tree) {
+		return updateExe(tree, "lg-hook"), nil
+	}
+	return updateExe(tree, "legion"), []string{"hook"}
+}
+
+// updateStaleBin removes the lg-* files a release tree of this layout still holds
+// in bin, and returns their names. A tree that has one program has none: a file
+// there came from an overlay or an older tree, and it names a program that is
+// gone. A release of the earlier layout is left as it is.
+func updateStaleBin(tree string) []string {
+	if updateLegacyTree(tree) {
+		return nil
+	}
+	entries, err := os.ReadDir(filepath.Join(tree, "bin"))
+	if err != nil {
+		return nil
+	}
+	var removed []string
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasPrefix(e.Name(), "lg-") {
+			continue
+		}
+		if os.Remove(filepath.Join(tree, "bin", e.Name())) == nil {
+			removed = append(removed, e.Name())
+		}
+	}
+	return removed
+}
+
 func updateHookStarts(tree string) error {
-	cmd := exec.Command(updateExe(tree, "lg-hook"), "identity")
+	program, lead := updateHookProgram(tree)
+	cmd := exec.Command(program, append(lead, "identity")...)
 	cmd.Env = append(os.Environ(), "LEGION_PLUGIN_ROOT="+filepath.Join(tree, "plugin"))
 	out, err := cmd.Output()
 	if err != nil {
@@ -292,20 +341,138 @@ func (u *updateRun) activate(hostOp string) error {
 		u.step("hook program", "failed", err.Error())
 		return err
 	}
-	u.step("hook program", "ok", updateExe(u.current, "lg-hook"))
+	hook, lead := updateHookProgram(u.current)
+	u.step("hook program", "ok", strings.Join(append([]string{hook}, lead...), " "))
+	if left := updateStaleBin(u.current); len(left) > 0 {
+		u.step("earlier programs", "ok", "removed from bin: "+strings.Join(left, ", "))
+	}
+	// The path step is the release's own: the earlier layout writes one launcher
+	// per program, this one a launcher for legion and removes the others.
+	pathProgram, pathArgs := "legion", []string{"install", "path"}
+	if updateLegacyTree(u.current) {
+		pathProgram, pathArgs = "lg-install", []string{"path"}
+	}
 	if u.noPath {
 		u.step("commands on PATH", "skipped", "--no-path")
-	} else if out, err := u.run(u.current, "lg-install", "path"); err != nil {
+	} else if out, err := u.run(u.current, pathProgram, pathArgs...); err != nil {
 		u.step("commands on PATH", "failed", out)
-		return fmt.Errorf("lg-install path: %v", err)
+		return fmt.Errorf("%s %s: %v", pathProgram, strings.Join(pathArgs, " "), err)
 	} else {
 		u.step("commands on PATH", "ok", lastLine(out))
+	}
+	if err := u.refreshGitHooks(); err != nil {
+		return err
 	}
 	if u.noHosts {
 		u.step("harness registration", "skipped", "--no-hosts")
 		return nil
 	}
 	return u.registerHosts(hostOp, "harness registration")
+}
+
+// refreshGitHooks points the git hooks of every repository Legion installed them
+// in at the release that is now current. A hook an earlier release wrote names a
+// program of that release; once the programs are one, such a hook finds nothing
+// to run and lets a commit or a push go unchecked. The release that is current
+// writes its own form: `legion install refresh-git` for this layout, which
+// leaves a hook it did not write or that was edited alone. For the earlier
+// layout nothing is rewritten: the hooks already follow the active release, and
+// the earlier release's own `lg-install git --repair` overwrites every file in
+// the hook folder, a hook a person wrote included. A repository that cannot be rewritten,
+// or whose hook is not Legion's to rewrite, does not stop the update and is not
+// passed over: it is kept in u.gitHooks, and the update ends degraded
+// (installed-with-unrefreshed-git-hooks), naming each repository and its repair.
+func (u *updateRun) refreshGitHooks() error {
+	u.gitHooks = nil
+	if !updateLegacyTree(u.current) {
+		out, errText, err := u.runSplit(u.current, "legion", "install", "refresh-git", "--json")
+		var report struct {
+			Repos []install.GitHookResult `json:"repos"`
+		}
+		if json.Unmarshal([]byte(out), &report) == nil && report.Repos != nil {
+			refreshed := 0
+			for _, r := range report.Repos {
+				switch {
+				case r.Degraded():
+					u.gitHooks = append(u.gitHooks, updateGitHook{Repo: r.Repo, Status: r.Status, Detail: r.Detail, Repair: r.Repair})
+				case r.Status == install.GitRefreshed:
+					refreshed++
+				}
+			}
+			summary := fmt.Sprintf("refreshed in %d of %d recorded repositories", refreshed, len(report.Repos))
+			if len(u.gitHooks) > 0 {
+				u.step("git hooks", "degraded", fmt.Sprintf("%s; not refreshed in %d: %s", summary, len(u.gitHooks), u.gitHooksRepos()))
+			} else {
+				u.step("git hooks", "ok", summary)
+			}
+			return nil
+		}
+		if err == nil {
+			u.step("git hooks", "ok", lastLine(out))
+			return nil
+		}
+		detail := strings.TrimSpace(errText + "\n" + out)
+		u.gitHooks = []updateGitHook{{Repo: "(the recorded repositories)", Status: install.GitFailed, Detail: fmt.Sprintf("legion install refresh-git failed (%v): %s", err, updateShortLine(detail)), Repair: "legion install refresh-git"}}
+		u.step("git hooks", "failed", detail)
+		return nil
+	}
+	// The earlier layout is current (a roll back, or an install of an earlier
+	// release). Its own `lg-install git --repair` rewrites every file in Legion's
+	// hook folder, a hook someone wrote or edited there included, so it is not
+	// run. The hooks need no rewrite: they pick the earlier programs or legion by
+	// the identity of the release that is active when they run.
+	u.step("git hooks", "ok", "left as they are; they follow the active release, and the earlier release's lg-install git --repair is not run because it overwrites every file in the hook folder")
+	return nil
+}
+
+// updateGitHook is a recorded repository whose git hooks the update could not
+// bring to the release that is now current, with what was seen and the command
+// that repairs it.
+type updateGitHook struct {
+	Repo   string `json:"repo"`
+	Status string `json:"status"`
+	Detail string `json:"detail,omitempty"`
+	Repair string `json:"repair"`
+}
+
+func (h updateGitHook) line() string {
+	return h.Repo + ": " + h.Status + ": " + h.Detail + "; repair: " + h.Repair
+}
+
+func (u *updateRun) gitHooksRepos() string {
+	var repos []string
+	for _, h := range u.gitHooks {
+		repos = append(repos, h.Repo)
+	}
+	return strings.Join(repos, ", ")
+}
+
+func (u *updateRun) runSplit(tree, name string, args ...string) (string, string, error) {
+	cmd := exec.Command(updateExe(tree, name), args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	return stdout.String(), stderr.String(), err
+}
+
+// restoreLegacyCommands gives a release of the earlier layout that is current
+// again its launchers. The release that failed removed the launchers of the
+// lg-* programs. The git hooks are not rewritten: they pick the program by the
+// release identity, so once the earlier release is current they run
+// lg-verify --status, and the earlier release's own repair would overwrite
+// hooks a person wrote.
+func (u *updateRun) restoreLegacyCommands() {
+	if !updateLegacyTree(u.current) {
+		return
+	}
+	if !u.noPath {
+		if out, err := u.run(u.current, "lg-install", "path"); err != nil {
+			u.step("commands on PATH", "failed", out)
+		} else {
+			u.step("commands on PATH", "ok", lastLine(out))
+		}
+	}
+	_ = u.refreshGitHooks()
 }
 
 func (u *updateRun) runShown(tree, name string, args ...string) (string, string, error) {
@@ -399,17 +566,65 @@ func (u *updateRun) unregisteredIDs() string {
 	return strings.Join(ids, ", ")
 }
 
-// reportUnregistered marks an install that stands with harnesses left unregistered, and says so on errOut.
-func (u *updateRun) reportUnregistered(result map[string]any, errOut io.Writer) {
-	if len(u.unregistered) == 0 {
+// The statuses of an install that stands but is not whole. Each is reported
+// with exit code 0, as the release is installed and current; the report names
+// what is left and the command that repairs it.
+const (
+	updateStatusGitHooks = "installed-with-unrefreshed-git-hooks"
+	updateStatusDegraded = "installed-degraded" // harnesses unregistered and git hooks unrefreshed
+)
+
+// updateIsDegraded reports whether status is one of the installed-but-not-whole statuses.
+func updateIsDegraded(status string) bool {
+	return status == updateStatusUnregistered || status == updateStatusGitHooks || status == updateStatusDegraded
+}
+
+// noteGitHooks records the git hooks the update left unrefreshed in result and says so on errOut.
+func (u *updateRun) noteGitHooks(result map[string]any, errOut io.Writer) {
+	if len(u.gitHooks) == 0 {
 		return
 	}
-	result["status"] = updateStatusUnregistered
-	result["unregistered"] = u.unregistered
-	fmt.Fprintf(errOut, "legion update: the release is installed and the harnesses that registered are current, but %d detected harness(es) are not registered with it:\n", len(u.unregistered))
-	for _, h := range u.unregistered {
+	result["gitHooks"] = u.gitHooks
+	fmt.Fprintf(errOut, "legion update: the git hooks of %d recorded repositor(ies) were not brought to this release; until they are, the commit and push checks there may not run (legion install doctor lists them):\n", len(u.gitHooks))
+	for _, h := range u.gitHooks {
 		fmt.Fprintf(errOut, "  %s\n", h.line())
 	}
+}
+
+// reportUnregistered marks an install that stands with harnesses left unregistered or git hooks
+// left unrefreshed (status installed-with-unregistered-hosts, installed-with-unrefreshed-git-hooks,
+// or installed-degraded for both), and says so on errOut. A whole install keeps its status.
+func (u *updateRun) reportUnregistered(result map[string]any, errOut io.Writer) {
+	switch {
+	case len(u.unregistered) > 0 && len(u.gitHooks) > 0:
+		result["status"] = updateStatusDegraded
+	case len(u.unregistered) > 0:
+		result["status"] = updateStatusUnregistered
+	case len(u.gitHooks) > 0:
+		result["status"] = updateStatusGitHooks
+	default:
+		return
+	}
+	if len(u.unregistered) > 0 {
+		result["unregistered"] = u.unregistered
+		fmt.Fprintf(errOut, "legion update: the release is installed and the harnesses that registered are current, but %d detected harness(es) are not registered with it:\n", len(u.unregistered))
+		for _, h := range u.unregistered {
+			fmt.Fprintf(errOut, "  %s\n", h.line())
+		}
+	}
+	u.noteGitHooks(result, errOut)
+}
+
+// degradedDetail is what the background record keeps of a degraded install.
+func (u *updateRun) degradedDetail() string {
+	var parts []string
+	if len(u.unregistered) > 0 {
+		parts = append(parts, "not registered in: "+u.unregisteredIDs())
+	}
+	if len(u.gitHooks) > 0 {
+		parts = append(parts, "git hooks not refreshed in: "+u.gitHooksRepos())
+	}
+	return strings.Join(parts, "; ")
 }
 
 type updateHostStep struct {
@@ -646,6 +861,7 @@ func (u *updateRun) restore(hadPrevious bool) error {
 	}
 	_ = os.RemoveAll(failed)
 	_ = os.Rename(u.older(), u.previous)
+	u.restoreLegacyCommands()
 	detail := "the previous release is current again"
 	if !u.noHosts {
 		if err := u.registerHosts("refresh", "rollback registration"); err != nil {
@@ -721,6 +937,13 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 			return finish(0)
 		}
 		result["effects"] = "applied"
+		// Rolling back from a release of one program to one of the earlier layout:
+		// that release's own `legion update` cannot install this layout again.
+		fromOneProgram := installedErr == nil && !updateLegacyTree(u.current)
+		keptTree := u.previous
+		if *discard {
+			keptTree = ""
+		}
 		if *waitPid == 0 && updateMustHandOff(root) {
 			helper, err := updateStageHelper(root)
 			if err != nil {
@@ -767,7 +990,10 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 			}
 			u.step("swap", "ok", "the previous release is current; the one it replaced is kept as previous")
 		}
-		u.noPath = true
+		// A release of the earlier layout wrote one launcher per program and the
+		// install since removed them, so the path step runs for it. For this
+		// layout the launcher of legion is already there.
+		u.noPath = *noPath || !updateLegacyTree(u.current)
 		if err := u.activate("refresh"); err != nil {
 			result["status"] = "failed"
 			now := "unreadable"
@@ -779,10 +1005,17 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 				kept = "the release rolled back from was deleted"
 			}
 			fmt.Fprintf(errOut, "legion update --rollback: %v; the swap was done and is not undone: release %s is current, %s; fix the cause and run legion setup refresh --confirm, or run legion update --rollback --confirm again to swap back\n", err, now, kept)
+			u.noteGitHooks(result, errOut)
+			if fromOneProgram && updateLegacyTree(u.current) {
+				u.reupgradeAdvice(result, errOut, installed.Version, keptTree)
+			}
 			return finish(1)
 		}
 		updateReportApplied(result, u.current)
 		u.reportUnregistered(result, errOut)
+		if fromOneProgram && updateLegacyTree(u.current) {
+			u.reupgradeAdvice(result, errOut, installed.Version, keptTree)
+		}
 		return finish(0)
 	}
 	var automatic *updatecheck.Automatic
@@ -807,9 +1040,9 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 				switch status, _ := result["status"].(string); {
 				case code == 0 && status == "applied":
 					automatic.Status = updatecheck.AutoApplied
-				case code == 0 && status == updateStatusUnregistered:
+				case code == 0 && updateIsDegraded(status):
 					automatic.Status = updatecheck.AutoApplied
-					automatic.Detail = "not registered in: " + u.unregisteredIDs()
+					automatic.Detail = u.degradedDetail()
 				case code == 0 && status == "handed-off":
 					automatic.Status = updatecheck.AutoHandedOff
 				default:
@@ -1035,11 +1268,62 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 		}
 		result["status"] = "rolled-back"
 		fmt.Fprintf(errOut, "legion update: %v; the change was rolled back\n", err)
+		u.noteGitHooks(result, errOut)
+		if hadPrevious && updateLegacyTree(u.current) && !updateLegacyTree(source) {
+			kept := source
+			if download {
+				kept = "" // the unpacked download is deleted when this ends
+			}
+			u.reupgradeAdvice(result, errOut, target.Version, kept)
+		}
 		return finish(1)
 	}
 	updateReportApplied(result, u.current)
 	u.reportUnregistered(result, errOut)
 	return finish(0)
+}
+
+// reupgradeAdvice says, on errOut and in result, how to install release version
+// again after a roll back to a release of the earlier layout. That release's own
+// `legion update` reads a tree by its lg-* programs and refuses one program, so
+// it cannot roll forward. The way forward is the program of the new release
+// itself, from tree when the tree is still on disk, or the installer of that
+// release, pinned to its tag.
+func (u *updateRun) reupgradeAdvice(result map[string]any, errOut io.Writer, version, tree string) {
+	base := "https://github.com/Orthic-Labs/legion/releases/download/v" + version
+	shell := "curl -fsSL " + base + "/install.sh | sh"
+	powershell := `iwr -useb ` + base + `/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"`
+	var commands []string
+	if tree != "" {
+		commands = append(commands, updateReupgradeCommand(runtime.GOOS, updateExe(tree, "legion"), tree, u.root))
+	}
+	commands = append(commands, shell, powershell)
+	result["reupgrade"] = map[string]any{"version": version, "commands": commands}
+	fmt.Fprintf(errOut, "legion update: the earlier release that is current again cannot install release %s: its own `legion update` refuses a release of one program. To upgrade again:\n", version)
+	if tree != "" {
+		fmt.Fprintf(errOut, "  with the new release's own program (its tree is kept at %s):\n    %s\n", filepath.ToSlash(tree), commands[0])
+	}
+	fmt.Fprintf(errOut, "  or with the installer pinned to release %s:\n    macOS and Linux: %s\n    Windows PowerShell: %s\n", version, shell, powershell)
+}
+
+// updateReupgradeCommand is the command that runs the new release's own program
+// to install its tree again, in the form of the shell the person is in. A
+// quoted program path is a string in PowerShell, not a command: it needs the
+// call operator, and a path with a quote in it doubles that quote. A POSIX
+// shell takes the same words in single quotes, which expand nothing.
+func updateReupgradeCommand(goos, program, tree, root string) string {
+	if goos == "windows" {
+		quote := func(path string) string {
+			// PowerShell reads the typographic single quotes as quotes too.
+			for _, q := range []string{"'", "\u2018", "\u2019", "\u201a", "\u201b"} {
+				path = strings.ReplaceAll(path, q, q+q)
+			}
+			return "'" + path + "'"
+		}
+		return "& " + quote(program) + " update --from " + quote(tree) + " --root " + quote(root) + " --confirm"
+	}
+	quote := func(path string) string { return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'" }
+	return quote(program) + " update --from " + quote(tree) + " --root " + quote(root) + " --confirm"
 }
 
 // updateReportApplied marks the run applied and reports the release now in

@@ -30,21 +30,20 @@ sh packaging/install.sh --from-source . --non-interactive
 powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -FromSource . -NonInteractive
 ```
 
-The installer builds the Go commands and assembles one release tree: `bin/` (the `legion` command and the `lg-*`
-tools), `share/legion/` and `plugin/` (the generated plugin with all 55 skills). It installs that tree under your home
+The installer builds the Go commands and assembles one release tree: `bin/` (the `legion` command, which holds every subcommand), `share/legion/` and `plugin/` (the generated plugin with all 55 skills). It installs that tree under your home
 with no `sudo`, puts the commands on `PATH`, registers every harness it finds and reads back what each loaded. When a
 step fails it restores the previous release.
 
 | Harness | What the install does |
 |---|---|
 | Claude Code | Registers a local marketplace at the installed `current/plugin`. Claude Code reads the plugin in place, so a new release reaches the next session. `claude plugin details legion@orthic-labs` reports the always-on cost |
-| Codex | Adds the marketplace and the plugin with Codex's own commands (`legion setup install --client codex`); `legion update` keeps it current. Trust the hooks once in `/hooks`. On Windows the hooks start `lg-hook.cmd`, not `sh`. Not verified on this branch |
+| Codex | Adds the marketplace and the plugin with Codex's own commands (`legion setup install --client codex`); `legion update` keeps it current. Trust the hooks once in `/hooks`. On Windows the hooks start `legion-hook.cmd`, not `sh`. Not verified on this branch |
 | Antigravity, Muse | Their own plugin install. Not verified on this branch |
 | CodeRight | Native, speaks the hook protocol directly when its entry point lands |
 
 `legion update --rollback --confirm` returns to the previous release. `legion setup status` shows each harness's
-registration, `legion setup repair --confirm` removes and reinstalls one, and `lg-doctor` reports health.
-`lg-install git` chains Legion's git hooks into the repository's existing hooks.
+registration, `legion setup repair --confirm` removes and reinstalls one, and `legion doctor` reports health.
+`legion install git` chains Legion's git hooks into the repository's existing hooks.
 
 Windows is a first-class target. The launchers are `.cmd` files and copies, never symlinks, and the hook registration
 does not need `sh` on `PATH`.

@@ -21,5 +21,4 @@ scripts/ci/fixtures/audit-security-controls/projects/absence/variant.py
 scripts/ci/fixtures/audit-security-controls/projects/positive/literal.py
 scripts/ci/fixtures/audit-security-controls/projects/positive/seed.py
 scripts/ci/fixtures/audit-security-controls/projects/positive/variant.py
-scripts/release/macos/test-fixed-install.py
 tests/qualification/audit_parity.py

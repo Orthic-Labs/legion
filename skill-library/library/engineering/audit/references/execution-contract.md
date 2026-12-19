@@ -27,7 +27,7 @@ Providers with empty denominators and conditional lenses whose checked triggers 
 not omissions. A complete filtered plan may therefore have `planComplete: true` and
 `fullScope: false`.
 
-Companions: `legion verify <run-dir>` re-checks the persisted facts against the frozen plan;
+Companions: `legion audit verify <run-dir>` re-checks the persisted facts against the frozen plan;
 `legion report <run-dir>/report.json --format md|html|sarif|json [--out <file>]` renders a frozen report;
 `legion fix --plan <sealed-remediation-plan>` validates a remediation plan and applies nothing.
 
@@ -172,7 +172,7 @@ for integrations that supply a result directly:
 
 ```bash
 legion audit ingest --run <run-dir> --provider <reasoning-provider-id> --result <result.json>
-legion verify <run-dir>
+legion audit verify <run-dir>
 ```
 
 `ingest` validates the result against the packet (provider id, packet digest, plan digest), requires
@@ -262,7 +262,7 @@ parent gap `security-variant-analysis-pending:<n> confirmed finding(s)` (also re
 legion audit ingest --run <run-dir> --followup
 # Run the packet at <run-dir>/followup/lens-packets/legacy.security.variant-analysis.json, then:
 legion audit ingest --run <run-dir> --followup --provider legacy.security.variant-analysis --result <variant.json>
-legion verify <run-dir>
+legion audit verify <run-dir>
 ```
 
 The follow-up is a second signed plan under `<run-dir>/followup/` (own `plan.json`, `frozen-plan.json`,
@@ -332,7 +332,7 @@ no `--candidates` / `--adjudication` flag. Security adjudication verdicts enter 
 through the follow-up above. After the run:
 
 ```bash
-legion verify <run-dir>
+legion audit verify <run-dir>
 legion report <run-dir>/report.json --format md --out <run-dir>/report.md
 ```
 

@@ -39,7 +39,7 @@ func archiveTestRunner(t *testing.T, seen *[][]string) CommandRunner {
 				out = strings.TrimRight(argv[i+1], `/\`)
 			}
 		}
-		for _, name := range []string{"legion", "lg-hook", "xtask"} {
+		for _, name := range []string{"legion", "legion-dev", "xtask"} {
 			writeAssembleFile(t, out, name+suffix, "binary "+name)
 		}
 		return "", nil

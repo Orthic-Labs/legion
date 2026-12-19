@@ -25,7 +25,7 @@ Freeze domain, market, language, pages, queries, dates, access, goal, irreversib
 
 ## Tool
 
-Upstream work runs through `lg-seo`, the launcher for the pinned `bogusyogi/SEO` CLI (pin in `library/marketing/seo/UPSTREAM`). Run `lg-seo --help` for its commands. If the upstream is not installed, follow `references/setup.md`; never install silently.
+Upstream work runs through `legion seo`, the launcher for the pinned `bogusyogi/SEO` CLI (pin in `library/marketing/seo/UPSTREAM`). Run `legion seo --help` for its commands. If the upstream is not installed, follow `references/setup.md`; never install silently.
 
 ## Execute
 

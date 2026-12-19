@@ -17,6 +17,9 @@ import (
 var squeezeDigits = regexp.MustCompile(`[0-9]+`)
 var liveSqueezeExempt = []*regexp.Regexp{
 	regexp.MustCompile(`^\s*(cat|bat|less|head|tail|sed\s+-n|awk|jq|yq|git\s+(show|diff|blame)|lg-)\b`),
+	// The tools that were the lg-* programs are legion subcommands now, and their
+	// output is already a digest.
+	regexp.MustCompile(`^\s*legion\s+(hook|guard|task|verify|ctx|decide|doctor|files|hunks|risk|ci|squeeze|stats|orders|handoff|council|route|seo|research|apple|install|host|foundation|conflicts|hotspots|mobile-build|brand-identity|skill-evidence|verify-skills)\b`),
 	regexp.MustCompile(`(?i)#\s*no-squeeze`),
 	regexp.MustCompile(`LEGION_NO_SQUEEZE=1`),
 }

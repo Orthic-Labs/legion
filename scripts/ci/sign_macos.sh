@@ -18,20 +18,14 @@ else
 	stamp=--timestamp
 fi
 
-count=0
-for file in "$bin"/*; do
-	[ -f "$file" ] || continue
-	codesign --force "$stamp" --options runtime --sign "$identity" "$file"
-	count=$((count + 1))
-done
-[ "$count" -gt 0 ] || {
-	printf 'sign_macos.sh: no programs in %s\n' "$bin" >&2
+entries=$(find "$bin" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')
+[ "$entries" -eq 1 ] && [ -f "$bin/legion" ] || {
+	printf 'sign_macos.sh: %s must hold exactly the shipping program legion (build it with build-binaries --release)\n' "$bin" >&2
 	exit 1
 }
-for file in "$bin"/*; do
-	[ -f "$file" ] || continue
-	codesign --verify --strict "$file"
-done
+codesign --force "$stamp" --options runtime --sign "$identity" "$bin/legion"
+codesign --verify --strict "$bin/legion"
+count=1
 if [ "$mode" = "--ad-hoc" ]; then
 	printf 'sign_macos.sh: rehearsal: signed %s programs ad hoc; this is not a release signature and nothing was notarized\n' "$count"
 	exit 0

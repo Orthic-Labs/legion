@@ -13,7 +13,7 @@ One tree per platform, the same one a harness loads and the commands run from:
 
 | Folder | Holds |
 |---|---|
-| `bin/` | The Go commands: `legion` and the `lg-*` tools |
+| `bin/` | The one Go program, `legion`; every tool is a `legion` subcommand |
 | `share/legion/` | The runtime identity (`release.json`) and the assets the commands read |
 | `plugin/` | The generated plugin: every harness manifest, the hooks, the ten agent commands and the 45 library skills. No MCP server and no top-level `bin/` |
 
@@ -113,8 +113,8 @@ The commands, in PowerShell over SSH, from a clean checkout of the commit being 
 
     node --version
     pnpm install --frozen-lockfile --ignore-scripts
-    go run ./cmd/xtask build-binaries --static --goos windows --goarch amd64 --out dist\local-sign\bin
-    $programs = @(Get-ChildItem dist\local-sign\bin -Filter *.exe | ForEach-Object { $_.FullName })
+    go run ./cmd/xtask build-binaries --static --release --goos windows --goarch amd64 --out dist\local-sign\bin
+    $programs = @("dist\local-sign\bin\legion.exe")
     node node_modules/@rightkit/release/sign-windows.mjs --dry-run @programs
     node node_modules/@rightkit/release/sign-windows.mjs --receipt dist\local-sign\receipt.json @programs
     node node_modules/@rightkit/release/sign-windows.mjs --verify-only @programs
@@ -173,6 +173,24 @@ is not `latest`: use `…/releases/download/<tag>/install.sh`. With `GITHUB_TOKE
 Each runs the tree's own `legion update`, which verifies the tree, stages it, swaps `current`, puts the
 commands on `PATH`, registers each detected harness and reads back what it loaded. When any step fails
 it restores the previous release. A harness's trust prompt for hooks is shown, never bypassed.
+
+### Upgrading from 1.0.9 or earlier
+
+Legion 1.0.10 ships one program, `legion`. An install of 1.0.9 or earlier carries the old layout with a
+set of programs of its own (`lg-hook`, `lg-install` and the other `lg-*` tools), and its updater rejects a payload without `lg-hook`. Such an install
+therefore upgrades once by hand, with either of:
+
+    curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh
+
+    iwr -useb https://github.com/Orthic-Labs/legion/releases/latest/download/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"
+    powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"
+
+or, with an unpacked 1.0.10 tree (`<tree>` is that folder, whose program is `<tree>/bin/legion`):
+
+    <tree>/bin/legion update --from <tree> --confirm
+
+Until that one upgrade is done, automatic update on an old install fails. After it, `legion update` works as
+usual.
 
 ### In a cloud container
 
@@ -302,8 +320,8 @@ One command runs a machine's installed qualification and writes the report:
 
     go run ./cmd/xtask qualify-machine --install --report legion-qualification.md
 
-It builds the checkout, runs `lg-doctor qualify` on the build, installs it as the machine's release
-(the release that was installed stays as `previous`), runs `lg-doctor qualify` again from the install,
+It builds the checkout, runs `legion doctor qualify` on the build, installs it as the machine's release
+(the release that was installed stays as `previous`), runs `legion doctor qualify` again from the install,
 starts one live Claude Code session that runs a failing command and reads back which hook program
 answered, checks that Claude Code did not cut the skill listing, installs a second build with the next
 version number over the open session and checks that the session stays on its release, then rolls back

@@ -157,11 +157,39 @@ func (e *Env) defaultPluginRoot() string {
 		}
 	}
 	if exe, err := os.Executable(); err == nil {
-		dir := exe
-		for i := 0; i < 4; i++ {
-			dir = parentDir(dir)
-			if _, err := os.Stat(joinPath(dir, "hooks", "hooks.json")); err == nil {
-				return dir
+		return pluginRootFrom(exe)
+	}
+	return ""
+}
+
+// pluginRootFrom finds the plugin root that holds the hook wiring, from the path
+// of the running program. A checkout keeps hooks/ in a directory above the
+// program, up to four levels. An installed release keeps it in plugin/ beside
+// bin/, as <install>/current/plugin, and a program run through a launcher in the
+// install root is one level above current: those are looked for only when the
+// walk up finds no checkout, so a checkout is found exactly as before.
+func pluginRootFrom(exe string) string {
+	hasWiring := func(root string) bool {
+		for _, name := range []string{"claude-hooks.json", "hooks.json"} {
+			if _, err := os.Stat(joinPath(root, "hooks", name)); err == nil {
+				return true
+			}
+		}
+		return false
+	}
+	var up []string
+	dir := exe
+	for i := 0; i < 4; i++ {
+		dir = parentDir(dir)
+		up = append(up, dir)
+		if hasWiring(dir) {
+			return dir
+		}
+	}
+	for _, dir := range up {
+		for _, root := range []string{joinPath(dir, "plugin"), joinPath(dir, "current", "plugin")} {
+			if hasWiring(root) {
+				return root
 			}
 		}
 	}

@@ -13,7 +13,7 @@ Lines marked "(defined here)" are not in a source. Lines marked "not verified" a
 | User config | `~/.legion/config.json` | On every platform, Windows included (tightloop used `~/.config/tightloop/config.json`; C10-R09 moves it) |
 | Repository config | `<repo>/.legion/config.json` | Committed. Wins over the user file |
 
-Merge is a deep merge of objects; a list in a later file replaces the earlier list. A file that is not valid JSON is ignored whole, counted in `hook_errors`, and reported by `lg-doctor` and at `session_start`. An unknown key is ignored and reported by `lg-doctor`. The merged config is cached per process.
+Merge is a deep merge of objects; a list in a later file replaces the earlier list. A file that is not valid JSON is ignored whole, counted in `hook_errors`, and reported by `legion doctor` and at `session_start`. An unknown key is ignored and reported by `legion doctor`. The merged config is cached per process.
 
 Renames from tightloop (C10): `tl-` to `lg-`, `.tl/` to `.legion/`, `TL_` to `LEGION_`, `tightloop:` to `legion:`.
 
@@ -25,7 +25,7 @@ Every key, its type, its default and its meaning. A dotted name is a path into t
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `verify.commands` | list of `{name, cmd, rung, compiles}` | `[]` | Local checks. `name` string; `cmd` string; `rung` integer 0 to 3, default `2`; `compiles` boolean, default `true` (defined here). In a managed repository a `compiles: true` command is never started by `lg-verify` (C05). A command with `compiles: true`, or one matching `budget.expensive`, is started in a local repository only when `<repo>/.legion/config.json` itself sets `ladder.mode` to `"local"`; the default `"local"` does not count (defined here) |
+| `verify.commands` | list of `{name, cmd, rung, compiles}` | `[]` | Local checks. `name` string; `cmd` string; `rung` integer 0 to 3, default `2`; `compiles` boolean, default `true` (defined here). In a managed repository a `compiles: true` command is never started by `legion verify` (C05). A command with `compiles: true`, or one matching `budget.expensive`, is started in a local repository only when `<repo>/.legion/config.json` itself sets `ladder.mode` to `"local"`; the default `"local"` does not count (defined here) |
 | `verify.timeout_s` | integer | `900` | Timeout of one local command. Never applies to a broker run |
 | `verify.autodetect` | boolean | `false` | Detect commands from the repository's manifests (defined here; tightloop's default was `true`). A detected command is marked `compiles: true`, so the spawn limit of `verify.commands` applies to it |
 | `verify.ignore` | list of glob | `["*.md","*.rst","docs/**","LICENSE*","CHANGELOG*",".coverage",".coverage.*","*.log","node_modules/**","dist/**","build/**","target/**","coverage/**","**/__pycache__/**","*.pyc"]` | Paths that are not inputs to verification. An edit to one does not invalidate evidence |
@@ -36,11 +36,11 @@ Every key, its type, its default and its meaning. A dotted name is a path into t
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `ladder.mode` | `"local"` or `"managed"` | `"local"` | `managed`: `lg-verify` starts no compiling command and reads the gate and the broker (C05). Protected |
+| `ladder.mode` | `"local"` or `"managed"` | `"local"` | `managed`: `legion verify` starts no compiling command and reads the gate and the broker (C05). Protected |
 | `ladder.freshness_s` | integer | `86400` | Evidence freshness window. Protected |
 | `ladder.R0.source` | `"commands"` or `"verdict"` | `"commands"` | `verdict` reads the Class A verdict (managed) |
 | `ladder.R0.verdict_file` | string or null | `null` | Path of the verdict, repository-relative or absolute; `{commit}` and `{tree}` are replaced. Required when `source` is `verdict` |
-| `ladder.R0.cmd` | string or null | `null` | The command that produces the verdict, for `lg-verify --list` and the owner. Never started by `lg-verify` |
+| `ladder.R0.cmd` | string or null | `null` | The command that produces the verdict, for `legion verify --list` and the owner. Never started by `legion verify` |
 | `ladder.R1.source` | `"seam"` | `"seam"` | Diagnostics from the seam (C06) |
 | `ladder.R2.source` | `"commands"` or `"receipt"` | `"commands"` | `receipt` reads a broker receipt |
 | `ladder.R3.source` | `"commands"` or `"receipt"` | `"commands"` | `receipt` reads a broker receipt |
@@ -76,7 +76,7 @@ Every key, its type, its default and its meaning. A dotted name is a path into t
 | `stop_verify.require_full` | boolean | `true` | Only a full evaluation counts. Protected |
 | `stop_verify.require_commands` | boolean | `true` | A changed tree with nothing configured to verify it is reported. Protected |
 
-Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify` renamed: `\bcargo\s+(build|test|check|clippy|run|nextest)\b`, `\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b`, `\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b`, `(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b`, `\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b`, `\bswift\s+(build|test)\b`, `\bdocker\s+(build|compose\s+build)\b`, `\bmake\b`. `lg-verify` is not in the list. No Go command is in the list (amended 14 Dec 2026, 14D-1 below).
+Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify` renamed: `\bcargo\s+(build|test|check|clippy|run|nextest)\b`, `\b(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|typecheck|lint|e2e)\b`, `\bnpx\s+(tsc|jest|vitest|playwright|cypress)\b`, `(^|[;&|]\s*|\s)(pytest|tox|nox)\b|\bpython3?\s+-m\s+pytest\b`, `\b(mvn|gradle|gradlew|bazel|buck2?|xcodebuild|dotnet\s+(build|test))\b`, `\bswift\s+(build|test)\b`, `\bdocker\s+(build|compose\s+build)\b`, `\bmake\b`. `legion verify` is not in the list. No Go command is in the list (amended 14 Dec 2026, 14D-1 below).
 
 ### gate, edits, approvals
 
@@ -108,7 +108,7 @@ Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify`
 | `signer.mode` | `"unsigned"` or `"signed"` | `"unsigned"` | See the policy section. Protected |
 | `blueprint.enabled` | boolean | `false` | The Blueprint status module (C04). Off until the SubagentStart spike has run |
 | `blueprint.command` | list of string or null | `null` | A command whose stdout is one JSON object of C06's shape. `null` resolves to `membrane blueprint status` when `membrane` is on `PATH`, else `pulse blueprint status`, and gives reason `no-command` only when neither is found (defined here; Blueprint rev 2.1) |
-| `conditions.source` | `null` or `"blueprint"` | `null` | Reserved (defined here; Blueprint rev 2.1). `"blueprint"` makes `lg-verify` read open Blueprint conditions (C05). Nothing reads it in 1.0.1: `lg.conditions_open` returns `None`, so the lifecycle is unchanged |
+| `conditions.source` | `null` or `"blueprint"` | `null` | Reserved (defined here; Blueprint rev 2.1). `"blueprint"` makes `legion verify` read open Blueprint conditions (C05). Nothing reads it in 1.0.1: `lg.conditions_open` returns `None`, so the lifecycle is unchanged |
 | `blueprint.timeout_ms` | integer | `2000` | The deadline |
 
 ### the rest
@@ -133,7 +133,7 @@ Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify`
 | `decide.commit_corpus` | string | `""` | Path to the approved corpus file the commit classifier compares a commit with. Empty means none, and the classifier refuses to run (C07-R14) |
 | `decide.shadow` | boolean | `true` | Calls the model and logs, acts on rules only. Replaces tightloop's `mode` `shadow` or `active` (defined here) |
 | `decide.local_only` | boolean | `false` | `true` keeps every decision request on this machine: only `systemone` at a loopback address is used, the long-context move is off, an oversized request is refused, and no proxy or redirect to another host is followed. `LEGION_DECIDE_LOCAL_ONLY=1` turns it on and cannot turn it off (added 14 Dec 2026, 14D-2 below) |
-| `cognition.enabled` | boolean | `true` | `false` turns off what Cognition V1 adds in the hooks: the grounding line, the plan-order refusal and stop finding, the unproven-criteria list at the stop, and the carry-over at compaction (C04, amendment of 15 December). The loop guard, the evidence table and `lg-verify` are not affected. |
+| `cognition.enabled` | boolean | `true` | `false` turns off what Cognition V1 adds in the hooks: the grounding line, the plan-order refusal and stop finding, the unproven-criteria list at the stop, and the carry-over at compaction (C04, amendment of 15 December). The loop guard, the evidence table and `legion verify` are not affected. |
 | `update.check` | boolean | `true` | At a session start, when the last check of the published release is more than 24 hours old, the hook starts `legion update --check --background` as a separate program and does not wait for it. `false`, or `LEGION_UPDATE_CHECK=0`, starts nothing. Read from the user file only (15R-1 below) |
 | `update.auto_apply` | boolean | `false` | `true` lets that background check install a newer release. Off unless the user turns it on. Read from the user file only |
 | `update.channel` | string | `"stable"` | `stable`: the newest full release. `development`: the newest release, pre-releases included. Read from the user file only |
@@ -142,7 +142,7 @@ Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify`
 | `decide.long_backend`, `decide.long_context_chars`, `decide.model`, `decide.timeout_s`, `decide.hook_timeout_s`, `decide.cache_ttl_s`, `decide.breaker_failures`, `decide.breaker_cooldown_s`, `decide.max_items_per_call`, `decide.max_chars_per_item` | as tightloop | `"subq"`, `90000`, `null`, `6.0`, `1.5`, `604800`, `3`, `600`, `48`, `3500` | Ported unchanged |
 | `land.health_cmd` | string | `""` | Ported unchanged |
 
-Removed keys. A config that sets one is invalid and `lg-doctor` reports it:
+Removed keys. A config that sets one is invalid and `legion doctor` reports it:
 
 - Any rerun waiver: no variable, token, flag or key buys a rerun (`LEGION_RERUN`, `# rerun`, and tightloop's `TL_RERUN`). `bash_gate.RERUN_OK` is not ported.
 - `loops.repeat_n` as the threshold for broker runs. Broker runs have no count; one failure halts the next submission (C04).
@@ -183,7 +183,7 @@ RightKit's gate and RustRight's broker are the only definition of done. Angle-br
 }
 ```
 
-Autodetect is off. R0 is the gate's Class A verdict from `rightkit-host-gate --to check`, read and not rerun. R3 is the full gate run through the broker, read as a receipt. Raw `cargo`, `xcodebuild` and `npm run build` are refused by `build-control-policy`, so `gate.rules` is empty; Legion records the event. The `cmd` entries are documentation: `lg-verify` starts none of them.
+Autodetect is off. R0 is the gate's Class A verdict from `rightkit-host-gate --to check`, read and not rerun. R3 is the full gate run through the broker, read as a receipt. Raw `cargo`, `xcodebuild` and `npm run build` are refused by `build-control-policy`, so `gate.rules` is empty; Legion records the event. The `cmd` entries are documentation: `legion verify` starts none of them.
 
 ## Shape: protected policy
 
@@ -195,9 +195,9 @@ Three classes of path are protected. Every path is normalized first (C04).
 | Secrets and VCS | `edits.protect` | `deny`, code `protected` |
 | Gate config | CI and lint config: `checks.GATE_PATH` (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, `.pre-commit-config.yaml`, `.husky/`, `lefthook.yml`, `.eslintrc*`, `eslint.config.*`, `ruff.toml`, `mypy.ini`, `tsconfig*.json`, `clippy.toml`, `deny.toml`, `pytest.ini`, `tox.ini`, and the other files of that pattern) | `allow` with a context note; `deny` when a mandatory module fails (C04) |
 
-`.legion/tasks/<id>.json` is the committed projection of a task contract that `lg-task` writes (defined here; C10-R09 lists tasks under `.legion/`). Its digest equals `tasks.criteria_digest`; `lg-doctor` compares them.
+`.legion/tasks/<id>.json` is the committed projection of a task contract that `legion task` writes (defined here; C10-R09 lists tasks under `.legion/`). Its digest equals `tasks.criteria_digest`; `legion doctor` compares them.
 
-The agent cannot loosen policy. Only the owner changes a protected key or file, through `lg-guard config set <key> <json>` and `lg-guard config unset <key>`, run from a terminal. A change is loosening unless it is strictly tighter by these rules (defined here):
+The agent cannot loosen policy. Only the owner changes a protected key or file, through `legion guard config set <key> <json>` and `legion guard config unset <key>`, run from a terminal. A change is loosening unless it is strictly tighter by these rules (defined here):
 
 - A boolean protected key changing from `true` to `false`, where `true` is the strict value.
 - A list removing an entry (`gate.protected_branches`, `gate.rules`, `edits.protect`, `depth.critical_paths`, `run_halt.submit`), or `verify.ignore` gaining one.
@@ -214,14 +214,14 @@ The signer is an optional external command (`signer.command`). The core never ve
 `unsigned` (the default, until a signer is enrolled on the host):
 
 - The rule-change actions below run only from the owner's terminal: standard input and output are a terminal, and the command is not run through an agent tool (C04 denies the agent's attempt).
-- Every `session_start` says `rule changes unsigned`, in this line: `legion: rule changes unsigned (no signer is enrolled on this host; rule changes run only from the owner's terminal)`. `lg-doctor` prints the same words.
+- Every `session_start` says `rule changes unsigned`, in this line: `legion: rule changes unsigned (no signer is enrolled on this host; rule changes run only from the owner's terminal)`. `legion doctor` prints the same words.
 
 `signed` (once a signer is enrolled on this host; the setting is per host, in `~/.legion/config.json`):
 
 - An unsigned rule change is refused on that host, from a terminal too.
-- Each rule-change action needs a signature over its action digest, and `lg-guard` runs the signer to get it.
+- Each rule-change action needs a signature over its action digest, and `legion guard` runs the signer to get it.
 - Going back to `unsigned` is itself a rule change (`signer.unsign`) and needs a signature.
-- `lg-guard signer enroll` moves `unsigned` to `signed` only after one successful signing round trip with the configured command. Enrolling needs no signature, since none can yet be given.
+- `legion guard signer enroll` moves `unsigned` to `signed` only after one successful signing round trip with the configured command. Enrolling needs no signature, since none can yet be given.
 - A `signed` mode whose `signer.command` is null or fails refuses every rule change (fail closed).
 
 Signer protocol (defined here). The command receives one JSON object on standard input:
@@ -269,31 +269,31 @@ These need the signer in `signed` mode, and the owner's terminal in `unsigned` m
 | --- | --- |
 | `config.loosen` | A loosening change to a protected key, by the rules above |
 | `receipt.change` | Any change to `receipt.pins` or `receipt.verify_cmd` |
-| `guard.unfreeze` | `lg-guard unfreeze` |
-| `guard.careful_off` | `lg-guard careful off` |
-| `guard.plan_off` | `lg-guard plan off` |
-| `guard.reset_failures` | `lg-guard reset-failures [all]` (also clears a loop-guard halt, and releases a `run_halt` halt for the scope it names: the failed run's records are marked reset and later submissions are judged from the next result; defined here) |
-| `task.amend` | `lg-task amend` |
-| `task.confirm` | `lg-task confirm` |
-| `task.close_force` | `lg-task close --force` |
-| `task.off` | `lg-task off` |
-| `task.replace` | `lg-task new --replace` |
+| `guard.unfreeze` | `legion guard unfreeze` |
+| `guard.careful_off` | `legion guard careful off` |
+| `guard.plan_off` | `legion guard plan off` |
+| `guard.reset_failures` | `legion guard reset-failures [all]` (also clears a loop-guard halt, and releases a `run_halt` halt for the scope it names: the failed run's records are marked reset and later submissions are judged from the next result; defined here) |
+| `task.amend` | `legion task amend` |
+| `task.confirm` | `legion task confirm` |
+| `task.close_force` | `legion task close --force` |
+| `task.off` | `legion task off` |
+| `task.replace` | `legion task new --replace` |
 | `signer.unsign` | `signed` to `unsigned`, or a change of `signer.command` |
-| `hooks.rollback` | `lg-install git --rollback`, and uninstalling Legion's hooks |
+| `hooks.rollback` | `legion install git --rollback`, and uninstalling Legion's hooks |
 
-Builds, runs, commits and pushes never need the signer. Neither do `lg-guard approve` (a single-use approval of one destructive command, C04), `lg-task intent`, `lg-task after-failure`, tightening a key, or any preference key.
+Builds, runs, commits and pushes never need the signer. Neither do `legion guard approve` (a single-use approval of one destructive command, C04), `legion task intent`, `legion task after-failure`, tightening a key, or any preference key.
 
 ## Rules
 
 - C08-R01. The config is the three-file merge above. A later file overrides an earlier one; lists are replaced.
-- C08-R02. Every key has the type and default in the tables. A value of another type is invalid and ignored for that key, reported by `lg-doctor`.
+- C08-R02. Every key has the type and default in the tables. A value of another type is invalid and ignored for that key, reported by `legion doctor`.
 - C08-R03. A removed key, and any rerun waiver, is invalid. No environment variable, token in a command or flag buys a rerun (C10-R11).
 - C08-R04. `ladder.mode` `managed` requires `ladder.R0.source` `verdict` with a `verdict_file`, and `receipt` as the source of R2 and R3. Anything else is invalid.
 - C08-R05. `receipt.verify_cmd` is an argument vector with the placeholders above, run without a shell. `null` means no receipt verifies.
 - C08-R06. `budget.expensive` has the built-in default when empty or absent.
 - C08-R07. `run_halt.scope` is `repo_kind`. Any other value is invalid.
 - C08-R08. With `run_halt.enforced_by` `check-app`, Legion records and sets the task `halted` and refuses nothing (C04-R28). The value is set only after the owner confirms the tool reports that it enforces the rule.
-- C08-R09. `signer.mode` is `unsigned` or `signed`. In `unsigned` mode every `session_start` and `lg-doctor` says `rule changes unsigned`.
+- C08-R09. `signer.mode` is `unsigned` or `signed`. In `unsigned` mode every `session_start` and `legion doctor` says `rule changes unsigned`.
 - C08-R10. The policy files, the secrets and VCS paths, and every protected key are denied to the agent's edit tools and shell writes, on every platform (C04-R14).
 - C08-R11. A signature covers the fields of the wire format above. The action digest binds the exact change; the nonce is accepted once; the lifetime is at most 120 seconds.
 - C08-R12. A signature, once consumed, is never reused. `signatures.nonce` is unique.
@@ -302,10 +302,10 @@ Builds, runs, commits and pushes never need the signer. Neither do `lg-guard app
 - C08-R15. A loosening change is one the rules above classify so. A tightening change, and a change to a preference key, needs no signature.
 - C08-R16. `gate.rules` entries marked `owner: "build"` are skipped where `build-control-policy` owns raw-build refusal (C04-R32).
 - C08-R17. `blueprint.enabled` is `false` by default and `blueprint.timeout_ms` is `2000`.
-- C08-R18. In `signed` mode a change to a protected file made outside the signer is detected by a digest mismatch (`guards` row `config_digest`, C14) and reported at `session_start` and by `lg-doctor`. It is not prevented.
+- C08-R18. In `signed` mode a change to a protected file made outside the signer is detected by a digest mismatch (`guards` row `config_digest`, C14) and reported at `session_start` and by `legion doctor`. It is not prevented.
 - C08-R19. A command that produces the R0 verdict (`--to check`, or `ladder.R0.cmd`) is never a run submission, so Class A can always run, including after a failed run (C04-R27).
 - C08-R20. `push.qualification` is `local` or `ci`. `ci` moves R3 from the push to delivery for L2 and L3 and changes nothing for L0 and L1. Moving from `local` to `ci` is a loosening change.
-- C08-R21. `verify.autodetect` is `false` by default. `lg-verify` starts a command marked `compiles` or matching `budget.expensive` in a local repository only when the repository's own file sets `ladder.mode` to `"local"`.
+- C08-R21. `verify.autodetect` is `false` by default. `legion verify` starts a command marked `compiles` or matching `budget.expensive` in a local repository only when the repository's own file sets `ladder.mode` to `"local"`.
 - C08-R22. (Reserved; defined here; Blueprint rev 2.1.) `conditions.source` is `null` or `"blueprint"`. With the source absent, or `lg.conditions_open` returning `None`, no rule of C05 changes.
 
 ## Amendment of 6 December 2026: the Go gate
@@ -320,14 +320,14 @@ Adrian approved the 6 December documents (`docs/plans/2026-12-06-legion-reform/`
 
 Adrian approved decisions D1, D2 and D3 of `docs/plans/2026-12-14-engineering-first/ENGINEERING-FIRST.md` in chat on 14 December 2026. Items are added here, dated and numbered.
 
-- 14D-1. The built-in `budget.expensive` has eight patterns. The Go pattern (`go build`, `go test -c`, `go test -o`) is removed: Go commands run directly (C04 14D-1). C08-R21 follows the list, so `lg-verify` starts a Go command in a managed repository as it starts any other command that compiles nothing under Rust.
+- 14D-1. The built-in `budget.expensive` has eight patterns. The Go pattern (`go build`, `go test -c`, `go test -o`) is removed: Go commands run directly (C04 14D-1). C08-R21 follows the list, so `legion verify` starts a Go command in a managed repository as it starts any other command that compiles nothing under Rust.
 - 14D-2. `decide.local_only` is added (E14-19). With it on, the decision client refuses, before any connection, every backend but `systemone` at a loopback address (`127.0.0.0/8`, `::1`, `localhost`), refuses a request longer than `decide.long_context_chars` instead of moving it to `decide.long_backend`, ignores proxy settings and refuses a redirect or a dial to another host. In hook mode the refusal is a skip. The Go client implements it (`internal/decide/localonly.go`); the Python reference `lg.decide` sends nothing at all while the setting is on.
 
 ## Amendment of 15 December 2026: Cognition V1
 
 Adrian approved the frozen scope of Cognition V1 (`docs/plans/2026-12-14-engineering-first/ENGINEERING-FIRST.md`, section 13) on 15 December 2026.
 
-- 15D-1. `cognition.enabled` is added, default `true` (the row in the keys table). `false` switches off C04 items 15D-8 to 15D-14: the grounding line, the `plan_order` refusal and the plan-order stop finding, the list of unproven criteria in the verification reason, the carry-over at compaction, the subagent line and the `cognition` event rows. It does not switch off the failure event, the loop guard, the evidence entries or `lg-verify`. It is an ordinary key: a repository or a user may set it, and no environment variable overrides it.
+- 15D-1. `cognition.enabled` is added, default `true` (the row in the keys table). `false` switches off C04 items 15D-8 to 15D-14: the grounding line, the `plan_order` refusal and the plan-order stop finding, the list of unproven criteria in the verification reason, the carry-over at compaction, the subagent line and the `cognition` event rows. It does not switch off the failure event, the loop guard, the evidence entries or `legion verify`. It is an ordinary key: a repository or a user may set it, and no environment variable overrides it.
 - 15D-2. Whether a slice's verify command is compile-dependent is read from `budget.expensive`, the same list the gate boundary uses (C05 15D-6). No new key.
 
 ## Amendment of 15 December 2026: repairs after the owner's review

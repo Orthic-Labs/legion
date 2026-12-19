@@ -21,22 +21,22 @@ import (
 
 const guardProg = "lg-guard"
 
-const guardUsage = `lg-guard status
-lg-guard freeze DIR            edits outside DIR are denied by the edit hook and flagged by the stop gate
-lg-guard unfreeze              owner only (rule change)
-lg-guard careful on|off        off is an owner-only rule change
-lg-guard plan FILE|off         FILE must pass the slice-table check; off is an owner-only rule change
-lg-guard plan check FILE       run the plan check only; changes nothing
-lg-guard plan status           state of each slice of the active plan, and which are ready now
+const guardUsage = `legion guard status
+legion guard freeze DIR            edits outside DIR are denied by the edit hook and flagged by the stop gate
+legion guard unfreeze              owner only (rule change)
+legion guard careful on|off        off is an owner-only rule change
+legion guard plan FILE|off         FILE must pass the slice-table check; off is an owner-only rule change
+legion guard plan check FILE       run the plan check only; changes nothing
+legion guard plan status           state of each slice of the active plan, and which are ready now
                                (a plan file literally named "status" is not supported)
-lg-guard lane GLOB...|off      limit this checkout's edits to the globs (one lane's owned paths)
-lg-guard pending               list calls waiting for approval
-lg-guard approve [KEY]         allow ONE blocked call once; run it in your own terminal
-lg-guard reset-failures [all]  owner only (rule change): clear failure history and release a halt
-lg-guard config set [--user] KEY JSON | config unset [--user] KEY | config show
-lg-guard signer enroll | signer unsign | signer status
-lg-guard push-check             the pre-push decision; reads the pushed refs git writes on stdin
-lg-guard commit-check           the pre-commit decision; scans the index for secrets
+legion guard lane GLOB...|off      limit this checkout's edits to the globs (one lane's owned paths)
+legion guard pending               list calls waiting for approval
+legion guard approve [KEY]         allow ONE blocked call once; run it in your own terminal
+legion guard reset-failures [all]  owner only (rule change): clear failure history and release a halt
+legion guard config set [--user] KEY JSON | config unset [--user] KEY | config show
+legion guard signer enroll | signer unsign | signer status
+legion guard push-check             the pre-push decision; reads the pushed refs git writes on stdin
+legion guard commit-check           the pre-commit decision; scans the index for secrets
 `
 
 // guardRefused is a refusal that lg-guard reports as "lg-guard: <message>".
@@ -310,7 +310,7 @@ func (g *guard) cmdPlan(argv []string) (int, error) {
 		return 1, nil
 	}
 	if !checkOnly && (task == nil || task.Implicit || len(task.Criteria) == 0) {
-		return g.fail("activating a plan needs an active task with at least one acceptance criterion, so that coverage is checked: create one with lg-task new. lg-guard plan check %s runs without one", rel), nil
+		return g.fail("activating a plan needs an active task with at least one acceptance criterion, so that coverage is checked: create one with legion task new. legion guard plan check %s runs without one", rel), nil
 	}
 	sum := sha256.Sum256(raw)
 	plan := planstate.Doc{Schema: 1, Plan: rel, SHA256: hex.EncodeToString(sum[:]), Slices: slices}
@@ -421,7 +421,7 @@ func (g *guard) cmdApprove(argv []string) (int, error) {
 		pick = rows[len(rows)-1]
 	}
 	if pick == nil {
-		return g.fail("no pending approval %s (see `lg-guard pending`)", argv[0]), nil
+		return g.fail("no pending approval %s (see `legion guard pending`)", argv[0]), nil
 	}
 	ttl := int64(900)
 	if n, ok := state.AsInt(state.CfgGet(g.cfg, "approvals.ttl_s", nil)); ok && n != 0 {
@@ -564,7 +564,7 @@ func (g *guard) cmdConfig(argv []string) (int, error) {
 		return g.fail("unknown key %s", key), nil
 	}
 	if key == "signer.mode" {
-		return g.fail("signer.mode changes only through `lg-guard signer enroll` or `lg-guard signer unsign`"), nil
+		return g.fail("signer.mode changes only through `legion guard signer enroll` or `legion guard signer unsign`"), nil
 	}
 	path := RepoConfigPath(proj)
 	if user {
@@ -666,7 +666,7 @@ func (g *guard) cmdSigner(argv []string) (int, error) {
 			return g.fail("this host already uses a signer"), nil
 		}
 		if c, ok := state.AsStrings(state.CfgGet(g.cfg, "signer.command", nil)); !ok || len(c) == 0 {
-			return g.fail("set signer.command first: lg-guard config set --user signer.command '[\"...\"]'"), nil
+			return g.fail("set signer.command first: legion guard config set --user signer.command '[\"...\"]'"), nil
 		}
 		key := lifecycle.RepoKey(g.proj)
 		request := lifecycle.NewRequestID()

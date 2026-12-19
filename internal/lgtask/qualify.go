@@ -13,10 +13,10 @@ import (
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
-const qualifyUsage = "lg-doctor qualify [--launcher <path>]... [--host claude|codex]... [--keep] [--json]\n" +
-	"  drives the installed hook launcher and the installed lg-task, lg-guard and lg-verify through one fixture\n" +
+const qualifyUsage = "legion doctor qualify [--launcher <path>]... [--host claude|codex]... [--keep] [--json]\n" +
+	"  drives the installed hook launcher and the installed legion task, guard and verify commands through one fixture\n" +
 	"  repository and reports each case as pass, fail or not-run, with the hook program that answered\n" +
-	"lg-doctor qualify --read <repository>\n" +
+	"legion doctor qualify --read <repository>\n" +
 	"  prints which hook program each live session in that repository ran, and what it logged\n"
 
 type qualifyRow struct {
@@ -74,12 +74,13 @@ func (q *qualifyRun) hook(event string, payload map[string]any, extra ...string)
 	return string(out)
 }
 
+// tool runs one `legion` subcommand of the installed program.
 func (q *qualifyRun) tool(name string, args ...string) (string, int) {
-	exe := filepath.Join(q.bin, name)
+	exe := filepath.Join(q.bin, "legion")
 	if runtime.GOOS == "windows" {
 		exe += ".exe"
 	}
-	cmd := exec.Command(exe, args...)
+	cmd := exec.Command(exe, append([]string{name}, args...)...)
 	cmd.Dir = q.proj
 	out, err := cmd.CombinedOutput()
 	code := 0
@@ -209,25 +210,25 @@ func (q *qualifyRun) run() {
 	_ = q.write("src/calc_test.go", "assert.Equal(t, 1, 1)\nassert.Equal(t, 2, 2)\n")
 	q.hook("prompt", map[string]any{"prompt": "restore the assertion"})
 
-	if text, code := q.tool("lg-task", "new", "qualify", "--accept", "c exists :: git hash-object src/c.go"); code != 0 {
+	if text, code := q.tool("task", "new", "qualify", "--accept", "c exists :: git hash-object src/c.go"); code != 0 {
 		q.add("task with a criterion", "fail", text)
 		return
 	}
-	text, _ := q.tool("lg-verify", "--baseline", "--expect-fail", "ac1")
+	text, _ := q.tool("verify", "--baseline", "--expect-fail", "ac1")
 	if strings.Contains(text, "ac1: blocked") {
 		q.add("baseline records a declared red (E14-38)", "not-run", "this machine's configuration does not start a criterion command here: "+text)
 	} else {
 		q.check("baseline records a declared red (E14-38)", strings.Contains(text, "ac1: fail (expected)"), text)
 	}
 
-	text, code := q.tool("lg-guard", "plan", "plan.md")
+	text, code := q.tool("guard", "plan", "plan.md")
 	if !q.check("plan activation with a task and criteria (E14-40)", code == 0 && strings.Contains(text, "ready now: S1"), text) {
 		return
 	}
 	out = q.edit("src/b.go")
 	q.check("an edit to a waiting slice's file is noted with its prerequisite, not refused (E14-39 as amended)", strings.Contains(out, "belongs to slice S2") && strings.Contains(out, "S1"), out)
 	q.check("an edit to a ready slice's file is allowed", !strings.Contains(q.edit("src/a.go"), "belongs to slice"), "pre_tool Edit src/a.go")
-	text, code = q.tool("lg-verify", "--slice", "S2")
+	text, code = q.tool("verify", "--slice", "S2")
 	q.check("a slice is not verified before its prerequisite (E14-39)", code != 0 && strings.Contains(text, "S1 has no current pass"), text)
 
 	_ = q.write("src/b.go", "package src\n\nvar early = 1\n")
@@ -237,7 +238,7 @@ func (q *qualifyRun) run() {
 	_ = q.write("src/b.go", "package src\n")
 
 	_ = q.write("src/c.go", "package src\n")
-	text, _ = q.tool("lg-verify", "--slice", "S1")
+	text, _ = q.tool("verify", "--slice", "S1")
 	q.check("a slice is proven by its own run (E14-38, E14-39)", strings.Contains(text, "slice S1: pass"), text)
 	q.check("the dependent opens when its prerequisite is proven", !strings.Contains(q.edit("src/b.go"), "belongs to slice"), "pre_tool Edit src/b.go")
 
@@ -281,11 +282,11 @@ func (q *qualifyRun) run() {
 
 	q.hook("prompt", map[string]any{"prompt": "carry on as far as you can"})
 	_ = q.write("src/a.go", "package src\n\nvar blocked = 1\n")
-	if text, code := q.tool("lg-task", "block", "the owner's signing key is not on this machine"); code != 0 {
+	if text, code := q.tool("task", "block", "the owner's signing key is not on this machine"); code != 0 {
 		q.add("a named outside blocker is allowed to stop (E14-14)", "fail", text)
 	} else {
 		out = q.hook("stop", map[string]any{"last_assistant_message": "Blocked: the owner's signing key is not on this machine."})
-		shown, _ := q.tool("lg-task", "show")
+		shown, _ := q.tool("task", "show")
 		q.check("a named outside blocker is allowed to stop (E14-14)", !strings.Contains(out, "\"block\"") && strings.Contains(shown, "state: blocked"), "stop -> "+out+" | "+shown)
 		_ = q.write("src/a.go", "package src\n\nvar blocked = 2\n")
 		out = q.hook("stop", map[string]any{"last_assistant_message": "Done."})
@@ -355,9 +356,9 @@ func (e *Env) readQualify(proj string) int {
 }
 
 func qualifyDefaultLauncher(bin string) string {
-	name := "lg-hook"
+	name := "legion-hook"
 	if runtime.GOOS == "windows" {
-		name = "lg-hook.cmd"
+		name = "legion-hook.cmd"
 	}
 	return filepath.Join(filepath.Dir(bin), "plugin", "core", "hooks", name)
 }

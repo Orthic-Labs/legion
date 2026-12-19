@@ -31,7 +31,7 @@ func liveUpdateInstall(t *testing.T) (string, *[]string) {
 	started := &[]string{}
 	keepExe, keepStart, keepNow := liveUpdateExecutable, liveUpdateStart, liveUpdateNow
 	t.Cleanup(func() { liveUpdateExecutable, liveUpdateStart, liveUpdateNow = keepExe, keepStart, keepNow })
-	liveUpdateExecutable = func() (string, error) { return filepath.Join(root, "current", "bin", "lg-hook"), nil }
+	liveUpdateExecutable = func() (string, error) { return filepath.Join(root, "current", "bin", "legion"), nil }
 	liveUpdateStart = func(at string) error { *started = append(*started, at); return nil }
 	liveUpdateNow = func() time.Time { return time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC) }
 	return root, started
@@ -94,7 +94,7 @@ func TestSessionStartBeginsNoCheckWhenItIsOffOrNotInstalled(t *testing.T) {
 	if err := os.Remove(filepath.Join(home, ".legion", "config.json")); err != nil {
 		t.Fatal(err)
 	}
-	liveUpdateExecutable = func() (string, error) { return filepath.Join(t.TempDir(), "bin", "lg-hook"), nil }
+	liveUpdateExecutable = func() (string, error) { return filepath.Join(t.TempDir(), "bin", "legion"), nil }
 	if line := liveUpdateLine(); line != "" || len(*started) != 0 {
 		t.Fatalf("a hook program outside an installation: %q %v", line, *started)
 	}

@@ -411,7 +411,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	return b.String()
 }
 
-// OrdinaryVerifyReport is what legion verify says about an ordinary run.
+// OrdinaryVerifyReport is what legion audit verify says about an ordinary run.
 type OrdinaryVerifyReport struct {
 	Intact   bool     `json:"intact"`
 	Verdict  string   `json:"verdict"`

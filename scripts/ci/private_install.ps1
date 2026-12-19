@@ -44,7 +44,7 @@ function Invoke-Installer([string]$Shell, [string]$Token, [string]$Version) {
 }
 
 function Assert-Installed([string]$What) {
-    & (Join-Path $root "current\bin\lg-hook.exe") identity | Out-Null
+    & (Join-Path $root "current\bin\legion.exe") hook identity | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "$What has no working hook program" }
 }
 

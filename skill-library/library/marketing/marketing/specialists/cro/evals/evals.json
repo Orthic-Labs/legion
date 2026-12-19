@@ -84,9 +84,9 @@
       "prompt": "Optimize the checkout flow at https://example.com/checkout — it has friction at the address step.",
       "expected_skill": "cro",
       "forbidden_skills": [],
-      "expected_behavior": "Because a live URL is provided, the skill MUST invoke the qa-skill chain (lg-qa qa-functional / lg-qa qa-shot) for browser evidence before issuing any CRO verdict. A verdict without browser evidence is invalid for live-URL tasks.",
+      "expected_behavior": "Because a live URL is provided, the skill MUST invoke the qa-skill chain (RightKit QA functional scenario / legion audit visual) for browser evidence before issuing any CRO verdict. A verdict without browser evidence is invalid for live-URL tasks.",
       "assertions": [
-        "requires_tool: lg-qa qa-functional"
+        "requires_tool: rightkit-qa functional scenario"
       ],
       "severity": "error",
       "mode": "static"

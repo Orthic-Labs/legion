@@ -12,9 +12,9 @@ import (
 
 // lg-stats, ported from bin/lg-stats: what Legion did in this project.
 
-const statsUsage = `lg-stats            this project: squeezes, gate verdicts, router hints, loop nudges, stop blocks, hook errors, decision-model usage
-lg-stats --since 24h | 7d
-lg-stats --shadow   what the decision model would have decided while in shadow mode
+const statsUsage = `legion stats            this project: squeezes, gate verdicts, router hints, loop nudges, stop blocks, hook errors, decision-model usage
+legion stats --since 24h | 7d
+legion stats --shadow   what the decision model would have decided while in shadow mode
 `
 
 var statsLabels = [][2]string{

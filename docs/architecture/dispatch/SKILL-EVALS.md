@@ -1,6 +1,6 @@
 # Skill evidence
 
-Use `lg-skill-evidence [repo-root]` for a static inventory of `skills/`. This command does not cover the 45 skills in `skill-library/library/`. Count those separately. A skipped model case is still unverified.
+Use `legion skill-evidence [repo-root]` for a static inventory of `skills/`. This command does not cover the 45 skills in `skill-library/library/`. Count those separately. A skipped model case is still unverified.
 
 | Result | What it establishes |
 |---|---|

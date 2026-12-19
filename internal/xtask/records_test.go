@@ -102,7 +102,7 @@ func recordsTestSignedBin(t *testing.T, goos, goarch string) string {
 		t.Fatal(err)
 	}
 	bin := t.TempDir()
-	for _, name := range []string{"legion", "lg-hook", "xtask"} {
+	for _, name := range []string{"legion", "legion-dev", "xtask"} {
 		if err := os.WriteFile(filepath.Join(bin, name+suffix), raw, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -247,7 +247,7 @@ func TestPackageReleaseWritesTheReleaseRecords(t *testing.T) {
 	if len(manifest.Artifacts) != 2 || len(manifest.Checksums) != 2 || len(manifest.SBOMs) != 1 || len(manifest.Provenance) != 1 || len(manifest.Notices) != 1 {
 		t.Fatalf("manifest sections: %+v", manifest)
 	}
-	if len(manifest.Signatures) != 1 || manifest.Signatures[0].Status != recordsUnsigned || manifest.Signatures[0].Path != result.Archives[1].File || len(manifest.Signatures[0].Programs) != 2 {
+	if len(manifest.Signatures) != 1 || manifest.Signatures[0].Status != recordsUnsigned || manifest.Signatures[0].Path != result.Archives[1].File || len(manifest.Signatures[0].Programs) != 1 {
 		t.Fatalf("signatures: %+v", manifest.Signatures)
 	}
 	var sbom struct {
@@ -409,7 +409,7 @@ func TestASignedNotarizedQualifiedReleaseVerifies(t *testing.T) {
 		t.Fatalf("an ad hoc release: %v %s", valid, issues)
 	}
 	bare := t.TempDir()
-	for _, name := range []string{"legion.exe", "lg-hook.exe", "xtask.exe"} {
+	for _, name := range []string{"legion.exe", "legion-dev.exe", "xtask.exe"} {
 		writeAssembleFile(t, bare, name, "not signed")
 	}
 	if _, err := build(scratch(), func(o *ArchiveOptions) { o.Signed["windows/amd64"] = bare }); err == nil || !strings.Contains(err.Error(), "carry no signature") {

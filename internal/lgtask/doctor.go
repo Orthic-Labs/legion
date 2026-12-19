@@ -14,7 +14,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
-const doctorUsage = "lg-doctor [--json]   check the runtime, git, hook wiring, git hooks, config, signer, hook errors and optional tools\n" + qualifyUsage
+const doctorUsage = "legion doctor [--json]   check the runtime, git, hook wiring, git hooks, config, signer, hook errors and optional tools\n" + qualifyUsage
 
 var (
 	doctorOptionalTools = []string{"legion", "mobilebuildmcp", "node"}
@@ -130,31 +130,46 @@ func (e *Env) doctorWiring(rep *doctorReport) {
 		rep.add("warn", "wiring", "the plugin root is unknown (set LEGION_PLUGIN_ROOT); hook wiring was not checked")
 		return
 	}
-	path := filepath.Join(e.PluginRoot, "hooks", "hooks.json")
-	raw, err := os.ReadFile(path)
+	shown := doctorHooksFile(e.PluginRoot)
+	raw, err := os.ReadFile(filepath.Join(e.PluginRoot, filepath.FromSlash(shown)))
 	var data map[string]any
 	if err == nil {
 		err = json.Unmarshal([]byte(strings.TrimPrefix(string(raw), "\ufeff")), &data)
 	}
 	if err != nil {
-		rep.add("error", "wiring", "hooks/hooks.json: "+err.Error())
+		rep.add("error", "wiring", shown+": "+err.Error())
 		return
 	}
 	hooks, _ := data["hooks"].(map[string]any)
 	for _, name := range doctorClaudeEvents {
 		entry, ok := hooks[name]
 		if !ok {
-			rep.add("error", "wiring", "hooks/hooks.json has no "+name+" entry")
+			rep.add("error", "wiring", shown+" has no "+name+" entry")
 			continue
 		}
 		text, _ := json.Marshal(entry)
-		if !strings.Contains(string(text), "lg-hook") {
-			rep.add("error", "wiring", name+" does not call lg-hook")
+		if !strings.Contains(string(text), "legion-hook") {
+			rep.add("error", "wiring", name+" does not call legion-hook")
 		}
 	}
 	if !rep.has("wiring") {
-		rep.add("ok", "wiring", fmt.Sprintf("hooks/hooks.json wires %d events through lg-hook", len(doctorClaudeEvents)))
+		rep.add("ok", "wiring", fmt.Sprintf("%s wires %d events through legion-hook", shown, len(doctorClaudeEvents)))
 	}
+}
+
+// doctorHooksFile names, relative to the plugin root, the file that holds
+// Claude's hook wiring. The installed plugin carries it as hooks/claude-hooks.json
+// (the release build moves it there so agy does not auto-load it); a checkout
+// holds it as hooks/hooks.json. The installed name is read first. When neither
+// exists the checkout name is returned, so the error names the file a checkout
+// is missing.
+func doctorHooksFile(root string) string {
+	for _, rel := range []string{"hooks/claude-hooks.json", "hooks/hooks.json"} {
+		if st, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err == nil && !st.IsDir() {
+			return rel
+		}
+	}
+	return "hooks/hooks.json"
 }
 
 func (e *Env) doctorGitHooks(rep *doctorReport, proj string) {
@@ -165,7 +180,7 @@ func (e *Env) doctorGitHooks(rep *doctorReport, proj string) {
 	ours := filepath.Join(common, "legion", "hooks")
 	chain := filepath.Join(ours, "chain.json")
 	if _, err := os.Stat(chain); err != nil {
-		rep.add("warn", "git-hooks", "Legion's git hooks are not installed here (`lg-install git`)")
+		rep.add("warn", "git-hooks", "Legion's git hooks are not installed here (`legion install git`)")
 		return
 	}
 	cur, _ := state.Git(proj, 5*time.Second, "config", "--get", "core.hooksPath")
@@ -182,12 +197,20 @@ func (e *Env) doctorGitHooks(rep *doctorReport, proj string) {
 		if shown == "" {
 			shown = "unset"
 		}
-		rep.add("error", "git-hooks", fmt.Sprintf("core.hooksPath is %s, not Legion's directory %s (`lg-install git --repair`)", shown, ours))
+		rep.add("error", "git-hooks", fmt.Sprintf("core.hooksPath is %s, not Legion's directory %s (`legion install git --repair`)", shown, ours))
 		return
 	}
 	for _, name := range []string{"pre-commit", "pre-push"} {
 		if st, err := os.Stat(filepath.Join(ours, name)); err != nil || st.IsDir() {
 			rep.add("error", "git-hooks", fmt.Sprintf("%s is missing from %s", name, ours))
+		}
+	}
+	// A hook an earlier release wrote runs the lg-guard or lg-decide program of
+	// that release. Those programs are gone: such a hook finds nothing to run and
+	// lets the commit or the push go unchecked.
+	for _, name := range []string{"pre-commit", "pre-push", "post-commit"} {
+		if text, err := os.ReadFile(filepath.Join(ours, name)); err == nil && (strings.Contains(string(text), "LG_GUARD=") || strings.Contains(string(text), "LG_DECIDE=")) {
+			rep.add("error", "git-hooks", fmt.Sprintf("%s still runs a program of an earlier release, which no longer exists, so it checks nothing (`legion install git --repair`)", name))
 		}
 	}
 	raw, err := os.ReadFile(chain)

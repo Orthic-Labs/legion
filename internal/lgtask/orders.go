@@ -15,7 +15,7 @@ import (
 
 const ordersProg = "lg-orders"
 
-const ordersUsage = "lg-orders list [--all] [--here] [--session ID] | show N | audit | drop N [N ...]\n"
+const ordersUsage = "legion orders list [--all] [--here] [--session ID] | show N | audit | drop N [N ...]\n"
 
 func orderIDs(ids []int64) string {
 	parts := make([]string, len(ids))
@@ -158,7 +158,7 @@ func RunOrders(env *Env, args []string) int {
 	var ids []int64
 	if verb == "drop" {
 		if !env.terminal() {
-			fmt.Fprintln(env.Stderr, "lg-orders drop runs from your own terminal; say 'drop order N' in a chat instead.")
+			fmt.Fprintln(env.Stderr, "legion orders drop runs from your own terminal; say 'drop order N' in a chat instead.")
 			return 2
 		}
 		for _, raw := range rest {
@@ -236,6 +236,6 @@ func RunOrders(env *Env, args []string) int {
 		env.outln("dropped " + strings.Join(labels, ", "))
 		return 0
 	}
-	fmt.Fprintf(env.Stderr, "unknown verb %s; try lg-orders help\n", verb)
+	fmt.Fprintf(env.Stderr, "unknown verb %s; try legion orders help\n", verb)
 	return 2
 }

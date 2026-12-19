@@ -22,4 +22,4 @@ runs:
     - shell: bash
       run: legion audit "$GITHUB_WORKSPACE" --profile "${{ inputs.profile }}" --out "$GITHUB_WORKSPACE/.audit/legion"
     - shell: bash
-      run: legion verify "$GITHUB_WORKSPACE/.audit/legion"
+      run: legion audit verify "$GITHUB_WORKSPACE/.audit/legion"

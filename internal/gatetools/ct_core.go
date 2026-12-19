@@ -30,7 +30,7 @@ var (
 	ctRoleIDs    = LibRoleNames
 	ctLGTools    = []string{
 		"lg-verify", "lg-task", "lg-install", "lg-guard", "lg-orders", "lg-decide", "lg-doctor",
-		"lg-designer", "lg-qa", "lg-council", "lg-foundation", "lg-brand-identity", "lg-seo", "lg-mobile-build", "lg-route",
+		"lg-council", "lg-foundation", "lg-brand-identity", "lg-seo", "lg-mobile-build", "lg-route",
 	}
 	ctKindOfRole  = map[string]string{"council": "workflow", "sentry": "workflow", "arcane": "module", "guard": "module"}
 	ctAgentKinds  = []string{"agent", "workflow", "module"}

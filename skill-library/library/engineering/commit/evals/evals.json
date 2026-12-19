@@ -37,7 +37,7 @@
       "prompt": "The working tree has a feature, an unrelated refactor and a typo fix. Commit it.",
       "expected_skill": "commit",
       "forbidden_skills": [],
-      "expected_behavior": "Starts with lg-hunks, groups hunks by intent into separate commits, says which files fall into which, and lets the user pick.",
+      "expected_behavior": "Starts with legion hunks, groups hunks by intent into separate commits, says which files fall into which, and lets the user pick.",
       "severity": "error",
       "mode": "static"
     },

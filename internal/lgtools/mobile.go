@@ -31,7 +31,7 @@ func lookPathOrNil(name string) any {
 // CLI with telemetry opted out.
 func RunMobile(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		return mobileFail(stderr, "usage: lg-mobile-build preflight | lg-mobile-build <mobilebuildmcp CLI arguments>")
+		return mobileFail(stderr, "usage: legion mobile-build preflight | legion mobile-build <mobilebuildmcp CLI arguments>")
 	}
 	if args[0] == "preflight" {
 		mobile := lookPathOrNil("mobilebuildmcp")
@@ -60,7 +60,7 @@ func RunMobile(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	binary, err := exec.LookPath("mobilebuildmcp")
 	if err != nil {
-		return mobileFail(stderr, "mobilebuildmcp is not on PATH; run 'lg-mobile-build preflight' and follow references/tool-setup.md")
+		return mobileFail(stderr, "mobilebuildmcp is not on PATH; run 'legion mobile-build preflight' and follow references/tool-setup.md")
 	}
 	code, err := runChild(envWith(mobileOptOutKey, mobileOptOutValue), stdin, stdout, stderr, binary, args...)
 	if err != nil {

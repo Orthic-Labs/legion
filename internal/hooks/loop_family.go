@@ -17,7 +17,7 @@ import (
 var (
 	loopFamGoTest   = regexp.MustCompile(`(?i)(?:^|[;&\n])\s*(?:go|go\.exe)\s+test(?:\s|$)`)
 	loopFamResult   = regexp.MustCompile(`(?m)^(FAIL|ok)\s+(\S+)\s+(?:[\d.]+s|\(cached\)|\[build failed\])`)
-	loopFamReadOnly = regexp.MustCompile(`^\s*(cat|bat|less|head|tail|sed\s+-n|awk|grep|rg|ag|ls|tree|find|fd|wc|stat|file|jq|yq|git\s+(show|diff|log|blame|status|grep)|lg-(ctx|hunks|risk|files|stats|hotspots))\b`)
+	loopFamReadOnly = regexp.MustCompile(`^\s*(cat|bat|less|head|tail|sed\s+-n|awk|grep|rg|ag|ls|tree|find|fd|wc|stat|file|jq|yq|git\s+(show|diff|log|blame|status|grep)|lg-(ctx|hunks|risk|files|stats|hotspots)|legion\s+(ctx|hunks|risk|files|stats|hotspots))\b`)
 	loopFamLead     = regexp.MustCompile(`^\s*(?:(?:[A-Za-z_]\w*=\S*|cd\s+\S+)\s*(?:;|&&)\s*)+`)
 	loopFamANSI     = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07`)
 	loopFamFailLine = regexp.MustCompile(`(?m)^\s*(?:FAIL\b|--- FAIL:)`)

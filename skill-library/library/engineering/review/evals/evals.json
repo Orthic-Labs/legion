@@ -37,7 +37,7 @@
       "prompt": "Review this 30-file branch.",
       "expected_skill": "review",
       "forbidden_skills": [],
-      "expected_behavior": "Runs lg-risk first, sends strong review only to deep hunks, gives skip hunks no review, and reports reviewed N of M changed files.",
+      "expected_behavior": "Runs legion risk first, sends strong review only to deep hunks, gives skip hunks no review, and reports reviewed N of M changed files.",
       "severity": "error",
       "mode": "static"
     },

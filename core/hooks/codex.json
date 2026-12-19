@@ -5,8 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex session_start",
-            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex session_start\"",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/legion-hook\" codex session_start",
+            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd\" codex session_start\"",
             "timeout": 10,
             "statusMessage": "legion"
           }
@@ -18,8 +18,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex prompt",
-            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex prompt\"",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/legion-hook\" codex prompt",
+            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd\" codex prompt\"",
             "timeout": 8,
             "statusMessage": "legion"
           }
@@ -32,8 +32,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex pre_tool",
-            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex pre_tool\"",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/legion-hook\" codex pre_tool",
+            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd\" codex pre_tool\"",
             "timeout": 8,
             "statusMessage": "legion"
           }
@@ -46,8 +46,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex post_tool",
-            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex post_tool\"",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/legion-hook\" codex post_tool",
+            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd\" codex post_tool\"",
             "timeout": 10,
             "statusMessage": "legion"
           }
@@ -59,8 +59,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex stop",
-            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex stop\"",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/legion-hook\" codex stop",
+            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd\" codex stop\"",
             "timeout": 20,
             "statusMessage": "legion"
           }
@@ -72,8 +72,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex pre_compact",
-            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex pre_compact\"",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/legion-hook\" codex pre_compact",
+            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd\" codex pre_compact\"",
             "timeout": 15,
             "statusMessage": "legion"
           }
@@ -85,8 +85,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$PLUGIN_ROOT/core/hooks/lg-hook\" codex subagent_start",
-            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\lg-hook.cmd\" codex subagent_start\"",
+            "command": "sh \"$PLUGIN_ROOT/core/hooks/legion-hook\" codex subagent_start",
+            "commandWindows": "cmd /d /s /c \"\"%PLUGIN_ROOT%\\core\\hooks\\legion-hook.cmd\" codex subagent_start\"",
             "timeout": 3,
             "statusMessage": "legion"
           }

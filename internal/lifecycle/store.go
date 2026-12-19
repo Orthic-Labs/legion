@@ -288,7 +288,7 @@ func (s *Store) RequireSupervision(tid string) error {
 		return err
 	}
 	if st.State != "passed" {
-		return refuse("supervision %s prevents completion. Inspect lg-task supervision.", st.State)
+		return refuse("supervision %s prevents completion. Inspect legion task supervision.", st.State)
 	}
 	return nil
 }

@@ -226,7 +226,7 @@ function Scene() {
 → 用CSS的`will-change: transform`提前告诉浏览器这个元素会动，减少reflow。
 
 **录制成视频**
-→ 用 skill 自带工具链（一条命令出三种格式）：见 `video-export.md`
+→ 导出规格与交付说明见 `video-export.md`
 - 想要更精确的帧渲染？让 render(t) 成为 pure function，见 `animation-pitfalls.md` 第 5 条
 
 ## 和视频工具的配合

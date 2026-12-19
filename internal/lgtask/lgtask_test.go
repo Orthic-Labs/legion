@@ -284,7 +284,7 @@ func TestTaskArgumentErrors(t *testing.T) {
 		code int
 		err  string
 	}{
-		{"no command", nil, 2, "usage: lg-task"},
+		{"no command", nil, 2, "usage: legion task"},
 		{"unknown command", []string{"frobnicate"}, 2, "invalid choice"},
 		{"new without a title", []string{"new"}, 2, "the following arguments are required: title"},
 		{"intent without its options", []string{"intent"}, 2, "required"},
@@ -336,7 +336,7 @@ func TestDoctorWiringChecksEveryEvent(t *testing.T) {
 	root := t.TempDir()
 	events := map[string]any{}
 	for _, name := range doctorClaudeEvents {
-		events[name] = []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "lg-hook claude " + name}}}}
+		events[name] = []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "legion-hook claude " + name}}}}
 	}
 	write := func(hooks map[string]any) {
 		t.Helper()
@@ -364,7 +364,7 @@ func TestDoctorWiringChecksEveryEvent(t *testing.T) {
 	write(events)
 	te.doctorWiring(rep)
 	if rep.errors() != 2 {
-		t.Fatalf("a missing event and a hook not calling lg-hook are two errors: %+v", rep.rows)
+		t.Fatalf("a missing event and a hook not calling legion-hook are two errors: %+v", rep.rows)
 	}
 }
 

@@ -46,7 +46,7 @@
       "prompt": "Two branches changed the same function body.",
       "expected_skill": "resolve",
       "forbidden_skills": [],
-      "expected_behavior": "Shows the block, reads each side's intent from git log --merge, writes the combined version, then confirms no markers remain and runs lg-verify --rung 1.",
+      "expected_behavior": "Shows the block, reads each side's intent from git log --merge, writes the combined version, then confirms no markers remain and runs legion verify --rung 1.",
       "severity": "error",
       "mode": "static"
     }
