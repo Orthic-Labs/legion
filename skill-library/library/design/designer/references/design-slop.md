@@ -76,7 +76,7 @@ editorial-typographic"), it's the trap one tier deeper. Both must be non-obvious
 ## Deterministic backing — the impeccable detector
 
 Most of this catalog is machine-detectable. The scan stage runs
-`lg-designer detect --json <url|file|dir>` and its findings
+`legion designer detect --json <url|file|dir>` and its findings
 carry these rule ids — cite them as scanner evidence:
 
 `side-tab` · `border-accent-on-rounded` · `gradient-text` · `gray-on-color` · `low-contrast` ·
@@ -93,7 +93,7 @@ conversion failures prose lenses keep missing; thresholds and evidence base live
 `missing-hero-media` (advisory) · `hero-viewport-hog` · `hover-contrast` · `oversized-header` ·
 `broken-internal-link` (`--site`) · `missing-required-page` (`--site`)
 
-Structure rules require a URL scan (`lg-designer detect --json --viewport=1440x900 <url>`, then `--tablet`,
+Structure rules require a URL scan (`legion designer detect --json --viewport=1440x900 <url>`, then `--tablet`,
 then `--mobile`; site sweep via `--site --site-type=<app|ecommerce|content>` on the homepage). A
 static/file scan CANNOT evaluate them — a clean static run does not clear them, and the report must
 say which mode ran.

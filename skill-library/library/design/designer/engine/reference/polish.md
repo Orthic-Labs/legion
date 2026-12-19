@@ -1,3 +1,5 @@
+> **Not in this release.** The `legion designer` subcommands marked "(not in this release)" below have no script in the shipped tree. Do not run them. Report the step as not run and do not claim its result.
+
 > **Additional context needed**: quality bar (MVP vs flagship).
 
 Perform a meticulous final pass to catch all the small details that separate good work from great work. The difference between shipped and polished.
@@ -37,8 +39,8 @@ Understand the current state and goals before touching anything:
 
 4. **Pull in any prior critique** (optional signal): If `/designer critique` has been run on the same target, its priority issues are a useful prior for what to address first. Resolve the target to a file path or URL, then:
    ```bash
-   slug=$(lg-designer critique-storage slug "<resolved>")
-   lg-designer critique-storage latest "$slug"
+   slug=$(critique-storage (not in this release) slug "<resolved>")
+   critique-storage (not in this release) latest "$slug"
    ```
    Exit 0 with body = found; fold the P0/P1 items into your polish list and mention the snapshot path so the user sees what you read. Exit 2 = no snapshot, continue without it. The critique is one input among many. Do your own pass either way.
 

@@ -307,7 +307,7 @@ func hgGitPartsOf(e ShellEntry) hgGitParts {
 // both forms under one set of rules, so a call through the new name is held to
 // the same owner-only limits as a call through the old.
 var hgLegionTools = hgSet("hook", "guard", "task", "verify", "ctx", "decide", "doctor", "files", "hunks", "risk", "ci", "squeeze", "stats", "orders", "handoff",
-	"council", "route", "seo", "research", "apple", "install", "host", "foundation", "conflicts", "hotspots", "mobile-build", "brand-identity", "skill-evidence", "verify-skills")
+	"council", "route", "seo", "research", "apple", "install", "host", "foundation", "conflicts", "hotspots", "mobile-build", "brand-identity", "skill-evidence", "verify-skills", "designer")
 
 // hgLegionTool reads a call of the one executable, `legion <tool> ...` or
 // `<path>/bin/legion <tool> ...`, and returns the tool's old program name

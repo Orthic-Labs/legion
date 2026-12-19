@@ -22,7 +22,7 @@ tools/<name>/                           executable code of a skill's helpers (ne
 legion <name>                           the named tool a skill calls by bare name
 ```
 
-A helper script or CLI is a tool, never library content (R5.2 sections 4.4 and 5). A skill's text calls it by its bare name. Executable files (`.js`, `.mjs`, `.cjs`, `.ts`, `.py`, `.sh`, `.ps1`, `.cmd`) are not allowed in `library/`, except under a folder named `assets/` (a template that is copied into an output and never run by the agent). Examples: the designer gate and QA scripts live in `tools/designer/` and `tools/qa/`, with the launchers `bin/lg-designer` and `bin/lg-qa`.
+A helper script or CLI is a tool, never library content (R5.2 sections 4.4 and 5). A skill's text calls it by its bare name. Executable files (`.js`, `.mjs`, `.cjs`, `.ts`, `.py`, `.sh`, `.ps1`, `.cmd`) are not allowed in `library/`, except under a folder named `assets/` (a template that is copied into an output and never run by the agent). Examples: the designer scripts live in `tools/designer/` (run by `legion designer`) and the QA scripts in `tools/qa/`, run by the launcher `bin/lg-qa`.
 
 ## Shape: SKILL.md frontmatter
 
@@ -58,7 +58,7 @@ Top-level keys are only these nine (`name`, `description`, `disable-model-invoca
 | `tier` | `always`, `domain`, `paths`, `user-only`, `alias` (defined here). It is the exposure class that the Legion plugin projection uses (which descriptions are listed, which are user-only). It is not skill selection: Membrane selects skills, Arcane does not (C07). Membrane ignores it |
 | `description` | One string after YAML parsing. Quoting is allowed. Length counted in characters after parsing. `always`: at most 200. Every other tier: at most 140 (defined here for `paths`, `user-only` and `alias`; §6 states only the always and domain limits). |
 | `name` | Equals the folder name. Lowercase letters, digits and hyphens. |
-| `allowed-tools` entries | A harness tool name, or a bare `lg-*` name from C10 (including the skill-helper tools: `lg-designer`, `lg-qa`, `legion council`, `legion foundation`, `legion brand-identity`, `legion seo`, `legion mobile-build`, `legion route`) |
+| `allowed-tools` entries | A harness tool name, or a bare `lg-*` name from C10 (including the skill-helper tools: `Bash(legion designer *)`, `lg-qa`, `legion council`, `legion foundation`, `legion brand-identity`, `legion seo`, `legion mobile-build`, `legion route`) |
 | `paths` entries | Glob strings relative to the project root, no leading `/`. Required non-empty when `tier` is `paths` (defined here). |
 | `version` | `MAJOR.MINOR.PATCH`, digits only. The library skill's own version; `1.0.1` for every skill at the 1.0.1 release (assumed: no per-skill history exists) |
 | `effects` | List of lowercase hyphenated strings. The effects the skill declares (for example `source-read`, `artifact-write`, `network-request`, `repository-write`, `process-exec`). Carried from the base file's top-level `effects` unchanged |

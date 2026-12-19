@@ -1,11 +1,13 @@
+> **本版本未提供。** 下文标注 "(not in this release)" 的 `legion designer` 子命令在发布的工具树中没有对应脚本。不要运行它们；将该步骤报告为未运行，不要声称有结果。
+
 # 可编辑 PPTX 导出：HTML 硬约束 + 尺寸决策 + 常见错误
 
-本文档讲的是**用 html2pptx 翻译器（`lg-designer export-deck-pptx` 的内部实现，无独立 CLI 入口）+ `pptxgenjs` 把 HTML 逐元素翻译成真·可编辑 PowerPoint 文本框**的路径，也是 `lg-designer export-deck-pptx` 唯一支持的路径。
+本文档讲的是**用 html2pptx 翻译器（`export-deck-pptx (not in this release)` 的内部实现，无独立 CLI 入口）+ `pptxgenjs` 把 HTML 逐元素翻译成真·可编辑 PowerPoint 文本框**的路径，也是 `export-deck-pptx (not in this release)` 唯一支持的路径。
 
 
 > **核心前提**：要走这条路，HTML 必须从第一行就按下面 4 条约束写。**不是写完再转**——事后补救会触发 2-3 小时返工（2026-04-20 期权私董会项目实测踩坑）。
 >
-> 视觉自由度优先的场景（动画 / web component / CSS 渐变 / 复杂 SVG）请改走 PDF 路径（`lg-designer export-deck-pdf` / `lg-designer export-deck-stage-pdf`），**不要**指望 pptx 导出能兼得视觉保真和可编辑——这是 PPTX 文件格式本身的物理约束（见文末「为什么 4 条约束不是 Bug 而是物理约束」）。
+> 视觉自由度优先的场景（动画 / web component / CSS 渐变 / 复杂 SVG）请改走 PDF 路径（`export-deck-pdf (not in this release)` / `export-deck-stage-pdf (not in this release)`），**不要**指望 pptx 导出能兼得视觉保真和可编辑——这是 PPTX 文件格式本身的物理约束（见文末「为什么 4 条约束不是 Bug 而是物理约束」）。
 
 ---
 
@@ -259,7 +261,7 @@ const pptxgen = require('pptxgenjs');
 | 需求 | 选什么 |
 |------|------|
 | 同事会改 PPTX 里的文字 / 发给非技术人员继续编辑 | **本文路径**（editable，需从头按 4 条约束写 HTML） |
-| 只是演讲用 / 发存档，不再改 | `lg-designer export-deck-pdf`（多文件）或 `lg-designer export-deck-stage-pdf`（单文件 deck-stage），出矢量 PDF |
+| 只是演讲用 / 发存档，不再改 | `export-deck-pdf (not in this release)`（多文件）或 `export-deck-stage-pdf (not in this release)`（单文件 deck-stage），出矢量 PDF |
 | 视觉自由度优先（动画、web component、CSS 渐变、复杂 SVG），接受不可编辑 | **PDF**（同上）——PDF 既保真又跨平台，比「图片 PPTX」更合适 |
 
 **绝不要在视觉自由写好的 HTML 上硬跑 html2pptx**——实测视觉驱动的 HTML pass 率 < 30%，剩下的逐页改造比重写还慢。这种场景应该出 PDF，不是硬挤 PPTX。
@@ -307,8 +309,8 @@ const pptxgen = require('pptxgenjs');
 
 ### Step 4 · 导出 & 双格式交付
 
-- `editable` 版 HTML → 跑 `lg-designer export-deck-pptx` 出可编辑 PPTX
-- **建议同时保留**原视觉稿 → 跑 `lg-designer export-deck-pdf` 出高保真 PDF
+- `editable` 版 HTML → 跑 `export-deck-pptx (not in this release)` 出可编辑 PPTX
+- **建议同时保留**原视觉稿 → 跑 `export-deck-pdf (not in this release)` 出高保真 PDF
 - 双格式交付给用户：视觉稿的 PDF + 可编辑的 PPTX，各司其职
 
 ### 什么情况下直接拒绝 B 方案

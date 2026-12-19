@@ -1,3 +1,5 @@
+> **本版本未提供。** 下文标注 "(not in this release)" 的 `legion designer` 子命令在发布的工具树中没有对应脚本。不要运行它们；将该步骤报告为未运行，不要声称有结果。
+
 # 多视角并行实验 · Case Study
 
 > huashu-md-html v2.0 launch film 项目 · 2026-05-11
@@ -87,7 +89,7 @@
 
 1. 视角完成后**立即检查**其输出文件夹
 2. 缺少关键交付物 → 重做该视角（同样 brief，可标注「上次失败，请重新执行」）
-3. 部分完成（如有 html 没截图）→ 补截图（`lg-designer verify`），不重做该视角
+3. 部分完成（如有 html 没截图）→ 补截图（`verify (not in this release)`），不重做该视角
 
 ### Step 5 · 6 版本完成后系统审校
 
