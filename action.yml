@@ -20,6 +20,8 @@ runs:
     # `--out` must stay under <root>/.audit/. Writes plan.json, facts.json, report.json,
     # report.sarif, and execution.json.
     - shell: bash
-      run: legion audit "$GITHUB_WORKSPACE" --profile "${{ inputs.profile }}" --out "$GITHUB_WORKSPACE/.audit/legion"
+      env:
+        AUDIT_PROFILE: ${{ inputs.profile }}
+      run: legion audit "$GITHUB_WORKSPACE" --profile "$AUDIT_PROFILE" --out "$GITHUB_WORKSPACE/.audit/legion"
     - shell: bash
       run: legion audit verify "$GITHUB_WORKSPACE/.audit/legion"
