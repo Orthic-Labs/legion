@@ -223,7 +223,7 @@ func TestShellPushReportsRefsItCannotJudge(t *testing.T) {
 	}
 	hgGitIn(t, repo, "config", "--unset", "push.default")
 	// Configuration the shell cannot read: on the command line or in the env.
-	for _, cmd := range []string{"git -c push.default=matching push origin", "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=push.default GIT_CONFIG_VALUE_0=matching git push origin"} {
+	for _, cmd := range []string{"git -c push.default=matching push origin", "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=push.default GIT_CONFIG_VALUE_0=matching git push origin", "env GIT_CONFIG_PARAMETERS=x git push origin"} {
 		if got := hgGateRun(t, repo, cmd, cfg); !strings.Contains(got.Context, "cannot name") {
 			t.Fatalf("%s: %+v", cmd, got)
 		}

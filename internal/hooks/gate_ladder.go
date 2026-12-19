@@ -286,8 +286,10 @@ func hgPushSources(e ShellEntry) (srcs []string, exact, implicit bool, remote st
 	argv := e.Argv
 	// Configuration given on the command line or in GIT_CONFIG_* can change
 	// what a push sends, and the shell does not read it.
-	if strings.Contains(e.Text, "GIT_CONFIG") {
-		return nil, false, false, ""
+	for _, a := range e.Env {
+		if strings.HasPrefix(a, "GIT_CONFIG") {
+			return nil, false, false, ""
+		}
 	}
 	i := 0
 	for i < len(argv) && argv[i] != "push" {

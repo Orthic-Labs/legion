@@ -17,6 +17,9 @@ type ShellEntry struct {
 	Argv   []string
 	Redirs []string
 	Words  []string
+	// Env holds the NAME=value assignments the command runs with: before it,
+	// or given to a wrapper such as env.
+	Env []string
 }
 
 // hgWord is one word of a command. dyn is the text of the command substitutions
@@ -457,7 +460,13 @@ func hgParseShell(text string, depth int) []ShellEntry {
 			wordValues = append(wordValues, w.value)
 		}
 		lower := strings.ToLower(exe)
-		entries = append(entries, ShellEntry{Text: strings.Join(parts, " "), Exe: lower, Argv: argv, Redirs: redirs, Words: wordValues})
+		var assigns []string
+		for _, w := range words[:i] {
+			if hgAssign.MatchString(w.rebuilt) {
+				assigns = append(assigns, w.value)
+			}
+		}
+		entries = append(entries, ShellEntry{Text: strings.Join(parts, " "), Exe: lower, Argv: argv, Redirs: redirs, Words: wordValues, Env: assigns})
 		if hgShellWords[lower] && depth < hgMaxNest {
 			for j := 0; j+1 < len(rest); j++ {
 				flag := strings.ToLower(rest[j].value)
