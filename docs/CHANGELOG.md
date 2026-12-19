@@ -2,7 +2,7 @@
 
 All notable changes to Legion are recorded here.
 
-## [1.0.11] — unreleased
+## [1.0.11] — 2026-12-19
 
 - Push check: a push needs the stored preflight, plus stored build and tests only for the workspaces the
   pushed files reach (the gate's own plan). A path every workspace reads, such as a shared lockfile, stays
@@ -12,9 +12,13 @@ All notable changes to Legion are recorded here.
   on a remote backup branch still needs its proof. `legion doctor` shows the gate's executable and home.
 - Shell rules judge what runs: quoted data, comments and heredocs that feed no interpreter no longer cause
   refusals. Code handed to `sh -c`, `eval`, `ssh`, `win`, interpreters and unquoted heredoc expansions is
-  read as code. `sqlite3 -readonly` reads are allowed. `.env.example` and `.env.template` are not protected.
-  An invalid `gate.rules` pattern is a warning, and the built-in rules stay on. Custom rules now match
-  executable text only.
+  read as code. Read-only `git config --get` lookups (including inside shell wrappers) are allowed; changes
+  to `core.hooksPath` remain refused. `sqlite3 -readonly` reads are allowed. `.env.example` and `.env.template`
+  are not protected. An invalid `gate.rules` pattern is a warning, and the built-in rules stay on. Custom
+  rules now match executable text only.
+- Update: `legion update` keeps Claude Code's recorded version separate from the runtime version loaded from
+  `current`, refreshes when Claude's own record is stale, and reports the upgrade incomplete if Claude's
+  record stays stale after a zero-exit refresh.
 - Stop always renders its deadline warning. A newer repository store is read-only, reported once. Squeeze
   honours `squeeze.*` and works outside git. The loop guard counts in one transaction.
 
