@@ -16,7 +16,10 @@ func TestOfflineDetectorsOnEveryPlantedFileAndControl(t *testing.T) {
 	}
 	for _, e := range entries {
 		t.Run(e.ID, func(t *testing.T) {
-			root := filepath.Join("..", "..", "bench", filepath.Dir(e.File))
+			root, err := filepath.Abs(filepath.Join("..", "..", "bench", filepath.Dir(e.File)))
+			if err != nil {
+				t.Fatal(err)
+			}
 			inv, err := ObserveFilesystemInventory(context.Background(), root)
 			if err != nil {
 				t.Fatal(err)
