@@ -98,6 +98,7 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 		fmt.Fprintln(errOut, "legion audit:", err)
 		return 1
 	}
+	findings = audit.AppendOfflineSignals(resolved, files, rows, findings)
 	scopes := audit.BuildLensScopes(plan, files)
 	rows = markUnplannableLenses(append(gateRows, rows...), scopes)
 	facts := audit.NewOrdinaryFacts(git, files, gateFacts, records, rows, findings)

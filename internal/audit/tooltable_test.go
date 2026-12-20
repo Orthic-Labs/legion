@@ -154,7 +154,7 @@ func benchDetectors() map[string]benchDetector {
 	}
 }
 
-func TestBenchDetectorsFindThePlantedDefectAndStayCleanOnTheControl(t *testing.T) {
+func TestScannerReadersDecodePositiveAndNegativeReports(t *testing.T) {
 	entries := loadBench(t)
 	detectors := benchDetectors()
 	covered := map[string][2]int{}
