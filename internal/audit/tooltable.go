@@ -34,6 +34,7 @@ const (
 
 // ToolInvocation is one run of a tool: a fixed argument list plus the frozen files it is given.
 type ToolInvocation struct {
+	Source   string
 	Expected []string
 	Exe      string
 	Dir      string
@@ -129,6 +130,9 @@ func ToolTableInstalls() [][2]string {
 		if spec.Go == nil && !seen[spec.Name] {
 			seen[spec.Name] = true
 			out = append(out, [2]string{spec.Name, spec.Install})
+			if spec.Name == "pip-audit" {
+				out = append(out, [2]string{"uv", uvInstall})
+			}
 		}
 	}
 	return out
@@ -284,7 +288,7 @@ func toolTable() []ToolSpec {
 		{Check: "legacy.stack.node-outdated", MaxSeverity: "low", Name: "npm", Install: nodeInstall, NoInput: "no npm or pnpm lockfile",
 			Plan: planNodeOutdated, Read: readNodeOutdated},
 		{Check: "legacy.security.python-dependencies", Name: "pip-audit", Install: "pipx install pip-audit", NoInput: "pip-audit reads requirements files and none was frozen",
-			Plan: planPipAudit, Read: readPipAudit},
+			Plan: planPythonDependencies, Read: readPipAudit},
 		{Check: "legacy.security.rust-advisories", Name: "cargo-audit", Install: "cargo install cargo-audit --locked (or: brew install cargo-audit)", NoInput: "no Cargo.lock",
 			Plan: cargoPlan([]string{"audit", "--json", "--file", "Cargo.lock"}, []int{0, 1}, "Cargo.lock"), Read: readCargoAudit},
 		{Check: "legacy.security.rust-policy", MaxSeverity: "medium", Name: "cargo-deny", Install: "cargo install cargo-deny --locked (or: brew install cargo-deny)", NoInput: "no Rust workspace manifest associated with a lockfile",
@@ -651,6 +655,13 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 			command = append(command, fmt.Sprintf("<%d files>", len(inv.Files)))
 		}
 		record := ToolRecord{Check: spec.Check, Name: exe, Command: command, Directory: inv.Dir, Inputs: slices.Clone(inv.Files)}
+		if inv.Source != "" {
+			record.Inputs = []string{inv.Source}
+		}
+		install := spec.Install
+		if exe == "uv" {
+			install = uvInstall
+		}
 		if len(record.Inputs) == 0 && exe == "tsc" {
 			record.Inputs = slices.Clone(inv.Expected)
 		}
@@ -680,7 +691,7 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 			if !seen[exe] {
 				seen[exe] = true
 				res.gaps = append(res.gaps, exe+"-tool-unavailable")
-				res.close = spec.Install
+				res.close = install
 			}
 			continue
 		}
@@ -688,7 +699,7 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 			record.Status = "unqualified"
 			res.records = append(res.records, record)
 			res.gaps = append(res.gaps, exe+"-version-unverified")
-			res.close = spec.Install
+			res.close = install
 			continue
 		}
 		work := root
@@ -732,6 +743,16 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 			// Stderr may quote source, private paths, or an ephemeral staging
 			// directory. Bind the failure to its recorded invocation instead.
 			res.reason = fmt.Sprintf("%s returned unexpected exit status %d. See %s", exe, exit, name)
+			continue
+		}
+		if exe == "uv" {
+			next, err := resolvedPythonAudit(input)
+			if err != nil {
+				res.gaps = append(res.gaps, "uv-resolution-incomplete:"+inv.Source)
+				res.reason = truncateReason(err.Error())
+			} else {
+				invs = append(invs, next)
+			}
 			continue
 		}
 		found, err := spec.Read(input)
@@ -901,6 +922,10 @@ func invokeTool(ctx context.Context, project, root, bin, exe string, inv ToolInv
 	cmd.Dir = filepath.Join(root, filepath.FromSlash(inv.Dir))
 	cmd.Env = scannerEnv(outDir, project)
 	switch exe {
+	case "uv", "pip-audit":
+		if inv.Rules != "" {
+			cmd.Dir = outDir
+		}
 	case "pnpm", "npm":
 		if err := packageScannerDir(root, inv.Dir, outDir); err != nil {
 			return nil, in, &toolRunError{"input-rejected", err.Error()}

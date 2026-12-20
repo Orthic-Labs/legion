@@ -492,6 +492,9 @@ func readPipAudit(in ToolReadInput) ([]ToolFinding, error) {
 			file = in.Inv.Args[i+1]
 		}
 	}
+	if in.Inv.Source != "" {
+		file = in.Inv.Source
+	}
 	expected := map[string]bool{}
 	for _, pair := range in.Inv.Expected {
 		expected[pair] = true
