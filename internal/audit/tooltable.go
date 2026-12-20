@@ -33,6 +33,7 @@ const (
 
 // ToolInvocation is one run of a tool: a fixed argument list plus the frozen files it is given.
 type ToolInvocation struct {
+	Expected []string
 	Exe      string
 	Dir      string
 	Args     []string
@@ -239,16 +240,7 @@ func toolTable() []ToolSpec {
 				return out, gaps
 			}, Read: readKnip},
 		{Check: "legacy.quality.types", Name: "tsc", MaxSeverity: "medium", Install: "npm install --global typescript", NoInput: "no TypeScript file",
-			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				files := in.withExt(".ts", ".tsx", ".mts", ".cts")
-				if in.Has["tsconfig.json"] {
-					if len(files) == 0 {
-						return nil, nil
-					}
-					return []ToolInvocation{{Args: []string{"--noEmit", "--pretty", "false", "-p", "."}, OKExits: []int{0, 1, 2}}}, nil
-				}
-				return withFiles([]string{"--noEmit", "--pretty", "false", "--skipLibCheck", "--strict"}, files, 0, 1, 2)
-			}, Read: readTsc},
+			Plan: planTypescript, Read: readTsc},
 		{Check: "legacy.quality.types", Name: "mypy", MaxSeverity: "medium", Install: "pipx install mypy (or: pip install mypy)", NoInput: "no Python file",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				return withFiles([]string{"--config-file=", "--no-color-output", "--show-column-numbers", "--show-error-codes", "--ignore-missing-imports", "--no-incremental", "--cache-dir=" + nullDevice()}, in.withExt(".py"), 0, 1)
@@ -277,7 +269,7 @@ func toolTable() []ToolSpec {
 			Plan: planNodeAudit, Read: readNodeAudit},
 		{Check: "legacy.security.js-licenses", MaxSeverity: "low", Name: "license-checker", Install: "npm install --global license-checker", NoInput: "no package.json directory",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				dirs, gaps := capDirs(in.dirsHolding("package.json"))
+				dirs, gaps := capDirs(in.dependencyDirs())
 				var out []ToolInvocation
 				for _, d := range dirs {
 					if info, err := os.Lstat(filepath.Join(in.Root, filepath.FromSlash(d), "node_modules")); err != nil || !info.IsDir() {
@@ -402,9 +394,9 @@ func planOpengrep(in toolPlanInput) ([]ToolInvocation, []string) {
 		}
 	}
 	if len(rules) == 0 {
-		return semgrepPlan("scan", "--disable-version-check", "--metrics=off", "--no-git-ignore", "--disable-nosem")(in)
+		return semgrepPlan("scan", "--disable-version-check", "--no-git-ignore", "--disable-nosem")(in)
 	}
-	args := []string{"scan", "--json", "--quiet", "--disable-version-check", "--metrics=off"}
+	args := []string{"scan", "--json", "--quiet", "--disable-version-check"}
 	for _, r := range rules {
 		args = append(args, "--config", r)
 	}
@@ -504,7 +496,7 @@ func goPlan(args []string, ok []int) func(toolPlanInput) ([]ToolInvocation, []st
 }
 
 func planNodeAudit(in toolPlanInput) ([]ToolInvocation, []string) {
-	dirs, gaps := capDirs(in.dirsHolding("package.json"))
+	dirs, gaps := capDirs(in.dependencyDirs())
 	var out []ToolInvocation
 	for _, d := range dirs {
 		has := func(name string) bool { return in.Has[path.Join(d, name)] }
@@ -653,7 +645,7 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		if len(inv.Files) > 0 {
 			command = append(command, fmt.Sprintf("<%d files>", len(inv.Files)))
 		}
-		record := ToolRecord{Check: spec.Check, Name: exe, Command: command}
+		record := ToolRecord{Check: spec.Check, Name: exe, Command: command, Directory: inv.Dir}
 		r := exes[exe]
 		if r == nil {
 			r = &resolved{}
@@ -699,6 +691,12 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 				continue
 			}
 		}
+		// The standalone compiler never loads language-service plugins or
+		// package scripts. Use the verified checkout for installed declarations,
+		// with all emitted state redirected outside it.
+		if exe == "tsc" && len(inv.Expected) > 0 {
+			work = root
+		}
 		raw, input, runErr := invokeTool(ctx, root, work, r.path, exe, inv)
 		record.Status = "ran"
 		if runErr != nil {
@@ -727,6 +725,11 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 			res.gaps = append(res.gaps, exe+"-output-unreadable")
 			res.reason = truncateReason(err.Error())
 			continue
+		}
+		if exe == "tsc" {
+			var coverage []string
+			found, coverage = typescriptCoverage(input, found)
+			res.gaps = append(res.gaps, coverage...)
 		}
 		for _, f := range found {
 			f.Check = spec.Check

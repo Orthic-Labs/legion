@@ -48,13 +48,14 @@ type ToolFinding struct {
 
 // ToolRecord says which tool ran for a check, which command, how it ended and where its output is.
 type ToolRecord struct {
-	Check    string   `json:"check"`
-	Name     string   `json:"name"`
-	Status   string   `json:"status"`
-	Version  string   `json:"version,omitempty"`
-	Command  []string `json:"command"`
-	ExitCode *int     `json:"exitCode"`
-	Output   string   `json:"output,omitempty"`
+	Directory string   `json:"directory,omitempty"`
+	Check     string   `json:"check"`
+	Name      string   `json:"name"`
+	Status    string   `json:"status"`
+	Version   string   `json:"version,omitempty"`
+	Command   []string `json:"command"`
+	ExitCode  *int     `json:"exitCode"`
+	Output    string   `json:"output,omitempty"`
 }
 
 // OrdinaryCheckInput is everything the status table is built from.
