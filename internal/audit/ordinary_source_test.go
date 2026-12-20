@@ -37,7 +37,7 @@ func TestHistoricalSourceRowsRetainEveryFamilyAndUnknownLanguage(t *testing.T) {
 }
 
 func TestNativeEvidenceBindsPhaseFamilyAndCompileDatabase(t *testing.T) {
-	root := repoFixture(t, map[string]string{"app.php": "<?php echo 2;\n", "lib.rb": "a = 1\n", "app.cpp": "int main() {}\n", "compile_commands.json": "[]"})
+	root := repoFixture(t, map[string]string{"app.php": "<?php echo 2;\n", "lib.rb": "a = 1\n", "app.cpp": "int main() {}\n", "compile_commands.json": `[{"directory":".","file":"app.cpp","arguments":["clang++","-c","app.cpp"]}]`})
 	files := frozenOf(t, root)
 	hashes := map[string]string{}
 	for _, f := range files.Files {

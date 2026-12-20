@@ -12,6 +12,7 @@ import (
 
 func inventoryChecks() []ToolSpec {
 	return []ToolSpec{
+		{Check: "generic.source-accounting", Name: "legion", Go: accountSources},
 		{Check: "architecture.structure", Name: "legion", Go: repoStructure},
 		{Check: "legacy.quality.tool-coverage", Name: "legion", Go: repoCoverage},
 		{Check: "legacy.react.hooks-config", Name: "legion", Go: repoHooks},

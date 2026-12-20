@@ -137,6 +137,15 @@ func BuildCheckRows(in OrdinaryCheckInput) ([]CheckRow, []ToolFinding, error) {
 		rows = append(rows, row)
 		findings = append(findings, found...)
 	}
+	for _, id := range SourceCoverageChecks() {
+		o, ok := in.Tools[id]
+		if !ok {
+			return nil, nil, fmt.Errorf("missing source accounting for %s", id)
+		}
+		row, found := rowFromTool(PlannedProvider{ID: id, Required: true, DenominatorCount: o.Files}, "source", o)
+		rows = append(rows, row)
+		findings = append(findings, found...)
+	}
 	for _, id := range GoToolChecks {
 		o := in.Tools[id]
 		if !o.Active {

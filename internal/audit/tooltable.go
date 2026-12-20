@@ -88,6 +88,7 @@ type ToolSpec struct {
 
 // ToolOutcome is what the tool table settled for one check.
 type ToolOutcome struct {
+	Files    int
 	Check    string
 	Active   bool
 	NoMatch  bool
@@ -613,6 +614,9 @@ func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolT
 		}
 	}
 	for check, o := range out.Outcomes {
+		if slices.Contains(SourceCoverageChecks(), check) {
+			o.Files = len(sourceInputs(in, check))
+		}
 		sort.Strings(o.Gaps)
 		o.Gaps = slices.Compact(o.Gaps)
 		o.Close = strings.Join(closes[check], "; ")

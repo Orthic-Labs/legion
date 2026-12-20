@@ -96,6 +96,9 @@ func runOrdinaryAudit(root, shellcheck, visualSpec string, timeout time.Duration
 	for _, p := range plan.Providers {
 		applicable[p.ID] = true
 	}
+	for _, id := range audit.SourceCoverageChecks() {
+		applicable[id] = true
+	}
 	table := audit.RunToolTable(ctx, resolved, files, audit.ToolTableOptions{Applicable: applicable, HasGate: gateFacts.Configured, Gate: gateFacts})
 	records = append(records, table.Records...)
 	for name, raw := range table.Outputs {

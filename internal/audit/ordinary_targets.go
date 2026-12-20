@@ -17,7 +17,7 @@ import (
 // system, infer coverage from a manifest, or promote source lint to typed lint.
 func GateReportChecks() []string {
 	return []string{"code.android.lint", "code.apple.targets", "code.dotnet", "code.jvm", KotlinTypedProviderID,
-		"code.rust.targets", "compatibility.core", "legacy.security.rust-unsafe"}
+		"code.rust.targets", "compatibility.core", "legacy.security.rust-unsafe", "native.family-suite", "code.c-family", "code.php-ruby"}
 }
 
 func targetChecks() []ToolSpec {
@@ -160,6 +160,9 @@ func (g gateReport) read() (targetReport, error) {
 }
 
 func readTargetReports(in toolPlanInput, id string) ([]ToolFinding, []string, bool) {
+	if slices.Contains(SourceCoverageChecks(), id) {
+		return inspectFamilies(in, id)
+	}
 	return inspectTargetReports(in, id, targetInputs(in, id), nil)
 }
 
@@ -217,7 +220,7 @@ func inspectTargetReports(in toolPlanInput, id string, expected []string, accept
 				in.observe("python:"+key, map[string]any{"phase": r.Phase, "environmentDigest": r.EnvironmentDigest, "testStatus": r.TestStatus})
 			}
 			found = append(found, diagnostics...)
-			in.observe(key, map[string]any{"artifact": g.path, "digest": g.digest, "step": g.step, "tool": r.Tool, "version": r.Version, "command": r.Command, "exit": r.ExitCode, "target": r.Target, "variant": r.Variant, "configuration": r.Configuration, "inputs": r.Inputs, "rust": r.Rust, "destination": r.Destination, "framework": r.Framework, "classpath": r.ClasspathDigest, "generatedSources": r.GeneratedSources})
+			in.observe(key, map[string]any{"artifact": g.path, "digest": g.digest, "step": g.step, "tool": r.Tool, "version": r.Version, "command": r.Command, "exit": r.ExitCode, "target": r.Target, "variant": r.Variant, "configuration": r.Configuration, "inputs": r.Inputs, "rust": r.Rust, "destination": r.Destination, "framework": r.Framework, "phase": r.Phase, "testStatus": r.TestStatus, "classpath": r.ClasspathDigest, "generatedSources": r.GeneratedSources})
 		}
 		for k := range pending {
 			gaps = append(gaps, g.workspace+"/"+k+":target-not-run")
