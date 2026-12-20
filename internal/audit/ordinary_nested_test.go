@@ -62,3 +62,22 @@ func TestFrameworkManifestBindsWithoutCountingAsSource(t *testing.T) {
 		t.Fatal("accepted changed framework manifest")
 	}
 }
+
+func TestReactEffectAndKeyCandidatesStayWithinManifestScope(t *testing.T) {
+	const id = "legacy.framework.major-suite"
+	const source = "useEffect(async () => { await read() }, [])\nconst row = <Row key={Math.random()} />\n"
+	root := repoFixture(t, map[string]string{
+		"hub/package.json":  `{"dependencies":{"react":"1"}}`,
+		"hub/app.tsx":       source,
+		"hub/clean.tsx":     "useEffect(() => { void read() }, [])\nconst row = <Row key={row.id} />\n",
+		"unrelated/app.tsx": source,
+	})
+	plan, err := CompileOrdinaryScope(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := RunCandidateSuite(root, id, plan.ProviderInputs(), plan.Inventory, plan.InventoryDigest)
+	if err != nil || res["complete"] != true || len(anySlice(res["candidates"])) != 2 {
+		t.Fatalf("expected both React candidates in the selected package only: %v %v", res, err)
+	}
+}

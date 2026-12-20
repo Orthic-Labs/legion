@@ -20,6 +20,10 @@ func fwRule(id, level, pattern, message string) frameworkRule {
 }
 
 var frameworkRules = map[string][]frameworkRule{
+	"react": {
+		fwRule("react-async-effect", "warning", `\buse(?:Layout|Insertion)?Effect\s*\(\s*async\s*(?:function\b|\([^)]*\)\s*=>)`, "An async effect returns a promise where React expects a cleanup function or no return value."),
+		fwRule("react-unstable-key", "warning", `\bkey\s*=\s*\{\s*(?:Math\.random|crypto\.randomUUID|Date\.now)\s*\(\s*\)\s*\}`, "A key generated during rendering can remount this element and reset its local state."),
+	},
 	"next":      {fwRule("next-public-secret", "error", `NEXT_PUBLIC_[A-Z0-9_]*(?:SECRET|TOKEN|KEY|PASSWORD)`, "Secret-like configuration uses the browser-exposed NEXT_PUBLIC_ prefix."), fwRule("next-unsafe-html", "warning", `dangerouslySetInnerHTML\s*=`, "Raw HTML rendering requires a proven sanitization boundary."), fwRule("next-unvalidated-redirect", "warning", `(?:redirect|NextResponse\.redirect)\s*\([^\n]*(?:searchParams|query|request\.url)`, "Request-controlled data may reach a redirect target.")},
 	"vue":       {fwRule("vue-v-html", "warning", `\bv-html\s*=`, "v-html renders raw HTML and requires sanitization.")},
 	"nuxt":      {fwRule("nuxt-public-secret", "error", `(?i)public\s*:\s*\{[\s\S]{0,400}(?:secret|token|password|privateKey)\s*:`, "Secret-like runtime configuration is placed in Nuxt public config."), fwRule("nuxt-ssr-disabled", "note", `\bssr\s*:\s*false`, "SSR is disabled; confirm this matches product and security assumptions.")},
