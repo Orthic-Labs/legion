@@ -1,10 +1,39 @@
 package audit
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestOrdinaryDocsCountAllInputsBeyondLegacyOutputLimit(t *testing.T) {
+	root := t.TempDir()
+	var entries []inventoryEntryDoc
+	for i := range 3 {
+		var text strings.Builder
+		for n := range 100 {
+			fmt.Fprintf(&text, "[link](missing-%d.txt)\n", n)
+		}
+		name := fmt.Sprintf("guide-%d.md", i)
+		b := []byte(text.String())
+		hash := jsDistributionDigest(b)
+		if err := os.WriteFile(filepath.Join(root, name), b, 0600); err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, inventoryEntryDoc{Path: name, Digest: &hash})
+	}
+	inv, digest := jsSelInventory(t, entries)
+	got, err := RunOrdinaryDocsContract(root, inv, digest)
+	if err != nil || got["expected"] != 3 || got["examined"] != 3 || len(anySlice(got["findings"])) != 300 || contains(got["coverageGaps"].([]string), "docs-findings-truncated") {
+		t.Fatalf("ordinary docs: %v %v", got, err)
+	}
+	got, err = scanDocClaims(root, inv, digest, 200)
+	if err != nil || got["expected"] != 3 || got["examined"] != 3 || len(anySlice(got["findings"])) != 200 || !contains(got["coverageGaps"].([]string), "docs-findings-truncated") {
+		t.Fatalf("bounded docs: %v %v", got, err)
+	}
+}
 
 func TestDocsClaimEvidence(t *testing.T) {
 	root := t.TempDir()

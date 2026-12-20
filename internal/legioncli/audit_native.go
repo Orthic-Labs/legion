@@ -375,6 +375,8 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		analyze := audit.RunDocsContract
 		if p.ID == "imported.sarif" {
 			analyze = audit.RunImportedSARIF
+		} else if env.ordinary {
+			analyze = audit.RunOrdinaryDocsContract
 		}
 		observed, err := analyze(env.root, plan.Inventory, plan.InventoryDigest)
 		if err != nil {
