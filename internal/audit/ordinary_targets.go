@@ -40,6 +40,7 @@ type targetReport struct {
 }
 
 type targetResult struct {
+	ownerWorkspace                                    string // Supplied by the gate, never by the observation.
 	BinaryDigest, BinaryLabel                         string
 	QA                                                *runtimeBundle
 	ID, Tool, Version, Target, Variant, Configuration string
@@ -218,6 +219,7 @@ func inspectTargetReports(in toolPlanInput, id string, expected []string, accept
 				covered[p] = true
 			}
 			if accept != nil {
+				r.ownerWorkspace = g.workspace
 				accept(r)
 			}
 			if id == runtimeVisualProviderID {

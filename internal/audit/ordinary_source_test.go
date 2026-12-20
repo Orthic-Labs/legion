@@ -36,6 +36,37 @@ func TestHistoricalSourceRowsRetainEveryFamilyAndUnknownLanguage(t *testing.T) {
 	}
 }
 
+func TestNativePhaseFloorPreservesEachFamilyAndNestedProjects(t *testing.T) {
+	root := repoFixture(t, map[string]string{
+		"package.json":     `{"scripts":{"test":"not-executed","build":"not-executed"}}`,
+		"ui/package.json":  `{"scripts":{"check":"not-executed","test:unit":"not-executed","lint":"not-executed"}}`,
+		"bad/package.json": "{",
+	})
+	in := toolPlanInput{Root: root, Has: map[string]bool{}}
+	for _, p := range []string{"package.json", "ui/package.json", "bad/package.json", "svc/pyproject.toml", "other/pyproject.toml", "mac/Package.swift", "jvm/gradlew", "jvm/app/build.gradle.kts", "jvm2/pom.xml", "web/composer.json", "ruby/Gemfile", "ruby/Rakefile", "old/Makefile", "beam/rebar.config"} {
+		in.Has[p] = true
+	}
+	want := map[string]string{
+		"app.ts": "test,build", "ui/src/app.ts": "types,lint,test", "bad/x.js": "unreadable-package-manifest",
+		"svc/server.py": "compile,test", "svc/tests/test_server.py": "compile,test", "other/init.py": "compile",
+		"lib.rs": "metadata,check,clippy,test", "mac/a.swift": "build,test", "ios/A.swift": "typecheck",
+		"init.ps1": "syntax", "run.sh": "syntax", "jvm/app/main.kt": "build,test", "jvm2/App.java": "verify",
+		"lib.cs": "restore,build,test", "web/index.php": "composer-validate,syntax", "main.go": "test,vet",
+		"src/a.cpp": "build", "old/a.c": "build-plan", "ruby/a.rb": "syntax,test", "lib.dart": "analyze,test",
+		"main.ex": "compile,test", "beam/main.erl": "test",
+	}
+	var paths []string
+	for p := range want {
+		paths = append(paths, p)
+	}
+	got := nativePhaseFloor(in, paths)
+	for p, phases := range want {
+		if strings.Join(got[p], ",") != phases {
+			t.Errorf("%s requires %s, got %v", p, phases, got[p])
+		}
+	}
+}
+
 func TestNativeEvidenceBindsPhaseFamilyAndCompileDatabase(t *testing.T) {
 	root := repoFixture(t, map[string]string{"app.php": "<?php echo 2;\n", "lib.rb": "a = 1\n", "app.cpp": "int main() {}\n", "compile_commands.json": `[{"directory":".","file":"app.cpp","arguments":["clang++","-c","app.cpp"]}]`})
 	files := frozenOf(t, root)
@@ -93,6 +124,9 @@ func TestNativeEvidenceBindsPhaseFamilyAndCompileDatabase(t *testing.T) {
 	require("code.c-family", cpp, false)
 	cpp[0].Inputs["compile_commands.json"] = hashes["compile_commands.json"]
 	require("code.c-family", cpp, true)
+	cpp[3].Variant = "different-configuration"
+	require("code.c-family", cpp, false)
+	cpp[3].Variant = "debug"
 	cpp[3].TestStatus = "failed"
 	require("code.c-family", cpp, false)
 
@@ -100,7 +134,9 @@ func TestNativeEvidenceBindsPhaseFamilyAndCompileDatabase(t *testing.T) {
 	native[1].Inputs["lib.rb"] = hashes["lib.rb"]
 	require("native.family-suite", native, false)
 	native = append(native, result("language.ruby", "test", "lib.rb"))
+	require("native.family-suite", native, false)
+	native = append(native, result("language.c-cpp", "build", "app.cpp"), result("language.php", "syntax", "app.php"), result("language.ruby", "syntax", "lib.rb"))
 	require("native.family-suite", native, true)
-	native[2].Framework = "language.php"
+	native[5].Framework = "language.php"
 	require("native.family-suite", native, false)
 }

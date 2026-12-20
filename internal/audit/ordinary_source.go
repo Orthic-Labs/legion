@@ -156,11 +156,18 @@ func inspectFamilies(in toolPlanInput, id string) ([]ToolFinding, []string, bool
 		wanted[p] = true
 	}
 	covered := map[string]map[string]bool{}
+	type targetScope struct{ workspace, target, variant, configuration string }
+	cells := map[string]map[targetScope]map[string]bool{}
+	var native map[string][]string
+	if id == "native.family-suite" {
+		native = nativePhaseFloor(in, expected)
+		in.observe("requiredPhases", native)
+	}
 	var issues []string
 	found, gaps, ran := inspectTargetReports(in, id, expected, func(r targetResult) {
 		phases := familyPhases(id, r.Framework)
 		if id == "native.family-suite" {
-			phases = []string{"compile", "compiler", "build", "type", "typecheck", "lint", "test", "package", "analyzer", "sanitizer", "security"}
+			phases = []string{"compile", "compiler", "build", "type", "typecheck", "lint", "test", "package", "analyzer", "sanitizer", "security", "types", "metadata", "check", "clippy", "syntax", "verify", "restore", "composer-validate", "vet", "build-plan", "analyze"}
 		}
 		if !slices.Contains(phases, r.Phase) || r.Framework == "" || ((r.Phase == "test" || r.Phase == "sanitizer") && r.TestStatus != "pass") {
 			issues = append(issues, "missing-or-invalid-family-phase:"+r.ID)
@@ -188,6 +195,14 @@ func inspectFamilies(in toolPlanInput, id string) ([]ToolFinding, []string, bool
 				continue
 			}
 			covered[p][r.Phase] = true
+			if cells[p] == nil {
+				cells[p] = map[targetScope]map[string]bool{}
+			}
+			cell := targetScope{r.ownerWorkspace, r.Target, r.Variant, r.Configuration}
+			if cells[p][cell] == nil {
+				cells[p][cell] = map[string]bool{}
+			}
+			cells[p][cell][r.Phase] = true
 		}
 		if !matched {
 			issues = append(issues, "family-input-mismatch:"+r.ID)
@@ -198,11 +213,19 @@ func inspectFamilies(in toolPlanInput, id string) ([]ToolFinding, []string, bool
 	}
 	missing := map[string][]string{}
 	for _, p := range expected {
-		if id == "native.family-suite" && len(covered[p]) == 0 {
-			missing["native-command"] = append(missing["native-command"], p)
+		required := familyPhases(id, nativeFamily(p))
+		if native != nil {
+			required = native[p]
+			if len(required) == 0 {
+				missing["unknown-native-family"] = append(missing["unknown-native-family"], p)
+			}
 		}
-		for _, phase := range familyPhases(id, nativeFamily(p)) {
-			if !covered[p][phase] {
+		for _, phase := range required {
+			complete := covered[p][phase]
+			for _, observed := range cells[p] {
+				complete = complete && observed[phase]
+			}
+			if !complete {
 				missing[phase] = append(missing[phase], p)
 			}
 		}
