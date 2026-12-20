@@ -123,3 +123,43 @@ func validateRecordedFindings(rec ReviewRecord, src map[string][]byte) error {
 	}
 	return nil
 }
+
+type unitBoundaries struct{ first, last map[string]bool }
+
+// An insertion, deletion or size change must not repack every later unit.
+// Prior boundaries affect grouping only. ResumeReviews still proves matching
+// bytes, contract, questions, standards and membership for each reused result.
+func resumeBoundaries(run, previous string) (map[string]unitBoundaries, error) {
+	if previous == "" {
+		return nil, nil
+	}
+	root, err := OrdinaryRoot(run)
+	if err != nil {
+		return nil, err
+	}
+	priorRoot, err := OrdinaryRoot(previous)
+	if err != nil || root != priorRoot || filepath.Clean(run) == filepath.Clean(previous) {
+		return nil, errors.New("resume needs a different run of this repository")
+	}
+	old, err := ReadReviewPlan(previous)
+	if err != nil {
+		return nil, err
+	}
+	units := map[string][]string{}
+	for _, u := range old.Units {
+		units[u.ID] = u.Files
+	}
+	boundaries := map[string]unitBoundaries{}
+	for _, l := range old.Lenses {
+		b := unitBoundaries{map[string]bool{}, map[string]bool{}}
+		for _, id := range l.Units {
+			paths := units[id]
+			if len(paths) == 0 {
+				return nil, fmt.Errorf("missing previous unit %s", id)
+			}
+			b.first[paths[0]], b.last[paths[len(paths)-1]] = true, true
+		}
+		boundaries[l.ID] = b
+	}
+	return boundaries, nil
+}

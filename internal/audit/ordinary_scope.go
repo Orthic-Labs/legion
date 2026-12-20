@@ -22,6 +22,7 @@ type ReviewLimits struct {
 }
 
 type ReviewOptions struct {
+	Previous    string
 	Lenses      []string
 	Sample      int
 	ChangedFrom string

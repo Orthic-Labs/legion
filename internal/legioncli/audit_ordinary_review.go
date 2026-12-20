@@ -100,6 +100,7 @@ func runAuditUnits(args []string, out, errOut io.Writer) int {
 			}
 		}
 	}
+	opts.Previous = previous
 	plan, err := audit.PlanReview(run, opts)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit units:", err)

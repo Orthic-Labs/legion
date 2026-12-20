@@ -84,3 +84,33 @@ func TestBugNeedsReproducerAndChallengeBindsClaim(t *testing.T) {
 		t.Fatal("changed claim kept its challenge")
 	}
 }
+
+func TestResumeSurvivesNewFileAheadOfFrozenUnits(t *testing.T) {
+	root := copyFixture(t, "service")
+	for _, name := range []string{"a.txt", "b.txt", "c.txt", "d.txt", "e.txt"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("frozen text\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	flags := []string{"--lens", "reasoning.ai-slop", "--unit-files", "2"}
+	a := newRun(t, root, noShellCheck(t)...)
+	plan := planUnits(t, a, flags...)
+	reviewEverything(t, a, plan, nil)
+	before, err := audit.ReadReviewRecords(a)
+	if err != nil || len(before) < 3 {
+		t.Fatal(err, len(before))
+	}
+	if err := os.WriteFile(filepath.Join(root, "000.txt"), []byte("new file\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	b := newRun(t, root, noShellCheck(t)...)
+	args := append([]string{"units", b, "--resume", a}, flags...)
+	code, out, diag := auditJSON(t, args...)
+	if code != 0 || out["resumed"] != float64(len(before)) {
+		t.Fatalf("shifted units lost coverage %d %v %s", code, out["resumed"], diag)
+	}
+	r, err := audit.ComputeOrdinaryRun(b)
+	if err != nil || r.Reviewed != r.Judged-1 {
+		t.Fatalf("new file credited or skipped %v %+v", err, r)
+	}
+}

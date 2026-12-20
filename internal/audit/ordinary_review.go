@@ -169,6 +169,10 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 	for _, f := range files.Files {
 		digests[f.Path] = f.Digest
 	}
+	boundaries, err := resumeBoundaries(run, opts.Previous)
+	if err != nil {
+		return ReviewPlan{}, err
+	}
 	units := map[string]string{}
 	sizes := map[string]int64{}
 	for _, id := range lensIDs {
@@ -207,12 +211,15 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 				size = info.Size()
 				sizes[p] = size
 			}
-			if len(current.Files) >= limits.Files || current.Bytes+size > limits.Bytes {
+			if boundaries[id].first[p] || len(current.Files) >= limits.Files || current.Bytes+size > limits.Bytes {
 				flush()
 			}
 			current.Files = append(current.Files, p)
 			current.Bytes += size
 			lens.Files++
+			if boundaries[id].last[p] {
+				flush()
+			}
 		}
 		flush()
 		plan.Lenses = append(plan.Lenses, lens)
