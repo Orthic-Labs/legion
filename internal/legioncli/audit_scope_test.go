@@ -9,6 +9,39 @@ import (
 	"github.com/Orthic-Labs/legion/internal/audit"
 )
 
+func TestIsolatedFilesRemainOutstandingWithoutStrandingOtherFiles(t *testing.T) {
+	root := copyFixture(t, "service")
+	for _, name := range []string{"a.txt", "b.txt", "c.txt", "d.txt"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("review this text\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := newRun(t, root, noShellCheck(t)...)
+	if code, _, _ := auditJSON(t, "units", run, "--isolate-file", "../not-here"); code != 2 {
+		t.Fatal("unknown isolation path accepted")
+	}
+	planUnits(t, run, "--lens", "reasoning.ai-slop", "--isolate-file", "b.txt", "--isolate-file", "d.txt")
+	p, err := audit.ReadReviewPlan(run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, u := range p.Units {
+		for _, name := range u.Files {
+			if name == "b.txt" || name == "d.txt" {
+				if len(u.Files) != 1 {
+					t.Fatal("sensitive text shared a unit")
+				}
+				n++
+			}
+		}
+	}
+	r, err := audit.ComputeOrdinaryRun(run)
+	if err != nil || n != 2 || r.Sampled || r.Reviewed != 0 || r.Scope != r.Judged || r.Whole == audit.VerdictPass {
+		t.Fatalf("lost outstanding work %d, %v", n, err)
+	}
+}
+
 func TestReviewBudgetsQuestionsAndExactResume(t *testing.T) {
 	root := copyFixture(t, "service")
 	write := func(name, text string) {

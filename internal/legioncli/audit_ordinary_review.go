@@ -59,7 +59,7 @@ func ordinaryArgs(cmd string, args []string, errOut io.Writer, many ...string) (
 }
 
 func runAuditUnits(args []string, out, errOut io.Writer) int {
-	run, flags, code := ordinaryArgs("units", args, errOut, "--lens", "--sample", "--changed-from", "--resume", "--unit-files", "--unit-bytes")
+	run, flags, code := ordinaryArgs("units", args, errOut, "--lens", "--sample", "--changed-from", "--resume", "--unit-files", "--unit-bytes", "--isolate-file")
 	if code != 0 {
 		return code
 	}
@@ -72,10 +72,10 @@ func runAuditUnits(args []string, out, errOut io.Writer) int {
 		}
 		sample = n
 	}
-	opts := audit.ReviewOptions{Lenses: flags["--lens"], Sample: sample}
+	opts := audit.ReviewOptions{Lenses: flags["--lens"], Sample: sample, Isolate: flags["--isolate-file"]}
 	previous := ""
 	for name, values := range flags {
-		if name == "--lens" {
+		if name == "--lens" || name == "--isolate-file" {
 			continue
 		}
 		if len(values) != 1 {

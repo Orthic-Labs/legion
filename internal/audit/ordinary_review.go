@@ -165,6 +165,15 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 	for _, p := range scopePaths {
 		inScope[p] = true
 	}
+	// An input the host must handle separately still counts in every
+	// applicable lens. It cannot make the rest of its unit unreadable.
+	isolate := map[string]bool{}
+	for _, p := range opts.Isolate {
+		if !inScope[p] {
+			return ReviewPlan{}, fmt.Errorf("file %q is outside the selected review", p)
+		}
+		isolate[p] = true
+	}
 	digests := map[string]string{}
 	for _, f := range files.Files {
 		digests[f.Path] = f.Digest
@@ -209,12 +218,15 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 					size = info.Size()
 					sizes[p] = size
 				}
-				if len(current.Files) >= limits.Files || current.Bytes+size > limits.Bytes {
+				if isolate[p] || len(current.Files) >= limits.Files || current.Bytes+size > limits.Bytes {
 					flush()
 				}
 				current.Files = append(current.Files, p)
 				current.Bytes += size
 				lens.Files++
+				if isolate[p] {
+					flush()
+				}
 			}
 			flush()
 		}

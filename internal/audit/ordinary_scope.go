@@ -22,6 +22,7 @@ type ReviewLimits struct {
 }
 
 type ReviewOptions struct {
+	Isolate     []string
 	Previous    string
 	Lenses      []string
 	Sample      int
