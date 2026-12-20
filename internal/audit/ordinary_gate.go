@@ -20,17 +20,19 @@ type GateWorkspace struct {
 
 // GateFacts is what the audit read from the gate. The audit never runs a build, a test or a project script.
 type GateFacts struct {
-	reports     map[string][]gateReport
-	commit      string
-	Configured  bool                     `json:"configured"`
-	Command     []string                 `json:"command,omitempty"`
-	Installed   bool                     `json:"installed"`
-	Stored      bool                     `json:"stored"`
-	ClassA      string                   `json:"classA,omitempty"`
-	TestsStatus string                   `json:"testsStatus,omitempty"`
-	Tree        string                   `json:"tree,omitempty"`
-	Workspaces  map[string]GateWorkspace `json:"workspaces,omitempty"`
-	Note        string                   `json:"note,omitempty"`
+	reports      map[string][]gateReport
+	reads        map[string][]string
+	commit       string
+	Configured   bool                     `json:"configured"`
+	Command      []string                 `json:"command,omitempty"`
+	ScopeCommand []string                 `json:"scopeCommand,omitempty"`
+	Installed    bool                     `json:"installed"`
+	Stored       bool                     `json:"stored"`
+	ClassA       string                   `json:"classA,omitempty"`
+	TestsStatus  string                   `json:"testsStatus,omitempty"`
+	Tree         string                   `json:"tree,omitempty"`
+	Workspaces   map[string]GateWorkspace `json:"workspaces,omitempty"`
+	Note         string                   `json:"note,omitempty"`
 }
 
 var gateRowIDs = []string{"gate.preflight", "gate.build", "gate.tests"}
@@ -184,6 +186,10 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 						facts.reports[provider] = append(facts.reports[provider], gateReport{a.Folder, name, digest, id, a.Step})
 					}
 				}
+			}
+			if len(facts.reports) > 0 && len(ids) > 1 {
+				facts.ScopeCommand = []string{"gate", "preflight", FolderToken, "--commit", git.Commit, "--dry-run"}
+				facts.reads = workspaceReads(runner, root, git.Commit, facts.Workspaces)
 			}
 		}
 	} else {

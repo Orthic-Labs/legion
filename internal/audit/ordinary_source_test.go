@@ -96,7 +96,7 @@ func TestNativeEvidenceBindsPhaseFamilyAndCompileDatabase(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, name), b, 0600); err != nil {
 			t.Fatal(err)
 		}
-		g := GateFacts{Tree: "t", commit: "c", reports: map[string][]gateReport{id: {{folder: dir, path: name, digest: bytesDigest(b), workspace: "app", step: "build:1"}}}}
+		g := GateFacts{Tree: "t", commit: "c", Workspaces: map[string]GateWorkspace{"app": {}}, reports: map[string][]gateReport{id: {{folder: dir, path: name, digest: bytesDigest(b), workspace: "app", step: "build:1"}}}}
 		return RunToolTable(context.Background(), root, files, ToolTableOptions{Applicable: map[string]bool{id: true}, Gate: g}).Outcomes[id]
 	}
 	require := func(id string, data []targetResult, want bool) {

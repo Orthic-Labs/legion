@@ -75,13 +75,13 @@ func ImportPythonTargets(gate GateFacts, inventory []byte, digest string, plan P
 	for _, entry := range scope.Entries {
 		in.digests[entry.Path] = entry.Digest
 	}
-	covered := map[string]map[string]bool{}
+	covered := map[string]map[workspaceInput]bool{}
 	accept := func(r targetResult) {
 		if covered[r.Phase] == nil {
-			covered[r.Phase] = map[string]bool{}
+			covered[r.Phase] = map[workspaceInput]bool{}
 		}
 		for p := range r.Inputs {
-			covered[r.Phase][p] = true
+			covered[r.Phase][workspaceInput{r.ownerWorkspace, p}] = true
 		}
 		for _, d := range r.Diagnostics {
 			loc := fmt.Sprintf("%s:%d", d.Path, d.Line)
@@ -102,12 +102,14 @@ func ImportPythonTargets(gate GateFacts, inventory []byte, digest string, plan P
 			}
 		}
 		var missing []string
-		for _, p := range expected {
-			if !covered[phase][p] {
-				missing = append(missing, p)
+		required, lost := gate.requiredWorkspaceInputs(expected)
+		for k := range required {
+			if !covered[phase][k] {
+				missing = append(missing, k.workspace+"/"+k.file)
 			}
 		}
-		if len(missing) > 0 || len(expected) == 0 {
+		slices.Sort(missing)
+		if len(missing) > 0 || len(lost) > 0 || len(expected) == 0 {
 			out.Gaps = append(out.Gaps, "python-"+phase+"-result-required")
 			in.observe("missing-"+phase, missing)
 		}

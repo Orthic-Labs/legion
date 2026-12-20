@@ -45,7 +45,7 @@ func TestOrdinaryPythonNeedsDistinctGateEvidenceForEveryPhase(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(folder, p), raw, 0600); err != nil {
 			t.Fatal(err)
 		}
-		gate := GateFacts{commit: "a", Tree: "b", reports: map[string][]gateReport{PythonProviderID: {{folder, p, bytesDigest(raw), "root", "b:1"}}}}
+		gate := GateFacts{commit: "a", Tree: "b", Workspaces: map[string]GateWorkspace{"root": {}}, reports: map[string][]gateReport{PythonProviderID: {{folder, p, bytesDigest(raw), "root", "b:1"}}}}
 		return ImportPythonTargets(gate, inv, digest, plan)
 	}
 	if e := examine(); len(e.Gaps) != 0 || len(e.Findings) != 1 || e.Accepted != 4 {

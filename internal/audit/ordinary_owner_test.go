@@ -50,7 +50,7 @@ func TestOwnerChecksBindReportScopeAndRejectUntrustedEvidence(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(folder, file), raw, 0600); err != nil {
 			t.Fatal(err)
 		}
-		gate := GateFacts{commit: "abc", Tree: "tree", reports: map[string][]gateReport{id: {{folder, file, bytesDigest(raw), "root", "b:1"}}}}
+		gate := GateFacts{commit: "abc", Tree: "tree", Workspaces: map[string]GateWorkspace{"root": {}}, reports: map[string][]gateReport{id: {{folder, file, bytesDigest(raw), "root", "b:1"}}}}
 		out, ok := ImportOwnerEvidence(root, plan, p, gate)
 		if !ok || out.Result["complete"] != complete || len(anySlice(out.Result["findings"])) != count {
 			t.Fatalf("%s, want complete %v, %d findings: %v", id, complete, count, out.Result)

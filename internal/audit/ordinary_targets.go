@@ -181,10 +181,25 @@ func inspectTargetReports(in toolPlanInput, id string, expected []string, accept
 		return nil, []string{"gate-report-missing:" + id}, true
 	}
 	var found []ToolFinding
-	var gaps []string
-	covered := map[string]bool{}
+	required, gaps := in.gate.requiredWorkspaceInputs(expected)
+	if required == nil {
+		return nil, gaps, true
+	}
+	needed := map[string]bool{}
+	for k := range required {
+		needed[k.workspace] = true
+	}
+	if len(expected) == 0 {
+		for ws := range in.gate.Workspaces {
+			needed[ws] = true
+		}
+	}
 	workspaces := map[string]bool{}
 	for _, g := range reports {
+		if _, ok := in.gate.Workspaces[g.workspace]; !ok {
+			gaps = append(gaps, g.workspace+":unknown-workspace")
+			continue
+		}
 		doc, err := g.read()
 		if err != nil {
 			gaps = append(gaps, g.workspace+":"+err.Error())
@@ -216,7 +231,7 @@ func inspectTargetReports(in toolPlanInput, id string, expected []string, accept
 				continue
 			}
 			for p := range r.Inputs {
-				covered[p] = true
+				delete(required, workspaceInput{g.workspace, p})
 			}
 			if accept != nil {
 				r.ownerWorkspace = g.workspace
@@ -235,17 +250,21 @@ func inspectTargetReports(in toolPlanInput, id string, expected []string, accept
 			gaps = append(gaps, g.workspace+"/"+k+":target-not-run")
 		}
 	}
-	var missing []string
-	for _, p := range expected {
-		if !covered[p] {
-			missing = append(missing, p)
+	for ws := range needed {
+		if !workspaces[ws] {
+			gaps = append(gaps, ws+":workspace-report-missing")
 		}
+	}
+	var missing []string
+	for k := range required {
+		missing = append(missing, k.workspace+"/"+k.file)
 	}
 	if len(missing) > 0 {
 		sort.Strings(missing)
 		in.observe("uncovered", missing)
 		gaps = append(gaps, fmt.Sprintf("target-inputs-uncovered:%d", len(missing)))
 	}
+	sort.Strings(gaps)
 	return found, gaps, true
 }
 
@@ -259,6 +278,9 @@ func validateTargetResult(in toolPlanInput, id string, g gateReport, r targetRes
 		}
 	}
 	for p, d := range r.Inputs {
+		if !in.gate.workspaceReadsFile(g.workspace, p) {
+			return nil, errors.New("target-input-outside-workspace")
+		}
 		if !kotlinIsSHA256(d) || in.digests[p] != d {
 			return nil, errors.New("target-input-mismatch")
 		}
