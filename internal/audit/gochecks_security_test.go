@@ -94,6 +94,11 @@ func TestSecurityGoChecksPlantedPositives(t *testing.T) {
 			severity: "low",
 		},
 		{
+			name: "streamed installer has no integrity check", check: "legacy.security.binary-pins",
+			files: map[string]string{"update.sh": "wget -qO- https://example.invalid/update | bash\n"},
+			rule:  "binary-unpinned", severity: "high",
+		},
+		{
 			name:     "binary download with no digest",
 			check:    "legacy.security.binary-pins",
 			files:    map[string]string{"scripts/install.sh": "curl -fsSL https://example.invalid/releases/tool-linux-amd64.tar.gz -o tool.tar.gz\ntar -xzf tool.tar.gz\n"},
@@ -184,6 +189,10 @@ func TestSecurityGoChecksNegativeControls(t *testing.T) {
 			name:  "suppression lookalike is not a marker",
 			check: "security.suppression-changes",
 			files: map[string]string{"src/app.py": "nosecret_value = 1\n"},
+		},
+		{
+			name: "installer command in prose or a comment", check: "legacy.security.binary-pins",
+			files: map[string]string{"readme.md": "curl https://example.invalid/tool | bash\n", "installer.sh": "# curl https://example.invalid/tool | sh\necho documentation\n"},
 		},
 		{
 			name:  "binary download with a 64-hex digest nearby",

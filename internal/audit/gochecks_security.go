@@ -692,9 +692,10 @@ func secSuppressions(in toolPlanInput) ([]ToolFinding, []string, bool) {
 // ---------------------------------------------------------------------
 
 var (
-	secDownloadRe = regexp.MustCompile(`(?i)\b(?:curl|wget|Invoke-WebRequest|iwr)\b`)
-	secArchiveRe  = regexp.MustCompile("(?i)https?://[^\\s\"'\\x60<>\\\\)\\]}]+\\.(?:zip|tar\\.gz|tar\\.xz|tar\\.bz2|tgz|txz|7z|exe|msi|dmg|pkg|AppImage|deb|rpm|dll|so|dylib|wasm|jar)\\b[^\\s\"'\\x60<>\\\\)\\]}]*")
-	secDigestRe   = regexp.MustCompile(`\b[0-9a-fA-F]{64}\b`)
+	secDownloadRe      = regexp.MustCompile(`(?i)\b(?:curl|wget|Invoke-WebRequest|iwr)\b`)
+	secDirectInstallRe = regexp.MustCompile(`(?i)^\s*(?:(?:run\s+)|(?:-\s+run:\s*))?(?:curl|wget)\s+[^|#]*https?://[^|#]*\|\s*(?:/bin/)?(?:sh|bash|zsh)(?:\s|$)`)
+	secArchiveRe       = regexp.MustCompile("(?i)https?://[^\\s\"'\\x60<>\\\\)\\]}]+\\.(?:zip|tar\\.gz|tar\\.xz|tar\\.bz2|tgz|txz|7z|exe|msi|dmg|pkg|AppImage|deb|rpm|dll|so|dylib|wasm|jar)\\b[^\\s\"'\\x60<>\\\\)\\]}]*")
+	secDigestRe        = regexp.MustCompile(`\b[0-9a-fA-F]{64}\b`)
 )
 
 // secScriptLike is a file July scanned for downloads: script extensions, Dockerfile*, Makefile, justfile and CI workflows.
@@ -710,14 +711,17 @@ func secScriptLike(p string) bool {
 	return strings.HasPrefix(base, "dockerfile") || base == "makefile" || base == "justfile" || isWorkflow(p)
 }
 
-// secBinaryPins reports a download of an archive or binary with no 64-hex digest within six lines.
+// secBinaryPins keeps the July archive rule. An installer piped straight
+// to the shell has no intervening integrity check, regardless of its suffix.
 func secBinaryPins(in toolPlanInput) ([]ToolFinding, []string, bool) {
 	return secRun(in, secScriptLike, func(f secFile) []ToolFinding {
-		if len(f.lines) > 8000 {
-			return nil
-		}
 		var out []ToolFinding
 		for i, line := range f.lines {
+			if secDirectInstallRe.MatchString(line) {
+				out = append(out, secFinding("binary-unpinned", "high", f.path, i+1,
+					"installer sent directly to the shell without verifying its digest"))
+				continue
+			}
 			if !secDownloadRe.MatchString(line) || !secArchiveRe.MatchString(line) {
 				continue
 			}
