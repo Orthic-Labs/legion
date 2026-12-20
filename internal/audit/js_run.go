@@ -25,7 +25,7 @@ const (
 	jsRunMaxSource  = 512 * 1024
 	jsRunProbeBytes = 64 * 1024
 	jsRunMaxFiles   = 2000
-	jsRunMaxTool    = 64 * 1024 * 1024
+	jsRunMaxTool    = jsDistributionMaxBytes
 	// Inventory permits up to jsRunMaxFiles files at jsRunMaxSource each.
 	// Keep this aggregate bound aligned with that per-file contract.
 	jsRunMaxSourceBytes = int64(jsRunMaxFiles) * int64(jsRunMaxSource)

@@ -18,6 +18,13 @@ type fakeTool struct {
 	onStderr bool
 }
 
+func recordedToolVersion(name string) string {
+	if name == "knip" {
+		return "6.56.2"
+	}
+	return "fake 1.2.3"
+}
+
 func installFakeTools(t *testing.T, tools map[string]fakeTool) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -26,7 +33,7 @@ func installFakeTools(t *testing.T, tools map[string]fakeTool) string {
 	dir := t.TempDir()
 	for name, tool := range tools {
 		var body strings.Builder
-		body.WriteString("#!/bin/sh\ncase \"$1\" in --version|-version|version) echo 'fake 1.2.3'; exit 0;; esac\n")
+		body.WriteString("#!/bin/sh\ncase \"$1\" in --version|-version|version) echo '" + recordedToolVersion(name) + "'; exit 0;; esac\n")
 		body.WriteString("dir=\"\"\nprev=\"\"\nfor a in \"$@\"; do if [ \"$prev\" = \"--output\" ]; then dir=\"$a\"; fi; prev=\"$a\"; done\n")
 		switch {
 		case tool.toFile != "":
@@ -199,7 +206,7 @@ func TestScannerReadersDecodePositiveAndNegativeReports(t *testing.T) {
 			} else if len(o.Findings) != 0 {
 				t.Fatalf("the negative control %s was flagged: %+v", e.ID, o.Findings)
 			}
-			if len(res.Records) != 1 || res.Records[0].Version != "fake 1.2.3" || res.Records[0].ExitCode == nil || *res.Records[0].ExitCode != tool.exit || res.Records[0].Output == "" || res.Outputs[res.Records[0].Output] == nil && tool.recorded != "" && e.ID != "AU20-013" {
+			if len(res.Records) != 1 || res.Records[0].Version != recordedToolVersion(d.tool) || res.Records[0].ExitCode == nil || *res.Records[0].ExitCode != tool.exit || res.Records[0].Output == "" || res.Outputs[res.Records[0].Output] == nil && tool.recorded != "" && e.ID != "AU20-013" {
 				t.Fatalf("records %+v", res.Records)
 			}
 			if o.Evidence != res.Records[0].Output {

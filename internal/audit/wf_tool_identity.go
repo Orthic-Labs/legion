@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -40,6 +41,10 @@ type ToolQualification struct {
 
 // QualifyTool runs one bounded version probe. A zero timeout uses five seconds.
 func QualifyTool(ctx context.Context, name, executable string, versionArgs []string, timeout time.Duration) ToolQualification {
+	return qualifyToolIn(ctx, name, executable, versionArgs, timeout, "")
+}
+
+func qualifyToolIn(ctx context.Context, name, executable string, versionArgs []string, timeout time.Duration, project string) ToolQualification {
 	if timeout <= 0 {
 		timeout = 5 * time.Second
 	}
@@ -50,7 +55,25 @@ func QualifyTool(ctx context.Context, name, executable string, versionArgs []str
 	result := ToolQualification{Name: name, Probe: ToolProbe{Command: command}}
 	probeCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	out, err := exec.CommandContext(probeCtx, executable, versionArgs...).CombinedOutput()
+	home, err := os.MkdirTemp("", "legion-version-")
+	if err != nil {
+		result.Status = ToolProbeError
+		result.Error = err.Error()
+		return result
+	}
+	defer os.RemoveAll(home)
+	cmd := exec.CommandContext(probeCtx, executable, versionArgs...)
+	cmd.Dir = home
+	cmd.Env = scannerEnv(home, project)
+	cmd.WaitDelay = 2 * time.Second
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &boundedBuffer{buf: &stdout, limit: 65536}
+	cmd.Stderr = &boundedBuffer{buf: &stderr, limit: 65536}
+	err = cmd.Run()
+	out := stdout.Bytes()
+	if len(bytes.TrimSpace(out)) == 0 {
+		out = stderr.Bytes()
+	}
 	sum := sha256.Sum256(out)
 	result.Probe.OutputDigest = "sha256:" + hex.EncodeToString(sum[:])
 	// A program that is not there is missing however long the search for it

@@ -33,13 +33,14 @@ const (
 
 // ToolInvocation is one run of a tool: a fixed argument list plus the frozen files it is given.
 type ToolInvocation struct {
-	Exe     string
-	Dir     string
-	Args    []string
-	Files   []string
-	Output  string
-	OKExits []int
-	Rules   string
+	Exe      string
+	Dir      string
+	Args     []string
+	Files    []string
+	Output   string
+	OKExits  []int
+	Rules    string
+	RuleName string
 }
 
 // ToolReadInput is what a reader gets from one finished invocation.
@@ -60,6 +61,7 @@ type toolPlanInput struct {
 	observed map[string]any
 	unread   map[string]string
 	gate     GateFacts
+	scanners *scannerInputs
 }
 
 // ToolSpec is one row of the tool table: the check it settles, the tool, how to run it and how to read it.
@@ -224,14 +226,14 @@ func toolTable() []ToolSpec {
 				if len(in.withExt(".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".py", ".go", ".rs", ".java", ".kt", ".swift", ".c", ".cc", ".cpp", ".h", ".cs", ".rb", ".php")) == 0 {
 					return nil, nil
 				}
-				return []ToolInvocation{{Args: []string{"--silent", "--reporters", "json", "--output", toolOutDir, "--gitignore", "--ignore", "**/node_modules/**,**/.audit/**", "."}, Output: "jscpd-report.json", OKExits: []int{0}}}, nil
+				return []ToolInvocation{{Args: []string{"--silent", "--reporters", "json", "--output", toolOutDir, "--config", toolRulesFile, "--ignore", "**/node_modules/**,**/.audit/**", "."}, Rules: "{}", RuleName: "jscpd.json", Output: "jscpd-report.json", OKExits: []int{0}}}, nil
 			}, Read: readJscpd},
-		{Check: "legacy.quality.dead-code", MaxSeverity: "low", Name: "knip", Install: "npm install --global knip", NoInput: "knip reads a package.json directory and none was frozen",
+		{Check: "legacy.quality.dead-code", MaxSeverity: "low", Name: "knip", Install: "pnpm add --global knip@" + scannerKnipVersion, NoInput: "knip reads a package.json directory and none was frozen",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				dirs, gaps := capDirs(in.dirsHolding("package.json"))
 				var out []ToolInvocation
 				for _, d := range dirs {
-					out = append(out, ToolInvocation{Dir: d, Args: []string{"--reporter", "json", "--no-progress", "--no-config-hints"}, OKExits: []int{0, 1}})
+					out = append(out, ToolInvocation{Dir: d, Args: []string{"--reporter", "json", "--no-progress", "--no-config-hints", "--config", toolRulesFile}, Rules: scannerKnipConfig(), RuleName: "knip.json", OKExits: []int{0, 1}})
 				}
 				return out, gaps
 			}, Read: readKnip},
@@ -277,7 +279,7 @@ func toolTable() []ToolSpec {
 				dirs, gaps := capDirs(in.dirsHolding("package.json"))
 				var out []ToolInvocation
 				for _, d := range dirs {
-					if info, err := os.Stat(filepath.Join(in.Root, filepath.FromSlash(d), "node_modules")); err != nil || !info.IsDir() {
+					if info, err := os.Lstat(filepath.Join(in.Root, filepath.FromSlash(d), "node_modules")); err != nil || !info.IsDir() {
 						gaps = append(gaps, "node-modules-missing:"+d)
 						continue
 					}
@@ -305,7 +307,7 @@ func toolTable() []ToolSpec {
 				if !in.Has["Cargo.toml"] {
 					return nil, nil
 				}
-				return []ToolInvocation{{Args: []string{"--format", "json", "check"}, Output: "stderr", OKExits: []int{0, 1}}}, nil
+				return []ToolInvocation{{Args: []string{"--format", "json", "--frozen", "check", "--disable-fetch"}, Output: "stderr", OKExits: []int{0, 1}}}, nil
 			}, Read: readCargoDeny},
 		{Check: "legacy.quality.rust-unused-deps", MaxSeverity: "low", Name: "cargo-machete", Install: "cargo install cargo-machete --locked (or: brew install cargo-machete)", NoInput: "no Cargo.toml",
 			Plan: cargoPlan([]string{"."}, []int{0, 1}, "Cargo.toml"), Read: readCargoMachete},
@@ -323,7 +325,7 @@ func toolTable() []ToolSpec {
 				if _, err := os.Stat(filepath.Join(in.Root, ".git")); err != nil {
 					return nil, []string{"no-git-history"}
 				}
-				return []ToolInvocation{{Args: []string{"git", "--no-banner", "--no-color", "--redact", "--log-level", "error", "--report-format", "json", "--report-path", "-", "."}, OKExits: []int{0, 1}}}, nil
+				return []ToolInvocation{{Args: []string{"git", "--log-opts=--no-ext-diff --no-textconv", "--config", toolRulesFile, "--gitleaks-ignore-path", toolOutDir, "--no-banner", "--no-color", "--redact", "--log-level", "error", "--report-format", "json", "--report-path", "-", "."}, Rules: "[extend]\nuseDefault = true\n", RuleName: "config.toml", OKExits: []int{0, 1}}}, nil
 			}, Read: readGitleaks},
 		{Check: "container.iac", Name: "trivy", Install: "brew install trivy", VersionArgs: []string{"--version"}, NoInput: "no Dockerfile, compose, Terraform or YAML file",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
@@ -346,7 +348,7 @@ func toolTable() []ToolSpec {
 			}, Read: readZizmor},
 		{Check: "legacy.security.sast", Name: "semgrep", Install: "brew install semgrep (or: pipx install semgrep)", NoInput: "no source file in a language the pinned rules cover",
 			MaxSeverity: "high", Plan: semgrepPlan("scan", "--metrics=off", "--disable-version-check", "--disable-nosem", "--no-git-ignore"), Read: readSemgrepAsHigh},
-		{Check: "security.opengrep", Name: "opengrep", Install: "install opengrep from https://github.com/opengrep/opengrep/releases", NoInput: "the repository owns no OpenGrep or Semgrep rule file (.opengrep/, .semgrep/, opengrep-rules/, opengrep.yml, semgrep.yml)",
+		{Check: "security.opengrep", Name: "opengrep", Install: "install opengrep from https://github.com/opengrep/opengrep/releases", NoInput: "no matching source for the pinned or repository OpenGrep rules",
 			Plan: planOpengrep, Read: readSemgrep},
 		{Check: "structural.ast-grep", MaxSeverity: "medium", Name: "ast-grep", Install: "brew install ast-grep (or: npm install --global @ast-grep/cli)", NoInput: "no JavaScript or TypeScript file",
 			Plan: planAstGrep, Read: readAstGrep},
@@ -399,7 +401,7 @@ func planOpengrep(in toolPlanInput) ([]ToolInvocation, []string) {
 		}
 	}
 	if len(rules) == 0 {
-		return nil, nil
+		return semgrepPlan("scan", "--disable-version-check", "--metrics=off", "--no-git-ignore", "--disable-nosem")(in)
 	}
 	args := []string{"scan", "--json", "--quiet", "--disable-version-check", "--metrics=off"}
 	for _, r := range rules {
@@ -534,7 +536,9 @@ func planNodeOutdated(in toolPlanInput) ([]ToolInvocation, []string) {
 
 // RunToolTable runs every table row that applies and settles one outcome per check; a missing or unreadable tool is a gap.
 func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolTableOptions) ToolTableResult {
-	in := toolPlanInput{Root: root, gate: opt.Gate, Has: map[string]bool{}, digests: map[string]string{}}
+	scanners := &scannerInputs{root: root}
+	defer scanners.close()
+	in := toolPlanInput{Root: root, scanners: scanners, gate: opt.Gate, Has: map[string]bool{}, digests: map[string]string{}}
 	frozen := map[string]bool{}
 	for _, f := range files.Files {
 		in.Paths = append(in.Paths, f.Path)
@@ -659,7 +663,7 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 				if len(versionArgs) == 0 {
 					versionArgs = []string{"--version"}
 				}
-				if q := QualifyTool(ctx, exe, r.path, versionArgs, 5*time.Second); q.Version != nil {
+				if q := qualifyToolIn(ctx, exe, r.path, versionArgs, 10*time.Second, root); q.Version != nil {
 					r.version = *q.Version
 				}
 			}
@@ -675,7 +679,26 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 			}
 			continue
 		}
-		raw, input, runErr := invokeTool(ctx, root, r.path, inv)
+		if r.version == "" || exe == "knip" && r.version != scannerKnipVersion {
+			record.Status = "unqualified"
+			res.records = append(res.records, record)
+			res.gaps = append(res.gaps, exe+"-version-unverified")
+			res.close = spec.Install
+			continue
+		}
+		work := root
+		if spec.Check != "secrets.current-history" && exe != "license-checker" {
+			var err error
+			work, err = in.scanners.prepare(ctx, in)
+			if err != nil {
+				record.Status = "input-rejected"
+				res.records = append(res.records, record)
+				res.gaps = append(res.gaps, exe+"-input-rejected")
+				res.reason = truncateReason(err.Error())
+				continue
+			}
+		}
+		raw, input, runErr := invokeTool(ctx, root, work, r.path, exe, inv)
 		record.Status = "ran"
 		if runErr != nil {
 			record.Status = "failed-to-run"
@@ -807,34 +830,23 @@ func resolveTool(root, exe string) (string, error) {
 
 type toolRunError struct{ code, detail string }
 
-func invokeTool(ctx context.Context, root, bin string, inv ToolInvocation) ([]byte, ToolReadInput, *toolRunError) {
+func invokeTool(ctx context.Context, project, root, bin, exe string, inv ToolInvocation) ([]byte, ToolReadInput, *toolRunError) {
 	in := ToolReadInput{Root: root, Inv: inv}
 	args := append([]string(nil), inv.Args...)
-	var outDir string
+	outDir, err := os.MkdirTemp("", "legion-tool-")
+	if err != nil {
+		return nil, in, &toolRunError{"failed-to-run", err.Error()}
+	}
+	defer os.RemoveAll(outDir)
 	for i, a := range args {
-		if !strings.Contains(a, toolOutDir) {
-			continue
-		}
-		if outDir == "" {
-			dir, err := os.MkdirTemp("", "legion-tool-")
-			if err != nil {
-				return nil, in, &toolRunError{"failed-to-run", err.Error()}
-			}
-			defer os.RemoveAll(dir)
-			outDir = dir
-		}
 		args[i] = strings.ReplaceAll(a, toolOutDir, outDir)
 	}
 	if inv.Rules != "" {
-		if outDir == "" {
-			dir, err := os.MkdirTemp("", "legion-tool-")
-			if err != nil {
-				return nil, in, &toolRunError{"failed-to-run", err.Error()}
-			}
-			defer os.RemoveAll(dir)
-			outDir = dir
+		name := inv.RuleName
+		if name == "" {
+			name = "rules.yml"
 		}
-		rules := filepath.Join(outDir, "rules.yml")
+		rules := filepath.Join(outDir, name)
 		if err := os.WriteFile(rules, []byte(inv.Rules), 0o600); err != nil {
 			return nil, in, &toolRunError{"failed-to-run", err.Error()}
 		}
@@ -844,17 +856,35 @@ func invokeTool(ctx context.Context, root, bin string, inv ToolInvocation) ([]by
 			}
 		}
 	}
-	args = append(args, inv.Files...)
+	for _, p := range inv.Files {
+		if !filepath.IsLocal(filepath.FromSlash(p)) || scannerConfig(p) {
+			return nil, in, &toolRunError{"input-rejected", "a requested input is outside the scanner selection"}
+		}
+		if strings.HasPrefix(p, "-") || strings.HasPrefix(p, "@") {
+			p = "./" + p
+		}
+		args = append(args, p)
+	}
 	runCtx, cancel := context.WithTimeout(ctx, toolRunTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = filepath.Join(root, filepath.FromSlash(inv.Dir))
-	cmd.Env = append(os.Environ(), "CI=1", "NO_COLOR=1", "NPM_CONFIG_IGNORE_SCRIPTS=true", "NPM_CONFIG_UPDATE_NOTIFIER=false", "NPM_CONFIG_FUND=false")
+	cmd.Env = scannerEnv(outDir, project)
+	switch exe {
+	case "pnpm", "npm":
+		if err := packageScannerDir(root, inv.Dir, outDir); err != nil {
+			return nil, in, &toolRunError{"input-rejected", err.Error()}
+		}
+		cmd.Dir = outDir
+	case "license-checker":
+		cmd.Args = append(cmd.Args, "--start", cmd.Dir)
+		cmd.Dir = outDir
+	}
 	cmd.WaitDelay = 2 * time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &boundedBuffer{buf: &stdout, limit: toolOutputLimit}
 	cmd.Stderr = &boundedBuffer{buf: &stderr, limit: toolOutputLimit}
-	err := cmd.Run()
+	err = cmd.Run()
 	if runCtx.Err() != nil {
 		return nil, in, &toolRunError{"timeout", "the tool did not finish in time"}
 	}
