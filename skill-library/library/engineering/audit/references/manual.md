@@ -42,7 +42,7 @@ Each accepted unit belongs to one lens. Check every question explicitly, includi
 
 `legion audit candidates <run>` supplies source-bound observations. Independent reviewers can confirm, refute or leave an observation uncertain. Use `legion audit adjudicate <run> --result <file>`. Repeat as dependencies become eligible. A documentation reference can point to another repository, a proposed path, an example or an intentionally generated artifact. Inspect the context before asserting drift. A missing external authority stays a gap even after all references have a disposition.
 
-Wait for the planned reviews before challenging. The group list can change while results arrive. Use `legion audit groups <run>`, then `legion audit challenge <run> --result <file>`. A fresh reviewer checks the whole group by file & cause. Recheck dependent observations after challenge.
+Wait for the planned reviews before challenging. The group list can change while results arrive. Read `legion audit groups <run>`. When independent lenses describe one defect in different words, [record the common cause](lens-subagents.md#group-equivalent-causes) before dispatch. Use `legion audit challenge <run> --result <file>` on the resulting groups. A fresh reviewer checks the whole group by file & cause. Recheck dependent observations after challenge.
 
 ## Delivery
 

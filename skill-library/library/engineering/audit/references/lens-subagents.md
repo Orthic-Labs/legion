@@ -71,9 +71,31 @@ Copy `digest` & `filesDigest` from `units/<unit>.json`. Use unique finding IDs w
 
 Use `confirmed`, `refuted` or `uncertain`. A confirmation needs a quote covering each observed line. A refutation needs counterevidence in each corresponding file. Exclusions require uncertainty. A relationship decision must address both `controls` & `connection`, including a conclusion that the recorded set has no relationship. Never confirm a relationship based on co-occurrence alone. A follow-up needs a different, fresh reviewer. Submit `legion audit adjudicate <run> --result <file>`. Read the pending list again after each stage & after challenge.
 
+## Group equivalent causes
+
+After lens work finishes, read `legion audit groups <run>`. The CLI already combines matching cause labels within one file. Give a fresh reviewer the remaining groups for each file, with their source. Combine different descriptions only when one specific correction would address all of them. Keep distinct issues on the same line separate. Leave doubtful matches separate.
+
+If the reviewer finds duplicates, submit all merges together with `legion audit groups <run> --result <file>`. Copy `filesDigest` & each original `digest` directly from the listing.
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "legion-audit-grouping",
+  "filesDigest": "<frozen file list digest>",
+  "reviewer": "<reviewer identity>",
+  "merges": [{
+    "digests": ["<first group digest>", "<second group digest>"],
+    "cause": "Retry limit read from the initial request",
+    "reason": "Reading the current limit fixes both descriptions of the same retry."
+  }]
+}
+```
+
+Each original group can occur once. Merges preserve all claims, quotes, reproducers & the highest severity. The CLI stores the decision in `grouping/decisions.json`. Use the returned group IDs & digests. They can have gaps. To add reviews after grouping or change an accepted grouping, resume the reviews into a fresh run. No grouping submission is needed when the existing groups suffice.
+
 ## Challenge once per group
 
-After lens work finishes, run `legion audit groups <run>`. Give each group to a fresh independent reviewer with its cited source, surrounding logic, standards, relevant tests & base evidence. Batch independent groups to fit the context. Try to disprove the cause & every consequence. Check the supported input domain, ownership, caller, failure path, existing guards, fixtures & documented intent. Style preferences, invented requirements & theoretical costs do not establish defects. Choose uncertainty when the necessary context is missing.
+Give each group to a fresh independent reviewer with its cited source, surrounding logic, standards, relevant tests & base evidence. Batch independent groups to fit the context. Try to disprove the cause & every consequence. Trace a changed default, guard or return value to the actual dependent expression in an unchanged caller. For added indirection, name its concrete cost & a simpler equivalent. Separate observed regressions from unsupported scenarios & preferences. Check the supported input domain, ownership, caller, failure path, existing guards, fixtures & documented intent. Style preferences, invented requirements & theoretical costs do not establish defects. Choose uncertainty when the necessary context is missing.
 
 ```json
 {
