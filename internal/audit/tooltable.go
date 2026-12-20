@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -50,13 +51,15 @@ type ToolInvocation struct {
 
 // ToolReadInput is what a reader gets from one finished invocation.
 type ToolReadInput struct {
-	ProjectRoot string
-	Root        string
-	Inv         ToolInvocation
-	Exit        int
-	Stdout      []byte
-	Stderr      []byte
-	File        []byte
+	// Only the runner can attach a completed private-file invocation.
+	observedTool, observedVersion string
+	ProjectRoot                   string
+	Root                          string
+	Inv                           ToolInvocation
+	Exit                          int
+	Stdout                        []byte
+	Stderr                        []byte
+	File                          []byte
 }
 
 type toolPlanInput struct {
@@ -399,7 +402,12 @@ func toolTable() []ToolSpec {
 				if tooLong(files) {
 					return nil, []string{"too-many-files-for-one-run"}
 				}
-				return []ToolInvocation{{Args: []string{"--input", strings.Join(files, ","), "--report", "sarif:" + toolOutDir + "/detekt.sarif"}, Output: "detekt.sarif", OKExits: []int{0, 2}}}, nil
+				for _, f := range files {
+					if strings.Contains(f, ",") {
+						return nil, []string{"detekt-ambiguous-input-path"}
+					}
+				}
+				return []ToolInvocation{{Expected: files, Args: []string{"--input", strings.Join(files, ","), "--report", "sarif:" + toolOutDir + "/detekt.sarif"}, Output: "detekt.sarif", OKExits: []int{0, 2}}}, nil
 			}, Read: readSarif("detekt")},
 		{Check: "go.staticcheck", MaxSeverity: "medium", Name: "staticcheck", Install: "go install honnef.co/go/tools/cmd/staticcheck@latest (or: brew install staticcheck)", VersionArgs: []string{"-version"},
 			Plan: goPlan([]string{"-f", "json", "./..."}, []int{0, 1}), Read: readStaticcheck},
@@ -729,7 +737,7 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		if exe == "uv" {
 			install = uvInstall
 		}
-		if len(record.Inputs) == 0 && (exe == "tsc" || exe == "trivy") {
+		if len(record.Inputs) == 0 && (exe == "tsc" || exe == "trivy" || exe == "detekt") {
 			record.Inputs = slices.Clone(inv.Expected)
 		}
 		r := exes[exe]
@@ -839,6 +847,7 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 			}
 			continue
 		}
+		input.observedVersion = r.version
 		found, err := spec.Read(input)
 		if err != nil {
 			res.gaps = append(res.gaps, exe+"-output-unreadable")
@@ -1055,13 +1064,20 @@ func invokeTool(ctx context.Context, project, root, bin, exe string, inv ToolInv
 	case "stderr":
 		raw = in.Stderr
 	default:
-		file, ferr := os.ReadFile(filepath.Join(outDir, inv.Output))
+		file, ferr := os.OpenInRoot(outDir, filepath.FromSlash(inv.Output))
 		if ferr != nil {
-			in.File = nil
-			raw = nil
-		} else {
-			in.File, raw = file, file
+			return nil, in, &toolRunError{"output-unreadable", "the tool did not produce a private output file"}
 		}
+		defer file.Close()
+		fi, ferr := file.Stat()
+		if ferr != nil || !fi.Mode().IsRegular() || fi.Size() > toolOutputLimit {
+			return nil, in, &toolRunError{"output-unreadable", "the private output is not a regular file within the report limit"}
+		}
+		raw, ferr = io.ReadAll(io.LimitReader(file, toolOutputLimit+1))
+		if ferr != nil || len(raw) > toolOutputLimit || len(raw) == 0 {
+			return nil, in, &toolRunError{"output-unreadable", "the tool produced no readable private output"}
+		}
+		in.File, in.observedTool = raw, exe
 	}
 	return raw, in, nil
 }

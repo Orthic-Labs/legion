@@ -67,3 +67,25 @@ func TestTrivyNeedsMatchingTargetsAndCheckTotals(t *testing.T) {
 		t.Fatalf("known clean actionlint result: %v", err)
 	}
 }
+
+func TestDirectDetektRequiresRecordedProcessAndMatchingPrivateFile(t *testing.T) {
+	const clean = `{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"detekt","version":"1.23.8"}},"results":[]}]}`
+	in := ToolReadInput{observedTool: "detekt", observedVersion: "1.23.8", Inv: ToolInvocation{Output: "detekt.sarif", Args: []string{"--input", "A.kt", "--report", "sarif:" + toolOutDir + "/detekt.sarif"}, Expected: []string{"A.kt"}}, File: []byte(clean)}
+	read := readSarif("detekt")
+	if _, err := read(in); err != nil {
+		t.Fatalf("direct observed clean run: %v", err)
+	}
+	for _, alter := range []func(*ToolReadInput){
+		func(i *ToolReadInput) { i.observedTool = "" },
+		func(i *ToolReadInput) { i.observedVersion = "2" },
+		func(i *ToolReadInput) { i.Inv.Expected = []string{"B.kt"} },
+		func(i *ToolReadInput) { i.Exit = 2 },
+		func(i *ToolReadInput) { i.File = nil },
+	} {
+		other := in
+		alter(&other)
+		if _, err := read(other); err == nil {
+			t.Fatal("unobserved invocation accepted")
+		}
+	}
+}

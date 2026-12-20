@@ -1139,7 +1139,9 @@ func readSarif(tool string) func(ToolReadInput) ([]ToolFinding, error) {
 		var log struct {
 			Version string
 			Runs    []struct {
-				Tool        struct{ Driver struct{ Name string } }
+				Tool struct {
+					Driver struct{ Name, Version, SemanticVersion string }
+				}
 				Invocations []struct {
 					ExecutionSuccessful *bool
 					ExitCode            *int
@@ -1162,7 +1164,17 @@ func readSarif(tool string) func(ToolReadInput) ([]ToolFinding, error) {
 		}
 		var out []ToolFinding
 		for _, run := range log.Runs {
-			if !strings.EqualFold(run.Tool.Driver.Name, tool) || run.Results == nil || len(run.Invocations) == 0 {
+			// Detekt 1.23.8 omits SARIF invocations. A process observed by
+			// Legion, a fresh private report, exact argv, the probed version and
+			// its exit are stronger evidence than an in-file assertion. Imported
+			// reports have no such observation and require invocation evidence.
+			driver := run.Tool.Driver
+			direct := tool == "detekt" && in.observedTool == tool && in.observedVersion != "" &&
+				(driver.Version == in.observedVersion || driver.SemanticVersion == in.observedVersion) &&
+				len(log.Runs) == 1 && in.Inv.Output == "detekt.sarif" && len(in.File) > 0 &&
+				(in.Exit == 0 || in.Exit == 2) && len(in.Inv.Expected) > 0 &&
+				slices.Equal(in.Inv.Args, []string{"--input", strings.Join(in.Inv.Expected, ","), "--report", "sarif:" + toolOutDir + "/detekt.sarif"})
+			if !strings.EqualFold(driver.Name, tool) || run.Results == nil || len(run.Invocations) == 0 && !direct {
 				return nil, errors.New("unexpected SARIF producer or missing invocation or results")
 			}
 			for _, inv := range run.Invocations {
@@ -1187,6 +1199,9 @@ func readSarif(tool string) func(ToolReadInput) ([]ToolFinding, error) {
 				f, err := scannerFinding(in, tool, r.RuleID, r.Level, file, loc.Region.StartLine, r.Message.Text)
 				if err != nil {
 					return nil, err
+				}
+				if len(in.Inv.Expected) > 0 && !slices.Contains(in.Inv.Expected, locationPath(f.Location)) {
+					return nil, errors.New("SARIF diagnostic outside assigned sources")
 				}
 				out = append(out, f)
 			}
