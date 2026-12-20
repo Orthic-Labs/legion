@@ -92,3 +92,22 @@ func TestTargetEvidenceCannotCoverAnotherWorkspace(t *testing.T) {
 		}
 	}
 }
+
+func TestOneWorkspaceCannotClaimFilesOutsideItsReadSet(t *testing.T) {
+	g := GateFacts{Workspaces: map[string]GateWorkspace{"app": {}}}
+	if _, gaps := g.requiredWorkspaceInputs([]string{"app/Main.kt"}); !slices.Contains(gaps, "gate-workspace-scope-unverified") {
+		t.Fatal("missing dry run trusted")
+	}
+	g.reads = map[string][]string{"app": {"app"}}
+	required, gaps := g.requiredWorkspaceInputs([]string{"app/Main.kt", "lib/Foo.kt"})
+	if !required[workspaceInput{"app", "app/Main.kt"}] || len(required) != 1 || !slices.Contains(gaps, "target-input-without-workspace:lib/Foo.kt") {
+		t.Fatalf("required %v, gaps %v", required, gaps)
+	}
+	digest := bytesDigest([]byte("code"))
+	zero := 0
+	r := targetResult{Target: "app", Variant: "debug", Tool: "lint", Version: "1", Configuration: "debug", Status: "complete", Command: []string{"lint"}, ExitCode: &zero, Inputs: map[string]string{"lib/Foo.kt": digest}, Diagnostics: []targetDiagnostic{}}
+	in := toolPlanInput{gate: g, digests: r.Inputs}
+	if _, err := validateTargetResult(in, "code.android.lint", gateReport{workspace: "app"}, r); err == nil || err.Error() != "target-input-outside-workspace" {
+		t.Fatalf("accepted unrelated source: %v", err)
+	}
+}

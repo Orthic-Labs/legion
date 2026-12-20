@@ -43,9 +43,6 @@ func (g GateFacts) workspaceReadsFile(ws, name string) bool {
 	if _, ok := g.Workspaces[ws]; !ok {
 		return false
 	}
-	if len(g.Workspaces) == 1 {
-		return true
-	}
 	for _, dir := range g.reads[ws] {
 		if dir == "." || dir == name || strings.HasPrefix(name, dir+"/") {
 			return true
@@ -59,7 +56,7 @@ type workspaceInput struct{ workspace, file string }
 // A dependency shared by two workspaces needs observations from both.
 // A file with no owner must not be credited to whichever report included it.
 func (g GateFacts) requiredWorkspaceInputs(files []string) (map[workspaceInput]bool, []string) {
-	if len(g.Workspaces) == 0 || (len(g.Workspaces) > 1 && len(g.reads) != len(g.Workspaces)) {
+	if len(g.Workspaces) == 0 || len(g.reads) != len(g.Workspaces) {
 		return nil, []string{"gate-workspace-scope-unverified"}
 	}
 	required := map[workspaceInput]bool{}

@@ -187,7 +187,7 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 					}
 				}
 			}
-			if len(facts.reports) > 0 && len(ids) > 1 {
+			if len(facts.reports) > 0 {
 				facts.ScopeCommand = []string{"gate", "preflight", FolderToken, "--commit", git.Commit, "--dry-run"}
 				facts.reads = workspaceReads(runner, root, git.Commit, facts.Workspaces)
 			}

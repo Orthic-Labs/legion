@@ -43,7 +43,13 @@ func TestGateReportNeedsEveryCellAndMatchingTargetInputs(t *testing.T) {
 		}
 		response, _ := json.Marshal(map[string]any{"class_a": "pass", "commit": "abc", "tree": "tree", "tests_status": "pass", "workspaces": map[string]any{"app": map[string]any{"stored": []gateArtifact{{Step: "build:1", Folder: folder, SHA256: map[string]string{name: digest}}}}}})
 		var seen []string
-		g, _ := ImportGate(fakeGate(string(response), 0, true, &seen), root, GitFacts{Available: true, Commit: "abc", Tree: "tree"})
+		runner := func(dir string, args ...string) (string, int, bool) {
+			if strings.Join(args, " ") == "preflight "+root+" --commit abc --dry-run" {
+				return `{"commit":"abc","workspaces":[{"id":"app","reads":["app"]}]}`, 0, true
+			}
+			return fakeGate(string(response), 0, true, &seen)(dir, args...)
+		}
+		g, _ := ImportGate(runner, root, GitFacts{Available: true, Commit: "abc", Tree: "tree"})
 		serialized, _ := json.Marshal(g)
 		if strings.Contains(string(serialized), "audit/") {
 			t.Fatal("artifact path leaked into gate facts")
