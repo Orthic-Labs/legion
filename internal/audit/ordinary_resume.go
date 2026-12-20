@@ -101,10 +101,7 @@ func ResumeReviews(run, previous string) (int, error) {
 		if err != nil {
 			return count, err
 		}
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			return count, err
-		}
-		if err := writeRunFile(dir, u.ID+".json", append(b, '\n')); err != nil {
+		if err := writeReviewFile(run, "reviews/"+rec.Lens+"/"+u.ID+".json", append(b, '\n')); err != nil {
 			return count, err
 		}
 		count++

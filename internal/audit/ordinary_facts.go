@@ -33,6 +33,7 @@ type OrdinaryFacts struct {
 	Dirty         bool           `json:"dirty"`
 	Files         FactsFiles     `json:"files"`
 	Gate          GateFacts      `json:"gate"`
+	Observations  string         `json:"observations,omitempty"`
 	OutputIndex   string         `json:"outputIndex,omitempty"`
 	Tools         []ToolRecord   `json:"tools"`
 	Checks        []CheckRow     `json:"checks"`

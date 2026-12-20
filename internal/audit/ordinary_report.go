@@ -36,6 +36,8 @@ type OrdinaryRun struct {
 	Blockers  []string
 	GapIDs    []string
 	Rejected  []RejectedFinding
+	Pending   []ObservationTask
+	Decisions []ObservationDecision
 	FactsHash string
 }
 
@@ -124,6 +126,11 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 			row.Findings = lensFindings[row.ID]
 		}
 		r.Rows[i] = row
+	}
+	if facts.Observations != "" {
+		if err := applyObservationReview(run, r); err != nil {
+			return nil, err
+		}
 	}
 	r.Blockers, r.GapIDs = ordinaryBlockers(r)
 	r.Verdict, r.Whole = ordinaryVerdict(r)
@@ -358,6 +365,12 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		}
 	default:
 		b.WriteString("- Every required check is CHECKED or NA, no finding stands and every file in scope was read.\n")
+	}
+	if len(r.Decisions) > 0 || len(r.Pending) > 0 {
+		fmt.Fprintf(&b, "\n## Scanner observations\n\n%d independent decisions recorded, %d ready for review. See [sources](checks/observations.json) & [decisions](decisions/).\n\n", len(r.Decisions), len(r.Pending))
+		for _, d := range r.Decisions {
+			fmt.Fprintf(&b, "- [%s](decisions/%s) %s — %s\n", d.Subject, decisionFile(d.Subject), d.Verdict, strings.Join(strings.Fields(d.Reason), " "))
+		}
 	}
 	b.WriteString("\n## Findings\n\n")
 	standing, refuted := 0, 0

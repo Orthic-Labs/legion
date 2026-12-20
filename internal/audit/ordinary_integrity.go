@@ -218,3 +218,11 @@ func replaceOrdinaryFile(run, name string, data []byte) error {
 	}
 	return os.Rename(f.Name(), filepath.Join(run, name))
 }
+
+// WriteOrdinaryGroups replaces a derived list, never a file named by a link.
+func WriteOrdinaryGroups(run string, data []byte) error {
+	if _, err := OrdinaryRoot(run); err != nil {
+		return err
+	}
+	return replaceOrdinaryFile(run, "groups.json", data)
+}

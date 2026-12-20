@@ -8,6 +8,8 @@ const auditUsage = `Usage: legion audit [ROOT] [--shellcheck PATH] [--timeout DU
        legion audit units RUN_DIR [--lens ID]... [--sample N|--changed-from REF]
                           [--resume PREVIOUS_RUN] [--unit-files N] [--unit-bytes N]
        legion audit ingest --run RUN_DIR --provider ID --result FILE
+       legion audit candidates RUN_DIR
+       legion audit adjudicate RUN_DIR --result FILE
        legion audit groups RUN_DIR
        legion audit challenge RUN_DIR --result FILE
        legion audit report RUN_DIR

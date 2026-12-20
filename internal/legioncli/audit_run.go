@@ -49,6 +49,8 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 			return runAuditTools(out)
 		case "units":
 			return runAuditUnits(args[1:], out, errOut)
+		case "candidates", "adjudicate":
+			return runAuditCandidates(args[0], args[1:], out, errOut)
 		case "groups":
 			return runAuditGroups(args[1:], out, errOut)
 		case "challenge":

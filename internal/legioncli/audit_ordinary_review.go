@@ -151,7 +151,7 @@ func runAuditGroups(args []string, out, errOut io.Writer) int {
 		return 1
 	}
 	b = append(b, '\n')
-	if err := os.WriteFile(filepath.Join(run, "groups.json"), b, 0o644); err != nil {
+	if err := audit.WriteOrdinaryGroups(run, b); err != nil {
 		fmt.Fprintln(errOut, "legion audit groups:", err)
 		return 1
 	}

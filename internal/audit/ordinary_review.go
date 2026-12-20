@@ -232,9 +232,6 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 		}
 		return existing, nil
 	}
-	if err := os.MkdirAll(filepath.Join(run, "units"), 0o755); err != nil {
-		return ReviewPlan{}, err
-	}
 	for _, u := range plan.Units {
 		doc := unitFile{SchemaVersion: 1, Kind: ordinaryUnitKind, Unit: u.ID, Digest: u.Digest, FilesDigest: files.Digest}
 		for _, p := range u.Files {
@@ -244,7 +241,7 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 		if err != nil {
 			return ReviewPlan{}, err
 		}
-		if err := writeRunFile(filepath.Join(run, "units"), u.ID+".json", append(raw, '\n')); err != nil {
+		if err := writeReviewFile(run, "units/"+u.ID+".json", append(raw, '\n')); err != nil {
 			return ReviewPlan{}, err
 		}
 	}
@@ -443,10 +440,7 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 	if err != nil {
 		return ReviewRecord{}, err
 	}
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return ReviewRecord{}, err
-	}
-	return record, writeRunFile(filepath.Dir(target), unit.ID+".json", append(out, '\n'))
+	return record, writeReviewFile(run, "reviews/"+lens.ID+"/"+unit.ID+".json", append(out, '\n'))
 }
 
 // ReadReviewRecords reads every accepted reviewer result of a run, in lens then unit order.
@@ -663,10 +657,7 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 		if err != nil {
 			return ChallengeOutcome{}, err
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return ChallengeOutcome{}, err
-		}
-		if err := writeRunFile(filepath.Dir(target), g.ID+".json", append(doc, '\n')); err != nil {
+		if err := writeReviewFile(run, "challenges/"+g.ID+".json", append(doc, '\n')); err != nil {
 			return ChallengeOutcome{}, err
 		}
 		out.Recorded = append(out.Recorded, g.ID)
