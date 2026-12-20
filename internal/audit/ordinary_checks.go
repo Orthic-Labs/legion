@@ -350,6 +350,8 @@ func toolRecovery(id string, gaps []string) string {
 // GapAdvice names the step that closes a gap, or returns "" when no command closes it yet.
 func GapAdvice(gap string) string {
 	switch {
+	case gap == "docs-claim-authority-unverified", strings.HasPrefix(gap, "docs-without-verified-authority:"):
+		return "supply audit/docs.contract.json from the gate with each document, baseline and consumer quote, then rerun legion audit " + FolderToken
 	case gap == "code.python:python-zero-files-selected":
 		return "supply the Python source for the selected project or account for the unsupported inputs, then rerun legion audit " + FolderToken
 	case gap == "shellcheck-tool-unavailable":

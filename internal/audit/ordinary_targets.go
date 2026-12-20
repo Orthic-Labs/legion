@@ -58,6 +58,7 @@ type targetResult struct {
 	Rust                                              *RustTargetSelection
 	Destination, TestStatus, Framework                string
 	Compatibility                                     []contractComparison
+	DocClaims                                         []documentClaim
 	Policy                                            map[string]any
 	Ownership                                         *capabilityObservation
 	SARIF                                             string

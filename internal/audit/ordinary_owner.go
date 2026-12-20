@@ -18,7 +18,7 @@ type capabilityObservation struct {
 // keep the native provider's explicit unavailability or untrusted candidates.
 func ImportOwnerEvidence(root string, plan *NativePlan, p PlannedProvider, gate GateFacts) (ProviderOutcome, bool) {
 	switch p.ID {
-	case "governance.policy", "governance.capability-ownership", "imported.sarif":
+	case "governance.policy", "governance.capability-ownership", "imported.sarif", "docs.contract":
 	default:
 		return ProviderOutcome{}, false
 	}
@@ -53,7 +53,7 @@ func ImportOwnerEvidence(root string, plan *NativePlan, p PlannedProvider, gate 
 		if f.Digest != nil {
 			in.digests[f.Path] = *f.Digest
 		}
-		if selection[f.Path] && (p.ID != "imported.sarif" || sarifInput(f.Path)) {
+		if selection[f.Path] && (p.ID != "imported.sarif" || sarifInput(f.Path)) && (p.ID != "docs.contract" || docsSource(f.Path)) {
 			expected = append(expected, f.Path)
 		}
 	}
@@ -64,6 +64,10 @@ func ImportOwnerEvidence(root string, plan *NativePlan, p PlannedProvider, gate 
 	details["gateCommand"] = gate.Command
 	var observations []targetResult
 	found, gaps, _ := inspectTargetReports(in, p.ID, expected, func(r targetResult) { observations = append(observations, r) })
+	if p.ID == "docs.contract" {
+		claims, missing := reconcileDocumentClaims(in, plan, expected, details, observations)
+		return finish(append(gaps, missing...), append(found, claims...))
+	}
 	now := time.Now().UTC()
 	owners := map[string]string{}
 	seen := map[string]bool{}

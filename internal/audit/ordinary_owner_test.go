@@ -5,13 +5,40 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
+
+func TestOwnerClaimsKeepNativeCitationsAndWorkspaceObligations(t *testing.T) {
+	files := map[string]string{"guide.md": "Use one worker per batch.\n[missing](missing.txt)\n", "worker.go": "const workers = 1\n"}
+	root := repoFixture(t, files)
+	plan, err := CompileOrdinaryScope(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digests := map[string]string{}
+	for name, content := range files {
+		digests[name] = bytesDigest([]byte(content))
+	}
+	in := toolPlanInput{Root: root, digests: digests, gate: GateFacts{
+		reads: map[string][]string{"a": {"."}, "b": {"."}}, Workspaces: map[string]GateWorkspace{"a": {}, "b": {}},
+	}}
+	result := targetResult{ownerWorkspace: "a", ID: "guide", Inputs: digests, DocClaims: []documentClaim{{
+		Authority: ReasoningAnchor{Path: "guide.md", Line: 1, Text: "Use one worker per batch."},
+		Consumer:  ReasoningAnchor{Path: "worker.go", Line: 1, Text: "const workers = 1"},
+		Baseline:  "guide.md", Status: "verified", Reason: "The worker count matches.",
+	}}}
+	details := map[string]any{}
+	_, gaps := reconcileDocumentClaims(in, plan, []string{"guide.md"}, details, []targetResult{result})
+	if !slices.Contains(gaps, "docs-without-verified-authority:1") || !slices.Contains(gaps, "candidates-unadjudicated:docs.contract:1") || details["candidateCount"] != 1 {
+		t.Fatalf("owner report erased missing scope or citation: %v", gaps)
+	}
+}
 
 func TestOwnerChecksBindReportScopeAndRejectUntrustedEvidence(t *testing.T) {
 	const name = "reports/code.sarif"
 	report := `{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"example","version":"1"}},"invocations":[{"executionSuccessful":true,"exitCode":0}],"results":[{"ruleId":"size","level":"warning","message":{"text":"long line"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"main.go"},"region":{"startLine":1}}}]}]}]}`
-	files := map[string]string{"main.go": "package main\n", "policy.md": "Maintain one owner per component.\n", name: report}
+	files := map[string]string{"main.go": "package main\nconst activeOwner = 1\n", "policy.md": "Maintain one owner per component.\n", name: report}
 	root := repoFixture(t, files)
 	plan, err := CompileOrdinaryScope(context.Background(), root)
 	if err != nil {
@@ -66,6 +93,28 @@ func TestOwnerChecksBindReportScopeAndRejectUntrustedEvidence(t *testing.T) {
 	r.Ownership.Source = "elsewhere.go"
 	examine("governance.capability-ownership", r, false, 0)
 	r.Ownership = nil
+	claim := documentClaim{
+		Authority: ReasoningAnchor{Path: "policy.md", Line: 1, Text: "Maintain one owner per component."},
+		Consumer:  ReasoningAnchor{Path: "main.go", Line: 2, Text: "const activeOwner = 1"},
+		Baseline:  "policy.md", Status: "verified", Reason: "The program declares one active owner.",
+	}
+	examine("docs.contract", r, false, 0)
+	r.DocClaims = []documentClaim{claim}
+	examine("docs.contract", r, true, 0)
+	r.DocClaims[0].Status = "contradicted"
+	examine("docs.contract", r, true, 1)
+	for _, alter := range []func(*documentClaim){
+		func(d *documentClaim) { d.Baseline = "missing.md" },
+		func(d *documentClaim) { d.Authority.Line = 2 },
+		func(d *documentClaim) { d.Consumer.Text = "const activeOwner = 2" },
+		func(d *documentClaim) { d.Consumer = d.Authority },
+		func(d *documentClaim) { d.Status = "unproven" },
+	} {
+		r.DocClaims[0] = claim
+		alter(&r.DocClaims[0])
+		examine("docs.contract", r, false, 0)
+	}
+	r.DocClaims = nil
 	r.SARIF = name
 	examine("imported.sarif", r, true, 1)
 	r.Version = "2"
