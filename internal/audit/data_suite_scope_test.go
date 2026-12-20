@@ -26,6 +26,9 @@ func TestRedisBindingLifetime(t *testing.T) {
 	check("import type { RedisClientType } from 'unrelated'; function save(redis: RedisClientType) { redis.set('session:x', value); }")
 	check("// import type { RedisClientType } from 'redis';\nfunction save(redis: RedisClientType) { redis.set('session:x', value); }")
 	check("import type { RedisClientType } from 'redis'; function save(redis: RedisClientTypeFake) { redis.set('session:x', value); }")
+	check("import type { RedisClientType as DB } from 'redis'; function save(db?: DB) { if (db) db.set('session:x',value); }", 1)
+	check("import type { RedisClientType as DB } from 'redis'; function save(db: DB | Map<string,string>) { db.set('session:x',value); }")
+	check("import Redis from 'ioredis'; function save(db: Redis) { db.set('session:x',value); }", 1)
 	loop := "import type { RedisClientType } from 'redis';\nfunction save(redis: RedisClientType, maps: Array<Map<string, string>>) {\n  redis.set('session:before', 'real');\n  for ({header}) {\n    redis.set('session:loop', 'local');\n  }\n  redis.set('session:after', 'real');\n}\n"
 	check(strings.ReplaceAll(loop, "{header}", "const redis of maps"), 3, 7)
 	check(strings.ReplaceAll(loop, "{header}", "let redis of maps"), 3, 7)

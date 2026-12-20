@@ -70,11 +70,17 @@ func redisReceivers(source string, constructors [][]int) map[int]bool {
 		if t.word == "{" && pair[i] > i {
 			blocks = append(blocks, redisRange{i, pair[i]})
 		}
-		if t.word != "from" || w(i-1) != "}" {
+		if t.word != "from" {
 			continue
 		}
 		lib := strings.Trim(w(i+1), "'\"")
 		if lib != "redis" && lib != "ioredis" {
+			continue
+		}
+		if w(i-2) == "import" || w(i-3) == "import" && w(i-2) == "type" {
+			types[w(i-1)] = true
+		}
+		if w(i-1) != "}" {
 			continue
 		}
 		j, ok := pair[i-1]
@@ -166,7 +172,24 @@ func redisReceivers(source string, constructors [][]int) map[int]bool {
 		depth := 0
 		for j := first; j < last; j++ {
 			if depth == 0 && (j == first || w(j-1) == ",") {
-				bindings = append(bindings, redisBinding{span, w(j), w(j+1) == ":" && types[w(j+2)]})
+				colon := j + 1
+				if w(colon) == "?" {
+					colon++
+				}
+				end := colon + 2
+				if w(end) == "<" {
+					level := 1
+					for end++; end < last && level > 0; end++ {
+						switch w(end) {
+						case "<":
+							level++
+						case ">":
+							level--
+						}
+					}
+				}
+				client := w(colon) == ":" && types[w(colon+1)] && (end == last || w(end) == ",")
+				bindings = append(bindings, redisBinding{span, w(j), client})
 			}
 			switch w(j) {
 			case "<", "(", "[", "{":
@@ -201,7 +224,7 @@ func redisReceivers(source string, constructors [][]int) map[int]bool {
 					break
 				}
 			}
-		} else if w(i-2) == "(" && w(i-3) == "for" && pair[i-2] > i {
+		} else if w(i-2) == "(" && (w(i-3) == "for" || w(i-3) == "await" && w(i-4) == "for") && pair[i-2] > i {
 			body := pair[i-2] + 1
 			r = redisRange{i - 2, pair[body]}
 			if w(body) != "{" {
