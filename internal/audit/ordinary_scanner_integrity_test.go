@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -48,7 +49,7 @@ func TestScannerReadersRequireGroundedDiagnostics(t *testing.T) {
 }
 
 func TestTrivyNeedsMatchingTargetsAndCheckTotals(t *testing.T) {
-	const body = `{"SchemaVersion":2,"Results":[{"Target":"Dockerfile","MisconfSummary":{"Successes":1,"Failures":1},"Misconfigurations":[{"ID":"R1","Status":"PASS"},{"ID":"R2","Title":"diagnostic","Status":"FAIL","Severity":"HIGH"}]}]}`
+	const body = `{"SchemaVersion":2,"Results":[{"Class":"config","Target":"Dockerfile","MisconfSummary":{"Successes":1,"Failures":1},"Misconfigurations":[{"ID":"R1","Status":"PASS"},{"ID":"R2","Title":"diagnostic","Status":"FAIL","Severity":"HIGH"}]}]}`
 	read := func(body string, files ...string) ([]ToolFinding, error) {
 		return readTrivyConfig(ToolReadInput{Inv: ToolInvocation{Expected: files}, Stdout: []byte(body)})
 	}
@@ -60,7 +61,18 @@ func TestTrivyNeedsMatchingTargetsAndCheckTotals(t *testing.T) {
 			t.Fatalf("accepted report %s", bad)
 		}
 	}
-	if found, err := read(body, "Dockerfile", "deployment.yml"); err == nil || len(found) != 1 {
+	if _, err := read(strings.Replace(body, "config", "other", 1), "Dockerfile"); err == nil {
+		t.Fatal("accepted non-configuration result")
+	}
+	if _, err := read(`{"SchemaVersion":2,"ArtifactType":"filesystem"}`, "project.yml"); !errors.Is(err, errTrivyUnexamined) {
+		t.Fatal("missing targets should identify a coverage gap")
+	}
+	for _, candidate := range []string{"config/A.YAML", "build/DockerFiles/web", "Compose/local/env", "infra/a.TF", "main.tf.json"} {
+		if !isIaC(candidate) {
+			t.Fatalf("lost candidate %q", candidate)
+		}
+	}
+	if found, err := read(body, "Dockerfile", "deployment.yml"); !errors.Is(err, errTrivyUnexamined) || len(found) != 1 {
 		t.Fatal("unexamined target was not reported")
 	}
 	if _, err := readActionlint(ToolReadInput{Stdout: []byte("null")}); err != nil {

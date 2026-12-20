@@ -327,6 +327,8 @@ func toolRecovery(id string, gaps []string) string {
 			step = "supply each selected package's matching lockfile"
 		case strings.HasPrefix(g, "nginx-"):
 			step = "resolve the recorded include, syntax or scope problem in the Nginx inputs"
+		case g == "trivy-unexamined-inputs":
+			step = "compare Trivy targets with the recorded input list, account for unsupported configuration files"
 		case strings.HasSuffix(g, "-output-unreadable"):
 			step = "check the saved scanner output and provide a complete report in the supported format"
 		case strings.Contains(g, "-exit-") || strings.HasSuffix(g, "-timeout"):

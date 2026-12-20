@@ -430,8 +430,12 @@ func isActionsFile(p string) bool {
 }
 
 func isIaC(p string) bool {
-	ext := path.Ext(p)
-	return isDockerfile(p) || strings.Contains(path.Base(p), "compose") || ext == ".tf" || ext == ".yaml" || ext == ".yml"
+	// Preserve the historical, case-insensitive full-path selection. Trivy
+	// can legitimately decline a candidate, e.g. a non-deployment YAML file.
+	lower := strings.ToLower(p)
+	ext := path.Ext(lower)
+	return isDockerfile(p) || strings.Contains(lower, "dockerfile") || strings.Contains(lower, "compose") ||
+		ext == ".tf" || strings.HasSuffix(lower, ".tf.json") || ext == ".yaml" || ext == ".yml"
 }
 
 // planOpengrep runs only the rule files the repository owns, as the earlier check did; with none the row has no input.
@@ -850,7 +854,11 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		input.observedVersion = r.version
 		found, err := spec.Read(input)
 		if err != nil {
-			res.gaps = append(res.gaps, exe+"-output-unreadable")
+			gap := exe + "-output-unreadable"
+			if errors.Is(err, errTrivyUnexamined) {
+				gap = "trivy-unexamined-inputs"
+			}
+			res.gaps = append(res.gaps, gap)
 			res.reason = truncateReason(err.Error())
 			// A reader may return validated findings alongside a coverage gap.
 			// Keep these findings while the check remains incomplete.

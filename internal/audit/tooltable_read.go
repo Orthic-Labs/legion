@@ -1071,6 +1071,8 @@ func readSemgrepAsHigh(in ToolReadInput) ([]ToolFinding, error) {
 	return out, err
 }
 
+var errTrivyUnexamined = errors.New("Trivy provided no configuration checks for selected inputs")
+
 func readTrivyConfig(in ToolReadInput) ([]ToolFinding, error) {
 	body, err := jsonBody(in)
 	if err != nil {
@@ -1079,6 +1081,7 @@ func readTrivyConfig(in ToolReadInput) ([]ToolFinding, error) {
 	var report struct {
 		SchemaVersion int
 		Results       []struct {
+			Class             string
 			Target            string
 			MisconfSummary    *struct{ Successes, Failures, Exceptions int }
 			Misconfigurations []struct {
@@ -1087,8 +1090,8 @@ func readTrivyConfig(in ToolReadInput) ([]ToolFinding, error) {
 			}
 		}
 	}
-	if json.Unmarshal(body, &report) != nil || report.SchemaVersion != 2 || len(report.Results) == 0 {
-		return nil, errors.New("trivy returned no configuration targets or an unsupported report")
+	if json.Unmarshal(body, &report) != nil || report.SchemaVersion != 2 || len(in.Inv.Expected) == 0 {
+		return nil, errors.New("unsupported Trivy report or missing input scope")
 	}
 	pending := map[string]bool{}
 	for _, p := range in.Inv.Expected {
@@ -1097,7 +1100,7 @@ func readTrivyConfig(in ToolReadInput) ([]ToolFinding, error) {
 	var out []ToolFinding
 	for _, r := range report.Results {
 		p, err := scannerPath(in, r.Target)
-		if err != nil || !pending[p] || r.MisconfSummary == nil || len(r.Misconfigurations) == 0 {
+		if err != nil || r.Class != "config" || !pending[p] || r.MisconfSummary == nil || len(r.Misconfigurations) == 0 {
 			return nil, errors.New("trivy returned an invalid, unexpected or empty target")
 		}
 		delete(pending, p)
@@ -1124,7 +1127,7 @@ func readTrivyConfig(in ToolReadInput) ([]ToolFinding, error) {
 		}
 	}
 	if len(pending) > 0 {
-		return out, fmt.Errorf("trivy did not report on %d configuration inputs", len(pending))
+		return out, fmt.Errorf("%w (%d of %d)", errTrivyUnexamined, len(pending), len(in.Inv.Expected))
 	}
 	return out, nil
 }
