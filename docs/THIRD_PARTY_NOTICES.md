@@ -18,8 +18,8 @@ Every future runtime dependency must be listed here with license and provenance
 before release.
 
 - `axe-core` 4.14.0 — Mozilla Public License 2.0, with bundled third-party
-  notices for included dependencies. Legion ships its minified browser runtime
-  at `engine/crates/legion-audit/assets/axe-core-4.14.0.min.js`; source is the
+  notices for included dependencies. Go test data preserves the minified runtime
+  at `internal/audit/testdata/legacy/assets/axe-core-4.14.0.min.js`. Source is the
   official [`dequelabs/axe-core` npm package](https://www.npmjs.com/package/axe-core)
   tarball, with corresponding source code form at upstream tag
   [`v4.14.0`](https://github.com/dequelabs/axe-core/tree/v4.14.0). Exact
