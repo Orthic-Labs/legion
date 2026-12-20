@@ -88,7 +88,7 @@ func TestUnresolvedLensDispute(t *testing.T) {
 
 func TestAdditionalCallerLocationSurvivesChallengeAndReport(t *testing.T) {
 	f := ReviewFinding{ID: "a", Path: "account.rs", Line: 1, Quote: "pub fn debit() {}", Title: "Guard removed", Claim: "Unexpected success", Cause: "missing guard", Severity: "high", Reproduction: "transfer()", Evidence: []string{"account.rs:1", "transfer.rs:2"}}
-	record := ReviewRecord{Unit: "u1", Lens: "reasoning.correctness", Findings: []ReviewFinding{f}}
+	record := ReviewRecord{Files: []string{"account.rs", "transfer.rs"}, Unit: "u1", Lens: "reasoning.correctness", Findings: []ReviewFinding{f}}
 	before := GroupFindings([]ReviewRecord{record})[0].Digest
 	src := map[string][]byte{"account.rs": []byte(f.Quote), "transfer.rs": []byte("// caller\nfrom.debit(amount)?;")}
 	loc := ReviewLocation{Path: "transfer.rs", Line: 2, Text: "from.debit(amount)?;"}
