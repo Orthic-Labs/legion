@@ -163,6 +163,26 @@ func TestOrdinaryAuditAReadableScannerReportIsCheckedWithoutAReviewer(t *testing
 	}
 }
 
+func TestOrdinaryGoToolsCountAllNestedModuleInputsEvenWhenUnavailable(t *testing.T) {
+	root := t.TempDir()
+	for _, folder := range []string{"qa", "nested/utility"} {
+		dir := filepath.Join(root, folder)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.test/"+folder+"\n\ngo 1.22\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", t.TempDir())
+	facts := readFacts(t, newRun(t, root))
+	for _, id := range []string{"go.staticcheck", "go.govulncheck"} {
+		if row := mustRow(t, facts, id); row.Files != 2 || row.Status != audit.CheckGap {
+			t.Errorf("%s should name two missing module checks, got %+v", id, row)
+		}
+	}
+}
+
 func TestOrdinaryAuditEveryApplicableCheckAppearsExactlyOnce(t *testing.T) {
 	for _, name := range []string{"service", "app"} {
 		t.Run(name, func(t *testing.T) {

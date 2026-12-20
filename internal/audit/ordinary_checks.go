@@ -152,7 +152,7 @@ func BuildCheckRows(in OrdinaryCheckInput) ([]CheckRow, []ToolFinding, error) {
 			rows = append(rows, CheckRow{ID: id, Kind: "tool", Status: CheckNA, Reason: "no go.mod in this repository"})
 			continue
 		}
-		row, found := rowFromTool(PlannedProvider{ID: id}, "tool", o)
+		row, found := rowFromTool(PlannedProvider{ID: id, DenominatorCount: o.Files}, "tool", o)
 		rows = append(rows, row)
 		findings = append(findings, found...)
 	}

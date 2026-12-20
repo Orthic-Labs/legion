@@ -653,6 +653,11 @@ func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolT
 		if slices.Contains(SourceCoverageChecks(), check) {
 			o.Files = len(sourceInputs(in, check))
 		}
+		if slices.Contains(GoToolChecks, check) {
+			// Go invocations select a module through its manifest. Keep the
+			// full denominator when a tool or some invocations are missing.
+			o.Files = len(in.dirsHolding("go.mod"))
+		}
 		sort.Strings(o.Gaps)
 		o.Gaps = slices.Compact(o.Gaps)
 		o.Close = strings.Join(closes[check], "; ")
