@@ -55,6 +55,9 @@ type targetResult struct {
 	Rust                                              *RustTargetSelection
 	Destination, TestStatus, Framework                string
 	Compatibility                                     []contractComparison
+	Policy                                            map[string]any
+	Ownership                                         *capabilityObservation
+	SARIF                                             string
 }
 
 type targetDiagnostic struct {

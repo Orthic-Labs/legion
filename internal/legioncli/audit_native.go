@@ -324,6 +324,11 @@ func rejectedProvider(p audit.PlannedProvider, err error) audit.ProviderOutcome 
 
 func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedProvider) (audit.ProviderOutcome, []string) {
 	plan := env.plan
+	if env.ordinary {
+		if result, supplied := audit.ImportOwnerEvidence(env.root, plan, p, env.gate); supplied {
+			return result, nil
+		}
+	}
 	switch p.ID {
 	case "security.scanner-shellcheck":
 		probe := env.tools.probe(ctx, p.ID, "shellcheck", env.shellcheck, []string{"shellcheck", "--norc", "-f", "json", "--severity=style", "--", fmt.Sprintf("<%d files>", p.DenominatorCount)})
@@ -385,6 +390,10 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		}
 		count := listLen(observed["findings"])
 		details := map[string]any{"candidates": observed["findings"], "candidateCount": count, "expected": observed["expected"], "examined": observed["examined"]}
+		if p.ID == "imported.sarif" && env.ordinary {
+			details["denominator"] = observed["denominator"]
+			details["executionProvenance"] = false
+		}
 		return providerOutcome(p, "finished", 1, "partial", false, auditStrings(observed["coverageGaps"]), nil, details), candidateGap(p.ID, count)
 	case "code.python", "code.javascript.native":
 		row := map[string]any{}

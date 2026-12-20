@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path"
 	"sort"
 	"strings"
 )
@@ -27,13 +26,7 @@ func RunImportedSARIF(root string, inventory []byte, digest string) (map[string]
 	}
 	var candidates []inventoryEntryDoc
 	for _, entry := range doc.Entries {
-		name := strings.ToLower(entry.Path)
-		switch path.Dir(entry.Path) {
-		case ".", ".sarif", "sarif", "reports":
-		default:
-			continue
-		}
-		if strings.HasSuffix(name, ".sarif") || strings.HasSuffix(name, ".sarif.json") {
+		if sarifInput(entry.Path) {
 			candidates = append(candidates, entry)
 		}
 	}
