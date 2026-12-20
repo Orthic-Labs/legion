@@ -119,7 +119,7 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	identity, err := readLiveRunIdentity(ctx, env.ProjectRoot)
+	identity, err := readLiveRunIdentity(ctx, liveRunProject(ctx, env, entries))
 	target, targeted := liveCITarget(kind, entries)
 	if targeted {
 		err = nil
@@ -205,6 +205,30 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 
 type liveRunIdentity struct{ repoKey, commit, tree string }
 
+// liveRunProject is the checkout a run request acts on: the one holding the
+// directory the command runs in after any leading cd, so a request run inside a
+// linked worktree is judged on that worktree's commit, not the session's own.
+func liveRunProject(ctx context.Context, env Envelope, entries []ShellEntry) string {
+	cwd := env.Cwd
+	if cwd == "" {
+		cwd = env.ProjectRoot
+	}
+	for _, e := range entries {
+		if e.Exe == "cd" && len(e.Argv) == 1 {
+			cwd = hgJoinDir(cwd, e.Argv[0])
+			continue
+		}
+		break
+	}
+	if cwd == "" || env.ProjectRoot == "" || hgSameDir(cwd, env.ProjectRoot) {
+		return env.ProjectRoot
+	}
+	if t := hgCheckoutOf(ctx, cwd); t.proj != "" {
+		return t.proj
+	}
+	return env.ProjectRoot
+}
+
 func readLiveRunIdentity(ctx context.Context, project string) (liveRunIdentity, error) {
 	if project == "" {
 		return liveRunIdentity{}, errors.New("missing project")
@@ -265,7 +289,7 @@ func liveRunResult(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 		if json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "rustright-result "))), &obj) != nil {
 			continue
 		}
-		identity, err := readLiveRunIdentity(ctx, env.ProjectRoot)
+		identity, err := readLiveRunIdentity(ctx, liveRunProject(ctx, env, ParseShellEntries(strings.ReplaceAll(*env.Tool.Command, "\r", ""))))
 		if err != nil {
 			return HookResult{}, err
 		}
