@@ -53,6 +53,8 @@ legion audit verify <run>
 
 Return the verdict, `reviewed N of M files`, any SAMPLED label & the whole-repository verdict. Link `report.md`. Lead with the highest-impact confirmed problems, their exact locations, reproduction & impact. Separate scanner results, confirmed groups, disputed groups, rejected quotes & unexamined scope. Include required gaps & closing commands. Keep long evidence tables in the report.
 
+Resolve contradictory lens claims at one location with a check or reproduction. Report an unresolved conflict once as `disputed` per [challenge instructions](lens-subagents.md). Original claims stay in review records.
+
 A file counts as reviewed when one applicable lens has read it. Check the accepted assignment count as well. Review obligations include missing challenges, uncertain dispositions, rejected quotes & omitted changes. The report counts them separately from required check gaps. It shows one example per outcome for large observation sets. Every decision remains available in `decisions/`.
 
 | Result | Meaning |

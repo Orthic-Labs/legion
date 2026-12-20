@@ -64,3 +64,24 @@ func TestOrdinaryReportSummarizesDecisionsWithoutLosingUncertainty(t *testing.T)
 		t.Fatalf("length=%d, records=%d, gaps=%d", len(body), len(r.Decisions), len(r.Rows[0].Gaps))
 	}
 }
+
+func TestUnresolvedLensDispute(t *testing.T) {
+	g := FindingGroup{ID: "g003", Path: "p.ts", Severity: "high", Cause: "contested claim", Members: []GroupMember{{Lens: "a", Line: 3, Claim: "claim A"}, {Lens: "b", Line: 3, Claim: "claim B"}}}
+	valid := func() bool { return validChallengeStatus(g, ChallengeUncertain, "disputed") }
+	if !valid() || validChallengeStatus(g, ChallengeConfirmed, "disputed") || validChallengeStatus(g, ChallengeUncertain, "other") {
+		t.Fatal("bad dispute validation")
+	}
+	r := &OrdinaryRun{Groups: []GroupStatus{{FindingGroup: g, Challenge: ChallengeUncertain, Status: "disputed", Reason: "Missing caller evidence"}}}
+	report := RenderOrdinaryReport(r, "folder", "run")
+	if strings.Count(report, "Status: disputed") != 1 || strings.Contains(report, "claim A") || strings.Contains(report, "claim B") || strings.Contains(report, g.Cause) || !strings.Contains(report, "Missing caller evidence") {
+		t.Fatal(report)
+	}
+	g.Members[1].Line = 4
+	if valid() {
+		t.Fatal("lost another location")
+	}
+	g.Members[1] = g.Members[0]
+	if valid() {
+		t.Fatal("duplicate from one lens")
+	}
+}

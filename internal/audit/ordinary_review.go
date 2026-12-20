@@ -608,6 +608,7 @@ const (
 
 // ChallengeRecord is the accepted challenge of one group.
 type ChallengeRecord struct {
+	Status        string           `json:"status,omitempty"`
 	SchemaVersion int              `json:"schemaVersion"`
 	Kind          string           `json:"kind"`
 	Group         string           `json:"group"`
@@ -627,6 +628,7 @@ type challengeInput struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	Kind          string `json:"kind"`
 	Groups        []struct {
+		Status   string `json:"status,omitempty"`
 		Group    string `json:"group"`
 		Digest   string `json:"digest"`
 		Verdict  string `json:"verdict"`
@@ -637,6 +639,27 @@ type challengeInput struct {
 			Text string `json:"text"`
 		} `json:"disproof"`
 	} `json:"groups"`
+}
+
+// Disagreement is separate from confidence. Never hide a second location.
+func validChallengeStatus(g FindingGroup, verdict, status string) bool {
+	if status == "" {
+		return true
+	}
+	if status != "disputed" || verdict != ChallengeUncertain || len(g.Members) < 2 {
+		return false
+	}
+	first := g.Members[0]
+	different := false
+	for _, m := range g.Members {
+		if m.Line == 0 || m.Line != first.Line {
+			return false
+		}
+		if m.Lens != first.Lens {
+			different = true
+		}
+	}
+	return different
 }
 
 // IngestChallenge records a second agent's verdict on groups; a refutation counts only with a disproof quote that passes the check.
@@ -685,6 +708,9 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 		case c.Verdict != ChallengeConfirmed && c.Verdict != ChallengeRefuted && c.Verdict != ChallengeUncertain:
 			reject("verdict must be confirmed, refuted or uncertain")
 			continue
+		case !validChallengeStatus(g, c.Verdict, c.Status):
+			reject("disputed requires uncertainty and different lenses at one location")
+			continue
 		case strings.TrimSpace(c.Reason) == "":
 			reject("a reason is required")
 			continue
@@ -694,7 +720,7 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 			reject("the group was already challenged")
 			continue
 		}
-		record := ChallengeRecord{SchemaVersion: 1, Kind: ordinaryChallengeKind, Group: g.ID, Digest: g.Digest, Verdict: c.Verdict, Reason: strings.TrimSpace(c.Reason)}
+		record := ChallengeRecord{SchemaVersion: 1, Kind: ordinaryChallengeKind, Group: g.ID, Digest: g.Digest, Status: c.Status, Verdict: c.Verdict, Reason: strings.TrimSpace(c.Reason)}
 		if c.Verdict == ChallengeRefuted {
 			if c.Disproof == nil {
 				reject("a refutation needs a disproof quote")

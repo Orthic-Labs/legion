@@ -142,35 +142,12 @@ func dataSuiteRedis(text, file string, out *[]any) {
 		return
 	}
 	bindings := regexp.MustCompile(`(?m)\b([A-Za-z_$][\w$]*)\s*=\s*(new\s+)?(Redis|redis\.Redis|redis\.StrictRedis|createClient|redis\.createClient)\s*\(`)
-	// A client received as a typed parameter has no local constructor.
-	// Respect a nearer parameter or local binding of the same name.
-	typed := regexp.MustCompile(`(?:[(,]|\b(?:const|let|var)\s+)\s*([A-Za-z_$][\w$]*)\s*:\s*([A-Za-z_$][\w$]*)\b`)
-	clients := map[string]bool{}
-	constructors := bindings.FindAllStringSubmatchIndex(text, -1)
-	annotations := typed.FindAllStringSubmatchIndex(text, -1)
+	clients := redisReceivers(text, bindings.FindAllStringSubmatchIndex(text, -1))
 	call := regexp.MustCompile(`\b([A-Za-z_$][\w$]*)\.(set|hset)\s*\(`)
 	ephemeral := regexp.MustCompile(`(?i)session|cache|token|temp|ephemeral|lock|nonce|otp`)
 	for _, m := range call.FindAllStringSubmatchIndex(text, -1) {
 		name := text[m[2]:m[3]]
-		for len(constructors) > 0 || len(annotations) > 0 {
-			if len(annotations) == 0 || len(constructors) > 0 && constructors[0][0] < annotations[0][0] {
-				b := constructors[0]
-				if b[0] >= m[0] {
-					break
-				}
-				constructors = constructors[1:]
-				clients[text[b[2]:b[3]]] = true
-				continue
-			}
-			b := annotations[0]
-			if b[0] >= m[0] {
-				break
-			}
-			annotations = annotations[1:]
-			kind := text[b[4]:b[5]]
-			clients[text[b[2]:b[3]]] = kind == "RedisClientType" || kind == "RedisClusterType" || kind == "Redis" || kind == "RedisClient"
-		}
-		if !clients[name] {
+		if !clients[m[2]] {
 			continue
 		}
 		args, end, ok := dataSuiteCallArgs(text, m[1]-1)
@@ -178,8 +155,7 @@ func dataSuiteRedis(text, file string, out *[]any) {
 			continue
 		}
 		options := strings.Join(args[2:], ",")
-		ttl := regexp.MustCompile(`(?i)['"]?(EX|PX|EXAT|PXAT)['"]?\s*[:,=]\s*([1-9][0-9]*)`).FindStringSubmatch(options)
-		if len(ttl) == 3 && !strings.Contains(options, "...") && !strings.Contains(options, "**") {
+		if redisPositiveTTL(options) {
 			continue
 		}
 		tailEnd := end + 300

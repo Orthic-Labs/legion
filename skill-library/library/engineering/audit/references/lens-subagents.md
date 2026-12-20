@@ -101,6 +101,8 @@ Each original group can occur once. Merges preserve all claims, quotes, reproduc
 
 ## Challenge once per group
 
+Give each reviewer the applicable checklist, frozen observations for each site, source & diff. Verify observations against the source. Prior reports & plans are leads only. Require lockfile or equivalent evidence before inferring an ecosystem. Check each write separately. When retention intent is unknown, identify the missing policy. Do not infer it from a different key.
+
 State the assigned lens. Read the contract & source before the proposed diagnosis. For a performance or maintenance claim, compare the work done on a supported input with an equivalent alternative. Correct output alone cannot disprove avoidable work. Name the obligation, check whether the trigger is supported & verify that the quoted site needs the proposed change. If the claimant found a real effect but cited only a supporting example, record the location problem. Use `uncertain` when the cited lines cannot establish or disprove the claim. A passing example alone cannot refute a claim about a different input.
 
 Give each group to a fresh independent reviewer with its cited source, surrounding logic, standards, relevant tests & base evidence. Batch independent groups to fit the context. Try to disprove the cause & every consequence. Trace a changed default, guard or return value to the actual dependent expression in an unchanged caller. For added indirection, name its concrete cost & a simpler equivalent. Separate observed regressions from unsupported scenarios & preferences. Check the supported input domain, ownership, caller, failure path, existing guards, fixtures & documented intent. Style preferences, invented requirements & theoretical costs do not establish defects. Choose uncertainty when the necessary context is missing.
@@ -118,5 +120,7 @@ Give each group to a fresh independent reviewer with its cited source, surroundi
   }]
 }
 ```
+
+When two lenses contradict each other about one cause at the same line, group them before challenge. Resolve the disagreement with a deterministic check or reproduction. If unresolved, return one group with `"verdict":"uncertain","status":"disputed"` & a neutral reason identifying the missing proof. Preserve independent causes & locations. Omit status for ordinary uncertainty.
 
 Use `legion audit challenge <run> --result <file>`. A refutation requires a valid disproof quote. Use `confirmed` for a demonstrated finding or `uncertain` where evidence is insufficient. Read the recorded & rejected sets. Retry only rejected answers. An uncertain or unchallenged group cannot establish a clean report.

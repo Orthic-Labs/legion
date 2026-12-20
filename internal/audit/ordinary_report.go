@@ -15,6 +15,7 @@ const ordinaryVerdictKind = "legion-audit-verdict"
 
 // GroupStatus is a finding group and what the challenge made of it.
 type GroupStatus struct {
+	Status string `json:"status,omitempty"`
 	FindingGroup
 	Challenge string `json:"challenge"`
 	Reason    string `json:"reason,omitempty"`
@@ -124,6 +125,9 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 		status := GroupStatus{FindingGroup: g, Challenge: "unchallenged"}
 		if rec, ok := challenges[g.ID]; ok && rec.Digest == g.Digest {
 			status.Challenge, status.Reason = rec.Verdict, rec.Reason
+			if validChallengeStatus(g, rec.Verdict, rec.Status) {
+				status.Status = rec.Status
+			}
 		}
 		r.Groups = append(r.Groups, status)
 		if status.Challenge != ChallengeRefuted {
@@ -400,6 +404,10 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 			continue
 		}
 		standing++
+		if g.Status == "disputed" && validChallengeStatus(g, g.Challenge, g.Status) {
+			fmt.Fprintf(&b, "### %s %s in %s, line %d\n\nStatus: disputed. Challenge: uncertain. %s\n\n", reportText(g.ID), reportText(g.Severity), reportCode(g.Path), g.Members[0].Line, reportText(g.Reason))
+			continue
+		}
 		fmt.Fprintf(&b, "### %s %s in %s\n\nCause: %s. Challenge: %s.", reportText(g.ID), reportText(g.Severity), reportCode(g.Path), reportText(g.Cause), reportText(g.Challenge))
 		if g.Reason != "" {
 			b.WriteString(" " + reportText(g.Reason))

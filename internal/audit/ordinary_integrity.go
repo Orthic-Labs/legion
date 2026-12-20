@@ -203,7 +203,7 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 			continue
 		}
 		delete(challenges, g.ID)
-		if c.Digest != g.Digest || strings.TrimSpace(c.Reason) == "" || !slices.Contains([]string{ChallengeConfirmed, ChallengeRefuted, ChallengeUncertain}, c.Verdict) {
+		if !validChallengeStatus(g, c.Verdict, c.Status) || c.Digest != g.Digest || strings.TrimSpace(c.Reason) == "" || !slices.Contains([]string{ChallengeConfirmed, ChallengeRefuted, ChallengeUncertain}, c.Verdict) {
 			problems = append(problems, "invalid challenge "+g.ID)
 			continue
 		}
