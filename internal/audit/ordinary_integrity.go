@@ -56,6 +56,9 @@ func checkOutputIndex(run string, facts OrdinaryFacts) []string {
 	for name := range hashes {
 		names[name] = true
 	}
+	for _, name := range facts.Visual {
+		names[name] = true
+	}
 	for _, t := range facts.Tools {
 		if t.Output != "" {
 			names[t.Output] = true

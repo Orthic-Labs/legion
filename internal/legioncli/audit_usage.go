@@ -3,7 +3,7 @@ package legioncli
 // auditUsage is what `legion audit --help` prints. It lists only options the
 // parsers in audit_run.go, audit_native.go and audit_ordinary.go accept.
 const auditUsage = `Usage: legion audit [ROOT] [--shellcheck PATH] [--timeout DURATION]
-                    [--biome-asset PATH] [--oxlint-asset PATH]
+                    [--biome-asset PATH] [--oxlint-asset PATH] [--visual-spec FILE]
        legion audit tools
        legion audit units RUN_DIR [--lens ID]... [--sample N|--changed-from REF]
                           [--resume PREVIOUS_RUN] [--unit-files N] [--unit-bytes N]
@@ -37,6 +37,8 @@ script or verify.commands. The audit's own scanners come from one tool table
 (legion audit tools lists them with their install commands): a missing tool is a
 GAP with its install command, and a tool that fails or prints output Legion cannot
 read is a GAP, never zero findings.
+--visual-spec reads expected.cases & captures from JSON. Supply relative PNG
+paths beside it. Missing captures or approved baselines leave a visual GAP.
 Review: units groups the files into units for the host's own reviewers; ingest
 checks each result's quotes against the frozen files and rejects a finding whose
 quote is not whole lines at the named line; groups and challenge record one

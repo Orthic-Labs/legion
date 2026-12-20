@@ -34,6 +34,7 @@ type OrdinaryFacts struct {
 	Files         FactsFiles     `json:"files"`
 	Gate          GateFacts      `json:"gate"`
 	Observations  string         `json:"observations,omitempty"`
+	Visual        []string       `json:"visual,omitempty"`
 	OutputIndex   string         `json:"outputIndex,omitempty"`
 	Tools         []ToolRecord   `json:"tools"`
 	Checks        []CheckRow     `json:"checks"`

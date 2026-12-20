@@ -39,7 +39,7 @@ func ordinaryExit(verdict string) int {
 }
 
 // runOrdinaryAudit freezes the folder's files, runs the checks Go can run and writes facts.json and the status table.
-func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map[audit.JSLinter]string, out, errOut io.Writer, jsonOut bool) int {
+func runOrdinaryAudit(root, shellcheck, visualSpec string, timeout time.Duration, assets map[audit.JSLinter]string, out, errOut io.Writer, jsonOut bool) int {
 	resolved, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)
@@ -60,7 +60,16 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 		return 1
 	}
 	tools := &toolLog{}
-	outcomes, extras := executeNativePlanDetailed(ctx, nativeExecEnv{root: resolved, plan: plan, shellcheck: shellcheck, timeout: timeout, assets: assets, tools: tools, ordinary: true})
+	var visual map[string]any
+	var images map[string][]byte
+	if visualSpec != "" {
+		visual, images, err = audit.RunOrdinaryVisual(ctx, plan, visualSpec)
+		if err != nil {
+			fmt.Fprintln(errOut, "legion audit: --visual-spec:", err)
+			return 2
+		}
+	}
+	outcomes, extras := executeNativePlanDetailed(ctx, nativeExecEnv{root: resolved, plan: plan, shellcheck: shellcheck, timeout: timeout, assets: assets, tools: tools, ordinary: true, visual: visual})
 	gateFacts, gateRows := audit.ImportGate(ordinaryGate, resolved, git)
 	records, outputs := tools.records()
 	executed, err := audit.ExecutedOutputs(plan, outcomes)
@@ -72,6 +81,9 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 		outputs = map[string][]byte{}
 	}
 	for name, raw := range executed {
+		outputs[name] = raw
+	}
+	for name, raw := range images {
 		outputs[name] = raw
 	}
 	evidence := map[string]string{}
@@ -107,6 +119,10 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 	}
 	facts := audit.NewOrdinaryFacts(git, files, gateFacts, records, rows, findings)
 	facts.Observations = audit.ObservationIndex
+	for name := range images {
+		facts.Visual = append(facts.Visual, name)
+	}
+	sort.Strings(facts.Visual)
 	runDir, err := newOrdinaryRunDir(resolved, files.Digest)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)
@@ -203,7 +219,7 @@ func writeOrdinaryRun(runDir string, files audit.FrozenFiles, scopes audit.LensS
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(path, outputs[name], 0o644); err != nil {
+		if err := os.WriteFile(path, outputs[name], 0o600); err != nil {
 			return err
 		}
 	}

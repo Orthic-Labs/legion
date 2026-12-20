@@ -443,6 +443,13 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	if gaps == 0 {
 		b.WriteString("None.\n")
 	}
+	if len(r.Facts.Visual) > 0 {
+		b.WriteString("\n## Visual comparison\n\n")
+		b.WriteString(reportLink("Comparison & coverage", executedOutputName(visualProviderID)) + "\n\n")
+		for _, name := range r.Facts.Visual {
+			b.WriteString("- " + reportLink(reportCode(strings.TrimPrefix(name, "checks/")), name) + "\n")
+		}
+	}
 	b.WriteString("\n## Checked evidence\n\n")
 	for _, row := range r.Rows {
 		if row.Status != CheckChecked {

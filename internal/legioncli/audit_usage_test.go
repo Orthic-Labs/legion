@@ -19,12 +19,12 @@ func TestAuditHelpPrintsUsageAndSucceeds(t *testing.T) {
 }
 
 func TestAuditUsageListsOnlySupportedOptions(t *testing.T) {
-	for _, supported := range []string{"--out", "--plan", "--inventory", "--expected", "--shellcheck", "--timeout", "--biome-asset", "--oxlint-asset", "--coverage", "--profile", "--only", "--skip", "--plan-only"} {
+	for _, supported := range []string{"--out", "--plan", "--inventory", "--expected", "--shellcheck", "--timeout", "--biome-asset", "--oxlint-asset", "--visual-spec", "--coverage", "--profile", "--only", "--skip", "--plan-only"} {
 		if !strings.Contains(auditUsage, supported) {
 			t.Errorf("usage omits supported option %s", supported)
 		}
 	}
-	for _, unsupported := range []string{"--type", "--base", "--url", "--surfaces", "--visual-spec", "--runtime-interactions", "--provider-plan"} {
+	for _, unsupported := range []string{"--type", "--base", "--url", "--surfaces", "--runtime-interactions", "--provider-plan"} {
 		if strings.Contains(auditUsage, unsupported) {
 			t.Errorf("usage advertises unsupported option %s", unsupported)
 		}

@@ -282,6 +282,10 @@ func rowFromOutcome(p PlannedProvider, kind string, o ProviderOutcome, extras []
 	if kind == "reviewer" {
 		row.Rerun = "legion audit units " + RunToken + " --lens " + p.ID
 	}
+	if p.ID == visualProviderID {
+		row.Rerun = "legion audit " + FolderToken + " --visual-spec <spec.json>"
+		row.Close = "supply captures & approved baselines for each expected case, then run " + row.Rerun
+	}
 	for _, g := range row.Gaps {
 		if advice := GapAdvice(g); advice != "" {
 			row.Close = advice

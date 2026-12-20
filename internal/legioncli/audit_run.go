@@ -69,6 +69,10 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		return code
 	}
 	root = abs(root)
+	if native.visualSpec != "" && (native.set || planPath != "" || reportPath != "" || expectedPath != "" || inventoryPath != "") {
+		fmt.Fprintln(errOut, "legion audit: --visual-spec is only available for an ordinary audit")
+		return 2
+	}
 	if code := native.validateRoute(planPath, reportPath, errOut); code != 0 {
 		return code
 	}
@@ -76,7 +80,7 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		return runNativeAudit(root, reportPath, expectedPath, shellcheck, timeout, assets, native, out, errOut)
 	}
 	if planPath == "" && inventoryPath == "" && expectedPath == "" {
-		return runOrdinaryAudit(root, shellcheck, timeout, assets, out, errOut, jsonOut)
+		return runOrdinaryAudit(root, shellcheck, native.visualSpec, timeout, assets, out, errOut, jsonOut)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()

@@ -22,6 +22,7 @@ import (
 // nativeAuditOptions are the planner flags. They are extracted before the
 // signed-plan argument parser runs, so that parser keeps its exact behavior.
 type nativeAuditOptions struct {
+	visualSpec        string
 	coverage, profile string
 	only, skip        []string
 	planOnly          bool
@@ -46,7 +47,7 @@ func extractNativeAuditOptions(args []string, errOut io.Writer) (nativeAuditOpti
 				return fail("duplicate option %q", name)
 			}
 			opts.planOnly, opts.set = true, true
-		case "--coverage", "--profile", "--only", "--skip":
+		case "--coverage", "--profile", "--only", "--skip", "--visual-spec":
 			if !hasValue {
 				if i+1 >= len(args) {
 					return fail("%s requires a value", name)
@@ -56,6 +57,13 @@ func extractNativeAuditOptions(args []string, errOut io.Writer) (nativeAuditOpti
 			}
 			if value == "" || strings.HasPrefix(value, "-") {
 				return fail("%s requires a value", name)
+			}
+			if name == "--visual-spec" {
+				if opts.visualSpec != "" {
+					return fail("duplicate option %q", name)
+				}
+				opts.visualSpec = value
+				continue
 			}
 			opts.set = true
 			switch name {
@@ -256,6 +264,7 @@ func finishNative(out, errOut io.Writer, doc map[string]any, code int) int {
 }
 
 type nativeExecEnv struct {
+	visual     map[string]any
 	root       string
 	plan       *audit.NativePlan
 	shellcheck string
@@ -407,9 +416,13 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		}
 		return result, nil
 	case "legacy.visual.core", "governance.policy", "governance.capability-ownership":
-		observed, err := audit.RunArtifactProvider(env.root, p.ID, plan.ProviderInputs(), plan.Inventory, plan.InventoryDigest)
-		if err != nil {
-			return rejectedProvider(p, err), nil
+		observed := env.visual
+		if !env.ordinary || p.ID != "legacy.visual.core" || observed == nil {
+			var err error
+			observed, err = audit.RunArtifactProvider(env.root, p.ID, plan.ProviderInputs(), plan.Inventory, plan.InventoryDigest)
+			if err != nil {
+				return rejectedProvider(p, err), nil
+			}
 		}
 		result, ok := observed["result"].(map[string]any)
 		if !ok {
