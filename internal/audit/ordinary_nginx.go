@@ -114,6 +114,14 @@ func (r *nginxReader) parse(file string, depth, nesting int) []nginxDirective {
 		flush()
 		j := len(blocks) - 1
 		if ch == '}' {
+			// An embedded module may use a different statement terminator.
+			// Keep its parent context and report unsupported semantics below.
+			if j > 0 {
+				parent := blocks[j-1]
+				if strings.HasSuffix(parent[len(parent)-1].words[0], "_by_lua_block") {
+					cur.words = nil
+				}
+			}
 			if j == 0 || len(cur.words) > 0 {
 				r.gap(file, line, "invalid-block")
 				return nil

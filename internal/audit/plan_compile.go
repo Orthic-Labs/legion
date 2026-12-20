@@ -50,6 +50,7 @@ type PlannedProvider struct {
 
 // NativePlan is a compiled, sealed plan plus the frozen inventory it binds.
 type NativePlan struct {
+	providerInputs  []byte
 	Request         NativePlanRequest
 	Inventory       []byte
 	Repository      string
@@ -74,6 +75,25 @@ func ValidAuditProfile(p string) bool    { return containsText(AuditProfiles, p)
 // here; the caller persists it with PersistPlanKey once it is ready to write
 // the run, so a refused run leaves no key behind.
 func CompileNativePlan(ctx context.Context, req NativePlanRequest) (*NativePlan, error) {
+	return compileProviderScope(ctx, req, true)
+}
+
+// CompileOrdinaryScope shares the registry and inventory selectors with the
+// release reader. It neither creates a signing key nor seals a plan.
+func CompileOrdinaryScope(ctx context.Context, root string) (*NativePlan, error) {
+	return compileProviderScope(ctx, NativePlanRequest{Root: root}, false)
+}
+
+// ProviderInputs supplies just the selected provider configurations to readers.
+// A reader of an old signed run receives the original envelope.
+func (n *NativePlan) ProviderInputs() []byte {
+	if n.providerInputs != nil {
+		return n.providerInputs
+	}
+	return n.Sealed.Raw
+}
+
+func compileProviderScope(ctx context.Context, req NativePlanRequest, sign bool) (*NativePlan, error) {
 	if req.Coverage == "" {
 		req.Coverage = "auto"
 	}
@@ -206,6 +226,16 @@ func CompileNativePlan(ctx context.Context, req NativePlanRequest) (*NativePlan,
 	}
 	if len(slots) == 0 {
 		return nil, fmt.Errorf("%w: selection produced empty plan", ErrProviderSelection)
+	}
+	if !sign {
+		// These existing readers use the same nested selectors on both paths.
+		// A selection is process-local and contains no seal or release metadata.
+		scope := map[string]any{"inventoryDigest": inventory.Digest, "providers": slots}
+		plan.providerInputs, err = json.Marshal(map[string]any{"nativePlan": map[string]any{"plan": scope}})
+		if err != nil {
+			return nil, err
+		}
+		return plan, nil
 	}
 	only, skip := append([]string{}, req.Only...), append([]string{}, req.Skip...)
 	sort.Strings(only)

@@ -194,6 +194,10 @@ func ParseShellPlanWithInventory(planRaw, inventoryRaw []byte) (ShellPlan, error
 	if err != nil {
 		return ShellPlan{}, err
 	}
+	return bindShellInventory(plan, inventoryRaw)
+}
+
+func bindShellInventory(plan ShellPlan, inventoryRaw []byte) (ShellPlan, error) {
 	scope, err := BoundShellScope(inventoryRaw, plan.Selector, plan.InventoryDigest)
 	if err != nil {
 		return ShellPlan{}, fmt.Errorf("%w: inventory binding: %v", ErrShellPlan, err)

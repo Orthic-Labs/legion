@@ -14,6 +14,7 @@ func TestRepositoryInventoryProducesReviewableEvidence(t *testing.T) {
 		"ui/App.tsx":                     "function Card() {\n  if (active) {\n     useEffect(load);\n  }\n}\n",
 		"web.js":                         `app.get('/feed', list);`,
 		"db/data.sql":                    "CREATE TABLE account(id integer);",
+		"nginx.conf":                     "events {} http { server { listen 80; location / { return 204; } } }",
 		"phone/App.swift":                "import SwiftUI\nstruct MainApp {}",
 		"library.c":                      "int f(void){ return 1; }",
 		"src/app.php":                    "<?php echo 'hello';",

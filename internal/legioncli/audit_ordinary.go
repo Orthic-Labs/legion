@@ -48,12 +48,12 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	git := audit.ObserveGitFacts(ctx, resolved)
-	plan, err := audit.CompileNativePlan(ctx, audit.NativePlanRequest{Root: resolved})
+	plan, err := audit.CompileOrdinaryScope(ctx, resolved)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)
 		return 1
 	}
-	defer clear(plan.Key)
+
 	files, err := audit.FreezeFiles(ctx, resolved, plan.Inventory)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)

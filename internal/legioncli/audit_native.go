@@ -316,7 +316,15 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 	switch p.ID {
 	case "security.scanner-shellcheck":
 		probe := env.tools.probe(ctx, p.ID, "shellcheck", env.shellcheck, []string{"shellcheck", "--norc", "-f", "json", "--severity=style", "--", fmt.Sprintf("<%d files>", p.DenominatorCount)})
-		res, err := audit.RunShellCheck(ctx, audit.ShellRunConfig{Root: env.root, Plan: plan.Sealed.Raw, Inventory: plan.Inventory, ShellCheck: env.shellcheck, ExpectedJSON: env.expected, Timeout: env.timeout})
+		cfg := audit.ShellRunConfig{Root: env.root, Inventory: plan.Inventory, ShellCheck: env.shellcheck, ExpectedJSON: env.expected, Timeout: env.timeout}
+		var res audit.ShellRunResult
+		var err error
+		if env.ordinary {
+			res, err = audit.RunOrdinaryShellCheck(ctx, cfg, plan)
+		} else {
+			cfg.Plan = plan.Sealed.Raw
+			res, err = audit.RunShellCheck(ctx, cfg)
+		}
 		if err == nil {
 			probe.ran(&res.ExitCode, "tools/shellcheck.json", res.RawReport)
 		}
@@ -389,7 +397,7 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		}
 		return result, nil
 	case "legacy.visual.core", "governance.policy", "governance.capability-ownership":
-		observed, err := audit.RunArtifactProvider(env.root, p.ID, plan.Sealed.Raw, plan.Inventory, plan.InventoryDigest)
+		observed, err := audit.RunArtifactProvider(env.root, p.ID, plan.ProviderInputs(), plan.Inventory, plan.InventoryDigest)
 		if err != nil {
 			return rejectedProvider(p, err), nil
 		}
@@ -399,12 +407,16 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		}
 		return audit.ProviderOutcome{ID: p.ID, Outcome: "finished", Attempts: 1, Result: result}, nil
 	case "legacy.infrastructure.internal-suite", "legacy.data.internal-suite", "legacy.accessibility.internal-suite", "legacy.framework.major-suite":
-		observed, err := audit.RunCandidateSuite(env.root, p.ID, plan.Sealed.Raw, plan.Inventory, plan.InventoryDigest)
+		observed, err := audit.RunCandidateSuite(env.root, p.ID, plan.ProviderInputs(), plan.Inventory, plan.InventoryDigest)
 		if err != nil {
 			return rejectedProvider(p, err), nil
 		}
 		count := listLen(observed["candidates"]) + listLen(observed["findings"])
 		details := map[string]any{"candidateCount": count, "inspectedFiles": observed["inspectedFiles"], "suiteStatus": observed["status"]}
+		if env.ordinary && count > 0 {
+			details["candidates"] = observed["candidates"]
+			details["findings"] = observed["findings"]
+		}
 		cov, _ := observed["coverage"].(map[string]any)
 		expected, _ := numberOf(cov["expected"])
 		examined, _ := numberOf(cov["examined"])
