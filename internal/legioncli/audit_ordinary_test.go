@@ -595,6 +595,14 @@ func TestJourneyServiceRepository(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &verified); err != nil || verified["status"] != "consistent" || verified["releaseApproval"] != false || verified["signing"] != "none" {
 		t.Fatalf("verify: %v %s", err, out.String())
 	}
+	var legacy, legacyErr bytes.Buffer
+	if code := Run([]string{"verify", "--json", run}, &legacy, &legacyErr); code != 2 || !bytes.Equal(out.Bytes(), legacy.Bytes()) {
+		t.Fatalf("verify RUN returned different ordinary evidence: exit %d, %s", code, legacyErr.String())
+	}
+	legacyErr.Reset()
+	if code := Run([]string{"verify", "--json", "--status", "--for", "invalid"}, &legacy, &legacyErr); code != 2 || !strings.Contains(legacyErr.String(), "lg-verify") {
+		t.Fatalf("task flags changed owner: exit %d, %s", code, legacyErr.String())
+	}
 	out.Reset()
 	if code := Run([]string{"audit", "gate", "--run", run, "--profile", "release"}, &out, &errOut); code != 2 {
 		t.Fatalf("gate exit %d: %s", code, out.String())

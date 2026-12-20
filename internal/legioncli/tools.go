@@ -52,7 +52,7 @@ var tools = map[string]tool{
 	"hook":           hookcli.Run,
 	"guard":          task(lgtask.RunGuard),
 	"task":           task(lgtask.RunTask),
-	"verify":         task(lgtask.RunVerify),
+	"verify":         verifyTool,
 	"ctx":            task(lgtask.RunCtx),
 	"decide":         task(lgtask.RunDecide),
 	"doctor":         task(lgtask.RunDoctor),

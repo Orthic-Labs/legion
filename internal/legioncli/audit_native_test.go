@@ -131,6 +131,10 @@ func TestAuditOutPlansSignsAndWritesVerifiableArtifacts(t *testing.T) {
 	if verified["status"] != "incomplete" {
 		t.Fatalf("a run with pending lenses must stay incomplete: %v", verified["status"])
 	}
+	var legacy, legacyErr bytes.Buffer
+	if code := Run([]string{"verify", run, "--json"}, &legacy, &legacyErr); code != 1 || !bytes.Equal(vout.Bytes(), legacy.Bytes()) {
+		t.Fatalf("verify RUN returned different signed evidence: exit %d, %s", code, legacyErr.String())
+	}
 
 	// legion report reads the audit's own report.json unchanged.
 	for _, format := range []string{"json", "md", "html", "sarif"} {
