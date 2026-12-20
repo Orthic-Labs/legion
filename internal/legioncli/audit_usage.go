@@ -5,7 +5,8 @@ package legioncli
 const auditUsage = `Usage: legion audit [ROOT] [--shellcheck PATH] [--timeout DURATION]
                     [--biome-asset PATH] [--oxlint-asset PATH]
        legion audit tools
-       legion audit units RUN_DIR [--lens ID]... [--sample N]
+       legion audit units RUN_DIR [--lens ID]... [--sample N|--changed-from REF]
+                          [--resume PREVIOUS_RUN] [--unit-files N] [--unit-bytes N]
        legion audit ingest --run RUN_DIR --provider ID --result FILE
        legion audit groups RUN_DIR
        legion audit challenge RUN_DIR --result FILE

@@ -221,9 +221,18 @@ func ordinaryBlockers(r *OrdinaryRun) (blockers, gaps []string) {
 		}
 	}
 	for _, g := range r.Groups {
+		if g.Challenge == "unchallenged" || g.Challenge == ChallengeUncertain {
+			gaps = append(gaps, "challenge."+g.ID)
+		}
 		if g.Challenge != ChallengeRefuted && blocksVerdict(g.Severity) {
 			blockers = append(blockers, fmt.Sprintf("finding group %s (%s, %s) in %s, challenge: %s", g.ID, g.Severity, g.Cause, g.Path, g.Challenge))
 		}
+	}
+	if len(r.Rejected) > 0 {
+		gaps = append(gaps, "review.rejected")
+	}
+	if r.Plan != nil && len(r.Plan.OmittedChanges) > 0 {
+		gaps = append(gaps, "review.omitted-changes")
 	}
 	sort.Strings(blockers)
 	sort.Strings(gaps)
@@ -305,7 +314,12 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	b.WriteString(VerdictLine(r.Verdict) + "\n\n")
 	fmt.Fprintf(&b, "Whole repository: %s\n\n", r.Whole)
 	fmt.Fprintf(&b, "Reviewed %d of %d files.", r.Reviewed, r.Judged)
-	if r.Sampled {
+	if r.Sampled && r.Plan.ChangedFrom != "" {
+		fmt.Fprintf(&b, " CHANGED FILES since `%s`. Only %d selected files can pass. Other files remain UNKNOWN.", r.Plan.ChangedFrom, len(r.Plan.Sample))
+		for _, p := range r.Plan.OmittedChanges {
+			fmt.Fprintf(&b, "\n- Deleted or unreadable change: `%s`", p)
+		}
+	} else if r.Sampled {
 		fmt.Fprintf(&b, " SAMPLED: a sample of %d files was asked for. A PASS covers only the files read; the rest of the repository is UNKNOWN.", len(r.Plan.Sample))
 	} else if r.Reviewed < r.Judged {
 		b.WriteString(" Not every file was read, so the whole is UNKNOWN unless a finding blocks it.")
@@ -360,6 +374,9 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		b.WriteString("\n\n")
 		for _, m := range g.Members {
 			fmt.Fprintf(&b, "- %s, unit %s, line %d: %s. %s\n  Quote: `%s`\n", m.Lens, m.Unit, m.Line, m.Title, m.Claim, strings.ReplaceAll(strings.TrimSpace(m.Quote), "\n", " / "))
+			if m.Reproduction != "" {
+				fmt.Fprintf(&b, "  Reproduce with %s\n", m.Reproduction)
+			}
 		}
 		b.WriteString("\n")
 	}
@@ -381,6 +398,17 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		b.WriteString("\n")
 	}
 	b.WriteString("## Gaps\n\n")
+	if r.Plan != nil && len(r.Plan.OmittedChanges) > 0 {
+		b.WriteString("Review the omitted changes against the named base before drawing a conclusion.\n\n")
+	}
+	if len(r.Rejected) > 0 {
+		b.WriteString("Correct rejected quotes in a fresh review. Use `legion audit units <new-run> --resume <previous-run>` to reuse only accepted units.\n\n")
+	}
+	for _, g := range r.Groups {
+		if g.Challenge == "unchallenged" || g.Challenge == ChallengeUncertain {
+			fmt.Fprintf(&b, "- %s remains %s. Collect independent evidence with `legion audit groups %s` and `legion audit challenge %s --result <file>`.\n", g.ID, g.Challenge, run, run)
+		}
+	}
 	gaps := 0
 	for _, row := range r.Rows {
 		if row.Status != CheckGap {

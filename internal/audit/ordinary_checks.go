@@ -165,7 +165,9 @@ func rowFromTool(p PlannedProvider, kind string, o ToolOutcome) (CheckRow, []Too
 		return row, o.Findings
 	}
 	row.Status, row.Gaps, row.Reason, row.Close = CheckGap, o.Gaps, o.Reason, o.Close
-	row.Rerun = "legion audit " + FolderToken
+	if !contains(o.Gaps, GapToolHeld) && !contains(o.Gaps, GapNoToolInput) {
+		row.Rerun = "legion audit " + FolderToken
+	}
 	return row, o.Findings
 }
 

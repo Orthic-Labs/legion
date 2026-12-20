@@ -59,7 +59,7 @@ func ordinaryArgs(cmd string, args []string, errOut io.Writer, many ...string) (
 }
 
 func runAuditUnits(args []string, out, errOut io.Writer) int {
-	run, flags, code := ordinaryArgs("units", args, errOut, "--lens", "--sample")
+	run, flags, code := ordinaryArgs("units", args, errOut, "--lens", "--sample", "--changed-from", "--resume", "--unit-files", "--unit-bytes")
 	if code != 0 {
 		return code
 	}
@@ -72,12 +72,48 @@ func runAuditUnits(args []string, out, errOut io.Writer) int {
 		}
 		sample = n
 	}
-	plan, err := audit.BuildReviewPlan(run, flags["--lens"], sample)
+	opts := audit.ReviewOptions{Lenses: flags["--lens"], Sample: sample}
+	previous := ""
+	for name, values := range flags {
+		if name == "--lens" {
+			continue
+		}
+		if len(values) != 1 {
+			fmt.Fprintln(errOut, "legion audit units: duplicate", name)
+			return 2
+		}
+		switch name {
+		case "--changed-from":
+			opts.ChangedFrom = values[0]
+		case "--resume":
+			previous = abs(values[0])
+		case "--unit-files", "--unit-bytes":
+			n, err := strconv.Atoi(values[0])
+			if err != nil || n < 1 {
+				fmt.Fprintln(errOut, "legion audit units: expected a positive integer for", name)
+				return 2
+			}
+			if name == "--unit-files" {
+				opts.Limits.Files = n
+			} else {
+				opts.Limits.Bytes = int64(n)
+			}
+		}
+	}
+	plan, err := audit.PlanReview(run, opts)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit units:", err)
 		return 2
 	}
-	return writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-units", "run": run, "units": filepath.Join(run, "units"), "plan": plan}, 0)
+	resumed := 0
+	if previous != "" {
+		resumed, err = audit.ResumeReviews(run, previous)
+		if err != nil {
+			fmt.Fprintln(errOut, "legion audit units:", err)
+			return 2
+		}
+	}
+	return writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-units", "resumed": resumed, "run": run, "units": filepath.Join(run, "units"), "plan": plan}, 0)
 }
 
 func runOrdinaryIngest(run, provider string, results []string, out, errOut io.Writer) int {

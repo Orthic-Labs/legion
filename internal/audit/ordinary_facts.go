@@ -157,6 +157,13 @@ func BuildLensScopes(plan *NativePlan, files FrozenFiles) LensScopes {
 		if len(paths) == 0 {
 			continue
 		}
+		// Prose, configuration and otherwise unassigned text also need a reader.
+		if p.ID == "reasoning.ai-slop" {
+			paths = paths[:0]
+			for path := range judged {
+				paths = append(paths, path)
+			}
+		}
 		sort.Strings(paths)
 		out.Lenses[p.ID] = LensScope{Contract: contract.Contract, Paths: paths}
 	}
