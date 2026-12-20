@@ -50,14 +50,22 @@ An accepted `reasoning.security` answer addressed all 23 questions. The recorded
 
 ### Blind comparisons
 
-The first two reviewer runs each used 37 separate case checkouts, four fresh lens assignments per checkout & independent group challenges. They shared 32 tuning cases & five held-out cases. Locations include accepted alternatives. Caller credit requires the primary caller.
+Four reviewer runs each used 37 separate case checkouts, four fresh lens assignments per checkout & independent group challenges. They shared 32 tuning cases & five held-out cases. Locations include accepted alternatives. Caller credit requires the primary caller.
 
 | Run | Tuning locations | Held-out locations | Primary callers | Tuning clean cases flagged | Held-out clean cases flagged |
 |---|---:|---:|---:|---:|---:|
 | First | 22/22 | 2/2 | 4/4 | 4/11 | 1/3 |
 | Repeat | 21/22 | 2/2 | 3/4 | 4/11 | 0/3 |
+| Revised cues | 22/22 | 2/2 | 4/4 | 2/11 | 0/3 |
+| Revised repeat | 21/22 | 2/2 | 4/4 | 3/11 | 0/3 |
 
 The repeat missed `py-lean-rounding-strategy` at `inventory/pricing.py:2–21`. For `rust-cr-frozen-debit` it found the alternate site & missed `src/transfer.rs:11`. Both runs flagged `py-clean-format-cents`, `audit-redis-session-valid-ttl`, `ts-clean-status-lookup` & `audit-map-set-clean`. The first also flagged `heldout-checksummed-release`. Independent review confirmed these differences. The pair fails the stability floor. Do not average away any miss or treat a clean control as a new defect without counterevidence.
+
+The revised prompts explicitly checked caller impact, simplification cost & counterexamples. Both runs found all four callers. The fourth missed `rust-lean-dead-duplicate`. The third left three groups uncertain & the fourth left three uncertain. Neither flagged a held-out clean case. The stability requirement remains open.
+
+Two independent rounds on the 15 lens pairs each found 14 of 15 planted sites & flagged four of 15 clean cases. Both identified the redundant abstraction but quoted its caller instead of the definition. Both overextended the written requirements in data safety, release readiness & naming. The [review protocol](../../../skill-library/library/engineering/audit/references/lens-subagents.md) now distinguishes the correction site from supporting evidence & requires the reviewer to establish which rules apply.
+
+A follow-up pair with tighter contract prompts flagged two clean cases & one respectively. It localized 14/15 & 13/15 planted sites. Both cited the caller again. The repeat missed a performance case. A fresh challenge of that case in the first run needed explicit lens context after an unrecorded reply used a context document. Check avoidable work separately from functional correctness. These runs informed the protocol. They do not establish stable recall.
 
 The 15 lens pairs also have a separate [packet regression test](../../../internal/audit/ordinary_capsules_test.go). It checks all 30 constructed inputs against their frozen required evidence & expected sites. Packet completeness alone provides no model recall guarantee.
 
