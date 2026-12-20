@@ -173,6 +173,9 @@ func TestOrdinaryAuditEveryApplicableCheckAppearsExactlyOnce(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := map[string]bool{"gate.preflight": true, "gate.build": true, "gate.tests": true, "go.staticcheck": true, "go.govulncheck": true}
+			for _, id := range []string{"generic.source-accounting", "native.family-suite", "code.c-family", "code.php-ruby"} {
+				want[id] = true
+			}
 			for _, spec := range specs {
 				if spec.Selectable {
 					want[spec.ID] = true
