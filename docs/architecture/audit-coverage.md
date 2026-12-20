@@ -1,5 +1,7 @@
 # Audit migration coverage floor
 
+**Audit recovery.** The [Go audit manual](../../skill-library/library/engineering/audit/references/manual.md) describes the ordinary command. See the [coverage ledger](../plans/2026-12-14-audit-recovery/COVERAGE-LEDGER.md) & [measured results](../plans/2026-12-14-audit-recovery/RECOVERY-EVIDENCE.md) for rows K–R & the audit portion of Y. The original targets below remain the comparison criteria.
+
 **Proposed acceptance criteria · 12 December 2026 · [Legion #175](https://github.com/Orthic-Labs/legion/issues/175)**
 
 [Audit design](audit-design.md) · [100-provider map](audit-provider-map.md)
@@ -42,16 +44,16 @@ Every row also inherits repository-wide checks for secrets, dependency & supply-
 
 ## Preserve model work explicitly
 
-The [host interface](../../engine/crates/legion-audit/src/native_providers/reasoning/mod.rs#L84) defines 17 reasoning providers. An invocation may split into several packets. Conditional providers need trigger evidence. Counts of model calls do not establish coverage.
+The former [host interface](https://github.com/Orthic-Labs/legion/blob/40289fd54feef4261ee254fbc9d06fac2c578d36/engine/crates/legion-audit/src/native_providers/reasoning/mod.rs#L84) defined 17 reasoning providers. An invocation may split into several packets. Conditional providers need trigger evidence. Counts of model calls do not establish coverage.
 
 | Group | Obligations |
 |---|---|
 | Ten standard lenses | `doc-drift`, `architecture`, `correctness`, `ai-slop`, `naming`, `dead-file`, `schema`, `security`, `minimize`, `performance` |
-| Five [conditional lenses](../../engine/crates/legion-audit/src/native_providers/reasoning/triggers.rs) | `a11y`, `data-safety`, `resilience`, `platform-parity`, `release-readiness` |
+| Five [conditional lenses](https://github.com/Orthic-Labs/legion/blob/40289fd54feef4261ee254fbc9d06fac2c578d36/engine/crates/legion-audit/src/native_providers/reasoning/triggers.rs) | `a11y`, `data-safety`, `resilience`, `platform-parity`, `release-readiness` |
 | Two additional reasoning providers | `legacy.security.adjudication`, `legacy.security.variant-analysis` |
-| Separate independent input | [Chain adjudication](../../engine/crates/legion-audit/src/native_providers/security/pipeline.rs) needs independent assessment when applicable. Keep it distinct from the 17. |
+| Separate independent input | [Chain adjudication](https://github.com/Orthic-Labs/legion/blob/40289fd54feef4261ee254fbc9d06fac2c578d36/engine/crates/legion-audit/src/native_providers/security/pipeline.rs) needs independent assessment when applicable. Keep it distinct from the 17. |
 
-Preserve [per-lens requirements](../../engine/crates/legion-audit/src/native_providers/reasoning/lens_plan.rs), including raw excerpts where needed, model capability, candidate routing, follow-up, skeptical verification & fresh review of high or critical findings. Preserve host subagent ingestion & authorized direct-model execution where supported. A timeout, missing part, rejected receipt or unavailable trigger input cannot count as a completed review. Never let a model certify a deterministic check or let a scanner answer a semantic question.
+Preserve [per-lens requirements](https://github.com/Orthic-Labs/legion/blob/40289fd54feef4261ee254fbc9d06fac2c578d36/engine/crates/legion-audit/src/native_providers/reasoning/lens_plan.rs), including raw excerpts where needed, model capability, candidate routing, follow-up, skeptical verification & fresh review of high or critical findings. Preserve host subagent ingestion & authorized direct-model execution where supported. A timeout, missing part, rejected receipt or unavailable trigger input cannot count as a completed review. Never let a model certify a deterministic check or let a scanner answer a semantic question.
 
 ## Acceptance before removal
 
@@ -65,6 +67,6 @@ Preserve [per-lens requirements](../../engine/crates/legion-audit/src/native_pro
 
 Legion `40289fd5`, Blueprint `xxh128:5a12ca7cfac27710cdf00814a0e79b45`. The [registry](../../src/registry/providers.json) declares 52 deterministic roles, 30 candidate generators, 17 adjudicators & one variant analyst. These roles overlap the runner classification. The 17 reasoning providers are included in the 100.
 
-Go has some [test discovery](../../engine/crates/legion-audit/src/native_providers/legacy_checks/resolver.rs#L388) & dependency handling. No dedicated Go analyzer appeared in the primary registry. Include nested `qualification-gate/src/go.mod` in RustRight as a required discovery case. The generic [coverage registry](../../src/registry/coverage/coverage-registry.json) marks language qualification unproven. Separate language packs such as [Rust](../../src/registry/coverage/language.rust.json) also record limitations on cross-file & runtime evidence. Verify actual results before claiming parity.
+At the baseline, Go had some [test discovery](https://github.com/Orthic-Labs/legion/blob/40289fd54feef4261ee254fbc9d06fac2c578d36/engine/crates/legion-audit/src/native_providers/legacy_checks/resolver.rs#L388) & dependency handling. No dedicated Go analyzer appeared in the primary registry. Include nested `qualification-gate/src/go.mod` in RustRight as a required discovery case. The generic [coverage registry](../../src/registry/coverage/coverage-registry.json) marks language qualification unproven. Separate language packs such as [Rust](../../src/registry/coverage/language.rust.json) also record limitations on cross-file & runtime evidence. Verify actual results before claiming parity.
 
 Workspace scope came from tracked paths & selected manifests. Pulse & CodeRight expose mobile projects, RightKit includes Windows helpers, native bridges & Worker configuration, SellRight includes PostgreSQL & Drizzle, and RightSites includes Cloudflare bindings. Presence establishes scope to investigate. It cannot prove deployment, current usage or successful execution.

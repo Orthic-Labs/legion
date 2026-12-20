@@ -10,20 +10,53 @@ When a project has a gate, use only the stored evidence for that commit & tree. 
 
 ### Owner reports
 
-A gate can store `audit/<check>.json` in a workspace's hashed artifacts. The reader checks the file digest, check ID, commit, tree, workspace, required matrix, tool identity, command, exit, configuration, target, inputs, exclusions & diagnostics. One result is required per declared cell. A project file merely named like a report has no authority.
+A gate can store `audit/<check>.json` in a workspace's hashed artifacts. The reader checks the file digest, check ID, commit, tree, workspace, required matrix, tool identity, command, exit, configuration, target, inputs, exclusions & diagnostics. One result is required per declared cell. To verify report ownership, the reader queries `gate preflight <root> --commit <commit> --dry-run`. This reads each workspace's input list without running checks. An input shared by several workspaces needs evidence from each. A missing list or an input outside the workspace leaves a gap. A project file merely named like a report has no authority.
+
+The owner declares every required target before it measures results. Store one report per check & owning workspace. This abbreviated Android example shows the format. The placeholders must come from the actual build. Listing only a successful variant, fabricating a result or copying a file into a finished gate folder cannot establish coverage.
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "legion-target-report",
+  "check": "code.android.lint",
+  "commit": "<full commit>",
+  "tree": "<Git tree>",
+  "workspace": "app",
+  "required": ["app:debug"],
+  "results": [{
+    "id": "app:debug",
+    "tool": "android-lint",
+    "version": "<observed version>",
+    "target": "app",
+    "variant": "debug",
+    "configuration": "debug",
+    "command": ["lint", "<actual arguments>"],
+    "exitCode": 0,
+    "status": "complete",
+    "inputs": {"app/src/main/AndroidManifest.xml": "sha256:<64 hex digits>"},
+    "excluded": [],
+    "diagnostics": []
+  }]
+}
+```
+
+Record the exact argument vector, every applicable input path & its frozen digest. Empty diagnostics require a completed check. For each diagnostic supply `rule`, `severity`, `message`, an input `path` & a one-based `line`. Never put credentials in command arguments. The report belongs to the artifact manifest returned by `gate stored <root> --commit <commit> --to build`. A green build without this artifact cannot fill an owner-report gap.
 
 - Python compile, type, test & package results bind the environment & selected source hashes. Ruff alone shows lint. A package result must cover its manifest.
 - Source accounting records each file's language. Native coverage requires every applicable phase in `requiredPhases` for each file, workspace, target, variant & configuration. For example, a Go test cannot satisfy vet & a Rust build cannot satisfy Clippy. Project scripts supply names only. C & C++ require compiler, lint, analyzer, sanitizer & test evidence with a matching compilation database. PHP & Ruby each require package, lint, type, test & security results.
 - For installed apps, attach a RightKit QA v4 bundle to the gate result. Bind the config & installed binary digests, app, platform, scenario & time interval. Every named scenario must have a passing check. A skipped check leaves a gap even when the overall bundle says it passed.
-- Typed Kotlin requires its pinned analyzer & typed, generated-source and classpath evidence. JVM, Android, Apple, .NET & Rust results retain their platform-specific targets. Rust unsafe inventory needs its own owner observation.
+- Typed Kotlin requires its pinned analyzer & typed, generated-source and classpath evidence. JVM, Android, Apple, .NET & Rust results retain their platform-specific targets. For Rust include `rust.package`, `rust.targetTriple`, `rust.profile`, `rust.features.mode`, `rust.toolchain` & `rust.buildConfigDigest`. The triple must match `target`. The default feature set uses `<package>:<profile>:default` for `variant`. Rust unsafe inventory needs its own `cargo-geiger` observation.
 - Compatibility compares a declared baseline with bound producer & consumer files. Policy records need an owner, authority, disposition, unexpired evidence & a matching declaration. Capability ownership records retain the expected & observed owner.
-- A local SARIF document can supply candidates. Verifying it also requires a matching gate producer, version, successful invocation & frozen source locations.
+- For `docs.contract`, attach `docClaims` to the gate result. Bind each claim to a whole-line authority quote, a consumer quote in a different file, a baseline input, a reason & a status of `verified` or `contradicted`. Cover every selected document in each owning workspace. A verified claim leaves unresolved citation gaps visible.
+- A local SARIF document can supply candidates. Verifying it also requires a matching gate producer, version, successful invocation & frozen source locations. For a Detekt process Legion runs directly, its private output file, exact command, observed version & exit provide invocation evidence when the reporter omits it.
 
 ### Review boundaries
 
 The host creates fresh reviewer contexts. The binary validates & merges their evidence. It does not call a model. No reviewer can certify deterministic execution. Missing bodies, contexts, corroborating observations or accepted answers stay visible. Do not send sensitive source to an unapproved service. Do not replace private inputs with synthetic evidence.
 
 Report web captures only from Legion's contained Chrome for Testing. Use installed native build evidence through the app's approved QA route. A web preview cannot establish installed desktop coverage.
+
+`legion verify <run>` also accepts an ordinary or historical audit folder. Without a run folder, `legion verify` retains its task checks.
 
 ## Signed compatibility route
 

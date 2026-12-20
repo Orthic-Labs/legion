@@ -1,5 +1,7 @@
 # Legion migration to Go
 
+**Audit recovery.** The [Go audit manual](../../skill-library/library/engineering/audit/references/manual.md) describes the ordinary command. See the [coverage ledger](../plans/2026-12-14-audit-recovery/COVERAGE-LEDGER.md) & [measured results](../plans/2026-12-14-audit-recovery/RECOVERY-EVIDENCE.md) for rows K–R & the audit portion of Y. The original targets below remain the comparison criteria.
+
 **Execution plan · 12 December 2026 · [#175](https://github.com/Orthic-Labs/legion/issues/175) · [#176](https://github.com/Orthic-Labs/legion/issues/176)**
 
 **Order of work** — Bring the complete skill library back under Legion development now. Finish the whole Go port here. Move every skill & its implementation to Membrane together, last. Legion ends with agent roles, identity, authority, SOUL & doctrine. Rust projects remain first-class Audit targets.

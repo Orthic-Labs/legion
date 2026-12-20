@@ -1048,7 +1048,7 @@
       "id": "audit",
       "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "93615c14c3a153985116fdee2acafb193c17ae5ceef5a4c01891158b8fe75a73",
+      "digest": "8c0c4ed0c10e3f8a91b8cad95275ef0c35bcebcafb1a964af27ed355fb3cd464",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
@@ -1103,8 +1103,8 @@
         },
         {
           "path": "references/audit-design-decisions.md",
-          "sha256": "5601a6ea374cf567087e10bf6584fc53d2431c128019945f0a09db5aba1f5039",
-          "size": 2694
+          "sha256": "84e331f74d26907b54a4e8e5c2ddcad32c6b3b0bf017e38b0aafc07bb0a3b672",
+          "size": 1498
         },
         {
           "path": "references/coverage-and-trajectory.md",
@@ -1123,8 +1123,8 @@
         },
         {
           "path": "references/execution-contract.md",
-          "sha256": "92b20dee87647d592253d22055415823bd0cf70f262dfb9f5fc950344b0a7824",
-          "size": 4574
+          "sha256": "5063ef4ce405c94c5dbcdc8e6260a38d237568d7d8a51af90365b109b44ee9c5",
+          "size": 7149
         },
         {
           "path": "references/lens-cues.md",
@@ -1143,8 +1143,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "2963a9595fc3f3665c5d4553b4dfa2fc52b2d97769a76eee37b63ea5e48a8a83",
-          "size": 6879
+          "sha256": "95b2faeb4d21958f06ab6acd0be026dc1fd92b5735d3813b3736a05ab65a16e0",
+          "size": 7266
         },
         {
           "path": "references/migration-safety.md",

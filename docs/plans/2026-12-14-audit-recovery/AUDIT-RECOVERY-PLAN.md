@@ -1,12 +1,12 @@
 # Audit recovery plan
 
-For Adrian, from the Legion cloud session, 14 December 2026. Status: **proposed**. No audit code has been changed. Nothing here starts until you say so, and it starts after the engineering work in [ENGINEERING-FIRST.md](../2026-12-14-engineering-first/ENGINEERING-FIRST.md), as you ruled today.
+**Recovery through step 6 · 20 December 2026.** The [coverage ledger](COVERAGE-LEDGER.md) tracks all 100 primary checks & 31 earlier labels. See [recovery evidence](RECOVERY-EVIDENCE.md) for observed results, pending evidence & limits. The December proposal below preserves the original comparisons, acceptance tests & subsequent rulings.
 
 **Corrected the same day.** A second session repeated the run in section 3, checked this plan against the source and added section 11. A line that section 11 changes carries a mark such as "[corrected, A14-1]".
 
 **Revised 18 December.** Gemini and GPT reviewed this plan. The Legion session checked each of their claims against the source at `849a264e`, and the claims that held are in section 12. A line that section 12 changes carries a mark such as "[corrected, A18-1]". Section 12 also lists the claims that did not hold.
 
-**Progress.** Step 1 is merged (PR #224). Step 2 is written on `feat/audit-recovery-2` and has not run on a real repository: one tool table (`internal/audit/tooltable.go`, listed by `legion audit tools`), the gate's results imported, and five of the six bench detectors wired with fake-tool tests (`drift` has no scanner and stays unwired, see the ledger). July's `fs` and `grep` checks are not restored; they are step 4.
+**Implementation.** Steps 1–3 landed in #224, #227 & #222. Steps 4–6 connect the remaining checks, extend review & move the last five fixtures. The [ordinary manual](../../../skill-library/library/engineering/audit/references/manual.md) describes current commands. A working entry point does not establish parity for an unobserved target or an unreviewed file.
 
 ## 1. What this file is
 
@@ -32,7 +32,7 @@ If you approve this file it becomes the audit plan. It replaces the first slice 
 | 14 Dec | "we shouldn't start chrome on the machine, it should use chrome for testing fully contained, started and sotpped once the process ends" |
 | 14 Dec | "engineering first since that completely decides if the audit and gate work gets done properly" |
 
-## 3. Where the audit stands today
+## 3. Baseline on 14 December
 
 Measured in a cloud container on 14 December at commit `fbcf7fe`, by building `cmd/legion` and running it on Legion itself.
 
@@ -107,7 +107,7 @@ Few. Other skill systems ship almost none, because a skill is text. Legion's aud
 
 Plus the two journeys in step 1, kept as the acceptance for every later step.
 
-## 8. Decisions for you
+## 8. Decisions recorded on 18 December
 
 **D1. What `/audit` may run from the project itself.** Ruled 18 December [A18-6].
 In a repository with a `.gate.toml`, compile, test, vet and the repository's own checks come from the gate's result for the same tree and scope. A missing or stale result is GAP, with the gate command that produces it. The audit never runs them itself. Audit-only scanners, which the gate does not run, run from Legion's own tool table: fixed arguments, read only, on the frozen files. In a repository without the gate, the table also runs the linters. The audit never runs `verify.commands`, a project script or a build. A reviewer never certifies a scanner row. This replaces C and A14-5.
@@ -116,7 +116,7 @@ In a repository with a `.gate.toml`, compile, test, vet and the repository's own
 
 **D3. The second real repository for the proofs.** Ruled 18 December [A18-11]: Prana. RustRight and RightKit are discovery cases for nested Go modules and mixed-language workspaces. Prana (`bogusyogi/prana`) is the shipped app audited end to end. It has Rust and Swift with a rendered UI, so it exercises more lenses than HeardRight, which is Rust and Python. Both have a `.gate.toml` and neither has a `.legion/config.json`.
 
-## 9. Not verified
+## 9. Unverified at the time of the proposal
 
 - No audit code was changed. The numbers in section 3 come from one run in one Linux container. [repeated by the second session, with the same counts]
 - The mapping of July's 31 checks to the 32 `legacy.*` rows comes from reading both lists, not from a run.
