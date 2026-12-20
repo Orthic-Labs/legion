@@ -2,6 +2,7 @@ package audit
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -410,7 +411,7 @@ func semgrepPlan(flags ...string) func(toolPlanInput) ([]ToolInvocation, []strin
 		if err != nil {
 			return nil, []string{"rule-pack-unreadable"}
 		}
-		args := append(append([]string(nil), flags...), "--config", toolRulesFile, "--json", "--quiet")
+		args := append(append([]string(nil), flags...), "--config", toolRulesFile, "--json", "--quiet", "--timeout", "45")
 		inv, gaps := withFiles(args, in.withExt(".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"), 0)
 		for i := range inv {
 			inv[i].Rules = string(rules)
@@ -820,6 +821,10 @@ func locationPath(loc string) string {
 }
 
 func uniqueFindingIDs(in []ToolFinding) []ToolFinding {
+	slices.SortStableFunc(in, func(a, b ToolFinding) int {
+		return cmp.Or(cmp.Compare(a.Check, b.Check), cmp.Compare(a.ID, b.ID), cmp.Compare(a.Location, b.Location),
+			cmp.Compare(a.Severity, b.Severity), cmp.Compare(a.Title, b.Title), cmp.Compare(a.Message, b.Message))
+	})
 	seen := map[string]int{}
 	for i := range in {
 		seen[in[i].ID]++
@@ -886,7 +891,11 @@ func invokeTool(ctx context.Context, project, root, bin, exe string, inv ToolInv
 		}
 		args = append(args, p)
 	}
-	runCtx, cancel := context.WithTimeout(ctx, toolRunTimeout)
+	timeout := toolRunTimeout
+	if exe == "gitleaks" && len(args) > 0 && args[0] == "git" {
+		timeout = 6 * time.Minute
+	}
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = filepath.Join(root, filepath.FromSlash(inv.Dir))

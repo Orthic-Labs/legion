@@ -2,6 +2,7 @@ package legioncli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -447,7 +448,6 @@ func frozenFindings(plan *audit.NativePlan, id string, records []audit.ResultFin
 	if err != nil {
 		return nil, len(records)
 	}
-	seen := map[string]int{}
 	kept := make([]audit.ResultFinding, 0, len(records))
 	dropped := 0
 	for _, f := range records {
@@ -459,13 +459,28 @@ func frozenFindings(plan *audit.NativePlan, id string, records []audit.ResultFin
 			dropped++
 			continue
 		}
-		seen[f.ID]++
-		if n := seen[f.ID]; n > 1 {
-			f.ID = fmt.Sprintf("%s#%d", f.ID, n)
-		}
 		kept = append(kept, f)
 	}
+	orderNativeFindings(kept)
 	return kept, dropped
+}
+
+// Linters may emit several diagnostics for the same rule and line in
+// different orders. Assign suffixes only after the diagnostic text is stable.
+func orderNativeFindings(records []audit.ResultFinding) {
+	sort.SliceStable(records, func(i, j int) bool {
+		a, b := records[i], records[j]
+		return cmp.Or(cmp.Compare(a.ID, b.ID), cmp.Compare(a.Location, b.Location),
+			cmp.Compare(a.Severity, b.Severity), cmp.Compare(a.Title, b.Title),
+			cmp.Compare(a.Message, b.Message)) < 0
+	})
+	seen := map[string]int{}
+	for i, f := range records {
+		seen[f.ID]++
+		if n := seen[f.ID]; n > 1 {
+			records[i].ID = fmt.Sprintf("%s#%d", f.ID, n)
+		}
+	}
 }
 
 func toolFinding(provider, tool, rule, severity, path, message string, line int) audit.ResultFinding {
