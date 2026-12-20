@@ -12,7 +12,9 @@ When a project has a gate, use only the stored evidence for that commit & tree. 
 
 A gate can store `audit/<check>.json` in a workspace's hashed artifacts. The reader checks the file digest, check ID, commit, tree, workspace, required matrix, tool identity, command, exit, configuration, target, inputs, exclusions & diagnostics. One result is required per declared cell. A project file merely named like a report has no authority.
 
-- Python phases bind the environment & the selected source hashes. Ruff alone shows lint. A package result must cover its manifest.
+- Python compile, type, test & package results bind the environment & selected source hashes. Ruff alone shows lint. A package result must cover its manifest.
+- Source accounting records each file's language. Native coverage also requires an observed phase for each file in its own language. C & C++ require compiler, lint, analyzer, sanitizer & test evidence with a matching compilation database. PHP & Ruby each require package, lint, type, test & security results.
+- For installed apps, attach a RightKit QA v4 bundle to the gate result. Bind the config & installed binary digests, app, platform, scenario & time interval. Every named scenario must have a passing check. A skipped check leaves a gap even when the overall bundle says it passed.
 - Typed Kotlin requires its pinned analyzer & typed, generated-source and classpath evidence. JVM, Android, Apple, .NET & Rust results retain their platform-specific targets. Rust unsafe inventory needs its own owner observation.
 - Compatibility compares a declared baseline with bound producer & consumer files. Policy records need an owner, authority, disposition, unexpired evidence & a matching declaration. Capability ownership records retain the expected & observed owner.
 - A local SARIF document can supply candidates. Verifying it also requires a matching gate producer, version, successful invocation & frozen source locations.
