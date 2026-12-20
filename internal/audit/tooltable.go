@@ -295,17 +295,26 @@ func toolTable() []ToolSpec {
 			}, Read: readPipAudit},
 		{Check: "legacy.security.rust-advisories", Name: "cargo-audit", Install: "cargo install cargo-audit --locked (or: brew install cargo-audit)", NoInput: "no Cargo.lock",
 			Plan: cargoPlan([]string{"audit", "--json", "--file", "Cargo.lock"}, []int{0, 1}, "Cargo.lock"), Read: readCargoAudit},
-		{Check: "legacy.security.rust-policy", MaxSeverity: "medium", Name: "cargo-deny", Install: "cargo install cargo-deny --locked (or: brew install cargo-deny)", NoInput: "no root Cargo.toml",
+		{Check: "legacy.security.rust-policy", MaxSeverity: "medium", Name: "cargo-deny", Install: "cargo install cargo-deny --locked (or: brew install cargo-deny)", NoInput: "no Rust workspace manifest associated with a lockfile",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				if !in.Has["Cargo.toml"] {
-					return nil, nil
+				dirs, gaps := capDirs(in.dirsHolding("Cargo.lock"))
+				if len(dirs) == 0 && in.Has["Cargo.toml"] {
+					dirs = []string{""}
 				}
-				return []ToolInvocation{{Args: []string{"--format", "json", "--frozen", "check", "--disable-fetch"}, Output: "stderr", OKExits: []int{0, 1}}}, nil
+				var invs []ToolInvocation
+				for _, d := range dirs {
+					if !in.Has[path.Join(d, "Cargo.toml")] {
+						gaps = append(gaps, "rust-policy-manifest-missing:"+d)
+						continue
+					}
+					invs = append(invs, ToolInvocation{Dir: d, Args: []string{"--format", "json", "--frozen", "check", "--disable-fetch"}, Output: "stderr", OKExits: []int{0, 1}})
+				}
+				return invs, gaps
 			}, Read: readCargoDeny},
 		{Check: "legacy.quality.rust-unused-deps", MaxSeverity: "low", Name: "cargo-machete", Install: "cargo install cargo-machete --locked (or: brew install cargo-machete)", NoInput: "no Cargo.toml",
 			Plan: cargoPlan([]string{"."}, []int{0, 1}, "Cargo.toml"), Read: readCargoMachete},
-		{Check: "legacy.stack.rust-outdated", MaxSeverity: "low", Name: "cargo-outdated", Install: "cargo install cargo-outdated --locked", NoInput: "no Cargo.lock",
-			Plan: cargoPlan([]string{"outdated", "--format", "json", "--root-deps-only"}, []int{0}, "Cargo.lock"), Read: readCargoOutdated},
+		{Check: "legacy.stack.rust-outdated", MaxSeverity: "low", Name: "cargo-outdated", VersionArgs: []string{"outdated", "--version"}, Install: "cargo install cargo-outdated --locked", NoInput: "no Cargo.lock",
+			Plan: cargoPlan([]string{"outdated", "--offline", "--format", "json", "--root-deps-only"}, []int{0}, "Cargo.lock"), Read: readCargoOutdated},
 		{Check: "dependency.osv", Name: "osv-scanner", Install: "brew install osv-scanner (or: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest)", NoInput: "osv-scanner reads lockfiles and none was frozen",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				if len(in.named(isLockfile)) == 0 {
@@ -636,7 +645,8 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 	}
 	exes := map[string]*resolved{}
 	seen := map[string]bool{}
-	for n, inv := range invs {
+	for n := 0; n < len(invs); n++ {
+		inv := invs[n]
 		exe := inv.Exe
 		if exe == "" {
 			exe = spec.Name
@@ -729,6 +739,10 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		if exe == "tsc" {
 			var coverage []string
 			found, coverage = typescriptCoverage(input, found)
+			if missing := missingTSInputs(input); len(missing) > 0 && inv.RuleName == "" {
+				invs = append(invs, extraTSProject(input, missing))
+				coverage = slices.DeleteFunc(coverage, func(s string) bool { return strings.HasPrefix(s, "tsc-unexamined-files:") })
+			}
 			res.gaps = append(res.gaps, coverage...)
 		}
 		for _, f := range found {

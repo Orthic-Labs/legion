@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -73,10 +74,7 @@ func planTypescript(in toolPlanInput) ([]ToolInvocation, []string) {
 	return invs, gaps
 }
 
-func typescriptCoverage(in ToolReadInput, findings []ToolFinding) ([]ToolFinding, []string) {
-	if len(in.Inv.Expected) == 0 {
-		return findings, nil
-	}
+func missingTSInputs(in ToolReadInput) []string {
 	seen := map[string]bool{}
 	for _, line := range strings.Split(string(in.Stdout), "\n") {
 		p := strings.TrimSpace(line)
@@ -84,15 +82,22 @@ func typescriptCoverage(in ToolReadInput, findings []ToolFinding) ([]ToolFinding
 			seen[in.relative(p)] = true
 		}
 	}
-	var gaps []string
-	missing := 0
+	var missing []string
 	for _, p := range in.Inv.Expected {
 		if !seen[p] {
-			missing++
+			missing = append(missing, p)
 		}
 	}
-	if missing != 0 {
-		gaps = append(gaps, fmt.Sprintf("tsc-unexamined-files:%d/%d:%s", missing, len(in.Inv.Expected), in.Inv.Dir))
+	return missing
+}
+
+func typescriptCoverage(in ToolReadInput, findings []ToolFinding) ([]ToolFinding, []string) {
+	if len(in.Inv.Expected) == 0 {
+		return findings, nil
+	}
+	var gaps []string
+	if missing := missingTSInputs(in); len(missing) > 0 {
+		gaps = append(gaps, fmt.Sprintf("tsc-unexamined-files:%d/%d:%s", len(missing), len(in.Inv.Expected), in.Inv.Dir))
 	}
 	for _, f := range findings {
 		if slices.Contains([]string{"TS2307", "TS2688", "TS2792", "TS2875", "TS7016"}, f.Title) {
@@ -101,4 +106,25 @@ func typescriptCoverage(in ToolReadInput, findings []ToolFinding) ([]ToolFinding
 		}
 	}
 	return findings, gaps
+}
+
+// An application may exclude tooling such as vite.config.ts. Check the
+// omitted files separately with the same compiler settings, then verify the
+// compiler's second list. The original tsconfig and build info stay untouched.
+func extraTSProject(in ToolReadInput, missing []string) ToolInvocation {
+	dir := filepath.Join(in.Root, filepath.FromSlash(in.Inv.Dir))
+	paths := make([]string, len(missing))
+	for i, p := range missing {
+		paths[i] = filepath.Join(in.Root, filepath.FromSlash(p))
+	}
+	config := map[string]any{"extends": filepath.Join(dir, "tsconfig.json"), "include": []string{}, "exclude": []string{}, "files": paths,
+		"compilerOptions": map[string]any{"typeRoots": []string{filepath.Join(dir, "node_modules", "@types"), filepath.Join(in.Root, "node_modules", "@types")}}}
+	raw, _ := json.Marshal(config)
+	out := in.Inv
+	out.Expected = missing
+	out.Args = slices.Clone(in.Inv.Args)
+	out.Args[len(out.Args)-1] = toolRulesFile
+	out.Rules = string(raw)
+	out.RuleName = "tsconfig.json"
+	return out
 }

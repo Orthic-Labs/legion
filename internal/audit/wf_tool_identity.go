@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -87,6 +88,12 @@ func qualifyToolIn(ctx context.Context, name, executable string, versionArgs []s
 		result.Error = probeCtx.Err().Error()
 		return result
 	}
+	// license-checker 25 prints the bare version on stderr and deliberately
+	// returns 1. Accept only that tool's exact version protocol.
+	code := 0
+	if ee, ok := err.(*exec.ExitError); ok && name == "license-checker" && ee.ExitCode() == 1 && len(versionArgs) == 1 && versionArgs[0] == "--version" && stdout.Len() == 0 && regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`).Match(bytes.TrimSpace(stderr.Bytes())) {
+		code, err = 1, nil
+	}
 	if err != nil {
 		result.Status = ToolProbeError
 		result.Error = err.Error()
@@ -96,10 +103,17 @@ func qualifyToolIn(ctx context.Context, name, executable string, versionArgs []s
 		}
 		return result
 	}
-	code := 0
 	result.Probe.ExitCode = &code
 	result.Status = ToolAvailable
 	line := strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
+	if name == "govulncheck" {
+		for _, part := range strings.Split(string(out), "\n") {
+			if strings.HasPrefix(part, "Scanner: ") {
+				line = strings.TrimSpace(strings.TrimPrefix(part, "Scanner: "))
+				break
+			}
+		}
+	}
 	result.Version = &line
 	if filepath.IsAbs(executable) {
 		if data, readErr := os.ReadFile(executable); readErr == nil {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 )
@@ -118,10 +119,14 @@ func scannerEnv(home, root string) []string {
 		}
 		dirs = append(dirs, p)
 	}
-	for _, key := range []string{"GOCACHE", "GOMODCACHE", "GOROOT", "JAVA_HOME"} {
+	for _, key := range []string{"GOCACHE", "GOMODCACHE", "GOROOT", "JAVA_HOME", "RUSTUP_HOME"} {
 		if p := os.Getenv(key); filepath.IsAbs(p) && (root == "" || outsideCustodyRun(root, p)) {
 			env = append(env, key+"="+p)
 		}
+	}
+	goVersion := "local"
+	if strings.HasPrefix(runtime.Version(), "go1.") && !strings.ContainsAny(runtime.Version(), " \t") {
+		goVersion = runtime.Version()
 	}
 	return append(env, "PATH="+strings.Join(dirs, string(os.PathListSeparator)), "TMPDIR="+home,
 		"CI=1", "NO_COLOR=1", "LANG=en_US.UTF-8", "PYTHONSAFEPATH=1", "PYTHONNOUSERSITE=1",
@@ -129,7 +134,7 @@ func scannerEnv(home, root string) []string {
 		"GIT_CONFIG_COUNT=3", "GIT_CONFIG_KEY_0=core.fsmonitor", "GIT_CONFIG_VALUE_0=false",
 		"GIT_CONFIG_KEY_1=core.hooksPath", "GIT_CONFIG_VALUE_1="+nullDevice(),
 		"GIT_CONFIG_KEY_2=credential.helper", "GIT_CONFIG_VALUE_2=",
-		"GOTOOLCHAIN=local", "GOPROXY=off", "GOFLAGS=-mod=readonly", "GOWORK=off", "CGO_ENABLED=0",
+		"GOTOOLCHAIN="+goVersion, "GOPROXY=off", "GOFLAGS=-mod=readonly", "GOWORK=off", "CGO_ENABLED=0",
 		"CARGO_NET_OFFLINE=true", "NPM_CONFIG_IGNORE_SCRIPTS=true", "NPM_CONFIG_UPDATE_NOTIFIER=false",
 		"NPM_CONFIG_FUND=false", "NPM_CONFIG_IGNORE_PNPMFILE=true", "npm_config_manage_package_manager_versions=false",
 		"PNPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS=false", "PNPM_CONFIG_IGNORE_PNPMFILE=true",

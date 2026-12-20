@@ -52,3 +52,17 @@ func TestManifestOnlyCatalogueDoesNotRequireALockfile(t *testing.T) {
 		t.Fatalf("%+v %v", inv, gaps)
 	}
 }
+
+func TestTSProjectFallbackCoversOnlyMissingFiles(t *testing.T) {
+	root := t.TempDir()
+	inv := ToolInvocation{Dir: "ui", Expected: []string{"ui/src/app.tsx", "ui/vite.config.ts"}, Args: []string{"--noEmit", "--listFiles", "-p", "."}}
+	first := ToolReadInput{Root: root, Inv: inv, Stdout: []byte(filepath.Join(root, "ui", "src", "app.tsx") + "\n")}
+	extra := extraTSProject(first, missingTSInputs(first))
+	if !slices.Equal(extra.Expected, []string{"ui/vite.config.ts"}) || extra.RuleName != "tsconfig.json" || inv.Args[len(inv.Args)-1] != "." || !slices.Contains(extra.Args, toolRulesFile) {
+		t.Fatalf("second pass: %+v", extra)
+	}
+	second := ToolReadInput{Root: root, Inv: extra, Stdout: []byte(filepath.Join(root, "ui", "vite.config.ts") + "\n")}
+	if _, gap := typescriptCoverage(second, nil); len(gap) != 0 {
+		t.Fatal(gap)
+	}
+}
