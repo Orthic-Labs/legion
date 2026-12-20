@@ -709,7 +709,7 @@ func TestAuditToolsListsTheTableWithInstallCommands(t *testing.T) {
 	if strings.Contains(out.String(), "held: legacy.security.sast") {
 		t.Fatal("the pinned Semgrep pack must run when installed")
 	}
-	for _, want := range []string{"gitleaks\t", "brew install gitleaks", "staticcheck\t", "govulncheck\t", "cargo-audit\t", "semgrep\t", "brew install semgrep", "held: legacy.security.rust-unsafe"} {
+	for _, want := range []string{"gitleaks\t", "brew install gitleaks", "staticcheck\t", "govulncheck\t", "cargo-audit\t", "semgrep\t", "brew install semgrep", "import: legacy.security.rust-unsafe", "import: code.kotlin.detekt-typed"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("legion audit tools lacks %q:\n%s", want, out.String())
 		}

@@ -59,6 +59,7 @@ type toolPlanInput struct {
 	digests  map[string]string
 	observed map[string]any
 	unread   map[string]string
+	gate     GateFacts
 }
 
 // ToolSpec is one row of the tool table: the check it settles, the tool, how to run it and how to read it.
@@ -83,7 +84,6 @@ type ToolOutcome struct {
 	Check    string
 	Active   bool
 	NoMatch  bool
-	Held     bool
 	Gaps     []string
 	Reason   string
 	Close    string
@@ -103,6 +103,7 @@ func CapSeverity(severity, max string) string {
 type ToolTableOptions struct {
 	Applicable map[string]bool
 	HasGate    bool
+	Gate       GateFacts
 }
 
 // ToolTableResult is everything the table produced, ready for facts.json and the run folder.
@@ -114,19 +115,6 @@ type ToolTableResult struct {
 
 // GoToolChecks are table rows with no registry check: the Go analyzers the gate does not run.
 var GoToolChecks = []string{"go.staticcheck", "go.govulncheck"}
-
-var toolHeld = map[string]string{
-	"legacy.security.rust-unsafe": "cargo-geiger compiles the crate and the audit never builds; held",
-}
-
-// HeldTools returns the checks the table names but holds back, with the reason.
-func HeldTools() map[string]string {
-	out := make(map[string]string, len(toolHeld))
-	for k, v := range toolHeld {
-		out[k] = v
-	}
-	return out
-}
 
 // ToolTableInstalls lists every tool the table can run with its install command, in table order.
 func ToolTableInstalls() [][2]string {
@@ -546,7 +534,7 @@ func planNodeOutdated(in toolPlanInput) ([]ToolInvocation, []string) {
 
 // RunToolTable runs every table row that applies and settles one outcome per check; a missing or unreadable tool is a gap.
 func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolTableOptions) ToolTableResult {
-	in := toolPlanInput{Root: root, Has: map[string]bool{}, digests: map[string]string{}}
+	in := toolPlanInput{Root: root, gate: opt.Gate, Has: map[string]bool{}, digests: map[string]string{}}
 	frozen := map[string]bool{}
 	for _, f := range files.Files {
 		in.Paths = append(in.Paths, f.Path)
@@ -619,11 +607,6 @@ func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolT
 		}
 		sort.SliceStable(o.Findings, func(i, j int) bool { return o.Findings[i].ID < o.Findings[j].ID })
 		out.Outcomes[check] = o
-	}
-	for check, reason := range toolHeld {
-		if opt.Applicable[check] {
-			out.Outcomes[check] = ToolOutcome{Check: check, Held: true, Active: true, Gaps: []string{GapToolHeld}, Reason: reason}
-		}
 	}
 	return out
 }
@@ -761,11 +744,21 @@ func runGoCheck(in toolPlanInput, frozen map[string]bool, spec ToolSpec) specRes
 	if err != nil {
 		return specResult{active: true, gaps: []string{"invalid-check-output"}, reason: err.Error()}
 	}
-	name := "tools/" + spec.Check + ".legion.0.out"
+	name := "tools/" + spec.Check + "." + spec.Name + ".0.out"
 	exit := 0
 	res.outputs[name] = append(raw, '\n')
 	res.evidence = name
-	res.records = []ToolRecord{{Check: spec.Check, Name: "legion", Status: "ran", Version: "built in", Command: []string{"legion", "audit", FolderToken, fmt.Sprintf("<built-in check over %d files>", len(in.Paths))}, ExitCode: &exit, Output: name}}
+	record := ToolRecord{Check: spec.Check, Name: "legion", Status: "ran", Version: "built in", Command: []string{"legion", "audit", FolderToken, fmt.Sprintf("<built-in check over %d files>", len(in.Paths))}, ExitCode: &exit, Output: name}
+	if spec.Name == "gate" {
+		record.Name, record.Status, record.Version = "gate", "imported", "stored artifact"
+		record.Command = in.gate.Command
+		if len(gaps) > 0 {
+			record.Status = "incomplete"
+			record.ExitCode = nil
+			res.close = "export audit/" + spec.Check + ".json as a gate artifact for each target, then rerun: legion audit " + FolderToken
+		}
+	}
+	res.records = []ToolRecord{record}
 	return res
 }
 

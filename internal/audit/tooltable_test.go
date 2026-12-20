@@ -286,12 +286,16 @@ func TestToolTableUsesEmbeddedRulesOnFrozenFiles(t *testing.T) {
 	}
 }
 
-func TestToolTableHoldsWhatItCannotRunSafely(t *testing.T) {
-	res := runTable(t, t.TempDir(), t.TempDir(), only("legacy.security.sast", "legacy.security.rust-unsafe"))
-	for id := range HeldTools() {
-		o := res.Outcomes[id]
-		if !contains(o.Gaps, GapToolHeld) || o.Reason == "" || o.Close != "" {
-			t.Fatalf("%s: %+v", id, o)
+func TestRustUnsafeUsesGateEvidenceWithoutCompiling(t *testing.T) {
+	root := repoFixture(t, map[string]string{"Cargo.toml": "[package]\nname='sample'\n", "src/main.rs": "fn main() {}\n"})
+	res := runTable(t, root, t.TempDir(), only("legacy.security.rust-unsafe"))
+	row := res.Outcomes["legacy.security.rust-unsafe"]
+	if !contains(row.Gaps, "gate-report-missing:legacy.security.rust-unsafe") || row.Close == "" {
+		t.Fatalf("unobserved Rust code: %+v", row)
+	}
+	for _, r := range res.Records {
+		if r.Name == "cargo-geiger" {
+			t.Fatal("audit attempted to compile")
 		}
 	}
 }

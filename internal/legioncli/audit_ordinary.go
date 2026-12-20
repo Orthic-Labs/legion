@@ -84,7 +84,7 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 	for _, p := range plan.Providers {
 		applicable[p.ID] = true
 	}
-	table := audit.RunToolTable(ctx, resolved, files, audit.ToolTableOptions{Applicable: applicable, HasGate: gateFacts.Configured})
+	table := audit.RunToolTable(ctx, resolved, files, audit.ToolTableOptions{Applicable: applicable, HasGate: gateFacts.Configured, Gate: gateFacts})
 	records = append(records, table.Records...)
 	for name, raw := range table.Outputs {
 		outputs[name] = raw

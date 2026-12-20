@@ -20,6 +20,8 @@ type GateWorkspace struct {
 
 // GateFacts is what the audit read from the gate. The audit never runs a build, a test or a project script.
 type GateFacts struct {
+	reports     map[string][]gateReport
+	commit      string
 	Configured  bool                     `json:"configured"`
 	Command     []string                 `json:"command,omitempty"`
 	Installed   bool                     `json:"installed"`
@@ -35,7 +37,16 @@ var gateRowIDs = []string{"gate.preflight", "gate.build", "gate.tests"}
 
 // Gate used to return a list of step names. Current releases return artifact
 // objects. Keep the step, never the machine-local output directory.
-type storedSteps []string
+type storedSteps struct {
+	names     []string
+	artifacts []gateArtifact
+}
+type gateArtifact struct {
+	Step   string            `json:"step"`
+	Folder string            `json:"folder"`
+	SHA256 map[string]string `json:"sha256"`
+}
+type gateReport struct{ folder, path, digest, workspace, step string }
 
 func (s *storedSteps) UnmarshalJSON(raw []byte) error {
 	var entries []json.RawMessage
@@ -45,16 +56,17 @@ func (s *storedSteps) UnmarshalJSON(raw []byte) error {
 	for _, entry := range entries {
 		var step string
 		if err := json.Unmarshal(entry, &step); err != nil {
-			var artifact struct{ Step string }
+			var artifact gateArtifact
 			if err := json.Unmarshal(entry, &artifact); err != nil {
 				return err
 			}
 			step = artifact.Step
+			s.artifacts = append(s.artifacts, artifact)
 		}
 		if strings.TrimSpace(step) == "" {
 			return fmt.Errorf("gate returned an empty step")
 		}
-		*s = append(*s, step)
+		s.names = append(s.names, step)
 	}
 	return nil
 }
@@ -113,7 +125,7 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 	facts.Workspaces = map[string]GateWorkspace{}
 	var ids, missing []string
 	for id, w := range s.Workspaces {
-		facts.Workspaces[id] = GateWorkspace{Stored: nonNilStrings(w.Stored), NotStored: nonNilStrings(w.NotStored)}
+		facts.Workspaces[id] = GateWorkspace{Stored: nonNilStrings(w.Stored.names), NotStored: nonNilStrings(w.NotStored)}
 		ids = append(ids, id)
 		for _, step := range w.NotStored {
 			missing = append(missing, id+" "+step)
@@ -151,6 +163,26 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 	}
 	if code == 0 && s.ClassA == "pass" && len(ids) > 0 && len(missing) == 0 {
 		build.Status = CheckChecked
+		// Tool reports are admitted only from the gate artifact manifest for
+		// this exact commit. Do not expose its machine-local folder in facts.
+		if s.Commit == git.Commit && git.Commit != "" {
+			facts.commit = git.Commit
+			facts.reports = map[string][]gateReport{}
+			for _, id := range ids {
+				for _, a := range s.Workspaces[id].Stored.artifacts {
+					for name, digest := range a.SHA256 {
+						if !strings.HasPrefix(name, "audit/") || !strings.HasSuffix(name, ".json") || !safeReasoningPath(name) {
+							continue
+						}
+						provider := strings.TrimSuffix(strings.TrimPrefix(name, "audit/"), ".json")
+						if !lensIDPattern.MatchString(provider) {
+							continue
+						}
+						facts.reports[provider] = append(facts.reports[provider], gateReport{a.Folder, name, digest, id, a.Step})
+					}
+				}
+			}
+		}
 	} else {
 		build = gap(build, "gate-build-not-stored", buildCmd)
 		if len(missing) > 0 {

@@ -11,7 +11,8 @@ const goCheckFileLimit = 1 << 20
 // builtInAuditChecks are the tool-table rows Legion settles in process over the frozen files.
 func builtInAuditChecks() []ToolSpec {
 	checks := append(securityGoChecks(), repoGoChecks()...)
-	return append(checks, inventoryChecks()...)
+	checks = append(checks, inventoryChecks()...)
+	return append(checks, targetChecks()...)
 }
 
 // text returns a frozen file's content when it is a regular text file of at most 1 MiB.
