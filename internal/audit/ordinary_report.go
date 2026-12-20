@@ -418,6 +418,9 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		b.WriteString("\n\n")
 		for _, m := range g.Members {
 			fmt.Fprintf(&b, "- %s, unit %s, line %d: %s. %s\n  Quote: %s\n", reportText(m.Lens), reportText(m.Unit), m.Line, reportText(m.Title), reportText(m.Claim), reportCode(strings.ReplaceAll(strings.TrimSpace(m.Quote), "\n", " / ")))
+			for _, loc := range m.Locations {
+				fmt.Fprintf(&b, "  Related source %s, line %d: %s\n", reportCode(loc.Path), loc.Line, reportCode(strings.ReplaceAll(strings.TrimSpace(loc.Text), "\n", " / ")))
+			}
 			if m.Reproduction != "" {
 				fmt.Fprintf(&b, "  Reproduce with %s\n", reportText(m.Reproduction))
 			}

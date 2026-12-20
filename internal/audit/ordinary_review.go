@@ -315,18 +315,42 @@ func ReadReviewPlan(run string) (ReviewPlan, error) {
 	return plan, checkReviewAssignment(run, plan, files)
 }
 
+// ReviewLocation retains additional source quotes without changing the primary cause.
+type ReviewLocation struct {
+	Path string `json:"path"`
+	Line uint64 `json:"line"`
+	Text string `json:"text"`
+}
+
+func validateReviewLocations(f ReasoningLensFinding, locations []ReviewLocation, sources map[string][]byte) error {
+	if err := ValidateReasoningFinding(f, sources); err != nil {
+		return err
+	}
+	for _, loc := range locations {
+		a := ReasoningAnchor(loc)
+		if !safeReasoningPath(a.Path) || !coversReasoningEvidence(f.Evidence, a) {
+			return errors.New("additional location needs a matching evidence reference")
+		}
+		if err := validateReasoningAnchor(a, sources); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ReviewFinding is a finding that passed the quote check.
 type ReviewFinding struct {
-	ID           string   `json:"id"`
-	Severity     string   `json:"severity"`
-	Title        string   `json:"title"`
-	Claim        string   `json:"claim"`
-	Cause        string   `json:"cause"`
-	Path         string   `json:"path"`
-	Line         uint64   `json:"line"`
-	Quote        string   `json:"quote"`
-	Evidence     []string `json:"evidence"`
-	Reproduction string   `json:"reproduction,omitempty"`
+	Locations    []ReviewLocation `json:"locations,omitempty"`
+	ID           string           `json:"id"`
+	Severity     string           `json:"severity"`
+	Title        string           `json:"title"`
+	Claim        string           `json:"claim"`
+	Cause        string           `json:"cause"`
+	Path         string           `json:"path"`
+	Line         uint64           `json:"line"`
+	Quote        string           `json:"quote"`
+	Evidence     []string         `json:"evidence"`
+	Reproduction string           `json:"reproduction,omitempty"`
 }
 
 // RejectedFinding is a finding the audit refused, with the reason.
@@ -469,7 +493,12 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 			reject("the quote is in a file outside this unit")
 			continue
 		}
-		if err := ValidateReasoningFinding(f, sources); err != nil {
+		var locations []ReviewLocation
+		if raw, ok := extra["locations"]; ok && (json.Unmarshal(raw, &locations) != nil || locations == nil) {
+			reject("locations must be an array of source quotes")
+			continue
+		}
+		if err := validateReviewLocations(f, locations, sources); err != nil {
 			reject(err.Error())
 			continue
 		}
@@ -492,7 +521,7 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 			reject("a bug needs a reproducing command or test")
 			continue
 		}
-		record.Findings = append(record.Findings, ReviewFinding{ID: f.ID, Severity: severity, Title: strings.TrimSpace(title), Claim: strings.TrimSpace(claim), Cause: strings.TrimSpace(cause), Path: f.Anchor.Path, Line: f.Anchor.Line, Quote: f.Anchor.Text, Evidence: f.Evidence, Reproduction: strings.TrimSpace(reproduction)})
+		record.Findings = append(record.Findings, ReviewFinding{Locations: locations, ID: f.ID, Severity: severity, Title: strings.TrimSpace(title), Claim: strings.TrimSpace(claim), Cause: strings.TrimSpace(cause), Path: f.Anchor.Path, Line: f.Anchor.Line, Quote: f.Anchor.Text, Evidence: f.Evidence, Reproduction: strings.TrimSpace(reproduction)})
 	}
 	out, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
@@ -525,15 +554,16 @@ func ReadReviewRecords(run string) ([]ReviewRecord, error) {
 
 // GroupMember is one finding inside a group.
 type GroupMember struct {
-	Lens         string `json:"lens"`
-	Unit         string `json:"unit"`
-	Finding      string `json:"finding"`
-	Severity     string `json:"severity"`
-	Title        string `json:"title"`
-	Claim        string `json:"claim"`
-	Line         uint64 `json:"line"`
-	Quote        string `json:"quote"`
-	Reproduction string `json:"reproduction,omitempty"`
+	Locations    []ReviewLocation `json:"locations,omitempty"`
+	Lens         string           `json:"lens"`
+	Unit         string           `json:"unit"`
+	Finding      string           `json:"finding"`
+	Severity     string           `json:"severity"`
+	Title        string           `json:"title"`
+	Claim        string           `json:"claim"`
+	Line         uint64           `json:"line"`
+	Quote        string           `json:"quote"`
+	Reproduction string           `json:"reproduction,omitempty"`
 }
 
 // FindingGroup collects the findings that name one file and one root cause. It is challenged once.
@@ -574,7 +604,7 @@ func GroupFindings(records []ReviewRecord) []FindingGroup {
 			if severityRank(f.Severity) > severityRank(g.Severity) {
 				g.Severity = f.Severity
 			}
-			g.Members = append(g.Members, GroupMember{Lens: r.Lens, Unit: r.Unit, Finding: f.ID, Severity: f.Severity, Title: f.Title, Claim: f.Claim, Line: f.Line, Quote: f.Quote, Reproduction: f.Reproduction})
+			g.Members = append(g.Members, GroupMember{Locations: f.Locations, Lens: r.Lens, Unit: r.Unit, Finding: f.ID, Severity: f.Severity, Title: f.Title, Claim: f.Claim, Line: f.Line, Quote: f.Quote, Reproduction: f.Reproduction})
 		}
 	}
 	sort.Strings(keys)

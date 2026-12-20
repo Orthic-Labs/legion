@@ -132,7 +132,7 @@ func validateRecordedFindings(rec ReviewRecord, src map[string][]byte) error {
 			return fmt.Errorf("invalid recorded finding in %s/%s", rec.Lens, rec.Unit)
 		}
 		seen[f.ID] = true
-		if err := ValidateReasoningFinding(ReasoningLensFinding{ID: f.ID, Anchor: a, Evidence: f.Evidence}, src); err != nil {
+		if err := validateReviewLocations(ReasoningLensFinding{ID: f.ID, Anchor: a, Evidence: f.Evidence}, f.Locations, src); err != nil {
 			return fmt.Errorf("invalid recorded finding %s: %w", f.ID, err)
 		}
 	}

@@ -43,7 +43,8 @@ Copy `digest` & `filesDigest` from `units/<unit>.json`. Use unique finding IDs w
     "cause": "<same phrase for the same cause in this file>",
     "reproduction": "<test name or reproducing command>",
     "anchor": {"path": "src/app.rs", "line": 42, "text": "<exact whole source line>"},
-    "evidence": ["src/app.rs:42", "src/app.rs:40-55"]
+    "locations": [{"path": "src/caller.rs", "line": 11, "text": "<whole caller line>"}],
+    "evidence": ["src/app.rs:42", "src/caller.rs:11"]
   }],
   "withdrawn": [],
   "verdicts": []
@@ -51,6 +52,7 @@ Copy `digest` & `filesDigest` from `units/<unit>.json`. Use unique finding IDs w
 ```
 
 - Use `critical`, `high`, `medium` or `low`. Provide a nonempty title & claim. Correctness findings & any finding marked `kind: bug` require `reproduction`. Never execute it during the audit.
+- Follow a changed contract into its unchanged callers. For a finding spanning assigned files, put each supporting quote in `locations` & its path and line in `evidence`. A mention in prose alone is insufficient. Omit `locations` when there is no second site. If a caller is outside the unit, review its own assignment before concluding coverage.
 - Anchor to an assigned path. Copy whole lines starting at the named line. Preserve internal whitespace. Leading & trailing whitespace can differ. Use at least 12 characters. One evidence range must cover the anchor.
 - For `reasoning.security` return a top-level `topics` object. Use each complete `security.*` ID from the frozen questions as a key. Record the existing safeguard, supporting policy, limitation or reason the topic does not apply. Keep each note under 4 KiB. No credential values. A partial map is rejected. Older records without notes show separately in the report.
 - Run `legion audit ingest --run <run> --provider <lens> --result <file>`. Check accepted & rejected counts. A refused result can be corrected before acceptance. A stored review is immutable. Recover a rejected quote with a fresh run & `--resume`, which skips the rejected unit. Never edit a stored answer.
@@ -105,7 +107,7 @@ Give each reviewer the applicable checklist, frozen observations for each site, 
 
 State the assigned lens. Read the contract & source before the proposed diagnosis. For a performance or maintenance claim, compare the work done on a supported input with an equivalent alternative. Correct output alone cannot disprove avoidable work. Name the obligation, check whether the trigger is supported & verify that the quoted site needs the proposed change. If the claimant found a real effect but cited only a supporting example, record the location problem. Use `uncertain` when the cited lines cannot establish or disprove the claim. A passing example alone cannot refute a claim about a different input.
 
-Give each group to a fresh independent reviewer with its cited source, surrounding logic, standards, relevant tests & base evidence. Batch independent groups to fit the context. Try to disprove the cause & every consequence. Trace a changed default, guard or return value to the actual dependent expression in an unchanged caller. For added indirection, name its concrete cost & a simpler equivalent. Separate observed regressions from unsupported scenarios & preferences. Check the supported input domain, ownership, caller, failure path, existing guards, fixtures & documented intent. Style preferences, invented requirements & theoretical costs do not establish defects. Choose uncertainty when the necessary context is missing.
+Give each group to a fresh independent reviewer with its cited source, surrounding logic, standards, relevant tests & base evidence. Batch independent groups to fit the context. Read every quoted location. Try to disprove the cause & every consequence. A missing limit alone cannot establish a defect. Verify the workload or contract requiring that limit. Trace a changed default, guard or return value to the actual dependent expression in an unchanged caller. For added indirection, name its concrete cost & a simpler equivalent. Separate observed regressions from unsupported scenarios & preferences. Check the supported input domain, ownership, caller, failure path, existing guards, fixtures & documented intent. Style preferences, invented requirements & theoretical costs do not establish defects. Choose uncertainty when the necessary context is missing.
 
 ```json
 {

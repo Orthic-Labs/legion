@@ -85,3 +85,34 @@ func TestUnresolvedLensDispute(t *testing.T) {
 		t.Fatal("duplicate from one lens")
 	}
 }
+
+func TestAdditionalCallerLocationSurvivesChallengeAndReport(t *testing.T) {
+	f := ReviewFinding{ID: "a", Path: "account.rs", Line: 1, Quote: "pub fn debit() {}", Title: "Guard removed", Claim: "Unexpected success", Cause: "missing guard", Severity: "high", Reproduction: "transfer()", Evidence: []string{"account.rs:1", "transfer.rs:2"}}
+	record := ReviewRecord{Unit: "u1", Lens: "reasoning.correctness", Findings: []ReviewFinding{f}}
+	before := GroupFindings([]ReviewRecord{record})[0].Digest
+	src := map[string][]byte{"account.rs": []byte(f.Quote), "transfer.rs": []byte("// caller\nfrom.debit(amount)?;")}
+	loc := ReviewLocation{Path: "transfer.rs", Line: 2, Text: "from.debit(amount)?;"}
+	record.Findings[0].Locations = []ReviewLocation{loc}
+	if err := validateRecordedFindings(record, src); err != nil {
+		t.Fatal(err)
+	}
+	g := GroupFindings([]ReviewRecord{record})[0]
+	if g.Digest == before || len(g.Members[0].Locations) != 1 || g.Members[0].Locations[0] != loc {
+		t.Fatal(g)
+	}
+	report := RenderOrdinaryReport(&OrdinaryRun{Groups: []GroupStatus{{FindingGroup: g, Challenge: ChallengeConfirmed}}}, "folder", "run")
+	if !strings.Contains(report, loc.Path) || !strings.Contains(report, loc.Text) {
+		t.Fatal(report)
+	}
+	for _, bad := range []ReviewLocation{{Path: "other.rs", Line: 2, Text: loc.Text}, {Path: loc.Path, Line: 1, Text: loc.Text}, {Path: loc.Path, Line: 2, Text: "from.credit(amount)?;"}} {
+		record.Findings[0].Locations = []ReviewLocation{bad}
+		if validateRecordedFindings(record, src) == nil {
+			t.Fatal(bad)
+		}
+	}
+	record.Findings[0].Locations = []ReviewLocation{loc}
+	record.Findings[0].Evidence = f.Evidence[:1]
+	if validateRecordedFindings(record, src) == nil {
+		t.Fatal("unbound caller location")
+	}
+}
