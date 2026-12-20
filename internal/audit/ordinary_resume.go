@@ -124,7 +124,7 @@ func validateRecordedFindings(rec ReviewRecord, src map[string][]byte) error {
 	return nil
 }
 
-type unitBoundaries struct{ first, last map[string]bool }
+type unitBoundaries [][]string
 
 // An insertion, deletion or size change must not repack every later unit.
 // Prior boundaries affect grouping only. ResumeReviews still proves matching
@@ -151,15 +151,49 @@ func resumeBoundaries(run, previous string) (map[string]unitBoundaries, error) {
 	}
 	boundaries := map[string]unitBoundaries{}
 	for _, l := range old.Lenses {
-		b := unitBoundaries{map[string]bool{}, map[string]bool{}}
+		var b unitBoundaries
 		for _, id := range l.Units {
 			paths := units[id]
 			if len(paths) == 0 {
 				return nil, fmt.Errorf("missing previous unit %s", id)
 			}
-			b.first[paths[0]], b.last[paths[len(paths)-1]] = true, true
+			b = append(b, paths)
 		}
 		boundaries[l.ID] = b
 	}
 	return boundaries, nil
+}
+
+// Keep new paths in a separate batch even if they sort in the middle of an
+// earlier unit. Intersect with the new lens first, including restricted runs.
+func (previous unitBoundaries) batches(paths []string, scope map[string]bool) [][]string {
+	remaining := map[string]bool{}
+	for _, p := range paths {
+		if scope[p] {
+			remaining[p] = true
+		}
+	}
+	var batches [][]string
+	for _, batch := range previous {
+		var kept []string
+		for _, p := range batch {
+			if remaining[p] {
+				kept = append(kept, p)
+				delete(remaining, p)
+			}
+		}
+		if len(kept) > 0 {
+			batches = append(batches, kept)
+		}
+	}
+	var added []string
+	for _, p := range paths {
+		if remaining[p] {
+			added = append(added, p)
+		}
+	}
+	if len(added) > 0 {
+		batches = append(batches, added)
+	}
+	return batches
 }

@@ -19,7 +19,7 @@ const (
 	// OrdinaryFilesKind names the frozen file list of an ordinary audit run.
 	OrdinaryFilesKind = "legion-audit-files"
 	// MaxJudgedFileBytes is the largest file a reviewer is asked to read.
-	MaxJudgedFileBytes = 256 << 10
+	MaxJudgedFileBytes = 1 << 20
 	binarySniffBytes   = 8000
 )
 

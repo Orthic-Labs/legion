@@ -138,6 +138,9 @@ func checkReviewAssignment(run string, plan ReviewPlan, files FrozenFiles) error
 		for _, id := range l.Units {
 			got = append(got, units[id]...)
 		}
+		// Units may retain their old boundaries across insertions. Compare the
+		// entire multiset so a duplicate can never replace an omitted path.
+		slices.Sort(got)
 		if l.Files != len(want) || !slices.Equal(want, got) {
 			return fmt.Errorf("incomplete or repeated assignment for %s", l.ID)
 		}

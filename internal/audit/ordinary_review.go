@@ -198,30 +198,26 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 			lens.Units = append(lens.Units, uid)
 			current = ReviewUnit{}
 		}
-		for _, p := range scopes.Lenses[id].Paths {
-			if !inScope[p] {
-				continue
-			}
-			size, ok := sizes[p]
-			if !ok {
-				info, statErr := os.Lstat(filepath.Join(root, filepath.FromSlash(p)))
-				if statErr != nil || !info.Mode().IsRegular() {
-					return ReviewPlan{}, fmt.Errorf("%s cannot be read as a regular file", p)
+		for _, batch := range boundaries[id].batches(scopes.Lenses[id].Paths, inScope) {
+			for _, p := range batch {
+				size, ok := sizes[p]
+				if !ok {
+					info, statErr := os.Lstat(filepath.Join(root, filepath.FromSlash(p)))
+					if statErr != nil || !info.Mode().IsRegular() {
+						return ReviewPlan{}, fmt.Errorf("%s cannot be read as a regular file", p)
+					}
+					size = info.Size()
+					sizes[p] = size
 				}
-				size = info.Size()
-				sizes[p] = size
+				if len(current.Files) >= limits.Files || current.Bytes+size > limits.Bytes {
+					flush()
+				}
+				current.Files = append(current.Files, p)
+				current.Bytes += size
+				lens.Files++
 			}
-			if boundaries[id].first[p] || len(current.Files) >= limits.Files || current.Bytes+size > limits.Bytes {
-				flush()
-			}
-			current.Files = append(current.Files, p)
-			current.Bytes += size
-			lens.Files++
-			if boundaries[id].last[p] {
-				flush()
-			}
+			flush()
 		}
-		flush()
 		plan.Lenses = append(plan.Lenses, lens)
 	}
 	if plan.Units == nil {
