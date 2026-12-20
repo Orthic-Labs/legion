@@ -45,12 +45,13 @@ type ToolInvocation struct {
 
 // ToolReadInput is what a reader gets from one finished invocation.
 type ToolReadInput struct {
-	Root   string
-	Inv    ToolInvocation
-	Exit   int
-	Stdout []byte
-	Stderr []byte
-	File   []byte
+	ProjectRoot string
+	Root        string
+	Inv         ToolInvocation
+	Exit        int
+	Stdout      []byte
+	Stderr      []byte
+	File        []byte
 }
 
 type toolPlanInput struct {
@@ -831,7 +832,7 @@ func resolveTool(root, exe string) (string, error) {
 type toolRunError struct{ code, detail string }
 
 func invokeTool(ctx context.Context, project, root, bin, exe string, inv ToolInvocation) ([]byte, ToolReadInput, *toolRunError) {
-	in := ToolReadInput{Root: root, Inv: inv}
+	in := ToolReadInput{Root: root, ProjectRoot: project, Inv: inv}
 	args := append([]string(nil), inv.Args...)
 	outDir, err := os.MkdirTemp("", "legion-tool-")
 	if err != nil {
@@ -912,6 +913,15 @@ func invokeTool(ctx context.Context, project, root, bin, exe string, inv ToolInv
 		}
 	}
 	return raw, in, nil
+}
+
+// Readers may receive absolute paths to the private copy or original source.
+func (in ToolReadInput) relative(p string) string {
+	rel := relToRoot(in.Root, in.Inv.Dir, p)
+	if rel == "" && in.ProjectRoot != "" && filepath.IsAbs(filepath.FromSlash(p)) {
+		return relToRoot(in.ProjectRoot, in.Inv.Dir, p)
+	}
+	return rel
 }
 
 // relToRoot turns a path a tool printed into a slash path under the root, or "" when it lies outside.

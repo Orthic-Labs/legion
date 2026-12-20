@@ -59,7 +59,7 @@ func readGitleaks(in ToolReadInput) ([]ToolFinding, error) {
 		if l.Commit != "" {
 			message += " (commit " + l.Commit[:min(8, len(l.Commit))] + ")"
 		}
-		out = append(out, newToolFinding("gitleaks", l.RuleID, "high", relToRoot(in.Root, in.Inv.Dir, l.File), l.StartLine, message))
+		out = append(out, newToolFinding("gitleaks", l.RuleID, "high", in.relative(l.File), l.StartLine, message))
 	}
 	return out, nil
 }
@@ -88,7 +88,7 @@ func readJscpd(in ToolReadInput) ([]ToolFinding, error) {
 	var out []ToolFinding
 	for _, d := range *report.Duplicates {
 		msg := fmt.Sprintf("%d duplicated lines, also in %s:%d", d.Lines, d.SecondFile.Name, d.SecondFile.Start)
-		out = append(out, newToolFinding("jscpd", "duplicated-block", "low", relToRoot(in.Root, in.Inv.Dir, d.FirstFile.Name), d.FirstFile.Start, msg))
+		out = append(out, newToolFinding("jscpd", "duplicated-block", "low", in.relative(d.FirstFile.Name), d.FirstFile.Start, msg))
 	}
 	return out, nil
 }
@@ -115,7 +115,7 @@ func readKnip(in ToolReadInput) ([]ToolFinding, error) {
 		}
 	}
 	for _, f := range files {
-		out = append(out, newToolFinding("knip", "unused-file", "low", relToRoot(in.Root, in.Inv.Dir, f), 0, "the file is not used"))
+		out = append(out, newToolFinding("knip", "unused-file", "low", in.relative(f), 0, "the file is not used"))
 	}
 	var issues []map[string]json.RawMessage
 	if raw, ok := top["issues"]; ok {
@@ -144,7 +144,7 @@ func readKnip(in ToolReadInput) ([]ToolFinding, error) {
 				continue
 			}
 			for _, it := range items {
-				out = append(out, newToolFinding("knip", "unused-"+kind, "low", relToRoot(in.Root, in.Inv.Dir, file), it.Line, it.Name))
+				out = append(out, newToolFinding("knip", "unused-"+kind, "low", in.relative(file), it.Line, it.Name))
 			}
 		}
 	}
@@ -158,7 +158,7 @@ func readTsc(in ToolReadInput) ([]ToolFinding, error) {
 	for _, line := range strings.Split(string(in.Stdout), "\n") {
 		if m := tscLine.FindStringSubmatch(strings.TrimRight(line, "\r")); m != nil {
 			n, _ := strconv.Atoi(m[2])
-			out = append(out, newToolFinding("tsc", m[4], m[3], relToRoot(in.Root, in.Inv.Dir, m[1]), n, m[5]))
+			out = append(out, newToolFinding("tsc", m[4], m[3], in.relative(m[1]), n, m[5]))
 		}
 	}
 	if in.Exit == 0 && len(out) == 0 {
@@ -187,7 +187,7 @@ func readMypy(in ToolReadInput) ([]ToolFinding, error) {
 			if rule == "" {
 				rule = "mypy"
 			}
-			out = append(out, newToolFinding("mypy", rule, m[3], relToRoot(in.Root, in.Inv.Dir, m[1]), n, m[4]))
+			out = append(out, newToolFinding("mypy", rule, m[3], in.relative(m[1]), n, m[4]))
 		} else if m := mypyFound.FindStringSubmatch(line); m != nil {
 			declared, _ = strconv.Atoi(m[1])
 		} else if mypySuccess.MatchString(line) {
@@ -222,7 +222,7 @@ func readRuff(in ToolReadInput) ([]ToolFinding, error) {
 	}
 	var out []ToolFinding
 	for _, r := range rows {
-		out = append(out, newToolFinding("ruff", r.Code, "warning", relToRoot(in.Root, in.Inv.Dir, r.Filename), r.Location.Row, r.Message))
+		out = append(out, newToolFinding("ruff", r.Code, "warning", in.relative(r.Filename), r.Location.Row, r.Message))
 	}
 	return out, nil
 }
@@ -258,7 +258,7 @@ func readBiome(in ToolReadInput) ([]ToolFinding, error) {
 				file = wrapped.File
 			}
 		}
-		out = append(out, newToolFinding("biome", d.Category, d.Severity, relToRoot(in.Root, in.Inv.Dir, file), 0, d.Description))
+		out = append(out, newToolFinding("biome", d.Category, d.Severity, in.relative(file), 0, d.Description))
 	}
 	if in.Exit == 1 && len(out) == 0 {
 		return nil, errors.New("biome exited with 1 and listed no diagnostic")
@@ -283,7 +283,7 @@ func readSwiftlint(in ToolReadInput) ([]ToolFinding, error) {
 	}
 	var out []ToolFinding
 	for _, r := range rows {
-		out = append(out, newToolFinding("swiftlint", r.RuleID, r.Severity, relToRoot(in.Root, in.Inv.Dir, r.File), r.Line, r.Reason))
+		out = append(out, newToolFinding("swiftlint", r.RuleID, r.Severity, in.relative(r.File), r.Line, r.Reason))
 	}
 	return out, nil
 }
@@ -308,7 +308,7 @@ func readHadolint(in ToolReadInput) ([]ToolFinding, error) {
 	}
 	var out []ToolFinding
 	for _, r := range rows {
-		out = append(out, newToolFinding("hadolint", r.Code, r.Level, relToRoot(in.Root, in.Inv.Dir, r.File), r.Line, r.Message))
+		out = append(out, newToolFinding("hadolint", r.Code, r.Level, in.relative(r.File), r.Line, r.Message))
 	}
 	return out, nil
 }
@@ -338,7 +338,7 @@ func readActionlint(in ToolReadInput) ([]ToolFinding, error) {
 		if rule == "" {
 			rule = "actionlint"
 		}
-		out = append(out, newToolFinding("actionlint", rule, "warning", relToRoot(in.Root, in.Inv.Dir, r.Filepath), r.Line, r.Message))
+		out = append(out, newToolFinding("actionlint", rule, "warning", in.relative(r.Filepath), r.Line, r.Message))
 	}
 	return out, nil
 }
@@ -369,7 +369,7 @@ func readNodeAudit(in ToolReadInput) ([]ToolFinding, error) {
 	if len(top.Error) > 0 && string(top.Error) != "null" {
 		return nil, errors.New("the audit command reported an error instead of a report")
 	}
-	manifest := relToRoot(in.Root, in.Inv.Dir, "package.json")
+	manifest := in.relative("package.json")
 	var out []ToolFinding
 	switch {
 	case top.Vulnerabilities != nil:
@@ -420,7 +420,7 @@ func readLicenseChecker(in ToolReadInput) ([]ToolFinding, error) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	manifest := relToRoot(in.Root, in.Inv.Dir, "package.json")
+	manifest := in.relative("package.json")
 	flagged := regexp.MustCompile(`(?i)\b(a?gpl|unlicensed|unknown)`)
 	var out []ToolFinding
 	for _, n := range names {
@@ -456,7 +456,7 @@ func readNodeOutdated(in ToolReadInput) ([]ToolFinding, error) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	manifest := relToRoot(in.Root, in.Inv.Dir, "package.json")
+	manifest := in.relative("package.json")
 	var out []ToolFinding
 	for _, n := range names {
 		r := rows[n]
@@ -494,7 +494,7 @@ func readPipAudit(in ToolReadInput) ([]ToolFinding, error) {
 	var out []ToolFinding
 	for _, d := range deps {
 		for _, v := range d.Vulns {
-			out = append(out, newToolFinding("pip-audit", v.ID, "high", relToRoot(in.Root, in.Inv.Dir, file), 0, d.Name+" "+d.Version+": "+v.Description))
+			out = append(out, newToolFinding("pip-audit", v.ID, "high", in.relative(file), 0, d.Name+" "+d.Version+": "+v.Description))
 		}
 	}
 	if err := exitMatchesFindings(in, len(out)); err != nil {
@@ -519,7 +519,7 @@ func readCargoAudit(in ToolReadInput) ([]ToolFinding, error) {
 	if err := json.Unmarshal(body, &report); err != nil || report.Vulnerabilities == nil {
 		return nil, errors.New("cargo-audit report has no vulnerabilities section")
 	}
-	lock := relToRoot(in.Root, in.Inv.Dir, "Cargo.lock")
+	lock := in.relative("Cargo.lock")
 	var out []ToolFinding
 	for _, v := range report.Vulnerabilities.List {
 		out = append(out, newToolFinding("cargo-audit", v.Advisory.ID, "high", lock, 0, v.Package.Name+" "+v.Package.Version+": "+v.Advisory.Title))
@@ -532,7 +532,7 @@ func readCargoAudit(in ToolReadInput) ([]ToolFinding, error) {
 
 func readCargoDeny(in ToolReadInput) ([]ToolFinding, error) {
 	dec := json.NewDecoder(bytes.NewReader(in.Stderr))
-	manifest := relToRoot(in.Root, in.Inv.Dir, "Cargo.toml")
+	manifest := in.relative("Cargo.toml")
 	var out []ToolFinding
 	summary := false
 	for {
@@ -585,7 +585,7 @@ func readCargoMachete(in ToolReadInput) ([]ToolFinding, error) {
 		switch {
 		case strings.Contains(line, " -- ") && strings.HasSuffix(line, ":"):
 			parts := strings.SplitN(line, " -- ", 2)
-			manifest = relToRoot(in.Root, in.Inv.Dir, strings.TrimSuffix(parts[1], ":"))
+			manifest = in.relative(strings.TrimSuffix(parts[1], ":"))
 		case strings.HasPrefix(line, "\t") && manifest != "":
 			out = append(out, newToolFinding("cargo-machete", "unused-dependency", "low", manifest, 0, strings.TrimSpace(line)))
 		}
@@ -611,7 +611,7 @@ func readCargoOutdated(in ToolReadInput) ([]ToolFinding, error) {
 	if err := json.Unmarshal(body, &report); err != nil || report.Dependencies == nil {
 		return nil, errors.New("cargo-outdated report has no dependencies list")
 	}
-	lock := relToRoot(in.Root, in.Inv.Dir, "Cargo.lock")
+	lock := in.relative("Cargo.lock")
 	var out []ToolFinding
 	for _, d := range *report.Dependencies {
 		if d.Latest != "" && d.Latest != "---" && d.Latest != d.Project {
@@ -644,7 +644,7 @@ func readStaticcheck(in ToolReadInput) ([]ToolFinding, error) {
 		if row.Severity == "ignored" {
 			continue
 		}
-		out = append(out, newToolFinding("staticcheck", row.Code, row.Severity, relToRoot(in.Root, in.Inv.Dir, row.Location.File), row.Location.Line, row.Message))
+		out = append(out, newToolFinding("staticcheck", row.Code, row.Severity, in.relative(row.Location.File), row.Location.Line, row.Message))
 	}
 	if err := exitMatchesFindings(in, len(out)); err != nil {
 		return nil, err
@@ -690,12 +690,12 @@ func readGovulncheck(in ToolReadInput) ([]ToolFinding, error) {
 		file, line := "", 0
 		for i := len(f.Trace) - 1; i >= 0; i-- {
 			if p := f.Trace[i].Position; p != nil && p.Filename != "" {
-				file, line = relToRoot(in.Root, in.Inv.Dir, p.Filename), p.Line
+				file, line = in.relative(p.Filename), p.Line
 				break
 			}
 		}
 		if file == "" {
-			file = relToRoot(in.Root, in.Inv.Dir, "go.mod")
+			file = in.relative("go.mod")
 		}
 		message := fmt.Sprintf("%s %s calls %s; fixed in %s", f.Trace[0].Module, f.Trace[0].Version, f.Trace[0].Function, f.FixedVersion)
 		out = append(out, newToolFinding("govulncheck", f.OSV, "high", file, line, message))
@@ -737,7 +737,7 @@ func readOsv(in ToolReadInput) ([]ToolFinding, error) {
 						severity = cvssSeverity(g.MaxSeverity)
 					}
 				}
-				out = append(out, newToolFinding("osv-scanner", v.ID, severity, relToRoot(in.Root, in.Inv.Dir, r.Source.Path), 0, p.Package.Name+" "+p.Package.Version+": "+v.Summary))
+				out = append(out, newToolFinding("osv-scanner", v.ID, severity, in.relative(r.Source.Path), 0, p.Package.Name+" "+p.Package.Version+": "+v.Summary))
 			}
 		}
 	}
@@ -767,7 +767,7 @@ func readSquawk(in ToolReadInput) ([]ToolFinding, error) {
 	}
 	var out []ToolFinding
 	for _, r := range rows {
-		out = append(out, newToolFinding("squawk", r.RuleName, r.Level, relToRoot(in.Root, in.Inv.Dir, r.File), r.Line, squawkMessage(r.Messages)))
+		out = append(out, newToolFinding("squawk", r.RuleName, r.Level, in.relative(r.File), r.Line, squawkMessage(r.Messages)))
 	}
 	return out, nil
 }
@@ -797,7 +797,7 @@ func readSqlfluff(in ToolReadInput) ([]ToolFinding, error) {
 			if v.Warning {
 				severity = "low"
 			}
-			out = append(out, newToolFinding("sqlfluff", v.Code, severity, relToRoot(in.Root, in.Inv.Dir, f.Filepath), line, v.Description))
+			out = append(out, newToolFinding("sqlfluff", v.Code, severity, in.relative(f.Filepath), line, v.Description))
 		}
 	}
 	if err := exitMatchesFindings(in, len(out)); err != nil {
@@ -842,7 +842,7 @@ func readZizmor(in ToolReadInput) ([]ToolFinding, error) {
 		if file == "" {
 			return nil, errors.New("zizmor finding names no workflow file")
 		}
-		out = append(out, newToolFinding("zizmor", r.Ident, r.Determinations.Severity, relToRoot(in.Root, in.Inv.Dir, file), line, r.Desc))
+		out = append(out, newToolFinding("zizmor", r.Ident, r.Determinations.Severity, in.relative(file), line, r.Desc))
 	}
 	return out, nil
 }
@@ -870,7 +870,7 @@ func readSemgrep(in ToolReadInput) ([]ToolFinding, error) {
 	severity := map[string]string{"ERROR": "high", "WARNING": "medium", "INFO": "low"}
 	var out []ToolFinding
 	for _, r := range *report.Results {
-		out = append(out, newToolFinding("semgrep", r.CheckID, severity[r.Extra.Severity], relToRoot(in.Root, in.Inv.Dir, r.Path), r.Start.Line, r.Extra.Message))
+		out = append(out, newToolFinding("semgrep", r.CheckID, severity[r.Extra.Severity], in.relative(r.Path), r.Start.Line, r.Extra.Message))
 	}
 	return out, nil
 }
@@ -892,7 +892,7 @@ func readAstGrep(in ToolReadInput) ([]ToolFinding, error) {
 	}
 	var out []ToolFinding
 	for _, r := range rows {
-		out = append(out, newToolFinding("ast-grep", r.RuleID, r.Severity, relToRoot(in.Root, in.Inv.Dir, r.File), r.Range.Start.Line+1, r.Message))
+		out = append(out, newToolFinding("ast-grep", r.RuleID, r.Severity, in.relative(r.File), r.Range.Start.Line+1, r.Message))
 	}
 	return out, nil
 }
@@ -965,7 +965,7 @@ func readTrivyConfig(in ToolReadInput) ([]ToolFinding, error) {
 			if m.Status != "" && m.Status != "FAIL" {
 				continue
 			}
-			out = append(out, newToolFinding("trivy", m.ID, m.Severity, relToRoot(in.Root, in.Inv.Dir, r.Target), m.CauseMetadata.StartLine, m.Title+": "+m.Message))
+			out = append(out, newToolFinding("trivy", m.ID, m.Severity, in.relative(r.Target), m.CauseMetadata.StartLine, m.Title+": "+m.Message))
 		}
 	}
 	return out, nil
@@ -1004,7 +1004,7 @@ func readSarif(tool string) func(ToolReadInput) ([]ToolFinding, error) {
 					loc := r.Locations[0].PhysicalLocation
 					file, line = strings.TrimPrefix(loc.ArtifactLocation.URI, "file://"), loc.Region.StartLine
 				}
-				out = append(out, newToolFinding(tool, r.RuleID, r.Level, relToRoot(in.Root, in.Inv.Dir, file), line, r.Message.Text))
+				out = append(out, newToolFinding(tool, r.RuleID, r.Level, in.relative(file), line, r.Message.Text))
 			}
 		}
 		return out, nil

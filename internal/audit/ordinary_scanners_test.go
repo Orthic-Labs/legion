@@ -44,7 +44,7 @@ func TestScannerEnvironmentAndProbeExcludeProjectSettings(t *testing.T) {
 [ -z "$TEST_SCANNER_AMBIENT$NODE_OPTIONS" ] || exit 4
 case "$PATH" in *"` + projectBin + `"*) exit 5;; esac
 [ "$PWD" != "` + root + `" ] || exit 6
-if [ "$1" = "--version" ]; then
+if [ "$1" = "version" ]; then
  [ ! -e sample.ts ] || exit 7
  echo "scanner 1"
  exit 0
