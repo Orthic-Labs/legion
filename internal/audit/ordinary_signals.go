@@ -148,8 +148,8 @@ func scanOfflineSignals(in toolPlanInput) []ToolFinding {
 		}
 		c, d := code[dir][0], claims[0]
 		if c.value != d.value {
-			found = append(found, offlineFinding("docs.contract", "retry-limit-drift", "medium", d.file, d.line,
-				fmt.Sprintf("Documentation says %s retries. %s:%d sets MAX_RETRIES to %s.", d.value, c.file, c.line, c.value)))
+			found = append(found, offlineFinding("docs.contract", "retry-limit-drift", "medium", c.file, c.line,
+				fmt.Sprintf("MAX_RETRIES is %s. %s:%d documents %s retries.", c.value, d.file, d.line, d.value)))
 		}
 	}
 	sort.SliceStable(found, func(i, j int) bool { return found[i].ID < found[j].ID })
