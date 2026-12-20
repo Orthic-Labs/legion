@@ -694,7 +694,9 @@ func TestOrdinaryAuditAStandingScannerFindingBlocks(t *testing.T) {
 		t.Fatalf("code=%d doc=%v stderr=%s", code, doc, diag)
 	}
 	facts := readFacts(t, doc["run"].(string))
-	if len(facts.Findings) != 1 || facts.Findings[0].Check != "legacy.security.secrets" || facts.Findings[0].Location != "app.py:2" {
+	if len(facts.Findings) != 2 || facts.Findings[0].Check != "legacy.security.secrets" || facts.Findings[0].Location != "app.py:2" ||
+		facts.Findings[0].Severity != "high" || facts.Findings[1].Check != "test-quality.core" ||
+		facts.Findings[1].Title != "untested-source" || facts.Findings[1].Location != "app.py:1" || facts.Findings[1].Severity != "low" {
 		t.Fatalf("%+v", facts.Findings)
 	}
 }
@@ -704,7 +706,10 @@ func TestAuditToolsListsTheTableWithInstallCommands(t *testing.T) {
 	if code := runAudit([]string{"tools"}, &out, &diag, false); code != 0 {
 		t.Fatalf("%d %s", code, diag.String())
 	}
-	for _, want := range []string{"gitleaks\t", "brew install gitleaks", "staticcheck\t", "govulncheck\t", "cargo-audit\t", "held: legacy.security.sast"} {
+	if strings.Contains(out.String(), "held: legacy.security.sast") {
+		t.Fatal("the pinned Semgrep pack must run when installed")
+	}
+	for _, want := range []string{"gitleaks\t", "brew install gitleaks", "staticcheck\t", "govulncheck\t", "cargo-audit\t", "semgrep\t", "brew install semgrep", "held: legacy.security.rust-unsafe"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("legion audit tools lacks %q:\n%s", want, out.String())
 		}

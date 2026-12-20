@@ -272,6 +272,20 @@ func TestToolTableRefusesAToolInsideTheAuditedFolder(t *testing.T) {
 	}
 }
 
+func TestToolTableUsesEmbeddedRulesOnFrozenFiles(t *testing.T) {
+	in := toolPlanInput{Root: t.TempDir(), Paths: []string{"app.py", "app.ts", "README.md"}}
+	for _, spec := range toolTable() {
+		if spec.Name != "semgrep" && spec.Name != "ast-grep" {
+			continue
+		}
+		plans, gaps := spec.Plan(in)
+		if len(plans) != 1 || len(gaps) != 0 || plans[0].Rules == "" || !contains(plans[0].Args, toolRulesFile) ||
+			!contains(plans[0].Files, "app.ts") || contains(plans[0].Files, "README.md") {
+			t.Fatalf("%s: %+v, %v", spec.Name, plans, gaps)
+		}
+	}
+}
+
 func TestToolTableHoldsWhatItCannotRunSafely(t *testing.T) {
 	res := runTable(t, t.TempDir(), t.TempDir(), only("legacy.security.sast", "legacy.security.rust-unsafe"))
 	for id := range HeldTools() {
