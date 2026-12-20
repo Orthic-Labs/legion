@@ -8,8 +8,8 @@ import (
 
 const goCheckFileLimit = 1 << 20
 
-// goChecks are the tool-table rows Legion settles in process over the frozen files.
-func goChecks() []ToolSpec {
+// builtInAuditChecks are the tool-table rows Legion settles in process over the frozen files.
+func builtInAuditChecks() []ToolSpec {
 	return append(securityGoChecks(), repoGoChecks()...)
 }
 

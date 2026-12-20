@@ -373,7 +373,7 @@ func toolTable() []ToolSpec {
 			Plan: goPlan([]string{"-f", "json", "./..."}, []int{0, 1}), Read: readStaticcheck},
 		{Check: "go.govulncheck", Name: "govulncheck", Install: "go install golang.org/x/vuln/cmd/govulncheck@latest", VersionArgs: []string{"-version"},
 			Plan: goPlan([]string{"-format", "json", "./..."}, []int{0}), Read: readGovulncheck},
-	}, goChecks()...)
+	}, builtInAuditChecks()...)
 }
 
 func isLockfile(p string) bool {
