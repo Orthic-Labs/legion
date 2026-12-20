@@ -17,6 +17,7 @@ func inventoryChecks() []ToolSpec {
 		{Check: "legacy.react.hooks-config", Name: "legion", Go: repoHooks},
 		{Check: "framework.backend", Name: "legion", Go: frameworkInventory("backend")},
 		{Check: "framework.frontend", Name: "legion", Go: frameworkInventory("frontend")},
+		{Check: "framework.nginx", Name: "legion", Go: inspectNginx},
 		{Check: "framework.data", Name: "legion", Go: frameworkInventory("data")},
 		{Check: "legacy.apple.platform", Name: "legion", Go: repoApplePlatform},
 		{Check: "supply-chain.license-sbom-provenance", Name: "legion", Go: repoDistribution},
