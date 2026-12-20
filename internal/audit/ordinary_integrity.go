@@ -193,7 +193,11 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 			problems = append(problems, err.Error())
 		}
 	}
-	for _, g := range GroupFindings(reviews) {
+	groups, err := reviewedGroups(run, files, reviews)
+	if err != nil {
+		return append(problems, err.Error())
+	}
+	for _, g := range groups {
 		c, ok := challenges[g.ID]
 		if !ok {
 			continue

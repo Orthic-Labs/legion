@@ -303,7 +303,7 @@ func writeReviewFile(run, name string, data []byte) error {
 		return err
 	}
 	parts := strings.Split(name, "/")
-	if !filepath.IsLocal(filepath.FromSlash(name)) || !slices.Contains([]string{"decisions", "reviews", "challenges", "units"}, parts[0]) || len(parts) < 2 {
+	if !filepath.IsLocal(filepath.FromSlash(name)) || len(parts) < 2 || (name != groupingFile && !slices.Contains([]string{"decisions", "reviews", "challenges", "units"}, parts[0])) {
 		return errors.New("invalid review artifact path")
 	}
 	root, err := os.OpenRoot(run)
@@ -311,6 +311,11 @@ func writeReviewFile(run, name string, data []byte) error {
 		return err
 	}
 	defer root.Close()
+	if parts[0] == "reviews" {
+		if _, err := root.Lstat("grouping"); !errors.Is(err, os.ErrNotExist) {
+			return errors.New("reviews already grouped. Resume into a new run to add reviews")
+		}
+	}
 	dir := ""
 	for _, part := range parts {
 		if part == "" || part == "." || part == ".." || strings.Contains(part, "\\") {

@@ -11,7 +11,7 @@ const auditUsage = `Usage: legion audit [ROOT] [--shellcheck PATH] [--timeout DU
        legion audit ingest --run RUN_DIR --provider ID --result FILE
        legion audit candidates RUN_DIR
        legion audit adjudicate RUN_DIR --result FILE
-       legion audit groups RUN_DIR
+       legion audit groups RUN_DIR [--result FILE]
        legion audit challenge RUN_DIR --result FILE
        legion audit report RUN_DIR
        legion audit gate --run RUN_DIR [--profile pre-pr|repository|release]

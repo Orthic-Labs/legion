@@ -136,16 +136,29 @@ func runOrdinaryIngest(run, provider string, results []string, out, errOut io.Wr
 }
 
 func runAuditGroups(args []string, out, errOut io.Writer) int {
-	run, _, code := ordinaryArgs("groups", args, errOut)
+	run, flags, code := ordinaryArgs("groups", args, errOut, "--result")
 	if code != 0 {
 		return code
+	}
+	if paths := flags["--result"]; len(paths) > 1 {
+		fmt.Fprintln(errOut, "legion audit groups accepts at most one --result <file>")
+		return 2
+	} else if len(paths) == 1 {
+		raw, err := os.ReadFile(paths[0])
+		if err == nil {
+			err = audit.IngestGrouping(run, raw)
+		}
+		if err != nil {
+			fmt.Fprintln(errOut, "legion audit groups:", err)
+			return 2
+		}
 	}
 	r, err := audit.ComputeOrdinaryRun(run)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit groups:", err)
 		return 2
 	}
-	doc := map[string]any{"schemaVersion": 1, "kind": "legion-audit-groups", "run": run, "groups": nonNilGroups(r.Groups)}
+	doc := map[string]any{"schemaVersion": 1, "kind": "legion-audit-groups", "run": run, "filesDigest": r.Files.Digest, "groups": nonNilGroups(r.Groups)}
 	b, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit groups:", err)

@@ -115,8 +115,12 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 	if err != nil {
 		return nil, err
 	}
+	groups, err := reviewedGroups(run, files, records)
+	if err != nil {
+		return nil, err
+	}
 	lensFindings := map[string]int{}
-	for _, g := range GroupFindings(records) {
+	for _, g := range groups {
 		status := GroupStatus{FindingGroup: g, Challenge: "unchallenged"}
 		if rec, ok := challenges[g.ID]; ok && rec.Digest == g.Digest {
 			status.Challenge, status.Reason = rec.Verdict, rec.Reason
@@ -399,6 +403,9 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		fmt.Fprintf(&b, "### %s %s in %s\n\nCause: %s. Challenge: %s.", reportText(g.ID), reportText(g.Severity), reportCode(g.Path), reportText(g.Cause), reportText(g.Challenge))
 		if g.Reason != "" {
 			b.WriteString(" " + reportText(g.Reason))
+		}
+		if len(g.MergedFrom) > 0 {
+			fmt.Fprintf(&b, "\n\nGrouped %d reports of the same cause. %s", len(g.MergedFrom), reportText(g.MergeReason))
 		}
 		b.WriteString("\n\n")
 		for _, m := range g.Members {

@@ -538,12 +538,14 @@ type GroupMember struct {
 
 // FindingGroup collects the findings that name one file and one root cause. It is challenged once.
 type FindingGroup struct {
-	ID       string        `json:"id"`
-	Path     string        `json:"path"`
-	Cause    string        `json:"cause"`
-	Severity string        `json:"severity"`
-	Digest   string        `json:"digest"`
-	Members  []GroupMember `json:"members"`
+	ID          string        `json:"id"`
+	Path        string        `json:"path"`
+	Cause       string        `json:"cause"`
+	Severity    string        `json:"severity"`
+	Digest      string        `json:"digest"`
+	Members     []GroupMember `json:"members"`
+	MergedFrom  []string      `json:"mergedFrom,omitempty"`
+	MergeReason string        `json:"mergeReason,omitempty"`
 }
 
 var spaceRun = regexp.MustCompile(`\s+`)
@@ -651,8 +653,12 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 	if err != nil {
 		return ChallengeOutcome{}, err
 	}
+	current, err := reviewedGroups(run, files, records)
+	if err != nil {
+		return ChallengeOutcome{}, err
+	}
 	groups := map[string]FindingGroup{}
-	for _, g := range GroupFindings(records) {
+	for _, g := range current {
 		groups[g.ID] = g
 	}
 	var in challengeInput
