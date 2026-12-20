@@ -1140,8 +1140,11 @@ func readSarif(tool string) func(ToolReadInput) ([]ToolFinding, error) {
 			Version string
 			Runs    []struct {
 				Tool        struct{ Driver struct{ Name string } }
-				Invocations []struct{ ExecutionSuccessful *bool }
-				Results     *[]struct {
+				Invocations []struct {
+					ExecutionSuccessful *bool
+					ExitCode            *int
+				}
+				Results *[]struct {
 					RuleID    string `json:"ruleId"`
 					Level     string
 					Message   struct{ Text string }
@@ -1159,11 +1162,11 @@ func readSarif(tool string) func(ToolReadInput) ([]ToolFinding, error) {
 		}
 		var out []ToolFinding
 		for _, run := range log.Runs {
-			if !strings.EqualFold(run.Tool.Driver.Name, tool) || run.Results == nil {
-				return nil, errors.New("unexpected SARIF producer or missing results")
+			if !strings.EqualFold(run.Tool.Driver.Name, tool) || run.Results == nil || len(run.Invocations) == 0 {
+				return nil, errors.New("unexpected SARIF producer or missing invocation or results")
 			}
 			for _, inv := range run.Invocations {
-				if inv.ExecutionSuccessful == nil || !*inv.ExecutionSuccessful {
+				if inv.ExecutionSuccessful == nil || !*inv.ExecutionSuccessful || (inv.ExitCode != nil && *inv.ExitCode != in.Exit) {
 					return nil, errors.New("unsuccessful SARIF invocation")
 				}
 			}
@@ -1187,6 +1190,9 @@ func readSarif(tool string) func(ToolReadInput) ([]ToolFinding, error) {
 				}
 				out = append(out, f)
 			}
+		}
+		if in.Exit != 0 && len(out) == 0 {
+			return nil, errors.New("nonzero SARIF producer exit without any reported diagnostic")
 		}
 		return out, nil
 	}

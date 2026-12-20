@@ -17,7 +17,7 @@ func TestScannerReadersRequireGroundedDiagnostics(t *testing.T) {
 	}{
 		{"semgrep", readSemgrepAsHigh, sem, []string{`{"results":[{}],"errors":[],"paths":{"scanned":["a.js"]}}`, strings.Replace(sem, "ERROR", "random", 1), strings.Replace(sem, "line\":1", "line\":0", 1), strings.Replace(sem, "[]", "[{}]", 1), strings.Replace(sem, `["a.js"]`, "[]", 1)}},
 		{"ast-grep", readAstGrep, ast, []string{`[{}]`, strings.Replace(ast, `"line":0`, "", 1), strings.Replace(ast, "warning", "random", 1), strings.Replace(ast, `"line":0`, `"line":-1`, 1)}},
-		{"detekt", readSarif("detekt"), sarif, []string{`{"version":"2.1.0","runs":[]}`, `{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"detekt"}}}]}`, strings.Replace(sarif, "true", "false", 1), strings.Replace(sarif, "2.1.0", "2.0", 1), strings.Replace(sarif, "a%2Ejs", "https://example.invalid/a.js", 1), strings.Replace(sarif, "startLine\":1", "startLine\":0", 1)}},
+		{"detekt", readSarif("detekt"), sarif, []string{`{"version":"2.1.0","runs":[]}`, `{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"detekt"}}}]}`, `{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"detekt"}},"results":[]}]}`, strings.Replace(sarif, `"executionSuccessful":true`, `"executionSuccessful":true,"exitCode":1`, 1), strings.Replace(sarif, "true", "false", 1), strings.Replace(sarif, "2.1.0", "2.0", 1), strings.Replace(sarif, "a%2Ejs", "https://example.invalid/a.js", 1), strings.Replace(sarif, "startLine\":1", "startLine\":0", 1)}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			read := func(body string) ([]ToolFinding, error) {
@@ -33,6 +33,13 @@ func TestScannerReadersRequireGroundedDiagnostics(t *testing.T) {
 				}
 			}
 		})
+	}
+	const empty = `{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"detekt"}},"invocations":[{"executionSuccessful":true}],"results":[]}]}`
+	if _, err := readSarif("detekt")(ToolReadInput{Stdout: []byte(empty)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readSarif("detekt")(ToolReadInput{Exit: 2, Stdout: []byte(empty)}); err == nil {
+		t.Fatal("accepted nonzero producer exit with no diagnostics")
 	}
 	found, err := readSemgrep(ToolReadInput{Inv: ToolInvocation{Files: []string{"a.js", "b.js"}}, Stdout: []byte(sem)})
 	if err == nil || len(found) != 1 {
