@@ -156,14 +156,16 @@ const (
 
 func rowFromTool(p PlannedProvider, kind string, o ToolOutcome) (CheckRow, []ToolFinding) {
 	row := CheckRow{ID: p.ID, Kind: kind, Required: p.Required, Files: p.DenominatorCount, Evidence: o.Evidence, Findings: len(o.Findings)}
+	if !o.Active && o.NoMatch {
+		row.Status, row.Reason, row.Files = CheckNA, o.Reason, 0
+		return row, nil
+	}
 	if len(o.Gaps) == 0 {
 		row.Status = CheckChecked
 		return row, o.Findings
 	}
 	row.Status, row.Gaps, row.Reason, row.Close = CheckGap, o.Gaps, o.Reason, o.Close
-	if !contains(o.Gaps, GapToolHeld) && !contains(o.Gaps, GapNoToolInput) {
-		row.Rerun = "legion audit " + FolderToken
-	}
+	row.Rerun = "legion audit " + FolderToken
 	return row, o.Findings
 }
 

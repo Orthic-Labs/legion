@@ -53,9 +53,12 @@ type ToolReadInput struct {
 }
 
 type toolPlanInput struct {
-	Root  string
-	Paths []string
-	Has   map[string]bool
+	Root     string
+	Paths    []string
+	Has      map[string]bool
+	digests  map[string]string
+	observed map[string]any
+	unread   map[string]string
 }
 
 // ToolSpec is one row of the tool table: the check it settles, the tool, how to run it and how to read it.
@@ -79,6 +82,7 @@ type ToolSpec struct {
 type ToolOutcome struct {
 	Check    string
 	Active   bool
+	NoMatch  bool
 	Held     bool
 	Gaps     []string
 	Reason   string
@@ -542,11 +546,12 @@ func planNodeOutdated(in toolPlanInput) ([]ToolInvocation, []string) {
 
 // RunToolTable runs every table row that applies and settles one outcome per check; a missing or unreadable tool is a gap.
 func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolTableOptions) ToolTableResult {
-	in := toolPlanInput{Root: root, Has: map[string]bool{}}
+	in := toolPlanInput{Root: root, Has: map[string]bool{}, digests: map[string]string{}}
 	frozen := map[string]bool{}
 	for _, f := range files.Files {
 		in.Paths = append(in.Paths, f.Path)
 		in.Has[f.Path] = true
+		in.digests[f.Path] = f.Digest
 		frozen[f.Path] = true
 	}
 	var specs []ToolSpec
@@ -587,8 +592,13 @@ func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolT
 			if o.Reason == "" {
 				o.Reason = r.reason
 			}
-		} else if spec.NoInput != "" {
-			noInput[spec.Check] = append(noInput[spec.Check], spec.NoInput)
+		} else {
+			if spec.Go != nil {
+				o.NoMatch = true
+			}
+			if spec.NoInput != "" {
+				noInput[spec.Check] = append(noInput[spec.Check], spec.NoInput)
+			}
 		}
 		out.Outcomes[spec.Check] = o
 		out.Records = append(out.Records, r.records...)
@@ -603,6 +613,9 @@ func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolT
 		if !o.Active {
 			o.Gaps = []string{GapNoToolInput}
 			o.Reason = "the table's tool has nothing to read here: " + strings.Join(noInput[check], "; ")
+			if o.NoMatch && len(noInput[check]) == 0 {
+				o.Reason = "no matching inputs for " + check + " in the frozen inventory"
+			}
 		}
 		sort.SliceStable(o.Findings, func(i, j int) bool { return o.Findings[i].ID < o.Findings[j].ID })
 		out.Outcomes[check] = o
@@ -724,7 +737,13 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 // runGoCheck settles a Go-native row and keeps its findings as the row's output, like a tool's.
 func runGoCheck(in toolPlanInput, frozen map[string]bool, spec ToolSpec) specResult {
 	res := specResult{outputs: map[string][]byte{}}
+	in.observed = map[string]any{}
+	in.unread = map[string]string{}
 	found, gaps, ran := spec.Go(in)
+	for file, reason := range in.unread {
+		gaps = append(gaps, reason+":"+file)
+	}
+	sort.Strings(gaps)
 	if !ran && len(gaps) == 0 {
 		return res
 	}
@@ -738,7 +757,10 @@ func runGoCheck(in toolPlanInput, frozen map[string]bool, spec ToolSpec) specRes
 		res.findings = append(res.findings, f)
 	}
 	res.findings = uniqueFindingIDs(res.findings)
-	raw, _ := json.MarshalIndent(map[string]any{"check": spec.Check, "findings": res.findings, "gaps": gaps}, "", "  ")
+	raw, err := json.MarshalIndent(map[string]any{"check": spec.Check, "findings": res.findings, "gaps": gaps, "observations": in.observed}, "", "  ")
+	if err != nil {
+		return specResult{active: true, gaps: []string{"invalid-check-output"}, reason: err.Error()}
+	}
 	name := "tools/" + spec.Check + ".legion.0.out"
 	exit := 0
 	res.outputs[name] = append(raw, '\n')
