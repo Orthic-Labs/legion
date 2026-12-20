@@ -181,9 +181,23 @@ func TestARunningSessionKeepsTheReleaseItStartedWith(t *testing.T) {
 
 func TestASessionWhoseReleaseIsGoneRunsTheCurrentOne(t *testing.T) {
 	j := newPinJourney(t)
+	// This journey deletes the running release between requests. Keep its
+	// temporary home offline so an unrelated updater cannot hold the EXE open.
+	config := filepath.Join(j.home, ".legion", "config.json")
+	if err := os.MkdirAll(filepath.Dir(config), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config, []byte(`{"update":{"check":false}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	j.release("current", "1.0.11", "aaaa", 1)
 	j.fire("gone", "session_start", "startup")
 	j.fire("schema", "session_start", "startup")
+	for _, session := range []string{"gone", "schema"} {
+		if id := j.lastIdentity(session); id.RuntimeVersion != "1.0.11" {
+			t.Fatalf("session %s must start on the original release, got %+v", session, id)
+		}
+	}
 	if err := os.RemoveAll(filepath.Join(j.root, "current")); err != nil {
 		t.Fatal(err)
 	}
