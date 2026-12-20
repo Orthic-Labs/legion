@@ -404,7 +404,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 			continue
 		}
 		standing++
-		if g.Status == "disputed" && validChallengeStatus(g, g.Challenge, g.Status) {
+		if g.Status == "disputed" && validChallengeStatus(g.FindingGroup, g.Challenge, g.Status) {
 			fmt.Fprintf(&b, "### %s %s in %s, line %d\n\nStatus: disputed. Challenge: uncertain. %s\n\n", reportText(g.ID), reportText(g.Severity), reportCode(g.Path), g.Members[0].Line, reportText(g.Reason))
 			continue
 		}
