@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,6 +45,7 @@ func readGitleaks(in ToolReadInput) ([]ToolFinding, error) {
 		Description string
 		File        string
 		StartLine   int
+		Commit      string
 	}
 	if err := json.Unmarshal(body, &leaks); err != nil {
 		return nil, fmt.Errorf("gitleaks report is not a JSON array: %w", err)
@@ -53,7 +55,11 @@ func readGitleaks(in ToolReadInput) ([]ToolFinding, error) {
 	}
 	var out []ToolFinding
 	for _, l := range leaks {
-		out = append(out, newToolFinding("gitleaks", l.RuleID, "high", relToRoot(in.Root, in.Inv.Dir, l.File), l.StartLine, l.Description))
+		message := l.Description
+		if l.Commit != "" {
+			message += " (commit " + l.Commit[:min(8, len(l.Commit))] + ")"
+		}
+		out = append(out, newToolFinding("gitleaks", l.RuleID, "high", relToRoot(in.Root, in.Inv.Dir, l.File), l.StartLine, message))
 	}
 	return out, nil
 }
@@ -698,4 +704,309 @@ func readGovulncheck(in ToolReadInput) ([]ToolFinding, error) {
 		return nil, errors.New("govulncheck printed no config message")
 	}
 	return out, nil
+}
+
+func readOsv(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var report struct {
+		Results *[]struct {
+			Source   struct{ Path string }
+			Packages []struct {
+				Package struct{ Name, Version string }
+				Vulns   []struct{ ID, Summary string } `json:"vulnerabilities"`
+				Groups  []struct {
+					IDs         []string `json:"ids"`
+					MaxSeverity string   `json:"max_severity"`
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal(body, &report); err != nil || report.Results == nil {
+		return nil, errors.New("osv-scanner report has no results list")
+	}
+	var out []ToolFinding
+	for _, r := range *report.Results {
+		for _, p := range r.Packages {
+			for _, v := range p.Vulns {
+				severity := "high"
+				for _, g := range p.Groups {
+					if slices.Contains(g.IDs, v.ID) {
+						severity = cvssSeverity(g.MaxSeverity)
+					}
+				}
+				out = append(out, newToolFinding("osv-scanner", v.ID, severity, relToRoot(in.Root, in.Inv.Dir, r.Source.Path), 0, p.Package.Name+" "+p.Package.Version+": "+v.Summary))
+			}
+		}
+	}
+	if err := exitMatchesFindings(in, len(out)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func readSquawk(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		File     string
+		RuleName string `json:"rule_name"`
+		Line     int
+		Level    string
+		Messages []json.RawMessage
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, fmt.Errorf("squawk report is not a JSON array: %w", err)
+	}
+	if err := exitMatchesFindings(in, len(rows)); err != nil {
+		return nil, err
+	}
+	var out []ToolFinding
+	for _, r := range rows {
+		out = append(out, newToolFinding("squawk", r.RuleName, r.Level, relToRoot(in.Root, in.Inv.Dir, r.File), r.Line, squawkMessage(r.Messages)))
+	}
+	return out, nil
+}
+
+func readSqlfluff(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var files []struct {
+		Filepath   string
+		Violations []struct {
+			LineNo      int    `json:"line_no"`
+			StartLine   int    `json:"start_line_no"`
+			Code        string `json:"code"`
+			Description string
+			Warning     bool
+		}
+	}
+	if err := json.Unmarshal(body, &files); err != nil {
+		return nil, fmt.Errorf("sqlfluff report is not a JSON array: %w", err)
+	}
+	var out []ToolFinding
+	for _, f := range files {
+		for _, v := range f.Violations {
+			severity, line := "medium", max(v.LineNo, v.StartLine)
+			if v.Warning {
+				severity = "low"
+			}
+			out = append(out, newToolFinding("sqlfluff", v.Code, severity, relToRoot(in.Root, in.Inv.Dir, f.Filepath), line, v.Description))
+		}
+	}
+	if err := exitMatchesFindings(in, len(out)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func readZizmor(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		Ident          string
+		Desc           string
+		Determinations struct{ Severity string }
+		Locations      []struct {
+			Symbolic struct {
+				Key struct {
+					Local struct {
+						GivenPath string `json:"given_path"`
+					}
+				}
+			}
+			Concrete struct {
+				Location struct {
+					StartPoint struct{ Row int } `json:"start_point"`
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, fmt.Errorf("zizmor report is not a JSON array: %w", err)
+	}
+	var out []ToolFinding
+	for _, r := range rows {
+		file, line := "", 0
+		if len(r.Locations) > 0 {
+			file, line = r.Locations[0].Symbolic.Key.Local.GivenPath, r.Locations[0].Concrete.Location.StartPoint.Row+1
+		}
+		if file == "" {
+			return nil, errors.New("zizmor finding names no workflow file")
+		}
+		out = append(out, newToolFinding("zizmor", r.Ident, r.Determinations.Severity, relToRoot(in.Root, in.Inv.Dir, file), line, r.Desc))
+	}
+	return out, nil
+}
+
+func readSemgrep(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var report struct {
+		Results *[]struct {
+			CheckID string `json:"check_id"`
+			Path    string
+			Start   struct{ Line int }
+			Extra   struct{ Message, Severity string }
+		}
+		Errors []json.RawMessage
+	}
+	if err := json.Unmarshal(body, &report); err != nil || report.Results == nil {
+		return nil, errors.New("semgrep report has no results list")
+	}
+	if len(report.Errors) > 0 {
+		return nil, fmt.Errorf("the scanner reported %d errors, so some files were not scanned", len(report.Errors))
+	}
+	severity := map[string]string{"ERROR": "high", "WARNING": "medium", "INFO": "low"}
+	var out []ToolFinding
+	for _, r := range *report.Results {
+		out = append(out, newToolFinding("semgrep", r.CheckID, severity[r.Extra.Severity], relToRoot(in.Root, in.Inv.Dir, r.Path), r.Start.Line, r.Extra.Message))
+	}
+	return out, nil
+}
+
+func readAstGrep(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		File     string
+		RuleID   string `json:"ruleId"`
+		Message  string
+		Severity string
+		Range    struct{ Start struct{ Line int } }
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, fmt.Errorf("ast-grep report is not a JSON array: %w", err)
+	}
+	var out []ToolFinding
+	for _, r := range rows {
+		out = append(out, newToolFinding("ast-grep", r.RuleID, r.Severity, relToRoot(in.Root, in.Inv.Dir, r.File), r.Range.Start.Line+1, r.Message))
+	}
+	return out, nil
+}
+
+// squawkMessage joins squawk's messages, which are plain strings or {"Note": ...} and {"Help": ...} objects by version.
+func squawkMessage(raw []json.RawMessage) string {
+	var parts []string
+	for _, m := range raw {
+		var text string
+		if json.Unmarshal(m, &text) == nil {
+			parts = append(parts, text)
+			continue
+		}
+		var tagged map[string]string
+		if json.Unmarshal(m, &tagged) == nil {
+			keys := make([]string, 0, len(tagged))
+			for k := range tagged {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				parts = append(parts, k+": "+tagged[k])
+			}
+		}
+	}
+	return strings.Join(parts, "; ")
+}
+
+// cvssSeverity maps an OSV group's CVSS score; an advisory with no score stays high rather than being lowered on no evidence.
+func cvssSeverity(score string) string {
+	v, err := strconv.ParseFloat(strings.TrimSpace(score), 64)
+	switch {
+	case err != nil || v >= 7:
+		return "high"
+	case v >= 4:
+		return "medium"
+	}
+	return "low"
+}
+
+// readSemgrepAsHigh reads Legion's pinned pack, whose every rule is a high-severity sink, as the earlier check did.
+func readSemgrepAsHigh(in ToolReadInput) ([]ToolFinding, error) {
+	out, err := readSemgrep(in)
+	for i := range out {
+		out[i].Severity = "high"
+	}
+	return out, err
+}
+
+func readTrivyConfig(in ToolReadInput) ([]ToolFinding, error) {
+	body, err := jsonBody(in)
+	if err != nil {
+		return nil, err
+	}
+	var report struct {
+		Results []struct {
+			Target            string
+			Misconfigurations []struct {
+				ID, AVDID, Title, Message, Severity, Status string
+				CauseMetadata                               struct{ StartLine int }
+			}
+		}
+	}
+	if err := json.Unmarshal(body, &report); err != nil {
+		return nil, fmt.Errorf("trivy report is not JSON: %w", err)
+	}
+	var out []ToolFinding
+	for _, r := range report.Results {
+		for _, m := range r.Misconfigurations {
+			if m.Status != "" && m.Status != "FAIL" {
+				continue
+			}
+			out = append(out, newToolFinding("trivy", m.ID, m.Severity, relToRoot(in.Root, in.Inv.Dir, r.Target), m.CauseMetadata.StartLine, m.Title+": "+m.Message))
+		}
+	}
+	return out, nil
+}
+
+// readSarif reads a SARIF 2.1 log: every result of every run, at its first physical location.
+func readSarif(tool string) func(ToolReadInput) ([]ToolFinding, error) {
+	return func(in ToolReadInput) ([]ToolFinding, error) {
+		body, err := jsonBody(in)
+		if err != nil {
+			return nil, err
+		}
+		var log struct {
+			Runs *[]struct {
+				Results []struct {
+					RuleID    string `json:"ruleId"`
+					Level     string
+					Message   struct{ Text string }
+					Locations []struct {
+						PhysicalLocation struct {
+							ArtifactLocation struct{ URI string }
+							Region           struct{ StartLine int }
+						}
+					}
+				}
+			}
+		}
+		if err := json.Unmarshal(body, &log); err != nil || log.Runs == nil {
+			return nil, errors.New("the SARIF log has no runs")
+		}
+		var out []ToolFinding
+		for _, run := range *log.Runs {
+			for _, r := range run.Results {
+				file, line := "", 0
+				if len(r.Locations) > 0 {
+					loc := r.Locations[0].PhysicalLocation
+					file, line = strings.TrimPrefix(loc.ArtifactLocation.URI, "file://"), loc.Region.StartLine
+				}
+				out = append(out, newToolFinding(tool, r.RuleID, r.Level, relToRoot(in.Root, in.Inv.Dir, file), line, r.Message.Text))
+			}
+		}
+		return out, nil
+	}
 }
