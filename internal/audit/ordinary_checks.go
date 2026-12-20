@@ -403,5 +403,5 @@ func Fill(s, folder, run string) string {
 }
 
 func tableCell(s string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "\n", " ")
+	return reportText(s)
 }

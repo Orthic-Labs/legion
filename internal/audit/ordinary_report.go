@@ -322,9 +322,9 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	fmt.Fprintf(&b, "Whole repository: %s\n\n", r.Whole)
 	fmt.Fprintf(&b, "Reviewed %d of %d files.", r.Reviewed, r.Judged)
 	if r.Sampled && r.Plan.ChangedFrom != "" {
-		fmt.Fprintf(&b, " CHANGED FILES since `%s`. Only %d selected files can pass. Other files remain UNKNOWN.", r.Plan.ChangedFrom, len(r.Plan.Sample))
+		fmt.Fprintf(&b, " CHANGED FILES since %s. Only %d selected files can pass. Other files remain UNKNOWN.", reportCode(r.Plan.ChangedFrom), len(r.Plan.Sample))
 		for _, p := range r.Plan.OmittedChanges {
-			fmt.Fprintf(&b, "\n- Deleted or unreadable change: `%s`", p)
+			fmt.Fprintf(&b, "\n- Deleted or unreadable change: %s", reportCode(p))
 		}
 	} else if r.Sampled {
 		fmt.Fprintf(&b, " SAMPLED: a sample of %d files was asked for. A PASS covers only the files read; the rest of the repository is UNKNOWN.", len(r.Plan.Sample))
@@ -351,9 +351,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	b.WriteString("## Why\n\n")
 	switch r.Verdict {
 	case VerdictBlock:
-		for _, why := range r.Blockers {
-			b.WriteString("- " + why + "\n")
-		}
+		renderBlockers(&b, r)
 	case VerdictUnknown:
 		if len(r.GapIDs) > 0 {
 			fmt.Fprintf(&b, "- %d required checks are a GAP: no verdict can be PASS while one is open.\n", len(r.GapIDs))
@@ -369,7 +367,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	if len(r.Decisions) > 0 || len(r.Pending) > 0 {
 		fmt.Fprintf(&b, "\n## Scanner observations\n\n%d independent decisions recorded, %d ready for review. See [sources](checks/observations.json) & [decisions](decisions/).\n\n", len(r.Decisions), len(r.Pending))
 		for _, d := range r.Decisions {
-			fmt.Fprintf(&b, "- [%s](decisions/%s) %s — %s\n", d.Subject, decisionFile(d.Subject), d.Verdict, strings.Join(strings.Fields(d.Reason), " "))
+			fmt.Fprintf(&b, "- %s %s — %s\n", reportLink(reportText(d.Subject), "decisions/"+decisionFile(d.Subject)), reportText(d.Verdict), reportText(d.Reason))
 		}
 	}
 	b.WriteString("\n## Findings\n\n")
@@ -380,33 +378,30 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 			continue
 		}
 		standing++
-		fmt.Fprintf(&b, "### %s %s in `%s`\n\nCause: %s. Challenge: %s.", g.ID, g.Severity, g.Path, g.Cause, g.Challenge)
+		fmt.Fprintf(&b, "### %s %s in %s\n\nCause: %s. Challenge: %s.", reportText(g.ID), reportText(g.Severity), reportCode(g.Path), reportText(g.Cause), reportText(g.Challenge))
 		if g.Reason != "" {
-			b.WriteString(" " + g.Reason)
+			b.WriteString(" " + reportText(g.Reason))
 		}
 		b.WriteString("\n\n")
 		for _, m := range g.Members {
-			fmt.Fprintf(&b, "- %s, unit %s, line %d: %s. %s\n  Quote: `%s`\n", m.Lens, m.Unit, m.Line, m.Title, m.Claim, strings.ReplaceAll(strings.TrimSpace(m.Quote), "\n", " / "))
+			fmt.Fprintf(&b, "- %s, unit %s, line %d: %s. %s\n  Quote: %s\n", reportText(m.Lens), reportText(m.Unit), m.Line, reportText(m.Title), reportText(m.Claim), reportCode(strings.ReplaceAll(strings.TrimSpace(m.Quote), "\n", " / ")))
 			if m.Reproduction != "" {
-				fmt.Fprintf(&b, "  Reproduce with %s\n", m.Reproduction)
+				fmt.Fprintf(&b, "  Reproduce with %s\n", reportText(m.Reproduction))
 			}
 		}
 		b.WriteString("\n")
 	}
-	for _, f := range r.Facts.Findings {
-		standing++
-		fmt.Fprintf(&b, "### %s %s at %s\n\n%s %s\n\n", f.Check, f.Severity, f.Location, f.Title, f.Message)
-	}
 	if standing == 0 {
-		b.WriteString("None.\n\n")
+		b.WriteString("No standing review groups.\n\n")
 	}
+	renderScannerSummary(&b, r.Facts.Findings)
 	if refuted > 0 {
 		fmt.Fprintf(&b, "%d groups were refuted by the challenge, each with a quote that passed the quote check.\n\n", refuted)
 	}
 	if len(r.Rejected) > 0 {
 		fmt.Fprintf(&b, "## Rejected\n\n%d findings were rejected before the challenge:\n\n", len(r.Rejected))
 		for _, rej := range r.Rejected {
-			fmt.Fprintf(&b, "- %s: %s\n", rej.ID, rej.Reason)
+			fmt.Fprintf(&b, "- %s: %s\n", reportText(rej.ID), reportText(rej.Reason))
 		}
 		b.WriteString("\n")
 	}
@@ -419,7 +414,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	}
 	for _, g := range r.Groups {
 		if g.Challenge == "unchallenged" || g.Challenge == ChallengeUncertain {
-			fmt.Fprintf(&b, "- %s remains %s. Collect independent evidence with `legion audit groups %s` and `legion audit challenge %s --result <file>`.\n", g.ID, g.Challenge, run, run)
+			fmt.Fprintf(&b, "- %s remains %s. Collect independent evidence with %s & %s.\n", reportText(g.ID), reportText(g.Challenge), reportCode("legion audit groups "+run), reportCode("legion audit challenge "+run+" --result <file>"))
 		}
 	}
 	gaps := 0
@@ -443,7 +438,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		if row.Reason != "" {
 			why += " (" + row.Reason + ")"
 		}
-		fmt.Fprintf(&b, "- `%s` (%s): %s. To close or rerun: `%s`\n", row.ID, required, Fill(why, folder, run), Fill(cmd, folder, run))
+		fmt.Fprintf(&b, "- %s (%s): %s. To close or rerun: %s\n", reportCode(row.ID), required, reportText(Fill(why, folder, run)), reportCode(Fill(cmd, folder, run)))
 	}
 	if gaps == 0 {
 		b.WriteString("None.\n")
@@ -454,13 +449,13 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 			continue
 		}
 		if row.Evidence == "" {
-			fmt.Fprintf(&b, "- `%s` has no recorded output.\n", row.ID)
+			fmt.Fprintf(&b, "- %s has no recorded output.\n", reportCode(row.ID))
 			continue
 		}
-		fmt.Fprintf(&b, "- [`%s`](%s)", row.ID, row.Evidence)
+		b.WriteString("- " + reportLink(reportCode(row.ID), row.Evidence))
 		for _, t := range r.Facts.Tools {
 			if t.Check == row.ID && t.Output != "" && t.Output != row.Evidence {
-				fmt.Fprintf(&b, " · [%s](%s)", t.Name, t.Output)
+				b.WriteString(" · " + reportLink(reportText(t.Name), t.Output))
 			}
 		}
 		b.WriteString("\n")
