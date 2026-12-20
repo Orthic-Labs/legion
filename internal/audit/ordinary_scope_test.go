@@ -2,6 +2,8 @@ package audit
 
 import (
 	"context"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -54,5 +56,24 @@ func TestUnitScopeCannotExpandARestrictedReview(t *testing.T) {
 	plan.Units[0].ID = "../escape"
 	if validateReviewPlan(plan, files) == nil {
 		t.Fatal("unsafe unit id accepted")
+	}
+}
+
+func TestResumeAcceptsOnlyRootsOfTheSameRepository(t *testing.T) {
+	root, other := t.TempDir(), t.TempDir()
+	linked := filepath.Join(t.TempDir(), "linked")
+	git := func(dir string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=Legion", "-c", "user.email=legion@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + filepath.Join(t.TempDir(), "off")}, args...)...)
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, b)
+		}
+	}
+	git(root, "init", "-q")
+	git(root, "commit", "--allow-empty", "-qm", "fixture")
+	git(root, "worktree", "add", "--detach", "-q", linked, "HEAD")
+	git(other, "init", "-q")
+	if !sameReviewRepository(root, linked) || sameReviewRepository(root, other) || sameReviewRepository(root, filepath.Join(root, ".git")) {
+		t.Fatal("incorrect review repository identity")
 	}
 }

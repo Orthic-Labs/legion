@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,7 +20,7 @@ func ResumeReviews(run, previous string) (int, error) {
 		return 0, err
 	}
 	priorRoot, err := OrdinaryRoot(previous)
-	if err != nil || root != priorRoot || filepath.Clean(run) == filepath.Clean(previous) {
+	if err != nil || !sameReviewRepository(root, priorRoot) || filepath.Clean(run) == filepath.Clean(previous) {
 		return 0, errors.New("resume needs a different run of this repository")
 	}
 	old, err := ReadReviewPlan(previous)
@@ -138,7 +139,7 @@ func resumeBoundaries(run, previous string) (map[string]unitBoundaries, error) {
 		return nil, err
 	}
 	priorRoot, err := OrdinaryRoot(previous)
-	if err != nil || root != priorRoot || filepath.Clean(run) == filepath.Clean(previous) {
+	if err != nil || !sameReviewRepository(root, priorRoot) || filepath.Clean(run) == filepath.Clean(previous) {
 		return nil, errors.New("resume needs a different run of this repository")
 	}
 	old, err := ReadReviewPlan(previous)
@@ -196,4 +197,37 @@ func (previous unitBoundaries) batches(paths []string, scope map[string]bool) []
 		batches = append(batches, added)
 	}
 	return batches
+}
+
+// Linked worktrees can share a prior review. A remote URL, matching file names
+// or a common parent repository alone do not establish that relationship.
+func sameReviewRepository(a, b string) bool {
+	if a == b {
+		return true
+	}
+	identity := func(root string) os.FileInfo {
+		out, err := runInventoryGit(context.Background(), root, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir")
+		if err != nil {
+			return nil
+		}
+		lines := strings.Split(strings.TrimSuffix(strings.ReplaceAll(string(out), "\r\n", "\n"), "\n"), "\n")
+		if len(lines) != 2 || !filepath.IsAbs(lines[0]) || !filepath.IsAbs(lines[1]) {
+			return nil
+		}
+		want, err := os.Stat(root)
+		if err != nil {
+			return nil
+		}
+		top, err := os.Stat(lines[0])
+		if err != nil || !os.SameFile(top, want) {
+			return nil
+		}
+		common, err := os.Stat(lines[1])
+		if err != nil || !common.IsDir() {
+			return nil
+		}
+		return common
+	}
+	left, right := identity(a), identity(b)
+	return left != nil && right != nil && os.SameFile(left, right)
 }
