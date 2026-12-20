@@ -28,6 +28,7 @@ type OrdinaryRun struct {
 	Plan          *ReviewPlan
 	Groups        []GroupStatus
 	Reviewed      int
+	AcceptedUnits int
 	Scope         int
 	Judged        int
 	Sampled       bool
@@ -98,7 +99,7 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 		}
 		r.Rejected = append(r.Rejected, prefixRejected(rec.Lens+"/"+rec.Unit+"/", rec.Rejected)...)
 	}
-	r.Reviewed, r.Scope = len(reviewed), r.Judged
+	r.Reviewed, r.Scope, r.AcceptedUnits = len(reviewed), r.Judged, len(records)
 	scopeSet := map[string]bool{}
 	for _, f := range files.Judged() {
 		scopeSet[f.Path] = true
@@ -357,7 +358,14 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		}
 		b.WriteString("\n\n")
 	}
-	fmt.Fprintf(&b, "Checks: %d CHECKED, %d NA, %d GAP (%d GAP in required checks).\n\n", counts[CheckChecked], counts[CheckNA], counts[CheckGap], len(r.GapIDs))
+	required := 0
+	for _, row := range r.Rows {
+		if row.Required && row.Status == CheckGap {
+			required++
+		}
+	}
+	fmt.Fprintf(&b, "Checks: %d CHECKED, %d NA, %d GAP (%d GAP in required checks).\n\n", counts[CheckChecked], counts[CheckNA], counts[CheckGap], required)
+	awaiting, uncertain := renderReviewProgress(&b, r)
 	if r.SecurityUnits > 0 {
 		fmt.Fprintf(&b, "Security topic notes accompany %d of %d accepted security units. See %s.\n\n", r.TopicUnits, r.SecurityUnits, reportLink("review records", "reviews/reasoning.security/"))
 	}
@@ -367,7 +375,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		renderBlockers(&b, r)
 	case VerdictUnknown:
 		if len(r.GapIDs) > 0 {
-			fmt.Fprintf(&b, "- %d required checks are a GAP: no verdict can be PASS while one is open.\n", len(r.GapIDs))
+			fmt.Fprintf(&b, "- %d required check gaps & %d unresolved review obligations prevent a PASS.\n", required, len(r.GapIDs)-required)
 		}
 		if r.Scope == 0 {
 			b.WriteString("- No file could be read by a reviewer.\n")
@@ -375,17 +383,14 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 			fmt.Fprintf(&b, "- %d of %d files were not read by any reviewer.\n", r.Scope-r.Reviewed, r.Scope)
 		}
 	default:
-		b.WriteString("- Every required check is CHECKED or NA, no finding stands and every file in scope was read.\n")
+		b.WriteString("- Every required check is CHECKED or NA, no blocking finding stands & every file in scope was read.\n")
 	}
-	if len(r.Decisions) > 0 || len(r.Pending) > 0 {
-		fmt.Fprintf(&b, "\n## Scanner observations\n\n%d independent decisions recorded, %d ready for review. See [sources](checks/observations.json) & [decisions](decisions/).\n\n", len(r.Decisions), len(r.Pending))
-		for _, d := range r.Decisions {
-			fmt.Fprintf(&b, "- %s %s — %s\n", reportLink(reportText(d.Subject), "decisions/"+decisionFile(d.Subject)), reportText(d.Verdict), reportText(d.Reason))
-		}
-	}
+	renderDecisionSummary(&b, r)
 	b.WriteString("\n## Findings\n\n")
 	standing, refuted := 0, 0
-	for _, g := range r.Groups {
+	groups := append([]GroupStatus(nil), r.Groups...)
+	sort.SliceStable(groups, func(i, j int) bool { return severityRank(groups[i].Severity) > severityRank(groups[j].Severity) })
+	for _, g := range groups {
 		if g.Challenge == ChallengeRefuted {
 			refuted++
 			continue
@@ -425,10 +430,11 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	if len(r.Rejected) > 0 {
 		b.WriteString("Correct rejected quotes in a fresh review. Use `legion audit units <new-run> --resume <previous-run>` to reuse only accepted units.\n\n")
 	}
-	for _, g := range r.Groups {
-		if g.Challenge == "unchallenged" || g.Challenge == ChallengeUncertain {
-			fmt.Fprintf(&b, "- %s remains %s. Collect independent evidence with %s & %s.\n", reportText(g.ID), reportText(g.Challenge), reportCode("legion audit groups "+run), reportCode("legion audit challenge "+run+" --result <file>"))
-		}
+	if awaiting > 0 {
+		fmt.Fprintf(&b, "- %d awaiting challenge. Finish open assignments, then use %s & %s.\n", awaiting, reportCode("legion audit groups "+run), reportCode("legion audit challenge "+run+" --result <file>"))
+	}
+	if uncertain > 0 {
+		fmt.Fprintf(&b, "- %d uncertain after challenge. Gather the missing evidence identified in the findings. Start a fresh run with %s & reuse eligible answers with %s.\n", uncertain, reportCode("legion audit "+folder), reportCode("legion audit units <new-run> --resume "+run))
 	}
 	gaps := 0
 	for _, row := range r.Rows {
@@ -447,13 +453,13 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		if !row.Required {
 			required = "not required"
 		}
-		why := strings.Join(row.Gaps, ", ")
+		why := reportGapReasons(row.Gaps)
 		if row.Reason != "" {
 			why += " (" + row.Reason + ")"
 		}
 		fmt.Fprintf(&b, "- %s (%s): %s. To close or rerun: %s\n", reportCode(row.ID), required, reportText(Fill(why, folder, run)), reportCode(Fill(cmd, folder, run)))
 	}
-	if gaps == 0 {
+	if gaps == 0 && len(r.GapIDs) == 0 && awaiting+uncertain == 0 {
 		b.WriteString("None.\n")
 	}
 	if len(r.Facts.Visual) > 0 {
