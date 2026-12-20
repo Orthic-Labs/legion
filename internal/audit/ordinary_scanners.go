@@ -59,6 +59,11 @@ func prepareOutdatedManifests(dir string, paths []string) error {
 			if err := stage.Chmod(filepath.FromSlash(p), 0600); err != nil {
 				return err
 			}
+			if name == "Cargo.toml" {
+				if err := bindCargoPaths(stage, filepath.FromSlash(p)); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return nil

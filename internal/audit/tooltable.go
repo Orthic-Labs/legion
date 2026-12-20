@@ -725,6 +725,10 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		}
 		switch exe {
 		case "cargo-audit", "cargo-deny", "cargo-outdated":
+			record.Inputs = []string{path.Join(inv.Dir, "Cargo.lock")}
+			if exe != "cargo-audit" {
+				record.Inputs = append(record.Inputs, path.Join(inv.Dir, "Cargo.toml"))
+			}
 			home, err := in.scanners.cargo.prepare(ctx, root, exe != "cargo-audit")
 			if err != nil {
 				record.Status = "input-rejected"
