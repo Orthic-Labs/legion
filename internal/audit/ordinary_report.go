@@ -294,10 +294,10 @@ func WriteOrdinaryReport(run string) (*OrdinaryRun, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(run, "verdict.json"), append(raw, '\n'), 0o644); err != nil {
+	if err := replaceOrdinaryFile(run, "verdict.json", append(raw, '\n')); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(run, "report.md"), []byte(RenderOrdinaryReport(r, folder, abs)), 0o644); err != nil {
+	if err := replaceOrdinaryFile(run, "report.md", []byte(RenderOrdinaryReport(r, folder, abs))); err != nil {
 		return nil, err
 	}
 	return r, nil
@@ -435,7 +435,24 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	if gaps == 0 {
 		b.WriteString("None.\n")
 	}
-	b.WriteString("\nThe full status table is in status.md; how each tool ran is in facts.json.\n")
+	b.WriteString("\n## Checked evidence\n\n")
+	for _, row := range r.Rows {
+		if row.Status != CheckChecked {
+			continue
+		}
+		if row.Evidence == "" {
+			fmt.Fprintf(&b, "- `%s` has no recorded output.\n", row.ID)
+			continue
+		}
+		fmt.Fprintf(&b, "- [`%s`](%s)", row.ID, row.Evidence)
+		for _, t := range r.Facts.Tools {
+			if t.Check == row.ID && t.Output != "" && t.Output != row.Evidence {
+				fmt.Fprintf(&b, " · [%s](%s)", t.Name, t.Output)
+			}
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("\n[Initial check status](status.md) · [Commands, versions & exit codes](facts.json)\n")
 	return b.String()
 }
 
@@ -479,6 +496,10 @@ func VerifyOrdinaryRun(run string) (OrdinaryVerifyReport, error) {
 			out.Problems = append(out.Problems, "verdict.json differs from the verdict derived from the run: run legion audit report to refresh it, or the run was edited")
 		}
 	}
+	abs, err := filepath.Abs(run)
+	if err != nil {
+		return out, err
+	}
 	report, err := os.ReadFile(filepath.Join(run, "report.md"))
 	switch {
 	case os.IsNotExist(err):
@@ -488,20 +509,13 @@ func VerifyOrdinaryRun(run string) (OrdinaryVerifyReport, error) {
 	case !strings.Contains(string(report), VerdictLine(r.Verdict)+"\n"):
 		out.Problems = append(out.Problems, "report.md does not carry the derived verdict "+r.Verdict)
 	}
-	for _, row := range r.Rows {
-		if strings.HasPrefix(row.Evidence, "tools/") || strings.HasPrefix(row.Evidence, "checks/") {
-			if _, err := os.Lstat(filepath.Join(run, filepath.FromSlash(row.Evidence))); err != nil {
-				out.Problems = append(out.Problems, "the output of "+row.ID+" is missing: "+row.Evidence)
-			}
-		}
+	if err == nil && r.Facts.OutputIndex != "" && string(report) != RenderOrdinaryReport(r, root, abs) {
+		out.Problems = append(out.Problems, "report.md differs from the report derived from the run")
 	}
-	for _, t := range r.Facts.Tools {
-		if t.Output != "" {
-			if _, err := os.Lstat(filepath.Join(run, filepath.FromSlash(t.Output))); err != nil {
-				out.Problems = append(out.Problems, "the output of "+t.Name+" is missing: "+t.Output)
-			}
-		}
+	out.Problems = append(out.Problems, checkOutputIndex(run, r.Facts)...)
+	if len(out.Drift) == 0 {
+		out.Problems = append(out.Problems, verifyReviewEvidence(run, root, r.Files)...)
 	}
-	out.Intact = len(out.Problems) == 0
+	out.Intact = len(out.Problems) == 0 && len(out.Drift) == 0
 	return out, nil
 }

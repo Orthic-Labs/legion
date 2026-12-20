@@ -295,7 +295,10 @@ func ReadReviewPlan(run string) (ReviewPlan, error) {
 			return ReviewPlan{}, fmt.Errorf("lens id %q is not valid", l.ID)
 		}
 	}
-	return plan, validateReviewPlan(plan, files)
+	if err := validateReviewPlan(plan, files); err != nil {
+		return ReviewPlan{}, err
+	}
+	return plan, checkReviewAssignment(run, plan, files)
 }
 
 // ReviewFinding is a finding that passed the quote check.
@@ -460,7 +463,7 @@ func ReadReviewRecords(run string) ([]ReviewRecord, error) {
 			return nil, err
 		}
 		var r ReviewRecord
-		if err := json.Unmarshal(raw, &r); err != nil || r.Kind != ordinaryReviewKind {
+		if err := json.Unmarshal(raw, &r); err != nil || r.Kind != ordinaryReviewKind || r.SchemaVersion != 1 || filepath.Base(path) != r.Unit+".json" || filepath.Base(filepath.Dir(path)) != r.Lens {
 			return nil, fmt.Errorf("%s is not a review record", path)
 		}
 		records = append(records, r)
@@ -684,7 +687,7 @@ func ReadChallengeRecords(run string) (map[string]ChallengeRecord, error) {
 			return nil, err
 		}
 		var r ChallengeRecord
-		if err := json.Unmarshal(raw, &r); err != nil || r.Kind != ordinaryChallengeKind {
+		if err := json.Unmarshal(raw, &r); err != nil || r.Kind != ordinaryChallengeKind || r.SchemaVersion != 1 || filepath.Base(path) != r.Group+".json" {
 			return nil, fmt.Errorf("%s is not a challenge record", path)
 		}
 		out[r.Group] = r

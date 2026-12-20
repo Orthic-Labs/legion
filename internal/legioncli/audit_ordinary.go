@@ -150,6 +150,9 @@ func newOrdinaryRunDir(root, filesDigest string) (string, error) {
 	if err := os.MkdirAll(auditDir, 0o755); err != nil {
 		return "", err
 	}
+	if info, err := os.Lstat(auditDir); err != nil || !info.IsDir() {
+		return "", errors.New(".audit must be an actual directory under the audited folder")
+	}
 	if f, err := os.OpenFile(filepath.Join(auditDir, ".gitignore"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644); err == nil {
 		_, werr := f.WriteString("*\n")
 		if cerr := f.Close(); werr != nil || cerr != nil {
@@ -163,7 +166,7 @@ func newOrdinaryRunDir(root, filesDigest string) (string, error) {
 			name = id + "-" + strconv.Itoa(n)
 		}
 		dir := filepath.Join(auditDir, name)
-		err := os.Mkdir(dir, 0o755)
+		err := os.Mkdir(dir, 0o700)
 		if err == nil {
 			return dir, nil
 		}
@@ -181,6 +184,10 @@ func writeOrdinaryRun(runDir string, files audit.FrozenFiles, scopes audit.LensS
 	if err := audit.WriteLensScopes(runDir, scopes); err != nil {
 		return err
 	}
+	if err := audit.WriteOutputIndex(runDir, outputs); err != nil {
+		return err
+	}
+	facts.OutputIndex = audit.OrdinaryEvidenceIndex
 	names := make([]string, 0, len(outputs))
 	for name := range outputs {
 		names = append(names, name)
