@@ -41,6 +41,7 @@ type targetReport struct {
 
 type targetResult struct {
 	ID, Tool, Version, Target, Variant, Configuration string
+	Phase, EnvironmentDigest                          string
 	Status                                            string
 	Command                                           []string
 	ExitCode                                          *int
@@ -156,7 +157,10 @@ func (g gateReport) read() (targetReport, error) {
 }
 
 func readTargetReports(in toolPlanInput, id string) ([]ToolFinding, []string, bool) {
-	expected := targetInputs(in, id)
+	return inspectTargetReports(in, id, targetInputs(in, id), nil)
+}
+
+func inspectTargetReports(in toolPlanInput, id string, expected []string, accept func(targetResult)) ([]ToolFinding, []string, bool) {
 	reports := in.gate.reports[id]
 	if len(expected) == 0 && len(reports) == 0 && id != "compatibility.core" {
 		return nil, nil, false
@@ -203,6 +207,12 @@ func readTargetReports(in toolPlanInput, id string) ([]ToolFinding, []string, bo
 			for p := range r.Inputs {
 				covered[p] = true
 			}
+			if accept != nil {
+				accept(r)
+			}
+			if id == PythonProviderID {
+				in.observe("python:"+key, map[string]any{"phase": r.Phase, "environmentDigest": r.EnvironmentDigest, "testStatus": r.TestStatus})
+			}
 			found = append(found, diagnostics...)
 			in.observe(key, map[string]any{"artifact": g.path, "digest": g.digest, "step": g.step, "tool": r.Tool, "version": r.Version, "command": r.Command, "exit": r.ExitCode, "target": r.Target, "variant": r.Variant, "configuration": r.Configuration, "inputs": r.Inputs, "rust": r.Rust, "destination": r.Destination, "framework": r.Framework, "classpath": r.ClasspathDigest, "generatedSources": r.GeneratedSources})
 		}
@@ -240,6 +250,13 @@ func validateTargetResult(in toolPlanInput, id string, g gateReport, r targetRes
 	}
 	var found []ToolFinding
 	switch id {
+	case PythonProviderID:
+		if !slices.Contains([]string{"compile", "type", "test", "package"}, r.Phase) || !kotlinIsSHA256(r.EnvironmentDigest) {
+			return nil, errors.New("python-environment-or-phase-missing")
+		}
+		if r.Phase == "test" && r.TestStatus != "pass" {
+			return nil, errors.New("python-test-result-missing")
+		}
 	case KotlinTypedProviderID:
 		if r.KotlinPin == nil || r.Typed == nil || r.Typed.GeneratedSources == nil || r.Tool != "detekt" || r.Version != r.KotlinPin.DetektVersion {
 			return nil, errors.New("typed-detekt-inputs-missing")

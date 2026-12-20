@@ -265,6 +265,7 @@ func finishNative(out, errOut io.Writer, doc map[string]any, code int) int {
 
 type nativeExecEnv struct {
 	visual     map[string]any
+	gate       audit.GateFacts
 	root       string
 	plan       *audit.NativePlan
 	shellcheck string
@@ -388,7 +389,11 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 	case "code.python", "code.javascript.native":
 		row := map[string]any{}
 		if p.ID == "code.python" {
-			runPythonLint(ctx, env.root, plan.Inventory, plan.InventoryDigest, row)
+			if env.ordinary {
+				runOrdinaryPython(ctx, env, row)
+			} else {
+				runPythonLint(ctx, env.root, plan.Inventory, plan.InventoryDigest, row)
+			}
 		} else {
 			runJavaScriptLint(ctx, env.root, plan.Inventory, plan.InventoryDigest, env.assets, row)
 		}
@@ -402,6 +407,9 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		details := map[string]any{"selection": row["selection"], "attempts": attempts}
 		if env.ordinary {
 			details["execution"] = row["execution"]
+			if targets, ok := row["targetEvidence"]; ok {
+				details["targetEvidence"] = targets
+			}
 		}
 		status, complete := "partial", false
 		if env.ordinary && len(gaps) == 0 && attempts > 0 {

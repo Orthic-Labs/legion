@@ -303,7 +303,40 @@ func frozenAuditProviders(path string, plan, inventory []byte) ([]string, string
 }
 
 func runPythonLint(ctx context.Context, root string, inventory []byte, digest string, row map[string]any) {
-	_, selection, missing, err := audit.PlanPythonFromInventory(inventory, digest, audit.PythonConfigFacts{})
+	runPythonLintWithFacts(ctx, root, inventory, digest, row, audit.PythonConfigFacts{})
+}
+
+func runOrdinaryPython(ctx context.Context, env nativeExecEnv, row map[string]any) {
+	inventory, digest := env.plan.Inventory, env.plan.InventoryDigest
+	runPythonLintWithFacts(ctx, env.root, inventory, digest, row, audit.ReadPythonConfigFacts(env.root, inventory, digest))
+	selection, ok := row["selection"].(audit.PythonPlan)
+	if !ok || !selection.Runnable {
+		return
+	}
+	targets := audit.ImportPythonTargets(env.gate, inventory, digest, selection)
+	row["targetEvidence"] = targets
+	gaps := auditStrings(row["coverageGaps"])
+	if !selection.Tools["lint"].Planned {
+		gaps = selection.Gaps
+	}
+	var retained []string
+	for _, g := range gaps {
+		switch g {
+		case "python-compile-result-required", "python-type-result-required", "python-test-result-required", "python-package-result-required":
+			// Recomputed for each phase from verified gate inputs.
+		default:
+			retained = append(retained, g)
+		}
+	}
+	row["coverageGaps"] = append(retained, targets.Gaps...)
+	attempts, _ := row["attempts"].(int)
+	row["attempts"] = attempts + targets.Accepted
+	records, _ := row["findingRecords"].([]audit.ResultFinding)
+	row["findingRecords"] = append(records, targets.Findings...)
+}
+
+func runPythonLintWithFacts(ctx context.Context, root string, inventory []byte, digest string, row map[string]any, facts audit.PythonConfigFacts) {
+	_, selection, missing, err := audit.PlanPythonFromInventory(inventory, digest, facts)
 	if err != nil {
 		row["coverageGaps"] = []string{"python-inventory-rejected"}
 		return
