@@ -151,7 +151,7 @@ func checkReviewAssignment(run string, plan ReviewPlan, files FrozenFiles) error
 	return nil
 }
 
-func verifyReviewEvidence(run, root string, files FrozenFiles) []string {
+func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan) []string {
 	reviews, err := ReadReviewRecords(run)
 	if err != nil {
 		return []string{err.Error()}
@@ -165,6 +165,17 @@ func verifyReviewEvidence(run, root string, files FrozenFiles) []string {
 		byPath[f.Path] = f
 	}
 	var problems []string
+	if plan != nil {
+		digests := map[string]string{}
+		for p, f := range byPath {
+			digests[p] = f.Digest
+		}
+		for _, u := range plan.Units {
+			if err := plan.checkPacket(run, u, digests); err != nil {
+				problems = append(problems, err.Error())
+			}
+		}
+	}
 	for _, rec := range reviews {
 		if len(rec.Findings) == 0 {
 			continue

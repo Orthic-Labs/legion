@@ -50,6 +50,7 @@ type ReviewPlan struct {
 	ChangedFrom    string        `json:"changedFrom,omitempty"`
 	OmittedChanges []string      `json:"omittedChanges,omitempty"`
 	Standards      []unitPath    `json:"standards,omitempty"`
+	Context        []unitPath    `json:"context,omitempty"`
 	Limits         *ReviewLimits `json:"limits,omitempty"`
 	Lenses         []ReviewLens  `json:"lenses"`
 	Units          []ReviewUnit  `json:"units"`
@@ -62,6 +63,7 @@ type unitFile struct {
 	Digest        string     `json:"digest"`
 	FilesDigest   string     `json:"filesDigest"`
 	Files         []unitPath `json:"files"`
+	Context       []unitPath `json:"context,omitempty"`
 }
 
 type unitPath struct {
@@ -151,6 +153,10 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 		scopePaths = append(scopePaths, f.Path)
 	}
 	plan := ReviewPlan{SchemaVersion: 1, Kind: ordinaryReviewPlanKind, FilesDigest: files.Digest, Sample: []string{}, Limits: &limits, Standards: reviewStandards(judged)}
+	plan.Context, err = reviewContext(files, opts.Context, opts.Isolate)
+	if err != nil {
+		return ReviewPlan{}, err
+	}
 	if sample > 0 {
 		plan.Sampled, plan.Sample = true, sampleFiles(judged, sample)
 		scopePaths = plan.Sample
@@ -200,7 +206,7 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 			if !exists {
 				uid = fmt.Sprintf("u%03d", len(plan.Units)+1)
 				current.ID = uid
-				current.Digest = unitDigest(uid, current.Files, digests)
+				current.Digest = plan.packetDigest(uid, current.Files, digests)
 				units[key] = uid
 				plan.Units = append(plan.Units, current)
 			}
@@ -248,15 +254,11 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 		return existing, nil
 	}
 	for _, u := range plan.Units {
-		doc := unitFile{SchemaVersion: 1, Kind: ordinaryUnitKind, Unit: u.ID, Digest: u.Digest, FilesDigest: files.Digest}
-		for _, p := range u.Files {
-			doc.Files = append(doc.Files, unitPath{Path: p, Digest: digests[p]})
-		}
-		raw, err := json.MarshalIndent(doc, "", "  ")
+		raw, err := plan.packet(u, digests)
 		if err != nil {
 			return ReviewPlan{}, err
 		}
-		if err := writeReviewFile(run, "units/"+u.ID+".json", append(raw, '\n')); err != nil {
+		if err := writeReviewFile(run, "units/"+u.ID+".json", raw); err != nil {
 			return ReviewPlan{}, err
 		}
 	}
@@ -298,7 +300,7 @@ func ReadReviewPlan(run string) (ReviewPlan, error) {
 		digests[f.Path] = f.Digest
 	}
 	for _, u := range plan.Units {
-		if unitDigest(u.ID, u.Files, digests) != u.Digest {
+		if plan.packetDigest(u.ID, u.Files, digests) != u.Digest {
 			return ReviewPlan{}, fmt.Errorf("unit %s does not match the frozen file list", u.ID)
 		}
 	}
@@ -423,8 +425,16 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 		return ReviewRecord{}, fmt.Errorf("unit %s was already ingested for %s", unit.ID, lens.ID)
 	}
 	byPath := map[string]FrozenFile{}
+	digests := map[string]string{}
 	for _, f := range files.Files {
 		byPath[f.Path] = f
+		digests[f.Path] = f.Digest
+	}
+	if err := plan.checkPacket(run, *unit, digests); err != nil {
+		return ReviewRecord{}, err
+	}
+	if err := plan.checkContext(root, byPath); err != nil {
+		return ReviewRecord{}, err
 	}
 	unitFiles := make([]FrozenFile, 0, len(unit.Files))
 	for _, p := range unit.Files {

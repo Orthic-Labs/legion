@@ -7,7 +7,7 @@ const auditUsage = `Usage: legion audit [ROOT] [--shellcheck PATH] [--timeout DU
        legion audit tools
        legion audit units RUN_DIR [--lens ID]... [--sample N|--changed-from REF]
                           [--resume PREVIOUS_RUN] [--unit-files N] [--unit-bytes N]
-                          [--isolate-file RELATIVE_PATH]...
+                          [--isolate-file RELATIVE_PATH]... [--context-file RELATIVE_PATH]...
        legion audit ingest --run RUN_DIR --provider ID --result FILE
        legion audit candidates RUN_DIR
        legion audit adjudicate RUN_DIR --result FILE
@@ -41,7 +41,8 @@ read is a GAP, never zero findings.
 --visual-spec reads expected.cases & captures from JSON. Supply relative PNG
 paths beside it. Missing captures or approved baselines leave a visual GAP.
 Review: units groups files for the host's reviewers. --isolate-file puts a file
-in its own unit without crediting or removing it from scope. Ingest
+in its own unit without crediting or removing it from scope. --context-file
+binds supporting material to each packet without adding review credit. Ingest
 checks each result's quotes against the frozen files and rejects a finding whose
 quote is not whole lines at the named line; groups and challenge record one
 second look per group of findings; report writes report.md and verdict.json with

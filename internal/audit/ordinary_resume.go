@@ -31,7 +31,7 @@ func ResumeReviews(run, previous string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if !slices.Equal(old.Standards, next.Standards) {
+	if !slices.Equal(old.Standards, next.Standards) || !slices.Equal(old.Context, next.Context) {
 		return 0, nil
 	}
 	records, err := ReadReviewRecords(previous)
@@ -49,10 +49,17 @@ func ResumeReviews(run, previous string) (int, error) {
 		digests[f.Path] = f.Digest
 	}
 	priorLenses := map[string]ReviewLens{}
+	if err := next.checkContext(root, byPath); err != nil {
+		return 0, err
+	}
 	for _, l := range old.Lenses {
 		priorLenses[l.ID] = l
 	}
 	units := map[string]ReviewUnit{}
+	oldUnits := map[string]ReviewUnit{}
+	for _, u := range old.Units {
+		oldUnits[u.ID] = u
+	}
 	for _, u := range next.Units {
 		units[u.ID] = u
 	}
@@ -72,12 +79,18 @@ func ResumeReviews(run, previous string) (int, error) {
 		if err := checkRecordAgainstPlan(rec, &old); err != nil {
 			return count, err
 		}
-		if len(rec.Rejected) > 0 || rec.PacketDigest != unitDigest(rec.Unit, rec.Files, digests) {
+		if len(rec.Rejected) > 0 || rec.PacketDigest != next.packetDigest(rec.Unit, rec.Files, digests) {
 			continue
 		}
 		u, ok := index[rec.Lens+"\x00"+unitDigest("", rec.Files, digests)]
 		if !ok || !slices.Equal(rec.Files, u.Files) {
 			continue
+		}
+		if err := old.checkPacket(previous, oldUnits[rec.Unit], digests); err != nil {
+			return count, err
+		}
+		if err := next.checkPacket(run, u, digests); err != nil {
+			return count, err
 		}
 		dir := filepath.Join(run, "reviews", rec.Lens)
 		if _, err := os.Lstat(filepath.Join(dir, u.ID+".json")); err == nil {

@@ -23,6 +23,7 @@ type ReviewLimits struct {
 
 type ReviewOptions struct {
 	Isolate     []string
+	Context     []string
 	Previous    string
 	Lenses      []string
 	Sample      int
@@ -148,6 +149,11 @@ func validateReviewPlan(plan ReviewPlan, files FrozenFiles) error {
 	for _, doc := range plan.Standards {
 		if eligible[doc.Path] == "" || eligible[doc.Path] != doc.Digest {
 			return fmt.Errorf("unknown review standard %q", doc.Path)
+		}
+	}
+	for i, doc := range plan.Context {
+		if eligible[doc.Path] == "" || eligible[doc.Path] != doc.Digest || i > 0 && plan.Context[i-1].Path >= doc.Path {
+			return fmt.Errorf("invalid review context %q", doc.Path)
 		}
 	}
 	if plan.Sampled {

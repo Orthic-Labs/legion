@@ -542,7 +542,7 @@ func VerifyOrdinaryRun(run string) (OrdinaryVerifyReport, error) {
 	}
 	out.Problems = append(out.Problems, checkOutputIndex(run, r.Facts)...)
 	if len(out.Drift) == 0 {
-		out.Problems = append(out.Problems, verifyReviewEvidence(run, root, r.Files)...)
+		out.Problems = append(out.Problems, verifyReviewEvidence(run, root, r.Files, r.Plan)...)
 	}
 	out.Intact = len(out.Problems) == 0 && len(out.Drift) == 0
 	return out, nil

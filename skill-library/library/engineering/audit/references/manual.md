@@ -25,6 +25,7 @@ With no scope flags, plan all applicable lenses over all judged files. Do not st
 | Specific lenses | Repeat `--lens reasoning.correctness --lens reasoning.resilience` as needed |
 | Changed files | `--changed-from <local-commit>` includes tracked changes & nonignored untracked files. Deleted or unreadable changes stay in `omittedChanges`. Check unchanged callers as context. |
 | Explicit sample | `--sample N` chooses files by hash. It cannot be combined with changed files. |
+| Supporting evidence | Repeat `--context-file <relative-path>` for a contract, caller or standard needed by every unit. It must be a judged file in the frozen inventory. Include its exact text as context even when it falls outside changed scope. Reading context grants no review credit. |
 | Continue an interrupted audit | Keep the same run if nothing changed. For changed files use a new run & `--resume <old-run>`. |
 | Bounded reviewer context | `--unit-files N --unit-bytes N` defaults to 12 files & 65,536 bytes. Limits are 256 files & 2,097,152 bytes. One larger file stays whole. |
 | Withhold a private file | Repeat `--isolate-file <relative-path>`. The file stays in scope. An unavailable reader leaves a gap. |
