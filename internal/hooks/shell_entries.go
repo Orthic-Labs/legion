@@ -182,6 +182,17 @@ func hgSplitWords(text string) (cmds [][]hgWord, nested []string) {
 // hgInnerBare is the bare text of a substitution payload.
 func hgInnerBare(inner string) string { return hgLex(stripHookHeredocs(inner)).bare }
 
+// A drive-qualified cd is a Windows path even when the command is
+// inspected on another host. Its separators are not POSIX escapes.
+func hgDriveCD(words []hgWord, prefix string) bool {
+	if len(words) != 1 || !strings.EqualFold(words[0].value, "cd") || len(prefix) < 2 || prefix[1] != ':' {
+		return false
+	}
+	drive := prefix[0]
+	return (drive >= 'a' && drive <= 'z' || drive >= 'A' && drive <= 'Z') &&
+		(len(prefix) == 2 || prefix[2] == '\\' || prefix[2] == '/')
+}
+
 func hgLex(text string) hgLexed {
 	var cmds [][]hgWord
 	var nested []string
@@ -225,6 +236,11 @@ func hgLex(text string) hgLexed {
 		case c == ' ' || c == '\t' || c == '\r':
 			endWord()
 			emit(" ")
+		case c == '\\' && hgDriveCD(words, value.String()):
+			emit("\\")
+			rebuilt.WriteByte(c)
+			value.WriteByte(c)
+			in = true
 		case c == '\\' && i+1 < n:
 			rebuilt.WriteString(text[i : i+2])
 			value.WriteByte(text[i+1])

@@ -60,3 +60,18 @@ func TestLiveRunProjectFollowsACdIntoALinkedWorktree(t *testing.T) {
 		t.Fatalf("worktree and main must share one repo key: %q vs %q", mainID.repoKey, wtID.repoKey)
 	}
 }
+
+func TestDriveCDKeepsWindowsSeparatorsWithoutChangingShellEscapes(t *testing.T) {
+	for command, want := range map[string]string{
+		`cd D:\scratch\linked && gate build . --workspace root`:       `D:\scratch\linked`,
+		`cd d:\ && gate build . --workspace root`:                     `d:\`,
+		`cd "D:\my checkout\linked" && gate build . --workspace root`: `D:\my checkout\linked`,
+		`cd my\ checkout && gate build . --workspace root`:            `my checkout`,
+		`cd /tmp/a\ b && gate build . --workspace root`:               `/tmp/a b`,
+	} {
+		got := ParseShellEntries(command)
+		if len(got) != 2 || got[0].Exe != "cd" || len(got[0].Argv) != 1 || got[0].Argv[0] != want || got[1].Exe != "gate" {
+			t.Errorf("%q: %+v", command, got)
+		}
+	}
+}
