@@ -178,6 +178,9 @@ func rowFromTool(p PlannedProvider, kind string, o ToolOutcome) (CheckRow, []Too
 	row.Status, row.Gaps, row.Reason, row.Close = CheckGap, o.Gaps, o.Reason, o.Close
 	if !contains(o.Gaps, GapToolHeld) && !contains(o.Gaps, GapNoToolInput) {
 		row.Rerun = "legion audit " + FolderToken
+		if row.Close == "" {
+			row.Close = toolRecovery(row.ID, row.Gaps)
+		}
 	}
 	return row, o.Findings
 }
@@ -312,9 +315,41 @@ func truncateReason(s string) string {
 	return s
 }
 
+// A rerun alone cannot repair a missing input. Name the evidence the next
+// attempt needs without directing the audit to execute a project script.
+func toolRecovery(id string, gaps []string) string {
+	step := ""
+	for _, g := range gaps {
+		switch {
+		case strings.HasPrefix(g, "node-modules-missing:"):
+			step = "restore the installed dependency tree matching each package and lockfile"
+		case strings.HasPrefix(g, "no-lockfile:"):
+			step = "supply each selected package's matching lockfile"
+		case strings.HasPrefix(g, "nginx-"):
+			step = "resolve the recorded include, syntax or scope problem in the Nginx inputs"
+		case strings.HasSuffix(g, "-output-unreadable"):
+			step = "check the saved scanner output and provide a complete report in the supported format"
+		case strings.Contains(g, "-exit-") || strings.HasSuffix(g, "-timeout"):
+			step = "inspect the failing invocation and its saved output, then resolve the tool error"
+		}
+		if step != "" {
+			break
+		}
+	}
+	if id == "supply-chain.license-sbom-provenance" {
+		step = "supply the license, SPDX or CycloneDX inventory and provenance for this tree"
+	}
+	if step == "" {
+		return ""
+	}
+	return step + " and rerun legion audit " + FolderToken
+}
+
 // GapAdvice names the step that closes a gap, or returns "" when no command closes it yet.
 func GapAdvice(gap string) string {
 	switch {
+	case gap == "code.python:python-zero-files-selected":
+		return "supply the Python source for the selected project or account for the unsupported inputs, then rerun legion audit " + FolderToken
 	case gap == "shellcheck-tool-unavailable":
 		return "install ShellCheck (brew install shellcheck, apt install shellcheck or scoop install shellcheck), then rerun: legion audit " + FolderToken
 	case gap == "ruff-tool-unavailable":

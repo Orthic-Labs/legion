@@ -163,6 +163,36 @@ func TestOrdinaryAuditAReadableScannerReportIsCheckedWithoutAReviewer(t *testing
 	}
 }
 
+func TestOrdinaryPythonNeedsSourceOrProjectEvidence(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("PATH", t.TempDir())
+	write := func(name, data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("entry.ts", "export const ready = true;\n")
+	write("package.json", "{\"name\":\"ordinary-example\"}\n")
+	plain := readFacts(t, newRun(t, root))
+	if row := mustRow(t, plain, "code.python"); row.Status != audit.CheckNA || row.Reason == "" {
+		t.Fatalf("no Python inputs: %+v", row)
+	}
+	if row := mustRow(t, plain, "supply-chain.license-sbom-provenance"); row.Status != audit.CheckGap || !strings.Contains(row.Close, "CycloneDX") {
+		t.Fatalf("need a concrete recovery step: %+v", row)
+	}
+	write("pyproject.toml", "[project]\nname = 'sample'\n")
+	row := mustRow(t, readFacts(t, newRun(t, root)), "code.python")
+	if row.Status != audit.CheckGap || !strings.Contains(row.Close, "Python source") {
+		t.Fatalf("configured Python must remain visible: %+v", row)
+	}
+	write("entry.py", "print(1)\n")
+	row = mustRow(t, readFacts(t, newRun(t, root)), "code.python")
+	if row.Status != audit.CheckGap || !contains(row.Gaps, "ruff-tool-unavailable") {
+		t.Fatalf("Python source without Ruff: %+v", row)
+	}
+}
+
 func TestOrdinaryGoToolsCountAllNestedModuleInputsEvenWhenUnavailable(t *testing.T) {
 	root := t.TempDir()
 	for _, folder := range []string{"qa", "nested/utility"} {

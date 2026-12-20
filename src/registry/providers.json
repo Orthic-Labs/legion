@@ -832,7 +832,38 @@
         "provider-result"
       ],
       "selector": {
-        "op": "always"
+        "op": "any",
+        "selectors": [
+          {
+            "op": "anyExtension",
+            "extensions": [
+              "py",
+              "pyi",
+              "pyw",
+              "pyx",
+              "pxd",
+              "ipynb"
+            ]
+          },
+          {
+            "op": "anyPath",
+            "patterns": [
+              "**/pyproject.toml",
+              "**/ruff.toml",
+              "**/.ruff.toml",
+              "**/setup.cfg",
+              "**/requirements*.txt",
+              "**/Pipfile",
+              "**/Pipfile.lock",
+              "**/poetry.lock",
+              "**/uv.lock",
+              "**/tox.ini",
+              "**/mypy.ini",
+              "**/pytest.ini",
+              "**/.python-version"
+            ]
+          }
+        ]
       },
       "denominatorKind": "selected-scope",
       "runner": {
