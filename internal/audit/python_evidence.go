@@ -14,6 +14,10 @@ type PythonFinding struct {
 }
 
 type PythonEvidenceResult struct {
+	FileList          []byte   `json:"-"`
+	ListCommand       []string `json:"-"`
+	ListExit          *int     `json:"-"`
+	LintScopeProven   bool
 	Status            string
 	Findings          []PythonFinding
 	FindingsTruncated int
@@ -26,7 +30,7 @@ type PythonEvidenceResult struct {
 	CoverageProven    bool
 	Command           []string
 	ExitCode          *int
-	RawReport         []byte
+	RawReport         []byte `json:"-"`
 }
 
 // normalizePythonEvidencePath accepts report paths relative to StageRoot or

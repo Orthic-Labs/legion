@@ -76,7 +76,7 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 	}
 	evidence := map[string]string{}
 	for _, r := range records {
-		if r.Output != "" {
+		if r.Output != "" && r.Check != "code.javascript.native" && r.Check != "code.python" {
 			evidence[r.Check] = r.Output
 		}
 	}

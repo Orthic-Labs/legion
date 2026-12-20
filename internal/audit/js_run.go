@@ -9,12 +9,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -51,8 +53,8 @@ type JSRunConfig struct {
 }
 
 // RunJSNative executes one pinned Biome or Oxlint unit. A result with gaps is
-// intentionally returned for partial coverage; clean means only Oxlint proved
-// its reported denominator.
+// intentionally returned for partial coverage. A clean runtime result needs
+// the full named set in an isolated stage and a matching processed count.
 func RunJSNative(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error) {
 	if ctx == nil || cfg.Distribution.linter != cfg.Linter || cfg.Linter == "" || !cfg.Linter.Known() || cfg.Distribution.executable == "" || strings.ContainsAny(cfg.Distribution.executable, "\x00\r\n") {
 		return JSEvidenceResult{}, ErrJSRun
@@ -217,6 +219,15 @@ func RunJSNative(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error)
 	result, err := VerifyJSUnit(input)
 	result.DistributionDigest = cfg.Distribution.distributionDigest
 	result.ExecutableDigest = toolDigest
+	result.Command = append([]string{string(cfg.Linter)}, args...)
+	result.Version = cfg.Distribution.version
+	result.ExitCode = exit
+	result.RawReport = append([]byte(nil), stdout.buf.Bytes()...)
+	if err == nil {
+		result.ExecutionProven = true
+		result.ProvenanceProven = true
+		reconcileStagedJS(&result, cfg.Linter)
+	}
 	return result, err
 }
 
@@ -386,3 +397,34 @@ const ownedBiomeJSON = `{
     }
   }
 }`
+
+// Only the process boundary can bind counts to actual inputs. The owned
+// configuration and isolated directory admit exactly the named files. A JSON
+// report supplied by a caller without that isolation remains unproven.
+func reconcileStagedJS(out *JSEvidenceResult, linter JSLinter) {
+	if !out.ExecutionProven || !out.ProvenanceProven || out.FilesExpected < 1 || out.ExitCode == nil || (*out.ExitCode != 0 && *out.ExitCode != 1) {
+		return
+	}
+	if linter == JSLinterBiome && slices.Contains(out.Gaps, biomeGap(biomeScannedSetUnproven)) {
+		var report struct {
+			Command string
+			Summary struct{ Changed, Unchanged, Skipped, DiagnosticsNotPrinted *int }
+		}
+		if json.Unmarshal(out.RawReport, &report) != nil || report.Command != "lint" {
+			return
+		}
+		s := report.Summary
+		if s.Changed == nil || s.Unchanged == nil || s.Skipped == nil || s.DiagnosticsNotPrinted == nil || *s.Changed != 0 || *s.Skipped != 0 || *s.DiagnosticsNotPrinted != 0 || *s.Unchanged != out.FilesExpected {
+			return
+		}
+		out.FilesScanned = s.Unchanged
+		out.Gaps = slices.DeleteFunc(out.Gaps, func(g string) bool { return g == biomeGap(biomeScannedSetUnproven) })
+		if len(out.Gaps) == 0 && out.Status == "incomplete" && *out.ExitCode == 0 && len(out.Findings) == 0 {
+			out.Status = "clean"
+		}
+	}
+	if out.FindingsTruncated > 0 {
+		out.Gaps = append(out.Gaps, fmt.Sprintf("%s-findings-truncated:%d", linter, out.FindingsTruncated))
+	}
+	out.CoverageProven = len(out.Gaps) == 0 && out.FilesScanned != nil && *out.FilesScanned == out.FilesExpected && (out.Status == "clean" || out.Status == "findings")
+}

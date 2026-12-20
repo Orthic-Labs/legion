@@ -383,10 +383,19 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		gaps := auditStrings(row["coverageGaps"])
 		if p.ID == "code.python" {
 			recordRuff(ctx, env, p.ID, row, gaps)
+		} else {
+			recordJS(env.tools, p.ID, row)
 		}
 		attempts, _ := row["attempts"].(int)
 		details := map[string]any{"selection": row["selection"], "attempts": attempts}
-		result := providerOutcome(p, "finished", attempts, "partial", false, gaps, nil, details)
+		if env.ordinary {
+			details["execution"] = row["execution"]
+		}
+		status, complete := "partial", false
+		if env.ordinary && len(gaps) == 0 && attempts > 0 {
+			status, complete = "complete", true
+		}
+		result := providerOutcome(p, "finished", attempts, status, complete, gaps, nil, details)
 		records, _ := row["findingRecords"].([]audit.ResultFinding)
 		kept, dropped := frozenFindings(plan, p.ID, records)
 		if len(kept) > 0 {
@@ -618,5 +627,28 @@ func recordRuff(ctx context.Context, env nativeExecEnv, check string, row map[st
 	handle := env.tools.probe(ctx, check, "ruff", "ruff", command)
 	if ran {
 		handle.ran(evidence.ExitCode, "tools/ruff.json", evidence.RawReport)
+		if len(evidence.ListCommand) > 0 {
+			list := env.tools.probe(ctx, check, "ruff", "ruff", evidence.ListCommand)
+			list.ran(evidence.ListExit, "tools/ruff-files.txt", evidence.FileList)
+		}
+	}
+}
+
+func recordJS(log *toolLog, check string, row map[string]any) {
+	if log == nil {
+		return
+	}
+	results, _ := row["execution"].([]jsObservations)
+	log.mu.Lock()
+	defer log.mu.Unlock()
+	for _, obs := range results {
+		name := string(obs.Tool)
+		if len(obs.Units) == 0 {
+			log.runs = append(log.runs, toolRun{record: audit.ToolRecord{Check: check, Name: name, Status: "unavailable", Command: []string{name}}})
+		}
+		for i, unit := range obs.Units {
+			rec := audit.ToolRecord{Check: check, Name: name, Directory: unit.PackageDir, Version: unit.Version, Command: unit.Command, ExitCode: unit.ExitCode, Status: "ran", Output: fmt.Sprintf("tools/%s-%d.json", name, i)}
+			log.runs = append(log.runs, toolRun{record: rec, output: unit.RawReport})
+		}
 	}
 }

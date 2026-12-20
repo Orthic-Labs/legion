@@ -111,7 +111,7 @@ func RunRuff(ctx context.Context, root string, inventory []byte, digest, tool st
 		return PythonEvidenceResult{Status: string(parsed.Status), Gaps: parsed.Gaps, ReportDigest: parsed.ReportDigest}, ErrRuffExecution
 	}
 	out := PythonEvidenceResult{Status: string(parsed.Status), FindingsTruncated: parsed.FindingsTruncated, ReportDigest: parsed.ReportDigest, ExecutionProven: true, Gaps: []string{"lint-scope-unproven"}}
-	out.Command = []string{"ruff", "check", "--isolated", "--no-cache", "--output-format", "json", "--", fmt.Sprintf("<%d files>", len(selected))}
+	out.Command = append([]string{"ruff"}, args...)
 	out.ExitCode = exit
 	out.RawReport = append([]byte(nil), stdout.buf.Bytes()...)
 	allowed := make(map[string]struct{}, len(selected))
@@ -126,6 +126,23 @@ func RunRuff(ctx context.Context, root string, inventory []byte, digest, tool st
 		out.Findings = append(out.Findings, PythonFinding{Rule: f.Rule, Severity: f.Severity, Path: path, Message: f.Message, Line: f.Line})
 	}
 	out.AffectedFiles = len(uniqueRuffPaths(out.Findings))
+	listArgs := append([]string{"check", "--isolated", "--no-cache", "--show-files", "--"}, args[6:]...)
+	list := exec.CommandContext(runCtx, bin, listArgs...)
+	list.WaitDelay = 2 * time.Second
+	list.Dir, list.Env = stage, ruffEnvironment()
+	var names, diagnostics boundedRuffBuffer
+	list.Stdout, list.Stderr = &names, &diagnostics
+	out.ListExit = ruffExitCode(list.Run())
+	out.ListCommand = append([]string{"ruff"}, listArgs...)
+	out.FileList = append([]byte(nil), names.buf.Bytes()...)
+	if out.ListExit != nil && *out.ListExit == 0 && runCtx.Err() == nil && !names.overflow && !diagnostics.overflow && diagnostics.buf.Len() == 0 && exactRuffSelection(out.FileList, stage, allowed) {
+		out.CheckedFiles = len(allowed)
+		out.LintScopeProven = true
+		out.Gaps = nil
+	}
+	if out.FindingsTruncated > 0 {
+		out.Gaps = append(out.Gaps, fmt.Sprintf("ruff-findings-truncated:%d", out.FindingsTruncated))
+	}
 	return out, nil
 }
 
@@ -255,3 +272,24 @@ func uniqueRuffPaths(findings []PythonFinding) map[string]struct{} {
 }
 
 var _ io.Writer = (*boundedRuffBuffer)(nil)
+
+// Ruff's --show-files resolves the same explicit inputs in the same isolated
+// tree. Require exact membership and multiplicity before crediting lint scope.
+func exactRuffSelection(raw []byte, stage string, allowed map[string]struct{}) bool {
+	if len(allowed) == 0 || len(raw) == 0 {
+		return false
+	}
+	lines := strings.Split(strings.TrimSuffix(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n"), "\n")
+	if len(lines) != len(allowed) {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, line := range lines {
+		name, ok := normalizePythonEvidencePath(line, stage, allowed)
+		if !ok || seen[name] {
+			return false
+		}
+		seen[name] = true
+	}
+	return true
+}
