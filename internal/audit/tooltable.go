@@ -34,16 +34,17 @@ const (
 
 // ToolInvocation is one run of a tool: a fixed argument list plus the frozen files it is given.
 type ToolInvocation struct {
-	Source   string
-	Expected []string
-	Exe      string
-	Dir      string
-	Args     []string
-	Files    []string
-	Output   string
-	OKExits  []int
-	Rules    string
-	RuleName string
+	cargoHome string
+	Source    string
+	Expected  []string
+	Exe       string
+	Dir       string
+	Args      []string
+	Files     []string
+	Output    string
+	OKExits   []int
+	Rules     string
+	RuleName  string
 }
 
 // ToolReadInput is what a reader gets from one finished invocation.
@@ -555,10 +556,24 @@ func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolT
 	}
 	results := make([]specResult, len(specs))
 	var wg sync.WaitGroup
+	// The policy scanner can use the same public advisory data as the lock
+	// scanner. All unrelated checks retain their independent execution.
+	var advisories sync.WaitGroup
+	for _, spec := range specs {
+		if spec.Name == "cargo-audit" {
+			advisories.Add(1)
+		}
+	}
 	for i, spec := range specs {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			switch spec.Name {
+			case "cargo-audit":
+				defer advisories.Done()
+			case "cargo-deny":
+				advisories.Wait()
+			}
 			results[i] = runToolSpec(ctx, root, in, frozen, spec)
 		}()
 	}
@@ -702,6 +717,19 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 			res.gaps = append(res.gaps, exe+"-version-unverified")
 			res.close = install
 			continue
+		}
+		switch exe {
+		case "cargo-audit", "cargo-deny", "cargo-outdated":
+			home, err := in.scanners.cargo.prepare(ctx, root, exe != "cargo-audit")
+			if err != nil {
+				record.Status = "input-rejected"
+				res.records = append(res.records, record)
+				res.gaps = append(res.gaps, exe+"-offline-cache-unavailable")
+				res.reason = "Provide an isolated data export in " + cargoDataVariable + " and rerun the audit"
+				continue
+			}
+			inv = cargoScannerInvocation(inv, exe, r.version, home, n)
+			record.Command = append([]string{exe}, inv.Args...)
 		}
 		work := root
 		if spec.Check != "secrets.current-history" && exe != "license-checker" {
@@ -888,6 +916,9 @@ func invokeTool(ctx context.Context, project, root, bin, exe string, inv ToolInv
 	defer os.RemoveAll(outDir)
 	for i, a := range args {
 		args[i] = strings.ReplaceAll(a, toolOutDir, outDir)
+		if inv.cargoHome != "" && a == cargoScannerHome+rustSecDatabase {
+			args[i] = filepath.FromSlash(inv.cargoHome + rustSecDatabase)
+		}
 	}
 	if inv.Rules != "" {
 		name := inv.RuleName
@@ -922,6 +953,9 @@ func invokeTool(ctx context.Context, project, root, bin, exe string, inv ToolInv
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = filepath.Join(root, filepath.FromSlash(inv.Dir))
 	cmd.Env = scannerEnv(outDir, project)
+	if inv.cargoHome != "" {
+		cmd.Env = append(cmd.Env, "CARGO_HOME="+inv.cargoHome)
+	}
 	switch exe {
 	case "uv", "pip-audit":
 		if inv.Rules != "" {

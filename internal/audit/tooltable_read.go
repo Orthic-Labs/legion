@@ -527,7 +527,9 @@ func readCargoAudit(in ToolReadInput) ([]ToolFinding, error) {
 	}
 	var report struct {
 		Vulnerabilities *struct {
-			List []struct {
+			Found *bool
+			Count *int
+			List  []struct {
 				Advisory struct{ ID, Title string }
 				Package  struct{ Name, Version string }
 			}
@@ -535,6 +537,10 @@ func readCargoAudit(in ToolReadInput) ([]ToolFinding, error) {
 	}
 	if err := json.Unmarshal(body, &report); err != nil || report.Vulnerabilities == nil {
 		return nil, errors.New("cargo-audit report has no vulnerabilities section")
+	}
+	vulns := report.Vulnerabilities
+	if vulns.Found == nil || vulns.Count == nil || vulns.List == nil || *vulns.Count != len(vulns.List) || *vulns.Found != (len(vulns.List) > 0) {
+		return nil, errors.New("cargo-audit totals do not match its advisory list")
 	}
 	lock := in.relative("Cargo.lock")
 	var out []ToolFinding
@@ -548,37 +554,67 @@ func readCargoAudit(in ToolReadInput) ([]ToolFinding, error) {
 }
 
 func readCargoDeny(in ToolReadInput) ([]ToolFinding, error) {
+	type counts struct {
+		Errors, Warnings *int
+	}
 	dec := json.NewDecoder(bytes.NewReader(in.Stderr))
 	manifest := in.relative("Cargo.toml")
 	var out []ToolFinding
-	summary := false
+	summary, nerr, nwarn := false, 0, 0
 	for {
 		var line struct {
 			Type   string
 			Fields struct {
-				Code     string
-				Message  string
-				Severity string
+				Code, Message, Severity, Level      string
+				Advisories, Bans, Licenses, Sources *counts
 			}
 		}
 		err := dec.Decode(&line)
 		if errors.Is(err, io.EOF) {
 			break
 		}
-		if err != nil {
-			return nil, fmt.Errorf("cargo-deny output is not JSON lines: %w", err)
+		if err != nil || summary {
+			return nil, errors.New("malformed cargo-deny output or extra data after its summary")
 		}
+		f := line.Fields
 		switch line.Type {
 		case "summary":
 			summary = true
-		case "diagnostic":
-			if line.Fields.Severity == "error" || line.Fields.Severity == "warning" {
-				code := line.Fields.Code
-				if code == "" {
-					code = "cargo-deny"
+			wantErr, wantWarn := 0, 0
+			for _, c := range []*counts{f.Advisories, f.Bans, f.Licenses, f.Sources} {
+				if c == nil || c.Errors == nil || c.Warnings == nil || *c.Errors < 0 || *c.Warnings < 0 || *c.Errors > nerr || *c.Warnings > nwarn {
+					return nil, errors.New("cargo-deny summary is missing or inconsistent")
 				}
-				out = append(out, newToolFinding("cargo-deny", code, line.Fields.Severity, manifest, 0, line.Fields.Message))
+				wantErr += *c.Errors
+				wantWarn += *c.Warnings
 			}
+			if nerr != wantErr || nwarn != wantWarn || (nerr > 0) != (in.Exit != 0) {
+				return nil, errors.New("cargo-deny diagnostics disagree with its summary or exit status")
+			}
+		case "diagnostic":
+			switch f.Severity {
+			case "error":
+				nerr++
+			case "warning":
+				nwarn++
+			case "note", "help":
+				continue
+			default:
+				return nil, errors.New("unsupported cargo-deny diagnostic severity")
+			}
+			if f.Message == "" {
+				return nil, errors.New("cargo-deny diagnostic has no message")
+			}
+			if f.Code == "" {
+				f.Code = "cargo-deny"
+			}
+			out = append(out, newToolFinding("cargo-deny", f.Code, f.Severity, manifest, 0, f.Message))
+		case "log":
+			if strings.EqualFold(f.Level, "error") {
+				return nil, errors.New("cargo-deny could not check the offline inputs and policy database")
+			}
+		default:
+			return nil, errors.New("unsupported cargo-deny record")
 		}
 	}
 	if !summary {
@@ -618,22 +654,36 @@ func readCargoOutdated(in ToolReadInput) ([]ToolFinding, error) {
 	if err != nil {
 		return nil, err
 	}
-	var report struct {
-		Dependencies *[]struct {
-			Name    string
-			Project string
-			Latest  string
-		}
-	}
-	if err := json.Unmarshal(body, &report); err != nil || report.Dependencies == nil {
-		return nil, errors.New("cargo-outdated report has no dependencies list")
-	}
+	// A workspace emits one JSON document per crate, including crates with
+	// no updates. Never discard later members or accept a malformed tail.
+	dec := json.NewDecoder(bytes.NewReader(body))
 	lock := in.relative("Cargo.lock")
 	var out []ToolFinding
-	for _, d := range *report.Dependencies {
-		if d.Latest != "" && d.Latest != "---" && d.Latest != d.Project {
-			out = append(out, newToolFinding("cargo-outdated", d.Name, "low", lock, 0, fmt.Sprintf("%s is at %s, latest is %s", d.Name, d.Project, d.Latest)))
+	seen := map[string]bool{}
+	for {
+		var report struct {
+			Crate        string `json:"crate_name"`
+			Dependencies *[]struct{ Name, Project, Latest string }
 		}
+		err := dec.Decode(&report)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil || report.Crate == "" || seen[report.Crate] || report.Dependencies == nil {
+			return nil, errors.New("cargo-outdated report has a missing, repeated or malformed crate")
+		}
+		seen[report.Crate] = true
+		for _, d := range *report.Dependencies {
+			if d.Name == "" || d.Project == "" || d.Latest == "" {
+				return nil, errors.New("incomplete cargo-outdated dependency")
+			}
+			if d.Latest != "---" && d.Latest != d.Project {
+				out = append(out, newToolFinding("cargo-outdated", d.Name, "low", lock, 0, fmt.Sprintf("%s uses %s %s, latest in the offline index is %s", report.Crate, d.Name, d.Project, d.Latest)))
+			}
+		}
+	}
+	if len(seen) == 0 {
+		return nil, errors.New("cargo-outdated printed no crate reports")
 	}
 	return out, nil
 }

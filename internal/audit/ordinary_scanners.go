@@ -16,13 +16,15 @@ import (
 // Project launchers, package-manager hooks and scanner configuration are never
 // implicitly discovered. History and installed licenses have separate selectors.
 type scannerInputs struct {
-	root string
-	once sync.Once
-	dir  string
-	err  error
+	cargo cargoScannerData
+	root  string
+	once  sync.Once
+	dir   string
+	err   error
 }
 
 func (s *scannerInputs) close() {
+	s.cargo.close()
 	if s.dir != "" {
 		_ = os.RemoveAll(s.dir)
 	}
