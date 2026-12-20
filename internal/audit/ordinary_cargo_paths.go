@@ -24,6 +24,18 @@ func bindCargoPaths(stage *os.Root, name string) error {
 	if toml.Unmarshal(raw, &doc) != nil {
 		return fmt.Errorf("cannot read frozen manifest %q", name)
 	}
+	// A relative path inside the lockfile's workspace must stay relative.
+	// Otherwise the scanner sees a second identity for its copied member.
+	workspace := filepath.Dir(name)
+	for dir := workspace; ; dir = filepath.Dir(dir) {
+		if info, e := stage.Lstat(filepath.Join(dir, "Cargo.lock")); e == nil && info.Mode().IsRegular() {
+			workspace = dir
+			break
+		}
+		if dir == "." {
+			break
+		}
+	}
 	changed := false
 	bind := func(table map[string]any) error {
 		for _, entry := range table {
@@ -45,7 +57,11 @@ func bindCargoPaths(stage *os.Root, name string) error {
 			if err != nil || !info.Mode().IsRegular() {
 				return fmt.Errorf("missing frozen Cargo manifest for %q", target)
 			}
-			if !filepath.IsLocal(rel) {
+			within, err := filepath.Rel(workspace, target)
+			if err != nil {
+				return err
+			}
+			if !filepath.IsLocal(within) {
 				d["path"] = filepath.ToSlash(filepath.Join(stage.Name(), target))
 				changed = true
 			}

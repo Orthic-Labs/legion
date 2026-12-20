@@ -63,4 +63,12 @@ path = "../unrelated"
 			t.Errorf("accepted unverified path %q", bad)
 		}
 	}
+	writeTree(t, root, map[string]string{"Cargo.lock": "version = 4\n", "app/Cargo.toml": manifest})
+	if err := bindCargoPaths(stage, name); err != nil {
+		t.Fatal(err)
+	}
+	after, err := stage.ReadFile(name)
+	if err != nil || string(after) != manifest {
+		t.Fatal("changed identity of dependency in same workspace", err)
+	}
 }
