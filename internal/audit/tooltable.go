@@ -366,10 +366,11 @@ func toolTable() []ToolSpec {
 			}, Read: readGitleaks},
 		{Check: "container.iac", Name: "trivy", Install: "brew install trivy", VersionArgs: []string{"--version"}, NoInput: "no Dockerfile, compose, Terraform or YAML file",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				if len(in.named(isIaC)) == 0 {
+				files := in.named(isIaC)
+				if len(files) == 0 {
 					return nil, nil
 				}
-				return []ToolInvocation{{Args: []string{"config", "--format", "json", "--quiet", "--skip-check-update", "--skip-version-check", "--exit-code", "0", "."}, OKExits: []int{0}}}, nil
+				return []ToolInvocation{{Expected: files, Args: []string{"config", "--format", "json", "--quiet", "--skip-check-update", "--skip-version-check", "--exit-code", "0", "--include-non-failures", "."}, OKExits: []int{0}}}, nil
 			}, Read: readTrivyConfig},
 		{Check: "security.scanner-squawk", MaxSeverity: "medium", Name: "squawk", Install: "npm install --global squawk-cli (or: brew install squawk)", NoInput: "no SQL file",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
@@ -728,7 +729,7 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		if exe == "uv" {
 			install = uvInstall
 		}
-		if len(record.Inputs) == 0 && exe == "tsc" {
+		if len(record.Inputs) == 0 && (exe == "tsc" || exe == "trivy") {
 			record.Inputs = slices.Clone(inv.Expected)
 		}
 		r := exes[exe]
@@ -842,7 +843,11 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		if err != nil {
 			res.gaps = append(res.gaps, exe+"-output-unreadable")
 			res.reason = truncateReason(err.Error())
-			continue
+			// A reader may return validated findings alongside a coverage gap.
+			// Keep these findings while the check remains incomplete.
+			if len(found) == 0 {
+				continue
+			}
 		}
 		if exe == "tsc" {
 			var coverage []string
@@ -857,6 +862,9 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 			f.Check = spec.Check
 			f.Severity = CapSeverity(f.Severity, spec.MaxSeverity)
 			if p := locationPath(f.Location); !spec.AnyPath && p != "" && !frozen[p] {
+				if slices.Contains([]string{"semgrep", "opengrep", "ast-grep", "trivy", "detekt"}, exe) {
+					res.gaps = append(res.gaps, exe+"-diagnostic-outside-frozen-inputs")
+				}
 				continue
 			}
 			res.findings = append(res.findings, f)

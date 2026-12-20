@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -14,6 +16,14 @@ import (
 )
 
 func jsonBody(in ToolReadInput) ([]byte, error) {
+	body, err := reportBody(in)
+	if err == nil && string(body) == "null" {
+		return nil, errors.New("the tool printed a null report")
+	}
+	return body, err
+}
+
+func reportBody(in ToolReadInput) ([]byte, error) {
 	body := bytes.TrimSpace(in.Stdout)
 	if in.Inv.Output != "" {
 		if in.Inv.Output == "stderr" {
@@ -314,7 +324,8 @@ func readHadolint(in ToolReadInput) ([]ToolFinding, error) {
 }
 
 func readActionlint(in ToolReadInput) ([]ToolFinding, error) {
-	body, err := jsonBody(in)
+	// The actionlint template emits null for a successful empty input list.
+	body, err := reportBody(in)
 	if err != nil {
 		return nil, err
 	}
@@ -921,6 +932,26 @@ func readZizmor(in ToolReadInput) ([]ToolFinding, error) {
 	return out, nil
 }
 
+func scannerPath(in ToolReadInput, raw string) (string, error) {
+	p := in.relative(raw)
+	if strings.TrimSpace(raw) == "" || !safeReasoningPath(p) || strings.ContainsAny(p, ":\r\n") ||
+		!filepath.IsLocal(filepath.FromSlash(p)) || len(in.Inv.Files) > 0 && !slices.Contains(in.Inv.Files, p) {
+		return "", errors.New("scanner location is outside its assigned input")
+	}
+	return p, nil
+}
+
+func scannerFinding(in ToolReadInput, tool, rule, severity, file string, line int, message string) (ToolFinding, error) {
+	if strings.TrimSpace(rule) == "" || strings.TrimSpace(message) == "" || severity == "" || line <= 0 {
+		return ToolFinding{}, errors.New("incomplete scanner diagnostic")
+	}
+	p, err := scannerPath(in, file)
+	if err != nil {
+		return ToolFinding{}, err
+	}
+	return newToolFinding(tool, rule, severity, p, line, message), nil
+}
+
 func readSemgrep(in ToolReadInput) ([]ToolFinding, error) {
 	body, err := jsonBody(in)
 	if err != nil {
@@ -933,18 +964,35 @@ func readSemgrep(in ToolReadInput) ([]ToolFinding, error) {
 			Start   struct{ Line int }
 			Extra   struct{ Message, Severity string }
 		}
-		Errors []json.RawMessage
+		Errors  *[]json.RawMessage
+		Paths   struct{ Scanned *[]string }
+		Skipped []json.RawMessage `json:"skipped_rules"`
 	}
-	if err := json.Unmarshal(body, &report); err != nil || report.Results == nil {
-		return nil, errors.New("semgrep report has no results list")
+	if err := json.Unmarshal(body, &report); err != nil || report.Results == nil || report.Errors == nil || report.Paths.Scanned == nil || len(report.Skipped) != 0 {
+		return nil, errors.New("semgrep report lacks results, error or input accounting, or skipped rules")
 	}
-	if len(report.Errors) > 0 {
-		return nil, fmt.Errorf("the scanner reported %d errors, so some files were not scanned", len(report.Errors))
+	if len(*report.Errors) > 0 {
+		return nil, fmt.Errorf("the scanner reported %d errors, so some files were not scanned", len(*report.Errors))
 	}
-	severity := map[string]string{"ERROR": "high", "WARNING": "medium", "INFO": "low"}
+	scanned := map[string]bool{}
+	for _, file := range *report.Paths.Scanned {
+		p, err := scannerPath(in, file)
+		if err != nil || scanned[p] {
+			return nil, errors.New("semgrep reported duplicate or invalid inputs")
+		}
+		scanned[p] = true
+	}
+	severity := map[string]string{"ERROR": "high", "WARNING": "medium", "INFO": "low", "CRITICAL": "high", "HIGH": "high", "MEDIUM": "medium", "LOW": "low"}
 	var out []ToolFinding
 	for _, r := range *report.Results {
-		out = append(out, newToolFinding("semgrep", r.CheckID, severity[r.Extra.Severity], in.relative(r.Path), r.Start.Line, r.Extra.Message))
+		f, err := scannerFinding(in, "semgrep", r.CheckID, severity[r.Extra.Severity], r.Path, r.Start.Line, r.Extra.Message)
+		if err != nil || !scanned[in.relative(r.Path)] {
+			return nil, errors.New("semgrep returned an invalid or unscanned diagnostic")
+		}
+		out = append(out, f)
+	}
+	if len(scanned) == 0 || len(in.Inv.Files) > 0 && len(scanned) != len(in.Inv.Files) {
+		return out, fmt.Errorf("scanner reported %d examined inputs for %d explicit inputs", len(scanned), len(in.Inv.Files))
 	}
 	return out, nil
 }
@@ -959,14 +1007,21 @@ func readAstGrep(in ToolReadInput) ([]ToolFinding, error) {
 		RuleID   string `json:"ruleId"`
 		Message  string
 		Severity string
-		Range    struct{ Start struct{ Line int } }
+		Range    struct{ Start struct{ Line *int } }
 	}
 	if err := json.Unmarshal(body, &rows); err != nil {
 		return nil, fmt.Errorf("ast-grep report is not a JSON array: %w", err)
 	}
 	var out []ToolFinding
 	for _, r := range rows {
-		out = append(out, newToolFinding("ast-grep", r.RuleID, r.Severity, in.relative(r.File), r.Range.Start.Line+1, r.Message))
+		if r.Range.Start.Line == nil || !slices.Contains([]string{"error", "warning", "info", "hint"}, r.Severity) {
+			return nil, errors.New("ast-grep returned a missing line or unknown severity")
+		}
+		f, err := scannerFinding(in, "ast-grep", r.RuleID, r.Severity, r.File, *r.Range.Start.Line+1, r.Message)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, f)
 	}
 	return out, nil
 }
@@ -1022,30 +1077,59 @@ func readTrivyConfig(in ToolReadInput) ([]ToolFinding, error) {
 		return nil, err
 	}
 	var report struct {
-		Results []struct {
+		SchemaVersion int
+		Results       []struct {
 			Target            string
+			MisconfSummary    *struct{ Successes, Failures, Exceptions int }
 			Misconfigurations []struct {
-				ID, AVDID, Title, Message, Severity, Status string
-				CauseMetadata                               struct{ StartLine int }
+				ID, Title, Message, Severity, Status string
+				CauseMetadata                        struct{ StartLine int }
 			}
 		}
 	}
-	if err := json.Unmarshal(body, &report); err != nil {
-		return nil, fmt.Errorf("trivy report is not JSON: %w", err)
+	if json.Unmarshal(body, &report) != nil || report.SchemaVersion != 2 || len(report.Results) == 0 {
+		return nil, errors.New("trivy returned no configuration targets or an unsupported report")
+	}
+	pending := map[string]bool{}
+	for _, p := range in.Inv.Expected {
+		pending[p] = true
 	}
 	var out []ToolFinding
 	for _, r := range report.Results {
-		for _, m := range r.Misconfigurations {
-			if m.Status != "" && m.Status != "FAIL" {
-				continue
-			}
-			out = append(out, newToolFinding("trivy", m.ID, m.Severity, in.relative(r.Target), m.CauseMetadata.StartLine, m.Title+": "+m.Message))
+		p, err := scannerPath(in, r.Target)
+		if err != nil || !pending[p] || r.MisconfSummary == nil || len(r.Misconfigurations) == 0 {
+			return nil, errors.New("trivy returned an invalid, unexpected or empty target")
 		}
+		delete(pending, p)
+		summary := *r.MisconfSummary
+		for _, m := range r.Misconfigurations {
+			if strings.TrimSpace(m.ID) == "" {
+				return nil, errors.New("trivy omitted a check ID")
+			}
+			switch m.Status {
+			case "PASS":
+				summary.Successes--
+			case "FAIL":
+				summary.Failures--
+				if strings.TrimSpace(m.Title) == "" || !slices.Contains([]string{"UNKNOWN", "LOW", "MEDIUM", "HIGH", "CRITICAL"}, m.Severity) {
+					return nil, errors.New("trivy returned an incomplete failure")
+				}
+				out = append(out, newToolFinding("trivy", m.ID, m.Severity, p, m.CauseMetadata.StartLine, m.Title+": "+m.Message))
+			default:
+				return nil, errors.New("trivy left an unaccounted configuration check")
+			}
+		}
+		if summary.Successes != 0 || summary.Failures != 0 || summary.Exceptions != 0 {
+			return nil, errors.New("trivy check totals disagree")
+		}
+	}
+	if len(pending) > 0 {
+		return out, fmt.Errorf("trivy did not report on %d configuration inputs", len(pending))
 	}
 	return out, nil
 }
 
-// readSarif reads a SARIF 2.1 log: every result of every run, at its first physical location.
+// readSarif requires a completed run, including an explicit empty array for a clean result.
 func readSarif(tool string) func(ToolReadInput) ([]ToolFinding, error) {
 	return func(in ToolReadInput) ([]ToolFinding, error) {
 		body, err := jsonBody(in)
@@ -1053,8 +1137,11 @@ func readSarif(tool string) func(ToolReadInput) ([]ToolFinding, error) {
 			return nil, err
 		}
 		var log struct {
-			Runs *[]struct {
-				Results []struct {
+			Version string
+			Runs    []struct {
+				Tool        struct{ Driver struct{ Name string } }
+				Invocations []struct{ ExecutionSuccessful *bool }
+				Results     *[]struct {
 					RuleID    string `json:"ruleId"`
 					Level     string
 					Message   struct{ Text string }
@@ -1067,18 +1154,38 @@ func readSarif(tool string) func(ToolReadInput) ([]ToolFinding, error) {
 				}
 			}
 		}
-		if err := json.Unmarshal(body, &log); err != nil || log.Runs == nil {
-			return nil, errors.New("the SARIF log has no runs")
+		if json.Unmarshal(body, &log) != nil || log.Version != "2.1.0" || len(log.Runs) == 0 {
+			return nil, errors.New("expected a SARIF 2.1.0 log with at least one run")
 		}
 		var out []ToolFinding
-		for _, run := range *log.Runs {
-			for _, r := range run.Results {
-				file, line := "", 0
-				if len(r.Locations) > 0 {
-					loc := r.Locations[0].PhysicalLocation
-					file, line = strings.TrimPrefix(loc.ArtifactLocation.URI, "file://"), loc.Region.StartLine
+		for _, run := range log.Runs {
+			if !strings.EqualFold(run.Tool.Driver.Name, tool) || run.Results == nil {
+				return nil, errors.New("unexpected SARIF producer or missing results")
+			}
+			for _, inv := range run.Invocations {
+				if inv.ExecutionSuccessful == nil || !*inv.ExecutionSuccessful {
+					return nil, errors.New("unsuccessful SARIF invocation")
 				}
-				out = append(out, newToolFinding(tool, r.RuleID, r.Level, in.relative(file), line, r.Message.Text))
+			}
+			for _, r := range *run.Results {
+				if len(r.Locations) == 0 || !slices.Contains([]string{"warning", "error", "note", "none"}, r.Level) {
+					return nil, errors.New("SARIF diagnostic lacks a location or has unknown severity")
+				}
+				loc := r.Locations[0].PhysicalLocation
+				u, err := url.Parse(loc.ArtifactLocation.URI)
+				if err != nil || u.Host != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" ||
+					(u.Scheme != "" && (u.Scheme != "file" || !strings.HasPrefix(u.Path, "/"))) {
+					return nil, errors.New("unsupported SARIF file URI")
+				}
+				file := u.Path
+				if u.Scheme == "file" && filepath.Separator == '\\' && len(file) > 3 && file[2] == ':' {
+					file = file[1:]
+				}
+				f, err := scannerFinding(in, tool, r.RuleID, r.Level, file, loc.Region.StartLine, r.Message.Text)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, f)
 			}
 		}
 		return out, nil
