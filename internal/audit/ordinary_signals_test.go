@@ -3,6 +3,7 @@ package audit
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,8 +17,11 @@ func TestOfflineDetectorsOnEveryPlantedFileAndControl(t *testing.T) {
 	}
 	for _, e := range entries {
 		t.Run(e.ID, func(t *testing.T) {
-			root, err := filepath.Abs(filepath.Join("..", "..", "bench", filepath.Dir(e.File)))
-			if err != nil {
+			// Exercise the entire case, without inheriting the enclosing gate
+			// checkout's Git ownership, ignore rules or untracked files.
+			root := t.TempDir()
+			source := filepath.Join("..", "..", "bench", filepath.Dir(e.File))
+			if err := os.CopyFS(root, os.DirFS(source)); err != nil {
 				t.Fatal(err)
 			}
 			inv, err := ObserveFilesystemInventory(context.Background(), root)
