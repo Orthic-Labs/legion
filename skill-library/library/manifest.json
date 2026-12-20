@@ -1048,10 +1048,10 @@
       "id": "audit",
       "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "fa24281760802d687f1f0d3b11b86b15d8b46ae71fdd963ec303e3d7dfef023d",
+      "digest": "b3cf359bc33937f71886b3f7046890f4e429b64c081adea0a1987ba0c8153800",
       "domain": "engineering",
       "tier": "always",
-      "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
+      "description": "Diagnose a whole repository through Legion's frozen file list & checks. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
       "paths": [],
       "triggers": [],
       "roles": [],
@@ -1073,8 +1073,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "0842c4940af134b9d914d731a4a812c3bf53d2b2c08948d83910750f99cb9258",
-          "size": 4477
+          "sha256": "075d12bda5b1e7583db4ca97163ccc5158c7377f88dd117407c7a367c0e62bde",
+          "size": 3292
         },
         {
           "path": "agents/openai.yaml",
@@ -1108,8 +1108,8 @@
         },
         {
           "path": "references/coverage-and-trajectory.md",
-          "sha256": "fa792c2d955957b2df2a379aa00c026a34d193351a93c41a78ce6bc9245c045d",
-          "size": 9306
+          "sha256": "a5b8cc5cf1a8ab2185905fbd99b59541c8bcaac3f0e70e8d0909089a80ab2ab1",
+          "size": 1748
         },
         {
           "path": "references/desktop-tauri-checklist.md",
@@ -1118,13 +1118,13 @@
         },
         {
           "path": "references/engine-interface.md",
-          "sha256": "18ebe25964ebe4edb11d4c345de0d719903e35b9204e61163a1be6b6348f7350",
-          "size": 14913
+          "sha256": "7eba493fd52400655b0dee6757bad9252f58abb2e1033f8a3f4f13566a3d75be",
+          "size": 1793
         },
         {
           "path": "references/execution-contract.md",
-          "sha256": "c7df0e15a06e90e30d93245e49fd095087cbe12583fbb44673bd70f26661af66",
-          "size": 29006
+          "sha256": "59314895638925c0594df1d4373e22a74a1ee928f1154ca7fe502794864fba01",
+          "size": 3799
         },
         {
           "path": "references/lens-cues.md",
@@ -1133,18 +1133,18 @@
         },
         {
           "path": "references/lens-routing.md",
-          "sha256": "a1d50a9e8b2a03dfd974edea52fe7b6a542d16e455490b70076fef4abf6bc86e",
-          "size": 7923
+          "sha256": "c2624bb46273e44dec4bc363133b67a3a65f1f9a846fa0b5475b31d6a7500822",
+          "size": 4426
         },
         {
           "path": "references/lens-subagents.md",
-          "sha256": "689ac7ae89fd48a51fafc500c72754c344ac354f177e7a37a6395a87168cc437",
-          "size": 5726
+          "sha256": "43bd175da342d0616ba880e26ece23bf8c9591a1460058de6035c81f3a0fd121",
+          "size": 6561
         },
         {
           "path": "references/manual.md",
-          "sha256": "3e6469110d5c59e889dbd3ee5a67b85b86f4a08af851e6cefd61ef4c7a92c220",
-          "size": 73262
+          "sha256": "90e0dca58cf945a2e126a88b5ee0da611342d6dbc17cd8134fba0647be5c6867",
+          "size": 6589
         },
         {
           "path": "references/migration-safety.md",
@@ -1173,13 +1173,13 @@
         },
         {
           "path": "references/provider-architecture.md",
-          "sha256": "bd6cddaba39c740f0d700539d968d11dc06d7a0635b9751ab752c54756eb8f3e",
-          "size": 10593
+          "sha256": "5fa47c4ec44f2f0649282214cf579e1a44b4bbfbe20f96d97bfa7fdb71ceb172",
+          "size": 1658
         },
         {
           "path": "references/reasoning-runtime.md",
-          "sha256": "4d7e8159e0b071ada8f528a198c9ae6652c42a0d3e1e8d833dfe43de51af9c1e",
-          "size": 5030
+          "sha256": "14aac9d29ce85d3040102618e91fa4e292f59b972480f62cae33d81daa70e10f",
+          "size": 1040
         },
         {
           "path": "references/route-resources.json",
@@ -1247,7 +1247,7 @@
       "id": "audit-fix",
       "version": "1.1.0",
       "path": "library/engineering/audit-fix",
-      "digest": "fe55afc90689ce8cb0401b68761a4d95a8e3746ab6cf34bd41ca082af67303dd",
+      "digest": "b194a512d019402c605b500e612b562a910326684c16344a7bafe7ccb8febbfc",
       "domain": "engineering",
       "tier": "always",
       "description": "Apply bounded remediation from a frozen Legion Audit report, then rerun its same provider plan. Use only for /audit-fix after /audit evidence exists.",
@@ -1272,8 +1272,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "d121ea4d15e9179f680a485cf4475f30bf5e53dd6238ddf34872cbb0ddb120e8",
-          "size": 3357
+          "sha256": "48c35cb2c2a0ff35fa26da826c75717b398d0f16c976b91e5c93134d426c4dca",
+          "size": 2449
         },
         {
           "path": "agents/openai.yaml",
@@ -1301,7 +1301,7 @@
       "id": "audit-visual",
       "version": "1.0.2",
       "path": "library/engineering/audit-visual",
-      "digest": "498ea028519c447c78bd9ef0c1437dab2be9551e3991ae98a42a685d717c9ad7",
+      "digest": "32c554f805c2090add54dfcb373ab4e82500ffbce2252c727acb1d15a120f622",
       "domain": "engineering",
       "tier": "always",
       "description": "Enumerate, capture, and reconcile rendered UI evidence through Legion's shared Audit visual provider. Use for /audit-visual or rendered-state coverage.",
@@ -1326,8 +1326,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "5976ac8eee6357dc88bd0fefb92db1db8b46a8223096d976b86e771e439765cf",
-          "size": 2836
+          "sha256": "f01bb1df41bf86ae99056528078d429a017b8d18d896e6a60f5c3809795f9a4a",
+          "size": 2518
         },
         {
           "path": "agents/openai.yaml",
@@ -1346,8 +1346,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "fdac7561c454dd4621c6b349d01cecfa42bebf6fbe814286a7c33cdccbe935cf",
-          "size": 11170
+          "sha256": "d2b06e5096d924a5ee9c6dcac7637fcb4544873cdfb90d232fead608d2279dc2",
+          "size": 3217
         },
         {
           "path": "references/platform-fidelity.md",
@@ -1361,8 +1361,8 @@
         },
         {
           "path": "references/visual-qa-capture.md",
-          "sha256": "8370df523c6e514fd1874670492c22faf3cf215faa8493fc00eb4fc86ec04383",
-          "size": 5858
+          "sha256": "6aee7a6bbe1c7f8acc752af6f1bd77304618077b8832eefa09d4f80cccf6aebc",
+          "size": 1950
         }
       ]
     },

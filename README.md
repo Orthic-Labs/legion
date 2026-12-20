@@ -106,20 +106,23 @@ Full detail, including the lifecycle states and the budgets checked in CI, is in
 
 ## Audit
 
-`legion audit <folder>` with no flags freezes the files it will judge, runs the checks Go can run and writes
-`<folder>/.audit/<run>/` with `files.json`, `lenses.json`, `facts.json`, `status.md` and `tools/`. Nothing is signed.
-`/audit` reviews the run in units and writes one `report.md` with a verdict of BLOCK, UNKNOWN or PASS.
+Run `/audit` for one repository report. To start from the CLI use `legion audit <folder>`. It freezes the working tree, imports matching gate evidence, runs fixed scanners & prints the run directory under `.audit/`. Keep `status.md`, `facts.json` & the evidence files together. `legion audit tools` lists prerequisites.
 
 ```sh
 legion audit <folder>
 legion audit units <run>
-legion audit report <run>
 ```
 
-A gap in a required check or a file nobody read makes the verdict UNKNOWN. An ordinary run is never release approval;
-release approval uses the separate signed route, `legion audit <folder> --out <run>` followed by `legion audit gate`.
-The plan to finish the audit is in
-[docs/plans/2026-12-14-audit-recovery](docs/plans/2026-12-14-audit-recovery/AUDIT-RECOVERY-PLAN.md).
+The host reviews each assigned lens & unit. Follow [the review protocol](skill-library/library/engineering/audit/references/lens-subagents.md) to ingest answers, adjudicate observations & challenge each file and root-cause group once. Then run the following commands.
+
+```sh
+legion audit report <run>
+legion audit verify <run>
+```
+
+Read `report.md` for BLOCK, UNKNOWN or PASS, reviewed files, findings & exact gaps. Missing required evidence prevents PASS. A requested sample covers only its selected files. See [the audit manual](skill-library/library/engineering/audit/references/manual.md) for changed files, resume, exit codes & verification. For rendered comparisons see [visual evidence](skill-library/library/engineering/audit-visual/references/manual.md).
+
+Ordinary runs are unsigned. Release approval uses the [separate signed route](skill-library/library/engineering/audit/references/execution-contract.md#signed-compatibility-route). See the [recovery ledger](docs/plans/2026-12-14-audit-recovery/COVERAGE-LEDGER.md) for coverage & limitations.
 
 ## Repository
 

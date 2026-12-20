@@ -24,16 +24,15 @@ REQUIRED_READS:
 - `references/manual.md` for the visual method and output shape
 - `references/visual-qa-capture.md` for step 3 capture
 - `references/platform-fidelity.md` when a desktop or mobile app ships on more than one OS
-TERMINAL: visual.core reconciles its frozen matrix or reports typed UNPROVEN coverage.
+TERMINAL: legacy.visual.core reconciles the declared matrix or reports GAP.
 ```
 
-`/audit-visual` uses Legion's own contained browser capture plus Legion's shared frozen Audit plan.
+Report rendered evidence only. Never modify app code, approve a baseline, launch a project script or substitute a browser page for a native build.
 
-1. Freeze repository, routes or screens, viewports, states, themes, locales, platforms (each shipped OS is its own dimension), interactions, references, and acceptance criteria. Bind a Blueprint generation only for graph grounding (`blueprint-grounding` in [route resources](references/route-resources.json)).
-2. Use an explicit visual specification when comparing against baselines or asserting richer matrix dimensions; never invent evidence.
-3. Capture web pages only with `legion audit visual capture --url <page> --viewport <WxH> --out <png>`, following `references/visual-qa-capture.md`. It runs Legion's own pinned Chrome for Testing, contained: started for the capture, killed with its throwaway profile when it ends, never an installed browser. Until a capture really ran, every visual row is `GAP`: the command prints `GAP`, the reason and the fetch command `legion audit visual fetch`; report that, never a pass. States that need a click, hover or typing are `GAP` until captured. Desktop, Tauri, and native apps capture only through RightKit QA against the real installed build, never a dev server or browser mock. This audit reports; it never edits the project.
-4. Read frozen `plan.json` before `visual.json`; `visual.core` must be selected first. Explicit specs stay authoritative, and runtime screenshots never merge into their matrix.
-5. Missing captures, baselines, matrix cases, readable PNGs, runtime states, or required evidence are `UNPROVEN`. Zero pixel findings is not a pass without complete coverage.
-6. Finalize through the shared pipeline: `legion audit --out <run-dir>` writes `report.json` and `report.sarif` together.
+1. Freeze the revision, shipped platforms, states, viewports, themes, locales, interactions & acceptance criteria. Include failures & exclusions. Use `blueprint-grounding` from [route resources](references/route-resources.json) only for optional graph context.
+2. For a web page use `legion audit visual capture --url <page> --viewport <WxH> --out <png>`. Legion verifies & owns its pinned Chrome for Testing, temporary profile & process tree. A failed capture is GAP. Use `legion audit visual fetch` to retry a missing download. No installed browser or alternate executable is eligible.
+3. Desktop, Tauri & native captures require headless RightKit QA against the real installed build with `kind = "visual"`. Respect the app's evidence location & privacy policy. Leave states without eligible evidence open.
+4. Follow [the manual](references/manual.md) to pair captures with independent, approved baselines. Run `legion audit <root> --visual-spec <spec.json>`. Missing inputs or unreadable evidence leave GAP. Preserve untested states in the denominator.
+5. Return the run to `/audit` for any remaining review. Run `legion audit report <run>` & `legion audit verify <run>`. Link `report.md` & `checks/legacy.visual.core.json`. Distinguish differences, missing evidence & work outside the declared matrix. A visual-only review cannot clear the repository.
 
-Use `/designer` for qualitative critique, `/qa` for functional, browser, and runtime checks, and `/audit` for the full provider set.
+Use `/designer` for qualitative critique & `/qa` for functional checks.
