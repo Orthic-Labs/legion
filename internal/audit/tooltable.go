@@ -26,7 +26,7 @@ const (
 	toolRunTimeout  = 3 * time.Minute
 	toolOutputLimit = 16 << 20
 	toolArgvLimit   = 100 << 10
-	toolDirLimit    = 20
+	toolDirLimit    = 64
 	toolOutDir      = "{out}"
 	toolRulesFile   = "{rules}"
 )
@@ -243,7 +243,7 @@ func toolTable() []ToolSpec {
 			Plan: planTypescript, Read: readTsc},
 		{Check: "legacy.quality.types", Name: "mypy", MaxSeverity: "medium", Install: "pipx install mypy (or: pip install mypy)", NoInput: "no Python file",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				return withFiles([]string{"--config-file=", "--no-color-output", "--show-column-numbers", "--show-error-codes", "--ignore-missing-imports", "--no-incremental", "--cache-dir=" + nullDevice()}, in.withExt(".py"), 0, 1)
+				return withFiles([]string{"--config-file=", "--explicit-package-bases", "--no-color-output", "--show-column-numbers", "--show-error-codes", "--ignore-missing-imports", "--no-incremental", "--cache-dir=" + nullDevice()}, in.withExt(".py"), 0, 1)
 			}, Read: readMypy},
 		{Check: "legacy.quality.lint", Name: "ruff", MaxSeverity: "medium", Install: "pipx install ruff (or: brew install ruff)", NoGate: true, NoInput: "ruff reads Python and the repository has none",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
@@ -283,16 +283,7 @@ func toolTable() []ToolSpec {
 		{Check: "legacy.stack.node-outdated", MaxSeverity: "low", Name: "npm", Install: nodeInstall, NoInput: "no npm or pnpm lockfile",
 			Plan: planNodeOutdated, Read: readNodeOutdated},
 		{Check: "legacy.security.python-dependencies", Name: "pip-audit", Install: "pipx install pip-audit", NoInput: "pip-audit reads requirements files and none was frozen",
-			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				var out []ToolInvocation
-				for _, p := range in.named(func(p string) bool {
-					base := path.Base(p)
-					return strings.HasPrefix(base, "requirements") && strings.HasSuffix(base, ".txt")
-				}) {
-					out = append(out, ToolInvocation{Args: []string{"--requirement", p, "--no-deps", "--disable-pip", "--format", "json", "--progress-spinner", "off"}, OKExits: []int{0, 1}})
-				}
-				return out, nil
-			}, Read: readPipAudit},
+			Plan: planPipAudit, Read: readPipAudit},
 		{Check: "legacy.security.rust-advisories", Name: "cargo-audit", Install: "cargo install cargo-audit --locked (or: brew install cargo-audit)", NoInput: "no Cargo.lock",
 			Plan: cargoPlan([]string{"audit", "--json", "--file", "Cargo.lock"}, []int{0, 1}, "Cargo.lock"), Read: readCargoAudit},
 		{Check: "legacy.security.rust-policy", MaxSeverity: "medium", Name: "cargo-deny", Install: "cargo install cargo-deny --locked (or: brew install cargo-deny)", NoInput: "no Rust workspace manifest associated with a lockfile",
@@ -639,6 +630,9 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 	}
 	res.active = true
 	res.gaps = append(res.gaps, planGaps...)
+	if spec.Name == "pip-audit" && len(planGaps) > 0 {
+		res.close = "supply a frozen requirements file with exact versions for each package and rerun legion audit " + FolderToken
+	}
 	type resolved struct {
 		path, version string
 		err           error
@@ -655,7 +649,10 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		if len(inv.Files) > 0 {
 			command = append(command, fmt.Sprintf("<%d files>", len(inv.Files)))
 		}
-		record := ToolRecord{Check: spec.Check, Name: exe, Command: command, Directory: inv.Dir}
+		record := ToolRecord{Check: spec.Check, Name: exe, Command: command, Directory: inv.Dir, Inputs: slices.Clone(inv.Files)}
+		if len(record.Inputs) == 0 && exe == "tsc" {
+			record.Inputs = slices.Clone(inv.Expected)
+		}
 		r := exes[exe]
 		if r == nil {
 			r = &resolved{}
@@ -666,7 +663,11 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 				if len(versionArgs) == 0 {
 					versionArgs = []string{"--version"}
 				}
-				if q := qualifyToolIn(ctx, exe, r.path, versionArgs, 10*time.Second, root); q.Version != nil {
+				probeTimeout := 10 * time.Second
+				if exe == "opengrep" {
+					probeTimeout = 30 * time.Second
+				}
+				if q := qualifyToolIn(ctx, exe, r.path, versionArgs, probeTimeout, root); q.Version != nil {
 					r.version = *q.Version
 				}
 			}

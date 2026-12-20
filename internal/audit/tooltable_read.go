@@ -471,9 +471,10 @@ func readPipAudit(in ToolReadInput) ([]ToolFinding, error) {
 		return nil, err
 	}
 	type dep struct {
-		Name    string
-		Version string
-		Vulns   []struct {
+		SkipReason string `json:"skip_reason"`
+		Name       string
+		Version    string
+		Vulns      []struct {
 			ID          string
 			Description string
 		}
@@ -486,16 +487,29 @@ func readPipAudit(in ToolReadInput) ([]ToolFinding, error) {
 		return nil, fmt.Errorf("pip-audit report is not readable: %w", err)
 	}
 	file := ""
-	for _, a := range in.Inv.Args {
-		if strings.HasPrefix(a, "requirements") {
-			file = a
+	for i, a := range in.Inv.Args {
+		if a == "--requirement" && i+1 < len(in.Inv.Args) {
+			file = in.Inv.Args[i+1]
 		}
+	}
+	expected := map[string]bool{}
+	for _, pair := range in.Inv.Expected {
+		expected[pair] = true
 	}
 	var out []ToolFinding
 	for _, d := range deps {
+		name, ok := CanonicalPythonRequirementName(d.Name)
+		pair := name + "==" + d.Version
+		if !ok || d.SkipReason != "" || d.Version == "" || d.Vulns == nil || len(in.Inv.Expected) > 0 && !expected[pair] {
+			return nil, errors.New("pip-audit reported an unexpected, skipped or incomplete package")
+		}
+		delete(expected, pair)
 		for _, v := range d.Vulns {
 			out = append(out, newToolFinding("pip-audit", v.ID, "high", in.relative(file), 0, d.Name+" "+d.Version+": "+v.Description))
 		}
+	}
+	if len(expected) > 0 {
+		return nil, errors.New("pip-audit omitted a frozen dependency")
 	}
 	if err := exitMatchesFindings(in, len(out)); err != nil {
 		return nil, err
@@ -819,7 +833,8 @@ func readZizmor(in ToolReadInput) ([]ToolFinding, error) {
 			Symbolic struct {
 				Key struct {
 					Local struct {
-						GivenPath string `json:"given_path"`
+						GivenPath    string `json:"given_path"`
+						VerbatimPath string `json:"verbatim_path"`
 					}
 				}
 			}
@@ -837,7 +852,13 @@ func readZizmor(in ToolReadInput) ([]ToolFinding, error) {
 	for _, r := range rows {
 		file, line := "", 0
 		if len(r.Locations) > 0 {
-			file, line = r.Locations[0].Symbolic.Key.Local.GivenPath, r.Locations[0].Concrete.Location.StartPoint.Row+1
+			local := r.Locations[0].Symbolic.Key.Local
+			file, line = local.GivenPath, r.Locations[0].Concrete.Location.StartPoint.Row+1
+			if file == "" {
+				file = local.VerbatimPath
+			} else if local.VerbatimPath != "" && local.VerbatimPath != file {
+				return nil, errors.New("zizmor workflow paths disagree")
+			}
 		}
 		if file == "" {
 			return nil, errors.New("zizmor finding names no workflow file")

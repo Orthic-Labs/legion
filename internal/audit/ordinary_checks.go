@@ -48,6 +48,7 @@ type ToolFinding struct {
 
 // ToolRecord says which tool ran for a check, which command, how it ended and where its output is.
 type ToolRecord struct {
+	Inputs    []string `json:"inputs,omitempty"`
 	Directory string   `json:"directory,omitempty"`
 	Check     string   `json:"check"`
 	Name      string   `json:"name"`

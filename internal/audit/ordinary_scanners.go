@@ -138,7 +138,7 @@ func scannerEnv(home, root string) []string {
 		"CARGO_NET_OFFLINE=true", "NPM_CONFIG_IGNORE_SCRIPTS=true", "NPM_CONFIG_UPDATE_NOTIFIER=false",
 		"NPM_CONFIG_FUND=false", "NPM_CONFIG_IGNORE_PNPMFILE=true", "npm_config_manage_package_manager_versions=false",
 		"PNPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS=false", "PNPM_CONFIG_IGNORE_PNPMFILE=true",
-		"COREPACK_ENABLE_PROJECT_SPEC=0", "COREPACK_ENABLE_NETWORK=0", "SEMGREP_SEND_METRICS=off")
+		"COREPACK_ENABLE_PROJECT_SPEC=0", "COREPACK_ENABLE_NETWORK=0", "SEMGREP_SEND_METRICS=off", "SEMGREP_ENABLE_VERSION_CHECK=0")
 }
 
 // A package-manager command sees only the manifest facts and the pinned graph.

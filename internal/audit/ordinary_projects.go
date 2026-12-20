@@ -128,3 +128,32 @@ func extraTSProject(in ToolReadInput, missing []string) ToolInvocation {
 	out.RuleName = "tsconfig.json"
 	return out
 }
+
+// Never ask pip to resolve a range or follow a project-supplied include, URL,
+// local path or index directive. A range is not an installed version.
+func planPipAudit(in toolPlanInput) ([]ToolInvocation, []string) {
+	var out []ToolInvocation
+	var gaps []string
+	for _, p := range in.named(func(p string) bool {
+		base := path.Base(p)
+		return strings.HasPrefix(base, "requirements") && strings.HasSuffix(base, ".txt")
+	}) {
+		text, ok := in.text(p)
+		if !ok {
+			gaps = append(gaps, "python-requirements-unreadable:"+p)
+			continue
+		}
+		pins, err := ParsePythonRequirementPins(text)
+		if err != nil || len(pins) == 0 {
+			gaps = append(gaps, "python-exact-pins-required:"+p)
+			continue
+		}
+		var expected []string
+		for pkg, v := range pins {
+			expected = append(expected, pkg+"=="+v)
+		}
+		slices.Sort(expected)
+		out = append(out, ToolInvocation{Args: []string{"--requirement", p, "--no-deps", "--disable-pip", "--format", "json", "--progress-spinner", "off"}, Expected: expected, OKExits: []int{0, 1}})
+	}
+	return out, gaps
+}
