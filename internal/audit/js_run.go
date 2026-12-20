@@ -24,13 +24,13 @@ import (
 const (
 	jsRunTimeout    = 30 * time.Second
 	jsRunMaxBytes   = 8 * 1024 * 1024
-	jsRunMaxSource  = 512 * 1024
+	jsRunMaxSource  = MaxJudgedFileBytes
 	jsRunProbeBytes = 64 * 1024
-	jsRunMaxFiles   = 2000
+	jsRunMaxFiles   = JSMaxFilesPerUnit
 	jsRunMaxTool    = jsDistributionMaxBytes
-	// Inventory permits up to jsRunMaxFiles files at jsRunMaxSource each.
-	// Keep this aggregate bound aligned with that per-file contract.
-	jsRunMaxSourceBytes = int64(jsRunMaxFiles) * int64(jsRunMaxSource)
+	// An individual judged source may reach 1 MiB. Keep the existing
+	// total staging limit even when a package includes a large bundle.
+	jsRunMaxSourceBytes = int64(2000 * 512 * 1024)
 )
 
 var (
@@ -141,8 +141,11 @@ func RunJSNative(ctx context.Context, cfg JSRunConfig) (JSEvidenceResult, error)
 			return JSEvidenceResult{}, fmt.Errorf("%w: source digest", ErrJSRun)
 		}
 		remaining -= int64(len(data))
-		if remaining < 0 || ctx.Err() != nil {
-			return JSEvidenceResult{}, ErrJSRun
+		if remaining < 0 {
+			return JSEvidenceResult{Gaps: []string{"javascript-source-budget-exceeded"}}, ErrJSRun
+		}
+		if err := ctx.Err(); err != nil {
+			return JSEvidenceResult{Gaps: []string{"javascript-staging-interrupted"}}, err
 		}
 		files[f.Path] = data
 	}

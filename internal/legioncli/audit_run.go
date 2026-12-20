@@ -532,8 +532,12 @@ func runJavaScriptLint(ctx context.Context, root string, inventory []byte, diges
 					obs.Gaps = append(obs.Gaps, string(linter)+"-timeout")
 					return
 				}
+				label := unit.Dir
+				if label == "" {
+					label = "."
+				}
 				if unit.ZeroFiles || unit.OverCap || len(unit.Gaps) > 0 {
-					obs.Gaps = append(obs.Gaps, string(linter)+"-unit-unavailable:"+unit.Dir)
+					obs.Gaps = append(obs.Gaps, string(linter)+"-unit-unavailable:"+label)
 					continue
 				}
 				cfg.PackageDir = unit.Dir
@@ -543,7 +547,7 @@ func runJavaScriptLint(ctx context.Context, root string, inventory []byte, diges
 					if evidence.ExitCode != nil {
 						obs.Units = append(obs.Units, evidence)
 					}
-					obs.Gaps = append(obs.Gaps, string(linter)+"-execution-unproven:"+unit.Dir)
+					obs.Gaps = append(obs.Gaps, string(linter)+"-execution-unproven:"+label)
 					continue
 				}
 				obs.Units = append(obs.Units, evidence)
