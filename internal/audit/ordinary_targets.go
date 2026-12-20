@@ -17,7 +17,7 @@ import (
 // system, infer coverage from a manifest, or promote source lint to typed lint.
 func GateReportChecks() []string {
 	return []string{"code.android.lint", "code.apple.targets", "code.dotnet", "code.jvm", KotlinTypedProviderID,
-		"code.rust.targets", "compatibility.core", "legacy.security.rust-unsafe", "native.family-suite", "code.c-family", "code.php-ruby"}
+		"code.rust.targets", "compatibility.core", "legacy.security.rust-unsafe", "native.family-suite", "code.c-family", "code.php-ruby", runtimeVisualProviderID}
 }
 
 func targetChecks() []ToolSpec {
@@ -40,6 +40,8 @@ type targetReport struct {
 }
 
 type targetResult struct {
+	BinaryDigest, BinaryLabel                         string
+	QA                                                *runtimeBundle
 	ID, Tool, Version, Target, Variant, Configuration string
 	Phase, EnvironmentDigest                          string
 	Status                                            string
@@ -73,6 +75,8 @@ type contractComparison struct {
 // applicability, so an unrelated XML or Java fixture cannot imply Android.
 func targetInputs(in toolPlanInput, id string) []string {
 	switch id {
+	case runtimeVisualProviderID:
+		return runtimeInputs(in)
 	case KotlinTypedProviderID:
 		var entries []KotlinEntry
 		for _, p := range in.Paths {
@@ -168,7 +172,7 @@ func readTargetReports(in toolPlanInput, id string) ([]ToolFinding, []string, bo
 
 func inspectTargetReports(in toolPlanInput, id string, expected []string, accept func(targetResult)) ([]ToolFinding, []string, bool) {
 	reports := in.gate.reports[id]
-	if len(expected) == 0 && len(reports) == 0 && id != "compatibility.core" {
+	if len(expected) == 0 && len(reports) == 0 && id != "compatibility.core" && id != runtimeVisualProviderID {
 		return nil, nil, false
 	}
 	in.observe("expectedInputs", expected)
@@ -216,6 +220,9 @@ func inspectTargetReports(in toolPlanInput, id string, expected []string, accept
 			if accept != nil {
 				accept(r)
 			}
+			if id == runtimeVisualProviderID {
+				in.observe("runtime:"+key, map[string]any{"app": r.QA.App, "platform": r.QA.Platform, "runId": r.QA.RunID, "scenario": r.Variant, "binaryDigest": r.BinaryDigest, "startedAt": r.QA.StartedAt, "finishedAt": r.QA.FinishedAt, "checks": r.QA.Checks})
+			}
 			if id == PythonProviderID {
 				in.observe("python:"+key, map[string]any{"phase": r.Phase, "environmentDigest": r.EnvironmentDigest, "testStatus": r.TestStatus})
 			}
@@ -256,6 +263,10 @@ func validateTargetResult(in toolPlanInput, id string, g gateReport, r targetRes
 	}
 	var found []ToolFinding
 	switch id {
+	case runtimeVisualProviderID:
+		if err := verifyRuntimeBundle(r); err != nil {
+			return nil, err
+		}
 	case PythonProviderID:
 		if !slices.Contains([]string{"compile", "type", "test", "package"}, r.Phase) || !kotlinIsSHA256(r.EnvironmentDigest) {
 			return nil, errors.New("python-environment-or-phase-missing")

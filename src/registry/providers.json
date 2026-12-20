@@ -3320,21 +3320,35 @@
         "provider-result"
       ],
       "selector": {
-        "op": "anyPackageScript",
-        "names": [
-          "dev",
-          "start",
-          "preview",
-          "qa:browser"
+        "op": "any",
+        "selectors": [
+          {
+            "op": "anyPackageScript",
+            "names": [
+              "dev",
+              "start",
+              "preview",
+              "qa:browser"
+            ]
+          },
+          {
+            "op": "anyPath",
+            "patterns": [
+              "**/rightkit-qa.toml",
+              "**/tauri.conf.json",
+              "**/tauri.conf.json5",
+              "**/Tauri.toml"
+            ]
+          }
         ]
       },
-      "denominatorKind": "runnable app (qa:browser / dev server)",
+      "denominatorKind": "runnable app or installed QA surface",
       "runner": {
         "kind": "legacy-check",
         "check": "runtime",
         "tool": "audit-runtime.mjs",
         "requiredWhen": "optional",
-        "applies": "runnable app (qa:browser / dev server)",
+        "applies": "runnable app or installed QA surface",
         "parallel": false,
         "backs": [
           "performance",
