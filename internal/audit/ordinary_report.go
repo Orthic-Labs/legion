@@ -22,23 +22,25 @@ type GroupStatus struct {
 
 // OrdinaryRun is an ordinary run read back: the facts, the review and the verdict derived from them.
 type OrdinaryRun struct {
-	Facts     OrdinaryFacts
-	Files     FrozenFiles
-	Rows      []CheckRow
-	Plan      *ReviewPlan
-	Groups    []GroupStatus
-	Reviewed  int
-	Scope     int
-	Judged    int
-	Sampled   bool
-	Verdict   string
-	Whole     string
-	Blockers  []string
-	GapIDs    []string
-	Rejected  []RejectedFinding
-	Pending   []ObservationTask
-	Decisions []ObservationDecision
-	FactsHash string
+	Facts         OrdinaryFacts
+	Files         FrozenFiles
+	Rows          []CheckRow
+	Plan          *ReviewPlan
+	Groups        []GroupStatus
+	Reviewed      int
+	Scope         int
+	Judged        int
+	Sampled       bool
+	Verdict       string
+	Whole         string
+	Blockers      []string
+	GapIDs        []string
+	Rejected      []RejectedFinding
+	Pending       []ObservationTask
+	Decisions     []ObservationDecision
+	TopicUnits    int
+	SecurityUnits int
+	FactsHash     string
 }
 
 // ComputeOrdinaryRun reads a run folder and derives its verdict. Nothing here trusts a stored verdict.
@@ -80,6 +82,12 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 	for _, rec := range records {
 		if err := checkRecordAgainstPlan(rec, r.Plan); err != nil {
 			return nil, err
+		}
+		if rec.Lens == "reasoning.security" {
+			r.SecurityUnits++
+			if len(rec.Topics) > 0 {
+				r.TopicUnits++
+			}
 		}
 		if covered[rec.Lens] == nil {
 			covered[rec.Lens] = map[string]bool{}
@@ -158,7 +166,7 @@ func checkRecordAgainstPlan(rec ReviewRecord, plan *ReviewPlan) error {
 		}
 		for _, l := range plan.Lenses {
 			if l.ID == rec.Lens && containsText(l.Units, rec.Unit) {
-				return nil
+				return validateTopicNotes(l, rec.Topics)
 			}
 		}
 	}
@@ -177,6 +185,8 @@ func settleLensRow(run string, row CheckRow, scopes LensScopes, plan *ReviewPlan
 		}
 	}
 	if planned == nil {
+		row.Rerun = "legion audit " + FolderToken
+		row.Close = "start a new run with " + row.Rerun + " and include this lens when planning legion audit units <new-run>"
 		return row
 	}
 	need := 0
@@ -207,8 +217,8 @@ func settleLensRow(run string, row CheckRow, scopes LensScopes, plan *ReviewPlan
 				todo = append(todo, u)
 			}
 		}
-		row.Rerun = "legion audit units " + RunToken + " --lens " + row.ID
-		row.Close = "review units " + strings.Join(todo, ", ") + " for " + row.ID + " and ingest each result: legion audit ingest " + RunToken + " --provider " + row.ID + " --result <file>"
+		row.Rerun = "legion audit ingest --run " + RunToken + " --provider " + row.ID + " --result <file>"
+		row.Close = "review units " + strings.Join(todo, ", ") + " for " + row.ID + " and submit each result with " + row.Rerun
 	}
 	return row
 }
@@ -348,6 +358,9 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		b.WriteString("\n\n")
 	}
 	fmt.Fprintf(&b, "Checks: %d CHECKED, %d NA, %d GAP (%d GAP in required checks).\n\n", counts[CheckChecked], counts[CheckNA], counts[CheckGap], len(r.GapIDs))
+	if r.SecurityUnits > 0 {
+		fmt.Fprintf(&b, "Security topic notes accompany %d of %d accepted security units. See %s.\n\n", r.TopicUnits, r.SecurityUnits, reportLink("review records", "reviews/reasoning.security/"))
+	}
 	b.WriteString("## Why\n\n")
 	switch r.Verdict {
 	case VerdictBlock:

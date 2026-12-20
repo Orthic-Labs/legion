@@ -43,6 +43,40 @@ func TestOrdinaryReviewQuestionsUseEveryTopic(t *testing.T) {
 	}
 }
 
+func TestSecurityNotesMatchFrozenQuestionsOrAreAbsent(t *testing.T) {
+	qs, err := reviewQuestions("reasoning.security")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lens := ReviewLens{ID: "reasoning.security", Questions: qs}
+	notes := map[string]string{}
+	for _, question := range qs[1:] {
+		key, _, _ := strings.Cut(question, " — ")
+		notes[key] = "No applicable platform in this unit."
+	}
+	if err := validateTopicNotes(lens, notes); err != nil {
+		t.Fatal(err)
+	}
+	if validateTopicNotes(lens, nil) != nil || validateTopicNotes(ReviewLens{ID: "reasoning.performance"}, notes) == nil {
+		t.Fatal("topic notes changed earlier units or credited a different lens")
+	}
+	delete(notes, "security.credentials")
+	notes["security.unknown"] = "invalid"
+	if validateTopicNotes(lens, notes) == nil {
+		t.Fatal("wrong set of 23 topic notes accepted")
+	}
+}
+
+func TestPendingUnitRerunUsesTheIngestInterface(t *testing.T) {
+	id := "reasoning.correctness"
+	scopes := LensScopes{Lenses: map[string]LensScope{id: {Paths: []string{"one.go"}}}}
+	p := &ReviewPlan{Lenses: []ReviewLens{{ID: id, Units: []string{"u001"}}}}
+	row := settleLensRow(t.TempDir(), CheckRow{ID: id}, scopes, p, nil, map[string]bool{"one.go": true}, false)
+	if row.Status != CheckGap || !strings.Contains(row.Close, "u001") || !strings.Contains(row.Close, "legion audit ingest --run <run> --provider "+id+" --result <file>") {
+		t.Fatalf("unusable recovery command: %+v", row)
+	}
+}
+
 func TestUnitScopeCannotExpandARestrictedReview(t *testing.T) {
 	files := FrozenFiles{Files: []FrozenFile{{Path: "a", Digest: "abc", Judged: true}, {Path: "b", Digest: "def", Judged: true}}}
 	plan := ReviewPlan{Sampled: true, Sample: []string{"a"}, Units: []ReviewUnit{{ID: "u001", Files: []string{"b"}}}}

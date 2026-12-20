@@ -103,23 +103,23 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 	switch {
 	case !git.Available:
 		facts.Note = "the folder is not a git repository with a commit"
-		return facts, gaps("no-git-commit", "put the folder under git and commit, run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+		return facts, gaps("no-git-commit", "put the folder under git and commit, run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
 	case git.Dirty:
 		facts.Note = "the working tree differs from commit " + git.Commit
-		return facts, gaps("uncommitted-changes", "commit or stash the changes, run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+		return facts, gaps("uncommitted-changes", "commit or stash the changes, run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
 	}
 	facts.Command = []string{"gate", "stored", FolderToken, "--commit", git.Commit, "--to", "build"}
 	out, code, found := runner(root, "stored", root, "--commit", git.Commit, "--to", "build")
 	if !found {
 		facts.Note = "the gate is not installed"
-		return facts, gaps("gate-not-installed", "install the gate, run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+		return facts, gaps("gate-not-installed", "install the gate, run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
 	}
 	facts.Installed = true
 	var s gateStored
 	if json.Unmarshal([]byte(out), &s) != nil || s.ClassA == "" {
 		first := strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
 		facts.Note = fmt.Sprintf("the gate gave no stored result for %s (exit %d): %s", git.Commit, code, first)
-		return facts, gaps("gate-no-stored-result", "run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+		return facts, gaps("gate-no-stored-result", "run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
 	}
 	facts.Stored, facts.ClassA, facts.TestsStatus, facts.Tree = true, s.ClassA, s.TestsStatus, s.Tree
 	facts.Workspaces = map[string]GateWorkspace{}
@@ -135,13 +135,16 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 	sort.Strings(missing)
 	if s.Commit != "" && s.Commit != git.Commit {
 		facts.Note = "the gate returned a different commit"
-		return facts, gaps("gate-result-for-another-commit", "run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+		return facts, gaps("gate-result-for-another-commit", "run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
 	}
 	if s.Tree == "" || git.Tree == "" || s.Tree != git.Tree {
 		facts.Note = "the stored result is for tree " + s.Tree + ", the commit's tree is " + git.Tree
-		return facts, gaps("gate-result-for-another-tree", "run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+		return facts, gaps("gate-result-for-another-tree", "run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
 	}
 	buildCmd := "gate build " + FolderToken
+	if len(ids) == 0 {
+		buildCmd += " --workspace <name>"
+	}
 	for _, id := range ids {
 		buildCmd += " --workspace " + id
 	}

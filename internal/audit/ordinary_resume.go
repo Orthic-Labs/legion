@@ -114,7 +114,8 @@ func validateRecordedFindings(rec ReviewRecord, src map[string][]byte) error {
 	seen := map[string]bool{}
 	for _, f := range rec.Findings {
 		a := ReasoningAnchor{Path: f.Path, Line: f.Line, Text: f.Quote}
-		if f.ID == "" || seen[f.ID] || !severityWords[f.Severity] || strings.TrimSpace(f.Title) == "" || strings.TrimSpace(f.Claim) == "" || !slices.Contains(rec.Files, f.Path) {
+		if f.ID == "" || seen[f.ID] || !severityWords[f.Severity] || strings.TrimSpace(f.Title) == "" || strings.TrimSpace(f.Claim) == "" || !slices.Contains(rec.Files, f.Path) ||
+			(rec.Lens == "reasoning.correctness" && strings.TrimSpace(f.Reproduction) == "") {
 			return fmt.Errorf("invalid recorded finding in %s/%s", rec.Lens, rec.Unit)
 		}
 		seen[f.ID] = true

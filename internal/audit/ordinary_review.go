@@ -344,6 +344,34 @@ type ReviewRecord struct {
 	Findings      []ReviewFinding   `json:"findings"`
 	Rejected      []RejectedFinding `json:"rejected"`
 	ResumedFrom   string            `json:"resumedFrom,omitempty"`
+	Topics        map[string]string `json:"topics,omitempty"`
+}
+
+// A retained topic note is a reviewer's statement about the current unit.
+// It never certifies a scanner. Older records may carry no topic notes.
+func validateTopicNotes(lens ReviewLens, notes map[string]string) error {
+	if notes == nil {
+		return nil
+	}
+	if lens.ID != "reasoning.security" || len(notes) == 0 {
+		return errors.New("topic notes require the security lens and its full question set")
+	}
+	expected := 0
+	for _, question := range lens.Questions {
+		id, _, ok := strings.Cut(question, " — ")
+		if !ok || !strings.HasPrefix(id, "security.") {
+			continue
+		}
+		expected++
+		note := strings.TrimSpace(notes[id])
+		if note == "" || len(note) > 4096 {
+			return fmt.Errorf("missing or oversized topic note for %s", id)
+		}
+	}
+	if len(notes) != expected {
+		return errors.New("topic notes do not match the frozen questions")
+	}
+	return nil
 }
 
 var severityWords = map[string]bool{"critical": true, "high": true, "medium": true, "low": true}
@@ -408,11 +436,16 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 	}
 	var top struct {
 		Findings []map[string]json.RawMessage `json:"findings"`
+		Topics   map[string]string            `json:"topics"`
 	}
 	if err := json.Unmarshal(raw, &top); err != nil || len(top.Findings) != len(result.Findings) {
 		return ReviewRecord{}, errors.New("findings cannot be read twice")
 	}
 	record := ReviewRecord{SchemaVersion: 1, Kind: ordinaryReviewKind, Lens: lens.ID, Unit: unit.ID, PacketDigest: unit.Digest, Files: unit.Files, Findings: []ReviewFinding{}, Rejected: []RejectedFinding{}}
+	if err := validateTopicNotes(*lens, top.Topics); err != nil {
+		return ReviewRecord{}, err
+	}
+	record.Topics = top.Topics
 	inUnit := map[string]bool{}
 	for _, p := range unit.Files {
 		inUnit[p] = true

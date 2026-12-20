@@ -200,7 +200,7 @@ func gateBackedRow(p PlannedProvider, kind, gateID string, in OrdinaryCheckInput
 	if !in.GateOn {
 		row.Status, row.Gaps = CheckGap, []string{"no-gate-configured"}
 		row.Rerun = "legion audit " + FolderToken
-		row.Close = "the audit never runs a build or a test: add a .gate.toml, run the gate (gate build " + FolderToken + "), then rerun the audit"
+		row.Close = "configure the gate and run gate build " + FolderToken + " --workspace <name> for each workspace, then rerun the audit"
 		return row
 	}
 	g, ok := in.Gate[gateID]
@@ -310,6 +310,14 @@ func GapAdvice(gap string) string {
 		return "install ShellCheck (brew install shellcheck, apt install shellcheck or scoop install shellcheck), then rerun: legion audit " + FolderToken
 	case gap == "ruff-tool-unavailable":
 		return "install Ruff (pipx install ruff or brew install ruff), then rerun: legion audit " + FolderToken
+	case gap == "gate-report-missing:code.python", strings.HasPrefix(gap, "python-") && strings.HasSuffix(gap, "-result-required"):
+		return "export audit/code.python.json from the gate with each required phase and environment, then rerun legion audit " + FolderToken
+	case gap == "policy-denominator-zero", gap == "unavailable:artifact-not-produced:governance.policy":
+		return "supply verified policy records with owner, evidence and expiry, then rerun legion audit " + FolderToken
+	case gap == "ownership-scan-declaration-missing":
+		return "supply the host ownership declaration and its scan evidence, then rerun legion audit " + FolderToken
+	case strings.HasPrefix(gap, "imported-sarif-"):
+		return "supply a SARIF 2.1.0 report under reports/ with producer and scope evidence, then rerun legion audit " + FolderToken
 	case gap == "biome-asset-unavailable":
 		return "pass an absolute path to a pinned Biome distribution: legion audit " + FolderToken + " --biome-asset <path>"
 	case gap == "oxlint-asset-unavailable":
