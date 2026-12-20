@@ -1,8 +1,10 @@
 package audit
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"testing"
 )
 
@@ -39,6 +41,38 @@ func TestNativeDistributionZipRequiresExactlyOneBinary(t *testing.T) {
 		got, e := extractJSDistributionArchive(b.Bytes(), "zip", "oxlint.exe")
 		if (e == nil) != (count == 1) || e == nil && string(got) != "payload" {
 			t.Fatalf("count=%d err=%v", count, e)
+		}
+	}
+}
+
+func TestNativeDistributionPlatformBasenameIsExactAndUnique(t *testing.T) {
+	const name = "oxlint-aarch64-apple-darwin"
+	for _, tc := range []struct {
+		files []string
+		ok    bool
+	}{
+		{[]string{name}, true}, {[]string{"oxlint"}, true},
+		{[]string{"oxlint", name}, false}, {[]string{name + "-other"}, false},
+	} {
+		var b bytes.Buffer
+		gz := gzip.NewWriter(&b)
+		w := tar.NewWriter(gz)
+		for _, file := range tc.files {
+			if err := w.WriteHeader(&tar.Header{Name: file, Mode: 0o755, Size: 1}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write([]byte{1}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := gz.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := extractJSDistributionArchive(b.Bytes(), "archive", "oxlint", name); (err == nil) != tc.ok {
+			t.Fatalf("entries %v: %v", tc.files, err)
 		}
 	}
 }
