@@ -50,3 +50,16 @@ func TestPipAuditBindingsAreCompleteAndNeverRunAResolver(t *testing.T) {
 		}
 	}
 }
+
+func TestMypyKeepsPackagesAndSeparatesIndependentScriptRoots(t *testing.T) {
+	paths := []string{"app/main.py", "pkg/main.py", "test-data/a/model.py", "test-data/b/model.py", "test-data/b/other.py", "README.md"}
+	jobs, gaps := planMypy(toolPlanInput{Paths: paths})
+	if len(gaps) != 0 || len(jobs) != 3 {
+		t.Fatal(jobs, gaps)
+	}
+	for i, want := range []string{"app/main.py,pkg/main.py", "test-data/a/model.py", "test-data/b/model.py,test-data/b/other.py"} {
+		if strings.Join(jobs[i].Files, ",") != want || !strings.Contains(strings.Join(jobs[i].Args, " "), "--explicit-package-bases") {
+			t.Fatal(jobs[i])
+		}
+	}
+}

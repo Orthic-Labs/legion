@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -205,6 +206,43 @@ func withFiles(args, files []string, ok ...int) ([]ToolInvocation, []string) {
 	return []ToolInvocation{{Args: args, Files: files, OKExits: ok}}, nil
 }
 
+// Mypy derives the same top-level module name from identically named
+// scripts below non-package paths (for example, separate fixture projects
+// under a hyphenated directory). Keep valid package trees together. Each
+// disjoint script directory still runs with the full frozen import tree.
+func planMypy(in toolPlanInput) ([]ToolInvocation, []string) {
+	groups := map[string][]string{}
+	for _, p := range in.withExt(".py") {
+		d := path.Dir(p)
+		key := ""
+		if d != "." {
+			for _, s := range strings.Split(d, "/") {
+				if !pythonPackageSegment.MatchString(s) {
+					key = d
+					break
+				}
+			}
+		}
+		groups[key] = append(groups[key], p)
+	}
+	var dirs []string
+	for d := range groups {
+		dirs = append(dirs, d)
+	}
+	slices.Sort(dirs)
+	dirs, gaps := capDirs(dirs)
+	var jobs []ToolInvocation
+	for _, d := range dirs {
+		args := []string{"--config-file=", "--explicit-package-bases", "--no-color-output", "--show-column-numbers", "--show-error-codes", "--ignore-missing-imports", "--no-incremental", "--cache-dir=" + nullDevice()}
+		part, missing := withFiles(args, groups[d], 0, 1)
+		jobs = append(jobs, part...)
+		gaps = append(gaps, missing...)
+	}
+	return jobs, gaps
+}
+
+var pythonPackageSegment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
 func nullDevice() string {
 	if runtime.GOOS == "windows" {
 		return "nul"
@@ -250,9 +288,7 @@ func toolTable() []ToolSpec {
 		{Check: "legacy.quality.types", Name: "tsc", MaxSeverity: "medium", Install: "npm install --global typescript", NoInput: "no TypeScript file",
 			Plan: planTypescript, Read: readTsc},
 		{Check: "legacy.quality.types", Name: "mypy", MaxSeverity: "medium", Install: "pipx install mypy (or: pip install mypy)", NoInput: "no Python file",
-			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				return withFiles([]string{"--config-file=", "--explicit-package-bases", "--no-color-output", "--show-column-numbers", "--show-error-codes", "--ignore-missing-imports", "--no-incremental", "--cache-dir=" + nullDevice()}, in.withExt(".py"), 0, 1)
-			}, Read: readMypy},
+			Plan: planMypy, Read: readMypy},
 		{Check: "legacy.quality.lint", Name: "ruff", MaxSeverity: "medium", Install: "pipx install ruff (or: brew install ruff)", NoGate: true, NoInput: "ruff reads Python and the repository has none",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				return withFiles([]string{"check", "--isolated", "--no-cache", "--output-format", "json", "--"}, in.withExt(".py"), 0, 1)
