@@ -279,6 +279,21 @@ func TestToolTableRefusesAToolInsideTheAuditedFolder(t *testing.T) {
 	}
 }
 
+func TestScannerFailureIsIndependentOfPrivateDiagnosticPaths(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"app.js": "const a = 1;\n"})
+	for _, folder := range []string{"legion-scanners-768248", "legion-scanners-842"} {
+		raw := scratchFile(t, "error reading /tmp/"+folder+"/app.js\n")
+		dir := installFakeTools(t, map[string]fakeTool{"gitleaks": {recorded: raw, onStderr: true, exit: 3}})
+		res := runTable(t, root, dir, only("legacy.security.secrets"))
+		o := res.Outcomes["legacy.security.secrets"]
+		if len(res.Records) != 1 || !contains(o.Gaps, "gitleaks-exit-3") ||
+			o.Reason != "gitleaks returned unexpected exit status 3. See "+res.Records[0].Output {
+			t.Fatalf("failure is not reproducible from its tool record: %+v", o)
+		}
+	}
+}
+
 func TestToolTableUsesEmbeddedRulesOnFrozenFiles(t *testing.T) {
 	in := toolPlanInput{Root: t.TempDir(), Paths: []string{"app.py", "app.ts", "README.md"}}
 	for _, spec := range toolTable() {

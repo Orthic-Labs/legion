@@ -728,7 +728,9 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		res.records = append(res.records, record)
 		if !slices.Contains(inv.OKExits, exit) {
 			res.gaps = append(res.gaps, exe+"-exit-"+strconv.Itoa(exit))
-			res.reason = truncateReason(firstLine(input.Stderr))
+			// Stderr may quote source, private paths, or an ephemeral staging
+			// directory. Bind the failure to its recorded invocation instead.
+			res.reason = fmt.Sprintf("%s returned unexpected exit status %d. See %s", exe, exit, name)
 			continue
 		}
 		found, err := spec.Read(input)
