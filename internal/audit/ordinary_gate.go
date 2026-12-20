@@ -33,13 +33,40 @@ type GateFacts struct {
 
 var gateRowIDs = []string{"gate.preflight", "gate.build", "gate.tests"}
 
+// Gate used to return a list of step names. Current releases return artifact
+// objects. Keep the step, never the machine-local output directory.
+type storedSteps []string
+
+func (s *storedSteps) UnmarshalJSON(raw []byte) error {
+	var entries []json.RawMessage
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		var step string
+		if err := json.Unmarshal(entry, &step); err != nil {
+			var artifact struct{ Step string }
+			if err := json.Unmarshal(entry, &artifact); err != nil {
+				return err
+			}
+			step = artifact.Step
+		}
+		if strings.TrimSpace(step) == "" {
+			return fmt.Errorf("gate returned an empty step")
+		}
+		*s = append(*s, step)
+	}
+	return nil
+}
+
 type gateStored struct {
+	Commit      string `json:"commit"`
 	ClassA      string `json:"class_a"`
 	TestsStatus string `json:"tests_status"`
 	Tree        string `json:"tree"`
 	Workspaces  map[string]struct {
-		Stored    []string `json:"stored"`
-		NotStored []string `json:"not_stored"`
+		Stored    storedSteps `json:"stored"`
+		NotStored []string    `json:"not_stored"`
 	} `json:"workspaces"`
 }
 
@@ -94,7 +121,11 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 	}
 	sort.Strings(ids)
 	sort.Strings(missing)
-	if s.Tree != "" && git.Tree != "" && s.Tree != git.Tree {
+	if s.Commit != "" && s.Commit != git.Commit {
+		facts.Note = "the gate returned a different commit"
+		return facts, gaps("gate-result-for-another-commit", "run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+	}
+	if s.Tree == "" || git.Tree == "" || s.Tree != git.Tree {
 		facts.Note = "the stored result is for tree " + s.Tree + ", the commit's tree is " + git.Tree
 		return facts, gaps("gate-result-for-another-tree", "run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
 	}
@@ -118,7 +149,7 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 	default:
 		preflight = gap(preflight, "gate-preflight-not-stored", "gate preflight "+FolderToken)
 	}
-	if s.ClassA == "pass" && len(ids) > 0 && len(missing) == 0 {
+	if code == 0 && s.ClassA == "pass" && len(ids) > 0 && len(missing) == 0 {
 		build.Status = CheckChecked
 	} else {
 		build = gap(build, "gate-build-not-stored", buildCmd)
