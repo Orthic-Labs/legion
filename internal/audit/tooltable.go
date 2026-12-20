@@ -649,6 +649,11 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 	if len(invs) == 0 && len(planGaps) == 0 {
 		return res
 	}
+	stage := in.scanners
+	if spec.Name == "cargo-outdated" {
+		stage = &scannerInputs{root: root, outdated: true}
+		defer stage.close()
+	}
 	res.active = true
 	res.gaps = append(res.gaps, planGaps...)
 	if spec.Name == "pip-audit" && len(planGaps) > 0 {
@@ -734,7 +739,7 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		work := root
 		if spec.Check != "secrets.current-history" && exe != "license-checker" {
 			var err error
-			work, err = in.scanners.prepare(ctx, in)
+			work, err = stage.prepare(ctx, in)
 			if err != nil {
 				record.Status = "input-rejected"
 				res.records = append(res.records, record)

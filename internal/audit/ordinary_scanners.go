@@ -16,11 +16,12 @@ import (
 // Project launchers, package-manager hooks and scanner configuration are never
 // implicitly discovered. History and installed licenses have separate selectors.
 type scannerInputs struct {
-	cargo cargoScannerData
-	root  string
-	once  sync.Once
-	dir   string
-	err   error
+	cargo    cargoScannerData
+	outdated bool
+	root     string
+	once     sync.Once
+	dir      string
+	err      error
 }
 
 func (s *scannerInputs) close() {
@@ -35,9 +36,32 @@ func (s *scannerInputs) prepare(ctx context.Context, in toolPlanInput) (string, 
 		s.dir, s.err = os.MkdirTemp("", "legion-scanners-")
 		if s.err == nil {
 			s.err = copyScannerInputs(ctx, s.root, s.dir, in)
+			if s.err == nil && s.outdated {
+				s.err = prepareOutdatedManifests(s.dir, in.Paths)
+			}
 		}
 	})
 	return s.dir, s.err
+}
+
+// cargo-outdated copies the workspace to its own temporary directory and
+// preserves the original permissions there. Make only the disposable manifest
+// copies writable. No other scanner or project file shares this directory.
+func prepareOutdatedManifests(dir string, paths []string) error {
+	stage, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer stage.Close()
+	for _, p := range paths {
+		name := filepath.Base(p)
+		if (name == "Cargo.toml" || name == "Cargo.lock") && !scannerConfig(p) {
+			if err := stage.Chmod(filepath.FromSlash(p), 0600); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func scannerConfig(p string) bool {

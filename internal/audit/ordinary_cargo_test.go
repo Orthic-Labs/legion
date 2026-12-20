@@ -113,3 +113,39 @@ func TestRustWorkspaceReadersReconcileAllMembersAndTotals(t *testing.T) {
 		t.Error("accepted contradictory exit")
 	}
 }
+
+func TestOutdatedManifestsOnlyWritableInPrivateStage(t *testing.T) {
+	project := t.TempDir()
+	checkout := map[string]string{"nested/Cargo.toml": "[package]\n", "nested/Cargo.lock": "version = 4\n", "nested/src/lib.rs": "pub fn f() {}\n"}
+	writeTree(t, project, checkout)
+	in := toolPlanInput{digests: map[string]string{}}
+	for name, body := range checkout {
+		in.Paths = append(in.Paths, name)
+		in.digests[name] = bytesDigest([]byte(body))
+	}
+	shared, private := scannerInputs{root: project}, scannerInputs{root: project, outdated: true}
+	defer shared.close()
+	defer private.close()
+	for _, stage := range []*scannerInputs{&shared, &private} {
+		dir, err := stage.prepare(context.Background(), in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name := range checkout {
+			info, err := os.Stat(filepath.Join(dir, name))
+			writable := stage.outdated && !strings.HasSuffix(name, ".rs")
+			if err != nil || (info.Mode().Perm()&0200 != 0) != writable {
+				t.Fatalf("%s permissions (private=%v): %v", name, stage.outdated, err)
+			}
+		}
+	}
+	if err := os.WriteFile(filepath.Join(private.dir, "nested/Cargo.lock"), []byte("disposable"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{project, shared.dir} {
+		raw, err := os.ReadFile(filepath.Join(dir, "nested/Cargo.lock"))
+		if err != nil || string(raw) != checkout["nested/Cargo.lock"] {
+			t.Fatal("manifest shared across scanners")
+		}
+	}
+}
