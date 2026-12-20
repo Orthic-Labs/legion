@@ -1048,10 +1048,10 @@
       "id": "audit",
       "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "b3cf359bc33937f71886b3f7046890f4e429b64c081adea0a1987ba0c8153800",
+      "digest": "31d0709e489a744165b8621fe9b7545d1cbb3f683c3a0fab27394df8d17e9c9b",
       "domain": "engineering",
       "tier": "always",
-      "description": "Diagnose a whole repository through Legion's frozen file list & checks. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
+      "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
       "paths": [],
       "triggers": [],
       "roles": [],
@@ -1073,8 +1073,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "075d12bda5b1e7583db4ca97163ccc5158c7377f88dd117407c7a367c0e62bde",
-          "size": 3292
+          "sha256": "6528e153b643d9574c80a022a6487176c4b0262853ae3edbcdd37545fe11bbc3",
+          "size": 3293
         },
         {
           "path": "agents/openai.yaml",
