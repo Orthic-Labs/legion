@@ -110,7 +110,10 @@ func targetInputs(in toolPlanInput, id string) []string {
 		})
 	case "code.apple.targets":
 		return in.named(func(p string) bool {
-			return path.Base(p) == "Package.swift" || strings.HasSuffix(p, ".xcodeproj/project.pbxproj") || strings.HasSuffix(p, ".xcscheme") || slices.Contains([]string{"swift", "m", "mm"}, repoExt(p))
+			return path.Base(p) == "Package.swift" || strings.HasSuffix(p, ".xcodeproj/project.pbxproj") ||
+				strings.HasSuffix(p, ".xcworkspace/contents.xcworkspacedata") || strings.HasSuffix(p, ".xctestplan") ||
+				(path.Base(p) == "Package.resolved" && (strings.Contains(p, ".xcworkspace/") || strings.Contains(p, ".xcodeproj/"))) ||
+				strings.HasSuffix(p, ".xcscheme") || slices.Contains([]string{"swift", "m", "mm"}, repoExt(p))
 		})
 	case "code.jvm":
 		return in.withExt(".java", ".kt", ".kts", ".scala", ".groovy")

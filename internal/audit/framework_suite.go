@@ -127,6 +127,12 @@ func frameworkRuleMatch(r frameworkRule, text string) []int {
 
 // RunFrameworkSuite is candidate-only, matching legacy.framework.major-suite.
 func RunFrameworkSuite(root string, inventory []byte, digest string) (map[string]any, error) {
+	return frameworkSuite(root, inventory, digest, nil)
+}
+
+// A dependency selector returns source paths. Its manifest is still required
+// for attribution, but must not inflate the count of examined source files.
+func frameworkSuite(root string, inventory []byte, digest string, manifests []inventoryEntryDoc) (map[string]any, error) {
 	if err := verifyInventoryDigest(inventory, digest); err != nil {
 		return nil, err
 	}
@@ -142,7 +148,7 @@ func RunFrameworkSuite(root string, inventory []byte, digest string) (map[string
 	gaps := []string{}
 	examined := 0
 	scopes := map[string][]string{}
-	for _, e := range inv.Entries {
+	addScope := func(e inventoryEntryDoc) {
 		dir := path.Dir(strings.ReplaceAll(e.Path, `\`, "/"))
 		if dir == "." {
 			dir = ""
@@ -152,6 +158,16 @@ func RunFrameworkSuite(root string, inventory []byte, digest string) (map[string
 				scopes[f] = append(scopes[f], dir)
 			}
 		}
+	}
+	for _, e := range manifests {
+		if _, err := readSealedInput(root, e, inventoryReadLimit); err != nil {
+			gaps = append(gaps, "framework-manifest-unverified:"+e.Path)
+			continue
+		}
+		addScope(e)
+	}
+	for _, e := range inv.Entries {
+		addScope(e)
 	}
 	for _, e := range inv.Entries {
 		b, err := readSealedInput(root, e, inventoryReadLimit)

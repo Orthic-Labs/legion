@@ -766,7 +766,8 @@
           "**/*.xcscheme",
           "**/*.xctestplan",
           "**/*.xcworkspace/**/Package.resolved",
-          "**/*.xcodeproj/**/Package.resolved"
+          "**/*.xcodeproj/**/Package.resolved",
+          "**/Package.swift"
         ]
       },
       "denominatorKind": "selected-scope",
@@ -3161,6 +3162,8 @@
         "extensions": [
           "ts",
           "tsx",
+          "mts",
+          "cts",
           "py"
         ]
       },
@@ -4716,8 +4719,9 @@
       "selector": {
         "op": "anyPath",
         "patterns": [
-          "**/Dockerfile",
-          "**/Containerfile"
+          "**/Dockerfile*",
+          "**/Containerfile*",
+          "**/*.dockerfile"
         ]
       },
       "denominatorKind": "Dockerfile",
@@ -4793,7 +4797,8 @@
       "selector": {
         "op": "anyPath",
         "patterns": [
-          ".github/workflows/**"
+          "**/.github/workflows/*.yml",
+          "**/.github/workflows/*.yaml"
         ]
       },
       "denominatorKind": ".github/workflows",
@@ -5773,7 +5778,10 @@
       "selector": {
         "op": "anyPath",
         "patterns": [
-          "src-tauri/**"
+          "**/src-tauri/**",
+          "**/tauri.conf.json",
+          "**/tauri.conf.json5",
+          "**/Tauri.toml"
         ]
       },
       "denominatorKind": "Tauri capabilities",
@@ -5852,7 +5860,10 @@
       "selector": {
         "op": "anyPath",
         "patterns": [
-          "src-tauri/**"
+          "**/src-tauri/**",
+          "**/tauri.conf.json",
+          "**/tauri.conf.json5",
+          "**/Tauri.toml"
         ]
       },
       "denominatorKind": "Tauri configuration",

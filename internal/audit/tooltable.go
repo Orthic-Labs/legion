@@ -217,7 +217,8 @@ func isDockerfile(p string) bool {
 
 func isWorkflow(p string) bool {
 	ext := path.Ext(p)
-	return strings.HasPrefix(p, ".github/workflows/") && (ext == ".yml" || ext == ".yaml")
+	dir := path.Dir(p)
+	return path.Base(dir) == "workflows" && path.Base(path.Dir(dir)) == ".github" && (ext == ".yml" || ext == ".yaml")
 }
 
 // toolTable is the one table of audit-only scanners. Every argument list is fixed, read only and given the frozen files.
