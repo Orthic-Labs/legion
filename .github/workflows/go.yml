@@ -132,28 +132,26 @@ jobs:
           command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
           shellcheck --version
           go version
-      - name: The cloud-container install script
+      - name: Assemble a release tree for the journeys below; nothing is installed from it
         run: |
           set -euo pipefail
-          home="$RUNNER_TEMP/cloud-home"
-          mkdir -p "$home"
-          env -u XDG_DATA_HOME HOME="$home" sh packaging/cloud-install.sh --no-hosts --strict
-          env -u XDG_DATA_HOME HOME="$home" "$home/.local/bin/legion" doctor qualify
-          env -u XDG_DATA_HOME HOME="$home" PATH="/usr/bin:/bin" sh packaging/cloud-install.sh --no-hosts
+          CGO_ENABLED=0 go run ./cmd/xtask build-binaries >/dev/null
+          go run ./cmd/xtask assemble-native-release --out "$RUNNER_TEMP/tree" >/dev/null
+          "$RUNNER_TEMP/tree/bin/legion" doctor qualify
       - name: A session start begins the daily check, the next one prints its line, and automatic apply is opt-in
-        run: sh scripts/ci/background_check.sh "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current" "$RUNNER_TEMP/background-check"
+        run: sh scripts/ci/background_check.sh "$RUNNER_TEMP/tree" "$RUNNER_TEMP/background-check"
       - name: The plugin manifest against its published schema
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/schema-venv"
           "$RUNNER_TEMP/schema-venv/bin/pip" install --quiet jsonschema==4.26.0
-          "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current/plugin/plugin.json"
+          "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py "$RUNNER_TEMP/tree/plugin/plugin.json"
       - name: Claude Code, pinned, for the plugin door
         run: npm install --global @anthropic-ai/claude-code@2.1.347
       - name: The public plugin door, built locally and tried with Claude Code; nothing is published
         run: |
           set -euo pipefail
-          sh scripts/ci/plugin_door.sh "$RUNNER_TEMP/cloud-home/.local/share/Orthic Labs/Legion/current" "$RUNNER_TEMP/plugin-door"
+          sh scripts/ci/plugin_door.sh "$RUNNER_TEMP/tree" "$RUNNER_TEMP/plugin-door"
           "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py .claude-plugin/marketplace.json
           "$RUNNER_TEMP/schema-venv/bin/python" -I scripts/ci/manifest_schema.py "$RUNNER_TEMP/plugin-door/out/marketplace.json"
   qualify:
@@ -340,10 +338,7 @@ jobs:
         if: (matrix.part == 'all' || matrix.part == 'installed')
         run: |
           set -euo pipefail
-          "$LEGION_TREE/bin/legion" update --from "$LEGION_TREE" --root "$LEGION_ROOT" --no-hosts --no-path --confirm
-          "$LEGION_TREE/bin/legion" update --from "$LEGION_TREE" --root "$LEGION_ROOT" --no-hosts --no-path --confirm
-          "$LEGION_TREE/bin/legion" update --rollback --root "$LEGION_ROOT" --no-hosts --confirm
-          test -d "$LEGION_ROOT/current" && test -d "$LEGION_ROOT/previous"
+          sh scripts/ci/swap_journey.sh "$LEGION_TREE" "$RUNNER_TEMP/swap-journey" "$LEGION_ROOT"
       - name: Installed qualification
         if: (matrix.part == 'all' || matrix.part == 'installed')
         run: |
@@ -412,29 +407,11 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $out.Count -ne 0 -or (Get-Item -LiteralPath $said).Length -ne 0) { throw "another event printed something" }
           if (Test-Path -LiteralPath (Join-Path $door "home\.legion")) { throw "the launcher wrote into the home directory" }
           if (Get-ChildItem -LiteralPath (Join-Path $door "empty-local")) { throw "the launcher installed something" }
-      - name: install.ps1 from source, from an archive, from a download and with a wrong checksum; legion update from a download
+      - name: install.ps1 from a download and with a wrong checksum; legion update from a download
         if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installers')
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $root = Join-Path $env:RUNNER_TEMP "ps install\Legion"
-          ./packaging/install.ps1 -FromSource . -Root $root -NoHosts -NonInteractive
-          if ($LASTEXITCODE -ne 0) { throw "install.ps1 -FromSource exited $LASTEXITCODE" }
-          & (Join-Path $root "current\bin\legion.exe") doctor qualify
-          if ($LASTEXITCODE -ne 0) { throw "the release installed by install.ps1 did not qualify" }
-          $archive = Join-Path $env:RUNNER_TEMP "legion-windows.zip"
-          Compress-Archive -Path (Join-Path $env:LEGION_TREE "*") -DestinationPath $archive
-          $sum = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
-          $second = Join-Path $env:RUNNER_TEMP "ps archive\Legion"
-          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Archive $archive -Sha256 ("0" * 64) -Root $second -NoHosts -NonInteractive
-          if ($LASTEXITCODE -eq 0) { throw "a wrong checksum was accepted" }
-          if (Test-Path -LiteralPath $second) { throw "a refused archive left an install behind" }
-          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Archive $archive -Sha256 $sum -Root $second -NoHosts -NonInteractive
-          if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Archive exited $LASTEXITCODE under Windows PowerShell" }
-          & (Join-Path $second "current\bin\legion.exe") hook identity
-          if ($LASTEXITCODE -ne 0) { throw "the archive install has no working hook program" }
-          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Archive $archive
-          if ($LASTEXITCODE -ne 2) { throw "install.ps1 with -Release and -Archive should exit 2, got $LASTEXITCODE" }
           $site = Join-Path $env:RUNNER_TEMP "release-site"
           $folder = Join-Path $site "download\v0.0.0-ci"
           New-Item -ItemType Directory -Force -Path $folder | Out-Null
@@ -446,6 +423,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "tar.exe could not write a .tar.xz" }
           $sum = (Get-FileHash -LiteralPath $xz -Algorithm SHA256).Hash
           Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "SHA256SUMS") -Value "$($sum.ToLower())  legion-0.0.0-windows-x86_64.tar.xz"
+          $identity = Get-Content -Raw -LiteralPath (Join-Path $env:LEGION_TREE "share\legion\release.json") | ConvertFrom-Json
+          if (-not $identity.sourceRevision) { throw "the build carries no source revision" }
+          $record = @{ schemaVersion = 1; kind = "legion-release-archives"; releaseVersion = $identity.releaseVersion; sourceRevision = $identity.sourceRevision; archives = @(@{ file = "legion-0.0.0-windows-x86_64.tar.xz"; goos = "windows"; goarch = "amd64"; sha256 = $sum.ToLower(); bytes = (Get-Item -LiteralPath $xz).Length }) }
+          Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "release-archives.json") -Value ($record | ConvertTo-Json -Depth 4)
           $server = Start-Process -FilePath python -ArgumentList "-m", "http.server", "8719", "--bind", "127.0.0.1", "--directory", $site -PassThru -WindowStyle Hidden
           try {
             $up = $false
@@ -460,21 +441,19 @@ jobs:
             if (Test-Path -LiteralPath $third) { throw "a missing release left an install behind" }
             powershell -NoProfile -ExecutionPolicy Bypass -File packaging/install.ps1 -Release v0.0.0-ci -Root $third -NoHosts -NonInteractive
             if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Release exited $LASTEXITCODE" }
+            & (Join-Path $third "current\bin\legion.exe") doctor qualify
+            if ($LASTEXITCODE -ne 0) { throw "the release installed by install.ps1 did not qualify" }
             & (Join-Path $third "current\bin\legion.exe") hook identity
             if ($LASTEXITCODE -ne 0) { throw "the downloaded install has no working hook program" }
-            $identity = Get-Content -Raw -LiteralPath (Join-Path $env:LEGION_TREE "share\legion\release.json") | ConvertFrom-Json
-            if (-not $identity.sourceRevision) { throw "the build carries no source revision" }
-            $record = @{ schemaVersion = 1; kind = "legion-release-archives"; releaseVersion = $identity.releaseVersion; sourceRevision = $identity.sourceRevision; archives = @(@{ file = "legion-0.0.0-windows-x86_64.tar.xz"; goos = "windows"; goarch = "amd64"; sha256 = $sum.ToLower(); bytes = (Get-Item -LiteralPath $xz).Length }) }
-            Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "release-archives.json") -Value ($record | ConvertTo-Json -Depth 4)
             $installed = Join-Path $third "current\bin\legion.exe"
-            $answer = & $installed update --release v0.0.0-ci --root $third --no-hosts --no-path --confirm | ConvertFrom-Json
+            $answer = & $installed update --release v0.0.0-ci --root $third --no-hosts --no-path | ConvertFrom-Json
             if ($LASTEXITCODE -ne 0 -or $answer.status -ne "current") { throw "an update to the installed release should change nothing, got $($answer.status)" }
             foreach ($name in "share\legion\release.json", "plugin\legion-release.json") {
               $file = Join-Path $third "current\$name"
               Set-Content -NoNewline -LiteralPath $file -Value (Get-Content -Raw -LiteralPath $file).Replace($identity.sourceRevision, "0000older")
             }
             $start = [System.Diagnostics.ProcessStartInfo]::new($installed)
-            $start.Arguments = "update --release v0.0.0-ci --root `"$third`" --no-hosts --no-path --confirm"
+            $start.Arguments = "update --release v0.0.0-ci --root `"$third`" --no-hosts --no-path"
             $start.UseShellExecute = $false
             $started = [System.Diagnostics.Process]::Start($start)
             $started.WaitForExit()
@@ -501,7 +480,7 @@ jobs:
             Remove-Item Env:LEGION_RELEASE_BASE -ErrorAction SilentlyContinue
           }
           exit 0
-      - name: Swap-logic test of update --from and --rollback (renamed copy of the candidate; not a compatibility proof)
+      - name: Swap-logic test of legion update and --rollback from two published releases (renamed copy of the candidate; not a compatibility proof)
         if: (runner.os == 'Windows') && (matrix.part == 'all' || matrix.part == 'installers')
         shell: pwsh
         run: |
@@ -517,6 +496,31 @@ jobs:
             $file = Join-Path $older $name
             Set-Content -NoNewline -LiteralPath $file -Value (Get-Content -Raw -LiteralPath $file).Replace($real, "0000older")
           }
+          # Legion installs only a published release: both trees are published on this machine's loopback address.
+          $site = Join-Path $env:RUNNER_TEMP "swap-site"
+          $tarExe = Join-Path $env:SystemRoot "System32\tar.exe"
+          function Publish-Tree([string]$tree, [string]$tag) {
+            $folder = Join-Path $site "download\$tag"
+            New-Item -ItemType Directory -Force -Path $folder | Out-Null
+            $name = "legion-0.0.0-windows-x86_64.tar.xz"
+            $names = @(Get-ChildItem -LiteralPath $tree | ForEach-Object { $_.Name })
+            & $tarExe -cJf (Join-Path $folder $name) -C $tree @names
+            if ($LASTEXITCODE -ne 0) { throw "tar.exe could not write a .tar.xz" }
+            $sum = (Get-FileHash -LiteralPath (Join-Path $folder $name) -Algorithm SHA256).Hash.ToLower()
+            $found = Get-Content -Raw -LiteralPath (Join-Path $tree "share\legion\release.json") | ConvertFrom-Json
+            $record = @{ schemaVersion = 1; kind = "legion-release-archives"; releaseVersion = $found.releaseVersion; sourceRevision = $found.sourceRevision; archives = @(@{ file = $name; goos = "windows"; goarch = "amd64"; sha256 = $sum; bytes = (Get-Item -LiteralPath (Join-Path $folder $name)).Length }) }
+            Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "release-archives.json") -Value ($record | ConvertTo-Json -Depth 4)
+          }
+          Publish-Tree $env:LEGION_TREE "v0.0.0-real"
+          Publish-Tree $older "v0.0.0-older"
+          $server = Start-Process -FilePath python -ArgumentList "-m", "http.server", "8720", "--bind", "127.0.0.1", "--directory", $site -PassThru -WindowStyle Hidden
+          try {
+          $up = $false
+          foreach ($try in 1..30) {
+            try { Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8720/download/v0.0.0-real/release-archives.json" | Out-Null; $up = $true; break } catch { Start-Sleep -Seconds 1 }
+          }
+          if (-not $up) { throw "the local release server did not start" }
+          $env:LEGION_RELEASE_BASE = "http://127.0.0.1:8720"
           function Invoke-Installed([string]$arguments) {
             $start = [System.Diagnostics.ProcessStartInfo]::new($installed)
             $start.Arguments = $arguments
@@ -542,17 +546,17 @@ jobs:
             if (-not $reached) { throw "$label did not leave current at $current and previous at $previous" }
             Start-Sleep -Seconds 4
           }
-          & (Join-Path $env:LEGION_TREE "bin\legion.exe") update --from $env:LEGION_TREE --root $root --no-hosts --no-path --confirm | Out-Null
+          & (Join-Path $env:LEGION_TREE "bin\legion.exe") update --release v0.0.0-real --root $root --no-hosts --no-path | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "the first install exited $LASTEXITCODE" }
-          Invoke-Installed "update --from `"$older`" --root `"$root`" --no-hosts --no-path --confirm"
-          Wait-Releases "--from through the installed program" "0000older" $real
-          Invoke-Installed "update --rollback --root `"$root`" --no-hosts --confirm"
+          Invoke-Installed "update --release v0.0.0-older --root `"$root`" --no-hosts --no-path"
+          Wait-Releases "an update through the installed program" "0000older" $real
+          Invoke-Installed "update --rollback --root `"$root`" --no-hosts"
           Wait-Releases "--rollback through the installed program" $real "0000older"
-          Invoke-Installed "update --rollback --root `"$root`" --no-hosts --confirm"
+          Invoke-Installed "update --rollback --root `"$root`" --no-hosts"
           Wait-Releases "a second --rollback through the installed program" "0000older" $real
-          Invoke-Installed "update --from `"$env:LEGION_TREE`" --root `"$root`" --no-hosts --no-path --confirm"
-          Wait-Releases "--from through the installed program, back to the build" $real "0000older"
-          Invoke-Installed "update --rollback --discard --root `"$root`" --no-hosts --confirm"
+          Invoke-Installed "update --release v0.0.0-real --root `"$root`" --no-hosts --no-path"
+          Wait-Releases "an update through the installed program, back to the build" $real "0000older"
+          Invoke-Installed "update --rollback --discard --root `"$root`" --no-hosts"
           $reached = $false
           foreach ($try in 1..120) {
             if ((Read-Slot "current" "share\legion\release.json").Contains("0000older") -and (Read-Slot "current" "plugin\legion-release.json").Contains("0000older") -and -not (Test-Path -LiteralPath (Join-Path $root "rolled-back"))) { $reached = $true; break }
@@ -561,19 +565,17 @@ jobs:
           if (-not $reached) { throw "--rollback --discard through the installed program did not make the older release current" }
           Start-Sleep -Seconds 4
           if (Test-Path -LiteralPath (Join-Path $root "older")) { throw "the older slot was not moved to previous by --discard" }
-          Invoke-Installed "update --from `"$env:LEGION_TREE`" --root `"$root`" --no-hosts --no-path --confirm"
-          Wait-Releases "the last --from through the installed program" $real "0000older"
+          Invoke-Installed "update --release v0.0.0-real --root `"$root`" --no-hosts --no-path"
+          Wait-Releases "the last update through the installed program" $real "0000older"
           $helpers = @(Get-ChildItem -LiteralPath (Join-Path $root "helper") -ErrorAction SilentlyContinue)
           if ($helpers.Count -gt 2) { throw "helper copies are not cleaned: $($helpers.Count) left" }
           & (Join-Path $root "current\bin\legion.exe") doctor qualify
           if ($LASTEXITCODE -ne 0) { throw "the release left current by the hand-offs did not qualify" }
-      - name: install.sh from source
-        if: runner.os == 'macOS'
-        run: |
-          set -euo pipefail
-          root="$RUNNER_TEMP/sh install/Legion"
-          sh packaging/install.sh --from-source . --root "$root" --no-hosts --non-interactive
-          "$root/current/bin/legion" doctor qualify
+          }
+          finally {
+            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:LEGION_RELEASE_BASE -ErrorAction SilentlyContinue
+          }
       - name: The signed release path, rehearsed with a throwaway identity
         if: runner.os == 'macOS'
         run: |
@@ -593,7 +595,20 @@ jobs:
           fi
           grep -q '"not-signed"' "$work/verify.json"
           root="$work/root/Legion"
-          sh packaging/install.sh --archive "$work/release/legion-$version-macos-aarch64.tar.xz" --root "$root" --no-hosts --non-interactive
+          # Legion installs only a published release: the packaged release is served on this machine's loopback address.
+          mkdir -p "$work/site/download/v$version"
+          cp -R "$work/release/." "$work/site/download/v$version/"
+          python3 -I -u -m http.server 0 --bind 127.0.0.1 --directory "$work/site" >"$work/site.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          port=""
+          for try in $(seq 1 60); do
+            port=$(sed -n 's/.*port \([0-9][0-9]*\).*/\1/p' "$work/site.log" | sed -n 1p)
+            [ -z "$port" ] || break
+            sleep 1
+          done
+          [ -n "$port" ] || { echo "the stand-in release site did not start" >&2; exit 1; }
+          LEGION_RELEASE_BASE="http://127.0.0.1:$port" sh packaging/install.sh --release "v$version" --root "$root" --no-hosts --non-interactive
           for file in "$root/current/bin/"*; do
             codesign --verify --strict "$file"
             shown=$(codesign --display --verbose=2 "$file" 2>&1)
@@ -708,7 +723,26 @@ jobs:
           go run ./cmd/xtask assemble-native-release --bin-dir $bin --out $tree | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "the signed programs did not assemble" }
           $root = Join-Path $work "root\Legion"
-          & (Join-Path $tree "bin\legion.exe") update --from $tree --root $root --no-hosts --no-path --confirm | Out-Null
+          # Legion installs only a published release: the signed tree is published on this machine's loopback address.
+          $site = Join-Path $work "site"
+          $folder = Join-Path $site "download\v0.0.0-signed"
+          New-Item -ItemType Directory -Force -Path $folder | Out-Null
+          python -I scripts/ci/background_site.py $tree $root $folder | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "the signed tree could not be published" }
+          $server = Start-Process -FilePath python -ArgumentList "-m", "http.server", "8721", "--bind", "127.0.0.1", "--directory", $site -PassThru -WindowStyle Hidden
+          try {
+            $up = $false
+            foreach ($try in 1..30) {
+              try { Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8721/download/v0.0.0-signed/release-archives.json" | Out-Null; $up = $true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $up) { throw "the local release server did not start" }
+            $env:LEGION_RELEASE_BASE = "http://127.0.0.1:8721"
+            & (Join-Path $tree "bin\legion.exe") update --release v0.0.0-signed --root $root --no-hosts --no-path | Out-Null
+          }
+          finally {
+            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:LEGION_RELEASE_BASE -ErrorAction SilentlyContinue
+          }
           if ($LASTEXITCODE -ne 0) { throw "the signed release did not install" }
           foreach ($file in Get-ChildItem -LiteralPath (Join-Path $root "current\bin") -Filter *.exe) {
             $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName

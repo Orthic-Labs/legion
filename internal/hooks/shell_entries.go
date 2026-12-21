@@ -107,7 +107,7 @@ var hgLegionNamed = regexp.MustCompile(`(?i)(^|[^a-z0-9_])legion([^a-z0-9_-]|$)`
 
 // hgDynamicLegion reports a command word that is computed (a command
 // substitution, a backtick pair, a parameter expansion) and whose text names
-// legion, so that `$(command -v legion) update --confirm` is read as a call of
+// legion, so that `$(command -v legion) update --rollback` is read as a call of
 // legion. Only a word that is wholly computed counts (a substitution, a backtick
 // pair, a ${...}, or a variable called legion): `$HOME/.legion/bin/tool` is a
 // path to a program of its own and is left alone.

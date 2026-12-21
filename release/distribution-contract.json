@@ -106,7 +106,7 @@
     ],
     "commandsOnPath": "launchers for current/bin, written by the install's path step (~/.local/bin on macOS and Linux)",
     "transaction": "legion update: verify the tree, stage it, swap current, put the commands on PATH, register each detected harness, read back what it loaded; on a failure restore the previous release",
-    "rollback": "legion update --rollback --confirm",
+    "rollback": "legion update --rollback",
     "forbiddenProductionBindings": [
       "repo",
       "dist",

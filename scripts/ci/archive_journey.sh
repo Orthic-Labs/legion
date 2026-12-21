@@ -1,13 +1,14 @@
 set -eu
 
-if [ "$#" -ne 4 ]; then
-	echo "usage: archive_journey.sh INSTALLER FIRST_ARCHIVE UPGRADE_ARCHIVE FAILING_ARCHIVE" >&2
+if [ "$#" -ne 5 ] || [ -z "${LEGION_RELEASE_BASE:-}" ]; then
+	echo "usage: LEGION_RELEASE_BASE=URL archive_journey.sh INSTALLER FIRST_TAG UPGRADE_TAG FAILING_TAG WRONG_CHECKSUM_TAG" >&2
 	exit 2
 fi
 installer=$1
 first=$2
 second=$3
 failing=$4
+wrong=$5
 
 fail() {
 	echo "archive-journey: FAIL: $1" >&2
@@ -26,8 +27,8 @@ fi
 root="${XDG_DATA_HOME:-$HOME/.local/share}/Orthic Labs/Legion"
 [ ! -e "$root" ] || fail "$root exists already; the journey needs an empty home"
 
-archive_version() {
-	basename "$1" | sed 's/^legion-\([0-9][0-9.]*\)-.*/\1/'
+tag_version() {
+	echo "$1" | sed 's/^v//'
 }
 
 current() {
@@ -40,17 +41,17 @@ want() {
 	echo "archive-journey: pass: $2 (current is $got)"
 }
 
-v1=$(archive_version "$first")
-v2=$(archive_version "$second")
-[ "$v1" != "$v2" ] || fail "the first and the upgrade archive have the same version"
+v1=$(tag_version "$first")
+v2=$(tag_version "$second")
+[ "$v1" != "$v2" ] || fail "the first and the upgrade release have the same version"
 
-if sh "$installer" --archive "$first" --sha256 0000000000000000000000000000000000000000000000000000000000000000 --non-interactive >/dev/null 2>&1; then
+if sh "$installer" --release "$wrong" --non-interactive >/dev/null 2>&1; then
 	fail "an archive with a wrong checksum was installed"
 fi
 [ ! -e "$root/current" ] || fail "a wrong checksum left an install behind"
 echo "archive-journey: pass: a wrong checksum is refused and nothing is written"
 
-sh "$installer" --archive "$first" --non-interactive >/dev/null
+sh "$installer" --release "$first" --non-interactive >/dev/null
 want "$v1" "fresh install"
 [ -x "$HOME/.local/bin/legion" ] || fail "no legion command in $HOME/.local/bin"
 
@@ -60,11 +61,11 @@ want "$v1" "fresh install"
 }
 echo "archive-journey: pass: legion doctor qualify from the installed command: $(tail -n 1 "$HOME/qualify.out")"
 
-sh "$installer" --archive "$second" --non-interactive >/dev/null
+sh "$installer" --release "$second" --non-interactive >/dev/null
 want "$v2" "upgrade"
 [ -d "$root/previous" ] || fail "the upgrade kept no previous release"
 
-if sh "$installer" --archive "$failing" --non-interactive >"$HOME/failing.out" 2>&1; then
+if sh "$installer" --release "$failing" --non-interactive >"$HOME/failing.out" 2>&1; then
 	fail "the failing release was installed"
 fi
 grep -q "rollback" "$HOME/failing.out" || {
@@ -73,6 +74,6 @@ grep -q "rollback" "$HOME/failing.out" || {
 }
 want "$v2" "failed upgrade rolled back"
 
-"$HOME/.local/bin/legion" update --rollback --confirm >/dev/null
+"$HOME/.local/bin/legion" update --rollback >/dev/null
 want "$v1" "rollback on request"
 echo "archive-journey: complete"

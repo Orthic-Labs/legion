@@ -1,12 +1,19 @@
 package xtask
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +28,6 @@ import (
 type MachineOptions struct {
 	RepoRoot string
 	Work     string
-	Install  bool
 	Wait     time.Duration
 	Log      io.Writer
 }
@@ -228,6 +234,96 @@ func (u machineUpdate) registered() bool {
 	return u.stands()
 }
 
+func machineIdentity(tree string) (string, string) {
+	raw, err := os.ReadFile(filepath.Join(tree, "share", "legion", "release.json"))
+	if err != nil {
+		return "", ""
+	}
+	var got struct {
+		Version  string `json:"releaseVersion"`
+		Revision string `json:"sourceRevision"`
+	}
+	_ = json.Unmarshal(raw, &got)
+	return got.Version, got.Revision
+}
+
+// machinePublish writes tree as a published release into site, the way the
+// release run publishes one (an archive and its release-archives.json record), so
+// that legion update installs it by downloading it. Legion installs only from a
+// published release; this site is served on this machine's loopback address for
+// the scratch home of one qualification run and nowhere else. It returns the tag.
+func machinePublish(site, tree string) (string, error) {
+	version, revision := machineIdentity(tree)
+	if version == "" {
+		return "", fmt.Errorf("%s carries no release identity", tree)
+	}
+	tag := "v" + version
+	folder := filepath.Join(site, "download", tag)
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		return "", err
+	}
+	name := "legion-" + version + "-qualify.tar.gz"
+	file, err := os.Create(filepath.Join(folder, name))
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	sum := sha256.New()
+	zipped := gzip.NewWriter(io.MultiWriter(file, sum))
+	archive := tar.NewWriter(zipped)
+	err = filepath.WalkDir(tree, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		rel, err := filepath.Rel(tree, path)
+		if err != nil || rel == "." {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && !info.Mode().IsRegular() {
+			return fmt.Errorf("%s is not a regular file", path)
+		}
+		header, err := tar.FileInfoHeader(info, "")
+		if err != nil {
+			return err
+		}
+		header.Name = filepath.ToSlash(rel)
+		if d.IsDir() {
+			header.Name += "/"
+		}
+		if err := archive.WriteHeader(header); err != nil || d.IsDir() {
+			return err
+		}
+		in, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer in.Close()
+		_, err = io.Copy(archive, in)
+		return err
+	})
+	if err == nil {
+		err = archive.Close()
+	}
+	if err == nil {
+		err = zipped.Close()
+	}
+	if err != nil {
+		return "", err
+	}
+	record, err := json.Marshal(map[string]any{
+		"schemaVersion": 1, "kind": "legion-release-archives", "releaseVersion": version, "sourceRevision": revision,
+		"archives": []map[string]any{{"file": name, "goos": runtime.GOOS, "goarch": runtime.GOARCH, "sha256": hex.EncodeToString(sum.Sum(nil))}},
+	})
+	if err != nil {
+		return "", err
+	}
+	return tag, os.WriteFile(filepath.Join(folder, "release-archives.json"), record, 0o644)
+}
+
 func machineRelease(slot string) (string, string) {
 	raw, err := os.ReadFile(filepath.Join(slot, "share", "legion", "release.json"))
 	if err != nil {
@@ -374,13 +470,18 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 	}
 	m := &machineRun{opts: opts}
 	m.report = MachineReport{SchemaVersion: 1, Kind: "legion-machine-qualification", System: runtime.GOOS + "/" + runtime.GOARCH, Home: "scratch", Work: filepath.ToSlash(opts.Work), Checks: []MachineCheck{}, ByHand: machineByHand}
-	scratch := filepath.Join(opts.Work, "home")
-	if opts.Install {
-		m.report.Home, scratch = "machine", ""
-	}
-	if m.env, err = machineEnv(scratch); err != nil {
+	if m.env, err = machineEnv(filepath.Join(opts.Work, "home")); err != nil {
 		return m.report, err
 	}
+	site := filepath.Join(opts.Work, "site")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return m.report, err
+	}
+	server := &http.Server{Handler: http.FileServer(http.Dir(site))}
+	go func() { _ = server.Serve(listener) }()
+	defer server.Close()
+	m.env = append(m.env, "LEGION_RELEASE_BASE=http://"+listener.Addr().String())
 
 	tree := filepath.Join(opts.Work, "build", "Orthic Labs", "Legion", "current")
 	built, err := machineTree(repo, filepath.Join(opts.Work, "build", "bin"), tree, run)
@@ -393,11 +494,13 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 	m.current = tree
 	machineQualify(m, "the built program passes legion doctor qualify", tree)
 
-	installed, detail := m.update(tree, "--from", tree, "--confirm")
-	where := "the build installs under a scratch home"
-	if opts.Install {
-		where = "the build installs as this machine's release"
+	where := "the build, published on this machine's loopback address, installs under a scratch home with legion update"
+	tag, err := machinePublish(site, tree)
+	if err != nil {
+		m.add(where, machineFail, err.Error())
+		return m.report, nil
 	}
+	installed, detail := m.update(tree, "--release", tag)
 	if !installed.registered() {
 		m.add(where, machineFail, detail)
 		return m.report, nil
@@ -491,7 +594,12 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 		m.add(pinned, machineFail, "the second build: "+err.Error())
 		return m.report, nil
 	}
-	upgraded, detail := m.update(variantTree, "--from", variantTree, "--confirm")
+	variantTag, err := machinePublish(site, variantTree)
+	if err != nil {
+		m.add(pinned, machineFail, "the second build could not be published: "+err.Error())
+		return m.report, nil
+	}
+	upgraded, detail := m.update(variantTree, "--release", variantTag)
 	if !upgraded.registered() {
 		m.add(pinned, machineFail, "the upgrade to "+next+": "+detail)
 	} else {
@@ -514,7 +622,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 		default:
 			m.add(pinned, machinePass, kept)
 		}
-		restored, detail := m.update(m.current, "--rollback", "--discard", "--confirm")
+		restored, detail := m.update(m.current, "--rollback", "--discard")
 		nowVersion, _ := machineRelease(m.current)
 		_, afterID := machineRelease(filepath.Join(filepath.Dir(m.current), "previous"))
 		switch {

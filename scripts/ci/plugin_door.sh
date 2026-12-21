@@ -67,7 +67,23 @@ exe=""
 [ ! -f "$tree/bin/legion.exe" ] || exe=.exe
 root="$work/home/.local/share/Orthic Labs/Legion"
 [ -z "$exe" ] || root="$work/home/AppData/Local/Orthic Labs/Legion"
-"$tree/bin/legion$exe" update --from "$tree" --root "$root" --no-hosts --no-path --confirm >/dev/null
+mkdir -p "$work/site/latest/download"
+"$python" -I "$here/scripts/ci/background_site.py" "$tree" "$root" "$work/site/latest/download" >/dev/null
+"$python" -I -u -m http.server 0 --bind 127.0.0.1 --directory "$work/site" >"$work/server.log" 2>&1 &
+server=$!
+port=""
+tries=0
+while [ -z "$port" ]; do
+	port=$(sed -n 's/.*port \([0-9][0-9]*\).*/\1/p' "$work/server.log" | sed -n 1p)
+	tries=$((tries + 1))
+	[ -n "$port" ] || [ "$tries" -lt 60 ] || { kill "$server" 2>/dev/null || true; fail "the stand-in release site did not start"; }
+	[ -n "$port" ] || sleep 1
+done
+if ! env HOME="$work/home" USERPROFILE="$work/home" LEGION_RELEASE_BASE="http://127.0.0.1:$port" "$tree/bin/legion$exe" update --release latest --root "$root" --no-hosts --no-path >/dev/null; then
+	kill "$server" 2>/dev/null || true
+	fail "the published release was not installed by legion update"
+fi
+kill "$server" 2>/dev/null || true
 if [ -n "$exe" ]; then
 	LOCALAPPDATA=$(cygpath -w "$work/home/AppData/Local")
 	export LOCALAPPDATA

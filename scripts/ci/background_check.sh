@@ -36,7 +36,6 @@ rm -rf "$work"
 mkdir -p "$work/site/latest/download" "$work/home/.legion" "$work/repo"
 git init -q "$work/repo"
 
-"$tree/bin/legion$exe" update --from "$tree" --root "$root" --no-hosts --no-path --confirm >/dev/null
 "$python" -I "$here/scripts/ci/background_site.py" "$tree" "$root" "$work/site/latest/download" >"$work/published"
 version=$(sed -n 1p "$work/published")
 revision=$(sed -n 2p "$work/published")
@@ -50,6 +49,8 @@ listening() {
 }
 await listening || fail "the stand-in release site did not start"
 printf '{"update": {"source": "http://127.0.0.1:%s"}}\n' "$port" >"$work/home/.legion/config.json"
+env HOME="$work/home" USERPROFILE="$work/home" "$tree/bin/legion$exe" update --release latest --root "$root" --no-hosts --no-path >/dev/null || fail "the published release was not installed by legion update"
+"$python" -I "$here/scripts/ci/background_site.py" "$tree" "$root" "$work/site/latest/download" --older
 
 session() {
 	"$python" -I -c 'import json, sys; print(json.dumps({"session_id": sys.argv[1], "cwd": sys.argv[2], "hook_event_name": "SessionStart", "source": "startup"}))' "$1" "$work/repo" >"$work/payload.json"

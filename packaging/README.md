@@ -31,8 +31,8 @@ assembles each tree and writes one archive per platform (`.tar.gz`, `.zip` for W
 the size, and nothing else. Releases from 1.0.5 on are built this way. The installers stop with a
 message naming what to install when the machine's `tar` cannot read xz; on Windows that is the
 `tar.exe` in `System32`. `legion update` reads xz itself from 1.0.4 on; older updaters read only
-`.tar.gz` and `.zip`, so they update to 1.0.4 first (`legion update --release v1.0.4 --confirm`).
-`legion update --confirm` shows the same one-line download progress as the installers when its error
+`.tar.gz` and `.zip`, so they update to 1.0.4 first (`legion update --release v1.0.4`).
+`legion update` shows the same one-line download progress as the installers when its error
 stream is a terminal.
 Claude Code reads the plugin in place from `current`, so every Claude Code profile registered once
 loads a new release at its next session with no command; `legion setup status` reports the version it
@@ -150,7 +150,7 @@ run of the workflow with `sign_rehearsal` signs and verifies and publishes nothi
 
 `packaging/install.sh` (macOS and Linux) and `packaging/install.ps1` (Windows, PowerShell 7 or Windows
 PowerShell 5.1) install a release under the user's home with no `sudo` and no administrator rights.
-With no source they download the release for this system from GitHub and check its SHA-256. Once a
+They download the published release for this system from GitHub and check its SHA-256. Once a
 release is published, the install is one command and needs no checkout and no Go:
 
     curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh
@@ -162,17 +162,13 @@ The installer a release carries installs that release; `--release TAG` (`-Releas
 `LEGION_VERSION` (`1.0.1` or `v1.0.1`) or `LEGION_RELEASE` picks another, in that order. A pre-release
 is not `latest`: use `…/releases/download/<tag>/install.sh`. With `GITHUB_TOKEN` set, the installers and
 `legion update` read a release that is not public through the GitHub API; the token is sent to
-`api.github.com` only, never to the host that stores the files. They also install from a local archive
-(the SHA-256 is required) or from a checkout (needs Go):
+`api.github.com` only, never to the host that stores the files. Legion installs only from a published
+release: nothing installs from a checkout, a build output or a local archive.
 
-    sh packaging/install.sh --archive legion-<version>-linux-x86_64.tar.xz --non-interactive
-    sh packaging/install.sh --from-source . --non-interactive
-    powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -Archive legion-<version>-windows-x86_64.tar.xz -NonInteractive
-    powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -FromSource . -NonInteractive
-
-Each runs the tree's own `legion update`, which verifies the tree, stages it, swaps `current`, puts the
-commands on `PATH`, registers each detected harness and reads back what it loaded. When any step fails
-it restores the previous release. A harness's trust prompt for hooks is shown, never bypassed.
+Each unpacks the archive it downloaded and verified against `SHA256SUMS`, then runs that tree's own
+`legion update --release <tag>`, which downloads and verifies the published release again, stages it,
+swaps `current`, puts the commands on `PATH`, registers each detected harness and reads back what it
+loaded. When any step fails it restores the previous release. A harness's trust prompt for hooks is shown, never bypassed.
 
 ### Upgrading from 1.0.9 or earlier
 
@@ -185,33 +181,8 @@ therefore upgrades once by hand, with either of:
     iwr -useb https://github.com/Orthic-Labs/legion/releases/latest/download/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"
     powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"
 
-or, with an unpacked 1.0.10 tree (`<tree>` is that folder, whose program is `<tree>/bin/legion`):
-
-    <tree>/bin/legion update --from <tree> --confirm
-
 Until that one upgrade is done, automatic update on an old install fails. After it, `legion update` works as
 usual.
-
-### In a cloud container
-
-`packaging/cloud-install.sh` is the one command for a cloud session's container. It builds Legion from
-a checkout with Go, installs it under the home directory and registers each harness it finds:
-
-    sh legion/packaging/cloud-install.sh
-
-In an environment's setup script, which starts in the folder that holds the checkouts:
-
-    if [ -d legion ]; then
-      sh legion/packaging/cloud-install.sh
-    else
-      git clone --quiet --depth 1 https://github.com/Orthic-Labs/legion.git /tmp/legion-source && sh /tmp/legion-source/packaging/cloud-install.sh
-    fi
-
-It exits 0 when Legion cannot be installed (no Go, no clone, a failed build, a mistyped option) and
-says why, so a session still starts; `--strict` exits 1 instead. `--ref REF` or `LEGION_REF` picks the
-branch or tag it clones when it is run on its own; `--no-hosts` registers no harness. The full output
-of a failed install is in `${TMPDIR:-/tmp}/legion-cloud-install.log`. It downloads no release: it
-builds what is in the checkout.
 
 | System | Install root |
 |---|---|
@@ -222,20 +193,19 @@ builds what is in the checkout.
 ## Update, roll back, repair
 
     legion update --check
-    legion update --confirm
-    legion update --release <tag> --confirm
-    legion update --from <tree> --confirm
-    legion update --rollback --confirm
-    legion update --rollback --discard --confirm
+    legion update
+    legion update --release <tag>
+    legion update --rollback
+    legion update --rollback --discard
     legion setup status
     legion setup repair --confirm
 
-`legion update` with no source reads the newest published release, and `--release <tag>` an exact one.
-Without `--confirm` it only says what it would install. With it, it downloads the archive for this
-system, checks its SHA-256, installs it and keeps the release you had as `previous`; when the installed
-release is already the published one it changes nothing. On Windows the installed program hands over to
-the downloaded one, which prints its own report a moment later. Running the install command again does
-the same.
+`legion update` reads the newest published release, and `--release <tag>` an exact one. It downloads
+the archive for this system, checks its SHA-256, installs it and keeps the release you had as `previous`;
+when the installed release is already the published one it changes nothing. It installs only a published
+release: no option installs a folder, a build or a local file. On Windows the installed program hands over
+to a copy of itself outside the installation, which downloads and installs the release and prints its own
+report a moment later. Running the install command again does the same.
 
 `legion update --check` only reads the published release and records it; `legion setup status` then
 shows it as `availableRelease`.
@@ -246,7 +216,7 @@ Once in 24 hours, the first session you start begins that same check as a separa
 without waiting for it. No hook reads the network. The session after that prints one line when a newer
 release is recorded:
 
-    legion update: release 1.0.2 is available (installed: 1.0.1). The user runs `legion update --confirm`; nothing is installed by itself.
+    legion update: release 1.0.2 is available (installed: 1.0.1). The user runs `legion update`; nothing is installed by itself.
 
 Nothing is installed unless you ask. The settings are yours alone, in `~/.legion/config.json`; a
 repository's configuration cannot set them:
@@ -256,12 +226,12 @@ repository's configuration cannot set them:
 | Key | Default | What it does |
 |---|---|---|
 | `update.check` | `true` | `false` starts no check. `LEGION_UPDATE_CHECK=0` does the same for one process |
-| `update.auto_apply` | `false` | `true` lets the daily check install a newer version, exactly as `legion update --confirm` would. The next session says so. The version you have, published again, is announced and never installed by itself. A session that was open keeps the release it started with |
+| `update.auto_apply` | `false` | `true` lets the daily check install a newer version, exactly as `legion update` would. The next session says so. The version you have, published again, is announced and never installed by itself. A session that was open keeps the release it started with |
 | `update.channel` | `stable` | `stable` follows the newest full release. `development` follows the newest release, pre-releases included |
 | `update.pin` | none | A version such as `1.0.1`. Legion then stays on exactly that release |
 | `update.source` | none | Another address to read releases from, such as a mirror: `https`, or `http` on this machine's own loopback address |
 
-`legion update --channel development --confirm` installs from a channel once without changing the
+`legion update --channel development` installs from a channel once without changing the
 setting, and `LEGION_VERSION=1.0.1` or `--release v1.0.1` names one release. Without a pin, the daily
 check never installs an older release than the one you have. `legion setup status` shows the settings
 as `updateSettings`.
@@ -270,7 +240,7 @@ The daily check reads these settings and nothing else. It ignores `LEGION_RELEAS
 `LEGION_RELEASE_API`, `LEGION_VERSION`, `LEGION_RELEASE` and `GITHUB_TOKEN`, so a session's
 environment cannot choose what it reads or have a token sent. Those variables apply only to
 `legion update` and the installers run by hand. One update changes an installation at a time: a second
-`legion update --confirm` says another is at work and changes nothing.
+`legion update` says another is at work and changes nothing.
 
 In a cloud environment's setup script, once a release is published, the install needs no Go and no
 clone, and never stops a session from starting:
@@ -318,17 +288,18 @@ such need.
 
 One command runs a machine's installed qualification and writes the report:
 
-    go run ./cmd/xtask qualify-machine --install --report legion-qualification.md
+    go run ./cmd/xtask qualify-machine --report legion-qualification.md
 
-It builds the checkout, runs `legion doctor qualify` on the build, installs it as the machine's release
-(the release that was installed stays as `previous`), runs `legion doctor qualify` again from the install,
+It builds the checkout, runs `legion doctor qualify` on the build, publishes the build as a release on
+this machine's loopback address, installs it with `legion update --release <tag>` under a scratch home,
+runs `legion doctor qualify` again from the install,
 starts one live Claude Code session that runs a failing command and reads back which hook program
 answered, checks that Claude Code did not cut the skill listing, installs a second build with the next
-version number over the open session and checks that the session stays on its release, then rolls back
-and deletes the second build. Every check is reported as pass, fail or not-run; it exits 1 when one
+version number, published the same way, over the open session and checks that the session stays on its
+release, then rolls back and deletes the second build. Every check is reported as pass, fail or not-run; it exits 1 when one
 fails. The report ends with the cases only a person in a live session can run.
 
-Without `--install` it does all of that under a scratch home in `--work` and leaves the machine's
-install and its Claude Code configuration alone. CI runs it that way on Linux, macOS and Windows. It
-needs Go and git; the live checks need `claude` on `PATH` and a sign-in, and the second build needs
+It does all of that under a scratch home in `--work` and leaves the machine's install and its Claude Code
+configuration alone: no option installs a build as the machine's release. CI runs it on Linux, macOS and
+Windows. It needs Go and git; the live checks need `claude` on `PATH` and a sign-in, and the second build needs
 Python.

@@ -296,16 +296,16 @@ func Line(root string, now time.Time) string {
 		case !worth && recent && (auto.Status == AutoApplied || auto.Status == AutoHandedOff) && auto.Release == installed.Version:
 			return fmt.Sprintf("legion update: release %s was installed automatically on %s (update.auto_apply is on). A session that was already open keeps the release it started with.", installed.Version, at.UTC().Format("2 January 2006"))
 		case worth && auto.Status == AutoFailed:
-			return fmt.Sprintf("legion update: the automatic update to release %s failed; `legion setup status` gives the reason. Release %s stays installed; the user runs `legion update --confirm`.", check.Available.Version, installed.Version)
+			return fmt.Sprintf("legion update: the automatic update to release %s failed; `legion setup status` gives the reason. Release %s stays installed; the user runs `legion update`.", check.Available.Version, installed.Version)
 		}
 	}
 	if !worth {
 		return ""
 	}
 	if check.Available.Version == installed.Version {
-		return fmt.Sprintf("legion update: release %s has been published again (installed: %s, published: %s). The user runs `legion update --confirm`; nothing is installed by itself.", installed.Version, short(installed.Revision), short(check.Available.Revision))
+		return fmt.Sprintf("legion update: release %s has been published again (installed: %s, published: %s). The user runs `legion update`; nothing is installed by itself.", installed.Version, short(installed.Revision), short(check.Available.Revision))
 	}
-	return fmt.Sprintf("legion update: release %s is available (installed: %s). The user runs `legion update --confirm`; nothing is installed by itself.", check.Available.Version, installed.Version)
+	return fmt.Sprintf("legion update: release %s is available (installed: %s). The user runs `legion update`; nothing is installed by itself.", check.Available.Version, installed.Version)
 }
 
 func Claim(root string, now time.Time) bool {

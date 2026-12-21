@@ -74,7 +74,8 @@ func TestTheBackgroundCheckFollowsTheUserSettings(t *testing.T) {
 	}
 	now := time.Now()
 
-	if code, _, errText := run("--from", tree("1.0.10"), "--no-hosts", "--no-path", "--confirm"); code != 0 {
+	publishRelease(t, site, "download/v1.0.10", "1.0.10", tree("1.0.10"))
+	if code, _, errText := run("--release", "v1.0.10", "--no-hosts", "--no-path"); code != 0 {
 		t.Fatalf("install 1.0.10: exit %d, %s", code, errText)
 	}
 	if code, _, _ := run("--background"); code != 2 {
@@ -128,10 +129,10 @@ func TestTheBackgroundCheckFollowsTheUserSettings(t *testing.T) {
 		t.Fatalf("the development channel takes the newest release, pre-releases included: %+v", check)
 	}
 	settings(`{}`)
-	if code, got, _ := run("--channel", "development"); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.2.0" {
+	if code, got, _ := run("--check", "--channel", "development"); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.2.0" {
 		t.Fatalf("--channel development: exit %d, %v", code, got)
 	}
-	if code, got, _ := run("--channel", "stable"); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.1.0" {
+	if code, got, _ := run("--check", "--channel", "stable"); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.1.0" {
 		t.Fatalf("--channel stable: exit %d, %v", code, got)
 	}
 
@@ -143,10 +144,10 @@ func TestTheBackgroundCheckFollowsTheUserSettings(t *testing.T) {
 	if check := recorded(); check.Available.Version != "1.0.15" || check.Pin != "1.0.15" || installed() != "1.0.10" {
 		t.Fatalf("a pin names the one release that is read: %+v", check)
 	}
-	if code, got, _ := run(); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.0.15" {
+	if code, got, _ := run("--check"); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.0.15" {
 		t.Fatalf("legion update with a pin: exit %d, %v", code, got)
 	}
-	if code, got, _ := run("--release", "v1.2.0-rc.2"); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.2.0" {
+	if code, got, _ := run("--check", "--release", "v1.2.0-rc.2"); code != 0 || got["target"].(map[string]any)["releaseVersion"] != "1.2.0" {
 		t.Fatalf("--release wins over the pin: exit %d, %v", code, got)
 	}
 
@@ -257,7 +258,8 @@ func TestTheBackgroundCheckTakesItsSourceFromTheUserFileOnly(t *testing.T) {
 		id, _ := updatecheck.Installed(root)
 		return id
 	}
-	if code, _, errText := run("--from", tree("1.0.10"), "--no-hosts", "--no-path", "--confirm"); code != 0 {
+	publishRelease(t, site, "download/v1.0.10", "1.0.10", tree("1.0.10"))
+	if code, _, errText := run("--release", "v1.0.10", "--no-hosts", "--no-path"); code != 0 {
 		t.Fatalf("install 1.0.10: exit %d, %s", code, errText)
 	}
 	publishRelease(t, site, "latest/download", "1.1.0", tree("1.1.0"))
@@ -310,10 +312,10 @@ func TestTheBackgroundCheckTakesItsSourceFromTheUserFileOnly(t *testing.T) {
 	for _, name := range []string{"LEGION_RELEASE_BASE", "LEGION_RELEASE_API", "LEGION_VERSION", "LEGION_RELEASE", "GITHUB_TOKEN"} {
 		t.Setenv(name, "")
 	}
-	if code, _, errText := run("--confirm"); code != 1 || !strings.Contains(errText, "another legion update is at work") || installed().Version != "1.1.0" {
+	if code, _, errText := run(); code != 1 || !strings.Contains(errText, "another legion update is at work") || installed().Version != "1.1.0" {
 		t.Fatalf("legion update while another update is at work: exit %d, %s", code, errText)
 	}
-	if code, _, errText := run("--rollback", "--confirm"); code != 1 || !strings.Contains(errText, "another legion update is at work") || installed().Version != "1.1.0" {
+	if code, _, errText := run("--rollback"); code != 1 || !strings.Contains(errText, "another legion update is at work") || installed().Version != "1.1.0" {
 		t.Fatalf("legion update --rollback while another update is at work: exit %d, %s", code, errText)
 	}
 	release()

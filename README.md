@@ -19,18 +19,11 @@ is in [docs/legion-1.0/ARCHITECTURE.md](docs/legion-1.0/ARCHITECTURE.md). Parts 
 The install is one command with no checkout and no Go
 (`curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh`, or `install.ps1` on
 Windows). A version tag's run signs and publishes each release; for a pre-release, put its tag in place of `latest`
-(`…/releases/download/<tag>/install.sh`). An install can also come from a checkout or from an archive built from one.
-The details are in [packaging/README.md](packaging/README.md).
+(`…/releases/download/<tag>/install.sh`). Legion installs only from a published release: the installer downloads it, and
+`legion update` downloads each later one. Nothing installs from a checkout, a build output or a local file. The details
+are in [packaging/README.md](packaging/README.md).
 
-```sh
-sh packaging/install.sh --from-source . --non-interactive
-```
-
-```powershell
-powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -FromSource . -NonInteractive
-```
-
-The installer builds the Go commands and assembles one release tree: `bin/` (the `legion` command, which holds every subcommand), `share/legion/` and `plugin/` (the generated plugin with all 55 skills). It installs that tree under your home
+The installer downloads the published release and installs one release tree: `bin/` (the `legion` command, which holds every subcommand), `share/legion/` and `plugin/` (the generated plugin with all 55 skills). It installs that tree under your home
 with no `sudo`, puts the commands on `PATH`, registers every harness it finds and reads back what each loaded. When a
 step fails it restores the previous release.
 
@@ -41,7 +34,7 @@ step fails it restores the previous release.
 | Antigravity, Muse | Their own plugin install. Not verified on this branch |
 | CodeRight | Native, speaks the hook protocol directly when its entry point lands |
 
-`legion update --rollback --confirm` returns to the previous release. `legion setup status` shows each harness's
+`legion update --rollback` returns to the previous release. `legion setup status` shows each harness's
 registration, `legion setup repair --confirm` removes and reinstalls one, and `legion doctor` reports health.
 `legion install git` chains Legion's git hooks into the repository's existing hooks.
 

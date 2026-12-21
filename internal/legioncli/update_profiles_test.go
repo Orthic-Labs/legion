@@ -57,6 +57,7 @@ func TestUpdateRegistersEveryRememberedClaudeProfile(t *testing.T) {
 	t.Setenv("LEGION_HOME", "")
 	t.Setenv("HOME", home)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	pub := updatePublisher(t, base)
 	tree := func(name, version string) string {
 		dir := updateTree(t, filepath.Join(base, name), version, version, false)
 		fake := "#!/bin/sh\n" + updateFakeTools(version, false) + "echo \"" + version + " $* cfg=$CLAUDE_CONFIG_DIR\" >> \"$LEGION_UPDATE_TEST_LOG\"\n" +
@@ -75,7 +76,7 @@ func TestUpdateRegistersEveryRememberedClaudeProfile(t *testing.T) {
 		_ = json.Unmarshal(out.Bytes(), &got)
 		return code, got, errOut.String()
 	}
-	if code, got, errOut := run("--from", tree("v1", "1.0.11"), "--confirm"); code != 0 || got["status"] != "applied" {
+	if code, got, errOut := run(pub(tree("v1", "1.0.11"))...); code != 0 || got["status"] != "applied" {
 		t.Fatalf("install: %d %v %s", code, got, errOut)
 	}
 	if got := strings.Join(updateProfilesRead(root), ","); got != "" || len(updateProfilesRead(root)) != 1 {
@@ -87,7 +88,7 @@ func TestUpdateRegistersEveryRememberedClaudeProfile(t *testing.T) {
 		}
 	}
 	_ = os.Remove(log)
-	code, got, errOut := run("--from", tree("v2", "1.0.12"), "--confirm")
+	code, got, errOut := run(pub(tree("v2", "1.0.12"))...)
 	if code != 0 || got["status"] != "applied" {
 		t.Fatalf("a failing second profile must not undo the update: %d %v %s", code, got, errOut)
 	}
@@ -118,7 +119,7 @@ func TestUpdateRegistersEveryRememberedClaudeProfile(t *testing.T) {
 
 	t.Setenv("CLAUDE_CONFIG_DIR", second)
 	_ = os.Remove(log)
-	if code, got, errOut := run("--from", tree("v3", "1.0.13"), "--confirm"); code != 0 || got["status"] != "applied" {
+	if code, got, errOut := run(pub(tree("v3", "1.0.13"))...); code != 0 || got["status"] != "applied" {
 		t.Fatalf("update from the second profile: %d %v %s", code, got, errOut)
 	}
 	calls, _ = os.ReadFile(log)

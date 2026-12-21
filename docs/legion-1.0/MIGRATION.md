@@ -82,13 +82,12 @@ Named roles keep their identities and invocations: `legion:alchemist`, `legion:o
 
 ## Install and check
 
-- A version tag's run publishes each release with its installers (`packaging/README.md`). An install can also come
-  from a checkout or from an archive built from one: `sh packaging/install.sh
-  --from-source .` on macOS and Linux, `packaging\install.ps1 -FromSource .` on Windows. `packaging/README.md` has the
-  rest.
+- A version tag's run publishes each release with its installers (`packaging/README.md`). Legion installs only from a
+  published release, through the installer or `legion update`; nothing installs from a checkout, a build output or a
+  local file. `packaging/README.md` has the rest.
 - The install is one release tree under your home (`bin/`, `share/legion/`, `plugin/`) with the commands on `PATH`. It
   registers each harness it finds: Claude Code through a local marketplace at `current/plugin`, read in place.
-- `legion update --rollback --confirm` returns to the previous release. `legion install git --rollback` restores a
+- `legion update --rollback` returns to the previous release. `legion install git --rollback` restores a
   repository's previous `core.hooksPath`. Nothing creates a symlink.
 - Check the plugin with `claude plugin validate` and `claude plugin details legion@orthic-labs`. With all 55 skills the
   always-on cost measures about 3,000 tokens; the budget is in contract C12.

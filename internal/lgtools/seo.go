@@ -45,7 +45,7 @@ func RunSEO(root string, args []string, stdin io.Reader, stdout, stderr io.Write
 	}
 	if skillDir == "" {
 		return seoFail(stderr, "cannot find the seo skill's UPSTREAM record; looked for "+strings.Join(tried, ", ")+
-			". A release carries it, so this installation is incomplete: reinstall the release (`legion update` shows what is available; the owner applies it with `legion update --confirm`). In a source checkout it is skill-library/library/marketing/seo: check the skill library is checked out and run the checkout's bin/legion")
+			". A release carries it, so this installation is incomplete: reinstall the release (`legion update --check` shows what is available; the owner applies it with `legion update`). In a source checkout it is skill-library/library/marketing/seo: check the skill library is checked out and run the checkout's bin/legion")
 	}
 	setup := filepath.Join(skillDir, "references", "setup.md")
 	values := map[string]string{}

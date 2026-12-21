@@ -85,7 +85,7 @@ func RunDesigner(exe string, args []string, stdin io.Reader, stdout, stderr io.W
 	tree, tried := resolveDesignerTree(exe, tool)
 	if tree == "" {
 		return designerFail(stderr, fmt.Sprintf("the designer tools are not installed: %s was not found under %s. "+
-			"An installed release ships them as share/legion/assets/tools/designer: reinstall the release (`legion update` shows what is available). "+
+			"An installed release ships them as share/legion/assets/tools/designer: reinstall the release (`legion update --check` shows what is available). "+
 			"In a source checkout the tree is tools/designer at the checkout root: run the checkout's legion from that checkout",
 			designerEntries[tool], strings.Join(tried, ", ")))
 	}

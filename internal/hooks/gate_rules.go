@@ -464,9 +464,9 @@ func hgCoreFlag(word string) string {
 // hgLoosenCore holds legion setup and legion update to the owner where they
 // remove or replace Legion or its host registration. It returns the command to
 // name in the denial, or "". Reading stays open: setup status, check, preview,
-// capabilities and any setup operation without --confirm, and an update
-// without --confirm, --from or --rollback, only plan or report. Any value of
-// --confirm counts, so --confirm=false is held too. The CLI drops --json
+// capabilities and any setup operation without --confirm, and an update without
+// --rollback, only read or install the published release. Any value of
+// --confirm counts for setup, so --confirm=false is held too. The CLI drops --json
 // wherever it stands, so the words here do the same.
 func hgLoosenCore(tool string, words []string) string {
 	var kept []string
@@ -496,10 +496,8 @@ func hgLoosenCore(tool string, words []string) string {
 			}
 		}
 	case "legion-update":
-		for _, flag := range []string{"rollback", "from", "confirm"} {
-			if has(flag) {
-				return "legion update --" + flag
-			}
+		if has("rollback") {
+			return "legion update --rollback"
 		}
 	}
 	return ""

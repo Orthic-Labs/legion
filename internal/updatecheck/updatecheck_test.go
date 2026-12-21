@@ -93,7 +93,7 @@ func TestTheSessionLineComesFromTheRecordedCheck(t *testing.T) {
 	}
 	record(Check{Available: Identity{Version: "1.0.2", Revision: "b"}})
 	line := Line(root, now)
-	if line != "legion update: release 1.0.2 is available (installed: 1.0.1). The user runs `legion update --confirm`; nothing is installed by itself." || strings.Contains(line, "\n") {
+	if line != "legion update: release 1.0.2 is available (installed: 1.0.1). The user runs `legion update`; nothing is installed by itself." || strings.Contains(line, "\n") {
 		t.Fatalf("a newer release: %q", line)
 	}
 	record(Check{Available: Identity{Version: "1.0.1", Revision: "0123456789abcdef"}})
