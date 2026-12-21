@@ -1,6 +1,6 @@
 # Audit recovery plan
 
-**Recovery through step 6 · 20 December 2026.** The [coverage ledger](COVERAGE-LEDGER.md) tracks all 100 primary checks & 31 earlier labels. See [recovery evidence](RECOVERY-EVIDENCE.md) for observed results, pending evidence & limits. The December proposal below preserves the original comparisons, acceptance tests & subsequent rulings.
+**Qualified 21 December 2026.** Adrian set the bar: "can an agent do the audit normally? yes or no, that's all that matters. use haiku and sonnet subagents and have them audit [an application repository]. that's all the qualification it needs." It passed: Haiku and Sonnet subagents reviewed all 334 judged files of that repository and challenged every group, and the report verified consistent (section 13). The [coverage ledger](COVERAGE-LEDGER.md) tracks all 100 primary checks & 31 earlier labels. [Recovery evidence](RECOVERY-EVIDENCE.md) has the runs.
 
 **Corrected the same day.** A second session repeated the run in section 3, checked this plan against the source and added section 11. A line that section 11 changes carries a mark such as "[corrected, A14-1]".
 
@@ -172,4 +172,14 @@ Status: proposed, as the rest of the plan. Each row was checked against the sour
 - **`engine/crates/legion-audit/` was deleted, so the fixtures must come from git history.** The folder is still there (A18-9).
 - **88 rows of the ledger have no Go code.** The plan said one run selected 88 checks, 60 of which had no code that ran (A18-1).
 - **`run-reasoning` launches a model command.** It validates the signed plan and returns `incomplete:reasoning-host-unavailable` without starting anything (`internal/legioncli/audit_reasoning.go:72-118`).
+
+## 13. Corrections, 21 December (qualification on an application repository)
+
+| Id | Where | Was | Now |
+|---|---|---|---|
+| A21-1 | Acceptance for steps 4 to 6 | Model stability on the blind benchmark under the coverage floor in `audit-coverage.md` (zero lost regression cases across repeats) | Adrian's ruling, quoted above: one full audit of an application repository by Haiku and Sonnet subagents qualifies it. The benchmark results stay in the evidence as measurements, not as a gate |
+| A21-2 | Step 6, "one audit path" | Retire the signed plan, receipts & journal from the ordinary audit | Done for the ordinary path: `legion audit <folder>` writes none of them. `legion audit <folder> --out <dir>` stays as the separate signed route that release workflows read ([execution contract](../../../skill-library/library/engineering/audit/references/execution-contract.md)). It is never needed for an ordinary audit |
+| A21-3 | Step 2, A14-2 | Each of July's 31 checks is CHECKED on Prana | 30 of 31: `legacy.security.rust-unsafe` needs a `cargo-geiger` report from the gate, which the gate does not produce. It stays GAP & counts as not restored until the gate supplies one |
+| A21-4 | Step 1, ingest | A result with a bad quote is stored without the rejected finding, and the stored record cannot be corrected | Ingest stores nothing when any finding is rejected, lists each rejection & exits 2; the reviewer fixes the quote & submits again. 9 of 111 reviews in the qualifying run lost findings under the old rule |
+| A21-5 | Hooks (outside the audit) | The loop guard counted every subagent's calls in one history per session | It keys the history by subagent too. Parallel reviewers that each read the same protocol file once were stopped as a loop |
 

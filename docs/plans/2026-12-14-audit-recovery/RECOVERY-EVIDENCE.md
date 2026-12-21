@@ -1,8 +1,22 @@
 # Audit recovery evidence
 
-20 December 2026 · [Plan & decisions](AUDIT-RECOVERY-PLAN.md) · [Coverage ledger](COVERAGE-LEDGER.md) · [Acceptance criteria](../../architecture/audit-coverage.md) · [Operating manual](../../../skill-library/library/engineering/audit/references/manual.md)
+21 December 2026 · [Plan & decisions](AUDIT-RECOVERY-PLAN.md) · [Coverage ledger](COVERAGE-LEDGER.md) · [Acceptance criteria](../../architecture/audit-coverage.md) · [Operating manual](../../../skill-library/library/engineering/audit/references/manual.md)
 
 The recovered entry point is `legion audit <folder>`. The host completes review, challenge & reporting. Keep three results separate. A passing build qualifies the CLI on one tree. Consistent evidence means the report matches its inputs. An audit verdict describes the repository. **Legion returned BLOCK.** No ordinary report authorizes release. The two app owners retain their own run locations, findings & per-check results.
+
+## Qualification · 21 December
+
+The acceptance Adrian set (plan, A21-1) is one full audit of an application repository by Haiku & Sonnet subagents. It passed on a clean checkout at its commit `3d01748f`, using Legion gate-built from the tree of `832408f2`.
+
+| Stage | Result |
+|---|---|
+| Freeze & checks | 334 judged files, 70 binary files listed as not judged. 53 CHECKED, 26 NA, 30 GAP; each GAP names a missing tool or gate result |
+| Review | 111 of 111 lens assignments accepted, one fresh subagent each: Haiku for ai-slop, naming, dead-file, performance, a11y & platform-parity; Sonnet for the other nine lenses. 334 of 334 files reviewed |
+| Observations | 492 independent decisions recorded (Haiku batches; Sonnet for the relationship & variant stages), none pending |
+| Challenge | 413 groups, each challenged once by a fresh Sonnet subagent: 370 confirmed, 18 refuted, 25 uncertain, 0 awaiting |
+| Report | `legion audit verify`: consistent, zero drift, zero problems, verdict BLOCK (4 high review groups & 24 high scanner results stand) |
+
+The run exposed two defects, both fixed & gated before the final pass. First, a rejected quote stored the review without that finding and could not be corrected (A21-4). Second, the loop guard stopped parallel subagents that each read the shared protocol once (A21-5). Until the hook fix is installed, give each subagent its own copy of shared reference files. The findings and run folder stay with the application's owner.
 
 ## Reproduce the observations
 
