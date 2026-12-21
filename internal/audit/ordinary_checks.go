@@ -192,7 +192,8 @@ const (
 
 func rowFromTool(p PlannedProvider, kind string, o ToolOutcome) (CheckRow, []ToolFinding) {
 	row := CheckRow{ID: p.ID, Kind: kind, Required: p.Required, Files: p.DenominatorCount, Evidence: o.Evidence, Findings: len(o.Findings)}
-	if !o.Active && o.NoMatch {
+	// A table tool with nothing to read here has no check to run: NA, never a GAP that no command closes.
+	if !o.Active && (o.NoMatch || contains(o.Gaps, GapNoToolInput)) {
 		row.Status, row.Reason, row.Files = CheckNA, o.Reason, 0
 		return row, nil
 	}
