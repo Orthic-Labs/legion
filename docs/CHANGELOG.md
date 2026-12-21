@@ -2,6 +2,13 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.14] — 2026-12-22
+
+- Audit: the gitleaks digest filter reads the span gitleaks reports, so a pinned SHA-256 value beside its
+  file name is no longer a secret. A check whose tool has nothing to read stays a visible GAP but is not
+  required. Both were found by rerunning 1.0.13 on an application repository.
+- Packaging: the local release is documented as the default, step by step; a CI release is only on request.
+
 ## [1.0.13] — 2026-12-22
 
 - Audit verdict: a challenge may set a calibrated `severity` on a confirmed or uncertain group, and it
