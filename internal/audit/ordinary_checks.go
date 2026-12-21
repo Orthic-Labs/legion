@@ -156,7 +156,32 @@ func BuildCheckRows(in OrdinaryCheckInput) ([]CheckRow, []ToolFinding, error) {
 		rows = append(rows, row)
 		findings = append(findings, found...)
 	}
+	for i := range rows {
+		if rows[i].Status == CheckGap && notSuppliedOnly(rows[i].Gaps) {
+			rows[i].Required = false
+		}
+	}
 	return rows, findings, nil
+}
+
+// notSuppliedOnly reports a GAP whose every cause is an optional outside input nobody supplied: a gate report no
+// step produces, a visual spec, SARIF, policy records, an SBOM or provenance. Such a row stays a visible GAP but
+// is not required, so a repository that never asked for that evidence can still reach PASS.
+func notSuppliedOnly(gaps []string) bool {
+	primary := false
+	for _, g := range gaps {
+		switch {
+		case strings.HasPrefix(g, "gate-report-missing:"), strings.HasPrefix(g, "unavailable:artifact-not-produced:"),
+			g == "unavailable:visual-spec-not-supplied", g == "imported-sarif-not-supplied",
+			g == "sbom-evidence-missing", g == "provenance-evidence-missing":
+			primary = true
+		case g == "imported-sarif-execution-unverified", g == "policy-denominator-zero":
+			// These accompany an input that was not supplied; alone they are a real gap.
+		default:
+			return false
+		}
+	}
+	return primary
 }
 
 // Gaps of the tool table that no command closes.

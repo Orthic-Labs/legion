@@ -394,7 +394,12 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 			details["denominator"] = observed["denominator"]
 			details["executionProvenance"] = false
 		}
-		return providerOutcome(p, "finished", 1, "partial", false, auditStrings(observed["coverageGaps"]), nil, details), candidateGap(p.ID, count)
+		gaps := auditStrings(observed["coverageGaps"])
+		status, complete := "partial", false
+		if p.ID == "docs.contract" && env.ordinary && len(gaps) == 0 {
+			status, complete = "complete", true
+		}
+		return providerOutcome(p, "finished", 1, status, complete, gaps, nil, details), candidateGap(p.ID, count)
 	case "code.python", "code.javascript.native":
 		row := map[string]any{}
 		if p.ID == "code.python" {

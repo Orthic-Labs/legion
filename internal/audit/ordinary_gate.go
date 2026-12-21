@@ -81,6 +81,8 @@ type gateStored struct {
 	Workspaces  map[string]struct {
 		Stored    storedSteps `json:"stored"`
 		NotStored []string    `json:"not_stored"`
+		// BuildStatus is the gate's build record for the workspace: pass, fail or missing. Older gates omit it.
+		BuildStatus string `json:"build_status"`
 	} `json:"workspaces"`
 }
 
@@ -125,8 +127,11 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 	}
 	facts.Stored, facts.ClassA, facts.TestsStatus, facts.Tree = true, s.ClassA, s.TestsStatus, s.Tree
 	facts.Workspaces = map[string]GateWorkspace{}
-	var ids, missing []string
+	var ids, missing, failed []string
 	for id, w := range s.Workspaces {
+		if w.BuildStatus == "fail" {
+			failed = append(failed, id)
+		}
 		facts.Workspaces[id] = GateWorkspace{Stored: nonNilStrings(w.Stored.names), NotStored: nonNilStrings(w.NotStored)}
 		ids = append(ids, id)
 		for _, step := range w.NotStored {
@@ -135,6 +140,7 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 	}
 	sort.Strings(ids)
 	sort.Strings(missing)
+	sort.Strings(failed)
 	if s.Commit != "" && s.Commit != git.Commit {
 		facts.Note = "the gate returned a different commit"
 		return facts, gaps("gate-result-for-another-commit", "run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
@@ -192,6 +198,9 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 				facts.reads = workspaceReads(runner, root, git.Commit, facts.Workspaces)
 			}
 		}
+	} else if len(failed) > 0 {
+		// The gate ran this commit's build and it failed: a finding, not a build that never ran.
+		build.Status, build.Failed, build.Reason = CheckChecked, true, "the gate's stored build failed in: "+strings.Join(failed, ", ")
 	} else {
 		build = gap(build, "gate-build-not-stored", buildCmd)
 		if len(missing) > 0 {

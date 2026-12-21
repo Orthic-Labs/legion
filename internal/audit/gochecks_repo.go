@@ -896,23 +896,27 @@ type repoCmdSite struct {
 }
 
 var (
-	repoInvokeRe    = regexp.MustCompile(`invoke\(['"]([^'"\n]*)['"]`)
-	repoTauriFnRe   = regexp.MustCompile(`#\[tauri::command[^\]]*\][\s\S]*?\bfn\s+([A-Za-z_][A-Za-z0-9_]*)`)
-	repoTauriBroad  = []string{"shell:allow-execute", "shell:allow-spawn", "fs:allow-write", "fs:allow-remove"}
-	repoTauriScoped = []string{"windows", "webviews", "platforms"}
+	repoInvokeRe     = regexp.MustCompile(`invoke\(['"]([^'"\n]*)['"]`)
+	repoFrontendExts = repoSet("js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts", "vue", "svelte", "astro", "html")
+	repoTauriFnRe    = regexp.MustCompile(`#\[tauri::command[^\]]*\][\s\S]*?\bfn\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	repoTauriBroad   = []string{"shell:allow-execute", "shell:allow-spawn", "fs:allow-write", "fs:allow-remove"}
+	repoTauriScoped  = []string{"windows", "webviews", "platforms"}
 )
 
 // repoUnmatchedInvokes are the first frontend invoke sites whose command no Tauri command function names, in name order.
 func repoUnmatchedInvokes(in toolPlanInput) []repoCmdSite {
 	first := map[string]repoCmdSite{}
 	backend := map[string]bool{}
-	for _, f := range in.repoTexts(func(string) bool { return true }) {
+	// Invoke calls come from frontend code only, so prose in Markdown is not a contract.
+	for _, f := range in.repoTexts(func(p string) bool { return repoFrontendExts[repoExt(p)] }) {
 		for _, m := range repoInvokeRe.FindAllStringSubmatchIndex(f.text, -1) {
 			name := strings.TrimSpace(f.text[m[2]:m[3]])
 			if _, ok := first[name]; name != "" && !ok {
 				first[name] = repoCmdSite{name: name, file: f.path, line: repoLineOf(f.text, m[0])}
 			}
 		}
+	}
+	for _, f := range in.repoTexts(func(p string) bool { return repoExt(p) == "rs" }) {
 		for _, m := range repoTauriFnRe.FindAllStringSubmatch(f.text, -1) {
 			backend[m[1]] = true
 		}
@@ -927,7 +931,7 @@ func repoUnmatchedInvokes(in toolPlanInput) []repoCmdSite {
 	return out
 }
 
-// repoTauriCapabilities reports broad capabilities without window scope, a missing Tauri config and frontend invokes with no backend command.
+// repoTauriCapabilities reports broad capabilities without window scope and a missing Tauri config. Unmatched invokes are reported by repoTauriContract.
 func repoTauriCapabilities(in toolPlanInput) ([]ToolFinding, []string, bool) {
 	if !repoTauriPresent(in) {
 		return nil, nil, false
@@ -940,9 +944,6 @@ func repoTauriCapabilities(in toolPlanInput) ([]ToolFinding, []string, bool) {
 	}
 	if !repoTauriConfigured(in) {
 		out = append(out, repoFinding("config-missing", "high", repoTauriFirst(in), 0, "Tauri source is present but no supported configuration file is visible"))
-	}
-	for _, s := range repoUnmatchedInvokes(in) {
-		out = append(out, repoFinding("unregistered-command", "high", s.file, s.line, fmt.Sprintf("frontend invokes %s without a matching Tauri command", s.name)))
 	}
 	return out, nil, true
 }

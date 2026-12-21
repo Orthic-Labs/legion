@@ -264,20 +264,33 @@ func isWorkflow(p string) bool {
 	return path.Base(dir) == "workflows" && path.Base(path.Dir(dir)) == ".github" && (ext == ".yml" || ext == ".yaml")
 }
 
+// gitleaksIgnoreFile is the repository's own gitleaks ignore list at its root.
+const gitleaksIgnoreFile = ".gitleaksignore"
+
+// gitleaksIgnoreArgs honors the repository's .gitleaksignore when the frozen inventory holds one. Without a file,
+// gitleaks has nothing to ignore and no flag is passed.
+func gitleaksIgnoreArgs(in toolPlanInput) []string {
+	if in.Has[gitleaksIgnoreFile] {
+		return []string{"--gitleaks-ignore-path", gitleaksIgnoreFile}
+	}
+	return nil
+}
+
 // toolTable is the one table of audit-only scanners. Every argument list is fixed, read only and given the frozen files.
 func toolTable() []ToolSpec {
 	nodeInstall := "install Node.js (brew install node); a pnpm lockfile needs pnpm (npm install --global pnpm)"
 	return append([]ToolSpec{
 		{Check: "legacy.security.secrets", Name: "gitleaks", Install: "brew install gitleaks (or: go install github.com/zricethezav/gitleaks/v8@latest)", VersionArgs: []string{"version"},
-			Plan: func(toolPlanInput) ([]ToolInvocation, []string) {
-				return []ToolInvocation{{Args: []string{"dir", "--no-banner", "--no-color", "--redact", "--log-level", "error", "--report-format", "json", "--report-path", "-", "."}, OKExits: []int{0, 1}}}, nil
+			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
+				args := append([]string{"dir", "--no-banner", "--no-color", "--redact", "--log-level", "error", "--report-format", "json", "--report-path", "-"}, gitleaksIgnoreArgs(in)...)
+				return []ToolInvocation{{Args: append(args, "."), OKExits: []int{0, 1}}}, nil
 			}, Read: readGitleaks},
 		{Check: "legacy.quality.duplication", MaxSeverity: "low", Name: "jscpd", Install: "npm install --global jscpd", NoInput: "jscpd has no source file in the types it reads",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				if len(in.withExt(".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".py", ".go", ".rs", ".java", ".kt", ".swift", ".c", ".cc", ".cpp", ".h", ".cs", ".rb", ".php")) == 0 {
 					return nil, nil
 				}
-				return []ToolInvocation{{Args: []string{"--silent", "--reporters", "json", "--output", toolOutDir, "--config", toolRulesFile, "--ignore", "**/node_modules/**,**/.audit/**", "."}, Rules: "{}", RuleName: "jscpd.json", Output: "jscpd-report.json", OKExits: []int{0}}}, nil
+				return []ToolInvocation{{Args: []string{"--silent", "--reporters", "json", "--output", toolOutDir, "--config", toolRulesFile, "--ignore", "**/node_modules/**,**/.audit/**,**/legal/**,**/THIRD_PARTY*", "."}, Rules: "{}", RuleName: "jscpd.json", Output: "jscpd-report.json", OKExits: []int{0}}}, nil
 			}, Read: readJscpd},
 		{Check: "legacy.quality.dead-code", MaxSeverity: "low", Name: "knip", Install: "pnpm add --global knip@" + scannerKnipVersion, NoInput: "knip reads a package.json directory and none was frozen",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
@@ -331,9 +344,9 @@ func toolTable() []ToolSpec {
 			Plan: planNodeOutdated, Read: readNodeOutdated},
 		{Check: "legacy.security.python-dependencies", Name: "pip-audit", Install: "pipx install pip-audit", NoInput: "pip-audit reads requirements files and none was frozen",
 			Plan: planPythonDependencies, Read: readPipAudit},
-		{Check: "legacy.security.rust-advisories", Name: "cargo-audit", Install: "cargo install cargo-audit --locked (or: brew install cargo-audit)", NoInput: "no Cargo.lock",
+		{Check: "legacy.security.rust-advisories", Name: "cargo-audit", Install: "brew install cargo-audit", NoInput: "no Cargo.lock",
 			Plan: cargoPlan([]string{"audit", "--json", "--file", "Cargo.lock"}, []int{0, 1}, "Cargo.lock"), Read: readCargoAudit},
-		{Check: "legacy.security.rust-policy", MaxSeverity: "medium", Name: "cargo-deny", Install: "cargo install cargo-deny --locked (or: brew install cargo-deny)", NoInput: "no Rust workspace manifest associated with a lockfile",
+		{Check: "legacy.security.rust-policy", MaxSeverity: "medium", Name: "cargo-deny", Install: "brew install cargo-deny", NoInput: "no Rust workspace manifest associated with a lockfile and a deny.toml policy",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				dirs, gaps := capDirs(in.dirsHolding("Cargo.lock"))
 				if len(dirs) == 0 && in.Has["Cargo.toml"] {
@@ -345,11 +358,16 @@ func toolTable() []ToolSpec {
 						gaps = append(gaps, "rust-policy-manifest-missing:"+d)
 						continue
 					}
+					// Without a deny.toml policy cargo-deny applies its default license rules, which flag every
+					// crate. Only the run directory's deny.toml counts: the staged copy keeps it, but not .cargo/.
+					if !in.Has[path.Join(d, "deny.toml")] {
+						continue
+					}
 					invs = append(invs, ToolInvocation{Dir: d, Args: []string{"--format", "json", "--frozen", "check", "--disable-fetch"}, Output: "stderr", OKExits: []int{0, 1}})
 				}
 				return invs, gaps
 			}, Read: readCargoDeny},
-		{Check: "legacy.quality.rust-unused-deps", MaxSeverity: "low", Name: "cargo-machete", Install: "cargo install cargo-machete --locked (or: brew install cargo-machete)", NoInput: "no Cargo.toml",
+		{Check: "legacy.quality.rust-unused-deps", MaxSeverity: "low", Name: "cargo-machete", Install: "brew install cargo-machete", NoInput: "no Cargo.toml",
 			Plan: cargoPlan([]string{"."}, []int{0, 1}, "Cargo.toml"), Read: readCargoMachete},
 		{Check: "legacy.stack.rust-outdated", MaxSeverity: "low", Name: "cargo-outdated", VersionArgs: []string{"outdated", "--version"}, Install: "cargo install cargo-outdated --locked", NoInput: "no Cargo.lock",
 			Plan: cargoPlan([]string{"outdated", "--offline", "--format", "json", "--root-deps-only"}, []int{0}, "Cargo.lock"), Read: readCargoOutdated},
@@ -365,7 +383,8 @@ func toolTable() []ToolSpec {
 				if _, err := os.Stat(filepath.Join(in.Root, ".git")); err != nil {
 					return nil, []string{"no-git-history"}
 				}
-				return []ToolInvocation{{Args: []string{"git", "--log-opts=--no-ext-diff --no-textconv", "--config", toolRulesFile, "--gitleaks-ignore-path", toolOutDir, "--no-banner", "--no-color", "--redact", "--log-level", "error", "--report-format", "json", "--report-path", "-", "."}, Rules: "[extend]\nuseDefault = true\n", RuleName: "config.toml", OKExits: []int{0, 1}}}, nil
+				args := append([]string{"git", "--log-opts=--no-ext-diff --no-textconv", "--config", toolRulesFile, "--no-banner", "--no-color", "--redact", "--log-level", "error", "--report-format", "json", "--report-path", "-"}, gitleaksIgnoreArgs(in)...)
+				return []ToolInvocation{{Args: append(args, "."), Rules: "[extend]\nuseDefault = true\n", RuleName: "config.toml", OKExits: []int{0, 1}}}, nil
 			}, Read: readGitleaks},
 		{Check: "container.iac", Name: "trivy", Install: "brew install trivy", VersionArgs: []string{"--version"}, NoInput: "no Dockerfile, compose, Terraform or YAML file",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
@@ -429,13 +448,33 @@ func isActionsFile(p string) bool {
 	return isWorkflow(p) || base == "action.yml" || base == "action.yaml" || p == ".github/dependabot.yml" || p == ".github/dependabot.yaml"
 }
 
+// isIaC selects infrastructure manifests by basename, case-insensitively: Dockerfile and Containerfile files, compose
+// files, Terraform, and Kubernetes or Helm YAML. Generic YAML and paths that merely mention "compose" are not selected.
 func isIaC(p string) bool {
-	// Preserve the historical, case-insensitive full-path selection. Trivy
-	// can legitimately decline a candidate, e.g. a non-deployment YAML file.
 	lower := strings.ToLower(p)
-	ext := path.Ext(lower)
-	return isDockerfile(p) || strings.Contains(lower, "dockerfile") || strings.Contains(lower, "compose") ||
-		ext == ".tf" || strings.HasSuffix(lower, ".tf.json") || ext == ".yaml" || ext == ".yml"
+	base := path.Base(lower)
+	ext := path.Ext(base)
+	if strings.HasPrefix(base, "dockerfile") || strings.HasPrefix(base, "containerfile") || ext == ".dockerfile" ||
+		ext == ".tf" || strings.HasSuffix(base, ".tf.json") {
+		return true
+	}
+	if ext != ".yaml" && ext != ".yml" {
+		return false
+	}
+	if strings.HasPrefix(base, "compose") || strings.HasPrefix(base, "docker-compose") {
+		return true
+	}
+	switch base {
+	case "chart.yaml", "values.yaml", "kustomization.yaml", "kustomization.yml":
+		return true
+	}
+	for _, seg := range strings.Split(path.Dir(lower), "/") {
+		switch seg {
+		case "k8s", "kubernetes", "helm", "charts":
+			return true
+		}
+	}
+	return false
 }
 
 // planOpengrep runs only the rule files the repository owns, as the earlier check did; with none the row has no input.
@@ -965,6 +1004,18 @@ func uniqueFindingIDs(in []ToolFinding) []ToolFinding {
 }
 
 func resolveTool(root, exe string) (string, error) {
+	p, err := resolveToolPath(exe)
+	if err != nil {
+		return "", err
+	}
+	if !outsideCustodyRun(root, p) {
+		return "", errors.New("the tool is inside the audited folder")
+	}
+	return p, nil
+}
+
+// resolveToolPath finds the executable on PATH as an absolute, symlink-resolved path.
+func resolveToolPath(exe string) (string, error) {
 	p, err := exec.LookPath(exe)
 	if err != nil {
 		return "", err
@@ -977,10 +1028,24 @@ func resolveTool(root, exe string) (string, error) {
 	if resolved, err := filepath.EvalSymlinks(p); err == nil {
 		p = resolved
 	}
-	if !outsideCustodyRun(root, p) {
-		return "", errors.New("the tool is inside the audited folder")
-	}
 	return p, nil
+}
+
+// ToolQualifiedOnPath is the audit's own qualification for `legion audit tools`, outside any audited folder: the tool
+// resolves as the audit resolves it and answers its table version probe under the audit's scanner environment.
+func ToolQualifiedOnPath(ctx context.Context, name string) bool {
+	versionArgs := []string{"--version"}
+	for _, spec := range toolTable() {
+		if spec.Name == name && len(spec.VersionArgs) > 0 {
+			versionArgs = spec.VersionArgs
+			break
+		}
+	}
+	p, err := resolveToolPath(name)
+	if err != nil {
+		return false
+	}
+	return qualifyToolIn(ctx, name, p, versionArgs, 10*time.Second, "").Version != nil
 }
 
 type toolRunError struct{ code, detail string }

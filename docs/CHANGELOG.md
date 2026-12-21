@@ -2,6 +2,21 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.13] — 2026-12-22
+
+- Audit verdict: a challenge may set a calibrated `severity` on a confirmed or uncertain group, and it
+  replaces the lens severity in the verdict. An uncertain group holds the verdict at UNKNOWN only at high
+  or critical. An unchallenged group still does.
+- Audit and the gate: a stored build that failed is reported as failed, not as "not stored" (needs gate
+  0.6.10 or later). `docs.contract` closes once its candidates are adjudicated. A GAP whose only cause is
+  an optional input nobody supplied (a gate report, visual spec, SARIF, policy records, SBOM or
+  provenance) is shown but not required.
+- Audit scanners: the Tauri command check reads frontend code only and reports each command once.
+  `publicKeyToken` is not a secret. The exfiltration check reads agent-facing files only. An OSV advisory
+  with no score is medium. Gitleaks honors the repository's `.gitleaksignore` and skips pinned SHA-256
+  digests. `container.iac` selects real IaC manifests. cargo-deny runs only with a `deny.toml`. jscpd
+  skips legal notices. `legion audit tools` reports the qualification the audit itself uses.
+
 ## [1.0.12] — 2026-12-21
 
 - `legion update` installs only a published release. It downloads the release, checks it against

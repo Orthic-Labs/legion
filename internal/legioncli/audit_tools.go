@@ -1,19 +1,19 @@
 package legioncli
 
 import (
+	"context"
 	"fmt"
 	"io"
-	"os/exec"
 
 	"github.com/Orthic-Labs/legion/internal/audit"
 )
 
-// runAuditTools lists the tools of the audit's tool table, whether each is on PATH and how to install it.
+// runAuditTools lists the tools of the audit's tool table, whether the audit qualifies each on PATH and how to install it.
 func runAuditTools(out io.Writer) int {
 	fmt.Fprintln(out, "tool\tstate\tinstall")
 	for _, tool := range audit.ToolTableInstalls() {
 		state := "missing"
-		if _, err := exec.LookPath(tool[0]); err == nil {
+		if audit.ToolQualifiedOnPath(context.Background(), tool[0]) {
 			state = "found"
 		}
 		fmt.Fprintf(out, "%s\t%s\t%s\n", tool[0], state, tool[1])

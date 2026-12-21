@@ -26,6 +26,9 @@ func TestOrdinaryDocsCountAllInputsBeyondLegacyOutputLimit(t *testing.T) {
 	}
 	inv, digest := jsSelInventory(t, entries)
 	got, err := RunOrdinaryDocsContract(root, inv, digest)
+	if err == nil && contains(got["coverageGaps"].([]string), "docs-claim-authority-unverified") {
+		t.Fatal("the ordinary scan kept a gap nothing can close")
+	}
 	if err != nil || got["expected"] != 3 || got["examined"] != 3 || len(anySlice(got["findings"])) != 300 || contains(got["coverageGaps"].([]string), "docs-findings-truncated") {
 		t.Fatalf("ordinary docs: %v %v", got, err)
 	}

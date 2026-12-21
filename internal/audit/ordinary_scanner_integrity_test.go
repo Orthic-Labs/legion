@@ -67,9 +67,14 @@ func TestTrivyNeedsMatchingTargetsAndCheckTotals(t *testing.T) {
 	if _, err := read(`{"SchemaVersion":2,"ArtifactType":"filesystem"}`, "project.yml"); !errors.Is(err, errTrivyUnexamined) {
 		t.Fatal("missing targets should identify a coverage gap")
 	}
-	for _, candidate := range []string{"config/A.YAML", "build/DockerFiles/web", "Compose/local/env", "infra/a.TF", "main.tf.json"} {
+	for _, candidate := range []string{"build/Dockerfile.web", "ops/Compose/compose.LOCAL.yaml", "infra/a.TF", "main.tf.json", "k8s/app/deploy.yaml", "charts/web/templates/svc.yml", "deploy/Chart.yaml"} {
 		if !isIaC(candidate) {
 			t.Fatalf("lost candidate %q", candidate)
+		}
+	}
+	for _, other := range []string{"config/A.YAML", "src/SettingsComposeDefaultsSection.tsx", "src/compose_assets.rs", "docs/compose-and-send.md", "pnpm-lock.yaml"} {
+		if isIaC(other) {
+			t.Fatalf("selected non-IaC candidate %q", other)
 		}
 	}
 	if found, err := read(body, "Dockerfile", "deployment.yml"); !errors.Is(err, errTrivyUnexamined) || len(found) != 1 {

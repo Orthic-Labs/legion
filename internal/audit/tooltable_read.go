@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -50,13 +51,7 @@ func readGitleaks(in ToolReadInput) ([]ToolFinding, error) {
 	if err != nil {
 		return nil, err
 	}
-	var leaks []struct {
-		RuleID      string
-		Description string
-		File        string
-		StartLine   int
-		Commit      string
-	}
+	var leaks []gitleaksLeak
 	if err := json.Unmarshal(body, &leaks); err != nil {
 		return nil, fmt.Errorf("gitleaks report is not a JSON array: %w", err)
 	}
@@ -65,6 +60,9 @@ func readGitleaks(in ToolReadInput) ([]ToolFinding, error) {
 	}
 	var out []ToolFinding
 	for _, l := range leaks {
+		if gitleaksDigest(in, l) {
+			continue
+		}
 		message := l.Description
 		if l.Commit != "" {
 			message += " (commit " + l.Commit[:min(8, len(l.Commit))] + ")"
@@ -72,6 +70,55 @@ func readGitleaks(in ToolReadInput) ([]ToolFinding, error) {
 		out = append(out, newToolFinding("gitleaks", l.RuleID, "high", in.relative(l.File), l.StartLine, message))
 	}
 	return out, nil
+}
+
+var gitleaksQuotedRe = regexp.MustCompile(`["']([^"'\r\n]*)["']`)
+
+// gitleaksDigest reports a generic-api-key finding whose secret is exactly 64 hex characters: a pinned SHA-256 digest,
+// not a credential. The report is redacted, so the value is read from the frozen line the report names. Git-history
+// findings are kept: their commit is not the frozen tree, so the line cannot be read safely.
+type gitleaksLeak struct {
+	RuleID      string
+	Description string
+	File        string
+	StartLine   int
+	EndLine     int
+	StartColumn int
+	EndColumn   int
+	Commit      string
+}
+
+func gitleaksDigest(in ToolReadInput, l gitleaksLeak) bool {
+	if l.RuleID != "generic-api-key" || l.Commit != "" || l.StartLine < 1 || l.StartLine != l.EndLine || !filepath.IsLocal(filepath.FromSlash(l.File)) {
+		return false
+	}
+	raw, err := os.ReadFile(filepath.Join(in.Root, filepath.FromSlash(l.File)))
+	if err != nil {
+		return false
+	}
+	lines := strings.Split(string(raw), "\n")
+	if l.StartLine > len(lines) {
+		return false
+	}
+	line := lines[l.StartLine-1]
+	start, end := max(l.StartColumn-1, 0), min(l.EndColumn, len(line))
+	if start > end {
+		return false
+	}
+	quoted := gitleaksQuotedRe.FindAllStringSubmatch(line[start:end], -1)
+	if len(quoted) == 0 {
+		return false
+	}
+	secret := quoted[len(quoted)-1][1]
+	if len(secret) != 64 {
+		return false
+	}
+	for _, c := range secret {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+			return false
+		}
+	}
+	return true
 }
 
 func readJscpd(in ToolReadInput) ([]ToolFinding, error) {
@@ -809,12 +856,13 @@ func readOsv(in ToolReadInput) ([]ToolFinding, error) {
 	for _, r := range *report.Results {
 		for _, p := range r.Packages {
 			for _, v := range p.Vulns {
-				severity := "high"
+				maxSeverity := ""
 				for _, g := range p.Groups {
 					if slices.Contains(g.IDs, v.ID) {
-						severity = cvssSeverity(g.MaxSeverity)
+						maxSeverity = g.MaxSeverity
 					}
 				}
+				severity := cvssSeverity(maxSeverity)
 				out = append(out, newToolFinding("osv-scanner", v.ID, severity, in.relative(r.Source.Path), 0, p.Package.Name+" "+p.Package.Version+": "+v.Summary))
 			}
 		}
@@ -1050,8 +1098,12 @@ func squawkMessage(raw []json.RawMessage) string {
 	return strings.Join(parts, "; ")
 }
 
-// cvssSeverity maps an OSV group's CVSS score; an advisory with no score stays high rather than being lowered on no evidence.
+// cvssSeverity maps an OSV group's CVSS score. An advisory with no score is medium: informational notices such as
+// "crate is unmaintained" carry none and must not block. A score that is present but unparseable stays high.
 func cvssSeverity(score string) string {
+	if strings.TrimSpace(score) == "" {
+		return "medium"
+	}
 	v, err := strconv.ParseFloat(strings.TrimSpace(score), 64)
 	switch {
 	case err != nil || v >= 7:

@@ -285,6 +285,9 @@ func secSecretFallbacks(f secFile) []ToolFinding {
 			continue
 		}
 		if m := secBareLiteralRe.FindStringSubmatchIndex(line); m != nil {
+			if secPublicKeyToken(line[m[0]:m[1]]) {
+				continue
+			}
 			v := secGroup(line, m)
 			if secTemplate(v) || strings.ContainsFunc(v, unicode.IsSpace) {
 				continue
@@ -547,6 +550,22 @@ var (
 	secNetworkRe  = regexp.MustCompile(`(?i)\bfetch\s*\(|\baxios\b|\brequests\.(?:get|post|put|patch)\b|\bhttpx\.|\burllib\.request|\bcurl\b|\bwget\b|Invoke-WebRequest|Invoke-RestMethod|\bhttps?\.request\b|\bnc\s+-`)
 )
 
+// secPublicKeyToken reports a matched key name that is a public key token, such as the assembly
+// publicKeyToken attribute in a Windows manifest: a public identifier, not a credential.
+func secPublicKeyToken(match string) bool {
+	key := match
+	if i := strings.IndexAny(key, "=:"); i >= 0 {
+		key = key[:i]
+	}
+	var name strings.Builder
+	for _, r := range strings.ToLower(key) {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			name.WriteRune(r)
+		}
+	}
+	return strings.HasSuffix(name.String(), "publickeytoken")
+}
+
 var secScriptExt = map[string]bool{"sh": true, "bash": true, "zsh": true, "js": true, "mjs": true, "cjs": true, "ts": true, "py": true, "ps1": true, "rb": true}
 
 // secExfiltration reports a script that reads credential material within 30 lines of network I/O.
@@ -641,11 +660,10 @@ func secHiddenUnicode(f secFile) []ToolFinding {
 
 func secAgentSkill(in toolPlanInput) ([]ToolFinding, []string, bool) {
 	return secRun(in, secAnyPath, func(f secFile) []ToolFinding {
-		out := secExfiltration(f)
-		if secAgentFacing(f.path) {
-			out = append(out, secHiddenUnicode(f)...)
+		if !secAgentFacing(f.path) {
+			return nil
 		}
-		return out
+		return append(secExfiltration(f), secHiddenUnicode(f)...)
 	})
 }
 
