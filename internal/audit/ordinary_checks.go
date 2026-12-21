@@ -201,6 +201,10 @@ func rowFromTool(p PlannedProvider, kind string, o ToolOutcome) (CheckRow, []Too
 		return row, o.Findings
 	}
 	row.Status, row.Gaps, row.Reason, row.Close = CheckGap, o.Gaps, o.Reason, o.Close
+	if contains(o.Gaps, GapNoToolInput) {
+		// The tool has nothing to read here and no command closes that: shown, but it cannot hold a PASS.
+		row.Required = false
+	}
 	if !contains(o.Gaps, GapToolHeld) && !contains(o.Gaps, GapNoToolInput) {
 		row.Rerun = "legion audit " + FolderToken
 		if row.Close == "" {

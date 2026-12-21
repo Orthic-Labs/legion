@@ -537,3 +537,26 @@ func TestCapSeverityKeepsStyleToolsBelowHigh(t *testing.T) {
 		}
 	}
 }
+
+// Gitleaks reports the span from the key name to the value, as it did for mailright's pinned model files.
+func TestGitleaksDigestMatchesTheReportedSpan(t *testing.T) {
+	root := t.TempDir()
+	digest := strings.Repeat("61f5ea3e", 8)
+	line := `  "special_tokens_map.json": "` + digest + `",`
+	if err := os.WriteFile(filepath.Join(root, "pins.mjs"), []byte("const pins = {\n"+line+"\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	leak := gitleaksLeak{RuleID: "generic-api-key", File: "pins.mjs", StartLine: 2, EndLine: 2, StartColumn: 5, EndColumn: 96}
+	if !gitleaksDigest(ToolReadInput{Root: root}, leak) {
+		t.Fatal("a pinned SHA-256 digest was kept as a secret")
+	}
+	leak.StartLine, leak.EndLine = 1, 1
+	if gitleaksDigest(ToolReadInput{Root: root}, leak) {
+		t.Fatal("a line with no digest was dropped")
+	}
+	// A table tool with nothing to read stays a visible GAP but is not required, whatever the plan's denominator says.
+	row, _ := rowFromTool(PlannedProvider{ID: "container.iac", Required: true, DenominatorCount: 404}, "script", ToolOutcome{Gaps: []string{GapNoToolInput}, Reason: "nothing to read"})
+	if row.Status != CheckGap || row.Required || row.Reason == "" {
+		t.Fatalf("%+v", row)
+	}
+}

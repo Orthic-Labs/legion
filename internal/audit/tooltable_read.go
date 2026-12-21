@@ -72,7 +72,8 @@ func readGitleaks(in ToolReadInput) ([]ToolFinding, error) {
 	return out, nil
 }
 
-var gitleaksQuotedRe = regexp.MustCompile(`["']([^"'\r\n]*)["']`)
+// gitleaksDigestRe is a quoted value of exactly 64 hex characters.
+var gitleaksDigestRe = regexp.MustCompile(`["']([0-9a-fA-F]{64})["']`)
 
 // gitleaksDigest reports a generic-api-key finding whose secret is exactly 64 hex characters: a pinned SHA-256 digest,
 // not a credential. The report is redacted, so the value is read from the frozen line the report names. Git-history
@@ -101,24 +102,14 @@ func gitleaksDigest(in ToolReadInput, l gitleaksLeak) bool {
 		return false
 	}
 	line := lines[l.StartLine-1]
+	// Gitleaks' span runs from the key name to the value, so the digest is the quoted value that lies inside it.
 	start, end := max(l.StartColumn-1, 0), min(l.EndColumn, len(line))
-	if start > end {
-		return false
-	}
-	quoted := gitleaksQuotedRe.FindAllStringSubmatch(line[start:end], -1)
-	if len(quoted) == 0 {
-		return false
-	}
-	secret := quoted[len(quoted)-1][1]
-	if len(secret) != 64 {
-		return false
-	}
-	for _, c := range secret {
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
-			return false
+	for _, m := range gitleaksDigestRe.FindAllStringSubmatchIndex(line, -1) {
+		if m[2] >= start && m[2] < end {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 func readJscpd(in ToolReadInput) ([]ToolFinding, error) {
