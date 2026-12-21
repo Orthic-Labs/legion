@@ -441,6 +441,88 @@ func TestToolReadersParseTheirTools(t *testing.T) {
 	}
 }
 
+// An OSV advisory with no CVSS score (an informational RUSTSEC notice) is medium; a scored one keeps its band.
+func TestOsvScorelessAdvisoryIsMedium(t *testing.T) {
+	body := `{"results":[{"source":{"path":"/r/Cargo.lock"},"packages":[{"package":{"name":"unic-char-range","version":"0.9.0"},` +
+		`"vulnerabilities":[{"id":"RUSTSEC-2025-0098","summary":"unmaintained"},{"id":"RUSTSEC-2024-0001","summary":"scored"}],` +
+		`"groups":[{"ids":["RUSTSEC-2024-0001"],"max_severity":"9.8"}]}]}]}`
+	got, err := readOsv(ToolReadInput{Root: "/r", Exit: 1, Stdout: []byte(body), Stderr: []byte(body)})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("got %d findings, err %v; want 2", len(got), err)
+	}
+	want := map[string]string{"RUSTSEC-2025-0098": "medium", "RUSTSEC-2024-0001": "high"}
+	for _, f := range got {
+		if f.Severity != want[f.ID] {
+			t.Fatalf("%s severity %q; want %q", f.ID, f.Severity, want[f.ID])
+		}
+	}
+}
+
+// The jscpd row leaves out legal notices and third-party license files, and an absent tool is not qualified.
+func TestJscpdIgnoresLegalAndMissingToolIsNotQualified(t *testing.T) {
+	var plan func(toolPlanInput) ([]ToolInvocation, []string)
+	for _, spec := range toolTable() {
+		if spec.Name == "jscpd" {
+			plan = spec.Plan
+		}
+	}
+	invs, _ := plan(toolPlanInput{Paths: []string{"src/a.ts"}, Has: map[string]bool{"src/a.ts": true}})
+	if len(invs) != 1 || !strings.Contains(strings.Join(invs[0].Args, " "), "**/legal/**,**/THIRD_PARTY*") {
+		t.Fatalf("jscpd args %v; want legal and THIRD_PARTY ignores", invs)
+	}
+	if ToolQualifiedOnPath(context.Background(), "legion-no-such-tool-7f3a") {
+		t.Fatal("an absent tool was qualified")
+	}
+}
+
+// cargo-deny runs only where the workspace has a deny.toml policy; without one the row has no input.
+func TestCargoDenyNeedsPolicyFile(t *testing.T) {
+	var plan func(toolPlanInput) ([]ToolInvocation, []string)
+	for _, spec := range toolTable() {
+		if spec.Check == "legacy.security.rust-policy" {
+			plan = spec.Plan
+		}
+	}
+	if plan == nil {
+		t.Fatal("no cargo-deny row")
+	}
+	bare := toolPlanInput{Paths: []string{"Cargo.toml", "Cargo.lock"}, Has: map[string]bool{"Cargo.toml": true, "Cargo.lock": true}}
+	if invs, gaps := plan(bare); len(invs) != 0 || len(gaps) != 0 {
+		t.Fatalf("no deny.toml: got %d invocations and gaps %v; want none", len(invs), gaps)
+	}
+	withPolicy := toolPlanInput{Paths: []string{"Cargo.toml", "Cargo.lock", "deny.toml"}, Has: map[string]bool{"Cargo.toml": true, "Cargo.lock": true, "deny.toml": true}}
+	if invs, _ := plan(withPolicy); len(invs) != 1 {
+		t.Fatalf("deny.toml present: got %d invocations; want 1", len(invs))
+	}
+}
+
+// A pinned 64-hex digest is not a generic API key; a credential-shaped value on the next line still reports.
+func TestGitleaksDigestIsNotReportedAndIgnoreFileIsHonored(t *testing.T) {
+	digest := strings.Repeat("ab12", 16)
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "scripts"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	digestLine := `  "checksum": "` + digest + `"`
+	keyLine := `  "apiKey": "sk_live_notahexvalue_0123456789abcdef"`
+	src := "const pins = {\n" + digestLine + ",\n" + keyLine + "\n}\n"
+	if err := os.WriteFile(filepath.Join(root, "scripts", "fetch.mjs"), []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	report := fmt.Sprintf(`[{"RuleID":"generic-api-key","Description":"d","StartLine":2,"EndLine":2,"StartColumn":3,"EndColumn":%d,"File":"scripts/fetch.mjs"},`+
+		`{"RuleID":"generic-api-key","Description":"d","StartLine":3,"EndLine":3,"StartColumn":3,"EndColumn":%d,"File":"scripts/fetch.mjs"}]`, len(digestLine), len(keyLine))
+	got, err := readGitleaks(ToolReadInput{Root: root, Exit: 1, Stdout: []byte(report), Stderr: []byte(report)})
+	if err != nil || len(got) != 1 || got[0].Location != "scripts/fetch.mjs:3" {
+		t.Fatalf("got %+v, err %v; want only the credential-shaped line 3", got, err)
+	}
+	if args := gitleaksIgnoreArgs(toolPlanInput{Has: map[string]bool{gitleaksIgnoreFile: true}}); strings.Join(args, " ") != "--gitleaks-ignore-path .gitleaksignore" {
+		t.Fatalf("ignore file present: args %v", args)
+	}
+	if args := gitleaksIgnoreArgs(toolPlanInput{Has: map[string]bool{}}); len(args) != 0 {
+		t.Fatalf("no ignore file: args %v; want none", args)
+	}
+}
+
 func TestCapSeverityKeepsStyleToolsBelowHigh(t *testing.T) {
 	if CapSeverity("high", "medium") != "medium" || CapSeverity("medium", "low") != "low" || CapSeverity("low", "medium") != "low" || CapSeverity("high", "") != "high" {
 		t.Fatal("CapSeverity")

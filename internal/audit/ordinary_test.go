@@ -189,6 +189,11 @@ func TestImportGateReadsEachStepOfTheStoredResult(t *testing.T) {
 	if r := gateRowsByID(rows)["gate.build"]; r.Status != CheckGap {
 		t.Fatalf("a build with a step not stored is a GAP: %+v", r)
 	}
+
+	_, rows = ImportGate(fakeGate(`{"class_a":"pass","tests_status":"missing","tree":"tree1","workspaces":{"root":{"stored":[],"not_stored":["build"],"build_status":"fail"}}}`, 0, true, nil), root, git)
+	if r := gateRowsByID(rows)["gate.build"]; r.Status != CheckChecked || !r.Failed || !strings.Contains(r.Reason, "root") {
+		t.Fatalf("a stored build that failed must stand as a failure, not as never run: %+v", r)
+	}
 }
 
 func TestImportGateWithoutAGateFileIsNotApplicable(t *testing.T) {

@@ -216,8 +216,20 @@ func TestRepoTauri(t *testing.T) {
 	caps := repoOutcome(t, pos, "legacy.tauri.capabilities")
 	repoExpect(t, caps, "broad-capability", "medium", "src-tauri/capabilities/default.json")
 	repoExpect(t, caps, "config-missing", "high", "src-tauri/capabilities/default.json")
-	repoExpect(t, caps, "unregistered-command", "high", "src/app.ts")
+	for _, f := range caps.Findings {
+		if f.Title == "unregistered-command" {
+			t.Fatalf("unmatched invokes belong to legacy.tauri.contract-mirror only; got %+v", f)
+		}
+	}
 	repoExpect(t, repoOutcome(t, pos, "legacy.tauri.contract-mirror"), "contract-missing", "high", "src/app.ts")
+
+	// Prose in Markdown is documentation, not a frontend invoke.
+	doc := repoFixture(t, map[string]string{
+		"src-tauri/src/main.rs": "fn main() {}\n",
+		"docs/contracts/ui.md":  "Call `invoke('ghost_command')` from the shell.\n",
+		"src/app.ts":            "export {};\n",
+	})
+	repoExpectClean(t, repoOutcome(t, doc, "legacy.tauri.contract-mirror"))
 
 	neg := repoFixture(t, map[string]string{
 		"src-tauri/tauri.conf.json":           `{"app": {}}`,

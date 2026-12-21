@@ -141,3 +141,24 @@ func TestChallengeSeverityCalibratesBlockersAndGaps(t *testing.T) {
 		t.Fatalf("%v %v", r.Blockers, r.GapIDs)
 	}
 }
+
+func TestOnlyUnsuppliedOptionalInputsMakeAGapAdvisory(t *testing.T) {
+	for _, gaps := range [][]string{
+		{"gate-report-missing:code.rust.targets"}, {"unavailable:visual-spec-not-supplied"},
+		{"imported-sarif-execution-unverified", "imported-sarif-not-supplied"},
+		{"policy-denominator-zero", "unavailable:artifact-not-produced:governance.policy"},
+		{"provenance-evidence-missing", "sbom-evidence-missing"},
+	} {
+		if !notSuppliedOnly(gaps) {
+			t.Errorf("%v must be advisory", gaps)
+		}
+	}
+	for _, gaps := range [][]string{
+		nil, {"imported-sarif-execution-unverified"}, {"policy-denominator-zero"}, {"gate-build-not-stored"},
+		{"gate-report-missing:code.rust.targets", "artifact-digest-mismatch"}, {"trivy-unexamined-inputs"},
+	} {
+		if notSuppliedOnly(gaps) {
+			t.Errorf("%v must stay required", gaps)
+		}
+	}
+}

@@ -109,7 +109,8 @@ func copyScannerInputs(ctx context.Context, root, dir string, in toolPlanInput) 
 		if !filepath.IsLocal(name) || filepath.ToSlash(filepath.Clean(name)) != p {
 			return errors.New("non-local scanner input")
 		}
-		if scannerConfig(p) {
+		// The repository's .gitleaksignore is copied, digest-checked, so gitleaks honors it; other config stays out.
+		if scannerConfig(p) && p != gitleaksIgnoreFile {
 			continue
 		}
 		stat, err := src.Lstat(name)
