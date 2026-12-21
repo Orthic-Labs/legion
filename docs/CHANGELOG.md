@@ -2,6 +2,15 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.15] — 2026-12-22
+
+- Audit: a manifest kept as test input (`fixtures/`, `testdata/`, `__fixtures__/`, `corpora/`) is no longer
+  run as a project of the repository, so it cannot hold a required GAP. Blocking tool findings in fixtures and
+  test files are listed at medium, with the original rating in the message. Secrets still block everywhere.
+- Audit: the credential checks honor the repository's `.gitleaksignore`. Opening a path from the program's own
+  command line is not path traversal. A Python project with no gate report, and a repository that uses no known
+  framework, no longer hold a required GAP. A lone Python file that does not parse is a finding, not a tool failure.
+
 ## [1.0.14] — 2026-12-22
 
 - Audit: the gitleaks digest filter reads the span gitleaks reports, so a pinned SHA-256 value beside its
