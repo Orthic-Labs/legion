@@ -445,19 +445,22 @@ func TestIngestRejectsAnAlteredOrTooShortQuote(t *testing.T) {
 		findingJSON("other-line", "high", "cause d", "main.go", line+1, text),
 	)
 	code, doc, diag := ingestResult(t, run, lens, path)
-	if code != 0 || doc == nil {
+	if code != 2 || doc == nil || doc["stored"] != false {
 		t.Fatalf("code=%d doc=%v stderr=%s", code, doc, diag)
 	}
-	result := doc["results"].([]any)[0].(map[string]any)
-	if result["accepted"] != float64(1) {
-		t.Fatalf("accepted %v findings, want 1", result["accepted"])
-	}
 	rejected := map[string]bool{}
-	for _, raw := range result["rejected"].([]any) {
+	for _, raw := range doc["rejected"].([]any) {
 		rejected[raw.(map[string]any)["id"].(string)] = true
 	}
 	if len(rejected) != 3 || !rejected["altered"] || !rejected["short"] || !rejected["other-line"] {
 		t.Fatalf("rejected %v, want altered, short and other-line", rejected)
+	}
+	if records, err := audit.ReadReviewRecords(run); err != nil || len(records) != 0 {
+		t.Fatalf("a refused result was stored: %+v, err %v", records, err)
+	}
+	fixed := writeLensResult(t, t.TempDir(), lens, plan, unit, findingJSON("ok", "high", "cause a", "main.go", line, text))
+	if code, doc, diag := ingestResult(t, run, lens, fixed); code != 0 || doc["results"].([]any)[0].(map[string]any)["accepted"] != float64(1) {
+		t.Fatalf("corrected result: code=%d doc=%v stderr=%s", code, doc, diag)
 	}
 	records, err := audit.ReadReviewRecords(run)
 	if err != nil || len(records) != 1 || len(records[0].Findings) != 1 || records[0].Findings[0].ID != "ok" {

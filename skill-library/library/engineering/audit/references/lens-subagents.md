@@ -55,7 +55,7 @@ Copy `digest` & `filesDigest` from `units/<unit>.json`. Use unique finding IDs w
 - Follow a changed contract into its unchanged callers. For a finding spanning assigned files, put each supporting quote in `locations` & its path and line in `evidence`. A mention in prose alone is insufficient. Omit `locations` when there is no second site. If a caller is outside the unit, review its own assignment before concluding coverage.
 - Anchor to an assigned path. Copy whole lines starting at the named line. Preserve internal whitespace. Leading & trailing whitespace can differ. Use at least 12 characters. One evidence range must cover the anchor.
 - For `reasoning.security` return a top-level `topics` object. Use each complete `security.*` ID from the frozen questions as a key. Record the existing safeguard, supporting policy, limitation or reason the topic does not apply. Keep each note under 4 KiB. No credential values. A partial map is rejected. Older records without notes show separately in the report.
-- Run `legion audit ingest --run <run> --provider <lens> --result <file>`. Check accepted & rejected counts. A refused result can be corrected before acceptance. A stored review is immutable. Recover a rejected quote with a fresh run & `--resume`, which skips the rejected unit. Never edit a stored answer.
+- Run `legion audit ingest --run <run> --provider <lens> --result <file>`. If any finding is rejected the command exits 2, stores nothing & lists each rejected finding with its reason. Fix the quote or drop the finding, then submit again. A stored review is immutable. Never edit a stored answer.
 
 ## Independent observations
 

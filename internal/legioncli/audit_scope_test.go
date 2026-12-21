@@ -103,9 +103,12 @@ func TestBugNeedsReproducerAndChallengeBindsClaim(t *testing.T) {
 	good := findingJSON("good", "medium", "increment", "main.go", line, text)
 	good["reproduction"] = "TestComputeFortyOne"
 	bad := findingJSON("bad", "medium", "increment", "main.go", line, text)
-	code, _, diag := ingestResult(t, run, lens, writeLensResult(t, t.TempDir(), lens, plan, unit, good, bad))
+	if code, _, diag := ingestResult(t, run, lens, writeLensResult(t, t.TempDir(), lens, plan, unit, good, bad)); code != 2 {
+		t.Fatalf("a bug without a reproducer was stored: %d %s", code, diag)
+	}
+	code, _, diag := ingestResult(t, run, lens, writeLensResult(t, t.TempDir(), lens, plan, unit, good))
 	records, err := audit.ReadReviewRecords(run)
-	if code != 0 || err != nil || len(records) != 1 || len(records[0].Findings) != 1 || len(records[0].Rejected) != 1 {
+	if code != 0 || err != nil || len(records) != 1 || len(records[0].Findings) != 1 {
 		t.Fatalf("%s %v %+v", diag, err, records)
 	}
 	group := audit.GroupFindings(records)[0]

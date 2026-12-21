@@ -402,7 +402,16 @@ func validateTopicNotes(lens ReviewLens, notes map[string]string) error {
 
 var severityWords = map[string]bool{"critical": true, "high": true, "medium": true, "low": true}
 
-// IngestLensResult records one reviewer result; a finding with a bad quote is rejected alone, a result for the wrong unit whole.
+// RefusedResultError lists every finding that kept a reviewer result from being stored; the reviewer corrects them and submits again.
+type RefusedResultError struct {
+	Rejected []RejectedFinding
+}
+
+func (e *RefusedResultError) Error() string {
+	return fmt.Sprintf("%d finding(s) refused, nothing stored: correct or drop them and submit the result again", len(e.Rejected))
+}
+
+// IngestLensResult stores one reviewer result only when every finding passes, so a bad quote costs a resubmission, never the review.
 func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 	root, err := OrdinaryRoot(run)
 	if err != nil {
@@ -522,6 +531,9 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 			continue
 		}
 		record.Findings = append(record.Findings, ReviewFinding{Locations: locations, ID: f.ID, Severity: severity, Title: strings.TrimSpace(title), Claim: strings.TrimSpace(claim), Cause: strings.TrimSpace(cause), Path: f.Anchor.Path, Line: f.Anchor.Line, Quote: f.Anchor.Text, Evidence: f.Evidence, Reproduction: strings.TrimSpace(reproduction)})
+	}
+	if len(record.Rejected) > 0 {
+		return record, &RefusedResultError{Rejected: record.Rejected}
 	}
 	out, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {

@@ -2,6 +2,7 @@ package legioncli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -126,6 +127,12 @@ func runOrdinaryIngest(run, provider string, results []string, out, errOut io.Wr
 			return 1
 		}
 		record, err := audit.IngestLensResult(run, provider, raw)
+		var refused *audit.RefusedResultError
+		if errors.As(err, &refused) {
+			fmt.Fprintf(errOut, "legion audit ingest: %s: %v\n", path, err)
+			writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-ingest", "run": run, "stored": false, "result": path, "lens": record.Lens, "unit": record.Unit, "rejected": refused.Rejected}, 2)
+			return 2
+		}
 		if err != nil {
 			fmt.Fprintf(errOut, "legion audit ingest: %s: %v\n", path, err)
 			return 2
