@@ -247,6 +247,9 @@ func readMypy(in ToolReadInput) ([]ToolFinding, error) {
 		return nil, nil
 	case in.Exit == 1 && declared > 0 && declared == len(out):
 		return out, nil
+	case in.Exit == 2 && len(in.Inv.Files) == 1 && declared > 0 && declared == len(out) && !slices.ContainsFunc(out, func(f ToolFinding) bool { return f.Title != "syntax" }):
+		// Mypy exits 2 when a file does not parse and checks nothing further. For a single file that report is complete.
+		return out, nil
 	}
 	return nil, fmt.Errorf("mypy summary does not match its diagnostics (%d parsed, %d declared)", len(out), declared)
 }

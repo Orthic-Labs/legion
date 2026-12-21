@@ -5,9 +5,35 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
+
+// fixturePathRe matches a path inside a test-fixture folder; testCodePathRe also matches test source.
+var (
+	fixturePathRe  = regexp.MustCompile(`(?:^|/)(?:fixtures?|testdata|__fixtures__)/`)
+	testCodePathRe = regexp.MustCompile(`(?:^|/)(?:tests?|__tests__)/|(?:_test|\.test|\.spec)\.[A-Za-z0-9]+(?::\d+)?$`)
+)
+
+// fixturePath reports a file kept only as test input. A manifest there describes a sample, not a project of this
+// repository: nobody installs, builds or ships it.
+func fixturePath(p string) bool { return fixturePathRe.MatchString(filepath.ToSlash(p)) }
+
+// secretChecks keep their severity everywhere: a real key leaks from a test file as well as from shipped code.
+// A planted value is acknowledged in .gitleaksignore instead.
+var secretChecks = []string{"secrets.current-history", "legacy.security.secrets", "security.credentials"}
+
+// capTestFinding lowers a blocking finding in a fixture or test file to medium and says so in its message.
+func capTestFinding(f ToolFinding) ToolFinding {
+	loc := filepath.ToSlash(f.Location)
+	if !blocksVerdict(f.Severity) || slices.Contains(secretChecks, f.Check) || !fixturePath(loc) && !testCodePathRe.MatchString(loc) {
+		return f
+	}
+	f.Message = strings.TrimSpace(f.Message + " (rated " + f.Severity + " by the check; medium here because it is in test code or a fixture)")
+	f.Severity = "medium"
+	return f
+}
 
 // A metadata-only package (for example a skill catalogue with just a name and
 // version) owns no dependency graph. An unreadable manifest stays in scope.

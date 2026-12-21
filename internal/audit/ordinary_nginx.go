@@ -274,9 +274,9 @@ func (r *nginxReader) inspect(parent nginxDirective, inherited nginxScope, locat
 }
 
 func inspectNginx(in toolPlanInput) ([]ToolFinding, []string, bool) {
-	roots := in.named(func(p string) bool { return path.Base(p) == "nginx.conf" })
+	roots := in.named(func(p string) bool { return path.Base(p) == "nginx.conf" && !fixturePath(p) })
 	fragments := in.named(func(p string) bool {
-		return strings.Contains("/"+p, "/nginx/") && slices.Contains([]string{"conf", "inc", "template", "j2"}, repoExt(p))
+		return !fixturePath(p) && strings.Contains("/"+p, "/nginx/") && slices.Contains([]string{"conf", "inc", "template", "j2"}, repoExt(p))
 	})
 	if len(roots) == 0 && len(fragments) == 0 {
 		return nil, nil, false

@@ -161,6 +161,9 @@ func BuildCheckRows(in OrdinaryCheckInput) ([]CheckRow, []ToolFinding, error) {
 			rows[i].Required = false
 		}
 	}
+	for i := range findings {
+		findings[i] = capTestFinding(findings[i])
+	}
 	return rows, findings, nil
 }
 
@@ -175,7 +178,8 @@ func notSuppliedOnly(gaps []string) bool {
 			g == "unavailable:visual-spec-not-supplied", g == "imported-sarif-not-supplied",
 			g == "sbom-evidence-missing", g == "provenance-evidence-missing":
 			primary = true
-		case g == "imported-sarif-execution-unverified", g == "policy-denominator-zero":
+		case g == "imported-sarif-execution-unverified", g == "policy-denominator-zero",
+			g == "python-compile-result-required", g == "python-test-result-required":
 			// These accompany an input that was not supplied; alone they are a real gap.
 		default:
 			return false
