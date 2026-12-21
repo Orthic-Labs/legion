@@ -452,8 +452,9 @@ func TestOsvScorelessAdvisoryIsMedium(t *testing.T) {
 	}
 	want := map[string]string{"RUSTSEC-2025-0098": "medium", "RUSTSEC-2024-0001": "high"}
 	for _, f := range got {
-		if f.Severity != want[f.ID] {
-			t.Fatalf("%s severity %q; want %q", f.ID, f.Severity, want[f.ID])
+		id := strings.Split(f.ID, ":")[1]
+		if want[id] == "" || f.Severity != want[id] {
+			t.Fatalf("%s severity %q; want %q", f.ID, f.Severity, want[id])
 		}
 	}
 }
